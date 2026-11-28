@@ -76,7 +76,11 @@ func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, e
 		if s.directory == "" {
 			return "", &plan.Fault{Rule: "QP5", Cause: "seed directory context missing"}
 		}
-		if err := throwaway.CopySeed(filepath.Join(s.directory, seed), home); err != nil {
+		seedPath := s.options.SeedDirectory
+		if seedPath == "" {
+			seedPath = filepath.Join(s.directory, seed)
+		}
+		if err := throwaway.CopySeed(seedPath, home); err != nil {
 			return "", err
 		}
 		copied, err := throwaway.SnapshotHome(home)

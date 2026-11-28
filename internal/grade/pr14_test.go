@@ -6,6 +6,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"os"
 	"reflect"
 	"strings"
@@ -230,7 +231,9 @@ func TestPR14InterimStored(t *testing.T) {
 		if err := os.WriteFile(o.SubjectFile, []byte(data), 0600); err != nil {
 			t.Fatal(err)
 		}
-		d.Source = func() (observe.Source, func() error, error) { return source{}, func() error { return nil }, nil }
+		d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+			return source{}, func() error { return nil }, nil
+		}
 		d.Collect = func(p plan.Plan, _ observe.Source) ([]collect.Check, error) {
 			checks := []collect.Check{}
 			for _, ch := range p.Checks {

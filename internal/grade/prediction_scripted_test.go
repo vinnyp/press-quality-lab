@@ -145,7 +145,9 @@ func TestPredictedCheckEndings(t *testing.T) {
 					},
 					IDs:       func() (int, int) { return 1000, 1000 },
 					StoreRoot: func() (string, error) { t.Fatal("derivation reached store"); return "", nil },
-					Source:    func() (observe.Source, func() error, error) { return raw, func() error { return nil }, nil },
+					Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+						return raw, func() error { return nil }, nil
+					},
 				}
 				code, err := Run(o, dependencies, &output)
 				var refusal *Error

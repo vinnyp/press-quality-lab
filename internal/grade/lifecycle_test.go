@@ -187,8 +187,8 @@ func TestCleanupFailureIsNamedAndRetried(t *testing.T) {
 	if readErr != nil {
 		t.Fatal(readErr)
 	}
-	d.Source = func() (observe.Source, func() error, error) {
-		return ReleasedSource{}, func() error { return os.Chmod(parent, 0500) }, nil
+	d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+		return refusingTestSource{}, func() error { return os.Chmod(parent, 0500) }, nil
 	}
 	defer func() {
 		if err := os.Chmod(parent, 0700); err != nil {

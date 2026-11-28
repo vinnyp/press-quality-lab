@@ -30,9 +30,9 @@ func TestInterruptedRunHelper(t *testing.T) {
 		t.Fatal("helper fixture escaped parent directory")
 	}
 	var w *throwaway.Workspace
-	d.SourceInWorkspace = func(workspace *throwaway.Workspace) (observe.Source, func() error, error) {
+	d.Source = func(_ Planned, workspace *throwaway.Workspace) (observe.Source, func() error, error) {
 		w = workspace
-		return ReleasedSource{}, func() error { return nil }, nil
+		return refusingTestSource{}, func() error { return nil }, nil
 	}
 	pid, _ := startSignalGroup(t)
 	start, err := throwaway.ProcessStart(pid)
@@ -168,8 +168,8 @@ func TestCleanupSignalHelper(t *testing.T) {
 	if filepath.Dir(o.SubjectFile) != os.Getenv("PQL_SIGNAL_FIXTURE") {
 		t.Fatal("helper fixture escaped parent directory")
 	}
-	d.SourceInWorkspace = func(w *throwaway.Workspace) (observe.Source, func() error, error) {
-		return ReleasedSource{}, func() error {
+	d.Source = func(_ Planned, w *throwaway.Workspace) (observe.Source, func() error, error) {
+		return refusingTestSource{}, func() error {
 			if mode == "Second" {
 				if _, err := fmt.Fprintln(os.Stdout, "cleanup "+w.Path()); err != nil {
 					return err

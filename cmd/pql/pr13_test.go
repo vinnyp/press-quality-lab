@@ -29,7 +29,10 @@ func TestGradeScopeRefusals(t *testing.T) {
 		return grade.Dependencies{
 			IDs:       func() (int, int) { return 1000, 1000 },
 			Workspace: func() (*throwaway.Workspace, error) { return throwaway.BeginAt(filepath.Join(directory, "workspaces")) },
-			Source:    func() (observe.Source, func() error, error) { t.Fatal("source reached"); return nil, nil, nil },
+			Source: func(grade.Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+				t.Fatal("source reached")
+				return nil, nil, nil
+			},
 		}
 	}
 	for _, row := range []struct{ name, scope string }{{"DestructiveAlone", "destructive"}, {"Unknown", "conformance,unknown"}, {"Repeated", "conformance,conformance"}} {

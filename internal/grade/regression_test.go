@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"io"
 	"os"
 	"path/filepath"
@@ -73,7 +74,7 @@ func TestStoredDigests(t *testing.T) {
 }
 
 type requiredSource struct {
-	ReleasedSource
+	refusingTestSource
 	err   error
 	calls *int
 }
@@ -89,7 +90,7 @@ func TestRequiredFailure(t *testing.T) {
 		if fail {
 			injected = errors.New("trace write failed")
 		}
-		d.Source = func() (observe.Source, func() error, error) {
+		d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 			return requiredSource{err: injected, calls: &calls}, func() error { closed++; return nil }, nil
 		}
 		d.Collect = func(p plan.Plan, s observe.Source) ([]collect.Check, error) {
@@ -113,7 +114,7 @@ func TestRequiredFailure(t *testing.T) {
 
 func TestSourceRuleErrors(t *testing.T) {
 	// QO1, GKD8: rule identity is structured, never inferred from error text.
-	_, err := (ReleasedSource{}).Observe(nil, observe.Spec{})
+	_, err := (refusingTestSource{}).Observe(nil, observe.Spec{})
 	if err == nil {
 		t.Fatal("released Observe succeeded")
 	}

@@ -4,6 +4,7 @@ import (
 	"debug/macho"
 	"encoding/json"
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"go/ast"
@@ -17,12 +18,12 @@ import (
 
 func TestDarwinSourceReleaseBoundary(t *testing.T) {
 	// QH8, KTD21: a Darwin release still refuses, and never links the test constructor or producer.
-	_, err := (grade.ReleasedSource{}).Observe(nil, observe.Spec{})
+	_, err := refusingCLI(t).Observe(nil, observe.Spec{})
 	var refused *grade.Error
-	if !errors.As(err, &refused) || refused.Code != 70 || refused.Rule != "QO1" || refused.Cause != "released source must never observe" {
+	if !errors.As(err, &refused) || refused.Code != 70 || refused.Rule != "QO1" || refused.Cause != "real source must never observe without verified confinement" {
 		t.Fatalf("released refusal %v", err)
 	}
-	for _, name := range []string{"example/internal/confine.NewSourceForTest", "example/internal/confine.(*Source).Observe", "example/internal/confine.(*Source).Controls"} {
+	for _, name := range []string{"example/internal/confine.NewSourceForTest", "example/internal/confine.BuildDarwinSource", "example/internal/confine.(*Source).Observe", "example/internal/confine.(*Source).Controls"} {
 		if !sourceReleaseSymbol(name) {
 			t.Fatalf("planted source symbol allowed: %s", name)
 		}
@@ -77,7 +78,7 @@ func inspectSourceRelease(t *testing.T, path string) {
 }
 
 func sourceReleaseSymbol(name string) bool {
-	return strings.Contains(name, "confine.NewSourceForTest") || strings.Contains(name, "confine.(*Source).") || strings.Contains(name, "collect.Serve") || strings.Contains(name, "collect.CollectWithOptions")
+	return strings.Contains(name, "confine.BuildDarwinSource") || strings.Contains(name, "confine.NewSourceForTest") || strings.Contains(name, "confine.(*Source).") || strings.Contains(name, "collect.Serve") || strings.Contains(name, "collect.CollectWithOptions")
 }
 
 func TestCollectionTestAPIBoundary(t *testing.T) {
@@ -102,6 +103,7 @@ func TestCollectionTestAPIBoundary(t *testing.T) {
 			t.Fatal(err)
 		}
 		foundOptions := false
+		foundSeedDirectory := false
 		for _, name := range selected.GoFiles {
 			file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(selected.Dir, name), nil, 0)
 			if err != nil {
@@ -117,6 +119,9 @@ func TestCollectionTestAPIBoundary(t *testing.T) {
 					foundOptions = foundOptions || n.Name.Name == "Options"
 				case *ast.Field:
 					for _, field := range n.Names {
+						if field.Name == "SeedDirectory" {
+							foundSeedDirectory = true
+						}
 						if field.Name == "HomeFiles" || field.Name == "AfterObserve" {
 							t.Error("fixture option included")
 						}
@@ -125,8 +130,20 @@ func TestCollectionTestAPIBoundary(t *testing.T) {
 				return true
 			})
 		}
+		if !foundSeedDirectory {
+			t.Fatal("planned seed directory option missing")
+		}
 		if !foundOptions {
 			t.Fatal("Options was not inspected")
 		}
 	}
+}
+
+func refusingCLI(t *testing.T) observe.Source {
+	t.Helper()
+	s, err := confine.NewSource(grade.Planned{}, grade.Host{}, nil, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
 }

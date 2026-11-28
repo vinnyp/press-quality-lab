@@ -2,6 +2,7 @@ package confine
 
 import (
 	"bytes"
+	"errors"
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/observe"
@@ -142,4 +143,29 @@ func ControlsFromProbe(raw observe.Run) observe.Controls {
 		c.SandboxExecExit = &code
 	}
 	return c
+}
+
+// ErrSelfTestUnsupported reports an architecture the measured suite cannot test.
+type ErrSelfTestUnsupported struct{ Architecture string }
+
+func (e *ErrSelfTestUnsupported) Error() string {
+	return "confinement self-test unsupported on " + e.Architecture
+}
+
+func SelfTestArchitecture(architecture string) error {
+	if architecture != "arm64" {
+		return &ErrSelfTestUnsupported{Architecture: architecture}
+	}
+	return nil
+}
+
+// ApplySelfTestError preserves engine faults while mapping an unsupported suite
+// to a failed self-test, so QO1 can decide the grade.
+func ApplySelfTestError(c observe.Controls, err error) (observe.Controls, error) {
+	var unsupported *ErrSelfTestUnsupported
+	if errors.As(err, &unsupported) {
+		c.SelfTestPassed = false
+		return c, nil
+	}
+	return c, err
 }

@@ -68,13 +68,7 @@ func evidencePaths(t *testing.T, home, launcher, program string) confine.Paths {
 		}
 		volume = append(volume, byte(b))
 	}
-	return confine.Paths{Values: map[string]string{
-		"ROOT": "/", "RUNTIME": "/System/Volumes/Preboot/Cryptexes", "VOLUME": string(volume),
-		"HOME": home, "LAUNCHER": launcher, "BIN": program, "LAUNCHER_PARENT": filepath.Dir(launcher), "BIN_PARENT": filepath.Dir(program),
-		"TRACE_DEVICE": "/dev/dtracehelper", "NULL_DEVICE": "/dev/null", "RANDOM_DEVICE": "/dev/urandom", "ZERO_DEVICE": "/dev/zero",
-		"STDOUT_DEVICE": "/dev/fd/1", "STDERR_DEVICE": "/dev/fd/2", "ZONEFILE": "/usr/share/zoneinfo/UTC", "ZONE_RULES": "/usr/share/zoneinfo/posixrules",
-		"SERVICES": "/private/etc/services", "PROTOCOLS": "/private/etc/protocols", "PLANTED": filepath.Join(home, "absent"),
-	}}
+	return confine.ParameterTable(false, string(volume), home, launcher, program, filepath.Join(home, "absent"), "", "")
 }
 
 func evidenceLauncher(t *testing.T) (string, string) {

@@ -4,6 +4,7 @@ package grade
 
 import (
 	"bytes"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"io"
 	"os"
 	"testing"
@@ -39,7 +40,9 @@ func TestScriptedRequiredFailure(t *testing.T) {
 			}
 			o, d, saved := fixture(t)
 			o.Scripted = true
-			d.Source = func() (observe.Source, func() error, error) { return src, func() error { return nil }, nil }
+			d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+				return src, func() error { return nil }, nil
+			}
 			code, err := Run(o, d, io.Discard)
 			if name == "Failure" {
 				assertFailure(t, code, err, 70, "QE16", "io: read/write on closed pipe")

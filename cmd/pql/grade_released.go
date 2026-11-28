@@ -4,8 +4,10 @@ package main
 
 import (
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 
 	"github.com/spf13/cobra"
 )
@@ -26,6 +28,10 @@ func validateTestEntry(command *cobra.Command, options commandOptions) error {
 	return nil
 }
 
-func buildGradeSource(commandOptions) (observe.Source, func() error, error) {
-	return grade.ReleasedSource{}, func() error { return nil }, nil
+func buildGradeSource(_ commandOptions, p grade.Planned, w *throwaway.Workspace, builder grade.Builder) (observe.Source, func() error, error) {
+	source, err := confine.NewSource(p, p.Host, w, p.Launcher, builder)
+	return source, func() error { return nil }, err
 }
+
+// setProductionBuilder remains inert until the Darwin builder lands.
+func setProductionBuilder() {}

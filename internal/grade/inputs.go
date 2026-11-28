@@ -22,7 +22,11 @@ import (
 
 type snapshot struct {
 	plan.Input
-	BinaryDigest *string
+	BinaryDigest  *string
+	Binary        Executable
+	SeedDirectory string
+	Executables   map[string]Executable
+	DeclaredFiles map[string]string
 }
 
 type inputAccess struct {
@@ -59,6 +63,8 @@ func planningInput(o Options, s subject.File) (snapshot, error) {
 }
 
 func planningInputWith(o Options, s subject.File, access inputAccess) (in snapshot, err error) {
+	in.Executables = map[string]Executable{}
+	in.DeclaredFiles = map[string]string{}
 	in.Input = plan.Input{Subject: s, Baseline: o.Baseline != "", Anchor: o.Anchor, FileDigests: map[string]string{}}
 	for _, token := range o.Scope {
 		in.Scopes = append(in.Scopes, rulebook.Scope(token))
@@ -121,7 +127,17 @@ func planningInputWith(o Options, s subject.File, access inputAccess) (in snapsh
 			break
 		}
 	}
-	resolve := func(name string) (string, error) { return resolveInput(directory, name) }
+	resolvedInputs := map[string]string{}
+	resolve := func(name string) (string, error) {
+		if resolved, ok := resolvedInputs[name]; ok {
+			return resolved, nil
+		}
+		resolved, err := resolveInput(directory, name)
+		if err == nil {
+			resolvedInputs[name] = resolved
+		}
+		return resolved, err
+	}
 	open := func(name string) (*os.File, error) {
 		if access.open != nil {
 			return access.open(root, name)
@@ -132,11 +148,13 @@ func planningInputWith(o Options, s subject.File, access inputAccess) (in snapsh
 	// Only digests enter the plan; streaming keeps seed and named-file sizes
 	// out of the engine's memory budget without imposing a specification limit.
 	memo := map[string]string{}
+	resolvedNames := map[string]string{}
 	digest := func(name string) (string, error) {
 		resolved, e := resolve(name)
 		if e != nil {
 			return "", e
 		}
+		resolvedNames[name] = filepath.Join(directory, resolved)
 		if sum, ok := memo[filepath.Join(directory, resolved)]; ok {
 			return sum, nil
 		}
@@ -159,6 +177,7 @@ func planningInputWith(o Options, s subject.File, access inputAccess) (in snapsh
 			return in, safeReadFailure("QS8", "named file", e)
 		}
 		in.BinaryDigest = &sum
+		in.Binary = Executable{Path: resolvedNames[binary], Digest: sum}
 	}
 	// Only schema positions naming computations are inspected. An arbitrary
 	// literal may itself have keys such as argv or declared_files.
@@ -181,6 +200,10 @@ func planningInputWith(o Options, s subject.File, access inputAccess) (in snapsh
 				return in, safeReadFailure("QS8", "named file", e)
 			}
 			in.FileDigests[filepath.ToSlash(filepath.Clean(name))] = sum
+			in.DeclaredFiles[name] = resolvedNames[name]
+			if len(argv) > 0 && name == stringValue(argv[0]) {
+				in.Executables[name] = Executable{Path: resolvedNames[name], Digest: sum}
+			}
 		}
 	}
 	if seed, ok := s["seed"].(string); ok {
@@ -188,6 +211,7 @@ func planningInputWith(o Options, s subject.File, access inputAccess) (in snapsh
 		if e != nil {
 			return in, safeReadFailure("QS9", "seed directory", e)
 		}
+		in.SeedDirectory = filepath.Join(directory, resolved)
 		seed = filepath.ToSlash(resolved)
 		err = fs.WalkDir(root.FS(), seed, func(path string, entry fs.DirEntry, e error) error {
 			if e != nil {
@@ -409,8 +433,12 @@ func validateFileContents(s subject.File, in snapshot, root *os.Root, resolve fu
 	secret := inputObject(s["secret"])
 	secretPath := stringValue(secret["path"])
 	if seedFiles[secretPath] {
-		seed := stringValue(s["seed"])
-		resolved, e := resolve(filepath.Join(seed, secretPath))
+		seed := in.SeedDirectory
+		relativeSeed, e := filepath.Rel(in.SubjectDirectory, seed)
+		if e != nil {
+			return e
+		}
+		resolved, e := resolve(filepath.Join(relativeSeed, secretPath))
 		if e != nil {
 			return safeReadFailure("QS9", "seed", e)
 		}

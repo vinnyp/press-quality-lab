@@ -8,7 +8,6 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
-	"golang.org/x/sys/unix"
 )
 
 // Source collects raw Darwin facts. Only tests construct it until PR16.
@@ -31,17 +30,7 @@ func (s *Source) Controls() (observe.Controls, error) {
 		return *s.controls, nil
 	}
 	unchanged := s.copies.Unchanged() && s.controlCopies.Unchanged()
-	s.product, s.build = "", ""
-	product, err := unix.Sysctl("kern.osproductversion")
-	if err != nil {
-		return observe.Controls{}, err
-	}
-	build, err := unix.Sysctl("kern.osversion")
-	if err != nil {
-		return observe.Controls{}, err
-	}
-	s.product, s.build = product, build
-	c := observe.Controls{PrivateCopyUnchanged: unchanged, SystemNamed: observe.SystemNamed(product)}
+	c := observe.Controls{PrivateCopyUnchanged: unchanged, SystemNamed: observe.SystemNamed(s.product)}
 	// QH6's marker-only run establishes whether sandbox-exec applied confinement.
 	probe := s.subject
 	probe.Fast = true
@@ -65,7 +54,12 @@ func (s *Source) Controls() (observe.Controls, error) {
 	if c.ConfinementApplied {
 		facts, err := RunControlSuite(s.workspace, s.controlCopies, s.subject, s.computation)
 		if err != nil {
-			return observe.Controls{}, err
+			mapped, mapErr := ApplySelfTestError(c, err)
+			if mapErr != nil {
+				return observe.Controls{}, mapErr
+			}
+			s.controls = &mapped
+			return mapped, nil
 		}
 		s.controlFacts = facts
 		c = facts.Apply(c)
@@ -75,6 +69,9 @@ func (s *Source) Controls() (observe.Controls, error) {
 }
 
 func (s *Source) Observe(key observe.Key, spec observe.Spec) (result observe.Run, err error) {
+	if err := s.BeforeHome(); err != nil {
+		return observe.Run{}, err
+	}
 	inv, err := s.resolve(key, spec)
 	if err != nil {
 		return observe.Run{}, err
@@ -168,4 +165,11 @@ func (s *Source) Observe(key observe.Key, spec observe.Spec) (result observe.Run
 		}
 	}
 	return run, nil
+}
+
+func (s *Source) BeforeHome() error {
+	if s.controls == nil || !controlsPermitObservation(*s.controls) {
+		return refusal()
+	}
+	return nil
 }

@@ -55,10 +55,11 @@ type Dependencies struct {
 	EndGroups     func(*throwaway.Workspace, io.Writer) error
 	Remove        func(*throwaway.Workspace) error
 	// Workspace is constructed after root refusal, inside the exit funnel.
-	Workspace         func() (*throwaway.Workspace, error)
-	SourceInWorkspace func(*throwaway.Workspace) (observe.Source, func() error, error)
-	Stderr            io.Writer
-	Masker            *record.Masker
+	Workspace func() (*throwaway.Workspace, error)
+	Host      func() (Host, error)
+	Builder   Builder
+	Stderr    io.Writer
+	Masker    *record.Masker
 	// Signals permits deterministic tests; nil subscribes to the four signals.
 	Signals           <-chan os.Signal
 	OpenSystemFile    func(string) (*os.File, error) // Nil opens absolute computation executables nonblocking.
@@ -70,7 +71,7 @@ type Dependencies struct {
 	AccountHome       func() (string, error) // Nil uses the system account record, never an environment fallback.
 	IDs               func() (real, effective int)
 	Open              func(string) (io.ReadCloser, error)
-	Source            func() (observe.Source, func() error, error)
+	Source            func(Planned, *throwaway.Workspace) (observe.Source, func() error, error)
 	Judge             func([]byte) ([]byte, int)
 	StoreRoot         func() (string, error)
 	Write             func(store.Record) error
@@ -78,19 +79,6 @@ type Dependencies struct {
 }
 
 func UserIDs() (int, int) { return os.Getuid(), os.Geteuid() }
-
-// ReleasedSource deliberately supplies no verified system. No observation may
-// be served until the real verifier replaces this interim path (KTD21).
-type ReleasedSource struct{}
-
-// BeforeHome refuses before collect can prepare any home.
-func (ReleasedSource) BeforeHome() error {
-	return failure(70, "QO1", "released source must never observe")
-}
-func (ReleasedSource) Controls() (observe.Controls, error) { return observe.Controls{}, nil }
-func (ReleasedSource) Observe(observe.Key, observe.Spec) (observe.Run, error) {
-	return observe.Run{}, failure(70, "QO1", "released source must never observe")
-}
 
 func defaults(d Dependencies) Dependencies {
 	if d.CollectorWait <= 0 {
@@ -114,10 +102,8 @@ func defaults(d Dependencies) Dependencies {
 	if d.Open == nil {
 		d.Open = openInput
 	}
-	if d.Source == nil {
-		d.Source = func() (observe.Source, func() error, error) {
-			return ReleasedSource{}, func() error { return nil }, nil
-		}
+	if d.Host == nil {
+		d.Host = readHost
 	}
 	if d.Judge == nil {
 		d.Judge = judge.Judge
@@ -321,6 +307,29 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if err != nil {
 		return 70, err
 	}
+	hostValue, hostErr := d.Host()
+	if hostErr != nil {
+		return 70, hostErr
+	}
+	host, hostErr := parseHost(hostValue.ProductVersion, hostValue.Build, hostValue.Architecture)
+	if hostErr != nil {
+		return 70, hostErr
+	}
+	launcher, launcherErr := os.Executable()
+	if launcherErr != nil {
+		return 70, launcherErr
+	}
+	launcher, launcherErr = physicalSubjectPath(launcher)
+	if launcherErr != nil {
+		return 70, launcherErr
+	}
+	planned := Planned{Plan: p, Subject: s, Binary: in.Binary, SeedDirectory: in.SeedDirectory, Executables: in.Executables, DeclaredFiles: in.DeclaredFiles, Host: hostValue, Launcher: launcher}
+	buildSource := func() (observe.Source, func() error, error) {
+		if d.Source == nil {
+			return nil, nil, failure(70, "QE16", "source hook required")
+		}
+		return d.Source(planned, workspace)
+	}
 	request := "grade"
 	if o.Anchor {
 		request = "anchor"
@@ -346,7 +355,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		}
 	}
 	if in.Baseline || in.Anchor {
-		source, closer, sourceErr := d.Source()
+		source, closer, sourceErr := buildSource()
 		closeSource = closer
 		if sourceErr != nil {
 			return 70, sourceErr
@@ -377,11 +386,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	var source observe.Source
 	var closer func() error
-	if d.SourceInWorkspace != nil {
-		source, closer, err = d.SourceInWorkspace(workspace)
-	} else {
-		source, closer, err = d.Source()
-	}
+	source, closer, err = buildSource()
 	closeSource = closer
 	if err != nil {
 		return 70, err
@@ -393,7 +398,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	if d.Collect == nil {
 		d.Collect = func(p plan.Plan, source observe.Source) ([]collect.Check, error) {
-			return collect.Collect(p, source, collect.Options{RunDirectory: workspace.Path(), CanaryDrawn: d.Masker.AddCanary})
+			return collect.Collect(p, source, collect.Options{RunDirectory: workspace.Path(), CanaryDrawn: d.Masker.AddCanary, SeedDirectory: planned.SeedDirectory})
 		}
 	}
 	checks, wait, collectErr := gatherSignals(d.Collect, p, source, signals, d.CollectorWait)
@@ -432,10 +437,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if rejected {
 		code = 70
 	}
-	host, hostErr := hostFields()
-	if hostErr != nil {
-		return 70, hostErr
-	}
+
 	r := store.Record{Host: host, SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
 	if s["seed"] != nil {
 		digest, digestErr := plan.SeedDigest(in.Seed)
