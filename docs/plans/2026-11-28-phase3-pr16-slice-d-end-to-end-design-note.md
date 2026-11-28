@@ -40,32 +40,36 @@ The host facts and the launcher, the canonical `os.Executable()`, travel beside 
 
 `confine.NewSource` is untagged and holds the one gate. If the system is not darwin, or `observe.SystemNamed` refuses the product version, it returns a refusing source and calls nothing else. Otherwise it calls the darwin builder it was given.
 
-The refusing source's `Controls` reports `SystemNamed: false` and starts nothing: no QH6 probe, no self-test, no calibration. Its `BeforeHome` and `Observe` refuse with exit 70, as `ReleasedSource` does today. Level 1 then decides every required check `network_unverifiable`, and the run reaches the judge (QH1, E-15). QH2 says the engine checks the version "before any check runs", and QH1 never grades on another system, so nothing on such a system needs the sandbox.
+The refusing source's `Controls` reports the gate's own `SystemNamed`, with `ConfinementApplied` false, and starts nothing: no QH6 probe, no self-test, no calibration. Its `BeforeHome` and `Observe` refuse with exit 70, as `ReleasedSource` does today. Level 1 then decides every required check `network_unverifiable`, and the run reaches the judge (QH1, E-15). QH2 says the engine checks the version "before any check runs", and QH1 never grades on another system, so nothing on such a system needs the sandbox.
 
 The match stays exact. `observe.SystemNamed` already refuses prefixes such as 27.20 and 27.2.1, and its rows stay.
 
 ### The darwin builder
 
 The builder runs only past the gate. It:
-- builds the grade's `Copies` from the canonical binary, and a separate controls `Copies`, as the PR15a fixtures do. With a placeholder binary there is no subject copy: every subject check is decided at level 2 (`placeholder_unfilled`) and none is served, and the self-test's `SUBJECT` and `SUBJECT_COPY` name an absent path, as `PLANTED` already may;
-- copies every relative computation executable now, not at first use. `Copies.startWith`'s copy on first use is removed, and an executable it does not hold is an engine fault;
+- builds the grade's `Copies` from the canonical binary, and a separate controls `Copies`, as the PR15a fixtures do. With a placeholder binary there is no subject copy. Every subject check is decided at level 2 (`placeholder_unfilled`) and none is served. A new launcher-only `Copies` constructor serves the controls. The self-test's `SUBJECT` and `SUBJECT_COPY` name a fresh reserved path that does not exist, made as `absentPlanted` makes the absent planted file. `Arguments` lets exactly those two be absent, and only in the self-test's base;
+- copies every relative computation executable now, not at first use. `Copies.startWith`'s copy on first use is removed, and an executable it does not hold is an engine fault. Once copies are made up front, `Copies.Unchanged` would fold every computation's copy into the grade-wide fact, which fails too much, as below;
 - records each copy's planned digest as the digest it must keep. A copy whose bytes differ from the plan's is changed from the start, and QH8's check before each use then fails it.
 
 **What a changed copy fails** (QH8: "the grade's invocations that would use it"):
 - the launcher or the subject's copy: `PrivateCopyUnchanged` is false, and every subject invocation is `harness_fault`, as today;
-- a computation's copy: only that computation's runs. `Copies.Start` returns a run with `CopyChanged` for it without starting anything, and level 5 decides each check that uses it `harness_fault`. Today `Copies.Unchanged` folds every computation's copy into the grade-wide fact, which fails too much, and it changes to the launcher and the subject's copy only.
+- a computation's copy: only that computation's runs. `Copies.Start` returns a run with `CopyChanged` for it without starting anything, and level 5 decides each check that uses it `harness_fault`. `Copies.Unchanged` covers the launcher and the subject's copy only.
 
 A file that changed after planning is QH8's changed copy. Nothing in the sealed text treats it differently.
 
-**A system executable that does not exist** (E-23) is not an engine fault. The resolver passes its absolute path, the launcher cannot start it, and the run ends as the computation's failure under QA6. `BIN` may then name an absent path, and `DECLARED_n` never holds a system executable: `BIN_DIR` and `USR_BIN_DIR` already grant it (E-55).
+**A system executable that does not exist** (E-23) is not an engine fault. Today two places refuse it before launch: `Copies.Start`'s `resolvedSystemExecutable` and `Arguments`' canonical check of `BIN`. Both change:
+- when the path under `/bin` or `/usr/bin` does not exist, `Start` passes it unresolved, in place;
+- `Arguments` lets `BIN` be absent for an in-place system executable, with its parent directory still canonical.
+
+The launcher then cannot start it, and the run ends as the computation's failure under QA6. `DECLARED_n` never holds a system executable: `BIN_DIR` and `USR_BIN_DIR` already grant it (E-55).
 
 **The second guard.** The darwin source's `BeforeHome` and `Observe` refuse unless its controls were reported with `SystemNamed`, `ConfinementApplied`, `SelfTestPassed` and `PrivateCopyUnchanged` all true. They do not require `KnownFastWithin` or `ReadCalibrationMoved`: QO4 and QH26 let a grade observe without those, and only change what a run proves.
 
 ### The wiring
 
 - `Dependencies` has one source hook, which takes `Planned` and the run's workspace. `SourceInWorkspace` and the default `Source` are removed, and so is `ReleasedSource`. A grade with no hook is an engine fault.
-- `cmd/pql` chooses the hook by verifier. The two source-selector files KTD11 allows stay `grade_released.go` and `grade_scripted.go`, and both import `internal/confine` for the shared real hook. `grade.go` imports neither. `TestModuleSource` counts `hidden.go`, KTD14's hidden launcher, as a selector today. It changes to leave that file out, since it selects no source. The scripted build's `--verifier scripted` keeps the scripted source. `--verifier real`, in either build, takes `confine.NewSource` with the production darwin builder, so a binary has one real path.
-- **Only `cmd/pql`'s production dependency function passes the production darwin builder.** An untagged test that builds its own dependencies gets no builder, and so the refusing source, on any host. A gate test fails if any untagged test file names the production builder. On the owner's Mac, an untagged test therefore never starts `sandbox-exec` (KTD19).
+- `cmd/pql` chooses the hook by verifier. The two source-selector files KTD11 allows stay `grade_released.go` and `grade_scripted.go`, and both import `internal/confine` for the shared real hook. `grade.go` imports neither. `TestModuleSource` counts `hidden.go`, KTD14's hidden launcher, as a selector today. It changes to leave out a file whose only uses of `internal/confine` are the hidden-mode entry points, checked by identifier rather than by file name. A `hidden.go` that also selected a source would still count. The scripted build's `--verifier scripted` keeps the scripted source. `--verifier real`, in either build, takes `confine.NewSource` with the production darwin builder, so a binary has one real path.
+- **Only `cmd/pql`'s production dependency function passes the production darwin builder,** and an untagged test never starts `sandbox-exec` on the owner's Mac (KTD19). A name check is not enough: untagged `cmd/pql` tests already call `run` with the production dependencies. So the production builder refuses, as the refusing source does, whenever `testing.Testing()` is true, unless a file tagged `macos_evidence` has set an opt-in. An untagged row proves that `run` on a valid subject reaches the refusing source on darwin.
 - The anchor branch builds its source the same way and still ends at QE4's gap. PR17 removes only the gap.
 - `cmd/pql/source_release_test.go` flips. Both darwin binaries, released and scripted, must now hold the darwin source's methods, `(*Source).Controls` and `(*Source).Observe`, and the production builder. A symbol check on `confine.NewSource` alone would be brittle, because the compiler may inline it. They must still hold none of `collect.Serve`, `CollectWithOptions`, `NewSourceForTest` or `SourceControlsForTest`.
 
@@ -77,14 +81,14 @@ The resolver turns a key and its `Spec` into a `confine.Invocation`. PR15b's `pa
 - `Words`, the offline arguments and the environment names all come from the key, in QS7's order. The key already holds none for a discovery request, which QS7 never gives an offline setting, so the resolver adds nothing to it.
 - Only the values are looked up, for the names the key holds. QS7 applies a setting when it lists the invocation's command, and several settings may apply with distinct names. `plan` already finds the command by its longest prefix and merges every setting whose `applies_to` names it. One untagged function in `internal/plan` now returns that merge's arguments, names and literal values, and both `plan` and the resolver use it. `plan` hashes the values (QE2), and the resolver keeps them literal.
 - A name the key holds with no value in the merge is an engine fault.
-- `Env` is the allow-list (QH12) plus those values, with names in byte order, as QT5's key orders them. QH12 names no order. `confine.Environment`'s comment about subject-file order is corrected.
+- `Env` carries those declarations, with names in byte order, as QT5's key orders them. `Start` adds QH12's allow-list itself, as today. QH12 names no order. `confine.Environment`'s comment about subject-file order is corrected.
 
 **A computation:**
 - `Executable` is the canonical path under the subject directory, and `Copies.Start` maps it to its private copy. An absolute path under `/bin` or `/usr/bin` runs in place (E-55).
 - Its other arguments take QA4's three tokens through `decide.Substitute`. That is the one implementation: a single pass that never rescans inserted text. The parity resolver's sequential `ReplaceAll` would rescan.
 - `{SEED}` is `Planned`'s canonical seed directory, and `{SUBJECT_DIR}` the canonical subject directory (E-24). The profile's `SEED_n` and `DECLARED_n` lines name the same canonical paths, so a computation reads the paths its arguments name.
 - `{CAPTURE:<step>}` is the capture file `collect` wrote in the scratch home. E-25's grammar governs the token.
-- `Env` is the allow-list only. QS7 applies a setting by command words, and a computation has none, which QT5's key states: "`offline_args` and `env` empty".
+- `Env` carries no declarations, so the computation gets the allow-list only. QS7 applies a setting by command words, and a computation has none, which QT5's key states: "`offline_args` and `env` empty".
 - `DECLARED_n` holds a relative executable's canonical path and each declared file's, from `Planned`, as the parity replay proved. `SEED_n` holds every seed file that is not a directory, and is empty when `seed` is null. A computation that names `{SEED}` when `seed` is null rejects the subject file under QA4 with exit 2, before collection (E-58), so the resolver never meets one.
 
 ### The parameter table
@@ -111,30 +115,32 @@ The helper also maps that error to `SelfTestPassed: false`, and `Source.Controls
 
 ### QE20 on the real path
 
-A `macos_evidence` test grades a synthetic subject through `grade.Run` with the production builder, and one check is killed by the confinement. During the run, a test hook records every home, scratch directory, private copy and launcher copy as it is made. Afterwards each recorded path is absent, and so is the run workspace.
+A `macos_evidence` test grades a synthetic subject through `grade.Run` with the production builder, and one check is killed by the confinement. During the run, a hook on `Dependencies` records every home, scratch directory, private copy and launcher copy as it is made. It is nil in production, and the release symbol check forbids any test-only export behind it. Afterwards each recorded path is absent, and so is the run workspace.
 
 ### Tests
 
 **Linux-runnable tests** (codex writes them, the gate runs them):
-- **The gate.** With a fake darwin builder, the builder is not called for 27.1, 27.20, 27.2.1 or 27.0, nor on Linux, and is called for 27.2 and 27.0.1. Each refused grade of `case-069`'s subject ends with every subject-running check `network_unverifiable` and exit 4.
+- **The gate.** With a fake darwin builder, the builder is not called for 27.1, 27.20, 27.2.1 or 27.0, nor on Linux, and is called for 27.2 and 27.0.1. Each refused grade of `case-069`'s subject ends with every required check `network_unverifiable`, including those that run nothing (E-15), and exit 4.
 - **The sentinel.** A sentinel `bin/subject` writes a file when it runs. A positive control runs it directly and sees the file. Each refused grade leaves no file.
-- **The wiring guard:** no untagged test file names the production builder.
+- **The wiring guard:** the production builder refuses under `testing.Testing()` without the opt-in, and `run` on a valid subject reaches the refusing source.
 - **The resolver:**
   - QS7's order;
   - a discovery request, `account --help`, against a subject whose `account` and bare-binary settings declare environment names: no declared value is added;
   - two settings with distinct names, both present;
   - the bare binary's setting not applied to `account`;
   - a key name with no value in the merge;
-  - a missing `/usr/bin` executable, ending as the computation's failure;
-  - `seed: null`, and E-58's rejection of `{SEED}` without a seed;
+  - `seed: null`;
   - a computation's allow-list-only environment;
   - a token inserted by another token's value left unscanned;
   - a link in the seed's name resolved once, by planning;
   - E-55's in-place path;
   - a capture path.
-- **The parameter table:** `SUBJECT` and `SUBJECT_COPY` pinned.
+- **The parameter table:** `SUBJECT` and `SUBJECT_COPY` pinned, through the untagged assembly that feeds the table from `Planned` and `Copies.CopyPaths`, so a wrong path at the call site fails too.
+- **`Arguments`' absent parameters:** `BIN` for an in-place system executable, and `SUBJECT` and `SUBJECT_COPY` in the self-test base only. Every other absent parameter still refuses.
+- **The seed link:** re-pointed after planning and before collection, the computation's `{SEED}` and every `SEED_n` still name the planned target.
+- **E-58,** in `internal/subject/rules.go` beside QA4's other rejections: `{SEED}` in `argv[1:]`, read with `Substitute`'s token grammar, with `seed` null exits 2. `argv[0]` and literal text that is not the token are not rejected.
 - **The digest comparison:** the pure function behind QH8's planned-digest check.
-- **A placeholder binary** on a named version, with a fake darwin builder: the grade reaches level 2's `placeholder_unfilled` with exit 4, as `case-060` expects.
+- **A placeholder binary:** the builder's copy and parameter plan is an untagged pure function, and a row shows it asks for no subject copy and the reserved absent `SUBJECT`.
 - **The second guard's predicate:** each of the four facts false refuses, and `KnownFastWithin` or `ReadCalibrationMoved` false does not.
 - **The architecture row**, and **QE9's tier row**.
 
@@ -145,9 +151,12 @@ A `macos_evidence` test grades a synthetic subject through `grade.Run` with the 
   - a computation reading its seed file and a capture;
   - a binary changed after planning, decided `harness_fault`;
   - a computation executable changed after planning, failing only that computation's checks;
+  - a placeholder binary, reaching `placeholder_unfilled` with exit 4, as `case-060` expects;
+  - a missing `/usr/bin` executable, ending as the computation's failure (QA6);
+  - a computation trying to read the canonical binary and its private copy, killed (QH17);
   - a failing self-test through `Source.Controls`, decided `network_unverifiable` (QH9);
   - QE20's cleanup.
-- One released `pql grade` of `case-069`, built from source as PR16b's mode builds it, compared under QE19. PR16b repeats it.
+- One released `pql grade` of `case-069`, through the macOS mode's test file, which lands in PR16a running each real case once. PR16b raises it to 25 repeats and adds `case-070`.
 - QH9's second self-test run (U16), taken on PR16a's head.
 
 ## PR16b: the corpus's macOS mode and the ledger
@@ -192,13 +201,13 @@ PR16a's rows are fixed here:
 
 | Rule | Proof | Mutation, and the test that fails |
 |---|---|---|
-| QH1, QH2 | the gate rows and the sentinel, plus the macOS `case-069` run as `macos_evidence`. QH2's second sentence, a profile the system rejects, keeps `TestClassifyProbe` and `TestLauncherConfinementProbe`. Each `macos_evidence` function cites its rule in its name, doc comment or `t.Run` name, as `gr15-rules.txt` requires | a prefix match: `observe.SystemNamed`'s rows; the builder called before the version check: the gate rows |
+| QH1, QH2 | the gate rows and the sentinel, plus the macOS mode's `case-069` run as `macos_evidence`. QH2's second sentence, a profile the system rejects, keeps `TestClassifyProbe` and `TestLauncherConfinementProbe`. Each `macos_evidence` function cites its rule in its name, doc comment or `t.Run` name, as `gr15-rules.txt` requires | a prefix match: `observe.SystemNamed`'s rows; the builder called before the version check: the gate rows |
 | QO1 | `internal/decide/decide_test.go` and `pr12_test.go`'s system rows, and the gate rows | ignore `SystemNamed` in level 1: those rows |
-| QE9 | the tier row, and the macOS `case-069` record | every target `live`: the tier row |
-| QA4 | the resolver rows, and the computation through `grade` on macOS, beside the existing executable, capture and E-52 rows in `internal/subject` and the cut-capture row in `internal/decide` | a rescanning substitution: the unscanned-token row; a seed link resolved again by the source: the planning row |
+| QE9 | the tier row, and the macOS mode's `case-069` record | every target `live`: the tier row |
+| QA4 | the resolver rows, and the computation through `grade` on macOS, beside the existing executable, capture and E-52 rows in `internal/subject` and the cut-capture row in `internal/decide` | a rescanning substitution: the unscanned-token row; a seed link resolved again by the source: the re-pointed seed row |
 | QE20 | the cleanup test through `grade` on macOS, beside the existing run-directory and sweep tests | `NewCopies` rooted outside the workspace: the recorded-paths assertion |
 | QH9 | the failing self-test through `Source.Controls`, and U16's second run | skip the suite and report a pass: the failing self-test row |
-| QH17 | the parameter-table row, and U31's macOS tests | `SUBJECT` set to a decoy: the parameter-table row |
+| QH17 | the parameter-table assembly row, and the macOS computation killed reading the binary | `SUBJECT` set to a decoy at the call site: the assembly row |
 | QE18 | the planted canary through `grade` on macOS, masked in the record and the scorecard | an unregistered canary: that test |
 
 **PR16b's rows** are not fixed here. Many depend on what the macOS mode's records show, and the rest map existing tests whose mutations must be run again. PR16b's first commit is a ledger note naming, for each remaining rule, its proof and its mutation. It is reviewed before PR16b's code is written. The rules are:
