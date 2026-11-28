@@ -801,6 +801,45 @@
         "file": "internal/confine/round_a_evidence_darwin_test.go",
         "function": "TestMacOSSystemPrintfInPlace"
       }
+    ],
+    "QT5": [
+      {
+        "kind": "test",
+        "file": "internal/confine/parity_test.go",
+        "function": "TestParityComparison"
+      },
+      {
+        "kind": "test",
+        "file": "internal/scripted/reader_test.go",
+        "function": "TestCorpusProjection"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/parity_full_darwin_test.go",
+        "function": "TestParityReplay"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/parity_smoke_darwin_test.go",
+        "function": "TestParitySmoke"
+      }
+    ],
+    "QH7": [
+      {
+        "kind": "test",
+        "file": "internal/observe/attribution_test.go",
+        "function": "TestExit71Attribution"
+      },
+      {
+        "kind": "test",
+        "file": "internal/decide/u44_test.go",
+        "function": "TestExit71MarkerResults"
+      },
+      {
+        "kind": "test",
+        "file": "internal/decide/u44_test.go",
+        "function": "TestCouldNotStartCodes"
+      }
     ]
   }
 }
