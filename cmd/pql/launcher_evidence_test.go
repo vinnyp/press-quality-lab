@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -112,7 +113,7 @@ func (f launchFixture) launch(t *testing.T, computation, fast bool, words []stri
 	start := time.Now()
 	err = cmd.Run()
 	elapsed := time.Since(start)
-	if cmd.ProcessState != nil && cmd.ProcessState.ExitCode() == 71 {
+	if !strings.Contains(stderr.String(), confine.MarkerPrefix+marker+"\n") && cmd.ProcessState != nil && cmd.ProcessState.ExitCode() == 71 {
 		t.Fatal("environment fault: nested confinement exited 71")
 	}
 	if err != nil || stderr.String() != confine.MarkerPrefix+marker+"\n" {
@@ -271,9 +272,7 @@ func main(){_,_,e:=syscall.Syscall(syscall.SYS_FCNTL,3,syscall.F_GETFD,0);fmt.Pr
 	if _, err := syscall.Wait4(pid, &status, 0, nil); err != nil {
 		t.Fatal(err)
 	}
-	if status.ExitStatus() == 71 {
-		t.Fatal("environment fault: nested confinement exited 71")
-	}
+
 	b, err := os.ReadFile(out.Name())
 	if err != nil {
 		t.Fatal(err)
@@ -281,6 +280,9 @@ func main(){_,_,e:=syscall.Syscall(syscall.SYS_FCNTL,3,syscall.F_GETFD,0);fmt.Pr
 	e, err := os.ReadFile(stderr.Name())
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(string(e), confine.MarkerPrefix+marker+"\n") && status.ExitStatus() == 71 {
+		t.Fatal("environment fault: nested confinement exited 71")
 	}
 	if status.ExitStatus() != 0 || string(b) != "fd3_closed=true\n" || string(e) != confine.MarkerPrefix+marker+"\n" {
 		t.Fatalf("descriptor closing: status=%v out=%q err=%q", status, b, e)

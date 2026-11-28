@@ -29,7 +29,7 @@ func coreRun(t *testing.T, f launchFixture, copies *confine.Copies, words []stri
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.End.Code == 71 {
+	if !run.Markers.Confinement && run.End.Code == 71 {
 		t.Fatal("environment fault: nested confinement exited 71")
 	}
 	return run
@@ -43,6 +43,7 @@ func coreCopies(t *testing.T, f launchFixture) *confine.Copies {
 	return c
 }
 func TestMacOSCoreNotExecutable(t *testing.T) {
+	// QH7: replacement failure writes both markers and exits with the owner-ruled 71.
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +51,7 @@ func TestMacOSCoreNotExecutable(t *testing.T) {
 	program, _ := formtest.Build(t, root, "not-executable")
 	f := fixture(t, program)
 	run := coreRun(t, f, coreCopies(t, f), nil)
-	if !run.Markers.Confinement || !run.Markers.CouldNotStart || run.End.Code != 72 || len(run.Stderr) != 0 {
+	if !run.Markers.Confinement || !run.Markers.CouldNotStart || run.End.Code != 71 || len(run.Stderr) != 0 {
 		t.Fatalf("run=%+v", run)
 	}
 }
@@ -198,7 +199,7 @@ func main(){sid,_,err:=syscall.Syscall(syscall.SYS_GETSID,0,0,0);if err!=0{panic
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.End.Code == 71 {
+	if !run.Markers.Confinement && run.End.Code == 71 {
 		t.Fatal("environment fault: nested confinement exited 71")
 	}
 	if run.End.Code != 0 || !run.Markers.Confinement || string(run.Stdout) != "session=true tty_closed=true\n" {
@@ -218,7 +219,7 @@ func main(){fmt.Println(os.Getenv("GODEBUG"))}`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.End.Code == 71 {
+	if !run.Markers.Confinement && run.End.Code == 71 {
 		t.Fatal("environment fault: nested confinement exited 71")
 	}
 	if !run.Markers.Confinement || run.End.Code != 0 || string(run.Stdout) != "inittrace=1\n" || !strings.HasPrefix(string(run.Stderr), "init ") {
@@ -235,7 +236,7 @@ func TestMacOSCoreFast(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.End.Code == 71 {
+	if !run.Markers.Confinement && run.End.Code == 71 {
 		t.Fatal("environment fault: nested confinement exited 71")
 	}
 	if run.End.Code != 0 || !run.Markers.Confinement || len(run.Stdout) != 0 || len(run.Stderr) != 0 {

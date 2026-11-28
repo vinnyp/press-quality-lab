@@ -290,7 +290,7 @@ func CompareHomes(before, after HomeSnapshot) (changes []HomeDelta, unreadable b
 		if !ok {
 			change = "created"
 		}
-		if !ok || b.Kind != e.Kind || e.Kind == "file" && !e.Unreadable && !b.Unreadable && b.Digest != e.Digest || e.Kind == "link" || e.Kind == "special" {
+		if !ok || b.Kind != e.Kind || e.Kind == "file" && !e.Unreadable && !b.Unreadable && b.Digest != e.Digest {
 			changes = append(changes, HomeDelta{e.Path, e.Kind, change, e.Digest})
 		}
 	}

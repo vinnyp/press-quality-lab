@@ -148,7 +148,7 @@ func (s *necessityScenario) run(t *testing.T, words []string, grant *necessityGr
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.End.Code == 71 {
+	if !r.Markers.Confinement && r.End.Code == 71 {
 		t.Fatal("environment fault: sandbox-exec exited 71")
 	}
 	return r

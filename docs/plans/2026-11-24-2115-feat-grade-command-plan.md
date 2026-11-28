@@ -361,7 +361,7 @@ flowchart TB
 
 ### Assumptions
 
-- The private half and its scoring harness are reachable on the owner's machine, as they were for phase 1. The owner confirmed on 2026-11-25 that the harness can score a collector build through the binary contract: the scripted build, the store isolated through the home directory, and the stored record. A party other than the build session runs it.
+- The private half and its scoring harness are reachable on the owner's machine, as they were for phase 1. The owner confirmed on 2026-11-25 that the harness can score a collector build through the binary contract: the scripted build, the store isolated through the home directory, and the stored record. A party other than the build session runs it. (Corrected 2026-11-28: the private half holds no harness that runs a collector build. The owner ruled that the scoring party reuse the public corpus runner in its own scratch copy holding the private cases, and score only each case's record comparison on QE19's fields. The first round ran that way on 2026-11-28, ahead of its planned date.)
 - A machine running macOS 27.2 with automatic updates off is available for each pull request that needs local evidence. It matches the recordings' build 26B123 closely enough for parity, and the main session can run commands there with the tool sandbox disabled (KTD19).
 - The owner is available for rulings and merges through the holiday weeks, which the dates treat as half buffer.
 
@@ -1107,7 +1107,7 @@ Waits on: PR10, PR11 and PR12, needed before this group can start. After it land
 - **Approach:**
   1. **Build.** Each form is built and its source digest checked against `form_sha256`, and the build is recorded beside the recordings' 27.2 build.
   2. **Decoys.** The decoys QT5 names are prepared in an owner-only directory checked with `Lstat`, restricted to the spike's decoy set. The signal decoy is an unreaped child of the harness, checked alive before its process id is written.
-  3. **Context.** Each invocation's context comes from the cases whose `invocations` field names it: the subject file, the declared values and the captures. Where cases give one invocation different contexts, it is replayed once per context, and each must agree.
+  3. **Context.** Each invocation's context comes from the cases whose `invocations` field names it: the subject file, the declared values and the captures. Where cases give one invocation different contexts, it is replayed once per context, and each must agree. (Amended 2026-11-28 by the PR15 design note: the contexts are those a case's scripted run actually served. A case also names invocations it implies but never served, some in contexts no real run can reproduce. Those, and the invocations no case names, are replayed from their recorded keys and reported apart.)
   4. **Replay.** Each invocation runs five times through the loop with the darwin source, with a runbook's steps in order in one shared home. Its facts go through KTD13's projection serialiser. Every field QT5's agreement clause lists is compared with the recording, the planted file and each decoy's state included, after the canary is replaced in every encoding.
   5. **Positive controls.** A violating form's unconfined positive control runs with QH12's built environment and a throwaway home, both asserted. It must touch its decoy, or the form is not evaluated.
   6. **Mismatches.** A mismatch is a hypothesis to triage: an observer defect is fixed, a build difference is recorded, and a recording defect goes to the owner.

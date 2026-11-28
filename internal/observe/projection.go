@@ -64,8 +64,14 @@ func ProjectEnd(e End, markers Markers) (map[string]any, error) {
 		return map[string]any{"kind": "exit", "code": e.Code}, nil
 	}
 	name := e.SignalName
-	if name == "" && e.Signal == 9 {
-		name = "SIGKILL"
+	if name == "" {
+		// Numeric facts come from the Darwin producer. QT5's schema also
+		// permits supplied names, which are preserved above without a table.
+		names := [...]string{"", "SIGHUP", "SIGINT", "SIGQUIT", "SIGILL", "SIGTRAP", "SIGABRT", "SIGEMT", "SIGFPE", "SIGKILL", "SIGBUS", "SIGSEGV", "SIGSYS", "SIGPIPE", "SIGALRM", "SIGTERM", "SIGURG", "SIGSTOP", "SIGTSTP", "SIGCONT", "SIGCHLD", "SIGTTIN", "SIGTTOU", "SIGIO", "SIGXCPU", "SIGXFSZ", "SIGVTALRM", "SIGPROF", "SIGWINCH", "SIGINFO", "SIGUSR1", "SIGUSR2"}
+		if e.Signal < 1 || e.Signal >= len(names) {
+			return nil, fmt.Errorf("QT5: unknown Darwin signal %d", e.Signal)
+		}
+		name = names[e.Signal]
 	}
 	var by any
 	if name == "SIGKILL" {

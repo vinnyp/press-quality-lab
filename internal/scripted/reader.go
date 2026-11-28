@@ -1,4 +1,4 @@
-//go:build scripted
+//go:build scripted || necessity_test
 
 // Package scripted reads sealed recordings as raw invocation facts.
 package scripted

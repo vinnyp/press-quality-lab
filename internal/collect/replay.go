@@ -46,7 +46,7 @@ func Serve(p plan.Plan, source observe.Source, context plan.Check, key plan.Obje
 		if err := decide.MayServe(ch, key, p.Scopes); err != nil {
 			return err
 		}
-		budget := ch.Preimage["budget_seconds"]
+		budget := invocationBudget(ch, key)
 		if ch.Preimage["probe"] == "discovery" {
 			budget = strictjson.Number("10")
 		}

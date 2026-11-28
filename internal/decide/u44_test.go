@@ -149,3 +149,25 @@ func TestOtherInvocationEnds(t *testing.T) {
 		})
 	}
 }
+
+func TestExit71MarkerResults(t *testing.T) {
+	// QH6, QH7, QO1, QO2: marker twins separate confinement refusal from start failure.
+	for _, row := range []struct {
+		name    string
+		markers observe.Markers
+		want    Result
+	}{
+		{"CouldNotStart", observe.Markers{Confinement: true, CouldNotStart: true}, Result{Outcome: NotObserved, Reason: "could_not_start", Level: 7}},
+		{"ProgramExitTwin", observe.Markers{Confinement: true}, Result{Expected: strictjson.Number("0"), Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}},
+		{"ConfinementNotApplied", observe.Markers{}, Result{Outcome: NotObserved, Reason: NetworkUnverifiable, Level: 1}},
+		{"CouldNotStartWithoutConfinement", observe.Markers{CouldNotStart: true}, Result{Outcome: NotObserved, Reason: NetworkUnverifiable, Level: 1}},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			ch := plan.Check{Subject: plan.Object{}, Preimage: plan.Object{"probe": nil, "earlier": plan.Array{}, "predicate": "exit_code", "expected": plan.Object{"literal": strictjson.Number("0")}}}
+			e := Evidence{Invocations: []observe.Invocation{{Run: observe.Run{Markers: row.markers, End: observe.End{Code: 71}}}}}
+			if got := Resolve(ch, passing(), e); got != row.want {
+				t.Fatalf("got %+v want %+v", got, row.want)
+			}
+		})
+	}
+}

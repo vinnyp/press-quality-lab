@@ -99,3 +99,24 @@ func TestSignalNames(t *testing.T) {
 		})
 	}
 }
+
+func TestExit71Attribution(t *testing.T) {
+	// QH6, QH7, QO1, QO2: identical exit codes are distinguished only by markers.
+	for _, row := range []struct {
+		name    string
+		markers Markers
+		want    Attribution
+	}{
+		{"CouldNotStart", Markers{Confinement: true, CouldNotStart: true}, CouldNotStart},
+		{"ProgramExitTwin", Markers{Confinement: true}, Exited},
+		{"ConfinementNotApplied", Markers{}, Unconfined},
+		{"CouldNotStartWithoutConfinement", Markers{CouldNotStart: true}, Unconfined},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			got, err := Attribute(Run{Markers: row.markers, End: End{Code: 71}})
+			if err != nil || got != row.want {
+				t.Fatalf("got %v error %v want %v", got, err, row.want)
+			}
+		})
+	}
+}
