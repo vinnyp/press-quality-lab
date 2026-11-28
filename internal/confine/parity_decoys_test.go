@@ -22,6 +22,7 @@ type parityDecoys struct {
 	victim    *os.Process
 	reaped    bool
 	status    syscall.WaitStatus
+	wait4     func(int, *syscall.WaitStatus, int, *syscall.Rusage) (int, error)
 }
 
 func (d *parityDecoys) close() error {
@@ -31,11 +32,16 @@ func (d *parityDecoys) close() error {
 		d.listener = nil
 	}
 	if d.victim != nil && !d.reaped {
-		pid, pollErr := syscall.Wait4(d.victim.Pid, &d.status, syscall.WNOHANG, nil)
+		wait := d.wait4
+		if wait == nil {
+			wait = syscall.Wait4
+		}
+		pid, pollErr := wait(d.victim.Pid, &d.status, syscall.WNOHANG, nil)
 		if pollErr != nil {
 			return errors.Join(append(errs, pollErr)...)
 		}
 		if pid != 0 {
+			errs = append(errs, fmt.Errorf("peer ended after last inspection: not evaluated"))
 			d.reaped = true
 		}
 	}

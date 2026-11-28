@@ -112,7 +112,7 @@ func TestParityReportMerge(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "report.json")
 	a, b := time.Unix(100, 0).UTC(), time.Unix(200, 0).UTC()
 	first := parityFormReport{Invocations: parityNames([]string{"key_b", "key_a", "key_a"}), Runs: 5, Mismatches: []parityMismatch{{Form: "first", Key: "key_a", Context: "repeat_1", Differences: []parityDifference{{Field: "end", Recorded: json.Number("9007199254740993"), Actual: "signal"}}}}, Extras: parityNames([]string{"extra"}), Unservable: parityNames([]string{"step"}), Unnamed: parityNames([]string{"unnamed"}), NotEvaluated: []string{"failed_control"}, Start: a, End: b}
-	for _, shard := range []parityReport{{Forms: map[string]parityFormReport{"first": first}, Start: a, End: b}, {Forms: map[string]parityFormReport{"second": {Runs: 25}}, Start: b, End: b.Add(time.Second)}, {Forms: map[string]parityFormReport{"second": {Runs: 30}}, Start: b, End: b.Add(2 * time.Second)}} {
+	for _, shard := range []parityReport{{Forms: map[string]parityFormReport{"first": first}, Start: a, End: b}, {Forms: map[string]parityFormReport{"second": {Runs: 25}}, Start: b, End: b.Add(time.Second)}, {Forms: map[string]parityFormReport{"second": {Runs: 30}}, Start: b, End: b.Add(2 * time.Second)}, {Start: b, End: b}} {
 		if err := parityMerge(path, shard); err != nil {
 			t.Fatal(err)
 		}
@@ -133,8 +133,8 @@ func TestParityReportMerge(t *testing.T) {
 	if err := os.WriteFile(path, []byte("broken"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := parityMerge(path, parityReport{}); err == nil {
-		t.Fatal("corrupt report accepted")
+	if err := parityMerge(path, parityReport{}); err == nil || err.Error() != "invalid character 'b' looking for beginning of value" {
+		t.Fatal(err)
 	}
 	if string(parityReadReport(t, path)) != "broken" {
 		t.Fatal("corrupt report overwritten")

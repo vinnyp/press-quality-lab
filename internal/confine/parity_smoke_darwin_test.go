@@ -45,7 +45,11 @@ func parityNewGradePlan(t *testing.T, launcher, program string, p plan.Plan) par
 	// copies; the subject uses its own one-per-grade Copies below.
 	w, controls, controlSubject, controlComputation := controlFixture(t, launcher)
 	program = parityPhysical(t, program)
-	program = parityPhysical(t, parityInstallSubject(t, p, program))
+	installed, installErr := parityInstallSubject(t, p, program)
+	if installErr != nil {
+		t.Fatal(installErr)
+	}
+	program = parityPhysical(t, installed)
 	copies, err := confine.NewCopies(w.Path(), parityPhysical(t, launcher), program)
 	if err != nil {
 		t.Fatal(err)
@@ -241,8 +245,13 @@ func TestParitySmoke(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if diffs := capture.compareReturned(runs); len(diffs) != 0 {
-					t.Error(diffs)
+				var fold parityFormReport
+				fold.compareFold(row.form, row.kind, capture.runs, runs)
+				if len(fold.Mismatches) != 0 {
+					t.Error(fold.Mismatches)
+				}
+				if len(capture.replacementFailures) != 0 {
+					t.Error(capture.replacementFailures)
 				}
 				expected := 1
 				if row.kind == "Read" {

@@ -106,6 +106,8 @@ func TestParityAfterObserve(t *testing.T) {
 	digest := fmt.Sprintf("%x", sha256.Sum256(payload))
 	raw := parityRun()
 	raw.Stdout = payload
+	raw.Details.Stdout.Head = canary
+	raw.Details.Stderr.Head = canary
 	raw.Details.Stdout.Digest = digest
 	raw.Details.Stderr.Digest = fmt.Sprintf("%x", sha256.Sum256(nil))
 	raw.Details.Home.Changes = []observe.HomeChange{{Path: "debug.log", Kind: "file", Change: "created", Digest: &digest}}
@@ -120,6 +122,9 @@ func TestParityAfterObserve(t *testing.T) {
 		return p
 	}
 	p := fresh()
+	if p.runs[0].Run.Details.Stdout.Head != "pqlcanary00000000000000000000000000000000" || p.runs[0].Run.Details.Stderr.Head != "pqlcanary00000000000000000000000000000000" {
+		t.Fatal("unmasked capture heads", p.runs)
+	}
 	if err := p.afterObserve(key, spec, raw); err != nil {
 		t.Fatal(err)
 	}
@@ -131,6 +136,7 @@ func TestParityAfterObserve(t *testing.T) {
 		name, want string
 		change     func(*parityCapture)
 	}{
+		{"WrongLastKey", "mask without captured run", func(p *parityCapture) { p.runs = append(p.runs, observe.Invocation{Key: observe.Key{"id": "other"}}) }},
 		{"NoCapture", "mask without captured run", func(p *parityCapture) { p.runs = nil }},
 		{"MissingFile", "changed file not re-digested: absent", func(p *parityCapture) { p.runs[0].Run.Details.Home.Changes[0].Path = "absent" }},
 		{"WrongHomeDigest", "producer home digest mismatch: debug.log", func(p *parityCapture) { wrong := "wrong"; p.runs[0].Run.Details.Home.Changes[0].Digest = &wrong }},
@@ -149,7 +155,7 @@ func TestParityAfterObserve(t *testing.T) {
 	}
 	p = fresh()
 	p.expectedLeaks = map[string][]observe.Leak{parityJSON(key): {{Place: "home/absent"}}}
-	p.runs[0].Run.Details.LeakScan.Leaks = append(p.runs[0].Run.Details.LeakScan.Leaks, observe.Leak{Place: "stderr"})
+	p.runs[0].Run.Details.LeakScan.Leaks = append(p.runs[0].Run.Details.LeakScan.Leaks, observe.Leak{Place: "stderr"}, observe.Leak{Place: "stderr"})
 	if err := p.afterObserve(key, spec, raw); err != nil {
 		t.Fatal(err)
 	}

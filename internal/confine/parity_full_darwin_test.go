@@ -355,20 +355,3 @@ func main(){fmt.Print("ready\n");time.Sleep(24*time.Hour)}`))
 		})
 	}
 }
-
-func parityEnvironmentValues(p plan.Plan) []string {
-	var values []string
-	for _, ch := range p.Checks {
-		offline, _ := ch.Subject["offline"].(plan.Array)
-		for _, entry := range offline {
-			setting, _ := entry.(plan.Object)
-			env, _ := setting["env"].(plan.Object)
-			for _, v := range env {
-				if s, ok := v.(string); ok {
-					values = append(values, s)
-				}
-			}
-		}
-	}
-	return values
-}

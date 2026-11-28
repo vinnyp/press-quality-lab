@@ -1,6 +1,6 @@
 //go:build scripted || necessity_test
 
-// Package caseassembly supplies the QT6 fixture layout to scripted tests only.
+// Package caseassembly supplies the QT6 fixture layout to collection test harnesses.
 package caseassembly
 
 import (

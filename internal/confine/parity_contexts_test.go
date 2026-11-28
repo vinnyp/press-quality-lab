@@ -112,7 +112,7 @@ func parityDiscover(t *testing.T, root string) parityPartition {
 			code, runErr = grade.Run(opts, deps, io.Discard)
 		}
 		// Derivation cases legitimately stop before a plan or trace exists.
-		if c.Kind != "derivation-only" && code == 70 && !(len(context.Plan.Checks) == 0 && runErr.Error() == "rejected: QE4: planning rule not built") {
+		if c.Kind != "derivation-only" && code == 70 && !(len(context.Plan.Checks) == 0 && runErr != nil && runErr.Error() == "rejected: QE4: planning rule not built") {
 			t.Fatalf("%s: scripted context not evaluated: %v", c.ID, runErr)
 		}
 		keys, err := parityTraceKeys(trace.Bytes())

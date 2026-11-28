@@ -110,7 +110,7 @@ func TestExit71Attribution(t *testing.T) {
 		{"CouldNotStart", Markers{Confinement: true, CouldNotStart: true}, CouldNotStart},
 		{"ProgramExitTwin", Markers{Confinement: true}, Exited},
 		{"ConfinementNotApplied", Markers{}, Unconfined},
-		{"ConfinementAppliedTwin", Markers{Confinement: true}, Exited},
+		{"CouldNotStartWithoutConfinement", Markers{CouldNotStart: true}, Unconfined},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			got, err := Attribute(Run{Markers: row.markers, End: End{Code: 71}})

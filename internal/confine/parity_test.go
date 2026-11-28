@@ -115,29 +115,6 @@ func (p *parityCapture) Observe(key observe.Key, spec observe.Spec) (observe.Run
 	return run, nil
 }
 
-func (p *parityCapture) compareReturned(invocations []observe.Invocation) []string {
-	var differences []string
-	for _, captured := range p.runs {
-		if captured.Run.Details.Planted == nil {
-			continue
-		}
-		found := false
-		for _, returned := range invocations {
-			if parityJSON(captured.Key) != parityJSON(returned.Key) {
-				continue
-			}
-			found = true
-			if returned.Run.Details.Planted == nil || !reflect.DeepEqual(captured.Run.Details.Planted.ControlEnd, returned.Run.Details.Planted.ControlEnd) {
-				differences = append(differences, "planted.control_end")
-			}
-		}
-		if !found {
-			differences = append(differences, "planted.control_end")
-		}
-	}
-	return differences
-}
-
 func parityRecording(t *testing.T, text string) map[string]any {
 	t.Helper()
 	d := json.NewDecoder(strings.NewReader(text))
@@ -260,16 +237,6 @@ func TestParityControlFold(t *testing.T) {
 	}
 	if f.planted.ControlEnd != nil {
 		t.Fatal("fold changed source planted facts")
-	}
-	if got := p.compareReturned(p.runs); len(got) != 0 {
-		t.Fatal(got)
-	}
-	returned := append([]observe.Invocation(nil), p.runs...)
-	planted := *returned[0].Run.Details.Planted
-	planted.ControlEnd = nil
-	returned[0].Run.Details.Planted = &planted
-	if got := p.compareReturned(returned); !reflect.DeepEqual(got, []string{"planted.control_end"}) {
-		t.Fatal(got)
 	}
 	if _, err := p.Observe(observe.Key{"id": "missing"}, observe.Spec{Control: true}); err == nil || err.Error() != "control without ordinary run" {
 		t.Fatal(err)

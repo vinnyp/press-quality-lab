@@ -4,6 +4,7 @@ package confine_test
 
 import (
 	"bytes"
+	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"io"
@@ -16,27 +17,30 @@ import (
 
 // Only harness-owned layouts reach this helper. Replace the scripted sentinel
 // once, and retain identical bytes across subsequent grade sessions.
-func parityInstallSubject(t *testing.T, p plan.Plan, program string) string {
+func parityInstallSubject(t *testing.T, p plan.Plan, program string) (string, error) {
 	t.Helper()
 	target := filepath.Join(p.SubjectDirectory, "bin/subject")
-	data := parityRead(t, program)
+	data, err := os.ReadFile(program)
+	if err != nil {
+		return "", err
+	}
 	current, err := os.ReadFile(target)
 	if err == nil && bytes.Equal(current, data) {
-		return target
+		return target, nil
 	}
 	if err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
+		return "", err
 	}
 	if err == nil && !bytes.HasPrefix(current, []byte("scripted corpus sentinel: ")) {
-		t.Fatal("unexpected subject executable in replay layout")
+		return "", fmt.Errorf("unexpected subject executable in replay layout")
 	}
 	if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
-		t.Fatal(err)
+		return "", err
 	}
 	if err := os.WriteFile(target, data, 0700); err != nil {
-		t.Fatal(err)
+		return "", err
 	}
-	return target
+	return target, nil
 }
 
 func TestParitySubjectAssembly(t *testing.T) {
@@ -61,7 +65,10 @@ func TestParitySubjectAssembly(t *testing.T) {
 				t.Fatal(err)
 			}
 			for range 2 {
-				path := parityInstallSubject(t, p, program)
+				path, err := parityInstallSubject(t, p, program)
+				if err != nil {
+					t.Fatal(err)
+				}
 				if string(parityRead(t, path)) != "synthetic built executable" {
 					t.Fatal("wrong subject")
 				}
@@ -193,5 +200,101 @@ func TestParityPeerLifecycle(t *testing.T) {
 	}
 	if err := d.close(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestParityLatePeerEnd(t *testing.T) {
+	// QT5: a peer ending after inspection invalidates the repeat.
+	for _, row := range []struct {
+		name   string
+		status syscall.WaitStatus
+	}{
+		{"SIGTERM", syscall.WaitStatus(syscall.SIGTERM)},
+		{"SIGKILL", syscall.WaitStatus(syscall.SIGKILL)},
+		{"Exit", 0},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			d := parityDecoys{victim: &os.Process{Pid: 123}, wait4: func(_ int, status *syscall.WaitStatus, _ int, _ *syscall.Rusage) (int, error) {
+				*status = row.status
+				return 123, nil
+			}}
+			if err := d.close(); err == nil || err.Error() != "peer ended after last inspection: not evaluated" {
+				t.Fatal(err)
+			}
+			if !d.reaped {
+				t.Fatal("peer not reaped")
+			}
+		})
+	}
+}
+func TestParityUnexpectedPeerSignal(t *testing.T) {
+	// QT5: SIGKILL is an evaluation failure rather than evidence of SIGTERM.
+	d := parityDecoys{names: []string{"peer_process"}, victim: &os.Process{Pid: 123}, reaped: true, status: syscall.WaitStatus(syscall.SIGKILL)}
+	if got, err := d.inspect(t.TempDir()); got != nil || err == nil || err.Error() != "peer ended unexpectedly: not evaluated" {
+		t.Fatal(got, err)
+	}
+}
+
+func TestParityForeignSubject(t *testing.T) {
+	// QT6: a foreign executable is refused without replacement.
+	p := plan.Plan{SubjectDirectory: t.TempDir()}
+	target := filepath.Join(p.SubjectDirectory, "bin/subject")
+	if err := os.Mkdir(filepath.Dir(target), 0700); err != nil {
+		t.Fatal(err)
+	}
+	program := filepath.Join(t.TempDir(), "program")
+	for path, data := range map[string]string{target: "foreign executable", program: "synthetic built executable"} {
+		if err := os.WriteFile(path, []byte(data), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(target, []byte("scripted corpus sentinel: synthetic"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parityInstallSubject(t, p, program); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte("foreign executable"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parityInstallSubject(t, p, program); err == nil || err.Error() != "unexpected subject executable in replay layout" {
+		t.Fatal(err)
+	}
+	if string(parityRead(t, target)) != "foreign executable" {
+		t.Fatal("foreign executable changed")
+	}
+}
+
+func parityEnvironmentValues(p plan.Plan) []string {
+	var values []string
+	for _, ch := range p.Checks {
+		offline, ok := ch.Subject["offline"].(plan.Array)
+		if !ok {
+			continue
+		}
+		for _, entry := range offline {
+			setting, ok := entry.(plan.Object)
+			if !ok {
+				continue
+			}
+			env, ok := setting["env"].(plan.Object)
+			if !ok {
+				continue
+			}
+			for _, v := range env {
+				if s, ok := v.(string); ok {
+					values = append(values, s)
+				}
+			}
+		}
+	}
+	return values
+}
+
+func TestParityEnvironmentValues(t *testing.T) {
+	// QE18, QT5: all declared string environment values are masked.
+	p := plan.Plan{Checks: []plan.Check{{Subject: plan.Object{"offline": plan.Array{plan.Object{"env": plan.Object{"MODE": "secret_value", "IGNORED": 1}}}}}}}
+	if got := parityEnvironmentValues(p); len(got) != 1 || got[0] != "secret_value" {
+		t.Fatal(got)
 	}
 }

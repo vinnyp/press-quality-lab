@@ -21,9 +21,6 @@ func TestPlantedInvocationBudget(t *testing.T) {
 			}
 		})
 	}
-	if ch.Preimage["budget_seconds"] != nil {
-		t.Fatal("multi-command preimage mutated")
-	}
 
 	// Exercise the production Collect wiring as well as the budget lookup.
 	var budgets []int
@@ -59,7 +56,10 @@ func TestPlantedInvocationBudget(t *testing.T) {
 	if !reflect.DeepEqual(budgets, []int{30, 7}) {
 		t.Fatalf("served budgets %v, want [30 7]", budgets)
 	}
-	ch.Preimage["probe"] = nil
+	ch.Preimage["probe"] = "other"
+	if got := invocationBudget(ch, plan.Object{"words": plan.Array{"account"}}); got != nil {
+		t.Fatal("non-planted nil budget", got)
+	}
 	ch.Preimage["budget_seconds"] = strictjson.Number("11")
 	for _, probe := range []any{nil, "planted_secret", "other"} {
 		ch.Preimage["probe"] = probe

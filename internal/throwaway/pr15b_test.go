@@ -11,7 +11,7 @@ import (
 )
 
 func TestCompareHomeNonRegularEntries(t *testing.T) {
-	// QP6, QP9, QT5, E-43: compare existence and kinds, never link targets or special metadata.
+	// QP6, QP9, QT5: compare existence and kinds, never link targets or special metadata.
 	for _, row := range []struct {
 		name, before, after string
 		want                []HomeDelta
