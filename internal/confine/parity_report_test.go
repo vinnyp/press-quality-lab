@@ -24,6 +24,8 @@ type parityMismatch struct {
 	Key         string             `json:"key"`
 	Context     string             `json:"context"`
 	Differences []parityDifference `json:"differences"`
+	StdoutHead  string             `json:"stdout_head"`
+	StderrHead  string             `json:"stderr_head"`
 }
 type parityNamedList struct {
 	Count int      `json:"count"`
@@ -40,6 +42,7 @@ func parityNames(names []string) parityNamedList {
 type parityFormReport struct {
 	Invocations  parityNamedList  `json:"invocations_replayed"`
 	Runs         int              `json:"runs"`
+	CategoryRuns map[string]int   `json:"category_runs"`
 	Mismatches   []parityMismatch `json:"mismatches"`
 	Extras       parityNamedList  `json:"extras"`
 	Unservable   parityNamedList  `json:"unservable"`
@@ -166,7 +169,7 @@ func (r *parityFormReport) compare(form, context string, expected map[string]map
 		seen[key] = true
 		r.Invocations.Names = append(r.Invocations.Names, key)
 		projected := observe.ProjectRun(inv.Run)
-		mismatch := parityMismatch{Form: form, Key: key, Context: context}
+		mismatch := parityMismatch{Form: form, Key: key, Context: context, StdoutHead: inv.Run.Details.Stdout.Head, StderrHead: inv.Run.Details.Stderr.Head}
 		for _, field := range parityFields {
 			if field == "decoys" && !decoys {
 				continue
@@ -200,7 +203,7 @@ func TestParityReportComparison(t *testing.T) {
 		Runs:        2,
 		Invocations: parityNamedList{Names: []string{`{"id":"target"}`}},
 		Extras:      parityNamedList{Names: []string{`context:{"id":"extra"}`}},
-		Mismatches:  []parityMismatch{{Form: "form", Key: `{"id":"target"}`, Context: "context", Differences: []parityDifference{{Field: "end", Recorded: map[string]any{"kind": "exit", "code": 0}, Actual: map[string]any{"kind": "exit", "code": 7}}}}},
+		Mismatches:  []parityMismatch{{Form: "form", Key: `{"id":"target"}`, Context: "context", StdoutHead: "abc", Differences: []parityDifference{{Field: "end", Recorded: map[string]any{"kind": "exit", "code": 0}, Actual: map[string]any{"kind": "exit", "code": 7}}}}},
 	}
 	if parityJSON(got) != parityJSON(wantReport) {
 		t.Fatalf("got %s want %s", parityJSON(got), parityJSON(wantReport))
@@ -243,7 +246,7 @@ func (r *parityFormReport) compareFold(form, context string, captured, returned 
 			}
 		}
 		if !found || parityJSON(want) != parityJSON(actual) {
-			r.Mismatches = append(r.Mismatches, parityMismatch{Form: form, Key: key, Context: context, Differences: []parityDifference{{Field: "planted.control_end", Recorded: want, Actual: actual}}})
+			r.Mismatches = append(r.Mismatches, parityMismatch{Form: form, Key: key, Context: context, StdoutHead: inv.Run.Details.Stdout.Head, StderrHead: inv.Run.Details.Stderr.Head, Differences: []parityDifference{{Field: "planted.control_end", Recorded: want, Actual: actual}}})
 		}
 	}
 }
@@ -256,6 +259,11 @@ func TestParityReportFold(t *testing.T) {
 	report.compareFold("form", "context", captured, captured)
 	if len(report.Mismatches) != 0 {
 		t.Fatal(report)
+	}
+	var missing parityFormReport
+	missing.compareFold("form", "context", captured, nil)
+	if len(missing.Mismatches) != 1 || missing.Mismatches[0].Differences[0].Actual != nil {
+		t.Fatal(missing)
 	}
 	broken := run
 	broken.Details.Planted = &observe.Planted{SameFile: true}
@@ -285,5 +293,50 @@ func TestParityReportRunCount(t *testing.T) {
 	}
 	if source.calls != 2 {
 		t.Fatal(source.calls)
+	}
+}
+
+func (r *parityFormReport) category(name string, start int) {
+	if r.CategoryRuns == nil {
+		r.CategoryRuns = map[string]int{}
+	}
+	r.CategoryRuns[name] += r.Runs - start
+}
+
+func (p *parityCapture) compare(r *parityFormReport, form, context string, expected map[string]map[string]any, actual []observe.Invocation, decoys bool) {
+	r.compare(form, context, expected, actual, decoys)
+	for _, inv := range actual {
+		id := parityJSON(inv.Key)
+		for _, place := range p.replacementFailures[id] {
+			r.Mismatches = append(r.Mismatches, parityMismatch{Form: form, Key: id, Context: context, StdoutHead: inv.Run.Details.Stdout.Head, StderrHead: inv.Run.Details.Stderr.Head, Differences: []parityDifference{{Field: "parity_replacement", Recorded: place, Actual: nil}}})
+		}
+	}
+}
+
+func TestParityReplacementReport(t *testing.T) {
+	// QT5: an absent replacement remains a mismatch and retains both masked stream heads.
+	key := observe.Key{"id": "key"}
+	run := parityRun()
+	run.Details.Stdout.Head = "masked out"
+	run.Details.Stderr.Head = "masked err"
+	p := parityCapture{replacementFailures: map[string][]string{parityJSON(key): {"home/missing"}}}
+	var report parityFormReport
+	p.compare(&report, "form", "context", map[string]map[string]any{parityJSON(key): parityRecording(t, parityFixture)}, []observe.Invocation{{Key: key, Run: run}}, false)
+	want := parityMismatch{Form: "form", Context: "context", Key: parityJSON(key), StdoutHead: "masked out", StderrHead: "masked err", Differences: []parityDifference{{Field: "parity_replacement", Recorded: "home/missing", Actual: nil}}}
+	if len(report.Mismatches) != 1 || parityJSON(report.Mismatches[0]) != parityJSON(want) {
+		t.Fatal(report)
+	}
+}
+
+func TestParityReportCategory(t *testing.T) {
+	// QT5: category totals retain all repeats and add later controls without resetting other categories.
+	report := parityFormReport{Runs: 7}
+	report.category("contexts", 2)
+	report.Runs = 32
+	report.category("targets", 7)
+	report.Runs = 34
+	report.category("contexts", 32)
+	if parityJSON(report.CategoryRuns) != `{"contexts":7,"targets":25}` {
+		t.Fatal(report.CategoryRuns)
 	}
 }

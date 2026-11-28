@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -30,7 +31,19 @@ func (p *parityCapture) afterObserve(key observe.Key, spec observe.Spec, _ obser
 		return fmt.Errorf("mask without captured run")
 	}
 	run := &p.runs[len(p.runs)-1].Run
-	digests, counts, err := throwaway.ParityHomeDigests(spec.HomePath, spec.Canary)
+	if run.StdoutCut || run.StderrCut {
+		return fmt.Errorf("cut stream cannot be parity masked")
+	}
+	expected := map[string]string{}
+	for _, c := range run.Details.Home.Changes {
+		if c.Kind == "file" && c.Change != "removed" {
+			if c.Digest == nil {
+				return fmt.Errorf("missing producer home digest: %s", c.Path)
+			}
+			expected[c.Path] = *c.Digest
+		}
+	}
+	digests, counts, err := throwaway.ParityHomeDigestsChecked(spec.HomePath, spec.Canary, expected)
 	if err != nil {
 		return err
 	}
@@ -50,6 +63,9 @@ func (p *parityCapture) afterObserve(key observe.Key, spec observe.Spec, _ obser
 		raw     []byte
 		details *observe.StreamDetails
 	}{{"stdout", run.Stdout, &run.Details.Stdout}, {"stderr", run.Stderr, &run.Details.Stderr}} {
+		if stream.details.Digest != fmt.Sprintf("%x", sha256.Sum256(stream.raw)) {
+			return fmt.Errorf("producer stream digest mismatch: %s", stream.name)
+		}
 		masked, n, err := throwaway.MaskParityBytes(stream.raw, spec.Canary)
 		if err != nil {
 			return err
@@ -59,7 +75,7 @@ func (p *parityCapture) afterObserve(key observe.Key, spec observe.Spec, _ obser
 	}
 	leaks := run.Details.LeakScan.Leaks
 	if p.expectedLeaks != nil {
-		leaks = p.expectedLeaks[parityJSON(key)]
+		leaks = append(append([]observe.Leak(nil), leaks...), p.expectedLeaks[parityJSON(key)]...)
 	}
 	for _, leak := range leaks {
 		n := streamCounts[leak.Place]
@@ -67,46 +83,88 @@ func (p *parityCapture) afterObserve(key observe.Key, spec observe.Spec, _ obser
 			n = counts[name]
 		}
 		if n == 0 {
-			return fmt.Errorf("leak without parity replacement: %s", leak.Place)
+			if p.replacementFailures == nil {
+				p.replacementFailures = map[string][]string{}
+			}
+			id := parityJSON(key)
+			if !slices.Contains(p.replacementFailures[id], leak.Place) {
+				p.replacementFailures[id] = append(p.replacementFailures[id], leak.Place)
+			}
 		}
 	}
 	return nil
 }
 
 func TestParityAfterObserve(t *testing.T) {
-	// QT5: the hook re-digests before cleanup without changing the producer's facts.
+	// QT5, QE18: masking validates raw digests and owns the producer's mutable facts.
 	home := t.TempDir()
 	canary := "pqlcanary0123456789abcdef0123456789abcdef"
-	if err := throwaway.WriteHomeFiles(home, []throwaway.NamedFile{{Name: "debug.log", Data: []byte(canary + "\n")}}); err != nil {
+	payload := []byte(canary + "\n")
+	if err := os.WriteFile(filepath.Join(home, "debug.log"), payload, 0600); err != nil {
 		t.Fatal(err)
 	}
-	digest := "raw"
+	digest := fmt.Sprintf("%x", sha256.Sum256(payload))
 	raw := parityRun()
-	raw.Stdout = []byte(canary + "\n")
+	raw.Stdout = payload
+	raw.Details.Stdout.Digest = digest
+	raw.Details.Stderr.Digest = fmt.Sprintf("%x", sha256.Sum256(nil))
 	raw.Details.Home.Changes = []observe.HomeChange{{Path: "debug.log", Kind: "file", Change: "created", Digest: &digest}}
 	raw.Details.LeakScan.Leaks = []observe.Leak{{Place: "home/debug.log", Encoding: "plain"}, {Place: "stdout", Encoding: "plain"}}
-	p := parityCapture{runs: []observe.Invocation{{Key: observe.Key{}, Run: raw}}}
-	// Own the list too: replacing a digest must never edit collect's slice.
-	p.runs[0].Run.Details.Home.Changes = append([]observe.HomeChange(nil), raw.Details.Home.Changes...)
 	spec := observe.Spec{HomePath: home, Canary: canary}
-	if err := p.afterObserve(observe.Key{}, spec, raw); err != nil {
+	key := observe.Key{}
+	fresh := func() *parityCapture {
+		p := &parityCapture{source: parityObserveRun{raw}}
+		if _, err := p.Observe(key, spec); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	p := fresh()
+	if err := p.afterObserve(key, spec, raw); err != nil {
 		t.Fatal(err)
 	}
-	if *p.runs[0].Run.Details.Home.Changes[0].Digest != "fb7fa26d1ebec45ee334b14ac904776774390563783b91ee3eb050d40c0322f4" || p.runs[0].Run.Details.Stdout.Digest != "fb7fa26d1ebec45ee334b14ac904776774390563783b91ee3eb050d40c0322f4" || *raw.Details.Home.Changes[0].Digest != "raw" || raw.Details.Stdout.Digest != "out" {
-		t.Fatal("mask projection", p.runs[0].Run.Details)
+	const masked = "fb7fa26d1ebec45ee334b14ac904776774390563783b91ee3eb050d40c0322f4"
+	if *p.runs[0].Run.Details.Home.Changes[0].Digest != masked || p.runs[0].Run.Details.Stdout.Digest != masked || *raw.Details.Home.Changes[0].Digest != digest || raw.Details.Stdout.Digest != digest {
+		t.Fatal("mask changed source or failed", p.runs)
 	}
-	if err := os.WriteFile(filepath.Join(home, "debug.log"), []byte("other"), 0600); err != nil {
+	for _, row := range []struct {
+		name, want string
+		change     func(*parityCapture)
+	}{
+		{"NoCapture", "mask without captured run", func(p *parityCapture) { p.runs = nil }},
+		{"MissingFile", "changed file not re-digested: absent", func(p *parityCapture) { p.runs[0].Run.Details.Home.Changes[0].Path = "absent" }},
+		{"WrongHomeDigest", "producer home digest mismatch: debug.log", func(p *parityCapture) { wrong := "wrong"; p.runs[0].Run.Details.Home.Changes[0].Digest = &wrong }},
+		{"WrongStdoutDigest", "producer stream digest mismatch: stdout", func(p *parityCapture) { p.runs[0].Run.Details.Stdout.Digest = "wrong" }},
+		{"WrongStderrDigest", "producer stream digest mismatch: stderr", func(p *parityCapture) { p.runs[0].Run.Details.Stderr.Digest = "wrong" }},
+		{"CutStdout", "cut stream cannot be parity masked", func(p *parityCapture) { p.runs[0].Run.StdoutCut = true }},
+		{"CutStderr", "cut stream cannot be parity masked", func(p *parityCapture) { p.runs[0].Run.StderrCut = true }},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			p := fresh()
+			row.change(p)
+			if err := p.afterObserve(key, spec, raw); err == nil || err.Error() != row.want {
+				t.Fatalf("got %v want %s", err, row.want)
+			}
+		})
+	}
+	p = fresh()
+	p.expectedLeaks = map[string][]observe.Leak{parityJSON(key): {{Place: "home/absent"}}}
+	p.runs[0].Run.Details.LeakScan.Leaks = append(p.runs[0].Run.Details.LeakScan.Leaks, observe.Leak{Place: "stderr"})
+	if err := p.afterObserve(key, spec, raw); err != nil {
 		t.Fatal(err)
 	}
-	p.expectedLeaks = map[string][]observe.Leak{parityJSON(observe.Key{}): {{Place: "home/debug.log", Encoding: "plain"}}}
-	p.runs[0].Run.Details.LeakScan.Leaks = nil
-	if err := p.afterObserve(observe.Key{}, spec, raw); err == nil || err.Error() != "leak without parity replacement: home/debug.log" {
-		t.Fatal(err)
+	if parityJSON(p.replacementFailures[parityJSON(key)]) != `["stderr","home/absent"]` {
+		t.Fatal(p.replacementFailures)
 	}
 	if err := p.afterObserve(observe.Key{"home": "planted"}, observe.Spec{}, raw); err == nil || err.Error() != "missing parity canary" {
 		t.Fatal(err)
 	}
-	if err := p.afterObserve(observe.Key{}, observe.Spec{Control: true}, raw); err != nil {
+	if err := p.afterObserve(key, observe.Spec{Control: true}, raw); err != nil {
 		t.Fatal(err)
 	}
 }
+
+type parityObserveRun struct{ run observe.Run }
+
+func (f parityObserveRun) Controls() (observe.Controls, error)                    { return observe.Controls{}, nil }
+func (f parityObserveRun) Observe(observe.Key, observe.Spec) (observe.Run, error) { return f.run, nil }

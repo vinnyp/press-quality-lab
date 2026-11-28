@@ -83,7 +83,12 @@ func MaskParityBytes(raw []byte, canary string) ([]byte, int, error) {
 // ParityHomeDigests re-reads regular home files through the guarded home reader.
 // Counts are per path so the planted file cannot stand in for an observed leak.
 // Links and special entries are never opened, and an incomplete walk fails.
-func ParityHomeDigests(home, canary string) (digests map[string]string, counts map[string]int, err error) {
+func ParityHomeDigests(home, canary string) (map[string]string, map[string]int, error) {
+	return ParityHomeDigestsChecked(home, canary, nil)
+}
+
+// ParityHomeDigestsChecked checks producer digests against the same guarded raw read.
+func ParityHomeDigestsChecked(home, canary string, expected map[string]string) (digests map[string]string, counts map[string]int, err error) {
 	masks, err := parityMasks(canary)
 	if err != nil {
 		return nil, nil, err
@@ -109,9 +114,13 @@ func ParityHomeDigests(home, canary string) (digests map[string]string, counts m
 				return err
 			}
 			h := sha256.New()
-			n, readErr := maskParity(h, io.LimitReader(f, entry.Size), masks)
+			raw := sha256.New()
+			n, readErr := maskParity(h, io.TeeReader(io.LimitReader(f, entry.Size), raw), masks)
 			if err := errors.Join(readErr, f.Close()); err != nil {
 				return err
+			}
+			if want, ok := expected[entry.Path]; ok && want != hex.EncodeToString(raw.Sum(nil)) {
+				return fmt.Errorf("producer home digest mismatch: %s", entry.Path)
 			}
 			digests[entry.Path] = hex.EncodeToString(h.Sum(nil))
 			counts[entry.Path] = n

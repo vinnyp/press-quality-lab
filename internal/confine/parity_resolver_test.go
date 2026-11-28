@@ -8,7 +8,6 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
-	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"os"
 	"path/filepath"
@@ -71,6 +70,7 @@ func (g parityResolver) resolve(key observe.Key, spec observe.Spec) (confine.Inv
 		seedPath := filepath.Join(g.plan.SubjectDirectory, seed)
 		for i, arg := range inv.Words {
 			arg = strings.ReplaceAll(arg, "{SEED}", seedPath)
+			arg = strings.ReplaceAll(arg, "{SUBJECT_DIR}", g.plan.SubjectDirectory)
 			for name, path := range spec.CapturePaths {
 				arg = strings.ReplaceAll(arg, "{CAPTURE:"+name+"}", path)
 			}
@@ -128,26 +128,6 @@ func parityContext(t *testing.T, p plan.Plan, key observe.Key) plan.Check {
 	for _, ch := range p.Checks {
 		for _, k := range ch.Keys {
 			if parityJSON(k) == parityJSON(key) {
-				// Probe preimages need not carry the command budget (for example
-				// the planted leak probe). Replay still needs the subject's limit.
-				if ch.Preimage["budget_seconds"] == nil && key["home"] == "planted" {
-					pre := make(plan.Object, len(ch.Preimage)+1)
-					for name, value := range ch.Preimage {
-						pre[name] = value
-					}
-					commands, ok := ch.Subject["commands"].(plan.Array)
-					if !ok {
-						t.Fatal("missing subject commands")
-					}
-					for _, raw := range commands {
-						command, ok := raw.(plan.Object)
-						if ok && parityJSON(command["words"]) == parityJSON(key["words"]) {
-							pre["budget_seconds"] = command["budget_seconds"]
-							break
-						}
-					}
-					ch.Preimage = pre
-				}
 				return ch
 			}
 		}
@@ -253,7 +233,7 @@ func TestParityResolver(t *testing.T) {
 			plan.Object{"applies_to": plan.Array{plan.Array{"other"}}, "env": plan.Object{"MODE": "wrong"}},
 		},
 	}
-	comp := plan.Object{"argv": plan.Array{"computations/count.sh", "{SEED}/data.json", "{CAPTURE:first}"}, "files": plan.Object{"computations/count.sh": "digest", "declared.txt": "digest"}}
+	comp := plan.Object{"argv": plan.Array{"computations/count.sh", "{SEED}/data.json", "{CAPTURE:first}", "{SUBJECT_DIR}/computations/fixture.json", "{SUBJECT_DIR}/bin/subject"}, "files": plan.Object{"computations/count.sh": "digest", "declared.txt": "digest"}}
 	ch := plan.Check{ID: "check", Subject: s, Seed: []plan.Entry{{Path: "data.json"}}, Preimage: plan.Object{"expected": plan.Object{"computation": comp}}}
 	g := parityResolver{plan: plan.Plan{SubjectDirectory: root, Checks: []plan.Check{ch}}, computation: confine.Invocation{Computation: true}}
 	key := observe.Key{"words": []any{"list", "--json"}, "offline_args": []any{"--recorded"}, "env": []any{"MODE"}}
@@ -267,25 +247,20 @@ func TestParityResolver(t *testing.T) {
 	}
 	key = observe.Key{"computation": comp["argv"]}
 	inv, err = g.resolve(key, observe.Spec{CheckID: "check", CapturePaths: map[string]string{"first": filepath.Join(root, "capture")}})
-	if err != nil || !inv.Computation || inv.Executable != filepath.Join(root, "computations/count.sh") || !slices.Equal(inv.Words, []string{filepath.Join(root, "seed/data.json"), filepath.Join(root, "capture")}) || !slices.Equal(inv.Paths.Declared, []string{filepath.Join(root, "computations/count.sh"), filepath.Join(root, "declared.txt")}) || !slices.Equal(inv.Paths.Seed, []string{filepath.Join(root, "seed/data.json")}) {
+	if err != nil || !inv.Computation || inv.Executable != filepath.Join(root, "computations/count.sh") || !slices.Equal(inv.Words, []string{filepath.Join(root, "seed/data.json"), filepath.Join(root, "capture"), filepath.Join(root, "computations/fixture.json"), filepath.Join(root, "bin/subject")}) || !slices.Equal(inv.Paths.Declared, []string{filepath.Join(root, "computations/count.sh"), filepath.Join(root, "declared.txt")}) || !slices.Equal(inv.Paths.Seed, []string{filepath.Join(root, "seed/data.json")}) {
 		t.Fatalf("computation resolution %+v %v", inv, err)
 	}
 	for _, value := range []any{nil, []any{1}, plan.Array{1}} {
-		if _, err := parityStrings(value); err == nil {
-			t.Fatal("invalid argv accepted")
+		want := "non-string argv"
+		if value == nil {
+			want = "missing argv"
+		}
+		if _, err := parityStrings(value); err == nil || err.Error() != want {
+			t.Fatalf("got %v want %s", err, want)
 		}
 	}
 }
 
-func TestParityPlantedBudget(t *testing.T) {
-	// QT5: replay uses the subject command's budget for the planted key.
-	p := parityLoadPlan(t, "../..", "leak-file")
-	key := observe.Key{"words": []any{"account"}, "offline_args": []any{"--offline"}, "env": []any{}, "home": "planted", "runbook": nil, "step": nil, "computation": nil}
-	ch := parityContext(t, p, key)
-	if ch.Preimage["budget_seconds"] != strictjson.Number("30") {
-		t.Fatalf("planted budget = %v, want 30", ch.Preimage["budget_seconds"])
-	}
-}
 func TestParityPositiveEnvironment(t *testing.T) {
 	// QH12: the direct control uses the complete built table, including canonical home paths.
 	root := t.TempDir()
@@ -311,9 +286,25 @@ func TestParityPositiveEnvironment(t *testing.T) {
 			t.Fatalf("environment mismatch: got %v want %v", parityMaskedEnvironment(got), parityMaskedEnvironment(want))
 		}
 	}
+	_, err := parityPositiveEnvironmentWith(home, 501, declarations, func(h string, u int, d []string) ([]string, error) {
+		env, e := confine.Environment(h, u, d)
+		for i, value := range env {
+			if strings.HasPrefix(value, "HOME=") {
+				env[i] = "HOME=wrong"
+			}
+		}
+		return env, e
+	})
+	if err == nil || !strings.HasPrefix(err.Error(), "positive control environment mismatch: actual=") {
+		t.Fatal(err)
+	}
+
 }
 func parityPositiveEnvironment(home string, uid int, declarations []string) ([]string, error) {
-	env, err := confine.Environment(home, uid, declarations)
+	return parityPositiveEnvironmentWith(home, uid, declarations, confine.Environment)
+}
+func parityPositiveEnvironmentWith(home string, uid int, declarations []string, build func(string, int, []string) ([]string, error)) ([]string, error) {
+	env, err := build(home, uid, declarations)
 	if err != nil {
 		return nil, err
 	}

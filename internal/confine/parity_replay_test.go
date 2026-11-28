@@ -154,7 +154,7 @@ func TestParityReplayFixtures(t *testing.T) {
 			f := &parityReplayFake{t: t, resolver: parityResolver{plan: p}}
 			f.resolver.computation.Computation = true
 			ch := parityContext(t, p, target.Key)
-			runs, err := collect.Serve(p, f, ch, parityPlanKey(target.Key), collect.Options{RunDirectory: t.TempDir()})
+			runs, err := collect.Serve(p, parityBudgetWitness{f}, ch, parityPlanKey(target.Key), collect.Options{RunDirectory: t.TempDir()})
 			if err != nil || len(runs) != row.count || f.calls != row.count {
 				t.Fatalf("runs=%d calls=%d want=%d err=%v", len(runs), f.calls, row.count, err)
 			}

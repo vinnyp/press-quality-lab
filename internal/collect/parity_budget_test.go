@@ -61,7 +61,10 @@ func TestPlantedInvocationBudget(t *testing.T) {
 	}
 	ch.Preimage["probe"] = nil
 	ch.Preimage["budget_seconds"] = strictjson.Number("11")
-	if got := invocationBudget(ch, plan.Object{"words": plan.Array{"account"}}); got != strictjson.Number("11") {
-		t.Fatal(got)
+	for _, probe := range []any{nil, "planted_secret", "other"} {
+		ch.Preimage["probe"] = probe
+		if got := invocationBudget(ch, plan.Object{"words": plan.Array{"account"}}); got != strictjson.Number("11") {
+			t.Fatal(got)
+		}
 	}
 }

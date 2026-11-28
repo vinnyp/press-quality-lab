@@ -189,6 +189,12 @@ func TestParityDecoyFiles(t *testing.T) {
 	if got, err := d.inspect(); err != nil || !got.Touched {
 		t.Fatal(got, err)
 	}
+	if err := os.Remove(d.path); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := d.inspect(); err != nil || got != (observe.Decoy{Name: "file", Touched: true}) {
+		t.Fatal(got, err)
+	}
 }
 func TestParityDecoyListenerAndMarkers(t *testing.T) {
 	// QT5: a busy endpoint is not evaluated; accepting a connection is the network witness.
@@ -261,11 +267,18 @@ func TestParityPositiveControl(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, actual := range [][]observe.Decoy{{{Name: "network"}, {Name: "file"}}, {{Name: "file", Touched: true}}, nil} {
-		if err := parityControlTouched(recorded, actual); err == nil {
-			t.Fatal("untouched control passed")
+		var touched []string
+		for _, d := range actual {
+			if d.Touched {
+				touched = append(touched, d.Name)
+			}
+		}
+		want := fmt.Sprintf("positive control decoys: got %v want [network]", touched)
+		if err := parityControlTouched(recorded, actual); err == nil || err.Error() != want {
+			t.Fatalf("got %v want %s", err, want)
 		}
 	}
-	if err := parityControlTouched(nil, nil); err == nil {
+	if err := parityControlTouched(nil, nil); err == nil || err.Error() != "positive control has no recorded touched decoy" {
 		t.Fatal("unevaluated control passed")
 	}
 }

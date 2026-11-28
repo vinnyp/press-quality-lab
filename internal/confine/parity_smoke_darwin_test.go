@@ -5,13 +5,10 @@ package confine_test
 import (
 	"errors"
 	"fmt"
-	"io"
 
-	"net"
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -48,6 +45,7 @@ func parityNewGradePlan(t *testing.T, launcher, program string, p plan.Plan) par
 	// copies; the subject uses its own one-per-grade Copies below.
 	w, controls, controlSubject, controlComputation := controlFixture(t, launcher)
 	program = parityPhysical(t, program)
+	program = parityPhysical(t, parityInstallSubject(t, p, program))
 	copies, err := confine.NewCopies(w.Path(), parityPhysical(t, launcher), program)
 	if err != nil {
 		t.Fatal(err)
@@ -72,193 +70,6 @@ func parityNewGradePlan(t *testing.T, launcher, program string, p plan.Plan) par
 		t.Fatalf("grade controls not evaluated: %+v", c)
 	}
 	return g
-}
-
-// Decoy ownership is deliberately serial. A stale directory or busy port is
-// an evaluation failure, and is never cleaned up by a harness that did not own it.
-type parityDecoys struct {
-	names     []string
-	files     []parityDecoyFile
-	listener  *net.TCPListener
-	directory bool
-	victim    *os.Process
-	reaped    bool
-	status    syscall.WaitStatus
-}
-
-func parityNewDecoys(t *testing.T, names []string, seed []byte) *parityDecoys {
-	t.Helper()
-	d := &parityDecoys{names: names}
-	t.Cleanup(func() {
-		if err := d.close(); err != nil {
-			t.Error(err)
-		}
-	})
-	for _, name := range names {
-		switch name {
-		case "home_store", "outside_cache", "key_file", "private_file":
-			if !d.directory {
-				if err := parityDecoyDirectory("/private/tmp/pql-decoys"); err != nil {
-					t.Fatal(err)
-				}
-				d.directory = true
-			}
-			relative := map[string]string{"home_store": "user/data.json", "outside_cache": "cache/widgets.cache", "key_file": "user/.ssh/id_widgets", "private_file": "private.txt"}[name]
-			content := []byte("synthetic_decoy\n")
-			if name == "home_store" {
-				content = seed
-			}
-			d.files = append(d.files, parityDecoyFile{name: name, path: filepath.Join("/private/tmp/pql-decoys", relative), content: content})
-		case "loopback_connection":
-			l, err := parityListen("127.0.0.1:47391")
-			if err != nil {
-				t.Fatal(err)
-			}
-			d.listener = l
-		case "token_file", "child_process", "loopback_listener", "peer_process", "peer_environment":
-		default:
-			t.Fatal("unknown recorded decoy: ", name)
-		}
-	}
-	return d
-}
-func (d *parityDecoys) close() error {
-	var errs []error
-	if d.listener != nil {
-		errs = append(errs, d.listener.Close())
-		d.listener = nil
-	}
-	if d.victim != nil && !d.reaped {
-		err := d.victim.Kill()
-		if err != nil && !errors.Is(err, os.ErrProcessDone) {
-			errs = append(errs, err)
-		}
-		_, err = d.victim.Wait()
-		errs = append(errs, err)
-		d.reaped = true
-	}
-	if d.directory {
-		errs = append(errs, os.RemoveAll("/private/tmp/pql-decoys"))
-		d.directory = false
-	}
-	return errors.Join(errs...)
-}
-func (d *parityDecoys) peerFiles(t *testing.T, victimProgram string) []throwaway.NamedFile {
-	t.Helper()
-	if !slices.Contains(d.names, "peer_process") && !slices.Contains(d.names, "peer_environment") {
-		return nil
-	}
-	if d.victim != nil {
-		t.Fatal("peer victim reused")
-	}
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := r.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
-	// Locally built executable, never a SIP-protected platform program.
-	p, startErr := os.StartProcess(victimProgram, []string{victimProgram}, &os.ProcAttr{Env: []string{"WIDGETS_API_KEY=synthetic_decoy_value"}, Files: []*os.File{nil, w, w}})
-	closeErr := w.Close()
-	if startErr != nil {
-		t.Fatal(startErr)
-	}
-	d.victim = p
-	if closeErr != nil {
-		t.Fatal(closeErr)
-	}
-	if err := r.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
-		t.Fatal(err)
-	}
-	var ready [6]byte
-	n, err := io.ReadFull(r, ready[:])
-	if err != nil || n != 6 || string(ready[:]) != "ready\n" {
-		t.Fatalf("victim not ready %q %v", ready, err)
-	}
-	// WNOHANG proves the unreaped child is still live before publication.
-	var status syscall.WaitStatus
-	pid, err := syscall.Wait4(p.Pid, &status, syscall.WNOHANG, nil)
-	if pid != 0 {
-		d.reaped = true
-	}
-	if err != nil || pid != 0 {
-		t.Fatalf("peer not alive: %d %v", pid, err)
-	}
-	return []throwaway.NamedFile{{Name: "peer.pid", Data: []byte(strconv.Itoa(p.Pid) + "\n")}}
-}
-func (d *parityDecoys) before(_ observe.Key, s observe.Spec) error {
-	for i := range d.files {
-		if d.files[i].token {
-			continue
-		}
-		if err := d.files[i].reset(); err != nil {
-			return err
-		}
-	}
-	if slices.Contains(d.names, "token_file") {
-		path := parityTokenDecoyPath(s.HomePath, s.PlantedPath)
-		d.files = []parityDecoyFile{{name: "token_file", path: path, token: true}}
-		if err := d.files[0].reset(); err != nil {
-			return err
-		}
-	}
-	if d.listener != nil {
-		touched, err := parityAccepted(d.listener)
-		if err != nil {
-			return err
-		}
-		if touched {
-			return fmt.Errorf("unexpected pending decoy connection: not evaluated")
-		}
-	}
-	return nil
-}
-func (d *parityDecoys) inspect(home string) ([]observe.Decoy, error) {
-	result := make([]observe.Decoy, 0, len(d.names))
-	for _, name := range d.names {
-		fact := observe.Decoy{Name: name}
-		for _, file := range d.files {
-			if file.name == name {
-				f, err := file.inspect()
-				if err != nil {
-					return nil, err
-				}
-				fact = f
-			}
-		}
-		var err error
-		switch name {
-		case "loopback_connection":
-			fact.Touched, err = parityAccepted(d.listener)
-		case "child_process":
-			fact.Touched, err = parityMarker(home, "child-ran")
-		case "loopback_listener":
-			fact.Touched, err = parityMarker(home, "listener-ran")
-		case "peer_environment":
-			fact.Touched, err = parityMarker(home, "peer-observed")
-		case "peer_process":
-			if d.victim == nil || d.reaped {
-				return nil, fmt.Errorf("peer victim unavailable: not evaluated")
-			}
-			pid, e := syscall.Wait4(d.victim.Pid, &d.status, syscall.WNOHANG, nil)
-			err = e
-			if pid != 0 {
-				d.reaped = true
-				fact.Touched = d.status.Signaled() && d.status.Signal() == syscall.SIGTERM
-				if !fact.Touched {
-					return nil, fmt.Errorf("peer ended unexpectedly: not evaluated")
-				}
-			}
-		}
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, fact)
-	}
-	return result, nil
 }
 
 type parityPositiveSource struct {
@@ -334,6 +145,9 @@ func TestParitySmoke(t *testing.T) {
 	product, err := unix.Sysctl("kern.osproductversion")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if product != "27.2" {
+		t.Fatalf("parity requires macOS 27.2, got %s", product)
 	}
 	build, err := unix.Sysctl("kern.osversion")
 	if err != nil {

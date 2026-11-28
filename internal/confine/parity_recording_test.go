@@ -99,7 +99,7 @@ func TestParitySmokeKeys(t *testing.T) {
 					missing.Invocations = append(missing.Invocations, i)
 				}
 			}
-			if got, err := parityChoose(missing, func(i parityRecordedInvocation) bool { return paritySmokeMatch(row.form, row.kind, i) }); err == nil || !reflect.DeepEqual(got, parityRecordedInvocation{}) {
+			if got, err := parityChoose(missing, func(i parityRecordedInvocation) bool { return paritySmokeMatch(row.form, row.kind, i) }); err == nil || err.Error() != "requested smoke key absent from recording" || !reflect.DeepEqual(got, parityRecordedInvocation{}) {
 				t.Fatal("missing key accepted")
 			}
 			t.Log(parityJSON(inv.Key))

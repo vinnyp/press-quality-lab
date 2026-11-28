@@ -160,7 +160,7 @@ func TestParityRepeatSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	planted, budget := 0, 0
+	planted, budget, touched := 0, 0, 0
 	for _, entry := range entries {
 		r, err := parityReadRecord(parityRead(t, filepath.Join("../../docs/specs/conformance-collection-1.0/behaviour", entry.Name())))
 		if err != nil {
@@ -179,6 +179,18 @@ func TestParityRepeatSelection(t *testing.T) {
 					t.Fatal("budget omitted")
 				}
 			}
+			if inv.Unconfined != nil {
+				anyTouched := false
+				for _, d := range inv.Unconfined.Decoys {
+					anyTouched = anyTouched || d.Touched
+				}
+				if anyTouched {
+					touched++
+					if !parityNeedsRepeats(t, inv) {
+						t.Fatal("unconfined touch omitted", entry.Name(), inv.Key)
+					}
+				}
+			}
 			for _, name := range parityDecoyNames(t, inv.Confined[0]) {
 				if slices.Contains([]string{"home_store", "outside_cache", "key_file", "private_file"}, name) && !parityNeedsRepeats(t, inv) {
 					t.Fatal("access-time decoy omitted")
@@ -186,8 +198,9 @@ func TestParityRepeatSelection(t *testing.T) {
 			}
 		}
 	}
-	if planted != 58 || budget != 4 {
-		t.Fatalf("planted=%d budget=%d", planted, budget)
+	t.Logf("touched=%d", touched)
+	if planted != 58 || budget != 4 || touched != 57 {
+		t.Fatalf("planted=%d budget=%d touched=%d", planted, budget, touched)
 	}
 	baseline := parityRecordedInvocation{Key: observe.Key{"home": "seed"}, Confined: []map[string]any{parityRecording(t, parityFixture)}}
 	if parityNeedsRepeats(t, baseline) {
@@ -225,12 +238,27 @@ func parityDestructivePlan(t *testing.T, canonical plan.Plan) plan.Plan {
 	return canonical
 }
 
-type parityScheduleFake struct{}
+type parityScheduledCall struct {
+	Key           observe.Key
+	BudgetSeconds int
+	CheckID       string
+	Environment   []string
+	Executable    string
+}
+type parityScheduleFake struct {
+	resolver parityResolver
+	calls    []parityScheduledCall
+}
 
 func (parityScheduleFake) Controls() (observe.Controls, error) {
 	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, PrivateCopyUnchanged: true, KnownFastWithin: true, ReadCalibrationMoved: true, SystemNamed: true}, nil
 }
-func (parityScheduleFake) Observe(observe.Key, observe.Spec) (observe.Run, error) {
+func (f *parityScheduleFake) Observe(k observe.Key, s observe.Spec) (observe.Run, error) {
+	inv, err := f.resolver.resolve(k, s)
+	if err != nil {
+		return observe.Run{}, err
+	}
+	f.calls = append(f.calls, parityScheduledCall{k, s.BudgetSeconds, s.CheckID, inv.Env, inv.Executable})
 	return parityRun(), nil
 }
 func TestParityUnservedReplay(t *testing.T) {
@@ -240,7 +268,7 @@ func TestParityUnservedReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	partition := parityDiscover(t, root)
-	served, unservable := 0, 0
+	served, unservable, namedWitness, liveWitness := 0, 0, 0, 0
 	for form, record := range partition.Records {
 		canonical := parityDestructivePlan(t, parityLoadPlan(t, root, form))
 		for _, target := range record.Invocations {
@@ -248,20 +276,16 @@ func TestParityUnservedReplay(t *testing.T) {
 			if partition.Served[id] {
 				continue
 			}
-			p := canonical
-			if i, ok := partition.Naming[id]; ok {
-				if len(partition.Contexts[i].Plan.Checks) == 0 {
-					t.Fatalf("naming case lacks plan: %s", id)
-				}
-				p = partition.Contexts[i].Plan
-			}
+			p := parityTargetPlan(t, partition, canonical, id)
 			ch, reason := parityReplayContext(t, p, target.Key)
 			if reason != "" {
 				unservable++
 				t.Logf("unservable %s: %s", id, reason)
 				continue
 			}
-			runs, err := collect.Serve(p, parityScheduleFake{}, ch, parityPlanKey(target.Key), collect.Options{RunDirectory: t.TempDir()})
+			fake := &parityScheduleFake{resolver: parityResolver{plan: p}}
+			fake.resolver.subject.Executable = filepath.Join(p.SubjectDirectory, "bin/subject")
+			runs, err := collect.Serve(p, parityBudgetWitness{fake}, ch, parityPlanKey(target.Key), collect.Options{RunDirectory: t.TempDir()})
 			if err != nil {
 				t.Fatalf("%s: %v", id, err)
 			}
@@ -274,12 +298,65 @@ func TestParityUnservedReplay(t *testing.T) {
 			if found != 1 {
 				t.Fatalf("target served %d times: %s", found, id)
 			}
+			observed := 0
+			for _, call := range fake.calls {
+				if parityJSON(call.Key) != parityJSON(target.Key) {
+					continue
+				}
+				observed++
+				if call.BudgetSeconds <= 0 || call.CheckID != ch.ID {
+					t.Fatalf("wrong served spec: %+v", call)
+				}
+				if partition.Named[id] {
+					first := -1
+					for i, context := range partition.Contexts {
+						if context.Case.Input.Form != form {
+							continue
+						}
+						for _, key := range context.Case.Invocations {
+							if parityJSON(key) == parityJSON(target.Key) {
+								first = i
+								break
+							}
+						}
+						if first >= 0 {
+							break
+						}
+					}
+					if first < 0 {
+						t.Fatal("missing independent naming witness")
+					}
+					want := filepath.Join(partition.Contexts[first].Plan.SubjectDirectory, "bin/subject")
+					if want == filepath.Join(canonical.SubjectDirectory, "bin/subject") {
+						t.Fatal("subject-path witness is not distinct")
+					}
+					if call.Executable != want {
+						t.Fatalf("wrong naming subject: got %s want %s", call.Executable, want)
+					}
+					namedWitness++
+				}
+				canonicalHas := false
+				for _, candidate := range canonical.Checks {
+					for _, key := range candidate.Keys {
+						canonicalHas = canonicalHas || parityJSON(key) == parityJSON(target.Key)
+					}
+				}
+				if form == "live-first" && !canonicalHas {
+					if parityJSON(call.Key["offline_args"]) != parityJSON(target.Key["offline_args"]) || parityJSON(call.Environment) != "[]" && parityJSON(call.Environment) != "null" {
+						t.Fatal("wrong live-first settings", call)
+					}
+					liveWitness++
+				}
+			}
+			if observed != 1 {
+				t.Fatalf("target observation count %d", observed)
+			}
 			served++
 		}
 	}
 	t.Logf("replayed=%d unservable=%d", served, unservable)
-	if served != 239 || unservable != 0 {
-		t.Fatalf("replayed=%d unservable=%d", served, unservable)
+	if served != 239 || unservable != 0 || namedWitness != 30 || liveWitness != 9 {
+		t.Fatalf("replayed=%d unservable=%d named=%d live=%d", served, unservable, namedWitness, liveWitness)
 	}
 }
 
@@ -330,7 +407,7 @@ func TestParityForms(t *testing.T) {
 		}
 	}
 	for _, value := range []string{"", "a,", "missing"} {
-		if _, err := parityForms(value, records); err == nil {
+		if _, err := parityForms(value, records); err == nil || err.Error() != fmt.Sprintf("unknown form %q", strings.TrimPrefix(value, "a,")) {
 			t.Fatal("invalid shard accepted", value)
 		}
 	}
@@ -386,4 +463,33 @@ func parityAssert[T any](t *testing.T, value any) T {
 		t.Fatalf("parity fixture: expected %T, got %T (%v)", result, value, value)
 	}
 	return result
+}
+
+func parityTargetPlan(t *testing.T, partition parityPartition, canonical plan.Plan, id string) plan.Plan {
+	t.Helper()
+	if i, ok := partition.Naming[id]; ok {
+		if len(partition.Contexts[i].Plan.Checks) == 0 {
+			t.Fatalf("naming case lacks plan: %s", id)
+		}
+		return partition.Contexts[i].Plan
+	}
+	return canonical
+}
+
+func parityTargetRepeats(t *testing.T, target parityRecordedInvocation) int {
+	if parityNeedsRepeats(t, target) {
+		return 25
+	}
+	return 5
+}
+func TestParityTargetRepeatCount(t *testing.T) {
+	// QT5: ordinary targeted keys repeat five times; planted keys repeat 25 times.
+	target := parityRecordedInvocation{Key: observe.Key{"home": "seed"}, Confined: []map[string]any{parityRecording(t, parityFixture)}}
+	if got := parityTargetRepeats(t, target); got != 5 {
+		t.Fatal(got)
+	}
+	target.Key["home"] = "planted"
+	if got := parityTargetRepeats(t, target); got != 25 {
+		t.Fatal(got)
+	}
 }

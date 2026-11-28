@@ -61,7 +61,7 @@ func TestParityMasking(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, invalid := range []string{"", other + "x", "pqlcanaryGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"} {
-		if _, _, err := MaskParityBytes(nil, invalid); err == nil {
+		if _, _, err := MaskParityBytes(nil, invalid); err == nil || err.Error() != "parity canary must be nonzero QP10 text" {
 			t.Fatal("invalid canary accepted")
 		}
 	}

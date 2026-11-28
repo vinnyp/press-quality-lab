@@ -41,10 +41,9 @@ func paritySession(t *testing.T, launcher, program, victim string, p plan.Plan, 
 	d := parityNewDecoys(t, parityUnionDecoys(t, record), seed)
 	files := d.peerFiles(t, victim)
 	counter := &parityCountingSource{source: g.source}
-	capture := &parityCapture{source: counter}
+	capture := &parityCapture{source: counter, maskValues: parityEnvironmentValues(p)}
 	index := parityRecordIndex(record)
-	// Mask actual leaks, including extras. Expected leak locations are additionally
-	// required for recorded keys, so a missing leak cannot evade the masking check.
+	// Compare missing replacements as mismatches alongside the recorded leak scan.
 	capture.expectedLeaks = nil
 	capture.before = func(k observe.Key, s observe.Spec) error {
 		if run, ok := index[parityJSON(k)]; ok {
@@ -110,7 +109,7 @@ func parityContextGrades(t *testing.T, launcher, program, victim, form string, r
 					}
 					expected[id] = want
 				}
-				report.compare(form, label, expected, s.capture.runs, false)
+				s.capture.compare(report, form, label, expected, s.capture.runs, false)
 				report.compareFold(form, label, s.capture.runs, returned)
 				report.Runs += s.counter.calls - len(s.capture.runs)
 				completed = true
@@ -184,20 +183,12 @@ func parityTargetReplay(t *testing.T, launcher, program, victim, form string, p 
 			completed = true
 			return
 		}
-		touched := false
-		if target.Unconfined != nil {
-			for _, d := range target.Unconfined.Decoys {
-				touched = touched || d.Touched
-			}
-		}
-		if compareDecoys && touched {
-			report.Runs += parityPositiveReplay(t, launcher, program, victim, p, record, ch, target)
-		}
 		s := paritySession(t, launcher, program, victim, p, record)
 		defer s.close(t)
 		s.expectedLeaks(t)
 		for repeat := range count {
 			s.capture.runs = nil
+			s.capture.replacementFailures = nil
 			options := s.options
 			if compareDecoys {
 				options.AfterObserve = func(k observe.Key, spec observe.Spec, r observe.Run) error {
@@ -226,15 +217,12 @@ func parityTargetReplay(t *testing.T, launcher, program, victim, form string, p 
 				}
 			}
 			context := fmt.Sprintf("%s_repeat_%d", label, repeat+1)
-			report.compare(form, context, map[string]map[string]any{key: target.Confined[0]}, actual, compareDecoys)
+			s.capture.compare(report, form, context, map[string]map[string]any{key: target.Confined[0]}, actual, compareDecoys)
 			report.compareFold(form, context, s.capture.runs, runs)
 			report.Runs += s.counter.calls - len(s.capture.runs)
 			s.counter.calls = 0
 		}
 		s.close(t)
-		if compareDecoys && touched {
-			report.Runs += parityPositiveReplay(t, launcher, program, victim, p, record, ch, target)
-		}
 		completed = true
 	})
 }
@@ -256,6 +244,9 @@ func TestParityReplay(t *testing.T) {
 	product, err := unix.Sysctl("kern.osproductversion")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if product != "27.2" {
+		t.Fatalf("parity requires macOS 27.2, got %s", product)
 	}
 	build, err := unix.Sysctl("kern.osversion")
 	if err != nil {
@@ -299,25 +290,85 @@ func main(){fmt.Print("ready\n");time.Sleep(24*time.Hour)}`))
 			}()
 			program, _ := formtest.Build(t, root, form)
 			record := partition.Records[form]
+			formControls := func() {
+				start := report.Runs
+				for _, target := range record.Invocations {
+					if target.Unconfined == nil {
+						continue
+					}
+					touched := false
+					for _, d := range target.Unconfined.Decoys {
+						touched = touched || d.Touched
+					}
+					if !touched {
+						continue
+					}
+					p := parityLoadPlan(t, root, form)
+					if i, ok := partition.Naming[parityID(form, target.Key)]; ok {
+						p = partition.Contexts[i].Plan
+					}
+					ch, reason := parityReplayContext(t, p, target.Key)
+					if reason != "" {
+						t.Fatal(reason)
+					}
+					report.Runs += parityPositiveReplay(t, launcher, program, victim, p, record, ch, target)
+				}
+				report.category("form_positive_controls", start)
+			}
+			formControls()
+			startRuns := report.Runs
 			parityContextGrades(t, launcher, program, victim, form, record, partition.Contexts, &report)
+			report.category("served_contexts_five", startRuns)
 			canonical := parityLoadPlan(t, root, form)
 			canonical = parityDestructivePlan(t, canonical)
 			for _, target := range record.Invocations {
 				id := parityID(form, target.Key)
-				p := canonical
-				if i, ok := partition.Naming[id]; ok && len(partition.Contexts[i].Plan.Checks) > 0 {
-					p = partition.Contexts[i].Plan
-				}
+				p := parityTargetPlan(t, partition, canonical, id)
 				if !partition.Named[id] {
 					report.Unnamed.Names = append(report.Unnamed.Names, parityJSON(target.Key))
 				}
+				startRuns := report.Runs
 				if parityNeedsRepeats(t, target) {
-					parityTargetReplay(t, launcher, program, victim, form, p, record, target, 25, true, &report)
+					parityTargetReplay(t, launcher, program, victim, form, p, record, target, parityTargetRepeats(t, target), true, &report)
+					report.category("targeted_twenty_five", startRuns)
 				} else if !partition.Served[id] {
-					parityTargetReplay(t, launcher, program, victim, form, p, record, target, 1, false, &report)
+					parityTargetReplay(t, launcher, program, victim, form, p, record, target, parityTargetRepeats(t, target), false, &report)
+					report.category("unserved_five", startRuns)
+				}
+			}
+			formControls()
+			replayed := map[string]bool{}
+			for _, name := range report.Invocations.Names {
+				replayed[name] = true
+			}
+			for _, target := range record.Invocations {
+				id := parityJSON(target.Key)
+				listed := false
+				for _, name := range report.Unservable.Names {
+					listed = listed || strings.HasPrefix(name, id+":")
+				}
+				if !replayed[id] && !listed {
+					report.NotEvaluated = append(report.NotEvaluated, "unaccounted:"+id)
 				}
 			}
 			completed = true
 		})
 	}
+}
+
+func parityEnvironmentValues(p plan.Plan) []string {
+	var values []string
+	for _, ch := range p.Checks {
+		offline, _ := ch.Subject["offline"].(plan.Array)
+		for _, entry := range offline {
+			setting, _ := entry.(plan.Object)
+			env, _ := setting["env"].(plan.Object)
+			for _, v := range env {
+				if s, ok := v.(string); ok {
+					values = append(values, s)
+				}
+			}
+		}
+	}
+	return values
 }

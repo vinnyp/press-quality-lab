@@ -63,10 +63,12 @@ func parityDifferences(recording map[string]any, run observe.Run) []string {
 }
 
 type parityCapture struct {
-	source        observe.Source
-	before        func(observe.Key, observe.Spec) error
-	runs          []observe.Invocation
-	expectedLeaks map[string][]observe.Leak
+	source              observe.Source
+	before              func(observe.Key, observe.Spec) error
+	runs                []observe.Invocation
+	expectedLeaks       map[string][]observe.Leak
+	replacementFailures map[string][]string
+	maskValues          []string
 }
 
 func (p *parityCapture) Controls() (observe.Controls, error) { return p.source.Controls() }
@@ -100,6 +102,8 @@ func (p *parityCapture) Observe(key observe.Key, spec observe.Spec) (observe.Run
 	}
 	// Own the mutable bytes and planted facts before collect drops captures.
 	captured := run
+	captured.Details.Stdout.Head = parityMaskHead(run.Details.Stdout.Head, spec.Canary, p.maskValues)
+	captured.Details.Stderr.Head = parityMaskHead(run.Details.Stderr.Head, spec.Canary, p.maskValues)
 	captured.Details.Home.Changes = append([]observe.HomeChange(nil), run.Details.Home.Changes...)
 	captured.Stdout = bytes.Clone(run.Stdout)
 	captured.Stderr = bytes.Clone(run.Stderr)
@@ -210,8 +214,9 @@ func TestParityComparison(t *testing.T) {
 }
 
 type parityFake struct {
-	calls  int
-	output []byte
+	calls   int
+	output  []byte
+	planted *observe.Planted
 }
 
 func (f *parityFake) Controls() (observe.Controls, error) {
@@ -224,7 +229,10 @@ func (f *parityFake) Observe(_ observe.Key, s observe.Spec) (observe.Run, error)
 	}
 	r := parityRun()
 	r.Stdout = f.output
-	r.Details.Planted = &observe.Planted{SameFile: true, AtimeMoved: true}
+	if f.planted == nil {
+		f.planted = &observe.Planted{SameFile: true, AtimeMoved: true}
+	}
+	r.Details.Planted = f.planted
 	return r, nil
 }
 func TestParityControlFold(t *testing.T) {
@@ -240,12 +248,18 @@ func TestParityControlFold(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if p.runs[0].Run.Details.Planted == f.planted || p.runs[1].Run.Details.Planted == f.planted {
+		t.Fatal("planted facts alias source")
+	}
 	f.output[0] = 'x'
 	if _, err := p.Observe(a, observe.Spec{Control: true}); err != nil {
 		t.Fatal(err)
 	}
 	if len(p.runs) != 2 || f.calls != 3 || string(p.runs[0].Run.Stdout) != "abc" || p.runs[0].Run.Details.Planted.ControlEnd == nil || p.runs[0].Run.Details.Planted.ControlEnd.End.Signal != 9 || p.runs[1].Run.Details.Planted.ControlEnd != nil {
 		t.Fatalf("capture %+v", p.runs)
+	}
+	if f.planted.ControlEnd != nil {
+		t.Fatal("fold changed source planted facts")
 	}
 	if got := p.compareReturned(p.runs); len(got) != 0 {
 		t.Fatal(got)
@@ -276,4 +290,22 @@ func TestParityUnrecordedKey(t *testing.T) {
 	if fake.calls != 1 || len(p.runs) != 1 {
 		t.Fatal("extra key served")
 	}
+}
+
+func parityMaskHead(head, canary string, values []string) string {
+	if canary != "" {
+		from, to := observe.EncodeForms(canary), observe.EncodeForms("pqlcanary00000000000000000000000000000000")
+		for i, f := range from {
+			head = strings.ReplaceAll(head, f.Text, to[i].Text)
+		}
+	}
+	for _, value := range values {
+		if len(value) < 8 {
+			continue
+		}
+		for _, f := range observe.EncodeForms(value) {
+			head = strings.ReplaceAll(head, f.Text, strings.Repeat("*", len(f.Text)))
+		}
+	}
+	return head
 }
