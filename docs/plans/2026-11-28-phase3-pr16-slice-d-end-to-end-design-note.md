@@ -47,7 +47,7 @@ The match stays exact. `observe.SystemNamed` already refuses prefixes such as 27
 ### The darwin builder
 
 The builder runs only past the gate. It:
-- builds the grade's `Copies` from the canonical binary, and a separate controls `Copies`, as the PR15a fixtures do. With a placeholder binary there is no subject copy. Every subject check is decided at level 2 (`placeholder_unfilled`) and none is served. A new launcher-only `Copies` constructor serves the controls. The self-test's `SUBJECT` and `SUBJECT_COPY` name a fresh reserved path that does not exist, made as `absentPlanted` makes the absent planted file. `Arguments` lets exactly those two be absent, and only in the self-test's base;
+- builds the grade's `Copies` from the canonical binary, and a separate controls `Copies`, as the PR15a fixtures do. With a placeholder binary there is no subject copy, since QS5 runs nothing. Every subject check is decided at level 2 (`placeholder_unfilled`) and none is served. The grade's `Copies` then comes from a new launcher-only constructor. The controls `Copies` is built as always. `Copies.Unchanged` skips the absent subject copy, and `Start` on a subject invocation with no subject copy is an engine fault, never a quiet `CopyChanged`. The self-test's `SUBJECT` and `SUBJECT_COPY` name an existing empty stand-in file in the control workspace: no self-test witness reads it, and `Arguments` needs no change for those two;
 - copies every relative computation executable now, not at first use. `Copies.startWith`'s copy on first use is removed, and an executable it does not hold is an engine fault. Once copies are made up front, `Copies.Unchanged` would fold every computation's copy into the grade-wide fact, which fails too much, as below;
 - records each copy's planned digest as the digest it must keep. A copy whose bytes differ from the plan's is changed from the start, and QH8's check before each use then fails it.
 
@@ -58,7 +58,7 @@ The builder runs only past the gate. It:
 A file that changed after planning is QH8's changed copy. Nothing in the sealed text treats it differently.
 
 **A system executable that does not exist** (E-23) is not an engine fault. Today two places refuse it before launch: `Copies.Start`'s `resolvedSystemExecutable` and `Arguments`' canonical check of `BIN`. Both change:
-- when the path under `/bin` or `/usr/bin` does not exist, `Start` passes it unresolved, in place;
+- when the path under `/bin` or `/usr/bin` does not exist, `Start` passes it unresolved, in place. `resolvedSystemExecutable` decides that: ENOENT or ENOTDIR on any component means absent, so `/usr/bin/nosuch/tool` and `/usr/bin/true/x` are absent too;
 - `Arguments` lets `BIN` be absent for an in-place system executable, with its parent directory still canonical.
 
 The launcher then cannot start it, and the run ends as the computation's failure under QA6. `DECLARED_n` never holds a system executable: `BIN_DIR` and `USR_BIN_DIR` already grant it (E-55).
@@ -69,7 +69,13 @@ The launcher then cannot start it, and the run ends as the computation's failure
 
 - `Dependencies` has one source hook, which takes `Planned` and the run's workspace. `SourceInWorkspace` and the default `Source` are removed, and so is `ReleasedSource`. A grade with no hook is an engine fault.
 - `cmd/pql` chooses the hook by verifier. The two source-selector files KTD11 allows stay `grade_released.go` and `grade_scripted.go`, and both import `internal/confine` for the shared real hook. `grade.go` imports neither. `TestModuleSource` counts `hidden.go`, KTD14's hidden launcher, as a selector today. It changes to leave out a file whose only uses of `internal/confine` are the hidden-mode entry points, checked by identifier rather than by file name. A `hidden.go` that also selected a source would still count. The scripted build's `--verifier scripted` keeps the scripted source. `--verifier real`, in either build, takes `confine.NewSource` with the production darwin builder, so a binary has one real path.
-- **Only `cmd/pql`'s production dependency function passes the production darwin builder,** and an untagged test never starts `sandbox-exec` on the owner's Mac (KTD19). A name check is not enough: untagged `cmd/pql` tests already call `run` with the production dependencies. So `cmd/pql`'s `main` function, and nothing else, arms the production builder before it calls `run`. Tests call `run`, never `main`, so an untagged test gets the refusing source even through the production dependencies. A file tagged `macos_evidence` arms it explicitly. Production code imports no `testing` package. An untagged row proves that `run` on a valid subject reaches the refusing source on darwin.
+- **Only `cmd/pql`'s production dependency function passes the production darwin builder,** and an untagged test never starts `sandbox-exec` on the owner's Mac (KTD19). A name check is not enough: untagged `cmd/pql` tests already call `run` with the production dependencies. So the builder is a value in the dependencies, nil unless `main` sets it:
+- `main` calls a `cmd/pql` function defined in the two selector files, so `main.go` imports nothing new and the import guard's count stays two;
+- `run` alone, as every untagged test calls it, leaves the builder nil;
+- the untagged gate in `confine.NewSource` returns the refusing source for a nil builder, whatever the host;
+- a `macos_evidence` test passes the builder as a value to its own dependencies, never through process state, so nothing leaks into the untagged tests the same `go test` runs.
+
+Production code imports no `testing` package. Tests that build the binary and run it never grade a valid subject; a guard row lists them and fails if one does.
 - The anchor branch builds its source the same way and still ends at QE4's gap. PR17 removes only the gap.
 - `cmd/pql/source_release_test.go` flips. Both darwin binaries, released and scripted, must now hold the darwin source's methods, `(*Source).Controls` and `(*Source).Observe`, and the production builder. A symbol check on `confine.NewSource` alone would be brittle, because the compiler may inline it. They must still hold none of `collect.Serve`, `CollectWithOptions`, `NewSourceForTest` or `SourceControlsForTest`.
 
@@ -122,7 +128,7 @@ A `macos_evidence` test grades a synthetic subject through `grade.Run` with the 
 **Linux-runnable tests** (codex writes them, the gate runs them):
 - **The gate.** With a fake darwin builder, the builder is not called for 27.1, 27.20, 27.2.1 or 27.0, nor on Linux, and is called for 27.2 and 27.0.1. Each refused grade of `case-069`'s subject ends with every required check `network_unverifiable`, including those that run nothing (E-15), and exit 4.
 - **The sentinel.** A sentinel `bin/subject` writes a file when it runs. A positive control runs it directly and sees the file. Each refused grade leaves no file.
-- **The wiring guard:** the production builder refuses unless `main` armed it, and `run` on a valid subject reaches the refusing source.
+- **The wiring guard:** with a faked darwin 27.2 host and a nil builder, `NewSource` returns the refusing source; `run` on a valid subject leaves the builder nil.
 - **The resolver:**
   - QS7's order;
   - a discovery request, `account --help`, against a subject whose `account` and bare-binary settings declare environment names: no declared value is added;
@@ -135,10 +141,11 @@ A `macos_evidence` test grades a synthetic subject through `grade.Run` with the 
   - a link in the seed's name resolved once, by planning;
   - E-55's in-place path;
   - a capture path.
-- **The parameter table:** `SUBJECT` and `SUBJECT_COPY` pinned, through the untagged assembly that feeds the table from `Planned` and `Copies.CopyPaths`, so a wrong path at the call site fails too.
-- **`Arguments`' absent parameters:** `BIN` for an in-place system executable, and `SUBJECT` and `SUBJECT_COPY` in the self-test base only. Every other absent parameter still refuses.
+- **The parameter table:** `SUBJECT` and `SUBJECT_COPY` pinned, through the untagged assembly that feeds the table from `Planned` and the copies' paths as plain strings, so a wrong path at the call site fails too.
+- **`Arguments`' absent parameters:** `BIN` for an in-place system executable. Every other absent parameter still refuses.
+- **`resolvedSystemExecutable`'s absent branch:** a missing last component, a missing middle directory and a path through a regular file.
 - **The seed link:** re-pointed after planning and before collection, the computation's `{SEED}` and every `SEED_n` still name the planned target.
-- **E-58,** in `internal/subject/rules.go` beside QA4's other rejections: `{SEED}` in `argv[1:]`, read with `Substitute`'s token grammar, with `seed` null exits 2. `argv[0]` and literal text that is not the token are not rejected.
+- **E-58,** in `internal/subject/rules.go` beside QA4's other rejections: `{SEED}` anywhere in `argv[1:]`, with `seed` null, exits 2. No other QA4 token can hold `{SEED}`, since capture names exclude braces, so a substring test is `Substitute`'s grammar. `argv[0]` is not rejected.
 - **The digest comparison:** the pure function behind QH8's planned-digest check.
 - **A placeholder binary:** the builder's copy and parameter plan is an untagged pure function, and a row shows it asks for no subject copy and the reserved absent `SUBJECT`.
 - **The second guard's predicate:** each of the four facts false refuses, and `KnownFastWithin` or `ReadCalibrationMoved` false does not.
