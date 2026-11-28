@@ -8,7 +8,9 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -126,6 +128,26 @@ func parityContext(t *testing.T, p plan.Plan, key observe.Key) plan.Check {
 	for _, ch := range p.Checks {
 		for _, k := range ch.Keys {
 			if parityJSON(k) == parityJSON(key) {
+				// Probe preimages need not carry the command budget (for example
+				// the planted leak probe). Replay still needs the subject's limit.
+				if ch.Preimage["budget_seconds"] == nil && key["home"] == "planted" {
+					pre := make(plan.Object, len(ch.Preimage)+1)
+					for name, value := range ch.Preimage {
+						pre[name] = value
+					}
+					commands, ok := ch.Subject["commands"].(plan.Array)
+					if !ok {
+						t.Fatal("missing subject commands")
+					}
+					for _, raw := range commands {
+						command, ok := raw.(plan.Object)
+						if ok && parityJSON(command["words"]) == parityJSON(key["words"]) {
+							pre["budget_seconds"] = command["budget_seconds"]
+							break
+						}
+					}
+					ch.Preimage = pre
+				}
 				return ch
 			}
 		}
@@ -253,4 +275,66 @@ func TestParityResolver(t *testing.T) {
 			t.Fatal("invalid argv accepted")
 		}
 	}
+}
+
+func TestParityPlantedBudget(t *testing.T) {
+	// QT5: replay uses the subject command's budget for the planted key.
+	p := parityLoadPlan(t, "../..", "leak-file")
+	key := observe.Key{"words": []any{"account"}, "offline_args": []any{"--offline"}, "env": []any{}, "home": "planted", "runbook": nil, "step": nil, "computation": nil}
+	ch := parityContext(t, p, key)
+	if ch.Preimage["budget_seconds"] != strictjson.Number("30") {
+		t.Fatalf("planted budget = %v, want 30", ch.Preimage["budget_seconds"])
+	}
+}
+func TestParityPositiveEnvironment(t *testing.T) {
+	// QH12: the direct control uses the complete built table, including canonical home paths.
+	root := t.TempDir()
+	home := filepath.Join(root, "home")
+	if err := os.Mkdir(home, 0700); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(root, "alias")
+	if err := os.Symlink(home, alias); err != nil {
+		t.Fatal(err)
+	}
+	declarations := []string{"SYNTHETIC_MODE=offline"}
+	for _, path := range []string{home, alias} {
+		got, err := parityPositiveEnvironment(path, 501, declarations)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := confine.Environment(path, 501, declarations)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("environment mismatch: got %v want %v", parityMaskedEnvironment(got), parityMaskedEnvironment(want))
+		}
+	}
+}
+func parityPositiveEnvironment(home string, uid int, declarations []string) ([]string, error) {
+	env, err := confine.Environment(home, uid, declarations)
+	if err != nil {
+		return nil, err
+	}
+	physical, err := filepath.EvalSymlinks(home)
+	if err != nil {
+		return nil, err
+	}
+	expected, err := confine.Environment(physical, uid, declarations)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Equal(env, expected) {
+		return nil, fmt.Errorf("positive control environment mismatch: actual=%v expected=%v", parityMaskedEnvironment(env), parityMaskedEnvironment(expected))
+	}
+	return env, nil
+}
+func parityMaskedEnvironment(env []string) []string {
+	result := make([]string, len(env))
+	for i, entry := range env {
+		name, _, _ := strings.Cut(entry, "=")
+		result[i] = name + "=<masked>"
+	}
+	return result
 }

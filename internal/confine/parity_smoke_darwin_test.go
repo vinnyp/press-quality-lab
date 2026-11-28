@@ -271,13 +271,9 @@ func (p parityPositiveSource) Observe(k observe.Key, s observe.Spec) (observe.Ru
 	if err := p.decoys.before(k, s); err != nil {
 		return observe.Run{}, err
 	}
-	env, err := confine.Environment(s.HomePath, os.Getuid(), inv.Env)
+	env, err := parityPositiveEnvironment(s.HomePath, os.Getuid(), inv.Env)
 	if err != nil {
 		return observe.Run{}, err
-	}
-	// Assert the direct process receives QH12's constructed table and owned home.
-	if len(env) < 7 || env[0] != "HOME="+s.HomePath || env[1] != "TMPDIR="+filepath.Join(s.HomePath, ".pql-tmp")+"/" {
-		return observe.Run{}, fmt.Errorf("positive control environment mismatch")
 	}
 	if info, err := os.Stat(filepath.Join(s.HomePath, ".pql-tmp")); err != nil || !info.IsDir() {
 		return observe.Run{}, fmt.Errorf("positive control home not prepared")
