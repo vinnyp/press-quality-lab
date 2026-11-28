@@ -18,8 +18,8 @@ const DecoyMode = "__pql_decoy"
 const MarkerPrefix = "pql-launch:"
 const FailurePrefix = "pql-could-not-start:"
 
-// CouldNotStart is reserved for launcher replacement failure, never attribution by itself.
-const CouldNotStart = 72
+// CouldNotStart is the launcher replacement-failure exit; attribution requires markers.
+const CouldNotStart = 71
 
 // LauncherFailed reports a launcher infrastructure failure.
 const LauncherFailed = 70
