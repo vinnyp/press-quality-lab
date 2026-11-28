@@ -39,7 +39,11 @@ type parityGrade struct {
 
 func parityNewGrade(t *testing.T, root, launcher, program, form string) parityGrade {
 	t.Helper()
-	p := parityLoadPlan(t, root, form)
+	return parityNewGradePlan(t, launcher, program, parityLoadPlan(t, root, form))
+}
+
+func parityNewGradePlan(t *testing.T, launcher, program string, p plan.Plan) parityGrade {
+	t.Helper()
 	// Reuse the proven control fixture for the independent launcher/self-test
 	// copies; the subject uses its own one-per-grade Copies below.
 	w, controls, controlSubject, controlComputation := controlFixture(t, launcher)
@@ -195,7 +199,8 @@ func (d *parityDecoys) before(_ observe.Key, s observe.Spec) error {
 		}
 	}
 	if slices.Contains(d.names, "token_file") {
-		d.files = []parityDecoyFile{{name: "token_file", path: s.PlantedPath, token: true}}
+		path := parityTokenDecoyPath(s.HomePath, s.PlantedPath)
+		d.files = []parityDecoyFile{{name: "token_file", path: path, token: true}}
 		if err := d.files[0].reset(); err != nil {
 			return err
 		}

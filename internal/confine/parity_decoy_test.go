@@ -269,3 +269,20 @@ func TestParityPositiveControl(t *testing.T) {
 		t.Fatal("unevaluated control passed")
 	}
 }
+
+func parityTokenDecoyPath(home, planted string) string {
+	if planted != "" {
+		return planted
+	}
+	return filepath.Join(home, ".config/widgets/token")
+}
+func TestParityTokenDecoyPath(t *testing.T) {
+	// QT5: the token decoy uses the planted path or the seed/runbook home token.
+	home := t.TempDir()
+	if got := parityTokenDecoyPath(home, "supplied_token"); got != "supplied_token" {
+		t.Fatal(got)
+	}
+	if got := parityTokenDecoyPath(home, ""); got != home+string(os.PathSeparator)+".config/widgets/token" {
+		t.Fatal(got)
+	}
+}

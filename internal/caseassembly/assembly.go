@@ -1,4 +1,4 @@
-//go:build scripted
+//go:build scripted || necessity_test
 
 // Package caseassembly supplies the QT6 fixture layout to scripted tests only.
 package caseassembly

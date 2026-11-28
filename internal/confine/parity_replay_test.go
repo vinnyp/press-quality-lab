@@ -3,6 +3,7 @@
 package confine_test
 
 import (
+	"errors"
 	"github.com/vinnyp/press-quality-lab/internal/collect"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
@@ -59,7 +60,7 @@ func parityLoadPlan(t *testing.T, root, form string) plan.Plan {
 		files[filepath.ToSlash(rel)] = b
 		return os.Chmod(path, 0700)
 	})
-	if err != nil {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
 	}
 	s, parseErr := subject.Parse(parityRead(t, filepath.Join(directory, "subject.json")))

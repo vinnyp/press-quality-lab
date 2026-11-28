@@ -104,7 +104,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		if err := decide.MayServe(ch, key, p.Scopes); err != nil {
 			return observe.Invocation{}, err
 		}
-		budget := ch.Preimage["budget_seconds"]
+		budget := invocationBudget(ch, key)
 		if key["computation"] != nil {
 			found := false
 			for _, comp := range decide.Computations(ch) {
