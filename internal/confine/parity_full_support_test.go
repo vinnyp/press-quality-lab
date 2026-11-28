@@ -493,3 +493,48 @@ func TestParityTargetRepeatCount(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// parityReplayRunbook prepares only the selected book, leaving the canonical plan intact.
+func parityReplayRunbook(p plan.Plan, record parityRecord, target observe.Key) (plan.Plan, string) {
+	if target["runbook"] == nil {
+		return p, ""
+	}
+	p.Checks = slices.Clone(p.Checks)
+	p.Runbooks = slices.Clone(p.Runbooks)
+	replace := func(key plan.Object) (plan.Object, string) {
+		for _, inv := range record.Invocations {
+			match := true
+			for _, field := range []string{"home", "runbook", "step", "computation"} {
+				match = match && parityJSON(key[field]) == parityJSON(inv.Key[field])
+			}
+			if match {
+				return parityPlanKey(inv.Key), ""
+			}
+		}
+		return nil, "recorded runbook key missing: " + parityJSON(key["runbook"]) + "/" + parityJSON(key["step"]) + "/" + parityJSON(key["computation"])
+	}
+	for b, book := range p.Runbooks {
+		if len(book.Steps) == 0 || book.Steps[0].Key["runbook"] != target["runbook"] {
+			continue
+		}
+		p.Runbooks[b].Steps = slices.Clone(book.Steps)
+		for j, step := range book.Steps {
+			key, reason := replace(step.Key)
+			if reason != "" {
+				return plan.Plan{}, reason
+			}
+			p.Runbooks[b].Steps[j].Key = key
+			for _, i := range step.Required {
+				p.Checks[i].Keys = slices.Clone(p.Checks[i].Keys)
+				for k, candidate := range p.Checks[i].Keys {
+					replacement, reason := replace(candidate)
+					if reason != "" {
+						return plan.Plan{}, reason
+					}
+					p.Checks[i].Keys[k] = replacement
+				}
+			}
+		}
+	}
+	return p, ""
+}

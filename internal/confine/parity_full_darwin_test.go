@@ -172,7 +172,17 @@ func parityTargetReplay(t *testing.T, launcher, program, victim, form string, p 
 				report.NotEvaluated = append(report.NotEvaluated, label+":"+key)
 			}
 		}()
-		ch, reason := parityReplayContext(t, p, target.Key)
+		replay, reason := parityReplayRunbook(p, record, target.Key)
+		if reason != "" {
+			report.NotEvaluated = append(report.NotEvaluated, label+":"+key+":"+reason)
+			report.Unservable.Names = append(report.Unservable.Names, key+":"+reason)
+			completed = true
+			return
+		}
+		var ch plan.Check
+		if reason == "" {
+			ch, reason = parityReplayContext(t, replay, target.Key)
+		}
 		if reason == "" {
 			if err := decide.MayServe(ch, parityPlanKey(target.Key), p.Scopes); err != nil {
 				reason = err.Error()
@@ -183,7 +193,7 @@ func parityTargetReplay(t *testing.T, launcher, program, victim, form string, p 
 			completed = true
 			return
 		}
-		s := paritySession(t, launcher, program, victim, p, record)
+		s := paritySession(t, launcher, program, victim, replay, record)
 		defer s.close(t)
 		s.expectedLeaks(t)
 		for repeat := range count {
@@ -202,7 +212,7 @@ func parityTargetReplay(t *testing.T, launcher, program, victim, form string, p 
 					return s.capture.afterObserve(k, spec, r)
 				}
 			}
-			runs, err := collect.Serve(p, s.capture, ch, parityPlanKey(target.Key), options)
+			runs, err := collect.Serve(replay, s.capture, ch, parityPlanKey(target.Key), options)
 			if err != nil {
 				t.Error(err)
 				return
