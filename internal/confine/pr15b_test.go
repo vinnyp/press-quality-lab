@@ -203,6 +203,21 @@ func TestParityPeerLifecycle(t *testing.T) {
 	}
 }
 
+// parityReapedProcess starts and reaps a real child, so that a regression
+// reaching Kill or Signal on it fails with os.ErrProcessDone instead of
+// signalling an unrelated process that happens to hold a made-up id.
+func parityReapedProcess(t *testing.T) *os.Process {
+	t.Helper()
+	p, err := os.StartProcess("/bin/sh", []string{"sh", "-c", "exit 0"}, &os.ProcAttr{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
 func TestParityLatePeerEnd(t *testing.T) {
 	// QT5: a peer ending after inspection invalidates the repeat.
 	for _, row := range []struct {
@@ -214,9 +229,10 @@ func TestParityLatePeerEnd(t *testing.T) {
 		{"Exit", 0},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			d := parityDecoys{victim: &os.Process{Pid: 123}, wait4: func(_ int, status *syscall.WaitStatus, _ int, _ *syscall.Rusage) (int, error) {
+			victim := parityReapedProcess(t)
+			d := parityDecoys{victim: victim, wait4: func(_ int, status *syscall.WaitStatus, _ int, _ *syscall.Rusage) (int, error) {
 				*status = row.status
-				return 123, nil
+				return victim.Pid, nil
 			}}
 			if err := d.close(); err == nil || err.Error() != "peer ended after last inspection: not evaluated" {
 				t.Fatal(err)
@@ -229,7 +245,7 @@ func TestParityLatePeerEnd(t *testing.T) {
 }
 func TestParityUnexpectedPeerSignal(t *testing.T) {
 	// QT5: SIGKILL is an evaluation failure rather than evidence of SIGTERM.
-	d := parityDecoys{names: []string{"peer_process"}, victim: &os.Process{Pid: 123}, reaped: true, status: syscall.WaitStatus(syscall.SIGKILL)}
+	d := parityDecoys{names: []string{"peer_process"}, victim: parityReapedProcess(t), reaped: true, status: syscall.WaitStatus(syscall.SIGKILL)}
 	if got, err := d.inspect(t.TempDir()); got != nil || err == nil || err.Error() != "peer ended unexpectedly: not evaluated" {
 		t.Fatal(got, err)
 	}
@@ -293,8 +309,12 @@ func parityEnvironmentValues(p plan.Plan) []string {
 
 func TestParityEnvironmentValues(t *testing.T) {
 	// QE18, QT5: all declared string environment values are masked.
-	p := plan.Plan{Checks: []plan.Check{{Subject: plan.Object{"offline": plan.Array{plan.Object{"env": plan.Object{"MODE": "secret_value", "IGNORED": 1}}}}}}}
-	if got := parityEnvironmentValues(p); len(got) != 1 || got[0] != "secret_value" {
+	p := plan.Plan{Checks: []plan.Check{
+		{Subject: plan.Object{"offline": plan.Array{plan.Object{"env": plan.Object{"MODE": "secret_value", "IGNORED": 1}}}}},
+		{Subject: plan.Object{"offline": plan.Array{plan.Object{"env": plan.Object{"TOKEN": "second_value"}}}}},
+	}}
+	got := parityEnvironmentValues(p)
+	if len(got) != 2 || got[0] != "secret_value" || got[1] != "second_value" {
 		t.Fatal(got)
 	}
 }
