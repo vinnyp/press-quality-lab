@@ -361,7 +361,7 @@ flowchart TB
 
 ### Assumptions
 
-- The private half and its scoring harness are reachable on the owner's machine, as they were for phase 1. The owner confirmed on 2026-11-25 that the harness can score a collector build through the binary contract: the scripted build, the store isolated through the home directory, and the stored record. A party other than the build session runs it.
+- The private half and its scoring harness are reachable on the owner's machine, as they were for phase 1. The owner confirmed on 2026-11-25 that the harness can score a collector build through the binary contract: the scripted build, the store isolated through the home directory, and the stored record. A party other than the build session runs it. (Corrected 2026-11-28: the private half holds no harness that runs a collector build. The owner ruled that the scoring party reuse the public corpus runner in its own scratch copy holding the private cases, and score only each case's record comparison on QE19's fields. The first round ran that way on 2026-11-28, ahead of its planned date.)
 - A machine running macOS 27.2 with automatic updates off is available for each pull request that needs local evidence. It matches the recordings' build 26B123 closely enough for parity, and the main session can run commands there with the tool sandbox disabled (KTD19).
 - The owner is available for rulings and merges through the holiday weeks, which the dates treat as half buffer.
 
