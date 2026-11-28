@@ -111,7 +111,9 @@ PR16a adds one untagged production builder for the table. The resolver and `RunC
 
 `RunControlSuite` returns an untyped error on any architecture but arm64, and `Controls` turns that into exit 70. The spike proved arm64 only. The check moves to an untagged helper in `internal/confine/controls.go`, which takes the architecture and returns a typed `ErrSelfTestUnsupported`. On a named version that error counts as QH9's failed self-test: every required check is `network_unverifiable` (QO1), and the run reaches the judge. Any other error that keeps the suite from starting, such as a workspace it cannot write, stays an engine fault with exit 70.
 
-The helper also maps that error to `SelfTestPassed: false`, and `Source.Controls` calls it. The gate gains a darwin/amd64 build and vet step, so the path compiles, and a Linux row proves the helper.
+The helper also maps that error to `SelfTestPassed: false`, and `Source.Controls` calls it.
+
+**A failed self-test names its witness.** When `SelfTestPassed` is false, standard error carries one line for each failing program: its profile, its name and its end facts. The facts are kept for diagnosis already. PR15b's replay saw one such failure, under load, in about 30,000 runs, and could not reproduce it. Without the line, a recurrence would stay undiagnosed. The gate gains a darwin/amd64 build and vet step, so the path compiles, and a Linux row proves the helper.
 
 ### QE9's tiers
 
