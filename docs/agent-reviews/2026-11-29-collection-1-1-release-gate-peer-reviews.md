@@ -178,3 +178,15 @@ No owner-settled decision was reopened. Two decisions changed wording only:
 |---|---|---|---|---|
 | 71 | VR23's pre-merge evidence must meet refusals defined against a base that has no validator, no tested paths and no 1.1, and nothing names who checks it | standards, staff, test | Confirmed: VR19 exempts 1.1's own pull request from VR25 and VR28 | Fixed. VR23: the owner runs the head's validator with the head taken as the base, applying every VR28 refusal except VR25's and VR27's, and records the command and result. The entry is not appended. The 27.2 promotion then runs its own suite at a commit on `main`, since a squash merge leaves the pre-merge head off `main`. VR19 points to VR23 |
 | 72 | "The pinned toolchain" names no pin. `go.mod` says 1.27.3, while `gate.sh` and CI say 1.27.4 | standards, staff, test | Confirmed: `go.mod:3`, `gate.sh:16` | Fixed. VR28: the pin is the base revision's `gate.sh` `PINNED_GO`, and 1.1 states no toolchain value. VR24 makes `gate.sh` a tested path and has the suite set `GOFLAGS`, `GOEXPERIMENT` and `CGO_ENABLED` itself. VR30 names the toolchain as a prerequisite. VR34 injects the toolchain value and covers VR24's build settings |
+
+## Round 8 (delta, head 0104682)
+
+**Runtime:** staff, test and standards on the Claude route. The repository-state check found the tree unchanged.
+
+**Verdicts:** no Blocker. Rows 71 and 72 were confirmed resolved. Round 7's text produced three new Majors.
+
+| # | finding | raised-by | verify | disposition |
+|---|---|---|---|---|
+| 73 | The pre-seal validator run was a separate, untested mode that skipped all of VR27, including the check that every manifest path exists | test, staff | Confirmed: VR26's comparison treats a path missing from both trees as equal | Fixed. VR23 runs the head's unmodified validator over a temporary repository whose base is the head and whose head adds the entry and its log, with every refusal of VR25, VR27 and VR28 applied. That is the construction VR34's tests already use. The log is attached to the pull request, not committed |
+| 74 | Putting the pin in `gate.sh` tied a sealed rule to a general script with no extraction rule, and made every lint bump invalidate open promotions | standards | Confirmed: `gate.sh` changed in 6 of 48 commits, and carries other tool pins | Fixed. The pin is `go.mod`'s `toolchain` directive, which 1.1's pull request adds. `gate.sh` is no longer a tested path. VR28 compares byte for byte, and a base without the directive refuses every promotion |
+| 75 | The environment rule left out `GOTOOLCHAIN` and `GOENV`, and the recorded toolchain was not tied to the binaries that ran | standards | Accepted | Fixed. VR24 sets `GOTOOLCHAIN=local` and `GOENV=off` and inherits no other `GO` variable. VR26 records the Go version from each built binary's build information. VR32 defines "the base's" specification version |
