@@ -843,7 +843,7 @@ func supportedDarwinArchitecture(line string) bool {
 	if !strings.Contains(line, "GOOS=darwin") || strings.Contains(line, "GOARCH=arm64") {
 		return true
 	}
-	return strings.Contains(line, "GOARCH=amd64") && (strings.HasSuffix(line, " go build ./...") || strings.HasSuffix(line, " go vet ./..."))
+	return line == "step darwin-amd64-build env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go build ./..." || line == "step darwin-amd64-vet env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go vet ./..."
 }
 
 func TestGateDarwinArchitectureControl(t *testing.T) {
@@ -854,8 +854,10 @@ func TestGateDarwinArchitectureControl(t *testing.T) {
 	}{
 		{"Arm64", "GOOS=darwin GOARCH=arm64 go test", true},
 		{"AMD64", "GOOS=darwin GOARCH=amd64 go test", false},
-		{"AMD64Build", "GOOS=darwin GOARCH=amd64 go build ./...", true},
-		{"AMD64Vet", "GOOS=darwin GOARCH=amd64 go vet ./...", true},
+		{"AMD64Build", "step darwin-amd64-build env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go build ./...", true},
+		{"AMD64Vet", "step darwin-amd64-vet env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go vet ./...", true},
+		{"PrefixedBuild", "go test ./...; step darwin-amd64-build env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go build ./...", false},
+		{"PrefixedVet", "go test ./...; step darwin-amd64-vet env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go vet ./...", false},
 		{"Unpinned", "GOOS=darwin go test", false},
 		{"Linux", "GOOS=linux GOARCH=amd64 go test", true},
 	} {

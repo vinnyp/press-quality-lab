@@ -72,11 +72,26 @@ func TestPR16BuilderCallSite(t *testing.T) {
 				t.Fatal("stand-in not recorded")
 			}
 		}
+		gradeSubject, err := s.resolve(observe.Key{"words": []any{}, "offline_args": []any{}, "env": []any{}}, observe.Spec{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := pr16SubjectCopy(gradeSubject.Paths.Values, s.copies.program.path); err != nil {
+			t.Fatal(err)
+		}
+		if err := pr16LauncherPaths(gradeSubject.Paths.Values, s.copies.launcher.path); err != nil {
+			t.Fatal(err)
+		}
+
 		// grade's base is captured by the bound resolver; a computation key exposes it before planned lookup refuses.
 		gradeBase, resolveErr := s.resolve(observe.Key{"computation": []any{"/usr/bin/true"}}, observe.Spec{})
 		if resolveErr == nil {
 			t.Fatal("fixture unexpectedly has a planned computation")
 		}
+		if err := pr16LauncherPaths(gradeBase.Paths.Values, s.copies.launcher.path); err != nil {
+			t.Fatal(err)
+		}
+
 		for _, base := range []Invocation{gradeBase, s.computation} {
 			if base.Paths.Values["SUBJECT"] != wantSubject || base.Paths.Values["SUBJECT_COPY"] != wantCopy {
 				t.Fatalf("wrong QH17 parameters %v", base.Paths.Values)

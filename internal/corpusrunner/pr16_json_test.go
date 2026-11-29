@@ -5,7 +5,9 @@ package corpusrunner
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"io"
 	"reflect"
 	"testing"
@@ -57,4 +59,14 @@ func TestPR16RealJSONAgreement(t *testing.T) {
 			}
 		})
 	}
+}
+
+func realJSONCaseAgreement(c caseassembly.Case, want map[string]any, jsonRun, textRun result) error {
+	if err := compareResult(c, want, jsonRun); err != nil {
+		return err
+	}
+	if !reflect.DeepEqual(jsonRun.Record["judge_output"], textRun.Record["judge_output"]) {
+		return errors.New("text and JSON judge outputs differ")
+	}
+	return nil
 }

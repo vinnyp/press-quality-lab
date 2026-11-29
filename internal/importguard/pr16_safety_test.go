@@ -22,6 +22,7 @@ func armingProblems(name string, data []byte) ([]string, error) {
 		return nil, err
 	}
 	var problems []string
+	aliases := importAliases(f, "github.com/vinnyp/press-quality-lab/internal/confine", "confine")
 	selector := name == "grade_released.go" || name == "grade_scripted.go"
 	for _, decl := range f.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
@@ -30,11 +31,42 @@ func armingProblems(name string, data []byte) ([]string, error) {
 			caller = fn.Name.Name
 		}
 		ast.Inspect(decl, func(n ast.Node) bool {
+			if sel, ok := n.(*ast.SelectorExpr); ok && builderSelector(sel, aliases) && (!selector || caller != "setProductionBuilder" || fn.Recv != nil) {
+				problems = append(problems, "production selector outside arming function")
+			}
+			if a, ok := n.(*ast.AssignStmt); ok {
+				for i, lhs := range a.Lhs {
+					if sel, ok := lhs.(*ast.SelectorExpr); ok && sel.Sel.Name == "Builder" {
+						if i >= len(a.Rhs) || !productionBuilderValue(a.Rhs[i]) {
+							problems = append(problems, "Builder field value")
+						}
+					}
+				}
+			}
+			if lit, ok := n.(*ast.CompositeLit); ok {
+				typ := lit.Type
+				dependencies := false
+				switch x := typ.(type) {
+				case *ast.Ident:
+					dependencies = x.Name == "Dependencies"
+				case *ast.SelectorExpr:
+					dependencies = x.Sel.Name == "Dependencies"
+				}
+				if dependencies {
+					for _, e := range lit.Elts {
+						if kv, ok := e.(*ast.KeyValueExpr); ok {
+							if id, ok := kv.Key.(*ast.Ident); ok && id.Name == "Builder" && !productionBuilderValue(kv.Value) {
+								problems = append(problems, "Builder field value")
+							}
+						}
+					}
+				}
+			}
 			if id, ok := n.(*ast.Ident); ok && id.Name == "setProductionBuilder" {
 				if fn != nil && id == fn.Name {
 					return true
 				}
-				if caller != "main" {
+				if caller != "main" || fn.Recv != nil {
 					problems = append(problems, "arming reference outside main")
 				}
 			}
@@ -87,6 +119,16 @@ func TestPR16ArmingGuard(t *testing.T) {
 		{"Reference", "other.go", "func run(){setProductionBuilder()}", []string{"arming reference outside main"}},
 		{"Assignment", "other.go", "func run(){productionBuilder=nil}", []string{"builder assignment outside selector"}},
 		{"Initializer", "grade.go", "var productionBuilder = builder", []string{"builder initializer"}},
+		{"MainMethod", "main.go", "func (x T) main(){setProductionBuilder()}", []string{"arming reference outside main"}},
+		{"ReleasedDirect", "grade_released.go", `import c "github.com/vinnyp/press-quality-lab/internal/confine"; func build(){c.NewSource(p,h,w,l,c.ProductionBuilder())}`, []string{"production selector outside arming function"}},
+		{"ScriptedDirect", "grade_scripted.go", `import c "github.com/vinnyp/press-quality-lab/internal/confine"; func build(){c.NewSource(p,h,w,l,c.BuildDarwinSource)}`, []string{"production selector outside arming function"}},
+		{"TestField", "arming_test.go", `import c "github.com/vinnyp/press-quality-lab/internal/confine"; func test(){d.Builder=c.ProductionBuilder()}`, []string{"Builder field value", "production selector outside arming function"}},
+		{"DefaultAlias", "other.go", `import "github.com/vinnyp/press-quality-lab/internal/confine"; var builder=confine.BuildDarwinSource`, []string{"production selector outside arming function"}},
+		{"Field", "other.go", `func build(){d.Builder=builder}`, []string{"Builder field value"}},
+		{"Literal", "other.go", `var d=grade.Dependencies{Builder: builder}`, []string{"Builder field value"}},
+		{"SafeField", "other.go", `func build(){d.Builder=productionBuilder}`, nil},
+		{"SafeLiteral", "other.go", `var d=grade.Dependencies{Builder: productionBuilder}`, nil},
+		{"AliasedSelector", "grade_scripted.go", `import c "github.com/vinnyp/press-quality-lab/internal/confine"; func setProductionBuilder(){productionBuilder=c.ProductionBuilder()}`, nil},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			got, err := armingProblems(row.file, []byte("package main\n"+row.body))
@@ -97,31 +139,41 @@ func TestPR16ArmingGuard(t *testing.T) {
 	}
 }
 
-// Reviewed process-test files are pinned so a changed argument, helper, or new
-// subprocess site requires a fresh safety review. This deliberately covers more
-// than grade/anchor. Untagged grades use runner_test.go's --verifier scripted;
+// Files importing os/exec or referencing os.StartProcess, syscall.ForkExec or
+// syscall.Exec are pinned for review. This inventory does not find every way
+// to start a process. Untagged grades use runner_test.go's --verifier scripted;
 // cmd/pql's process tests run hidden modes, judge, create, help or invalid input.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"cmd/pql/create_test.go":                     "7800ded31f1b7ef5456ba266e683e6ba304e773c7e875bd32a40c5442ba1658f",
-	"cmd/pql/hidden_darwin_test.go":              "d2e66d72ad94d8661fb9aca9660ed564b2551d7137270c6c5bddcf5438a91112",
-	"cmd/pql/hidden_selftest_darwin_test.go":     "7383f99326b3013b444d991d25051a2a699941fe5184a8a5d30ffc8e5a95fa96",
-	"cmd/pql/hidden_selftest_test.go":            "8734be4fe52b4ff1780b7f23326d1b77d36b42ba4ac01598069f71f0e1c904e1",
-	"cmd/pql/hidden_test.go":                     "b195845cf720ee25d8fb4f27d4ec85d970e646e80c23489dc7365dae1c4fb5ae",
-	"cmd/pql/initlist_test.go":                   "5330419b6458ce39549431c7401baaeb7e277358d9b270573dca5afbb568bed8",
-	"cmd/pql/main_test.go":                       "c0ef8876877bf3a6edf3da85ab384795d817916b396a1020c17c4104625dd077",
-	"cmd/pql/pipeline_test.go":                   "da6404096ec5108cd1ca8c33358db5658b0a317512eefa163475acd5ed675061",
-	"cmd/pql/source_release_test.go":             "8f50d54d3576e433ab2fa36376f25af18e993d8bbb30948fe95e2bc897ccae1c",
-	"internal/collectionkit/subject_test.go":     "f6c1ea8cbdf5b1c067dedbfe4eb3efc4289244f8fa73acbc99867f3192411cff",
-	"internal/corpusrunner/controls_test.go":     "f8532feb475236341c80bc12813fd6516bf078261aaba9f35c32ddd64d794bf7",
-	"internal/corpusrunner/placeholders_test.go": "714172ee99cbe8d32733b7c0ee7eb00b4574c6c8d5a6b3470b6ba53e3d7a3f7a",
-	"internal/corpusrunner/runner_test.go":       "f21ab010f0bd1c9da5cad419dc027fcc69f14c5b8f1305cd9db2a60d4d0c395c",
-	"internal/docrefs/ledger_test.go":            "69dae0bc6a5738980a1c39fcd26b107b22ca5c1b00dfbb4a626f1ad978d715ba",
-	"internal/formtest/form_test.go":             "260b857c3f433af48a36ae6dd025a2239e8ff7bcb0e88df1f41fcda8a6673db9",
-	"internal/importguard/gate_test.go":          "cf3796e2a5283c67da7a29967077d2920569855f97b7d858ca7ac462b8921bf4",
-	"internal/importguard/importguard_test.go":   "b9b080e61454d5082004d32163a919ae1c7bf821130f404fb20bb7977d43a985",
-	"internal/importguard/outcomes_test.go":      "4c4d720a6ff952d304437c9fd8c5507382dcd93dbcec6df778ad8ce07d5e1937",
-	"internal/judge/review_round3_test.go":       "d797481a7e9cba8096944408c1e67a008026a4bfecbff702caac90d390635e7e",
+	"cmd/pql/create_test.go":                           "7800ded31f1b7ef5456ba266e683e6ba304e773c7e875bd32a40c5442ba1658f",
+	"cmd/pql/hidden_darwin_test.go":                    "d2e66d72ad94d8661fb9aca9660ed564b2551d7137270c6c5bddcf5438a91112",
+	"cmd/pql/hidden_selftest_darwin_test.go":           "7383f99326b3013b444d991d25051a2a699941fe5184a8a5d30ffc8e5a95fa96",
+	"cmd/pql/hidden_selftest_test.go":                  "8734be4fe52b4ff1780b7f23326d1b77d36b42ba4ac01598069f71f0e1c904e1",
+	"cmd/pql/hidden_test.go":                           "b195845cf720ee25d8fb4f27d4ec85d970e646e80c23489dc7365dae1c4fb5ae",
+	"cmd/pql/initlist_test.go":                         "5330419b6458ce39549431c7401baaeb7e277358d9b270573dca5afbb568bed8",
+	"cmd/pql/main_test.go":                             "c0ef8876877bf3a6edf3da85ab384795d817916b396a1020c17c4104625dd077",
+	"cmd/pql/pipeline_test.go":                         "da6404096ec5108cd1ca8c33358db5658b0a317512eefa163475acd5ed675061",
+	"cmd/pql/source_release_test.go":                   "8f50d54d3576e433ab2fa36376f25af18e993d8bbb30948fe95e2bc897ccae1c",
+	"internal/collectionkit/subject_test.go":           "f6c1ea8cbdf5b1c067dedbfe4eb3efc4289244f8fa73acbc99867f3192411cff",
+	"internal/corpusrunner/controls_test.go":           "f8532feb475236341c80bc12813fd6516bf078261aaba9f35c32ddd64d794bf7",
+	"internal/corpusrunner/placeholders_test.go":       "714172ee99cbe8d32733b7c0ee7eb00b4574c6c8d5a6b3470b6ba53e3d7a3f7a",
+	"internal/corpusrunner/runner_test.go":             "f21ab010f0bd1c9da5cad419dc027fcc69f14c5b8f1305cd9db2a60d4d0c395c",
+	"internal/docrefs/ledger_test.go":                  "69dae0bc6a5738980a1c39fcd26b107b22ca5c1b00dfbb4a626f1ad978d715ba",
+	"internal/formtest/form_test.go":                   "260b857c3f433af48a36ae6dd025a2239e8ff7bcb0e88df1f41fcda8a6673db9",
+	"internal/importguard/gate_test.go":                "cf3796e2a5283c67da7a29967077d2920569855f97b7d858ca7ac462b8921bf4",
+	"internal/importguard/importguard_test.go":         "da0be6ed54dc82644edf299b81e629402068e9f4a6ceb7aba24fbeb340cd49dc",
+	"internal/importguard/outcomes_test.go":            "4c4d720a6ff952d304437c9fd8c5507382dcd93dbcec6df778ad8ce07d5e1937",
+	"internal/judge/review_round3_test.go":             "d797481a7e9cba8096944408c1e67a008026a4bfecbff702caac90d390635e7e",
+	"internal/confine/fix1_darwin_arm64_test.go":       "905fa260c6130564affd56037385c7a21514d2f422cfa2c90d8cda4260005277",
+	"internal/confine/necessity_build_darwin_test.go":  "6af5662144943c55dde00090b2c33fe30167c9ba60e3370391badf546aa0675a",
+	"internal/confine/pr15b_test.go":                   "0e72f6d96538aef35dc1c73bc247c7126a22533191ef1cf54136e55a5aaf1a98",
+	"internal/confine/pr16_gate_test.go":               "7480fda0b10281e56dfdda9fae2c1d2b4c97b0e17c03eac996166db2f8d3eb48",
+	"internal/confine/process_darwin_test.go":          "06850141416ed30b16460bc5447e9cff6060bffe32dc1669b5a86b9a792db9d5",
+	"internal/grade/lifecycle_test.go":                 "28b7230900ac617b7c3dcc066fc141006b44478057fbdbf8a72719fbfd0319da",
+	"internal/grade/signals_test.go":                   "69b9765c62793784968c7b8c5e3f1df41cfa58ccd5352f851a0a330687beac72",
+	"internal/throwaway/abandoned_test.go":             "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
+	"internal/throwaway/races_test.go":                 "4e496468d0dc14d180f614b70242dd345a902bbdb1ca6f62bdc717978b00b31e",
+	"internal/throwaway/selftest_decoy_darwin_test.go": "80d8e4c79c0713457c49d29c4a0f87be7e1cd5b7dfd8ddf80ca9a73df2f6a6e7",
 }
 
 func processTestDigest(data []byte) (string, bool, error) {
@@ -140,28 +192,16 @@ func processTestDigest(data []byte) (string, bool, error) {
 			}
 		}
 	}
-	aliases := map[string]bool{}
-	for _, imp := range f.Imports {
-		if imp.Path.Value == `"os/exec"` {
-			name := "exec"
-			if imp.Name != nil {
-				name = imp.Name.Name
-			}
-			aliases[name] = true
-		}
-	}
-	found := false
+	aliases := importAliases(f, "os", "os")
+	syscalls := importAliases(f, "syscall", "syscall")
+	found := len(importAliases(f, "os/exec", "exec")) > 0
 	ast.Inspect(f, func(n ast.Node) bool {
-		c, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-		sel, ok := c.Fun.(*ast.SelectorExpr)
+		sel, ok := n.(*ast.SelectorExpr)
 		if !ok {
 			return true
 		}
 		id, ok := sel.X.(*ast.Ident)
-		if ok && aliases[id.Name] && (sel.Sel.Name == "Command" || sel.Sel.Name == "CommandContext") {
+		if ok && (aliases[id.Name] && sel.Sel.Name == "StartProcess" || syscalls[id.Name] && (sel.Sel.Name == "ForkExec" || sel.Sel.Name == "Exec")) {
 			found = true
 		}
 		return true
@@ -170,7 +210,7 @@ func processTestDigest(data []byte) (string, bool, error) {
 }
 
 func TestPR16BuiltCommandSafetyInventory(t *testing.T) {
-	// KTD19: every subprocess test is reviewed; unknown or changed sites fail closed.
+	// KTD19: tests importing os/exec or referencing the named process APIs require review.
 	seen := map[string]string{}
 	err := filepath.WalkDir("../..", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -224,6 +264,24 @@ func TestPR16ProcessInventoryControl(t *testing.T) {
 	}
 }
 
+func TestPR16ProcessForms(t *testing.T) {
+	// KTD19: inventory os/exec imports and the named lower-level process APIs.
+	for _, row := range []struct{ name, body string }{
+		{"CmdLiteral", `import "os/exec"; var cmd = &exec.Cmd{}`},
+		{"StartProcess", `import o "os"; func f(){o.StartProcess(path,args,attrs)}`},
+		{"CommandValue", `import e "os/exec"; var command = e.Command`},
+		{"ForkExec", `import s "syscall"; var start = s.ForkExec`},
+		{"Exec", `import s "syscall"; var start = s.Exec`},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			_, found, err := processTestDigest([]byte("package p\n" + row.body))
+			if err != nil || !found {
+				t.Fatalf("found=%t err=%v", found, err)
+			}
+		})
+	}
+}
+
 func requiresMacOSEvidence(expr constraint.Expr) bool {
 	switch e := expr.(type) {
 	case *constraint.TagExpr:
@@ -236,4 +294,116 @@ func requiresMacOSEvidence(expr constraint.Expr) bool {
 		return false
 	}
 	return false
+}
+
+func importAliases(f *ast.File, path, defaultName string) map[string]bool {
+	aliases := map[string]bool{}
+	for _, imp := range f.Imports {
+		if imp.Path.Value == `"`+path+`"` {
+			name := defaultName
+			if imp.Name != nil {
+				name = imp.Name.Name
+			}
+			aliases[name] = true
+		}
+	}
+	return aliases
+}
+func productionBuilderValue(e ast.Expr) bool {
+	id, ok := e.(*ast.Ident)
+	return ok && id.Name == "productionBuilder"
+}
+func builderSelector(sel *ast.SelectorExpr, aliases map[string]bool) bool {
+	id, ok := sel.X.(*ast.Ident)
+	return ok && aliases[id.Name] && (sel.Sel.Name == "ProductionBuilder" || sel.Sel.Name == "BuildDarwinSource")
+}
+func testBuilderProblems(name string, data []byte) ([]string, error) {
+	if name == "internal/confine/pr16_builder_darwin_test.go" {
+		return nil, nil
+	}
+	f, err := parser.ParseFile(token.NewFileSet(), name, data, parser.ParseComments)
+	if err != nil {
+		return nil, err
+	}
+	for _, line := range strings.Split(string(data[:f.Package-1]), "\n") {
+		if strings.HasPrefix(line, "//go:build ") {
+			expr, err := constraint.Parse(line)
+			if err != nil {
+				return nil, err
+			}
+			if requiresMacOSEvidence(expr) {
+				return nil, nil
+			}
+		}
+	}
+	aliases := importAliases(f, "github.com/vinnyp/press-quality-lab/internal/confine", "confine")
+	var problems []string
+	ast.Inspect(f, func(n ast.Node) bool {
+		if sel, ok := n.(*ast.SelectorExpr); ok && builderSelector(sel, aliases) {
+			problems = append(problems, "untagged production selector")
+		}
+		return true
+	})
+	return problems, nil
+}
+func TestPR16RepositoryBuilderGuard(t *testing.T) {
+	// KTD19: only macos_evidence tests may reference the real builder, except the copy-only call-site test.
+	err := filepath.WalkDir("../..", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if d.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		p, err := testBuilderProblems(filepath.ToSlash(strings.TrimPrefix(path, "../../")), data)
+		if err != nil {
+			return err
+		}
+		if len(p) > 0 {
+			t.Errorf("%s: %v", path, p)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPR16RepositoryBuilderControl(t *testing.T) {
+	// KTD19: build constraints must require evidence, and the copy-only exception is exact.
+	body := `package p
+import c "github.com/vinnyp/press-quality-lab/internal/confine"
+var builder = c.ProductionBuilder
+`
+	for _, row := range []struct {
+		name, file, tag string
+		want            []string
+	}{
+		{"Untagged", "other_test.go", "", []string{"untagged production selector"}},
+		{"DarwinOnly", "other_test.go", "//go:build darwin\n\n", []string{"untagged production selector"}},
+		{"Evidence", "other_test.go", "//go:build darwin && macos_evidence\n\n", nil},
+		{"EvidenceAlternative", "other_test.go", "//go:build darwin || macos_evidence\n\n", []string{"untagged production selector"}},
+		{"CopyOnly", "internal/confine/pr16_builder_darwin_test.go", "", nil},
+		{"OtherCopy", "other/pr16_builder_darwin_test.go", "", []string{"untagged production selector"}},
+	} {
+		for _, selector := range []string{"ProductionBuilder", "BuildDarwinSource"} {
+			t.Run(row.name+"_"+selector, func(t *testing.T) {
+				data := row.tag + strings.ReplaceAll(body, "ProductionBuilder", selector)
+				got, err := testBuilderProblems(row.file, []byte(data))
+				if err != nil || !reflect.DeepEqual(got, row.want) {
+					t.Fatalf("%v %v", got, err)
+				}
+			})
+		}
+	}
 }

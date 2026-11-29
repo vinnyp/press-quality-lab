@@ -114,8 +114,11 @@ func TestArgumentsAbsentParameters(t *testing.T) {
 				found = found || s == "BIN_PARENT="+want
 				foundBin = foundBin || s == "BIN="+row.path
 			}
-			if !found || !foundBin {
+			if !found {
 				t.Fatalf("missing BIN_PARENT %q", args)
+			}
+			if !foundBin {
+				t.Fatalf("missing BIN %q", args)
 			}
 		})
 	}

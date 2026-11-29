@@ -178,6 +178,10 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 					t.Fatal(err)
 				}
 				jsonRun := realGrade(t, binary, c, jsonLayout, true)
+				if err := realJSONCaseAgreement(c, want, jsonRun, r); err != nil {
+					t.Fatal(err)
+				}
+
 				if err := realJSONAgreement(jsonRun); err != nil {
 					t.Fatal(err)
 				}

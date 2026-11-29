@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,14 +43,16 @@ func (s recordingProductionSource) Observe(k observe.Key, spec observe.Spec) (ob
 }
 
 type productionScenario struct {
-	privateTarget  string
-	copiesRecorded int
-	observations   []productionObservation
-	file, launcher string
-	before         func(grade.Planned)
-	paths          []string
-	record         store.Record
-	stderr, stdout bytes.Buffer
+	privateTarget     string
+	copiesRecorded    int
+	observations      []productionObservation
+	file, launcher    string
+	before            func(grade.Planned)
+	paths             []string
+	expectedArtifacts []string
+	captureArtifacts  bool
+	record            store.Record
+	stderr, stdout    bytes.Buffer
 }
 
 func productionFixture(t *testing.T) *productionScenario {
@@ -123,6 +126,25 @@ func (f *productionScenario) run(t *testing.T) (int, error) {
 		s, err := confine.NewSource(p, p.Host, w, launcher, d.Builder)
 		if err != nil {
 			return nil, nil, err
+		}
+		if f.captureArtifacts {
+			// Inspect the actual workspace independently of PathCreated's recorder.
+			f.expectedArtifacts = []string{w.Path()}
+			if err := filepath.WalkDir(w.Path(), func(path string, entry fs.DirEntry, err error) error {
+				if err != nil {
+					return err
+				}
+				if !entry.IsDir() && entry.Name() == "program" {
+					f.expectedArtifacts = append(f.expectedArtifacts, path)
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			// Grade launcher + subject + each executable + two control copies.
+			if len(f.expectedArtifacts) != 5+len(p.Executables) {
+				t.Fatalf("artifact snapshot %v, executables %d", f.expectedArtifacts, len(p.Executables))
+			}
 		}
 		return recordingProductionSource{s, &f.observations}, func() error { return nil }, nil
 	}
@@ -253,8 +275,9 @@ func TestMacOSProductionMissingExecutable_QH1(t *testing.T) {
 	}
 }
 func TestMacOSProductionCleanup_QE18_QH1(t *testing.T) {
-	// QE20, QE18: a confinement-killed planted read leaves no run artifacts or unmasked canary.
+	// QE20, QE18: a confinement-killed planted read leaves no run artifacts.
 	f := productionFixture(t)
+	f.captureArtifacts = true
 	code, err := f.run(t)
 	if code != 0 || err != nil {
 		t.Fatalf("%d %v %s", code, err, f.stderr.String())
@@ -267,6 +290,12 @@ func TestMacOSProductionCleanup_QE18_QH1(t *testing.T) {
 	}
 	if !killed {
 		t.Fatal("cleanup scenario never observed a confinement kill")
+	}
+	if len(f.expectedArtifacts) < 5 {
+		t.Fatal("no artifact snapshot")
+	}
+	if err := pr16RecordedArtifacts(f.paths, f.expectedArtifacts); err != nil {
+		t.Fatal(err)
 	}
 	for _, p := range f.paths {
 		if p != f.paths[0] && !strings.HasPrefix(p, f.paths[0]+string(os.PathSeparator)) {
