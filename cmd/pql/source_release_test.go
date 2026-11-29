@@ -17,13 +17,13 @@ import (
 )
 
 func TestDarwinSourceReleaseBoundary(t *testing.T) {
-	// QH8, KTD21: a Darwin release still refuses, and never links the test constructor or producer.
+	// QH8, KTD21: the Darwin release links the real builder without test-only constructors.
 	_, err := refusingCLI(t).Observe(nil, observe.Spec{})
 	var refused *grade.Error
 	if !errors.As(err, &refused) || refused.Code != 70 || refused.Rule != "QO1" || refused.Cause != "real source must never observe without verified confinement" {
 		t.Fatalf("released refusal %v", err)
 	}
-	for _, name := range []string{"example/internal/confine.NewSourceForTest", "example/internal/confine.BuildDarwinSource", "example/internal/confine.(*Source).Observe", "example/internal/confine.(*Source).Controls"} {
+	for _, name := range []string{"example/internal/confine.NewSourceForTest", "example/internal/confine.SourceControlsForTest", "example/internal/collect.Serve", "example/internal/collect.CollectWithOptions"} {
 		if !sourceReleaseSymbol(name) {
 			t.Fatalf("planted source symbol allowed: %s", name)
 		}
@@ -66,10 +66,21 @@ func inspectSourceRelease(t *testing.T, path string) {
 		t.Fatal("missing release symbols")
 	}
 	foundMain := false
+	required := map[string]bool{"confine.BuildDarwinSource": false, "confine.(*Source).Controls": false, "confine.(*Source).Observe": false}
 	for _, sym := range f.Symtab.Syms {
 		foundMain = foundMain || sym.Name == "main.main"
+		for name := range required {
+			if strings.Contains(sym.Name, name) {
+				required[name] = true
+			}
+		}
 		if sourceReleaseSymbol(sym.Name) {
 			t.Errorf("released source symbol %s", sym.Name)
+		}
+	}
+	for name, found := range required {
+		if !found {
+			t.Errorf("missing production symbol %s", name)
 		}
 	}
 	if !foundMain {
@@ -78,7 +89,7 @@ func inspectSourceRelease(t *testing.T, path string) {
 }
 
 func sourceReleaseSymbol(name string) bool {
-	return strings.Contains(name, "confine.BuildDarwinSource") || strings.Contains(name, "confine.NewSourceForTest") || strings.Contains(name, "confine.(*Source).") || strings.Contains(name, "collect.Serve") || strings.Contains(name, "collect.CollectWithOptions")
+	return strings.Contains(name, "confine.NewSourceForTest") || strings.Contains(name, "confine.SourceControlsForTest") || strings.Contains(name, "collect.Serve") || strings.Contains(name, "collect.CollectWithOptions")
 }
 
 func TestCollectionTestAPIBoundary(t *testing.T) {

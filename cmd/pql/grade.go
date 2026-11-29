@@ -48,8 +48,10 @@ func (e *collectionExit) Error() string {
 	return ""
 }
 
+var productionBuilder grade.Builder
+
 var collectionDependencies = func(o commandOptions) grade.Dependencies {
-	d := grade.Dependencies{}
+	d := grade.Dependencies{Builder: productionBuilder}
 	d.Source = func(p grade.Planned, w *throwaway.Workspace) (source observe.Source, close func() error, err error) {
 		return buildGradeSource(o, p, w, d.Builder)
 	}

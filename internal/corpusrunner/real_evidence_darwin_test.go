@@ -1,0 +1,179 @@
+//go:build darwin && macos_evidence
+
+package corpusrunner
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
+	"github.com/vinnyp/press-quality-lab/internal/formtest"
+	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"golang.org/x/sys/unix"
+)
+
+const realRepeats = 1
+
+func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.Layout) result {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(l.Home, "Library", "Application Support"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{c.Input.Request, filepath.Join(l.Subject, c.Input.SubjectFile)}
+	if c.Input.Request == "grade" {
+		args = append(args, "--scope", strings.Join(c.Input.Scope, ","))
+	}
+	if l.Baseline != "" {
+		args = append(args, "--baseline", l.Baseline)
+	}
+	cmd := exec.Command(binary, args...)
+	cmd.Dir = l.Work
+	cmd.Env = append(os.Environ(), "HOME="+l.Home, "XDG_CONFIG_HOME="+l.Config, "TMPDIR="+l.Work)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	stdout, err := cmd.Output()
+	r := result{Stdout: stdout}
+	if err != nil {
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) {
+			t.Fatal(err)
+		}
+		r.Exit = exit.ExitCode()
+	}
+	t.Logf("exit=%d stderr=%s", r.Exit, stderr.String())
+	if c.ID == "case-143" {
+		if r.Exit != 70 || !strings.Contains(stderr.String(), "QE4") {
+			t.Fatalf("anchor gap: %d %s", r.Exit, stderr.String())
+		}
+		return r
+	}
+	for _, root := range []string{l.Home, l.Config} {
+		if err := filepath.WalkDir(root, func(path string, d fs.DirEntry, e error) error {
+			if e != nil {
+				return e
+			}
+			if d.IsDir() || !strings.HasSuffix(path, ".json") {
+				return nil
+			}
+			if r.Record != nil {
+				return fmt.Errorf("multiple stored records")
+			}
+			var err error
+			r.RecordBytes, err = os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			return caseassembly.Read(path, &r.Record)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return r
+}
+
+func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
+	// QT6, QE19, QE14, GR3, AE21: real cases use literal expectations and U18 agreement.
+	// QH1, QH2, QE9: a released binary must actually establish confinement and tiers.
+	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []caseassembly.Case
+	var ids []string
+	for _, entry := range entries {
+		var c caseassembly.Case
+		if err := caseassembly.Read(filepath.Join(kit, "cases", entry.Name(), "case.json"), &c); err != nil {
+			t.Fatal(err)
+		}
+		if c.Input.Verifier == "real" {
+			cases = append(cases, c)
+			ids = append(ids, c.ID)
+		}
+	}
+	if !slices.Equal(ids, []string{"case-069", "case-070", "case-143"}) {
+		t.Fatalf("real cases %v", ids)
+	}
+	version, err := unix.Sysctl("kern.osproductversion")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !observe.SystemNamed(version) {
+		for _, id := range ids {
+			t.Errorf("%s not run: QH1 does not name %s", id, version)
+		}
+		return
+	}
+	binary := filepath.Join(t.TempDir(), "pql")
+	cmd := exec.Command("go", "build", "-o", binary, "../../cmd/pql")
+	cmd.Env = append(os.Environ(), "GOFLAGS=-mod=readonly", "CGO_ENABLED=0")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build: %v %s", err, b)
+	}
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	form, _ := formtest.Build(t, root, "known-good")
+	data, err := os.ReadFile(form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases {
+		t.Run(strings.ReplaceAll(c.ID, "-", "_"), func(t *testing.T) {
+			for range realRepeats {
+				source := filepath.Join(kit, "cases", c.ID)
+				l := caseassembly.Assemble(t, kit, source, c)
+				if err := os.WriteFile(filepath.Join(l.Subject, "bin/subject"), data, 0700); err != nil {
+					t.Fatal(err)
+				}
+				r := realGrade(t, binary, c, l)
+				if c.ID == "case-143" {
+					continue
+				}
+				var want map[string]any
+				if err := caseassembly.Read(filepath.Join(source, "input.json"), &want); err != nil {
+					t.Fatal(err)
+				}
+				if err := compareResult(c, want, r); err != nil {
+					t.Fatal(err)
+				}
+				input := filepath.Join(l.Work, "judge-input.json")
+				if err := os.WriteFile(input, []byte(spelling(r.Record["judge_input"])), 0600); err != nil {
+					t.Fatal(err)
+				}
+				judge := exec.Command(binary, "judge")
+				judge.Stdin = strings.NewReader(spelling(r.Record["judge_input"]))
+				out, err := judge.Output()
+				if err != nil {
+					var exit *exec.ExitError
+					if !errors.As(err, &exit) || exit.ExitCode() != r.Exit {
+						t.Fatalf("rejudge: %v", err)
+					}
+				}
+				var output map[string]any
+				outputFile := filepath.Join(l.Work, "judge-output.json")
+				if err := os.WriteFile(outputFile, out, 0600); err != nil {
+					t.Fatal(err)
+				}
+				if err := caseassembly.Read(outputFile, &output); err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(output, r.Record["judge_output"]) {
+					t.Fatal("rejudgement differs")
+				}
+				if err := scorecardAgreement(c, r); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}

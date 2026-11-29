@@ -106,6 +106,10 @@ func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, e
 	if err := throwaway.EmptyHome(home); err != nil {
 		return "", err
 	}
+	if s.options.PathCreated != nil {
+		s.options.PathCreated(home)
+		s.options.PathCreated(filepath.Join(home, ".pql-tmp"))
+	}
 	if fixtures {
 		if err := applyHomeFixtures(home, s.options); err != nil {
 			return "", err

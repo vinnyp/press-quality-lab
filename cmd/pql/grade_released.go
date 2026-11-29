@@ -33,5 +33,5 @@ func buildGradeSource(_ commandOptions, p grade.Planned, w *throwaway.Workspace,
 	return source, func() error { return nil }, err
 }
 
-// setProductionBuilder remains inert until the Darwin builder lands.
-func setProductionBuilder() {}
+// setProductionBuilder is called only by main.
+func setProductionBuilder() { productionBuilder = confine.ProductionBuilder() }

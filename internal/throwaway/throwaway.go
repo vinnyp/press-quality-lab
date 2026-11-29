@@ -24,11 +24,12 @@ var ErrTimeLimit = errors.New("throwaway time limit reached")
 // Workspace is a private directory. Its path remains available after failure
 // so the exit funnel can report it and a subsequent sweep can retry removal.
 type Workspace struct {
-	path    string
-	mu      sync.Mutex
-	owner   Process
-	groups  []Process
-	closing bool
+	path        string
+	mu          sync.Mutex
+	owner       Process
+	groups      []Process
+	closing     bool
+	PathCreated func(string)
 }
 
 // Create makes a mode-0700 workspace below the caller's chosen parent.
@@ -72,4 +73,11 @@ func (w *Workspace) remove(b *budget) (err error) {
 	}
 	defer func() { err = errors.Join(err, parent.Close()) }()
 	return removeEntry(parent, filepath.Base(w.path), b)
+}
+
+// RecordPath reports a newly made run artifact when collection is instrumented.
+func (w *Workspace) RecordPath(path string) {
+	if w.PathCreated != nil {
+		w.PathCreated(path)
+	}
 }

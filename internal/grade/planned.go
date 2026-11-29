@@ -5,6 +5,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
+	"io"
 )
 
 // Host holds the single host snapshot used for both collection and the record.
@@ -24,6 +25,7 @@ type Planned struct {
 	DeclaredFiles map[string]string
 	Host          Host
 	Launcher      string
+	Diagnostic    io.Writer
 }
 
 // Builder is supplied as a value; nil leaves the real verifier unarmed.

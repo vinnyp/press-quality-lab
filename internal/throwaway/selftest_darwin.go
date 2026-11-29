@@ -43,6 +43,7 @@ func (w *Workspace) PrepareSelfTest() (_ *SelfTestFiles, err error) {
 	if err := root.Mkdir("home", 0700); err != nil {
 		return nil, err
 	}
+	w.RecordPath(filepath.Join(dir, "home"))
 	if err := root.Mkdir("home/.pql-tmp", 0700); err != nil {
 		return nil, err
 	}
@@ -56,6 +57,7 @@ func (w *Workspace) PrepareSelfTest() (_ *SelfTestFiles, err error) {
 			return nil, err
 		}
 	}
+	w.RecordPath(filepath.Join(dir, "home/.pql-tmp"))
 	mtime := time.Now().Add(-time.Hour).Truncate(time.Second)
 	if err := root.Chtimes("home/calibration", mtime.Add(-24*time.Hour), mtime); err != nil {
 		return nil, err

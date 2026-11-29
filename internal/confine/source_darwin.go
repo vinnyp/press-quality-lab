@@ -3,14 +3,16 @@ package confine
 import (
 	"errors"
 	"fmt"
+	"io"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
-// Source collects raw Darwin facts. Only tests construct it until PR16.
+// Source collects raw Darwin facts after the supported-system gate.
 // The resolver supplies planned argv, literal environment and computation paths;
 // homes, controls and before-snapshots always come from collect's Spec.
 type Source struct {
@@ -21,6 +23,7 @@ type Source struct {
 	afterWait             func(observe.Spec) error
 	controls              *observe.Controls
 	product, build        string
+	diagnostic            io.Writer
 	controlProbe          observe.Run
 	controlFacts          ControlFacts
 }
@@ -52,7 +55,11 @@ func (s *Source) Controls() (observe.Controls, error) {
 		return c, fmt.Errorf("control private copy changed before probe")
 	}
 	if c.ConfinementApplied {
-		facts, err := RunControlSuite(s.workspace, s.controlCopies, s.subject, s.computation)
+		var facts ControlFacts
+		err := SelfTestArchitecture(runtime.GOARCH)
+		if err == nil {
+			facts, err = RunControlSuite(s.workspace, s.controlCopies, s.subject, s.computation)
+		}
 		if err != nil {
 			mapped, mapErr := ApplySelfTestError(c, err)
 			if mapErr != nil {
@@ -63,6 +70,11 @@ func (s *Source) Controls() (observe.Controls, error) {
 		}
 		s.controlFacts = facts
 		c = facts.Apply(c)
+		if !c.SelfTestPassed && s.diagnostic != nil {
+			if err := WriteSelfTestFailures(s.diagnostic, facts); err != nil {
+				return observe.Controls{}, err
+			}
+		}
 	}
 	s.controls = &c
 	return c, nil

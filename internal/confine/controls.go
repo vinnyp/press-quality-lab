@@ -3,6 +3,8 @@ package confine
 import (
 	"bytes"
 	"errors"
+	"fmt"
+	"io"
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/observe"
@@ -168,4 +170,27 @@ func ApplySelfTestError(c observe.Controls, err error) (observe.Controls, error)
 		return c, nil
 	}
 	return c, err
+}
+
+// WriteSelfTestFailures preserves the identity and raw end facts of each failure.
+func WriteSelfTestFailures(w io.Writer, facts ControlFacts) error {
+	for i, runs := range [][]observe.Run{facts.Subject, facts.Computation} {
+		profile := "subject"
+		if i == 1 {
+			profile = "computation"
+		}
+		for j, p := range SelfTestPrograms(i == 1) {
+			var r observe.Run
+			if j < len(runs) {
+				r = runs[j]
+				if SelfTestProgramPassed(p, r) {
+					continue
+				}
+			}
+			if _, err := fmt.Fprintf(w, "self-test profile=%s name=%s end=%+v markers=%+v copy_changed=%t stdout=%q stderr=%q\n", profile, p.Name, r.End, r.Markers, r.CopyChanged, r.Stdout, r.Stderr); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

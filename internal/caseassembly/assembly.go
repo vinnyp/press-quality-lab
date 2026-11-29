@@ -1,4 +1,4 @@
-//go:build scripted || necessity_test
+//go:build scripted || necessity_test || (darwin && macos_evidence)
 
 // Package caseassembly supplies the QT6 fixture layout to collection test harnesses.
 package caseassembly

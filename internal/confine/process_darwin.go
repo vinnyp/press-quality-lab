@@ -23,6 +23,7 @@ const zombieState = 5
 type privateCopy struct {
 	path     string
 	original observe.CopySnapshot
+	planned  string
 }
 
 // Copies is created once per grade, then reused without repairing changed files.
@@ -69,7 +70,7 @@ func makeCopy(run, source string) (privateCopy, error) {
 		return privateCopy{}, err
 	}
 	fp, err := fingerprintOf(path)
-	return privateCopy{path, fp}, err
+	return privateCopy{path: path, original: fp}, err
 }
 
 func (c privateCopy) unchanged() bool {
@@ -78,7 +79,7 @@ func (c privateCopy) unchanged() bool {
 		return false
 	}
 	fp, err := fingerprintOf(c.path)
-	return err == nil && observe.SameCopy(fp, c.original)
+	return err == nil && observe.SameCopy(fp, c.original) && (c.planned == "" || PlannedDigestMatches(c.planned, fmt.Sprintf("%x", fp.Digest)))
 }
 func NewCopies(run, launcher, program string) (*Copies, error) {
 	l, err := makeCopy(run, launcher)
@@ -97,10 +98,8 @@ func (c *Copies) Unchanged() bool {
 	if !c.launcher.unchanged() {
 		return false
 	}
-	for _, program := range c.programs {
-		if !program.unchanged() {
-			return false
-		}
+	if c.program.path != "" && !c.program.unchanged() {
+		return false
 	}
 	return true
 }
@@ -300,20 +299,18 @@ func (c *Copies) startWith(inv Invocation, launch func(string, []string, string,
 			program = privateCopy{path: resolved}
 			inPlace = true
 		} else {
-			if err := canonicalExecutable(inv.Executable); err != nil {
-				return nil, err
-			}
 			var ok bool
 			program, ok = c.programs[inv.Executable]
 			if !ok {
-				var err error
-				program, err = makeCopy(c.run, inv.Executable)
-				if err != nil {
+				if err := canonicalExecutable(inv.Executable); err != nil {
 					return nil, err
 				}
-				c.programs[inv.Executable] = program
+				return nil, fmt.Errorf("executable has no planned private copy")
 			}
 		}
+	}
+	if program.path == "" {
+		return nil, fmt.Errorf("subject has no private copy")
 	}
 	if !c.launcher.unchanged() || !inPlace && !program.unchanged() {
 		return &process{changed: true}, nil
@@ -663,4 +660,13 @@ func endGroupWith(kill func() (bool, error), lookup func() ([]groupMember, error
 		}
 		time.Sleep(time.Millisecond)
 	}
+}
+
+// NewLauncherCopies prepares a grade with no runnable subject (QS5).
+func NewLauncherCopies(run, launcher string) (*Copies, error) {
+	l, err := makeCopy(run, launcher)
+	if err != nil {
+		return nil, err
+	}
+	return &Copies{launcher: l, run: run, programs: map[string]privateCopy{}}, nil
 }

@@ -6,6 +6,7 @@ import "github.com/vinnyp/press-quality-lab/internal/observe"
 
 // Options binds home preparation to the run workspace and reports fresh canaries.
 type Options struct {
+	PathCreated   func(string)
 	SeedDirectory string
 	RunDirectory  string
 	CanaryDrawn   func(string)

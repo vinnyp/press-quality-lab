@@ -10,6 +10,7 @@ import (
 
 // Options binds home preparation to the run workspace and reports fresh canaries.
 type Options struct {
+	PathCreated   func(string)
 	SeedDirectory string
 	RunDirectory  string
 	CanaryDrawn   func(string)

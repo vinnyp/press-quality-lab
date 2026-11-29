@@ -55,11 +55,12 @@ type Dependencies struct {
 	EndGroups     func(*throwaway.Workspace, io.Writer) error
 	Remove        func(*throwaway.Workspace) error
 	// Workspace is constructed after root refusal, inside the exit funnel.
-	Workspace func() (*throwaway.Workspace, error)
-	Host      func() (Host, error)
-	Builder   Builder
-	Stderr    io.Writer
-	Masker    *record.Masker
+	Workspace   func() (*throwaway.Workspace, error)
+	Host        func() (Host, error)
+	Builder     Builder
+	PathCreated func(string)
+	Stderr      io.Writer
+	Masker      *record.Masker
 	// Signals permits deterministic tests; nil subscribes to the four signals.
 	Signals           <-chan os.Signal
 	OpenSystemFile    func(string) (*os.File, error) // Nil opens absolute computation executables nonblocking.
@@ -255,6 +256,8 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if err != nil {
 		return 70, err
 	}
+	workspace.PathCreated = d.PathCreated
+	workspace.RecordPath(workspace.Path())
 	canonical, pathErr := physicalSubjectPath(o.SubjectFile)
 	if pathErr != nil {
 		return 2, failure(2, "QS2", "subject file unreadable")
@@ -323,7 +326,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if launcherErr != nil {
 		return 70, launcherErr
 	}
-	planned := Planned{Plan: p, Subject: s, Binary: in.Binary, SeedDirectory: in.SeedDirectory, Executables: in.Executables, DeclaredFiles: in.DeclaredFiles, Host: hostValue, Launcher: launcher}
+	planned := Planned{Plan: p, Subject: s, Binary: in.Binary, SeedDirectory: in.SeedDirectory, Executables: in.Executables, DeclaredFiles: in.DeclaredFiles, Host: hostValue, Launcher: launcher, Diagnostic: d.Stderr}
 	buildSource := func() (observe.Source, func() error, error) {
 		if d.Source == nil {
 			return nil, nil, failure(70, "QE16", "source hook required")
@@ -398,7 +401,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	if d.Collect == nil {
 		d.Collect = func(p plan.Plan, source observe.Source) ([]collect.Check, error) {
-			return collect.Collect(p, source, collect.Options{RunDirectory: workspace.Path(), CanaryDrawn: d.Masker.AddCanary, SeedDirectory: planned.SeedDirectory})
+			return collect.Collect(p, source, collect.Options{RunDirectory: workspace.Path(), CanaryDrawn: d.Masker.AddCanary, SeedDirectory: planned.SeedDirectory, PathCreated: d.PathCreated})
 		}
 	}
 	checks, wait, collectErr := gatherSignals(d.Collect, p, source, signals, d.CollectorWait)

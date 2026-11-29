@@ -1,8 +1,10 @@
 package confine
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -29,6 +31,11 @@ func TestCopiesPerExecutable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	prepared, err := makeCopy(c.run, computation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.programs[computation] = prepared
 	if !c.Unchanged() {
 		t.Fatal("initial grade-wide copy check")
 	}
@@ -95,8 +102,8 @@ func TestCopiesPerExecutable(t *testing.T) {
 	if err := os.WriteFile(copied, []byte("changed"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if c.Unchanged() {
-		t.Fatal("grade-wide check missed changed computation copy")
+	if !c.Unchanged() {
+		t.Fatal("changed computation poisoned the grade-wide copy fact")
 	}
 	p, err := invoke(computation)
 	if err != nil || p == nil {
@@ -185,5 +192,108 @@ func TestRoundACopiesCanonicalExecutable(t *testing.T) {
 				t.Fatalf("guard %v %v", called, err)
 			}
 		})
+	}
+}
+
+func TestLauncherOnlyCopies(t *testing.T) {
+	// QS5, QH8: no subject copy is needed for placeholder controls, but subject Start faults.
+	directory, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	launcher := filepath.Join(directory, "launcher")
+	if err := os.WriteFile(launcher, []byte("synthetic"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	c, err := NewLauncherCopies(t.TempDir(), launcher)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.Unchanged() {
+		t.Fatal("absent subject counted as changed")
+	}
+	called := false
+	p, err := c.startWith(Invocation{Workspace: fakeWorkspace{}}, func(string, []string, string, []string, string) (Process, error) {
+		called = true
+		return nil, errors.New("unexpected launch")
+	})
+	if called || p != nil || err == nil || err.Error() != "subject has no private copy" {
+		t.Fatalf("missing subject %v %v called=%t", p, err, called)
+	}
+}
+
+func TestCopiesPlannedDigest(t *testing.T) {
+	// QH8: a freshly made private copy must match the digest planning handed it.
+	directory, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	program := filepath.Join(directory, "program")
+	if err := os.WriteFile(program, []byte("synthetic"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	c, err := NewCopies(t.TempDir(), program, program)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The unchanged control reaches only the launch seam, never the sandbox.
+	sentinel := errors.New("launch seam")
+	invoke := func() (Process, error) {
+		return c.startWith(Invocation{Workspace: fakeWorkspace{}, Paths: Paths{Values: subjectPathValues(testPaths(t).Values)}}, func(string, []string, string, []string, string) (Process, error) { return nil, sentinel })
+	}
+	c.program.planned = fmt.Sprintf("%x", sha256.Sum256([]byte("synthetic")))
+	if p, err := invoke(); p != nil || !errors.Is(err, sentinel) {
+		t.Fatalf("control %v %v", p, err)
+	}
+	c.program.planned = fmt.Sprintf("%x", sha256.Sum256([]byte("planned_before_change")))
+	if c.Unchanged() {
+		t.Fatal("copy ignored planned digest")
+	}
+	p, err := invoke()
+	if err != nil || p == nil {
+		t.Fatalf("changed digest %v %v", p, err)
+	}
+	run, err := p.Wait()
+	if err != nil || !reflect.DeepEqual(run, observe.Run{CopyChanged: true}) {
+		t.Fatalf("changed digest run %+v %v", run, err)
+	}
+}
+func subjectPathValues(values map[string]string) map[string]string {
+	result := map[string]string{}
+	for _, name := range commonNames {
+		result[name] = values[name]
+	}
+	return result
+}
+
+func TestCopiesMissingPlannedExecutable(t *testing.T) {
+	// QH8: Start must never create a copy for an executable planning did not supply.
+	directory, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	program := filepath.Join(directory, "program")
+	other := filepath.Join(directory, "other")
+	for _, p := range []string{program, other} {
+		if err := os.WriteFile(p, []byte("synthetic"), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c, err := NewCopies(t.TempDir(), program, program)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sentinel := errors.New("launch seam")
+	called := false
+	invoke := func(path string) (Process, error) {
+		return c.startWith(Invocation{Workspace: fakeWorkspace{}, Computation: true, Executable: path, Paths: testPaths(t)}, func(string, []string, string, []string, string) (Process, error) { called = true; return nil, sentinel })
+	}
+	if p, err := invoke(program); p != nil || !errors.Is(err, sentinel) || !called {
+		t.Fatalf("control %v %v", p, err)
+	}
+	called = false
+	p, err := invoke(other)
+	if called || p != nil || err == nil || err.Error() != "executable has no planned private copy" || len(c.programs) != 1 {
+		t.Fatalf("unplanned executable %v %v launched=%t copies=%d", p, err, called, len(c.programs))
 	}
 }
