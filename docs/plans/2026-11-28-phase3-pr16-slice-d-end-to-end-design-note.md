@@ -59,7 +59,7 @@ A file that changed after planning is QH8's changed copy. Nothing in the sealed 
 
 **A system executable that does not exist** (E-23) is not an engine fault. Today two places refuse it before launch: `Copies.Start`'s `resolvedSystemExecutable` and `Arguments`' canonical check of `BIN`. Both change:
 - when the path under `/bin` or `/usr/bin` does not exist, `Start` passes it unresolved, in place. `resolvedSystemExecutable` decides that: ENOENT or ENOTDIR on any component means absent, so `/usr/bin/nosuch/tool` and `/usr/bin/true/x` are absent too;
-- `Arguments` lets `BIN` be absent for an in-place system executable, with its parent directory still canonical.
+- `Arguments` lets `BIN` be absent for an in-place system executable. Its `BIN_PARENT` is then the deepest of its ancestors that exists as a directory, canonicalised: `/usr/bin` for both `/usr/bin/nosuch/tool` and `/usr/bin/true/x`. Every directory parameter stays a real canonical path, and none grants more than `BIN_DIR` and `USR_BIN_DIR` already do.
 
 The launcher then cannot start it, and the run ends as the computation's failure under QA6. `DECLARED_n` never holds a system executable: `BIN_DIR` and `USR_BIN_DIR` already grant it (E-55).
 
