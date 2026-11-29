@@ -190,3 +190,20 @@ No owner-settled decision was reopened. Two decisions changed wording only:
 | 73 | The pre-seal validator run was a separate, untested mode that skipped all of VR27, including the check that every manifest path exists | test, staff | Confirmed: VR26's comparison treats a path missing from both trees as equal | Fixed. VR23 runs the head's unmodified validator over a temporary repository whose base is the head and whose head adds the entry and its log, with every refusal of VR25, VR27 and VR28 applied. That is the construction VR34's tests already use. The log is attached to the pull request, not committed |
 | 74 | Putting the pin in `gate.sh` tied a sealed rule to a general script with no extraction rule, and made every lint bump invalidate open promotions | standards | Confirmed: `gate.sh` changed in 6 of 48 commits, and carries other tool pins | Fixed. The pin is `go.mod`'s `toolchain` directive, which 1.1's pull request adds. `gate.sh` is no longer a tested path. VR28 compares byte for byte, and a base without the directive refuses every promotion |
 | 75 | The environment rule left out `GOTOOLCHAIN` and `GOENV`, and the recorded toolchain was not tied to the binaries that ran | standards | Accepted | Fixed. VR24 sets `GOTOOLCHAIN=local` and `GOENV=off` and inherits no other `GO` variable. VR26 records the Go version from each built binary's build information. VR32 defines "the base's" specification version |
+
+## Round 9 (delta, head a905a1b)
+
+**Runtime:** staff, test and standards on the Claude route. The repository-state check found the tree unchanged.
+
+**Verdicts:** no Blocker. Rows 73, 74 and 75 were confirmed resolved. Round 9 raised five new Majors, all in the build-provenance and bootstrap mechanisms rounds 6 to 8 had written into the requirements:
+- `go.mod`'s `toolchain` line is rewritten or deleted by the `go` command, and "byte for byte the directive" reads two ways (staff, standards);
+- "sealed" and "newest" were undefined (standards);
+- how VR23's temporary repository is built decides whether the tested commit exists in it (standards);
+- the suite runner's own build inherits the caller's environment (standards, test);
+- the Go version is the only check made against each binary, so other leaked build settings pass (test).
+
+**Owner decision (2026-11-29):** each round's exact wording had surfaced new gaps in that wording. The owner directed that these mechanisms be lifted into requirement-level obligations that 1.1 must meet, followed by one confirming round. 1.1's own text gets a standards review and a review by a different model before it is sealed (VR31), and that is where the mechanism is reviewed.
+
+| # | finding | raised-by | verify | disposition |
+|---|---|---|---|---|
+| 76 | Round 9's five mechanism Majors (above) | staff, standards, test | Confirmed against `go.mod`, the Go toolchain documentation and today's darwin evidence builds | Lifted to obligations. VR24: only the tested paths at the tested commit decide what the suite builds and runs, the runner included; 1.1 defines how, and names one pin the gate keeps equal to gate and CI. VR26: provenance for every binary, the runner included, enough to show it came from the tested commit with the pinned toolchain and the suite's settings, or every result is not evaluated. VR28 refuses provenance that does not match. VR23: 1.1 defines how the pre-seal run is built so the tested commit counts as on `main`. VR32 defines "sealed" and "newest". VR27: "the base or one of its ancestors". An Outstanding Question carries rows 63 to 76 into 1.1's drafting as inputs |
