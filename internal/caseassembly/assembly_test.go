@@ -14,6 +14,7 @@ import (
 )
 
 func TestEveryCaseAssembles(t *testing.T) {
+	// QT6: verifies the sealed collection rule.
 	kit := "../../docs/specs/conformance-collection-1.0"
 	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
 	if err != nil {
@@ -179,6 +180,7 @@ func TestEveryCaseAssembles(t *testing.T) {
 }
 
 func TestFixtureKinds(t *testing.T) {
+	// QT6: verifies the sealed collection rule.
 	kit := "../../docs/specs/conformance-collection-1.0"
 	source := filepath.Join(kit, "cases/case-001")
 	var c Case

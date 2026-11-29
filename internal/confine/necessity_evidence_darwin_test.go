@@ -350,7 +350,7 @@ func necessityPaths(t *testing.T, s *necessityScenario) map[string]string {
 }
 
 func TestMacOSNecessityPrestart(t *testing.T) {
-	// QH6: all three pre-marker failures have an unmodified marker-producing
+	// QH22; QH6: all three pre-marker failures have an unmodified marker-producing
 	// control in the same scenario/session. An unexpected missing marker fails.
 	binary := necessityBuild(t, false)
 	for _, name := range []string{"Exit", "Rejected", "LauncherAllowance"} {

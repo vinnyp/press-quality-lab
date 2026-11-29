@@ -228,6 +228,7 @@ func retryPoll(poll func() error) error {
 }
 
 type process struct {
+	kevent       func(int, []unix.Kevent_t, []unix.Kevent_t, *unix.Timespec) (int, error)
 	sampleLeader func(int) (*unix.KinfoProc, error)
 	signalGroup  func(int) (bool, error)
 
@@ -246,11 +247,19 @@ type process struct {
 	killed, observed, reaped, changed, registrationMissing bool
 }
 
+// event permits deterministic interruption tests without changing process state.
+func (p *process) event(queue int, changes, events []unix.Kevent_t, timeout *unix.Timespec) (int, error) {
+	if p.kevent != nil {
+		return p.kevent(queue, changes, events, timeout)
+	}
+	return unix.Kevent(queue, changes, events, timeout)
+}
+
 // registerExit runs immediately after spawn, before handing the process out.
 func (p *process) registerExit() error {
 	change := unix.Kevent_t{Ident: uint64(p.pid), Filter: unix.EVFILT_PROC, Flags: unix.EV_ADD | unix.EV_ONESHOT, Fflags: unix.NOTE_EXIT | unix.NOTE_EXITSTATUS | unix.NOTE_EXIT_DETAIL}
 	for {
-		_, err := unix.Kevent(p.queue, []unix.Kevent_t{change}, nil, nil)
+		_, err := p.event(p.queue, []unix.Kevent_t{change}, nil, nil)
 		if err == unix.EINTR {
 			continue
 		}
@@ -552,7 +561,7 @@ func (p *process) wait() (observe.Run, error) {
 	var detail uint32
 	if !p.registrationMissing {
 		for {
-			n, err := unix.Kevent(p.queue, nil, events, nil)
+			n, err := p.event(p.queue, nil, events, nil)
 			if err == unix.EINTR {
 				continue
 			}

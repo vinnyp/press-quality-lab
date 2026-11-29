@@ -388,7 +388,12 @@ func TestReviewControls(t *testing.T) {
 		assertError(t, checkTrace(c, s, in, p, trace{}), "trace not read")
 	})
 	t.Run("real_pending", func(t *testing.T) {
-		assertError(t, realPending("case-069", nil), "real-verifier case must remain pending: case-069")
+		assertError(t, realPending("case-069", nil), "")
+		assertError(t, realPending("case-070", nil), "")
+		assertError(t, realPending("case-143", map[string]bool{"case-143": true}), "")
+		assertError(t, realPending("case-143", nil), "real-verifier pending membership differs: case-143")
+		assertError(t, realPending("case-069", map[string]bool{"case-069": true}), "real-verifier pending membership differs: case-069")
+		assertError(t, realPending("case-070", map[string]bool{"case-070": true}), "real-verifier pending membership differs: case-070")
 	})
 	t.Run("top_level_extra", func(t *testing.T) {
 		_, want, _, _ := fixture(t, "case-001")

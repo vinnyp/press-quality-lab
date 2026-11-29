@@ -54,7 +54,7 @@ func TestReasonPairing(t *testing.T) {
 }
 
 func TestNextActionsSealed(t *testing.T) {
-	// QE12, QE13: independent readings pin every action and both reason sets.
+	// QO3; QE12, QE13: independent readings pin every action and both reason sets.
 	read := func(path string) string {
 		b, err := os.ReadFile(path)
 		if err != nil {

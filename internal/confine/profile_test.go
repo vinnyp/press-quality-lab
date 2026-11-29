@@ -23,6 +23,7 @@ func fences(t *testing.T) []string {
 	return blocks
 }
 func TestSealedProfile(t *testing.T) {
+	// QH10, QH15, QH16, QH18, QH20: profile bytes and renderings match the sealed templates.
 	blocks := fences(t)
 	for i, got := range []string{profileTemplate, computationProcess, subjectFiles, readControl, computationFiles} {
 		if got != blocks[i] {
@@ -78,6 +79,7 @@ func testPaths(t *testing.T) Paths {
 	return p
 }
 func TestPathParameters(t *testing.T) {
+	// QH11: verifies the sealed collection rule.
 	for _, computation := range []bool{false, true} {
 		p := testPaths(t)
 		if !computation {

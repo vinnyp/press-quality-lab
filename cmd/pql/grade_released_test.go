@@ -8,6 +8,7 @@ import (
 )
 
 func TestReleasedTestFlags(t *testing.T) {
+	// QT1: verifies the sealed collection rule.
 	stubCollection(t)
 	// QT1: released commands parse test flags but reject their use.
 	for _, command := range []string{"grade", "anchor"} {

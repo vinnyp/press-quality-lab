@@ -3,6 +3,7 @@ package observe
 import "testing"
 
 func TestMarkerProtocol(t *testing.T) {
+	// QH5: verifies the sealed collection rule.
 	for _, tc := range []struct {
 		name, input, want string
 		launch, failure   bool

@@ -17,6 +17,7 @@ func TestLauncherArguments(t *testing.T) {
 	}
 }
 func TestNewMarker(t *testing.T) {
+	// QH5: verifies the sealed collection rule.
 	first, err := NewMarker()
 	if err != nil {
 		t.Fatal(err)

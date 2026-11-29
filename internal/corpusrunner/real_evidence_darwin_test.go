@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
@@ -21,7 +22,12 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const realRepeats = 1
+const realRepeats = 25
+
+var realPredictions = map[string]struct {
+	exit int
+	rule string
+}{"case-143": {70, "QE4"}}
 
 func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.Layout, jsonMode ...bool) result {
 	t.Helper()
@@ -53,10 +59,8 @@ func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.
 		r.Exit = exit.ExitCode()
 	}
 	t.Logf("exit=%d stderr=%s", r.Exit, stderr.String())
-	if c.ID == "case-143" {
-		if r.Exit != 70 || !strings.Contains(stderr.String(), "QE4") {
-			t.Fatalf("anchor gap: %d %s", r.Exit, stderr.String())
-		}
+	if prediction, pending := realPredictions[c.ID]; pending && r.Exit == prediction.exit && strings.Contains(stderr.String(), prediction.rule) {
+		r.Rule = prediction.rule
 		return r
 	}
 	for _, root := range []string{l.Home, l.Config} {
@@ -130,24 +134,47 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	pendingData, err := os.ReadFile("pending.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending := pendingSet(string(pendingData))
 	for _, c := range cases {
 		t.Run(strings.ReplaceAll(c.ID, "-", "_"), func(t *testing.T) {
-			for range realRepeats {
+			repeats := realRepeats
+			if pending[c.ID] {
+				repeats = 1
+			}
+			completed := 0
+			for repeat := range repeats {
 				source := filepath.Join(kit, "cases", c.ID)
 				l := caseassembly.Assemble(t, kit, source, c)
 				if err := os.WriteFile(filepath.Join(l.Subject, "bin/subject"), data, 0700); err != nil {
 					t.Fatal(err)
 				}
+				started := time.Now()
 				r := realGrade(t, binary, c, l)
-				if c.ID == "case-143" {
-					continue
+				if repeat == 0 {
+					t.Logf("first grade duration=%s", time.Since(started))
 				}
 				var want map[string]any
 				if err := caseassembly.Read(filepath.Join(source, "input.json"), &want); err != nil {
 					t.Fatal(err)
 				}
-				if err := compareResult(c, want, r); err != nil {
+				failure := compareResult(c, want, r)
+				if err := ratchet(pending[c.ID], failure); err != nil {
 					t.Fatal(err)
+				}
+				if pending[c.ID] {
+					prediction, ok := realPredictions[c.ID]
+					if !ok || r.Exit != prediction.exit || r.Rule != prediction.rule {
+						t.Fatalf("pending ending %s exit=%d rule=%s", c.ID, r.Exit, r.Rule)
+					}
+					completed++
+					continue
+				}
+				if r.Record["judge_rejected"] != false {
+					t.Fatal("judge_rejected must be false")
 				}
 				input := filepath.Join(l.Work, "judge-input.json")
 				if err := os.WriteFile(input, []byte(spelling(r.Record["judge_input"])), 0600); err != nil {
@@ -191,7 +218,21 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 				if err := scorecardAgreement(c, r); err != nil {
 					t.Fatal(err)
 				}
+				completed++
+			}
+			if completed != repeats {
+				t.Fatalf("completed %d of %d", completed, repeats)
 			}
 		})
+	}
+}
+
+func TestMacOSPendingPassControl(t *testing.T) {
+	// QT6: a pending real case passing must trip the ratchet.
+	if err := ratchet(true, nil); err == nil || err.Error() != "pending case passed; remove it from pending" {
+		t.Fatalf("pending pass: %v", err)
+	}
+	if err := ratchet(true, errors.New("predicted failure")); err != nil {
+		t.Fatal(err)
 	}
 }

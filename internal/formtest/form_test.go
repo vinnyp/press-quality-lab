@@ -20,6 +20,7 @@ func TestBuildKnownGood(t *testing.T) {
 	}
 }
 func TestChangedFormRejected(t *testing.T) {
+	// QT6: verifies the sealed collection rule.
 	if root := os.Getenv("PQL_FORM_TEST_ROOT"); root != "" {
 		Build(t, root, "known-good")
 		return

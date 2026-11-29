@@ -186,6 +186,7 @@ func main(){ b:=make([]byte,32768);for i:=0;i<96;i++ {if _,err:=os.Stdout.Write(
 	}
 }
 func TestMacOSCoreSession(t *testing.T) {
+	// QH13, QH4: verifies the sealed collection rule.
 	program := coreProgram(t, `package main
 import("fmt";"os";"syscall";"unsafe")
 func main(){sid,_,err:=syscall.Syscall(syscall.SYS_GETSID,0,0,0);if err!=0{panic(err)};p:=[]byte("/dev/tty\x00");fd,_,openErr:=syscall.Syscall(syscall.SYS_OPEN,uintptr(unsafe.Pointer(&p[0])),uintptr(syscall.O_RDWR),0);fmt.Printf("session=%t tty_closed=%t\n",int(sid)==os.Getpid(),openErr!=0);if openErr==0{if err:=syscall.Close(int(fd));err!=nil{panic(err)}}}`)

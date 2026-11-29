@@ -304,7 +304,7 @@ func TestMacOSComputationSurvivorIsolation(t *testing.T) {
 }
 
 func TestMacOSComputationGroupEnd(t *testing.T) {
-	// QH18: a child that stays in the group runs, then ends with its leader.
+	// QH23; QH18: a child that stays in the group runs, then ends with its leader.
 	_, launcher := evidenceLauncher(t)
 	program := evidenceProgram(t, computationProbe)
 	subject := evidenceProgram(t, `package main;func main(){}`)
