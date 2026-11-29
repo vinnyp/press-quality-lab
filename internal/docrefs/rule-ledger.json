@@ -1686,6 +1686,78 @@
         "file": "internal/corpusrunner/real_evidence_darwin_test.go",
         "function": "TestMacOSRealCorpus_QH1_QH2_QE9_QE19"
       }
+    ],
+    "QE4": [
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_test.go",
+        "function": "TestPR17Choice"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_scripted_test.go",
+        "function": "TestPR17CaseCauses"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_scripted_test.go",
+        "function": "TestPR17Anchor"
+      }
+    ],
+    "QT2": [
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_test.go",
+        "function": "TestPR17ScriptedRefusal"
+      }
+    ],
+    "QE5": [
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_test.go",
+        "function": "TestPR17JudgeInputs"
+      }
+    ],
+    "QE16": [
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_test.go",
+        "function": "TestPR17ExitCodes"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/grade_test.go",
+        "function": "TestJudgeAuthority"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/grade_test.go",
+        "function": "TestStoreFailureOutput"
+      }
+    ],
+    "QE1": [
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_scripted_test.go",
+        "function": "TestPR17Anchor"
+      }
+    ],
+    "QE17": [
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_test.go",
+        "function": "TestPR17StoredFaults"
+      },
+      {
+        "kind": "test",
+        "file": "internal/store/baselines_test.go",
+        "function": "TestReadAbsentStore"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/store/baselines_root_darwin_test.go",
+        "function": "TestApplicationSupportBaselineRoot"
+      }
     ]
   }
 }

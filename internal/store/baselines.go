@@ -1,0 +1,213 @@
+package store
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"time"
+
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+)
+
+func hashFile() *regexp.Regexp { return regexp.MustCompile(`^[0-9a-f]{64}\.json$`) }
+
+func keyDirectory(root, subject string) string {
+	return filepath.Join(root, fmt.Sprintf("%x", sha256.Sum256([]byte(subject))))
+}
+func readDirectory(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() || info.Mode().Perm() != 0700 {
+		return errors.New("store directory must have mode 0700 and not be a link")
+	}
+	return nil
+}
+
+// ReadBaseline has no creation path. Every considered file is checked before
+// selecting the latest timestamp and then greatest content hash.
+func ReadBaseline(root, subject string) (strictjson.Object, error) {
+	if root == "" || !filepath.IsAbs(root) {
+		return nil, ErrRootRequired
+	}
+	dir := keyDirectory(root, subject)
+	for _, path := range []string{root, dir, filepath.Join(dir, "baselines")} {
+		if err := readDirectory(path); err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return nil, nil
+			}
+			return nil, err
+		}
+	}
+	files, err := os.ReadDir(filepath.Join(dir, "baselines"))
+	if err != nil {
+		return nil, err
+	}
+	var chosen strictjson.Object
+	var chosenTime time.Time
+	var chosenName string
+	for _, entry := range files {
+		name := entry.Name()
+		if !hashFile().MatchString(name) {
+			continue
+		}
+		path := filepath.Join(dir, "baselines", name)
+		info, err := os.Lstat(path)
+		if err != nil {
+			return nil, err
+		}
+		if !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
+			return nil, errors.New("baseline must be a regular file with mode 0600")
+		}
+		f, err := os.Open(path)
+		if err != nil {
+			return nil, err
+		}
+		data, readErr := io.ReadAll(io.LimitReader(f, (16<<20)+1))
+		err = errors.Join(readErr, f.Close())
+		if err != nil {
+			return nil, err
+		}
+		if fmt.Sprintf("%x.json", sha256.Sum256(data)) != name {
+			return nil, errors.New("baseline hash does not match filename")
+		}
+		doc, rule := ParseBaseline(data)
+		if rule != "" {
+			return nil, fmt.Errorf("invalid stored baseline: %s", rule)
+		}
+		if doc["subject_file_path"] != subject {
+			return nil, errors.New("baseline subject path differs")
+		}
+		stamp, ok := doc["created_at"].(string)
+		if !ok {
+			return nil, errors.New("baseline created_at missing")
+		}
+		timestamp, err := time.Parse("2006-01-02T15:04:05Z", stamp)
+		if err != nil {
+			return nil, errors.New("baseline created_at is not a UTC calendar time")
+		}
+		if !StoredEntriesValid(doc) {
+			return nil, errors.New("stored baseline violates X11")
+		}
+		if chosen == nil || timestamp.After(chosenTime) || timestamp.Equal(chosenTime) && name > chosenName {
+			chosen, chosenTime, chosenName = doc, timestamp, name
+		}
+	}
+	return chosen, nil
+}
+func syncDirectory(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	return errors.Join(f.Sync(), f.Close())
+}
+func (s *Store) subjectDirectory(subject string) (string, error) {
+	if s == nil || s.root == "" {
+		return "", ErrRootRequired
+	}
+	if err := privateDirectory(s.root); err != nil {
+		return "", err
+	}
+	dir := keyDirectory(s.root, subject)
+	if err := privateDirectory(dir); err != nil {
+		return "", err
+	}
+	return dir, nil
+}
+func temporary(dir string, data []byte) (string, error) {
+	f, err := os.CreateTemp(dir, ".baseline-")
+	if err != nil {
+		return "", err
+	}
+	if err = f.Chmod(0600); err == nil {
+		_, err = f.Write(data)
+	}
+	if err == nil {
+		err = f.Sync()
+	}
+	err = errors.Join(err, f.Close())
+	return f.Name(), err
+}
+
+// WriteMissing publishes the sorted list supplied by the engine.
+func (s *Store) WriteMissing(subject string, ids strictjson.Array) (string, error) {
+	dir, err := s.subjectDirectory(subject)
+	if err != nil {
+		return "", err
+	}
+	dest := filepath.Join(dir, "missing")
+	if err = privateDirectory(dest); err != nil {
+		return "", err
+	}
+	data := strictjson.Write(ids)
+	tmp, err := temporary(dir, data)
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(dest, fmt.Sprintf("%x.json", sha256.Sum256(data)))
+	if err = os.Rename(tmp, path); err != nil {
+		return "", err
+	}
+	return path, syncDirectory(dest)
+}
+
+// PreparedBaseline remains invisible to readers until after the record commits.
+type PreparedBaseline struct {
+	temporary, path, directory string
+	data                       []byte
+}
+
+func (s *Store) PrepareBaseline(subject string, data []byte) (*PreparedBaseline, error) {
+	dir, err := s.subjectDirectory(subject)
+	if err != nil {
+		return nil, err
+	}
+	dest := filepath.Join(dir, "baselines")
+	if err = privateDirectory(dest); err != nil {
+		return nil, err
+	}
+	tmp, err := temporary(dir, data)
+	if err != nil {
+		return nil, err
+	}
+	return &PreparedBaseline{tmp, filepath.Join(dest, fmt.Sprintf("%x.json", sha256.Sum256(data))), dest, data}, nil
+}
+
+// Publish returns whether the baseline is in use even when cleanup fails.
+func (b *PreparedBaseline) Publish() (inUse bool, err error) {
+	defer func() {
+		if err != nil && !inUse {
+			err = fmt.Errorf("baseline unpublished at %s: %w", b.path, err)
+		}
+	}()
+	if err := os.Link(b.temporary, b.path); err != nil {
+		if !errors.Is(err, os.ErrExist) {
+			return false, err
+		}
+		info, statErr := os.Lstat(b.path)
+		if statErr != nil {
+			return false, statErr
+		}
+		if !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
+			return false, errors.New("existing baseline is not a private regular file")
+		}
+		data, readErr := os.ReadFile(b.path)
+		if readErr != nil {
+			return false, readErr
+		}
+		if !bytes.Equal(data, b.data) {
+			return false, errors.New("existing baseline has different bytes")
+		}
+	}
+	if err := os.Remove(b.temporary); err != nil {
+		return true, err
+	}
+	return true, syncDirectory(b.directory)
+}

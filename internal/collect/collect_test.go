@@ -23,11 +23,10 @@ func (s *fake) Observe(observe.Key, observe.Spec) (observe.Run, error) {
 	return observe.Run{}, errors.New("unexpected invocation")
 }
 func TestPlanningBeforeCollection(t *testing.T) {
-	// QE4: a baseline planning gap comes before controls or decide.
+	// QE4: baseline choice does not block planning or the collector's controls.
 	s := &fake{}
 	got, err := Build(plan.Input{Baseline: true}, s)
-	var gap *plan.Gap
-	if !errors.As(err, &gap) || gap.Rule != "QE4" || gap.Part != "" || got != nil || s.calls != 0 || s.observations != 0 {
+	if err != nil || len(got) != 0 || s.calls != 1 || s.observations != 0 {
 		t.Fatalf("%+v %v %+v", got, err, s)
 	}
 }

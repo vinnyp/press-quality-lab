@@ -67,22 +67,12 @@ func TestWorkedIDs(t *testing.T) {
 }
 
 func TestPlanningGaps(t *testing.T) {
-	// QE4: baselines and anchors stop before returning any partial plan.
-	for _, row := range []struct {
-		name       string
-		in         Input
-		rule, part string
-	}{
-		{"Baseline", Input{Baseline: true}, "QE4", ""},
-		{"Anchor", Input{Anchor: true}, "QE4", "anchor"},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			p, err := Build(row.in)
-			gap, ok := err.(*Gap)
-			if !ok || gap.Rule != row.rule || gap.Part != row.part || len(p.Checks) != 0 {
-				t.Fatalf("plan %+v error %v", p, err)
-			}
-		})
+	// QE4: baseline choice and anchoring do not change planning identities.
+	for _, in := range []Input{{Baseline: true}, {Anchor: true}} {
+		in.Subject = Object{"commands": Array{}}
+		if _, err := Build(in); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

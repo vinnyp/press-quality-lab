@@ -65,7 +65,7 @@ func TestReleasedProcessSentinels(t *testing.T) {
 	watch := &watchedSource{Source: refusingCLI(t)}
 	var saved store.Record
 	collectionDependencies = func(commandOptions) grade.Dependencies {
-		return grade.Dependencies{
+		return grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil },
 			IDs: func() (int, int) { return 1000, 1000 },
 			Source: func(grade.Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 				return watch, func() error { return nil }, nil
@@ -136,7 +136,7 @@ func TestPipelineErrorEscaping(t *testing.T) {
 	old := collectionDependencies
 	t.Cleanup(func() { collectionDependencies = old })
 	collectionDependencies = func(commandOptions) grade.Dependencies {
-		return grade.Dependencies{
+		return grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil },
 			IDs:  func() (int, int) { return 1000, 1000 },
 			Open: func(string) (io.ReadCloser, error) { return nil, errors.New("subject\x1b[31m") },
 		}
@@ -148,7 +148,7 @@ func TestPipelineErrorEscaping(t *testing.T) {
 	}
 	// A recovered panic can carry any subject-derived value; it uses the same funnel.
 	collectionDependencies = func(commandOptions) grade.Dependencies {
-		return grade.Dependencies{IDs: func() (int, int) { panic("subject\x1b[31m") }}
+		return grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, IDs: func() (int, int) { panic("subject\x1b[31m") }}
 	}
 	diagnostic.Reset()
 	code = run([]string{"grade", "--json", path}, bytes.NewReader(nil), &out, &diagnostic)
@@ -163,7 +163,7 @@ func TestPipelineJoinedCleanupErrorEscaping(t *testing.T) {
 	old := collectionDependencies
 	t.Cleanup(func() { collectionDependencies = old })
 	collectionDependencies = func(commandOptions) grade.Dependencies {
-		return grade.Dependencies{
+		return grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil },
 			IDs:    func() (int, int) { return 1000, 1000 },
 			Open:   func(string) (io.ReadCloser, error) { return nil, errors.New("read\x1b[31m") },
 			Remove: func(*throwaway.Workspace) error { return errors.New("cleanup\x1b[32m") },

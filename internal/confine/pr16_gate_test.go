@@ -92,7 +92,7 @@ func TestPR16Gate(t *testing.T) {
 				builder = nil
 			}
 			var saved store.Record
-			d := grade.Dependencies{IDs: func() (int, int) { return 1000, 1000 }, Host: func() (grade.Host, error) { hostReads++; return host, nil }, Write: func(r store.Record) error { saved = r; return nil }}
+			d := grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, IDs: func() (int, int) { return 1000, 1000 }, Host: func() (grade.Host, error) { hostReads++; return host, nil }, Write: func(r store.Record) error { saved = r; return nil }}
 			d.Source = func(p grade.Planned, w *throwaway.Workspace) (observe.Source, func() error, error) {
 				s, err := confine.NewSource(p, p.Host, w, p.Launcher, builder)
 				if err == nil {

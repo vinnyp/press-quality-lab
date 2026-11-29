@@ -168,7 +168,7 @@ func (s *Store) Write(r Record) (path string, err error) {
 	if err = os.Rename(f.Name(), path); err != nil {
 		return "", err
 	}
-	return path, nil
+	return path, syncDirectory(dir)
 }
 
 // Workspace creates and atomically publishes a run through its sole owner.

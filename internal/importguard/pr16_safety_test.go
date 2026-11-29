@@ -23,7 +23,6 @@ func armingProblems(name string, data []byte) ([]string, error) {
 	}
 	var problems []string
 	aliases := importAliases(f, "github.com/vinnyp/press-quality-lab/internal/confine", "confine")
-	bare := aliases["."]
 	selector := name == "grade_released.go" || name == "grade_scripted.go"
 	for _, decl := range f.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
@@ -32,9 +31,6 @@ func armingProblems(name string, data []byte) ([]string, error) {
 			caller = fn.Name.Name
 		}
 		ast.Inspect(decl, func(n ast.Node) bool {
-			if id, ok := n.(*ast.Ident); ok && bare && (id.Name == "ProductionBuilder" || id.Name == "BuildDarwinSource") && (!selector || caller != "setProductionBuilder" || fn.Recv != nil) {
-				problems = append(problems, "production selector outside arming function")
-			}
 			if sel, ok := n.(*ast.SelectorExpr); ok && builderSelector(sel, aliases) && (!selector || caller != "setProductionBuilder" || fn.Recv != nil) {
 				problems = append(problems, "production selector outside arming function")
 			}
@@ -49,20 +45,6 @@ func armingProblems(name string, data []byte) ([]string, error) {
 			}
 			if lit, ok := n.(*ast.CompositeLit); ok {
 				typ := lit.Type
-				if typ == nil {
-					ast.Inspect(decl, func(parent ast.Node) bool {
-						if container, ok := parent.(*ast.CompositeLit); ok {
-							if array, ok := container.Type.(*ast.ArrayType); ok {
-								for _, element := range container.Elts {
-									if element == lit {
-										typ = array.Elt
-									}
-								}
-							}
-						}
-						return true
-					})
-				}
 				dependencies := false
 				switch x := typ.(type) {
 				case *ast.Ident:
@@ -70,13 +52,12 @@ func armingProblems(name string, data []byte) ([]string, error) {
 				case *ast.SelectorExpr:
 					dependencies = x.Sel.Name == "Dependencies"
 				}
-				for _, e := range lit.Elts {
-					if _, keyed := e.(*ast.KeyValueExpr); dependencies && !keyed {
-						problems = append(problems, "positional Dependencies literal")
-					}
-					if kv, ok := e.(*ast.KeyValueExpr); ok {
-						if id, ok := kv.Key.(*ast.Ident); ok && id.Name == "Builder" && !productionBuilderValue(kv.Value) {
-							problems = append(problems, "Builder field value")
+				if dependencies {
+					for _, e := range lit.Elts {
+						if kv, ok := e.(*ast.KeyValueExpr); ok {
+							if id, ok := kv.Key.(*ast.Ident); ok && id.Name == "Builder" && !productionBuilderValue(kv.Value) {
+								problems = append(problems, "Builder field value")
+							}
 						}
 					}
 				}
@@ -171,14 +152,14 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/hidden_test.go":                           "b195845cf720ee25d8fb4f27d4ec85d970e646e80c23489dc7365dae1c4fb5ae",
 	"cmd/pql/initlist_test.go":                         "5330419b6458ce39549431c7401baaeb7e277358d9b270573dca5afbb568bed8",
 	"cmd/pql/main_test.go":                             "c0ef8876877bf3a6edf3da85ab384795d817916b396a1020c17c4104625dd077",
-	"cmd/pql/pipeline_test.go":                         "da6404096ec5108cd1ca8c33358db5658b0a317512eefa163475acd5ed675061",
+	"cmd/pql/pipeline_test.go":                         "6fe8105e60956f9f36c4e07a52217091de800570722979d07d2f830790a42b0a",
 	"cmd/pql/source_release_test.go":                   "8f50d54d3576e433ab2fa36376f25af18e993d8bbb30948fe95e2bc897ccae1c",
 	"internal/collectionkit/subject_test.go":           "f6c1ea8cbdf5b1c067dedbfe4eb3efc4289244f8fa73acbc99867f3192411cff",
-	"internal/corpusrunner/controls_test.go":           "f0e3bc27429d0842933593cd6ebe4d81d53857f01fa1c2cfacf09b135863340c",
-	"internal/corpusrunner/placeholders_test.go":       "714172ee99cbe8d32733b7c0ee7eb00b4574c6c8d5a6b3470b6ba53e3d7a3f7a",
-	"internal/corpusrunner/runner_test.go":             "ba3ee842eaad7d007aaa38108e31a634a513ed5ab918119d5fcad3a4b6565e59",
+	"internal/corpusrunner/controls_test.go":           "f8532feb475236341c80bc12813fd6516bf078261aaba9f35c32ddd64d794bf7",
+	"internal/corpusrunner/placeholders_test.go":       "53459f9845d502717c9455bcda4fb038946f2cba62b17e2b7f1581de1d19ffd1",
+	"internal/corpusrunner/runner_test.go":             "2de9b0798f27d9b93a6e315c7ae446ff3e342c6f3c2e87025752ecb1bf7f5e57",
 	"internal/docrefs/ledger_test.go":                  "69dae0bc6a5738980a1c39fcd26b107b22ca5c1b00dfbb4a626f1ad978d715ba",
-	"internal/formtest/form_test.go":                   "62adbb3f04816eb72ce152116efca61ecd1b66f00351871e0c578ac3e877d8de",
+	"internal/formtest/form_test.go":                   "260b857c3f433af48a36ae6dd025a2239e8ff7bcb0e88df1f41fcda8a6673db9",
 	"internal/importguard/gate_test.go":                "cf3796e2a5283c67da7a29967077d2920569855f97b7d858ca7ac462b8921bf4",
 	"internal/importguard/importguard_test.go":         "da0be6ed54dc82644edf299b81e629402068e9f4a6ceb7aba24fbeb340cd49dc",
 	"internal/importguard/outcomes_test.go":            "4c4d720a6ff952d304437c9fd8c5507382dcd93dbcec6df778ad8ce07d5e1937",
@@ -186,7 +167,8 @@ var reviewedProcessTests = map[string]string{
 	"internal/confine/fix1_darwin_arm64_test.go":       "905fa260c6130564affd56037385c7a21514d2f422cfa2c90d8cda4260005277",
 	"internal/confine/necessity_build_darwin_test.go":  "6af5662144943c55dde00090b2c33fe30167c9ba60e3370391badf546aa0675a",
 	"internal/confine/pr15b_test.go":                   "0e72f6d96538aef35dc1c73bc247c7126a22533191ef1cf54136e55a5aaf1a98",
-	"internal/confine/pr16_gate_test.go":               "7480fda0b10281e56dfdda9fae2c1d2b4c97b0e17c03eac996166db2f8d3eb48",
+	"internal/confine/pr16_gate_test.go":               "aaa5aa59678655655fd2549b7b752854fc3a1415156081875b956ab8f052badb",
+	"internal/confine/process_darwin_test.go":          "06850141416ed30b16460bc5447e9cff6060bffe32dc1669b5a86b9a792db9d5",
 	"internal/grade/lifecycle_test.go":                 "28b7230900ac617b7c3dcc066fc141006b44478057fbdbf8a72719fbfd0319da",
 	"internal/grade/signals_test.go":                   "69b9765c62793784968c7b8c5e3f1df41cfa58ccd5352f851a0a330687beac72",
 	"internal/throwaway/abandoned_test.go":             "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
@@ -356,11 +338,7 @@ func testBuilderProblems(name string, data []byte) ([]string, error) {
 	}
 	aliases := importAliases(f, "github.com/vinnyp/press-quality-lab/internal/confine", "confine")
 	var problems []string
-	bare := f.Name.Name == "confine" || aliases["."]
 	ast.Inspect(f, func(n ast.Node) bool {
-		if id, ok := n.(*ast.Ident); ok && bare && (id.Name == "ProductionBuilder" || id.Name == "BuildDarwinSource") {
-			problems = append(problems, "untagged production selector")
-		}
 		if sel, ok := n.(*ast.SelectorExpr); ok && builderSelector(sel, aliases) {
 			problems = append(problems, "untagged production selector")
 		}

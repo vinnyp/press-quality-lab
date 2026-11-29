@@ -44,6 +44,9 @@ func filesystemProblems(path string, source any) ([]string, error) {
 	var problems []string
 	forbidden := func(pkg, name string) bool {
 		// KTD16: reads only the user's inputs and never a workspace.
+		if filepath.ToSlash(path) == "store/baselines.go" && pkg == "os" && (name == "Lstat" || name == "Open" || name == "ReadFile" || name == "Remove") {
+			return false
+		}
 		if filepath.ToSlash(path) == "grade/inputs.go" && pkg == "os" && (name == "Open" || name == "OpenFile" || name == "OpenRoot") {
 			return false
 		}

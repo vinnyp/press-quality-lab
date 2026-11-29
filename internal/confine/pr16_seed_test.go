@@ -86,7 +86,7 @@ func TestPR16SeedRelink(t *testing.T) {
 			}
 			witness := &seedWitness{t: t, want: want, stop: errors.New("seed witness complete")}
 			resolved := false
-			d := grade.Dependencies{IDs: func() (int, int) { return 1000, 1000 }, Source: func(p grade.Planned, _ *throwaway.Workspace) (observe.Source, func() error, error) {
+			d := grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, IDs: func() (int, int) { return 1000, 1000 }, Source: func(p grade.Planned, _ *throwaway.Workspace) (observe.Source, func() error, error) {
 				if p.SeedDirectory != canonicalSeed {
 					t.Fatalf("planned seed %q want %q", p.SeedDirectory, canonicalSeed)
 				}

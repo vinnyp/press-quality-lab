@@ -32,7 +32,7 @@ func TestPR16RealTiers(t *testing.T) {
 		t.Fatal(err)
 	}
 	var saved store.Record
-	d := grade.Dependencies{IDs: func() (int, int) { return 1000, 1000 }, Write: func(r store.Record) error { saved = r; return nil }, Source: func(grade.Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+	d := grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, IDs: func() (int, int) { return 1000, 1000 }, Write: func(r store.Record) error { saved = r; return nil }, Source: func(grade.Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 		return source, func() error { return nil }, nil
 	}}
 	code, err := grade.Run(grade.Options{SubjectFile: file, Scope: []string{"conformance"}, Scripted: false}, d, io.Discard)

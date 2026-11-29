@@ -97,7 +97,7 @@ func (f *productionScenario) run(t *testing.T) (int, error) {
 	if !observe.SystemNamed(version) {
 		t.Fatalf("QH1: system %s not named", version)
 	}
-	d := grade.Dependencies{Builder: confine.ProductionBuilder(), Stderr: &f.stderr, Write: func(r store.Record) error { f.record = r; return nil }, PathCreated: func(p string) {
+	d := grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, Builder: confine.ProductionBuilder(), Stderr: &f.stderr, Write: func(r store.Record) error { f.record = r; return nil }, PathCreated: func(p string) {
 		f.paths = append(f.paths, p)
 		if filepath.Base(p) == "program" {
 			f.copiesRecorded++

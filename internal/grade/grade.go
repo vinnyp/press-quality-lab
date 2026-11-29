@@ -31,10 +31,11 @@ import (
 const ComputationWarning = "Warning: grading another person's subject file runs their computations on this machine."
 
 type Options struct {
-	SubjectFile               string
-	Scope                     []string
-	Baseline, Retired, Accept string
-	Anchor, Scripted, JSON    bool
+	SubjectFile                        string
+	Scope                              []string
+	Baseline, Retired, Accept          string
+	Anchor, Scripted, JSON             bool
+	BaselineSet, RetiredSet, AcceptSet bool
 }
 
 // Error carries a classified failure without exiting the process.
@@ -75,6 +76,8 @@ type Dependencies struct {
 	Open              func(string) (io.ReadCloser, error)
 	Source            func(Planned, *throwaway.Workspace) (observe.Source, func() error, error)
 	Judge             func([]byte) ([]byte, int)
+	ReadStoreRoot     func() (string, error)
+	Now               func() time.Time
 	StoreRoot         func() (string, error)
 	Write             func(store.Record) error
 	Collect           func(plan.Plan, observe.Source) ([]collect.Check, error)
@@ -83,6 +86,9 @@ type Dependencies struct {
 func UserIDs() (int, int) { return os.Getuid(), os.Geteuid() }
 
 func defaults(d Dependencies) Dependencies {
+	if d.Now == nil {
+		d.Now = time.Now
+	}
 	if d.CollectorWait <= 0 {
 		d.CollectorWait = 5 * time.Second
 	}
@@ -126,6 +132,8 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var decided strictjson.Object
 	var display record.EvidenceCopy
 	var postJudgeFaults []string
+	var baselineInUse bool
+	var notes []string
 	d = defaults(d)
 	if d.Masker == nil {
 		d.Masker = record.NewMasker(nil, nil)
@@ -225,6 +233,10 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			add("QE16", fmt.Errorf("interrupted by %s", sig))
 		default:
 		}
+		if err != nil && baselineInUse {
+			_, reportErr := io.WriteString(d.Stderr, "new baseline is in use\n")
+			err = errors.Join(err, reportErr)
+		}
 		if err != nil {
 			var classified *Error
 			if errors.As(err, &classified) {
@@ -240,7 +252,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			if o.JSON {
 				_, printErr = record.RawWriter(out).Write(terminalJSON(strictjson.Write(decided["judge_output"])))
 			} else {
-				printErr = scorecard.Render(record.RawWriter(out), decided, display, Escape, postJudgeFaults)
+				printErr = scorecard.Render(record.RawWriter(out), decided, display, Escape, postJudgeFaults, notes)
 			}
 			if printErr != nil {
 				code = 70
@@ -305,6 +317,39 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			}
 		}
 	}
+	var chosen strictjson.Object
+	retired, accepted := strictjson.Array{}, strictjson.Array{}
+	if o.BaselineSet || o.Baseline != "" {
+		chosen, err = namedBaseline(o.Baseline, d)
+		if err != nil {
+			return 2, err
+		}
+	}
+	if o.RetiredSet || o.Retired != "" {
+		retired, err = namedIDs(o.Retired, d)
+		if err != nil {
+			return 2, err
+		}
+	}
+	if o.AcceptSet || o.Accept != "" {
+		accepted, err = namedIDs(o.Accept, d)
+		if err != nil {
+			return 2, err
+		}
+	}
+	if !o.BaselineSet && o.Baseline == "" {
+		if d.ReadStoreRoot == nil {
+			return 70, failure(70, "QE17", "store read hook required")
+		}
+		root, rootErr := d.ReadStoreRoot()
+		if rootErr != nil {
+			return 70, failure(70, "QE17", "store root unreadable")
+		}
+		chosen, err = store.ReadBaseline(root, canonical)
+		if err != nil {
+			return 70, failure(70, "QE17", err.Error())
+		}
+	}
 	fixed := in.Input
 	fixed.Baseline, fixed.Anchor = false, false
 	p, err := plan.Build(fixed)
@@ -358,35 +403,18 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			facts[key] = value
 		}
 	}
-	if in.Baseline || in.Anchor {
-		source, closer, sourceErr := buildSource()
-		closeSource = closer
-		if sourceErr != nil {
-			return 70, sourceErr
-		}
-		if traced, ok := source.(interface{ Required(any) error }); ok {
-			if err := traced.Required(required); err != nil {
-				return 70, err
-			}
-		}
-		part := ""
-		if in.Anchor {
-			part = "anchor"
-		}
-		return 70, &plan.Gap{Rule: "QE4", Part: part}
-	}
 	tier := "live"
 	if o.Scripted {
 		tier = "scripted"
 	}
-	pre := strictjson.Object{"request": request, "scope": scopes, "claimed_tier": tier, "subject_facts": facts, "markers": s["markers"], "required": required, "evidence": strictjson.Array{}, "baseline": nil, "retired": strictjson.Array{}, "accepted_regressions": strictjson.Array{}, "trials": strictjson.Array{}}
+	pre := strictjson.Object{"request": request, "scope": scopes, "claimed_tier": tier, "subject_facts": facts, "markers": s["markers"], "required": required, "evidence": strictjson.Array{}, "baseline": baselineValue(chosen), "retired": retired, "accepted_regressions": accepted, "trials": strictjson.Array{}}
 	preOutput, _, err := callJudge(d.Judge, strictjson.Write(pre))
 	if err != nil {
 		return 70, err
 	}
 	if preOutput["outcome"] == "rejected" {
 		rule := stringValue(preOutput["rejected_by"])
-		return precheck(rule)
+		return precheck(rule, o.BaselineSet || o.Baseline != "" || o.Anchor && len(retired) > 0)
 	}
 	var source observe.Source
 	var closer func() error
@@ -431,6 +459,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if err != nil {
 		return 70, err
 	}
+	input["baseline"], input["retired"], input["accepted_regressions"] = baselineValue(chosen), retired, accepted
 	inputBytes := strictjson.Write(input)
 	output, judgedCode, err := callJudge(d.Judge, inputBytes)
 	if err != nil {
@@ -459,12 +488,59 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		decided = r.Document()
 		display = names
 	}
-	storeErr := persist(d, r)
-	if storeErr != nil {
-		if decided != nil {
-			postJudgeFaults = append(postJudgeFaults, d.Masker.Mask("record was not stored"))
+	var prepared *store.PreparedBaseline
+	var writeFaults []error
+	fault := func(cause string, e error) {
+		if e != nil {
+			message := cause
+			if cause != "record was not stored" {
+				message += ": " + e.Error()
+			}
+			writeFaults = append(writeFaults, failure(70, "QE17", message))
+			postJudgeFaults = append(postJudgeFaults, d.Masker.Mask(cause+": "+e.Error()))
 		}
-		return 70, failure(70, "QE17", "record was not stored")
+	}
+	if !rejected {
+		missing := missingIDs(chosen, p, s)
+		if len(missing) > 0 {
+			ids := strictjson.Array{}
+			for _, m := range missing {
+				ids = append(ids, m.id)
+			}
+			st, e := durableStore(d)
+			var path string
+			if e == nil {
+				path, e = st.WriteMissing(canonical, ids)
+			}
+			fault("missing id list was not stored", e)
+			for _, line := range missingNotes(missing, path) {
+				notes = append(notes, d.Masker.Mask(line))
+			}
+			if o.JSON && path != "" {
+				fault("missing id list diagnostic failed", writeMissingDiagnostic(d.Stderr, path))
+			}
+		}
+		if o.Anchor && subjectObject(output["anchor"])["result"] == "anchored" && len(writeFaults) == 0 {
+			doc, e := buildBaseline(chosen, p, output, canonical, r.SubjectFileDigest, d.Now())
+			if e == nil {
+				var st *store.Store
+				st, e = durableStore(d)
+				if e == nil {
+					prepared, e = st.PrepareBaseline(canonical, strictjson.Write(doc))
+				}
+			}
+			fault("baseline was not prepared", e)
+		}
+	}
+	storeErr := persist(d, r)
+	fault("record was not stored", storeErr)
+	if storeErr == nil && prepared != nil && len(writeFaults) == 0 {
+		var publishErr error
+		baselineInUse, publishErr = prepared.Publish()
+		fault("baseline publication failed", publishErr)
+	}
+	if len(writeFaults) > 0 {
+		return 70, errors.Join(writeFaults...)
 	}
 	if rejected {
 		rule := stringValue(output["rejected_by"])
@@ -498,10 +574,14 @@ func persist(d Dependencies, r store.Record) error {
 	return err
 }
 
-func precheck(rule string) (int, error) {
+func precheck(rule string, userX11 bool) (int, error) {
 	code, cause := 70, "engine"
 	switch rule {
-	case "X1", "X4", "X11":
+	case "X11":
+		if userX11 {
+			code, cause = 2, "user"
+		}
+	case "X1", "X4":
 		code, cause = 2, "user"
 	}
 	return code, failure(code, "QE6", rule+": "+cause+" caused pre-check rejection")
