@@ -94,7 +94,7 @@ func (f *productionScenario) run(t *testing.T) (int, error) {
 	if !observe.SystemNamed(version) {
 		t.Fatalf("QH1: system %s not named", version)
 	}
-	d := grade.Dependencies{Builder: confine.BuildDarwinSource, Stderr: &f.stderr, Write: func(r store.Record) error { f.record = r; return nil }, PathCreated: func(p string) {
+	d := grade.Dependencies{Builder: confine.ProductionBuilder(), Stderr: &f.stderr, Write: func(r store.Record) error { f.record = r; return nil }, PathCreated: func(p string) {
 		f.paths = append(f.paths, p)
 		if filepath.Base(p) == "program" {
 			f.copiesRecorded++
@@ -110,7 +110,7 @@ func (f *productionScenario) run(t *testing.T) (int, error) {
 		if err != nil {
 			return nil, err
 		}
-		return throwaway.Create(parent)
+		return throwaway.BeginAt(filepath.Join(parent, "runs"))
 	}
 	d.Source = func(p grade.Planned, w *throwaway.Workspace) (observe.Source, func() error, error) {
 		if f.before != nil {

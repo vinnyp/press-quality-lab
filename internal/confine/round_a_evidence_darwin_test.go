@@ -14,8 +14,6 @@ import (
 func TestMacOSSystemPrintfInPlace(t *testing.T) {
 	// QH8, E-55: a system tool runs in place; a private copy of the identical bytes gets the code-signing kill.
 	_, launcher := evidenceLauncher(t)
-	program := evidenceProgram(t, `package main;func main(){}`)
-	c, base := computationInvocation(t, launcher, program, program)
 	copyDirectory, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -28,6 +26,9 @@ func TestMacOSSystemPrintfInPlace(t *testing.T) {
 	if err := os.WriteFile(tool, data, 0700); err != nil {
 		t.Fatal(err)
 	}
+	// Prepare the relative executable before any launch, as planning does.
+	program := evidenceProgram(t, `package main;func main(){}`)
+	c, base := computationInvocation(t, launcher, tool, program)
 	for range 25 {
 		for _, copied := range []bool{false, true} {
 			inv := base

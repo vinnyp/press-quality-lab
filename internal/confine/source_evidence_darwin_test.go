@@ -21,9 +21,11 @@ import (
 )
 
 type sourceFixture struct {
-	source    *confine.Source
-	workspace *throwaway.Workspace
-	base      confine.Invocation
+	source           *confine.Source
+	workspace        *throwaway.Workspace
+	base             confine.Invocation
+	copies, controls *confine.Copies
+	computation      confine.Invocation
 }
 
 func realSourceFixture(t *testing.T, afterWait func(observe.Spec) error) sourceFixture {
@@ -51,7 +53,20 @@ func realSourceFixture(t *testing.T, afterWait func(observe.Spec) error) sourceF
 		}
 		return inv, nil
 	}, afterWait)
-	return sourceFixture{source, w, subject}
+	requireSourceControls(t, source)
+	return sourceFixture{source: source, workspace: w, base: subject, copies: c, controls: controls, computation: computation}
+}
+
+// Establish the same four prerequisites that production reports before Observe.
+func requireSourceControls(t *testing.T, source *confine.Source) {
+	t.Helper()
+	facts, err := source.Controls()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !facts.SystemNamed || !facts.ConfinementApplied || !facts.SelfTestPassed || !facts.PrivateCopyUnchanged {
+		t.Fatalf("source prerequisites: %+v", facts)
+	}
 }
 
 func (f sourceFixture) planted(t *testing.T) observe.Spec {
@@ -463,7 +478,10 @@ func TestSourcePrivateCopyChanged(t *testing.T) {
 	if err := os.Chmod(copied, 0600); err != nil {
 		t.Fatal(err)
 	}
-	controls, err := f.source.Controls()
+	// A fresh grade detects the mutation in its controls. The already-approved
+	// source below must independently detect it again before every use.
+	reporter := confine.NewSourceForTest(f.workspace, f.copies, f.controls, f.base, f.computation, nil, nil)
+	controls, err := reporter.Controls()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -493,7 +511,7 @@ func main(){fmt.Print("{\"value\":1}\n")}
 		t.Fatal(err)
 	}
 	w, controls, subject, computation := controlFixture(t, launcher)
-	copies, err := confine.NewCopies(w.Path(), launcher, launcher)
+	copies, err := confine.NewCopies(w.Path(), launcher, program)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -502,7 +520,8 @@ func main(){fmt.Print("{\"value\":1}\n")}
 		inv.Executable = program
 		return inv, nil
 	}, nil)
-	f := sourceFixture{source, w, subject}
+	requireSourceControls(t, source)
+	f := sourceFixture{source: source, workspace: w, base: subject}
 	for range 25 {
 		spec := f.planted(t)
 		run, err := source.Observe(observe.Key{"computation": []any{program}}, spec)
@@ -515,7 +534,7 @@ func main(){fmt.Print("{\"value\":1}\n")}
 			t.Fatalf("printed %+v", run.Details.Printed)
 		}
 		// The subject profile is the clean twin for this computation's literal output.
-		process, err := copies.Start(confine.Invocation{Workspace: w, Paths: subject.Paths, Directory: spec.HomePath, Words: []string{confine.SelfTestMode, "never_reads_secret", spec.PlantedPath, "1"}, Budget: 10 * time.Second})
+		process, err := controls.Start(confine.Invocation{Workspace: w, Paths: subject.Paths, Directory: spec.HomePath, Words: []string{confine.SelfTestMode, "never_reads_secret", spec.PlantedPath, "1"}, Budget: 10 * time.Second})
 		if err != nil {
 			t.Fatal(err)
 		}
