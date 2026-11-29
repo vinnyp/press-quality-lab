@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -22,7 +23,7 @@ func unbuiltProblems(data []byte) ([]string, error) {
 	var problems []string
 	ast.Inspect(f, func(n ast.Node) bool {
 		if id, ok := n.(*ast.Ident); ok {
-			if id.Name == "Unbuilt" || id.Name == "sentinel" || id.Name == "InvocationLevelBuilt" || (f.Name.Name == "plan" || aliases["."]) && id.Name == "Gap" {
+			if name := strings.ToLower(id.Name); strings.Contains(name, "unbuilt") || strings.Contains(name, "notbuilt") || name == "sentinel" || id.Name == "InvocationLevelBuilt" || (f.Name.Name == "plan" || aliases["."]) && id.Name == "Gap" {
 				problems = append(problems, id.Name)
 			}
 		}
@@ -31,11 +32,12 @@ func unbuiltProblems(data []byte) ([]string, error) {
 				problems = append(problems, "Gap")
 			}
 		}
-		if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
-			value, err := strconv.Unquote(lit.Value)
-			if err == nil && strings.Contains(value, "not built") {
-				problems = append(problems, "not built")
-			}
+		if decl, ok := n.(*ast.TypeSpec); ok && decl.Name.Name == "Gap" && f.Name.Name != "plan" && !aliases["."] {
+			problems = append(problems, "Gap")
+		}
+		if value, ok := joinedString(n); ok && regexp.MustCompile(`(?i)\b(un|not( yet)? )built\b`).MatchString(value) {
+			problems = append(problems, "not built")
+			return false
 		}
 		return true
 	})
@@ -44,6 +46,7 @@ func unbuiltProblems(data []byte) ([]string, error) {
 
 func TestNoUnbuiltLevels(t *testing.T) {
 	// KTD11: phase close leaves no unbuilt production level, under any build tag.
+	visited := map[string]bool{}
 	err := filepath.WalkDir("../..", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -57,6 +60,7 @@ func TestNoUnbuiltLevels(t *testing.T) {
 		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
+		visited[filepath.ToSlash(path)] = true
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return err
@@ -73,6 +77,28 @@ func TestNoUnbuiltLevels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, path := range []string{"../../internal/decide/level3.go", "../../internal/confine/service_darwin.go"} {
+		if !visited[path] {
+			t.Errorf("production walk missed %s", path)
+		}
+	}
+}
+
+func joinedString(n ast.Node) (string, bool) {
+	switch x := n.(type) {
+	case *ast.BasicLit:
+		if x.Kind == token.STRING {
+			value, err := strconv.Unquote(x.Value)
+			return value, err == nil
+		}
+	case *ast.BinaryExpr:
+		if x.Op == token.ADD {
+			a, ok := joinedString(x.X)
+			b, other := joinedString(x.Y)
+			return a + b, ok && other
+		}
+	}
+	return "", false
 }
 
 func TestNoUnbuiltControls(t *testing.T) {
@@ -88,7 +114,16 @@ func TestNoUnbuiltControls(t *testing.T) {
 		{"PlanGap", "package plan; type Gap struct{}", []string{"Gap"}},
 		{"PlanGapUse", `package p; import p "github.com/vinnyp/press-quality-lab/internal/plan"; var x p.Gap`, []string{"Gap"}},
 		{"PlanGapDotUse", `package p; import . "github.com/vinnyp/press-quality-lab/internal/plan"; var x Gap`, []string{"Gap"}},
-		{"OtherGap", "package p; type Gap struct{}", nil},
+		{"OtherGap", "package p; type Gap struct{}", []string{"Gap"}},
+		{"LowerUnbuilt", "package p; type unbuilt struct{}", []string{"unbuilt"}},
+		{"UnbuiltLevel", "package p; type UnbuiltLevel struct{}", []string{"UnbuiltLevel"}},
+		{"NotBuilt", "package p; type NotBuilt struct{}", []string{"NotBuilt"}},
+		{"UpperSentinel", "package p; func Sentinel(){}", []string{"Sentinel"}},
+		{"UpperMessage", `package p; var x = "Not built"`, []string{"not built"}},
+		{"YetMessage", `package p; var x = "not yet built"`, []string{"not built"}},
+		{"UnbuiltMessage", `package p; var x = "unbuilt"`, []string{"not built"}},
+		{"JoinedMessage", `package p; var x = "not " + "built"`, []string{"not built"}},
+		{"DecideGap", "package decide; type Gap struct{}", []string{"Gap"}},
 		{"Message", "package p; var x = `level not built`", []string{"not built"}},
 	} {
 		t.Run(row.name, func(t *testing.T) {

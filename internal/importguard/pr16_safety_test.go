@@ -48,29 +48,7 @@ func armingProblems(name string, data []byte) ([]string, error) {
 				}
 			}
 			if lit, ok := n.(*ast.CompositeLit); ok {
-				typ := lit.Type
-				if typ == nil {
-					ast.Inspect(decl, func(parent ast.Node) bool {
-						if container, ok := parent.(*ast.CompositeLit); ok {
-							var elementType ast.Expr
-							switch x := container.Type.(type) {
-							case *ast.ArrayType:
-								elementType = x.Elt
-							case *ast.MapType:
-								elementType = x.Value
-							}
-							for _, element := range container.Elts {
-								if kv, ok := element.(*ast.KeyValueExpr); ok {
-									element = kv.Value
-								}
-								if element == lit {
-									typ = elementType
-								}
-							}
-						}
-						return true
-					})
-				}
+				typ := literalType(f, lit, map[*ast.CompositeLit]bool{})
 				if pointer, ok := typ.(*ast.StarExpr); ok {
 					typ = pointer.X
 				}
@@ -121,6 +99,64 @@ func armingProblems(name string, data []byte) ([]string, error) {
 	return problems, nil
 }
 
+// literalType follows each enclosing container, including elided container types.
+func literalType(f *ast.File, lit *ast.CompositeLit, seen map[*ast.CompositeLit]bool) ast.Expr {
+	if seen[lit] {
+		return nil
+	}
+	seen[lit] = true
+	typ := lit.Type
+	if typ == nil {
+		ast.Inspect(f, func(n ast.Node) bool {
+			parent, ok := n.(*ast.CompositeLit)
+			if !ok || parent == lit {
+				return true
+			}
+			for _, e := range parent.Elts {
+				value, key := e, ast.Expr(nil)
+				if kv, ok := e.(*ast.KeyValueExpr); ok {
+					key, value = kv.Key, kv.Value
+				}
+				if key != lit && value != lit {
+					continue
+				}
+				container := literalType(f, parent, seen)
+				switch x := container.(type) {
+				case *ast.ArrayType:
+					typ = x.Elt
+				case *ast.MapType:
+					if key == lit {
+						typ = x.Key
+					} else {
+						typ = x.Value
+					}
+				}
+			}
+			return true
+		})
+	}
+	aliasesSeen := map[string]bool{}
+	for {
+		id, ok := typ.(*ast.Ident)
+		if !ok || aliasesSeen[id.Name] {
+			break
+		}
+		aliasesSeen[id.Name] = true
+		var target ast.Expr
+		ast.Inspect(f, func(n ast.Node) bool {
+			if spec, ok := n.(*ast.TypeSpec); ok && spec.Assign.IsValid() && spec.Name.Name == id.Name {
+				target = spec.Type
+			}
+			return true
+		})
+		if target == nil {
+			break
+		}
+		typ = target
+	}
+	return typ
+}
+
 func TestPR16ArmingGuard(t *testing.T) {
 	// KTD19: only main arms the builder, and only the two selectors assign it.
 	entries, err := os.ReadDir("../../cmd/pql")
@@ -156,6 +192,9 @@ func TestPR16ArmingGuard(t *testing.T) {
 		{"DefaultAlias", "other.go", `import "github.com/vinnyp/press-quality-lab/internal/confine"; var builder=confine.BuildDarwinSource`, []string{"production selector outside arming function"}},
 		{"Field", "other.go", `func build(){d.Builder=builder}`, []string{"Builder field value"}},
 		{"Literal", "other.go", `var d=grade.Dependencies{Builder: builder}`, []string{"Builder field value"}},
+		{"NestedElided", "other.go", `var d=[][]grade.Dependencies{{{builder}}}`, []string{"positional Dependencies literal"}},
+		{"MapKey", "other.go", `var d=map[grade.Dependencies]int{{builder}: 1}`, []string{"positional Dependencies literal"}},
+		{"TypeAlias", "other.go", `type D = grade.Dependencies; var d=D{builder}`, []string{"positional Dependencies literal"}},
 		{"SafeField", "other.go", `func build(){d.Builder=productionBuilder}`, nil},
 		{"SafeLiteral", "other.go", `var d=grade.Dependencies{Builder: productionBuilder}`, nil},
 		{"AliasedSelector", "grade_scripted.go", `import c "github.com/vinnyp/press-quality-lab/internal/confine"; func setProductionBuilder(){productionBuilder=c.ProductionBuilder()}`, nil},

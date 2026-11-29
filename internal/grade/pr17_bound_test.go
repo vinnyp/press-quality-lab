@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,7 +29,7 @@ func TestPR17BaselineBytes(t *testing.T) {
 			doc := baselineFixture(t)
 			doc["subject_file_path"] = canonical
 			data := strictjson.Write(doc)
-			size := limit - 1
+			size := limit
 			if name == "Over" {
 				size = limit + 1
 			}
@@ -38,7 +39,7 @@ func TestPR17BaselineBytes(t *testing.T) {
 				t.Fatal(err)
 			}
 			filename := strings.Repeat("0", 64) + ".json"
-			if size < limit {
+			if size <= limit {
 				// Keep the closing brace at the tail so a lower read limit cannot parse a valid prefix.
 				tail := append([]byte(nil), data[len(data)-2:]...)
 				data = append(data[:len(data)-2], bytes.Repeat([]byte(" "), size-len(data))...)
@@ -46,7 +47,7 @@ func TestPR17BaselineBytes(t *testing.T) {
 				filename = fmt.Sprintf("%x.json", sha256.Sum256(data))
 			}
 			path := filepath.Join(dir, filename)
-			if size < limit {
+			if size <= limit {
 				if err := os.WriteFile(path, data, 0600); err != nil {
 					t.Fatal(err)
 				}
@@ -61,6 +62,15 @@ func TestPR17BaselineBytes(t *testing.T) {
 				if truncateErr != nil || closeErr != nil {
 					t.Fatal(truncateErr, closeErr)
 				}
+			}
+			head, tail := data[:len(data)-2], data[len(data)-2:]
+			if name == "Under" {
+				// The stored fixture already contains its padding.
+				head, tail = data, nil
+			}
+			d.Open = func(string) (io.ReadCloser, error) {
+				padding := int64(size - len(head) - len(tail))
+				return io.NopCloser(io.MultiReader(bytes.NewReader(head), io.LimitReader(baselineSpaces{}, padding), bytes.NewReader(tail))), nil
 			}
 			_, err = namedBaseline(path, d)
 			if name == "Under" {
@@ -80,4 +90,14 @@ func TestPR17BaselineBytes(t *testing.T) {
 			}
 		})
 	}
+}
+
+// baselineSpaces supplies padding without allocating or writing a large file.
+type baselineSpaces struct{}
+
+func (baselineSpaces) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = ' '
+	}
+	return len(p), nil
 }
