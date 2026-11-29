@@ -1702,6 +1702,51 @@
         "kind": "test",
         "file": "internal/grade/pr17_scripted_test.go",
         "function": "TestPR17Anchor"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_acceptance_scripted_test.go",
+        "function": "TestPR17AE16"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_acceptance_scripted_test.go",
+        "function": "TestPR17AE19"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_acceptance_scripted_test.go",
+        "function": "TestPR17AE31"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_acceptance_scripted_test.go",
+        "function": "TestPR17AE33Lifecycle"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_acceptance_scripted_test.go",
+        "function": "TestPR17ListAbsence"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_acceptance_scripted_test.go",
+        "function": "TestPR17OutsideScopeList"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_causes_test.go",
+        "function": "TestPR17SixCauses"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_causes_test.go",
+        "function": "TestPR17CarriedPreimage"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_readers_test.go",
+        "function": "TestPR17NamedReader"
       }
     ],
     "QT2": [
@@ -1716,6 +1761,21 @@
         "kind": "test",
         "file": "internal/grade/pr17_test.go",
         "function": "TestPR17JudgeInputs"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_acceptance_scripted_test.go",
+        "function": "TestPR17AE19"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_acceptance_scripted_test.go",
+        "function": "TestPR17AE33Lifecycle"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_acceptance_scripted_test.go",
+        "function": "TestPR17UserX11"
       }
     ],
     "QE16": [
@@ -1733,6 +1793,11 @@
         "kind": "test",
         "file": "internal/grade/grade_test.go",
         "function": "TestStoreFailureOutput"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_acceptance_scripted_test.go",
+        "function": "TestPR17AnchorFaultOutput"
       }
     ],
     "QE1": [
@@ -1740,6 +1805,16 @@
         "kind": "test",
         "file": "internal/grade/pr17_scripted_test.go",
         "function": "TestPR17Anchor"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_acceptance_scripted_test.go",
+        "function": "TestPR17AnchorFaultOutput"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_causes_test.go",
+        "function": "TestPR17CarriedPreimage"
       }
     ],
     "QE17": [
@@ -1757,6 +1832,41 @@
         "kind": "macos_evidence",
         "file": "internal/store/baselines_root_darwin_test.go",
         "function": "TestApplicationSupportBaselineRoot"
+      },
+      {
+        "kind": "test",
+        "file": "internal/store/pr17_failures_test.go",
+        "function": "TestPR17WriteFailures"
+      },
+      {
+        "kind": "test",
+        "file": "internal/store/pr17_failures_test.go",
+        "function": "TestPR17PublicationFailures"
+      },
+      {
+        "kind": "test",
+        "file": "internal/store/pr17_failures_test.go",
+        "function": "TestPR17CrashBeforeLink"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_readers_test.go",
+        "function": "TestPR17IgnoredStoreFiles"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_acceptance_scripted_test.go",
+        "function": "TestPR17AnchorFaultOutput"
+      },
+      {
+        "kind": "test",
+        "file": "internal/store/pr17_failures_test.go",
+        "function": "TestPR17PrivateLayout"
+      },
+      {
+        "kind": "test",
+        "file": "internal/store/pr17_failures_test.go",
+        "function": "TestPR17PublicationCollision"
       }
     ]
   }

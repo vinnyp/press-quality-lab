@@ -4,7 +4,15 @@ import argparse
 import json
 from pathlib import Path
 
-EXPECTED = {'TestPR17Anchor.json'}
+EXPECTED = {
+    'TestPR17Anchor.json',
+    'TestPR17AE19_KnownDefect.json',
+    'TestPR17AE19_Accept.json',
+    'TestPR17AE31.json',
+    'TestPR17AE33Lifecycle.json',
+    'TestPR17OutsideScopeList.json',
+    'TestPR17AnchorFaultOutput_Cleanup.json',
+}
 
 
 def validate(kit, copies):

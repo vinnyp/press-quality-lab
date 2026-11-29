@@ -140,7 +140,7 @@ step engine-baselines 'export and independently validate engine baselines'
 (
  baseline_copies=$(mktemp -d "${TMPDIR:-/tmp}/pql-engine-baselines.XXXXXX")
  trap 'rm -rf "$baseline_copies"' EXIT
- PQL_BASELINE_EXPORTS="$baseline_copies" go test -tags scripted ./internal/grade -run '^TestPR17Anchor$' -count=1
+ PQL_BASELINE_EXPORTS="$baseline_copies" go test -tags scripted ./internal/grade -run '^(TestPR17Anchor|TestPR17AE19|TestPR17AE31|TestPR17AE33Lifecycle|TestPR17OutsideScopeList|TestPR17AnchorFaultOutput)$' -count=1
  PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/validate-engine-baselines.py --kit docs/specs/conformance-collection-1.0 --copies "$baseline_copies"
 )
 step corpus-schema-controls 'exercise schema validation with sealed examples'

@@ -64,15 +64,26 @@ class EngineSchemaControls(unittest.TestCase):
             'engine_validation', Path(__file__).with_name('validate-engine-baselines.py'))
         engine = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(engine)
-        for fault in ('none', 'missing', 'extra', 'invalid'):
-            with self.subTest(fault=fault), tempfile.TemporaryDirectory(prefix='pql-engine-schema-') as temporary:
+        names = (
+            'TestPR17Anchor.json',
+            'TestPR17AE19_KnownDefect.json',
+            'TestPR17AE19_Accept.json',
+            'TestPR17AE31.json',
+            'TestPR17AE33Lifecycle.json',
+            'TestPR17OutsideScopeList.json',
+            'TestPR17AnchorFaultOutput_Cleanup.json',
+        )
+        rows = [('none', None), ('extra', None)]
+        rows += [(fault, name) for fault in ('missing', 'invalid') for name in names]
+        for fault, target in rows:
+            with self.subTest(fault=fault, target=target), tempfile.TemporaryDirectory(prefix='pql-engine-schema-') as temporary:
                 copies = Path(temporary)
-                path = copies / 'TestPR17Anchor.json'
-                document = json.loads((KIT / 'examples/baseline-01.json').read_text())
-                if fault == 'invalid':
-                    document['baseline_version'] = 'wrong'
-                if fault != 'missing':
-                    path.write_text(json.dumps(document))
+                for name in names:
+                    document = json.loads((KIT / 'examples/baseline-01.json').read_text())
+                    if fault == 'invalid' and name == target:
+                        document['baseline_version'] = 'wrong'
+                    if fault != 'missing' or name != target:
+                        (copies / name).write_text(json.dumps(document))
                 if fault == 'extra':
                     (copies / 'extra.json').write_text(json.dumps(document))
                 if fault in ('missing', 'extra'):
@@ -84,7 +95,7 @@ class EngineSchemaControls(unittest.TestCase):
                 else:
                     with contextlib.redirect_stdout(io.StringIO()) as output:
                         engine.validate(KIT, copies)
-                    self.assertEqual(output.getvalue(), 'engine exports: 1 baselines validated\n')
+                    self.assertEqual(output.getvalue(), 'engine exports: 7 baselines validated\n')
 
 
 if __name__ == '__main__':

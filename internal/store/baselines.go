@@ -121,8 +121,8 @@ func (s *Store) subjectDirectory(subject string) (string, error) {
 	}
 	return dir, nil
 }
-func temporary(dir string, data []byte) (string, error) {
-	f, err := os.CreateTemp(dir, ".baseline-")
+func temporary(fs *fileIO, dir string, data []byte) (string, error) {
+	f, err := fs.temporary(dir, ".baseline-")
 	if err != nil {
 		return "", err
 	}
@@ -147,21 +147,22 @@ func (s *Store) WriteMissing(subject string, ids strictjson.Array) (string, erro
 		return "", err
 	}
 	data := strictjson.Write(ids)
-	tmp, err := temporary(dir, data)
+	tmp, err := temporary(s.io, dir, data)
 	if err != nil {
 		return "", err
 	}
 	path := filepath.Join(dest, fmt.Sprintf("%x.json", sha256.Sum256(data)))
-	if err = os.Rename(tmp, path); err != nil {
+	if err = s.io.move(tmp, path); err != nil {
 		return "", err
 	}
-	return path, syncDirectory(dest)
+	return path, s.io.sync(dest)
 }
 
 // PreparedBaseline remains invisible to readers until after the record commits.
 type PreparedBaseline struct {
 	temporary, path, directory string
 	data                       []byte
+	io                         *fileIO
 }
 
 func (s *Store) PrepareBaseline(subject string, data []byte) (*PreparedBaseline, error) {
@@ -173,11 +174,11 @@ func (s *Store) PrepareBaseline(subject string, data []byte) (*PreparedBaseline,
 	if err = privateDirectory(dest); err != nil {
 		return nil, err
 	}
-	tmp, err := temporary(dir, data)
+	tmp, err := temporary(s.io, dir, data)
 	if err != nil {
 		return nil, err
 	}
-	return &PreparedBaseline{tmp, filepath.Join(dest, fmt.Sprintf("%x.json", sha256.Sum256(data))), dest, data}, nil
+	return &PreparedBaseline{tmp, filepath.Join(dest, fmt.Sprintf("%x.json", sha256.Sum256(data))), dest, data, s.io}, nil
 }
 
 // Publish returns whether the baseline is in use even when cleanup fails.
@@ -187,7 +188,7 @@ func (b *PreparedBaseline) Publish() (inUse bool, err error) {
 			err = fmt.Errorf("baseline unpublished at %s: %w", b.path, err)
 		}
 	}()
-	if err := os.Link(b.temporary, b.path); err != nil {
+	if err := b.io.publish(b.temporary, b.path); err != nil {
 		if !errors.Is(err, os.ErrExist) {
 			return false, err
 		}
@@ -206,8 +207,15 @@ func (b *PreparedBaseline) Publish() (inUse bool, err error) {
 			return false, errors.New("existing baseline has different bytes")
 		}
 	}
-	if err := os.Remove(b.temporary); err != nil {
+	if err := b.io.cleanup(b.temporary); err != nil {
 		return true, err
 	}
-	return true, syncDirectory(b.directory)
+	return true, b.io.sync(b.directory)
+}
+
+func (f *fileIO) cleanup(path string) error {
+	if f != nil && f.remove != nil {
+		return f.remove(path)
+	}
+	return os.Remove(path)
 }
