@@ -21,8 +21,8 @@ func RunControlSuite(workspace *throwaway.Workspace, copies *Copies, subject, co
 			facts = ControlFacts{Error: err}
 		}
 	}()
-	if runtime.GOARCH != "arm64" {
-		return facts, fmt.Errorf("confinement self-test requires darwin/arm64")
+	if err := SelfTestArchitecture(runtime.GOARCH); err != nil {
+		return facts, err
 	}
 	if workspace == nil || copies == nil {
 		return facts, fmt.Errorf("control workspace and copies required")

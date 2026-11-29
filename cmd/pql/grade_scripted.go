@@ -4,8 +4,10 @@ package main
 
 import (
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"io"
 	"os"
 
@@ -85,9 +87,10 @@ func scriptedInputError(err error) error {
 	return errors.Join(&scripted.Error{Code: 2, Rule: "QT1", Detail: "scripted input unreadable"}, err)
 }
 
-func buildGradeSource(o commandOptions) (observe.Source, func() error, error) {
+func buildGradeSource(o commandOptions, p grade.Planned, w *throwaway.Workspace, builder grade.Builder) (observe.Source, func() error, error) {
 	if o.Verifier != "scripted" {
-		return grade.ReleasedSource{}, func() error { return nil }, nil
+		source, err := confine.NewSource(p, p.Host, w, p.Launcher, builder)
+		return source, func() error { return nil }, err
 	}
 	source, close, err := buildScriptedSource(o)
 	if err != nil {
@@ -98,3 +101,6 @@ func buildGradeSource(o commandOptions) (observe.Source, func() error, error) {
 	}
 	return source, close, err
 }
+
+// setProductionBuilder is called only by main.
+func setProductionBuilder() { productionBuilder = confine.ProductionBuilder() }

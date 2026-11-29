@@ -49,7 +49,8 @@ func TestRoundAPlantedDirectories(t *testing.T) {
 }
 
 func TestRoundAControlsFromProbe(t *testing.T) {
-	// QH6, QH8: a changed copy invalidates copy integrity and never supplies sandbox-exec exit evidence.
+	// QH2, QH6, QH8: a profile sandbox-exec rejects ends with no marker, so confinement is not applied;
+	// a changed copy invalidates copy integrity and never supplies sandbox-exec exit evidence.
 	for _, row := range []struct {
 		name string
 		raw  observe.Run

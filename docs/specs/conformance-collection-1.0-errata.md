@@ -261,3 +261,7 @@ QH7 says that when the launcher cannot replace itself with the program, "it writ
 ### E-57. A private case corrected after the seal
 
 The seal note records the private half's digest at the seal, `e0c172814e0eb1d6f7b8f5e7b1088295cb0e8d028f6128b099390d85e420732b`. Phase 3's first private scoring round found one private derivation-only case whose subject file broke QS9's rule on paths relative to the home as well as the QP7 rule it was meant to test. E-9 checks QS9 first, and notes that no case breaks two rules at once. **The case was corrected to break QP7 alone, and still expects QP7 with exit 2. The private half's digest is now `71307c16b1c254bbdf8f5babf94be420dfa189d10d7073421b9fb85a2df1b22d`.** The owner ruled on 2026-11-28. The change was made by the scoring party in the private half, which stays outside this repository. No public case and no engine behaviour changes, and the case's expected exit code is unchanged.
+
+### E-58. A computation that names the seed when there is none
+
+QA4 replaces `{SEED}` in a computation's arguments "with the absolute path of the pristine seed directory", and QS9 lets the subject file set `seed` to `null` for none. Neither says what happens when a computation names `{SEED}` and there is no seed. **A computation argument that holds `{SEED}` when `seed` is `null` rejects the subject file under QA4, with exit 2, before collection, as a capture of a step that is not a listed earlier step already does.** The owner ruled on 2026-11-28. No case of the corpus names `{SEED}` without a seed, so no record changes.

@@ -10,10 +10,12 @@ import (
 
 // Options binds home preparation to the run workspace and reports fresh canaries.
 type Options struct {
-	RunDirectory string
-	CanaryDrawn  func(string)
-	AfterObserve func(observe.Key, observe.Spec, observe.Run) error
-	HomeFiles    []throwaway.NamedFile
+	PathCreated   func(string)
+	SeedDirectory string
+	RunDirectory  string
+	CanaryDrawn   func(string)
+	AfterObserve  func(observe.Key, observe.Spec, observe.Run) error
+	HomeFiles     []throwaway.NamedFile
 }
 
 func applyHomeFixtures(home string, o Options) error {

@@ -370,7 +370,7 @@ func sourceProblems(root string) ([]string, error) {
 			if dep == "C" {
 				problems = append(problems, filepath.ToSlash(rel)+": import C")
 			}
-			if dep == module+"/internal/scripted" || dep == module+"/internal/confine" {
+			if dep == module+"/internal/scripted" || (dep == module+"/internal/confine" && !hiddenOnly(file, imp)) {
 				selects = true
 			}
 		}
@@ -384,6 +384,38 @@ func sourceProblems(root string) ([]string, error) {
 	}
 	slices.Sort(problems)
 	return problems, err
+}
+
+// hiddenOnly exempts uses by identifier, independent of the file name.
+func hiddenOnly(file *ast.File, imp *ast.ImportSpec) bool {
+	name := "confine"
+	if imp.Name != nil {
+		name = imp.Name.Name
+	}
+	seen, only := false, true
+	allowed := map[string]bool{
+		"HiddenPrefix":   true,
+		"SelfTestMode":   true,
+		"SelfTestHidden": true,
+		"DecoyMode":      true,
+		"DecoyHidden":    true,
+		"LauncherMode":   true,
+		"FastMode":       true,
+		"LauncherArgs":   true,
+		"Hidden":         true,
+	}
+	ast.Inspect(file, func(n ast.Node) bool {
+		if sel, ok := n.(*ast.SelectorExpr); ok {
+			if id, ok := sel.X.(*ast.Ident); ok && id.Name == name {
+				seen = true
+				if !allowed[sel.Sel.Name] {
+					only = false
+				}
+			}
+		}
+		return true
+	})
+	return seen && only
 }
 
 func TestModuleSource(t *testing.T) {
@@ -808,7 +840,10 @@ label=scripted
 }
 
 func supportedDarwinArchitecture(line string) bool {
-	return !strings.Contains(line, "GOOS=darwin") || strings.Contains(line, "GOARCH=arm64")
+	if !strings.Contains(line, "GOOS=darwin") || strings.Contains(line, "GOARCH=arm64") {
+		return true
+	}
+	return line == "step darwin-amd64-build env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go build ./..." || line == "step darwin-amd64-vet env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go vet ./..."
 }
 
 func TestGateDarwinArchitectureControl(t *testing.T) {
@@ -819,12 +854,55 @@ func TestGateDarwinArchitectureControl(t *testing.T) {
 	}{
 		{"Arm64", "GOOS=darwin GOARCH=arm64 go test", true},
 		{"AMD64", "GOOS=darwin GOARCH=amd64 go test", false},
+		{"AMD64Build", "step darwin-amd64-build env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go build ./...", true},
+		{"AMD64Vet", "step darwin-amd64-vet env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go vet ./...", true},
+		{"PrefixedBuild", "go test ./...; step darwin-amd64-build env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go build ./...", false},
+		{"PrefixedVet", "go test ./...; step darwin-amd64-vet env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go vet ./...", false},
 		{"Unpinned", "GOOS=darwin go test", false},
 		{"Linux", "GOOS=linux GOARCH=amd64 go test", true},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			if got := supportedDarwinArchitecture(row.line); got != row.want {
 				t.Fatalf("got %t want %t", got, row.want)
+			}
+		})
+	}
+}
+
+func TestPR16HiddenSelector(t *testing.T) {
+	// KTD11: hidden dispatch alone is exempt, while a mixed file still selects.
+	for _, row := range []struct {
+		name, body string
+		want       int
+	}{
+		{"HiddenOnly", `var _ = c.Hidden`, 0},
+		{"Mixed", `var _ = c.Hidden; var _ = c.NewSource`, 1},
+		{"Builder", `var _ = c.Hidden; var _ = c.ProductionBuilder`, 1},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			root := t.TempDir()
+			dir := filepath.Join(root, "cmd/pql")
+			if err := os.MkdirAll(dir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			for i := 0; i < 2; i++ {
+				if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("selector%d.go", i)), []byte("package main\nimport _ \""+module+"/internal/confine\"\n"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.WriteFile(filepath.Join(dir, "renamed.go"), []byte("package main\nimport c \""+module+"/internal/confine\"\n"+row.body), 0600); err != nil {
+				t.Fatal(err)
+			}
+			got, err := sourceProblems(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var want []string
+			if row.want == 1 {
+				want = []string{"cmd/pql: source selection in more than two files"}
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("got %v want %v", got, want)
 			}
 		})
 	}

@@ -1,4 +1,4 @@
-//go:build scripted
+//go:build scripted || (darwin && macos_evidence)
 
 package corpusrunner
 
@@ -56,6 +56,16 @@ func agreement(c caseassembly.Case, textRun, jsonRun result) error {
 	var tail any
 	if decoder.Decode(&tail) != io.EOF {
 		return errors.New("json_document")
+	}
+	return scorecardAgreement(c, textRun)
+}
+
+// scorecardAgreement compares the process exit and rendered scorecard with its stored record.
+func scorecardAgreement(c caseassembly.Case, textRun result) error {
+	doc := textRun.Record
+	output := object(doc["judge_output"])
+	if fmt.Sprint(textRun.Exit) != fmt.Sprint(c.Expect["exit_code"]) || fmt.Sprint(textRun.Exit) != fmt.Sprint(doc["exit_code"]) || fmt.Sprint(textRun.Exit) != fmt.Sprint(output["exit_code"]) {
+		return errors.New("exit_equality")
 	}
 	lines := strings.Split(strings.TrimSuffix(string(textRun.Stdout), "\n"), "\n")
 	verdict := object(output["verdict"])

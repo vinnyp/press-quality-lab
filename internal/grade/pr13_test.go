@@ -2,6 +2,7 @@ package grade
 
 import (
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"io"
 	"os"
 	"reflect"
@@ -27,7 +28,10 @@ func TestScopeRefusals(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			o, d, _ := fixture(t)
 			o.Scope = row.scope
-			d.Source = func() (observe.Source, func() error, error) { t.Fatal("source reached"); return nil, nil, nil }
+			d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+				t.Fatal("source reached")
+				return nil, nil, nil
+			}
 			code, err := Run(o, d, io.Discard)
 			assertFailure(t, code, err, 2, "QE6", "X1: user caused pre-check rejection")
 		})
@@ -74,7 +78,7 @@ func TestDestructiveServeRefusal(t *testing.T) {
 			if err := os.WriteFile(o.SubjectFile, []byte(input), 0600); err != nil {
 				t.Fatal(err)
 			}
-			d.Source = func() (observe.Source, func() error, error) {
+			d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 				return safetyFixtureSource{}, func() error { return nil }, nil
 			}
 			var wrapped *safetySource

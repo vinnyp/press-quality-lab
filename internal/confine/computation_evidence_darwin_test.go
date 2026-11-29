@@ -83,14 +83,9 @@ func computationInvocation(t *testing.T, launcher, program, subject string) (*co
 		t.Fatal(err)
 	}
 	inv.Directory = home
-	inv.Paths.Values["HOME"] = home
 	inv.Computation = true
-	inv.Paths.Values["PLANTED"] = filepath.Join(home, "absent_planted")
-	inv.Paths.Values["BIN_DIR"] = "/bin"
-	inv.Paths.Values["USR_BIN_DIR"] = "/usr/bin"
-	inv.Paths.Values["TTY_DEVICE"] = "/dev/tty"
-	inv.Paths.Values["SUBJECT"] = subject
-	inv.Paths.Values["SUBJECT_COPY"] = subject
+	values := inv.Paths.Values
+	inv.Paths = confine.ParameterTable(true, values["VOLUME"], home, values["LAUNCHER"], values["BIN"], filepath.Join(home, "absent_planted"), subject, subject)
 	return c, inv
 }
 

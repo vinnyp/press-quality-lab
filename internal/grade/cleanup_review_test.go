@@ -51,8 +51,8 @@ func TestFunnelEndFailureKeepsPublication(t *testing.T) {
 				return errors.New("ending failed")
 			}
 			closed := false
-			d.Source = func() (observe.Source, func() error, error) {
-				return ReleasedSource{}, func() error { closed = true; return nil }, nil
+			d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+				return refusingTestSource{}, func() error { closed = true; return nil }, nil
 			}
 			var output, diagnostic bytes.Buffer
 			o.JSON = true
@@ -109,8 +109,8 @@ func TestSignalCollectorWaitBound(t *testing.T) {
 	d.Signals = signals
 	d.CollectorWait = 10 * time.Millisecond
 	closed := false
-	d.Source = func() (observe.Source, func() error, error) {
-		return ReleasedSource{}, func() error { closed = true; return nil }, nil
+	d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+		return refusingTestSource{}, func() error { closed = true; return nil }, nil
 	}
 	release := make(chan struct{})
 	done := make(chan struct{})

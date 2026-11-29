@@ -199,6 +199,13 @@ func semantic(o File, bad map[string]bool) {
 				for _, holder := range []strictjson.Object{expected, obj(check["precondition"])} {
 					if c := obj(holder["computation"]); c != nil {
 						computationRules(c, steps, bad)
+						if o["seed"] == nil {
+							for _, arg := range arr(c["argv"])[min(1, len(arr(c["argv"]))):] {
+								if strings.Contains(text(arg), "{SEED}") {
+									bad["QA4"] = true
+								}
+							}
+						}
 						k := key(c["argv"])
 						if prior, ok := computationsByArgs[k]; ok && !strictjson.EqualJSON(prior, c) {
 							bad["QA4"] = true

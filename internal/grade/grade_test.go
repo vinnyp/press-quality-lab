@@ -40,7 +40,9 @@ func fixtureAt(t *testing.T, dir string) (Options, Dependencies, *store.Record) 
 		t.Fatal(err)
 	}
 	saved := new(store.Record)
-	return Options{SubjectFile: path, Scope: []string{"conformance"}}, Dependencies{Workspace: func() (*throwaway.Workspace, error) {
+	return Options{SubjectFile: path, Scope: []string{"conformance"}}, Dependencies{Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+		return refusingTestSource{}, func() error { return nil }, nil
+	}, Workspace: func() (*throwaway.Workspace, error) {
 		w, err := throwaway.BeginAt(filepath.Join(dir, "workspaces"))
 		if err == nil && !strings.HasPrefix(w.Path(), dir+string(os.PathSeparator)) {
 			t.Fatal("test resolved real workspace parent")
@@ -94,7 +96,7 @@ func TestPrecheckRows(t *testing.T) {
 				}
 				return []byte(fmt.Sprintf(`{"exit_code":2,"outcome":"rejected","rejected_by":%q}`, row.rule)), 2
 			}
-			d.Source = func() (observe.Source, func() error, error) {
+			d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 				t.Fatal("collection after rejection")
 				return nil, nil, nil
 			}
@@ -230,7 +232,7 @@ func TestFunnel(t *testing.T) {
 		t.Run(row, func(t *testing.T) {
 			o, d, _ := fixture(t)
 			closed := 0
-			d.Source = func() (observe.Source, func() error, error) {
+			d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 				close := func() error {
 					closed++
 					if row == "CloseError" {
@@ -272,7 +274,7 @@ func TestReleasedNoObserve(t *testing.T) {
 	// QO1, E-15, KTD21: every required check is unverifiable; no invocation or home.
 	o, d, saved := fixture(t)
 	observed := false
-	d.Source = func() (observe.Source, func() error, error) {
+	d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 		return source{observed: &observed}, func() error { return nil }, nil
 	}
 	code, err := Run(o, d, io.Discard)
@@ -407,7 +409,9 @@ func TestEngineFaultRules(t *testing.T) {
 					checks[0].Result = decide.Result{Level: 8, Unbuilt: &decide.Unbuilt{Level: 8, Rule: "QA9"}}
 					return checks, nil
 				}
-				d.Source = func() (observe.Source, func() error, error) { return passingSource{}, func() error { return nil }, nil }
+				d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+					return passingSource{}, func() error { return nil }, nil
+				}
 			} else {
 				d.Collect = func(p plan.Plan, s observe.Source) ([]collect.Check, error) {
 					p.Checks[0].Required["large"] = strings.Repeat("x", 16<<20)
@@ -423,7 +427,7 @@ func TestEngineFaultRules(t *testing.T) {
 	}
 }
 
-type passingSource struct{ ReleasedSource }
+type passingSource struct{ refusingTestSource }
 
 func (passingSource) Controls() (observe.Controls, error) {
 	return observe.Controls{SystemNamed: true, ConfinementApplied: true, SelfTestPassed: true}, nil

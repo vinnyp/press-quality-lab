@@ -62,13 +62,15 @@ func TestReleasedProcessSentinels(t *testing.T) {
 	write("subject.json", strings.Replace(pipelineSubject, `"runbooks":[]`, `"runbooks":`+runbooks, 1), 0600)
 	old := collectionDependencies
 	t.Cleanup(func() { collectionDependencies = old })
-	watch := &watchedSource{Source: grade.ReleasedSource{}}
+	watch := &watchedSource{Source: refusingCLI(t)}
 	var saved store.Record
 	collectionDependencies = func(commandOptions) grade.Dependencies {
 		return grade.Dependencies{
-			IDs:    func() (int, int) { return 1000, 1000 },
-			Source: func() (observe.Source, func() error, error) { return watch, func() error { return nil }, nil },
-			Write:  func(r store.Record) error { saved = r; return nil },
+			IDs: func() (int, int) { return 1000, 1000 },
+			Source: func(grade.Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+				return watch, func() error { return nil }, nil
+			},
+			Write: func(r store.Record) error { saved = r; return nil },
 		}
 	}
 	var out, diagnostic bytes.Buffer

@@ -62,32 +62,9 @@ func newNecessityScenarioProgram(t *testing.T, launcher, program string, computa
 		}
 		mount = append(mount, byte(b))
 	}
-	values := map[string]string{
-		"ROOT":            "/",
-		"VOLUME":          string(mount),
-		"RUNTIME":         "/System/Volumes/Preboot/Cryptexes",
-		"HOME":            files.Home,
-		"LAUNCHER":        l,
-		"BIN":             p,
-		"LAUNCHER_PARENT": filepath.Dir(l),
-		"BIN_PARENT":      filepath.Dir(p),
-		"TRACE_DEVICE":    "/dev/dtracehelper",
-		"NULL_DEVICE":     "/dev/null",
-		"RANDOM_DEVICE":   "/dev/urandom",
-		"ZERO_DEVICE":     "/dev/zero",
-		"STDOUT_DEVICE":   "/dev/fd/1",
-		"STDERR_DEVICE":   "/dev/fd/2",
-		"ZONEFILE":        "/usr/share/zoneinfo/UTC",
-		"ZONE_RULES":      "/usr/share/zoneinfo/posixrules",
-		"SERVICES":        "/private/etc/services",
-		"PROTOCOLS":       "/private/etc/protocols",
-		"PLANTED":         files.Calibration,
-	}
+	values := ParameterTable(computation, string(mount), files.Home, l, p, files.Calibration, "", "").Values
 	if computation {
 		values["PLANTED"] = filepath.Join(files.Home, "absent_planted")
-		values["BIN_DIR"] = "/bin"
-		values["USR_BIN_DIR"] = "/usr/bin"
-		values["TTY_DEVICE"] = "/dev/tty"
 		// QH11: real canonical files outside HOME; no witness uses these targets.
 		subjectDir, err := filepath.EvalSymlinks(t.TempDir())
 		if err != nil {

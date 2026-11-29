@@ -6,8 +6,7 @@ import (
 	"strings"
 )
 
-// Environment builds QH12's table in its specified order. Declarations retain
-// subject-file order. The caller creates the home and its empty .pql-tmp.
+// Environment builds QH12's table in its specified order. Declarations arrive in byte order by name. The caller creates the home and its empty .pql-tmp.
 func Environment(home string, uid int, declarations []string) ([]string, error) {
 	home, err := canonical(home, false)
 	if err != nil {

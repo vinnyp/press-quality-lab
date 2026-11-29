@@ -1,6 +1,7 @@
 package grade
 
 import (
+	"runtime"
 	"strings"
 	"unicode/utf8"
 
@@ -23,4 +24,12 @@ func parseUname(release, version, machine string) (strictjson.Object, error) {
 		build = fields[0]
 	}
 	return parseHost(release, build, machine)
+}
+
+func readHost() (Host, error) {
+	fields, err := hostFields()
+	if err != nil {
+		return Host{}, err
+	}
+	return Host{OperatingSystem: runtime.GOOS, ProductVersion: stringValue(fields["os_version"]), Build: stringValue(fields["os_build"]), Architecture: stringValue(fields["arch"])}, nil
 }

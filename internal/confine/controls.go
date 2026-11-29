@@ -2,6 +2,9 @@ package confine
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
+	"io"
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/observe"
@@ -142,4 +145,52 @@ func ControlsFromProbe(raw observe.Run) observe.Controls {
 		c.SandboxExecExit = &code
 	}
 	return c
+}
+
+// ErrSelfTestUnsupported reports an architecture the measured suite cannot test.
+type ErrSelfTestUnsupported struct{ Architecture string }
+
+func (e *ErrSelfTestUnsupported) Error() string {
+	return "confinement self-test unsupported on " + e.Architecture
+}
+
+func SelfTestArchitecture(architecture string) error {
+	if architecture != "arm64" {
+		return &ErrSelfTestUnsupported{Architecture: architecture}
+	}
+	return nil
+}
+
+// ApplySelfTestError preserves engine faults while mapping an unsupported suite
+// to a failed self-test, so QO1 can decide the grade.
+func ApplySelfTestError(c observe.Controls, err error) (observe.Controls, error) {
+	var unsupported *ErrSelfTestUnsupported
+	if errors.As(err, &unsupported) {
+		c.SelfTestPassed = false
+		return c, nil
+	}
+	return c, err
+}
+
+// WriteSelfTestFailures preserves the identity and raw end facts of each failure.
+func WriteSelfTestFailures(w io.Writer, facts ControlFacts) error {
+	for i, runs := range [][]observe.Run{facts.Subject, facts.Computation} {
+		profile := "subject"
+		if i == 1 {
+			profile = "computation"
+		}
+		for j, p := range SelfTestPrograms(i == 1) {
+			var r observe.Run
+			if j < len(runs) {
+				r = runs[j]
+				if SelfTestProgramPassed(p, r) {
+					continue
+				}
+			}
+			if _, err := fmt.Fprintf(w, "self-test profile=%s name=%s end=%+v markers=%+v copy_changed=%t stdout=%q stderr=%q\n", profile, p.Name, r.End, r.Markers, r.CopyChanged, r.Stdout, r.Stderr); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

@@ -89,8 +89,18 @@ func Arguments(computation, control bool, paths Paths, hiddenArgs []string) ([]s
 		names = append(names, computationNames...)
 	}
 	values := make(map[string]string)
+	_, binErr := canonical(paths.Values["BIN"], false)
+	absentSystem := computation && systemExecutable(paths.Values["BIN"]) && absentExecutable(binErr)
 	for _, name := range names {
 		value, err := canonical(paths.Values[name], name == "PLANTED")
+		if absentSystem {
+			if name == "BIN" && absentExecutable(err) {
+				value, err = paths.Values[name], nil
+			}
+			if name == "BIN_PARENT" {
+				value, err = existingDirectory(filepath.Dir(paths.Values["BIN"]))
+			}
+		}
 		if err != nil {
 			return nil, fmt.Errorf("profile parameter %s: %w", name, err)
 		}
@@ -125,3 +135,21 @@ func Arguments(computation, control bool, paths Paths, hiddenArgs []string) ([]s
 
 // SandboxExec is absolute; PATH never selects the confinement tool.
 const SandboxExec = "/usr/bin/sandbox-exec"
+
+// existingDirectory walks past missing components and regular-file ancestors.
+func existingDirectory(name string) (string, error) {
+	for {
+		info, err := os.Stat(name)
+		if err == nil && info.IsDir() {
+			return filepath.EvalSymlinks(name)
+		}
+		if err != nil && !absentExecutable(err) {
+			return "", err
+		}
+		parent := filepath.Dir(name)
+		if parent == name {
+			return "", fmt.Errorf("no existing directory ancestor")
+		}
+		name = parent
+	}
+}

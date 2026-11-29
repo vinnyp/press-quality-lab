@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,7 +43,9 @@ func TestFix1DeclaredRun(t *testing.T) {
 	if err := os.WriteFile(o.SubjectFile, []byte(data), 0600); err != nil {
 		t.Fatal(err)
 	}
-	d.Source = func() (observe.Source, func() error, error) { return fix1Source{}, func() error { return nil }, nil }
+	d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+		return fix1Source{}, func() error { return nil }, nil
+	}
 	d.Collect = func(p plan.Plan, s observe.Source) ([]collect.Check, error) {
 		checks := []collect.Check{}
 		for _, ch := range p.Checks {

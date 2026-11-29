@@ -59,7 +59,9 @@ func TestRoundACanaryMasking(t *testing.T) {
 			if name == "Canary" {
 				source.text = "canary"
 			}
-			d.Source = func() (observe.Source, func() error, error) { return source, func() error { return nil }, nil }
+			d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+				return source, func() error { return nil }, nil
+			}
 			o.JSON = true
 			var out bytes.Buffer
 			code, err := Run(o, d, &out)
@@ -107,7 +109,7 @@ func TestRoundAReleasedBeforePreparation(t *testing.T) {
 }
 
 type releasedReady struct {
-	ReleasedSource
+	refusingTestSource
 	parent string
 	t      *testing.T
 }
@@ -117,7 +119,7 @@ func (s *releasedReady) Observe(key observe.Key, spec observe.Spec) (observe.Run
 	if err != nil || len(entries) != 0 {
 		s.t.Fatalf("released source prepared a home: %v %v", entries, err)
 	}
-	return s.ReleasedSource.Observe(key, spec)
+	return s.refusingTestSource.Observe(key, spec)
 }
 
 func (releasedReady) Controls() (observe.Controls, error) {
@@ -137,7 +139,9 @@ func TestRoundAGradeHomeWorkspace(t *testing.T) {
 		return w, err
 	}
 	s := &workspaceSource{t: t, parent: &runDirectory}
-	d.Source = func() (observe.Source, func() error, error) { return s, func() error { return nil }, nil }
+	d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+		return s, func() error { return nil }, nil
+	}
 	if _, err := Run(o, d, io.Discard); err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +180,7 @@ func TestRoundAGradeSeedChanged(t *testing.T) {
 			t.Fatal(err)
 		}
 		// This source supplies ordinary clean observations without a workspace assertion.
-		d.Source = func() (observe.Source, func() error, error) {
+		d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 			if changed {
 				if err := os.WriteFile(seedFile, []byte("changed"), 0600); err != nil {
 					t.Fatal(err)

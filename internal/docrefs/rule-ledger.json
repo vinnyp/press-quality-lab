@@ -840,6 +840,214 @@
         "file": "internal/decide/u44_test.go",
         "function": "TestCouldNotStartCodes"
       }
+    ],
+    "QH1": [
+      {
+        "kind": "test",
+        "file": "internal/confine/pr16_gate_test.go",
+        "function": "TestPR16Gate"
+      },
+      {
+        "kind": "test",
+        "file": "internal/observe/pr15_test.go",
+        "function": "TestSystemNamed"
+      },
+      {
+        "kind": "test",
+        "file": "internal/decide/decide_test.go",
+        "function": "TestGradeWide"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/corpusrunner/real_evidence_darwin_test.go",
+        "function": "TestMacOSRealCorpus_QH1_QH2_QE9_QE19"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/pr16_evidence_darwin_test.go",
+        "function": "TestMacOSProductionPlaceholder_QH1"
+      }
+    ],
+    "QH2": [
+      {
+        "kind": "test",
+        "file": "internal/confine/pr16_gate_test.go",
+        "function": "TestPR16Gate"
+      },
+      {
+        "kind": "test",
+        "file": "internal/observe/pr15_test.go",
+        "function": "TestSystemNamed"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/corpusrunner/real_evidence_darwin_test.go",
+        "function": "TestMacOSRealCorpus_QH1_QH2_QE9_QE19"
+      },
+      {
+        "kind": "test",
+        "file": "internal/confine/pr15_test.go",
+        "function": "TestRoundAControlsFromProbe"
+      }
+    ],
+    "QO1": [
+      {
+        "kind": "test",
+        "file": "internal/confine/pr16_gate_test.go",
+        "function": "TestPR16Gate"
+      },
+      {
+        "kind": "test",
+        "file": "internal/decide/decide_test.go",
+        "function": "TestPassingHost"
+      },
+      {
+        "kind": "test",
+        "file": "internal/decide/decide_test.go",
+        "function": "TestGradeWide"
+      },
+      {
+        "kind": "test",
+        "file": "internal/decide/pr12_test.go",
+        "function": "TestComputationGuards"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/pr16_test.go",
+        "function": "TestPR16RunUnarmed"
+      }
+    ],
+    "QE9": [
+      {
+        "kind": "test",
+        "file": "internal/confine/pr16_tiers_scripted_test.go",
+        "function": "TestPR16RealTiers"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/corpusrunner/real_evidence_darwin_test.go",
+        "function": "TestMacOSRealCorpus_QH1_QH2_QE9_QE19"
+      }
+    ],
+    "QA4": [
+      {
+        "kind": "test",
+        "file": "internal/confine/pr16_resolver_test.go",
+        "function": "TestPR16ResolverComputation"
+      },
+      {
+        "kind": "test",
+        "file": "internal/confine/pr16_resolver_test.go",
+        "function": "TestPR16ResolverRescanCycle"
+      },
+      {
+        "kind": "test",
+        "file": "internal/confine/pr16_seed_test.go",
+        "function": "TestPR16SeedRelink"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/pr16_test.go",
+        "function": "TestPR16SeedToken"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/pr12_test.go",
+        "function": "TestComputationArgumentCollisions"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/pr8_fix3_test.go",
+        "function": "TestPR8ExecutableCaptureLiteral"
+      },
+      {
+        "kind": "test",
+        "file": "internal/decide/pr12_test.go",
+        "function": "TestComputationGuards"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/pr16_evidence_darwin_test.go",
+        "function": "TestMacOSProductionSeedCapture_QH1"
+      }
+    ],
+    "QE20": [
+      {
+        "kind": "test",
+        "file": "internal/grade/round_a_test.go",
+        "function": "TestRoundAGradeHomeWorkspace"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/lifecycle_test.go",
+        "function": "TestStartupSweepBeforeInputRefusal"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/lifecycle_test.go",
+        "function": "TestCleanupFailureIsNamedAndRetried"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/pr16_evidence_darwin_test.go",
+        "function": "TestMacOSProductionCleanup_QE18_QH1"
+      }
+    ],
+    "QH9": [
+      {
+        "kind": "test",
+        "file": "internal/confine/pr16_builder_test.go",
+        "function": "TestSelfTestFailureDiagnostics"
+      },
+      {
+        "kind": "test",
+        "file": "internal/confine/pr16_resolver_test.go",
+        "function": "TestPR16Architecture"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/controls_evidence_darwin_test.go",
+        "function": "TestMacOSSelfTestPrograms"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/pr16_evidence_darwin_test.go",
+        "function": "TestMacOSProductionSelfTestFailure_QH1"
+      }
+    ],
+    "QH17": [
+      {
+        "kind": "test",
+        "file": "internal/confine/pr16_resolver_test.go",
+        "function": "TestPR16ParameterAssembly"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/pr16_evidence_darwin_test.go",
+        "function": "TestMacOSProductionBinaryRead_QH1"
+      }
+    ],
+    "QE18": [
+      {
+        "kind": "test",
+        "file": "internal/grade/round_a_test.go",
+        "function": "TestRoundACanaryMasking"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr10_fix1_test.go",
+        "function": "TestFix1BuildMasksValue"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/pr16_evidence_darwin_test.go",
+        "function": "TestMacOSProductionCanaryMask_QE18"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/pr16_evidence_darwin_test.go",
+        "function": "TestMacOSProductionPlantedRead_QE18"
+      }
     ]
   }
 }

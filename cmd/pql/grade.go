@@ -5,6 +5,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/record"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"io"
 	"strings"
 
@@ -47,10 +48,14 @@ func (e *collectionExit) Error() string {
 	return ""
 }
 
+var productionBuilder grade.Builder
+
 var collectionDependencies = func(o commandOptions) grade.Dependencies {
-	return grade.Dependencies{Source: func() (source observe.Source, close func() error, err error) {
-		return buildGradeSource(o)
-	}}
+	d := grade.Dependencies{Builder: productionBuilder}
+	d.Source = func(p grade.Planned, w *throwaway.Workspace) (source observe.Source, close func() error, err error) {
+		return buildGradeSource(o, p, w, d.Builder)
+	}
+	return d
 }
 
 func executeCollection(o commandOptions, anchor bool) error {

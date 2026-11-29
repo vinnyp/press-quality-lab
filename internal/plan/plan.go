@@ -167,7 +167,9 @@ func command(s Object, words Array) Object {
 	}
 	return best
 }
-func offline(s Object, words Array) (Array, Object, Array) {
+
+// Offline merges applicable QS7 settings in declaration order, retaining literal values.
+func Offline(s Object, words Array) (Array, Object, Array) {
 	args := Array{}
 	env := Object{}
 	names := Array{}
@@ -182,7 +184,7 @@ func offline(s Object, words Array) (Array, Object, Array) {
 			if same(w, cw) {
 				args = append(args, arr(o["args"])...)
 				for k, v := range obj(o["env"]) {
-					env[k] = hash([]byte(text(v)))
+					env[k] = v
 				}
 				break
 			}
@@ -193,6 +195,15 @@ func offline(s Object, words Array) (Array, Object, Array) {
 	}
 	sort.Slice(names, func(i, j int) bool { return text(names[i]) < text(names[j]) })
 	return args, env, names
+}
+
+// offline hashes literal declarations only for the identity preimage.
+func offline(s Object, words Array) (Array, Object, Array) {
+	args, values, names := Offline(s, words)
+	for k, v := range values {
+		values[k] = hash([]byte(text(v)))
+	}
+	return args, values, names
 }
 
 // SubjectKey constructs QT5 subject keys, excluding offline settings for discovery.
