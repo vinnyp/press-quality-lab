@@ -37,21 +37,14 @@ func controlFixture(t *testing.T, launcher string) (*throwaway.Workspace, *confi
 	}
 	subject := confine.Invocation{Workspace: w, Directory: home, Paths: evidencePaths(t, home, l, p), Budget: 10 * time.Second}
 	computation := subject
-	computation.Paths.Values = make(map[string]string)
-	for k, v := range subject.Paths.Values {
-		computation.Paths.Values[k] = v
-	}
 	computation.Computation = true
-	computation.Paths.Values["BIN_DIR"] = "/bin"
-	computation.Paths.Values["USR_BIN_DIR"] = "/usr/bin"
-	computation.Paths.Values["TTY_DEVICE"] = "/dev/tty"
 	// The subject exclusion names a separate existing decoy, not the private
 	// pql image taking the computation's place.
 	subjectPath := filepath.Join(t.TempDir(), "subject")
 	if err := os.WriteFile(subjectPath, []byte("subject_decoy"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	computation.Paths.Values["SUBJECT"], computation.Paths.Values["SUBJECT_COPY"] = subjectPath, subjectPath
+	computation.Paths = confine.ParameterTable(true, subject.Paths.Values["VOLUME"], home, l, p, subject.Paths.Values["PLANTED"], subjectPath, subjectPath)
 	return w, c, subject, computation
 }
 
