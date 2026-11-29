@@ -117,8 +117,8 @@ step ratchet-prediction-file 'verify committed ratchet prediction'
 (
  prediction_tmp=$(mktemp "${TMPDIR:-/tmp}/pql-prediction.XXXXXX")
  trap 'rm -f "$prediction_tmp"' EXIT
- PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/predict-ratchet.py --built scripts/ratchet/pr13.json --out "$prediction_tmp" >/dev/null
- cmp scripts/ratchet/pr13-prediction.json "$prediction_tmp"
+ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/predict-ratchet.py --built scripts/ratchet/pr17.json --out "$prediction_tmp" >/dev/null
+ cmp scripts/ratchet/pr17-prediction.json "$prediction_tmp"
 )
 step behaviour 'validate behaviour schemas and agreement'
 PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/check-behaviour.py docs/specs/conformance-collection-1.0
@@ -136,6 +136,13 @@ if [[ -d docs/specs/conformance-collection-1.0/cases ]]; then
 else
  echo 'no cases yet'
 fi
+step engine-baselines 'export and independently validate engine baselines'
+(
+ baseline_copies=$(mktemp -d "${TMPDIR:-/tmp}/pql-engine-baselines.XXXXXX")
+ trap 'rm -rf "$baseline_copies"' EXIT
+ PQL_BASELINE_EXPORTS="$baseline_copies" go test -tags scripted ./internal/grade -run '^(TestPR17Anchor|TestPR17AE19|TestPR17AE31|TestPR17AE33Lifecycle|TestPR17OutsideScopeList|TestPR17AnchorFaultOutput)$' -count=1
+ PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/validate-engine-baselines.py --kit docs/specs/conformance-collection-1.0 --copies "$baseline_copies"
+)
 step corpus-schema-controls 'exercise schema validation with sealed examples'
 PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_corpus_schema.py
 step ratchet-audit-schema 'cross-check derivation audit labels'

@@ -403,8 +403,16 @@ func runGrade(binary string, c caseassembly.Case, l caseassembly.Layout, jsonMod
 		if e != nil {
 			return e
 		}
-		if d.IsDir() || !strings.HasSuffix(path, ".json") {
+		if d.IsDir() {
+			if d.Name() == "baselines" || d.Name() == "missing" {
+				return filepath.SkipDir
+			}
 			return nil
+		}
+		hashName := regexp.MustCompile(`^[0-9a-f]{64}\.json$`)
+		keyName := regexp.MustCompile(`^[0-9a-f]{64}$`)
+		if !hashName.MatchString(d.Name()) || !keyName.MatchString(filepath.Base(filepath.Dir(path))) || filepath.Base(filepath.Dir(filepath.Dir(path))) != "pql" {
+			return fmt.Errorf("unexpected file outside baseline and missing directories: %s", path)
 		}
 		if r.Record != nil {
 			return errors.New("multiple stored records")
@@ -422,8 +430,16 @@ func runGrade(binary string, c caseassembly.Case, l caseassembly.Layout, jsonMod
 		if e != nil {
 			return e
 		}
-		if d.IsDir() || !strings.HasSuffix(path, ".json") {
+		if d.IsDir() {
+			if d.Name() == "baselines" || d.Name() == "missing" {
+				return filepath.SkipDir
+			}
 			return nil
+		}
+		hashName := regexp.MustCompile(`^[0-9a-f]{64}\.json$`)
+		keyName := regexp.MustCompile(`^[0-9a-f]{64}$`)
+		if !hashName.MatchString(d.Name()) || !keyName.MatchString(filepath.Base(filepath.Dir(path))) || filepath.Base(filepath.Dir(filepath.Dir(path))) != "pql" {
+			return fmt.Errorf("unexpected file outside baseline and missing directories: %s", path)
 		}
 		if r.Record != nil {
 			return errors.New("multiple stored records")
@@ -609,7 +625,7 @@ func rejudge(binary string, record map[string]any) error {
 }
 
 func realPending(id string, pending map[string]bool) error {
-	if pending[id] != (id == "case-143") {
+	if pending[id] {
 		return fmt.Errorf("real-verifier pending membership differs: %s", id)
 	}
 	return nil

@@ -64,7 +64,7 @@ func label(o object) string {
 
 // Render reads measurement facts only from doc. Display contains masked names
 // copied before the evidence bound; faults are post-decision funnel events.
-func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(string) string, faults []string) error {
+func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(string) string, faults []string, notes ...[]string) error {
 	p := &printer{writer: w, escape: escape}
 	output := obj(doc["judge_output"])
 	verdict := obj(output["verdict"])
@@ -72,7 +72,16 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 	if doc["request"] == "anchor" {
 		word = obj(output["anchor"])["result"]
 	}
-	p.line("pql " + text(doc["request"]) + ": " + text(word) + " (exit " + text(doc["exit_code"]) + ")" + label(verdict))
+	exit := text(doc["exit_code"])
+	if len(faults) > 0 && doc["request"] == "anchor" {
+		exit = "70"
+	}
+	p.line("pql " + text(doc["request"]) + ": " + text(word) + " (exit " + exit + ")" + label(verdict))
+	for _, group := range notes {
+		for _, note := range group {
+			p.line(note)
+		}
+	}
 	for _, fault := range faults {
 		p.line("exits 70: " + fault)
 	}

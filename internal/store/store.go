@@ -19,7 +19,10 @@ var ErrRootRequired = errors.New("an absolute store root is required")
 // ErrNotStored tells the exit funnel to use exit 70 and print this scorecard note.
 var ErrNotStored = errors.New("record was not stored")
 
-type Store struct{ root string }
+type Store struct {
+	root string
+	io   *fileIO
+}
 
 // New requires the caller's explicit durable root. Workspace paths belong only
 // to throwaway; they are never placed below this directory.
@@ -148,7 +151,7 @@ func (s *Store) Write(r Record) (path string, err error) {
 		return "", err
 	}
 	data := strictjson.Write(r.Document())
-	f, err := os.CreateTemp(dir, ".record-")
+	f, err := s.io.temporary(dir, ".record-")
 	if err != nil {
 		return "", err
 	}
@@ -165,10 +168,10 @@ func (s *Store) Write(r Record) (path string, err error) {
 		return "", err
 	}
 	path = filepath.Join(dir, fmt.Sprintf("%x.json", sha256.Sum256(data)))
-	if err = os.Rename(f.Name(), path); err != nil {
+	if err = s.io.move(f.Name(), path); err != nil {
 		return "", err
 	}
-	return path, nil
+	return path, s.io.sync(dir)
 }
 
 // Workspace creates and atomically publishes a run through its sole owner.

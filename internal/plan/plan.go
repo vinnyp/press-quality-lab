@@ -154,7 +154,9 @@ func (in Input) includes(d string) bool {
 	}
 	return false
 }
-func command(s Object, words Array) Object {
+
+// DeclaredCommand resolves words to the longest declared command prefix.
+func DeclaredCommand(s Object, words Array) Object {
 	var best Object
 	n := -1
 	for _, v := range arr(s["commands"]) {
@@ -173,7 +175,7 @@ func Offline(s Object, words Array) (Array, Object, Array) {
 	args := Array{}
 	env := Object{}
 	names := Array{}
-	c := command(s, words)
+	c := DeclaredCommand(s, words)
 	cw := Array{}
 	if c != nil {
 		cw = arr(c["words"])
@@ -219,12 +221,6 @@ func SubjectKey(s subject.File, words Array, home string, runbook, step any) Obj
 // Build returns no partial plan on a planning gap or malformed digest input.
 func Build(in Input) (Plan, error) {
 	s := in.Subject
-	if in.Anchor {
-		return Plan{}, &Gap{"QE4", "anchor"}
-	}
-	if in.Baseline {
-		return Plan{}, &Gap{"QE4", ""}
-	}
 	var seed any
 	if placeholder(s["seed"]) {
 		seed = s["seed"]
@@ -268,7 +264,7 @@ func Build(in Input) (Plan, error) {
 		case "discovery", "planted_secret":
 			candidates = append(candidates, nil)
 		case "bare":
-			c := command(s, Array{})
+			c := DeclaredCommand(s, Array{})
 			if c == nil {
 				c = Object{"words": Array{}, "exit_codes": nil, "budget_seconds": strictjson.Number("10")}
 			}
@@ -336,7 +332,7 @@ func Build(in Input) (Plan, error) {
 				} else if sec := obj(s["secret"]); sec != nil {
 					cs := Array{}
 					for _, w := range arr(sec["commands"]) {
-						cmd := command(s, arr(w))
+						cmd := DeclaredCommand(s, arr(w))
 						b := any(strictjson.Number("10"))
 						if cmd != nil {
 							b = cmd["budget_seconds"]
@@ -358,7 +354,7 @@ func Build(in Input) (Plan, error) {
 		steps := arr(r["steps"])
 		allowed := true
 		for _, sv := range steps {
-			c := command(s, arr(obj(sv)["words"]))
+			c := DeclaredCommand(s, arr(obj(sv)["words"]))
 			if c != nil && c["class"] == "destructive" && !in.includes("destructive-guard") {
 				allowed = false
 			}
@@ -482,7 +478,7 @@ func credits(s, r, st, ch Object) bool {
 	case "token-economy":
 		return pred == "stdout_bytes_at_most"
 	case "destructive-guard":
-		return command(s, arr(st["words"]))["class"] == "destructive"
+		return DeclaredCommand(s, arr(st["words"]))["class"] == "destructive"
 	case "determinism":
 		for _, v := range arr(r["steps"]) {
 			other := obj(v)
@@ -503,10 +499,10 @@ func credits(s, r, st, ch Object) bool {
 		}
 		count := 0
 		for _, v := range arr(r["steps"]) {
-			c := command(s, arr(obj(v)["words"]))
+			c := DeclaredCommand(s, arr(obj(v)["words"]))
 			if c != nil && (c["writes"] == true || c["class"] == "destructive") {
 				for _, w := range arr(r["steps"]) {
-					if same(command(s, arr(obj(w)["words"])), c) {
+					if same(DeclaredCommand(s, arr(obj(w)["words"])), c) {
 						count++
 					}
 				}

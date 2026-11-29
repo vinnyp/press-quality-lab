@@ -269,7 +269,7 @@ func TestFaultOrder(t *testing.T) {
 	if e := Render(&b, d, nil, func(s string) string { return s }, []string{"store failed", "cleanup failed"}); e != nil {
 		t.Fatal(e)
 	}
-	if !strings.HasPrefix(b.String(), "pql anchor: anchored (exit 0)\nexits 70: store failed\nexits 70: cleanup failed\nown verdict: green\n") {
+	if !strings.HasPrefix(b.String(), "pql anchor: anchored (exit 70)\nexits 70: store failed\nexits 70: cleanup failed\nown verdict: green\n") {
 		t.Fatal(b.String())
 	}
 }

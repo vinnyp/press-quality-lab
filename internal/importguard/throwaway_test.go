@@ -44,6 +44,9 @@ func filesystemProblems(path string, source any) ([]string, error) {
 	var problems []string
 	forbidden := func(pkg, name string) bool {
 		// KTD16: reads only the user's inputs and never a workspace.
+		if filepath.ToSlash(path) == "store/baselines.go" && pkg == "os" && (name == "Lstat" || name == "Open" || name == "OpenFile" || name == "ReadFile" || name == "Remove") {
+			return false
+		}
 		if filepath.ToSlash(path) == "grade/inputs.go" && pkg == "os" && (name == "Open" || name == "OpenFile" || name == "OpenRoot") {
 			return false
 		}
@@ -170,6 +173,33 @@ func TestGradeInputException(t *testing.T) {
 import "os"
 var planted = os.%s
 `, row.call))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var want []string
+			if !row.allowed {
+				want = []string{row.path + ": forbidden os." + row.call}
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("got %v want %v", got, want)
+			}
+		})
+	}
+}
+
+func TestPR17StoreReadException(t *testing.T) {
+	// KTD16, KTD20, QE17: the flag-bearing baseline read remains limited to its named store reader.
+	for _, row := range []struct {
+		name, path, call string
+		allowed          bool
+	}{
+		{"BaselineOpenFile", "store/baselines.go", "OpenFile", true},
+		{"OtherOpenFile", "store/other.go", "OpenFile", false},
+		{"BaselineOpenRoot", "store/baselines.go", "OpenRoot", false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			// KTD16, KTD20: accepted and refused function values exercise the same exception predicate.
+			got, err := filesystemProblems(row.path, fmt.Sprintf("package store\nimport \"os\"\nvar read = os.%s\n", row.call))
 			if err != nil {
 				t.Fatal(err)
 			}

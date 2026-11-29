@@ -55,13 +55,13 @@ func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.
 	}
 	t.Logf("exit=%d stderr=%s", r.Exit, stderr.String())
 	r.Rule = realRejectionRule(stderr.String())
-	if _, pending := realPredictions[c.ID]; pending {
-		return r
-	}
 	for _, root := range []string{l.Home, l.Config} {
 		if err := filepath.WalkDir(root, func(path string, d fs.DirEntry, e error) error {
 			if e != nil {
 				return e
+			}
+			if d.IsDir() && (d.Name() == "baselines" || d.Name() == "missing") {
+				return filepath.SkipDir
 			}
 			if d.IsDir() || !strings.HasSuffix(path, ".json") {
 				return nil
@@ -77,6 +77,20 @@ func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.
 			return caseassembly.Read(path, &r.Record)
 		}); err != nil {
 			t.Fatal(err)
+		}
+	}
+	if c.ID == "case-143" {
+		if c.Input.Request != "anchor" || r.Exit != 0 || object(object(r.Record["judge_output"])["anchor"])["result"] != "anchored" {
+			t.Fatal("case-143 must anchor with exit zero", r.Exit, r.Record)
+		}
+		baselines, err := filepath.Glob(filepath.Join(l.Home, "Library", "Application Support", "pql", "*", "baselines", "*.json"))
+		if err != nil || len(baselines) != 1 {
+			t.Fatal("published baseline set", baselines, err)
+		}
+		validator := exec.Command("uv", "run", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "../../scripts/validate-engine-baselines.py", "--kit", kit, "--baseline", baselines[0])
+		validator.Env = append(os.Environ(), "PYTHONDONTWRITEBYTECODE=1")
+		if output, err := validator.CombinedOutput(); err != nil {
+			t.Fatalf("baseline validator: %v %s", err, output)
 		}
 	}
 	return r
@@ -135,11 +149,20 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 		t.Fatal(err)
 	}
 	pending := pendingSet(string(pendingData))
+	if len(pending) != 0 {
+		t.Fatal("QE19 requires an empty pending list", pending)
+	}
+	homes := map[string]bool{}
 	for _, c := range cases {
 		t.Run(strings.ReplaceAll(c.ID, "-", "_"), func(t *testing.T) {
+			passed := 0
 			for repeat := range realRepeats {
 				source := filepath.Join(kit, "cases", c.ID)
 				l := caseassembly.Assemble(t, kit, source, c)
+				if homes[l.Home] {
+					t.Fatal("repeat reused a home")
+				}
+				homes[l.Home] = true
 				if err := os.WriteFile(filepath.Join(l.Subject, "bin/subject"), data, 0700); err != nil {
 					t.Fatal(err)
 				}
@@ -207,6 +230,10 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 				if err := scorecardAgreement(c, r); err != nil {
 					t.Fatal(err)
 				}
+				passed++
+			}
+			if passed != 25 {
+				t.Fatalf("QE19 requires 25 of 25 passes, got %d", passed)
 			}
 		})
 	}

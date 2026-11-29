@@ -57,5 +57,63 @@ class SchemaControls(unittest.TestCase):
                     self.assertEqual(output.getvalue(), message + '\n')
 
 
+class EngineSchemaControls(unittest.TestCase):
+    def test_engine_exports(self):
+        # KTD15: missing, extra, and schema-invalid exports each fail independently.
+        spec = importlib.util.spec_from_file_location(
+            'engine_validation', Path(__file__).with_name('validate-engine-baselines.py'))
+        engine = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(engine)
+        names = (
+            'TestPR17Anchor_2026-11-29T12_00_00Z.json',
+            'TestPR17Anchor_2026-11-29T12_00_01Z.json',
+            'TestPR17AE19_KnownDefect.json',
+            'TestPR17AE19_Accept.json',
+            'TestPR17AE31.json',
+            'TestPR17AE33Lifecycle.json',
+            'TestPR17OutsideScopeList.json',
+            'TestPR17AnchorFaultOutput_Cleanup.json',
+        )
+        rows = [('none', None), ('extra', None)]
+        rows += [(fault, name) for fault in ('missing', 'invalid') for name in names]
+        for fault, target in rows:
+            with self.subTest(fault=fault, target=target), tempfile.TemporaryDirectory(prefix='pql-engine-schema-') as temporary:
+                copies = Path(temporary)
+                for name in names:
+                    document = json.loads((KIT / 'examples/baseline-01.json').read_text())
+                    if fault == 'invalid' and name == target:
+                        document['baseline_version'] = 'wrong'
+                    if fault != 'missing' or name != target:
+                        (copies / name).write_text(json.dumps(document))
+                if fault == 'extra':
+                    (copies / 'extra.json').write_text(json.dumps(document))
+                if fault in ('missing', 'extra'):
+                    with self.assertRaisesRegex(ValueError, 'engine baseline export set differs'):
+                        engine.validate(KIT, copies)
+                elif fault == 'invalid':
+                    with self.assertRaises(jsonschema.ValidationError):
+                        engine.validate(KIT, copies)
+                else:
+                    with contextlib.redirect_stdout(io.StringIO()) as output:
+                        engine.validate(KIT, copies)
+                    self.assertEqual(output.getvalue(), 'engine exports: 8 baselines validated\n')
+
+    def test_single_baseline(self):
+        # KTD15, QE19: the macOS path validates the published bytes, with an invalid twin.
+        spec = importlib.util.spec_from_file_location(
+            'single_engine_validation', Path(__file__).with_name('validate-engine-baselines.py'))
+        engine = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(engine)
+        with tempfile.TemporaryDirectory(prefix='pql-single-baseline-') as temporary:
+            baseline = Path(temporary) / 'baseline.json'
+            baseline.write_bytes((KIT / 'examples/baseline-01.json').read_bytes())
+            engine.validate_one(KIT, baseline)
+            document = json.loads(baseline.read_bytes())
+            document['created_at'] = 'invalid'
+            baseline.write_text(json.dumps(document))
+            with self.assertRaises(jsonschema.ValidationError):
+                engine.validate_one(KIT, baseline)
+
+
 if __name__ == '__main__':
     unittest.main()

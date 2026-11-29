@@ -40,7 +40,7 @@ func fixtureAt(t *testing.T, dir string) (Options, Dependencies, *store.Record) 
 		t.Fatal(err)
 	}
 	saved := new(store.Record)
-	return Options{SubjectFile: path, Scope: []string{"conformance"}}, Dependencies{Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+	return Options{SubjectFile: path, Scope: []string{"conformance"}}, Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, StoreRoot: func() (string, error) { return filepath.Join(dir, "durable-store"), nil }, Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 		return refusingTestSource{}, func() error { return nil }, nil
 	}, Workspace: func() (*throwaway.Workspace, error) {
 		w, err := throwaway.BeginAt(filepath.Join(dir, "workspaces"))
@@ -75,7 +75,7 @@ func TestPrecheckRows(t *testing.T) {
 		{"X8", 70, "engine"},
 		{"X9", 70, "engine"},
 		{"X10", 70, "engine"},
-		{"X11", 2, "user"},
+		{"X11", 70, "engine"},
 		{"X12", 70, "engine"},
 	}
 	for _, row := range rows {
@@ -111,15 +111,15 @@ func TestPrecheckRows(t *testing.T) {
 }
 
 func TestScopeOrdering(t *testing.T) {
-	// QE4, QE5, QE6, X1, E-7: unknown scope reaches the judge unless planning has a gap.
+	// QE4, QE5, QE6, X1, E-7: a named-file refusal precedes the scope pre-check.
 	o, d, _ := fixture(t)
 	o.Scope = []string{"unknown"}
 	code, err := Run(o, d, io.Discard)
 	assertFailure(t, code, err, 2, "QE6", "X1: user caused pre-check rejection")
 	o.Baseline = "baseline.json"
-	d.Judge = func([]byte) ([]byte, int) { t.Fatal("judge before planning gap"); return nil, 0 }
+	d.Judge = func([]byte) ([]byte, int) { t.Fatal("judge called before named-file refusal"); return nil, 0 }
 	code, err = Run(o, d, io.Discard)
-	assertFailure(t, code, err, 70, "QE4", "planning rule not built")
+	assertFailure(t, code, err, 2, "QE4", "named baseline unreadable")
 }
 
 func TestJudgeAuthority(t *testing.T) {

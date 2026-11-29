@@ -26,7 +26,7 @@ func TestGradeScopeRefusals(t *testing.T) {
 	original := collectionDependencies
 	t.Cleanup(func() { collectionDependencies = original })
 	collectionDependencies = func(commandOptions) grade.Dependencies {
-		return grade.Dependencies{
+		return grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil },
 			IDs:       func() (int, int) { return 1000, 1000 },
 			Workspace: func() (*throwaway.Workspace, error) { return throwaway.BeginAt(filepath.Join(directory, "workspaces")) },
 			Source: func(grade.Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
