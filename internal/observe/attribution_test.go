@@ -6,7 +6,7 @@ import (
 )
 
 func TestAttributionRawTable(t *testing.T) {
-	// QH6, QH7, E-28, QH21, QO2, QO3, QO4, QO5: the complete raw-fact product.
+	// QH22; QH6, QH7, E-28, QH21, QO2, QO3, QO4, QO5: the complete raw-fact product.
 	// Each row carries the clause supplying its literal oracle, independently of Attribute.
 	for _, marker := range []bool{false, true} {
 		for _, start := range []bool{false, true} {

@@ -5,6 +5,7 @@ package confine_test
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"os"
 	"path/filepath"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/collect"
 	"github.com/vinnyp/press-quality-lab/internal/confine"
+	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
@@ -53,6 +55,29 @@ func parityNewGradePlan(t *testing.T, launcher, program string, p plan.Plan) par
 	copies, err := confine.NewCopies(w.Path(), parityPhysical(t, launcher), program)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// Both smoke and full replay prepare the complete grade's relative
+	// computation executables once, before controls or observations launch.
+	var executables []string
+	for _, ch := range p.Checks {
+		for _, computation := range decide.Computations(ch) {
+			argv, err := parityStrings(computation["argv"])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(argv) == 0 {
+				t.Fatal("empty computation")
+			}
+			if !filepath.IsAbs(argv[0]) {
+				executables = append(executables, filepath.Join(p.SubjectDirectory, argv[0]))
+			}
+		}
+	}
+	slices.Sort(executables)
+	for _, path := range slices.Compact(executables) {
+		if err := confine.PrepareExecutableForTest(w, copies, path); err != nil {
+			t.Fatal(err)
+		}
 	}
 	l, b := copies.CopyPaths()
 	base := confine.Invocation{Workspace: w, Directory: w.Path(), Paths: evidencePaths(t, w.Path(), l, b), Budget: 10 * time.Second}

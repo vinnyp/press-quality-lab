@@ -189,3 +189,23 @@ func compareResult(c caseassembly.Case, want map[string]any, r result) error {
 	}
 	return nil
 }
+
+func ratchet(pending bool, failure error) error {
+	if pending && failure == nil {
+		return errors.New("pending case passed; remove it from pending")
+	}
+	if !pending && failure != nil {
+		return fmt.Errorf("required case failed: %w", failure)
+	}
+	return nil
+}
+func pendingSet(data string) map[string]bool {
+	m := map[string]bool{}
+	for _, line := range strings.Split(data, "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" && !strings.HasPrefix(line, "#") {
+			m[line] = true
+		}
+	}
+	return m
+}

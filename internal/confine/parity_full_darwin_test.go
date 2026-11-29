@@ -237,7 +237,7 @@ func parityTargetReplay(t *testing.T, launcher, program, victim, form string, p 
 	})
 }
 func TestParityReplay(t *testing.T) {
-	// QT5: full served-context parity and targeted repeats report every mismatch and unevaluated run.
+	// QO3, QT5: starts-child and listens forms reach child-process and bind-or-listen ends against recordings; full served-context parity and targeted repeats report every mismatch and unevaluated run.
 	formsEnv, reportPath := os.Getenv("PQL_PARITY_FORMS"), os.Getenv("PQL_PARITY_REPORT")
 	if formsEnv == "" || reportPath == "" {
 		t.Fatal("PQL_PARITY_FORMS and PQL_PARITY_REPORT are required")

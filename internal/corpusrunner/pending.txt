@@ -1,5 +1,3 @@
-case-069
-case-070
 case-071
 case-130
 case-131

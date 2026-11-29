@@ -743,6 +743,7 @@ func TestCorpusTwinSelectors(t *testing.T) {
 }
 
 func TestCorpusOrderTags(t *testing.T) {
+	// QT6: contract order tags name every required precedence pair.
 	tags := corpusTags("", "", string(read(t, filepath.Join(kit, "collection-contract.md"))))
 	want := map[string]bool{}
 	for _, pair := range []string{"QO1>QS5", "QO1>QA7", "QS5>QD4", "QS5>QA7", "QA7>QH8", "QH8>QA6"} {
@@ -754,6 +755,7 @@ func TestCorpusOrderTags(t *testing.T) {
 }
 
 func TestCorpusTwinChains(t *testing.T) {
+	// QT6: twin chains terminate in held crediting cases and reject cycles.
 	for _, test := range []struct {
 		name, last, want string
 		cycle            bool

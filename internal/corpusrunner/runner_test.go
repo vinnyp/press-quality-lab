@@ -437,15 +437,6 @@ func runGrade(binary string, c caseassembly.Case, l caseassembly.Layout, jsonMod
 	return r, err
 }
 
-func ratchet(pending bool, failure error) error {
-	if pending && failure == nil {
-		return errors.New("pending case passed; remove it from pending")
-	}
-	if !pending && failure != nil {
-		return fmt.Errorf("required case failed: %w", failure)
-	}
-	return nil
-}
 func exportCopies(directory, id string, record, baseline map[string]any) error {
 	if directory == "" {
 		return nil
@@ -470,17 +461,6 @@ func exportCopies(directory, id string, record, baseline map[string]any) error {
 		}
 	}
 	return nil
-}
-
-func pendingSet(data string) map[string]bool {
-	m := map[string]bool{}
-	for _, line := range strings.Split(data, "\n") {
-		line = strings.TrimSpace(line)
-		if line != "" && !strings.HasPrefix(line, "#") {
-			m[line] = true
-		}
-	}
-	return m
 }
 
 func TestCorpus(t *testing.T) {
@@ -629,8 +609,8 @@ func rejudge(binary string, record map[string]any) error {
 }
 
 func realPending(id string, pending map[string]bool) error {
-	if !pending[id] {
-		return fmt.Errorf("real-verifier case must remain pending: %s", id)
+	if pending[id] != (id == "case-143") {
+		return fmt.Errorf("real-verifier pending membership differs: %s", id)
 	}
 	return nil
 }

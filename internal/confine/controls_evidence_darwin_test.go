@@ -94,7 +94,7 @@ func assertSelfTestPrograms(t *testing.T, facts confine.ControlFacts) {
 }
 
 func TestMacOSSelfTestPrograms(t *testing.T) {
-	// QH9: every named refusal is killed after its own attempt line, under
+	// QH10; QH9: every named refusal is killed after its own attempt line, under
 	// both profiles; the clean and allowed-child programs print known output.
 	_, launcher := evidenceLauncher(t)
 	facts := controlSuite(t, launcher)

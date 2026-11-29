@@ -76,6 +76,9 @@ func TestPR16BuilderCallSite(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if placeholder && gradeSubject.Paths.Values["BIN"] != "" {
+			t.Fatalf("placeholder BIN %q", gradeSubject.Paths.Values["BIN"])
+		}
 		if err := pr16SubjectCopy(gradeSubject.Paths.Values, s.copies.program.path); err != nil {
 			t.Fatal(err)
 		}
