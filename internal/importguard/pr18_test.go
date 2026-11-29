@@ -23,7 +23,7 @@ func unbuiltProblems(data []byte) ([]string, error) {
 	var problems []string
 	ast.Inspect(f, func(n ast.Node) bool {
 		if id, ok := n.(*ast.Ident); ok {
-			if name := strings.ToLower(id.Name); strings.Contains(name, "unbuilt") || strings.Contains(name, "notbuilt") || name == "sentinel" || id.Name == "InvocationLevelBuilt" || (f.Name.Name == "plan" || aliases["."]) && id.Name == "Gap" {
+			if name := strings.ReplaceAll(strings.ToLower(id.Name), "_", ""); strings.Contains(name, "unbuilt") || strings.Contains(name, "notbuilt") || strings.Contains(name, "sentinel") || id.Name == "InvocationLevelBuilt" || (f.Name.Name == "plan" || aliases["."]) && id.Name == "Gap" {
 				problems = append(problems, id.Name)
 			}
 		}
@@ -35,7 +35,7 @@ func unbuiltProblems(data []byte) ([]string, error) {
 		if decl, ok := n.(*ast.TypeSpec); ok && decl.Name.Name == "Gap" && f.Name.Name != "plan" && !aliases["."] {
 			problems = append(problems, "Gap")
 		}
-		if value, ok := joinedString(n); ok && regexp.MustCompile(`(?i)\b(un|not( yet)? )built\b`).MatchString(value) {
+		if value, ok := joinedString(n); ok && regexp.MustCompile(`(?i)(un|not[\s_-]+(yet[\s_-]+)?)[\s_-]*built`).MatchString(value) {
 			problems = append(problems, "not built")
 			return false
 		}
@@ -91,11 +91,23 @@ func joinedString(n ast.Node) (string, bool) {
 			value, err := strconv.Unquote(x.Value)
 			return value, err == nil
 		}
+	case *ast.ParenExpr:
+		return joinedString(x.X)
+	case *ast.Ident:
+		if x.Obj != nil && x.Obj.Kind == ast.Con {
+			if spec, ok := x.Obj.Decl.(*ast.ValueSpec); ok {
+				for i, name := range spec.Names {
+					if name.Name == x.Name && i < len(spec.Values) {
+						return joinedString(spec.Values[i])
+					}
+				}
+			}
+		}
 	case *ast.BinaryExpr:
 		if x.Op == token.ADD {
-			a, ok := joinedString(x.X)
-			b, other := joinedString(x.Y)
-			return a + b, ok && other
+			a, _ := joinedString(x.X)
+			b, _ := joinedString(x.Y)
+			return a + b, true
 		}
 	}
 	return "", false
@@ -123,6 +135,16 @@ func TestNoUnbuiltControls(t *testing.T) {
 		{"YetMessage", `package p; var x = "not yet built"`, []string{"not built"}},
 		{"UnbuiltMessage", `package p; var x = "unbuilt"`, []string{"not built"}},
 		{"JoinedMessage", `package p; var x = "not " + "built"`, []string{"not built"}},
+		{"UnderscoreNot", `package p; type not_built struct{}`, []string{"not_built"}},
+		{"UpperUnderscore", `package p; const NOT_BUILT = 1`, []string{"NOT_BUILT"}},
+		{"UnderscoreUn", `package p; type Un_Built struct{}`, []string{"Un_Built"}},
+		{"EmbeddedSentinel", `package p; var levelSentinel int`, []string{"levelSentinel"}},
+		{"HyphenMessage", `package p; var x = "not-built"`, []string{"not built"}},
+		{"SpacesMessage", `package p; var x = "not  built"`, []string{"not built"}},
+		{"SuffixMessage", `package p; var x = "unbuilt_level"`, []string{"not built"}},
+		{"ParenMessage", `package p; var x = "not " + ("built")`, []string{"not built"}},
+		{"PartialMessage", `package p; var x = y + "not " + "built"`, []string{"not built"}},
+		{"ConstMessage", `package p; const a = "not "; var x = a + "built"`, []string{"not built"}},
 		{"DecideGap", "package decide; type Gap struct{}", []string{"Gap"}},
 		{"Message", "package p; var x = `level not built`", []string{"not built"}},
 	} {

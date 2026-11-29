@@ -105,6 +105,6 @@ func TestCanonicalizationFault(t *testing.T) {
 	in := Input{Subject: Object{"declared_count": strictjson.Number("0"), "runbooks": Array{Object{"name": "book", "steps": Array{step}}}}, Scopes: []rulebook.Scope{rulebook.ConformanceScope}}
 	p, err := Build(in)
 	if err == nil || len(p.Checks) != 0 {
-		t.Fatalf("plan %+v error %v; want canonicalization fault", p, err)
+		t.Fatalf("plan %+v error %v; want an error", p, err)
 	}
 }

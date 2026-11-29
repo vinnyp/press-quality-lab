@@ -92,6 +92,18 @@ func TestPR17BaselineBytes(t *testing.T) {
 	}
 }
 
+func TestPR17NamedBaselineTrailingSpacesOver(t *testing.T) {
+	// QE4: a complete valid document followed only by spaces still exceeds the byte bound.
+	const limit = 2048*(64<<10) + (16 << 20)
+	doc := strictjson.Write(baselineFixture(t))
+	d := defaults(Dependencies{})
+	d.Open = func(string) (io.ReadCloser, error) {
+		return io.NopCloser(io.MultiReader(bytes.NewReader(doc), io.LimitReader(baselineSpaces{}, int64(limit+1-len(doc))))), nil
+	}
+	_, err := namedBaseline("baseline.json", d)
+	assertFailure(t, 2, err, 2, "QE4", "invalid named baseline")
+}
+
 // baselineSpaces supplies padding without allocating or writing a large file.
 type baselineSpaces struct{}
 

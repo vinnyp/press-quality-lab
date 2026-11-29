@@ -160,26 +160,21 @@ func TestInvocationConfinement(t *testing.T) {
 
 func TestOwnRuleNames(t *testing.T) {
 	// QD2: discovery's own rule faults when discovery evidence is absent.
-	want := map[any]string{
-		nil:               "QA9",
-		"discovery":       "QD2",
-		"bare":            "QP2",
-		"byte_bound":      "QP3",
-		"exit_codes":      "QP4",
-		"store_unchanged": "QP6",
-		"planted_secret":  "QP10",
-	}
+	kinds := map[any]bool{nil: true, "discovery": true, "bare": true, "byte_bound": true, "exit_codes": true, "store_unchanged": true, "planted_secret": true}
 	seen := map[any]bool{}
 	for _, ch := range corpusPlan(t, "case-004").Checks {
 		probe := ch.Preimage["probe"]
 		seen[probe] = true
-		if probe == nil || probe == "bare" || probe == "byte_bound" || probe == "exit_codes" || probe == "store_unchanged" || probe == "planted_secret" {
+		if !kinds[probe] {
+			t.Fatalf("unexpected probe kind %v", probe)
+		}
+		if probe != "discovery" {
 			continue
 		}
-		assertPlanFault(t, want[probe], func() { level8(ch, passing(), Evidence{}) })
+		assertPlanFault(t, "QD2", func() { level8(ch, passing(), Evidence{}) })
 	}
-	if len(seen) != len(want) {
-		t.Fatalf("covered %d kinds want %d", len(seen), len(want))
+	if len(seen) != len(kinds) {
+		t.Fatalf("covered %d kinds want %d", len(seen), len(kinds))
 	}
 }
 

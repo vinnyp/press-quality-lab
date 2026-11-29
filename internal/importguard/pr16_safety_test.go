@@ -16,7 +16,7 @@ import (
 	"testing"
 )
 
-func armingProblems(name string, data []byte) ([]string, error) {
+func armingProblems(name string, data []byte, siblings ...*ast.File) ([]string, error) {
 	f, err := parser.ParseFile(token.NewFileSet(), name, data, 0)
 	if err != nil {
 		return nil, err
@@ -48,7 +48,7 @@ func armingProblems(name string, data []byte) ([]string, error) {
 				}
 			}
 			if lit, ok := n.(*ast.CompositeLit); ok {
-				typ := literalType(f, lit, map[*ast.CompositeLit]bool{})
+				typ := literalType(f, lit, map[*ast.CompositeLit]bool{}, siblings...)
 				if pointer, ok := typ.(*ast.StarExpr); ok {
 					typ = pointer.X
 				}
@@ -100,7 +100,7 @@ func armingProblems(name string, data []byte) ([]string, error) {
 }
 
 // literalType follows each enclosing container, including elided container types.
-func literalType(f *ast.File, lit *ast.CompositeLit, seen map[*ast.CompositeLit]bool) ast.Expr {
+func literalType(f *ast.File, lit *ast.CompositeLit, seen map[*ast.CompositeLit]bool, siblings ...*ast.File) ast.Expr {
 	if seen[lit] {
 		return nil
 	}
@@ -120,7 +120,7 @@ func literalType(f *ast.File, lit *ast.CompositeLit, seen map[*ast.CompositeLit]
 				if key != lit && value != lit {
 					continue
 				}
-				container := literalType(f, parent, seen)
+				container := literalType(f, parent, seen, siblings...)
 				switch x := container.(type) {
 				case *ast.ArrayType:
 					typ = x.Elt
@@ -137,18 +137,24 @@ func literalType(f *ast.File, lit *ast.CompositeLit, seen map[*ast.CompositeLit]
 	}
 	aliasesSeen := map[string]bool{}
 	for {
+		if pointer, ok := typ.(*ast.StarExpr); ok {
+			typ = pointer.X
+			continue
+		}
 		id, ok := typ.(*ast.Ident)
 		if !ok || aliasesSeen[id.Name] {
 			break
 		}
 		aliasesSeen[id.Name] = true
 		var target ast.Expr
-		ast.Inspect(f, func(n ast.Node) bool {
-			if spec, ok := n.(*ast.TypeSpec); ok && spec.Assign.IsValid() && spec.Name.Name == id.Name {
-				target = spec.Type
-			}
-			return true
-		})
+		for _, source := range append([]*ast.File{f}, siblings...) {
+			ast.Inspect(source, func(n ast.Node) bool {
+				if spec, ok := n.(*ast.TypeSpec); ok && spec.Name.Name == id.Name {
+					target = spec.Type
+				}
+				return true
+			})
+		}
 		if target == nil {
 			break
 		}
@@ -163,6 +169,17 @@ func TestPR16ArmingGuard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var files []*ast.File
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".go") {
+			continue
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join("../../cmd/pql", e.Name()), nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, f)
+	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") {
 			continue
@@ -171,7 +188,7 @@ func TestPR16ArmingGuard(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p, err := armingProblems(e.Name(), data)
+		p, err := armingProblems(e.Name(), data, files...)
 		if err != nil || len(p) > 0 {
 			t.Fatalf("%s: %v %v", e.Name(), p, err)
 		}
@@ -195,6 +212,8 @@ func TestPR16ArmingGuard(t *testing.T) {
 		{"NestedElided", "other.go", `var d=[][]grade.Dependencies{{{builder}}}`, []string{"positional Dependencies literal"}},
 		{"MapKey", "other.go", `var d=map[grade.Dependencies]int{{builder}: 1}`, []string{"positional Dependencies literal"}},
 		{"TypeAlias", "other.go", `type D = grade.Dependencies; var d=D{builder}`, []string{"positional Dependencies literal"}},
+		{"PointerAlias", "other.go", `type D = grade.Dependencies; var d=[]*D{{builder}}`, []string{"positional Dependencies literal"}},
+		{"DefinedConversion", "other.go", `type D grade.Dependencies; var d=grade.Dependencies(D{builder})`, []string{"positional Dependencies literal"}},
 		{"SafeField", "other.go", `func build(){d.Builder=productionBuilder}`, nil},
 		{"SafeLiteral", "other.go", `var d=grade.Dependencies{Builder: productionBuilder}`, nil},
 		{"AliasedSelector", "grade_scripted.go", `import c "github.com/vinnyp/press-quality-lab/internal/confine"; func setProductionBuilder(){productionBuilder=c.ProductionBuilder()}`, nil},
@@ -205,6 +224,18 @@ func TestPR16ArmingGuard(t *testing.T) {
 				t.Fatalf("%v %v", got, err)
 			}
 		})
+	}
+}
+
+func TestPR16CrossFileAlias(t *testing.T) {
+	// KTD19: a Dependencies type declared in another command file cannot hide positional arming.
+	alias, err := parser.ParseFile(token.NewFileSet(), "alias.go", "package main; type D = grade.Dependencies", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := armingProblems("other.go", []byte("package main; var d=[]*D{{builder}}"), alias)
+	if err != nil || !reflect.DeepEqual(got, []string{"positional Dependencies literal"}) {
+		t.Fatalf("got %v %v", got, err)
 	}
 }
 
