@@ -72,3 +72,13 @@ func stubCollection(t *testing.T) {
 	stub := func(commandOptions) error { return &rejectionError{70, "QE16", "injected pipeline fault"} }
 	runGrade, runAnchor = stub, stub
 }
+
+func TestPR18AnchorScopeSurface(t *testing.T) {
+	// QE3, GKD8: anchor advertises the same scope flag and default as grade.
+	for _, name := range []string{"grade", "anchor"} {
+		flag := newCollectionCommand(name).Flags().Lookup("scope")
+		if flag == nil || flag.DefValue != "conformance" {
+			t.Fatalf("%s scope flag=%v", name, flag)
+		}
+	}
+}

@@ -30,9 +30,7 @@ func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.
 		t.Fatal(err)
 	}
 	args := []string{c.Input.Request, filepath.Join(l.Subject, c.Input.SubjectFile)}
-	if c.Input.Request == "grade" {
-		args = append(args, "--scope", strings.Join(c.Input.Scope, ","))
-	}
+	args = append(args, "--scope", strings.Join(c.Input.Scope, ","))
 	if l.Baseline != "" {
 		args = append(args, "--baseline", l.Baseline)
 	}

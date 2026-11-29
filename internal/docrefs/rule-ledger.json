@@ -1507,6 +1507,11 @@
       },
       {
         "kind": "test",
+        "file": "internal/throwaway/pr18_encoding_test.go",
+        "function": "TestPR18LeakEncodingTable"
+      },
+      {
+        "kind": "test",
         "file": "internal/decide/pr10_b2_test.go",
         "function": "TestPlantedCombination"
       },
