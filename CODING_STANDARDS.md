@@ -48,6 +48,7 @@ These apply to the verifier and any code that confines a subject's run. Each nam
   - Every run asserts its exact result, never merely an error or a kill.
 
   Hazards: an overlay named a linked temporary path and never applied; a `socket()` probe was not refused by the template; a `setsockopt` before the attempt line was killed first; a numeric sysctl id resolved to an entry another allowance grants. See `docs/solutions/best-practices/sandbox-evidence-must-prove-the-decided-operation.md`.
+- A change's macOS evidence runs every evidence file the gate compiles, under both tag sets: `-tags 'necessity_test macos_evidence'` covers the files that need only `macos_evidence` and those that also need `necessity_test`. A run with `-tags macos_evidence` alone silently skips the second group. The evidence names anything it leaves out, and a ledger-named evidence test whose compiled paths the change touched runs again. Hazard: copies made up front broke the parity harness, which builds its own copies, and the change merged on a `macos_evidence`-only run that never compiled the harness; the next evidence run found every replayed computation not evaluated. See `docs/agent-reviews/2026-11-28-phase3-pr16b-build-reviews.md`.
 - The files a subject file names and its seed meet QS8 and QS9, and the seed is copied by content as QS9 requires, never through a link. Hazards: a seed copy that followed a link exposed a decoy (reproduced), and named paths had no containment rule (found in review).
 
 ## Maintaining this file

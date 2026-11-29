@@ -83,7 +83,8 @@ func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.
 }
 
 func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
-	// QA1, QT6, QE19, QE14, GR3, AE21: records come from confined runs of the built form's private copy and agree with literal expectations and U18.
+	// QA1, QT6, QE19, QE14, GR3, AE21: records come from runs of the built form under the subject's confinement and agree with literal expectations and U18.
+	// QA1's "from the private copy QH8 describes" is QH8's, proved by QH8's entries.
 	// QH1, QH2, QE9: a released binary must actually establish confinement and tiers.
 	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
 	if err != nil {
