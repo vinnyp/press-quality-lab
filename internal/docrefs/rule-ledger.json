@@ -146,6 +146,16 @@
         "kind": "test",
         "file": "internal/plan/u39_test.go",
         "function": "TestNoCommandPreimages"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/pr18_scope_scripted_test.go",
+        "function": "TestPR18AnchorScope"
+      },
+      {
+        "kind": "test",
+        "file": "internal/corpusrunner/runner_test.go",
+        "function": "TestPR18AnchorScopeRunner"
       }
     ],
     "QE7": [
@@ -1507,6 +1517,11 @@
       },
       {
         "kind": "test",
+        "file": "internal/throwaway/pr18_encoding_test.go",
+        "function": "TestPR18LeakEncodingTable"
+      },
+      {
+        "kind": "test",
         "file": "internal/decide/pr10_b2_test.go",
         "function": "TestPlantedCombination"
       },
@@ -1754,6 +1769,11 @@
         "kind": "test",
         "file": "internal/grade/pr17_test.go",
         "function": "TestPR17ScriptedRefusal"
+      },
+      {
+        "kind": "test",
+        "file": "internal/corpusrunner/runner_test.go",
+        "function": "TestPR18AnchorScopeRunner"
       }
     ],
     "QE5": [

@@ -12,7 +12,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
-// Check pairs a planned check with its resolution, including an unbuilt value.
+// Check pairs a planned check with its resolution.
 type Check struct {
 	Plan        plan.Check
 	Result      decide.Result
@@ -20,7 +20,7 @@ type Check struct {
 	Discovery   *decide.Discovery
 }
 
-// Collect resolves every check, retaining sentinels as values for inspection.
+// Collect resolves every check.
 // Discovery runs first so level 3 and the final override share its facts.
 // Runbook checks share each step run and resolve before the final overrides.
 func Collect(p plan.Plan, source observe.Source, options ...Options) ([]Check, error) {
@@ -154,7 +154,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		if ch.Preimage["probe"] == "discovery" && discovery != nil {
 			facts.Invocations = discovery.Invocations
 		}
-		if ch.Preimage["probe"] != "discovery" && decide.BeforeInvocationsWithEvidence(ch, controls, facts).Level == 0 && decide.InvocationLevelBuilt(ch) {
+		if ch.Preimage["probe"] != "discovery" && decide.BeforeInvocationsWithEvidence(ch, controls, facts).Level == 0 {
 			for _, key := range ch.Keys {
 				inv, err := serve(key, ch)
 				if err != nil {

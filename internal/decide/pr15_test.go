@@ -78,19 +78,21 @@ func TestChangedCopyProtocolFault(t *testing.T) {
 			t.Run(row.name+map[bool]string{false: "Invocations", true: "Captures"}[capture], func(t *testing.T) {
 				evidence := func(run observe.Run) Evidence {
 					if capture {
-						return Evidence{Captures: []observe.Invocation{{Run: run}}}
+						return Evidence{Discovery: &Discovery{Missing: true, Ran: true}, Captures: []observe.Invocation{{Run: run}}}
 					}
-					return Evidence{Invocations: []observe.Invocation{{Run: run}}}
+					return Evidence{Discovery: &Discovery{Missing: true, Ran: true}, Invocations: []observe.Invocation{{Run: run}}}
 				}
 				ch := plan.Check{Subject: plan.Object{}, Preimage: plan.Object{"probe": "bare"}}
 				twin := row.run
 				twin.CopyChanged = false
 				got := Resolve(ch, passing(), evidence(twin))
 				want := 1
+				reason := Reason("network_unverifiable")
 				if capture || twin.Markers.Confinement {
 					want = 3
+					reason = "precondition_unmet"
 				}
-				if got.Level != want {
+				if got.Level != want || got.Reason != reason {
 					t.Fatalf("unchanged twin: %+v", got)
 				}
 				defer func() {

@@ -42,7 +42,7 @@ func TestPR10ProbePredicates(t *testing.T) {
 			if r.Level == 0 {
 				r = level8(ch, passing(), facts)
 			}
-			if r.Outcome != row.outcome || r.Reason != row.reason || r.FailureKind != row.failure || r.Unbuilt != nil {
+			if r.Outcome != row.outcome || r.Reason != row.reason || r.FailureKind != row.failure {
 				t.Fatalf("result %+v", r)
 			}
 		})

@@ -562,6 +562,10 @@ func TestPR17AnchorFaultOutput(t *testing.T) {
 					t.Fatal(diagnostic.String())
 				}
 				if stage == "MissingAnchored" {
+					temps, e := filepath.Glob(filepath.Join(root, "*", ".baseline-*"))
+					if e != nil || len(temps) != 0 {
+						t.Fatal("prepared baseline after list fault", temps, e)
+					}
 					stored, err := os.ReadFile(storedRecordPath)
 					if err != nil || !bytes.Contains(stored, []byte(`"request":"anchor"`)) {
 						t.Fatal("anchored record absent", err)

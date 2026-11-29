@@ -117,6 +117,8 @@ Items in each phase are numbered and cited as "phase.item": 0.2 is the second it
 
 ### Phase 3: the grade command
 
+**Status:** done on 2026-11-29, with the pull request that closed the grade plan (`docs/plans/2026-11-24-2115-feat-grade-command-plan.md`, its PR18). Every case of the public corpus of 152 passes through `grade`: the scripted cases in continuous integration on Linux, and the three real-verifier cases on macOS 27.2 (build 26B123). The known-good synthetic subject is green and exits zero. An agent that did not build the engine scored the private half: all 72 cases gave the right record, and every catalogued mistake it evaluated was caught. The owner waived two mistakes, QO1 and QS7, by id. macOS 27.0.1 is stated as unverified for phase 3, as the grade plan's GKD9 says, and the owner decides whether that stands. The reviews left no open blocker.
+
 Built in slices. Each slice lands with its corpus cases passing through the real `grade` command, and each is a separate pull request.
 
 | Slice | Delivers | Proved by (requirements' acceptance examples) |
@@ -183,7 +185,7 @@ These are estimates. The trial showed that a build takes hours and a specificati
 | 2026-11-28 | Phase 0 done. Judge built and scored. Network spike answered. |
 | 2026-12-05 | Phase 1 done: milestone part 1. |
 | 2026-12-19 | Phase 2 done. Reached on 2026-11-24. |
-| 2027-01-16 | Phase 3 done. |
+| 2027-01-16 | Phase 3 done. Reached on 2026-11-29. |
 | 2027-01-25 | **Halfway check.** On course if phase 3 is done and the real CLI's first conformance grade has run. |
 | 2027-01-30 | Phase 4 done. |
 | 2027-02-13 | Phase 5 done. |

@@ -202,6 +202,15 @@ func TestRunbookStopping(t *testing.T) {
 		t.Fatal("outside stopped")
 	}
 	mustFault(t, func() { Stopped([]string{"a"}, nil, map[string]bool{"a": true}) })
+	t.Run("EmptyOutcome", func(t *testing.T) {
+		// QA7: a present resolution must contain an outcome.
+		defer func() {
+			if got := recover(); got != "QA7: missing earlier resolution" {
+				t.Fatalf("fault = %v", got)
+			}
+		}()
+		Stopped([]string{"a"}, map[string]Result{"a": {}}, map[string]bool{"a": true})
+	})
 	mustFault(t, func() { Stopped([]string{"a"}, nil, nil) })
 	for _, name := range []string{"Runs", "Stopped", "Placeholder", "Confinement", "SelfTest", "System", "Copy"} {
 		t.Run(name, func(t *testing.T) {

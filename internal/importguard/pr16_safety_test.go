@@ -16,7 +16,7 @@ import (
 	"testing"
 )
 
-func armingProblems(name string, data []byte) ([]string, error) {
+func armingProblems(name string, data []byte, siblings ...*ast.File) ([]string, error) {
 	f, err := parser.ParseFile(token.NewFileSet(), name, data, 0)
 	if err != nil {
 		return nil, err
@@ -48,20 +48,9 @@ func armingProblems(name string, data []byte) ([]string, error) {
 				}
 			}
 			if lit, ok := n.(*ast.CompositeLit); ok {
-				typ := lit.Type
-				if typ == nil {
-					ast.Inspect(decl, func(parent ast.Node) bool {
-						if container, ok := parent.(*ast.CompositeLit); ok {
-							if array, ok := container.Type.(*ast.ArrayType); ok {
-								for _, element := range container.Elts {
-									if element == lit {
-										typ = array.Elt
-									}
-								}
-							}
-						}
-						return true
-					})
+				typ := literalType(f, lit, map[*ast.CompositeLit]bool{}, siblings...)
+				if pointer, ok := typ.(*ast.StarExpr); ok {
+					typ = pointer.X
 				}
 				dependencies := false
 				switch x := typ.(type) {
@@ -110,24 +99,121 @@ func armingProblems(name string, data []byte) ([]string, error) {
 	return problems, nil
 }
 
-func TestPR16ArmingGuard(t *testing.T) {
-	// KTD19: only main arms the builder, and only the two selectors assign it.
-	entries, err := os.ReadDir("../../cmd/pql")
+// literalType follows each enclosing container, including elided container types.
+func literalType(f *ast.File, lit *ast.CompositeLit, seen map[*ast.CompositeLit]bool, siblings ...*ast.File) ast.Expr {
+	if seen[lit] {
+		return nil
+	}
+	seen[lit] = true
+	typ := lit.Type
+	if typ == nil {
+		ast.Inspect(f, func(n ast.Node) bool {
+			parent, ok := n.(*ast.CompositeLit)
+			if !ok || parent == lit {
+				return true
+			}
+			for _, e := range parent.Elts {
+				value, key := e, ast.Expr(nil)
+				if kv, ok := e.(*ast.KeyValueExpr); ok {
+					key, value = kv.Key, kv.Value
+				}
+				if key != lit && value != lit {
+					continue
+				}
+				container := literalType(f, parent, seen, siblings...)
+				switch x := container.(type) {
+				case *ast.ArrayType:
+					typ = x.Elt
+				case *ast.MapType:
+					if key == lit {
+						typ = x.Key
+					} else {
+						typ = x.Value
+					}
+				}
+			}
+			return true
+		})
+	}
+	return resolveArmingType(typ, append([]*ast.File{f}, siblings...), map[string]bool{})
+}
+
+func resolveArmingType(typ ast.Expr, files []*ast.File, seen map[string]bool) ast.Expr {
+	if pointer, ok := typ.(*ast.StarExpr); ok {
+		return resolveArmingType(pointer.X, files, seen)
+	}
+	id, ok := typ.(*ast.Ident)
+	if !ok || seen[id.Name] {
+		return typ
+	}
+	branch := make(map[string]bool, len(seen)+1)
+	for name, visited := range seen {
+		branch[name] = visited
+	}
+	branch[id.Name] = true
+	var targets []ast.Expr
+	for _, source := range files {
+		ast.Inspect(source, func(n ast.Node) bool {
+			if spec, ok := n.(*ast.TypeSpec); ok && spec.Name.Name == id.Name {
+				targets = append(targets, spec.Type)
+			}
+			return true
+		})
+	}
+	result := typ
+	for _, target := range targets {
+		resolved := resolveArmingType(target, files, branch)
+		if sel, ok := resolved.(*ast.SelectorExpr); ok && sel.Sel.Name == "Dependencies" {
+			return resolved
+		}
+		if name, ok := resolved.(*ast.Ident); ok && name.Name == "Dependencies" {
+			return resolved
+		}
+		result = resolved
+	}
+	return result
+}
+
+func armingDirectoryProblems(dir string) ([]string, error) {
+	var problems []string
+	entries, err := os.ReadDir(dir)
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
+	}
+	var files []*ast.File
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".go") {
+			continue
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, e.Name()), nil, 0)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, f)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join("../../cmd/pql", e.Name()))
+		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
 		if err != nil {
-			t.Fatal(err)
+			return nil, err
 		}
-		p, err := armingProblems(e.Name(), data)
-		if err != nil || len(p) > 0 {
-			t.Fatalf("%s: %v %v", e.Name(), p, err)
+		p, err := armingProblems(e.Name(), data, files...)
+		if err != nil {
+			return nil, err
 		}
+		problems = append(problems, p...)
+	}
+	sort.Strings(problems)
+	return problems, nil
+}
+
+func TestPR16ArmingGuard(t *testing.T) {
+	// KTD19: only main arms the builder, and only the two selectors assign it.
+	got, err := armingDirectoryProblems("../../cmd/pql")
+	if err != nil || len(got) != 0 {
+		t.Fatalf("problems=%v err=%v", got, err)
 	}
 	for _, row := range []struct {
 		name, file, body string
@@ -145,6 +231,11 @@ func TestPR16ArmingGuard(t *testing.T) {
 		{"DefaultAlias", "other.go", `import "github.com/vinnyp/press-quality-lab/internal/confine"; var builder=confine.BuildDarwinSource`, []string{"production selector outside arming function"}},
 		{"Field", "other.go", `func build(){d.Builder=builder}`, []string{"Builder field value"}},
 		{"Literal", "other.go", `var d=grade.Dependencies{Builder: builder}`, []string{"Builder field value"}},
+		{"NestedElided", "other.go", `var d=[][]grade.Dependencies{{{builder}}}`, []string{"positional Dependencies literal"}},
+		{"MapKey", "other.go", `var d=map[grade.Dependencies]int{{builder}: 1}`, []string{"positional Dependencies literal"}},
+		{"TypeAlias", "other.go", `type D = grade.Dependencies; var d=D{builder}`, []string{"positional Dependencies literal"}},
+		{"PointerAlias", "other.go", `type D = grade.Dependencies; var d=[]*D{{builder}}`, []string{"positional Dependencies literal"}},
+		{"DefinedConversion", "other.go", `type D grade.Dependencies; var d=grade.Dependencies(D{builder})`, []string{"positional Dependencies literal"}},
 		{"SafeField", "other.go", `func build(){d.Builder=productionBuilder}`, nil},
 		{"SafeLiteral", "other.go", `var d=grade.Dependencies{Builder: productionBuilder}`, nil},
 		{"AliasedSelector", "grade_scripted.go", `import c "github.com/vinnyp/press-quality-lab/internal/confine"; func setProductionBuilder(){productionBuilder=c.ProductionBuilder()}`, nil},
@@ -153,6 +244,50 @@ func TestPR16ArmingGuard(t *testing.T) {
 			got, err := armingProblems(row.file, []byte("package main\n"+row.body))
 			if err != nil || !reflect.DeepEqual(got, row.want) {
 				t.Fatalf("%v %v", got, err)
+			}
+		})
+	}
+}
+
+func TestPR16CrossFileAlias(t *testing.T) {
+	// KTD19: a Dependencies type declared in another command file cannot hide positional arming.
+	for _, row := range []struct{ name, alias, use string }{
+		{"Pointer", "type D = grade.Dependencies", "var d = []*D{{builder}}"},
+		{"Container", "type L = []grade.Dependencies", "var d = L{{builder}}"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for name, body := range map[string]string{"alias.go": row.alias, "use.go": row.use} {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte("package main; "+body), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, err := armingDirectoryProblems(dir)
+			if err != nil || !reflect.DeepEqual(got, []string{"positional Dependencies literal"}) {
+				t.Fatalf("got %v %v", got, err)
+			}
+		})
+	}
+}
+
+func TestPR16AliasTagTwins(t *testing.T) {
+	// KTD19: every tag twin of a type must be checked, regardless of file order.
+	for _, reverse := range []bool{false, true} {
+		t.Run(fmt.Sprintf("Reverse%t", reverse), func(t *testing.T) {
+			var files []*ast.File
+			for _, body := range []string{"type D = grade.Dependencies", "type D = int"} {
+				f, err := parser.ParseFile(token.NewFileSet(), "alias.go", "package main; "+body, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				files = append(files, f)
+			}
+			if reverse {
+				files[0], files[1] = files[1], files[0]
+			}
+			got, err := armingProblems("use.go", []byte("package main; var d = D{builder}"), files...)
+			if err != nil || !reflect.DeepEqual(got, []string{"positional Dependencies literal"}) {
+				t.Fatalf("got %v %v", got, err)
 			}
 		})
 	}
@@ -176,7 +311,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/collectionkit/subject_test.go":           "f6c1ea8cbdf5b1c067dedbfe4eb3efc4289244f8fa73acbc99867f3192411cff",
 	"internal/corpusrunner/controls_test.go":           "e555e88b87d773b781d33524671a0cdee2b38f9dd5528bbd29e6b27df18a58d6",
 	"internal/corpusrunner/placeholders_test.go":       "53459f9845d502717c9455bcda4fb038946f2cba62b17e2b7f1581de1d19ffd1",
-	"internal/corpusrunner/runner_test.go":             "392396164f04aa8630c171fd5e1fbbc0918941eeca34db0637c57d99ee02059c",
+	"internal/corpusrunner/runner_test.go":             "cb2a3e8212a0d82932821b8db7535c3c4eaaf95763e340aca847a61520cd754b",
 	"internal/docrefs/ledger_test.go":                  "69dae0bc6a5738980a1c39fcd26b107b22ca5c1b00dfbb4a626f1ad978d715ba",
 	"internal/formtest/form_test.go":                   "62adbb3f04816eb72ce152116efca61ecd1b66f00351871e0c578ac3e877d8de",
 	"internal/importguard/gate_test.go":                "cf3796e2a5283c67da7a29967077d2920569855f97b7d858ca7ac462b8921bf4",

@@ -108,16 +108,7 @@ func TestPredictedCheckEndings(t *testing.T) {
 			}
 			p, err := plan.Build(in.Input)
 			if err != nil {
-				var gap *plan.Gap
-				if !errors.As(err, &gap) || !allowedRule(prediction.Ending, gap.Rule) {
-					t.Fatalf("planning %v; want %+v", err, prediction.Ending)
-				}
-				if prediction.Kind == "derivation-only" {
-					counts["derivation"]++
-				} else {
-					counts["planning"]++
-				}
-				return
+				t.Fatal(err)
 			}
 			if prediction.Ending.Phase == "planning" {
 				t.Fatal("predicted planning gap reached collection")
@@ -212,12 +203,12 @@ func TestPredictedCheckEndings(t *testing.T) {
 					}
 
 					if want.Ending.Phase == "deciding" {
-						if check.Result.Unbuilt != nil || check.Result.Level != want.Level {
+						if check.Result.Level != want.Level {
 							t.Errorf("check %s: %+v; want level %d", want.ID, check.Result, want.Level)
 						}
 						compareDecided(t, source, check)
 
-					} else if check.Result.Unbuilt == nil || !allowedRule(want.Ending, check.Result.Unbuilt.Rule) {
+					} else {
 						t.Errorf("check %s: %+v; want %+v", want.ID, check.Result, want.Ending)
 					}
 				}

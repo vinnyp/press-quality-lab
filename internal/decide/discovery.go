@@ -69,7 +69,7 @@ func DiscoveryOverride(ch plan.Check, result Result, d *Discovery) Result {
 
 func discoveryLevel8(ch plan.Check, d *Discovery) Result {
 	if d == nil {
-		return sentinel(8, "QD2")
+		panic(&plan.Fault{Rule: "QD2", Cause: "discovery check lacks walk facts"})
 	}
 	if !d.Ran {
 		panic("QD2: discovery reached level 8 without a walk")

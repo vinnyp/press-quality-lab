@@ -19,7 +19,7 @@ func Stopped(earlier []string, resolutions map[string]Result, membership map[str
 			continue
 		}
 		r, ok := resolutions[id]
-		if !ok || r.Outcome == "" && r.Unbuilt == nil {
+		if !ok || r.Outcome == "" {
 			panic("QA7: missing earlier resolution")
 		}
 		stopped = stopped || r.Outcome != "held"

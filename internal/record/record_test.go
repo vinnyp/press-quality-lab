@@ -237,13 +237,13 @@ func TestBounds(t *testing.T) {
 	}
 }
 
-func TestUnbuilt(t *testing.T) {
-	// QE8: absent or unbuilt resolutions cannot produce evidence.
+func TestAbsentResolution(t *testing.T) {
+	// QE8: absent or empty resolutions cannot produce evidence.
 	ch := plan.Check{ID: "a"}
-	for _, r := range []map[string]Resolution{nil, {"a": {Result: decide.Result{Unbuilt: &decide.Unbuilt{Rule: "QH8"}}}}} {
+	for _, r := range []map[string]Resolution{nil, {"a": {Result: decide.Result{}}}} {
 		d, _, err := Build(Input{Plan: plan.Plan{Checks: []plan.Check{ch}}, Results: r})
-		if d != nil || err == nil {
-			t.Fatal("built unresolved evidence")
+		if fault, ok := err.(*Fault); d != nil || !ok || fault.Rule != "QE8" {
+			t.Fatalf("built unresolved evidence: %v", err)
 		}
 	}
 }

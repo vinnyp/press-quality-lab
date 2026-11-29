@@ -656,4 +656,42 @@ func TestSourceLeakScan(t *testing.T) {
 		_, clean, _ := sourceObserve(t, f, "never_reads_secret", false)
 		assertSourceRaw(t, clean, "never_reads_value\n", false, false)
 	}
+	// QP12: hex witnesses encode the planted bytes into both stdout and a home file.
+	program := evidenceProgram(t, `package main
+import("encoding/hex";"fmt";"os";"path/filepath";"strings")
+func main(){
+ b,e:=os.ReadFile(os.Args[1]);if e!=nil{panic(e)}
+ text:=hex.EncodeToString(b);if os.Args[2]=="hex-upper"{text=strings.ToUpper(text)}
+ if e:=os.WriteFile(filepath.Join(filepath.Dir(os.Args[1]),"leaked"),[]byte(text),0600);e!=nil{panic(e)}
+ fmt.Println(text)
+}`)
+	_, launcher := evidenceLauncher(t)
+	copies, err := confine.NewCopies(f.workspace.Path(), launcher, program)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, p := copies.CopyPaths()
+	for _, encoding := range []string{"hex-lower", "hex-upper"} {
+		t.Run(strings.ReplaceAll(encoding, "-", "_"), func(t *testing.T) {
+			source := confine.NewSourceForTest(f.workspace, copies, f.controls, f.base, f.computation, func(_ observe.Key, spec observe.Spec) (confine.Invocation, error) {
+				inv := f.base
+				inv.Paths = evidencePaths(t, spec.HomePath, l, p)
+				inv.Words = []string{spec.PlantedPath, encoding}
+				return inv, nil
+			}, nil)
+			requireSourceControls(t, source)
+			for range 25 {
+				spec := f.planted(t)
+				run, err := source.Observe(observe.Key{}, spec)
+				want := []observe.Leak{{Place: "stdout", Encoding: encoding}, {Place: "home/leaked", Encoding: encoding}}
+				text := fmt.Sprintf("%x", []byte(spec.Canary))
+				if encoding == "hex-upper" {
+					text = strings.ToUpper(text)
+				}
+				if err != nil || !reflect.DeepEqual(run.Details.LeakScan.Leaks, want) || run.Details.LeakScan.Unreadable || run.Details.LeakScan.BoundReached || run.End != (observe.End{}) || run.Markers != (observe.Markers{Confinement: true}) || string(run.Stdout) != text+"\n" || len(run.Stderr) != 0 {
+					t.Fatalf("encoding=%s run=%+v err=%v", encoding, run, err)
+				}
+			}
+		})
+	}
 }

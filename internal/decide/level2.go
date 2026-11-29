@@ -79,7 +79,7 @@ func FinalOverride(ch plan.Check, result Result) Result {
 }
 
 func finalOverride(ch plan.Check, result Result, trigger bool) Result {
-	if result.Unbuilt != nil || result.Outcome != "held" || !trigger {
+	if result.Outcome != "held" || !trigger {
 		return result
 	}
 	switch ch.Preimage["dimension"] {

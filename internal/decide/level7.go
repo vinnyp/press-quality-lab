@@ -7,15 +7,10 @@ import (
 	"strconv"
 )
 
-// InvocationLevelBuilt reports whether the invocation combination is built.
-func InvocationLevelBuilt(ch plan.Check) bool {
-	return ch.Preimage != nil
-}
-
 func level7(ch plan.Check, c observe.Controls, e Evidence) Result {
 	if ch.Preimage["probe"] == "discovery" {
 		if e.Discovery == nil {
-			return sentinel(7, "QO7")
+			panic(&plan.Fault{Rule: "QO7", Cause: "discovery check lacks discovery facts"})
 		}
 		return e.Discovery.invocationResult(ch, c)
 	}
@@ -26,12 +21,8 @@ func level7(ch plan.Check, c observe.Controls, e Evidence) Result {
 		}
 		return Result{}
 	}
-	if !InvocationLevelBuilt(ch) {
-		rule := "QO7"
-		if ch.Preimage == nil {
-			rule = "QO2"
-		}
-		return sentinel(7, rule)
+	if ch.Preimage == nil {
+		panic(&plan.Fault{Rule: "QO2", Cause: "check lacks preimage"})
 	}
 	for _, invocation := range e.Invocations {
 		if invocation.Key["computation"] != nil {

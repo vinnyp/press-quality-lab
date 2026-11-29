@@ -87,6 +87,15 @@ func TestPR17NamedSchemaRules(t *testing.T) {
 			d["preimages"] = strictjson.Object{key: p}
 		}},
 	}
+	rows = append(rows, row{"ExitCodesNull", "QE2", func(d strictjson.Object, bad bool) {
+		p := pre(d)
+		p["probe"] = "exit_codes"
+		p["words"] = strictjson.Array{}
+		p["parameters"] = strictjson.Object{"exit_codes": strictjson.Array{strictjson.Number("0")}}
+		if bad {
+			p["parameters"] = strictjson.Object{"exit_codes": nil}
+		}
+	}})
 	for _, field := range []string{"kind", "dimension", "result", "tier"} {
 		rows = append(rows, row{"Entry" + field, "QE4", func(d strictjson.Object, bad bool) {
 			if bad {

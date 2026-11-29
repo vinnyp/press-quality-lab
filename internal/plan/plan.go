@@ -19,17 +19,7 @@ import (
 type Object = strictjson.Object
 type Array = strictjson.Array
 
-// Gap names an unbuilt planning rule and its exact ratchet part.
-type Gap struct{ Rule, Part string }
-
-func (g *Gap) Error() string {
-	if g.Part == "" {
-		return g.Rule
-	}
-	return g.Rule + "." + g.Part
-}
-
-// Fault names a planning defect, distinct from an unbuilt rule.
+// Fault names an engine planning defect.
 type Fault struct{ Rule, Cause string }
 
 func (f *Fault) Error() string { return f.Rule + ": " + f.Cause }
@@ -218,7 +208,7 @@ func SubjectKey(s subject.File, words Array, home string, runbook, step any) Obj
 	return Object{"words": words, "offline_args": args, "env": names, "home": home, "runbook": runbook, "step": step, "computation": nil}
 }
 
-// Build returns no partial plan on a planning gap or malformed digest input.
+// Build returns no partial plan on malformed digest input.
 func Build(in Input) (Plan, error) {
 	s := in.Subject
 	var seed any

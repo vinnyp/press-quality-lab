@@ -1,8 +1,6 @@
 package confine
 
 import (
-	"crypto/sha256"
-	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"golang.org/x/sys/unix"
@@ -12,18 +10,13 @@ import (
 )
 
 // PrepareExecutableForTest uses the builder's copy path before any launch.
-func PrepareExecutableForTest(w *throwaway.Workspace, copies *Copies, path string) error {
+func PrepareExecutableForTest(w *throwaway.Workspace, copies *Copies, path, planned string) error {
 	if err := canonicalExecutable(path); err != nil {
 		return err
 	}
 	if _, exists := copies.programs[path]; exists {
 		return nil
 	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	planned := fmt.Sprintf("%x", sha256.Sum256(data))
 	copy, err := makeCopy(w.Path(), path)
 	if err != nil {
 		return err
@@ -71,15 +64,18 @@ func TestPrepareExecutablePlannedDigest(t *testing.T) {
 		}
 	})
 	copies := &Copies{programs: map[string]privateCopy{}}
-	if err := PrepareExecutableForTest(w, copies, path); err != nil {
+	if err := PrepareExecutableForTest(w, copies, path, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"); err != nil {
 		t.Fatal(err)
 	}
 	copy := copies.programs[path]
 	if copy.planned != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" || !copy.unchanged() {
 		t.Fatalf("planned=%q unchanged=%t", copy.planned, copy.unchanged())
 	}
-	copy.planned = "wrong"
-	if copy.unchanged() {
+	stale := &Copies{programs: map[string]privateCopy{}}
+	if err := PrepareExecutableForTest(w, stale, path, "wrong"); err != nil {
+		t.Fatal(err)
+	}
+	if stale.programs[path].unchanged() {
 		t.Fatal("copy ignored planned digest")
 	}
 }

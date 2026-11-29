@@ -43,6 +43,7 @@ func TestRegistrationESRCH(t *testing.T) {
 	if !p.registrationMissing {
 		t.Fatal("zombie registration did not record ESRCH")
 	}
+	boundExitWait(p)
 	run, err := p.Wait()
 	if err != nil || run.End.Code != 0 {
 		t.Fatalf("ESRCH wait: %+v %v", run, err)

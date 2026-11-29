@@ -36,12 +36,12 @@ func TestGradeMalformed(t *testing.T) {
 func TestGradeCommandSurface(t *testing.T) {
 	stubCollection(t)
 	// GKD8 and errata E-7: scope tokens are passed through, never validated here.
-	// QE16: the unbuilt pipeline ends as an engine fault.
+	// QE16: a failed pipeline ends as an engine fault.
 	for _, args := range [][]string{
 		{"grade", "subject", "--scope", "unknown,,destructive", "--baseline", "base"},
 		{"anchor", "subject", "--retired", "old", "--accept", "new"},
 	} {
-		checkCLI(t, args, 70, "pql: rejected: QE16: grade pipeline not built (U25)\n")
+		checkCLI(t, args, 70, "pql: rejected: QE16: injected pipeline fault\n")
 	}
 }
 
@@ -58,8 +58,9 @@ func TestGradeParsedRequest(t *testing.T) {
 		len(got.Scope) != 3 || got.Scope[0] != "unknown" || got.Scope[1] != "" || got.Scope[2] != "destructive" {
 		t.Fatalf("grade calls=%d request=%+v", calls, got)
 	}
-	checkCLI(t, []string{"anchor", "subject", "--retired", "old", "--accept", "new"}, 0, "")
-	if calls != 2 || got.SubjectFile != "subject" || got.Retired != "old" || got.Accept != "new" {
+	checkCLI(t, []string{"anchor", "subject", "--scope", "unknown,,destructive", "--retired", "old", "--accept", "new"}, 0, "")
+	if calls != 2 || got.SubjectFile != "subject" || got.Retired != "old" || got.Accept != "new" ||
+		len(got.Scope) != 3 || got.Scope[0] != "unknown" || got.Scope[1] != "" || got.Scope[2] != "destructive" {
 		t.Fatalf("anchor calls=%d request=%+v", calls, got)
 	}
 }
@@ -69,6 +70,16 @@ func stubCollection(t *testing.T) {
 	t.Helper()
 	oldGrade, oldAnchor := runGrade, runAnchor
 	t.Cleanup(func() { runGrade, runAnchor = oldGrade, oldAnchor })
-	stub := func(commandOptions) error { return &rejectionError{70, "QE16", "grade pipeline not built (U25)"} }
+	stub := func(commandOptions) error { return &rejectionError{70, "QE16", "injected pipeline fault"} }
 	runGrade, runAnchor = stub, stub
+}
+
+func TestPR18AnchorScopeSurface(t *testing.T) {
+	// QE3, GKD8: anchor advertises the same scope flag and default as grade.
+	for _, name := range []string{"grade", "anchor"} {
+		flag := newCollectionCommand(name).Flags().Lookup("scope")
+		if flag == nil || flag.DefValue != "conformance" {
+			t.Fatalf("%s scope flag=%v", name, flag)
+		}
+	}
 }

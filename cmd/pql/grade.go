@@ -106,16 +106,15 @@ func newCollectionCommand(name string, maskers ...*record.Masker) *cobra.Command
 			if err := validateTestEntry(cmd, options); err != nil {
 				return err
 			}
+			options.Scope = strings.Split(scope, ",")
 			if name == "grade" {
-				options.Scope = strings.Split(scope, ",")
 				return runGrade(options)
 			}
-			options.Scope = []string{"conformance"}
 			return runAnchor(options)
 		},
 	}
+	command.Flags().StringVar(&scope, "scope", "conformance", "Comma-separated scope tokens")
 	if name == "grade" {
-		command.Flags().StringVar(&scope, "scope", "conformance", "Comma-separated scope tokens")
 		command.Flags().StringVar(&options.Baseline, "baseline", "", "Baseline file")
 	} else {
 		command.Flags().StringVar(&options.Retired, "retired", "", "Retired file")

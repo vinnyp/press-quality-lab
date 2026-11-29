@@ -357,9 +357,7 @@ func runGrade(binary string, c caseassembly.Case, l caseassembly.Layout, jsonMod
 		return result{}, err
 	}
 	args := []string{c.Input.Request, filepath.Join(l.Subject, c.Input.SubjectFile), "--verifier", "scripted", "--host", hp, "--behaviour", recording}
-	if c.Input.Request == "grade" {
-		args = append(args, "--scope", strings.Join(c.Input.Scope, ","))
-	}
+	args = append(args, "--scope", strings.Join(c.Input.Scope, ","))
 	if l.Baseline != "" {
 		args = append(args, "--baseline", l.Baseline)
 	}
@@ -687,5 +685,28 @@ func TestCorpusWorkspaceEnvironment(t *testing.T) {
 	}
 	if err := workspaceEnvironment(nil, private); err == nil {
 		t.Fatal("ambient temp parent accepted")
+	}
+}
+
+func TestPR18AnchorScopeRunner(t *testing.T) {
+	// QE3, GKD8, QT2: the scripted runner forwards an anchor case's requested scope.
+	binary := filepath.Join(t.TempDir(), "pql")
+	if output, err := exec.Command("go", "build", "-tags", "scripted", "-o", binary, "../../cmd/pql").CombinedOutput(); err != nil {
+		t.Fatalf("build: %s: %v", output, err)
+	}
+	c, _, _, _ := fixture(t, "case-144")
+	c.Input.Request = "anchor"
+	c.Input.Scope = []string{"destructive", "conformance"}
+	l := caseassembly.Assemble(t, kit, filepath.Join(kit, "cases", "case-144"), c)
+	r, err := runGrade(binary, c, l, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Record == nil {
+		t.Fatal("no record", r)
+	}
+	input := object(r.Record["judge_input"])
+	if !reflect.DeepEqual(input["scope"], []any{"destructive", "conformance"}) {
+		t.Fatal("anchor scope", input["scope"])
 	}
 }
