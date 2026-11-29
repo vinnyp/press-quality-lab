@@ -219,3 +219,13 @@ No owner-settled decision was reopened. Two decisions changed wording only:
 | 77 | The lift removed VR26's root-file outcome, so VAE22's `go.work`/`vendor/` clause again followed from no requirement (row 70 reopened) | staff, test, standards | Confirmed: `git diff a905a1b ff1de76` | Fixed by keeping row 70's fail-closed outcome. VR26: a `go.work`, `go.work.sum` or `vendor/` at the module root makes every result not evaluated |
 | 78 | VR34 lost its test duty for VR24's build-environment and pin-equality rules, and for VR26's working-tree check | test, standards | Confirmed: the a905a1b text carried "VR24's build settings" | Fixed. VR34 names each of them, with an objective form for the environment rule |
 | 79 | "Nothing in the caller's environment may change a build" cannot be met: the installed toolchain and the module and build caches must be trusted | standards | Accepted. VR28 already concedes a consistently faked log cannot be detected | Fixed. VR24: 1.1 names the trusted inputs and states that the provenance check does not detect their alteration. "The gate" now reads "a gate check … `gate.sh` and CI", so it does not collide with VR32's defined term |
+
+**Final check (head e4d0dfe):** the three round-10 reviewers confirmed rows 77 to 79 resolved and found no new Blocker or Major in the changed sentences.
+
+## Gate result
+
+**Passed at e4d0dfe.** No Blocker, Critical, Major or High finding is open. Two items remain, and both are carried forward:
+- Whether GitHub can stop a check defined by the head from satisfying the required check (VR28) is unverified. VAE21's demonstration pull request is its test, and VR30's maintainer check is the stated control if the host cannot guarantee it.
+- Rows 63 to 76 go into 1.1's drafting as inputs (Outstanding Questions). 1.1's own text gets a standards review and a review by a different model before it is sealed (VR31).
+
+The plan's different-model coverage was a GPT pass in the earlier document review and Gemini's security and standards lenses in round 1.
