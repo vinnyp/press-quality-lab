@@ -11,13 +11,19 @@ The judge specification lives in [`docs/specs/`](docs/specs/). Licensed under th
 
 ## Install
 
-From a checkout, with go1.27.4 first on `PATH`:
+From a checkout, with go1.27.4 (the version the gate pins) first on `PATH`:
 
 ```sh
 GOTOOLCHAIN=local go install ./cmd/pql
 ```
 
-This builds the released `pql`, with no build tags, into `$(go env GOBIN)`, or `$(go env GOPATH)/bin` when `GOBIN` is unset. Put that directory on `PATH`, then run `pql --help`. Never install with `-tags scripted`: that build adds the scripted verifier and host that continuous integration grades the corpus with. Version 1.0 grades on macOS only, because `pql grade` and `pql anchor` verify confinement with `sandbox-exec`.
+The first install downloads the module's dependencies, so it needs network access or a filled module cache. A shell that set `GOPROXY=off` for the gate needs it unset for the install.
+
+This builds the released `pql`, with no build tags, into `$(go env GOBIN)`, or `$(go env GOPATH)/bin` when `GOBIN` is unset. Put that directory on `PATH`, then run `pql --help`. `go version -m "$(command -v pql)"` shows the build settings; a released build lists no `-tags`.
+
+Never install with `-tags scripted`. That build is for continuous integration only: it adds the scripted verifier and host that CI grades the corpus with.
+
+`pql` installs on any system, but in version 1.0 `pql grade` and `pql anchor` work only on macOS. They run each subject under `sandbox-exec`, and on another system they cannot measure any check.
 
 Warning: grading another person's subject file runs their computations on this machine.
 
