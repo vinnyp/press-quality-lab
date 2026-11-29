@@ -20,6 +20,10 @@ The part of the engine that decides every verdict, by the rules of its own seale
 
 The project's rule, quoted in full: "The judge decides every verdict. Code that collects evidence reports what it saw for one check or one trial and nothing above that: no requiredness, no rollups, no comparison, no verdict." `AGENTS.md` and `CODING_STANDARDS.md` hold the same rule; change every copy together.
 
+### Standing
+
+Whether the macOS release a grade ran on is named or flagged. A named release is on the named list: someone submitted a passing run of the published confinement suite on it, and a maintainer merged it. A flagged release is not on that list, and its result rests only on that machine's self-test. The standing is stored when the grade runs and never worked out again; it changes no verdict. Planned for collection specification 1.1 (`docs/plans/2026-11-29-1703-feat-collection-1-1-release-gate-plan.md`).
+
 ## Checks
 
 ### Witness
