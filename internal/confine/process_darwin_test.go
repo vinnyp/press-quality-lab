@@ -279,6 +279,7 @@ func TestArgumentSize(t *testing.T) {
 }
 
 func TestImmediateRegistration(t *testing.T) {
+	// QH21: an already consumed exit event must not block the reap.
 	p := shellProcess(t, "sleep 0.05; exit 0")
 	waitZombie(t, p.pid)
 	events := make([]unix.Kevent_t, 1)
@@ -286,6 +287,7 @@ func TestImmediateRegistration(t *testing.T) {
 	n, err := unix.Kevent(p.queue, nil, events, &zero)
 	// The event is consumed here; Wait's ESRCH path still ends and reaps.
 	p.registrationMissing = true
+	boundExitWait(p)
 	_, waitErr := p.Wait()
 	if waitErr != nil {
 		t.Fatal(waitErr)
@@ -604,5 +606,17 @@ func TestDrainExpiredDeadlineEOF(t *testing.T) {
 	<-c.done
 	if c.err != nil || c.cutAfterExit || string(c.head) != "attempt_environment\n" {
 		t.Fatalf("closed pipe lost: head=%q cut=%v err=%v", c.head, c.cutAfterExit, c.err)
+	}
+}
+
+// boundExitWait keeps a broken registrationMissing guard from blocking in kqueue.
+func boundExitWait(p *process) {
+	p.kevent = func(queue int, changes, events []unix.Kevent_t, timeout *unix.Timespec) (int, error) {
+		bound := unix.NsecToTimespec(int64(2 * time.Second))
+		n, err := unix.Kevent(queue, changes, events, &bound)
+		if err == nil && n == 0 {
+			return 0, fmt.Errorf("exit wait exceeded two seconds after ESRCH")
+		}
+		return n, err
 	}
 }

@@ -12,7 +12,7 @@ func level3(ch plan.Check, c observe.Controls, e Evidence) Result {
 	}
 	if ch.Preimage["probe"] != nil {
 		if e.Discovery == nil {
-			return sentinel(3, "QD4")
+			panic(&plan.Fault{Rule: "QD4", Cause: "generated check lacks discovery facts"})
 		}
 		d := e.Discovery
 		// QO1 blocks QD4, but this is a level-3 precondition query, not an

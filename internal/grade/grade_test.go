@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/collect"
-	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/judge"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
@@ -394,29 +393,14 @@ func TestStoreFailureOutput(t *testing.T) {
 }
 
 func TestEngineFaultRules(t *testing.T) {
-	// KTD11, GKD8: an unbuilt decision or unfittable record names its rule.
-	for _, row := range []string{"Unbuilt", "Unfittable"} {
+	// QE10, GKD8: an unfittable record names its rule.
+	for _, row := range []string{"Unfittable"} {
 		t.Run(row, func(t *testing.T) {
 			o, d, _ := fixture(t)
 			want := "QE10"
-			if row == "Unbuilt" {
-				want = "QA9"
-				d.Collect = func(p plan.Plan, s observe.Source) ([]collect.Check, error) {
-					checks, err := collect.Collect(p, s, collect.Options{RunDirectory: t.TempDir()})
-					if err != nil {
-						return nil, err
-					}
-					checks[0].Result = decide.Result{Level: 8, Unbuilt: &decide.Unbuilt{Level: 8, Rule: "QA9"}}
-					return checks, nil
-				}
-				d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
-					return passingSource{}, func() error { return nil }, nil
-				}
-			} else {
-				d.Collect = func(p plan.Plan, s observe.Source) ([]collect.Check, error) {
-					p.Checks[0].Required["large"] = strings.Repeat("x", 16<<20)
-					return collect.Collect(p, s, collect.Options{RunDirectory: t.TempDir()})
-				}
+			d.Collect = func(p plan.Plan, s observe.Source) ([]collect.Check, error) {
+				p.Checks[0].Required["large"] = strings.Repeat("x", 16<<20)
+				return collect.Collect(p, s, collect.Options{RunDirectory: t.TempDir()})
 			}
 			code, err := Run(o, d, io.Discard)
 			var e *Error
@@ -469,5 +453,19 @@ func TestPrecheckRefusalContinues(t *testing.T) {
 	code, err := Run(o, d, io.Discard)
 	if code != 4 || err != nil || calls != 2 || saved.JudgeInput == nil {
 		t.Fatalf("code=%d err=%v calls=%d", code, err, calls)
+	}
+}
+
+func TestCollectionInvariantExit(t *testing.T) {
+	// QE16, KTD11: collector invariant faults use the recovered exit funnel and name their rule.
+	for _, rule := range []string{"QD4", "QO7", "QO2", "QD2"} {
+		t.Run(rule, func(t *testing.T) {
+			o, d, _ := fixture(t)
+			d.Collect = func(plan.Plan, observe.Source) ([]collect.Check, error) {
+				panic(&plan.Fault{Rule: rule, Cause: "broken caller invariant"})
+			}
+			code, err := Run(o, d, io.Discard)
+			assertFailure(t, code, err, 70, "QE16", "collector panic: "+rule+": broken caller invariant")
+		})
 	}
 }

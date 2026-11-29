@@ -36,12 +36,12 @@ func TestGradeMalformed(t *testing.T) {
 func TestGradeCommandSurface(t *testing.T) {
 	stubCollection(t)
 	// GKD8 and errata E-7: scope tokens are passed through, never validated here.
-	// QE16: the unbuilt pipeline ends as an engine fault.
+	// QE16: a failed pipeline ends as an engine fault.
 	for _, args := range [][]string{
 		{"grade", "subject", "--scope", "unknown,,destructive", "--baseline", "base"},
 		{"anchor", "subject", "--retired", "old", "--accept", "new"},
 	} {
-		checkCLI(t, args, 70, "pql: rejected: QE16: grade pipeline not built (U25)\n")
+		checkCLI(t, args, 70, "pql: rejected: QE16: injected pipeline fault\n")
 	}
 }
 
@@ -69,6 +69,6 @@ func stubCollection(t *testing.T) {
 	t.Helper()
 	oldGrade, oldAnchor := runGrade, runAnchor
 	t.Cleanup(func() { runGrade, runAnchor = oldGrade, oldAnchor })
-	stub := func(commandOptions) error { return &rejectionError{70, "QE16", "grade pipeline not built (U25)"} }
+	stub := func(commandOptions) error { return &rejectionError{70, "QE16", "injected pipeline fault"} }
 	runGrade, runAnchor = stub, stub
 }

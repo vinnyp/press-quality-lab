@@ -442,9 +442,6 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	results := map[string]record.Resolution{}
 	for _, ch := range checks {
-		if ch.Result.Unbuilt != nil {
-			return 70, failure(70, ch.Result.Unbuilt.Rule, "collection level not built")
-		}
 		resolution, resolutionErr := checkResolution(ch, d.Masker)
 		if resolutionErr != nil {
 			return 70, resolutionErr
@@ -638,10 +635,6 @@ func gatherSignals(fn func(plan.Plan, observe.Source) ([]collect.Check, error), 
 }
 
 func classify(err error) *Error {
-	var gap *plan.Gap
-	if errors.As(err, &gap) {
-		return failure(70, gap.Rule, "planning rule not built")
-	}
 	var fault *record.Fault
 	if errors.As(err, &fault) {
 		return failure(70, fault.Rule, "record cannot be built")

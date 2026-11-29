@@ -59,6 +59,7 @@ func parityNewGradePlan(t *testing.T, launcher, program string, p plan.Plan) par
 	// Both smoke and full replay prepare the complete grade's relative
 	// computation executables once, before controls or observations launch.
 	var executables []string
+	digests := map[string]string{}
 	for _, ch := range p.Checks {
 		for _, computation := range decide.Computations(ch) {
 			argv, err := parityStrings(computation["argv"])
@@ -69,13 +70,26 @@ func parityNewGradePlan(t *testing.T, launcher, program string, p plan.Plan) par
 				t.Fatal("empty computation")
 			}
 			if !filepath.IsAbs(argv[0]) {
-				executables = append(executables, filepath.Join(p.SubjectDirectory, argv[0]))
+				path := filepath.Join(p.SubjectDirectory, argv[0])
+				executables = append(executables, path)
+				files, ok := computation["files"].(plan.Object)
+				if !ok {
+					t.Fatal("computation lacks planned files")
+				}
+				digest, ok := files[argv[0]].(string)
+				if !ok || digest == "" {
+					t.Fatal("computation lacks planned executable digest")
+				}
+				if previous := digests[path]; previous != "" && previous != digest {
+					t.Fatal("conflicting planned executable digests")
+				}
+				digests[path] = digest
 			}
 		}
 	}
 	slices.Sort(executables)
 	for _, path := range slices.Compact(executables) {
-		if err := confine.PrepareExecutableForTest(w, copies, path); err != nil {
+		if err := confine.PrepareExecutableForTest(w, copies, path, digests[path]); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -61,7 +61,7 @@ func TestLoop(t *testing.T) {
 		t.Fatalf("checks %d err %v source %+v", len(checks), err, s)
 	}
 	for _, ch := range checks {
-		if ch.Plan.ID == "" || ch.Result.Level != 1 || ch.Result.Outcome != "not_observed" || ch.Result.Reason != "network_unverifiable" || ch.Result.Unbuilt != nil {
+		if ch.Plan.ID == "" || ch.Result.Level != 1 || ch.Result.Outcome != "not_observed" || ch.Result.Reason != "network_unverifiable" {
 			t.Fatalf("%+v", ch)
 		}
 	}

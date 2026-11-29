@@ -15,8 +15,10 @@ type array = strictjson.Array
 
 const MaxInteger int64 = 9007199254740991
 
-// BaselineByteLimit allows QS11's 2048 authored checks * QE10's 64 KiB
-// expected literals (128 MiB), plus the existing 16 MiB metadata envelope.
+// BaselineByteLimit is a practical, generous bound for real histories, not a
+// specification limit: 2048 * 64 KiB plus a 16 MiB envelope. QS11 bounds a
+// literal's canonical form; stored literals retain their original spelling,
+// and rulebook §12 carries out-of-scope entries forward.
 const BaselineByteLimit = 2048*(64<<10) + (16 << 20)
 
 var hashPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)

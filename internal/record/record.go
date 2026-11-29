@@ -59,7 +59,7 @@ func Build(in Input) (docResult Object, display EvidenceCopy, buildErr error) {
 	sort.Slice(checks, func(i, j int) bool { return checks[i].ID < checks[j].ID })
 	for _, ch := range checks {
 		r, ok := in.Results[ch.ID]
-		if !ok || r.Result.Unbuilt != nil || r.Result.Outcome == "" {
+		if !ok || r.Result.Outcome == "" {
 			return nil, nil, &Fault{"QE8"}
 		}
 

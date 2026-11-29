@@ -52,16 +52,27 @@ func armingProblems(name string, data []byte) ([]string, error) {
 				if typ == nil {
 					ast.Inspect(decl, func(parent ast.Node) bool {
 						if container, ok := parent.(*ast.CompositeLit); ok {
-							if array, ok := container.Type.(*ast.ArrayType); ok {
-								for _, element := range container.Elts {
-									if element == lit {
-										typ = array.Elt
-									}
+							var elementType ast.Expr
+							switch x := container.Type.(type) {
+							case *ast.ArrayType:
+								elementType = x.Elt
+							case *ast.MapType:
+								elementType = x.Value
+							}
+							for _, element := range container.Elts {
+								if kv, ok := element.(*ast.KeyValueExpr); ok {
+									element = kv.Value
+								}
+								if element == lit {
+									typ = elementType
 								}
 							}
 						}
 						return true
 					})
+				}
+				if pointer, ok := typ.(*ast.StarExpr); ok {
+					typ = pointer.X
 				}
 				dependencies := false
 				switch x := typ.(type) {

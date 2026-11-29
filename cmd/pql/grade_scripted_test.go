@@ -25,6 +25,6 @@ func TestScriptedIncompleteFlags(t *testing.T) {
 				checkCLI(t, args, 2, "pql: rejected: QT1: incomplete test entry\n")
 			})
 		}
-		checkCLI(t, []string{command, "subject", "--verifier", "scripted", "--host", "host", "--behaviour", "recording"}, 70, "pql: rejected: QE16: grade pipeline not built (U25)\n")
+		checkCLI(t, []string{command, "subject", "--verifier", "scripted", "--host", "host", "--behaviour", "recording"}, 70, "pql: rejected: QE16: injected pipeline fault\n")
 	}
 }

@@ -2,8 +2,11 @@ package grade
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/store"
@@ -11,7 +14,7 @@ import (
 )
 
 func TestPR17BaselineBytes(t *testing.T) {
-	// QE4, QE17, QS11, QE10: baseline preimages may hold 2048 literals of 64 KiB, plus the 16 MiB envelope.
+	// QE4, QE17: the real baseline reader enforces its practical byte bound.
 	const limit = 2048*(64<<10) + (16 << 20)
 	for _, name := range []string{"Under", "Over"} {
 		t.Run(name, func(t *testing.T) {
@@ -29,14 +32,35 @@ func TestPR17BaselineBytes(t *testing.T) {
 			if name == "Over" {
 				size = limit + 1
 			}
-			// Keep the closing brace beyond the read limit: truncation must not turn
-			// the input into a valid JSON prefix followed only by whitespace.
-			tail := append([]byte(nil), data[len(data)-2:]...)
-			data = append(data[:len(data)-2], bytes.Repeat([]byte(" "), size-len(data))...)
-			data = append(data, tail...)
-			path := filepath.Join(t.TempDir(), "baseline.json")
-			if err := os.WriteFile(path, data, 0600); err != nil {
+			root := filepath.Join(t.TempDir(), "store")
+			dir := filepath.Join(root, fmt.Sprintf("%x", sha256.Sum256([]byte(canonical))), "baselines")
+			if err := os.MkdirAll(dir, 0700); err != nil {
 				t.Fatal(err)
+			}
+			filename := strings.Repeat("0", 64) + ".json"
+			if size < limit {
+				// Keep the closing brace at the tail so a lower read limit cannot parse a valid prefix.
+				tail := append([]byte(nil), data[len(data)-2:]...)
+				data = append(data[:len(data)-2], bytes.Repeat([]byte(" "), size-len(data))...)
+				data = append(data, tail...)
+				filename = fmt.Sprintf("%x.json", sha256.Sum256(data))
+			}
+			path := filepath.Join(dir, filename)
+			if size < limit {
+				if err := os.WriteFile(path, data, 0600); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				// Size refusal precedes hashing or parsing; a sparse file needs no payload.
+				f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0600)
+				if err != nil {
+					t.Fatal(err)
+				}
+				truncateErr := f.Truncate(int64(size))
+				closeErr := f.Close()
+				if truncateErr != nil || closeErr != nil {
+					t.Fatal(truncateErr, closeErr)
+				}
 			}
 			_, err = namedBaseline(path, d)
 			if name == "Under" {
@@ -45,18 +69,6 @@ func TestPR17BaselineBytes(t *testing.T) {
 				}
 			} else {
 				assertFailure(t, 2, err, 2, "QE4", "invalid named baseline")
-			}
-			root := filepath.Join(t.TempDir(), "store")
-			st, err := store.New(root)
-			if err != nil {
-				t.Fatal(err)
-			}
-			prepared, err := st.PrepareBaseline(canonical, data)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := prepared.Publish(); err != nil {
-				t.Fatal(err)
 			}
 			_, err = store.ReadBaseline(root, canonical)
 			if name == "Under" {

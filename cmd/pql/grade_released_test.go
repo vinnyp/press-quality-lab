@@ -24,6 +24,6 @@ func TestReleasedTestFlags(t *testing.T) {
 			})
 		}
 		checkCLI(t, []string{command, "subject", "--verifier", "unknown"}, 64, "")
-		checkCLI(t, []string{command, "subject", "--verifier", "real"}, 70, "pql: rejected: QE16: grade pipeline not built (U25)\n")
+		checkCLI(t, []string{command, "subject", "--verifier", "real"}, 70, "pql: rejected: QE16: injected pipeline fault\n")
 	}
 }

@@ -14,11 +14,6 @@ type Reason string
 const NotObserved Outcome = "not_observed"
 const NetworkUnverifiable Reason = "network_unverifiable"
 
-// Unbuilt is a value for the exit funnel to turn into exit 70.
-type Unbuilt struct {
-	Level int
-	Rule  string
-}
 type Result struct {
 	Expected             any
 	TargetSize           *int64
@@ -27,7 +22,6 @@ type Result struct {
 	Outcome              Outcome
 	Reason               Reason
 	Level                int
-	Unbuilt              *Unbuilt
 }
 
 // Evidence contains only runs actually made for this check, never planned keys.
@@ -56,9 +50,6 @@ func Resolve(ch plan.Check, controls observe.Controls, facts Evidence) Result {
 		}
 	}
 	panic("precedence table has no terminal level")
-}
-func sentinel(n int, rule string) Result {
-	return Result{Level: n, Unbuilt: &Unbuilt{Level: n, Rule: rule}}
 }
 func object(v any) strictjson.Object {
 	o, ok := v.(strictjson.Object)

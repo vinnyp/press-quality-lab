@@ -79,10 +79,7 @@ func TestTriggers(t *testing.T) {
 		{"Generated", 3, generated, &authored, "QD4"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			r := levels[row.n-1](row.yes, passing(), Evidence{})
-			if r.Unbuilt == nil || *r.Unbuilt != (Unbuilt{Level: row.n, Rule: row.rule}) || r.Level != row.n || r.Outcome != "" || r.Reason != "" {
-				t.Fatalf("positive: %+v", r)
-			}
+			assertPlanFault(t, row.rule, func() { levels[row.n-1](row.yes, passing(), Evidence{}) })
 			if row.no != nil {
 				if r := levels[row.n-1](*row.no, passing(), Evidence{}); r != (Result{}) {
 					t.Fatalf("negative: %+v", r)
@@ -167,7 +164,7 @@ func TestOwnRuleNames(t *testing.T) {
 	// QP3: byte bound.
 	// QP4: declared exits.
 	// QP6: store integrity.
-	// QP10: the planted-secret level-8 sentinel.
+	// QP10: the planted-secret level-8 rule.
 	// QA9: authored predicates.
 	want := map[any]string{
 		nil:               "QA9",
@@ -185,10 +182,7 @@ func TestOwnRuleNames(t *testing.T) {
 		if probe == nil || probe == "bare" || probe == "byte_bound" || probe == "exit_codes" || probe == "store_unchanged" || probe == "planted_secret" {
 			continue
 		}
-		r := level8(ch, passing(), Evidence{})
-		if r.Unbuilt == nil || r.Unbuilt.Rule != want[probe] || r.Level != 8 {
-			t.Fatalf("probe %v: %+v", probe, r)
-		}
+		assertPlanFault(t, want[probe], func() { level8(ch, passing(), Evidence{}) })
 	}
 	if len(seen) != len(want) {
 		t.Fatalf("covered %d kinds want %d", len(seen), len(want))
@@ -196,24 +190,33 @@ func TestOwnRuleNames(t *testing.T) {
 }
 
 func TestInvocationTriggers(t *testing.T) {
-	// QO7: absent discovery facts stop here; planted-secret decisions defer to level 8.
-	// QO2: other checks have built invocation rules, even with no facts yet.
+	// QO7, QO2: absent discovery facts fault; other invocation rules accept empty facts.
 	for _, ch := range corpusPlan(t, "case-004").Checks {
-		r := level7(ch, passing(), Evidence{})
 		if ch.Preimage["probe"] == "discovery" {
-			if r.Unbuilt == nil || r.Unbuilt.Rule != "QO7" || r.Level != 7 {
-				t.Fatal(r)
-			}
-		} else if r != (Result{}) {
+			assertPlanFault(t, "QO7", func() { level7(ch, passing(), Evidence{}) })
+		} else if r := level7(ch, passing(), Evidence{}); r != (Result{}) {
 			t.Fatal(r)
 		}
 	}
 }
 func TestUnknownTriggers(t *testing.T) {
-	// QA2: absent expected context is an engine fault, not a pass.
+	// QA2, QO2: absent computation or invocation context is an engine fault.
 	mustFault(t, func() { level6(plan.Check{}, passing(), Evidence{}) })
-	// QO2: unknown invocation information retains its sentinel.
-	if r := level7(plan.Check{}, passing(), Evidence{}); r.Unbuilt == nil || r.Level != 7 {
-		t.Fatal(r)
-	}
+	assertPlanFault(t, "QO2", func() { level7(plan.Check{}, passing(), Evidence{}) })
+}
+
+func assertPlanFault(t *testing.T, rule string, fn func()) {
+	t.Helper()
+	defer func() {
+		f, ok := recover().(*plan.Fault)
+		if !ok || f.Rule != rule {
+			t.Fatalf("want plan fault %s, got %#v", rule, f)
+		}
+	}()
+	fn()
+}
+
+func TestDiscoveryInvariantFault(t *testing.T) {
+	// QD2: only a caller supplying walk facts may resolve discovery.
+	assertPlanFault(t, "QD2", func() { discoveryLevel8(plan.Check{}, nil) })
 }

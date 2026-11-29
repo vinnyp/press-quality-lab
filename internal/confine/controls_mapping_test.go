@@ -78,7 +78,7 @@ func TestSelfTestFailedAllChecks(t *testing.T) {
 		t.Fatalf("checks %d observations %d", len(checks), source.observations)
 	}
 	for _, ch := range checks {
-		if ch.Result.Level != 1 || ch.Result.Outcome != "not_observed" || ch.Result.Reason != "network_unverifiable" || ch.Result.Unbuilt != nil {
+		if ch.Result.Level != 1 || ch.Result.Outcome != "not_observed" || ch.Result.Reason != "network_unverifiable" {
 			t.Fatalf("%s: %+v", ch.Plan.ID, ch.Result)
 		}
 	}

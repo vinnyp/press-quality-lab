@@ -106,7 +106,7 @@ func Expected(ch plan.Check, e Evidence) any {
 	return ex["literal"]
 }
 func authoredFields(ch plan.Check, e Evidence, r Result) Result {
-	if ch.Preimage["probe"] != nil || r.Unbuilt != nil {
+	if ch.Preimage["probe"] != nil {
 		return r
 	}
 	if r.Outcome == "held" || r.Outcome == "not_held" {
