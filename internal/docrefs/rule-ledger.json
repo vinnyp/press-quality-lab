@@ -1868,6 +1868,18 @@
         "file": "internal/store/pr17_failures_test.go",
         "function": "TestPR17PublicationCollision"
       }
+    ],
+    "QE19": [
+      {
+        "kind": "test",
+        "file": "internal/corpusrunner/runner_test.go",
+        "function": "TestCorpus"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/corpusrunner/real_evidence_darwin_test.go",
+        "function": "TestMacOSRealCorpus_QH1_QH2_QE9_QE19"
+      }
     ]
   }
 }

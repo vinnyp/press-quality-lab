@@ -390,8 +390,8 @@ func TestReviewControls(t *testing.T) {
 	t.Run("real_pending", func(t *testing.T) {
 		assertError(t, realPending("case-069", nil), "")
 		assertError(t, realPending("case-070", nil), "")
-		assertError(t, realPending("case-143", map[string]bool{"case-143": true}), "")
-		assertError(t, realPending("case-143", nil), "real-verifier pending membership differs: case-143")
+		assertError(t, realPending("case-143", map[string]bool{"case-143": true}), "real-verifier pending membership differs: case-143")
+		assertError(t, realPending("case-143", nil), "")
 		assertError(t, realPending("case-069", map[string]bool{"case-069": true}), "real-verifier pending membership differs: case-069")
 		assertError(t, realPending("case-070", map[string]bool{"case-070": true}), "real-verifier pending membership differs: case-070")
 	})

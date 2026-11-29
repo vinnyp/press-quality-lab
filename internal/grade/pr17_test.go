@@ -73,7 +73,7 @@ func TestPR17Calendar(t *testing.T) {
 }
 func TestPR17X11Attribution(t *testing.T) {
 	// QE6, X11: only a named baseline or a nonempty anchor retired list can be user-caused here.
-	for _, name := range []string{"None", "Stored", "Named", "Retired", "AcceptOnly"} {
+	for _, name := range []string{"None", "Stored", "Named", "Retired", "EmptyRetired", "AcceptOnly"} {
 		t.Run(name, func(t *testing.T) {
 			o, d, _ := fixture(t)
 			root := filepath.Join(t.TempDir(), "store")
@@ -92,13 +92,18 @@ func TestPR17X11Attribution(t *testing.T) {
 				}
 				o.Baseline = path
 			}
-			if name == "Retired" || name == "AcceptOnly" {
+			if name == "Retired" || name == "EmptyRetired" || name == "AcceptOnly" {
 				o.Anchor = true
 				path := filepath.Join(t.TempDir(), "ids.json")
 				if err := os.WriteFile(path, []byte(`["id"]`), 0600); err != nil {
 					t.Fatal(err)
 				}
-				if name == "Retired" {
+				if name == "Retired" || name == "EmptyRetired" {
+					if name == "EmptyRetired" {
+						if err := os.WriteFile(path, []byte(`[]`), 0600); err != nil {
+							t.Fatal(err)
+						}
+					}
 					o.Retired = path
 				} else {
 					o.Accept = path
@@ -204,6 +209,7 @@ func TestPR17StoredFaults(t *testing.T) {
 		}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
+			// QE17: isolate this store guard from the valid control.
 			o, d, _ := fixture(t)
 			root := filepath.Join(t.TempDir(), "store")
 			canonical, err := physicalSubjectPath(o.SubjectFile)
@@ -360,9 +366,14 @@ func TestPR17StoreFiles(t *testing.T) {
 		{"FIFO", "baseline must be a regular file with mode 0600"},
 		{"Renamed", "baseline hash does not match filename"},
 		{"FileMode", "baseline must be a regular file with mode 0600"},
+		{"KeyMode", "store directory must have mode 0700 and not be a link"},
+		{"RootLink", "store directory must have mode 0700 and not be a link"},
+		{"KeyLink", "store directory must have mode 0700 and not be a link"},
+		{"BaselinesLink", "store directory must have mode 0700 and not be a link"},
 		{"DirectoryMode", "store directory must have mode 0700 and not be a link"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
+			// QE17: isolate this store guard from the valid control.
 			o, d, _ := fixture(t)
 			root := filepath.Join(t.TempDir(), "store")
 			canonical, err := physicalSubjectPath(o.SubjectFile)
@@ -402,6 +413,25 @@ func TestPR17StoreFiles(t *testing.T) {
 				}
 			case "FileMode":
 				if err := os.Chmod(path, 0644); err != nil {
+					t.Fatal(err)
+				}
+			case "RootLink", "KeyLink", "BaselinesLink":
+				target := filepath.Dir(path)
+				if row.name == "KeyLink" {
+					target = filepath.Dir(target)
+				}
+				if row.name == "RootLink" {
+					target = root
+				}
+				moved := target + "-moved"
+				if err := os.Rename(target, moved); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(moved, target); err != nil {
+					t.Fatal(err)
+				}
+			case "KeyMode":
+				if err := os.Chmod(filepath.Dir(filepath.Dir(path)), 0755); err != nil {
 					t.Fatal(err)
 				}
 			case "DirectoryMode":

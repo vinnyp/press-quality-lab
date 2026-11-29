@@ -15,8 +15,9 @@ import (
 
 func TestPR17SixCauses(t *testing.T) {
 	// QE4: the first applicable cause wins, including out-of-scope and identity key changes.
-	for _, name := range []string{"NoPreimage", "BadHash", "CommandGone", "RunbookGone", "StepGone", "Scope", "Changed", "NotPlaced", "BareDeclared"} {
+	for _, name := range []string{"NoPreimage", "BadHash", "CommandGone", "RunbookGone", "StepGone", "Scope", "Changed", "NotPlaced", "BareDeclared", "CommandBeforeScope", "RunbookBeforeScope", "StepBeforeScope", "ScopeBeforeChanged", "BadHashBeforeCommand", "PrefixCommand", "ProbePaths"} {
 		t.Run(name, func(t *testing.T) {
+			// QE4: the first applicable cause takes precedence.
 			doc := baselineFixture(t)
 			var pre strictjson.Object
 			for _, v := range subjectObject(doc["preimages"]) {
@@ -30,22 +31,35 @@ func TestPR17SixCauses(t *testing.T) {
 			switch name {
 			case "NoPreimage", "BadHash":
 				want = "no preimage stored"
-			case "CommandGone":
+			case "CommandGone", "CommandBeforeScope", "BadHashBeforeCommand", "PrefixCommand":
 				pre["words"] = strictjson.Array{"gone"}
 				want = "the command is gone"
-			case "RunbookGone", "StepGone":
+				if name == "CommandBeforeScope" {
+					pre["dimension"] = "steering"
+				}
+				if name == "BadHashBeforeCommand" {
+					want = "no preimage stored"
+				}
+				if name == "PrefixCommand" {
+					pre["words"] = strictjson.Array{"gone", "child"}
+					sub["commands"] = strictjson.Array{strictjson.Object{"words": strictjson.Array{"gone"}, "class": "safe"}}
+				}
+			case "RunbookGone", "StepGone", "RunbookBeforeScope", "StepBeforeScope":
 				pre["probe"] = nil
 				pre["runbook"] = "book"
 				pre["step"] = "step"
 				want = "the runbook is gone"
-				if name == "StepGone" {
+				if name == "RunbookBeforeScope" || name == "StepBeforeScope" {
+					pre["dimension"] = "steering"
+				}
+				if name == "StepGone" || name == "StepBeforeScope" {
 					sub["runbooks"] = strictjson.Array{strictjson.Object{"name": "book", "steps": strictjson.Array{}}}
 					want = "the step is gone"
 				}
 			case "Scope":
 				pre["dimension"] = "steering"
 				want = "not in this scope"
-			case "Changed":
+			case "Changed", "ScopeBeforeChanged", "ProbePaths":
 				current := strictjson.Object{}
 				for k, v := range pre {
 					current[k] = v
@@ -54,6 +68,21 @@ func TestPR17SixCauses(t *testing.T) {
 				current["seed"] = nil
 				p.Checks = []plan.Check{{Preimage: current}}
 				want = "changed: budget_seconds, seed"
+				if name == "ScopeBeforeChanged" {
+					pre["dimension"] = "steering"
+					want = "not in this scope"
+				}
+				if name == "ProbePaths" {
+					pre["path"] = "/wanted"
+					current["path"] = "/wanted"
+					other := strictjson.Object{}
+					for k, v := range current {
+						other[k] = v
+					}
+					other["path"] = "/other"
+					other["seed"] = pre["seed"]
+					p.Checks = []plan.Check{{Preimage: other}, {Preimage: current}}
+				}
 			case "BareDeclared":
 				pre["words"] = strictjson.Array{}
 			}
@@ -64,7 +93,7 @@ func TestPR17SixCauses(t *testing.T) {
 			if name == "NoPreimage" {
 				pre = nil
 			}
-			if name == "BadHash" {
+			if name == "BadHash" || name == "BadHashBeforeCommand" {
 				id = strings.Repeat("0", 64)
 			}
 			if got := missingCause(id, pre, p, sub); got != want {

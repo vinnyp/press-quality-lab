@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -202,7 +203,7 @@ func TestPR17PublicationFailures(t *testing.T) {
 				t.Fatal(used, err)
 			}
 			if at == "link" {
-				if !containsFault(err, "injected link") {
+				if !containsFault(err, "injected link") || !strings.Contains(err.Error(), prepared.temporary) {
 					t.Fatal(err)
 				}
 				if _, e := os.Lstat(prepared.path); !os.IsNotExist(e) {

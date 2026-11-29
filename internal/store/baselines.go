@@ -9,12 +9,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"syscall"
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
-func hashFile() *regexp.Regexp { return regexp.MustCompile(`^[0-9a-f]{64}\.json$`) }
+var hashFile = regexp.MustCompile(`^[0-9a-f]{64}\.json$`)
 
 func keyDirectory(root, subject string) string {
 	return filepath.Join(root, fmt.Sprintf("%x", sha256.Sum256([]byte(subject))))
@@ -54,7 +55,7 @@ func ReadBaseline(root, subject string) (strictjson.Object, error) {
 	var chosenName string
 	for _, entry := range files {
 		name := entry.Name()
-		if !hashFile().MatchString(name) {
+		if !hashFile.MatchString(name) {
 			continue
 		}
 		path := filepath.Join(dir, "baselines", name)
@@ -65,14 +66,17 @@ func ReadBaseline(root, subject string) (strictjson.Object, error) {
 		if !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
 			return nil, errors.New("baseline must be a regular file with mode 0600")
 		}
-		f, err := os.Open(path)
+		f, err := openBaselineWith(path, os.OpenFile)
 		if err != nil {
 			return nil, err
 		}
-		data, readErr := io.ReadAll(io.LimitReader(f, (16<<20)+1))
+		data, readErr := io.ReadAll(io.LimitReader(f, BaselineByteLimit+1))
 		err = errors.Join(readErr, f.Close())
 		if err != nil {
 			return nil, err
+		}
+		if len(data) > BaselineByteLimit {
+			return nil, errors.New("invalid stored baseline: QE4")
 		}
 		if fmt.Sprintf("%x.json", sha256.Sum256(data)) != name {
 			return nil, errors.New("baseline hash does not match filename")
@@ -185,7 +189,7 @@ func (s *Store) PrepareBaseline(subject string, data []byte) (*PreparedBaseline,
 func (b *PreparedBaseline) Publish() (inUse bool, err error) {
 	defer func() {
 		if err != nil && !inUse {
-			err = fmt.Errorf("baseline unpublished at %s: %w", b.path, err)
+			err = fmt.Errorf("baseline unpublished at %s (bytes retained at %s): %w", b.path, b.temporary, err)
 		}
 	}()
 	if err := b.io.publish(b.temporary, b.path); err != nil {
@@ -218,4 +222,17 @@ func (f *fileIO) cleanup(path string) error {
 		return f.remove(path)
 	}
 	return os.Remove(path)
+}
+
+// openBaselineWith refuses links at open and checks the opened descriptor again.
+func openBaselineWith(path string, open func(string, int, os.FileMode) (*os.File, error)) (*os.File, error) {
+	f, err := open(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
+		return nil, errors.Join(err, errors.New("baseline must be a regular file with mode 0600"), f.Close())
+	}
+	return f, nil
 }

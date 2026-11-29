@@ -17,7 +17,7 @@ import (
 )
 
 func namedBaseline(path string, d Dependencies) (strictjson.Object, error) {
-	data, err := readFile(path, d.Open)
+	data, err := readFileBound(path, d.Open, store.BaselineByteLimit)
 	if err != nil {
 		return nil, failure(2, "QE4", "named baseline unreadable")
 	}

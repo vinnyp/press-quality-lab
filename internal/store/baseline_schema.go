@@ -15,10 +15,12 @@ type array = strictjson.Array
 
 const MaxInteger int64 = 9007199254740991
 
-func hashPattern() *regexp.Regexp { return regexp.MustCompile(`^[0-9a-f]{64}$`) }
-func datePattern() *regexp.Regexp {
-	return regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`)
-}
+// BaselineByteLimit allows QS11's 2048 authored checks * QE10's 64 KiB
+// expected literals (128 MiB), plus the existing 16 MiB metadata envelope.
+const BaselineByteLimit = 2048*(64<<10) + (16 << 20)
+
+var hashPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
+var datePattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`)
 
 // Integer enforces the judge contract's nonnegative, exact integer spelling.
 func Integer(v any) (int64, bool) {
@@ -52,7 +54,7 @@ func fields(f map[string]*shape) *shape { return &shape{kind: "object", fields: 
 func list(s *shape) *shape              { return &shape{kind: "array", item: s, max: -1} }
 func dictionary(s *shape) *shape        { return &shape{kind: "object", item: s} }
 func anyOf(s ...*shape) *shape          { return &shape{choices: s} }
-func hash() *shape                      { s := str(); s.pattern = hashPattern(); return s }
+func hash() *shape                      { s := str(); s.pattern = hashPattern; return s }
 func placeholder() *shape {
 	s := str()
 	s.min = 1
@@ -204,35 +206,38 @@ func obj(v any) object {
 	}
 	return o
 }
-func baselineShape() *shape {
+
+var baselineShape = newBaselineShape()
+
+func newBaselineShape() *shape {
 	version := str()
 	version.max = 32
 	path := str()
 	path.min = 1
 	path.max = 4096
 	date := str()
-	date.pattern = datePattern()
+	date.pattern = datePattern
 	entry := fields(map[string]*shape{"check_id": str(), "kind": enum("plain prompt comparison"), "dimension": enum("availability execution graceful-failure robustness response-correctness determinism cli-mcp-parity provenance-honesty completeness-signaling output-conformance flag-conformance bounding discoverability error-message-quality token-economy side-effect-integrity idempotency destructive-guard pii-secret-hygiene steering tool-description-efficacy"), "result": enum("held failed"), "rulebook_version": str(), "tier": enum("offline live replay scripted mixed"), "condition": null(str()), "k": null(&shape{kind: "integer", contract: true}), "n": null(&shape{kind: "integer", contract: true})})
 	preimages := dictionary(preimageShape())
-	preimages.pattern = hashPattern()
+	preimages.pattern = hashPattern
 	return fields(map[string]*shape{"baseline_version": enum("1.0"), "spec_version": enum("1.0"), "rulebook_version": version, "subject_file_digest": hash(), "subject_file_path": path, "created_at": date, "baseline": fields(map[string]*shape{"entries": list(entry)}), "preimages": preimages})
 }
 
 // ParseBaseline checks the schema and integer spelling. X11's relational checks belong
 // to the judge for named files, and to the store reader for stored files.
 func ParseBaseline(data []byte) (strictjson.Object, string) {
-	v, ok := strictjson.Read(data, strictjson.Bounds{Bytes: 16 << 20, Depth: 64, NumberChars: 4096, ExponentDigits: 4}, nil)
+	v, ok := strictjson.Read(data, strictjson.Bounds{Bytes: BaselineByteLimit, Depth: 64, NumberChars: 4096, ExponentDigits: 4}, nil)
 	o, objectOK := v.(object)
 	if !ok || !objectOK {
 		return nil, "QE4"
 	}
-	if !baselineShape().valid(o) {
-		if baselineShape().invalidPlaceholder(o) {
+	if !baselineShape.valid(o) {
+		if baselineShape.invalidPlaceholder(o) {
 			return nil, "QS5"
 		}
 		if _, present := o["preimages"]; present {
 			preimages := dictionary(preimageShape())
-			preimages.pattern = hashPattern()
+			preimages.pattern = hashPattern
 			if !preimages.valid(o["preimages"]) {
 				return nil, "QE2"
 			}

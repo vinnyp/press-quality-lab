@@ -54,7 +54,7 @@ func TestPR17Anchor(t *testing.T) {
 		if code != 0 || err != nil {
 			t.Fatal(code, err)
 		}
-		canonical, err := physicalSubjectPath(o.SubjectFile)
+		canonical, err := filepath.EvalSymlinks(o.SubjectFile)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -65,6 +65,17 @@ func TestPR17Anchor(t *testing.T) {
 		if doc["created_at"] != stamp || doc["baseline_version"] != "1.0" || doc["spec_version"] != "1.0" || doc["rulebook_version"] != "1.0" {
 			t.Fatal(doc)
 		}
+		subjectBytes, err := os.ReadFile(o.SubjectFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if doc["subject_file_digest"] != fmt.Sprintf("%x", sha256.Sum256(subjectBytes)) || doc["subject_file_path"] != canonical {
+			t.Fatal("subject identity", doc)
+		}
+		leftovers, err := filepath.Glob(filepath.Join(root, "*", ".baseline-*"))
+		if err != nil || len(leftovers) != 0 {
+			t.Fatal("temporary baseline after successful link", leftovers, err)
+		}
 		if len(subjectObject(doc["preimages"])) == 0 {
 			t.Fatal("no exported preimages")
 		}
@@ -74,7 +85,7 @@ func TestPR17Anchor(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(export, "TestPR17Anchor.json"), data, 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(export, "TestPR17Anchor_"+strings.ReplaceAll(stamp, ":", "_")+".json"), data, 0600); err != nil {
 				t.Fatal(err)
 			}
 		}

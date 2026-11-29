@@ -15,7 +15,9 @@ import (
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
+	"github.com/vinnyp/press-quality-lab/internal/judge"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/scripted"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -383,7 +385,12 @@ func TestPR17AE16(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := storeFixture(t, root, canonical, doc)
-	comparison := subjectObject(runAcceptance(t, o, d, 1)["comparison"])
+	var scorecard bytes.Buffer
+	code, runErr := Run(o, d, &scorecard)
+	if code != 1 || runErr != nil {
+		t.Fatal(code, runErr, scorecard.String())
+	}
+	comparison := subjectObject(subjectObject(saved.JudgeOutput)["comparison"])
 	if comparison["result"] != "regressed" || len(subjectArray(comparison["entries"])) != 12 {
 		t.Fatal(comparison)
 	}
@@ -405,12 +412,39 @@ func TestPR17AE16(t *testing.T) {
 	if err != nil || len(lists) != 1 {
 		t.Fatal(lists, err)
 	}
+	last := -1
+	for i, id := range want {
+		causes := []string{"no check of this kind is placed now", "changed: parameters, seed", "changed: parameters, seed"}
+		line := stringValue(id) + ": not in the new required set: " + causes[i] + "\n"
+		at := strings.Index(scorecard.String(), line)
+		if at <= last {
+			t.Fatalf("missing or unordered line %q in %s", line, scorecard.String())
+		}
+		last = at
+	}
+	at := strings.Index(scorecard.String(), "ids not in the new required set: "+lists[0]+"\n")
+	if at <= last || strings.Contains(scorecard.String(), "Missing") {
+		t.Fatal(scorecard.String())
+	}
+	t.Run("MaskedCause", func(t *testing.T) {
+		// QE4, QE18: assert the cause is present before checking that its declared value is masked.
+		d.Masker = record.NewMasker(nil, []string{"parameters"})
+		var masked bytes.Buffer
+		code, err := Run(o, d, &masked)
+		if code != 1 || err != nil {
+			t.Fatal(code, err)
+		}
+		if !strings.Contains(masked.String(), "not in the new required set: changed: **********, seed\n") || strings.Contains(masked.String(), "changed: parameters") {
+			t.Fatal(masked.String())
+		}
+	})
 }
 
 func TestPR17AnchorFaultOutput(t *testing.T) {
 	// QE17, QE16, QE21, QE1: post-judge store and cleanup faults override exit zero, and publication state is reported.
-	for _, stage := range []string{"Missing", "Prepare", "Record", "Link", "Cleanup"} {
+	for _, stage := range []string{"Missing", "MissingAnchored", "Prepare", "Record", "Link", "Cleanup"} {
 		t.Run(stage, func(t *testing.T) {
+			// QE17, QE21: a failed durable operation prevents publication.
 			o, d, root := acceptanceFixture(t, "case-069", "known-good")
 			o.Anchor = true
 			canonical, err := physicalSubjectPath(o.SubjectFile)
@@ -418,10 +452,17 @@ func TestPR17AnchorFaultOutput(t *testing.T) {
 				t.Fatal(err)
 			}
 			baseSource := d.Source
-			if stage == "Missing" {
-				storeFixture(t, root, canonical, baselineFixture(t))
+			var oldPath string
+			if stage == "Missing" || stage == "MissingAnchored" {
+				oldPath = storeFixture(t, root, canonical, baselineFixture(t))
+				if stage == "MissingAnchored" {
+					o.Retired = filepath.Join(t.TempDir(), "retired.json")
+					if err := os.WriteFile(o.Retired, []byte(`["46c4884c4195f646969ad14aca889bb614643f7c5e7e88bdec87d1032c0344d7","8d6d60f4ab78969c007363a17c0165fde56eba31845de5e6cbb2b7a01af39ee3","bacb79da173d79dd7b736a8f8716b1e7eb9a2cbfa25d1427bb7f9a701036348e"]`), 0600); err != nil {
+						t.Fatal(err)
+					}
+				}
 			}
-			if stage == "Prepare" || stage == "Missing" {
+			if stage == "Prepare" || stage == "Missing" || stage == "MissingAnchored" {
 				d.Source = func(p Planned, w *throwaway.Workspace) (observe.Source, func() error, error) {
 					st, err := durableStore(d)
 					if err != nil {
@@ -436,7 +477,10 @@ func TestPR17AnchorFaultOutput(t *testing.T) {
 						t.Fatal(dirs, err)
 					}
 					kind := "baselines"
-					if stage == "Missing" {
+					if stage == "Missing" || stage == "MissingAnchored" {
+						if err := os.Remove(oldPath); err != nil {
+							t.Fatal(err)
+						}
 						kind = "missing"
 					}
 					if err := os.Mkdir(filepath.Join(dirs[0], kind), 0755); err != nil {
@@ -452,13 +496,14 @@ func TestPR17AnchorFaultOutput(t *testing.T) {
 				}
 			}
 			wrote := false
+			var storedRecordPath string
 			d.Write = func(r store.Record) error {
 				wrote = true
 				if r.Document()["record_version"] != "1.0" {
 					t.Fatal("record version")
 				}
 				if stage == "Record" {
-					return errors.New("injected record")
+					return errors.Join(store.ErrNotStored, errors.New("injected record"))
 				}
 				st, err := durableStore(d)
 				if err != nil {
@@ -468,6 +513,7 @@ func TestPR17AnchorFaultOutput(t *testing.T) {
 				if err != nil {
 					return err
 				}
+				storedRecordPath = path
 				if stage == "Link" {
 					files, err := filepath.Glob(filepath.Join(filepath.Dir(path), ".baseline-*"))
 					if err != nil || len(files) != 1 {
@@ -502,8 +548,32 @@ func TestPR17AnchorFaultOutput(t *testing.T) {
 			if !errors.As(err, &classified) || classified.Rule != wantRule {
 				t.Fatal("wrong fault", err)
 			}
+			if stage == "Missing" || stage == "MissingAnchored" || stage == "Prepare" || stage == "Record" {
+				files, e := filepath.Glob(filepath.Join(root, "*", "baselines", "*.json"))
+				if e != nil || len(files) != 0 {
+					t.Fatal("published baseline", files, e)
+				}
+				got, e := store.ReadBaseline(root, canonical)
+				// The deliberately invalid prepare directory is a read fault, never a baseline.
+				if got != nil || (stage != "Prepare" && e != nil) {
+					t.Fatal(got, e)
+				}
+				if strings.Contains(diagnostic.String(), "new baseline is in use") {
+					t.Fatal(diagnostic.String())
+				}
+				if stage == "MissingAnchored" {
+					stored, err := os.ReadFile(storedRecordPath)
+					if err != nil || !bytes.Contains(stored, []byte(`"request":"anchor"`)) {
+						t.Fatal("anchored record absent", err)
+					}
+					records, e := filepath.Glob(filepath.Join(root, "*", "*.json"))
+					if e != nil || len(records) < 1 {
+						t.Fatal("record absent", records, e)
+					}
+				}
+			}
 			switch stage {
-			case "Missing":
+			case "Missing", "MissingAnchored":
 				if !strings.Contains(err.Error(), "missing id list was not stored") {
 					t.Fatal(err)
 				}
@@ -512,6 +582,9 @@ func TestPR17AnchorFaultOutput(t *testing.T) {
 					t.Fatal(err)
 				}
 			case "Record":
+				if strings.Count(out.String(), "record was not stored") != 1 {
+					t.Fatal(out.String())
+				}
 				if !strings.Contains(err.Error(), "record was not stored") {
 					t.Fatal(err)
 				}
@@ -650,5 +723,62 @@ func exportAcceptanceBaseline(t *testing.T, o Options, d Dependencies) {
 	name := strings.ReplaceAll(t.Name(), "/", "_") + ".json"
 	if err := os.WriteFile(filepath.Join(export, name), data, 0600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPR17RejectedFinalList(t *testing.T) {
+	// QE15, QE4: a rejected collected record never creates a missing-id list.
+	o, d, root := acceptanceFixture(t, "case-069", "known-good")
+	canonical, err := physicalSubjectPath(o.SubjectFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	storeFixture(t, root, canonical, baselineFixture(t))
+	calls := 0
+	d.Judge = func(data []byte) ([]byte, int) {
+		calls++
+		if calls == 1 {
+			return judge.Judge(data)
+		}
+		return []byte(`{"exit_code":2,"outcome":"rejected","rejected_by":"X11"}`), 2
+	}
+	code, err := Run(o, d, &bytes.Buffer{})
+	assertFailure(t, code, err, 70, "X11", "judge rejected collected record")
+	if calls != 2 {
+		t.Fatal(calls)
+	}
+	lists, err := filepath.Glob(filepath.Join(root, "*", "missing"))
+	if err != nil || len(lists) != 0 {
+		t.Fatal(lists, err)
+	}
+}
+
+func TestPR17InvalidAnchorBaseline(t *testing.T) {
+	// QE17, QE21: a judge claiming anchored with an invalid baseline cannot publish it.
+	o, d, root := acceptanceFixture(t, "case-069", "known-good")
+	o.Anchor = true
+	calls := 0
+	d.Judge = func(data []byte) ([]byte, int) {
+		calls++
+		out, code := judge.Judge(data)
+		if calls == 2 {
+			v, ok := strictjson.Read(out, strictjson.Bounds{Bytes: 16 << 20, Depth: 64, NumberChars: 32, ExponentDigits: 4}, nil)
+			if !ok {
+				t.Fatal("judge JSON")
+			}
+			doc := subjectObject(v)
+			if subjectObject(doc["anchor"])["result"] != "anchored" {
+				t.Fatal("positive control", doc)
+			}
+			subjectObject(doc["anchor"])["baseline"] = strictjson.Object{"entries": strictjson.Array{}, "unexpected": true}
+			out = strictjson.Write(doc)
+		}
+		return out, code
+	}
+	code, err := Run(o, d, &bytes.Buffer{})
+	assertFailure(t, code, err, 70, "QE17", "baseline was not prepared: new baseline invalid: QE4")
+	files, err := filepath.Glob(filepath.Join(root, "*", "baselines", "*.json"))
+	if err != nil || len(files) != 0 {
+		t.Fatal(files, err)
 	}
 }

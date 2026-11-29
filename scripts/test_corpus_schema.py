@@ -65,7 +65,8 @@ class EngineSchemaControls(unittest.TestCase):
         engine = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(engine)
         names = (
-            'TestPR17Anchor.json',
+            'TestPR17Anchor_2026-11-29T12_00_00Z.json',
+            'TestPR17Anchor_2026-11-29T12_00_01Z.json',
             'TestPR17AE19_KnownDefect.json',
             'TestPR17AE19_Accept.json',
             'TestPR17AE31.json',
@@ -95,7 +96,23 @@ class EngineSchemaControls(unittest.TestCase):
                 else:
                     with contextlib.redirect_stdout(io.StringIO()) as output:
                         engine.validate(KIT, copies)
-                    self.assertEqual(output.getvalue(), 'engine exports: 7 baselines validated\n')
+                    self.assertEqual(output.getvalue(), 'engine exports: 8 baselines validated\n')
+
+    def test_single_baseline(self):
+        # KTD15, QE19: the macOS path validates the published bytes, with an invalid twin.
+        spec = importlib.util.spec_from_file_location(
+            'single_engine_validation', Path(__file__).with_name('validate-engine-baselines.py'))
+        engine = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(engine)
+        with tempfile.TemporaryDirectory(prefix='pql-single-baseline-') as temporary:
+            baseline = Path(temporary) / 'baseline.json'
+            baseline.write_bytes((KIT / 'examples/baseline-01.json').read_bytes())
+            engine.validate_one(KIT, baseline)
+            document = json.loads(baseline.read_bytes())
+            document['created_at'] = 'invalid'
+            baseline.write_text(json.dumps(document))
+            with self.assertRaises(jsonschema.ValidationError):
+                engine.validate_one(KIT, baseline)
 
 
 if __name__ == '__main__':

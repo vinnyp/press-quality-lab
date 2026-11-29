@@ -625,7 +625,7 @@ func rejudge(binary string, record map[string]any) error {
 }
 
 func realPending(id string, pending map[string]bool) error {
-	if pending[id] != (id == "case-143") {
+	if pending[id] {
 		return fmt.Errorf("real-verifier pending membership differs: %s", id)
 	}
 	return nil

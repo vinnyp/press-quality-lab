@@ -497,7 +497,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				message += ": " + e.Error()
 			}
 			writeFaults = append(writeFaults, failure(70, "QE17", message))
-			postJudgeFaults = append(postJudgeFaults, d.Masker.Mask(cause+": "+e.Error()))
+			postJudgeFaults = append(postJudgeFaults, d.Masker.Mask(message))
 		}
 	}
 	if !rejected {
@@ -668,11 +668,15 @@ func Escape(s string) string {
 }
 
 func readFile(path string, open func(string) (io.ReadCloser, error)) ([]byte, error) {
+	return readFileBound(path, open, 16<<20)
+}
+
+func readFileBound(path string, open func(string) (io.ReadCloser, error), limit int64) ([]byte, error) {
 	f, err := open(path)
 	if err != nil {
 		return nil, err
 	}
-	data, readErr := io.ReadAll(io.LimitReader(f, (16<<20)+1))
+	data, readErr := io.ReadAll(io.LimitReader(f, limit+1))
 	return data, errors.Join(readErr, f.Close())
 }
 

@@ -11,7 +11,7 @@ import (
 var realPredictions = map[string]struct {
 	exit int
 	rule string
-}{"case-143": {70, "QE4"}}
+}{}
 
 func checkRealPending(id string, exit int, rule string) error {
 	prediction, ok := realPredictions[id]
@@ -36,7 +36,7 @@ func TestRealPendingEnding(t *testing.T) {
 		exit          int
 		rule, message string
 	}{
-		{"Exact", "case-143", 70, "QE4", ""},
+		{"RetiredPrediction", "case-143", 70, "QE4", "pending ending case-143 exit=70 rule=QE4"},
 		{"WrongExit", "case-143", 2, "QE4", "pending ending case-143 exit=2 rule=QE4"},
 		{"WrongRule", "case-143", 70, "QE16", "pending ending case-143 exit=70 rule=QE16"},
 		{"MissingPrediction", "case-absent", 70, "QE4", "pending ending case-absent exit=70 rule=QE4"},
