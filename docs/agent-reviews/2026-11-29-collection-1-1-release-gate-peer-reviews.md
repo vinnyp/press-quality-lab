@@ -207,3 +207,15 @@ No owner-settled decision was reopened. Two decisions changed wording only:
 | # | finding | raised-by | verify | disposition |
 |---|---|---|---|---|
 | 76 | Round 9's five mechanism Majors (above) | staff, standards, test | Confirmed against `go.mod`, the Go toolchain documentation and today's darwin evidence builds | Lifted to obligations. VR24: only the tested paths at the tested commit decide what the suite builds and runs, the runner included; 1.1 defines how, and names one pin the gate keeps equal to gate and CI. VR26: provenance for every binary, the runner included, enough to show it came from the tested commit with the pinned toolchain and the suite's settings, or every result is not evaluated. VR28 refuses provenance that does not match. VR23: 1.1 defines how the pre-seal run is built so the tested commit counts as on `main`. VR32 defines "sealed" and "newest". VR27: "the base or one of its ancestors". An Outstanding Question carries rows 63 to 76 into 1.1's drafting as inputs |
+
+## Round 10 (confirming, head ff1de76)
+
+**Runtime:** staff, test and standards on the Claude route, briefed to judge the plan as a requirements document and not to raise a mechanism that 1.1 is now obliged to define. The repository-state check found the tree unchanged.
+
+**Verdicts:** no Blocker. All three lenses confirmed that row 76 carries the five round-9 issues as clear obligations. Their Majors are regressions the lift introduced.
+
+| # | finding | raised-by | verify | disposition |
+|---|---|---|---|---|
+| 77 | The lift removed VR26's root-file outcome, so VAE22's `go.work`/`vendor/` clause again followed from no requirement (row 70 reopened) | staff, test, standards | Confirmed: `git diff a905a1b ff1de76` | Fixed by keeping row 70's fail-closed outcome. VR26: a `go.work`, `go.work.sum` or `vendor/` at the module root makes every result not evaluated |
+| 78 | VR34 lost its test duty for VR24's build-environment and pin-equality rules, and for VR26's working-tree check | test, standards | Confirmed: the a905a1b text carried "VR24's build settings" | Fixed. VR34 names each of them, with an objective form for the environment rule |
+| 79 | "Nothing in the caller's environment may change a build" cannot be met: the installed toolchain and the module and build caches must be trusted | standards | Accepted. VR28 already concedes a consistently faked log cannot be detected | Fixed. VR24: 1.1 names the trusted inputs and states that the provenance check does not detect their alteration. "The gate" now reads "a gate check … `gate.sh` and CI", so it does not collide with VR32's defined term |
