@@ -6,6 +6,23 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// PrepareExecutableForTest uses the builder's copy path before any launch.
+func PrepareExecutableForTest(w *throwaway.Workspace, copies *Copies, path string) error {
+	if err := canonicalExecutable(path); err != nil {
+		return err
+	}
+	if _, exists := copies.programs[path]; exists {
+		return nil
+	}
+	copy, err := makeCopy(w.Path(), path)
+	if err != nil {
+		return err
+	}
+	copies.programs[path] = copy
+	w.RecordPath(copy.path)
+	return nil
+}
+
 // NewSourceForTest is deliberately absent from a released binary.
 func NewSourceForTest(w *throwaway.Workspace, copies, controls *Copies, subject, computation Invocation, resolve func(observe.Key, observe.Spec) (Invocation, error), afterWait func(observe.Spec) error) *Source {
 	product, err := unix.Sysctl("kern.osproductversion")
