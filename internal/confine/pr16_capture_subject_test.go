@@ -25,10 +25,19 @@ func seedCaptureSubject(t *testing.T, d map[string]any) {
 		return o
 	}
 	steps := array(object(array(d["runbooks"], 1)[0])["steps"], 2)
-	check := object(array(object(steps[1])["checks"], 1)[0])
+	step := object(steps[1])
+	checks := array(step["checks"], 1)
+	// A new check, so no dimension loses the check that credits it.
+	// row_count credits output-conformance (credit-and-routes.md section 2).
+	check := map[string]any{}
+	for k, v := range object(checks[0]) {
+		check[k] = v
+	}
+	check["dimension"] = "output-conformance"
 	check["predicate"] = "row_count"
 	check["path"] = "/widgets"
 	check["expected"] = map[string]any{"computation": map[string]any{"argv": []any{"computations/capture", "{SEED}/data.json", "{CAPTURE:list all}"}, "budget_seconds": 10, "declared_files": []any{}, "captures": []any{"list all"}}}
+	step["checks"] = append(checks, check)
 }
 
 func TestPR16SeedCaptureSubject(t *testing.T) {
