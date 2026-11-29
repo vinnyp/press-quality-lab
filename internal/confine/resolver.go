@@ -86,7 +86,7 @@ func (r Resolver) Resolve(key observe.Key, spec observe.Spec) (Invocation, error
 			return inv, resolverFault("missing planned executable")
 		}
 		inv.Executable = executable.Path
-	} else if !systemExecutable(inv.Executable) {
+	} else if inv.Executable = filepath.Clean(inv.Executable); !systemExecutable(inv.Executable) {
 		return inv, resolverFault("system executable outside allowed directories")
 	}
 	argv = decide.Substitute(argv, r.Planned.SeedDirectory, r.Planned.Plan.SubjectDirectory, spec.CapturePaths)

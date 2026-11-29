@@ -2,6 +2,7 @@ package confine
 
 import (
 	"errors"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -47,8 +48,14 @@ func TestPR16ResolverSubject(t *testing.T) {
 	if _, err := r.Resolve(key, observe.Spec{}); err != nil {
 		t.Fatal("positive env control", err)
 	}
-	key["env"] = plan.Array{"MISSING"}
+	key["env"] = plan.Array{"BARE"}
 	_, err := r.Resolve(key, observe.Spec{})
+	var bareFault *grade.Error
+	if !errors.As(err, &bareFault) || bareFault.Cause != "missing environment value BARE" {
+		t.Fatalf("bare setting leaked: %v", err)
+	}
+	key["env"] = plan.Array{"MISSING"}
+	_, err = r.Resolve(key, observe.Spec{})
 	var fault *grade.Error
 	if !errors.As(err, &fault) || fault.Code != 70 || fault.Rule != "QA4" || fault.Cause != "missing environment value MISSING" {
 		t.Fatalf("wrong refusal %v", err)
@@ -202,5 +209,34 @@ func TestPR16Architecture(t *testing.T) {
 	_, err = ApplySelfTestError(observe.Controls{}, fault)
 	if !errors.Is(err, fault) {
 		t.Fatal(err)
+	}
+}
+
+func TestPR16ResolverRawSystemPaths(t *testing.T) {
+	// QA4, E-55: normalize only the executable, preserving raw argv for identity.
+	for _, raw := range []string{"/usr/bin/./true", "/usr/bin//true"} {
+		r := resolverFixture()
+		argv := plan.Array{raw}
+		r.Planned.Plan.Checks[0].Preimage = plan.Object{"expected": plan.Object{"computation": plan.Object{"argv": argv, "files": plan.Object{}}}}
+		inv, err := r.Resolve(observe.Key{"computation": argv}, observe.Spec{CheckID: "check"})
+		if err != nil || inv.Executable != "/usr/bin/true" || argv[0] != raw {
+			t.Fatalf("%q: %+v %v", raw, inv, err)
+		}
+	}
+}
+func TestPR16ResolverRescanCycle(t *testing.T) {
+	// QA4: inserted text is never scanned, regardless of substitution order.
+	r := resolverFixture()
+	r.Planned.SeedDirectory = "/seed/{SUBJECT_DIR}"
+	r.Planned.Plan.SubjectDirectory = "/subject/{CAPTURE:first}"
+	argv := plan.Array{"computations/value", "{SEED}", "{SUBJECT_DIR}", "{CAPTURE:first}"}
+	r.Planned.Plan.Checks[0].Preimage = plan.Object{"expected": plan.Object{"computation": plan.Object{"argv": argv, "files": plan.Object{}}}}
+	inv, err := r.Resolve(observe.Key{"computation": argv}, observe.Spec{CheckID: "check", CapturePaths: map[string]string{"first": "/capture/{SEED}"}})
+	want := []string{"/seed/{SUBJECT_DIR}", "/subject/{CAPTURE:first}", "/capture/{SEED}"}
+	if err != nil || !reflect.DeepEqual(inv.Words, want) {
+		t.Fatalf("words %q err %v", inv.Words, err)
+	}
+	if filepath.Clean(inv.Executable) != "/subject/canonical/value" {
+		t.Fatal(inv.Executable)
 	}
 }

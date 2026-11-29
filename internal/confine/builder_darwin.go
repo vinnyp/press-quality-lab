@@ -66,6 +66,7 @@ func BuildDarwinSource(p grade.Planned, host grade.Host, w *throwaway.Workspace,
 		if err := os.WriteFile(cp.SubjectParameter, nil, 0600); err != nil {
 			return nil, err
 		}
+		w.RecordPath(cp.SubjectParameter)
 	}
 	var stat syscall.Statfs_t
 	if err := syscall.Statfs(w.Path(), &stat); err != nil {

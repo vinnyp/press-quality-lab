@@ -55,8 +55,9 @@ type Dependencies struct {
 	EndGroups     func(*throwaway.Workspace, io.Writer) error
 	Remove        func(*throwaway.Workspace) error
 	// Workspace is constructed after root refusal, inside the exit funnel.
-	Workspace   func() (*throwaway.Workspace, error)
-	Host        func() (Host, error)
+	Workspace func() (*throwaway.Workspace, error)
+	Host      func() (Host, error)
+	// Builder is carried for command wiring; grade.Run never reads it.
 	Builder     Builder
 	PathCreated func(string)
 	Stderr      io.Writer

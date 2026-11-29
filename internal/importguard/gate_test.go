@@ -42,15 +42,20 @@ func TestGateNecessityUnitTests(t *testing.T) {
 	}
 }
 
-func TestGateNoDarwinAMD64(t *testing.T) {
-	// KTD7, QH9: Darwin evidence is supported only on arm64.
+func TestGateDarwinAMD64(t *testing.T) {
+	// QH9: the unsupported self-test architecture path must still build and vet.
 	b, err := os.ReadFile("../../gate.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, line := range strings.Split(string(b), "\n") {
-		if strings.Contains(line, "GOOS=darwin") && strings.Contains(line, "GOARCH=amd64") {
-			t.Fatalf("unsupported Darwin architecture: %s", line)
+	for _, command := range []string{"build", "vet"} {
+		want := "step darwin-amd64-" + command + " env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go " + command + " ./..."
+		found := false
+		for _, line := range strings.Split(string(b), "\n") {
+			found = found || line == want
+		}
+		if !found {
+			t.Fatalf("missing job %q", want)
 		}
 	}
 }

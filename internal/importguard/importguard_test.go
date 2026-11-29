@@ -840,7 +840,10 @@ label=scripted
 }
 
 func supportedDarwinArchitecture(line string) bool {
-	return !strings.Contains(line, "GOOS=darwin") || strings.Contains(line, "GOARCH=arm64")
+	if !strings.Contains(line, "GOOS=darwin") || strings.Contains(line, "GOARCH=arm64") {
+		return true
+	}
+	return strings.Contains(line, "GOARCH=amd64") && (strings.HasSuffix(line, " go build ./...") || strings.HasSuffix(line, " go vet ./..."))
 }
 
 func TestGateDarwinArchitectureControl(t *testing.T) {
@@ -851,6 +854,8 @@ func TestGateDarwinArchitectureControl(t *testing.T) {
 	}{
 		{"Arm64", "GOOS=darwin GOARCH=arm64 go test", true},
 		{"AMD64", "GOOS=darwin GOARCH=amd64 go test", false},
+		{"AMD64Build", "GOOS=darwin GOARCH=amd64 go build ./...", true},
+		{"AMD64Vet", "GOOS=darwin GOARCH=amd64 go vet ./...", true},
 		{"Unpinned", "GOOS=darwin go test", false},
 		{"Linux", "GOOS=linux GOARCH=amd64 go test", true},
 	} {
@@ -870,6 +875,7 @@ func TestPR16HiddenSelector(t *testing.T) {
 	}{
 		{"HiddenOnly", `var _ = c.Hidden`, 0},
 		{"Mixed", `var _ = c.Hidden; var _ = c.NewSource`, 1},
+		{"Builder", `var _ = c.Hidden; var _ = c.ProductionBuilder`, 1},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			root := t.TempDir()

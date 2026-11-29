@@ -117,4 +117,7 @@ for tags in '' scripted necessity_test scripted,necessity_test; do
   step "darwin-evidence-compile-$label" compile_evidence "${tags:+$tags,}macos_evidence"
 done
 
+step darwin-amd64-build env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go build ./...
+step darwin-amd64-vet env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go vet ./...
+
 echo "GATE PASSED"

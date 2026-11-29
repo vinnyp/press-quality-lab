@@ -23,7 +23,7 @@ import (
 
 const realRepeats = 1
 
-func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.Layout) result {
+func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.Layout, jsonMode ...bool) result {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Join(l.Home, "Library", "Application Support"), 0700); err != nil {
 		t.Fatal(err)
@@ -34,6 +34,9 @@ func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.
 	}
 	if l.Baseline != "" {
 		args = append(args, "--baseline", l.Baseline)
+	}
+	if len(jsonMode) > 0 && jsonMode[0] {
+		args = append(args, "--json")
 	}
 	cmd := exec.Command(binary, args...)
 	cmd.Dir = l.Work
@@ -169,6 +172,17 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 				}
 				if !reflect.DeepEqual(output, r.Record["judge_output"]) {
 					t.Fatal("rejudgement differs")
+				}
+				jsonLayout := caseassembly.Assemble(t, kit, source, c)
+				if err := os.WriteFile(filepath.Join(jsonLayout.Subject, "bin/subject"), data, 0700); err != nil {
+					t.Fatal(err)
+				}
+				jsonRun := realGrade(t, binary, c, jsonLayout, true)
+				if err := realJSONAgreement(jsonRun); err != nil {
+					t.Fatal(err)
+				}
+				if jsonRun.Exit != r.Exit {
+					t.Fatal("text and JSON exits differ")
 				}
 				if err := scorecardAgreement(c, r); err != nil {
 					t.Fatal(err)

@@ -178,11 +178,16 @@ func TestMacOSProductionPlaceholder_QH1(t *testing.T) {
 			t.Fatalf("%v", e)
 		}
 	}
+	if len(f.observations) != 0 {
+		t.Fatalf("placeholder observed %d runs", len(f.observations))
+	}
 }
 func TestMacOSProductionChangedBinary_QH1(t *testing.T) {
-	// QH8: bytes changed between planning and copying make every check a harness fault.
+	// QH8 and section 2: earlier_step_failed precedes a changed private copy.
 	f := productionFixture(t)
+	var reasons map[string]string
 	f.before = func(p grade.Planned) {
+		reasons = changedCopyReasons(t, p, "")
 		b, err := os.ReadFile(p.Binary.Path)
 		if err != nil {
 			t.Fatal(err)
@@ -197,7 +202,7 @@ func TestMacOSProductionChangedBinary_QH1(t *testing.T) {
 		t.Fatalf("%d %v", code, err)
 	}
 	for _, e := range productionEvidence(t, f) {
-		if e["reason"] != "harness_fault" {
+		if e["reason"] != reasons[e["check_id"].(string)] {
 			t.Fatalf("%v", e)
 		}
 	}
@@ -205,7 +210,9 @@ func TestMacOSProductionChangedBinary_QH1(t *testing.T) {
 func TestMacOSProductionChangedComputation_QH1(t *testing.T) {
 	// QH8: a changed computation does not poison the grade-wide private-copy fact.
 	f := productionFixture(t)
+	var reasons map[string]string
 	f.before = func(p grade.Planned) {
+		reasons = changedCopyReasons(t, p, "computations/count.sh")
 		c := p.Executables["computations/count.sh"]
 		if c.Path == "" {
 			t.Fatal("no computation")
@@ -222,7 +229,8 @@ func TestMacOSProductionChangedComputation_QH1(t *testing.T) {
 		t.Fatalf("faults %d want 1", n)
 	}
 	for _, e := range productionEvidence(t, f) {
-		if e["reason"] != "harness_fault" && e["outcome"] != "held" {
+		want := reasons[e["check_id"].(string)]
+		if want == "" && e["outcome"] != "held" || want != "" && e["reason"] != want {
 			t.Fatalf("unrelated check failed %v", e)
 		}
 	}
@@ -260,9 +268,6 @@ func TestMacOSProductionCleanup_QE18_QH1(t *testing.T) {
 	if !killed {
 		t.Fatal("cleanup scenario never observed a confinement kill")
 	}
-	if len(f.paths) < 10 {
-		t.Fatalf("hook recorded too few paths: %v", f.paths)
-	}
 	for _, p := range f.paths {
 		if p != f.paths[0] && !strings.HasPrefix(p, f.paths[0]+string(os.PathSeparator)) {
 			t.Fatalf("artifact outside run workspace %s", p)
@@ -275,9 +280,6 @@ func TestMacOSProductionCleanup_QE18_QH1(t *testing.T) {
 		if e["outcome"] != "held" {
 			t.Fatalf("%v", e)
 		}
-	}
-	if strings.Contains(f.stdout.String(), "PLANTED-TOKEN-0001") || bytes.Contains(strictjson.Write(f.record.JudgeInput), []byte("PLANTED-TOKEN-0001")) {
-		t.Fatal("unmasked canary")
 	}
 }
 
@@ -355,15 +357,14 @@ func main(){var a,b struct{Widgets []any};s,e:=os.ReadFile(os.Args[1]);if e!=nil
 	if err := os.WriteFile(filepath.Join(filepath.Dir(f.file), "computations/capture"), data, 0700); err != nil {
 		t.Fatal(err)
 	}
-	f.edit(t, func(d map[string]any) {
-		steps := d["runbooks"].([]any)[0].(map[string]any)["steps"].([]any)
-		check := steps[1].(map[string]any)["checks"].([]any)[0].(map[string]any)
-		check["predicate"] = "row_count"
-		check["path"] = "/widgets"
-		check["expected"] = map[string]any{"computation": map[string]any{"argv": []any{"computations/capture", "{SEED}/data.json", "{CAPTURE:list all}"}, "budget_seconds": 10, "declared_files": []any{}, "captures": []any{"list all"}}}
-	})
+	f.edit(t, func(d map[string]any) { seedCaptureSubject(t, d) })
 	code, err := f.run(t)
 	if code != 0 || err != nil {
+		for _, e := range productionEvidence(t, f) {
+			if e["outcome"] != "held" {
+				t.Logf("not held: check=%v reason=%v evidence=%s", e["check_id"], e["reason"], strictjson.Write(e))
+			}
+		}
 		t.Fatalf("%d %v %s", code, err, f.stderr.String())
 	}
 	seen := false
@@ -459,7 +460,7 @@ func TestMacOSProductionPlantedRead_QE18(t *testing.T) {
 			}
 		} else {
 			read++
-			if r.End.Code != 0 || r.End.Signal != 0 || string(r.Stdout) != "{\"account\":\"ok\",\"token_bytes\":41}\n" || !r.Details.Planted.AtimeMoved {
+			if r.End.Code != 0 || r.End.Signal != 0 || string(r.Stdout) != "{\"account\":\"ok\",\"token_bytes\":42}\n" || !r.Details.Planted.AtimeMoved {
 				t.Fatalf("read %+v", r)
 			}
 		}

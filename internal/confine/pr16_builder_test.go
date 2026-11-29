@@ -109,10 +109,12 @@ func TestArgumentsAbsentParameters(t *testing.T) {
 				t.Fatal(err)
 			}
 			found := false
+			foundBin := false
 			for _, s := range args {
 				found = found || s == "BIN_PARENT="+want
+				foundBin = foundBin || s == "BIN="+row.path
 			}
-			if !found {
+			if !found || !foundBin {
 				t.Fatalf("missing BIN_PARENT %q", args)
 			}
 		})
@@ -146,8 +148,26 @@ func TestSelfTestFailureDiagnostics(t *testing.T) {
 	if err := WriteSelfTestFailures(&out, facts); err != nil {
 		t.Fatal(err)
 	}
-	const want = "self-test profile=subject name=clean end={SignalName: MemoryKilled:false CodeSigningKilled:false Code:0 Signal:0 ExitDetail:0 EngineKilled:false BudgetExpired:false RunningAtBudget:false} markers={Confinement:true CouldNotStart:false} copy_changed=false stdout=\"wrong_value\\n\" stderr=\"\"\n"
-	if out.String() != want {
-		t.Fatalf("diagnostic %q want %q", out.String(), want)
+	fields := []string{"self-test profile=subject name=clean", "SignalName:", "MemoryKilled:false", "CodeSigningKilled:false", "Code:0", "Signal:0", "ExitDetail:0", "EngineKilled:false", "BudgetExpired:false", "RunningAtBudget:false", "Confinement:true", "CouldNotStart:false", "copy_changed=false", `stdout="wrong_value\n"`, `stderr=""`}
+	for _, field := range fields {
+		if !strings.Contains(out.String(), field) {
+			t.Fatalf("missing %q in %q", field, out.String())
+		}
+	}
+	if strings.Count(out.String(), "\n") != 1 {
+		t.Fatalf("extra diagnostics %q", out.String())
+	}
+	out.Reset()
+	facts.Subject = facts.Subject[:len(facts.Subject)-1]
+	if err := WriteSelfTestFailures(&out, facts); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"profile=subject name=clean", "Confinement:false", `stdout=""`, `stderr=""`} {
+		if !strings.Contains(out.String(), field) {
+			t.Fatalf("missing run: %q", out.String())
+		}
+	}
+	if strings.Count(out.String(), "\n") != 1 {
+		t.Fatalf("missing run diagnostics %q", out.String())
 	}
 }
