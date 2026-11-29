@@ -394,20 +394,16 @@ func TestStoreFailureOutput(t *testing.T) {
 
 func TestEngineFaultRules(t *testing.T) {
 	// QE10, GKD8: an unfittable record names its rule.
-	for _, row := range []string{"Unfittable"} {
-		t.Run(row, func(t *testing.T) {
-			o, d, _ := fixture(t)
-			want := "QE10"
-			d.Collect = func(p plan.Plan, s observe.Source) ([]collect.Check, error) {
-				p.Checks[0].Required["large"] = strings.Repeat("x", 16<<20)
-				return collect.Collect(p, s, collect.Options{RunDirectory: t.TempDir()})
-			}
-			code, err := Run(o, d, io.Discard)
-			var e *Error
-			if code != 70 || !errors.As(err, &e) || e.Rule != want {
-				t.Fatalf("code=%d err=%v want=%s", code, err, want)
-			}
-		})
+	o, d, _ := fixture(t)
+	want := "QE10"
+	d.Collect = func(p plan.Plan, s observe.Source) ([]collect.Check, error) {
+		p.Checks[0].Required["large"] = strings.Repeat("x", 16<<20)
+		return collect.Collect(p, s, collect.Options{RunDirectory: t.TempDir()})
+	}
+	code, err := Run(o, d, io.Discard)
+	var e *Error
+	if code != 70 || !errors.As(err, &e) || e.Rule != want {
+		t.Fatalf("code=%d err=%v want=%s", code, err, want)
 	}
 }
 
@@ -457,7 +453,7 @@ func TestPrecheckRefusalContinues(t *testing.T) {
 }
 
 func TestCollectionInvariantExit(t *testing.T) {
-	// QE16, KTD11: collector invariant faults use the recovered exit funnel and name their rule.
+	// QE16, KTD11: collector invariant faults use the recovered exit funnel and carry their rule in the cause.
 	for _, rule := range []string{"QD4", "QO7", "QO2", "QD2"} {
 		t.Run(rule, func(t *testing.T) {
 			o, d, _ := fixture(t)

@@ -81,11 +81,6 @@ func dependency(v any) bool {
 	return false
 }
 
-// BeforeInvocations tries levels 1 through 5 before the loop serves any key.
-func BeforeInvocations(ch plan.Check, c observe.Controls) Result {
-	return BeforeInvocationsWithEvidence(ch, c, Evidence{})
-}
-
 // BeforeInvocationsWithEvidence includes the already completed discovery walk.
 func BeforeInvocationsWithEvidence(ch plan.Check, c observe.Controls, e Evidence) Result {
 	for _, step := range levels[:5] {

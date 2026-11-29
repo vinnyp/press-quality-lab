@@ -28,7 +28,7 @@ func TestPR17BaselineBytes(t *testing.T) {
 			}
 			doc := baselineFixture(t)
 			doc["subject_file_path"] = canonical
-			data := strictjson.Write(doc)
+			data := bytes.TrimSuffix(strictjson.Write(doc), []byte("\n"))
 			size := limit
 			if name == "Over" {
 				size = limit + 1
@@ -41,8 +41,8 @@ func TestPR17BaselineBytes(t *testing.T) {
 			filename := strings.Repeat("0", 64) + ".json"
 			if size <= limit {
 				// Keep the closing brace at the tail so a lower read limit cannot parse a valid prefix.
-				tail := append([]byte(nil), data[len(data)-2:]...)
-				data = append(data[:len(data)-2], bytes.Repeat([]byte(" "), size-len(data))...)
+				tail := append([]byte(nil), data[len(data)-1:]...)
+				data = append(data[:len(data)-1], bytes.Repeat([]byte(" "), size-len(data))...)
 				data = append(data, tail...)
 				filename = fmt.Sprintf("%x.json", sha256.Sum256(data))
 			}
@@ -63,7 +63,7 @@ func TestPR17BaselineBytes(t *testing.T) {
 					t.Fatal(truncateErr, closeErr)
 				}
 			}
-			head, tail := data[:len(data)-2], data[len(data)-2:]
+			head, tail := data[:len(data)-1], data[len(data)-1:]
 			if name == "Under" {
 				// The stored fixture already contains its padding.
 				head, tail = data, nil

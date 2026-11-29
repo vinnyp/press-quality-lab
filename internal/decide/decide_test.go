@@ -159,13 +159,7 @@ func TestInvocationConfinement(t *testing.T) {
 }
 
 func TestOwnRuleNames(t *testing.T) {
-	// QD2: discovery's own rules.
-	// QP2: bare invocation.
-	// QP3: byte bound.
-	// QP4: declared exits.
-	// QP6: store integrity.
-	// QP10: the planted-secret level-8 rule.
-	// QA9: authored predicates.
+	// QD2: discovery's own rule faults when discovery evidence is absent.
 	want := map[any]string{
 		nil:               "QA9",
 		"discovery":       "QD2",

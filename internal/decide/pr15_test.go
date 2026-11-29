@@ -87,10 +87,12 @@ func TestChangedCopyProtocolFault(t *testing.T) {
 				twin.CopyChanged = false
 				got := Resolve(ch, passing(), evidence(twin))
 				want := 1
+				reason := Reason("network_unverifiable")
 				if capture || twin.Markers.Confinement {
 					want = 3
+					reason = "precondition_unmet"
 				}
-				if got.Level != want {
+				if got.Level != want || got.Reason != reason {
 					t.Fatalf("unchanged twin: %+v", got)
 				}
 				defer func() {
