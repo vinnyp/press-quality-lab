@@ -1,0 +1,86 @@
+# Peer-review gate — collection-1-1-release-gate (2026-11-29)
+
+**Mode:** requirements. **Reviewers:** peer-product-manager-reviewer, peer-staff-software-engineer-reviewer, peer-test-reviewer, peer-architecture-reviewer, peer-security-reviewer, peer-standards-reviewer, agent-quality-lab:peer-experiment-reviewer. **persona-version:** cache/1.4.0.
+
+**Design round:** none.
+
+**Document:** `docs/plans/2026-11-29-1703-feat-collection-1-1-release-gate-plan.md`, reviewed at commit 4529343. It had already been through one document-review round (coherence, feasibility, scope, product, security and adversarial lenses, with a GPT cross-model pass), whose fixes were in that commit.
+
+**Tier rationale.**
+- **Standing set (requirements tier):** product manager, staff engineer, and the test lens retargeted to "can each row become an objective acceptance test, and does every verification obligation have an injection path?".
+- **Architecture:** the plan crosses the judge/collector split, the confinement gate, the stored record and baseline, and a list built into the binary.
+- **Security (Tier 2):** untrusted subject programs run under `sandbox-exec`, the gate now admits releases nobody reviewed, and anyone's evidence log can promote a release.
+- **Standards:** the result becomes a sealed public specification version plus a versioned list format that contributors follow.
+- **Measurement methodology (required):** the change alters what decides whether a check is measured at all, and what a named or flagged result claims. This persona belongs to another plugin, so it ran only on the Claude route.
+- **Not run:** privacy (no personal data beyond the log-hygiene point security raised), interface (no `writing-agent-prds` document), and the plan reviewer, which the tier reference makes mandatory only before the caller declares lock.
+
+**Per-lens runtime:**
+
+- peer-product-manager-reviewer: runtime=claude
+- peer-staff-software-engineer-reviewer: runtime=claude
+- peer-test-reviewer: runtime=claude
+- peer-architecture-reviewer: runtime=claude
+- peer-security-reviewer: runtime=claude; also agy (gemini-4-argon-high), rc 0, body 16,015 bytes
+- peer-standards-reviewer: runtime=claude; also agy (gemini-4-argon-high), rc 0, body 36,893 bytes
+- agent-quality-lab:peer-experiment-reviewer: runtime=claude (outside peer-reviewer-agents, so no cross-model route)
+
+Each brief named the document and its sources by path, and carried the dispatch preamble. The repository-state check after the reviews found only the two files the author changed afterwards: this log and the plan.
+
+## Round 1 (head 4529343)
+
+### Verdicts
+
+| Lens | Verdict |
+|---|---|
+| product manager | sound after fixing 5 Majors; no Blocker |
+| staff engineer | 2 Blockers, 3 Majors |
+| test | 1 Blocker, 6 Majors |
+| architecture | 4 Majors |
+| security | no Critical or High; 4 Medium |
+| standards | 1 Blocker, 8 Majors |
+| measurement | 5 Majors; no Blocker |
+| security, Gemini | 4 findings rated Major |
+| standards, Gemini | 2 Blockers, 4 Majors |
+
+The lenses agreed on most of the substance. The table merges findings that one fix resolves, and names every lens that raised each one.
+
+### Verify-the-reviewer dispositions
+
+| # | finding | raised-by | verify | disposition |
+|---|---|---|---|---|
+| 1 | "The self-test or a control fails" (VR2) reads two ways. Read broadly, it makes a known-fast overrun, a changed private copy or an unmoved read calibration end the whole grade, which 1.0 never does | standards (Blocker), staff (Blocker), test, product manager, standards Gemini (Blocker), security Gemini | Confirmed. QO1 has three grade-wide conditions (`collection-rules.md:135-138`), and QO4 limits a known-fast overrun to timed-out checks. Sealed `case-073` forces `known_fast: over` | Fixed. VR1 names the self-test and census; every other control keeps its 1.0 outcome. VAE4 pins `case-073` |
+| 2 | "The published confinement suite" is never defined, so what "named" certifies can drift, and CI has nothing to check a log against | staff (Blocker), architecture, measurement, product manager, standards | Confirmed: no such suite exists, and the spike suite was removed | Fixed. VR23 freezes a manifest with each QH9 program and its necessity, the clean programs, the read calibration, the census under both profiles and the real-verifier cases, at 25 of 25. VR20 records the manifest digest |
+| 3 | The examples never catch a standing recomputed after a promotion, which VKD7 exists to prevent. VAE4 asserted on a stored record nothing reads back | test (Blocker) | Confirmed: `internal/store` exposes only `ReadBaseline` and `ParseBaseline` | Fixed. VAE5 promotes 27.4 after a flagged anchor and checks the comparison and a later anchor |
+| 4 | The corpus has nowhere to assert a standing: QE19 compares only the judge input and exit code, and the case format's `judge_expect` holds only those | test, architecture, standards, staff, standards Gemini (Blocker) | Confirmed against `case.schema.json` | Fixed. VR31 extends QE19 and the case format, and VR32 gives the scripted host raw system facts |
+| 5 | VR18's rule ("only the new entry and its log change after the tested commit") fails whenever `main` moves, because the ruleset requires an up-to-date branch | product manager, staff, architecture, security, standards | Confirmed: engine plan §5 phase 0.4 | Fixed. VR26 uses AGENTS.md's form: every later commit leaves the manifest's tested paths unchanged. VAE16 |
+| 6 | A real 27.2 log could be attached to an entry claiming 27.4, since the log need not record its host | security Gemini | Confirmed: no row tied the log's host facts to the entry | Fixed. VR25's log records version, build, architecture, commit and digests; VR27 compares them and refuses a reused log digest. VAE15 |
+| 7 | A withdrawal "lands the same way" as a promotion, so it would need a passing log that cannot exist | security Gemini, standards, test | Confirmed | Fixed. VR24 takes a withdrawal with no log; VR27 refuses one naming no active promotion. VAE17 |
+| 8 | Which digests CI compares is unnamed, which leaves a stale-profile hole | standards, security, test | Confirmed | Fixed. VR27 names each comparison, including the entry against the head's rendered profiles |
+| 9 | "A pull request that changes anything else is not a promotion" defines a class but refuses nothing, and append-only is enforced nowhere | security, architecture | Confirmed | Fixed. VR24 triggers on paths, and any change to the list or logs must be exactly one append, checked against the base's bytes. VAE14 |
+| 10 | A contributor's log can carry a home path, user name or host name into the public repository | security, product manager, security Gemini | Confirmed: `kern.hostname` is readable, and `scan.sh` does not catch host names | Fixed. VR25 makes the log free of them by construction, and VR27 refuses one that has them |
+| 11 | The census can fail open on a query error, an unreached entry or a renamed operation. One process querying many names stops at the first kill, and the subject and computation profiles expect different answers | security, measurement, security Gemini, standards Gemini | Confirmed: spike record line 143 | Fixed. VR4 runs one query per process under both profiles, and passes only on a definite answer for every entry. VR6 records unknown names. VAE11, VAE12 |
+| 12 | VKD8's spike has no pass bar | measurement, staff, standards | Confirmed | Fixed. VR5 sets the bar before the spike runs: identical answers in 25 of 25, and a stated time limit. The published suite runs the census either way |
+| 13 | A withdrawal never reaches a "named" stored earlier, so a false promotion's labels last for ever | measurement, architecture | Confirmed: it follows from VKD7 | Fixed, keeping VKD7. VR8 and VR9 store the matched promotion, and VR12 notes a withdrawal when a stored "named" is read. VAE6. VKD12's wording now says a withdrawal acts forward |
+| 14 | "Every rendered variant" can be read as fixed or per invocation, and no case forces a release that rejects only the computation variant | test, standards, staff | Confirmed: QT4's `confinement` is one value | Fixed. VR1 and VR2 name the subject and computation variants, checked before any check runs; per-invocation variants stay under QH6. VR32 gives each variant's result. VAE3 |
+| 15 | Nothing covers a system that is not macOS once QH1 goes | product manager, staff | Confirmed: QH1 is 1.0's only such clause | Fixed. VR7 and VR16; VAE13 |
+| 16 | VR11's cause list lacks actions, mixes in a confined kill (QO3), misses an absent `sandbox-exec` and an unsupported architecture, and needs an order | product manager, standards, staff, measurement, standards Gemini | Confirmed | Fixed. VR16 gives a first-match list with an action for each cause; VR17 covers a confined kill on a flagged release |
+| 17 | Exit 71's next action told the reader to leave its own sandbox | security | Accepted: agents read next actions | Fixed. VR16 addresses the person running `pql` |
+| 18 | Matching is undefined: string or numeric, and whether entries proven under one profile name a release under another | standards, test, product manager, measurement | Confirmed. Today's code compares exactly (`internal/observe/derivations.go:4`) | Fixed. VR19 compares `kern.osproductversion` byte for byte and requires the entry's profile digests to equal the binary's. VKD11's headline now reads "the macOS version, not the build or architecture". Its decision, over matching the build, is unchanged. VAE7 |
+| 19 | A test-only list could reach the released build, letting a user make any release named | test, security, standards | Accepted | Fixed. VR21 limits the corpus list to the `scripted` build and refuses a substitute. VAE18 |
+| 20 | Where a baseline entry's standing lives, and which entries take the new standing on an anchor | architecture, staff, standards Gemini | Confirmed: the judge's entry shape forbids extra fields, and N7 carries entries forward | Fixed. VR9 keeps the standing beside the judge's entry, keyed by check id, and takes the anchor's standing only for in-scope Held or Failed results |
+| 21 | Which runs show which standing, and the flagged sentence is false when the gate failed | standards Gemini, measurement, product manager, security | Confirmed | Fixed. VR11 covers grades, comparisons and anchors. VR13 fixes the sentence for each case: what neither standing witnesses, how to promote, and the gate-failed text |
+| 22 | QE1 as inherited makes every list addition a specification change, and the list has no version string | standards | Confirmed: QE1 line 8 | Fixed. VR18 makes entries data with their own format version, and VR30 updates QE1 |
+| 23 | The `--json` channel is only "documented", not normative | standards | Accepted | Fixed. VR14 requires 1.1 to name it normatively, on every run, including a rejected one |
+| 24 | The seed 27.2 entry has no evidence log that meets the entry format | staff, standards | Confirmed | Fixed. VR22 runs the published suite on 27.2 before sealing, under the same CI check |
+| 25 | "One `pql` release" names a process that does not exist | staff, product manager | Confirmed: the only install is `go install` from a checkout | Fixed. VR28 defines it as a merge to `main` and a rebuild, and covers the README update |
+| 26 | The Problem Frame claimed naming adds the refusals only the profile's text shows; nothing witnesses those on any release | measurement | Confirmed: `confinement.md:301` | Fixed. The Problem Frame now says what naming adds and what neither standing witnesses |
+| 27 | VR3 cannot be falsified as written | standards, test, security, architecture | Accepted | Fixed. VR3 now says 1.1 applies 1.0's profile text, self-test programs and control decisions unchanged, and adds only the census |
+| 28 | The flagged path is never exercised on real hardware, and the anchor fixture is hand-written | measurement, test | Accepted | Fixed. VR33 runs a test build whose list leaves out 27.2, and derives the fixture from the Linux tests' output |
+| 29 | Minor items | various | Accepted | Fixed: an empty baseline is not named (VR10); an unreadable version gives flagged (VR8); a confined kill on a flagged release (VR17); free text is never generated into code (VR20); a time limit for promotion runs is noted under Dependencies |
+| 30 | Wrong line references (`confinement.md:304`, QT1 and QT4 lines), VKD9's order, and a `/tmp` source path | product manager, standards, staff, measurement | Confirmed | Fixed |
+| 31 | VR19's full CI validator should not block the seal | product manager (Minor) | Rejected. VR22 needs it to validate the seed entry, and VR27's checks are structural | No change |
+| 32 | The cut-over from 1.0, and whether CI keeps the 1.0 corpus | staff | Accepted as a planning question | Deferred to Planning (Outstanding Questions) |
+
+No owner-settled decision was reopened. Two decisions changed wording only:
+- VKD11's headline now says what it matched against.
+- VKD12 now says a withdrawal acts forward, which the measurement and architecture lenses showed it already did.
