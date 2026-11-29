@@ -23,7 +23,7 @@ This builds the released `pql`, with no build tags, into `$(go env GOBIN)`, or `
 
 Never install with `-tags scripted`. That build is for continuous integration only: it adds the scripted verifier and host that CI grades the corpus with.
 
-`pql` installs on any system, but in version 1.0 `pql grade` and `pql anchor` work only on macOS. They run each subject under `sandbox-exec`, and on another system they cannot measure any check.
+`pql` installs on any system, but in version 1.0 `pql grade` and `pql anchor` work only on macOS 27.0.1 and 27.2, the versions the specification names. They run each subject under `sandbox-exec`, and on any other system they cannot measure any check.
 
 Warning: grading another person's subject file runs their computations on this machine.
 
