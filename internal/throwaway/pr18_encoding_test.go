@@ -1,11 +1,12 @@
 package throwaway
 
 import (
-	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/vinnyp/press-quality-lab/internal/observe"
 )
 
 func TestPR18LeakEncodingTable(t *testing.T) {

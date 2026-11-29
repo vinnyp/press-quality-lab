@@ -135,48 +135,59 @@ func literalType(f *ast.File, lit *ast.CompositeLit, seen map[*ast.CompositeLit]
 			return true
 		})
 	}
-	aliasesSeen := map[string]bool{}
-	for {
-		if pointer, ok := typ.(*ast.StarExpr); ok {
-			typ = pointer.X
-			continue
-		}
-		id, ok := typ.(*ast.Ident)
-		if !ok || aliasesSeen[id.Name] {
-			break
-		}
-		aliasesSeen[id.Name] = true
-		var target ast.Expr
-		for _, source := range append([]*ast.File{f}, siblings...) {
-			ast.Inspect(source, func(n ast.Node) bool {
-				if spec, ok := n.(*ast.TypeSpec); ok && spec.Name.Name == id.Name {
-					target = spec.Type
-				}
-				return true
-			})
-		}
-		if target == nil {
-			break
-		}
-		typ = target
-	}
-	return typ
+	return resolveArmingType(typ, append([]*ast.File{f}, siblings...), map[string]bool{})
 }
 
-func TestPR16ArmingGuard(t *testing.T) {
-	// KTD19: only main arms the builder, and only the two selectors assign it.
-	entries, err := os.ReadDir("../../cmd/pql")
+func resolveArmingType(typ ast.Expr, files []*ast.File, seen map[string]bool) ast.Expr {
+	if pointer, ok := typ.(*ast.StarExpr); ok {
+		return resolveArmingType(pointer.X, files, seen)
+	}
+	id, ok := typ.(*ast.Ident)
+	if !ok || seen[id.Name] {
+		return typ
+	}
+	branch := make(map[string]bool, len(seen)+1)
+	for name, visited := range seen {
+		branch[name] = visited
+	}
+	branch[id.Name] = true
+	var targets []ast.Expr
+	for _, source := range files {
+		ast.Inspect(source, func(n ast.Node) bool {
+			if spec, ok := n.(*ast.TypeSpec); ok && spec.Name.Name == id.Name {
+				targets = append(targets, spec.Type)
+			}
+			return true
+		})
+	}
+	result := typ
+	for _, target := range targets {
+		resolved := resolveArmingType(target, files, branch)
+		if sel, ok := resolved.(*ast.SelectorExpr); ok && sel.Sel.Name == "Dependencies" {
+			return resolved
+		}
+		if name, ok := resolved.(*ast.Ident); ok && name.Name == "Dependencies" {
+			return resolved
+		}
+		result = resolved
+	}
+	return result
+}
+
+func armingDirectoryProblems(dir string) ([]string, error) {
+	var problems []string
+	entries, err := os.ReadDir(dir)
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	var files []*ast.File
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join("../../cmd/pql", e.Name()), nil, 0)
+		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, e.Name()), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			return nil, err
 		}
 		files = append(files, f)
 	}
@@ -184,14 +195,25 @@ func TestPR16ArmingGuard(t *testing.T) {
 		if !strings.HasSuffix(e.Name(), ".go") {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join("../../cmd/pql", e.Name()))
+		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
 		if err != nil {
-			t.Fatal(err)
+			return nil, err
 		}
 		p, err := armingProblems(e.Name(), data, files...)
-		if err != nil || len(p) > 0 {
-			t.Fatalf("%s: %v %v", e.Name(), p, err)
+		if err != nil {
+			return nil, err
 		}
+		problems = append(problems, p...)
+	}
+	sort.Strings(problems)
+	return problems, nil
+}
+
+func TestPR16ArmingGuard(t *testing.T) {
+	// KTD19: only main arms the builder, and only the two selectors assign it.
+	got, err := armingDirectoryProblems("../../cmd/pql")
+	if err != nil || len(got) != 0 {
+		t.Fatalf("problems=%v err=%v", got, err)
 	}
 	for _, row := range []struct {
 		name, file, body string
@@ -229,13 +251,45 @@ func TestPR16ArmingGuard(t *testing.T) {
 
 func TestPR16CrossFileAlias(t *testing.T) {
 	// KTD19: a Dependencies type declared in another command file cannot hide positional arming.
-	alias, err := parser.ParseFile(token.NewFileSet(), "alias.go", "package main; type D = grade.Dependencies", 0)
-	if err != nil {
-		t.Fatal(err)
+	for _, row := range []struct{ name, alias, use string }{
+		{"Pointer", "type D = grade.Dependencies", "var d = []*D{{builder}}"},
+		{"Container", "type L = []grade.Dependencies", "var d = L{{builder}}"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for name, body := range map[string]string{"alias.go": row.alias, "use.go": row.use} {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte("package main; "+body), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, err := armingDirectoryProblems(dir)
+			if err != nil || !reflect.DeepEqual(got, []string{"positional Dependencies literal"}) {
+				t.Fatalf("got %v %v", got, err)
+			}
+		})
 	}
-	got, err := armingProblems("other.go", []byte("package main; var d=[]*D{{builder}}"), alias)
-	if err != nil || !reflect.DeepEqual(got, []string{"positional Dependencies literal"}) {
-		t.Fatalf("got %v %v", got, err)
+}
+
+func TestPR16AliasTagTwins(t *testing.T) {
+	// KTD19: every tag twin of a type must be checked, regardless of file order.
+	for _, reverse := range []bool{false, true} {
+		t.Run(fmt.Sprintf("Reverse%t", reverse), func(t *testing.T) {
+			var files []*ast.File
+			for _, body := range []string{"type D = grade.Dependencies", "type D = int"} {
+				f, err := parser.ParseFile(token.NewFileSet(), "alias.go", "package main; "+body, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				files = append(files, f)
+			}
+			if reverse {
+				files[0], files[1] = files[1], files[0]
+			}
+			got, err := armingProblems("use.go", []byte("package main; var d = D{builder}"), files...)
+			if err != nil || !reflect.DeepEqual(got, []string{"positional Dependencies literal"}) {
+				t.Fatalf("got %v %v", got, err)
+			}
+		})
 	}
 }
 

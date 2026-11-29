@@ -35,7 +35,7 @@ func unbuiltProblems(data []byte) ([]string, error) {
 		if decl, ok := n.(*ast.TypeSpec); ok && decl.Name.Name == "Gap" && f.Name.Name != "plan" && !aliases["."] {
 			problems = append(problems, "Gap")
 		}
-		if value, ok := joinedString(n); ok && regexp.MustCompile(`(?i)(un|not[\s_-]+(yet[\s_-]+)?)[\s_-]*built`).MatchString(value) {
+		if value, ok := joinedString(n); ok && regexp.MustCompile(`(?i)(^|[^a-z])(un|not[\s_-]*(yet[\s_-]*)?)[\s_-]*built`).MatchString(value) {
 			problems = append(problems, "not built")
 			return false
 		}
@@ -146,6 +146,10 @@ func TestNoUnbuiltControls(t *testing.T) {
 		{"PartialMessage", `package p; var x = y + "not " + "built"`, []string{"not built"}},
 		{"ConstMessage", `package p; const a = "not "; var x = a + "built"`, []string{"not built"}},
 		{"DecideGap", "package decide; type Gap struct{}", []string{"Gap"}},
+		{"NoSeparatorMessage", `package p; var x = "level NotBuilt"`, []string{"not built"}},
+		{"UnHyphenMessage", `package p; var x = "un-built"`, []string{"not built"}},
+		{"RerunMessage", `package p; var x = "rerun built"`, nil},
+		{"RunBinaryMessage", `package p; var x = "go run built binary"`, nil},
 		{"Message", "package p; var x = `level not built`", []string{"not built"}},
 	} {
 		t.Run(row.name, func(t *testing.T) {

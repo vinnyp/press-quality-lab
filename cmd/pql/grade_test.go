@@ -58,8 +58,9 @@ func TestGradeParsedRequest(t *testing.T) {
 		len(got.Scope) != 3 || got.Scope[0] != "unknown" || got.Scope[1] != "" || got.Scope[2] != "destructive" {
 		t.Fatalf("grade calls=%d request=%+v", calls, got)
 	}
-	checkCLI(t, []string{"anchor", "subject", "--retired", "old", "--accept", "new"}, 0, "")
-	if calls != 2 || got.SubjectFile != "subject" || got.Retired != "old" || got.Accept != "new" {
+	checkCLI(t, []string{"anchor", "subject", "--scope", "unknown,,destructive", "--retired", "old", "--accept", "new"}, 0, "")
+	if calls != 2 || got.SubjectFile != "subject" || got.Retired != "old" || got.Accept != "new" ||
+		len(got.Scope) != 3 || got.Scope[0] != "unknown" || got.Scope[1] != "" || got.Scope[2] != "destructive" {
 		t.Fatalf("anchor calls=%d request=%+v", calls, got)
 	}
 }
