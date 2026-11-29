@@ -167,3 +167,14 @@ No owner-settled decision was reopened. Two decisions changed wording only:
 | 68 | Freezing at the merge but sealing after the first real 27.2 run leaves no path if that run fails, and nothing enforces the freeze before the digest file exists | standards, staff | Confirmed: `check.sh` verifies a folder only through its digest file | Fixed. VR23: the owner ratifies before the merge, and the merge adds the digest file, so 1.1 is sealed at the merge. The pull request carries a full 27.2 suite run as its macOS evidence. If the promotion afterwards cannot pass, 1.1 stays sealed with no entry and the fix is a new version. The Goal Capsule and VR31 are updated |
 | 69 | "The commit the binary was built from (or unknown)" has no rule for a dirty build, and the real derivation is never tested | standards, test | Confirmed: nothing reads build information today | Fixed. VR9 defines the rule (the revision when the build records an unmodified tree, otherwise unknown). VR33 has the case runner apply it. VR35 adds a Linux test building from clean and dirty temporary repositories |
 | 70 | VAE22's root `go.work` or `vendor/` clause follows from no requirement, and making those files tested paths breaks VR27 | staff, test | Confirmed: `.gitignore` ignores `go.work` | Fixed. VR26 adds a presence check for `go.work`, `go.work.sum` and `vendor/` at the module root, separate from the tested paths, and records the Go toolchain. VR28 refuses an unpinned toolchain. VR34 covers each of VR26's checks |
+
+## Round 7 (delta, head 25d3b70)
+
+**Runtime:** staff, test and standards on the Claude route. The repository-state check found the tree unchanged.
+
+**Verdicts:** no Blocker. Rows 68, 69 and 70 were confirmed resolved. All three lenses raised the same two new Majors, both from round 6's text.
+
+| # | finding | raised-by | verify | disposition |
+|---|---|---|---|---|
+| 71 | VR23's pre-merge evidence must meet refusals defined against a base that has no validator, no tested paths and no 1.1, and nothing names who checks it | standards, staff, test | Confirmed: VR19 exempts 1.1's own pull request from VR25 and VR28 | Fixed. VR23: the owner runs the head's validator with the head taken as the base, applying every VR28 refusal except VR25's and VR27's, and records the command and result. The entry is not appended. The 27.2 promotion then runs its own suite at a commit on `main`, since a squash merge leaves the pre-merge head off `main`. VR19 points to VR23 |
+| 72 | "The pinned toolchain" names no pin. `go.mod` says 1.27.3, while `gate.sh` and CI say 1.27.4 | standards, staff, test | Confirmed: `go.mod:3`, `gate.sh:16` | Fixed. VR28: the pin is the base revision's `gate.sh` `PINNED_GO`, and 1.1 states no toolchain value. VR24 makes `gate.sh` a tested path and has the suite set `GOFLAGS`, `GOEXPERIMENT` and `CGO_ENABLED` itself. VR30 names the toolchain as a prerequisite. VR34 injects the toolchain value and covers VR24's build settings |
