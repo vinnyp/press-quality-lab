@@ -132,7 +132,7 @@ func TestAccountHome(t *testing.T) {
 }
 func TestSeedResolvedPaths(t *testing.T) {
 	// QS9, E-17, E-18: one fixture per row, always accepted before its mutation.
-	for _, row := range []string{"NameLink", "ParentLink", "SubjectDirectoryLink", "ContainedLink", "EscapingNameLink", "FileNameLink", "DanglingNameLink", "Special", "Reserved", "UnreadableFile", "UnreadableDirectory"} {
+	for _, row := range []string{"NameLink", "ParentLink", "SubjectDirectoryLink", "ContainedLink", "EscapingNameLink", "FileNameLink", "DanglingNameLink", "Special", "Reserved", "ReservedFile", "ReservedEmptyDirectory", "UnreadableFile", "UnreadableDirectory"} {
 		t.Run(row, func(t *testing.T) {
 			o, _, _ := fixture(t)
 			dir := filepath.Dir(o.SubjectFile)
@@ -184,6 +184,12 @@ func TestSeedResolvedPaths(t *testing.T) {
 				s["seed"] = "linked"
 			case "Special":
 				if e := syscall.Mkfifo(filepath.Join(dir, "real", "seed", "pipe"), 0600); e != nil {
+					t.Fatal(e)
+				}
+			case "ReservedFile":
+				writeInput(t, filepath.Join(dir, "real", "seed", ".pql-tmp"), "data")
+			case "ReservedEmptyDirectory":
+				if e := os.Mkdir(filepath.Join(dir, "real", "seed", ".pql-tmp"), 0700); e != nil {
 					t.Fatal(e)
 				}
 			case "Reserved":

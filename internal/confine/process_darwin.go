@@ -228,6 +228,8 @@ func retryPoll(poll func() error) error {
 }
 
 type process struct {
+	endGroup     func(int) error
+	wait4        func(int, *syscall.WaitStatus, int, *syscall.Rusage) (int, error)
 	kevent       func(int, []unix.Kevent_t, []unix.Kevent_t, *unix.Timespec) (int, error)
 	sampleLeader func(int) (*unix.KinfoProc, error)
 	signalGroup  func(int) (bool, error)
@@ -589,11 +591,19 @@ func (p *process) wait() (observe.Run, error) {
 	killed := p.killed
 	budgetExpired, runningAtBudget, budgetErr := p.budgetExpired, p.runningAtBudget, p.budgetError
 	p.observed = true
-	groupErr := endGroup(p.pid)
+	finishGroup := p.endGroup
+	if finishGroup == nil {
+		finishGroup = endGroup
+	}
+	reap := p.wait4
+	if reap == nil {
+		reap = syscall.Wait4
+	}
+	groupErr := finishGroup(p.pid)
 	var status syscall.WaitStatus
 	var reapErr error
 	for {
-		_, reapErr = syscall.Wait4(p.pid, &status, 0, nil)
+		_, reapErr = reap(p.pid, &status, 0, nil)
 		if reapErr != syscall.EINTR {
 			break
 		}

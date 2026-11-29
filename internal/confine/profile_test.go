@@ -79,7 +79,7 @@ func testPaths(t *testing.T) Paths {
 	return p
 }
 func TestPathParameters(t *testing.T) {
-	// QH11: verifies the sealed collection rule.
+	// QH11: pass canonical paths as profile parameters without interpolating profile text.
 	for _, computation := range []bool{false, true} {
 		p := testPaths(t)
 		if !computation {

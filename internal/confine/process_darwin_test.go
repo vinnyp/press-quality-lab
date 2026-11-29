@@ -421,28 +421,6 @@ func TestDecodeEvent(t *testing.T) {
 	}
 }
 
-func TestStartEnvironment(t *testing.T) {
-	c, err := NewCopies(t.TempDir(), "/usr/bin/true", "/usr/bin/true")
-	if err != nil {
-		t.Fatal(err)
-	}
-	values := map[string]string{}
-	for _, name := range commonNames {
-		values[name] = "/"
-	}
-	called := false
-	_, err = c.startWith(Invocation{Workspace: fakeWorkspace{}, Paths: Paths{Values: values}, Env: []string{"SUBJECT=private"}}, func(_ string, _ []string, _ string, env []string, _ string) (Process, error) {
-		called = true
-		if len(env) != 0 {
-			t.Fatalf("spawn inherited program environment: %q", env)
-		}
-		return &process{changed: true, pid: os.Getpid()}, nil
-	})
-	if err != nil || !called {
-		t.Fatalf("spawn seam not reached: %v", err)
-	}
-}
-
 func TestCaptureBoundary(t *testing.T) {
 	for _, tc := range []struct {
 		name string

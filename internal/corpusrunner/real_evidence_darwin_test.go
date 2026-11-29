@@ -24,11 +24,6 @@ import (
 
 const realRepeats = 25
 
-var realPredictions = map[string]struct {
-	exit int
-	rule string
-}{"case-143": {70, "QE4"}}
-
 func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.Layout, jsonMode ...bool) result {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Join(l.Home, "Library", "Application Support"), 0700); err != nil {
@@ -59,8 +54,8 @@ func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.
 		r.Exit = exit.ExitCode()
 	}
 	t.Logf("exit=%d stderr=%s", r.Exit, stderr.String())
-	if prediction, pending := realPredictions[c.ID]; pending && r.Exit == prediction.exit && strings.Contains(stderr.String(), prediction.rule) {
-		r.Rule = prediction.rule
+	r.Rule = realRejectionRule(stderr.String())
+	if _, pending := realPredictions[c.ID]; pending {
 		return r
 	}
 	for _, root := range []string{l.Home, l.Config} {
@@ -88,7 +83,7 @@ func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.
 }
 
 func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
-	// QT6, QE19, QE14, GR3, AE21: real cases use literal expectations and U18 agreement.
+	// QA1, QT6, QE19, QE14, GR3, AE21: records come from confined runs of the built form's private copy and agree with literal expectations and U18.
 	// QH1, QH2, QE9: a released binary must actually establish confinement and tiers.
 	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
 	if err != nil {
@@ -141,12 +136,7 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 	pending := pendingSet(string(pendingData))
 	for _, c := range cases {
 		t.Run(strings.ReplaceAll(c.ID, "-", "_"), func(t *testing.T) {
-			repeats := realRepeats
-			if pending[c.ID] {
-				repeats = 1
-			}
-			completed := 0
-			for repeat := range repeats {
+			for repeat := range realRepeats {
 				source := filepath.Join(kit, "cases", c.ID)
 				l := caseassembly.Assemble(t, kit, source, c)
 				if err := os.WriteFile(filepath.Join(l.Subject, "bin/subject"), data, 0700); err != nil {
@@ -166,11 +156,9 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 					t.Fatal(err)
 				}
 				if pending[c.ID] {
-					prediction, ok := realPredictions[c.ID]
-					if !ok || r.Exit != prediction.exit || r.Rule != prediction.rule {
-						t.Fatalf("pending ending %s exit=%d rule=%s", c.ID, r.Exit, r.Rule)
+					if err := checkRealPending(c.ID, r.Exit, r.Rule); err != nil {
+						t.Fatal(err)
 					}
-					completed++
 					continue
 				}
 				if r.Record["judge_rejected"] != false {
@@ -218,21 +206,7 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 				if err := scorecardAgreement(c, r); err != nil {
 					t.Fatal(err)
 				}
-				completed++
-			}
-			if completed != repeats {
-				t.Fatalf("completed %d of %d", completed, repeats)
 			}
 		})
-	}
-}
-
-func TestMacOSPendingPassControl(t *testing.T) {
-	// QT6: a pending real case passing must trip the ratchet.
-	if err := ratchet(true, nil); err == nil || err.Error() != "pending case passed; remove it from pending" {
-		t.Fatalf("pending pass: %v", err)
-	}
-	if err := ratchet(true, errors.New("predicted failure")); err != nil {
-		t.Fatal(err)
 	}
 }

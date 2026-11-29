@@ -23,6 +23,7 @@ func armingProblems(name string, data []byte) ([]string, error) {
 	}
 	var problems []string
 	aliases := importAliases(f, "github.com/vinnyp/press-quality-lab/internal/confine", "confine")
+	bare := aliases["."]
 	selector := name == "grade_released.go" || name == "grade_scripted.go"
 	for _, decl := range f.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
@@ -31,6 +32,9 @@ func armingProblems(name string, data []byte) ([]string, error) {
 			caller = fn.Name.Name
 		}
 		ast.Inspect(decl, func(n ast.Node) bool {
+			if id, ok := n.(*ast.Ident); ok && bare && (id.Name == "ProductionBuilder" || id.Name == "BuildDarwinSource") && (!selector || caller != "setProductionBuilder" || fn.Recv != nil) {
+				problems = append(problems, "production selector outside arming function")
+			}
 			if sel, ok := n.(*ast.SelectorExpr); ok && builderSelector(sel, aliases) && (!selector || caller != "setProductionBuilder" || fn.Recv != nil) {
 				problems = append(problems, "production selector outside arming function")
 			}
@@ -45,6 +49,20 @@ func armingProblems(name string, data []byte) ([]string, error) {
 			}
 			if lit, ok := n.(*ast.CompositeLit); ok {
 				typ := lit.Type
+				if typ == nil {
+					ast.Inspect(decl, func(parent ast.Node) bool {
+						if container, ok := parent.(*ast.CompositeLit); ok {
+							if array, ok := container.Type.(*ast.ArrayType); ok {
+								for _, element := range container.Elts {
+									if element == lit {
+										typ = array.Elt
+									}
+								}
+							}
+						}
+						return true
+					})
+				}
 				dependencies := false
 				switch x := typ.(type) {
 				case *ast.Ident:
@@ -160,7 +178,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/corpusrunner/placeholders_test.go":       "714172ee99cbe8d32733b7c0ee7eb00b4574c6c8d5a6b3470b6ba53e3d7a3f7a",
 	"internal/corpusrunner/runner_test.go":             "ba3ee842eaad7d007aaa38108e31a634a513ed5ab918119d5fcad3a4b6565e59",
 	"internal/docrefs/ledger_test.go":                  "69dae0bc6a5738980a1c39fcd26b107b22ca5c1b00dfbb4a626f1ad978d715ba",
-	"internal/formtest/form_test.go":                   "34c3b4402e59c0dad258a8c4e163e41cf5f68179ead440bb86dbbb34da339491",
+	"internal/formtest/form_test.go":                   "62adbb3f04816eb72ce152116efca61ecd1b66f00351871e0c578ac3e877d8de",
 	"internal/importguard/gate_test.go":                "cf3796e2a5283c67da7a29967077d2920569855f97b7d858ca7ac462b8921bf4",
 	"internal/importguard/importguard_test.go":         "da0be6ed54dc82644edf299b81e629402068e9f4a6ceb7aba24fbeb340cd49dc",
 	"internal/importguard/outcomes_test.go":            "4c4d720a6ff952d304437c9fd8c5507382dcd93dbcec6df778ad8ce07d5e1937",

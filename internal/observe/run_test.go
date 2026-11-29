@@ -3,7 +3,7 @@ package observe
 import "testing"
 
 func TestMarkerProtocol(t *testing.T) {
-	// QH5: verifies the sealed collection rule.
+	// QH5: only exact leading marker lines count, and only recognized markers are stripped.
 	for _, tc := range []struct {
 		name, input, want string
 		launch, failure   bool

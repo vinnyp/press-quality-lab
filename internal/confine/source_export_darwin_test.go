@@ -1,9 +1,14 @@
 package confine
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"golang.org/x/sys/unix"
+	"os"
+	"path/filepath"
+	"testing"
 )
 
 // PrepareExecutableForTest uses the builder's copy path before any launch.
@@ -14,10 +19,16 @@ func PrepareExecutableForTest(w *throwaway.Workspace, copies *Copies, path strin
 	if _, exists := copies.programs[path]; exists {
 		return nil
 	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	planned := fmt.Sprintf("%x", sha256.Sum256(data))
 	copy, err := makeCopy(w.Path(), path)
 	if err != nil {
 		return err
 	}
+	copy.planned = planned
 	copies.programs[path] = copy
 	w.RecordPath(copy.path)
 	return nil
@@ -38,4 +49,37 @@ func NewSourceForTest(w *throwaway.Workspace, copies, controls *Copies, subject,
 
 func SourceControlsForTest(s *Source) (observe.Run, ControlFacts, string, string) {
 	return s.controlProbe, s.controlFacts, s.product, s.build
+}
+
+func TestPrepareExecutablePlannedDigest(t *testing.T) {
+	// QH8: parity's executable preparation preserves the planned digest check.
+	directory, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(directory, "subject")
+	if err := os.WriteFile(path, []byte("abc"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	w, err := throwaway.Create(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := w.Remove(); err != nil {
+			t.Error(err)
+		}
+	})
+	copies := &Copies{programs: map[string]privateCopy{}}
+	if err := PrepareExecutableForTest(w, copies, path); err != nil {
+		t.Fatal(err)
+	}
+	copy := copies.programs[path]
+	if copy.planned != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" || !copy.unchanged() {
+		t.Fatalf("planned=%q unchanged=%t", copy.planned, copy.unchanged())
+	}
+	copy.planned = "wrong"
+	if copy.unchanged() {
+		t.Fatal("copy ignored planned digest")
+	}
 }

@@ -32,6 +32,10 @@ func TestPR16CompositeBuilderControls(t *testing.T) {
 		name, source string
 		want         []string
 	}{
+		{"ArmDot", `package p; import . "github.com/vinnyp/press-quality-lab/internal/confine"; var b=ProductionBuilder`, []string{"production selector outside arming function"}},
+		{"ArmDotDarwin", `package p; import . "github.com/vinnyp/press-quality-lab/internal/confine"; var b=BuildDarwinSource`, []string{"production selector outside arming function"}},
+		{"Elided", "package p; var d=[]grade.Dependencies{{builder}}", []string{"positional Dependencies literal"}},
+		{"ElidedSafe", "package p; var d=[]grade.Dependencies{{Builder: productionBuilder}}", nil},
 		{"Positional", "package p; var d=Dependencies{builder}", []string{"positional Dependencies literal"}},
 		{"Qualified", "package p; var d=grade.Dependencies{builder}", []string{"positional Dependencies literal"}},
 		{"Alias", "package p; var d=Alias{Builder: builder}", []string{"Builder field value"}},

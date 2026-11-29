@@ -17,7 +17,7 @@ func TestLauncherArguments(t *testing.T) {
 	}
 }
 func TestNewMarker(t *testing.T) {
-	// QH5: verifies the sealed collection rule.
+	// QH5: fresh invocation tokens have 32 random bytes encoded as hex and differ between calls.
 	first, err := NewMarker()
 	if err != nil {
 		t.Fatal(err)

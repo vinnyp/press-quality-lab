@@ -8,7 +8,7 @@ import (
 )
 
 func TestScriptedIncompleteFlags(t *testing.T) {
-	// QT1: verifies the sealed collection rule.
+	// QT1: scripted test entry requires every test flag before running the pipeline.
 	stubCollection(t)
 	// QT1: all three test-entry flags are required together.
 	flags := [][]string{{"--verifier", "scripted"}, {"--host", "host"}, {"--behaviour", "recording"}}

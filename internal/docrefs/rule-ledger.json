@@ -1054,6 +1054,11 @@
         "kind": "test",
         "file": "internal/grade/pr16b_test.go",
         "function": "TestObservedRunNotStore"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/corpusrunner/real_evidence_darwin_test.go",
+        "function": "TestMacOSRealCorpus_QH1_QH2_QE9_QE19"
       }
     ],
     "QA6": [
@@ -1149,6 +1154,11 @@
         "kind": "macos_evidence",
         "file": "cmd/pql/confinement_evidence_test.go",
         "function": "TestMacOSCoreSession"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/registration_evidence_darwin_test.go",
+        "function": "TestStartEnvironment"
       }
     ],
     "QH5": [
@@ -1198,6 +1208,11 @@
         "kind": "macos_evidence",
         "file": "internal/confine/pr16b_evidence_darwin_test.go",
         "function": "TestSourceMarkerlessProbeSuite"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/registration_evidence_darwin_test.go",
+        "function": "TestStartEnvironment"
       }
     ],
     "QH10": [
@@ -1353,6 +1368,21 @@
         "kind": "test",
         "file": "internal/confine/process_test.go",
         "function": "TestExitDetail"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/registration_evidence_darwin_test.go",
+        "function": "TestRegistrationESRCH"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/registration_evidence_darwin_test.go",
+        "function": "TestKeventRetriesEINTR"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/registration_evidence_darwin_test.go",
+        "function": "TestGroupEndBeforeReap"
       }
     ],
     "QH22": [
@@ -1423,6 +1453,11 @@
         "kind": "test",
         "file": "internal/record/pr13_test.go",
         "function": "TestNextActionsSealed"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/parity_full_darwin_test.go",
+        "function": "TestParityReplay"
       }
     ],
     "QP6": [
