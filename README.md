@@ -9,6 +9,22 @@ Status: pre-alpha. The judge and the grade command are implemented.
 The judge specification lives in [`docs/specs/`](docs/specs/). Licensed under the MIT License (see
 [`LICENSE`](LICENSE)).
 
+## Install
+
+From a checkout, with go1.27.4 (the version the gate pins) first on `PATH`:
+
+```sh
+GOTOOLCHAIN=local go install ./cmd/pql
+```
+
+The first install downloads the module's dependencies, so it needs network access or a filled module cache. A shell that set `GOPROXY=off` for the gate needs it unset for the install.
+
+This builds the released `pql`, with no build tags, into `$(go env GOBIN)`, or `$(go env GOPATH)/bin` when `GOBIN` is unset. Put that directory on `PATH`, then run `pql --help`. `go version -m "$(command -v pql)"` shows the build settings; a released build lists no `-tags`.
+
+Never install with `-tags scripted`. That build is for continuous integration only: it adds the scripted verifier and host that CI grades the corpus with.
+
+`pql` installs on any system, but in version 1.0 `pql grade` and `pql anchor` work only on macOS 27.0.1 and 27.2, the versions the specification names. They run each subject under `sandbox-exec`, and on any other system they cannot measure any check.
+
 Warning: grading another person's subject file runs their computations on this machine.
 
 By default, pql grade and pql anchor print a text scorecard on standard output; --json prints the judge output as one JSON line instead.
