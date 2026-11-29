@@ -155,3 +155,15 @@ No owner-settled decision was reopened. Two decisions changed wording only:
 | 65 | The working-tree check missed ignored files, and a root `go.work` or `vendor/` could change the build outside every tested path | test | Accepted: the repository ignores a root `go.work` | Fixed. VR24 builds the suite with workspace and vendor resolution off. VAE22 adds an ignored file and a root `go.work` or `vendor/`. VR34 covers VR26 |
 | 66 | Whether GitHub can guarantee that no head-defined check satisfies the required one is unverified | staff, test | Unverified: it needs a live pull request | VR28 names VAE21's demonstration as the test, and VR30's maintainer check as the control if the host cannot guarantee it |
 | 67 | Nothing tests that the released build embeds the committed list | test (also architecture, round 4) | Accepted | Fixed. VR35 adds a Linux test that the released build's list identity equals the committed file's SHA-256 |
+
+## Round 6 (delta, head afc134a)
+
+**Runtime:** staff, test and standards on the Claude route. The repository-state check found the tree unchanged.
+
+**Verdicts:** no Blocker. Rows 61, 62, 64, 66 and 67 were confirmed resolved. Rows 63 and 65 were half-resolved. Three new Majors came from round 5's text, and each was raised by at least two lenses.
+
+| # | finding | raised-by | verify | disposition |
+|---|---|---|---|---|
+| 68 | Freezing at the merge but sealing after the first real 27.2 run leaves no path if that run fails, and nothing enforces the freeze before the digest file exists | standards, staff | Confirmed: `check.sh` verifies a folder only through its digest file | Fixed. VR23: the owner ratifies before the merge, and the merge adds the digest file, so 1.1 is sealed at the merge. The pull request carries a full 27.2 suite run as its macOS evidence. If the promotion afterwards cannot pass, 1.1 stays sealed with no entry and the fix is a new version. The Goal Capsule and VR31 are updated |
+| 69 | "The commit the binary was built from (or unknown)" has no rule for a dirty build, and the real derivation is never tested | standards, test | Confirmed: nothing reads build information today | Fixed. VR9 defines the rule (the revision when the build records an unmodified tree, otherwise unknown). VR33 has the case runner apply it. VR35 adds a Linux test building from clean and dirty temporary repositories |
+| 70 | VAE22's root `go.work` or `vendor/` clause follows from no requirement, and making those files tested paths breaks VR27 | staff, test | Confirmed: `.gitignore` ignores `go.work` | Fixed. VR26 adds a presence check for `go.work`, `go.work.sum` and `vendor/` at the module root, separate from the tested paths, and records the Go toolchain. VR28 refuses an unpinned toolchain. VR34 covers each of VR26's checks |
