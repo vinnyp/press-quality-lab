@@ -12,7 +12,7 @@ This guide is for anyone who wants a release named. You do not need to be a main
 - **The pinned Go toolchain**, the version in `.go-version` at the repository root, first on `PATH`. The suite refuses to start with another.
 - **`uv`, with the suite's Python requirements in its cache.** Run `uv run --with-requirements scripts/suite-requirements.txt python -c 'import jsonschema'` once while online; the suite itself runs offline.
 - **A clean checkout of `main`.** No uncommitted, untracked or ignored files under the tested paths or under `named/`, and no `go.work`, `go.work.sum` or `vendor/` at the module root. The suite checks this and writes no evidence when it fails.
-- **Time.** About 2 hours 20 minutes on a recent Apple-silicon Mac, estimated from one timed pass of every test on 27.2, and longer on a slower one. Most tests run 25 times; the two slowest repeat their work 25 times inside and run once.
+- **Time.** About 2 hours 20 minutes on a recent Apple-silicon Mac, measured from a full suite run on 27.2, and longer on a slower one. Most tests run 25 times; the two slowest repeat their work 25 times inside and run once.
 
 ## Run the suite
 

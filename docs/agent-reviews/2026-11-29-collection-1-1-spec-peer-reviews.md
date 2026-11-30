@@ -6,34 +6,12 @@
 
 **Per-lens runtime:**
 
-- peer-standards-reviewer: runtime=__ (agy | codex | claude; if substituted: from <runtime>, rc <N>, reason)
-- peer-staff-software-engineer-reviewer: runtime=__ (agy | codex | claude; if substituted: from <runtime>, rc <N>, reason)
-- peer-security-reviewer: runtime=__ (agy | codex | claude; if substituted: from <runtime>, rc <N>, reason)
-- peer-experiment-reviewer: runtime=__ (agy | codex | claude; if substituted: from <runtime>, rc <N>, reason)
+- peer-standards-reviewer: runtime=claude, plus a different-model pass on agy (Gemini)
+- peer-staff-software-engineer-reviewer: runtime=claude
+- peer-security-reviewer: runtime=claude
+- peer-experiment-reviewer: runtime=claude
 
-## Findings
-
-### peer-standards-reviewer
-
-(paste findings)
-
-### peer-staff-software-engineer-reviewer
-
-(paste findings)
-
-### peer-security-reviewer
-
-(paste findings)
-
-### peer-experiment-reviewer
-
-(paste findings)
-
-## Verify-the-reviewer dispositions
-
-| # | finding | raised-by | verify | disposition |
-|---|---|---|---|---|
-| 1 |  |  |  |  |
+Each round below records its findings and how each was verified and resolved.
 
 ## Round 1 (design)
 
@@ -209,3 +187,14 @@ Review-log row 6 corrected: the security reviewer ran only the `status.showUntra
 | 84 | QT4 did not say a scripted host's facts are recorded as given when `kind` is `other`, which cases 168 and 177 rely on | standards (Gemini, Minor) | Confirmed | Fixed |
 | 85 | The fixture rule did not name the result/count implied pair, the order of markers and replacements, or what `expect.refusal` means | standards (Gemini, Minor) | Confirmed | Fixed |
 | 86 | The guide's fallback read as temporary, and it said every pull request adds a log | standards (Gemini, Nit) | Confirmed | Fixed |
+
+## Final code review (c000c94) and the macOS suite run
+
+**Reviewed:** the whole pull request, 3851f50 to c000c94, by Compound Engineering's code review: correctness, security, project standards, testing, maintainability, API contract and reliability lenses (Claude), a learnings search, and an adversarial pass by a different model on codex. An independent validator checked each finding against the code. Verdict: ready with fixes. Four maintainability findings were kept as residual risks and three were rejected; none broke a rule in `CODING_STANDARDS.md`.
+
+| # | finding | raised by | verify | disposition |
+|---|---|---|---|---|
+| 87 | `pql-suite run` refused an `--out` that already existed only after every test had run, hours later | code review (correctness, P2) | Confirmed by the validator; a planted late check failed the new test | Fixed in 53e43d5: refused before any build, with the parent checked too; the test asserts no build or run call |
+| 88 | An anchor whose baseline was published but whose cleanup then failed showed no baseline standing, though QE22 and QE23 say it shows that baseline's standing | code review (P2) | Confirmed by the validator; restoring the old guard failed the new test | Fixed in 53e43d5: the guard is `baselineInUse`; a cleanup-failure row asserts `baseline_standing` and the scorecard's `Baseline:` line |
+| 89 | The manifest's fixed `test_run_timeout` of 1800 seconds was shorter than one run of `TestMacOSNecessity`, which repeats its work 25 times inside, so the suite failed it every time | the full suite run on macOS 27.2 at ecec8fa | Reproduced: the test passes alone in 1,917 seconds; the other 12 tests passed every run | Fixed in 7273465: 7200 seconds; the corpus named list, the cases that carry its digest, the compiled manifest digest and `KIT.sha256` regenerated from the new manifest. An independent code review (Claude) found no defect: each changed case differs only in the list digest, no old digest remains, the promotion fixtures' own manifests are independent, and the sealed folders are unchanged |
+| 90 | The corpus migration and the real-verifier harness gave QE22's baseline standing only to the case with id `case-143`, so another anchor that writes a baseline was migrated with no baseline standing and run without the baseline check | the private scoring on 7273465: one private real-verifier case failed every repeat | Confirmed: the case passed once given `case-143`'s treatment; only `case-143` has that shape in the public corpus | Fixed in 0382c6e by codex: both test the case's content; the public corpus regenerates unchanged; a copy of `case-143` under another id migrates the same, and restoring the id test fails that test |
