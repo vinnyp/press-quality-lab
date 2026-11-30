@@ -111,4 +111,4 @@ A **section** runs from its heading to the next line that is empty or starts wit
 
 A help with no section heading belongs to a leaf command (QD2). Every other form, a man-page style help included, is not read, and discovery is then not observed with `precondition_unmet` when it needed the list (QD5).
 
-Help formats, predicates and probes are extended only by a new specification version. In 1.0 there is no registry or extension point.
+Help formats, predicates and probes are extended only by a new specification version. In this version there is no registry or extension point.

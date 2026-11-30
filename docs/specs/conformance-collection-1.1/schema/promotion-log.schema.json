@@ -26,7 +26,7 @@
     },
     "spec_version": {
       "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+$"
+      "pattern": "^(?![\\s\\S]*[\\n\\r])[0-9]+\\.[0-9]+$"
     },
     "host": {
       "type": "object",
@@ -39,11 +39,11 @@
       "properties": {
         "os_version": {
           "type": "string",
-          "pattern": "^[0-9A-Za-z][0-9A-Za-z.-]{0,31}$"
+          "pattern": "^(?![\\s\\S]*[\\n\\r])[0-9A-Za-z][0-9A-Za-z.-]{0,31}$"
         },
         "os_build": {
           "type": "string",
-          "pattern": "^[0-9A-Za-z]{1,32}$"
+          "pattern": "^(?![\\s\\S]*[\\n\\r])[0-9A-Za-z]{1,32}$"
         },
         "arch": {
           "enum": [
@@ -54,23 +54,23 @@
     },
     "tested_commit": {
       "type": "string",
-      "pattern": "^[0-9a-f]{40}$"
+      "pattern": "^(?![\\s\\S]*[\\n\\r])[0-9a-f]{40}$"
     },
     "manifest_sha256": {
       "type": "string",
-      "pattern": "^[0-9a-f]{64}$"
+      "pattern": "^(?![\\s\\S]*[\\n\\r])[0-9a-f]{64}$"
     },
     "subject_profile_sha256": {
       "type": "string",
-      "pattern": "^[0-9a-f]{64}$"
+      "pattern": "^(?![\\s\\S]*[\\n\\r])[0-9a-f]{64}$"
     },
     "computation_profile_sha256": {
       "type": "string",
-      "pattern": "^[0-9a-f]{64}$"
+      "pattern": "^(?![\\s\\S]*[\\n\\r])[0-9a-f]{64}$"
     },
     "requirements_sha256": {
       "type": "string",
-      "pattern": "^[0-9a-f]{64}$"
+      "pattern": "^(?![\\s\\S]*[\\n\\r])[0-9a-f]{64}$"
     },
     "census_unknown": {
       "type": "array",
@@ -85,7 +85,7 @@
         "properties": {
           "operation": {
             "type": "string",
-            "pattern": "^[\\x21-\\x7e]{1,128}$"
+            "pattern": "^(?![\\s\\S]*[\\n\\r])[\\x21-\\x7e]{1,128}$"
           },
           "profile": {
             "enum": [
@@ -121,7 +121,7 @@
             "properties": {
               "id": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9./_-]{1,200}$"
+                "pattern": "^(?![\\s\\S]*[\\n\\r])[A-Za-z0-9./_-]{1,200}$"
               },
               "result": {
                 "const": "passed"
@@ -142,7 +142,7 @@
             "properties": {
               "id": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9./_-]{1,200}$"
+                "pattern": "^(?![\\s\\S]*[\\n\\r])[A-Za-z0-9./_-]{1,200}$"
               },
               "result": {
                 "enum": [
@@ -185,11 +185,11 @@
         "properties": {
           "role": {
             "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9./_-]{0,127}$"
+            "pattern": "^(?![\\s\\S]*[\\n\\r])[a-z0-9][a-z0-9./_-]{0,127}$"
           },
           "go_version": {
             "type": "string",
-            "pattern": "^go[0-9]+\\.[0-9]+(\\.[0-9]+)?$"
+            "pattern": "^(?![\\s\\S]*[\\n\\r])go[0-9]+\\.[0-9]+(\\.[0-9]+)?$"
           },
           "cgo_enabled": {
             "enum": [
@@ -199,17 +199,17 @@
           },
           "goarch": {
             "type": "string",
-            "pattern": "^[a-z0-9]{1,16}$"
+            "pattern": "^(?![\\s\\S]*[\\n\\r])[a-z0-9]{1,16}$"
           },
           "goos": {
             "type": "string",
-            "pattern": "^[a-z0-9]{1,16}$"
+            "pattern": "^(?![\\s\\S]*[\\n\\r])[a-z0-9]{1,16}$"
           },
           "goarm64": {
             "oneOf": [
               {
                 "type": "string",
-                "pattern": "^v[0-9]+\\.[0-9]+$"
+                "pattern": "^(?![\\s\\S]*[\\n\\r])v[0-9]+\\.[0-9]+$"
               },
               {
                 "type": "null"
@@ -221,14 +221,14 @@
             "maxItems": 8,
             "items": {
               "type": "string",
-              "pattern": "^[a-z0-9_]{1,32}$"
+              "pattern": "^(?![\\s\\S]*[\\n\\r])[a-z0-9_]{1,32}$"
             }
           },
           "goexperiment": {
             "oneOf": [
               {
                 "type": "string",
-                "pattern": "^[a-z0-9,]{1,128}$"
+                "pattern": "^(?![\\s\\S]*[\\n\\r])[a-z0-9,]{1,128}$"
               },
               {
                 "type": "null"
@@ -239,7 +239,7 @@
             "oneOf": [
               {
                 "type": "string",
-                "pattern": "^[0-9a-f]{40}$"
+                "pattern": "^(?![\\s\\S]*[\\n\\r])[0-9a-f]{40}$"
               },
               {
                 "type": "null"
@@ -260,7 +260,7 @@
             "oneOf": [
               {
                 "type": "string",
-                "pattern": "^[\\x21-\\x7e]{1,128}$"
+                "pattern": "^(?![\\s\\S]*[\\n\\r])[\\x21-\\x7e]{1,128}$"
               },
               {
                 "type": "null"
@@ -271,7 +271,7 @@
             "oneOf": [
               {
                 "type": "string",
-                "pattern": "^[\\x21-\\x7e]{1,128}$"
+                "pattern": "^(?![\\s\\S]*[\\n\\r])[\\x21-\\x7e]{1,128}$"
               },
               {
                 "type": "null"
@@ -282,7 +282,7 @@
             "oneOf": [
               {
                 "type": "string",
-                "pattern": "^[\\x21-\\x7e]{1,128}$"
+                "pattern": "^(?![\\s\\S]*[\\n\\r])[\\x21-\\x7e]{1,128}$"
               },
               {
                 "type": "null"

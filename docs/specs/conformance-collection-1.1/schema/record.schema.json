@@ -349,7 +349,9 @@
             "additionalProperties": false,
             "required": [
               "evidence_sha256",
-              "tested_commit"
+              "tested_commit",
+              "build",
+              "arch"
             ],
             "properties": {
               "evidence_sha256": {
@@ -359,6 +361,15 @@
               "tested_commit": {
                 "type": "string",
                 "pattern": "^[0-9a-f]{40}$"
+              },
+              "build": {
+                "type": "string",
+                "pattern": "^[0-9A-Za-z]{1,32}$"
+              },
+              "arch": {
+                "enum": [
+                  "arm64"
+                ]
               }
             }
           }
@@ -381,7 +392,29 @@
             }
           ]
         }
-      }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "standing": {
+              "const": "named"
+            },
+            "promotions": {
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "properties": {
+            "standing": {
+              "const": "flagged"
+            },
+            "promotions": {
+              "maxItems": 0
+            }
+          }
+        }
+      ]
     }
   }
 }

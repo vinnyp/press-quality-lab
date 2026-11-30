@@ -33,7 +33,7 @@
         "properties": {
           "operation": {
             "type": "string",
-            "pattern": "^[\\x21-\\x7e]{1,128}$"
+            "pattern": "^(?![\\s\\S]*[\\n\\r])[\\x21-\\x7e]{1,128}$"
           },
           "subject": {
             "$ref": "#/$defs/answer"
