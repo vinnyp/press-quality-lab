@@ -207,17 +207,25 @@
   | `harness_fault` | Rerun. If it repeats, report it with the stored record: the engine or the host failed, not the subject. When a stream was cut, the output passed the 1 MiB the engine keeps. |
   | `no_evidence` | Report it with the stored record: the engine fixed a check it did not observe. |
   | `scope_not_requested` | Request a scope that includes the dimension. For `cli-mcp-parity`, no scope includes it in this version. |
-  The next action of a check that QO1 or QO3 decides names its cause, by first match. The record keeps the gate's cause (QR3); the causes `invocation_rejected` and `confined_kill` belong to one invocation and appear only in its next action.
+  The next action of a check that QO1 or QO3 decides names its cause.
+  - **The gate's cause** is decided from the gate's facts alone, by first match, and the record keeps it (QR3). When the gate fails, every required check is not observed with `network_unverifiable` (QO1) and takes this cause:
 
   | Cause | When | Next action |
   |---|---|---|
-  | `not_macos` | the engine does not run on macOS | Grade on macOS. This version supports no other system. |
-  | `profile_rejected` | `sandbox-exec` exited 65 under a variant at the gate (QH2) | This macOS release does not accept pql's confinement profile, and naming the release cannot fix that. Grade on a release that accepts it. |
-  | `invocation_rejected` | `sandbox-exec` exited 65 under a variant rendered for one invocation after the gate passed (QH6, QH27) | Report it with the stored record: this release accepted pql's profile at the gate but not this invocation's rendering. |
-  | `nested_sandbox` | `sandbox-exec` exited 71 (QH6) | pql is running inside a sandbox that forbids another. Run it from an ordinary terminal session. |
-  | `not_applied` | any other way confinement was not applied: `sandbox-exec` could not run or exited otherwise, or the launcher was ended before its marker (QH2, QH6) | Rerun. If it repeats, report it with the stored record. |
-  | `self_test_architecture` | the self-test does not support this machine's architecture (QH9) | Grade on an arm64 Mac. |
+  | `not_macos` | the system's kind is `other` (QR1) | Grade on macOS. This version supports no other system. |
+  | `profile_rejected` | `sandbox-exec` exited 65 at the gate's start under the subject variant, or else under the computation variant (QH2) | This macOS release does not accept pql's confinement profile, and naming the release cannot fix that. Grade on a release that accepts it. |
+  | `nested_sandbox` | it exited 71 at the gate's start under either variant (QH2) | pql is running inside a sandbox that forbids another. Run it from an ordinary terminal session. |
+  | `not_applied` | confinement was otherwise not applied at the gate's start: `sandbox-exec` could not run or exited otherwise, or the launcher was ended before its marker (QH2) | Rerun. If it repeats, report it with the stored record. |
+  | `self_test_architecture` | the self-test does not support the host's `arch` (QH9) | Grade on an arm64 Mac. |
   | `self_test_failed` | a self-test program did not behave as stated (QH9) | Report it with the stored record and the self-test's report on standard error: confinement could not be verified on this machine. |
+
+  - **An invocation's cause.** When the gate passed, a check QO1 or QO3 decides for one invocation takes its own cause, by first match, and the record's `cause` stays `null`:
+
+  | Cause | When | Next action |
+  |---|---|---|
+  | `invocation_rejected` | `sandbox-exec` exited 65 under a variant rendered for that invocation (QH6, QH27) | Report it with the stored record: this release accepted pql's profile at the gate but not this invocation's rendering. |
+  | `nested_sandbox` | it exited 71 for that invocation (QH6) | As above. |
+  | `not_applied` | confinement was otherwise not applied for that invocation (QH6) | As above. |
   | `confined_kill` | QO3 decided the check | The confinement ended the subject. Possible causes: a network request, a child process, another refused operation, or an external kill. Check that the command has an offline setting that keeps it off the network, and that it starts no child process. |
 
   On a flagged release (QR1), the next action of a `confined_kill` check also says that this release is not named and the kill may be the release's own.
@@ -278,10 +286,10 @@
   | `flagged` | F, R | F, G | F, B |
   | not determined (QE23) | — | — | B |
 
-  W follows when QR8's note is not empty. The baseline's standing reads `named`, `flagged`, `no entries`, or `made under 1.0, standing not recorded`.
+  W follows when QR8's note is not empty. The baseline's standing reads `named`, `flagged`, `no entries`, or `made under 1.0, standing not recorded`. Judge 1.0 compares nothing against a baseline with no entries (its B1), so the scorecard never shows `no entries`; the value exists for QR5's rollup and the corpus.
 - **QE23. The report.** With `--json`, standard output stays the judge's output alone. The last line of standard error is the report: one JSON object, as `schema/json-report.schema.json` defines it, with `report_version` `1`. Earlier lines of standard error remain free text.
   - The report holds what QE22 shows: the standing object of QR3, the baseline's standing when the scorecard would show it, and the withdrawal note.
-  - **A rejected run.** Every run whose arguments include the word `--json` before any `--` writes the report, whatever its exit, an exit 64 included. The engine works in this order: it parses the command line, refuses to run as root (QH3), parses its named list (QR6), validates the subject file (§1 of `collection-rules.md`), reads the host facts (QR1), runs the pre-check (QE5), and then runs the gate (QH2). A rejection before the host facts are read reports the host facts and the standing as `not_determined`. A later one reports them as read, with `cause` `not_run` when the gate had not run.
+  - **A rejected run.** Every run whose arguments include the word `--json` before any `--` writes the report, whatever its exit, an exit 64 included. The engine works in this order: it parses the command line, refuses to run as root (QH3), parses its named list (QR6), validates the subject file by every rule that rejects it (QS1 to QS12, QP7, QP10, QA4 and QA9, in E-9's order), reads the baseline, retired and accepted files it was given and the stored baseline (QE4), reads the host facts (QR1), runs the pre-check (QE5), and then runs the gate (QH2). A rejection before the host facts are read reports the host facts and the standing as `not_determined`. A later one reports them as read, with `cause` `not_run` when the gate had not run.
   - `--named-list` with a value is refused with exit 2 (QR6); without one it is a malformed command line, exit 64.
 
 ## 8. The test entry
@@ -312,7 +320,7 @@
   - **Attributions.** Each entry of `kill_attribution` names an invocation, at most once, whose first confined run ended by `SIGKILL` attributed to `confinement`. Any other entry makes the host file invalid. The entry replaces that attribution, and QH21 and QO5 then decide.
   - **Precedence.** In a scripted run, the scripted host's results replace any result a recording holds for the same control. The recording supplies only what the subject and the computations did.
   - **What stays the same.** The scripted build takes only these raw results from the host. QO1, QO4, QP9, QP11 and QH21 decide from them exactly as the released build decides from the controls it ran. A collector that ignores a failed control therefore gives a wrong record for a case that forces one.
-  - **The system.** The engine classifies `system` as it classifies a real host's facts: a `kind` of `other` is not macOS (QO1); the standing is decided from `os_version` against the corpus list (QR15); the self-test supports the machine only when `arch` is `arm64` (QH9); and `binary_commit` is recorded as given (QR4).
+  - **The system.** The engine classifies `system` as it classifies a real host's facts: a `kind` of `other` is not macOS (QO1) and its standing is `flagged`; on macOS the standing is decided from `os_version` against the corpus list (QR1, QR15); the self-test supports the machine only when `arch` is `arm64` (QH9); and `binary_commit` is recorded as given (QR4).
   - **A passing host.** Every control passes when `system` names macOS on `arm64`, both `variants` are applied, `confinement` is applied, `self_test` is `passed`, `known_fast` is `within`, `read_calibration` is `moved`, `store_control` is `detected`, `read_control` is `killed`, `private_copy` is `unchanged` and `kill_attribution` is empty.
 - **QT5. Recorded behaviour.** Each form of the corpus's synthetic subject has one recording, `behaviour/<form>.json`, whose schema is `schema/behaviour.schema.json`. A recording is what that form did, and the only source of what a scripted run observes.
   - **What the whole recording names:**

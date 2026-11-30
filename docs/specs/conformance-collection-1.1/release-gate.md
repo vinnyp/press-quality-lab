@@ -51,14 +51,14 @@ Version 1.0 graded only on two named macOS versions. Version 1.1 lets a grade me
   The standing is decided once, at grade time, and is never worked out again from the version and a later list.
 - **QR4. The binary's commit.** A binary's commit is the `vcs.revision` its Go build information records when that information also records `vcs.modified=false`. Otherwise, a build with no version-control settings included, it is `unknown`.
 - **QR5. A baseline's standings.** A baseline written under 1.1 holds, beside its `baseline` and `preimages`, a `standings` object keyed by check id. Each value records the standing, `os_version`, `os_build`, `arch` and `promotions` of the grade that measured that entry.
-  - When an anchor writes a baseline, an entry takes the anchoring grade's standing only when the judge's anchor output gives its check an in-scope Held or Failed result. Every other entry keeps the standing it had.
+  - When an anchor writes a baseline, an entry takes the anchoring grade's standing when the judge's output gives its check any result but `out_of_scope` (`held_crediting`, `held_non_crediting`, `failed` or `failed_expected`). Every other entry keeps the standing it had in the baseline the anchor replaces. An entry the judge's anchor output drops is dropped from `standings` too.
   - An entry carried from a 1.0 baseline holds the value `made_under_1_0`, which records that its standing was not recorded. It is not a third standing.
   - The keys of `standings` are exactly the check ids of `baseline.entries`. A baseline whose keys differ is invalid, as a baseline that fails its schema is.
   - **The baseline's standing** is `flagged` when any entry is flagged; `named` when it has entries and every entry is named; `no_entries` when it has none; and otherwise `made_under_1_0`.
   - The `standings` object never reaches the judge: the judge's input carries the baseline's `baseline` value alone, as in 1.0.
 - **QR6. The named list.** The named list is `named/list.jsonl` at the repository's root, outside every specification folder. The released `pql` holds the bytes of that file in the tree it was built from.
   - It is UTF-8 with one header line followed by one entry per line. The header's bytes are exactly `{"format_version":"1"}`.
-  - **The list cannot be parsed** when it is not UTF-8; a line does not end in a single LF; the header's bytes differ; a line is not one JSON object; a line holds a duplicate key, a number outside a safe integer, a non-character or an unpaired surrogate; or a line other than the header fails `schema/named-list.schema.json`.
+  - **The list cannot be parsed** when it is not UTF-8; a line does not end in a single LF; the header's bytes differ; a line is not one JSON object; a line holds a duplicate key, a number outside a safe integer, a non-character or an unpaired surrogate; a line other than the first is a header or fails `schema/named-list.schema.json`; two promotions share an `evidence_sha256`; or a withdrawal names no earlier promotion, or one an earlier withdrawal already names.
   - **Patterns.** Every `pattern` in this folder's schemas matches the whole string: `$` never matches before a trailing newline, and no string the named list or the evidence log holds contains a CR or an LF.
   - The file is only ever appended to. Appending or withdrawing an entry changes no specification version.
   - A change to the list's format, or to the evidence log's, is a new specification version, which starts a new list file, leaves the old one readable, and states whether the old file's active promotions carry forward. Every later specification version states whether promotions recorded under an earlier version carry forward; without that statement, none do.
@@ -117,7 +117,8 @@ Version 1.0 graded only on two named macOS versions. Version 1.1 lets a grade me
     - whose digests differ: log to entry, or entry to this specification's profile and manifest digests;
     - whose log digest an earlier entry used;
     - whose budget scale the manifest does not accept;
-    - whose recorded provenance does not match the tested commit, the pin or the suite's settings (QR10), or whose requirements digest differs from `scripts/suite-requirements.txt` at the tested commit;
+    - whose `tree_clean` is not `true`; whose binaries omit the runner or a role a manifest test uses; or in which any binary's provenance shows another Go version than the pin, a `vcs_revision` other than the tested commit, a `vcs_modified` other than `false`, cgo, `goos` other than `darwin`, `goarch` other than the host's architecture, an experiment, gcflags or ldflags, a non-default `GOFIPS140` or `GOARM64`, or tags the manifest does not list for its role (QR10);
+    - whose requirements digest differs from `scripts/suite-requirements.txt` at the tested commit;
     - whose `spec_version` is not the base's, meaning the newest sealed collection specification at the base revision;
     - that would give its release more than 64 active promotions, or repeat an active promotion's `release`, `build` and `tested_commit`;
     - that breaks QR12 or QR13.
@@ -137,7 +138,7 @@ Version 1.0 graded only on two named macOS versions. Version 1.1 lets a grade me
 
 - **QR17. Sealed at its merge.** This specification is sealed when its pull request merges: that pull request adds `KIT.sha256`, and the owner ratifies the specification before the merge.
   - The pull request carries, as its macOS evidence, a full suite run on macOS 27.2 at its head, attached and not committed.
-  - The owner runs the head's own validator over a temporary repository with two commits: a base commit holding the pull request's head tree, and a head commit that adds the run's entry and its log. Every refusal of QR12 to QR14 applies. The owner records the command and the result in the pull request.
+  - With `KIT.sha256` committed at the head, the owner runs the head's own validator over a temporary repository with two commits: a base commit holding the pull request's head tree, and a head commit that adds the run's entry and its log. Every refusal of QR12 to QR14 applies. The owner records the command and the result in the pull request.
   - The entry is not appended. The named list starts with its header and no entries.
   - The first promotion of macOS 27.2 is then the first pull request under QR13, with its own suite run at a commit on `main`.
   - If that promotion cannot pass without a change to this folder, this specification stays sealed with no 27.2 entry, and the fix is a new specification version that states how it reads 1.1's records.
