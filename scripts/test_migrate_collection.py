@@ -104,12 +104,35 @@ class MigrationTests(unittest.TestCase):
 
                     machine = old["input"]["verifier"] == "real"
                     self.assertEqual(expect["machine_facts"], machine)
-                    self.assertEqual(report["baseline_standing"], "flagged" if case["id"] == "case-143" else "made_under_1_0" if old["input"]["baseline"] else None)
+                    anchor = old["expect"]["judge_output"].get("anchor")
+                    writes_baseline = isinstance(anchor, dict) and anchor.get("baseline") is not None
+                    self.assertEqual(report["baseline_standing"], "flagged" if writes_baseline else "made_under_1_0" if old["input"]["baseline"] else None)
                     if machine:
                         real.append(case["id"])
                         self.assertEqual(expect["host"], {"os_version": None, "os_build": None, "arch": None})
                         self.assertEqual(standing["binary_commit"], "unknown")
         self.assertEqual(real, ["case-069", "case-070", "case-143"])
+
+    def test_anchor_baseline_independent_of_case_id(self):
+        with tempfile.TemporaryDirectory(prefix="collection-anchor-") as scratch:
+            source = Path(scratch) / SOURCE.name
+            target = Path(scratch) / TARGET.name
+            shutil.copytree(SOURCE, source)
+            shutil.copytree(TARGET, target)
+            shutil.copytree(source / "cases/case-143", source / "cases/case-900")
+            path = source / "cases/case-900/case.json"
+            case = json.loads(path.read_bytes())
+            case["id"] = "case-900"
+            path.write_text(json.dumps(case, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            shutil.copytree(source / "cases/case-900", target / "cases/case-900")
+            subprocess.run([sys.executable, "-I", "-B", str(SCRIPT), "--kit-1-0", str(source),
+                            "--kit-1-1", str(target)], check=True, capture_output=True)
+            original = json.loads((target / "cases/case-143/case.json").read_bytes())["expect"]
+            copied = json.loads((target / "cases/case-900/case.json").read_bytes())["expect"]
+            self.assertIsNotNone(original["baseline_standing"])
+            self.assertEqual(original["report"]["baseline_standing"], "flagged")
+            self.assertEqual(copied["baseline_standing"], original["baseline_standing"])
+            self.assertEqual(copied["report"]["baseline_standing"], original["report"]["baseline_standing"])
 
     def check_standings(self, kit):
         data = (kit / "named/corpus-list.jsonl").read_bytes()

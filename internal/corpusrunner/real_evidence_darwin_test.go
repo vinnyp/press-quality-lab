@@ -84,9 +84,9 @@ func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.
 		}
 	}
 	var baselines []string
-	if c.ID == "case-143" {
+	if c.Kind == "judge-checked" && object(object(c.Expect["judge_output"])["anchor"])["baseline"] != nil {
 		if c.Input.Request != "anchor" || r.Exit != 0 || object(object(r.Record["judge_output"])["anchor"])["result"] != "anchored" {
-			t.Fatal("case-143 must anchor with exit zero", r.Exit, r.Record)
+			t.Fatal("an anchor that writes a baseline must anchor with exit zero", r.Exit, r.Record)
 		}
 		var err error
 		baselines, err = filepath.Glob(filepath.Join(l.Home, "Library", "Application Support", "pql", "*", "baselines", "*.json"))

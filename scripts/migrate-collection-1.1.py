@@ -116,7 +116,8 @@ def migrate(source, target):
         if judge and case["input"]["baseline"]:
             baseline = json.loads((original.parent / case["input"]["baseline"]).read_bytes())
             baseline_standing = {"overall": "made_under_1_0", "entries": {e["check_id"]: "made_under_1_0" for e in baseline["baseline"]["entries"]}, "withdrawn": []}
-        if case["id"] == "case-143":
+        anchor = expect["judge_output"].get("anchor") if judge else None
+        if isinstance(anchor, dict) and anchor.get("baseline") is not None:
             entries = expect["judge_output"]["anchor"]["baseline"]["entries"]
             baseline_standing = {"overall": "flagged", "entries": {e["check_id"]: {"standing": "flagged", **facts, "promotions": []} for e in entries}, "withdrawn": []}
         if judge:
