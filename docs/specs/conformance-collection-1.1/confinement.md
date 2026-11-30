@@ -4,11 +4,11 @@
 
 ## 1. Where the engine may grade
 
-**Frozen.** The profile, the self-test programs and the control decisions were frozen on 2026-11-23, when the confinement spike's whole suite passed on macOS 27.0.1 and 27.2 under the profile below. Version 1.1 applies them unchanged on every release; its only addition to what a grade checks is the census (QH29). A change to what any rule here requires is a new specification version (QE1); an editorial correction goes in the errata note.
+**Frozen.** The profile, the self-test programs and the control decisions were frozen on 2026-11-23, when the confinement spike's whole suite passed on macOS 27.0.1 and 27.2 under the profile below. Version 1.1 applies them unchanged on every release. Its only addition to what a grade checks is the start of the launcher under each variant (QH2). The census (QH29) runs only in the published confinement suite (QH32). A change to what any rule here requires is a new specification version (QE1); an editorial correction goes in the errata note.
 
 Version 1.0's QH1, a fixed list of supported macOS versions, is removed in version 1.1, and its id is not reused. Whether a grade measures is decided by the machine's proof of confinement (QH2, QH9). The release decides only the grade's standing (QR1).
 
-- **QH2. The profile's vocabulary.** The profile in §3 names operations a macOS release must know. A release that does not know one rejects the whole profile, and the confinement then cannot be applied at all (QH6). Before any check runs, the engine starts its launcher in the known-fast mode (QH24) once under the subject variant and once under the computation variant, each rendered for the grade's control workspace. When either writes no marker, the confinement is not applied for the grade, and every required check is not observed with `network_unverifiable` (QO1). A variant rendered for one invocation, such as the read proof's control (QH27), stays under QH6 for that invocation.
+- **QH2. The profile's vocabulary.** The profile in §3 names operations a macOS release must know. A release that does not know one rejects the whole profile, and the confinement then cannot be applied at all (QH6). Before any check runs, the engine starts its launcher in the known-fast mode (QH24) once under the subject variant and once under the computation variant, each rendered for the controls' throwaway home and private copies (QH8), with no `PLANTED_DIR_n`, `DECLARED_n` or `SEED_n` line and with `PLANTED` naming no file. When either writes no marker, the confinement is not applied for the grade, and every required check is not observed with `network_unverifiable` (QO1). A variant rendered for one invocation, such as the read proof's control (QH27), stays under QH6 for that invocation.
 - **QH3. Not as root.** The engine refuses to run when its effective user is root, before any check, with exit code 70 (QE16). The profile grants the privileged host port, which is harmless only to an ordinary user.
 
 ## 2. How a program is started
@@ -30,22 +30,22 @@ Version 1.0's QH1, a fixed list of supported macOS versions, is removed in versi
   - A clean program must finish with its known output.
   - The self-test also shows that the volume records a read's access time (QH26).
   - When any self-test program does not behave as stated, every check that runs the subject is not observed with `network_unverifiable` (QO1).
-  - On an architecture the self-test does not support, the self-test fails.
+  - The self-test supports only a host whose `arch` fact (QR1) is `arm64`. On any other, the self-test fails.
   - A grade does not run the census (QH32).
 
 ## 3a. The census
 
-- **QH29. What the census asks.** The census asks the sandbox's policy, once per catalog entry and profile, whether the operation is allowed. The catalog is `census/catalog.json` in this folder: each entry names one operation and, for the subject profile and the computation profile, its accepted answers.
-  - Each query runs in its own confined process, started as QH4 starts any program, under the grade's own subject or computation variant. The process writes the readiness line `attempt_census` to standard output, asks `sandbox_check` about its own process id with no filter and the no-report flag, and writes one line `census rc=<return> errno=<errno>`. The no-report flag's value is read at run time from the system library's exported `SANDBOX_CHECK_NO_REPORT`, never assumed.
-  - **Accepted answers.** For an operation the profile names, the one answer the reviewed release's inventory recorded. For one it does not name, that answer or `unknown`.
+- **QH29. What the census asks.** The census asks the sandbox's policy, once per catalog entry and profile, whether the operation is allowed. The catalog is `census/catalog.json` in this folder, whose schema is `schema/census-catalog.schema.json`: each entry names one operation and, for the subject profile and the computation profile, whether that profile names it and its accepted answers. The catalog's entries are the 205 operations of the confinement spike's inventory; an operation the profile names outside them, such as a wildcard form, is not queried.
+  - Each query runs in its own confined process, started as QH4 starts any program, under the subject or computation variant, rendered as QH2 renders it. The process writes the readiness line `attempt_census` to standard output, asks `sandbox_check` about its own process id with no filter and the no-report flag, and writes one line `census rc=<return> errno=<errno>`. The no-report flag's value is read at run time from the system library's exported `SANDBOX_CHECK_NO_REPORT`, never assumed.
+  - **Accepted answers.** For each profile, the one answer the census spike recorded on macOS 27.2. `unknown` is never accepted (QH31).
 - **QH30. Each answer.** The engine, not the confined process, decides each answer, by first match:
   1. no readiness line: `unreached`;
   2. the readiness line, then a kill QH21 attributes to the confinement, and no result line: `refused`;
-  3. the readiness line and exactly one well-formed result line, exit 0 and nothing on standard error: a return of 0 is `allowed`, a positive return is `refused`, and a negative return is `unknown` when its errno is the unknown signal of QH32 and `error` otherwise;
+  3. the readiness line and exactly one well-formed result line, exit 0 and nothing on standard error: a return of 0 is `allowed`, a positive return is `refused`, a return of -1 with errno 22 is `unknown`, and any other negative return is `error`;
   4. anything else: `error`.
-- **QH31. Passing.** The census passes only when every entry's answer, under both profiles, is in its accepted set, and no more than 16 entries in all answer `unknown`. An `error` or an `unreached` answer fails it. The evidence log names the entries answered `unknown` (QR11).
+- **QH31. Passing.** The census passes only when every entry's answer, under both profiles, is its accepted answer. An `unknown`, `error` or `unreached` answer fails it, and the evidence log names every entry answered `unknown` (QR11). A release that no longer knows a catalog operation therefore cannot be named under this version.
 - **QH32. When it runs.** The census runs in the published confinement suite (QR9), under both profiles, and never in a grade. The census spike set a bar before it ran: in each of 25 grades on macOS 27.2, every answer as expected, no more than 30 seconds added, and a distinct unknown signal (`docs/spikes/2026-11-29-census.md`). Every answer was as expected and the signal was found, but the census added from 20.6 to 33.4 seconds, more than 30 in three of the 25 grades.
-  - **The unknown signal** is a return of -1 with errno 22 (`EINVAL`): a name the release does not know gave it in every query, and no catalog entry ever did.
+  - **The unknown signal** is a return of -1 with errno 22 (`EINVAL`): a name the release does not know gave it in every query, and no catalog entry ever did. The spike showed no other error path, so the signal may not be unique to unknown names; QH31 accepts no unknown answer for that reason.
 - **QH33. What the census shows.** The census reports the policy's answer, not the kernel's enforcement: an `allowed` answer is a policy that would allow the operation, and a `refused` answer is one that would not. It cannot ask about an operation the catalog does not name, so an operation a later release adds stays unqueried. It does not attempt any operation.
 
 ## 4. The profile
@@ -316,7 +316,7 @@ The confinement does not prevent the following. Each was found by the spike and 
   - A program that resolves a service or protocol name through the C library, as a binary built with cgo may, is killed by an operation the spike did not identify; Go's own resolver works.
   - The private copy was tested on unsigned and ad-hoc signed binaries only.
   - The refusals the profile names are the operations the reviewed releases know; a later release may add operations the profile does not refuse (QH2). The census asks about the catalog's operations only (QH33). A change to the profile is a new specification version.
-  - A grade on a flagged release rests on that machine's self-test (QR1). A named release adds a submitted run of the full published suite on that version, which CI checked for form (QR12, QR14).
+  - A grade on a flagged release rests on that machine's self-test (QR1). That a release which does not know an operation rejects the whole profile (QH2) was seen on macOS 26.7.2 only; a release that silently ignored an unknown name would pass the gate, and only a promotion's census would show it. A named release adds a submitted run of the full published suite on that version, which CI checked for form (QR12, QR14).
   - These refusals are in the profile but no harmless attempt could witness them, so only the profile's text shows them: `system-memorystatus-control`, `process-info-sandbox-container`, `mach-task-special-port*`, `coalition-info`, `iokit-open-service`, `nvram*`, `fs-quota*`, `fs-snapshot-mount`, `file-graft`, `file-ungraft`, `system-privilege`, `mach-bootstrap`, `mach-cross-domain-lookup`, `isp-command-send`, `asr-parser-enter`, `darwin-notification-post` and `system-necp-client-action`.
   - `system-info` is granted in full (QH15).
   - The filter that keeps a memory or code-signing kill from counting as the confinement's has no witness: no test made the system report either exit detail.

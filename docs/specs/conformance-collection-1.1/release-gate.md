@@ -7,19 +7,20 @@ Version 1.0 graded only on two named macOS versions. Version 1.1 lets a grade me
 ## 1. Terms
 
 - **Sealed.** A specification folder is sealed at a revision when that revision holds its digest file, `KIT.sha256`, and every file the digest file lists.
+- **Collection specification.** A folder `docs/specs/conformance-collection-<major>.<minor>/` of the repository, whose version string is `<major>.<minor>`.
 - **Newest.** Of two sealed collection specifications, the newer is the one whose version string is greater, comparing the major number and then the minor number as integers.
 - **Gate.** The checks of QH2 and QH9 that decide whether a grade measures.
 - **Standing.** Whether a grade ran on a release the named list names: `named` or `flagged` (QR1).
 - **Named list.** The append-only file of promotion and withdrawal entries that decides a standing (QR6).
 - **Promotion entry.** A line of the named list that records a passing suite run on one release (QR7).
 - **Withdrawal entry.** A line of the named list that cancels one promotion entry (QR7).
-- **Active promotion.** A promotion entry that no later withdrawal entry names.
+- **Active promotion.** A promotion entry that no withdrawal entry names.
 - **List identity.** The named list's format version and the SHA-256 of its bytes.
 - **Corpus list.** The named list a `scripted` build uses, `named/corpus-list.jsonl` in this folder (QR15).
 - **Census.** The policy queries of QH29 to QH33.
 - **Catalog.** The operations the census queries, with their accepted answers, `census/catalog.json` in this folder.
 - **Accepted answers.** For one catalog entry and one profile, the answers that let the census pass (QH29).
-- **Variant.** The template of QH11 rendered for the subject or for a computation (QT5).
+- **Variant.** The template of QH11 rendered for the subject or for a computation. Its digest is QR18's.
 - **Published confinement suite.** The tests that `suite/manifest.json` in this folder lists, run by the suite runner (QR9).
 - **Manifest.** `suite/manifest.json`: the suite's test ids, its tested paths and its budget table.
 - **Tested paths.** The directory subtrees and single files the manifest lists, whose contents decide what the suite builds and runs (QR9).
@@ -29,61 +30,70 @@ Version 1.0 graded only on two named macOS versions. Version 1.1 lets a grade me
 ## 2. The standing
 
 - **QR1. Every grade has a standing.** Every grade and every anchor has a standing, `named` or `flagged`.
-  - A grade is `named` when its host's `kern.osproductversion` matches an active promotion under QR2.
+  - **The host facts.** The engine reads them once (QE23). On macOS, the system's kind is `macos`; `os_version` is `sysctl kern.osproductversion`, `os_build` is `sysctl kern.osversion`, and `arch` is `sysctl hw.machine`, each `null` when it cannot be read. On any other system the kind is `other`.
+  - A grade is `named` when its `os_version` matches an active promotion under QR2.
   - Otherwise it is `flagged`, and so is every grade whose version could not be read and every grade on a system that is not macOS.
-  - The standing is decided by code outside the collector: no rule of `collection-rules.md`, no observation and no judge input depends on it.
+  - The standing never changes the judge's input: for the same subject file, scope, binary and observations, a `named` and a `flagged` run send the judge the same bytes. No rule of `collection-rules.md` and no observation depends on the standing.
 - **QR2. Matching a promotion.** A grade's version matches a promotion entry when all of these hold:
   - the version equals the entry's `release`, byte for byte;
   - no withdrawal entry names the entry's `evidence_sha256`;
-  - the entry's `subject_profile_sha256` and `computation_profile_sha256` equal the digests QT5 states for this specification's two variants;
+  - the entry's `subject_profile_sha256` and `computation_profile_sha256` equal the digests QR18 states;
   - the entry's `manifest_sha256` equals the digest of this folder's `suite/manifest.json`, as QR9 states it;
-  - the entry's `spec_version` is `1.1`, or a version this specification states carries forward. This version states none.
+  - the entry's `spec_version` is `1.1`, or a version this specification states carries forward, together with the manifest and profile digests it accepts for that version. This version states none.
 
   A release may have several active promotions. The `build` and `arch` an entry records say what was tested; they do not narrow the match.
 - **QR3. What the record keeps.** Every stored record (QE17) keeps the host's version, build and architecture in its `host` object, each `null` when it could not be read, and holds a `standing` object with:
   - `standing`: `named` or `flagged`;
   - `list`: the list identity of the named list the binary decided with, `{format_version, sha256}`;
   - `binary_commit`: the commit `pql` was built from, or `unknown` (QR4);
-  - `promotions`: for a `named` standing, the `evidence_sha256` and `tested_commit` of every active promotion the version matched, in list order; for `flagged`, an empty array;
-  - `cause`: the gate cause of QE12's first-match table, or `null` when the gate passed.
+  - `promotions`: for a `named` standing, the `evidence_sha256` and `tested_commit` of every active promotion the version matched, in list order, at most 64 (QR14); for `flagged`, an empty array;
+  - `cause`: the gate cause of QE12's first-match table; `null` when the gate ran and passed; `not_run` when the run ended before the gate ran.
   The standing is decided once, at grade time, and is never worked out again from the version and a later list.
 - **QR4. The binary's commit.** A binary's commit is the `vcs.revision` its Go build information records when that information also records `vcs.modified=false`. Otherwise, a build with no version-control settings included, it is `unknown`.
 - **QR5. A baseline's standings.** A baseline written under 1.1 holds, beside its `baseline` and `preimages`, a `standings` object keyed by check id. Each value records the standing, `os_version`, `os_build`, `arch` and `promotions` of the grade that measured that entry.
   - When an anchor writes a baseline, an entry takes the anchoring grade's standing only when the judge's anchor output gives its check an in-scope Held or Failed result. Every other entry keeps the standing it had.
   - An entry carried from a 1.0 baseline holds the value `made_under_1_0`, which records that its standing was not recorded. It is not a third standing.
+  - The keys of `standings` are exactly the check ids of `baseline.entries`. A baseline whose keys differ is invalid, as a baseline that fails its schema is.
   - **The baseline's standing** is `flagged` when any entry is flagged; `named` when it has entries and every entry is named; `no_entries` when it has none; and otherwise `made_under_1_0`.
   - The `standings` object never reaches the judge: the judge's input carries the baseline's `baseline` value alone, as in 1.0.
-- **QR6. The named list.** The named list is `named/list.jsonl` at the repository's root, outside every specification folder. The released `pql` holds the list as it was committed when the binary was built.
-  - It is UTF-8 with one header line followed by one entry per line. Every line ends in a single LF and holds one JSON object; a duplicate key, a number outside a safe integer, a non-character or an unpaired surrogate makes the list unparseable.
-  - The header is exactly `{"format_version":"1"}`.
+- **QR6. The named list.** The named list is `named/list.jsonl` at the repository's root, outside every specification folder. The released `pql` holds the bytes of that file in the tree it was built from.
+  - It is UTF-8 with one header line followed by one entry per line. The header's bytes are exactly `{"format_version":"1"}`.
+  - **The list cannot be parsed** when it is not UTF-8; a line does not end in a single LF; the header's bytes differ; a line is not one JSON object; a line holds a duplicate key, a number outside a safe integer, a non-character or an unpaired surrogate; or a line other than the header fails `schema/named-list.schema.json`.
+  - **Patterns.** Every `pattern` in this folder's schemas matches the whole string: `$` never matches before a trailing newline, and no string the named list or the evidence log holds contains a CR or an LF.
   - The file is only ever appended to. Appending or withdrawing an entry changes no specification version.
-  - A change to the list's format is a new specification version, which starts a new list file, leaves the old one readable, and states whether the old file's active promotions carry forward. Every later specification version states whether promotions recorded under an earlier version carry forward; without that statement, none do.
-  - The released `pql` exits 70 before any check when its list cannot be parsed. It reads no network resource and no file the user supplies to decide a standing, and it rejects `--named-list` with exit 2 (QE16).
+  - A change to the list's format, or to the evidence log's, is a new specification version, which starts a new list file, leaves the old one readable, and states whether the old file's active promotions carry forward. Every later specification version states whether promotions recorded under an earlier version carry forward; without that statement, none do.
+  - The engine parses its list after the command line and before the subject file. The released `pql` exits 70 when its list cannot be parsed. It reads no network resource and no file the user supplies to decide a standing, and it rejects `--named-list` with exit 2 (QE16).
 - **QR7. Entries.** Each entry has exactly the fields its kind needs, each in a closed form `schema/named-list.schema.json` defines.
   - A **promotion** records `kind` `promotion`, `spec_version`, `release`, `build`, `arch`, `tested_commit`, `manifest_sha256`, `subject_profile_sha256`, `computation_profile_sha256`, `evidence_sha256` and `date`.
-  - A **withdrawal** records `kind` `withdrawal`, `evidence_sha256` naming one promotion, `reason` and `date`. The reason is the only free text: at most 200 characters, each printable, never generated into code, and shown to graders only as quoted data.
-- **QR8. A withdrawn promotion.** When every promotion a stored `named` standing rests on is withdrawn in the binary's list, or is missing from a list of the same format version, the scorecard and the report (QE22) say so and name those promotions. The stored standing does not change.
+  - A **withdrawal** records `kind` `withdrawal`, `evidence_sha256` naming one promotion, `reason` and `date`. The reason is the only free text: 1 to 200 bytes, each from 0x20 to 0x7E, never generated into code, and shown to graders only as quoted data.
+  - `date` is the day the entry was written, in UTC, as a valid calendar date `YYYY-MM-DD`.
+- **QR8. A withdrawn promotion.** Version 1.1 reads stored standings only from baselines. The note for a baseline names, without repeats and in list order, every promotion of every `named` entry all of whose promotions are withdrawn in the binary's list or missing from a list of the same format version. The scorecard and the report (QE22, QE23) show the note. The stored standing does not change.
 
 ## 3. The published confinement suite
 
-- **QR9. What the suite is.** The suite is the manifest's list of test ids and the paths they test, frozen in this specification.
-  - It covers each QH9 self-test program and its necessity demonstration, every clean program, the read calibration, the census under both profiles with a necessity case, and the real-verifier cases.
-  - A necessity case passes only when the granted operation is the one that fails: in a QH9 demonstration the granted program is the one not killed, and in the census case the granted entry answers allowed and every other entry matches.
-  - The manifest's tested paths are directory subtrees and single files. They include the suite runner, the log and entry writers, the catalog, the module and toolchain files, and every script a manifest test runs. They exclude the named list and its logs.
-  - The manifest's budget table lists every time budget the suite and the engine use, each marked `scaled` or `fixed`, and the scales the suite accepts. A scale stretches only scaled budgets.
-  - Each test result is `passed`, `failed` or `not_evaluated`. A test passes the suite only when it passed in 25 of 25 runs.
-  - The suite never reads the named list, so it runs and can pass on a release that is not yet named.
+- **QR9. What the suite is.** The manifest, `suite/manifest.json`, whose schema is `schema/suite-manifest.schema.json`, freezes the suite's test ids, its tested paths, its build tag sets, the closed list of binary roles, its budget table and the scales it accepts.
+  - The suite covers each QH9 self-test program and its necessity demonstration, every clean program, the read calibration, the census under both profiles with a necessity case, and the real-verifier cases.
+  - A necessity case passes only when the granted operation is the one that fails, and everything else behaves as stated: in a QH9 demonstration the granted program is the one not killed and every other program behaves as QH9 states; in the census case the granted entry answers `allowed` and every other entry gives its accepted answer.
+  - **Tested paths** are directory subtrees and single files. They include the suite runner, the log and entry writers, the module and toolchain files, every script a manifest test runs, and this folder's `census/catalog.json`, `suite/manifest.json`, `cases/`, `schema/`, `subjects/` and `behaviour/`. They exclude this folder's `KIT.sha256`, the named list and its logs.
+  - **Budgets.** The budget table lists every time budget the suite and the engine use, each marked `scaled` or `fixed`. A bound a test asserts as a measured property, such as QH24's 2 seconds, is `fixed`. A scale multiplies every `scaled` budget and no other.
+  - **One run of a test** is one execution of its test binary for that test id alone. The run passes only when its `go test -json` events hold a `pass` action for exactly that id and no `skip` action for it or for any of its subtests. A `skip`, a missing id, or a package that ran no test makes that run `not_evaluated`; any other outcome makes it `failed`.
+  - **A test's result** over its 25 runs is `passed` when all 25 passed, `not_evaluated` when any run was not evaluated, and `failed` otherwise. The log records the count of passing runs, and a result that disagrees with its count is invalid.
+  - **What the manifest freezes.** Each manifest test establishes what this section says it covers. A change that weakens a manifest test's assertion is a change of this specification (QE1), even though the test's code lives outside this folder.
+  - The suite never uses the named list to decide a result, so it runs and can pass on a release that is not yet named.
   - The manifest's digest is the SHA-256 of `suite/manifest.json`'s bytes.
 - **QR10. How the suite builds.** Only the tested paths at the tested commit decide what the suite builds and runs, the suite runner included, apart from the trusted inputs below.
   - **The pin.** The file `.go-version` at the repository root holds the one pinned Go version, for example `1.27.4`. The repository's gate and CI read it, and a gate check fails when any of them names a Go version another way. The runner refuses to start unless `go env GOVERSION` is `go` followed by that file's contents.
-  - **The environment.** The runner starts every build and every test process from an empty environment. It passes through only `PATH`, `HOME` and `TMPDIR`, and sets `GOTOOLCHAIN=local`, `GOENV=off`, `GOWORK=off`, `GOPROXY=off`, `GOFLAGS=-mod=readonly -buildvcs=true` and `CGO_ENABLED=0`. No other `GO` variable is set. A build a test makes inherits this environment.
-  - **Trusted inputs.** The installed toolchain that reports the pinned version, the Go build and module caches, and `uv` with its cache, its Python and the `jsonschema` version a manifest test names are trusted. The suite's provenance check does not detect their alteration.
-  - **The tree.** Before it builds, the runner compares every tested path, untracked and ignored files included, and `named/`, with the tested commit. It also checks that no `go.work`, `go.work.sum` or `vendor/` exists at the module root. Any difference, or any such file, makes every result `not_evaluated`.
-  - **Provenance.** For every binary that ran, the runner included and every binary a manifest test built, the log records the Go version, `CGO_ENABLED`, `GOARCH`, `GOOS`, `GOARM64`, the build tags, `GOEXPERIMENT` when present, `vcs.revision` and `vcs.modified`, read from the binary's build information. A binary built by a test reports its build information through the suite's shared build helper. When any binary's provenance shows another Go version, another revision than the tested commit, a modified tree, cgo, an experiment, or a tag set the manifest does not list, every result is `not_evaluated`.
+  - **The environment.** The runner starts every build and every test process from an empty environment. It passes through only `PATH`, `HOME` and `TMPDIR`, and sets `GOTOOLCHAIN=local`, `GOENV=off`, `GOWORK=off`, `GOPROXY=off`, `GOFLAGS=-mod=readonly -buildvcs=true`, `CGO_ENABLED=0`, `UV_OFFLINE=1`, `UV_NO_CONFIG=1`, `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1`. No other `GO` variable is set. A build or a script a test runs inherits this environment.
+  - **Python.** A manifest test that runs Python runs it through `uv run --offline` with the hash-locked requirements file `scripts/suite-requirements.txt`, which is a tested path. The log records that file's digest.
+  - **Trusted inputs.** The installed toolchain that reports the pinned version, the Go build and module caches, and `uv` with its cache and its Python are trusted. The suite's provenance check does not detect their alteration.
+  - **The tree.** Before it builds, the runner hashes every file under the tested paths and under the repository root's `named/`, reading each from the filesystem, and compares the set of paths and each file's blob id with `git ls-tree -r` of the tested commit. Any extra, missing or different file, any index entry under those paths marked skip-worktree or assume-unchanged, or a `go.work`, `go.work.sum` or `vendor/` at the module root makes every result `not_evaluated`.
+  - **The profile digests.** The runner renders its own template, from the engine's source at the tested commit, by QR18's procedure, and digests those bytes. When either digest differs from QR18's table, every result is `not_evaluated`.
+  - **Provenance.** Every `go` command a manifest test runs goes through the suite's shared build helper, which a gate check enforces. For every binary that ran, the runner included, the log records its role from the manifest's closed list, the Go version, `CGO_ENABLED`, `GOARCH`, `GOOS`, `GOARM64`, `GOFIPS140`, the build tags, `-gcflags` and `-ldflags` when set, `GOEXPERIMENT` when set, `vcs.revision` and `vcs.modified`, read from the binary's build information. When any binary's provenance shows another Go version, another revision than the tested commit, a modified tree, cgo, an experiment, gcflags or ldflags, a `GOFIPS140` or `GOARM64` other than the default, or a tag set the manifest does not list for its role, every result is `not_evaluated`.
 - **QR11. The evidence log.** The suite writes its evidence log and the entry to append, in the formats `schema/promotion-log.schema.json` and `schema/named-list.schema.json` define.
-  - The log records the host's version, build and architecture, the tested commit, the manifest digest, the two profile digests as QT5 defines them, every manifest test's result with its count of passing runs, the catalog entries the census answered `unknown` (QH31), the budget scale used, and each binary's provenance (QR10).
-  - Every field has a closed form. The log holds no free text and no program output, and is at most 1 MiB.
+  - The log records its `log_version` and `spec_version`; the host's version, build and architecture; the tested commit; the manifest digest; the two profile digests (QR10); the digest of `scripts/suite-requirements.txt`; whether the tree check passed; every manifest test's result with its count of passing runs, exactly once each and in manifest order; the catalog entries the census answered `unknown`, which QH31 allows none of; the budget scale used; and each binary's provenance (QR10).
+  - Every field has a closed form, every role and test id comes from the manifest, and every census name from the catalog. The log holds no free text and no program output, and is at most 1 MiB.
   - The log's digest, `evidence_sha256`, is the SHA-256 of its bytes.
+  - **Reruns.** A contributor may run the suite more than once and submit any passing log, so 25 of 25 shows that some run passed in full, not a failure rate. Like a consistently faked log (QR14), this is a stated limit.
 
 ## 4. Promotion
 
@@ -92,25 +102,28 @@ Version 1.0 graded only on two named macOS versions. Version 1.1 lets a grade me
   - every tested path the manifest lists exists at the tested commit and at the base, and is equal in both;
   - the log passes every check of QR14.
   This is the one exception to the repository's rule that macOS evidence comes from a machine the owner controls.
-- **QR13. The pull request.** A pull request that touches the named list or `named/logs/` changes no other path against its base.
+- **QR13. The pull request.** QR13 and QR14 apply to every pull request whose base holds the named list and the promotion check. A pull request that touches neither the named list nor `named/logs/` passes the check. One that touches either changes no other path, comparing its head with the tip of its base.
   - It changes the list only by appending one entry after the base's last byte: a promotion with one new log at `named/logs/<evidence_sha256>.json`, or a withdrawal with no log.
-  - No existing log is changed or removed.
-  - It is checked against the base it merges into. When one promotion merges, any other open one is checked again against the new base.
-- **QR14. The required check.** The repository's required promotion check validates every pull request.
-  - Its definition and every program it runs come from the base revision, so a change to them takes effect only once merged. It reads the head's list and log only as data, never runs head code, and runs with a read-only token and no secrets.
-  - No check the head defines may satisfy it. A recorded demonstration pull request tests this property once the check is live. If the host cannot guarantee it, the maintainer's confirmation of the files changed is the control, and the promotion guide says so.
+  - Every file it adds is a regular file (git mode `100644`). No existing log is changed or removed.
+  - It is checked against the base it merges into: the repository requires a branch to be up to date with `main` before it merges, so when one promotion merges, any other open one is checked again against the new base.
+- **QR14. The required check.** The repository's required check `promotion` validates every pull request.
+  - Its definition and every program it runs come from the base revision, so a change to them takes effect only once merged. It reads the head's list and log only as git objects, never checks out or runs head code, and runs with a read-only token, no secrets and no cache. No event field the head controls reaches a shell command except through an environment variable, every action it uses is pinned by commit, a checkout keeps no credentials, and every program it runs gets its arguments as a list.
+  - Before it parses anything, it checks each added file's git mode and size: a list line is at most 4 KiB and a log at most 1 MiB.
+  - **The host's guarantee.** No check the head defines may satisfy it. A recorded demonstration pull request tests this property once the check is live. If the host cannot guarantee it, the maintainer, before merging a pull request that touches the named list, runs the base revision's validator against the exact head and the current base, and records both commit ids and the result in the pull request. The promotion guide says so. No promotion merges before the check is required.
   - It refuses a promotion:
-    - whose appended line the released parser would reject (QR6), or that fails its schema;
-    - whose log fails its schema, misses a manifest test, records one that did not pass 25 of 25, or holds a home path;
-    - whose log and entry disagree on the host or the commit;
+    - whose appended line the released parser would reject (QR6);
+    - whose log fails its schema; lacks a manifest test, or holds one more than once or out of order; holds a role, test id or census name the manifest or the catalog does not; records a test that did not pass, or a result that disagrees with its count; or records any census name answered `unknown`;
+    - whose log and entry disagree on the host or the commit, or whose log's `spec_version` differs from the entry's;
     - whose digests differ: log to entry, or entry to this specification's profile and manifest digests;
     - whose log digest an earlier entry used;
     - whose budget scale the manifest does not accept;
-    - whose recorded provenance does not match the tested commit, the pin or the suite's settings (QR10);
+    - whose recorded provenance does not match the tested commit, the pin or the suite's settings (QR10), or whose requirements digest differs from `scripts/suite-requirements.txt` at the tested commit;
     - whose `spec_version` is not the base's, meaning the newest sealed collection specification at the base revision;
+    - that would give its release more than 64 active promotions, or repeat an active promotion's `release`, `build` and `tested_commit`;
     - that breaks QR12 or QR13.
   - It refuses a withdrawal that names no active promotion.
   - A consistently faked log cannot be told from a real run.
+  - **Conformance.** A promotion validator conforms when it accepts and refuses exactly as the fixtures under `promotions/` in this folder expect. Each fixture is a directory holding a base tree, a head tree and the expected result.
 - **QR15. The corpus list.** A `scripted` build decides every standing against the corpus list, `named/corpus-list.jsonl` in this folder, in the named list's format, and its records carry that list's identity. A `scripted` build holds a byte-identical copy of the file. The corpus list holds:
   - release `X-test.1` with two active promotions, and a third that a later entry withdraws;
   - release `V-test.1`, whose only promotion records another specification version;
@@ -124,7 +137,7 @@ Version 1.0 graded only on two named macOS versions. Version 1.1 lets a grade me
 
 - **QR17. Sealed at its merge.** This specification is sealed when its pull request merges: that pull request adds `KIT.sha256`, and the owner ratifies the specification before the merge.
   - The pull request carries, as its macOS evidence, a full suite run on macOS 27.2 at its head, attached and not committed.
-  - The owner runs the head's own validator over a temporary repository whose base is the head and whose head appends the run's entry and its log, with every refusal of QR12 to QR14 applied, and records the command and the result in the pull request.
+  - The owner runs the head's own validator over a temporary repository with two commits: a base commit holding the pull request's head tree, and a head commit that adds the run's entry and its log. Every refusal of QR12 to QR14 applies. The owner records the command and the result in the pull request.
   - The entry is not appended. The named list starts with its header and no entries.
   - The first promotion of macOS 27.2 is then the first pull request under QR13, with its own suite run at a commit on `main`.
   - If that promotion cannot pass without a change to this folder, this specification stays sealed with no 27.2 entry, and the fix is a new specification version that states how it reads 1.1's records.

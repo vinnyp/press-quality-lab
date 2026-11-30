@@ -1,6 +1,5 @@
 {
   "manifest_version": "1",
-  "status": "draft: test ids and budgets are filled in when the suite is built",
   "tested_paths": [
     "cmd/",
     "internal/",
@@ -11,10 +10,50 @@
     "named/embed.go",
     "scripts/validate-engine-baselines.py",
     "scripts/validate-corpus-records.py",
+    "scripts/suite-requirements.txt",
     "docs/specs/conformance-collection-1.1/census/catalog.json",
-    "docs/specs/conformance-collection-1.1/suite/manifest.json"
+    "docs/specs/conformance-collection-1.1/suite/manifest.json",
+    "docs/specs/conformance-collection-1.1/cases/",
+    "docs/specs/conformance-collection-1.1/schema/",
+    "docs/specs/conformance-collection-1.1/subjects/",
+    "docs/specs/conformance-collection-1.1/behaviour/"
   ],
-  "scales": [1, 2, 4],
+  "roles": [
+    {
+      "role": "pql-suite",
+      "tag_sets": [
+        []
+      ]
+    },
+    {
+      "role": "pql",
+      "tag_sets": [
+        []
+      ]
+    },
+    {
+      "role": "pql-scripted",
+      "tag_sets": [
+        [
+          "scripted"
+        ]
+      ]
+    },
+    {
+      "role": "test",
+      "tag_sets": [
+        [
+          "macos_evidence",
+          "necessity_test"
+        ]
+      ]
+    }
+  ],
+  "scales": [
+    1,
+    2,
+    4
+  ],
   "budgets": [],
   "tests": []
 }

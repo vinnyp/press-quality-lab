@@ -55,24 +55,8 @@
       "type": "array",
       "maxItems": 64,
       "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "applies_to",
-          "evidence_sha256"
-        ],
-        "properties": {
-          "applies_to": {
-            "enum": [
-              "record",
-              "baseline"
-            ]
-          },
-          "evidence_sha256": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          }
-        }
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
       }
     }
   }

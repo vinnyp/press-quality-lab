@@ -372,7 +372,8 @@
                 "nested_sandbox",
                 "not_applied",
                 "self_test_architecture",
-                "self_test_failed"
+                "self_test_failed",
+                "not_run"
               ]
             },
             {

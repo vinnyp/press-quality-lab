@@ -13,7 +13,7 @@
     - the stored record's and baseline's `record_version` and `baseline_version`, which are `1.1` in this version because both gained the standing (QR3, QR5);
     - recorded behaviour's `behaviour_version` (QT5);
     - the named list's `format_version` (QR6);
-    - the evidence log's `log_version` (QR11), and the manifest's `manifest_version` (QR9);
+    - the evidence log's `log_version` (QR11), the manifest's `manifest_version` (QR9), and the census catalog's `catalog_version` (QH29);
     - the report's `report_version` (QE23);
     - the id scheme of QE2, which this version keeps, so every baseline stays comparable.
 
@@ -207,12 +207,13 @@
   | `harness_fault` | Rerun. If it repeats, report it with the stored record: the engine or the host failed, not the subject. When a stream was cut, the output passed the 1 MiB the engine keeps. |
   | `no_evidence` | Report it with the stored record: the engine fixed a check it did not observe. |
   | `scope_not_requested` | Request a scope that includes the dimension. For `cli-mcp-parity`, no scope includes it in this version. |
-  The next action of a check that QO1 or QO3 decides names its cause, by first match. The record keeps the cause (QR3).
+  The next action of a check that QO1 or QO3 decides names its cause, by first match. The record keeps the gate's cause (QR3); the causes `invocation_rejected` and `confined_kill` belong to one invocation and appear only in its next action.
 
   | Cause | When | Next action |
   |---|---|---|
   | `not_macos` | the engine does not run on macOS | Grade on macOS. This version supports no other system. |
-  | `profile_rejected` | `sandbox-exec` exited 65 under a variant (QH2, QH6) | This macOS release does not accept pql's confinement profile, and naming the release cannot fix that. Grade on a release that accepts it. |
+  | `profile_rejected` | `sandbox-exec` exited 65 under a variant at the gate (QH2) | This macOS release does not accept pql's confinement profile, and naming the release cannot fix that. Grade on a release that accepts it. |
+  | `invocation_rejected` | `sandbox-exec` exited 65 under a variant rendered for one invocation after the gate passed (QH6, QH27) | Report it with the stored record: this release accepted pql's profile at the gate but not this invocation's rendering. |
   | `nested_sandbox` | `sandbox-exec` exited 71 (QH6) | pql is running inside a sandbox that forbids another. Run it from an ordinary terminal session. |
   | `not_applied` | any other way confinement was not applied: `sandbox-exec` could not run or exited otherwise, or the launcher was ended before its marker (QH2, QH6) | Rerun. If it repeats, report it with the stored record. |
   | `self_test_architecture` | the self-test does not support this machine's architecture (QH9) | Grade on an arm64 Mac. |
@@ -254,7 +255,7 @@
 
   **A conforming collector.** A collector conforms to this specification when, for every judge-checked case of the corpus, its record agrees with the case's `input.json` under the comparison above and it exits with the case's `expect.exit_code`, and for every derivation-only case it exits with the case's `expect.exit_code` before collection. A case with the real verifier counts only on a host where the gate passes (QH2, QH9); on any other host it is not evaluated, never passed.
 
-  **What 1.1 also compares.** Beside the judge's record, a conforming collector's stored record agrees with the case's expected `standing` object (QR3): its standing, matched promotions, list identity, host facts and cause; its baseline, when it writes one, agrees with the expected per-entry and overall standings (QR5) and the withdrawal note (QR8); and its report (QE23) agrees with the expected report. A real-verifier case runs in a `scripted` build with the real verifier and classifies against the corpus list (QR15), so its standing, list identity and cause are fixed. Its expected `machine_facts` is `true`: before comparing, the case runner replaces the expected `host` with the machine's own values, read independently of the engine, and the expected `binary_commit` with QR4 applied to the binary's build information. Every other case's `machine_facts` is `false`.
+  **What 1.1 also compares.** Beside the judge's record, a conforming collector's stored record agrees with the case's expected `standing` object (QR3): its standing, matched promotions, list identity, host facts and cause; its baseline, when it writes one, agrees with the expected per-entry and overall standings (QR5) and the withdrawal note (QR8); and its report (QE23) agrees with the expected report. A real-verifier case runs in a `scripted` build with the real verifier and classifies against the corpus list (QR15), so its standing, list identity and cause are fixed. Its expected `machine_facts` is `true`: before comparing, the case runner replaces `expect.host` and `expect.report.host` with the machine's own values, read independently of the engine as QR1 names them, and `expect.standing.binary_commit` and `expect.report.standing.binary_commit` with QR4 applied to the binary's build information. Every other case's `machine_facts` is `false`.
 - **QE20. Cleanup.**
   - **When.** Throwaway homes, scratch directories and private copies are removed on every exit, a check killed by the confinement included.
   - **Where they live.** Each is created under one engine-owned directory per run. That directory holds a file naming the engine's process id and that process's start time.
@@ -263,16 +264,25 @@
 
 ## 7a. The standing on screen
 
-- **QE22. The scorecard's standing.** Every grade and anchor shows its own standing. A grade whose judge comparison is not `none` also shows the baseline's standing (QR5), and an anchor that writes a baseline shows that baseline's standing. The scorecard uses these sentences, filling each `<...>`:
-  - **Flagged, gate passed:** `This macOS release (<os_version>, <os_build>, <arch>) is not on pql's named list. This result rests on this machine's self-test. Neither standing shows operations a later release adds or refusals only the profile's text states. If this release has since been named in named/list.jsonl in the public repository, rebuild pql from main. To name it, see docs/promotion-guide.md.`.
-  - **Named:** `This macOS release (<os_version>) is named: a submitted log of a full run of pql's confinement suite on it, which CI checked for form, backs this standing. Tested at <tested commits> against this binary's <binary_commit>. Neither standing shows operations a later release adds or refusals only the profile's text states. This machine's build and architecture <were or were not> among those tested.` The tested commits are each matched promotion's, in list order.
-  - **Gate failed:** `Confinement could not be verified on this machine.`
-  - **Rejected before the gate ran:** `The run was rejected before confinement was checked.`
-  - **A withdrawn promotion:** `The named standing stored with <the baseline or this record> rests on promotions since withdrawn: <evidence digests>.` (QR8).
-  The baseline's standing reads `named`, `flagged`, `no entries`, or `made under 1.0, standing not recorded`.
+- **QE22. The scorecard's standing.** Every grade and anchor shows its own standing. A grade whose judge comparison is not `none` also shows the baseline's standing (QR5), and an anchor that writes a baseline shows that baseline's standing. The scorecard uses these sentences, filling each `<...>`; a value that could not be read is written `unread`, and an unknown commit is written `an unknown commit`.
+  - **N, named:** `This macOS release (<os_version>) is named: a submitted log of a full run of pql's confinement suite on it, which CI checked for form, backs this standing. Tested at <tested commits> against this binary's <binary_commit>. Neither standing shows operations a later release adds or refusals only the profile's text states. This machine's build and architecture <were or were not> among those tested.` The tested commits are each matched promotion's, in list order.
+  - **F, flagged:** `This macOS release (<os_version>, <os_build>, <arch>) is not on pql's named list.`
+  - **R, the rest of a flagged result:** `This result rests on this machine's self-test. Neither standing shows operations a later release adds or refusals only the profile's text states. If this release has since been named in named/list.jsonl in the public repository, rebuild pql from main. To name it, see docs/promotion-guide.md.`
+  - **G, gate failed:** `Confinement could not be verified on this machine.`
+  - **B, before the gate:** `The run was rejected before confinement was checked.`
+  - **W, a withdrawn promotion:** `The named standing stored with the baseline rests on promotions since withdrawn: <evidence digests>.` (QR8).
+
+  | Standing | Gate passed | Gate failed | Gate not run |
+  |---|---|---|---|
+  | `named` | N | N, G | N, B |
+  | `flagged` | F, R | F, G | F, B |
+  | not determined (QE23) | — | — | B |
+
+  W follows when QR8's note is not empty. The baseline's standing reads `named`, `flagged`, `no entries`, or `made under 1.0, standing not recorded`.
 - **QE23. The report.** With `--json`, standard output stays the judge's output alone. The last line of standard error is the report: one JSON object, as `schema/json-report.schema.json` defines it, with `report_version` `1`. Earlier lines of standard error remain free text.
   - The report holds what QE22 shows: the standing object of QR3, the baseline's standing when the scorecard would show it, and the withdrawal note.
-  - **A rejected run.** Every exit writes the report when `--json` was parsed, an exit 64 only then. The host facts are read once, after the subject file passes §1 of `collection-rules.md` and before the pre-check (QE5). A rejection before that point, a command-line or subject-file rejection included, reports the host facts and the standing as `not_determined`; a later one reports them as read.
+  - **A rejected run.** Every run whose arguments include the word `--json` before any `--` writes the report, whatever its exit, an exit 64 included. The engine works in this order: it parses the command line, refuses to run as root (QH3), parses its named list (QR6), validates the subject file (§1 of `collection-rules.md`), reads the host facts (QR1), runs the pre-check (QE5), and then runs the gate (QH2). A rejection before the host facts are read reports the host facts and the standing as `not_determined`. A later one reports them as read, with `cause` `not_run` when the gate had not run.
+  - `--named-list` with a value is refused with exit 2 (QR6); without one it is a malformed command line, exit 64.
 
 ## 8. The test entry
 
@@ -335,7 +345,7 @@
     - `link`: assembly creates a symbolic link at `path`, relative to the assembled directory, whose target is the text of `detail`, which may name nothing;
     - `special_file`: assembly creates a named pipe at `path`, relative to the assembled directory;
     - `oversized_output`, `invalid_bytes` and `planted_secret` describe what the form or its seed already does, and assembly creates nothing. Their `path` is `stdout`, `stderr`, or a path relative to the home.
-  - **A judge-checked case** also holds `input.json`, the judge input the collector must send, up to QE19's comparison, and `preimages.json`, which maps each check id in it to that check's preimage (QE2). Its `expect` holds the judge's whole output and the engine's exit code, and what QE19 also compares: the record's `host` and `standing` (QR3), the baseline's standings when the run writes one, or `null` (QR5, QR8), the report (QE23), and `machine_facts`.
+  - **A judge-checked case** also holds `input.json`, the judge input the collector must send, up to QE19's comparison, and `preimages.json`, which maps each check id in it to that check's preimage (QE2). Its `expect` holds the judge's whole output and the engine's exit code, and what QE19 also compares: the record's `host` and `standing` (QR3), the standings of the baseline the run compares against or an anchor writes, or `null` when there is neither (QR5, QR8), the report (QE23), and `machine_facts`.
   - **A derivation-only case** ends before any record exists. Its `expect` holds the engine's exit code and the id of the rule that decides it: the rule whose condition the file breaks, even when the file's schema also rejects it (QS2 says only that the file is validated), or QE6 for a rejection the judge returns at the pre-check. It also holds the report the run writes (QE23).
   - **Assembly.** A case names a form, and the form's canonical directory `subjects/<form>/` holds its seed and its computations. Before applying §1 of `collection-rules.md`, a collector assembles one temporary directory holding:
     - the case's subject file;

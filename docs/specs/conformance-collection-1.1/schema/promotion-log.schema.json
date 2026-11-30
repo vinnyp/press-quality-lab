@@ -13,6 +13,7 @@
     "manifest_sha256",
     "subject_profile_sha256",
     "computation_profile_sha256",
+    "requirements_sha256",
     "census_unknown",
     "budget_scale",
     "tree_clean",
@@ -67,12 +68,32 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     },
+    "requirements_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
     "census_unknown": {
       "type": "array",
-      "maxItems": 16,
+      "maxItems": 1024,
       "items": {
-        "type": "string",
-        "pattern": "^[\\x20-\\x7e]{1,128}$"
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operation",
+          "profile"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "pattern": "^[\\x21-\\x7e]{1,128}$"
+          },
+          "profile": {
+            "enum": [
+              "subject",
+              "computation"
+            ]
+          }
+        }
       }
     },
     "budget_scale": {
@@ -88,31 +109,55 @@
       "minItems": 1,
       "maxItems": 4096,
       "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "id",
-          "result",
-          "passed_runs"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9./_-]{1,200}$"
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "result",
+              "passed_runs"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9./_-]{1,200}$"
+              },
+              "result": {
+                "const": "passed"
+              },
+              "passed_runs": {
+                "const": 25
+              }
+            }
           },
-          "result": {
-            "enum": [
-              "passed",
-              "failed",
-              "not_evaluated"
-            ]
-          },
-          "passed_runs": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 25
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "result",
+              "passed_runs"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9./_-]{1,200}$"
+              },
+              "result": {
+                "enum": [
+                  "failed",
+                  "not_evaluated"
+                ]
+              },
+              "passed_runs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 24
+              }
+            }
           }
-        }
+        ]
       }
     },
     "binaries": {
@@ -132,7 +177,10 @@
           "tags",
           "goexperiment",
           "vcs_revision",
-          "vcs_modified"
+          "vcs_modified",
+          "gofips140",
+          "gcflags",
+          "ldflags"
         ],
         "properties": {
           "role": {
@@ -202,6 +250,39 @@
             "oneOf": [
               {
                 "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gofips140": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[\\x21-\\x7e]{1,128}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gcflags": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[\\x21-\\x7e]{1,128}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ldflags": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[\\x21-\\x7e]{1,128}$"
               },
               {
                 "type": "null"

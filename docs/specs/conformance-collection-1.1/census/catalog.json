@@ -1,2360 +1,2261 @@
 {
   "catalog_version": "1",
-  "source": "census spike on macOS 27.2",
+  "source": "census spike on macOS 27.2, docs/spikes/2026-11-29-census.md",
   "entries": [
     {
       "operation": "appleevent-send",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "asr-parser-enter",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "authorization-right-obtain",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "boot-arg-set",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "coalition-info",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "consume-extension",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "darwin-notification-post",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "default",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "device*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "device-camera",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "device-microphone",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "distributed-notification-post",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "dynamic-code-generation",
-      "named_by_profile": false,
-      "subject": [
-        "allowed",
-        "unknown"
-      ],
-      "computation": [
-        "allowed",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      }
     },
     {
       "operation": "exception-entitlement",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-chroot",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-clone",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-graft",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-ioctl",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-issue-extension",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-link",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-lock",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-map-executable",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-mknod",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-mount",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-mount-update",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-read*",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-read-data",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-read-metadata",
-      "named_by_profile": true,
-      "subject": [
-        "allowed"
-      ],
-      "computation": [
-        "allowed"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "allowed"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "allowed"
+      }
     },
     {
       "operation": "file-read-xattr",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-revoke",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-search",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-test-existence",
-      "named_by_profile": false,
-      "subject": [
-        "allowed",
-        "unknown"
-      ],
-      "computation": [
-        "allowed",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      }
     },
     {
       "operation": "file-ungraft",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-unmount",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-write*",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-write-acl",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-write-create",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-write-data",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-write-finderinfo",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-write-flags",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-write-mode",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-write-owner",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-write-setugid",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-write-times",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-write-unlink",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "file-write-xattr",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "fs-info",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "fs-quota*",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "fs-quota-get",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "fs-quota-off",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "fs-quota-on",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "fs-quota-set*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "fs-quota-set-limits",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "fs-quota-set-usage",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "fs-quota-stat",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "fs-quota-sync",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "fs-rename",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "fs-snapshot*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "fs-snapshot-create",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "fs-snapshot-delete",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "fs-snapshot-mount",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "fs-snapshot-revert",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "generic-issue-extension",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "hid-control",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "iokit*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "iokit-get-properties",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "iokit-issue-extension",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "iokit-open",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "iokit-open*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "iokit-open-service",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "iokit-open-user-client",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "iokit-set-properties",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc-posix*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc-posix-sem*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc-posix-sem-create",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc-posix-sem-open",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc-posix-sem-post",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc-posix-sem-unlink",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc-posix-sem-wait",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc-posix-shm*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc-posix-shm-read-data",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc-posix-shm-write*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc-posix-shm-write-create",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc-posix-shm-write-data",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc-posix-shm-write-unlink",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc-sysv*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc-sysv-msg",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc-sysv-sem",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "ipc-sysv-shm",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "isp-command-send",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "job-creation",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "lsopen",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-bootstrap",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-cross-domain-lookup",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-derive-port",
-      "named_by_profile": false,
-      "subject": [
-        "allowed",
-        "unknown"
-      ],
-      "computation": [
-        "allowed",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      }
     },
     {
       "operation": "mach-host*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-host-exception-port-set",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-host-special-port-set",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-issue-extension",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-lookup",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-priv*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-priv-host-port",
-      "named_by_profile": true,
-      "subject": [
-        "allowed"
-      ],
-      "computation": [
-        "allowed"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "allowed"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "allowed"
+      }
     },
     {
       "operation": "mach-priv-task-port",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-register",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-task*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-task-exception-port-set",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-task-inspect",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-task-name",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-task-read",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-task-special-port*",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-task-special-port-get",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "mach-task-special-port-set",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "managed-preference-read",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "necp-client-open",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "network*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "network-bind",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "network-inbound",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "network-outbound",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "nvram*",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "nvram-delete",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "nvram-get",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "nvram-set",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "opendirectory-user-modify",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-codesigning",
-      "named_by_profile": false,
-      "subject": [
-        "allowed",
-        "unknown"
-      ],
-      "computation": [
-        "allowed",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      }
     },
     {
       "operation": "process-exec*",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-exec-interpreter",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-exec-update-label",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-fork",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "allowed"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "allowed"
+      }
     },
     {
       "operation": "process-info*",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-info-codesignature",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-info-dirtycontrol",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-info-ledger",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-info-listpids",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-info-pidfdinfo",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-info-pidfileportinfo",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-info-pidinfo",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-info-rusage",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-info-sandbox-container",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-info-setcontrol",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-iopolicy*",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-iopolicy-get",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-iopolicy-set",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-legacy-codesigning*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-legacy-codesigning-blob-get",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-legacy-codesigning-cdhash-get",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-legacy-codesigning-entitlements-blob-get",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-legacy-codesigning-entitlements-der-blob-get",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-legacy-codesigning-identity-get",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-legacy-codesigning-status*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-legacy-codesigning-status-get",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-legacy-codesigning-status-set",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-legacy-codesigning-teamid-get",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "process-legacy-codesigning-text-offset-get",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "pseudo-tty",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "qtn-exec",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "qtn-exec-no-quarantine",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "qtn-user",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "sandbox-check",
-      "named_by_profile": false,
-      "subject": [
-        "allowed",
-        "unknown"
-      ],
-      "computation": [
-        "allowed",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      }
     },
     {
       "operation": "signal",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "socket-ioctl",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "socket-option*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "socket-option-get",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "socket-option-set",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "storage-class-map",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "syscall*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "syscall-mach",
-      "named_by_profile": false,
-      "subject": [
-        "allowed",
-        "unknown"
-      ],
-      "computation": [
-        "allowed",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      }
     },
     {
       "operation": "syscall-mig",
-      "named_by_profile": false,
-      "subject": [
-        "allowed",
-        "unknown"
-      ],
-      "computation": [
-        "allowed",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      }
     },
     {
       "operation": "syscall-unix",
-      "named_by_profile": true,
-      "subject": [
-        "allowed"
-      ],
-      "computation": [
-        "allowed"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "allowed"
+      }
     },
     {
       "operation": "sysctl*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "sysctl-read",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "sysctl-write",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-acct",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-audit",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-automount",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-debug",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-fcntl",
-      "named_by_profile": false,
-      "subject": [
-        "allowed",
-        "unknown"
-      ],
-      "computation": [
-        "allowed",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      }
     },
     {
       "operation": "system-fsctl",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-info",
-      "named_by_profile": true,
-      "subject": [
-        "allowed"
-      ],
-      "computation": [
-        "allowed"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "allowed"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "allowed"
+      }
     },
     {
       "operation": "system-kas-info",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-kext*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-kext-load",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-kext-query",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-kext-unload",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-mac*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-mac-label",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-mac-syscall",
-      "named_by_profile": false,
-      "subject": [
-        "allowed",
-        "unknown"
-      ],
-      "computation": [
-        "allowed",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "allowed"
+      }
     },
     {
       "operation": "system-memorystatus-control",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-necp-client-action",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-nfssvc",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-package-check",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-privilege",
-      "named_by_profile": true,
-      "subject": [
-        "refused"
-      ],
-      "computation": [
-        "refused"
-      ]
+      "subject": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": true,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-reboot",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-sched",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-set-time",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-socket",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-suspend-resume",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "system-swap",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "user-preference*",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "user-preference-read",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     },
     {
       "operation": "user-preference-write",
-      "named_by_profile": false,
-      "subject": [
-        "refused",
-        "unknown"
-      ],
-      "computation": [
-        "refused",
-        "unknown"
-      ]
+      "subject": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      },
+      "computation": {
+        "named_by_profile": false,
+        "accepted": "refused"
+      }
     }
   ]
 }
