@@ -77,6 +77,13 @@ func dependencyProblems(packages []listedPackage, target string) []string {
 				}
 			}
 		}
+		if slices.Contains([]string{"collect", "observe", "confine", "decide", "record"}, strings.TrimPrefix(name, module+"/internal/")) {
+			for _, raw := range append(append([]string(nil), p.Imports...), p.Deps...) {
+				if dep := packageName(raw); dep == module+"/internal/standing" {
+					problems = append(problems, name+": forbidden standing dependency "+dep)
+				}
+			}
+		}
 		for _, raw := range p.Imports {
 			dep := packageName(raw)
 			if name == module+"/internal/confine" && (dep == "net" || dep == "os/exec") {
