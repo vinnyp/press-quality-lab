@@ -30,7 +30,7 @@ Version 1.0 graded only on two named macOS versions. Version 1.1 lets a grade me
 ## 2. The standing
 
 - **QR1. Every grade has a standing.** Every grade and every anchor has a standing, `named` or `flagged`.
-  - **The host facts.** The engine reads them once (QE23). On macOS, the system's kind is `macos`; `os_version` is `sysctl kern.osproductversion`, `os_build` is `sysctl kern.osversion`, and `arch` is `sysctl hw.machine`, each `null` when it cannot be read. On any other system the kind is `other`.
+  - **The host facts.** The engine reads them once (QE23). On macOS, the system's kind is `macos`; `os_version` is `sysctl kern.osproductversion`, `os_build` is `sysctl kern.osversion`, and `arch` is `sysctl hw.machine`, each `null` when it cannot be read, is not UTF-8, or is longer than 32 characters. On any other system the kind is `other` and all three are `null`.
   - A grade is `named` when its `os_version` matches an active promotion under QR2.
   - Otherwise it is `flagged`, and so is every grade whose version could not be read and every grade on a system that is not macOS.
   - The standing never changes the judge's input: for the same subject file, scope, binary and observations, a `named` and a `flagged` run send the judge the same bytes. No rule of `collection-rules.md` and no observation depends on the standing.
