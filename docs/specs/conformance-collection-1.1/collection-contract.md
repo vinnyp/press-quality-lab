@@ -7,6 +7,7 @@
 - **QE1. Version and change.** This specification's version string is `1.1`.
   - **When the string changes.** It changes when any binding rule changes what a conforming engine must do, whether or not the record or the exit code changes. An erratum may only correct text whose intended reading the corpus or a worked example already fixes; it goes in the dated errata note `docs/specs/conformance-collection-1.1-errata.md`, outside the sealed folder. Version 1.x draws no line between a major and a minor change: every change of string is a new specification that the owner ratifies.
   - **Ratification.** The owner ratifies each version.
+  - **Version 1.0's errata.** Every ruling of `docs/specs/conformance-collection-1.0-errata.md` on a clause this version keeps unchanged binds this version. A ruling on a clause this version rewrites binds only where the rewritten text says so.
   - **Reading older files.** A later specification version states which subject-file versions it reads. Version strings take the form `<major>.<minor>`. Version 1.1 reads subject files of version `1.0`, and baselines of version `1.0` and `1.1` (QR5). It reads no stored record.
   - **Other version strings.** These strings are versioned on their own, and each changes only when its own format does:
     - the subject file's `subject_file_version`;
