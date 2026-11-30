@@ -9,7 +9,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const checksOnlyExit = 3
 const runnerRole = "pql-suite"
 
 func command(stdout, stderr io.Writer) *cobra.Command {
@@ -45,7 +44,7 @@ func command(stdout, stderr io.Writer) *cobra.Command {
 				return fmt.Errorf("%s: %s; every result not_evaluated", c.Name, c.Problem)
 			}
 		}
-		return errChecksOnly
+		return runSuite(dir, out, scale, os.Environ(), &result, defaultRunDependencies())
 	}}
 	run.Flags().IntVar(&scale, "scale", 0, "manifest budget scale")
 	run.Flags().StringVar(&out, "out", "", "evidence output directory")
@@ -53,17 +52,12 @@ func command(stdout, stderr io.Writer) *cobra.Command {
 	return root
 }
 
-var errChecksOnly = fmt.Errorf("checks passed; this version runs no tests yet")
-
 func execute(args []string, stdout, stderr io.Writer) int {
 	cmd := command(stdout, stderr)
 	cmd.SetArgs(args)
 	if err := cmd.Execute(); err != nil {
 		if _, writeErr := fmt.Fprintln(stderr, err); writeErr != nil {
 			return 1
-		}
-		if err == errChecksOnly {
-			return checksOnlyExit
 		}
 		return 1
 	}

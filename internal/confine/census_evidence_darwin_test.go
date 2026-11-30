@@ -3,6 +3,7 @@
 package confine_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -20,6 +21,14 @@ func TestConfinementCensus(t *testing.T) {
 	result, err := confine.RunCensus(path, os.ReadFile, w, [2]*confine.Copies{subjectCopies, computationCopies}, subject, computation)
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, entry := range result.Entries {
+		if entry.Subject == confine.CensusUnknown {
+			fmt.Printf("pql-census-unknown: subject %s\n", entry.Operation)
+		}
+		if entry.Computation == confine.CensusUnknown {
+			fmt.Printf("pql-census-unknown: computation %s\n", entry.Operation)
+		}
 	}
 	if !result.Passed || len(result.Unknown) != 0 {
 		t.Fatalf("census failed: %+v", result)

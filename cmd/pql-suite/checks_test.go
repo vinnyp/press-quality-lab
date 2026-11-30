@@ -350,17 +350,14 @@ func TestCommand(t *testing.T) {
 			t.Fatalf("code %d stderr %s", code, &err)
 		}
 	}
-	if checksOnlyExit == 0 || checksOnlyExit == 1 {
-		t.Fatal("checks exit must be distinct")
-	}
 }
 
-func TestCommandChecksOnly(t *testing.T) {
+func TestCommandNoEvidenceWithoutInputs(t *testing.T) {
 	root := repo(t)
 	t.Chdir(root)
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"run", "--scale", "1", "--out", "output"}, &stdout, &stderr)
-	if code != 3 || stderr.String() != "checks passed; this version runs no tests yet\n" || stdout.Len() != 0 {
+	if code != 1 || stderr.Len() == 0 || stdout.Len() != 0 {
 		t.Fatalf("code %d stdout %q stderr %q", code, stdout.String(), stderr.String())
 	}
 	if _, err := os.Lstat(filepath.Join(root, "output")); !os.IsNotExist(err) {

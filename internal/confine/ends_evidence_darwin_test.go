@@ -72,7 +72,7 @@ func evidenceInvocation(t *testing.T, launcher, program string) (*confine.Copies
 		t.Fatal(err)
 	}
 	l, p := c.CopyPaths()
-	return c, confine.Invocation{Workspace: evidenceWorkspace{}, Paths: evidencePaths(t, home, l, p), Directory: home, Budget: 10 * time.Second}
+	return c, confine.Invocation{Workspace: evidenceWorkspace{}, Paths: evidencePaths(t, home, l, p), Directory: home, Budget: confine.ScaledForTest("control_timeout", 10*time.Second)}
 }
 
 func TestMacOSBudgetRawFacts(t *testing.T) {
@@ -80,7 +80,7 @@ func TestMacOSBudgetRawFacts(t *testing.T) {
 	_, launcher := evidenceLauncher(t)
 	program := evidenceProgram(t, "budget-wait")
 	c, inv := evidenceInvocation(t, launcher, program)
-	inv.Budget = 2 * time.Second
+	inv.Budget = confine.ScaledForTest("suite_short_invocation_timeout", 2*time.Second)
 	p, err := c.Start(inv)
 	if err != nil {
 		t.Fatal(err)

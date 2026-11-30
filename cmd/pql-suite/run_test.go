@@ -1,0 +1,355 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"runtime/debug"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+)
+
+func evidenceFixture(t *testing.T) (string, *outcome, runDependencies) {
+	t.Helper()
+	root := t.TempDir()
+	for _, name := range []string{"promotion-log.schema.json", "named-list.schema.json"} {
+		data, err := os.ReadFile(filepath.Join("../..", kitpath.Active, "schema", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, root, kitpath.Active+"/schema/"+name, string(data))
+	}
+	writeFile(t, root, ".go-version", "1.27.4\n")
+	writeFile(t, root, "scripts/suite-requirements.txt", "synthetic requirements\n")
+	writeFile(t, root, kitpath.Active+"/census/catalog.json", `{"catalog_version":"1","source":"synthetic","entries":[{"operation":"socket-option-get","subject":{"named_by_profile":false,"accepted":"refused"},"computation":{"named_by_profile":false,"accepted":"refused"}}]}`)
+	o := &outcome{Manifest: manifest{Roles: []role{{Name: runnerRole, TagSets: [][]string{{}}}, {Name: "test", TagSets: [][]string{{"macos_evidence"}}}}, Tests: []suiteTest{{ID: "control", Package: "pkg", Test: "TestControl", Role: "test"}}}, Tests: []testResult{{ID: "control", Result: "not_evaluated"}}, TestedCommit: strings.Repeat("a", 40), ManifestSHA256: strings.Repeat("b", 64), SubjectSHA256: strings.Repeat("c", 64), ComputationSHA256: strings.Repeat("d", 64), TreeClean: true}
+	deps := runDependencies{
+		Host: func([]string) (hostFacts, error) { return hostFacts{"X-test.1", "TEST1", "arm64"}, nil },
+		Self: func() (*debug.BuildInfo, bool) { return goodBuildInfo(), true },
+		Info: func(string) (*debug.BuildInfo, error) {
+			info := goodBuildInfo()
+			info.Settings = append(info.Settings, debug.BuildSetting{Key: "-tags", Value: "macos_evidence"})
+			return info, nil
+		},
+		Build: func(string, string, string, string, []string) error { return nil },
+		Run: func(string, string, string, string, []string) ([]byte, error) {
+			return []byte("{\"Action\":\"run\",\"Test\":\"TestControl\"}\n{\"Action\":\"pass\",\"Test\":\"TestControl\"}\n"), nil
+		},
+		Now: func() time.Time { return time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC) },
+	}
+	return root, o, deps
+}
+func TestSuiteEvidence(t *testing.T) {
+	root, o, deps := evidenceFixture(t)
+	builds, runs := 0, 0
+	deps.Build = func(_, pkg, tags, _ string, env []string) error {
+		builds++
+		if pkg != "pkg" || tags != "macos_evidence" {
+			t.Fatalf("package=%q tags=%q", pkg, tags)
+		}
+		for _, v := range env {
+			if strings.HasPrefix(v, "PLANTED=") || strings.HasPrefix(v, "GOEXPERIMENT=") {
+				t.Fatal("environment leak")
+			}
+		}
+		if !contains(env, "PQL_SUITE_SCALE=4") {
+			t.Fatal("missing scale")
+		}
+		return nil
+	}
+	run := deps.Run
+	deps.Run = func(root, binary, pkg, test string, env []string) ([]byte, error) {
+		runs++
+		return run(root, binary, pkg, test, env)
+	}
+	out := filepath.Join(root, "evidence")
+	planted := []string{"HOME=/synthetic/privatehome", "PATH=/synthetic/bin", "PLANTED=privateuserprivatehost", "GOEXPERIMENT=privateuserprivatehost"}
+	if err := runSuite(root, out, 4, planted, o, deps); err != nil {
+		t.Fatal(err)
+	}
+	if builds != 1 || runs != 25 {
+		t.Fatalf("builds=%d runs=%d", builds, runs)
+	}
+	data, err := os.ReadFile(filepath.Join(out, "promotion-log.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data) > 1<<20 {
+		t.Fatal("oversized log")
+	}
+	var log map[string]any
+	if err := json.Unmarshal(data, &log); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"host", "binaries", "tests", "budget_scale"} {
+		if _, ok := log[field]; !ok {
+			t.Fatal("missing field", field)
+		}
+	}
+	for _, secret := range []string{"privatehome", "privateuser", "privatehost", "/synthetic/bin"} {
+		if strings.Contains(string(data), secret) {
+			t.Fatal("environment value in log")
+		}
+	}
+	schema, err := os.ReadFile(filepath.Join(root, kitpath.Active, "schema/promotion-log.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateDocument(schema, data); err != nil {
+		t.Fatal(err)
+	}
+	entryData, err := os.ReadFile(filepath.Join(out, "promotion-entry.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entry map[string]string
+	if err := json.Unmarshal(entryData, &entry); err != nil {
+		t.Fatal(err)
+	}
+	if entry["evidence_sha256"] != fmt.Sprintf("%x", sha256.Sum256(data)) {
+		t.Fatal("wrong evidence digest")
+	}
+	if entry["release"] != "X-test.1" || entry["build"] != "TEST1" || entry["arch"] != "arm64" {
+		t.Fatalf("%v", entry)
+	}
+}
+func contains(values []string, want string) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
+}
+
+func TestEvidenceRefusals(t *testing.T) {
+	root, control, deps := evidenceFixture(t)
+	if err := runSuite(root, filepath.Join(root, "control"), 1, nil, control, deps); err != nil {
+		t.Fatal("positive control", err)
+	}
+	for _, name := range []string{"Failed", "NotEvaluated", "InvalidTag", "Oversized", "InvalidHost", "UnlistedRunner"} {
+		t.Run(name, func(t *testing.T) {
+			root, o, deps := evidenceFixture(t)
+			if name == "Failed" || name == "NotEvaluated" {
+				n := 0
+				deps.Run = func(string, string, string, string, []string) ([]byte, error) {
+					n++
+					action := "pass"
+					if n == 25 {
+						action = "fail"
+						if name == "NotEvaluated" {
+							action = "skip"
+						}
+					}
+					return []byte("{\"Action\":\"run\",\"Test\":\"TestControl\"}\n{\"Action\":\"" + action + "\",\"Test\":\"TestControl\"}\n"), nil
+				}
+			}
+			if name == "UnlistedRunner" {
+				o.Manifest.Roles = o.Manifest.Roles[1:]
+			}
+			if name == "InvalidTag" {
+				deps.Info = func(string) (*debug.BuildInfo, error) {
+					info := goodBuildInfo()
+					info.Settings = append(info.Settings, debug.BuildSetting{Key: "-tags", Value: "bad-tag"})
+					return info, nil
+				}
+			}
+			if name == "InvalidHost" {
+				deps.Host = func([]string) (hostFacts, error) { return hostFacts{"invalid\n", "TEST1", "arm64"}, nil }
+			}
+			if name == "Oversized" {
+				tests := make([]suiteTest, 4095)
+				results := make([]testResult, 4095)
+				for i := range tests {
+					id := fmt.Sprintf("%0190d", i)
+					tests[i] = suiteTest{ID: id, Package: fmt.Sprintf("pkg/%d", i), Test: "TestControl", Role: "test"}
+					results[i] = testResult{ID: id, Result: "not_evaluated"}
+				}
+				o.Manifest.Tests = tests
+				o.Tests = results
+			}
+			out := filepath.Join(root, "evidence")
+			if err := runSuite(root, out, 1, nil, o, deps); err == nil {
+				t.Error("refused run succeeded")
+			}
+			if _, err := os.Stat(filepath.Join(out, "promotion-entry.jsonl")); !os.IsNotExist(err) {
+				t.Fatalf("entry present: %v", err)
+			}
+			if name == "InvalidTag" || name == "Oversized" || name == "InvalidHost" || name == "UnlistedRunner" {
+				if _, err := os.Stat(filepath.Join(out, "promotion-log.json")); !os.IsNotExist(err) {
+					t.Fatalf("log present: %v", err)
+				}
+				for _, test := range o.Tests {
+					if test.Result != "not_evaluated" {
+						t.Fatalf("%+v", test)
+					}
+				}
+			} else {
+				data, err := os.ReadFile(filepath.Join(out, "promotion-log.json"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				var log evidenceLog
+				if err := json.Unmarshal(data, &log); err != nil {
+					t.Fatal(err)
+				}
+				want := "failed"
+				if name == "NotEvaluated" {
+					want = "not_evaluated"
+				}
+				if !reflect.DeepEqual(log.Tests, []loggedTest{{"control", want, 24}}) {
+					t.Fatalf("%+v", log.Tests)
+				}
+			}
+		})
+	}
+}
+
+func TestPackageBuiltOnce(t *testing.T) {
+	root, o, deps := evidenceFixture(t)
+	o.Manifest.Tests = append(o.Manifest.Tests, suiteTest{ID: "second", Package: "pkg", Test: "TestControl", Role: "test"})
+	o.Tests = append(o.Tests, testResult{ID: "second"})
+	builds, runs := 0, 0
+	deps.Build = func(string, string, string, string, []string) error { builds++; return nil }
+	base := deps.Run
+	deps.Run = func(a, b, c, d string, e []string) ([]byte, error) { runs++; return base(a, b, c, d, e) }
+	if err := runSuite(root, filepath.Join(root, "out"), 1, nil, o, deps); err != nil {
+		t.Fatal(err)
+	}
+	if builds != 1 || runs != 50 {
+		t.Fatalf("builds=%d runs=%d", builds, runs)
+	}
+}
+
+func TestCensusUnknownEvidence(t *testing.T) {
+	for _, name := range []string{"Known", "Unlisted", "OtherTest"} {
+		t.Run(name, func(t *testing.T) {
+			root, o, deps := evidenceFixture(t)
+			test := "TestConfinementCensus"
+			if name == "OtherTest" {
+				test = "TestControl"
+			}
+			o.Manifest.Tests[0].Test = test
+			operation := "socket-option-get"
+			if name == "Unlisted" {
+				operation = "unlisted"
+			}
+			deps.Run = func(string, string, string, string, []string) ([]byte, error) {
+				events := []map[string]string{{"Action": "run", "Test": test}, {"Action": "output", "Test": test, "Output": "pql-census-unknown: computation " + operation + "\n"}, {"Action": "fail", "Test": test}}
+				var data []byte
+				for _, event := range events {
+					b, err := json.Marshal(event)
+					if err != nil {
+						t.Fatal(err)
+					}
+					data = append(data, append(b, '\n')...)
+				}
+				return data, nil
+			}
+			out := filepath.Join(root, "out")
+			if err := runSuite(root, out, 1, nil, o, deps); err == nil {
+				t.Fatal("failed census accepted")
+			}
+			data, err := os.ReadFile(filepath.Join(out, "promotion-log.json"))
+			if name == "Unlisted" {
+				if !os.IsNotExist(err) {
+					t.Fatalf("unexpected log: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			var log evidenceLog
+			if err := json.Unmarshal(data, &log); err != nil {
+				t.Fatal(err)
+			}
+			want := []unknownEntry{}
+			if name == "Known" {
+				want = append(want, unknownEntry{"socket-option-get", "computation"})
+			}
+			if !reflect.DeepEqual(log.Unknown, want) {
+				t.Fatalf("%+v", log.Unknown)
+			}
+		})
+	}
+}
+
+func TestProvenanceMismatchKeepsCounts(t *testing.T) {
+	root, o, deps := evidenceFixture(t)
+	deps.Self = func() (*debug.BuildInfo, bool) {
+		info := goodBuildInfo()
+		info.GoVersion = "go1.27.3"
+		return info, true
+	}
+	out := filepath.Join(root, "out")
+	if err := runSuite(root, out, 1, nil, o, deps); err == nil {
+		t.Error("provenance mismatch accepted")
+	}
+	data, err := os.ReadFile(filepath.Join(out, "promotion-log.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var log evidenceLog
+	if err := json.Unmarshal(data, &log); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(log.Tests, []loggedTest{{"control", "not_evaluated", 25}}) {
+		t.Fatalf("%+v", log.Tests)
+	}
+	if _, err := os.Stat(filepath.Join(out, "promotion-entry.jsonl")); !os.IsNotExist(err) {
+		t.Fatalf("unexpected entry: %v", err)
+	}
+}
+
+func TestDistinctTagSets(t *testing.T) {
+	root, o, deps := evidenceFixture(t)
+	o.Manifest.Roles = append(o.Manifest.Roles, role{Name: "other_test", TagSets: [][]string{{"necessity_test"}}})
+	o.Manifest.Tests = append(o.Manifest.Tests, suiteTest{ID: "second", Package: "pkg", Test: "TestControl", Role: "other_test"})
+	o.Tests = append(o.Tests, testResult{ID: "second"})
+	tagsByBinary := map[string]string{}
+	builds := 0
+	deps.Build = func(_, _, tags, out string, _ []string) error { builds++; tagsByBinary[out] = tags; return nil }
+	deps.Info = func(binary string) (*debug.BuildInfo, error) {
+		info := goodBuildInfo()
+		info.Settings = append(info.Settings, debug.BuildSetting{Key: "-tags", Value: tagsByBinary[binary]})
+		return info, nil
+	}
+	err := runSuite(root, filepath.Join(root, "out"), 1, nil, o, deps)
+	if builds != 2 {
+		t.Fatalf("builds=%d want 2", builds)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestExistingEvidenceDirectory(t *testing.T) {
+	root, o, deps := evidenceFixture(t)
+	if err := runSuite(root, filepath.Join(root, "control"), 1, nil, o, deps); err != nil {
+		t.Fatal("positive control", err)
+	}
+	out := filepath.Join(root, "existing")
+	writeFile(t, root, "existing/promotion-log.json", "earlier log\n")
+	writeFile(t, root, "existing/promotion-entry.jsonl", "earlier entry\n")
+	if err := runSuite(root, out, 1, nil, o, deps); err == nil || err.Error() != "evidence output directory must be new" {
+		t.Errorf("%v", err)
+	}
+	for name, want := range map[string]string{"promotion-log.json": "earlier log\n", "promotion-entry.jsonl": "earlier entry\n"} {
+		got, err := os.ReadFile(filepath.Join(out, name))
+		if err != nil || string(got) != want {
+			t.Fatalf("%s changed: %q %v", name, got, err)
+		}
+	}
+	for _, test := range o.Tests {
+		if test.Result != "not_evaluated" {
+			t.Fatalf("%+v", test)
+		}
+	}
+}

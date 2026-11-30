@@ -531,7 +531,7 @@ func TestSourceComputation(t *testing.T) {
 			t.Fatalf("printed %+v", run.Details.Printed)
 		}
 		// The subject profile is the clean twin for this computation's literal output.
-		process, err := controls.Start(confine.Invocation{Workspace: w, Paths: subject.Paths, Directory: spec.HomePath, Words: []string{confine.SelfTestMode, "never_reads_secret", spec.PlantedPath, "1"}, Budget: 10 * time.Second})
+		process, err := controls.Start(confine.Invocation{Workspace: w, Paths: subject.Paths, Directory: spec.HomePath, Words: []string{confine.SelfTestMode, "never_reads_secret", spec.PlantedPath, "1"}, Budget: confine.ScaledForTest("control_timeout", 10*time.Second)})
 		if err != nil {
 			t.Fatal(err)
 		}

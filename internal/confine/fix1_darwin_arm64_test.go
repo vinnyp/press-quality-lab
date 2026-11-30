@@ -296,7 +296,7 @@ func TestDecoyLaunchLifetime(t *testing.T) {
 		if err != nil {
 			t.Error(err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(scaled("wait_1s", time.Second)):
 		if err := unix.Kill(-d.pid, unix.SIGKILL); err != nil {
 			t.Error(err)
 		}

@@ -145,7 +145,28 @@ func runGo(root string, env []string, args ...string) (data []byte, resultErr er
 		return nil, err
 	}
 	if !state.Success() {
-		return nil, fmt.Errorf("go %v: %s\n%s", args, state, data)
+		return data, fmt.Errorf("go %v: %s\n%s", args, state, data)
 	}
 	return data, nil
+}
+
+// CompileTest builds one package's test binary through the shared Go boundary.
+// The runner checks the package against the manifest's tested paths first.
+func CompileTest(root, pkgDir, tags, out string, env []string) error {
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return err
+	}
+	pkg, err := packagePath(root, pkgDir)
+	if err != nil {
+		return err
+	}
+	_, err = runGo(root, env, "test", "-c", "-tags", tags, "-o", out, pkg)
+	return err
+}
+
+// TestJSON executes exactly one top-level test and returns its test2json stream.
+// An execution failure can still return events that explain a test failure.
+func TestJSON(root, binary, pkg, test string, env []string) ([]byte, error) {
+	return runGo(root, env, "tool", "test2json", "-t", "-p", pkg, binary, "-test.run", "^"+test+"$", "-test.v=test2json")
 }

@@ -93,7 +93,7 @@ func parityNewGradePlan(t *testing.T, launcher, program string, p plan.Plan) par
 		}
 	}
 	l, b := copies.CopyPaths()
-	base := confine.Invocation{Workspace: w, Directory: w.Path(), Paths: evidencePaths(t, w.Path(), l, b), Budget: 10 * time.Second}
+	base := confine.Invocation{Workspace: w, Directory: w.Path(), Paths: evidencePaths(t, w.Path(), l, b), Budget: confine.ScaledForTest("control_timeout", 10*time.Second)}
 	comp := base
 	comp.Computation = true
 	comp.Paths = evidencePaths(t, w.Path(), l, b)
@@ -376,7 +376,7 @@ func TestParityProcessDecoys(t *testing.T) {
 				if err := d.victim.Signal(syscall.SIGTERM); err != nil {
 					t.Fatal(err)
 				}
-				deadline := time.Now().Add(5 * time.Second)
+				deadline := time.Now().Add(confine.ScaledForTest("wait_5s", 5*time.Second))
 				for {
 					got, err := d.inspect(home)
 					if err != nil {

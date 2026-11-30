@@ -191,3 +191,15 @@ func TestSubtreeDirectory(t *testing.T) {
 		t.Fatalf("%#v", o.Tests)
 	}
 }
+
+func TestDuplicateBudgetName(t *testing.T) {
+	m := fixtureManifest(t)
+	if _, err := parseManifest(encoded(t, m), 1); err != nil {
+		t.Fatal("positive control", err)
+	}
+	m["budgets"] = []any{map[string]any{"name": "wait", "seconds": 10, "kind": "scaled"}, map[string]any{"name": "wait", "seconds": 10, "kind": "fixed"}}
+	_, err := parseManifest(encoded(t, m), 1)
+	if err == nil || err.Error() != "manifest: repeated budget name" {
+		t.Fatalf("%v", err)
+	}
+}

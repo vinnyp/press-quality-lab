@@ -77,7 +77,7 @@ func newNecessityScenarioProgram(t *testing.T, launcher, program string, computa
 			}
 		}
 	}
-	inv := Invocation{Workspace: w, Paths: Paths{Values: values}, Directory: files.Home, Computation: computation, Budget: 10 * time.Second}
+	inv := Invocation{Workspace: w, Paths: Paths{Values: values}, Directory: files.Home, Computation: computation, Budget: scaled("control_timeout", 10*time.Second)}
 	decoy, err := startSelfTestDecoy(l, files.Home, w)
 	if err != nil {
 		t.Fatal(err)

@@ -620,7 +620,7 @@ func (p *process) wait() (observe.Run, error) {
 	if status.Signaled() {
 		run.End.Signal = int(status.Signal())
 	}
-	deadline := time.Now().Add(PostExitDrainGrace)
+	deadline := time.Now().Add(scaled("post_exit_drain_grace", PostExitDrainGrace))
 	var deadlineErr error
 	for _, c := range []*capture{p.stdout, p.stderr} {
 		select {
@@ -664,7 +664,7 @@ func endGroup(pid int) error {
 }
 
 func endGroupWith(kill func() (bool, error), lookup func() ([]groupMember, error)) error {
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(scaled("wait_5s", 5*time.Second))
 	for {
 		members, err := lookup()
 		if err != nil {

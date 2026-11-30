@@ -128,7 +128,7 @@ func censusGradeReferences(path string, data []byte, names map[string]bool) ([]s
 	}
 	ast.Inspect(file, func(node ast.Node) bool {
 		if id, ok := node.(*ast.Ident); ok && names[id.Name] {
-			if path != "cmd/pql/hidden.go" || id.Name != "CensusHidden" && id.Name != "ValidCensusOperation" {
+			if !censusReferenceAllowed(path, id.Name) {
 				problems = append(problems, id.Name)
 			}
 		}
@@ -208,6 +208,9 @@ func TestCensusGradeReferenceGuard(t *testing.T) {
 		{"Variable", "internal/other.go", "package p; var x = V", []string{"V"}},
 		{"Constant", "internal/other.go", "package p; var x = C", []string{"C"}},
 		{"Allowed", "internal/other.go", "package p; func f(){RunControlSuite()}", nil},
+		{"SuiteCatalog", "cmd/pql-suite/run.go", "package p; func f(){c.LoadCensusCatalog()}", nil},
+		{"SuiteRun", "cmd/pql-suite/run.go", "package p; func f(){c.RunCensus()}", []string{"RunCensus"}},
+		{"SuiteHidden", "cmd/pql-suite/run.go", "package p; func f(){c.CensusHidden()}", []string{"CensusHidden"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := censusGradeReferences(tc.path, []byte(tc.source), names)
@@ -216,4 +219,18 @@ func TestCensusGradeReferenceGuard(t *testing.T) {
 			}
 		})
 	}
+}
+
+// censusReferenceAllowed names the only census declarations code outside the
+// census files may use: the CLI's hidden dispatch, and the suite runner, which
+// reads the catalog to check the census test's unknown names (QR11) and never
+// starts a census itself.
+func censusReferenceAllowed(path, name string) bool {
+	switch {
+	case path == "cmd/pql/hidden.go":
+		return name == "CensusHidden" || name == "ValidCensusOperation"
+	case strings.HasPrefix(path, "cmd/pql-suite/"):
+		return name == "LoadCensusCatalog" || name == "CensusCatalog" || name == "CensusCatalogEntry"
+	}
+	return false
 }

@@ -73,7 +73,7 @@ func selfTestInvocation(base Invocation, files *throwaway.SelfTestFiles, workspa
 	base.Directory = files.Home
 	base.Env = nil
 	base.Fast = false
-	base.Budget = 10 * time.Second
+	base.Budget = scaled("control_timeout", 10*time.Second)
 	return base
 }
 
@@ -128,7 +128,7 @@ func RunKnownFast(c *Copies, inv Invocation) ([]ControlRun, error) {
 	}
 	inv.Fast = true
 	inv.Words = nil
-	inv.Budget = 10 * time.Second
+	inv.Budget = scaled("control_timeout", 10*time.Second)
 	runs := make([]ControlRun, 0, 5)
 	for range 5 {
 		start := time.Now()

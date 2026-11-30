@@ -300,7 +300,7 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"cmd/pql-suite/checks_test.go":                     "90d09d1c0a4164d0adb36231ed081d7976896a67438c98fc5a46f916492fcea5",
+	"cmd/pql-suite/checks_test.go":                     "faefde1ad7d01574364e2f9efbcc9da1ebd5915588293d244ac3913e1dd88fe7",
 	"internal/importguard/outcomes_test.go":            "76d61f37e5ad5b849651e8141a48691bcd0568dbdd228946a963e55bfc7196af",
 	"cmd/pql/source_release_test.go":                   "4ba2305af380530dafdb087f46ea9ec29ecd5c44888cc4d8c2afaeaa7d826c9d",
 	"cmd/pql/initlist_test.go":                         "6fa137d5a4dde8f3684928f4e8511d3698105330d5be7672ff59600d20a86c8b",
@@ -321,9 +321,9 @@ var reviewedProcessTests = map[string]string{
 	"internal/importguard/gate_test.go":                "cf3796e2a5283c67da7a29967077d2920569855f97b7d858ca7ac462b8921bf4",
 	"internal/importguard/importguard_test.go":         "e9d6b91ffb5b1da5d820d9023f5c0795437a828fe46caae5ed0b2d6fd10e561d",
 	"internal/judge/review_round3_test.go":             "d797481a7e9cba8096944408c1e67a008026a4bfecbff702caac90d390635e7e",
-	"internal/confine/fix1_darwin_arm64_test.go":       "dd780684a94b0413e1a0e98f1a047bdc877e4f49486704b69826cf29782e65fe",
+	"internal/confine/fix1_darwin_arm64_test.go":       "ac8f1f7174ec8a72ed8a70cf33d79fa6009a0cf804df2cc438e1408ed7e499de",
 	"internal/confine/necessity_build_darwin_test.go":  "b4823e2dbfdc97e6c0c306f80328b13e2a6015e77f7bf108921fd4cb859e503a",
-	"internal/confine/pr15b_test.go":                   "0e72f6d96538aef35dc1c73bc247c7126a22533191ef1cf54136e55a5aaf1a98",
+	"internal/confine/pr15b_test.go":                   "f5f4ceada1037b2c1bb99c94611917481b14d3d6729a4c455c0e5fed90193c53",
 	"internal/confine/pr16_gate_test.go":               "b7f05a5e6a69a7641622039fbca24b1bc6c0fbf2a515bedcdd4353a8f8b03244",
 	"internal/grade/lifecycle_test.go":                 "28b7230900ac617b7c3dcc066fc141006b44478057fbdbf8a72719fbfd0319da",
 	"internal/grade/signals_test.go":                   "1f0b3e4f67bf8dee6895858e22366209306658a271add3f3a4232444d3b36ea7",

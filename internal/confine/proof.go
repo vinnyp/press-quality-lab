@@ -18,7 +18,7 @@ func probeVariants(subject, computation Invocation, home, absent string, run fun
 		inv.Directory = home
 		inv.Control, inv.Fast = false, true
 		inv.Words, inv.Env = nil, nil
-		inv.Budget = 10 * time.Second
+		inv.Budget = scaled("control_timeout", 10*time.Second)
 		raw, err := run(inv)
 		if err != nil {
 			return results, err

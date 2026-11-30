@@ -37,7 +37,7 @@ func controlFixture(t *testing.T, launcher string) (*throwaway.Workspace, *confi
 	if err != nil {
 		t.Fatal(err)
 	}
-	subject := confine.Invocation{Workspace: w, Directory: home, Paths: evidencePaths(t, home, l, p), Budget: 10 * time.Second}
+	subject := confine.Invocation{Workspace: w, Directory: home, Paths: evidencePaths(t, home, l, p), Budget: confine.ScaledForTest("control_timeout", 10*time.Second)}
 	computation := subject
 	computation.Computation = true
 	// The subject exclusion names a separate existing decoy, not the private

@@ -5,6 +5,7 @@ package confine_test
 import (
 	"bufio"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"io"
 	"net"
 	"os"
@@ -41,7 +42,7 @@ func networkDecoy(t *testing.T, op string) (string, func()) {
 			t.Fatalf("UDP address type %T", c.LocalAddr())
 		}
 		return strconv.Itoa(addr.Port), func() {
-			if e := c.SetReadDeadline(time.Now().Add(3 * time.Second)); e != nil {
+			if e := c.SetReadDeadline(time.Now().Add(confine.ScaledForTest("wait_3s", 3*time.Second))); e != nil {
 				t.Fatal(e)
 			}
 			b := make([]byte, 32)
@@ -78,7 +79,7 @@ func networkDecoy(t *testing.T, op string) (string, func()) {
 		target = strconv.Itoa(addr.Port)
 	}
 	return target, func() {
-		deadline := time.Now().Add(3 * time.Second)
+		deadline := time.Now().Add(confine.ScaledForTest("wait_3s", 3*time.Second))
 		switch l := l.(type) {
 		case *net.TCPListener:
 			if e := l.SetDeadline(deadline); e != nil {
@@ -142,7 +143,7 @@ func TestComputationNetworkControls(t *testing.T) {
 					t.Errorf("control=%v err=%v", st, e)
 				}
 			}()
-			if e := r.SetReadDeadline(time.Now().Add(5 * time.Second)); e != nil {
+			if e := r.SetReadDeadline(time.Now().Add(confine.ScaledForTest("wait_5s", 5*time.Second))); e != nil {
 				t.Fatal(e)
 			}
 			s := bufio.NewScanner(r)
@@ -166,7 +167,7 @@ func TestComputationNetworkControls(t *testing.T) {
 				if op == "listen" {
 					kind = "tcp4"
 				}
-				c, e := net.DialTimeout(kind, fmt.Sprintf("127.0.0.1:%d", port), time.Second)
+				c, e := net.DialTimeout(kind, fmt.Sprintf("127.0.0.1:%d", port), confine.ScaledForTest("wait_1s", time.Second))
 				if e != nil {
 					t.Fatal(e)
 				}

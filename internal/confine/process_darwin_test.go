@@ -106,7 +106,7 @@ func TestLateKillAttribution(t *testing.T) {
 }
 func waitZombie(t *testing.T, pid int) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(scaled("wait_5s", 5*time.Second))
 	for time.Now().Before(deadline) {
 		proc, err := unix.SysctlKinfoProc("kern.proc.pid", pid)
 		if err != nil {
@@ -319,7 +319,7 @@ func TestNewSession(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(scaled("wait_5s", 5*time.Second))
 	for {
 		_, err := os.Stat(ready)
 		if err == nil {
@@ -523,7 +523,7 @@ func TestCopyFIFO(t *testing.T) {
 		if err == nil || err.Error() != "executable is not regular" {
 			t.Fatalf("FIFO program was not refused: %v", err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(scaled("wait_1s", time.Second)):
 		// Release a regressed blocking open before failing, leaving no worker behind.
 		fd, err := unix.Open(fifo, unix.O_RDWR|unix.O_NONBLOCK, 0)
 		if err != nil {

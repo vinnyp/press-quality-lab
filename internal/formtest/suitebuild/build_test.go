@@ -149,3 +149,91 @@ func TestAllowanceProbeReleaseBoundary(t *testing.T) {
 		})
 	}
 }
+
+func TestCompileTestAndEvents(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module synthetic.invalid/suite\n\ngo 1.27.4\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "pkg"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	const source = `package pkg
+import "testing"
+func TestControl(t *testing.T) {}
+func TestSkipped(t *testing.T) {t.Run("Child",func(t *testing.T){t.Skip("synthetic")})}
+`
+	if err := os.WriteFile(filepath.Join(root, "pkg/control_test.go"), []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
+	binary := filepath.Join(root, "pkg.test")
+	env := append(os.Environ(), "GOTOOLCHAIN=local", "GOENV=off", "GOWORK=off", "GOPROXY=off", "GOFLAGS=-mod=readonly -buildvcs=true", "CGO_ENABLED=0")
+	if err := CompileTest(root, "pkg", "", binary, env); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []struct{ name, event string }{{"TestControl", `"Action":"pass","Package":"pkg","Test":"TestControl"`}, {"TestSkipped", `"Action":"skip","Package":"pkg","Test":"TestSkipped/Child"`}, {"TestMissing", `"Action":"pass","Package":"pkg"`}} {
+		t.Run(row.name, func(t *testing.T) {
+			data, err := TestJSON(root, binary, "pkg", row.name, env)
+			if err != nil || !bytes.Contains(data, []byte(row.event)) {
+				t.Fatalf("events=%s err=%v", data, err)
+			}
+		})
+	}
+}
+
+func TestSuiteScaleReleaseBoundary(t *testing.T) {
+	binary := filepath.Join(t.TempDir(), "pql")
+	Build(t, "cmd/pql", "", binary)
+	data, err := os.ReadFile(binary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(data, []byte("invocation budget required")) {
+		t.Fatal("release lacks invocation path")
+	}
+	if bytes.Contains(data, []byte("PQL_SUITE_SCALE")) {
+		t.Fatal("release reads suite scale")
+	}
+	root, err := repository()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Inspect the release dependency closure rather than unrelated runner sources.
+	list := List(t, root, nil, "-deps", "-json", "./cmd/pql")
+	decoder := json.NewDecoder(bytes.NewReader(list))
+	for decoder.More() {
+		var pkg struct {
+			Dir     string
+			GoFiles []string
+		}
+		if err := decoder.Decode(&pkg); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasPrefix(pkg.Dir, root+string(filepath.Separator)) {
+			continue
+		}
+		for _, name := range pkg.GoFiles {
+			source, err := os.ReadFile(filepath.Join(pkg.Dir, name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if bytes.Contains(source, []byte("PQL_SUITE_SCALE")) {
+				t.Fatalf("release source reads suite scale: %s", name)
+			}
+		}
+	}
+	testBinary := filepath.Join(t.TempDir(), "confine.test")
+	env := append(os.Environ(), "PQL_SUITE_SCALE=4")
+	if err := CompileTest(root, "internal/confine", "", testBinary, env); err != nil {
+		t.Fatal(err)
+	}
+	good, err := TestJSON(root, testBinary, "confine", "TestBudgetScale", env)
+	if err != nil || !bytes.Contains(good, []byte(`"Action":"pass","Package":"confine","Test":"TestBudgetScale"`)) {
+		t.Fatalf("positive control: %s %v", good, err)
+	}
+	env = append(os.Environ(), "PQL_SUITE_SCALE=invalid")
+	bad, err := TestJSON(root, testBinary, "confine", "TestBudgetScale", env)
+	if err == nil || !bytes.Contains(bad, []byte("suite budget: invalid scale")) || bytes.Contains(bad, []byte(`"Action":"run","Package":"confine","Test":"TestBudgetScale"`)) {
+		t.Fatalf("invalid scale did not fail TestMain: %s %v", bad, err)
+	}
+}

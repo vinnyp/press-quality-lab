@@ -14,7 +14,7 @@ func censusInvocation(base Invocation, home, absent string, workspace GroupWorks
 	base.Control, base.Fast = false, false
 	base.Env = nil
 	base.Executable = ""
-	base.Budget = 10 * time.Second
+	base.Budget = scaled("census_timeout", 10*time.Second)
 	return base
 }
 

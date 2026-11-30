@@ -209,6 +209,7 @@ func parseManifest(data []byte, scale int) (m manifest, err error) {
 	if !ok {
 		return fail("budgets array")
 	}
+	budgetNames := map[string]bool{}
 	for _, v := range budgets {
 		b, ok := object(v, "name seconds kind")
 		if !ok {
@@ -218,6 +219,10 @@ func parseManifest(data []byte, scale int) (m manifest, err error) {
 		if !ok {
 			return fail("budget name")
 		}
+		if budgetNames[name] {
+			return fail("repeated budget name")
+		}
+		budgetNames[name] = true
 		seconds, ok := number(b["seconds"], 86400, false)
 		if !ok {
 			return fail("budget seconds")

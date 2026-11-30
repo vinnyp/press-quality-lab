@@ -112,7 +112,7 @@ func TestMacOSComputationOperations(t *testing.T) {
 
 func waitEvidenceFile(t *testing.T, path string) []byte {
 	t.Helper()
-	end := time.Now().Add(5 * time.Second)
+	end := time.Now().Add(confine.ScaledForTest("wait_5s", 5*time.Second))
 	for time.Now().Before(end) {
 		b, err := os.ReadFile(path)
 		if err == nil {
@@ -220,7 +220,7 @@ func TestMacOSComputationSurvivorIsolation(t *testing.T) {
 					t.Fatal(err)
 				}
 				var events [1]unix.Kevent_t
-				deadline := time.Now().Add(5 * time.Second)
+				deadline := time.Now().Add(confine.ScaledForTest("wait_5s", 5*time.Second))
 				var n int
 				for {
 					timeout := unix.NsecToTimespec(max(0, time.Until(deadline).Nanoseconds()))

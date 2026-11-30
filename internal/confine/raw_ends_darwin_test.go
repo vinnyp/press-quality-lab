@@ -15,7 +15,7 @@ import (
 func TestRawBudgetTimer(t *testing.T) {
 	// QO4, QH21: report the timer, its running sample, and the engine's kill.
 	p := shellProcess(t, "sleep 60")
-	p.armBudget(10 * time.Millisecond)
+	p.armBudget(scaled("raw_end_budget", 10*time.Millisecond))
 	run, err := p.Wait()
 	if err != nil {
 		t.Fatal(err)

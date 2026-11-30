@@ -3,6 +3,7 @@
 package confine_test
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"io"
 	"os"
@@ -77,7 +78,7 @@ func (d *parityDecoys) peerFiles(t *testing.T, victimProgram string) []throwaway
 	if closeErr != nil {
 		t.Fatal(closeErr)
 	}
-	if err := r.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+	if err := r.SetReadDeadline(time.Now().Add(confine.ScaledForTest("wait_5s", 5*time.Second))); err != nil {
 		t.Fatal(err)
 	}
 	var ready [6]byte

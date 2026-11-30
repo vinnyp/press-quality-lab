@@ -82,7 +82,7 @@ func BuildDarwinSource(p grade.Planned, host grade.Host, w *throwaway.Workspace,
 	base := func(computation bool, c *Copies) Invocation {
 		l, b := c.CopyPaths()
 		paths := AssembleParameters(p, computation, w.Path(), string(volume), w.Path(), l, b, copies.program.path, filepath.Join(w.Path(), "absent_planted"))
-		return Invocation{Workspace: w, Directory: w.Path(), Paths: paths, Computation: computation, Budget: 10 * time.Second}
+		return Invocation{Workspace: w, Directory: w.Path(), Paths: paths, Computation: computation, Budget: scaled("control_timeout", 10*time.Second)}
 	}
 	subject, computation := base(false, copies), base(true, copies)
 	resolver := Resolver{Planned: p, Subject: subject, Computation: computation}
