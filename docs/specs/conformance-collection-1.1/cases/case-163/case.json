@@ -2,7 +2,10 @@
   "id": "case-163",
   "kind": "judge-checked",
   "rules": [
-    "QR2"
+    "QR2",
+    "QR7",
+    "QR15",
+    "QR18"
   ],
   "input": {
     "subject_file": "subject.json",

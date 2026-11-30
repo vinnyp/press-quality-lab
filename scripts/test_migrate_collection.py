@@ -139,7 +139,7 @@ class MigrationTests(unittest.TestCase):
                         and entry["evidence_sha256"] not in withdrawn
                         and entry["spec_version"] == "1.1" and entry["manifest_sha256"] == manifest
                         and all(entry[v + "_profile_sha256"] == profiles[v] for v in profiles)):
-                    matches.append({k: entry[k] for k in ("evidence_sha256", "tested_commit")})
+                    matches.append({k: entry[k] for k in ("evidence_sha256", "tested_commit", "build", "arch")})
             actual = expect["standing"]
             self.assertEqual(actual["standing"], "named" if matches else "flagged", f"{case['id']}: standing")
             self.assertEqual(actual["promotions"], matches, f"{case['id']}: promotions")
@@ -164,6 +164,73 @@ class MigrationTests(unittest.TestCase):
 
     def test_independent_standings(self):
         self.check_standings(self.target)
+
+    def check_gate_isolation(self, kit):
+        checked = 0
+        for path in sorted((kit / "cases").glob("*/case.json")):
+            case = json.loads(path.read_bytes())
+            if int(case["id"][5:]) < 158 or case["kind"] != "judge-checked":
+                continue
+            cause = case["expect"]["standing"]["cause"]
+            if cause is None:
+                continue
+            checked += 1
+            host = case["input"]["host"]
+            variants = list(host["variants"].values())
+            failures = {
+                "system": host["system"]["kind"] != "macos",
+                "variants": any(not v["applied"] for v in variants),
+                "confinement": not host["confinement"]["applied"],
+                "architecture": host["system"]["arch"] != "arm64",
+                "self_test": host["self_test"] != "passed",
+            }
+            guard = {"not_macos": "system", "profile_rejected": "variants",
+                     "nested_sandbox": "variants", "not_applied": "variants",
+                     "self_test_architecture": "architecture",
+                     "self_test_failed": "self_test"}[cause]
+            self.assertEqual([k for k, failed in failures.items() if failed], [guard],
+                             f"{case['id']}: gate isolation")
+        self.assertGreater(checked, 0)
+
+    def check_unobserved_twins(self, kit):
+        checked = 0
+        for path in sorted((kit / "cases").glob("*/case.json")):
+            case = json.loads(path.read_bytes())
+            # Carried 1.0 cases retain their own concern-specific twin rules.
+            if int(case["id"][5:]) < 158:
+                continue
+            if case["kind"] == "judge-checked" and any(
+                    c["result"] == "unobserved" for c in case["expect"]["judge_output"]["checks"]):
+                checked += 1
+                self.assertIsNotNone(case["twin"], f"{case['id']}: unobserved twin")
+                self.assertTrue((kit / "cases" / case["twin"] / "case.json").is_file())
+        self.assertGreater(checked, 0)
+
+    def test_gate_isolation(self):
+        self.check_gate_isolation(self.target)
+
+    def test_unobserved_twins(self):
+        self.check_unobserved_twins(self.target)
+
+    def test_second_round_mutations(self):
+        for name, case_id, keys, wrong, check in (
+                ("build", "case-158", ("expect", "standing", "promotions", 0, "build"), "WRONG", self.check_standings),
+                ("arch", "case-158", ("expect", "standing", "promotions", 0, "arch"), "x86_64", self.check_standings),
+                ("gate", "case-168", ("input", "host", "confinement", "applied"), False, self.check_gate_isolation),
+                ("twin", "case-168", ("twin",), None, self.check_unobserved_twins)):
+            with self.subTest(mutation=name), tempfile.TemporaryDirectory(prefix="collection-review-") as scratch:
+                kit = Path(scratch) / "kit"
+                shutil.copytree(self.target, kit)
+                check(kit)
+                path = kit / "cases" / case_id / "case.json"
+                case = json.loads(path.read_bytes())
+                node = case
+                for key in keys[:-1]:
+                    node = node[key]
+                node[keys[-1]] = wrong
+                path.write_text(json.dumps(case))
+                with self.assertRaises(AssertionError):
+                    check(kit)
 
     def check_baseline_standings(self, kit):
         entries = [json.loads(line) for line in (kit / "named/corpus-list.jsonl").read_bytes().splitlines()]
@@ -192,6 +259,14 @@ class MigrationTests(unittest.TestCase):
             else:
                 self.fail(f"{case['id']}: unexpected baseline standing")
             values = list(standings.values())
+            promotions = {e["evidence_sha256"]: e for e in entries if e.get("kind") == "promotion"}
+            for value in values:
+                if isinstance(value, dict):
+                    for promotion in value["promotions"]:
+                        entry = promotions[promotion["evidence_sha256"]]
+                        self.assertEqual(promotion, {k: entry[k] for k in
+                                         ("evidence_sha256", "tested_commit", "build", "arch")},
+                                         f"{case['id']}: baseline promotion")
             labels = [v if isinstance(v, str) else v["standing"] for v in values]
             if "flagged" in labels:
                 overall = "flagged"

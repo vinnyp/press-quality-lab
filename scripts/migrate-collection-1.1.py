@@ -140,7 +140,7 @@ def new_cases(source, target, data):
     manifest = digest((target / "suite/manifest.json").read_bytes())
 
     def promotions(release, active=True):
-        return [{k: e[k] for k in ("evidence_sha256", "tested_commit")}
+        return [{k: e[k] for k in ("evidence_sha256", "tested_commit", "build", "arch")}
                 for e in entries if e["kind"] == "promotion" and e["release"] == release
                 and (not active or e["evidence_sha256"] not in withdrawn)
                 and e["spec_version"] == "1.1" and e["manifest_sha256"] == manifest
@@ -150,7 +150,7 @@ def new_cases(source, target, data):
     failed = next(c["id"] for _, c in originals if c["input"]["host"] and c["input"]["host"]["self_test"] == "failed")
     baseline = next(c["id"] for _, c in originals if c["kind"] == "judge-checked" and c["input"]["baseline"])
     empty = next((c["id"] for p, c in originals if c["input"]["baseline"] and not json.loads((p.parent / c["input"]["baseline"]).read_bytes())["baseline"]["entries"]), None)
-    rows = [("case-001", release, ["QR1", "QR2", "QR3"] if i == 0 else ["QR2"]) for i, release in enumerate(["X-test.1", "X-test.1.1", "X-test.1.0", "Z-test.subject", "Z-test.computation", "W-test.1", "V-test.1", "Y-test.1"])]
+    rows = [("case-001", release, ["QR1", "QR2", "QR3", "QR7", "QR15", "QR18"] if i == 0 else ["QR2", "QR7", "QR15", "QR18"]) for i, release in enumerate(["X-test.1", "X-test.1.1", "X-test.1.0", "Z-test.subject", "Z-test.computation", "W-test.1", "V-test.1", "Y-test.1"])]
     rows += [("case-001", "unread", ["QR1", "QR3"]), ("case-001", "unknown", ["QR4"]), ("case-003", "other", ["QO1", "QE12"]), ("case-003", "profile", ["QH2", "QE12"]), ("case-003", "exit", ["QH2", "QH6", "QE12"]), (failed, "architecture", ["QH9", "QE12"]), (baseline, "all_named", ["QR5"]), (baseline, "one_flagged", ["QR5"])]
     if empty:
         rows.append((empty, "empty", ["QR5"]))
@@ -178,7 +178,11 @@ def new_cases(source, target, data):
         if change in ["unread", "unknown", "other", "profile", "exit", "architecture"]:
             if change == "unread": system["os_version"] = None
             if change == "unknown": system["binary_commit"] = "unknown"
-            if change == "other": system["kind"] = "other"; cause = "not_macos"
+            if change == "other":
+                system["kind"] = "other"
+                host["confinement"] = {"applied": True, "sandbox_exec_exit": None}
+                host["variants"] = {v: copy.deepcopy(host["confinement"]) for v in ("subject", "computation")}
+                cause = "not_macos"
             if change == "profile":
                 host["variants"] = {"subject": {"applied": True, "sandbox_exec_exit": None}, "computation": {"applied": False, "sandbox_exec_exit": 65}}
                 host["confinement"] = {"applied": True, "sandbox_exec_exit": None}
@@ -186,6 +190,7 @@ def new_cases(source, target, data):
             if change == "exit":
                 host["confinement"] = {"applied": False, "sandbox_exec_exit": 1}
                 host["variants"] = {v: copy.deepcopy(host["confinement"]) for v in ("subject", "computation")}
+                host["confinement"] = {"applied": True, "sandbox_exec_exit": None}
                 cause = "not_applied"
             if change == "architecture": system["arch"] = "x86_64"; host["self_test"] = "passed"; cause = "self_test_architecture"
         elif change not in ("all_named", "one_flagged", "empty", "withdrawn", "mixed_withdrawn", "named_failed", "named_subject", "precheck_other"):
@@ -194,6 +199,10 @@ def new_cases(source, target, data):
         facts = {k: system[k] for k in ("os_version", "os_build", "arch")}
         matched = promotions(system["os_version"])
         standing = {"standing": "named" if matched else "flagged", "list": {"format_version": "1", "sha256": digest(data)}, "binary_commit": system["binary_commit"], "promotions": matched, "cause": cause}
+        if case["kind"] == "judge-checked" and any(c["result"] == "unobserved" for c in case["expect"]["judge_output"]["checks"]):
+            case["twin"] = "case-158" if matched else "case-001"
+        if change in ("all_named", "one_flagged", "empty", "withdrawn", "mixed_withdrawn"):
+            case["rules"].extend(["QR7", "QR15", "QR18"])
         expect = case["expect"]
         if case["kind"] == "judge-checked":
             expect.update(host=facts, standing=standing)

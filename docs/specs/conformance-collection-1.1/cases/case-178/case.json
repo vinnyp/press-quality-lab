@@ -3,7 +3,10 @@
   "kind": "judge-checked",
   "rules": [
     "QR5",
-    "QR8"
+    "QR8",
+    "QR7",
+    "QR15",
+    "QR18"
   ],
   "input": {
     "subject_file": "subject.json",
@@ -734,7 +737,9 @@
           "promotions": [
             {
               "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f",
-              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0"
+              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -746,11 +751,15 @@
           "promotions": [
             {
               "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
-              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
+              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6",
+              "build": "TEST1",
+              "arch": "arm64"
             },
             {
               "evidence_sha256": "3ffd0b9d5c4f26f5c911a1e86dc013a1f00a84dfa86bbb51da6c859958e18427",
-              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266"
+              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -762,11 +771,15 @@
           "promotions": [
             {
               "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
-              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
+              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6",
+              "build": "TEST1",
+              "arch": "arm64"
             },
             {
               "evidence_sha256": "3ffd0b9d5c4f26f5c911a1e86dc013a1f00a84dfa86bbb51da6c859958e18427",
-              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266"
+              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -778,11 +791,15 @@
           "promotions": [
             {
               "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
-              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
+              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6",
+              "build": "TEST1",
+              "arch": "arm64"
             },
             {
               "evidence_sha256": "3ffd0b9d5c4f26f5c911a1e86dc013a1f00a84dfa86bbb51da6c859958e18427",
-              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266"
+              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -794,11 +811,15 @@
           "promotions": [
             {
               "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
-              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
+              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6",
+              "build": "TEST1",
+              "arch": "arm64"
             },
             {
               "evidence_sha256": "3ffd0b9d5c4f26f5c911a1e86dc013a1f00a84dfa86bbb51da6c859958e18427",
-              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266"
+              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -810,11 +831,15 @@
           "promotions": [
             {
               "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
-              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
+              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6",
+              "build": "TEST1",
+              "arch": "arm64"
             },
             {
               "evidence_sha256": "3ffd0b9d5c4f26f5c911a1e86dc013a1f00a84dfa86bbb51da6c859958e18427",
-              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266"
+              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -826,11 +851,15 @@
           "promotions": [
             {
               "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
-              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
+              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6",
+              "build": "TEST1",
+              "arch": "arm64"
             },
             {
               "evidence_sha256": "3ffd0b9d5c4f26f5c911a1e86dc013a1f00a84dfa86bbb51da6c859958e18427",
-              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266"
+              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -842,11 +871,15 @@
           "promotions": [
             {
               "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
-              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
+              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6",
+              "build": "TEST1",
+              "arch": "arm64"
             },
             {
               "evidence_sha256": "3ffd0b9d5c4f26f5c911a1e86dc013a1f00a84dfa86bbb51da6c859958e18427",
-              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266"
+              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -858,11 +891,15 @@
           "promotions": [
             {
               "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
-              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
+              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6",
+              "build": "TEST1",
+              "arch": "arm64"
             },
             {
               "evidence_sha256": "3ffd0b9d5c4f26f5c911a1e86dc013a1f00a84dfa86bbb51da6c859958e18427",
-              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266"
+              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -874,11 +911,15 @@
           "promotions": [
             {
               "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
-              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
+              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6",
+              "build": "TEST1",
+              "arch": "arm64"
             },
             {
               "evidence_sha256": "3ffd0b9d5c4f26f5c911a1e86dc013a1f00a84dfa86bbb51da6c859958e18427",
-              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266"
+              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -890,11 +931,15 @@
           "promotions": [
             {
               "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
-              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
+              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6",
+              "build": "TEST1",
+              "arch": "arm64"
             },
             {
               "evidence_sha256": "3ffd0b9d5c4f26f5c911a1e86dc013a1f00a84dfa86bbb51da6c859958e18427",
-              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266"
+              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -906,11 +951,15 @@
           "promotions": [
             {
               "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
-              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
+              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6",
+              "build": "TEST1",
+              "arch": "arm64"
             },
             {
               "evidence_sha256": "3ffd0b9d5c4f26f5c911a1e86dc013a1f00a84dfa86bbb51da6c859958e18427",
-              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266"
+              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -922,11 +971,15 @@
           "promotions": [
             {
               "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
-              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
+              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6",
+              "build": "TEST1",
+              "arch": "arm64"
             },
             {
               "evidence_sha256": "3ffd0b9d5c4f26f5c911a1e86dc013a1f00a84dfa86bbb51da6c859958e18427",
-              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266"
+              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -938,11 +991,15 @@
           "promotions": [
             {
               "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
-              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
+              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6",
+              "build": "TEST1",
+              "arch": "arm64"
             },
             {
               "evidence_sha256": "3ffd0b9d5c4f26f5c911a1e86dc013a1f00a84dfa86bbb51da6c859958e18427",
-              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266"
+              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -954,11 +1011,15 @@
           "promotions": [
             {
               "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
-              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
+              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6",
+              "build": "TEST1",
+              "arch": "arm64"
             },
             {
               "evidence_sha256": "3ffd0b9d5c4f26f5c911a1e86dc013a1f00a84dfa86bbb51da6c859958e18427",
-              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266"
+              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -970,11 +1031,15 @@
           "promotions": [
             {
               "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
-              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
+              "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6",
+              "build": "TEST1",
+              "arch": "arm64"
             },
             {
               "evidence_sha256": "3ffd0b9d5c4f26f5c911a1e86dc013a1f00a84dfa86bbb51da6c859958e18427",
-              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266"
+              "tested_commit": "edaf6fa6f4192ef27c1fd79494ff445fda831266",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         }

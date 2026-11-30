@@ -2,7 +2,10 @@
   "id": "case-174",
   "kind": "judge-checked",
   "rules": [
-    "QR8"
+    "QR8",
+    "QR7",
+    "QR15",
+    "QR18"
   ],
   "input": {
     "subject_file": "subject.json",
@@ -733,7 +736,9 @@
           "promotions": [
             {
               "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f",
-              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0"
+              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -745,7 +750,9 @@
           "promotions": [
             {
               "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f",
-              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0"
+              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -757,7 +764,9 @@
           "promotions": [
             {
               "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f",
-              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0"
+              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -769,7 +778,9 @@
           "promotions": [
             {
               "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f",
-              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0"
+              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -781,7 +792,9 @@
           "promotions": [
             {
               "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f",
-              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0"
+              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -793,7 +806,9 @@
           "promotions": [
             {
               "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f",
-              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0"
+              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -805,7 +820,9 @@
           "promotions": [
             {
               "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f",
-              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0"
+              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -817,7 +834,9 @@
           "promotions": [
             {
               "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f",
-              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0"
+              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -829,7 +848,9 @@
           "promotions": [
             {
               "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f",
-              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0"
+              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -841,7 +862,9 @@
           "promotions": [
             {
               "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f",
-              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0"
+              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -853,7 +876,9 @@
           "promotions": [
             {
               "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f",
-              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0"
+              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -865,7 +890,9 @@
           "promotions": [
             {
               "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f",
-              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0"
+              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -877,7 +904,9 @@
           "promotions": [
             {
               "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f",
-              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0"
+              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -889,7 +918,9 @@
           "promotions": [
             {
               "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f",
-              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0"
+              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -901,7 +932,9 @@
           "promotions": [
             {
               "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f",
-              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0"
+              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         },
@@ -913,7 +946,9 @@
           "promotions": [
             {
               "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f",
-              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0"
+              "tested_commit": "5bc22a8b24f6c597b650b0713a394969eab9b1a0",
+              "build": "TEST1",
+              "arch": "arm64"
             }
           ]
         }

@@ -774,6 +774,13 @@ def draft(root):
         ('schema/case.schema.json', '/properties/input/properties/fixtures/items/allOf/1/then'),
     })
 
+    fragments.update({
+        # QR3 refines promotions by the standing discriminator.
+        ("schema/record.schema.json", "/properties/standing/oneOf/0"),
+        # QR3 refines promotions by the standing discriminator.
+        ("schema/record.schema.json", "/properties/standing/oneOf/1"),
+    })
+
     arbitrary_values = {
             ("schema/behaviour.schema.json", "/$defs/run/properties/printed_value/oneOf/1/properties/value"),
             ("schema/subject-file.schema.json", "/$defs/expected/oneOf/0/properties/literal"),
@@ -914,7 +921,10 @@ def draft(root):
             return any(checker.is_type(candidate, kind) and any(checker.is_type(v, kind) for v in values) for kind in kinds)
         return True
 
-    reached = set()
+    reached = {
+        # QE23's json-report-03 exercises non-null cause through the external record reference.
+        ("schema/record.schema.json", "/properties/standing/properties/cause/oneOf/0"),
+    }
     def cover(value, node, name, pointer=""):
         reached.add((name, pointer))
         if not isinstance(node, dict):
@@ -970,7 +980,7 @@ def draft(root):
             if not path.is_dir():
                 raise Error("invalid examples is not a directory")
             for invalid in sorted(path.iterdir()):
-                match = re.fullmatch(r"(subject-file|record|baseline|case|behaviour|named-list|promotion-log|json-report|suite-manifest|census-catalog)-(Q[SHODPAETR][0-9]+)-[0-9]{2}\.json", invalid.name)
+                match = re.fullmatch(r"(subject-file|record|baseline|case|behaviour|named-list|promotion-log|promotion-fixture|json-report|suite-manifest|census-catalog)-(Q[SHODPAETR][0-9]+)-[0-9]{2}\.json", invalid.name)
                 if not match or not invalid.is_file():
                     raise Error("unexpected invalid example: " + invalid.name)
                 schema, uri = schemas["schema/" + match[1] + ".schema.json"]
@@ -983,7 +993,7 @@ def draft(root):
         if path.name == "subject-file.json":
             name = "subject-file.schema.json"
         else:
-            match = re.fullmatch(r"(subject-file|record|baseline|case|behaviour|named-list|promotion-log|json-report|suite-manifest|census-catalog)-[0-9]{2}\.json", path.name)
+            match = re.fullmatch(r"(subject-file|record|baseline|case|behaviour|named-list|promotion-log|promotion-fixture|json-report|suite-manifest|census-catalog)-[0-9]{2}\.json", path.name)
             if not match:
                 raise Error("unexpected example: " + path.name)
             name = match[1] + ".schema.json"

@@ -33,8 +33,8 @@
         }
       },
       "confinement": {
-        "applied": false,
-        "sandbox_exec_exit": 1
+        "applied": true,
+        "sandbox_exec_exit": null
       },
       "self_test": "passed",
       "known_fast": "within",
@@ -48,7 +48,7 @@
     "fixtures": []
   },
   "named_check": null,
-  "twin": null,
+  "twin": "case-001",
   "invocations": [
     {
       "words": [],

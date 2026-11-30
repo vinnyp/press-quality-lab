@@ -347,13 +347,15 @@
     "standing": "named",
     "list": {
       "format_version": "1",
-      "sha256": "721a4013b9c74f4192cecdf768e95e6823894de5938cad1a61eff286c0629ec8"
+      "sha256": "0bed6d81973f248586341762f105f4a2604aaee9f7ca9db6d4031b26a3538f16"
     },
     "binary_commit": "unknown",
     "promotions": [
       {
         "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
-        "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
+        "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6",
+        "build": "TEST1",
+        "arch": "arm64"
       }
     ],
     "cause": null

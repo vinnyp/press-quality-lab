@@ -8,7 +8,7 @@ Three cases use the real verifier: `case-069` and `case-070` grade the known-goo
 
 Every case also expects the record's `standing` object (QR3). A scripted case takes its host facts from its host file (QT4); a case carried from version 1.0 keeps its expected judge input, and its host names a release the corpus list does not name.
 
-The release-gate additions are `case-158` through `case-174`: exact release matching, profile and manifest digests, specification version, withdrawals, unread facts, binary provenance, gate causes and baseline standings.
+The release-gate additions are `case-158` through `case-178`: exact release matching, profile and manifest digests, specification version, withdrawals, unread facts, binary provenance, gate causes and baseline standings.
 
 ## Stated limits
 
@@ -25,7 +25,6 @@ The other stated limits are things the engine cannot observe, so no recording ca
 A case fixes a subject file, a form and its recording, a request and scope, a verifier, a scripted host, a baseline and fixtures, and expects the judge's output and the engine's exit code. These rules govern something none of those carries.
 
 - QA5: the warning is text in the documentation and on the terminal, and a case expects only the judge's output and the exit code.
-- QE12: next actions appear on the scorecard, which a case does not expect. The cause that picks a `network_unverifiable` action is in the expected `standing` object (QR3).
 - QE15: the judge rejects only a record that breaks the judge contract, and a collector that follows this specification sends none, so no case input leads to one.
 - QE17: where records are stored is neither a case input nor part of what a case expects.
 - QE20: removing homes, scratch directories and private copies is neither a case input nor part of what a case expects.
@@ -46,5 +45,21 @@ These rules govern how a real run confines the subject or what only a scorecard 
 - QH16: a computation's profile shows in a scripted record only as a computation's recorded end, which QO6 decides.
 - QH20: a computation's lack of network shows in a scripted record only as its recorded end.
 - QH22: a refusal turned into a kill shows in a scripted record only as a recorded kill.
+
+- QE22: The scorecard is terminal text, outside the case report and judge output.
+- QH29: The census queries live kernel policy; scripted cases run no policy queries.
+- QH30: Census answer classification consumes live policy query results, absent from scripted hosts.
+- QH31: Census answers are suite evidence, not scripted host facts.
+- QH32: The census runs only in the published suite, never in a grade.
+- QH33: The census reports policy answers and cannot query operations outside its catalog.
+- QR6: The embedded list is fixed corpus data, not a case input; malformed lists need parser fixtures.
+- QR9: The published suite runs tests and budgets outside a collection case.
+- QR10: Suite build provenance is checked by the suite runner, not collection inputs.
+- QR11: Evidence logs belong to suite runs, not collection records.
+- QR12: Evidence ancestry and tested trees belong to promotion fixtures.
+- QR13: Pull request path changes belong to promotion fixtures.
+- QR14: The required promotion validator is exercised by promotion fixtures.
+- QR16: Rebuilding after merge is a distribution action, not a case input.
+- QR17: Sealing and owner ratification are repository actions, not case inputs.
 
 Corpus: incomplete
