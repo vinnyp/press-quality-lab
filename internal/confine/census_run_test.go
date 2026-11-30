@@ -2,6 +2,7 @@ package confine
 
 import (
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"reflect"
 	"testing"
 	"time"
@@ -12,8 +13,9 @@ import (
 func TestCensusInvocation(t *testing.T) {
 	for _, computation := range []bool{false, true} {
 		base := Invocation{Executable: "/synthetic/computation", Computation: computation, Control: true, Fast: true, Env: []string{"KEY=value"}, Paths: Paths{Values: map[string]string{"HOME": "old", "PLANTED": "old"}, PlantedDirs: []string{"old"}, Declared: []string{"old"}, Seed: []string{"old"}}}
-		inv := censusInvocation(base, "/census/home", "/census/absent", nil)
-		if inv.Executable != "" || inv.Computation != computation || inv.Control || inv.Fast || len(inv.Env)+len(inv.Paths.PlantedDirs)+len(inv.Paths.Declared)+len(inv.Paths.Seed) != 0 || inv.Directory != "/census/home" || inv.Paths.Values["HOME"] != "/census/home" || inv.Paths.Values["PLANTED"] != "/census/absent" || inv.Budget != 10*time.Second {
+		workspace := &sentinelCensusWorkspace{}
+		inv := censusInvocation(base, "/census/home", "/census/absent", workspace)
+		if inv.Workspace != workspace || inv.Executable != "" || inv.Computation != computation || inv.Control || inv.Fast || len(inv.Env)+len(inv.Paths.PlantedDirs)+len(inv.Paths.Declared)+len(inv.Paths.Seed) != 0 || inv.Directory != "/census/home" || inv.Paths.Values["HOME"] != "/census/home" || inv.Paths.Values["PLANTED"] != "/census/absent" || inv.Budget != 10*time.Second {
 			t.Fatalf("%+v", inv)
 		}
 		if base.Paths.Values["HOME"] != "old" {
@@ -58,6 +60,9 @@ func TestCensusProfile(t *testing.T) {
 					t.Fatalf("start %d %+v", starts, inv)
 				}
 				starts++
+				if err := permitInvocation(inv); err != nil {
+					t.Fatal(err)
+				}
 				run := good
 				tc.change(&run)
 				return run, nil
@@ -67,6 +72,18 @@ func TestCensusProfile(t *testing.T) {
 			}
 		})
 	}
+	t.Run("DistinctAnswers", func(t *testing.T) {
+		answers, err := runCensusProfile(catalog, Invocation{}, func(inv Invocation) (observe.Run, error) {
+			run := good
+			if inv.Words[1] == "socket-option-get" {
+				run.Stdout = []byte("attempt_census\ncensus rc=1 errno=0\n")
+			}
+			return run, nil
+		})
+		if err != nil || !reflect.DeepEqual(answers, []CensusAnswer{CensusAllowed, CensusRefused}) {
+			t.Fatalf("%v %v", answers, err)
+		}
+	})
 	fault := errors.New("synthetic start failure")
 	answers, err := runCensusProfile(catalog, Invocation{}, func(Invocation) (observe.Run, error) { return observe.Run{}, fault })
 	if !errors.Is(err, fault) || answers != nil {
@@ -79,5 +96,44 @@ func TestCensusProfile(t *testing.T) {
 	})
 	if err == nil || err.Error() != "QH21: inconsistent invocation end" || answers != nil {
 		t.Fatalf("%v %v", answers, err)
+	}
+}
+
+func TestCensusProbeParity(t *testing.T) {
+	workspace := &sentinelCensusWorkspace{}
+	base := Invocation{Workspace: workspace, Executable: "/synthetic/program", Control: true, Paths: Paths{Values: map[string]string{"HOME": "old", "PLANTED": "old"}, PlantedDirs: []string{"old"}, Declared: []string{"old"}, Seed: []string{"old"}}}
+	for _, computation := range []bool{false, true} {
+		base.Computation = computation
+		census := censusInvocation(base, "/synthetic/home", "/synthetic/absent", workspace)
+		_, err := probeVariants(base, base, "/synthetic/home", "/synthetic/absent", func(probe Invocation) (observe.Run, error) {
+			probe.Fast = census.Fast
+			probe.Words = census.Words
+			probe.Executable = census.Executable
+			if !reflect.DeepEqual(census, probe) || census.Workspace != workspace {
+				t.Fatalf("census=%+v probe=%+v", census, probe)
+			}
+			return observe.Run{}, nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+type sentinelCensusWorkspace struct{}
+
+func (*sentinelCensusWorkspace) RecordGroup(throwaway.Process) error { return nil }
+func (*sentinelCensusWorkspace) ForgetGroup(int) error               { return nil }
+func TestCensusInvocationPermit(t *testing.T) {
+	inv := Invocation{Words: []string{CensusMode, "synthetic"}}
+	if err := permitInvocation(inv); err == nil || err.Error() != "suite-only hidden invocation requires permit" {
+		t.Fatal(err)
+	}
+	if err := permitInvocation(Invocation{Words: []string{HiddenPrefix + "ordinary"}}); err != nil {
+		t.Fatal(err)
+	}
+	inv.suiteMode = CensusMode
+	if err := permitInvocation(inv); err != nil {
+		t.Fatal(err)
 	}
 }

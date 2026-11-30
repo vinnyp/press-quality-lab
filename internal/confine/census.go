@@ -7,6 +7,8 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 )
 
+const CensusMode = "__pql_census"
+
 // CensusAnswer describes one policy query, never a check verdict.
 type CensusAnswer string
 

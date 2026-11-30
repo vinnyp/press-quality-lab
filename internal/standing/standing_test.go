@@ -28,8 +28,8 @@ func TestMatch(t *testing.T) {
 	for _, r := range []struct {
 		v string
 		n int
-	}{{"X-test.1", 2}, {"X-test.1.1", 0}, {"X-test.1.0", 0}, {"V-test.1", 0}, {"Z-test.subject", 0}, {"Z-test.computation", 0}, {"W-test.1", 0}, {"Y-test.1", 0}, {"", 0}} {
-		t.Run(r.v, func(t *testing.T) {
+	}{{"X-test.1", 2}, {"x-test.1", 0}, {"X-test.1.1", 0}, {"X-test.1.0", 0}, {"V-test.1", 0}, {"Z-test.subject", 0}, {"Z-test.computation", 0}, {"W-test.1", 0}, {"Y-test.1", 0}, {"", 0}} {
+		t.Run(strings.NewReplacer("-", "_", ".", "_").Replace("Version_"+r.v), func(t *testing.T) {
 			v := r.v
 			var p *string
 			if v != "" {
@@ -40,7 +40,7 @@ func TestMatch(t *testing.T) {
 			if r.n > 0 {
 				want = "named"
 			}
-			if got != want || len(ps) != r.n {
+			if got != want || len(ps) != r.n || ps == nil {
 				t.Fatalf("%s %v", got, ps)
 			}
 			if r.n > 0 {
@@ -122,7 +122,7 @@ func TestBinaryCommit(t *testing.T) {
 	for _, r := range []struct {
 		settings []debug.BuildSetting
 		want     string
-	}{{nil, "unknown"}, {[]debug.BuildSetting{{Key: "vcs.revision", Value: "abc"}, {Key: "vcs.modified", Value: "false"}}, "abc"}, {[]debug.BuildSetting{{Key: "vcs.revision", Value: "abc"}, {Key: "vcs.modified", Value: "true"}}, "unknown"}, {[]debug.BuildSetting{{Key: "vcs.revision", Value: "abc"}}, "unknown"}} {
+	}{{nil, "unknown"}, {[]debug.BuildSetting{{Key: "vcs.revision", Value: "0123456789abcdef0123456789abcdef01234567"}, {Key: "vcs.modified", Value: "false"}}, "0123456789abcdef0123456789abcdef01234567"}, {[]debug.BuildSetting{{Key: "vcs.revision", Value: "0123456789abcdef0123456789abcdef01234567"}, {Key: "vcs.modified", Value: "true"}}, "unknown"}, {[]debug.BuildSetting{{Key: "vcs.revision", Value: "0123456789abcdef0123456789abcdef01234567"}}, "unknown"}} {
 		if got := BinaryCommit(debug.BuildInfo{Settings: r.settings}); got != r.want {
 			t.Fatalf("%s != %s", got, r.want)
 		}
@@ -135,15 +135,6 @@ func TestWithdrawalNote(t *testing.T) {
 	}
 	withdrawn := "43ca7ba7b19988cd09868e8b3fbf7a48d430bc9ef28bb440ba02906176026ba4"
 	active := "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4"
-	for _, row := range []struct {
-		format string
-		want   []string
-	}{{"1", []string{"missing"}}, {"2", []string{}}} {
-		entries := map[string]BaselineStanding{"a": {Standing: "named", Promotions: []PromotionRef{{EvidenceSHA256: "missing"}}}}
-		if got := l.WithdrawalNote(row.format, entries); !reflect.DeepEqual(got, row.want) {
-			t.Fatalf("format %s: %v want %v", row.format, got, row.want)
-		}
-	}
 	for _, r := range []struct {
 		entries map[string]BaselineStanding
 		want    []string
@@ -152,7 +143,7 @@ func TestWithdrawalNote(t *testing.T) {
 		{map[string]BaselineStanding{"a": {"named", []PromotionRef{{EvidenceSHA256: withdrawn}, {EvidenceSHA256: active}}}}, []string{}},
 		{map[string]BaselineStanding{"a": {"flagged", []PromotionRef{{EvidenceSHA256: withdrawn}}}}, []string{}},
 	} {
-		if got := l.WithdrawalNote("1", r.entries); !reflect.DeepEqual(got, r.want) {
+		if got := l.WithdrawalNote(r.entries); !reflect.DeepEqual(got, r.want) {
 			t.Fatalf("%v != %v", got, r.want)
 		}
 	}

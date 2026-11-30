@@ -7,13 +7,15 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 )
 
-func TestCensusNeverInGradeComposition(t *testing.T) {
+func TestCensusNeverInGateProbeComposition(t *testing.T) {
 	starts, census, suites := 0, 0, 0
 	subject := Invocation{Paths: Paths{Values: map[string]string{}}}
 	computation := subject
@@ -30,23 +32,114 @@ func TestCensusNeverInGradeComposition(t *testing.T) {
 	}
 }
 
-// A census start is confined to its suite implementation. Scan identifiers and
-// literal mode bytes, including aliases and function values, in all grade code.
-func censusGradeReferences(path string, data []byte) ([]string, error) {
+// Collect declarations from every census implementation, including new wrappers.
+func censusDeclarations(sources map[string][]byte) (map[string]bool, error) {
+	names := map[string]bool{}
+	for path, data := range sources {
+		if !strings.HasPrefix(filepath.Base(path), "census") || strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), path, data, 0)
+		if err != nil {
+			return nil, err
+		}
+		for _, decl := range f.Decls {
+			switch d := decl.(type) {
+			case *ast.FuncDecl:
+				if d.Recv == nil {
+					names[d.Name.Name] = true
+				}
+			case *ast.GenDecl:
+				for _, spec := range d.Specs {
+					switch v := spec.(type) {
+					case *ast.TypeSpec:
+						names[v.Name.Name] = true
+					case *ast.ValueSpec:
+						for _, n := range v.Names {
+							names[n.Name] = true
+						}
+					}
+				}
+			}
+		}
+	}
+	return names, nil
+}
+
+func censusGradeReferences(path string, data []byte, names map[string]bool) ([]string, error) {
 	file, err := parser.ParseFile(token.NewFileSet(), path, data, 0)
 	if err != nil {
 		return nil, err
 	}
 	var problems []string
+	// Resolve string constants, including concatenation through another constant.
+	constants := map[string]string{"HiddenPrefix": "__pql_"}
+	var value func(ast.Expr) (string, bool)
+	value = func(e ast.Expr) (string, bool) {
+		switch v := e.(type) {
+		case *ast.BasicLit:
+			if v.Kind == token.STRING {
+				s, err := strconv.Unquote(v.Value)
+				return s, err == nil
+			}
+		case *ast.Ident:
+			s, ok := constants[v.Name]
+			return s, ok
+		case *ast.SelectorExpr:
+			s, ok := constants[v.Sel.Name]
+			return s, ok
+		case *ast.ParenExpr:
+			return value(v.X)
+		case *ast.BinaryExpr:
+			if v.Op == token.ADD {
+				a, ok := value(v.X)
+				b, yes := value(v.Y)
+				return a + b, ok && yes
+			}
+		}
+		return "", false
+	}
+	var specs int
+	ast.Inspect(file, func(n ast.Node) bool {
+		if _, ok := n.(*ast.ValueSpec); ok {
+			specs++
+		}
+		return true
+	})
+	for range specs + 1 {
+		ast.Inspect(file, func(n ast.Node) bool {
+			if d, ok := n.(*ast.GenDecl); ok && d.Tok == token.CONST {
+				for _, spec := range d.Specs {
+					v, ok := spec.(*ast.ValueSpec)
+					if !ok {
+						continue
+					}
+					for i, e := range v.Values {
+						if i < len(v.Names) {
+							if s, ok := value(e); ok {
+								constants[v.Names[i].Name] = s
+							}
+						}
+					}
+				}
+			}
+			return true
+		})
+	}
 	ast.Inspect(file, func(node ast.Node) bool {
-		if id, ok := node.(*ast.Ident); ok {
-			switch id.Name {
-			case "RunCensus", "runCensusProfile", "CensusMode", "CensusHidden", "censusQuery":
+		if id, ok := node.(*ast.Ident); ok && names[id.Name] {
+			if path != "cmd/pql/hidden.go" || id.Name != "CensusHidden" && id.Name != "ValidCensusOperation" {
 				problems = append(problems, id.Name)
 			}
 		}
-		if literal, ok := node.(*ast.BasicLit); ok && strings.Contains(literal.Value, "__pql_census") {
-			problems = append(problems, "literal census mode")
+		if e, ok := node.(ast.Expr); ok {
+			if _, identifier := e.(*ast.Ident); identifier {
+				return true
+			}
+			if s, yes := value(e); yes && s == "__pql_census" {
+				problems = append(problems, "census mode")
+				return false
+			}
 		}
 		return true
 	})
@@ -54,59 +147,73 @@ func censusGradeReferences(path string, data []byte) ([]string, error) {
 }
 
 func TestCensusNeverInGradeSources(t *testing.T) {
-	err := filepath.WalkDir("../..", func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() {
-			if entry.Name() == ".git" {
-				return filepath.SkipDir
+	sources := map[string][]byte{}
+	for _, root := range []string{"../../cmd", "../../internal"} {
+		err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
 			}
+			if entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return nil
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			sources[filepath.ToSlash(strings.TrimPrefix(path, "../../"))] = data
 			return nil
-		}
-		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return nil
-		}
-		relative := filepath.ToSlash(strings.TrimPrefix(path, "../../"))
-		// Hidden dispatch is an explicit CLI entry point, before grade parsing.
-		if relative == "cmd/pql/hidden.go" || relative == "internal/confine/hidden.go" || strings.HasPrefix(relative, "internal/confine/census") {
-			return nil
-		}
-		data, err := os.ReadFile(path)
+		})
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
-		problems, err := censusGradeReferences(path, data)
-		if err != nil {
-			return err
-		}
-		if len(problems) != 0 {
-			t.Errorf("%s: %v", relative, problems)
-		}
-		return nil
-	})
+	}
+	names, err := censusDeclarations(sources)
 	if err != nil {
 		t.Fatal(err)
+	}
+	for path, data := range sources {
+		if strings.HasPrefix(filepath.Base(path), "census") {
+			continue
+		}
+		problems, err := censusGradeReferences(path, data, names)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(problems) > 0 {
+			t.Errorf("%s: %v", path, problems)
+		}
 	}
 }
 
 func TestCensusGradeReferenceGuard(t *testing.T) {
-	for _, tc := range []struct {
-		source string
-		want   string
-	}{
-		{"package p; func f(){RunCensus()}", "RunCensus"},
-		{"package p; var f = c.RunCensus", "RunCensus"},
-		{"package p; var mode = CensusMode", "CensusMode"},
-		{"package p; var mode = \"__pql_census\"", "literal census mode"},
-	} {
-		problems, err := censusGradeReferences("synthetic.go", []byte(tc.source))
-		if err != nil || len(problems) != 1 || problems[0] != tc.want {
-			t.Fatalf("%v %v", problems, err)
-		}
+	sources := map[string][]byte{"internal/confine/census_wrapper.go": []byte("package p; const C = 1; var V int; type T int; func censusWrapper(){RunCensus()}; func RunCensus(){}; func CensusHidden(){}; func ValidCensusOperation(){}")}
+	names, err := censusDeclarations(sources)
+	if err != nil {
+		t.Fatal(err)
 	}
-	problems, err := censusGradeReferences("synthetic.go", []byte("package p; func f(){RunControlSuite()}"))
-	if err != nil || len(problems) != 0 {
-		t.Fatalf("positive %v %v", problems, err)
+	if !reflect.DeepEqual(names, map[string]bool{"C": true, "V": true, "T": true, "censusWrapper": true, "RunCensus": true, "CensusHidden": true, "ValidCensusOperation": true}) {
+		t.Fatal(names)
+	}
+	for _, tc := range []struct {
+		name, path, source string
+		want               []string
+	}{
+		{"Wrapper", "internal/confine/controls_darwin.go", "package p; func RunControlSuite(){censusWrapper()}", []string{"censusWrapper"}},
+		{"Alias", "internal/other.go", "package p; var f = c.RunCensus", []string{"RunCensus"}},
+		{"Literal", "internal/other.go", `package p; const mode = "__pql_census"`, []string{"census mode"}},
+		{"Built", "internal/other.go", `package p; const mode = HiddenPrefix + "census"`, []string{"census mode"}},
+		{"CLIAllowed", "cmd/pql/hidden.go", "package p; func f(){c.CensusHidden();c.ValidCensusOperation()}", nil},
+		{"CLIWrapper", "cmd/pql/hidden.go", "package p; func f(){c.censusWrapper()}", []string{"censusWrapper"}},
+		{"Type", "internal/other.go", "package p; var x T", []string{"T"}},
+		{"Variable", "internal/other.go", "package p; var x = V", []string{"V"}},
+		{"Constant", "internal/other.go", "package p; var x = C", []string{"C"}},
+		{"Allowed", "internal/other.go", "package p; func f(){RunControlSuite()}", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := censusGradeReferences(tc.path, []byte(tc.source), names)
+			if err != nil || !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("%v %v", got, err)
+			}
+		})
 	}
 }

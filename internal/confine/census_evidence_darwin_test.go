@@ -25,3 +25,18 @@ func TestConfinementCensus(t *testing.T) {
 		t.Fatalf("census failed: %+v", result)
 	}
 }
+
+// TestConfinementCensusUnknown checks the spike's unknown signal on both profiles.
+func TestConfinementCensusUnknown(t *testing.T) {
+	_, binary := evidenceLauncher(t)
+	w, subjectCopies, subject, _ := controlFixture(t, binary)
+	_, computationCopies, _, computation := controlFixture(t, binary)
+	const catalog = `{"catalog_version":"1","source":"synthetic","entries":[{"operation":"pql-census-not-an-operation","subject":{"named_by_profile":false,"accepted":"refused"},"computation":{"named_by_profile":false,"accepted":"refused"}}]}`
+	result, err := confine.RunCensus("synthetic", func(string) ([]byte, error) { return []byte(catalog), nil }, w, [2]*confine.Copies{subjectCopies, computationCopies}, subject, computation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Passed || len(result.Entries) != 1 || result.Entries[0].Subject != confine.CensusUnknown || result.Entries[0].Computation != confine.CensusUnknown || len(result.Unknown) != 1 || result.Unknown[0] != "pql-census-not-an-operation" {
+		t.Fatalf("%+v", result)
+	}
+}

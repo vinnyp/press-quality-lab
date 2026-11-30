@@ -29,7 +29,7 @@ func refusal() error {
 }
 
 func controlsPermitObservation(c observe.Controls) bool {
-	return c.SubjectVariant.Applied && c.ComputationVariant.Applied && c.ConfinementApplied && c.SelfTestPassed && c.PrivateCopyUnchanged
+	return c.GatePassed() && c.ConfinementApplied && c.PrivateCopyUnchanged
 }
 
 func (s *Source) BeforeHome() error {

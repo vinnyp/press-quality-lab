@@ -22,6 +22,7 @@ func runCensusProfile(catalog CensusCatalog, inv Invocation, start func(Invocati
 	answers := make([]CensusAnswer, 0, len(catalog.Entries))
 	for _, entry := range catalog.Entries {
 		inv.Words = []string{CensusMode, entry.Operation}
+		inv.suiteMode = CensusMode
 		run, err := start(inv)
 		if err != nil {
 			return nil, err

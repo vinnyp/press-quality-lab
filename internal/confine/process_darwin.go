@@ -287,6 +287,9 @@ func argumentSize(words, env []string, limit int) error {
 }
 
 func (c *Copies) Start(inv Invocation) (Process, error) {
+	if err := permitInvocation(inv); err != nil {
+		return nil, err
+	}
 	return c.startWith(inv, spawn)
 }
 

@@ -88,6 +88,25 @@ func TestCensusCatalogOperations(t *testing.T) {
 	if len(catalog.Entries) != 205 {
 		t.Fatalf("kit entries=%d", len(catalog.Entries))
 	}
+	allowed := [2]int{}
+	fork := false
+	for _, entry := range catalog.Entries {
+		if entry.Subject.Accepted == CensusAllowed {
+			allowed[0]++
+		}
+		if entry.Computation.Accepted == CensusAllowed {
+			allowed[1]++
+		}
+		if entry.Operation == "process-fork" {
+			fork = true
+			if entry.Subject.Accepted != CensusRefused || entry.Computation.Accepted != CensusAllowed {
+				t.Fatalf("fork %+v", entry)
+			}
+		}
+	}
+	if !fork || allowed != [2]int{13, 14} {
+		t.Fatalf("fork=%t allowed=%v", fork, allowed)
+	}
 	for _, entry := range catalog.Entries {
 		if !ValidCensusOperation(entry.Operation) {
 			t.Fatal(entry.Operation)

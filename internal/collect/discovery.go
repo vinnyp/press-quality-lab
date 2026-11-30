@@ -14,7 +14,7 @@ func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rul
 	d := &decide.Discovery{}
 	keys := []plan.Object{plan.DiscoveryKey(plan.Array{})}
 	binary := discoveryObject(ch.Subject["binary"])
-	if !c.ConfinementApplied || !c.SelfTestPassed || !c.SubjectVariant.Applied || !c.ComputationVariant.Applied || !c.PrivateCopyUnchanged || binary["placeholder"] != nil {
+	if !c.ConfinementApplied || !c.GatePassed() || !c.PrivateCopyUnchanged || binary["placeholder"] != nil {
 		return d, keys, nil
 	}
 	d.Ran = true

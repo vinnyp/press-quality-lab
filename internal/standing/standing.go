@@ -181,7 +181,7 @@ func BinaryCommit(info debug.BuildInfo) string {
 			modified = s.Value
 		}
 	}
-	if revision != "" && modified == "false" {
+	if fieldPatterns["tested_commit"].MatchString(revision) && modified == "false" {
 		return revision
 	}
 	return "unknown"
@@ -194,13 +194,11 @@ type BaselineStanding struct {
 }
 
 // WithdrawalNote returns digests in check-id byte order then stored order,
-// naming each once. Missing digests count only for the same list format.
-func (l List) WithdrawalNote(formatVersion string, entries map[string]BaselineStanding) []string {
+// naming each once, including promotions missing from the binary's list.
+func (l List) WithdrawalNote(entries map[string]BaselineStanding) []string {
 	active := map[string]bool{}
-	known := map[string]bool{}
 	for _, e := range l.entries {
 		if e.Kind == "promotion" {
-			known[e.EvidenceSHA256] = true
 			active[e.EvidenceSHA256] = !l.withdrawn[e.EvidenceSHA256]
 		}
 	}
@@ -218,7 +216,7 @@ func (l List) WithdrawalNote(formatVersion string, entries map[string]BaselineSt
 		}
 		all := true
 		for _, p := range e.Promotions {
-			if active[p.EvidenceSHA256] || (!known[p.EvidenceSHA256] && formatVersion != l.identity.FormatVersion) {
+			if active[p.EvidenceSHA256] {
 				all = false
 			}
 		}

@@ -1,6 +1,8 @@
 package confine
 
 import (
+	"fmt"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -20,6 +22,7 @@ type GroupWorkspace interface {
 type Invocation struct {
 	// Executable selects a computation executable; empty selects the subject.
 	Executable string
+	suiteMode  string
 	Workspace  GroupWorkspace
 	Paths      Paths
 	// Env contains literal declarations. Older complete tables are checked
@@ -75,4 +78,12 @@ func planLaunch(directory string, environment []string) launchPlan {
 	return launchPlan{stdin: "/dev/null", newSession: true, attributes: syscall.ProcAttr{
 		Dir: directory, Env: environment,
 	}}
+}
+
+// permitInvocation confines suite-only hidden modes to their explicit caller.
+func permitInvocation(inv Invocation) error {
+	if len(inv.Words) > 0 && strings.TrimPrefix(inv.Words[0], HiddenPrefix) == "census" && strings.HasPrefix(inv.Words[0], HiddenPrefix) && inv.suiteMode != inv.Words[0] {
+		return fmt.Errorf("suite-only hidden invocation requires permit")
+	}
+	return nil
 }

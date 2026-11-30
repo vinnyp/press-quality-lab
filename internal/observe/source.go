@@ -44,6 +44,11 @@ type Controls struct {
 	PrivateCopyUnchanged               bool
 }
 
+// GatePassed reports QH2's two applied variants and QH9's self-test.
+func (c Controls) GatePassed() bool {
+	return c.SubjectVariant.Applied && c.ComputationVariant.Applied && c.SelfTestPassed
+}
+
 // Invocation pairs raw facts with the key of a run that actually happened.
 // An absent invocation is not a failed invocation.
 type Invocation struct {

@@ -14,6 +14,8 @@ func TestCensusClassification(t *testing.T) {
 		attribution          observe.Attribution
 		want                 CensusAnswer
 	}{
+		{name: "MinusOneZeroErrno", stdout: "attempt_census\ncensus rc=-1 errno=0\n", want: CensusError},
+		{name: "PartialResultKill", stdout: "attempt_census\ncensus rc=", end: observe.End{Signal: 9}, attribution: observe.ConfinementKill, want: CensusError},
 		{name: "LargePositive", stdout: "attempt_census\ncensus rc=999999999999999999999 errno=0\n", want: CensusRefused},
 		{name: "LargeNegative", stdout: "attempt_census\ncensus rc=-999999999999999999999 errno=0\n", want: CensusError},
 		{name: "LargeErrno", stdout: "attempt_census\ncensus rc=-1 errno=999999999999999999999\n", want: CensusError},
