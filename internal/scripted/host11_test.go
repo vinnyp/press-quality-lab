@@ -5,6 +5,7 @@ package scripted
 import (
 	"errors"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"io"
 	"strings"
 	"testing"
 )
@@ -81,6 +82,44 @@ func TestHost11AllFields(t *testing.T) {
 		obj(h["system"])["os_version"] = value
 		if _, err := Read11(strictjson.Write(h), b, nil); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+func TestLegacyHostPartialShape(t *testing.T) {
+	// QT4: compatibility permits neither field, or both, never a partial snapshot.
+	b := readFile(t, kit+"/examples/behaviour-01.json")
+	for _, read := range []func([]byte, []byte, io.Writer) (*Source, error){Read, Read11} {
+		if _, err := read(strictjson.Write(host11(t)), b, nil); err != nil {
+			t.Fatal(err)
+		}
+		for _, field := range []string{"system", "variants"} {
+			h := host11(t)
+			delete(h, field)
+			_, err := read(strictjson.Write(h), b, nil)
+			var e *Error
+			if !errors.As(err, &e) || e.Rule != "QT4" || e.Code != 2 {
+				t.Fatalf("%s: %v", field, err)
+			}
+		}
+	}
+}
+func TestVariantExitBounds(t *testing.T) {
+	// QE10, QT4: integer conversion is checked during reading for both variants.
+	b := readFile(t, kit+"/examples/behaviour-01.json")
+	for _, variant := range []string{"subject", "computation"} {
+		h := host11(t)
+		v := obj(obj(h["variants"])[variant])
+		v["applied"] = false
+		v["sandbox_exec_exit"] = number("65")
+		if _, err := Read11(strictjson.Write(h), b, nil); err != nil {
+			t.Fatal(err)
+		}
+		v["sandbox_exec_exit"] = number("999999999999999999999")
+		_, err := Read11(strictjson.Write(h), b, nil)
+		var e *Error
+		if !errors.As(err, &e) || e.Rule != "QE10" || e.Code != 70 {
+			t.Fatalf("%s: %v", variant, err)
 		}
 	}
 }

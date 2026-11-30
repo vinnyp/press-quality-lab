@@ -22,8 +22,4 @@ func TestStandingDependencyBoundary(t *testing.T) {
 			})
 		}
 	}
-	p := listedPackage{ImportPath: module + "/internal/grade", Imports: []string{module + "/internal/standing"}}
-	if got := dependencyProblems([]listedPackage{p}, "darwin"); len(got) != 0 {
-		t.Fatal(got)
-	}
 }

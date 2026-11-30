@@ -3,6 +3,7 @@ package grade
 import (
 	"runtime"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
@@ -10,7 +11,7 @@ import (
 func parseHost(version, build, arch string) (strictjson.Object, error) {
 	fields := strictjson.Object{}
 	for name, value := range map[string]string{"os_version": version, "os_build": build, "arch": arch} {
-		if len(value) > 32 {
+		if !utf8.ValidString(value) || utf8.RuneCountInString(value) > 32 {
 			fields[name] = nil
 		} else {
 			fields[name] = value
@@ -34,7 +35,7 @@ func ReadSystemFields(read func(string) (string, error)) strictjson.Object {
 	result := strictjson.Object{}
 	for _, field := range []struct{ name, key string }{{"os_version", "kern.osproductversion"}, {"os_build", "kern.osversion"}, {"arch", "hw.machine"}} {
 		value, err := read(field.key)
-		if err != nil || len(value) > 32 {
+		if err != nil || !utf8.ValidString(value) || utf8.RuneCountInString(value) > 32 {
 			result[field.name] = nil
 		} else {
 			result[field.name] = value
@@ -71,13 +72,20 @@ func (h Host) recordFields() strictjson.Object {
 	return strictjson.Object{"os_version": value(h.OSVersion), "os_build": value(h.OSBuild), "arch": value(h.Arch)}
 }
 
-func readHost() (Host, error) {
-	fields, err := hostFields()
+var readHostFields = hostFields
+
+func readHost() (Host, error) { return readHostFor(runtime.GOOS) }
+
+func readHostFor(goos string) (Host, error) {
+	fields, err := readHostFields()
 	if err != nil {
 		return Host{}, err
 	}
 	fields["kind"] = "other"
-	if runtime.GOOS == "darwin" {
+	if goos != "darwin" {
+		fields["os_version"], fields["os_build"], fields["arch"] = nil, nil, nil
+	}
+	if goos == "darwin" {
 		fields["kind"] = "macos"
 	}
 	fields["binary_commit"] = "unknown"

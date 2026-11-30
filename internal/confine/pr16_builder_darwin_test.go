@@ -151,3 +151,58 @@ func TestPR16SourceGuardWiring(t *testing.T) {
 		})
 	}
 }
+
+func TestHostSelfTestArchitecture(t *testing.T) {
+	// QH9: the snapshot's arch, including unread, decides suite support.
+	for _, row := range []struct {
+		name, arch string
+		unread     bool
+	}{
+		{"ARM64", "arm64", false}, {"Intel", "x86_64", false}, {"Unread", "", true},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			w, err := throwaway.BeginAt(filepath.Join(t.TempDir(), "workspaces"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if err := w.Remove(); err != nil {
+					t.Error(err)
+				}
+			}()
+			launcher := filepath.Join(t.TempDir(), "launcher")
+			if err := os.WriteFile(launcher, []byte("synthetic"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			launcher, err = filepath.EvalSymlinks(launcher)
+			if err != nil {
+				t.Fatal(err)
+			}
+			h := grade.Host{Architecture: "arm64"}
+			if !row.unread {
+				h.Arch = &row.arch
+			}
+			raw, err := BuildDarwinSource(grade.Planned{}, h, w, launcher)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s, ok := raw.(*Source)
+			if !ok {
+				t.Fatalf("source type %T", raw)
+			}
+			if s.arch != row.arch {
+				t.Fatalf("source arch %q want %q", s.arch, row.arch)
+			}
+			s.workspace, s.controlCopies = nil, nil
+			_, err = s.runControlSuite()
+			var unsupported *ErrSelfTestUnsupported
+			if row.arch == "arm64" {
+				if err == nil || errors.As(err, &unsupported) {
+					t.Fatalf("arm64: %v", err)
+				}
+			} else if !errors.As(err, &unsupported) || unsupported.Architecture != row.arch {
+				t.Fatalf("unsupported: %v", err)
+			}
+		})
+	}
+}

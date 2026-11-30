@@ -40,12 +40,22 @@ func TestStandingWiring(t *testing.T) {
 		if len(got.Promotions) != count {
 			t.Fatalf("promotions: %+v", got.Promotions)
 		}
+		if count == 2 && (got.Promotions[0].EvidenceSHA256 != "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4" || got.Promotions[1].EvidenceSHA256 != "3ffd0b9d5c4f26f5c911a1e86dc013a1f00a84dfa86bbb51da6c859958e18427") {
+			t.Fatalf("promotion order: %+v", got.Promotions)
+		}
 	}
 	h.Kind = "macos"
 	h.OSVersion = nil
 	if got := compute(h, c); got.Standing != "flagged" {
 		t.Fatalf("unread version: %+v", got)
 	}
+	for _, arch := range []*string{nil, func() *string { x := "x86_64"; return &x }()} {
+		h.Arch = arch
+		if got := compute(h, c); got.Cause == nil || *got.Cause != "self_test_architecture" {
+			t.Fatalf("arch cause: %+v", got)
+		}
+	}
+	h.Arch = &arch
 	rejected := 65
 	c.ComputationVariant = observe.VariantResult{SandboxExecExit: &rejected}
 	if got := compute(h, c); got.Cause == nil || *got.Cause != "profile_rejected" {

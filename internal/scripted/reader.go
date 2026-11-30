@@ -119,6 +119,9 @@ func read(host, recording []byte, trace io.Writer, legacy bool) (source *Source,
 	}
 	validateRecordingIntegers(obj(b))
 	_ = sandboxExit(obj(obj(h)["confinement"])["sandbox_exec_exit"])
+	for _, name := range []string{"subject", "computation"} {
+		_ = sandboxExit(obj(obj(obj(h)["variants"])[name])["sandbox_exec_exit"])
+	}
 	for key, r := range rawRuns {
 		s.runs[key] = readRun(r)
 	}

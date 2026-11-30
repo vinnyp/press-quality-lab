@@ -449,11 +449,6 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if err != nil {
 		return 70, err
 	}
-	controls, controlErr := source.Controls()
-	if controlErr != nil {
-		return 70, controlErr
-	}
-	hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
 	if traced, ok := source.(interface{ Required(any) error }); ok {
 		if err := traced.Required(required); err != nil {
 			return 70, err
@@ -471,6 +466,11 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if err != nil {
 		return 70, err
 	}
+	controls, controlErr := source.Controls()
+	if controlErr != nil {
+		return 70, controlErr
+	}
+	hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
 	results := map[string]record.Resolution{}
 	for _, ch := range checks {
 		resolution, resolutionErr := checkResolution(ch, d.Masker)

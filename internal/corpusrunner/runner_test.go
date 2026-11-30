@@ -579,9 +579,14 @@ func runCorpus(t *testing.T, binary, kit string, active bool) {
 					failure = checkTrace(c, subject, want, preimages, r.Trace)
 				}
 				if failure == nil && c.Kind == "judge-checked" {
-					failure = rejudge(binary, r.Record)
+					if active {
+						failure = recordSchema(r.Record)
+					}
 					if failure == nil {
-						failure = exportCopies(corpusExportDirectory(active), c.ID, r.Record, r.Baseline)
+						failure = rejudge(binary, r.Record)
+					}
+					if failure == nil {
+						failure = exportCopies(corpusExportDirectory(active && !pending[c.ID]), c.ID, r.Record, r.Baseline)
 					}
 				}
 			}
@@ -854,7 +859,7 @@ func TestPendingRunClassControls(t *testing.T) {
 }
 
 func expectedPendingComparison(failure error) bool {
-	return failure != nil && (failure.Error() == "exit code differs" || failure.Error() == "rejection rule differs")
+	return failure != nil && (failure.Error() == "exit code differs" || failure.Error() == "rejection rule differs" || strings.HasPrefix(failure.Error(), "record schema differs: "))
 }
 
 func TestPendingComparisonControls(t *testing.T) {
@@ -868,5 +873,37 @@ func TestPendingComparisonControls(t *testing.T) {
 		if got := expectedPendingComparison(tc.failure); got != tc.want {
 			t.Fatalf("%v: got %v want %v", tc.failure, got, tc.want)
 		}
+	}
+}
+
+// recordSchema checks the 1.1 export prerequisites; check.sh validates the full schema.
+func recordSchema(document map[string]any) error {
+	for _, field := range []string{"record_version", "spec_version"} {
+		if document[field] != "1.1" {
+			return fmt.Errorf("record schema differs: missing %s 1.1", field)
+		}
+	}
+	if _, ok := document["standing"].(map[string]any); !ok {
+		return errors.New("record schema differs: missing standing object")
+	}
+	return nil
+}
+func TestRecordSchemaControls(t *testing.T) {
+	var document map[string]any
+	if err := caseassembly.Read(filepath.Join(kit, "examples/record-01.json"), &document); err != nil {
+		t.Fatal(err)
+	}
+	if err := recordSchema(document); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"record_version", "spec_version", "standing"} {
+		t.Run(field, func(t *testing.T) {
+			value := document[field]
+			delete(document, field)
+			defer func() { document[field] = value }()
+			if err := recordSchema(document); err == nil || !strings.Contains(err.Error(), "missing "+field) {
+				t.Fatalf("missing %s: %v", field, err)
+			}
+		})
 	}
 }

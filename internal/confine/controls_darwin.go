@@ -3,7 +3,6 @@ package confine
 import (
 	"errors"
 	"fmt"
-	"runtime"
 	"strconv"
 	"time"
 
@@ -15,13 +14,13 @@ import (
 // NewCopies(workspace.Path(), launcher, launcher). Each witness replaces the
 // program in the grade's subject or computation profile; real subject data is
 // never used as an attempted target. The caller owns workspace removal.
-func RunControlSuite(workspace *throwaway.Workspace, copies *Copies, subject, computation Invocation) (facts ControlFacts, err error) {
+func RunControlSuite(workspace *throwaway.Workspace, copies *Copies, subject, computation Invocation, arch string) (facts ControlFacts, err error) {
 	defer func() {
 		if err != nil {
 			facts = ControlFacts{Error: err}
 		}
 	}()
-	if err := SelfTestArchitecture(runtime.GOARCH); err != nil {
+	if err := SelfTestArchitecture(arch); err != nil {
 		return facts, err
 	}
 	if workspace == nil || copies == nil {

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
-	"runtime"
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/observe"
@@ -23,6 +22,7 @@ type Source struct {
 	resolve               func(observe.Key, observe.Spec) (Invocation, error)
 	afterWait             func(observe.Spec) error
 	product, build        string
+	arch                  string
 	diagnostic            io.Writer
 	controlProbe          [2]observe.Run
 	controlFacts          ControlFacts
@@ -43,12 +43,7 @@ func (s *Source) Controls() (observe.Controls, error) {
 	subject.Workspace, computation.Workspace = s.workspace, s.workspace
 	c, s.controlProbe, s.controlFacts, err = controlsFromVariants(c, subject, computation, files.Home, files.Absent,
 		func(inv Invocation) (observe.Run, error) { return runControl(s.controlCopies, inv) },
-		func() (ControlFacts, error) {
-			if err := SelfTestArchitecture(runtime.GOARCH); err != nil {
-				return ControlFacts{}, err
-			}
-			return RunControlSuite(s.workspace, s.controlCopies, s.subject, s.computation)
-		}, s.diagnostic)
+		s.runControlSuite, s.diagnostic)
 	if err != nil {
 		return c, err
 	}
@@ -150,4 +145,8 @@ func (s *Source) observe(key observe.Key, spec observe.Spec) (result observe.Run
 		}
 	}
 	return run, nil
+}
+
+func (s *Source) runControlSuite() (ControlFacts, error) {
+	return RunControlSuite(s.workspace, s.controlCopies, s.subject, s.computation, s.arch)
 }

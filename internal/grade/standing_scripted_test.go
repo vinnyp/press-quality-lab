@@ -19,7 +19,7 @@ import (
 const currentHost = `{"system":{"kind":"macos","os_version":"X-test.1","os_build":"synthetic","arch":"arm64","binary_commit":"1111111111111111111111111111111111111111"},"variants":{"subject":{"applied":true,"sandbox_exec_exit":null},"computation":{"applied":true,"sandbox_exec_exit":null}},"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`
 
 func TestScriptedStanding(t *testing.T) {
-	// QR1, QR3, QR15, QT4: the judge sees observations, while the grade retains standing.
+	// QR3, QT4: injected standing results and host facts survive the pipeline; changing standing leaves judge input unchanged.
 	recording, err := os.ReadFile("../../" + kitpath.Collection10 + "/behaviour/known-good.json")
 	if err != nil {
 		t.Fatal(err)

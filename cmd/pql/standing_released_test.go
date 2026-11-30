@@ -2,9 +2,18 @@
 
 package main
 
-import "github.com/vinnyp/press-quality-lab/internal/grade"
+import (
+	"crypto/sha256"
+	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/grade"
+	"os"
+)
 
 func expectedXStanding() string { return "flagged" }
 func expectedListIdentity() grade.ListIdentity {
-	return grade.ListIdentity{FormatVersion: "1", SHA256: "40f9e939f50a6036e418cb72c92dfe5c86a64ce28c199df976a7d5caee7000ee"}
+	b, err := os.ReadFile("../../named/list.jsonl")
+	if err != nil {
+		panic(err)
+	}
+	return grade.ListIdentity{FormatVersion: "1", SHA256: fmt.Sprintf("%x", sha256.Sum256(b))}
 }

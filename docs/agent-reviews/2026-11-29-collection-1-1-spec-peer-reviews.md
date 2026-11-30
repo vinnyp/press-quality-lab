@@ -154,3 +154,23 @@ Review-log row 6 corrected: the security reviewer ran only the `status.showUntra
 | 56 | QR8's "a list of the same format version" has no stored source, since baseline standings record no list identity | standing code and test lenses | Confirmed | Fixed: 1.1 has one list format, so a promotion missing from the binary's list counts |
 | 57 | QH30 rules 2 and 3 do not say whether other bytes on standard output are allowed beside the readiness and result lines | census test lens | Confirmed | Fixed: standard output is exactly those lines; the code already failed closed |
 | 58 | QR1 gives no bound for a host fact, so a real host nulled values over 32 bytes while the schema allows 32 characters, and a system that is not macOS had no rule for the three facts | host-facts code lens | Confirmed against `record.schema.json` and QT4 | Fixed: a fact that is not UTF-8 or is longer than 32 characters is `null`, and on any other system all three are `null` |
+
+## Build round: the census (547ddf9), the standing package (9b22860) and host facts (75e436b)
+
+**Reviewed:** adfcb7f..547ddf9, 547ddf9..9b22860 and 9b22860..75e436b, each by a code lens and a test lens in its own clone. The same pass wrote each change and its tests, so every brief said so and asked for a mutant per new test. The caller ran the census suite tests on macOS 27.2 (26B123) before the reviews and after the fixes.
+
+**Lenses:** code and test (Claude) for each change. No Tier 2 or Tier 3 lens: the census and standing designs were reviewed in the specification round, and none of the three changes adds a trust boundary; the promotion check's security review belongs to its own change.
+
+| # | finding | raised by | verify | disposition |
+|---|---|---|---|---|
+| 16 | The guard that keeps the census out of grades exempts every census file, so a wrapper there called from the grade's control suite passes | census code and test (Major) | Confirmed: both reviewers' mutant survived | Fixed in d5b655f: every name the census files declare is guarded, and `Copies.Start` refuses the census mode without the census run's permit |
+| 17 | Census answers paired with the wrong entry, swapped catalog fields, unchecked run arguments, rendering drift from QH2 and `rc=-1 errno=0` pass the Linux tests | census test | Confirmed | Fixed in d5b655f |
+| 18 | No test queries an unknown name on a real host | census test | Confirmed: the spike harness was removed | Fixed in d5b655f; passes on 27.2 under both profiles |
+| 19 | Re-promotion after a withdrawal, the 64-promotion bound's scope, list identity with entries, QR4 without a revision, case-variant releases and both variant assignments of each QE12 pair are untested | standing code and test (two Majors) | Confirmed by surviving mutants | Fixed in d5b655f |
+| 20 | No test ties the manifest and profile digest constants to their sources | caller | Confirmed | Fixed in d5b655f |
+| 21 | Level 1, discovery and the gate cause each decide "gate failed" their own way | standing code | Confirmed | Fixed in d5b655f: one predicate on the controls |
+| 22 | Four readings of the 1.1 draft and one bound on the host facts | census and standing lenses, host-facts code | Confirmed | Settled in the text: rows 53 to 58 |
+| 23 | Removing 136 cases from the pending list made `check.sh` fail, because the record schema check uses the same list and the engine still writes 1.0 records; the Go comparison checked nothing 1.1 adds | host-facts code (Blocker), test (Major) | Confirmed with check.sh's own commands | Fixed in the next commit: the cases return to the list until the record change, both ratchets agree, and an in-process test compares every case's standing and host facts |
+| 24 | An interrupt during the gate waits for the whole gate | host-facts code (Major) | Confirmed by the reviewer's blocking probe | Fixed in the next commit |
+| 25 | The self-test's architecture check reads the compiler's architecture, not the host's `arch` fact QH9 names | caller, from the host-facts code review | Confirmed against QH9 | Fixed in the next commit |
+| 26 | The binary commit's source, the real host's kind, the legacy-shape default, variant exits outside int64, promotion order and the root refusal's order are unguarded | host-facts code and test | Confirmed by surviving mutants | Fixed in the next commit |

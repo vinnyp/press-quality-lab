@@ -9,7 +9,7 @@ import (
 )
 
 func TestReleasedSelection(t *testing.T) {
-	if !bytes.Equal(EmbeddedBytes(), named.Bytes()) {
+	if !bytes.Equal(ReleasedListBytes(), named.Bytes()) {
 		t.Fatal("released build chose another list")
 	}
 }

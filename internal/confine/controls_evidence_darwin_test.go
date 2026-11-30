@@ -5,6 +5,7 @@ package confine_test
 import (
 	"bytes"
 	"encoding/json"
+	"golang.org/x/sys/unix"
 	"os"
 	"path/filepath"
 	"testing"
@@ -51,7 +52,11 @@ func controlFixture(t *testing.T, launcher string) (*throwaway.Workspace, *confi
 func controlSuite(t *testing.T, launcher string) confine.ControlFacts {
 	t.Helper()
 	w, c, s, computation := controlFixture(t, launcher)
-	facts, err := confine.RunControlSuite(w, c, s, computation)
+	arch, err := unix.Sysctl("hw.machine")
+	if err != nil {
+		t.Fatal(err)
+	}
+	facts, err := confine.RunControlSuite(w, c, s, computation, arch)
 	if err != nil {
 		t.Fatal(err)
 	}

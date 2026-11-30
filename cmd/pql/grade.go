@@ -30,6 +30,7 @@ type commandOptions struct {
 	Behaviour                          string
 	NamedList                          string
 	NamedListSet                       bool
+	ValidateEntry                      func() error
 }
 
 type rejectionError struct {
@@ -70,6 +71,22 @@ func executeCollection(o commandOptions, anchor bool) error {
 		}
 	}
 	d := collectionDependencies(o)
+	prepare := d.Prepare
+	if o.ValidateEntry != nil {
+		d.Prepare = func() (func() error, error) {
+			if err := o.ValidateEntry(); err != nil {
+				var e *rejectionError
+				if errors.As(err, &e) {
+					return nil, &grade.Error{Code: e.code, Rule: e.rule, Cause: e.cause}
+				}
+				return nil, err
+			}
+			if prepare != nil {
+				return prepare()
+			}
+			return nil, nil
+		}
+	}
 	if o.Masker != nil {
 		d.Masker = o.Masker
 	}
@@ -107,9 +124,10 @@ func newCollectionCommand(name string, maskers ...*record.Masker) *cobra.Command
 			options.AcceptSet = cmd.Flags().Changed("accept")
 			options.Output = cmd.OutOrStdout()
 			options.Diagnostic = cmd.ErrOrStderr()
-			if err := validateTestEntry(cmd, options); err != nil {
-				return err
+			if options.Verifier != "real" && options.Verifier != "scripted" {
+				return validateTestEntry(cmd, options)
 			}
+			options.ValidateEntry = func() error { return validateTestEntry(cmd, options) }
 			options.Scope = strings.Split(scope, ",")
 			if name == "grade" {
 				return runGrade(options)
