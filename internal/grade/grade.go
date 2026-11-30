@@ -142,6 +142,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var postJudgeFaults []string
 	var baselineInUse bool
 	var notes []string
+	var result Result
 	d = defaults(d)
 	if d.Masker == nil {
 		d.Masker = record.NewMasker(nil, nil)
@@ -255,7 +256,22 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				code = classified.Code
 			}
 		}
+		if d.Result != nil {
+			*d.Result = result
+		}
+		if decided == nil && err != nil && !o.JSON {
+			for _, line := range result.standingNotes() {
+				if _, e := io.WriteString(d.Stderr, Escape(d.Masker.Mask(line))+"\n"); e != nil {
+					code = 70
+					err = errors.Join(err, e)
+				}
+			}
+		}
 		if decided != nil {
+			standingNotes := result.standingNotes()
+			for _, line := range standingNotes {
+				notes = append(notes, d.Masker.Mask(line))
+			}
 			var printErr error
 			if o.JSON {
 				_, printErr = record.RawWriter(out).Write(terminalJSON(strictjson.Write(decided["judge_output"])))
@@ -395,6 +411,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		hostValue.BinaryCommit = d.BinaryCommit()
 	}
 	host := hostValue.recordFields()
+	result = Result{Host: hostValue, Standing: computeStanding(hostValue, observe.Controls{})}
+	notRun := "not_run"
+	result.Standing.Cause = &notRun
 	launcher, launcherErr := os.Executable()
 	if launcherErr != nil {
 		return 70, launcherErr
@@ -478,6 +497,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		return 70, controlErr
 	}
 	hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
+	result = Result{Host: hostValue, Standing: computeStanding(hostValue, controls)}
 	results := map[string]record.Resolution{}
 	for _, ch := range checks {
 		resolution, resolutionErr := checkResolution(ch, d.Masker)
@@ -500,16 +520,13 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if err != nil {
 		return 70, err
 	}
-	result := Result{Host: hostValue, Standing: computeStanding(hostValue, controls)}
+	result = Result{Host: hostValue, Standing: computeStanding(hostValue, controls)}
 	result.WithdrawalNote = []string{}
-	if chosen != nil {
+	if chosen != nil && (!o.Anchor && subjectObject(output["comparison"])["result"] != nil || o.Anchor && subjectObject(output["anchor"])["result"] == "anchored") {
 		result.BaselineStanding = baselineStanding(chosen)
 		if d.WithdrawalNote != nil {
 			result.WithdrawalNote = d.WithdrawalNote(chosen)
 		}
-	}
-	if d.Result != nil {
-		*d.Result = result
 	}
 	rejected := output["outcome"] == "rejected"
 	code = judgedCode
@@ -525,7 +542,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		}
 		r.SeedDigest = &digest
 	}
-	r.NextActions, r.OfflineSettings, r.BookkeepingExcluded = record.Interim(s, output, d.Masker)
+	r.NextActions, r.OfflineSettings, r.BookkeepingExcluded = record.Interim(s, output, d.Masker, actionContext(result, checks, controls))
 	r.BinaryDigest = in.BinaryDigest
 
 	displayPath := d.Masker.Mask(canonical)
@@ -576,6 +593,13 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				}
 			}
 			fault("baseline was not prepared", e)
+			if e == nil {
+				result.BaselineStanding = baselineStanding(doc)
+				result.WithdrawalNote = []string{}
+				if d.WithdrawalNote != nil {
+					result.WithdrawalNote = d.WithdrawalNote(doc)
+				}
+			}
 		}
 	}
 	storeErr := persist(d, r)

@@ -18,6 +18,7 @@ import (
 // commandOptions is the parsed request handed to the pipeline.
 type commandOptions struct {
 	JSON                               bool
+	Result                             *grade.Result
 	Masker                             *record.Masker
 	Output                             io.Writer
 	Diagnostic                         io.Writer
@@ -77,6 +78,9 @@ func executeCollection(o commandOptions, anchor bool) error {
 		}
 	}
 	d := collectionDependencies(o)
+	if o.Result != nil {
+		d.Result = o.Result
+	}
 	prepare := d.Prepare
 	if o.ValidateEntry != nil {
 		d.Prepare = func() (func() error, error) {
@@ -107,7 +111,11 @@ var runGrade = func(o commandOptions) error { return executeCollection(o, false)
 var runAnchor = func(o commandOptions) error { return executeCollection(o, true) }
 
 func newCollectionCommand(name string, maskers ...*record.Masker) *cobra.Command {
-	options := commandOptions{}
+	return collectionCommand(name, nil, maskers...)
+}
+
+func collectionCommand(name string, result *grade.Result, maskers ...*record.Masker) *cobra.Command {
+	options := commandOptions{Result: result}
 	if len(maskers) > 0 {
 		options.Masker = maskers[0]
 	}

@@ -1,0 +1,220 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"strings"
+	"testing"
+	"unicode/utf8"
+)
+
+// reportSchema checks the vocabulary used by the report and its referenced
+// record fields directly from the specification, refusing unknown keywords.
+func reportSchema(t *testing.T, value any) {
+	t.Helper()
+	dir := "../../docs/specs/conformance-collection-1.1/schema"
+	roots := map[string]map[string]any{}
+	for _, name := range []string{"json-report.schema.json", "record.schema.json"} {
+		b, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var root map[string]any
+		if err := json.Unmarshal(b, &root); err != nil {
+			t.Fatal(err)
+		}
+		roots[name] = root
+	}
+	var check func(map[string]any, any, string) bool
+	check = func(s map[string]any, v any, file string) bool {
+		for key, rule := range s {
+			switch key {
+			case "$schema", "$id", "title", "description":
+			case "$ref":
+				ref, ok := rule.(string)
+				if !ok {
+					t.Fatal("invalid reference")
+				}
+				parts := strings.SplitN(ref, "#", 2)
+				targetFile := file
+				if parts[0] != "" {
+					targetFile = parts[0]
+				}
+				var target any = roots[targetFile]
+				if len(parts) > 1 {
+					for _, part := range strings.Split(strings.TrimPrefix(parts[1], "/"), "/") {
+						m, ok := target.(map[string]any)
+						if !ok {
+							t.Fatal("invalid reference", ref)
+						}
+						target = m[part]
+					}
+				}
+				schema, ok := target.(map[string]any)
+				if !ok {
+					t.Fatal("missing reference", ref)
+				}
+				if !check(schema, v, targetFile) {
+					return false
+				}
+			case "const":
+				if !reflect.DeepEqual(v, rule) {
+					return false
+				}
+			case "enum":
+				values, ok := rule.([]any)
+				if !ok {
+					t.Fatal("invalid enum")
+				}
+				found := false
+				for _, x := range values {
+					found = found || reflect.DeepEqual(v, x)
+				}
+				if !found {
+					return false
+				}
+			case "oneOf":
+				branches, ok := rule.([]any)
+				if !ok {
+					t.Fatal("invalid oneOf")
+				}
+				count := 0
+				for _, branch := range branches {
+					m, ok := branch.(map[string]any)
+					if !ok {
+						t.Fatal("invalid branch")
+					}
+					if check(m, v, file) {
+						count++
+					}
+				}
+				if count != 1 {
+					return false
+				}
+			case "type":
+				valid := false
+				switch rule {
+				case "object":
+					_, valid = v.(map[string]any)
+				case "array":
+					_, valid = v.([]any)
+				case "string":
+					_, valid = v.(string)
+				case "null":
+					valid = v == nil
+				default:
+					t.Fatal("unsupported type", rule)
+				}
+				if !valid {
+					return false
+				}
+			case "required":
+				if m, ok := v.(map[string]any); ok {
+					fields, ok := rule.([]any)
+					if !ok {
+						t.Fatal("invalid required")
+					}
+					for _, field := range fields {
+						name, ok := field.(string)
+						if !ok {
+							t.Fatal("invalid field")
+						}
+						if _, ok := m[name]; !ok {
+							return false
+						}
+					}
+				}
+			case "additionalProperties":
+				if rule != false {
+					t.Fatal("unsupported additionalProperties")
+				}
+				if m, ok := v.(map[string]any); ok {
+					properties, ok := s["properties"].(map[string]any)
+					if !ok {
+						t.Fatal("missing properties")
+					}
+					for name := range m {
+						if _, ok := properties[name]; !ok {
+							return false
+						}
+					}
+				}
+			case "properties":
+				properties, ok := rule.(map[string]any)
+				if !ok {
+					t.Fatal("invalid properties")
+				}
+				if m, ok := v.(map[string]any); ok {
+					for name, sub := range properties {
+						if x, present := m[name]; present {
+							schema, ok := sub.(map[string]any)
+							if !ok {
+								t.Fatal("invalid property")
+							}
+							if !check(schema, x, file) {
+								return false
+							}
+						}
+					}
+				}
+			case "items":
+				schema, ok := rule.(map[string]any)
+				if !ok {
+					t.Fatal("invalid items")
+				}
+				if a, ok := v.([]any); ok {
+					for _, x := range a {
+						if !check(schema, x, file) {
+							return false
+						}
+					}
+				}
+			case "uniqueItems":
+				if rule != true {
+					t.Fatal("unsupported uniqueItems")
+				}
+				if a, ok := v.([]any); ok {
+					for i, x := range a {
+						for _, y := range a[:i] {
+							if reflect.DeepEqual(x, y) {
+								return false
+							}
+						}
+					}
+				}
+			case "minItems", "maxItems", "maxLength":
+				limit, ok := rule.(float64)
+				if !ok {
+					t.Fatal("invalid limit")
+				}
+				if a, ok := v.([]any); ok && (key == "minItems" && len(a) < int(limit) || key == "maxItems" && len(a) > int(limit)) {
+					return false
+				}
+				if text, ok := v.(string); ok && key == "maxLength" && utf8.RuneCountInString(text) > int(limit) {
+					return false
+				}
+			case "pattern":
+				pattern, ok := rule.(string)
+				if !ok {
+					t.Fatal("invalid pattern")
+				}
+				re, err := regexp.Compile(pattern)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if text, ok := v.(string); ok && !re.MatchString(text) {
+					return false
+				}
+			default:
+				t.Fatal("unsupported schema keyword", key)
+			}
+		}
+		return true
+	}
+	if !check(roots["json-report.schema.json"], value, "json-report.schema.json") {
+		t.Fatalf("report violates schema: %#v", value)
+	}
+}

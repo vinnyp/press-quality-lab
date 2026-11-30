@@ -16,3 +16,33 @@ func NextActions() map[string]string {
 		"scope_not_requested":  "Request a scope that includes the dimension. For `cli-mcp-parity`, no scope includes it in this version.",
 	}
 }
+
+// ActionContext supplies grade-time causes without a dependency on standing.
+type ActionContext struct {
+	GateCause        string
+	InvocationCauses map[string]string
+	Flagged          bool
+}
+
+// GateActions is QE12's closed gate-cause table.
+func GateActions() map[string]string {
+	return map[string]string{
+		"not_macos":              "Grade on macOS. This version supports no other system.",
+		"profile_rejected":       "This macOS release does not accept pql's confinement profile, and naming the release cannot fix that. Grade on a release that accepts it.",
+		"nested_sandbox":         "pql is running inside a sandbox that forbids another. Run it from an ordinary terminal session.",
+		"not_applied":            "Rerun. If it repeats, report it with the stored record.",
+		"self_test_architecture": "Grade on an arm64 Mac.",
+		"self_test_failed":       "Report it with the stored record and the self-test's report on standard error: confinement could not be verified on this machine.",
+	}
+}
+
+// InvocationActions is QE12's closed invocation-cause table.
+func InvocationActions() map[string]string {
+	gate := GateActions()
+	return map[string]string{
+		"invocation_rejected": "Report it with the stored record: this release accepted pql's profile at the gate but not this invocation's rendering.",
+		"nested_sandbox":      gate["nested_sandbox"],
+		"not_applied":         gate["not_applied"],
+		"confined_kill":       NextActions()["network_unverifiable"],
+	}
+}

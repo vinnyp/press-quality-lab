@@ -10,6 +10,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/standing"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -164,6 +165,7 @@ type result struct {
 	Rule             string
 	MachineHost      map[string]any
 	BinaryCommit     string
+	ReportExpected   bool
 	Trace            trace
 }
 
@@ -184,6 +186,8 @@ func compareResult(c caseassembly.Case, want map[string]any, r result) error {
 			return errors.New("machine facts missing")
 		}
 		c.Expect["host"] = r.MachineHost
+		object(c.Expect["report"])["host"] = r.MachineHost
+		object(object(c.Expect["report"])["standing"])["binary_commit"] = r.BinaryCommit
 		object(c.Expect["standing"])["binary_commit"] = r.BinaryCommit
 		entries := object(object(c.Expect["baseline_standing"])["entries"])
 		for _, v := range list(object(r.Record["judge_output"])["checks"]) {
@@ -204,6 +208,22 @@ func compareResult(c caseassembly.Case, want map[string]any, r result) error {
 	expected, err := n.Int64()
 	if !ok || err != nil || int64(r.Exit) != expected {
 		return errors.New("exit code differs")
+	}
+	if r.ReportExpected {
+		lines := strings.Split(strings.TrimSuffix(r.Stderr, "\n"), "\n")
+		decoder := json.NewDecoder(strings.NewReader(lines[len(lines)-1]))
+		decoder.UseNumber()
+		var report map[string]any
+		if err := decoder.Decode(&report); err != nil {
+			return errors.New("report missing or invalid")
+		}
+		var tail any
+		if err := decoder.Decode(&tail); err != io.EOF {
+			return errors.New("report missing or invalid")
+		}
+		if expected, present := c.Expect["report"]; !present || !reflect.DeepEqual(report, expected) {
+			return errors.New("report differs")
+		}
 	}
 	if c.Kind == "derivation-only" {
 		if r.Record != nil {

@@ -378,7 +378,7 @@ func runGradeAt(kit, binary string, c caseassembly.Case, l caseassembly.Layout, 
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	stdout, runErr := cmd.Output()
-	r := result{Stdout: stdout, Stderr: stderr.String()}
+	r := result{Stdout: stdout, Stderr: stderr.String(), ReportExpected: len(jsonMode) > 0 && jsonMode[0]}
 	if runErr != nil {
 		var exit *exec.ExitError
 		if !errors.As(runErr, &exit) {
@@ -553,6 +553,9 @@ func runCorpus(t *testing.T, binary, kit string, active bool) {
 				other.Subject = layout.Subject
 				jr, e := runGradeAt(kit, binary, c, other, true)
 				if e != nil {
+					t.Fatal(e)
+				}
+				if e := compareResult(c, want, jr); e != nil {
 					t.Fatal(e)
 				}
 				if e := agreement(c, r, jr); e != nil {

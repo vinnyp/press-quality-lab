@@ -4,9 +4,13 @@ import "sort"
 
 // Interim builds the envelope's subject display fields and the judge's actions.
 // It never decides a reason; every action is attached to the judge's own order.
-func Interim(subject, output Object, masker *Masker) (actions, offline, bookkeeping Array) {
+func Interim(subject, output Object, masker *Masker, contexts ...ActionContext) (actions, offline, bookkeeping Array) {
 	actions, offline, bookkeeping = Array{}, Array{}, Array{}
 	table := NextActions()
+	var context ActionContext
+	if len(contexts) > 0 {
+		context = contexts[0]
+	}
 	for _, v := range array(output["checks"]) {
 		ch := object(v)
 		reason, ok := ch["reason"].(string)
@@ -14,6 +18,23 @@ func Interim(subject, output Object, masker *Masker) (actions, offline, bookkeep
 			continue
 		}
 		if action, ok := table[reason]; ok {
+			if reason == "network_unverifiable" {
+				cause := context.GateCause
+				if cause != "" {
+					action = GateActions()[cause]
+				} else if id, ok := ch["id"].(string); ok {
+					cause = context.InvocationCauses[id]
+					if cause != "" {
+						action = InvocationActions()[cause]
+					}
+				}
+				if cause != "" {
+					action = "Cause: " + cause + ". " + action
+				}
+				if cause == "confined_kill" && context.Flagged {
+					action += " This release is not named and the kill may be the release's own."
+				}
+			}
 			actions = append(actions, Object{"check_id": ch["id"], "dimension": nil, "reason": reason, "action": action})
 		}
 	}
