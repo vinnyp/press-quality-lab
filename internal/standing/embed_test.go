@@ -13,6 +13,7 @@ import (
 )
 
 // QR6: this test checks the clause's behavior.
+// QR16: code-checkable part of the rule.
 func TestReleasedList(t *testing.T) {
 	disk, e := os.ReadFile(filepath.Join(kitpath.Resolve(".", ""), "named/list.jsonl"))
 	if e != nil {
@@ -29,6 +30,7 @@ func TestReleasedList(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
 // QR15: this test checks the clause's behavior.
 func TestCorpusCopy(t *testing.T) {
 	b, e := os.ReadFile("../scripted/corpus-list.jsonl")

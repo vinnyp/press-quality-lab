@@ -150,12 +150,14 @@ func promotionWorkflow(t *testing.T) string {
 	return string(data)
 }
 
+// QR14: code-checkable part of the rule.
 func TestPromotionWorkflow(t *testing.T) {
 	if got := promotionWorkflowProblems(promotionWorkflow(t)); len(got) != 0 {
 		t.Fatal(got)
 	}
 }
 
+// QR14: code-checkable part of the rule.
 func TestPromotionWorkflowControls(t *testing.T) {
 	text := promotionWorkflow(t)
 	if got := promotionWorkflowProblems(text); len(got) != 0 {

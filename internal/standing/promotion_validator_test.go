@@ -8,6 +8,7 @@ import (
 
 // TestPromotionValidatorAcceptedLists cross-checks the independent Python
 // validator's accepted fixtures against the released list parser.
+// QR12, QR13, QR14: code-checkable part of the rule.
 func TestPromotionValidatorAcceptedLists(t *testing.T) {
 	paths := os.Getenv("PQL_PROMOTION_LISTS")
 	if paths == "" {

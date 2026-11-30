@@ -143,7 +143,45 @@ func listEntries(data string) map[string]bool {
 	return out
 }
 
+// scriptProofExists checks the small, explicit unittest declaration style used
+// by the script suites. Only a direct method of a unittest.TestCase counts.
+func scriptProofExists(root string, p ruleProof) bool {
+	if !regexp.MustCompile(`^scripts/test_[A-Za-z0-9_]+\.py$`).MatchString(p.File) {
+		return false
+	}
+	data, err := os.ReadFile(filepath.Join(root, p.File))
+	if err != nil {
+		return false
+	}
+	check, err := os.ReadFile(filepath.Join(root, "check.sh"))
+	if err != nil {
+		return false
+	}
+	run := regexp.MustCompile(`(?m)^[^#\n]*\bpython(?:3)?[ \t]+-I[ \t]+-B[ \t]+` + regexp.QuoteMeta(p.File) + `[ \t]*$`)
+	if !run.Match(check) {
+		return false
+	}
+	class := regexp.MustCompile(`^class [A-Za-z_][A-Za-z0-9_]*\(unittest\.TestCase\):[ \t]*(?:#.*)?$`)
+	method := regexp.MustCompile(`^    def ` + regexp.QuoteMeta(p.Function) + `\(`)
+	inCase := false
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.TrimSpace(line) == "" || strings.HasPrefix(strings.TrimSpace(line), "#") {
+			continue
+		}
+		if !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "\t") {
+			inCase = class.MatchString(line)
+		}
+		if inCase && strings.HasPrefix(p.Function, "test_") && method.MatchString(line) {
+			return true
+		}
+	}
+	return false
+}
+
 func proofExists(root, cases, id string, p ruleProof) bool {
+	if p.Kind == "script" {
+		return scriptProofExists(root, p)
+	}
 	if p.Kind == "limit" {
 		if p.Section != "Not expressible as a case" {
 			return false
@@ -507,5 +545,46 @@ func TestGR15ListBoundary(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("got %v want %v", got, want)
 		}
+	}
+}
+
+func TestScriptLedgerControls(t *testing.T) {
+	for _, tc := range []struct {
+		name, file, function, source, check string
+		want                                []string
+	}{
+		{"valid", "scripts/test_proof.py", "test_proof", "class Proof(unittest.TestCase):\n    def test_proof(self): pass\n", "python3 -I -B scripts/test_proof.py\n", nil},
+		{"missing_file", "scripts/test_absent.py", "test_proof", "", "python3 -I -B scripts/test_absent.py\n", []string{"QS1: invalid proof"}},
+		{"missing_check", "scripts/test_proof.py", "test_proof", "class Proof(unittest.TestCase):\n    def test_proof(self): pass\n", "<missing>", []string{"QS1: invalid proof"}},
+		{"not_run", "scripts/test_proof.py", "test_proof", "class Proof(unittest.TestCase):\n    def test_proof(self): pass\n", "", []string{"QS1: invalid proof"}},
+		{"commented_run", "scripts/test_proof.py", "test_proof", "class Proof(unittest.TestCase):\n    def test_proof(self): pass\n", "# python3 -I -B scripts/test_proof.py\n", []string{"QS1: invalid proof"}},
+		{"wrong_filename", "scripts/proof.py", "test_proof", "class Proof(unittest.TestCase):\n    def test_proof(self): pass\n", "python3 -I -B scripts/proof.py\n", []string{"QS1: invalid proof"}},
+		{"missing_method", "scripts/test_proof.py", "test_absent", "class Proof(unittest.TestCase):\n    def test_proof(self): pass\n", "python3 -I -B scripts/test_proof.py\n", []string{"QS1: invalid proof"}},
+		{"free_function", "scripts/test_proof.py", "test_proof", "def test_proof(self): pass\n", "python3 -I -B scripts/test_proof.py\n", []string{"QS1: invalid proof"}},
+		{"other_class", "scripts/test_proof.py", "test_proof", "class Proof(object):\n    def test_proof(self): pass\n", "python3 -I -B scripts/test_proof.py\n", []string{"QS1: invalid proof"}},
+		{"later_class", "scripts/test_proof.py", "test_proof", "class Proof(unittest.TestCase):\n    pass\nclass Other(object):\n    def test_proof(self): pass\n", "python3 -I -B scripts/test_proof.py\n", []string{"QS1: invalid proof"}},
+		{"nested_function", "scripts/test_proof.py", "test_proof", "class Proof(unittest.TestCase):\n    def helper(self):\n        def test_proof(): pass\n", "python3 -I -B scripts/test_proof.py\n", []string{"QS1: invalid proof"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.Mkdir(filepath.Join(root, "scripts"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if tc.source != "" {
+				if err := os.WriteFile(filepath.Join(root, tc.file), []byte(tc.source), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.check != "<missing>" {
+				if err := os.WriteFile(filepath.Join(root, "check.sh"), []byte(tc.check), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			proof := ruleProof{Kind: "script", File: tc.file, Function: tc.function}
+			got := ledgerProblems(root, "", map[string]bool{"QS1": true}, map[string][]ruleProof{"QS1": {proof}}, nil)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("got %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

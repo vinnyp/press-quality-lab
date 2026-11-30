@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+// QR16: code-checkable part of the rule.
 func TestStandingWiring(t *testing.T) {
 	d := collectionDependencies(commandOptions{})
 	compute, err := d.Standing()

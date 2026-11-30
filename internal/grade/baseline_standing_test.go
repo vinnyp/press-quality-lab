@@ -139,6 +139,7 @@ func TestBaselineWithdrawalResult(t *testing.T) {
 	}
 }
 
+// QE1: code-checkable part of the rule.
 func TestStoredRecordStanding(t *testing.T) {
 	// QR3/QE17: every grade publishes its immutable decision and nullable host facts.
 	o, d, saved := fixture(t)

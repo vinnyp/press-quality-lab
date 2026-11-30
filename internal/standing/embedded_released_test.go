@@ -9,6 +9,7 @@ import (
 )
 
 // QR6: this test checks the clause's behavior.
+// QR16: code-checkable part of the rule.
 func TestReleasedSelection(t *testing.T) {
 	if !bytes.Equal(ReleasedListBytes(), named.Bytes()) {
 		t.Fatal("released build chose another list")

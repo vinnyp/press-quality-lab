@@ -3346,6 +3346,138 @@
         "file": "cmd/pql-suite/run_test.go",
         "function": "TestSuiteEvidence"
       }
+    ],
+    "QR12": [
+      {
+        "kind": "script",
+        "file": "scripts/test_check_promotion.py",
+        "function": "test_fixtures"
+      },
+      {
+        "kind": "script",
+        "file": "scripts/test_check_promotion.py",
+        "function": "test_guard_removals"
+      },
+      {
+        "kind": "script",
+        "file": "scripts/test_check_promotion.py",
+        "function": "test_requirements_size_gate"
+      },
+      {
+        "kind": "test",
+        "file": "internal/standing/promotion_validator_test.go",
+        "function": "TestPromotionValidatorAcceptedLists"
+      }
+    ],
+    "QR13": [
+      {
+        "kind": "script",
+        "file": "scripts/test_check_promotion.py",
+        "function": "test_fixtures"
+      },
+      {
+        "kind": "script",
+        "file": "scripts/test_check_promotion.py",
+        "function": "test_guard_removals"
+      },
+      {
+        "kind": "script",
+        "file": "scripts/test_check_promotion.py",
+        "function": "test_strict_appended_lines"
+      },
+      {
+        "kind": "test",
+        "file": "internal/standing/promotion_validator_test.go",
+        "function": "TestPromotionValidatorAcceptedLists"
+      }
+    ],
+    "QR14": [
+      {
+        "kind": "script",
+        "file": "scripts/test_check_promotion.py",
+        "function": "test_fixtures"
+      },
+      {
+        "kind": "script",
+        "file": "scripts/test_check_promotion.py",
+        "function": "test_guard_removals"
+      },
+      {
+        "kind": "script",
+        "file": "scripts/test_check_promotion.py",
+        "function": "test_strict_appended_lines"
+      },
+      {
+        "kind": "script",
+        "file": "scripts/test_check_promotion.py",
+        "function": "test_requirements_size_gate"
+      },
+      {
+        "kind": "test",
+        "file": "internal/standing/promotion_validator_test.go",
+        "function": "TestPromotionValidatorAcceptedLists"
+      },
+      {
+        "kind": "test",
+        "file": "internal/docrefs/workflow_test.go",
+        "function": "TestPromotionWorkflow"
+      },
+      {
+        "kind": "test",
+        "file": "internal/docrefs/workflow_test.go",
+        "function": "TestPromotionWorkflowControls"
+      }
+    ],
+    "QE1": [
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline_standing_test.go",
+        "function": "TestComparedBaselineStanding"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline_standing_test.go",
+        "function": "TestStoredRecordStanding"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_scripted_test.go",
+        "function": "TestPR17Anchor"
+      }
+    ],
+    "QR16": [
+      {
+        "kind": "test",
+        "file": "internal/standing/embed_test.go",
+        "function": "TestReleasedList"
+      },
+      {
+        "kind": "test",
+        "file": "internal/standing/embedded_released_test.go",
+        "function": "TestReleasedSelection"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/standing_test.go",
+        "function": "TestStandingWiring"
+      }
+    ],
+    "QR17": [
+      {
+        "kind": "script",
+        "file": "scripts/test_collection_gate.py",
+        "function": "test_kit_state"
+      },
+      {
+        "kind": "script",
+        "file": "scripts/test_collection_gate.py",
+        "function": "test_sealed_integrity"
+      },
+      {
+        "kind": "test",
+        "file": "internal/standing/digests_test.go",
+        "function": "TestKitDigests"
+      }
     ]
   }
 }
