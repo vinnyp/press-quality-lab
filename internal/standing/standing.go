@@ -18,7 +18,7 @@ import (
 const (
 	SubjectProfileSHA256     = "97a462b627e3a5828bda8cfccb7efd1757af673e84925a49f2993f545cac6e67"
 	ComputationProfileSHA256 = "587f0f0484b769dd00be6538f9b7143158f2e57e58d879bbcf7ebd89315d9396"
-	ManifestSHA256           = "f5832dfe6ce5fcecd36d188855827a3bd4ce08a59402b0c107d48b1af383a207"
+	ManifestSHA256           = "ccf749cff326aa344a62df4a705694dee8bf8eeb81a95002c8ef08de936b6ff1"
 )
 
 // Identity identifies exactly the bytes parsed, including their final LF.

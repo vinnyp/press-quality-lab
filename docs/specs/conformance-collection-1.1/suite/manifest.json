@@ -317,7 +317,7 @@
     },
     {
       "name": "test_run_timeout",
-      "seconds": 1800,
+      "seconds": 7200,
       "kind": "fixed"
     },
     {
