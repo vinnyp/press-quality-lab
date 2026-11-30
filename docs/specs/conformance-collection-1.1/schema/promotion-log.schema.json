@@ -145,15 +145,35 @@
                 "pattern": "^(?![\\s\\S]*[\\n\\r])[A-Za-z0-9./_-]{1,200}$"
               },
               "result": {
-                "enum": [
-                  "failed",
-                  "not_evaluated"
-                ]
+                "const": "failed"
               },
               "passed_runs": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 24
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "result",
+              "passed_runs"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^(?![\\s\\S]*[\\n\\r])[A-Za-z0-9./_-]{1,200}$"
+              },
+              "result": {
+                "const": "not_evaluated"
+              },
+              "passed_runs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 25
               }
             }
           }
