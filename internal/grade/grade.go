@@ -617,7 +617,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		var publishErr error
 		baselineInUse, publishErr = prepared.Publish()
 		fault("baseline publication failed", publishErr)
-		if publishErr == nil && baselineInUse {
+		if baselineInUse {
 			result.BaselineStanding = baselineStanding(preparedDoc)
 			if d.WithdrawalNote != nil {
 				result.WithdrawalNote = d.WithdrawalNote(preparedDoc)

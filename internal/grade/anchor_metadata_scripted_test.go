@@ -18,7 +18,7 @@ import (
 
 func TestAnchorPublishedStanding(t *testing.T) {
 	// QE22/QE23: an anchor describes only the baseline it successfully publishes.
-	for _, stage := range []string{"Success", "Prepare", "Record", "Publish", "Refused"} {
+	for _, stage := range []string{"Success", "Cleanup", "Prepare", "Record", "Publish", "Refused"} {
 		t.Run(stage, func(t *testing.T) {
 			o, d, root := scriptedAnchorFixture(t)
 			if code, err := Run(o, d, io.Discard); code != 0 || err != nil {
@@ -54,15 +54,55 @@ func TestAnchorPublishedStanding(t *testing.T) {
 					return os.Mkdir(filepath.Join(filepath.Dir(temps[0]), "baselines", fmt.Sprintf("%x.json", sha256.Sum256(raw))), 0700)
 				}
 			}
+			if stage == "Cleanup" {
+				d.Write = func(store.Record) error {
+					temps, err := filepath.Glob(filepath.Join(root, "*", ".baseline-*"))
+					if err != nil || len(temps) != 1 {
+						t.Fatal(temps, err)
+					}
+					raw, err := os.ReadFile(temps[0])
+					if err != nil {
+						t.Fatal(err)
+					}
+					// Keep publication readable while denying temporary-file cleanup.
+					dest := filepath.Join(filepath.Dir(temps[0]), "baselines", fmt.Sprintf("%x.json", sha256.Sum256(raw)))
+					if err := os.Link(temps[0], dest); err != nil {
+						t.Fatal(err)
+					}
+					parent := filepath.Dir(temps[0])
+					t.Cleanup(func() {
+						if err := os.Chmod(parent, 0700); err != nil {
+							t.Error(err)
+						}
+					})
+					return os.Chmod(parent, 0500)
+				}
+			}
 			if stage == "Refused" {
 				o.Scope = []string{"steering"}
 			}
 			var result Result
 			d.Result = &result
-			var out bytes.Buffer
+			var out, diagnostic bytes.Buffer
+			d.Stderr = &diagnostic
 			code, err := Run(o, d, &out)
-			if stage == "Success" {
-				if code != 0 || err != nil || result.BaselineStanding != "flagged" || result.Report()["baseline_standing"] != "flagged" || !strings.Contains(out.String(), "Baseline: flagged.") {
+			if stage == "Cleanup" {
+				dirs, globErr := filepath.Glob(filepath.Join(root, "*"))
+				if globErr != nil || len(dirs) != 1 {
+					t.Fatal(dirs, globErr)
+				}
+				if chmodErr := os.Chmod(dirs[0], 0700); chmodErr != nil {
+					t.Fatal(chmodErr)
+				}
+			}
+			if stage == "Success" || stage == "Cleanup" {
+				if stage == "Success" && (code != 0 || err != nil) {
+					t.Fatal(code, err)
+				}
+				if stage == "Cleanup" && (code != 70 || err == nil || !strings.Contains(diagnostic.String(), "new baseline is in use")) {
+					t.Fatal(code, err, diagnostic.String())
+				}
+				if result.BaselineStanding != "flagged" || result.Report()["baseline_standing"] != "flagged" || !strings.Contains(out.String(), "Baseline: flagged.") {
 					t.Fatal(code, err, result, out.String())
 				}
 				saved, err := store.ReadBaseline(root, canonical)

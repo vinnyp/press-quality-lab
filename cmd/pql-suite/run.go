@@ -112,10 +112,26 @@ func invalidate(o *outcome) {
 }
 func digest(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }
 
+func checkEvidenceOutput(out string) error {
+	if _, err := os.Lstat(out); err == nil {
+		return fmt.Errorf("evidence output directory must be new")
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("evidence output directory's parent must be an existing directory")
+	}
+	parent, err := os.Stat(filepath.Dir(out))
+	if err != nil || !parent.IsDir() {
+		return fmt.Errorf("evidence output directory's parent must be an existing directory")
+	}
+	return nil
+}
+
 // runSuite owns its temporary build and provenance directories. Its output
 // contains only typed, schema-checked evidence; subprocess output never reaches it.
 func runSuite(root, out string, scale int, caller []string, o *outcome, deps runDependencies) (resultErr error) {
 	fail := func(err error) error { invalidate(o); return err }
+	if err := checkEvidenceOutput(out); err != nil {
+		return fail(err)
+	}
 	listedRunner := false
 	for _, role := range o.Manifest.Roles {
 		listedRunner = listedRunner || role.Name == runnerRole

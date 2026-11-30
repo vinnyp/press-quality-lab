@@ -35,6 +35,9 @@ func command(stdout, stderr io.Writer) *cobra.Command {
 		if out == "" {
 			return fmt.Errorf("out directory is required")
 		}
+		if err := checkEvidenceOutput(out); err != nil {
+			return err
+		}
 		result, err := preflight(dir, scale, os.Environ(), defaultDependencies())
 		if err != nil {
 			return err

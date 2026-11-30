@@ -50,6 +50,7 @@ func evidenceFixture(t *testing.T) (string, *outcome, runDependencies) {
 	}
 	return root, o, deps
 }
+
 // QR7, QR10, QR11: this test checks the clause's behavior.
 func TestSuiteEvidence(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
@@ -375,9 +376,36 @@ func TestExistingEvidenceDirectory(t *testing.T) {
 	out := filepath.Join(root, "existing")
 	writeFile(t, root, "existing/promotion-log.json", "earlier log\n")
 	writeFile(t, root, "existing/promotion-entry.jsonl", "earlier entry\n")
-	if err := runSuite(root, out, 1, nil, o, deps); err == nil || err.Error() != "evidence output directory must be new" {
-		t.Errorf("%v", err)
+	if err := os.Symlink(filepath.Join(root, "absent"), filepath.Join(root, "dangling")); err != nil {
+		t.Fatal(err)
 	}
+	writeFile(t, root, "regular", "file")
+	for _, row := range []struct{ name, path, want string }{
+		{"Existing", out, "evidence output directory must be new"},
+		{"Dangling", filepath.Join(root, "dangling"), "evidence output directory must be new"},
+		{"MissingParent", filepath.Join(root, "missing", "out"), "evidence output directory's parent must be an existing directory"},
+		{"FileParent", filepath.Join(root, "regular", "out"), "evidence output directory's parent must be an existing directory"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			builds, runs := 0, 0
+			counted := deps
+			counted.Build = func(a, b, c, d string, env []string) error {
+				builds++
+				return deps.Build(a, b, c, d, env)
+			}
+			counted.Run = func(a, b, c, d string, env []string, timeout time.Duration) ([]byte, error) {
+				runs++
+				return deps.Run(a, b, c, d, env, timeout)
+			}
+			if err := runSuite(root, row.path, 1, nil, o, counted); err == nil || err.Error() != row.want {
+				t.Errorf("%v", err)
+			}
+			if builds != 0 || runs != 0 {
+				t.Errorf("builds=%d runs=%d; want zero", builds, runs)
+			}
+		})
+	}
+
 	for name, want := range map[string]string{"promotion-log.json": "earlier log\n", "promotion-entry.jsonl": "earlier entry\n"} {
 		got, err := os.ReadFile(filepath.Join(out, name))
 		if err != nil || string(got) != want {

@@ -531,6 +531,8 @@ func TestPR17AnchorFaultOutput(t *testing.T) {
 				}
 				return nil
 			}
+			var result Result
+			d.Result = &result
 			var out, diagnostic bytes.Buffer
 			d.Stderr = &diagnostic
 			code, err := Run(o, d, &out)
@@ -598,6 +600,9 @@ func TestPR17AnchorFaultOutput(t *testing.T) {
 					t.Fatal(err)
 				}
 			case "Cleanup":
+				if result.Report()["baseline_standing"] != "flagged" {
+					t.Fatal(result.Report())
+				}
 				exportAcceptanceBaseline(t, o, d)
 				if diagnostic.String() != "new baseline is in use\n" {
 					t.Fatal(diagnostic.String())
