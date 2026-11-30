@@ -54,7 +54,7 @@ for mutation, message in (
         import hashlib
         corpus = root / "CASES.md"
         corpus.write_text(corpus.read_text().replace('Corpus: incomplete', 'Corpus: complete'))
-        (root / 'KIT.sha256').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.relative_to(root).as_posix() + '\n' for p in sorted(root.rglob('*')) if p.is_file() and p.name != 'KIT.sha256' and not p.is_symlink()))
+        (root / 'KIT.sha256').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.relative_to(root).as_posix() + '\n' for p in sorted(root.rglob('*')) if p.is_file() and p != root / 'KIT.sha256' and not p.is_symlink()))
         corpus = root / "CASES.md"
         if mutation == "pipe":
             os.mkfifo(root / "schema/pipe")
@@ -537,11 +537,12 @@ with tempfile.TemporaryDirectory(prefix="pql-export-controls-") as temporary:
     export_run("--check", first, expected=1, message="form name in JSON")
     print("export control: original form in recording found")
 
-# Each mutation starts with a fresh copy; production recordings stay untouched.
+# Each mutation starts with a fresh copy of the active kit, whose QO1 the
+# outcome checker follows; production recordings stay untouched.
 with tempfile.TemporaryDirectory(prefix="pql-outcome-controls-") as temporary:
     for label in ("unchanged", "store", "failure-kind", "signal"):
         root = Path(temporary) / label
-        shutil.copytree(source, root, symlinks=True)
+        shutil.copytree(active, root, symlinks=True)
         expected = 0
         message = "0 outcome disagreements"
         if label == "store":
