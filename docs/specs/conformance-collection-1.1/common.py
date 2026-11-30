@@ -709,6 +709,8 @@ def draft(root):
                 check_keywords(child)
 
     open_objects = {
+        # QR5 stores one standing per check id.
+        ("schema/baseline.schema.json", "/properties/standings"),
         ("schema/baseline.schema.json", "/properties/preimages"),
         ("schema/baseline.schema.json", "/$defs/source/properties/computation/properties/files"),
         *( ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/properties/" + suffix)

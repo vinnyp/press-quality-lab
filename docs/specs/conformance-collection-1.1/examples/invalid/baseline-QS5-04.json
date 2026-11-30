@@ -1,6 +1,6 @@
 {
-  "baseline_version": "1.0",
-  "spec_version": "1.0",
+  "baseline_version": "1.1",
+  "spec_version": "1.1",
   "rulebook_version": "1.0",
   "subject_file_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
   "subject_file_path": "/opt/widgets/subject-02.json",
@@ -389,5 +389,15 @@
         "exit_codes": null
       }
     }
+  },
+  "standings": {
+    "5e71d8d2afc8c124162d747cff409d67c18a252b066709527c052b044e97cbf5": "made_under_1_0",
+    "70dcccfaa638ded0ef8c3d80c3e5ca4eb14925664f396091c3535dbb7a5525df": "made_under_1_0",
+    "1c10fe92a0948295cc8b4a22d29094389bc4474d1425b5d0868c5de31d2e5438": "made_under_1_0",
+    "b53ba5089e205263593ba33568ed744b60f75159f122a6c71629fd8ddce5e736": "made_under_1_0",
+    "46c4884c4195f646969ad14aca889bb614643f7c5e7e88bdec87d1032c0344d7": "made_under_1_0",
+    "1f2a49754ab71364260fc78f68060366ef8a239ee443e687d29700eb266e8846": "made_under_1_0",
+    "158dbab9a47311d52c3bdd2812b4eccc38c351d19c1b68c4000ff30c7a14db55": "made_under_1_0",
+    "d8c39a87c144ff5f0b6073e723892a81c1ce133d2a9660a70b1fe53bf6bf3f66": "made_under_1_0"
   }
 }

@@ -1,14 +1,14 @@
 {
-  "record_version": "1.0",
-  "spec_version": "1.0",
+  "record_version": "1.1",
+  "spec_version": "1.1",
   "request": "grade",
   "scope": [
     "conformance"
   ],
   "host": {
-    "os_version": "27.2",
-    "os_build": "26B123",
-    "arch": "arm64"
+    "os_version": null,
+    "os_build": null,
+    "arch": null
   },
   "subject_file_path": "/opt/widgets/subject.json",
   "subject_file_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
@@ -342,5 +342,20 @@
         "WIDGETS_OFFLINE"
       ]
     }
-  ]
+  ],
+  "standing": {
+    "standing": "named",
+    "list": {
+      "format_version": "1",
+      "sha256": "721a4013b9c74f4192cecdf768e95e6823894de5938cad1a61eff286c0629ec8"
+    },
+    "binary_commit": "unknown",
+    "promotions": [
+      {
+        "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
+        "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
+      }
+    ],
+    "cause": "self_test_failed"
+  }
 }

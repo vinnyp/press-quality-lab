@@ -1,6 +1,6 @@
 {
-  "baseline_version": "1.0",
-  "spec_version": "1.0",
+  "baseline_version": "1.1",
+  "spec_version": "1.1",
   "rulebook_version": "1.0",
   "subject_file_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
   "subject_file_path": "/opt/widgets/subject.json",
@@ -129,5 +129,10 @@
         ]
       }
     }
+  },
+  "standings": {
+    "8d6d60f4ab78969c007363a17c0165fde56eba31845de5e6cbb2b7a01af39ee3": "made_under_1_0",
+    "bacb79da173d79dd7b736a8f8716b1e7eb9a2cbfa25d1427bb7f9a701036348e": "made_under_1_0",
+    "46c4884c4195f646969ad14aca889bb614643f7c5e7e88bdec87d1032c0344d7": "made_under_1_0"
   }
 }

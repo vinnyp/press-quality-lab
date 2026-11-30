@@ -8,6 +8,8 @@ Three cases use the real verifier: `case-069` and `case-070` grade the known-goo
 
 Every case also expects the record's `standing` object (QR3). A scripted case takes its host facts from its host file (QT4); a case carried from version 1.0 keeps its expected judge input, and its host names a release the corpus list does not name.
 
+The release-gate additions are `case-158` through `case-174`: exact release matching, profile and manifest digests, specification version, withdrawals, unread facts, binary provenance, gate causes and baseline standings.
+
 ## Stated limits
 
 The specification states limits it does not detect. These cases show a limit with a recorded behaviour:
