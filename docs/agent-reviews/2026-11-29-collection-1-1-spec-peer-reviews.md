@@ -82,3 +82,38 @@
 | 35 | A trailing newline passes the reason's pattern under Python's `$` | security, kit check | Confirmed: the invalid example was accepted | Fixed: the pattern refuses CR and LF by lookahead |
 
 **Result of round 1:** every Blocker and Major is fixed or decided by the owner. The kit's draft check reaches every subschema (833 of 833), and 141 judge-checked cases pass. A delta round confirms the fixes.
+
+## Round 2 (delta, 5cf0a27 to 654e3e3)
+
+**Lenses:** the same five. Each confirmed its round-1 findings against the diff.
+
+**Confirmed resolved:** every round-1 Blocker and Major, except those listed below as round-2 findings.
+
+| # | finding | raised by | verify | disposition |
+|---|---|---|---|---|
+| 36 | The validator's conformance clause has no fixtures and no coverage rule | measurement, Gemini | Confirmed: no `promotions/` folder | Fixed: QR14 gives a fixture schema, a build procedure and a coverage rule. The fixtures are built with the validator, before the seal |
+| 37 | QR17's two-commit repository cannot contain the real tested commit | standards | Confirmed | Fixed: a clone whose `main` is the pull request's head commit |
+| 38 | The `machine_facts` substitution misses case-143's written baseline entries | staff | Confirmed | Fixed: QE19 adds those entries' host fields |
+| 39 | Only the reason's pattern refuses a trailing newline | security, Gemini | Confirmed under Python `re.search` | Fixed: every pattern in the four promotion-facing schemas, with invalid examples |
+| 40 | The runner's role, the default provenance values and the binaries a log must hold are unstated | Gemini | Confirmed | Fixed: QR10 states each value and the `pql-suite` role |
+| 41 | The withdrawal note's order, the scorecard's separators, the baseline sentence and the "were or were not" rule are unstated | Gemini | Confirmed | Fixed: QR8 and QE22; promotions now store build and architecture |
+| 42 | `CASES.md`, twins and guard isolation would fail the repository's corpus check on 1.1 | Gemini | Confirmed by running the check against 1.1 | Fixed: every 1.1 rule accounted for, twins added, one gate fact per case |
+| 43 | The suite runner has no conformance clause | Gemini | Confirmed | Fixed: QR11 |
+| 44 | Clean programs built from a file written at run time carry no commit stamp | Gemini | Confirmed against the evidence tests | Fixed in the text: every build is of a package directory in the tested paths (QR10). The tests change in the suite unit |
+
+Review-log row 6 corrected: the security reviewer ran only the `status.showUntrackedFiles=no` case; the skip-worktree half rests on documented git behaviour.
+
+## Round 3 (confirming, to 6f5e137, then e68ef91 and 9641c18)
+
+| # | finding | raised by | verify | disposition |
+|---|---|---|---|---|
+| 45 | 1.1 never says whether 1.0's errata rulings bind it | standards | Confirmed: rulings such as E-17 and E-21 settle clauses 1.1 copies | Fixed: QE1 |
+| 46 | The fixture coverage rule cannot be met for two refusals the parser already makes, and commit ids are unknowable | measurement | Confirmed | Fixed: fixed identity, placeholders filled after the tested commit, the two refusals named as covered by QR6 |
+| 47 | No case isolates one invocation's confinement from the gate, or the gate's exit 71 | Gemini | Confirmed: no 1.1 case had variants applied and confinement not applied | Fixed: two generated cases |
+| 48 | QR5's `no_entries` branch has no case, and the report's value when the judge compares nothing is unstated | Gemini | Confirmed | Fixed: a generated case and QE23 |
+| 49 | Fixture schema and baseline schema lack their result and standing ties; catalog `source` lacks the CR/LF exclusion | Gemini | Confirmed | Fixed |
+| 50 | The census parser on this branch accepts values QH29 and QH30 refuse (a return below -1, a non-zero errno with a return other than -1, a space in a name) | Gemini | Confirmed against `internal/confine/census.go` | Carried into the census unit, as a code defect against the sealed-to-be text |
+| 51 | The draft manifest has no role for subject forms or for overlay builds of the necessity tests | Gemini | Confirmed | Carried into the suite unit; the manifest is finalised there and gets a delta review by the same lenses and a different model before the seal |
+| 52 | The repository's case-id and outcome checks fail on 1.1 because they read 1.0's host facts | Gemini | Confirmed by running both on 1.1 | Carried into the tooling unit |
+
+**Gate result.** Passed at the commit holding this entry. No open Blocker or Major in the 1.1 text: the standards, staff, security and measurement lenses confirmed their findings resolved, and Gemini's confirming round's text findings are fixed. Rows 50 to 52 are code and tooling work in later units. The manifest's final roles, tests and budgets get their own delta review before the seal.
