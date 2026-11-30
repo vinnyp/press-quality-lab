@@ -15,6 +15,23 @@
     ],
     "verifier": "scripted",
     "host": {
+      "system": {
+        "kind": "macos",
+        "os_version": "A-test.1",
+        "os_build": "TEST1",
+        "arch": "arm64",
+        "binary_commit": "89b46ff877963f8636b54275536de8129578a87e"
+      },
+      "variants": {
+        "subject": {
+          "applied": false,
+          "sandbox_exec_exit": 65
+        },
+        "computation": {
+          "applied": false,
+          "sandbox_exec_exit": 65
+        }
+      },
       "confinement": {
         "applied": false,
         "sandbox_exec_exit": 65
@@ -868,6 +885,43 @@
       "set_aside": [],
       "earlier_pools": [],
       "anchor": null
-    }
+    },
+    "host": {
+      "os_version": "A-test.1",
+      "os_build": "TEST1",
+      "arch": "arm64"
+    },
+    "standing": {
+      "standing": "flagged",
+      "list": {
+        "format_version": "1",
+        "sha256": "721a4013b9c74f4192cecdf768e95e6823894de5938cad1a61eff286c0629ec8"
+      },
+      "binary_commit": "89b46ff877963f8636b54275536de8129578a87e",
+      "promotions": [],
+      "cause": "profile_rejected"
+    },
+    "baseline_standing": null,
+    "report": {
+      "report_version": "1",
+      "host": {
+        "os_version": "A-test.1",
+        "os_build": "TEST1",
+        "arch": "arm64"
+      },
+      "standing": {
+        "standing": "flagged",
+        "list": {
+          "format_version": "1",
+          "sha256": "721a4013b9c74f4192cecdf768e95e6823894de5938cad1a61eff286c0629ec8"
+        },
+        "binary_commit": "89b46ff877963f8636b54275536de8129578a87e",
+        "promotions": [],
+        "cause": "profile_rejected"
+      },
+      "baseline_standing": null,
+      "withdrawn": []
+    },
+    "machine_facts": false
   }
 }

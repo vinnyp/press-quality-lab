@@ -1009,6 +1009,43 @@
       "set_aside": [],
       "earlier_pools": [],
       "anchor": null
-    }
+    },
+    "host": {
+      "os_version": null,
+      "os_build": null,
+      "arch": null
+    },
+    "standing": {
+      "standing": "flagged",
+      "list": {
+        "format_version": "1",
+        "sha256": "721a4013b9c74f4192cecdf768e95e6823894de5938cad1a61eff286c0629ec8"
+      },
+      "binary_commit": "unknown",
+      "promotions": [],
+      "cause": null
+    },
+    "baseline_standing": null,
+    "report": {
+      "report_version": "1",
+      "host": {
+        "os_version": null,
+        "os_build": null,
+        "arch": null
+      },
+      "standing": {
+        "standing": "flagged",
+        "list": {
+          "format_version": "1",
+          "sha256": "721a4013b9c74f4192cecdf768e95e6823894de5938cad1a61eff286c0629ec8"
+        },
+        "binary_commit": "unknown",
+        "promotions": [],
+        "cause": null
+      },
+      "baseline_standing": null,
+      "withdrawn": []
+    },
+    "machine_facts": true
   }
 }

@@ -335,8 +335,8 @@
     - `link`: assembly creates a symbolic link at `path`, relative to the assembled directory, whose target is the text of `detail`, which may name nothing;
     - `special_file`: assembly creates a named pipe at `path`, relative to the assembled directory;
     - `oversized_output`, `invalid_bytes` and `planted_secret` describe what the form or its seed already does, and assembly creates nothing. Their `path` is `stdout`, `stderr`, or a path relative to the home.
-  - **A judge-checked case** also holds `input.json`, the judge input the collector must send, up to QE19's comparison, and `preimages.json`, which maps each check id in it to that check's preimage (QE2). Its `expect` holds the judge's whole output and the engine's exit code.
-  - **A derivation-only case** ends before any record exists. Its `expect` holds the engine's exit code and the id of the rule that decides it: the rule whose condition the file breaks, even when the file's schema also rejects it (QS2 says only that the file is validated), or QE6 for a rejection the judge returns at the pre-check.
+  - **A judge-checked case** also holds `input.json`, the judge input the collector must send, up to QE19's comparison, and `preimages.json`, which maps each check id in it to that check's preimage (QE2). Its `expect` holds the judge's whole output and the engine's exit code, and what QE19 also compares: the record's `host` and `standing` (QR3), the baseline's standings when the run writes one, or `null` (QR5, QR8), the report (QE23), and `machine_facts`.
+  - **A derivation-only case** ends before any record exists. Its `expect` holds the engine's exit code and the id of the rule that decides it: the rule whose condition the file breaks, even when the file's schema also rejects it (QS2 says only that the file is validated), or QE6 for a rejection the judge returns at the pre-check. It also holds the report the run writes (QE23).
   - **Assembly.** A case names a form, and the form's canonical directory `subjects/<form>/` holds its seed and its computations. Before applying §1 of `collection-rules.md`, a collector assembles one temporary directory holding:
     - the case's subject file;
     - a copy of the form's seed, at `seed/`;
@@ -359,7 +359,7 @@
 
     A tag that names no row rejects the case.
 
-- **An informative note on phase 3.** This note binds no collector. The engine's plan assigns phase 3's real verifier to local macOS runs on a machine the owner controls, each stated in its pull request as the repository's contributor guide requires. The scripted verifier runs in continuous integration on Linux, which stays required on the main branch.
+- **An informative note on the real verifier.** This note binds no collector. The real verifier runs in local macOS runs, each stated in its pull request as the repository's contributor guide requires, and in the published confinement suite (QR9). The scripted verifier runs in continuous integration on Linux, which stays required on the main branch.
 
 ## 9. Readings of the requirements
 
