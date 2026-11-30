@@ -1,7 +1,6 @@
 package confine
 
 import (
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -21,9 +20,10 @@ const (
 
 // CensusResult retains the child's protocol observations and termination facts.
 // OutputValid requires the entire stdout protocol and an empty stderr.
+// RC and Errno retain decimal spellings without a machine-integer bound.
 type CensusResult struct {
 	MarkerSeen, ResultSeen, OutputValid bool
-	RC, Errno                           int
+	RC, Errno                           string
 	End                                 observe.End
 	Attribution                         observe.Attribution
 }
@@ -34,7 +34,7 @@ func ValidCensusOperation(name string) bool {
 		return false
 	}
 	for i := 0; i < len(name); i++ {
-		if name[i] < 0x20 || name[i] > 0x7e {
+		if name[i] < 0x21 || name[i] > 0x7e {
 			return false
 		}
 	}
@@ -58,9 +58,8 @@ func ParseCensus(stdout, stderr []byte, end observe.End, attribution observe.Att
 		if len(fields) != 2 {
 			continue
 		}
-		rc, e1 := strconv.Atoi(fields[0])
-		errno, e2 := strconv.Atoi(fields[1])
-		if e1 != nil || e2 != nil || strconv.Itoa(rc) != fields[0] || strconv.Itoa(errno) != fields[1] {
+		rc, errno := fields[0], fields[1]
+		if !censusDecimal(rc, true) || !censusDecimal(errno, false) || (rc != "-1" && errno != "0") {
 			continue
 		}
 		results++
@@ -69,15 +68,14 @@ func ParseCensus(stdout, stderr []byte, end observe.End, attribution observe.Att
 	}
 	expected := "attempt_census\n"
 	if results == 1 {
-		expected += "census rc=" + strconv.Itoa(r.RC) + " errno=" + strconv.Itoa(r.Errno) + "\n"
+		expected += "census rc=" + r.RC + " errno=" + r.Errno + "\n"
 	}
 	r.OutputValid = len(stderr) == 0 && results <= 1 && string(stdout) == expected
 	return r
 }
 
 // ClassifyCensus applies the ordered census rules to one child's raw answer.
-// A nil unknownErrno means that the release's unknown signal is not established.
-func ClassifyCensus(r CensusResult, unknownErrno *int) CensusAnswer {
+func ClassifyCensus(r CensusResult) CensusAnswer {
 	if !r.MarkerSeen {
 		return CensusUnreached
 	}
@@ -91,14 +89,33 @@ func ClassifyCensus(r CensusResult, unknownErrno *int) CensusAnswer {
 	if killed || r.End.Code != 0 || !r.ResultSeen {
 		return CensusError
 	}
-	if r.RC == 0 {
+	if r.RC == "0" {
 		return CensusAllowed
 	}
-	if r.RC > 0 {
+	if r.RC != "" && r.RC[0] != '-' {
 		return CensusRefused
 	}
-	if unknownErrno != nil && r.Errno == *unknownErrno {
+	if r.RC == "-1" && r.Errno == "22" {
 		return CensusUnknown
 	}
 	return CensusError
+}
+
+// censusDecimal checks QH29's spelling without imposing a machine-integer bound.
+func censusDecimal(text string, negative bool) bool {
+	if negative && strings.HasPrefix(text, "-") {
+		text = text[1:]
+		if text == "0" {
+			return false
+		}
+	}
+	if text == "" || len(text) > 1 && text[0] == '0' {
+		return false
+	}
+	for i := range len(text) {
+		if text[i] < '0' || text[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
