@@ -356,6 +356,6 @@
         "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6"
       }
     ],
-    "cause": "self_test_failed"
+    "cause": null
   }
 }

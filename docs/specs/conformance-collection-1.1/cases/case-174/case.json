@@ -716,7 +716,7 @@
       "standing": "flagged",
       "list": {
         "format_version": "1",
-        "sha256": "721a4013b9c74f4192cecdf768e95e6823894de5938cad1a61eff286c0629ec8"
+        "sha256": "0bed6d81973f248586341762f105f4a2604aaee9f7ca9db6d4031b26a3538f16"
       },
       "binary_commit": "89b46ff877963f8636b54275536de8129578a87e",
       "promotions": [],
@@ -933,7 +933,7 @@
         "standing": "flagged",
         "list": {
           "format_version": "1",
-          "sha256": "721a4013b9c74f4192cecdf768e95e6823894de5938cad1a61eff286c0629ec8"
+          "sha256": "0bed6d81973f248586341762f105f4a2604aaee9f7ca9db6d4031b26a3538f16"
         },
         "binary_commit": "89b46ff877963f8636b54275536de8129578a87e",
         "promotions": [],
@@ -941,10 +941,7 @@
       },
       "baseline_standing": "named",
       "withdrawn": [
-        {
-          "applies_to": "baseline",
-          "evidence_sha256": "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f"
-        }
+        "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f"
       ]
     },
     "machine_facts": false

@@ -51,7 +51,7 @@ class MigrationTests(unittest.TestCase):
         self.run_migration()
         self.assertEqual(first, self.snapshot(self.target))
         for name, data in self.before.items():
-            if not name.startswith(tuple("cases/case-" + str(n) for n in range(158,175))) and name != "named/corpus-list.jsonl" and not (name.startswith("cases/") and name.endswith("/case.json")):
+            if not name.startswith(tuple("cases/case-" + str(n) for n in range(158,180))) and name != "named/corpus-list.jsonl" and not (name.startswith("cases/") and name.endswith("/case.json")):
                 self.assertEqual(data, first[name], name)
         for path in (self.source / "cases").glob("*/input.json"):
             self.assertEqual(path.read_bytes(), (self.target / "cases" / path.parent.name / path.name).read_bytes())
@@ -76,7 +76,7 @@ class MigrationTests(unittest.TestCase):
                     stripped["input"]["host"].pop("variants")
                 self.assertEqual(old, stripped)
                 expect = case["expect"]
-                early = case["kind"] == "derivation-only" and (expect["rule"] == "QT1" or expect["rule"].startswith("QS"))
+                early = case["kind"] == "derivation-only" and (expect["rule"] in {"QT1", "QH3", "QR6", "QP7", "QP10", "QA4", "QA9", "QE4"} or expect["rule"].startswith("QS"))
                 report = expect["report"]
                 self.validators["json-report.schema.json"].validate(report)
                 if early:
@@ -95,14 +95,16 @@ class MigrationTests(unittest.TestCase):
                         cause = "self_test_failed"
                     self.assertEqual(list(case["input"]["host"])[:2], ["system", "variants"])
                     self.assertEqual(case["input"]["host"]["variants"], {"subject": host["confinement"], "computation": host["confinement"]})
+                if case["kind"] == "derivation-only":
+                    cause = "not_run"
                 self.assertEqual(standing["cause"], cause)
                 if case["kind"] == "judge-checked":
                     self.assertEqual(expect["standing"], standing)
                     self.assertEqual(expect["host"], report["host"])
-                    self.assertIsNone(expect["baseline_standing"])
+
                     machine = old["input"]["verifier"] == "real"
                     self.assertEqual(expect["machine_facts"], machine)
-                    self.assertEqual(report["baseline_standing"], "made_under_1_0" if old["input"]["baseline"] else None)
+                    self.assertEqual(report["baseline_standing"], "flagged" if case["id"] == "case-143" else "made_under_1_0" if old["input"]["baseline"] else None)
                     if machine:
                         real.append(case["id"])
                         self.assertEqual(expect["host"], {"os_version": None, "os_build": None, "arch": None})
@@ -110,7 +112,7 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(real, ["case-069", "case-070", "case-143"])
 
     def check_standings(self, kit):
-        data = (TARGET / "named/corpus-list.jsonl").read_bytes()
+        data = (kit / "named/corpus-list.jsonl").read_bytes()
         entries = [json.loads(line) for line in data.splitlines()]
         withdrawn = {e["evidence_sha256"] for e in entries if e.get("kind") == "withdrawal"}
         table = (kit / "release-gate.md").read_text().split("**QR18. The digests.**", 1)[1]
@@ -164,18 +166,31 @@ class MigrationTests(unittest.TestCase):
         self.check_standings(self.target)
 
     def check_baseline_standings(self, kit):
-        entries = [json.loads(line) for line in (TARGET / "named/corpus-list.jsonl").read_bytes().splitlines()]
+        entries = [json.loads(line) for line in (kit / "named/corpus-list.jsonl").read_bytes().splitlines()]
         removed = {e["evidence_sha256"] for e in entries if e.get("kind") == "withdrawal"}
         active = {e["evidence_sha256"] for e in entries if e.get("kind") == "promotion"} - removed
         checked = 0
         for path in sorted((kit / "cases").glob("*/case.json")):
             case = json.loads(path.read_bytes())
             expected = case["expect"].get("baseline_standing")
-            if expected is None:
+            if case["kind"] != "judge-checked":
                 continue
+            anchor = case["expect"]["judge_output"].get("anchor")
+            has_baseline = case["input"]["baseline"] is not None or bool(anchor and anchor.get("baseline"))
+            if not has_baseline:
+                self.assertIsNone(expected, f"{case['id']}: baseline absent")
+                self.assertIsNone(case["expect"]["report"]["baseline_standing"])
+                continue
+            self.assertIsNotNone(expected, f"{case['id']}: baseline missing")
             checked += 1
-            baseline = json.loads((path.parent / case["input"]["baseline"]).read_bytes())
-            standings = baseline["standings"]
+            if case["input"]["request"] == "anchor" and case["expect"]["judge_output"].get("anchor", {}).get("baseline"):
+                output = case["expect"]["judge_output"]["anchor"]["baseline"]
+                standings = {e["check_id"]: {"standing": "flagged", "os_version": None, "os_build": None, "arch": None, "promotions": []} for e in output["entries"]}
+            elif case["input"]["baseline"]:
+                baseline = json.loads((path.parent / case["input"]["baseline"]).read_bytes())
+                standings = baseline.get("standings", {e["check_id"]: "made_under_1_0" for e in baseline["baseline"]["entries"]})
+            else:
+                self.fail(f"{case['id']}: unexpected baseline standing")
             values = list(standings.values())
             labels = [v if isinstance(v, str) else v["standing"] for v in values]
             if "flagged" in labels:
@@ -197,6 +212,8 @@ class MigrationTests(unittest.TestCase):
             self.assertEqual(expected["overall"], overall, f"{case['id']}: baseline overall")
             self.assertEqual(expected["entries"], standings, f"{case['id']}: baseline entries")
             self.assertEqual(expected["withdrawn"], notes, f"{case['id']}: baseline withdrawal note")
+            self.assertEqual(case["expect"]["report"]["baseline_standing"], overall)
+            self.assertEqual(case["expect"]["report"]["withdrawn"], notes)
         self.assertGreater(checked, 0)
 
     def test_independent_baseline_standings(self):
@@ -222,6 +239,93 @@ class MigrationTests(unittest.TestCase):
                     self.fail(f"no named {field} mutation candidate")
                 with self.assertRaisesRegex(AssertionError, f"{case['id']}: {message}"):
                     check(kit)
+
+    def check_reports(self, kit):
+        """QE23 order and QE12 first-match facts, independently of migration."""
+        counts = Counter()
+        for path in sorted((kit / "cases").glob("*/case.json")):
+            case = json.loads(path.read_bytes())
+            report = case["expect"]["report"]
+            rule = case["expect"].get("rule", "")
+            early = case["kind"] == "derivation-only" and (rule in {"QT1", "QH3", "QR6", "QP7", "QP10", "QA4", "QA9", "QE4"} or rule.startswith("QS"))
+            if early:
+                self.assertEqual((report["host"], report["standing"]), ("not_determined", "not_determined"), f"{case['id']}: before host")
+                counts["before"] += 1
+                continue
+            host = case["input"]["host"]
+            if case["expect"].get("machine_facts"):
+                continue
+            facts = {k: host["system"][k] for k in ("os_version", "os_build", "arch")}
+            self.assertEqual(report["host"], facts, f"{case['id']}: host facts")
+            cause = None
+            if case["kind"] == "derivation-only":
+                cause = "not_run"
+            elif host["system"]["kind"] == "other":
+                cause = "not_macos"
+            else:
+                subject, computation = (host["variants"][v] for v in ("subject", "computation"))
+                if 65 in (subject["sandbox_exec_exit"], computation["sandbox_exec_exit"]):
+                    cause = "profile_rejected"
+                elif 71 in (subject["sandbox_exec_exit"], computation["sandbox_exec_exit"]):
+                    cause = "nested_sandbox"
+                elif not subject["applied"] or not computation["applied"]:
+                    cause = "not_applied"
+                elif host["system"]["arch"] != "arm64":
+                    cause = "self_test_architecture"
+                elif host["self_test"] != "passed":
+                    cause = "self_test_failed"
+            self.assertEqual(report["standing"]["cause"], cause, f"{case['id']}: report cause")
+            if case["kind"] == "judge-checked":
+                self.assertEqual(case["expect"]["standing"], report["standing"], f"{case['id']}: record standing")
+            counts[cause] += 1
+        for cause in ("before", "not_run", "not_macos", "profile_rejected", "nested_sandbox", "not_applied", "self_test_architecture", "self_test_failed", None):
+            self.assertGreater(counts[cause], 0, str(cause))
+
+    def test_reports(self):
+        self.check_reports(self.target)
+
+    def check_catalog(self, kit):
+        self.validators["census-catalog.schema.json"].validate(json.loads((kit / "census/catalog.json").read_bytes()))
+
+    def test_catalog(self):
+        self.check_catalog(self.target)
+
+    def test_new_checks_detect_mutations(self):
+        # Each independent mutation starts from a passing copy and changes one value.
+        mutations = []
+        cases = [json.loads(p.read_bytes()) for p in sorted((self.target / "cases").glob("*/case.json"))]
+        early = next(c for c in cases if c["expect"]["report"]["host"] == "not_determined")
+        mutations.append(("early", early["id"], ("report", "host"), {}, self.check_reports))
+        for cause in ("not_run", "not_macos", "profile_rejected", "nested_sandbox", "not_applied", "self_test_architecture", "self_test_failed", None):
+            c = next(c for c in cases if isinstance(c["expect"]["report"]["standing"], dict) and c["expect"]["report"]["standing"]["cause"] == cause and not c["expect"].get("machine_facts"))
+            mutations.append((str(cause), c["id"], ("report", "standing", "cause"), "not_run" if cause is None else None, self.check_reports))
+        for label in ("made_under_1_0", "named", "flagged"):
+            c = next(c for c in cases if c["expect"].get("baseline_standing") and c["expect"]["baseline_standing"]["overall"] == label)
+            mutations.append((label, c["id"], ("baseline_standing", "overall"), "flagged" if label != "flagged" else "named", self.check_baseline_standings))
+        for name, case_id, keys, wrong, check in mutations:
+            with self.subTest(mutation=name), tempfile.TemporaryDirectory(prefix="collection-value-") as scratch:
+                kit = Path(scratch) / "kit"
+                shutil.copytree(self.target, kit)
+                check(kit)
+                path = kit / "cases" / case_id / "case.json"
+                c = json.loads(path.read_bytes())
+                value = c["expect"]
+                for key in keys[:-1]:
+                    value = value[key]
+                value[keys[-1]] = wrong
+                path.write_text(json.dumps(c))
+                with self.assertRaises(AssertionError):
+                    check(kit)
+        with tempfile.TemporaryDirectory(prefix="collection-catalog-") as scratch:
+            kit = Path(scratch) / "kit"
+            shutil.copytree(self.target, kit)
+            self.check_catalog(kit)
+            path = kit / "census/catalog.json"
+            catalog = json.loads(path.read_bytes())
+            catalog["entries"][0]["subject"]["accepted"] = "unknown"
+            path.write_text(json.dumps(catalog))
+            with self.assertRaises(jsonschema.ValidationError):
+                self.check_catalog(kit)
 
     def check_list(self, data):
         lines = data.splitlines(keepends=True)

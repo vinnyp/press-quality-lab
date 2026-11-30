@@ -970,7 +970,7 @@ def draft(root):
             if not path.is_dir():
                 raise Error("invalid examples is not a directory")
             for invalid in sorted(path.iterdir()):
-                match = re.fullmatch(r"(subject-file|record|baseline|case|behaviour|named-list|promotion-log|json-report)-(Q[SHODPAETR][0-9]+)-[0-9]{2}\.json", invalid.name)
+                match = re.fullmatch(r"(subject-file|record|baseline|case|behaviour|named-list|promotion-log|json-report|suite-manifest|census-catalog)-(Q[SHODPAETR][0-9]+)-[0-9]{2}\.json", invalid.name)
                 if not match or not invalid.is_file():
                     raise Error("unexpected invalid example: " + invalid.name)
                 schema, uri = schemas["schema/" + match[1] + ".schema.json"]
@@ -983,7 +983,7 @@ def draft(root):
         if path.name == "subject-file.json":
             name = "subject-file.schema.json"
         else:
-            match = re.fullmatch(r"(subject-file|record|baseline|case|behaviour|named-list|promotion-log|json-report)-[0-9]{2}\.json", path.name)
+            match = re.fullmatch(r"(subject-file|record|baseline|case|behaviour|named-list|promotion-log|json-report|suite-manifest|census-catalog)-[0-9]{2}\.json", path.name)
             if not match:
                 raise Error("unexpected example: " + path.name)
             name = match[1] + ".schema.json"

@@ -293,13 +293,21 @@
       "standing": "flagged",
       "list": {
         "format_version": "1",
-        "sha256": "721a4013b9c74f4192cecdf768e95e6823894de5938cad1a61eff286c0629ec8"
+        "sha256": "0bed6d81973f248586341762f105f4a2604aaee9f7ca9db6d4031b26a3538f16"
       },
       "binary_commit": "89b46ff877963f8636b54275536de8129578a87e",
       "promotions": [],
       "cause": null
     },
-    "baseline_standing": null,
+    "baseline_standing": {
+      "overall": "made_under_1_0",
+      "entries": {
+        "8d6d60f4ab78969c007363a17c0165fde56eba31845de5e6cbb2b7a01af39ee3": "made_under_1_0",
+        "bacb79da173d79dd7b736a8f8716b1e7eb9a2cbfa25d1427bb7f9a701036348e": "made_under_1_0",
+        "46c4884c4195f646969ad14aca889bb614643f7c5e7e88bdec87d1032c0344d7": "made_under_1_0"
+      },
+      "withdrawn": []
+    },
     "report": {
       "report_version": "1",
       "host": {
@@ -311,13 +319,13 @@
         "standing": "flagged",
         "list": {
           "format_version": "1",
-          "sha256": "721a4013b9c74f4192cecdf768e95e6823894de5938cad1a61eff286c0629ec8"
+          "sha256": "0bed6d81973f248586341762f105f4a2604aaee9f7ca9db6d4031b26a3538f16"
         },
         "binary_commit": "89b46ff877963f8636b54275536de8129578a87e",
         "promotions": [],
         "cause": null
       },
-      "baseline_standing": null,
+      "baseline_standing": "made_under_1_0",
       "withdrawn": []
     },
     "machine_facts": false

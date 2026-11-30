@@ -1,0 +1,75 @@
+{
+  "manifest_version": "1",
+  "tested_paths": [
+    "cmd/",
+    "internal/",
+    "testdata/",
+    "go.mod",
+    "go.sum",
+    ".go-version",
+    "named/embed.go",
+    "scripts/validate-engine-baselines.py",
+    "scripts/validate-corpus-records.py",
+    "scripts/suite-requirements.txt",
+    "docs/specs/conformance-collection-1.1/census/catalog.json",
+    "docs/specs/conformance-collection-1.1/suite/manifest.json",
+    "docs/specs/conformance-collection-1.1/cases/",
+    "docs/specs/conformance-collection-1.1/schema/",
+    "docs/specs/conformance-collection-1.1/subjects/",
+    "docs/specs/conformance-collection-1.1/behaviour/"
+  ],
+  "roles": [
+    {
+      "role": "pql-suite",
+      "tag_sets": [
+        []
+      ]
+    },
+    {
+      "role": "pql",
+      "tag_sets": [
+        []
+      ]
+    },
+    {
+      "role": "pql-scripted",
+      "tag_sets": [
+        [
+          "scripted"
+        ]
+      ]
+    },
+    {
+      "role": "test",
+      "tag_sets": [
+        [
+          "macos_evidence",
+          "necessity_test"
+        ]
+      ]
+    }
+  ],
+  "scales": [
+    1,
+    2,
+    4
+  ],
+  "budgets": [
+    {
+      "name": "known-fast",
+      "seconds": 2,
+      "kind": "fixed"
+    },
+    {
+      "name": "subject-invocation",
+      "seconds": 10,
+      "kind": "scaled"
+    }
+  ],
+  "tests": [
+    {
+      "id": "synthetic/control",
+      "role": "pql-suite"
+    }
+  ]
+}

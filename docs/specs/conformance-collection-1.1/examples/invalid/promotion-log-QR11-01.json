@@ -31,8 +31,12 @@
       "tags": [],
       "goexperiment": null,
       "vcs_revision": "9821cda855403d3b5d895acf62e25bd39260f9a6",
-      "vcs_modified": false
+      "vcs_modified": false,
+      "gofips140": null,
+      "gcflags": null,
+      "ldflags": null
     }
   ],
-  "comment": "extra"
+  "comment": "extra",
+  "requirements_sha256": "45f1373774d823956631382d44ddacbf41b003b178b9d1cbd210d2682783d228"
 }
