@@ -27,7 +27,7 @@ import (
 
 func acceptanceFixture(t *testing.T, name, form string) (Options, Dependencies, string) {
 	t.Helper()
-	const kit = "../../" + kitpath.Collection10
+	const kit = "../../" + kitpath.Active
 	dir := filepath.Join(kit, "cases", name)
 	var c caseassembly.Case
 	if err := caseassembly.Read(filepath.Join(dir, "case.json"), &c); err != nil {
@@ -38,7 +38,7 @@ func acceptanceFixture(t *testing.T, name, form string) (Options, Dependencies, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := []byte(`{"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
+	host := []byte(`{"system":{"kind":"macos","os_version":"X-test.1","os_build":"synthetic","arch":"arm64","binary_commit":"unknown"},"variants":{"subject":{"applied":true,"sandbox_exec_exit":null},"computation":{"applied":true,"sandbox_exec_exit":null}},"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
 	root := filepath.Join(t.TempDir(), "store")
 	deps := Dependencies{ReadStoreRoot: func() (string, error) { return root, nil }, StoreRoot: func() (string, error) { return root, nil }, IDs: func() (int, int) { return 1000, 1000 }, Now: func() time.Time { return time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC) }, Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 		s, e := scripted.Read(host, recording, &bytes.Buffer{})
@@ -128,7 +128,7 @@ func TestPR17AE19(t *testing.T) {
 				}
 			})
 			if name == "KnownDefect" || name == "Accept" {
-				data, err := os.ReadFile("../../" + kitpath.Collection10 + "/cases/case-133/baseline.json")
+				data, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-133/baseline.json")
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -183,7 +183,7 @@ func TestPR17AE19(t *testing.T) {
 func TestPR17AE31(t *testing.T) {
 	// QE4, N7, B3: old rulebook entries are not compared and a green run can re-anchor them.
 	o, d, root := acceptanceFixture(t, "case-069", "known-good")
-	data, err := os.ReadFile("../../" + kitpath.Collection10 + "/cases/case-133/baseline.json")
+	data, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-133/baseline.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ func TestPR17AE31(t *testing.T) {
 func TestPR17AE33Lifecycle(t *testing.T) {
 	// QE4, QE5, N5, N7: a grade's list never retires ids automatically; an explicit user list permits the anchor.
 	o, d, root := acceptanceFixture(t, "case-069", "known-good")
-	data, err := os.ReadFile("../../" + kitpath.Collection10 + "/cases/case-133/baseline.json")
+	data, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-133/baseline.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -500,7 +500,7 @@ func TestPR17AnchorFaultOutput(t *testing.T) {
 			var storedRecordPath string
 			d.Write = func(r store.Record) error {
 				wrote = true
-				if r.Document()["record_version"] != "1.0" {
+				if r.Document()["record_version"] != "1.1" {
 					t.Fatal("record version")
 				}
 				if stage == "Record" {
@@ -659,7 +659,7 @@ func TestPR17UserX11(t *testing.T) {
 				}
 			} else {
 				o.Anchor = true
-				data, err := os.ReadFile("../../" + kitpath.Collection10 + "/cases/case-133/baseline.json")
+				data, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-133/baseline.json")
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -4,8 +4,10 @@ package corpusrunner
 
 import (
 	"bytes"
+	"debug/buildinfo"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/standing"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -13,16 +15,17 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
-// Keep real evidence on the predecessor until the engine writes 1.1 records.
-const realKit = "../../" + kitpath.Collection10
+const realKit = "../../" + kitpath.Active
 
 const realRepeats = 25
 
@@ -79,11 +82,13 @@ func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.
 			t.Fatal(err)
 		}
 	}
+	var baselines []string
 	if c.ID == "case-143" {
 		if c.Input.Request != "anchor" || r.Exit != 0 || object(object(r.Record["judge_output"])["anchor"])["result"] != "anchored" {
 			t.Fatal("case-143 must anchor with exit zero", r.Exit, r.Record)
 		}
-		baselines, err := filepath.Glob(filepath.Join(l.Home, "Library", "Application Support", "pql", "*", "baselines", "*.json"))
+		var err error
+		baselines, err = filepath.Glob(filepath.Join(l.Home, "Library", "Application Support", "pql", "*", "baselines", "*.json"))
 		if err != nil || len(baselines) != 1 {
 			t.Fatal("published baseline set", baselines, err)
 		}
@@ -91,6 +96,29 @@ func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.
 		validator.Env = append(os.Environ(), "PYTHONDONTWRITEBYTECODE=1")
 		if output, err := validator.CombinedOutput(); err != nil {
 			t.Fatalf("baseline validator: %v %s", err, output)
+		}
+	}
+	r.MachineHost = map[string]any{}
+	for name, key := range map[string]string{"os_version": "kern.osproductversion", "os_build": "kern.osversion", "arch": "hw.machine"} {
+		value, err := syscall.Sysctl(key)
+		if err != nil || !utf8.ValidString(value) || utf8.RuneCountInString(value) > 32 {
+			r.MachineHost[name] = nil
+		} else {
+			r.MachineHost[name] = value
+		}
+	}
+	info, err := buildinfo.ReadFile(binary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.BinaryCommit = standing.BinaryCommit(*info)
+	if len(baselines) > 0 {
+		if err := caseassembly.Read(baselines[0], &r.Baseline); err != nil {
+			t.Fatal(err)
+		}
+	} else if l.Baseline != "" {
+		if err := caseassembly.Read(l.Baseline, &r.ComparedBaseline); err != nil {
+			t.Fatal(err)
 		}
 	}
 	return r
@@ -120,7 +148,7 @@ func TestMacOSRealCorpus_QH2_QE9_QE19(t *testing.T) {
 		t.Fatalf("real cases %v", ids)
 	}
 	binary := filepath.Join(t.TempDir(), "pql")
-	cmd := exec.Command("go", "build", "-o", binary, "../../cmd/pql")
+	cmd := exec.Command("go", "build", "-tags", "scripted", "-o", binary, "../../cmd/pql")
 	cmd.Env = append(os.Environ(), "GOFLAGS=-mod=readonly", "CGO_ENABLED=0")
 	if b, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("build: %v %s", err, b)

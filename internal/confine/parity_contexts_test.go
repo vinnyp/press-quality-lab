@@ -64,7 +64,7 @@ func parityTraceKeys(data []byte) ([]observe.Key, error) {
 }
 func parityDiscover(t *testing.T, root string) parityPartition {
 	t.Helper()
-	kit := filepath.Join(root, kitpath.Collection10)
+	kit := filepath.Join(root, kitpath.Active)
 	result := parityPartition{Records: map[string]parityRecord{}, Served: map[string]bool{}, Named: map[string]bool{}, Naming: map[string]int{}}
 	entries, err := os.ReadDir(filepath.Join(kit, "behaviour"))
 	if err != nil {

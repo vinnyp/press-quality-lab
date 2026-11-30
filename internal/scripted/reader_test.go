@@ -22,19 +22,19 @@ import (
 
 func TestProvenance(t *testing.T) {
 	// QT1, QT5: provenance shape is required; its value is never compared.
-	b, err := os.ReadFile("../../" + kitpath.Collection10 + "/examples/behaviour-01.json")
+	b, err := os.ReadFile("../../" + kitpath.Active + "/examples/behaviour-01.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := []byte(`{"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
+	h := []byte(`{"system":{"kind":"macos","os_version":"X-test.1","os_build":"synthetic","arch":"arm64","binary_commit":"unknown"},"variants":{"subject":{"applied":true,"sandbox_exec_exit":null},"computation":{"applied":true,"sandbox_exec_exit":null}},"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
 	if _, err := Read(h, b, nil); err != nil {
 		t.Fatal(err)
 	}
 
 }
 
-const kit = "../../" + kitpath.Collection10
-const passing = `{"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`
+const kit = "../../" + kitpath.Active
+const passing = `{"system":{"kind":"macos","os_version":"X-test.1","os_build":"synthetic","arch":"arm64","binary_commit":"unknown"},"variants":{"subject":{"applied":true,"sandbox_exec_exit":null},"computation":{"applied":true,"sandbox_exec_exit":null}},"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`
 
 func readFile(t *testing.T, path string) []byte {
 	t.Helper()
@@ -101,7 +101,7 @@ func TestCorpusProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) != 152 {
+	if len(cases) != 176 {
 		t.Fatalf("cases: %d", len(cases))
 	}
 	hosts := 0
@@ -120,7 +120,21 @@ func TestCorpusProjection(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		same(t, observe.ProjectHost(controls), in["host"])
+		projected := observe.ProjectHost(controls)
+		projected["system"] = s.System()
+		variant := func(v observe.VariantResult) map[string]any {
+			var exit any
+			if v.SandboxExecExit != nil {
+				exit = *v.SandboxExecExit
+			}
+			return map[string]any{"applied": v.Applied, "sandbox_exec_exit": exit}
+		}
+		projected["variants"] = map[string]any{"subject": variant(controls.SubjectVariant), "computation": variant(controls.ComputationVariant)}
+		expected := decode(t, strictjson.Write(in["host"]))
+		if obj(expected["system"])["kind"] != "macos" || obj(expected["system"])["arch"] != "arm64" {
+			expected["self_test"] = "failed"
+		}
+		same(t, projected, expected)
 		recording := decode(t, readFile(t, filepath.Join(kit, "behaviour", textValue(in["form"])+".json")))
 		for _, value := range arr(recording["invocations"]) {
 			invocation := obj(value)
@@ -129,7 +143,7 @@ func TestCorpusProjection(t *testing.T) {
 		}
 
 	}
-	if hosts != 149 {
+	if hosts != 173 {
 		t.Fatalf("host count %d", hosts)
 	}
 }
@@ -262,7 +276,10 @@ func TestHostOverrides(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			same(t, observe.ProjectHost(c), h)
+			projected := observe.ProjectHost(c)
+			delete(h, "system")
+			delete(h, "variants")
+			same(t, projected, h)
 			r, err := s.Observe(map[string]any(key), observe.Spec{})
 			if err != nil {
 				t.Fatal(err)

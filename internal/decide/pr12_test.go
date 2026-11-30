@@ -234,7 +234,7 @@ func TestRunbookStopping(t *testing.T) {
 			case "Copy":
 				f.Controls.PrivateCopyUnchanged = false
 			}
-			if StepRuns(f) != (name == "Runs") {
+			if StepRuns(f) != (name == "Runs" || name == "Confinement") {
 				t.Fatal(f)
 			}
 		})

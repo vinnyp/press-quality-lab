@@ -45,7 +45,8 @@ def command_for(subject, words):
 
 
 def invocation_result(run, invocation, host):
-    if not run['markers']['confinement'] or run['end'].get('by') == 'before_marker':
+    if (host.get('confinement', {}).get('applied') is False or
+            not run['markers']['confinement'] or run['end'].get('by') == 'before_marker'):
         return ('not_observed', 'network_unverifiable', None)
     if run['markers']['could_not_start']:
         return ('not_observed', 'could_not_start', None)
@@ -108,7 +109,11 @@ def computation(pre, spec, subject, recording):
 
 def derive_all(pre, subject, recording, host, previous, discovery_state, seed_path):
     probe = pre['probe']
-    if case_ids.gate_failed(host) or host.get('confinement', {}).get('applied') is False:
+    if case_ids.gate_failed(host):
+        return unobserved('network_unverifiable')
+    # A stopped step has no invocation to which QT4 confinement can apply.
+    stopped = any(previous[earlier][0][0] != 'held' for earlier in pre['earlier'])
+    if host.get('confinement', {}).get('applied') is False and not stopped:
         return unobserved('network_unverifiable')
     dependent = placeholder(subject['binary'])
     if probe != 'discovery':
@@ -128,7 +133,7 @@ def derive_all(pre, subject, recording, host, previous, discovery_state, seed_pa
         return unobserved('placeholder_unfilled')
     if probe is not None and discovery_state[1]:
         return unobserved('precondition_unmet')
-    if any(previous[earlier][0][0] != 'held' for earlier in pre['earlier']):
+    if stopped:
         return unobserved('earlier_step_failed')
     if host.get('private_copy') == 'changed':
         return unobserved('harness_fault')

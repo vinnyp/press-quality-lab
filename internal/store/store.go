@@ -75,6 +75,7 @@ func ApplicationSupportRoot() (string, error) {
 // Host must contain the actual host facts supplied by the caller (KTD8).
 // SubjectFilePath must be the canonical absolute subject-file path.
 type Record struct {
+	Standing        strictjson.Object
 	Host            strictjson.Object
 	SubjectFilePath string
 	// DisplaySubjectFilePath is masked by grade; the canonical path still keys storage.
@@ -108,9 +109,10 @@ func (r Record) Document() strictjson.Object {
 		path = *r.DisplaySubjectFilePath
 	}
 	return strictjson.Object{
-		"record_version":       "1.0",
-		"spec_version":         "1.0",
+		"record_version":       "1.1",
+		"spec_version":         "1.1",
 		"host":                 r.Host,
+		"standing":             r.Standing,
 		"subject_file_path":    path,
 		"subject_file_digest":  r.SubjectFileDigest,
 		"binary_digest":        nullable(r.BinaryDigest),

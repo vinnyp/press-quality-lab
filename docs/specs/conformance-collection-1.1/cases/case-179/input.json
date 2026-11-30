@@ -423,7 +423,7 @@
     {
       "check_id": "1fb8e6965810606292e22338f844141fa8097198462963047741ed3c61e54001",
       "outcome": "not_observed",
-      "reason": "network_unverifiable",
+      "reason": "earlier_step_failed",
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,
@@ -660,7 +660,7 @@
     {
       "check_id": "4b706a089b7a8c7601c0d50d1e1c9c47cd8635faf1334225b0a70b1f3bc81031",
       "outcome": "not_observed",
-      "reason": "network_unverifiable",
+      "reason": "earlier_step_failed",
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,
@@ -902,7 +902,7 @@
     {
       "check_id": "9623eb5a406665080cc0129a9343999df5edb20e0fff534403e6de500e3d522b",
       "outcome": "not_observed",
-      "reason": "network_unverifiable",
+      "reason": "earlier_step_failed",
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,
@@ -931,7 +931,7 @@
     {
       "check_id": "963c1e2a3a08632079188934de4afbc9c812ea5ffb8e68aa0438ea0146233fca",
       "outcome": "not_observed",
-      "reason": "network_unverifiable",
+      "reason": "earlier_step_failed",
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,
@@ -1057,7 +1057,7 @@
     {
       "check_id": "cb3a5f752c37a4168fea870c44c67f3163164ffccbd78de2d98716935f2db707",
       "outcome": "not_observed",
-      "reason": "network_unverifiable",
+      "reason": "earlier_step_failed",
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,
@@ -1144,7 +1144,7 @@
     {
       "check_id": "d6dc3cd95c0be6e70be785de622873725766581e73375324438490c5b3319577",
       "outcome": "not_observed",
-      "reason": "network_unverifiable",
+      "reason": "earlier_step_failed",
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,

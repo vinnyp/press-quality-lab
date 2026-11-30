@@ -40,7 +40,7 @@ func allowedRule(e predictedEnding, rule string) bool {
 func TestPredictedCheckEndings(t *testing.T) {
 	// QD5, QO2, QO4, QE19, QT5: compare pending case evidence and served keys.
 	// QO1, QT6: independent predictions check every resolution, including pending checks.
-	const kit = "../../" + kitpath.Collection10
+	const kit = "../../" + kitpath.Active
 	var predictions struct {
 		Cases []struct {
 			Case   string          `json:"case"`

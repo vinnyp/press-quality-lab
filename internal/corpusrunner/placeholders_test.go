@@ -60,7 +60,7 @@ func TestCreateThenGrade(t *testing.T) {
 	if output, err := exec.Command("go", "build", "-tags", "scripted", "-o", binary, "../../cmd/pql").CombinedOutput(); err != nil {
 		t.Fatalf("build %s %v", output, err)
 	}
-	legacy := kitpath.Resolve(".", kitpath.Collection10)
+	legacy := kitpath.Resolve(".", kitpath.Active)
 	c, _, _, _ := fixtureAt(t, legacy, "case-004")
 	c.Input.Host["self_test"] = "passed"
 	layout := caseassembly.Assemble(t, legacy, filepath.Join(legacy, "cases", "case-004"), c)

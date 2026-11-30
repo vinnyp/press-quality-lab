@@ -27,7 +27,7 @@ func TestScriptedRequiredFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := []byte(`{"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"failed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
+	host := []byte(`{"system":{"kind":"macos","os_version":"X-test.1","os_build":"synthetic","arch":"arm64","binary_commit":"unknown"},"variants":{"subject":{"applied":true,"sandbox_exec_exit":null},"computation":{"applied":true,"sandbox_exec_exit":null}},"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"failed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
 	for _, name := range []string{"Failure", "Control"} {
 		t.Run(name, func(t *testing.T) {
 			var trace bytes.Buffer

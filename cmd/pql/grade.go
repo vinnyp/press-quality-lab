@@ -5,7 +5,9 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/record"
+	"github.com/vinnyp/press-quality-lab/internal/standing"
 	"github.com/vinnyp/press-quality-lab/internal/store"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"io"
 	"strings"
@@ -56,9 +58,13 @@ func (e *collectionExit) Error() string {
 var productionBuilder grade.Builder
 
 var collectionDependencies = func(o commandOptions) grade.Dependencies {
-	d := grade.Dependencies{ReadStoreRoot: store.ApplicationSupportRoot, Builder: productionBuilder, Standing: prepareStanding}
+	list := new(standing.List)
+	d := grade.Dependencies{ReadStoreRoot: store.ApplicationSupportRoot, Builder: productionBuilder, WithdrawalNote: func(doc strictjson.Object) []string { return baselineWithdrawal(*list, doc) }}
 	d.Source = func(p grade.Planned, w *throwaway.Workspace) (source observe.Source, close func() error, err error) {
 		return buildGradeSource(o, p, w, d.Builder)
+	}
+	d.Standing = func() (func(grade.Host, observe.Controls) grade.Standing, error) {
+		return prepareStandingWithList(list)
 	}
 	prepareGradeDependencies(o, &d)
 	return d

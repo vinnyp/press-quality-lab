@@ -210,6 +210,26 @@ func obj(v any) object {
 }
 
 var baselineShape = newBaselineShape()
+var baseline11Shape = newBaseline11Shape()
+
+func newBaseline11Shape() *shape {
+	s := newBaselineShape()
+	s.fields["baseline_version"] = enum("1.1")
+	s.fields["spec_version"] = enum("1.1")
+	short := str()
+	short.max = 32
+	commit := str()
+	commit.pattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	build := str()
+	build.pattern = regexp.MustCompile(`^[0-9A-Za-z]{1,32}$`)
+	promotions := list(fields(map[string]*shape{"evidence_sha256": hash(), "tested_commit": commit, "build": build, "arch": enum("arm64")}))
+	promotions.max = 64
+	entry := fields(map[string]*shape{"standing": enum("named flagged"), "os_version": null(short), "os_build": null(short), "arch": null(short), "promotions": promotions})
+	standings := dictionary(anyOf(enum("made_under_1_0"), entry))
+	standings.pattern = hashPattern
+	s.fields["standings"] = standings
+	return s
+}
 
 func newBaselineShape() *shape {
 	version := str()
@@ -233,8 +253,12 @@ func ParseBaseline(data []byte) (strictjson.Object, string) {
 	if !ok || !objectOK {
 		return nil, "QE4"
 	}
-	if !baselineShape.valid(o) {
-		if baselineShape.invalidPlaceholder(o) {
+	schema := baselineShape
+	if o["baseline_version"] == "1.1" {
+		schema = baseline11Shape
+	}
+	if !schema.valid(o) {
+		if schema.invalidPlaceholder(o) {
 			return nil, "QS5"
 		}
 		if _, present := o["preimages"]; present {
@@ -244,6 +268,9 @@ func ParseBaseline(data []byte) (strictjson.Object, string) {
 				return nil, "QE2"
 			}
 		}
+		return nil, "QE4"
+	}
+	if o["baseline_version"] == "1.1" && !validStandings(o) {
 		return nil, "QE4"
 	}
 	for _, v := range obj(o["preimages"]) {
@@ -317,6 +344,43 @@ func StoredEntriesValid(doc object) bool {
 			return false
 		}
 		sum += n
+	}
+	return true
+}
+
+// validStandings enforces QR5's exact key set and promotion cardinality.
+func validStandings(doc object) bool {
+	standings := obj(doc["standings"])
+	ids := map[string]bool{}
+	entries, ok := obj(doc["baseline"])["entries"].(array)
+	if !ok {
+		return false
+	}
+	for _, v := range entries {
+		id, ok := obj(v)["check_id"].(string)
+		if !ok {
+			return false
+		}
+		ids[id] = true
+	}
+	if len(ids) != len(standings) || len(standings) > 100000 {
+		return false
+	}
+	for id, v := range standings {
+		if !ids[id] {
+			return false
+		}
+		if v == "made_under_1_0" {
+			continue
+		}
+		e := obj(v)
+		promotions, ok := e["promotions"].(array)
+		if !ok {
+			return false
+		}
+		if e["standing"] == "named" && len(promotions) == 0 || e["standing"] == "flagged" && len(promotions) != 0 {
+			return false
+		}
 	}
 	return true
 }

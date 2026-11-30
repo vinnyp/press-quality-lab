@@ -22,7 +22,6 @@ const scriptedHost11 = `{"system":{"kind":"macos","os_version":"X-test.1","os_bu
 
 func TestScriptedHostFileFacts(t *testing.T) {
 	// QT3, QT4: command wiring supplies every fact from the host, never this machine.
-	t.Setenv("PQL_SCRIPTED_KIT", "")
 	t.Setenv(scripted.TraceEnv, "")
 	dir := t.TempDir()
 	host := filepath.Join(dir, "host.json")
@@ -64,10 +63,6 @@ func TestScriptedHostFileFacts(t *testing.T) {
 
 func TestScriptedHostRejectionOrder(t *testing.T) {
 	// QE23: syntax, root refusal, scripted inputs, then the refused named-list override.
-	t.Setenv("PQL_SCRIPTED_KIT", "")
-	if err := os.Unsetenv("PQL_SCRIPTED_KIT"); err != nil {
-		t.Fatal(err)
-	}
 	dir := t.TempDir()
 	t.Setenv("TMPDIR", dir)
 	t.Setenv(scripted.TraceEnv, "")

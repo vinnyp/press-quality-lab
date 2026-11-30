@@ -61,6 +61,9 @@ def validate(kit, cases, pending, copies):
             if schema_name == 'baseline' and name + suffix not in baselines:
                 continue
             document = json.loads((copies / (name + suffix)).read_text())
+            required = 'standing' if schema_name == 'record' else 'standings'
+            if required not in document:
+                raise jsonschema.ValidationError(required + ' required')
             validator.validate(document)
             if schema_name == 'record' and document['judge_rejected']:
                 raise ValueError('corpus record was judge rejected: ' + name)

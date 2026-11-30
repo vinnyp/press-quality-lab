@@ -204,7 +204,7 @@ func recordingShape(v any) bool {
 		},
 	})
 }
-func hostShapeFor(v any, legacy bool) bool {
+func hostShapeFor(v any) bool {
 	fs := map[string]predicate{
 		"confinement": func(v any) bool {
 			if !fields(v, map[string]predicate{"applied": boolean, "sandbox_exec_exit": nullable(integer)}) {
@@ -223,20 +223,15 @@ func hostShapeFor(v any, legacy bool) bool {
 			return fields(v, map[string]predicate{"invocation": keyShape, "by": enum("memory", "code_signing", "engine")})
 		}),
 	}
-	_, systemPresent := obj(v)["system"]
-	_, variantsPresent := obj(v)["variants"]
-	// Removed when the 1.0 corpus pass is removed: only the old kit omits both.
-	if !legacy || systemPresent || variantsPresent {
-		short := nullable(func(v any) bool { s, ok := v.(string); return ok && utf8.RuneCountInString(s) <= 32 })
-		fs["system"] = func(v any) bool {
-			return fields(v, map[string]predicate{
-				"kind": enum("macos", "other"), "os_version": short, "os_build": short, "arch": short,
-				"binary_commit": func(v any) bool { return v == "unknown" || pattern(`^[0-9a-f]{40}$`)(v) },
-			})
-		}
-		fs["variants"] = func(v any) bool {
-			return fields(v, map[string]predicate{"subject": variantShape, "computation": variantShape})
-		}
+	short := nullable(func(v any) bool { s, ok := v.(string); return ok && utf8.RuneCountInString(s) <= 32 })
+	fs["system"] = func(v any) bool {
+		return fields(v, map[string]predicate{
+			"kind": enum("macos", "other"), "os_version": short, "os_build": short, "arch": short,
+			"binary_commit": func(v any) bool { return v == "unknown" || pattern(`^[0-9a-f]{40}$`)(v) },
+		})
+	}
+	fs["variants"] = func(v any) bool {
+		return fields(v, map[string]predicate{"subject": variantShape, "computation": variantShape})
 	}
 	return fields(v, fs)
 }

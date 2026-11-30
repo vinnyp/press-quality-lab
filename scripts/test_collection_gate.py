@@ -69,6 +69,27 @@ class GateControls(unittest.TestCase):
             changed['system'][field] = value
             self.assertTrue(checker.gate_failed(changed))
 
+    def test_invocation_failure_leaves_stopped_steps(self):
+        spec = importlib.util.spec_from_file_location('outcomes', SCRIPTS / 'check-case-outcomes.py')
+        outcomes = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(outcomes)
+        host = json.loads((KIT / 'cases/case-179/case.json').read_text())['input']['host']
+        self.assertFalse(checker.gate_failed(host))
+        self.assertFalse(host['confinement']['applied'])
+        # QO1 serves a first step; QA7 decides a later, unrun step.
+        pre = {'probe': None, 'earlier': [], 'words': []}
+        subject = {'binary': 'tool', 'seed': 'seed', 'store': None, 'commands': []}
+        self.assertEqual(outcomes.derive_all(pre, subject, {}, host, {}, (None, False, False), None),
+                         (('not_observed', 'network_unverifiable', None), None))
+        pre['earlier'] = ['first']
+        previous = {'first': (('not_observed', 'network_unverifiable', None), None)}
+        self.assertEqual(outcomes.derive_all(pre, subject, {}, host, previous, (None, False, False), None),
+                         (('not_observed', 'earlier_step_failed', None), None))
+
+        previous['first'] = (('held', None, None), None)
+        self.assertEqual(outcomes.derive_all(pre, subject, {}, host, previous, (None, False, False), None),
+                         (('not_observed', 'network_unverifiable', None), None))
+
     def test_measured_check_after_variant_failure(self):
         with tempfile.TemporaryDirectory(prefix='pql-gate-control-') as temporary:
             root = Path(temporary)

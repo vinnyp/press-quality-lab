@@ -14,7 +14,7 @@ import (
 
 func corpusPlan(t *testing.T, name string) plan.Plan {
 	t.Helper()
-	root := "../../" + kitpath.Collection10
+	root := "../../" + kitpath.Active
 	b, err := os.ReadFile(filepath.Join(root, "cases", name, "subject.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -91,8 +91,10 @@ func TestTriggers(t *testing.T) {
 }
 func TestPassingHost(t *testing.T) {
 	// QO1: a passing host does not itself decide a check.
+	c := passing()
+	c.ConfinementApplied = false
 	for _, ch := range corpusPlan(t, "case-004").Checks {
-		if r := level1(ch, passing(), Evidence{}); r != (Result{}) {
+		if r := level1(ch, c, Evidence{}); r != (Result{}) {
 			t.Fatal(r)
 		}
 	}
@@ -106,7 +108,7 @@ func TestGradeWide(t *testing.T) {
 		t.Fatalf("checks %d", len(p.Checks))
 	}
 	p.Checks = append(p.Checks, plan.Check{Preimage: plan.Object{"probe": "byte_bound", "words": nil}, Required: plan.Object{}})
-	for _, name := range []string{"Confinement", "SelfTest", "SubjectVariant", "ComputationVariant"} {
+	for _, name := range []string{"SelfTest", "SubjectVariant", "ComputationVariant"} {
 		t.Run(name, func(t *testing.T) {
 			c := passing()
 			switch name {

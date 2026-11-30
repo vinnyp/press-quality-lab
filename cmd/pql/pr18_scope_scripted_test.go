@@ -23,7 +23,7 @@ func TestPR18AnchorScope(t *testing.T) {
 	// QE3, GKD8, QT2, X1: anchor scopes select required checks on both judge calls and the baseline.
 	for _, name := range []string{"Default", "Wide", "Unknown", "Exact"} {
 		t.Run(name, func(t *testing.T) {
-			const kit = "../../" + kitpath.Collection10
+			const kit = "../../" + kitpath.Active
 			var c caseassembly.Case
 			dir := filepath.Join(kit, "cases", "case-069")
 			if err := caseassembly.Read(filepath.Join(dir, "case.json"), &c); err != nil {
@@ -56,7 +56,7 @@ func TestPR18AnchorScope(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			host := []byte(`{"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
+			host := []byte(`{"system":{"kind":"macos","os_version":"X-test.1","os_build":"synthetic","arch":"arm64","binary_commit":"unknown"},"variants":{"subject":{"applied":true,"sandbox_exec_exit":null},"computation":{"applied":true,"sandbox_exec_exit":null}},"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
 			root := filepath.Join(t.TempDir(), "store")
 			old := collectionDependencies
 			defer func() { collectionDependencies = old }()

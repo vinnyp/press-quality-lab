@@ -241,6 +241,20 @@ def new_cases(source, target, data):
             notes = [p["evidence_sha256"] for p in promotions("Y-test.1", active=False)] if change in ("withdrawn", "mixed_withdrawn") else []
             expect["baseline_standing"] = {"overall": overall, "entries": stored["standings"], "withdrawn": notes}
             expect["report"].update(baseline_standing=None if change == "empty_grade" else overall, withdrawn=notes)
+        if change == "invocation_71":
+            # QO1 applies only to invocations made. QA7 stops later steps;
+            # their checks reach earlier_step_failed in the reason order.
+            preimages = json.loads((directory / "preimages.json").read_bytes())
+            stopped = {check_id for check_id, pre in preimages.items() if pre["earlier"]}
+            judge_path = directory / "input.json"
+            judge_input = json.loads(judge_path.read_bytes())
+            for evidence in judge_input["evidence"]:
+                if evidence["check_id"] in stopped:
+                    evidence["reason"] = "earlier_step_failed"
+            for check in expect["judge_output"]["checks"]:
+                if check["id"] in stopped:
+                    check["reason"] = "earlier_step_failed"
+            judge_path.write_bytes(encode(judge_input))
         (directory / "case.json").write_bytes(encode(case))
 
 

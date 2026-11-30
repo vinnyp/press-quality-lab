@@ -3,8 +3,10 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"io"
 	"os"
 	"path/filepath"
@@ -22,7 +24,6 @@ import (
 func TestStandingCorpus(t *testing.T) {
 	// QR3, QT3: every scripted judge-checked case exercises the command's real
 	// standing and host wiring in process; expectations stay independent.
-	t.Setenv("PQL_SCRIPTED_KIT", "")
 	t.Setenv("PQL_SCRIPTED_TRACE", "")
 	kit := "../../" + kitpath.Active
 	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
@@ -81,6 +82,32 @@ func TestStandingCorpus(t *testing.T) {
 			if failure != nil {
 				return
 			}
+			decoder := json.NewDecoder(bytes.NewReader(strictjson.Write(saved.JudgeOutput)))
+			decoder.UseNumber()
+			var output any
+			if e := decoder.Decode(&output); e != nil {
+				t.Fatal(e)
+			}
+			if !reflect.DeepEqual(output, c.Expect["judge_output"]) {
+				failure = fmt.Errorf("judge output differs")
+				return
+			}
+
+			if expected, ok := c.Expect["baseline_standing"].(map[string]any); ok {
+				raw, e := json.Marshal(result.WithdrawalNote)
+				if e != nil {
+					t.Fatal(e)
+				}
+				var note any
+				if e := json.Unmarshal(raw, &note); e != nil {
+					t.Fatal(e)
+				}
+				if !reflect.DeepEqual(note, expected["withdrawn"]) || result.BaselineStanding != expected["overall"] {
+					failure = fmt.Errorf("baseline standing or withdrawal differs")
+					return
+				}
+			}
+
 			raw, err := json.Marshal(result.Standing)
 			if err != nil {
 				t.Fatal(err)

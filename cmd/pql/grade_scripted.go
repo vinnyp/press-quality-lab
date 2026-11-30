@@ -59,12 +59,7 @@ func buildScriptedSource(options commandOptions) (*scripted.Source, func() error
 		writer = trace
 		closeTrace = trace.Close
 	}
-	read := scripted.Read11
-	// Removed when the 1.0 corpus pass is removed; only its runner opts in.
-	if os.Getenv("PQL_SCRIPTED_KIT") == "1.0" {
-		read = scripted.Read
-	}
-	source, err := read(host, recording, writer)
+	source, err := scripted.Read11(host, recording, writer)
 	if err != nil {
 		return nil, nil, errors.Join(err, scripted.NewTrace(writer).Required([]any{}), closeTrace())
 	}

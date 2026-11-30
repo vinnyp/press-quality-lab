@@ -248,7 +248,7 @@ func checkTrace(c caseassembly.Case, subject, input, preimages map[string]any, t
 		}
 	}
 	host := c.Input.Host
-	noRun := object(host["confinement"])["applied"] == false || host["self_test"] == "failed" || host["private_copy"] == "changed" || placeholder(subject["binary"])
+	noRun := object(object(host["variants"])["subject"])["applied"] == false || object(object(host["variants"])["computation"])["applied"] == false || object(host["system"])["kind"] == "other" || object(host["system"])["arch"] != "arm64" || host["self_test"] == "failed" || host["private_copy"] == "changed" || placeholder(subject["binary"])
 	if noRun && (len(tr.Served) > 0 || len(tr.Homes) > 0) {
 		return errors.New("collection before host/subject guard")
 	}
@@ -372,12 +372,6 @@ func runGradeAt(kit, binary string, c caseassembly.Case, l caseassembly.Layout, 
 		return result{}, err
 	}
 	cmd.Env = append(os.Environ(), "TMPDIR="+l.Work, "HOME="+l.Home, "XDG_CONFIG_HOME="+l.Config, scripted.TraceEnv+"="+l.Trace)
-	// Removed when the 1.0 corpus pass is removed.
-	if filepath.Base(kit) == "conformance-collection-1.0" {
-		cmd.Env = append(cmd.Env, "PQL_SCRIPTED_KIT=1.0")
-	} else {
-		cmd.Env = append(cmd.Env, "PQL_SCRIPTED_KIT=1.1")
-	}
 	if err := workspaceEnvironment(cmd.Env, l.Work); err != nil {
 		return result{}, err
 	}
@@ -458,6 +452,11 @@ func runGradeAt(kit, binary string, c caseassembly.Case, l caseassembly.Layout, 
 		}
 		return caseassembly.Read(path, &r.Record)
 	})
+	if l.Baseline != "" {
+		if e := caseassembly.Read(l.Baseline, &r.ComparedBaseline); e != nil {
+			return r, e
+		}
+	}
 	return r, err
 }
 
@@ -497,8 +496,6 @@ func TestCorpus(t *testing.T) {
 	}
 
 	t.Run("active", func(t *testing.T) { runCorpus(t, binary, kit, true) })
-	// Keep the predecessor fully compared until the engine writes 1.1 records.
-	t.Run("collection10", func(t *testing.T) { runCorpus(t, binary, "../../"+kitpath.Collection10, false) })
 }
 
 func runCorpus(t *testing.T, binary, kit string, active bool) {
@@ -718,7 +715,7 @@ func TestPR18AnchorScopeRunner(t *testing.T) {
 	if output, err := exec.Command("go", "build", "-tags", "scripted", "-o", binary, "../../cmd/pql").CombinedOutput(); err != nil {
 		t.Fatalf("build: %s: %v", output, err)
 	}
-	legacy := kitpath.Resolve(".", kitpath.Collection10)
+	legacy := kitpath.Resolve(".", kitpath.Active)
 	c, _, _, _ := fixtureAt(t, legacy, "case-144")
 	c.Input.Request = "anchor"
 	c.Input.Scope = []string{"destructive", "conformance"}

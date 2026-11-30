@@ -57,11 +57,12 @@ type Dependencies struct {
 	Standing     func() (func(Host, observe.Controls) Standing, error)
 	BinaryCommit func() string
 	// Prepare reads scripted inputs before the named list and subject (QE23).
-	Prepare       func() (func() error, error)
-	Result        *Result
-	CollectorWait time.Duration // Zero uses the five-second production bound.
-	EndGroups     func(*throwaway.Workspace, io.Writer) error
-	Remove        func(*throwaway.Workspace) error
+	Prepare        func() (func() error, error)
+	Result         *Result
+	WithdrawalNote func(strictjson.Object) []string
+	CollectorWait  time.Duration // Zero uses the five-second production bound.
+	EndGroups      func(*throwaway.Workspace, io.Writer) error
+	Remove         func(*throwaway.Workspace) error
 	// Workspace is constructed after root refusal, inside the exit funnel.
 	Workspace func() (*throwaway.Workspace, error)
 	Host      func() (Host, error)
@@ -281,7 +282,13 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if o.NamedListSet {
 		return 2, failure(2, "QR6", "named list override refused")
 	}
-	computeStanding := func(h Host, _ observe.Controls) Standing { return Standing{BinaryCommit: h.BinaryCommit} }
+	computeStanding := func(h Host, _ observe.Controls) Standing {
+		commit := h.BinaryCommit
+		if commit == "" {
+			commit = "unknown"
+		}
+		return Standing{Standing: "flagged", List: ListIdentity{"1", fmt.Sprintf("%x", sha256.Sum256([]byte("{\"format_version\":\"1\"}\n")))}, BinaryCommit: commit, Promotions: []PromotionRef{}}
+	}
 	var listErr error
 	if d.Standing != nil {
 		computeStanding, listErr = d.Standing()
@@ -494,6 +501,13 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		return 70, err
 	}
 	result := Result{Host: hostValue, Standing: computeStanding(hostValue, controls)}
+	result.WithdrawalNote = []string{}
+	if chosen != nil {
+		result.BaselineStanding = baselineStanding(chosen)
+		if d.WithdrawalNote != nil {
+			result.WithdrawalNote = d.WithdrawalNote(chosen)
+		}
+	}
 	if d.Result != nil {
 		*d.Result = result
 	}
@@ -503,7 +517,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		code = 70
 	}
 
-	r := store.Record{Host: host, SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
+	r := store.Record{Host: host, Standing: result.Standing.document(), SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
 	if s["seed"] != nil {
 		digest, digestErr := plan.SeedDigest(in.Seed)
 		if digestErr != nil {
@@ -553,7 +567,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			}
 		}
 		if o.Anchor && subjectObject(output["anchor"])["result"] == "anchored" && len(writeFaults) == 0 {
-			doc, e := buildBaseline(chosen, p, output, canonical, r.SubjectFileDigest, d.Now())
+			doc, e := buildBaseline(chosen, p, output, canonical, r.SubjectFileDigest, d.Now(), result)
 			if e == nil {
 				var st *store.Store
 				st, e = durableStore(d)

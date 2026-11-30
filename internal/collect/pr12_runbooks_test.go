@@ -196,7 +196,6 @@ func TestOutsideStepRuns(t *testing.T) {
 				want = []any{"first"}
 			case "Confinement":
 				source.controls.ConfinementApplied = false
-				want = nil
 			case "SelfTest":
 				source.controls.SelfTestPassed = false
 				want = nil

@@ -367,8 +367,26 @@ class MigrationTests(unittest.TestCase):
             case = json.loads((directory / "case.json").read_bytes())
             self.assertEqual(case["expect"]["standing"]["cause"], cause)
             self.assertEqual(case["expect"]["report"]["standing"]["cause"], cause)
-            self.assertEqual(case["expect"]["judge_output"], source["expect"]["judge_output"])
-            self.assertEqual((directory / "input.json").read_bytes(), (SOURCE / "cases/case-003/input.json").read_bytes())
+            expected_output = json.loads(json.dumps(source["expect"]["judge_output"]))
+            expected_input = json.loads((SOURCE / "cases/case-003/input.json").read_bytes())
+            # QA7: these checks belong to later steps in case-003's runbooks.
+            stopped = {
+                "1fb8e6965810606292e22338f844141fa8097198462963047741ed3c61e54001",
+                "4b706a089b7a8c7601c0d50d1e1c9c47cd8635faf1334225b0a70b1f3bc81031",
+                "9623eb5a406665080cc0129a9343999df5edb20e0fff534403e6de500e3d522b",
+                "963c1e2a3a08632079188934de4afbc9c812ea5ffb8e68aa0438ea0146233fca",
+                "cb3a5f752c37a4168fea870c44c67f3163164ffccbd78de2d98716935f2db707",
+                "d6dc3cd95c0be6e70be785de622873725766581e73375324438490c5b3319577",
+            }
+            if number == 179:
+                for evidence in expected_input["evidence"]:
+                    if evidence["check_id"] in stopped:
+                        evidence["reason"] = "earlier_step_failed"
+                for check in expected_output["checks"]:
+                    if check["id"] in stopped:
+                        check["reason"] = "earlier_step_failed"
+            self.assertEqual(case["expect"]["judge_output"], expected_output)
+            self.assertEqual(json.loads((directory / "input.json").read_bytes()), expected_input)
             self.assertEqual(case["twin"], "case-001")
             host = case["input"]["host"]
             self.assertEqual(host["variants"]["computation"], {"applied": True, "sandbox_exec_exit": None})

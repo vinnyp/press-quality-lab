@@ -359,7 +359,7 @@ func TestDuplicateDeclaredNameDoesNotOverride(t *testing.T) {
 
 func TestDiscoveryWalkSuppression(t *testing.T) {
 	// QD2, QE8, QO1, QH8, QS5: these conditions leave exactly one unserved bare target.
-	for _, name := range []string{"Confinement", "SelfTest", "SubjectVariant", "ComputationVariant", "ChangedCopy", "Binary"} {
+	for _, name := range []string{"SelfTest", "SubjectVariant", "ComputationVariant", "ChangedCopy", "Binary"} {
 		t.Run(name, func(t *testing.T) {
 			ch := discoveryCheck()
 			c := goodControls()
@@ -438,5 +438,21 @@ func TestDiscoveryNumericCount(t *testing.T) {
 				t.Fatal(r)
 			}
 		})
+	}
+}
+
+func TestInvocationConfinementWalk(t *testing.T) {
+	// QO1/QH6: aggregate invocation failure does not suppress the gate-passed walk.
+	ch := discoveryCheck()
+	c := goodControls()
+	c.ConfinementApplied = false
+	source := &helpSource{controls: c, serve: func(plan.Array) observe.Run { return observe.Run{} }}
+	d, keys, err := walk(ch, c, source, nil)
+	if err != nil || !d.Ran || len(keys) != 1 || len(d.Invocations) != 1 {
+		t.Fatal(d, keys, err)
+	}
+	got := decide.Resolve(ch, c, decide.Evidence{Discovery: d, Invocations: d.Invocations})
+	if got.Outcome != "not_observed" || got.Reason != "network_unverifiable" {
+		t.Fatal(got)
 	}
 }

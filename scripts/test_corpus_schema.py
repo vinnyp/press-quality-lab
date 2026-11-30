@@ -13,12 +13,14 @@ spec = importlib.util.spec_from_file_location(
     'validation', Path(__file__).with_name('validate-corpus-records.py'))
 validation = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(validation)
-KIT = Path(__file__).resolve().parents[1] / 'docs/specs/conformance-collection-1.0'
+KIT = Path(__file__).resolve().parents[1] / 'docs/specs/conformance-collection-1.1'
 
 
 class SchemaControls(unittest.TestCase):
     def test_schema_examples(self):
         for name, record, baseline, error, message in [
+            ('missing_standing', 'record-01.json', None, jsonschema.ValidationError, None),
+            ('missing_standings', 'record-01.json', 'baseline-01.json', jsonschema.ValidationError, None),
             ('invalid_record', 'record-01.json', None, jsonschema.ValidationError, None),
             ('valid_record', 'record-01.json', None, None, 'corpus exports: 1 records and 0 baselines validated'),
             ('valid_baseline', 'record-01.json', 'baseline-01.json', None, 'corpus exports: 1 records and 1 baselines validated'),
@@ -44,6 +46,11 @@ class SchemaControls(unittest.TestCase):
                     path.write_text(json.dumps(document))
                 if baseline:
                     (copies / 'case-001.baseline.json').write_bytes((KIT / 'examples' / baseline).read_bytes())
+                if name in ('missing_standing', 'missing_standings'):
+                    path = copies / ('case-001.record.json' if name == 'missing_standing' else 'case-001.baseline.json')
+                    document = json.loads(path.read_text())
+                    del document['standing' if name == 'missing_standing' else 'standings']
+                    path.write_text(json.dumps(document))
                 self.assertEqual(validation.expected_cases(cases, pending), {'case-001'})
                 if error:
                     with self.assertRaises(error) as caught:
@@ -109,7 +116,7 @@ class EngineSchemaControls(unittest.TestCase):
             baseline.write_bytes((KIT / 'examples/baseline-01.json').read_bytes())
             engine.validate_one(KIT, baseline)
             document = json.loads(baseline.read_bytes())
-            document['created_at'] = 'invalid'
+            del document['standings']
             baseline.write_text(json.dumps(document))
             with self.assertRaises(jsonschema.ValidationError):
                 engine.validate_one(KIT, baseline)

@@ -24,7 +24,10 @@ def validate_one(kit, baseline):
         registry = registry.with_resource(path.name, Resource.from_contents(json.loads(path.read_text())))
     schema = json.loads((kit / 'schema/baseline.schema.json').read_text())
     validator = jsonschema.Draft202012Validator(schema, registry=registry)
-    validator.validate(json.loads(baseline.read_bytes()))
+    document = json.loads(baseline.read_bytes())
+    if 'standings' not in document:
+        raise jsonschema.ValidationError('standings required')
+    validator.validate(document)
 
 
 def validate(kit, copies):
