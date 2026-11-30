@@ -109,6 +109,120 @@ class MigrationTests(unittest.TestCase):
                         self.assertEqual(standing["binary_commit"], "unknown")
         self.assertEqual(real, ["case-069", "case-070", "case-143"])
 
+    def check_standings(self, kit):
+        data = (TARGET / "named/corpus-list.jsonl").read_bytes()
+        entries = [json.loads(line) for line in data.splitlines()]
+        withdrawn = {e["evidence_sha256"] for e in entries if e.get("kind") == "withdrawal"}
+        table = (kit / "release-gate.md").read_text().split("**QR18. The digests.**", 1)[1]
+        profiles = {}
+        for line in table.splitlines():
+            cells = [c.strip() for c in line.split("|")]
+            if len(cells) == 6 and cells[1] in ("subject", "computation"):
+                profiles[cells[1]] = cells[4].strip("`")
+        self.assertEqual(set(profiles), {"subject", "computation"})
+        manifest = hashlib.sha256((kit / "suite/manifest.json").read_bytes()).hexdigest()
+        checked = 0
+        for path in sorted((kit / "cases").glob("*/case.json")):
+            case = json.loads(path.read_bytes())
+            expect = case["expect"]
+            if "standing" not in expect or expect.get("machine_facts") is not False:
+                continue
+            checked += 1
+            host = case["input"]["host"]
+            system = host["system"] if host else {}
+            matches = []
+            for entry in entries:
+                if (entry.get("kind") == "promotion" and system.get("kind") == "macos"
+                        and system.get("os_version") == entry["release"]
+                        and entry["evidence_sha256"] not in withdrawn
+                        and entry["spec_version"] == "1.1" and entry["manifest_sha256"] == manifest
+                        and all(entry[v + "_profile_sha256"] == profiles[v] for v in profiles)):
+                    matches.append({k: entry[k] for k in ("evidence_sha256", "tested_commit")})
+            actual = expect["standing"]
+            self.assertEqual(actual["standing"], "named" if matches else "flagged", f"{case['id']}: standing")
+            self.assertEqual(actual["promotions"], matches, f"{case['id']}: promotions")
+            self.assertEqual(actual["list"], {"format_version": entries[0]["format_version"], "sha256": hashlib.sha256(data).hexdigest()}, f"{case['id']}: list identity")
+            cause = None
+            if host:
+                variants = list(host["variants"].values())
+                if system["kind"] != "macos":
+                    cause = "not_macos"
+                elif any(v["sandbox_exec_exit"] == 65 for v in variants):
+                    cause = "profile_rejected"
+                elif any(v["sandbox_exec_exit"] == 71 for v in variants):
+                    cause = "nested_sandbox"
+                elif any(not v["applied"] for v in variants):
+                    cause = "not_applied"
+                elif system["arch"] != "arm64":
+                    cause = "self_test_architecture"
+                elif host["self_test"] == "failed":
+                    cause = "self_test_failed"
+            self.assertEqual(actual["cause"], cause, f"{case['id']}: gate cause")
+        self.assertGreater(checked, 0)
+
+    def test_independent_standings(self):
+        self.check_standings(self.target)
+
+    def check_baseline_standings(self, kit):
+        entries = [json.loads(line) for line in (TARGET / "named/corpus-list.jsonl").read_bytes().splitlines()]
+        removed = {e["evidence_sha256"] for e in entries if e.get("kind") == "withdrawal"}
+        active = {e["evidence_sha256"] for e in entries if e.get("kind") == "promotion"} - removed
+        checked = 0
+        for path in sorted((kit / "cases").glob("*/case.json")):
+            case = json.loads(path.read_bytes())
+            expected = case["expect"].get("baseline_standing")
+            if expected is None:
+                continue
+            checked += 1
+            baseline = json.loads((path.parent / case["input"]["baseline"]).read_bytes())
+            standings = baseline["standings"]
+            values = list(standings.values())
+            labels = [v if isinstance(v, str) else v["standing"] for v in values]
+            if "flagged" in labels:
+                overall = "flagged"
+            elif labels and all(v == "named" for v in labels):
+                overall = "named"
+            elif not labels:
+                overall = "no_entries"
+            else:
+                overall = "made_under_1_0"
+            notes = []
+            for value in values:
+                if isinstance(value, dict) and value["standing"] == "named":
+                    digests = [p["evidence_sha256"] for p in value["promotions"]]
+                    if digests and all(d not in active for d in digests):
+                        for digest in digests:
+                            if digest not in notes:
+                                notes.append(digest)
+            self.assertEqual(expected["overall"], overall, f"{case['id']}: baseline overall")
+            self.assertEqual(expected["entries"], standings, f"{case['id']}: baseline entries")
+            self.assertEqual(expected["withdrawn"], notes, f"{case['id']}: baseline withdrawal note")
+        self.assertGreater(checked, 0)
+
+    def test_independent_baseline_standings(self):
+        self.check_baseline_standings(self.target)
+
+    def test_independent_checks_detect_mutations(self):
+        for field, check, message in (
+                ("standing", self.check_standings, "standing"),
+                ("baseline_standing", self.check_baseline_standings, "baseline overall")):
+            with self.subTest(field=field), tempfile.TemporaryDirectory(prefix="collection-mutation-") as scratch:
+                kit = Path(scratch) / "kit"
+                shutil.copytree(self.target, kit)
+                check(kit)
+                for path in sorted((kit / "cases").glob("*/case.json")):
+                    case = json.loads(path.read_bytes())
+                    expected = case["expect"].get(field)
+                    key = "standing" if field == "standing" else "overall"
+                    if expected and expected[key] == "named":
+                        expected[key] = "flagged"
+                        path.write_text(json.dumps(case))
+                        break
+                else:
+                    self.fail(f"no named {field} mutation candidate")
+                with self.assertRaisesRegex(AssertionError, f"{case['id']}: {message}"):
+                    check(kit)
+
     def check_list(self, data):
         lines = data.splitlines(keepends=True)
         self.assertEqual(lines[0], b'{"format_version":"1"}\n')
