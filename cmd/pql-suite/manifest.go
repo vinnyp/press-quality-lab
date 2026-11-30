@@ -5,6 +5,7 @@ import (
 	"math/big"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -198,12 +199,18 @@ func parseManifest(data []byte, scale int) (m manifest, err error) {
 				if !ok {
 					return fail("tag")
 				}
+				if slices.Contains(set, s) {
+					return fail("repeated tag")
+				}
 				set = append(set, s)
 			}
 			entry.TagSets = append(entry.TagSets, set)
 		}
 		roleTags[name] = len(sets)
 		m.Roles = append(m.Roles, entry)
+	}
+	if _, ok := roleTags["pql-suite"]; !ok {
+		return fail("missing pql-suite role")
 	}
 	scales, ok := array(o["scales"], 1, 8)
 	if !ok {
@@ -252,6 +259,15 @@ func parseManifest(data []byte, scale int) (m manifest, err error) {
 			return fail("budget kind")
 		}
 		m.Budgets = append(m.Budgets, budget{name, kind, seconds})
+	}
+	timeoutFound := false
+	for _, b := range m.Budgets {
+		if b.Name == "test_run_timeout" {
+			timeoutFound = b.Kind == "fixed" && b.Seconds != "0"
+		}
+	}
+	if !timeoutFound {
+		return fail("missing fixed test run timeout")
 	}
 	tests, ok := array(o["tests"], 1, 4096)
 	if !ok {
@@ -302,6 +318,9 @@ func parseManifest(data []byte, scale int) (m manifest, err error) {
 			runs = 1
 		}
 		m.Tests = append(m.Tests, suiteTest{id, pkg, test, name, runs})
+	}
+	if !seen["confinement-census"] {
+		return fail("missing confinement-census test")
 	}
 	return m, nil
 }

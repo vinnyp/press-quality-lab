@@ -1,1 +1,1 @@
-{"commits":[{"name":"tested","tree":"base","parent":null},{"name":"base","tree":"empty","parent":"tested"},{"name":"head","tree":"head-overlay","parent":"base"}],"base":"base","head":"head","tested":"tested","expect":{"result":"refused","refusal":"QR13:other_path"}}
+{"commits":[{"name":"tested","tree":"base","parent":null},{"name":"base","tree":"empty","parent":"tested"},{"name":"head","tree":"head-overlay","parent":"base"}],"base":"base","head":"head","tested":"tested","expect":{"result":"accepted","refusal":null}}

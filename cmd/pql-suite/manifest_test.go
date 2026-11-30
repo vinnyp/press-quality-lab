@@ -188,7 +188,7 @@ func TestSubtreeDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertChecks(t, o, []checkResult{{Name: "manifest", Passed: true}, {Name: "module_root", Passed: true}, {Name: "tree", Problem: "tested subtree is not a directory: other/"}})
-	if !reflect.DeepEqual(o.Tests, []testResult{{ID: "control", Result: "not_evaluated"}}) {
+	if !reflect.DeepEqual(o.Tests, []testResult{{ID: "confinement-census", Result: "not_evaluated"}}) {
 		t.Fatalf("%#v", o.Tests)
 	}
 }
@@ -198,7 +198,7 @@ func TestDuplicateBudgetName(t *testing.T) {
 	if _, err := parseManifest(encoded(t, m), 1); err != nil {
 		t.Fatal("positive control", err)
 	}
-	m["budgets"] = []any{map[string]any{"name": "wait", "seconds": 10, "kind": "scaled"}, map[string]any{"name": "wait", "seconds": 10, "kind": "fixed"}}
+	m["budgets"] = append(mustValue[[]any](m["budgets"]), map[string]any{"name": "wait", "seconds": 10, "kind": "fixed"})
 	_, err := parseManifest(encoded(t, m), 1)
 	if err == nil || err.Error() != "manifest: repeated budget name" {
 		t.Fatalf("%v", err)
@@ -275,4 +275,29 @@ func firstManifestTest(t *testing.T, m map[string]any) map[string]any {
 		t.Fatal("fixture manifest test is not an object")
 	}
 	return test
+}
+
+func TestManifestRequiredNames(t *testing.T) {
+	for _, row := range []struct {
+		name, problem string
+		change        func(map[string]any)
+	}{
+		{"Runner", "missing pql-suite role", func(m map[string]any) { first(m, "roles")["role"] = "other" }},
+		{"Census", "missing confinement-census test", func(m map[string]any) { first(m, "tests")["id"] = "other" }},
+		{"TimeoutMissing", "missing fixed test run timeout", func(m map[string]any) { first(m, "budgets")["name"] = "other" }},
+		{"TimeoutScaled", "missing fixed test run timeout", func(m map[string]any) { first(m, "budgets")["kind"] = "scaled" }},
+		{"TimeoutZero", "missing fixed test run timeout", func(m map[string]any) { first(m, "budgets")["seconds"] = 0 }},
+		{"RepeatedTag", "repeated tag", func(m map[string]any) { first(m, "roles")["tag_sets"] = []any{[]any{"a", "a"}} }},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			m := fixtureManifest(t)
+			if _, err := parseManifest(encoded(t, m), 1); err != nil {
+				t.Fatal("positive control", err)
+			}
+			row.change(m)
+			if _, err := parseManifest(encoded(t, m), 1); err == nil || err.Error() != "manifest: "+row.problem {
+				t.Fatalf("%v", err)
+			}
+		})
+	}
 }

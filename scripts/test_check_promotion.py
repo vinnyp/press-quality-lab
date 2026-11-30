@@ -214,6 +214,15 @@ class PromotionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '^missing fixture tree: nonexistent-tree$'):
             build(self.repo(), fixture)
 
+    def test_shared_schema_bytes(self):
+        for tree in (FIXTURES / 'trees/base', FIXTURES / 'provenance-tag-order/base'):
+            folder = tree / 'docs/specs/conformance-collection-1.1'
+            for source in (KIT / 'schema').glob('*.json'):
+                self.assertEqual((folder / 'schema' / source.name).read_bytes(), source.read_bytes())
+            expected = ''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.relative_to(folder).as_posix() + '\n'
+                               for p in sorted(folder.rglob('*')) if p.is_file() and p.name != 'KIT.sha256')
+            self.assertEqual((folder / 'KIT.sha256').read_text(), expected)
+
     def test_fixtures(self):
         accepted = self.repo()
         lists = []
@@ -235,7 +244,7 @@ class PromotionTests(unittest.TestCase):
         checked = subprocess.run(['go', 'test', './internal/standing', '-run', '^TestPromotionValidatorAcceptedLists$', '-count=1', '-v'], cwd=ROOT, env=env, capture_output=True, text=True)
         self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
         self.assertIn('--- PASS: TestPromotionValidatorAcceptedLists', checked.stdout)
-        self.assertEqual(len(lists), 10)
+        self.assertEqual(len(lists), 11)
         # Prove that the Go cross-check actually reads and refuses its input.
         bad = accepted / 'invalid.jsonl'
         bad.write_bytes(b'not json\n')
@@ -297,7 +306,9 @@ class PromotionTests(unittest.TestCase):
                 ({'type': ['string', 'null']}, None, True),
                 ({'type': ['string', 'null']}, 1, False),
                 ({'const': {'v': True}}, {'v': 1}, False),
-                ({'enum': [[True]]}, [1], False)]:
+                ({'enum': [[True]]}, [1], False),
+                ({'type': 'array', 'uniqueItems': True}, ['a', 'a'], False),
+                ({'type': 'array', 'uniqueItems': True}, ['a', 'b'], True)]:
             oracle = jsonschema.Draft202012Validator(schema)
             self.assertEqual(oracle.is_valid(value), expected)
             self.assertEqual(validator.valid(value, schema), expected)
@@ -412,11 +423,21 @@ class PromotionTests(unittest.TestCase):
             self.assertNotIn(('cat-file', 'blob', oid), [call.args for call in calls.call_args_list])
 
     def test_case_paths(self):
-        for name in ('case-list', 'case-logs', 'case-other-named'):
+        for name in ('case-list', 'case-logs', 'case-list-leaf', 'case-logs-leaf'):
             with self.subTest(fixture=name):
                 repo = self.repo(); desc, commits, _ = build(repo, FIXTURES / name)
                 result = run(repo, desc, commits)
                 self.assertEqual((result.returncode, result.stdout.splitlines(), result.stderr), (1, SHARED.get(name, ['QR13:other_path']), ''))
+
+    def test_other_named_paths_untouched(self):
+        for path in ('named/embed.go', 'NaMeD/other'):
+            def change(commit, files):
+                if commit == 'head':
+                    files[path] = ('100644', b'synthetic\n')
+            repo = self.repo()
+            desc, commits, _ = build(repo, FIXTURES / 'untouched', change)
+            result = run(repo, desc, commits)
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '', ''))
 
     def test_early_ancestry_return(self):
         repo = self.repo(); desc, commits, _ = build(repo, FIXTURES / 'tested-child-of-base')
@@ -510,9 +531,12 @@ class PromotionTests(unittest.TestCase):
             ('safe number', 'n.copy_abs() > 9007199254740991', 'False', 'test_raw_load'),
             ('header', "if not lines or lines[0] != b'{\"format_version\":\"1\"}\\n':", 'if not lines:', 'test_raw_load'),
             ('schema keyword', 'check_keywords(schemas[name])', 'pass', 'test_unknown_schema_keyword'),
+            ('distinct tags', "schema.get('uniqueItems') and any(equal(x, y) for i, x in enumerate(value) for y in value[i+1:])", 'False', 'test_schema_examples'),
+            ('tag order', "b['tags'] not in roles.get(b['role'], [b['tags']])", "sorted(b['tags']) not in [sorted(tags) for tags in roles.get(b['role'], [b['tags']])]", 'test_tag_order_fail_closed'),
             ('requirements size', "req in tt and req in bt and git('cat-file', '-s', tt[req][2]) == git('cat-file', '-s', bt[req][2])", 'req in tt', 'test_requirements_size_gate'),
             ('git environment', "if not k.startswith('GIT_')", 'if True', 'test_git_root'),
             ('case-fold paths', 'p.lower()', 'p', 'test_case_paths'),
+            ('unrelated named path', "p.lower().startswith('named/logs/')", "p.lower().startswith('named/')", 'test_other_named_paths_untouched'),
             ('ancestry early return', 'if not ancestor:', 'if False:', 'test_early_ancestry_return'),
             ('active triple', "('release', 'build', 'tested_commit')", "('release', 'build')", 'test_accepted_retest'),
             ('symlink mode', "refuse('QR14:file_mode', any(ht[p][0] != '100644' for p in added) or LIST not in ht or ht.get(LIST, ('',))[0] != '100644')", "refuse('QR14:file_mode', False)", 'test_symlink_blob_mode'),
@@ -560,7 +584,7 @@ class PromotionTests(unittest.TestCase):
         rows = list(MUTATIONS.items())
         for path in FIXTURES.glob('*/fixture.json'):
             code = json.loads(path.read_text())['expect']['refusal']
-            if path.parent.name in {'log-symlink', 'log-gitlink', 'host-release', 'entry-manifest-digest', 'entry-computation-digest', 'log-manifest-digest', 'log-computation-digest', 'tested-child-of-base', 'line-size-exact', 'log-size-exact', 'case-list', 'case-logs', 'case-other-named'}:
+            if path.parent.name in {'log-symlink', 'log-gitlink', 'host-release', 'entry-manifest-digest', 'entry-computation-digest', 'log-manifest-digest', 'log-computation-digest', 'tested-child-of-base', 'line-size-exact', 'log-size-exact', 'case-list', 'case-logs', 'case-list-leaf', 'case-logs-leaf', 'provenance-tag-order'}:
                 rows.append((code, path.parent.name))
         for code, fixture_name in rows:
             with self.subTest(code=code, fixture=fixture_name):
@@ -594,7 +618,8 @@ class PromotionTests(unittest.TestCase):
 
 
 SHARED = {
-    'case-other-named': ['QR13:other_path', 'QR13:append_one'],
+    'case-list-leaf': ['QR13:other_path', 'QR13:append_one'],
+    'case-logs-leaf': ['QR13:other_path', 'QR13:append_one'],
     'case-list': ['QR13:other_path', 'QR13:append_one'],
     'case-logs': ['QR13:other_path', 'QR13:append_one'],
     'result-count': ['QR14:log_schema', 'QR14:result_count'],

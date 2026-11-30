@@ -63,7 +63,8 @@
               "items": {
                 "type": "string",
                 "pattern": "^(?![\\s\\S]*[\\n\\r])[a-z0-9_]{1,32}$"
-              }
+              },
+              "uniqueItems": true
             }
           }
         }

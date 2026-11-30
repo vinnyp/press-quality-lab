@@ -193,3 +193,19 @@ Review-log row 6 corrected: the security reviewer ran only the `status.showUntra
 | 75 | The fixture rule's `@@EVIDENCE@@` replacement named "the log that commit adds", which is ambiguous when a commit adds two logs | promotion-validator security lens | Confirmed | Fixed: the log whose path holds the placeholder; a commit with the placeholder and no such log is a fixture error |
 | 76 | The symlink and gitlink refusal fixtures need those entries in a commit, but the sealed folder may hold only regular files | promotion-validator fix | Confirmed: the doc check refuses a symlink under `docs/` | Fixed: `@@SYMLINK@@` and `@@GITLINK@@` marker files make those entries when the runner builds the commit |
 | 77 | One pass of the 13 manifest tests took 47 minutes on macOS 27.2, so 25 outer runs of every test came to about 20 hours; the two slowest tests already repeat their work 25 times inside | caller, timing a pass before the seal | Measured on this machine | Owner decision (VKD16): a test that repeats each observation 25 times inside, each in a fresh home, and fails unless all 25 pass, states `runs` 1; every other test states 25; the log records each test's runs |
+
+## Delta review by a different model (after the build)
+
+**Reviewed:** the 1.1 text at a762f0e, focused on rows 53 to 77, plus `docs/promotion-guide.md`, the README's support paragraph and AGENTS.md's exception. **Lens:** standards, on Gemini through agy (`review-gate cross-model`, rc 0). Verdict: publish with these changes. Every finding was checked against the text and the code.
+
+| # | finding | raised by | verify | disposition |
+|---|---|---|---|---|
+| 78 | The promotion fixtures' shared base tree still held the manifest and manifest schema from before roles named their packages | standards (Gemini, Blocker) | Confirmed | Fixed: the base tree's schemas and manifest match the kit's |
+| 79 | QR13's case-folding sentence and the validator disagreed with the `case-other-named` fixture on whether any path under `named/` touches the list | standards (Gemini, Blocker) | Confirmed | Fixed: only a case variant of the list or of `named/logs/` touches it; a pull request that touches it may change only the exact paths; an ordinary change to `named/embed.go` still passes |
+| 80 | QR9 read tag sets as sets while QR10 and the validator used the manifest's order, and the runner sorted tags | standards (Gemini, Major) | Confirmed in `cmd/pql-suite/provenance.go` | Fixed: tag sets are ordered lists of distinct tags, built and matched in order; schema `uniqueItems`; a reversed multi-tag fixture |
+| 81 | The guide and QR11 named neither the files the runner writes nor what a failed run writes | standards (Gemini, Major) | Confirmed: the runner writes `promotion-log.json` and `promotion-entry.jsonl` | Fixed in QR11 and the guide |
+| 82 | Unique budget names, the required `test_run_timeout`, the census test's id and the order of unknown names were in the runner but not the text | standards (Gemini, Major) | Confirmed | Fixed in QR9 and QR11 |
+| 83 | QE23's sentences disagreed on `--json` together with `--json=false` | standards (Gemini, Minor) | Confirmed | Fixed: any `--json=` argument means exit 64 and no report |
+| 84 | QT4 did not say a scripted host's facts are recorded as given when `kind` is `other`, which cases 168 and 177 rely on | standards (Gemini, Minor) | Confirmed | Fixed |
+| 85 | The fixture rule did not name the result/count implied pair, the order of markers and replacements, or what `expect.refusal` means | standards (Gemini, Minor) | Confirmed | Fixed |
+| 86 | The guide's fallback read as temporary, and it said every pull request adds a log | standards (Gemini, Nit) | Confirmed | Fixed |

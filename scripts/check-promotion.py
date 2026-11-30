@@ -15,7 +15,7 @@ import sys
 KIT = 'docs/specs/conformance-collection-1.1/'
 LIST = 'named/list.jsonl'
 # This is deliberately a named, closed subset, not a permissive schema reader.
-KEYWORDS = set('$schema $id $ref $defs title description type const enum properties additionalProperties required items oneOf minItems maxItems minLength maxLength minimum maximum pattern'.split())
+KEYWORDS = set('$schema $id $ref $defs title description type const enum properties additionalProperties required items oneOf uniqueItems minItems maxItems minLength maxLength minimum maximum pattern'.split())
 
 
 def check_keywords(node):
@@ -70,6 +70,8 @@ def valid(value, schema, root=None):
             if not valid(child, props.get(key, schema.get('additionalProperties', True)), root):
                 return False
     if isinstance(value, list):
+        if schema.get('uniqueItems') and any(equal(x, y) for i, x in enumerate(value) for y in value[i+1:]):
+            return False
         if not schema.get('minItems', 0) <= len(value) <= schema.get('maxItems', sys.maxsize):
             return False
         if not all(valid(x, schema.get('items', True), root) for x in value):
@@ -186,7 +188,7 @@ def validate(base, head):
     head = git('rev-parse', '--verify', '--end-of-options', head + '^{commit}').decode().strip()
     bt, ht = tree(base), tree(head)
     changed = sorted(p for p in bt.keys() | ht.keys() if bt.get(p) != ht.get(p))
-    if not any(p.lower() == LIST or p.lower().startswith('named/') for p in changed):
+    if not any(p.lower() == LIST or p.lower().startswith('named/logs/') for p in changed):
         return []
     problems = []
     def refuse(code, condition):

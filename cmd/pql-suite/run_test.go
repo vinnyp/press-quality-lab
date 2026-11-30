@@ -457,3 +457,91 @@ func schemaObject(t *testing.T, value map[string]any, keys ...string) map[string
 	}
 	return value
 }
+
+func TestBuildTagOrder(t *testing.T) {
+	root, o, deps := evidenceFixture(t)
+	o.Manifest.Roles[1].TagSets = [][]string{{"necessity_test", "macos_evidence"}}
+	deps.Build = func(_, _, tags, _ string, _ []string) error {
+		if tags != "necessity_test,macos_evidence" {
+			t.Fatalf("build tags %q", tags)
+		}
+		return nil
+	}
+	original := deps.Info
+	deps.Info = func(binary string) (*debug.BuildInfo, error) {
+		info, err := original(binary)
+		if err != nil {
+			return nil, err
+		}
+		for i := range info.Settings {
+			if info.Settings[i].Key == "-tags" {
+				info.Settings[i].Value = "necessity_test,macos_evidence"
+			}
+		}
+		return info, nil
+	}
+	if err := runSuite(root, filepath.Join(root, "output"), 1, nil, o, deps); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCensusCaptureUsesID(t *testing.T) {
+	root, o, deps := evidenceFixture(t)
+	alias := o.Manifest.Tests[0]
+	alias.ID = "alias"
+	o.Manifest.Tests = append(o.Manifest.Tests, alias)
+	o.Tests = append(o.Tests, testResult{ID: "alias", Result: "not_evaluated"})
+	original := deps.Run
+	calls := 0
+	deps.Run = func(root, binary, pkg, test string, env []string, timeout time.Duration) ([]byte, error) {
+		calls++
+		data, err := original(root, binary, pkg, test, env, timeout)
+		if calls > 25 {
+			event := []byte(`{"Action":"output","Test":"TestConfinementCensus","Output":"pql-census-unknown: computation socket-option-get\n"}` + "\n")
+			data = append(event, data...)
+		}
+		return data, err
+	}
+	if err := runSuite(root, filepath.Join(root, "output"), 1, nil, o, deps); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCensusUnknownCatalogOrder(t *testing.T) {
+	root, o, deps := evidenceFixture(t)
+	writeFile(t, root, kitpath.Active+"/census/catalog.json", `{"catalog_version":"1","source":"synthetic","entries":[{"operation":"socket-option-get","subject":{"named_by_profile":false,"accepted":"refused"},"computation":{"named_by_profile":false,"accepted":"refused"}},{"operation":"socket-option-set","subject":{"named_by_profile":false,"accepted":"refused"},"computation":{"named_by_profile":false,"accepted":"refused"}}]}`)
+	deps.Run = func(_, _, _, test string, _ []string, _ time.Duration) ([]byte, error) {
+		var data []byte
+		for _, operation := range []string{"socket-option-set", "socket-option-get", "socket-option-set"} {
+			event, err := json.Marshal(map[string]string{"Action": "output", "Test": test, "Output": "pql-census-unknown: computation " + operation + "\n"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			data = append(data, append(event, '\n')...)
+		}
+		event, err := json.Marshal(map[string]string{"Action": "fail", "Test": test})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return append(data, append(event, '\n')...), nil
+	}
+	out := filepath.Join(root, "output")
+	if err := runSuite(root, out, 1, nil, o, deps); err == nil {
+		t.Fatal("unknown entries accepted")
+	}
+	data, err := os.ReadFile(filepath.Join(out, "promotion-log.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var log evidenceLog
+	if err := json.Unmarshal(data, &log); err != nil {
+		t.Fatal(err)
+	}
+	want := []unknownEntry{{"socket-option-get", "computation"}, {"socket-option-set", "computation"}}
+	if !reflect.DeepEqual(log.Unknown, want) {
+		t.Fatalf("unknown entries: %+v", log.Unknown)
+	}
+	if _, err := os.Lstat(filepath.Join(out, "promotion-entry.jsonl")); !os.IsNotExist(err) {
+		t.Fatalf("entry exists: %v", err)
+	}
+}

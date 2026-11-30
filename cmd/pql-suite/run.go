@@ -214,7 +214,6 @@ func runSuite(root, out string, scale int, caller []string, o *outcome, deps run
 				tags = r.TagSets[0]
 			}
 		}
-		tags = canonicalTags(tags)
 		key := test.Package + "\x00" + strings.Join(tags, ",")
 		binary, exists := binaries[key]
 		if !exists {
@@ -246,7 +245,7 @@ func runSuite(root, out string, scale int, caller []string, o *outcome, deps run
 		for j := range runs {
 			data, runErr := deps.Run(root, binary, test.Package, test.Test, env, timeout)
 			var output func(string) error
-			if censusFound && test.Package == census.Package && test.Test == census.Test {
+			if censusFound && test.ID == census.ID {
 				output = recordOutput
 			}
 			result, err := readRun(bytes.NewReader(data), test.Test, output)

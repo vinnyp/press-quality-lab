@@ -14,7 +14,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
-const validManifest = `{"manifest_version":"1","tested_paths":["pkg/",".go-version"],"roles":[{"role":"pql-suite","packages":["cmd/pql-suite"],"tag_sets":[[]]},{"role":"test","packages":["pkg"],"tag_sets":[["macos_evidence","necessity_test"]]}],"scales":[1,2,4],"budgets":[{"name":"wait","seconds":10,"kind":"scaled"},{"name":"bound","seconds":2,"kind":"fixed"}],"tests":[{"id":"control","package":"pkg","test":"TestControl","role":"test","runs":25}]}`
+const validManifest = `{"manifest_version":"1","tested_paths":["pkg/",".go-version"],"roles":[{"role":"pql-suite","packages":["cmd/pql-suite"],"tag_sets":[[]]},{"role":"test","packages":["pkg"],"tag_sets":[["macos_evidence","necessity_test"]]}],"scales":[1,2,4],"budgets":[{"name":"test_run_timeout","seconds":1800,"kind":"fixed"},{"name":"wait","seconds":10,"kind":"scaled"},{"name":"bound","seconds":2,"kind":"fixed"}],"tests":[{"id":"confinement-census","package":"pkg","test":"TestControl","role":"test","runs":25}]}`
 
 func fixtureManifest(t *testing.T) map[string]any {
 	t.Helper()
@@ -258,7 +258,7 @@ func TestPreflight(t *testing.T) {
 			}
 			want = append(want, checkResult{Name: row.check, Problem: problem})
 			assertChecks(t, o, want)
-			if !reflect.DeepEqual(o.Tests, []testResult{{ID: "control", Result: "not_evaluated"}}) {
+			if !reflect.DeepEqual(o.Tests, []testResult{{ID: "confinement-census", Result: "not_evaluated"}}) {
 				t.Fatalf("results %#v", o.Tests)
 			}
 			if o.TreeClean {
@@ -300,7 +300,7 @@ func TestPreflight(t *testing.T) {
 			}
 			want = append(want, checkResult{Name: name, Problem: "profile digest mismatch"})
 			assertChecks(t, got, want)
-			if !reflect.DeepEqual(got.Tests, []testResult{{ID: "control", Result: "not_evaluated"}}) {
+			if !reflect.DeepEqual(got.Tests, []testResult{{ID: "confinement-census", Result: "not_evaluated"}}) {
 				t.Fatalf("%#v", got.Tests)
 			}
 		})
@@ -314,7 +314,7 @@ func TestPreflight(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertChecks(t, got, []checkResult{{Name: "manifest", Problem: "manifest: unlisted role"}})
-		if !reflect.DeepEqual(got.Tests, []testResult{{ID: "control", Result: "not_evaluated"}, {ID: "second", Result: "not_evaluated"}}) {
+		if !reflect.DeepEqual(got.Tests, []testResult{{ID: "confinement-census", Result: "not_evaluated"}, {ID: "second", Result: "not_evaluated"}}) {
 			t.Fatalf("%#v", got.Tests)
 		}
 	})
@@ -354,10 +354,11 @@ func TestCommand(t *testing.T) {
 
 func TestCommandNoEvidenceWithoutInputs(t *testing.T) {
 	root := repo(t)
+	writeFile(t, root, kitpath.Active+"/suite/manifest.json", strings.Replace(validManifest, `"name":"test_run_timeout"`, `"name":"other_timeout"`, 1))
 	t.Chdir(root)
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"run", "--scale", "1", "--out", "output"}, &stdout, &stderr)
-	if code != 1 || stderr.String() != "missing fixed test run timeout\n" || stdout.Len() != 0 {
+	if code != 1 || stderr.String() != "manifest: manifest: missing fixed test run timeout; every result not_evaluated\n" || stdout.Len() != 0 {
 		t.Fatalf("code %d stdout %q stderr %q", code, stdout.String(), stderr.String())
 	}
 	if _, err := os.Lstat(filepath.Join(root, "output")); !os.IsNotExist(err) {

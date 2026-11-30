@@ -79,9 +79,4 @@ func checkProvenance(binaries []binaryProvenance, m manifest, pin, arch, commit 
 	return valid
 }
 
-func canonicalTags(tags []string) []string {
-	result := append([]string{}, tags...)
-	slices.Sort(result)
-	return slices.Compact(result)
-}
-func sameTags(a, b []string) bool { return slices.Equal(canonicalTags(a), canonicalTags(b)) }
+func sameTags(a, b []string) bool { return slices.Equal(a, b) }

@@ -30,8 +30,10 @@ The runner checks its own build, so a `pql-suite` built another way makes every 
 
 When every test passes, the output directory holds two files:
 
-- the evidence log, `<digest>.json`, which records your release's version, build and architecture, the commit you tested, every test's result, and how each binary was built. It holds no user name, path or program output.
-- the entry to append to `named/list.jsonl`.
+- `promotion-log.json`, the evidence log. It records your release's version, build and architecture, the commit you tested, every test's result, and how each binary was built, and holds no user name, path or program output.
+- `promotion-entry.jsonl`, the one line to append to `named/list.jsonl`. Its `evidence_sha256` is the SHA-256 of `promotion-log.json`.
+
+When a test fails, the runner writes the log but no entry, and exits nonzero.
 
 If a run fails because the machine was busy, run it again with `--scale 2` or `--scale 4`. The manifest lists the scales the suite accepts. A raised scale stretches only the budgets the manifest marks `scaled`, never a bound a test measures.
 
@@ -43,8 +45,8 @@ Your release stays flagged. Open an issue with the release's version and build i
 
 The pull request changes exactly two things against `main`:
 
-1. one new line appended to the end of `named/list.jsonl`, the entry the suite wrote;
-2. one new file, `named/logs/<digest>.json`, the evidence log.
+1. one new line appended to the end of `named/list.jsonl`: the contents of `promotion-entry.jsonl`;
+2. one new file, `named/logs/<evidence_sha256>.json`: `promotion-log.json`, renamed to the `evidence_sha256` the entry holds.
 
 Change nothing else, not even a trailing newline elsewhere. The required `promotion` check runs from `main`'s own definition and refuses a pull request that changes any other path, edits an earlier line or log, or whose log does not match its entry.
 
@@ -59,9 +61,9 @@ When another promotion merges first, your appended line is no longer at the end 
 Before merging, a maintainer confirms that:
 
 - the `promotion` check passed on the pull request's latest commit;
-- the pull request changes only `named/list.jsonl`, by one appended line, and adds one file under `named/logs/`.
+- the pull request changes only `named/list.jsonl`, by one appended line, and adds one file under `named/logs/` for a promotion, or none for a withdrawal.
 
-Until a recorded demonstration has shown that no check a pull request defines can satisfy the required `promotion` check, the maintainer also runs `main`'s own validator before merging. From the top level of a checkout of the pull request's base, with the head fetched:
+Unless a recorded demonstration has shown that no check a pull request defines can satisfy the required `promotion` check on the repository's host, the maintainer also runs `main`'s own validator before merging. From the top level of a checkout of the pull request's base, with the head fetched:
 
 ```sh
 python3 -I -B scripts/check-promotion.py --base <base commit> --head <head commit>

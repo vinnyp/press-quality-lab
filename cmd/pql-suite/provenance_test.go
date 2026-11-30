@@ -80,7 +80,7 @@ func TestHelperRoleAttribution(t *testing.T) {
 	}
 }
 
-func TestTagSetOrder(t *testing.T) {
+func TestReversedTagOrder(t *testing.T) {
 	info := goodBuildInfo()
 	info.Settings = append(info.Settings, debug.BuildSetting{Key: "-tags", Value: "macos_evidence,necessity_test"})
 	p, err := provenance(info, "test")
@@ -88,8 +88,13 @@ func TestTagSetOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := manifest{Roles: []role{{Name: "test", TagSets: [][]string{{"necessity_test", "macos_evidence"}}}}}
-	if !checkProvenance([]binaryProvenance{p}, m, "1.27.4", "arm64", strings.Repeat("a", 40)) {
-		t.Fatal("equivalent tag set refused")
+	ordered := p
+	ordered.Tags = []string{"necessity_test", "macos_evidence"}
+	if !checkProvenance([]binaryProvenance{ordered}, m, "1.27.4", "arm64", strings.Repeat("a", 40)) {
+		t.Fatal("ordered control refused")
+	}
+	if checkProvenance([]binaryProvenance{p}, m, "1.27.4", "arm64", strings.Repeat("a", 40)) {
+		t.Fatal("reversed tags accepted")
 	}
 }
 
