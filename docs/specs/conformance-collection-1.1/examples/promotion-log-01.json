@@ -16,8 +16,15 @@
   "tests": [
     {
       "id": "synthetic/control",
+      "runs": 25,
       "result": "passed",
       "passed_runs": 25
+    },
+    {
+      "id": "synthetic/single-run",
+      "runs": 1,
+      "result": "passed",
+      "passed_runs": 1
     }
   ],
   "binaries": [

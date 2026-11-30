@@ -609,7 +609,7 @@ MUTATIONS = {
     'QR14:list_parse': 'inactive-withdrawal', 'QR13:log_set': 'extra-log',
     'QR14:log_schema': 'log-schema', 'QR14:test_order': 'test-order',
     'QR14:test_missing': 'test-missing', 'QR14:test_duplicate': 'test-duplicate',
-    'QR14:test_name': 'test-unknown',
+    'QR14:test_name': 'test-unknown', 'QR14:test_runs': 'test-runs',
     'QR14:result_count': 'result-count',
     'QR14:test_result': 'test-failed', 'QR14:census_name': 'unknown-census',
     'QR14:census_unknown': 'known-census-unknown', 'QR14:host': 'host',

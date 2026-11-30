@@ -34,6 +34,7 @@ type loggedTest struct {
 	ID         string `json:"id"`
 	Result     string `json:"result"`
 	PassedRuns int    `json:"passed_runs"`
+	Runs       int    `json:"runs"`
 }
 type evidenceLog struct {
 	LogVersion   string             `json:"log_version"`
@@ -241,7 +242,7 @@ func runSuite(root, out string, scale int, caller []string, o *outcome, deps run
 			log.Binaries = append(log.Binaries, p)
 			recorded[key+"\x00"+test.Role] = true
 		}
-		runs := make([]string, 25)
+		runs := make([]string, test.Runs)
 		for j := range runs {
 			data, runErr := deps.Run(root, binary, test.Package, test.Test, env, timeout)
 			var output func(string) error
@@ -301,8 +302,8 @@ func runSuite(root, out string, scale int, caller []string, o *outcome, deps run
 		invalidate(o)
 	}
 
-	for _, test := range o.Tests {
-		log.Tests = append(log.Tests, loggedTest{test.ID, test.Result, test.PassingRuns})
+	for i, test := range o.Tests {
+		log.Tests = append(log.Tests, loggedTest{test.ID, test.Result, test.PassingRuns, o.Manifest.Tests[i].Runs})
 	}
 	return publishEvidence(root, out, &log, o, deps.Now())
 }

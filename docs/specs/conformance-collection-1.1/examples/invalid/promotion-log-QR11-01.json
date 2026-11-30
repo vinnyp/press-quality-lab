@@ -16,6 +16,7 @@
   "tests": [
     {
       "id": "synthetic/control",
+      "runs": 25,
       "result": "passed",
       "passed_runs": 25
     }

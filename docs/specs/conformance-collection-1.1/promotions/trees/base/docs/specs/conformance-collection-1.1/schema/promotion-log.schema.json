@@ -115,6 +115,7 @@
             "additionalProperties": false,
             "required": [
               "id",
+              "runs",
               "result",
               "passed_runs"
             ],
@@ -122,6 +123,9 @@
               "id": {
                 "type": "string",
                 "pattern": "^(?![\\s\\S]*[\\n\\r])[A-Za-z0-9./_-]{1,200}$"
+              },
+              "runs": {
+                "const": 25
               },
               "result": {
                 "const": "passed"
@@ -136,6 +140,7 @@
             "additionalProperties": false,
             "required": [
               "id",
+              "runs",
               "result",
               "passed_runs"
             ],
@@ -143,6 +148,34 @@
               "id": {
                 "type": "string",
                 "pattern": "^(?![\\s\\S]*[\\n\\r])[A-Za-z0-9./_-]{1,200}$"
+              },
+              "runs": {
+                "const": 1
+              },
+              "result": {
+                "const": "passed"
+              },
+              "passed_runs": {
+                "const": 1
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "runs",
+              "result",
+              "passed_runs"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^(?![\\s\\S]*[\\n\\r])[A-Za-z0-9./_-]{1,200}$"
+              },
+              "runs": {
+                "const": 25
               },
               "result": {
                 "const": "failed"
@@ -159,6 +192,7 @@
             "additionalProperties": false,
             "required": [
               "id",
+              "runs",
               "result",
               "passed_runs"
             ],
@@ -167,6 +201,34 @@
                 "type": "string",
                 "pattern": "^(?![\\s\\S]*[\\n\\r])[A-Za-z0-9./_-]{1,200}$"
               },
+              "runs": {
+                "const": 1
+              },
+              "result": {
+                "const": "failed"
+              },
+              "passed_runs": {
+                "const": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "runs",
+              "result",
+              "passed_runs"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^(?![\\s\\S]*[\\n\\r])[A-Za-z0-9./_-]{1,200}$"
+              },
+              "runs": {
+                "const": 25
+              },
               "result": {
                 "const": "not_evaluated"
               },
@@ -174,6 +236,33 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 25
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "runs",
+              "result",
+              "passed_runs"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^(?![\\s\\S]*[\\n\\r])[A-Za-z0-9./_-]{1,200}$"
+              },
+              "runs": {
+                "const": 1
+              },
+              "result": {
+                "const": "not_evaluated"
+              },
+              "passed_runs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1
               }
             }
           }

@@ -27,7 +27,10 @@ type budget struct {
 	Name, Kind string
 	Seconds    strictjson.Number
 }
-type suiteTest struct{ ID, Package, Test, Role string }
+type suiteTest struct {
+	ID, Package, Test, Role string
+	Runs                    int
+}
 
 func object(v any, keys string) (strictjson.Object, bool) {
 	o, ok := v.(strictjson.Object)
@@ -256,7 +259,7 @@ func parseManifest(data []byte, scale int) (m manifest, err error) {
 	}
 	seen = map[string]bool{}
 	for _, v := range tests {
-		t, ok := object(v, "id package test role")
+		t, ok := object(v, "id package test role runs")
 		if !ok {
 			return fail("test fields")
 		}
@@ -290,7 +293,15 @@ func parseManifest(data []byte, scale int) (m manifest, err error) {
 		if count != 1 {
 			return fail("test role tag_sets")
 		}
-		m.Tests = append(m.Tests, suiteTest{id, pkg, test, name})
+		n, ok := number(t["runs"], 25, true)
+		if !ok || (n != "1" && n != "25") {
+			return fail("test runs")
+		}
+		runs := 25
+		if n == "1" {
+			runs = 1
+		}
+		m.Tests = append(m.Tests, suiteTest{id, pkg, test, name, runs})
 	}
 	return m, nil
 }

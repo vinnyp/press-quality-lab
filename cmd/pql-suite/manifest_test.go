@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -231,4 +232,47 @@ func TestRolePackages(t *testing.T) {
 	if _, err := parseManifest(encoded(t, m), 1); err != nil {
 		t.Fatal("64 tag sets", err)
 	}
+}
+
+func TestManifestRuns(t *testing.T) {
+	for _, value := range []any{1, 25, 1.0, 25.0, 0, 2, 26, 1.5, nil, "1", true} {
+		t.Run(fmt.Sprint(value), func(t *testing.T) {
+			m := fixtureManifest(t)
+			firstManifestTest(t, m)["runs"] = value
+			got, err := parseManifest(encoded(t, m), 1)
+			valid := value == 1 || value == 25 || value == 1.0 || value == 25.0
+			if valid {
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got.Tests[0].Runs != 1 && got.Tests[0].Runs != 25 {
+					t.Fatal(got.Tests)
+				}
+			} else if err == nil || err.Error() != "manifest: test runs" {
+				t.Fatalf("%v", err)
+			}
+		})
+	}
+}
+
+func TestManifestRunsRequired(t *testing.T) {
+	m := fixtureManifest(t)
+	delete(firstManifestTest(t, m), "runs")
+	if _, err := parseManifest(encoded(t, m), 1); err == nil || err.Error() != "manifest: test fields" {
+		t.Fatalf("%v", err)
+	}
+}
+
+// firstManifestTest returns the fixture manifest's first test object.
+func firstManifestTest(t *testing.T, m map[string]any) map[string]any {
+	t.Helper()
+	tests, ok := m["tests"].([]any)
+	if !ok || len(tests) == 0 {
+		t.Fatal("fixture manifest has no tests")
+	}
+	test, ok := tests[0].(map[string]any)
+	if !ok {
+		t.Fatal("fixture manifest test is not an object")
+	}
+	return test
 }

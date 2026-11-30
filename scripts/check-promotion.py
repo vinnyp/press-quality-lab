@@ -239,9 +239,9 @@ def validate(base, head):
     results = log.get('tests', []) if isinstance(log, dict) else []
     if isinstance(results, list):
         for result in results:
-            if isinstance(result, dict) and type(result.get('passed_runs')) in (int, Decimal):
+            if isinstance(result, dict) and type(result.get('passed_runs')) in (int, Decimal) and type(result.get('runs')) in (int, Decimal):
                 count = result['passed_runs']
-                counts_disagree |= result.get('result') == 'passed' and count != 25 or result.get('result') == 'failed' and count >= 25
+                counts_disagree |= result.get('result') == 'passed' and count != result.get('runs') or result.get('result') == 'failed' and count >= result['runs']
     refuse('QR14:result_count', counts_disagree)
     if not valid(log, schemas['promotion-log']):
         return problems
@@ -259,6 +259,8 @@ def validate(base, head):
     catalog = load(blob(base, KIT + 'census/catalog.json'))
     ids = [x['id'] for x in manifest['tests']]
     actual = [x['id'] for x in log['tests']]
+    runs = {x['id']: x['runs'] for x in manifest['tests']}
+    refuse('QR14:test_runs', any(x['id'] in runs and x['runs'] != runs[x['id']] for x in log['tests']))
     refuse('QR14:test_missing', any(i not in actual for i in ids))
     refuse('QR14:test_duplicate', len(actual) != len(set(actual)))
     refuse('QR14:test_name', any(i not in ids for i in actual))

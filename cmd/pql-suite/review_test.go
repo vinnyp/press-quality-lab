@@ -71,7 +71,7 @@ func TestHelperProvenanceIngestion(t *testing.T) {
 				if err := json.Unmarshal(data, &log); err != nil {
 					t.Fatal(err)
 				}
-				if len(log.Binaries) != 3 || log.Binaries[2].Role != "pql" || !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", "passed", 25}}) {
+				if len(log.Binaries) != 3 || log.Binaries[2].Role != "pql" || !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", "passed", 25, 25}}) {
 					t.Fatalf("log=%+v", log)
 				}
 				return
@@ -88,7 +88,7 @@ func TestHelperProvenanceIngestion(t *testing.T) {
 				if err := json.Unmarshal(data, &log); err != nil {
 					t.Fatal(err)
 				}
-				if !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", "not_evaluated", 25}}) {
+				if !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", "not_evaluated", 25, 25}}) {
 					t.Fatalf("tests=%+v", log.Tests)
 				}
 			} else if !os.IsNotExist(logErr) {
@@ -154,7 +154,7 @@ func TestRunExitError(t *testing.T) {
 	if err := json.Unmarshal(data, &log); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", "failed", 0}}) {
+	if !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", "failed", 0, 25}}) {
 		t.Fatalf("tests=%+v", log.Tests)
 	}
 	if _, err := os.Stat(filepath.Join(out, "promotion-entry.jsonl")); !os.IsNotExist(err) {
@@ -204,7 +204,7 @@ func TestSkipped(t *testing.T){t.Run("Child",func(t *testing.T){t.Skip("syntheti
 func TestUnknownCannotPromote(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
 	out := filepath.Join(root, "out")
-	log := evidenceLog{LogVersion: "1", SpecVersion: "1.1", Host: hostFacts{"X-test.1", "TEST1", "arm64"}, Commit: o.TestedCommit, Manifest: o.ManifestSHA256, Subject: o.SubjectSHA256, Computation: o.ComputationSHA256, Requirements: strings.Repeat("e", 64), Scale: 1, TreeClean: true, Unknown: []unknownEntry{{"socket-option-get", "subject"}}, Tests: []loggedTest{{"confinement-census", "passed", 25}}, Binaries: []binaryProvenance{}}
+	log := evidenceLog{LogVersion: "1", SpecVersion: "1.1", Host: hostFacts{"X-test.1", "TEST1", "arm64"}, Commit: o.TestedCommit, Manifest: o.ManifestSHA256, Subject: o.SubjectSHA256, Computation: o.ComputationSHA256, Requirements: strings.Repeat("e", 64), Scale: 1, TreeClean: true, Unknown: []unknownEntry{{"socket-option-get", "subject"}}, Tests: []loggedTest{{"confinement-census", "passed", 25, 25}}, Binaries: []binaryProvenance{}}
 	p, err := provenance(goodBuildInfo(), runnerRole)
 	if err != nil {
 		t.Fatal(err)
@@ -252,7 +252,7 @@ func TestMissingCensus(t *testing.T) {
 			if err := json.Unmarshal(data, &log); err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(log.Tests, []loggedTest{{"other", "not_evaluated", 25}}) {
+			if !reflect.DeepEqual(log.Tests, []loggedTest{{"other", "not_evaluated", 25, 25}}) {
 				t.Fatalf("tests=%+v", log.Tests)
 			}
 			if _, err := os.Stat(filepath.Join(out, "promotion-entry.jsonl")); !os.IsNotExist(err) {
@@ -304,7 +304,7 @@ func TestTimeoutRefusals(t *testing.T) {
 func TestCensusManifestPair(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
 	o.Manifest.Tests[0].Test = "TestSyntheticCensus"
-	o.Manifest.Tests = append(o.Manifest.Tests, suiteTest{ID: "other", Package: "other", Test: "TestSyntheticCensus", Role: "test"})
+	o.Manifest.Tests = append(o.Manifest.Tests, suiteTest{ID: "other", Package: "other", Test: "TestSyntheticCensus", Role: "test", Runs: 25})
 	o.Tests = append(o.Tests, testResult{ID: "other"})
 	deps.Run = func(_, _, pkg, test string, _ []string, _ time.Duration) ([]byte, error) {
 		events := []map[string]string{{"Action": "run", "Test": test}}
@@ -334,7 +334,7 @@ func TestCensusManifestPair(t *testing.T) {
 	if err := json.Unmarshal(data, &log); err != nil {
 		t.Fatal(err)
 	}
-	if len(log.Unknown) != 0 || !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", "passed", 25}, {"other", "passed", 25}}) {
+	if len(log.Unknown) != 0 || !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", "passed", 25, 25}, {"other", "passed", 25, 25}}) {
 		t.Fatalf("log=%+v", log)
 	}
 	if _, err := os.Stat(filepath.Join(out, "promotion-entry.jsonl")); err != nil {

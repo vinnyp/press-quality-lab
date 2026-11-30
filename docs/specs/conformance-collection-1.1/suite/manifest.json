@@ -346,79 +346,92 @@
       "id": "TestMacOSSelfTestPrograms",
       "package": "internal/confine",
       "test": "TestMacOSSelfTestPrograms",
-      "role": "test"
+      "role": "test",
+      "runs": 25
     },
     {
       "id": "TestMacOSNecessity",
       "package": "internal/confine",
       "test": "TestMacOSNecessity",
-      "role": "test"
+      "role": "test",
+      "runs": 1
     },
     {
       "id": "TestMacOSAllowances",
       "package": "internal/confine",
       "test": "TestMacOSAllowances",
-      "role": "test"
+      "role": "test",
+      "runs": 25
     },
     {
       "id": "TestMacOSKnownFastControl",
       "package": "internal/confine",
       "test": "TestMacOSKnownFastControl",
-      "role": "test"
+      "role": "test",
+      "runs": 25
     },
     {
       "id": "TestMacOSReadCalibration",
       "package": "internal/confine",
       "test": "TestMacOSReadCalibration",
-      "role": "test"
+      "role": "test",
+      "runs": 25
     },
     {
       "id": "TestComputationNetworkControls",
       "package": "internal/confine",
       "test": "TestComputationNetworkControls",
-      "role": "test"
+      "role": "test",
+      "runs": 25
     },
     {
       "id": "TestMacOSComputationOperations",
       "package": "internal/confine",
       "test": "TestMacOSComputationOperations",
-      "role": "test"
+      "role": "test",
+      "runs": 25
     },
     {
       "id": "confinement-census",
       "package": "internal/confine",
       "test": "TestConfinementCensus",
-      "role": "test"
+      "role": "test",
+      "runs": 25
     },
     {
       "id": "TestConfinementCensusNecessity",
       "package": "internal/confine",
       "test": "TestConfinementCensusNecessity",
-      "role": "test"
+      "role": "test",
+      "runs": 25
     },
     {
       "id": "TestMacOSKnownFast",
       "package": "cmd/pql",
       "test": "TestMacOSKnownFast",
-      "role": "test"
+      "role": "test",
+      "runs": 25
     },
     {
       "id": "TestMacOSKnownGoodHelp",
       "package": "cmd/pql",
       "test": "TestMacOSKnownGoodHelp",
-      "role": "test"
+      "role": "test",
+      "runs": 25
     },
     {
       "id": "TestMacOSCleanProgram",
       "package": "cmd/pql",
       "test": "TestMacOSCleanProgram",
-      "role": "test"
+      "role": "test",
+      "runs": 25
     },
     {
       "id": "TestMacOSRealCorpus_QH2_QE9_QE19",
       "package": "internal/corpusrunner",
       "test": "TestMacOSRealCorpus_QH2_QE9_QE19",
-      "role": "test"
+      "role": "test",
+      "runs": 1
     }
   ]
 }

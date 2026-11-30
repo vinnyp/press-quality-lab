@@ -109,7 +109,8 @@
           "id",
           "package",
           "test",
-          "role"
+          "role",
+          "runs"
         ],
         "properties": {
           "id": {
@@ -127,6 +128,12 @@
           "role": {
             "type": "string",
             "pattern": "^(?![\\s\\S]*[\\n\\r])[a-z0-9][a-z0-9./_-]{0,127}$"
+          },
+          "runs": {
+            "enum": [
+              1,
+              25
+            ]
           }
         }
       }

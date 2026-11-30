@@ -21,18 +21,33 @@
   "tests": [
     {
       "id": "synthetic/control",
+      "runs": 25,
       "result": "passed",
       "passed_runs": 25
     },
     {
       "id": "synthetic/failed",
+      "runs": 25,
       "result": "failed",
       "passed_runs": 24
     },
     {
       "id": "synthetic/unreached",
+      "runs": 25,
       "result": "not_evaluated",
       "passed_runs": 0
+    },
+    {
+      "id": "synthetic/single-run-failed",
+      "runs": 1,
+      "result": "failed",
+      "passed_runs": 0
+    },
+    {
+      "id": "synthetic/single-run-not-evaluated",
+      "runs": 1,
+      "result": "not_evaluated",
+      "passed_runs": 1
     }
   ],
   "binaries": [

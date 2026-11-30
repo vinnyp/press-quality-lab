@@ -14,7 +14,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
-const validManifest = `{"manifest_version":"1","tested_paths":["pkg/",".go-version"],"roles":[{"role":"pql-suite","packages":["cmd/pql-suite"],"tag_sets":[[]]},{"role":"test","packages":["pkg"],"tag_sets":[["macos_evidence","necessity_test"]]}],"scales":[1,2,4],"budgets":[{"name":"wait","seconds":10,"kind":"scaled"},{"name":"bound","seconds":2,"kind":"fixed"}],"tests":[{"id":"control","package":"pkg","test":"TestControl","role":"test"}]}`
+const validManifest = `{"manifest_version":"1","tested_paths":["pkg/",".go-version"],"roles":[{"role":"pql-suite","packages":["cmd/pql-suite"],"tag_sets":[[]]},{"role":"test","packages":["pkg"],"tag_sets":[["macos_evidence","necessity_test"]]}],"scales":[1,2,4],"budgets":[{"name":"wait","seconds":10,"kind":"scaled"},{"name":"bound","seconds":2,"kind":"fixed"}],"tests":[{"id":"control","package":"pkg","test":"TestControl","role":"test","runs":25}]}`
 
 func fixtureManifest(t *testing.T) map[string]any {
 	t.Helper()
@@ -307,7 +307,7 @@ func TestPreflight(t *testing.T) {
 	}
 	t.Run("InvalidManifestAllResults", func(t *testing.T) {
 		m := fixtureManifest(t)
-		m["tests"] = append(mustValue[[]any](m["tests"]), map[string]any{"id": "second", "package": "pkg", "test": "TestSecond", "role": "unknown"})
+		m["tests"] = append(mustValue[[]any](m["tests"]), map[string]any{"id": "second", "package": "pkg", "test": "TestSecond", "role": "unknown", "runs": 25})
 		writeFile(t, control, kitpath.Active+"/suite/manifest.json", string(encoded(t, m)))
 		got, err := preflight(control, 1, os.Environ(), testDependencies())
 		if err != nil {

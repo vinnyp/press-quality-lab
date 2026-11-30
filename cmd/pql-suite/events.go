@@ -70,7 +70,7 @@ func summarizeRuns(id string, runs []string) testResult {
 			result.Result = "not_evaluated"
 		}
 	}
-	if len(runs) == 25 && result.PassingRuns == 25 {
+	if len(runs) > 0 && result.PassingRuns == len(runs) {
 		result.Result = "passed"
 	}
 	return result

@@ -28,7 +28,7 @@ func evidenceFixture(t *testing.T) (string, *outcome, runDependencies) {
 	writeFile(t, root, ".go-version", "1.27.4\n")
 	writeFile(t, root, "scripts/suite-requirements.txt", "synthetic requirements\n")
 	writeFile(t, root, kitpath.Active+"/census/catalog.json", `{"catalog_version":"1","source":"synthetic","entries":[{"operation":"socket-option-get","subject":{"named_by_profile":false,"accepted":"refused"},"computation":{"named_by_profile":false,"accepted":"refused"}}]}`)
-	o := &outcome{Manifest: manifest{Budgets: []budget{{Name: "test_run_timeout", Kind: "fixed", Seconds: "1800"}}, Roles: []role{{Name: runnerRole, Packages: []string{"cmd/pql-suite"}, TagSets: [][]string{{}}}, {Name: "test", Packages: []string{"internal/confine"}, TagSets: [][]string{{"macos_evidence"}}}}, Tests: []suiteTest{{ID: "confinement-census", Package: "internal/confine", Test: "TestConfinementCensus", Role: "test"}}}, Tests: []testResult{{ID: "confinement-census", Result: "not_evaluated"}}, TestedCommit: strings.Repeat("a", 40), ManifestSHA256: strings.Repeat("b", 64), SubjectSHA256: strings.Repeat("c", 64), ComputationSHA256: strings.Repeat("d", 64), TreeClean: true}
+	o := &outcome{Manifest: manifest{Budgets: []budget{{Name: "test_run_timeout", Kind: "fixed", Seconds: "1800"}}, Roles: []role{{Name: runnerRole, Packages: []string{"cmd/pql-suite"}, TagSets: [][]string{{}}}, {Name: "test", Packages: []string{"internal/confine"}, TagSets: [][]string{{"macos_evidence"}}}}, Tests: []suiteTest{{ID: "confinement-census", Package: "internal/confine", Test: "TestConfinementCensus", Role: "test", Runs: 25}}}, Tests: []testResult{{ID: "confinement-census", Result: "not_evaluated"}}, TestedCommit: strings.Repeat("a", 40), ManifestSHA256: strings.Repeat("b", 64), SubjectSHA256: strings.Repeat("c", 64), ComputationSHA256: strings.Repeat("d", 64), TreeClean: true}
 	deps := runDependencies{
 		Host: func([]string) (hostFacts, error) { return hostFacts{"X-test.1", "TEST1", "arm64"}, nil },
 		Self: func() (*debug.BuildInfo, bool) {
@@ -173,7 +173,7 @@ func TestEvidenceRefusals(t *testing.T) {
 				results := make([]testResult, 4095)
 				for i := range tests {
 					id := fmt.Sprintf("%0190d", i)
-					tests[i] = suiteTest{ID: id, Package: fmt.Sprintf("pkg/%d", i), Test: "TestConfinementCensus", Role: "test"}
+					tests[i] = suiteTest{ID: id, Package: fmt.Sprintf("pkg/%d", i), Test: "TestConfinementCensus", Role: "test", Runs: 25}
 					results[i] = testResult{ID: id, Result: "not_evaluated"}
 				}
 				o.Manifest.Tests = tests
@@ -208,7 +208,7 @@ func TestEvidenceRefusals(t *testing.T) {
 				if name == "NotEvaluated" {
 					want = "not_evaluated"
 				}
-				if !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", want, 24}}) {
+				if !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", want, 24, 25}}) {
 					t.Fatalf("%+v", log.Tests)
 				}
 			}
@@ -218,7 +218,7 @@ func TestEvidenceRefusals(t *testing.T) {
 
 func TestPackageBuiltOnce(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
-	o.Manifest.Tests = append(o.Manifest.Tests, suiteTest{ID: "second", Package: "internal/confine", Test: "TestConfinementCensus", Role: "test"})
+	o.Manifest.Tests = append(o.Manifest.Tests, suiteTest{ID: "second", Package: "internal/confine", Test: "TestConfinementCensus", Role: "test", Runs: 25})
 	o.Tests = append(o.Tests, testResult{ID: "second"})
 	builds, runs := 0, 0
 	deps.Build = func(string, string, string, string, []string) error { builds++; return nil }
@@ -238,7 +238,7 @@ func TestPackageBuiltOnce(t *testing.T) {
 	if err := json.Unmarshal(data, &log); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", "passed", 25}, {"second", "passed", 25}}) {
+	if !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", "passed", 25, 25}, {"second", "passed", 25, 25}}) {
 		t.Fatalf("test order=%+v", log.Tests)
 	}
 	if builds != 1 || runs != 50 {
@@ -330,7 +330,7 @@ func TestProvenanceMismatchKeepsCounts(t *testing.T) {
 	if err := json.Unmarshal(data, &log); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", "not_evaluated", 25}}) {
+	if !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", "not_evaluated", 25, 25}}) {
 		t.Fatalf("%+v", log.Tests)
 	}
 	if _, err := os.Stat(filepath.Join(out, "promotion-entry.jsonl")); !os.IsNotExist(err) {
@@ -341,7 +341,7 @@ func TestProvenanceMismatchKeepsCounts(t *testing.T) {
 func TestDistinctTagSets(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
 	o.Manifest.Roles = append(o.Manifest.Roles, role{Name: "other_test", Packages: []string{"internal/confine"}, TagSets: [][]string{{"necessity_test"}}})
-	o.Manifest.Tests = append(o.Manifest.Tests, suiteTest{ID: "second", Package: "internal/confine", Test: "TestConfinementCensus", Role: "other_test"})
+	o.Manifest.Tests = append(o.Manifest.Tests, suiteTest{ID: "second", Package: "internal/confine", Test: "TestConfinementCensus", Role: "other_test", Runs: 25})
 	o.Tests = append(o.Tests, testResult{ID: "second"})
 	tagsByBinary := map[string]string{}
 	builds := 0
@@ -383,4 +383,77 @@ func TestExistingEvidenceDirectory(t *testing.T) {
 			t.Fatalf("%+v", test)
 		}
 	}
+}
+
+func TestManifestRunCounts(t *testing.T) {
+	for _, count := range []int{1, 25} {
+		t.Run(fmt.Sprint(count), func(t *testing.T) {
+			root, o, deps := evidenceFixture(t)
+			o.Manifest.Tests[0].Runs = count
+			calls := 0
+			original := deps.Run
+			deps.Run = func(root, binary, pkg, test string, env []string, timeout time.Duration) ([]byte, error) {
+				calls++
+				return original(root, binary, pkg, test, env, timeout)
+			}
+			out := filepath.Join(root, "evidence")
+			if err := runSuite(root, out, 1, nil, o, deps); err != nil {
+				t.Fatal(err)
+			}
+			if calls != count {
+				t.Fatalf("executions=%d want=%d", calls, count)
+			}
+			data, err := os.ReadFile(filepath.Join(out, "promotion-log.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var log evidenceLog
+			if err := json.Unmarshal(data, &log); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", "passed", count, count}}) {
+				t.Fatalf("%+v", log.Tests)
+			}
+		})
+	}
+}
+
+func TestLogRunCountSchema(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("../..", kitpath.Active, "schema/promotion-log.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema map[string]any
+	if err := json.Unmarshal(data, &schema); err != nil {
+		t.Fatal(err)
+	}
+	item := schemaObject(t, schema, "properties", "tests", "items")
+	for _, runs := range []int{1, 25} {
+		for _, result := range []string{"passed", "failed", "not_evaluated"} {
+			for _, count := range []int{-1, 0, 1, 24, 25, 26} {
+				row := map[string]any{"id": "control", "runs": float64(runs), "result": result, "passed_runs": float64(count)}
+				got, err := schemaAccepts(item, row, schema)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want := count >= 0 && count <= runs && (result == "not_evaluated" || result == "passed" && count == runs || result == "failed" && count < runs)
+				if got != want {
+					t.Fatalf("runs=%d result=%s count=%d accepted=%v want=%v", runs, result, count, got, want)
+				}
+			}
+		}
+	}
+}
+
+// schemaObject walks nested schema objects by key, failing the test on any other shape.
+func schemaObject(t *testing.T, value map[string]any, keys ...string) map[string]any {
+	t.Helper()
+	for _, key := range keys {
+		next, ok := value[key].(map[string]any)
+		if !ok {
+			t.Fatalf("schema has no object at %q", key)
+		}
+		value = next
+	}
+	return value
 }

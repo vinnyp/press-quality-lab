@@ -56,3 +56,16 @@ func TestRunCounts(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+func TestSingleRunSummary(t *testing.T) {
+	for _, result := range []string{"passed", "failed", "not_evaluated"} {
+		got := summarizeRuns("control", []string{result})
+		count := 0
+		if result == "passed" {
+			count = 1
+		}
+		if got.ID != "control" || got.Result != result || got.PassingRuns != count {
+			t.Fatalf("%+v", got)
+		}
+	}
+}

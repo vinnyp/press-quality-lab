@@ -296,7 +296,8 @@
       "id": "synthetic/control",
       "package": "internal/confine",
       "test": "TestConfinementCensus",
-      "role": "test"
+      "role": "test",
+      "runs": 25
     }
   ]
 }
