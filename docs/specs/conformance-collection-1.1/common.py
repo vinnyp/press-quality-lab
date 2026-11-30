@@ -779,6 +779,12 @@ def draft(root):
         ("schema/record.schema.json", "/properties/standing/oneOf/0"),
         # QR3 refines promotions by the standing discriminator.
         ("schema/record.schema.json", "/properties/standing/oneOf/1"),
+        # A stored entry's standing ties named to at least one promotion and flagged to none.
+        ("schema/baseline.schema.json", "/properties/standings/additionalProperties/oneOf/1/oneOf/0"),
+        ("schema/baseline.schema.json", "/properties/standings/additionalProperties/oneOf/1/oneOf/1"),
+        # A fixture's expected result ties accepted to no refusal and refused to one.
+        ("schema/promotion-fixture.schema.json", "/properties/expect/oneOf/0"),
+        ("schema/promotion-fixture.schema.json", "/properties/expect/oneOf/1"),
     })
 
     arbitrary_values = {

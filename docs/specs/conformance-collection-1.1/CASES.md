@@ -8,7 +8,7 @@ Three cases use the real verifier: `case-069` and `case-070` grade the known-goo
 
 Every case also expects the record's `standing` object (QR3). A scripted case takes its host facts from its host file (QT4); a case carried from version 1.0 keeps its expected judge input, and its host names a release the corpus list does not name.
 
-The release-gate additions are `case-158` through `case-178`: exact release matching, profile and manifest digests, specification version, withdrawals, unread facts, binary provenance, gate causes and baseline standings.
+The release-gate additions are `case-158` through `case-181`: exact release matching, profile and manifest digests, specification version, withdrawals, unread facts, binary provenance, gate causes and baseline standings. `case-179` isolates an invocation's exit 71 after a passing gate; `case-180` isolates the gate's exit 71 with invocation confinement applied; `case-181` grades against an empty 1.1 baseline, whose standing is `no_entries` and whose report baseline standing is `null`.
 
 ## Stated limits
 

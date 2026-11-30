@@ -157,6 +157,10 @@ def new_cases(source, target, data):
     rows.append((baseline, "withdrawn", ["QR8"]))
     precheck = next(c["id"] for _, c in originals if c["kind"] == "derivation-only" and c["expect"]["rule"] == "QE6")
     rows += [(failed, "named_failed", ["QR3", "QE12"]), ("case-003", "named_subject", ["QR3", "QE12"]), (precheck, "precheck_other", ["QE23"]), (baseline, "mixed_withdrawn", ["QR5", "QR8"])]
+    grade_baseline = next(c["id"] for _, c in originals if c["kind"] == "judge-checked" and c["input"]["request"] == "grade" and c["input"]["baseline"])
+    rows += [("case-003", "invocation_71", ["QO1", "QH6", "QE12", "QT4"]),
+             ("case-003", "gate_71", ["QO1", "QH2", "QE12", "QT4"]),
+             (grade_baseline, "empty_grade", ["QR5", "QE23", "QT6"])]
     for number, (source_id, change, rules) in enumerate(rows, 158):
         directory = target / "cases" / f"case-{number:03}"
         directory.mkdir(exist_ok=True)
@@ -168,6 +172,11 @@ def new_cases(source, target, data):
         host = case["input"]["host"]
         system = host["system"]
         cause = gate_cause(host)
+        if change in ("invocation_71", "gate_71"):
+            host["variants"] = {v: {"applied": True, "sandbox_exec_exit": None} for v in ("subject", "computation")}
+            if change == "gate_71":
+                host["variants"]["subject"] = {"applied": False, "sandbox_exec_exit": 71}
+                host["confinement"] = {"applied": True, "sandbox_exec_exit": None}
         if change in ("named_failed", "named_subject"):
             system["os_version"] = "X-test.1"
             if change == "named_subject":
@@ -193,7 +202,7 @@ def new_cases(source, target, data):
                 host["confinement"] = {"applied": True, "sandbox_exec_exit": None}
                 cause = "not_applied"
             if change == "architecture": system["arch"] = "x86_64"; host["self_test"] = "passed"; cause = "self_test_architecture"
-        elif change not in ("all_named", "one_flagged", "empty", "withdrawn", "mixed_withdrawn", "named_failed", "named_subject", "precheck_other"):
+        elif change not in ("all_named", "one_flagged", "empty", "withdrawn", "mixed_withdrawn", "named_failed", "named_subject", "precheck_other", "invocation_71", "gate_71", "empty_grade"):
             system["os_version"] = change
         cause = "not_run" if case["kind"] == "derivation-only" else gate_cause(host)
         facts = {k: system[k] for k in ("os_version", "os_build", "arch")}
@@ -201,17 +210,28 @@ def new_cases(source, target, data):
         standing = {"standing": "named" if matched else "flagged", "list": {"format_version": "1", "sha256": digest(data)}, "binary_commit": system["binary_commit"], "promotions": matched, "cause": cause}
         if case["kind"] == "judge-checked" and any(c["result"] == "unobserved" for c in case["expect"]["judge_output"]["checks"]):
             case["twin"] = "case-158" if matched else "case-001"
-        if change in ("all_named", "one_flagged", "empty", "withdrawn", "mixed_withdrawn"):
+        if change == "empty_grade":
+            case["twin"] = source_id
+        if change in ("all_named", "one_flagged", "empty", "withdrawn", "mixed_withdrawn", "empty_grade"):
             case["rules"].extend(["QR7", "QR15", "QR18"])
         expect = case["expect"]
         if case["kind"] == "judge-checked":
             expect.update(host=facts, standing=standing)
         expect["report"].update(host=facts, standing=standing)
-        if change in ("all_named", "one_flagged", "empty", "withdrawn", "mixed_withdrawn"):
+        if change in ("all_named", "one_flagged", "empty", "withdrawn", "mixed_withdrawn", "empty_grade"):
             path = directory / case["input"]["baseline"]
             stored = json.loads(path.read_bytes())
             release = "Y-test.1" if change == "withdrawn" else "X-test.1"
             stored.update(baseline_version="1.1", spec_version="1.1", standings={})
+            if change == "empty_grade":
+                stored["baseline"]["entries"] = []
+                judge_path = directory / "input.json"
+                judge_input = json.loads(judge_path.read_bytes())
+                judge_input["baseline"] = copy.deepcopy(stored["baseline"])
+                judge_path.write_bytes(encode(judge_input))
+                # B1 removes comparison only; this source still has a RED
+                # dimension, so V1 keeps its FAILED verdict and exit 1.
+                expect["judge_output"]["comparison"] = {"result": "none", "rule": "B1", "next_action": None, "entries": [], "new": []}
             for i, entry in enumerate(stored["baseline"]["entries"]):
                 release = "Y-test.1" if change == "withdrawn" or (change == "mixed_withdrawn" and i == 0) else "X-test.1"
                 flagged = change == "one_flagged" and i == 0
@@ -220,7 +240,7 @@ def new_cases(source, target, data):
             overall = "no_entries" if not stored["standings"] else "flagged" if change == "one_flagged" else "named"
             notes = [p["evidence_sha256"] for p in promotions("Y-test.1", active=False)] if change in ("withdrawn", "mixed_withdrawn") else []
             expect["baseline_standing"] = {"overall": overall, "entries": stored["standings"], "withdrawn": notes}
-            expect["report"].update(baseline_standing=overall, withdrawn=notes)
+            expect["report"].update(baseline_standing=None if change == "empty_grade" else overall, withdrawn=notes)
         (directory / "case.json").write_bytes(encode(case))
 
 

@@ -51,7 +51,7 @@ class MigrationTests(unittest.TestCase):
         self.run_migration()
         self.assertEqual(first, self.snapshot(self.target))
         for name, data in self.before.items():
-            if not name.startswith(tuple("cases/case-" + str(n) for n in range(158,180))) and name != "named/corpus-list.jsonl" and not (name.startswith("cases/") and name.endswith("/case.json")):
+            if not name.startswith(tuple("cases/case-" + str(n) for n in range(158,183))) and name != "named/corpus-list.jsonl" and not (name.startswith("cases/") and name.endswith("/case.json")):
                 self.assertEqual(data, first[name], name)
         for path in (self.source / "cases").glob("*/input.json"):
             self.assertEqual(path.read_bytes(), (self.target / "cases" / path.parent.name / path.name).read_bytes())
@@ -287,7 +287,8 @@ class MigrationTests(unittest.TestCase):
             self.assertEqual(expected["overall"], overall, f"{case['id']}: baseline overall")
             self.assertEqual(expected["entries"], standings, f"{case['id']}: baseline entries")
             self.assertEqual(expected["withdrawn"], notes, f"{case['id']}: baseline withdrawal note")
-            self.assertEqual(case["expect"]["report"]["baseline_standing"], overall)
+            comparison = case["expect"]["judge_output"]["comparison"]
+            self.assertEqual(case["expect"]["report"]["baseline_standing"], None if comparison and comparison["result"] == "none" else overall)
             self.assertEqual(case["expect"]["report"]["withdrawn"], notes)
         self.assertGreater(checked, 0)
 
@@ -358,6 +359,57 @@ class MigrationTests(unittest.TestCase):
 
     def test_reports(self):
         self.check_reports(self.target)
+
+    def check_isolating_cases(self, kit):
+        source = json.loads((SOURCE / "cases/case-003/case.json").read_bytes())
+        for number, cause in ((179, None), (180, "nested_sandbox")):
+            directory = kit / "cases" / f"case-{number}"
+            case = json.loads((directory / "case.json").read_bytes())
+            self.assertEqual(case["expect"]["standing"]["cause"], cause)
+            self.assertEqual(case["expect"]["report"]["standing"]["cause"], cause)
+            self.assertEqual(case["expect"]["judge_output"], source["expect"]["judge_output"])
+            self.assertEqual((directory / "input.json").read_bytes(), (SOURCE / "cases/case-003/input.json").read_bytes())
+            self.assertEqual(case["twin"], "case-001")
+            host = case["input"]["host"]
+            self.assertEqual(host["variants"]["computation"], {"applied": True, "sandbox_exec_exit": None})
+            self.assertEqual(host["variants"]["subject"], {"applied": number == 179, "sandbox_exec_exit": None if number == 179 else 71})
+            self.assertEqual(host["confinement"], {"applied": number == 180, "sandbox_exec_exit": 71 if number == 179 else None})
+        directory = kit / "cases/case-181"
+        case = json.loads((directory / "case.json").read_bytes())
+        baseline = json.loads((directory / case["input"]["baseline"]).read_bytes())
+        self.assertEqual((baseline["baseline_version"], baseline["spec_version"]), ("1.1", "1.1"))
+        self.assertEqual(baseline["baseline"], {"entries": []})
+        self.assertEqual(baseline["standings"], {})
+        self.assertEqual(case["expect"]["baseline_standing"], {"overall": "no_entries", "entries": {}, "withdrawn": []})
+        self.assertIsNone(case["expect"]["report"]["baseline_standing"])
+        self.assertEqual(case["twin"], "case-130")
+        original = json.loads((SOURCE / "cases/case-130/case.json").read_bytes())["expect"]["judge_output"]
+        original["comparison"] = {"result": "none", "rule": "B1", "next_action": None, "entries": [], "new": []}
+        self.assertEqual(case["expect"]["judge_output"], original)
+        judge_input = json.loads((directory / "input.json").read_bytes())
+        self.assertEqual(judge_input["baseline"], {"entries": []})
+
+    def test_isolating_cases(self):
+        self.check_isolating_cases(self.target)
+
+    def test_isolating_case_mutations(self):
+        for number, keys, wrong in (
+                (179, ("expect", "standing", "cause"), "nested_sandbox"),
+                (180, ("expect", "standing", "cause"), None),
+                (181, ("expect", "report", "baseline_standing"), "no_entries")):
+            with self.subTest(case=number), tempfile.TemporaryDirectory(prefix="collection-isolation-") as scratch:
+                kit = Path(scratch) / "kit"
+                shutil.copytree(self.target, kit)
+                self.check_isolating_cases(kit)
+                path = kit / "cases" / f"case-{number}" / "case.json"
+                case = json.loads(path.read_bytes())
+                node = case
+                for key in keys[:-1]:
+                    node = node[key]
+                node[keys[-1]] = wrong
+                path.write_text(json.dumps(case))
+                with self.assertRaises(AssertionError):
+                    self.check_isolating_cases(kit)
 
     def check_catalog(self, kit):
         self.validators["census-catalog.schema.json"].validate(json.loads((kit / "census/catalog.json").read_bytes()))
