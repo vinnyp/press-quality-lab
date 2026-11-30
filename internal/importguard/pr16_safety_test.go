@@ -297,8 +297,10 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // syscall.Exec are pinned for review. This inventory does not find every way
 // to start a process. Untagged grades use runner_test.go's --verifier scripted;
 // cmd/pql's process tests run hidden modes, judge, create, help or invalid input.
+// cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
+	"cmd/pql-suite/checks_test.go":                     "90d09d1c0a4164d0adb36231ed081d7976896a67438c98fc5a46f916492fcea5",
 	"internal/importguard/outcomes_test.go":            "76d61f37e5ad5b849651e8141a48691bcd0568dbdd228946a963e55bfc7196af",
 	"cmd/pql/source_release_test.go":                   "4ba2305af380530dafdb087f46ea9ec29ecd5c44888cc4d8c2afaeaa7d826c9d",
 	"cmd/pql/initlist_test.go":                         "6fa137d5a4dde8f3684928f4e8511d3698105330d5be7672ff59600d20a86c8b",
