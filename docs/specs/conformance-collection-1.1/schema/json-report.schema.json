@@ -53,7 +53,7 @@
     },
     "withdrawn": {
       "type": "array",
-      "maxItems": 64,
+      "uniqueItems": true,
       "items": {
         "type": "string",
         "pattern": "^[0-9a-f]{64}$"
