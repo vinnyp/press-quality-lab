@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "promotion-log.schema.json",
+  "title": "Conformance collection 1.1 evidence log",
+  "description": "One run of the published confinement suite (QR9 to QR11). Closed fields only: no free text and no program output.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "log_version",
+    "spec_version",
+    "host",
+    "tested_commit",
+    "manifest_sha256",
+    "subject_profile_sha256",
+    "computation_profile_sha256",
+    "census_unknown",
+    "budget_scale",
+    "tree_clean",
+    "tests",
+    "binaries"
+  ],
+  "properties": {
+    "log_version": {
+      "const": "1"
+    },
+    "spec_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$"
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "os_version",
+        "os_build",
+        "arch"
+      ],
+      "properties": {
+        "os_version": {
+          "type": "string",
+          "pattern": "^[0-9A-Za-z][0-9A-Za-z.-]{0,31}$"
+        },
+        "os_build": {
+          "type": "string",
+          "pattern": "^[0-9A-Za-z]{1,32}$"
+        },
+        "arch": {
+          "enum": [
+            "arm64"
+          ]
+        }
+      }
+    },
+    "tested_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "subject_profile_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "computation_profile_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "census_unknown": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "pattern": "^[\\x20-\\x7e]{1,128}$"
+      }
+    },
+    "budget_scale": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+    },
+    "tree_clean": {
+      "type": "boolean"
+    },
+    "tests": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4096,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "result",
+          "passed_runs"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9./_-]{1,200}$"
+          },
+          "result": {
+            "enum": [
+              "passed",
+              "failed",
+              "not_evaluated"
+            ]
+          },
+          "passed_runs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 25
+          }
+        }
+      }
+    },
+    "binaries": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4096,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "go_version",
+          "cgo_enabled",
+          "goarch",
+          "goos",
+          "goarm64",
+          "tags",
+          "goexperiment",
+          "vcs_revision",
+          "vcs_modified"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9./_-]{0,127}$"
+          },
+          "go_version": {
+            "type": "string",
+            "pattern": "^go[0-9]+\\.[0-9]+(\\.[0-9]+)?$"
+          },
+          "cgo_enabled": {
+            "enum": [
+              "0",
+              "1"
+            ]
+          },
+          "goarch": {
+            "type": "string",
+            "pattern": "^[a-z0-9]{1,16}$"
+          },
+          "goos": {
+            "type": "string",
+            "pattern": "^[a-z0-9]{1,16}$"
+          },
+          "goarm64": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^v[0-9]+\\.[0-9]+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9_]{1,32}$"
+            }
+          },
+          "goexperiment": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9,]{1,128}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vcs_revision": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vcs_modified": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

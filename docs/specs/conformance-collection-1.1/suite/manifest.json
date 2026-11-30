@@ -1,0 +1,20 @@
+{
+  "manifest_version": "1",
+  "status": "draft: test ids and budgets are filled in when the suite is built",
+  "tested_paths": [
+    "cmd/",
+    "internal/",
+    "testdata/",
+    "go.mod",
+    "go.sum",
+    ".go-version",
+    "named/embed.go",
+    "scripts/validate-engine-baselines.py",
+    "scripts/validate-corpus-records.py",
+    "docs/specs/conformance-collection-1.1/census/catalog.json",
+    "docs/specs/conformance-collection-1.1/suite/manifest.json"
+  ],
+  "scales": [1, 2, 4],
+  "budgets": [],
+  "tests": []
+}
