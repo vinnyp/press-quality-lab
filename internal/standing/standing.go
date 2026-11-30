@@ -105,7 +105,7 @@ func parseEntry(line []byte) (Entry, error) {
 		}
 	}
 	s := func(k string) string { return values[k] }
-	if _, err := time.Parse("2006-01-02", s("date")); err != nil {
+	if _, err := time.Parse("2006-01-02", s("date")); err != nil || strings.HasPrefix(s("date"), "0000-") {
 		return Entry{}, fmt.Errorf("QR7: invalid date")
 	}
 	return Entry{Kind: kind, SpecVersion: s("spec_version"), Release: s("release"), Date: s("date"), PromotionRef: PromotionRef{EvidenceSHA256: s("evidence_sha256"), TestedCommit: s("tested_commit"), Build: s("build"), Arch: s("arch")}, ManifestSHA256: s("manifest_sha256"), SubjectProfileSHA256: s("subject_profile_sha256"), ComputationProfileSHA256: s("computation_profile_sha256"), Reason: s("reason")}, nil

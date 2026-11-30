@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Validate promotion changes using trusted base data and immutable git objects."""
+"""Validate immutable objects; list problems through the first gate: mode/size, list parse, log parse."""
 import argparse
 import datetime
 from collections import Counter
 from decimal import Decimal, DecimalException
 import hashlib
+from functools import lru_cache
 import json
-from pathlib import Path
+import os
 import re
 import subprocess
 import sys
@@ -119,13 +120,23 @@ def load(raw):
     return result
 
 
+GIT_ENV = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+GIT_ENV.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull)
+
+
+@lru_cache(maxsize=1)
+def repository_root():
+    return subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], env=GIT_ENV, stderr=subprocess.PIPE).decode().strip()
+
+
 def git(*args):
-    return subprocess.check_output(['git', '--no-replace-objects', '-C', str(Path.cwd()), *args], stderr=subprocess.PIPE)
+    return subprocess.check_output(['git', '--no-replace-objects', '-C', repository_root(), *args], env=GIT_ENV, stderr=subprocess.PIPE)
 
 
+@lru_cache(maxsize=None)
 def tree(commit):
     result = {}
-    for record in git('ls-tree', '-r', '-z', commit).split(b'\0'):
+    for record in git('ls-tree', '--full-tree', '-r', '-z', commit).split(b'\0'):
         if record:
             meta, path = record.split(b'\t', 1)
             mode, kind, oid = meta.decode().split()
@@ -134,7 +145,7 @@ def tree(commit):
 
 
 def blob(commit, path):
-    return git('show', commit + ':' + path)
+    return git('cat-file', 'blob', tree(commit)[path][2])
 
 
 def digest(data):
@@ -171,18 +182,18 @@ def parse_list(raw, schema):
 
 
 def validate(base, head):
-    base = git('rev-parse', '--verify', base + '^{commit}').decode().strip()
-    head = git('rev-parse', '--verify', head + '^{commit}').decode().strip()
+    base = git('rev-parse', '--verify', '--end-of-options', base + '^{commit}').decode().strip()
+    head = git('rev-parse', '--verify', '--end-of-options', head + '^{commit}').decode().strip()
     bt, ht = tree(base), tree(head)
     changed = sorted(p for p in bt.keys() | ht.keys() if bt.get(p) != ht.get(p))
-    if not any(p == LIST or p.startswith('named/logs/') for p in changed):
+    if not any(p.lower() == LIST or p.lower().startswith('named/') for p in changed):
         return []
     problems = []
     def refuse(code, condition):
         if condition and code not in problems:
             problems.append(code)
     refuse('QR13:other_path', any(p != LIST and not p.startswith('named/logs/') for p in changed))
-    refuse('QR13:existing_log', any(p.startswith('named/logs/') and p in bt for p in changed))
+    refuse('QR13:existing_log', any(p.lower().startswith('named/logs/') and p in bt for p in changed))
     added = [p for p in changed if p not in bt]
     refuse('QR14:file_mode', any(ht[p][0] != '100644' for p in added) or LIST not in ht or ht.get(LIST, ('',))[0] != '100644')
     # Object sizes are checked before reading any untrusted blob or parsing any JSON.
@@ -275,22 +286,31 @@ def validate(base, head):
     required = dict(go_version='go' + pin, cgo_enabled='0', goos='darwin', goarch=log['host']['arch'], goarm64='v8.0', gofips140=None, goexperiment=None, gcflags=None, ldflags=None, vcs_revision=log['tested_commit'], vcs_modified=False)
     refuse('QR14:provenance', any(any(b[k] != v for k, v in required.items()) or b['tags'] not in roles.get(b['role'], [b['tags']]) for b in log['binaries']))
     tested = entry['tested_commit']
-    ancestry = subprocess.run(['git', '--no-replace-objects', '-C', str(Path.cwd()), 'merge-base', '--is-ancestor', tested, base], capture_output=True)
-    refuse('QR12:tested_ancestor', ancestry.returncode != 0)
+    try:
+        is_commit = git('cat-file', '-t', tested).strip() == b'commit'
+        git('merge-base', '--is-ancestor', tested, base)
+        ancestor = is_commit
+    except subprocess.CalledProcessError:
+        ancestor = False
+    refuse('QR12:tested_ancestor', not ancestor)
+    if not ancestor:
+        return problems
     try:
         tt = tree(tested)
     except subprocess.CalledProcessError:
         tt = {}
     def path_entry(commit, path):
         try:
-            return git('ls-tree', '-z', commit, '--', path.rstrip('/'))
+            return git('ls-tree', '--full-tree', '-z', commit, '--', path.rstrip('/'))
         except subprocess.CalledProcessError:
             return b''
     compared = [(path_entry(tested, p), path_entry(base, p)) for p in manifest['tested_paths']]
     refuse('QR12:tested_paths_missing', any(not a or not b for a, b in compared))
     refuse('QR12:tested_paths_changed', any(a != b for a, b in compared))
     req = 'scripts/suite-requirements.txt'
-    refuse('QR14:requirements', req not in tt or log['requirements_sha256'] != digest(blob(tested, req)))
+    # Bound the read by the trusted base object, without inventing a format limit.
+    requirements_size_ok = req in tt and req in bt and git('cat-file', '-s', tt[req][2]) == git('cat-file', '-s', bt[req][2])
+    refuse('QR14:requirements', not requirements_size_ok or log['requirements_sha256'] != digest(blob(tested, req)))
     versions = []
     for p in bt:
         match = re.fullmatch(r'docs/specs/conformance-collection-(\d+)\.(\d+)/KIT.sha256', p)
@@ -322,7 +342,7 @@ def main():
     args = parser.parse_args()
     try:
         problems = validate(args.base, args.head)
-    except (OSError, ValueError, KeyError, TypeError, RecursionError, re.error, subprocess.CalledProcessError) as error:
+    except Exception as error:
         print('promotion check cannot run: ' + str(error), file=sys.stderr)
         return 2
     if problems:

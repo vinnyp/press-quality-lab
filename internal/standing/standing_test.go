@@ -81,6 +81,7 @@ func TestParse(t *testing.T) {
 		{"duplicate promotion", good + lines[1] + "\n", "duplicate promotion"},
 		{"release newline", strings.Replace(good, `"X-test.1"`, `"X-test.1\n"`, 1), "schema"},
 		{"reason control", strings.Replace(validWithdrawal, "Synthetic withdrawal", `control\tcharacter`, 1), "schema"},
+		{"year zero", strings.Replace(good, "2026-11-29", "0000-11-29", 1), "date"},
 		{"date", strings.Replace(good, "2026-11-29", "2026-02-30", 1), "date"},
 		{"duplicate withdrawal", validWithdrawal + lines[10] + "\n", "withdrawal"},
 		{"later header", good + lines[0] + "\n", "schema kind"},
