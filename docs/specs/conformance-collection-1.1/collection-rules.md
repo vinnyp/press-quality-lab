@@ -140,7 +140,7 @@ QS5's override of an otherwise held check comes last of all.
   - the grade's self-test failed (QH9), which includes a self-test on an architecture it does not support;
   - the engine does not run on macOS.
 
-  When the condition is the grade's own, the gate's (QH2, QH9) or not macOS, it holds for every required check, which is then not observed with `network_unverifiable`, as errata E-15 of version 1.0 read QO1. The subject is never run without confinement instead.
+  When the condition is the gate's (QH2, QH9) or the system is not macOS, it holds for every required check, which is then not observed with `network_unverifiable`, as errata E-15 of version 1.0 read QO1. Confinement not applied to an invocation (QH6) decides only the checks that invocation serves, even when it holds for every invocation the grade makes: a check whose invocation is never made, such as a later step's after a runbook stops, is decided by the reasons below. The subject is never run without confinement instead.
 - **QO2. Could not start.** The launcher reported that the binary could not be started (QH7). The check is not observed with `could_not_start` (R22).
 - **QO3. Killed by the confinement.** The invocation ended by `SIGKILL` that QH21 attributes to the confinement. The check is not observed with `network_unverifiable`. Its next action names the possible causes: a network request, a child process, another refused operation, or an external kill (QE12).
   - A child process the subject starts is refused with a kill, so it falls here (R16).
