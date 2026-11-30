@@ -20,6 +20,7 @@ func corpusBytes(t *testing.T) []byte {
 	}
 	return b
 }
+// QR1, QR2, QR3, QR15: this test checks the clause's behavior.
 func TestMatch(t *testing.T) {
 	l, e := Parse(corpusBytes(t))
 	if e != nil {
@@ -59,6 +60,7 @@ func TestMatch(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+// QR6, QR7: this test checks the clause's behavior.
 func TestParse(t *testing.T) {
 	b := string(corpusBytes(t))
 	lines := strings.Split(b, "\n")
@@ -119,6 +121,7 @@ func TestParse(t *testing.T) {
 		t.Fatal("withdrawal reason changed")
 	}
 }
+// QR4: this test checks the clause's behavior.
 func TestBinaryCommit(t *testing.T) {
 	for _, r := range []struct {
 		settings []debug.BuildSetting
@@ -129,6 +132,7 @@ func TestBinaryCommit(t *testing.T) {
 		}
 	}
 }
+// QR8: this test checks the clause's behavior.
 func TestWithdrawalNote(t *testing.T) {
 	l, e := Parse(corpusBytes(t))
 	if e != nil {

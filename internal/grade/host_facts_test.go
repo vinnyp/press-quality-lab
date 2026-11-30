@@ -48,6 +48,7 @@ func TestUnreadHostFacts(t *testing.T) {
 	}
 }
 
+// QR1: this test checks the clause's behavior.
 func TestHostCharacterBounds(t *testing.T) {
 	for _, row := range []struct {
 		name, value string
@@ -70,6 +71,7 @@ func TestHostCharacterBounds(t *testing.T) {
 		})
 	}
 }
+// QR1: this test checks the clause's behavior.
 func TestReadHostPlatform(t *testing.T) {
 	old := readHostFields
 	t.Cleanup(func() { readHostFields = old })

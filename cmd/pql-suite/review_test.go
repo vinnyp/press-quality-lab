@@ -16,6 +16,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
+// QR10: this test checks the clause's behavior.
 func TestHelperProvenanceIngestion(t *testing.T) {
 	for _, name := range []string{"Good", "Tags", "Modified", "Malformed", "Directory", "Missing"} {
 		t.Run(name, func(t *testing.T) {
@@ -103,6 +104,7 @@ func TestHelperProvenanceIngestion(t *testing.T) {
 	}
 }
 
+// QR10: this test checks the clause's behavior.
 func TestRunDependencyEnvironment(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
 	caller := []string{"PATH=/synthetic/bin", "HOME=/synthetic/home", "TMPDIR=/synthetic/tmp", "GOEXPERIMENT=bad", "PLANTED=bad"}
@@ -162,6 +164,7 @@ func TestRunExitError(t *testing.T) {
 	}
 }
 
+// QR9, QR10: this test checks the clause's behavior.
 func TestRealTestJSONRoundTrip(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, root, "go.mod", "module synthetic.invalid/suite\n\ngo 1.27.4\n")
@@ -201,6 +204,7 @@ func TestSkipped(t *testing.T){t.Run("Child",func(t *testing.T){t.Skip("syntheti
 	}
 }
 
+// QR11: this test checks the clause's behavior.
 func TestUnknownCannotPromote(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
 	out := filepath.Join(root, "out")
@@ -222,6 +226,7 @@ func TestUnknownCannotPromote(t *testing.T) {
 	}
 }
 
+// QR11: this test checks the clause's behavior.
 func TestMissingCensus(t *testing.T) {
 	controlRoot, control, controlDeps := evidenceFixture(t)
 	if err := runSuite(controlRoot, filepath.Join(controlRoot, "confinement-census"), 1, nil, control, controlDeps); err != nil {
@@ -262,6 +267,7 @@ func TestMissingCensus(t *testing.T) {
 	}
 }
 
+// QR9: this test checks the clause's behavior.
 func TestTimeoutRefusals(t *testing.T) {
 	controlRoot, control, controlDeps := evidenceFixture(t)
 	if err := runSuite(controlRoot, filepath.Join(controlRoot, "confinement-census"), 1, nil, control, controlDeps); err != nil {
@@ -301,6 +307,7 @@ func TestTimeoutRefusals(t *testing.T) {
 	}
 }
 
+// QH32, QR9: this test checks the clause's behavior.
 func TestCensusManifestPair(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
 	o.Manifest.Tests[0].Test = "TestSyntheticCensus"

@@ -86,6 +86,7 @@ func mapObject(version, build, arch string) record.Object {
 	return record.Object{"kind": "macos", "os_version": version, "os_build": build, "arch": arch, "binary_commit": "unknown"}
 }
 
+// QE12: this test checks the clause's behavior.
 func TestInvocationCauseActions(t *testing.T) {
 	for _, row := range []struct {
 		name            string

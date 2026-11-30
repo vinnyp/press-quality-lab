@@ -51,6 +51,7 @@ func TestParseActiveBounds(t *testing.T) {
 		})
 	}
 }
+// QR3, QR15: this test checks the clause's behavior.
 func TestCorpusIdentity(t *testing.T) {
 	b := corpusBytes(t)
 	l, err := Parse(b)
@@ -62,6 +63,7 @@ func TestCorpusIdentity(t *testing.T) {
 		t.Fatalf("%+v want %+v", l.Identity(), want)
 	}
 }
+// QR4: this test checks the clause's behavior.
 func TestBinaryCommitRevision(t *testing.T) {
 	for _, r := range []struct{ name, revision, want string }{
 		{"Missing", "", "unknown"}, {"Short", "abc", "unknown"}, {"Uppercase", strings.Repeat("A", 40), "unknown"}, {"NonHex", strings.Repeat("g", 40), "unknown"}, {"Long", strings.Repeat("a", 41), "unknown"}, {"Newline", strings.Repeat("a", 40) + "\n", "unknown"}, {"Valid", strings.Repeat("a", 40), strings.Repeat("a", 40)},
@@ -77,6 +79,7 @@ func TestBinaryCommitRevision(t *testing.T) {
 		})
 	}
 }
+// QE12: this test checks the clause's behavior.
 func TestGateCauseVariantPairs(t *testing.T) {
 	arm := "arm64"
 	codes := []int{65, 71, 0}
@@ -104,6 +107,7 @@ func TestGateCauseVariantPairs(t *testing.T) {
 		}
 	}
 }
+// QE12: this test checks the clause's behavior.
 func TestGatePredicateAgreement(t *testing.T) {
 	// Enumerate physically representable probe facts: an applied marker has no sandbox-exec failure.
 	for _, kind := range []string{"macos", "other"} {

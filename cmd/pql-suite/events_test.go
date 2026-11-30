@@ -5,6 +5,7 @@ import (
 	"testing"
 )
 
+// QR9: this test checks the clause's behavior.
 func TestRunEvents(t *testing.T) {
 	for _, row := range []struct{ name, events, want string }{
 		{"Passed", `{"Action":"run","Test":"TestControl"}
@@ -39,6 +40,7 @@ invalid`, "failed"},
 	}
 }
 
+// QR9: this test checks the clause's behavior.
 func TestRunCounts(t *testing.T) {
 	runs := make([]string, 25)
 	for i := range runs {
@@ -57,6 +59,7 @@ func TestRunCounts(t *testing.T) {
 	}
 }
 
+// QR9: this test checks the clause's behavior.
 func TestSingleRunSummary(t *testing.T) {
 	for _, result := range []string{"passed", "failed", "not_evaluated"} {
 		got := summarizeRuns("control", []string{result})

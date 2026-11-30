@@ -13,6 +13,7 @@ import (
 )
 
 // TestConfinementCensus is the manifest-addressable QH29–QH33 host census.
+// QH29, QH31, QH32, QH33: this test checks the clause's behavior.
 func TestConfinementCensus(t *testing.T) {
 	_, binary := evidenceLauncher(t)
 	w, subjectCopies, subject, _ := controlFixture(t, binary)
@@ -36,6 +37,7 @@ func TestConfinementCensus(t *testing.T) {
 }
 
 // TestConfinementCensusUnknown checks the spike's unknown signal on both profiles.
+// QH31, QH32: this test checks the clause's behavior.
 func TestConfinementCensusUnknown(t *testing.T) {
 	_, binary := evidenceLauncher(t)
 	w, subjectCopies, subject, _ := controlFixture(t, binary)

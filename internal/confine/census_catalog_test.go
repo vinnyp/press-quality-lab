@@ -14,6 +14,7 @@ import (
 
 const censusCatalogFixture = `{"catalog_version":"1","source":"synthetic","entries":[{"operation":"socket-option-get","subject":{"named_by_profile":true,"accepted":"refused"},"computation":{"named_by_profile":true,"accepted":"refused"}}]}`
 
+// QH29: this test checks the clause's behavior.
 func TestCensusCatalog(t *testing.T) {
 	for _, tc := range []struct{ name, from, to string }{
 		{"Version", `"catalog_version":"1"`, `"catalog_version":"2"`},
@@ -80,6 +81,7 @@ func TestCensusCatalog(t *testing.T) {
 	}
 }
 
+// QH29: this test checks the clause's behavior.
 func TestCensusCatalogOperations(t *testing.T) {
 	catalog, err := LoadCensusCatalog(filepath.Join(kitpath.Resolve(".", kitpath.Active), "census/catalog.json"), os.ReadFile)
 	if err != nil {
@@ -117,6 +119,7 @@ func TestCensusCatalogOperations(t *testing.T) {
 	}
 }
 
+// QH31: this test checks the clause's behavior.
 func TestCensusPass(t *testing.T) {
 	catalog, err := parseCensusCatalog([]byte(censusCatalogFixture))
 	if err != nil {

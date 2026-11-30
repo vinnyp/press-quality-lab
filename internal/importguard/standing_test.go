@@ -5,6 +5,7 @@ import (
 	"testing"
 )
 
+// QR1: this test checks the clause's behavior.
 func TestStandingDependencyBoundary(t *testing.T) {
 	for _, name := range []string{"collect", "observe", "confine", "decide", "record"} {
 		for _, transitive := range []bool{false, true} {

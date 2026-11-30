@@ -10,6 +10,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 )
 
+// QH29: this test checks the clause's behavior.
 func TestCensusInvocation(t *testing.T) {
 	for _, computation := range []bool{false, true} {
 		base := Invocation{Executable: "/synthetic/computation", Computation: computation, Control: true, Fast: true, Env: []string{"KEY=value"}, Paths: Paths{Values: map[string]string{"HOME": "old", "PLANTED": "old"}, PlantedDirs: []string{"old"}, Declared: []string{"old"}, Seed: []string{"old"}}}
@@ -24,6 +25,7 @@ func TestCensusInvocation(t *testing.T) {
 	}
 }
 
+// QH29, QH30, QH33: this test checks the clause's behavior.
 func TestCensusProfile(t *testing.T) {
 	catalog := CensusCatalog{Entries: []CensusEntry{{Operation: "asr-parser-enter"}, {Operation: "socket-option-get"}}}
 	good := observe.Run{Markers: observe.Markers{Confinement: true}, Stdout: []byte("attempt_census\ncensus rc=0 errno=0\n")}
@@ -99,6 +101,7 @@ func TestCensusProfile(t *testing.T) {
 	}
 }
 
+// QH29: this test checks the clause's behavior.
 func TestCensusProbeParity(t *testing.T) {
 	workspace := &sentinelCensusWorkspace{}
 	base := Invocation{Workspace: workspace, Executable: "/synthetic/program", Control: true, Paths: Paths{Values: map[string]string{"HOME": "old", "PLANTED": "old"}, PlantedDirs: []string{"old"}, Declared: []string{"old"}, Seed: []string{"old"}}}

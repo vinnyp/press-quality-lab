@@ -10,6 +10,7 @@ import (
 	"testing"
 )
 
+// QE23: this test checks the clause's behavior.
 func TestRejectedJSONReport(t *testing.T) {
 	old := collectionDependencies
 	t.Cleanup(func() { collectionDependencies = old })
@@ -99,6 +100,7 @@ func TestReportWriteFailure(t *testing.T) {
 		t.Fatal(code, diagnostic.String())
 	}
 }
+// QE23: this test checks the clause's behavior.
 func TestDiagnosticsBeforeReport(t *testing.T) {
 	good := `{"baseline_standing":null,"host":"not_determined","report_version":"1","standing":"not_determined","withdrawn":[]}` + "\n"
 	if got := diagnosticsBeforeReport("diagnostic\n" + good); got != "diagnostic\n" {

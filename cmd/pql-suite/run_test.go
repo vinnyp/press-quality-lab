@@ -50,6 +50,7 @@ func evidenceFixture(t *testing.T) (string, *outcome, runDependencies) {
 	}
 	return root, o, deps
 }
+// QR7, QR10, QR11: this test checks the clause's behavior.
 func TestSuiteEvidence(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
 	builds, runs := 0, 0
@@ -133,6 +134,7 @@ func contains(values []string, want string) bool {
 	return false
 }
 
+// QR11: this test checks the clause's behavior.
 func TestEvidenceRefusals(t *testing.T) {
 	root, control, deps := evidenceFixture(t)
 	if err := runSuite(root, filepath.Join(root, "confinement-census"), 1, nil, control, deps); err != nil {
@@ -246,6 +248,7 @@ func TestPackageBuiltOnce(t *testing.T) {
 	}
 }
 
+// QH31, QR11: this test checks the clause's behavior.
 func TestCensusUnknownEvidence(t *testing.T) {
 	for _, name := range []string{"Known", "Unlisted", "OtherTest", "OtherPackage", "Renamed"} {
 		t.Run(name, func(t *testing.T) {
@@ -310,6 +313,7 @@ func TestCensusUnknownEvidence(t *testing.T) {
 	}
 }
 
+// QR10, QR11: this test checks the clause's behavior.
 func TestProvenanceMismatchKeepsCounts(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
 	deps.Self = func() (*debug.BuildInfo, bool) {
@@ -338,6 +342,7 @@ func TestProvenanceMismatchKeepsCounts(t *testing.T) {
 	}
 }
 
+// QR9: this test checks the clause's behavior.
 func TestDistinctTagSets(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
 	o.Manifest.Roles = append(o.Manifest.Roles, role{Name: "other_test", Packages: []string{"internal/confine"}, TagSets: [][]string{{"necessity_test"}}})
@@ -361,6 +366,7 @@ func TestDistinctTagSets(t *testing.T) {
 	}
 }
 
+// QR11: this test checks the clause's behavior.
 func TestExistingEvidenceDirectory(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
 	if err := runSuite(root, filepath.Join(root, "confinement-census"), 1, nil, o, deps); err != nil {
@@ -385,6 +391,7 @@ func TestExistingEvidenceDirectory(t *testing.T) {
 	}
 }
 
+// QR9: this test checks the clause's behavior.
 func TestManifestRunCounts(t *testing.T) {
 	for _, count := range []int{1, 25} {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
@@ -418,6 +425,7 @@ func TestManifestRunCounts(t *testing.T) {
 	}
 }
 
+// QR9, QR11: this test checks the clause's behavior.
 func TestLogRunCountSchema(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("../..", kitpath.Active, "schema/promotion-log.schema.json"))
 	if err != nil {
@@ -458,6 +466,7 @@ func schemaObject(t *testing.T, value map[string]any, keys ...string) map[string
 	return value
 }
 
+// QR9, QR10: this test checks the clause's behavior.
 func TestBuildTagOrder(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
 	o.Manifest.Roles[1].TagSets = [][]string{{"necessity_test", "macos_evidence"}}
@@ -485,6 +494,7 @@ func TestBuildTagOrder(t *testing.T) {
 	}
 }
 
+// QR11: this test checks the clause's behavior.
 func TestCensusCaptureUsesID(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
 	alias := o.Manifest.Tests[0]
@@ -507,6 +517,7 @@ func TestCensusCaptureUsesID(t *testing.T) {
 	}
 }
 
+// QH31, QR11: this test checks the clause's behavior.
 func TestCensusUnknownCatalogOrder(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
 	writeFile(t, root, kitpath.Active+"/census/catalog.json", `{"catalog_version":"1","source":"synthetic","entries":[{"operation":"socket-option-get","subject":{"named_by_profile":false,"accepted":"refused"},"computation":{"named_by_profile":false,"accepted":"refused"}},{"operation":"socket-option-set","subject":{"named_by_profile":false,"accepted":"refused"},"computation":{"named_by_profile":false,"accepted":"refused"}}]}`)

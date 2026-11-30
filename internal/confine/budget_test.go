@@ -76,6 +76,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// QR9: this test checks the clause's behavior.
 func TestBudgetScale(t *testing.T) {
 	oldScale, oldKinds := budgetScale, budgetKinds
 	t.Cleanup(func() { budgetScale, budgetKinds = oldScale, oldKinds })

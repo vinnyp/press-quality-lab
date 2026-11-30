@@ -42,6 +42,7 @@ func mustValue[T any](v any) T {
 func first(m map[string]any, key string) map[string]any {
 	return mustValue[map[string]any](mustValue[[]any](m[key])[0])
 }
+// QR9: this test checks the clause's behavior.
 func TestManifest(t *testing.T) {
 	if _, err := parseManifest([]byte(validManifest), 1); err != nil {
 		t.Fatal(err)
@@ -199,6 +200,7 @@ func assertChecks(t *testing.T, o outcome, want []checkResult) {
 		t.Fatalf("checks %#v want %#v", o.Checks, want)
 	}
 }
+// QR9, QR10: this test checks the clause's behavior.
 func TestPreflight(t *testing.T) {
 	control := repo(t)
 	o, err := preflight(control, 1, os.Environ(), testDependencies())
@@ -319,6 +321,7 @@ func TestPreflight(t *testing.T) {
 		}
 	})
 }
+// QR10: this test checks the clause's behavior.
 func TestEnvironment(t *testing.T) {
 	caller := []string{"PATH=/synthetic/bin", "HOME=/synthetic/home", "TMPDIR=/synthetic/tmp", "GOFLAGS=bad", "GOWORK=bad", "GOENV=bad", "GOEXPERIMENT=bad", "GOARCH=bad", "OTHER=bad"}
 	want := []string{"PATH=/synthetic/bin", "HOME=/synthetic/home", "TMPDIR=/synthetic/tmp", "GOTOOLCHAIN=local", "GOENV=off", "GOWORK=off", "GOPROXY=off", "GOFLAGS=-mod=readonly -buildvcs=true", "CGO_ENABLED=0", "UV_OFFLINE=1", "UV_NO_CONFIG=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1"}
@@ -329,6 +332,7 @@ func TestEnvironment(t *testing.T) {
 		t.Fatalf("absent passthrough: %q", got)
 	}
 }
+// QR10: this test checks the clause's behavior.
 func TestPin(t *testing.T) {
 	root := repo(t)
 	deps := testDependencies()
@@ -352,6 +356,7 @@ func TestCommand(t *testing.T) {
 	}
 }
 
+// QR11: this test checks the clause's behavior.
 func TestCommandNoEvidenceWithoutInputs(t *testing.T) {
 	root := repo(t)
 	writeFile(t, root, kitpath.Active+"/suite/manifest.json", strings.Replace(validManifest, `"name":"test_run_timeout"`, `"name":"other_timeout"`, 1))
@@ -365,6 +370,7 @@ func TestCommandNoEvidenceWithoutInputs(t *testing.T) {
 		t.Fatalf("preflight created output: %v", err)
 	}
 }
+// QR10: this test checks the clause's behavior.
 func TestGitEnvironment(t *testing.T) {
 	root := repo(t)
 	caller := append(os.Environ(), "GIT_DIR=/synthetic/missing", "GIT_INDEX_FILE=/synthetic/missing", "GIT_CONFIG_COUNT=invalid", "GOFLAGS=bad")
@@ -378,6 +384,7 @@ func TestGitEnvironment(t *testing.T) {
 	}
 }
 
+// QR10: this test checks the clause's behavior.
 func TestTreeModesAndReplacement(t *testing.T) {
 	for _, name := range []string{"TypeChange", "ModeChange", "ReplaceObject", "SymlinkAncestor"} {
 		t.Run(name, func(t *testing.T) {

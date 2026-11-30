@@ -11,6 +11,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
+// QR9: this test checks the clause's behavior.
 func TestManifestPatterns(t *testing.T) {
 	// These are the schema's byte limits; every allowed character is ASCII.
 	for _, row := range []struct {
@@ -59,6 +60,7 @@ func TestManifestPatterns(t *testing.T) {
 		}
 	}
 }
+// QR9: this test checks the clause's behavior.
 func TestPublishedManifest(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(kitpath.Resolve(".", kitpath.Active), "suite/manifest.json"))
 	if err != nil {
@@ -68,6 +70,7 @@ func TestPublishedManifest(t *testing.T) {
 		t.Fatalf("published manifest: %v", err)
 	}
 }
+// QR9: this test checks the clause's behavior.
 func TestDirectoryPathWithoutSlash(t *testing.T) {
 	m := fixtureManifest(t)
 	m["tested_paths"] = []any{"pkg", ".go-version"}
@@ -95,6 +98,7 @@ func TestDirectoryPathWithoutSlash(t *testing.T) {
 	}
 }
 
+// QR9: this test checks the clause's behavior.
 func TestPackageDirectory(t *testing.T) {
 	for _, name := range []string{"Missing", "File", "Symlink"} {
 		t.Run(name, func(t *testing.T) {
@@ -122,6 +126,7 @@ func TestPackageDirectory(t *testing.T) {
 	}
 }
 
+// QR9: this test checks the clause's behavior.
 func TestManifestDecimalBounds(t *testing.T) {
 	for _, row := range []struct {
 		name, number string
@@ -148,6 +153,7 @@ func TestManifestDecimalBounds(t *testing.T) {
 	}
 }
 
+// QR9: this test checks the clause's behavior.
 func TestRepeatedDirectorySpelling(t *testing.T) {
 	m := fixtureManifest(t)
 	m["tested_paths"] = []any{"pkg/", "pkg", ".go-version"}
@@ -157,6 +163,7 @@ func TestRepeatedDirectorySpelling(t *testing.T) {
 	}
 }
 
+// QR9: this test checks the clause's behavior.
 func TestSubtreeDirectory(t *testing.T) {
 	root := repo(t)
 	m := fixtureManifest(t)
@@ -193,6 +200,7 @@ func TestSubtreeDirectory(t *testing.T) {
 	}
 }
 
+// QR9: this test checks the clause's behavior.
 func TestDuplicateBudgetName(t *testing.T) {
 	m := fixtureManifest(t)
 	if _, err := parseManifest(encoded(t, m), 1); err != nil {
@@ -205,6 +213,7 @@ func TestDuplicateBudgetName(t *testing.T) {
 	}
 }
 
+// QR9: this test checks the clause's behavior.
 func TestRolePackages(t *testing.T) {
 	for _, row := range []struct {
 		name     string
@@ -234,6 +243,7 @@ func TestRolePackages(t *testing.T) {
 	}
 }
 
+// QR9: this test checks the clause's behavior.
 func TestManifestRuns(t *testing.T) {
 	for _, value := range []any{1, 25, 1.0, 25.0, 0, 2, 26, 1.5, nil, "1", true} {
 		t.Run(fmt.Sprint(value), func(t *testing.T) {
@@ -255,6 +265,7 @@ func TestManifestRuns(t *testing.T) {
 	}
 }
 
+// QR9: this test checks the clause's behavior.
 func TestManifestRunsRequired(t *testing.T) {
 	m := fixtureManifest(t)
 	delete(firstManifestTest(t, m), "runs")
@@ -277,6 +288,7 @@ func firstManifestTest(t *testing.T, m map[string]any) map[string]any {
 	return test
 }
 
+// QR9: this test checks the clause's behavior.
 func TestManifestRequiredNames(t *testing.T) {
 	for _, row := range []struct {
 		name, problem string

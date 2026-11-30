@@ -7,6 +7,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 )
 
+// QH30: this test checks the clause's behavior.
 func TestCensusClassification(t *testing.T) {
 	for _, tc := range []struct {
 		name, stdout, stderr string
@@ -44,6 +45,7 @@ func TestCensusClassification(t *testing.T) {
 	}
 }
 
+// QH29, QH30: this test checks the clause's behavior.
 func TestCensusExactOutput(t *testing.T) {
 	for _, output := range []string{
 		"attempt_census\ncensus rc=0 errno=0\n",
@@ -88,6 +90,7 @@ func TestCensusExactOutput(t *testing.T) {
 	}
 }
 
+// QH29, QH33: this test checks the clause's behavior.
 func TestCensusRawResult(t *testing.T) {
 	end := observe.End{Code: 3}
 	raw := ParseCensus([]byte("attempt_census\ncensus rc=-1 errno=22\n"), nil, end, observe.Exited)
@@ -112,6 +115,7 @@ func TestCensusOperation(t *testing.T) {
 
 // The classifier independently guards the exact unknown return, including when
 // called with observations assembled without ParseCensus.
+// QH30: this test checks the clause's behavior.
 func TestCensusClassificationNegativeUnknownGuard(t *testing.T) {
 	for _, rc := range []string{"-1", "-2", "-3"} {
 		raw := CensusResult{MarkerSeen: true, ResultSeen: true, OutputValid: true, RC: rc, Errno: "22"}

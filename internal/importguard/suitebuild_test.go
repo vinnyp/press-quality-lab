@@ -179,6 +179,7 @@ func suiteGoProblems(data []byte) ([]string, error) {
 	return problems, nil
 }
 
+// QR10: this test checks the clause's behavior.
 func TestSuiteBuildBoundary(t *testing.T) {
 	root := moduleRoot(t)
 	data, err := os.ReadFile(filepath.Join(root, "docs/specs/conformance-collection-1.1/suite/manifest.json"))
@@ -307,6 +308,7 @@ func TestSuiteBuildExemptionsOutsideManifest(t *testing.T) {
 	}
 }
 
+// QR10: this test checks the clause's behavior.
 func TestSuiteBuildBoundaryControls(t *testing.T) {
 	for _, row := range []struct {
 		name, source string
@@ -352,6 +354,7 @@ func manifestRoleTagSets(data []byte) ([][]string, error) {
 	}
 	return tagSets, nil
 }
+// QR9: this test checks the clause's behavior.
 func TestManifestRoleTagSets(t *testing.T) {
 	got, err := manifestRoleTagSets([]byte(`{"roles":[{"tag_sets":[[],["custom_tag"]]},{"tag_sets":[["other_tag","necessity_test"]]}]}`))
 	want := [][]string{{}, {"custom_tag"}, {"other_tag", "necessity_test"}}

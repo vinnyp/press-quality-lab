@@ -12,6 +12,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/named"
 )
 
+// QR6: this test checks the clause's behavior.
 func TestReleasedList(t *testing.T) {
 	disk, e := os.ReadFile(filepath.Join(kitpath.Resolve(".", ""), "named/list.jsonl"))
 	if e != nil {
@@ -28,6 +29,7 @@ func TestReleasedList(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+// QR15: this test checks the clause's behavior.
 func TestCorpusCopy(t *testing.T) {
 	b, e := os.ReadFile("../scripted/corpus-list.jsonl")
 	if e != nil {

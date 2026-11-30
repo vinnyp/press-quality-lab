@@ -14,6 +14,7 @@ import (
 	"testing"
 )
 
+// QR10: this test checks the clause's behavior.
 func TestBuildProvenance(t *testing.T) {
 	t.Setenv("GOOS", "linux")
 	t.Setenv("GOARCH", "amd64")
@@ -80,6 +81,7 @@ func TestBuildProvenance(t *testing.T) {
 	}
 }
 
+// QR10: this test checks the clause's behavior.
 func TestBuildPackageBoundary(t *testing.T) {
 	root, err := repository()
 	if err != nil {
@@ -185,6 +187,7 @@ func TestSkipped(t *testing.T) {t.Run("Child",func(t *testing.T){t.Skip("synthet
 	}
 }
 
+// QR9: this test checks the clause's behavior.
 func TestSuiteScaleReleaseBoundary(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "pql")
 	Build(t, "cmd/pql", "", binary)
@@ -242,6 +245,7 @@ func TestSuiteScaleReleaseBoundary(t *testing.T) {
 	}
 }
 
+// QR10: this test checks the clause's behavior.
 func TestSuiteTrackedPackage(t *testing.T) {
 	root := t.TempDir()
 	for name, data := range map[string]string{"tracked/main.go": "package main\nfunc main(){}\n", "untracked/main.go": "package main\nfunc main(){}\n", "ignored/main.go": "package main\nfunc main(){}\n", ".gitignore": "ignored/\n"} {
@@ -314,6 +318,7 @@ func TestCheckScale(t *testing.T) {
 	}
 }
 
+// QR10: this test checks the clause's behavior.
 func TestSuiteGoFlags(t *testing.T) {
 	root, err := repository()
 	if err != nil {

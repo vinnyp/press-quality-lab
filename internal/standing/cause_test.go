@@ -13,6 +13,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 )
 
+// QE12, QR3: this test checks the clause's behavior.
 func TestGateCause(t *testing.T) {
 	arm := "arm64"
 	other := "x86_64"
@@ -106,6 +107,7 @@ func TestGateCause(t *testing.T) {
 }
 func conditionsName(i, j int) string { return string(rune('A'+i)) + " before " + string(rune('A'+j)) }
 
+// QE12: this test checks the clause's behavior.
 func TestGateCauseTable(t *testing.T) {
 	data, e := os.ReadFile(filepath.Join(kitpath.Resolve(".", kitpath.Active), "collection-contract.md"))
 	if e != nil {

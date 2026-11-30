@@ -11,6 +11,7 @@ func goodBuildInfo() *debug.BuildInfo {
 		{Key: "CGO_ENABLED", Value: "0"}, {Key: "GOOS", Value: "darwin"}, {Key: "GOARCH", Value: "arm64"}, {Key: "GOARM64", Value: "v8.0"}, {Key: "vcs.revision", Value: strings.Repeat("a", 40)}, {Key: "vcs.modified", Value: "false"},
 	}}
 }
+// QR10: this test checks the clause's behavior.
 func TestProvenanceFields(t *testing.T) {
 	m := manifest{Roles: []role{{Name: "pql-suite", TagSets: [][]string{{}}}}}
 	check := func(info *debug.BuildInfo) bool {
@@ -58,6 +59,7 @@ func TestProvenanceFields(t *testing.T) {
 	})
 }
 
+// QR9, QR10: this test checks the clause's behavior.
 func TestHelperRoleAttribution(t *testing.T) {
 	info := goodBuildInfo()
 	info.Path = "github.com/vinnyp/press-quality-lab/cmd/pql"
@@ -80,6 +82,7 @@ func TestHelperRoleAttribution(t *testing.T) {
 	}
 }
 
+// QR9, QR10: this test checks the clause's behavior.
 func TestReversedTagOrder(t *testing.T) {
 	info := goodBuildInfo()
 	info.Settings = append(info.Settings, debug.BuildSetting{Key: "-tags", Value: "macos_evidence,necessity_test"})
@@ -98,6 +101,7 @@ func TestReversedTagOrder(t *testing.T) {
 	}
 }
 
+// QR9: this test checks the clause's behavior.
 func TestMainPackageTestSuffix(t *testing.T) {
 	info := goodBuildInfo()
 	info.Path = "github.com/vinnyp/press-quality-lab/cmd/probe.test"

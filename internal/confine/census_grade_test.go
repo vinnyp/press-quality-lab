@@ -15,6 +15,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 )
 
+// QH9, QH32: this test checks the clause's behavior.
 func TestCensusNeverInGateProbeComposition(t *testing.T) {
 	starts, census, suites := 0, 0, 0
 	subject := Invocation{Paths: Paths{Values: map[string]string{}}}
@@ -146,6 +147,7 @@ func censusGradeReferences(path string, data []byte, names map[string]bool) ([]s
 	return problems, nil
 }
 
+// QH9, QH32: this test checks the clause's behavior.
 func TestCensusNeverInGradeSources(t *testing.T) {
 	sources := map[string][]byte{}
 	for _, root := range []string{"../../cmd", "../../internal"} {
@@ -185,6 +187,7 @@ func TestCensusNeverInGradeSources(t *testing.T) {
 	}
 }
 
+// QH32: this test checks the clause's behavior.
 func TestCensusGradeReferenceGuard(t *testing.T) {
 	sources := map[string][]byte{"internal/confine/census_wrapper.go": []byte("package p; const C = 1; var V int; type T int; func censusWrapper(){RunCensus()}; func RunCensus(){}; func CensusHidden(){}; func ValidCensusOperation(){}")}
 	names, err := censusDeclarations(sources)
