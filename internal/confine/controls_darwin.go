@@ -49,6 +49,7 @@ func RunControlSuite(workspace *throwaway.Workspace, copies *Copies, subject, co
 			facts.Subject = runs
 		} else {
 			facts.Computation = runs
+			censusSpike(copies, selfTestInvocation(subject, subjectFiles, workspace), inv)
 		}
 	}
 	inv := selfTestInvocation(subject, subjectFiles, workspace)
