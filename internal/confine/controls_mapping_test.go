@@ -63,7 +63,7 @@ func TestSelfTestFailedAllChecks(t *testing.T) {
 		p.Checks = append(p.Checks, plan.Check{Subject: sub, Preimage: plan.Object{"probe": probe}, Required: plan.Object{}})
 	}
 	s, c := selfTestFixture(false), selfTestFixture(true)
-	base := observe.Controls{ConfinementApplied: true, SystemNamed: true}
+	base := observe.Controls{ConfinementApplied: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}}
 	positive := confine.ControlFacts{Subject: s, Computation: c}
 	if !positive.Apply(base).SelfTestPassed {
 		t.Fatal("clean positive control failed")

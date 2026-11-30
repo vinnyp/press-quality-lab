@@ -212,7 +212,7 @@ func TestRunbookStopping(t *testing.T) {
 		Stopped([]string{"a"}, map[string]Result{"a": {}}, map[string]bool{"a": true})
 	})
 	mustFault(t, func() { Stopped([]string{"a"}, nil, nil) })
-	for _, name := range []string{"Runs", "Stopped", "Placeholder", "Confinement", "SelfTest", "System", "Copy"} {
+	for _, name := range []string{"Runs", "Stopped", "Placeholder", "Confinement", "SelfTest", "SubjectVariant", "ComputationVariant", "Copy"} {
 		t.Run(name, func(t *testing.T) {
 			ch := plan.Check{Subject: plan.Object{}, Preimage: plan.Object{"probe": nil, "earlier": plan.Array{}}}
 			ch.Keys = []plan.Object{{}}
@@ -227,8 +227,10 @@ func TestRunbookStopping(t *testing.T) {
 				f.Controls.ConfinementApplied = false
 			case "SelfTest":
 				f.Controls.SelfTestPassed = false
-			case "System":
-				f.Controls.SystemNamed = false
+			case "SubjectVariant":
+				f.Controls.SubjectVariant.Applied = false
+			case "ComputationVariant":
+				f.Controls.ComputationVariant.Applied = false
 			case "Copy":
 				f.Controls.PrivateCopyUnchanged = false
 			}

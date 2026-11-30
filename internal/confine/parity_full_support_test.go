@@ -252,7 +252,7 @@ type parityScheduleFake struct {
 }
 
 func (parityScheduleFake) Controls() (observe.Controls, error) {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, PrivateCopyUnchanged: true, KnownFastWithin: true, ReadCalibrationMoved: true, SystemNamed: true}, nil
+	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, PrivateCopyUnchanged: true, KnownFastWithin: true, ReadCalibrationMoved: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}}, nil
 }
 func (f *parityScheduleFake) Observe(k observe.Key, s observe.Spec) (observe.Run, error) {
 	inv, err := f.resolver.resolve(k, s)

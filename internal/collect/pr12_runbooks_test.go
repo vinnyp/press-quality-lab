@@ -175,7 +175,7 @@ func TestOutsideStepRuns(t *testing.T) {
 		})
 	}
 
-	for _, name := range []string{"Run", "Stopped", "Confinement", "SelfTest", "System", "Copy", "Placeholder", "Destructive"} {
+	for _, name := range []string{"Run", "Stopped", "Confinement", "SelfTest", "SubjectVariant", "ComputationVariant", "Copy", "Placeholder", "Destructive"} {
 		t.Run(name, func(t *testing.T) {
 			outside := loopCheck()
 			outside["dimension"] = "destructive-guard"
@@ -200,8 +200,11 @@ func TestOutsideStepRuns(t *testing.T) {
 			case "SelfTest":
 				source.controls.SelfTestPassed = false
 				want = nil
-			case "System":
-				source.controls.SystemNamed = false
+			case "SubjectVariant":
+				source.controls.SubjectVariant.Applied = false
+				want = nil
+			case "ComputationVariant":
+				source.controls.ComputationVariant.Applied = false
 				want = nil
 			case "Copy":
 				source.controls.PrivateCopyUnchanged = false

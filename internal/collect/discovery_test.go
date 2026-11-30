@@ -28,7 +28,7 @@ func (s *helpSource) Observe(k observe.Key, spec observe.Spec) (observe.Run, err
 	return s.serve(w[:len(w)-1]), nil
 }
 func goodControls() observe.Controls {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SystemNamed: true, PrivateCopyUnchanged: true, KnownFastWithin: true}
+	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true, KnownFastWithin: true}
 }
 func help(text string) observe.Run {
 	return observe.Run{Markers: observe.Markers{Confinement: true}, Stdout: []byte(text), StdoutSeen: int64(len(text))}
@@ -359,7 +359,7 @@ func TestDuplicateDeclaredNameDoesNotOverride(t *testing.T) {
 
 func TestDiscoveryWalkSuppression(t *testing.T) {
 	// QD2, QE8, QO1, QH8, QS5: these conditions leave exactly one unserved bare target.
-	for _, name := range []string{"Confinement", "SelfTest", "System", "ChangedCopy", "Binary"} {
+	for _, name := range []string{"Confinement", "SelfTest", "SubjectVariant", "ComputationVariant", "ChangedCopy", "Binary"} {
 		t.Run(name, func(t *testing.T) {
 			ch := discoveryCheck()
 			c := goodControls()
@@ -368,8 +368,10 @@ func TestDiscoveryWalkSuppression(t *testing.T) {
 				c.ConfinementApplied = false
 			case "SelfTest":
 				c.SelfTestPassed = false
-			case "System":
-				c.SystemNamed = false
+			case "SubjectVariant":
+				c.SubjectVariant.Applied = false
+			case "ComputationVariant":
+				c.ComputationVariant.Applied = false
 			case "ChangedCopy":
 				c.PrivateCopyUnchanged = false
 			case "Binary":

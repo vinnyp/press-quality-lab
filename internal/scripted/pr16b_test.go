@@ -12,7 +12,7 @@ import (
 )
 
 func TestScriptedHostControls(t *testing.T) {
-	// QT3: the scripted system is named and every control comes from the supplied host.
+	// QT3: both scripted variants apply; other controls come from the supplied host.
 	for _, passed := range []bool{false, true} {
 		h := decode(t, []byte(passing))
 		if !passed {
@@ -29,7 +29,7 @@ func TestScriptedHostControls(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, err := s.Controls()
-		want := observe.Controls{SystemNamed: true, ConfinementApplied: passed, SelfTestPassed: passed, KnownFastWithin: passed, ReadCalibrationMoved: passed, StoreControlDetected: passed, ReadControlKilled: passed, PrivateCopyUnchanged: passed}
+		want := observe.Controls{SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, ConfinementApplied: passed, SelfTestPassed: passed, KnownFastWithin: passed, ReadCalibrationMoved: passed, StoreControlDetected: passed, ReadControlKilled: passed, PrivateCopyUnchanged: passed}
 		if !passed {
 			exit := 65
 			want.SandboxExecExit = &exit

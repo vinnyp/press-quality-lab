@@ -154,7 +154,7 @@ func assertFix2StoreDecision(t *testing.T, changes []HomeDelta, unreadable bool)
 }
 func fix2Decision(probe string, run observe.Run) decide.Result {
 	ch := plan.Check{Subject: plan.Object{}, Preimage: plan.Object{"probe": probe, "store": "data", "earlier": plan.Array{}, "expected": nil}, Keys: []plan.Object{{}}, Seed: []plan.Entry{{Path: "data", Data: []byte("clean")}}}
-	controls := observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SystemNamed: true, PrivateCopyUnchanged: true}
+	controls := observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true}
 	return decide.Resolve(ch, controls, decide.Evidence{Discovery: &decide.Discovery{}, Invocations: []observe.Invocation{{Run: run}}})
 }
 

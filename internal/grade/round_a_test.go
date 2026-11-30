@@ -25,7 +25,7 @@ type roundASource struct {
 }
 
 func (s *roundASource) Controls() (observe.Controls, error) {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SystemNamed: true, PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
+	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
 }
 func (s *roundASource) Observe(_ observe.Key, spec observe.Spec) (observe.Run, error) {
 	text := "Usage: subject\n"
@@ -123,7 +123,7 @@ func (s *releasedReady) Observe(key observe.Key, spec observe.Spec) (observe.Run
 }
 
 func (releasedReady) Controls() (observe.Controls, error) {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SystemNamed: true, PrivateCopyUnchanged: true}, nil
+	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true}, nil
 }
 
 func TestRoundAGradeHomeWorkspace(t *testing.T) {
@@ -157,7 +157,7 @@ type workspaceSource struct {
 }
 
 func (*workspaceSource) Controls() (observe.Controls, error) {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SystemNamed: true, PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
+	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
 }
 func (s *workspaceSource) Observe(_ observe.Key, spec observe.Spec) (observe.Run, error) {
 	s.calls++
@@ -200,7 +200,7 @@ func TestRoundAGradeSeedChanged(t *testing.T) {
 type seedSource struct{}
 
 func (seedSource) Controls() (observe.Controls, error) {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SystemNamed: true, PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
+	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
 }
 func (seedSource) Observe(observe.Key, observe.Spec) (observe.Run, error) {
 	return observe.Run{Markers: observe.Markers{Confinement: true}, Stdout: []byte("Usage: subject\n"), StdoutSeen: 15}, nil

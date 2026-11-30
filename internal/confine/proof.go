@@ -1,0 +1,56 @@
+package confine
+
+import (
+	"time"
+
+	"github.com/vinnyp/press-quality-lab/internal/observe"
+)
+
+// probeVariants starts QH2's marker-only launcher with no invocation grants.
+func probeVariants(subject, computation Invocation, home, absent string, run func(Invocation) (observe.Run, error)) ([2]observe.Run, error) {
+	var results [2]observe.Run
+	for i, inv := range []Invocation{subject, computation} {
+		inv.Paths.Values = clonePathValues(inv.Paths.Values)
+		inv.Paths.Values["HOME"], inv.Paths.Values["PLANTED"] = home, absent
+		inv.Paths.PlantedDirs, inv.Paths.Declared, inv.Paths.Seed = nil, nil, nil
+		inv.Directory = home
+		inv.Control, inv.Fast = false, true
+		inv.Words, inv.Env = nil, nil
+		inv.Budget = 10 * time.Second
+		raw, err := run(inv)
+		if err != nil {
+			return results, err
+		}
+		results[i] = raw
+	}
+	return results, nil
+}
+
+func applyVariantProbes(c observe.Controls, runs [2]observe.Run) observe.Controls {
+	for i, raw := range runs {
+		probe := ControlsFromProbe(raw)
+		result := observe.VariantResult{Applied: probe.ConfinementApplied, SandboxExecExit: probe.SandboxExecExit}
+		if i == 0 {
+			c.SubjectVariant = result
+		} else {
+			c.ComputationVariant = result
+		}
+		c.PrivateCopyUnchanged = c.PrivateCopyUnchanged && probe.PrivateCopyUnchanged
+	}
+	c.ConfinementApplied = c.SubjectVariant.Applied && c.ComputationVariant.Applied
+	for _, result := range []observe.VariantResult{c.SubjectVariant, c.ComputationVariant} {
+		if !result.Applied {
+			c.SandboxExecExit = result.SandboxExecExit
+			break
+		}
+	}
+	return c
+}
+
+func clonePathValues(values map[string]string) map[string]string {
+	out := make(map[string]string, len(values))
+	for k, v := range values {
+		out[k] = v
+	}
+	return out
+}

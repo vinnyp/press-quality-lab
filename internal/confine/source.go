@@ -6,20 +6,19 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
-// NewSource applies the exact supported-system gate before invoking a builder.
+// NewSource requires a Darwin host and an armed builder.
 // A nil builder deliberately keeps this slice's real verifier unarmed.
 func NewSource(p grade.Planned, host grade.Host, workspace *throwaway.Workspace, launcher string, builder grade.Builder) (observe.Source, error) {
-	named := host.OperatingSystem == "darwin" && observe.SystemNamed(host.ProductVersion)
-	if !named || builder == nil {
-		return refusingSource{named: named}, nil
+	if host.OperatingSystem != "darwin" || builder == nil {
+		return refusingSource{}, nil
 	}
 	return builder(p, host, workspace, launcher)
 }
 
-type refusingSource struct{ named bool }
+type refusingSource struct{}
 
 func (s refusingSource) Controls() (observe.Controls, error) {
-	return observe.Controls{SystemNamed: s.named}, nil
+	return observe.Controls{}, nil
 }
 func (refusingSource) BeforeHome() error { return refusal() }
 func (refusingSource) Observe(observe.Key, observe.Spec) (observe.Run, error) {
@@ -30,5 +29,5 @@ func refusal() error {
 }
 
 func controlsPermitObservation(c observe.Controls) bool {
-	return c.SystemNamed && c.ConfinementApplied && c.SelfTestPassed && c.PrivateCopyUnchanged
+	return c.SubjectVariant.Applied && c.ComputationVariant.Applied && c.ConfinementApplied && c.SelfTestPassed && c.PrivateCopyUnchanged
 }

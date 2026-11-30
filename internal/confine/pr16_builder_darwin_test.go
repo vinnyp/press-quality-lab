@@ -105,23 +105,25 @@ func TestPR16BuilderCallSite(t *testing.T) {
 
 func TestPR16SourceGuardWiring(t *testing.T) {
 	// QO1: both entry points refuse before resolution for each missing fact and absent controls.
-	base := observe.Controls{SystemNamed: true, ConfinementApplied: true, SelfTestPassed: true, PrivateCopyUnchanged: true}
+	base := observe.Controls{SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, ConfinementApplied: true, SelfTestPassed: true, PrivateCopyUnchanged: true}
 	sentinel := errors.New("resolver reached")
 	called := false
 	resolve := func(observe.Key, observe.Spec) (Invocation, error) { called = true; return Invocation{}, sentinel }
-	positive := &Source{controls: &base, resolve: resolve}
+	positive := &Source{product: "27.4", controls: &base, resolve: resolve}
 	if err := positive.BeforeHome(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := positive.Observe(nil, observe.Spec{}); !errors.Is(err, sentinel) || !called {
 		t.Fatalf("positive %v %t", err, called)
 	}
-	for _, name := range []string{"System", "Confinement", "SelfTest", "Copy", "Absent"} {
+	for _, name := range []string{"SubjectVariant", "ComputationVariant", "Confinement", "SelfTest", "Copy", "Absent"} {
 		t.Run(name, func(t *testing.T) {
 			c := base
 			switch name {
-			case "System":
-				c.SystemNamed = false
+			case "SubjectVariant":
+				c.SubjectVariant.Applied = false
+			case "ComputationVariant":
+				c.ComputationVariant.Applied = false
 			case "Confinement":
 				c.ConfinementApplied = false
 			case "SelfTest":

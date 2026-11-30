@@ -64,7 +64,7 @@ func requireSourceControls(t *testing.T, source *confine.Source) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !facts.SystemNamed || !facts.ConfinementApplied || !facts.SelfTestPassed || !facts.PrivateCopyUnchanged {
+	if !facts.SubjectVariant.Applied || !facts.ComputationVariant.Applied || !facts.ConfinementApplied || !facts.SelfTestPassed || !facts.PrivateCopyUnchanged {
 		t.Fatalf("source prerequisites: %+v", facts)
 	}
 }
@@ -384,7 +384,7 @@ func TestSourceGradeControls(t *testing.T) {
 		probe, suite, product, build := confine.SourceControlsForTest(source)
 		t.Logf("product=%q build=%q probe=%+v suite=%+v controls=%+v", product, build, probe, suite, got)
 		assertSelfTestPrograms(t, suite)
-		if !got.ReadCalibrationMoved || !got.KnownFastWithin || !got.SelfTestPassed || !got.PrivateCopyUnchanged || !got.ConfinementApplied || got.SandboxExecExit != nil || got.SystemNamed != (product == "27.0.1" || product == "27.2") || build == "" {
+		if !got.ReadCalibrationMoved || !got.KnownFastWithin || !got.SelfTestPassed || !got.PrivateCopyUnchanged || !got.ConfinementApplied || got.SandboxExecExit != nil || !got.SubjectVariant.Applied || !got.ComputationVariant.Applied || build == "" {
 			t.Fatalf("controls %+v", got)
 		}
 		if suite.Before.IsZero() || !suite.After.After(suite.Before) || string(suite.CalibrationRead.Stdout) != "calibration_value\n" {

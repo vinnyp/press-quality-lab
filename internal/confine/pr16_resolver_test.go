@@ -165,8 +165,8 @@ func TestPR16Digest(t *testing.T) {
 	}
 }
 func TestPR16SecondGuard(t *testing.T) {
-	// QO1, QO4, QH9, QH8: all four required facts; calibration and timing do not gate observations.
-	base := observe.Controls{SystemNamed: true, ConfinementApplied: true, SelfTestPassed: true, PrivateCopyUnchanged: true, KnownFastWithin: true, ReadCalibrationMoved: true}
+	// QO1, QO4, QH9, QH8: all required facts; calibration and timing do not gate observations.
+	base := observe.Controls{SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, ConfinementApplied: true, SelfTestPassed: true, PrivateCopyUnchanged: true, KnownFastWithin: true, ReadCalibrationMoved: true}
 	if !controlsPermitObservation(base) {
 		t.Fatal("positive control refused")
 	}
@@ -175,7 +175,8 @@ func TestPR16SecondGuard(t *testing.T) {
 		change func(*observe.Controls)
 		want   bool
 	}{
-		{"System", func(c *observe.Controls) { c.SystemNamed = false }, false},
+		{"SubjectVariant", func(c *observe.Controls) { c.SubjectVariant.Applied = false }, false},
+		{"ComputationVariant", func(c *observe.Controls) { c.ComputationVariant.Applied = false }, false},
 		{"Confinement", func(c *observe.Controls) { c.ConfinementApplied = false }, false},
 		{"SelfTest", func(c *observe.Controls) { c.SelfTestPassed = false }, false},
 		{"Copy", func(c *observe.Controls) { c.PrivateCopyUnchanged = false }, false},
@@ -201,8 +202,8 @@ func TestPR16Architecture(t *testing.T) {
 	if !errors.As(err, &unsupported) || unsupported.Architecture != "amd64" {
 		t.Fatalf("wrong architecture error %v", err)
 	}
-	c, err := ApplySelfTestError(observe.Controls{SelfTestPassed: true, SystemNamed: true}, err)
-	if err != nil || c.SelfTestPassed || !c.SystemNamed {
+	c, err := ApplySelfTestError(observe.Controls{SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}}, err)
+	if err != nil || c.SelfTestPassed || !c.ComputationVariant.Applied {
 		t.Fatalf("unsupported mapping %+v %v", c, err)
 	}
 	fault := errors.New("workspace cannot be written")

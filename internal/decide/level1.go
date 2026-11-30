@@ -6,8 +6,8 @@ import (
 )
 
 func level1(ch plan.Check, c observe.Controls, e Evidence) Result {
-	// QO1, QH1, QH6, QH9; E-15 includes checks with no invocation.
-	failed := !c.ConfinementApplied || !c.SelfTestPassed || !c.SystemNamed
+	// QO1, QH2, QH6, QH9; E-15 includes checks with no invocation.
+	failed := !c.ConfinementApplied || !c.SelfTestPassed || !c.SubjectVariant.Applied || !c.ComputationVariant.Applied
 	for _, invocation := range e.Invocations {
 		if invocation.Key["computation"] != nil {
 			continue

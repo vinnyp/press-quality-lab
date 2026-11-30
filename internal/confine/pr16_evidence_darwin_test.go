@@ -19,7 +19,6 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
-	"golang.org/x/sys/unix"
 )
 
 type productionObservation struct {
@@ -90,13 +89,7 @@ func (f *productionScenario) edit(t *testing.T, change func(map[string]any)) {
 }
 func (f *productionScenario) run(t *testing.T) (int, error) {
 	t.Helper()
-	version, err := unix.Sysctl("kern.osproductversion")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !observe.SystemNamed(version) {
-		t.Fatalf("QH1: system %s not named", version)
-	}
+
 	d := grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, Builder: confine.ProductionBuilder(), Stderr: &f.stderr, Write: func(r store.Record) error { f.record = r; return nil }, PathCreated: func(p string) {
 		f.paths = append(f.paths, p)
 		if filepath.Base(p) == "program" {

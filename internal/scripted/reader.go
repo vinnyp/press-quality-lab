@@ -245,7 +245,7 @@ func readRun(o object) observe.Run {
 func (s *Source) Controls() (observe.Controls, error) {
 	h := s.host
 	confinement := obj(h["confinement"])
-	c := observe.Controls{ConfinementApplied: confinement["applied"] == true, SystemNamed: true, SelfTestPassed: h["self_test"] == "passed", KnownFastWithin: h["known_fast"] == "within", ReadCalibrationMoved: h["read_calibration"] == "moved", StoreControlDetected: h["store_control"] == "detected", ReadControlKilled: h["read_control"] == "killed", PrivateCopyUnchanged: h["private_copy"] == "unchanged"}
+	c := observe.Controls{ConfinementApplied: confinement["applied"] == true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, SelfTestPassed: h["self_test"] == "passed", KnownFastWithin: h["known_fast"] == "within", ReadCalibrationMoved: h["read_calibration"] == "moved", StoreControlDetected: h["store_control"] == "detected", ReadControlKilled: h["read_control"] == "killed", PrivateCopyUnchanged: h["private_copy"] == "unchanged"}
 	for _, value := range arr(h["kill_attribution"]) {
 		e := obj(value)
 		c.KillControls = append(c.KillControls, observe.KillControl{Key: map[string]any(obj(e["invocation"])), Memory: e["by"] == "memory", CodeSigning: e["by"] == "code_signing", Engine: e["by"] == "engine"})

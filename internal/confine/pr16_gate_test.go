@@ -46,17 +46,18 @@ func gateSubject(t *testing.T) (string, string) {
 }
 
 func TestPR16Gate(t *testing.T) {
-	// QH1, QH2, QO1: gate before building, and every required check reaches level 1.
+	// QH2, QO1: host gate before building, and every required check reaches level 1.
 	for _, row := range []struct {
 		name, system, version string
 		nilBuilder, accepted  bool
 	}{
+		{"Unnamed274", "darwin", "27.4", false, true},
 		{"Named272", "darwin", "27.2", false, true},
 		{"Named2701", "darwin", "27.0.1", false, true},
-		{"Unsupported271", "darwin", "27.1", false, false},
-		{"Prefix2720", "darwin", "27.20", false, false},
-		{"Patch2721", "darwin", "27.2.1", false, false},
-		{"Unsupported270", "darwin", "27.0", false, false},
+		{"Unsupported271", "darwin", "27.1", false, true},
+		{"Prefix2720", "darwin", "27.20", false, true},
+		{"Patch2721", "darwin", "27.2.1", false, true},
+		{"Unsupported270", "darwin", "27.0", false, true},
 		{"Linux", "linux", "27.2", false, false},
 		{"NilBuilder", "darwin", "27.2", true, false},
 	} {
@@ -101,8 +102,7 @@ func TestPR16Gate(t *testing.T) {
 					if e != nil {
 						t.Fatal(e)
 					}
-					named := row.system == "darwin" && (row.version == "27.2" || row.version == "27.0.1")
-					if c.SystemNamed != named || c.ConfinementApplied {
+					if c.ConfinementApplied {
 						t.Fatalf("gate controls %+v", c)
 					}
 					_, e = s.Observe(nil, observe.Spec{})

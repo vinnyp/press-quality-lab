@@ -48,7 +48,7 @@ func corpusPlan(t *testing.T, name string) plan.Plan {
 	return p
 }
 func passing() observe.Controls {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SystemNamed: true, PrivateCopyUnchanged: true}
+	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true}
 }
 func first(t *testing.T, p plan.Plan, match func(plan.Check) bool) plan.Check {
 	t.Helper()
@@ -98,15 +98,15 @@ func TestPassingHost(t *testing.T) {
 	}
 }
 func TestGradeWide(t *testing.T) {
-	// QO1: all three grade-wide conditions, including E-15's no-run check.
-	// QH1: system fact is injected, never detected here.
+	// QO1: the grade-wide conditions, including E-15's no-run check.
+	// QH2: both variant facts are required independently.
 	// QH9: failed self-test decides all 29 case-004 checks.
 	p := corpusPlan(t, "case-004")
 	if len(p.Checks) != 29 {
 		t.Fatalf("checks %d", len(p.Checks))
 	}
 	p.Checks = append(p.Checks, plan.Check{Preimage: plan.Object{"probe": "byte_bound", "words": nil}, Required: plan.Object{}})
-	for _, name := range []string{"Confinement", "SelfTest", "System"} {
+	for _, name := range []string{"Confinement", "SelfTest", "SubjectVariant", "ComputationVariant"} {
 		t.Run(name, func(t *testing.T) {
 			c := passing()
 			switch name {
@@ -114,8 +114,10 @@ func TestGradeWide(t *testing.T) {
 				c.ConfinementApplied = false
 			case "SelfTest":
 				c.SelfTestPassed = false
-			case "System":
-				c.SystemNamed = false
+			case "SubjectVariant":
+				c.SubjectVariant.Applied = false
+			case "ComputationVariant":
+				c.ComputationVariant.Applied = false
 			}
 			for _, ch := range p.Checks {
 				r := Resolve(ch, c, Evidence{})

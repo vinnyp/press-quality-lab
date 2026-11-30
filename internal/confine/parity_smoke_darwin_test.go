@@ -110,7 +110,7 @@ func parityNewGradePlan(t *testing.T, launcher, program string, p plan.Plan) par
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !c.ConfinementApplied || !c.SelfTestPassed || !c.KnownFastWithin || !c.ReadCalibrationMoved || !c.PrivateCopyUnchanged || !c.SystemNamed {
+	if !c.ConfinementApplied || !c.SelfTestPassed || !c.KnownFastWithin || !c.ReadCalibrationMoved || !c.PrivateCopyUnchanged || !c.SubjectVariant.Applied || !c.ComputationVariant.Applied {
 		t.Fatalf("grade controls not evaluated: %+v", c)
 	}
 	return g
@@ -189,9 +189,6 @@ func TestParitySmoke(t *testing.T) {
 	product, err := unix.Sysctl("kern.osproductversion")
 	if err != nil {
 		t.Fatal(err)
-	}
-	if product != "27.2" {
-		t.Fatalf("parity requires macOS 27.2, got %s", product)
 	}
 	build, err := unix.Sysctl("kern.osversion")
 	if err != nil {

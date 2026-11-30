@@ -18,8 +18,6 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
-	"github.com/vinnyp/press-quality-lab/internal/observe"
-	"golang.org/x/sys/unix"
 )
 
 const realRepeats = 25
@@ -117,16 +115,7 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 	if !slices.Equal(ids, []string{"case-069", "case-070", "case-143"}) {
 		t.Fatalf("real cases %v", ids)
 	}
-	version, err := unix.Sysctl("kern.osproductversion")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !observe.SystemNamed(version) {
-		for _, id := range ids {
-			t.Errorf("%s not run: QH1 does not name %s", id, version)
-		}
-		return
-	}
+
 	binary := filepath.Join(t.TempDir(), "pql")
 	cmd := exec.Command("go", "build", "-o", binary, "../../cmd/pql")
 	cmd.Env = append(os.Environ(), "GOFLAGS=-mod=readonly", "CGO_ENABLED=0")

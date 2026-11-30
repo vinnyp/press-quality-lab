@@ -79,14 +79,6 @@ func selfTestInvocation(base Invocation, files *throwaway.SelfTestFiles, workspa
 	return base
 }
 
-func clonePathValues(values map[string]string) map[string]string {
-	out := make(map[string]string, len(values))
-	for k, v := range values {
-		out[k] = v
-	}
-	return out
-}
-
 func runProfileSelfTest(c *Copies, inv Invocation, launcher, program string, files *throwaway.SelfTestFiles) (runs []observe.Run, err error) {
 	// The decoy also reuses the private launcher. Never execute a changed
 	// image unconfined, even though the confined witnesses would reject it.

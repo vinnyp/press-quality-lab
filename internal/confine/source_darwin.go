@@ -12,7 +12,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
-// Source collects raw Darwin facts after the supported-system gate.
+// Source collects raw Darwin facts after the host gate.
 // The resolver supplies planned argv, literal environment and computation paths;
 // homes, controls and before-snapshots always come from collect's Spec.
 type Source struct {
@@ -33,25 +33,23 @@ func (s *Source) Controls() (observe.Controls, error) {
 		return *s.controls, nil
 	}
 	unchanged := s.copies.Unchanged() && s.controlCopies.Unchanged()
-	c := observe.Controls{PrivateCopyUnchanged: unchanged, SystemNamed: observe.SystemNamed(s.product)}
-	// QH6's marker-only run establishes whether sandbox-exec applied confinement.
-	probe := s.subject
-	probe.Fast = true
-	probe.Workspace = s.workspace
-	p, err := s.controlCopies.Start(probe)
+	c := observe.Controls{PrivateCopyUnchanged: unchanged}
+	// QH2 probes both variants before any check, using only control paths.
+	files, err := s.workspace.PrepareSelfTest()
 	if err != nil {
 		return c, err
 	}
-	raw, err := p.Wait()
+	subject, computation := s.subject, s.computation
+	subject.Workspace, computation.Workspace = s.workspace, s.workspace
+	runs, err := probeVariants(subject, computation, files.Home, files.Absent, func(inv Invocation) (observe.Run, error) {
+		return runControl(s.controlCopies, inv)
+	})
 	if err != nil {
 		return c, err
 	}
-	s.controlProbe = raw
-	probeControls := ControlsFromProbe(raw)
-	c.ConfinementApplied = probeControls.ConfinementApplied
-	c.SandboxExecExit = probeControls.SandboxExecExit
-	c.PrivateCopyUnchanged = c.PrivateCopyUnchanged && probeControls.PrivateCopyUnchanged
-	if raw.CopyChanged {
+	s.controlProbe = runs[0]
+	c = applyVariantProbes(c, runs)
+	if runs[0].CopyChanged || runs[1].CopyChanged {
 		return c, fmt.Errorf("control private copy changed before probe")
 	}
 	if c.ConfinementApplied {

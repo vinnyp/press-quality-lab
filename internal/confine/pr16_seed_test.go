@@ -25,7 +25,7 @@ type seedWitness struct {
 }
 
 func (*seedWitness) Controls() (observe.Controls, error) {
-	return observe.Controls{SystemNamed: true, ConfinementApplied: true, SelfTestPassed: true, PrivateCopyUnchanged: true, KnownFastWithin: true, ReadCalibrationMoved: true}, nil
+	return observe.Controls{SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, ConfinementApplied: true, SelfTestPassed: true, PrivateCopyUnchanged: true, KnownFastWithin: true, ReadCalibrationMoved: true}, nil
 }
 func (s *seedWitness) Observe(_ observe.Key, spec observe.Spec) (observe.Run, error) {
 	data, err := os.ReadFile(filepath.Join(spec.HomePath, "data.json"))

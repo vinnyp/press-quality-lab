@@ -410,7 +410,7 @@ func TestEngineFaultRules(t *testing.T) {
 type passingSource struct{ refusingTestSource }
 
 func (passingSource) Controls() (observe.Controls, error) {
-	return observe.Controls{SystemNamed: true, ConfinementApplied: true, SelfTestPassed: true}, nil
+	return observe.Controls{SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, ConfinementApplied: true, SelfTestPassed: true}, nil
 }
 
 func TestJudgePanic(t *testing.T) {
