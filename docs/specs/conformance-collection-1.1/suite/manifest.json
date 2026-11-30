@@ -40,6 +40,14 @@
       ]
     },
     {
+      "role": "pql-necessity",
+      "tag_sets": [
+        [
+          "necessity_test"
+        ]
+      ]
+    },
+    {
       "role": "test",
       "tag_sets": [
         [
