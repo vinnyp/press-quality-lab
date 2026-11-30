@@ -5,12 +5,10 @@ package confine_test
 import (
 	"errors"
 	"fmt"
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
-	"slices"
-
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -21,9 +19,9 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
-
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"golang.org/x/sys/unix"
 )
@@ -330,10 +328,7 @@ func TestParitySmoke(t *testing.T) {
 
 func TestParityProcessDecoys(t *testing.T) {
 	// QT5: a non-platform environment victim is live before peer.pid publication; SIGTERM is distinguished from a clean victim.
-	program := parityPhysical(t, evidenceProgram(t, `package main
-import("fmt";"time")
-func main(){fmt.Print("ready\n");time.Sleep(60*time.Second)}
-`))
+	program := parityPhysical(t, evidenceProgram(t, "parity-wait"))
 	for _, name := range []string{"peer_process", "peer_environment"} {
 		t.Run(strings.ReplaceAll(name, "-", "_"), func(t *testing.T) {
 			d := parityNewDecoys(t, []string{name}, nil)

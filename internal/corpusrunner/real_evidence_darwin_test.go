@@ -22,6 +22,7 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
@@ -160,11 +161,7 @@ func TestMacOSRealCorpus_QH2_QE9_QE19(t *testing.T) {
 		t.Fatalf("real cases %v", ids)
 	}
 	binary := filepath.Join(t.TempDir(), "pql")
-	cmd := exec.Command("go", "build", "-tags", "scripted", "-o", binary, "../../cmd/pql")
-	cmd.Env = append(os.Environ(), "GOFLAGS=-mod=readonly", "CGO_ENABLED=0")
-	if b, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("build: %v %s", err, b)
-	}
+	suitebuild.Build(t, "cmd/pql", "scripted", binary)
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)

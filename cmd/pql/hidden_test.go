@@ -9,16 +9,14 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
 func buildPQL(t *testing.T) string {
 	t.Helper()
 	binary := filepath.Join(t.TempDir(), "pql")
-	cmd := exec.Command("go", "build", "-o", binary, ".")
-	cmd.Env = append(builderEnvironment(), "CGO_ENABLED=0")
-	if b, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("build: %v\n%s", err, b)
-	}
+	suitebuild.Build(t, "cmd/pql", "", binary)
 	return binary
 }
 func TestHiddenProtocol(t *testing.T) {

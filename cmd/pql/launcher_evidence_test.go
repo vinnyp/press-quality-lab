@@ -20,6 +20,7 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
 type launchFixture struct{ launcher, program, home, subject string }
@@ -191,16 +192,8 @@ func TestMacOSKnownGoodHelp(t *testing.T) {
 	}
 }
 func TestMacOSCleanProgram(t *testing.T) {
-	source := filepath.Join(t.TempDir(), "clean.go")
-	if err := os.WriteFile(source, []byte("package main\nimport \"fmt\"\nfunc main(){fmt.Println(6*7)}\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
 	program := filepath.Join(t.TempDir(), "clean")
-	cmd := exec.Command("go", "build", "-o", program, source)
-	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
-	if b, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("clean build: %v %s", err, b)
-	}
+	suitebuild.Build(t, "cmd/pql/testdata/clean", "", program)
 	f := fixture(t, program)
 	for _, computation := range []bool{false, true} {
 		for i := 0; i < 25; i++ {
@@ -216,9 +209,7 @@ func TestMacOSCleanProgram(t *testing.T) {
 }
 
 func TestMacOSLauncherClosesDescriptor(t *testing.T) {
-	program := coreProgram(t, `package main
-import("fmt";"syscall")
-func main(){_,_,e:=syscall.Syscall(syscall.SYS_FCNTL,3,syscall.F_GETFD,0);fmt.Printf("fd3_closed=%t\n",e==syscall.EBADF)}`)
+	program := coreProgram(t, "closed-descriptor")
 	f := fixture(t, program)
 	copies := coreCopies(t, f)
 	launcher, bin := copies.CopyPaths()

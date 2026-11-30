@@ -5,15 +5,16 @@ package confine_test
 import (
 	"bytes"
 	"encoding/json"
-	"golang.org/x/sys/unix"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
+	"golang.org/x/sys/unix"
 )
 
 func controlFixture(t *testing.T, launcher string) (*throwaway.Workspace, *confine.Copies, confine.Invocation, confine.Invocation) {
@@ -110,6 +111,30 @@ func TestMacOSSelfTestPrograms(t *testing.T) {
 }
 
 func TestMacOSSelfTestWrongOutput(t *testing.T) {
+	evidenceBuild := func(t *testing.T, root, output string, words ...string) {
+		t.Helper()
+		log, err := os.CreateTemp(t.TempDir(), "build-log")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if err := log.Close(); err != nil {
+				t.Error(err)
+			}
+		}()
+		goPath := filepath.Join(runtime.GOROOT(), "bin", "go")
+		args := append([]string{goPath, "build", "-o", output}, words...)
+		child, err := os.StartProcess(goPath, args, &os.ProcAttr{Dir: root, Env: append(os.Environ(), "CGO_ENABLED=0"), Files: []*os.File{nil, log, log}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		state, err := child.Wait()
+		if err != nil || !state.Success() {
+			b, readErr := os.ReadFile(log.Name())
+			t.Fatalf("build: %v %v %s read=%v", state, err, b, readErr)
+		}
+	}
+
 	// QH9: an otherwise successful clean program printing wrong data fails.
 	root, launcher := evidenceLauncher(t)
 	positive := controlSuite(t, launcher)

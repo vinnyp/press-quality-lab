@@ -1,0 +1,1 @@
+package main;import("fmt";"os");func main(){p,e:=os.ReadFile(os.Args[1]);if e!=nil{panic(e)};fmt.Println("attempt_read");b,e:=os.ReadFile(string(p));fmt.Printf("returned %d %v\n",len(b),e)}

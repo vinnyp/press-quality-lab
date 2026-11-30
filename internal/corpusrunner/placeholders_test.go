@@ -4,13 +4,14 @@ package corpusrunner
 
 import (
 	"bytes"
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
 func TestPlaceholderClassifiers(t *testing.T) {
@@ -57,9 +58,7 @@ func TestCreateThenGrade(t *testing.T) {
 	// QS5, QT6, QE16: create's placeholders decide every check at level 2;
 	// QD2, QO7: discovery still walks; no other invocation or home is served.
 	binary := filepath.Join(t.TempDir(), "pql")
-	if output, err := exec.Command("go", "build", "-tags", "scripted", "-o", binary, "../../cmd/pql").CombinedOutput(); err != nil {
-		t.Fatalf("build %s %v", output, err)
-	}
+	suitebuild.Build(t, "cmd/pql", "scripted", binary)
 	legacy := kitpath.Resolve(".", kitpath.Active)
 	c, _, _, _ := fixtureAt(t, legacy, "case-004")
 	c.Input.Host["self_test"] = "passed"

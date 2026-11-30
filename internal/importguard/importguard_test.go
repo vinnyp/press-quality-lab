@@ -17,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
 const module = "github.com/vinnyp/press-quality-lab"
@@ -149,20 +151,15 @@ func moduleRoot(t *testing.T) string {
 
 func goOutput(t *testing.T, root, target, tags, cgo string, args ...string) []byte {
 	t.Helper()
-	cmd := exec.Command("go", args...)
-	cmd.Dir = root
 	// os.Environ may already hold any of these keys. Strip them before adding
 	// the explicit configuration so nested invocations cannot inherit tags.
-	cmd.Env = scrubbedEnv()
+	environment := scrubbedEnv()
 	flags := "-mod=readonly"
 	if tags != "" {
 		flags += " -tags=" + tags
 	}
-	cmd.Env = append(cmd.Env, "GOOS="+target, "GOARCH=arm64", "CGO_ENABLED="+cgo, "GOFLAGS="+flags, "GOWORK=off", "GOTOOLCHAIN=local", "GOPROXY=off")
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("go %v (%s tags=%q cgo=%s): %v\n%s", args, target, tags, cgo, err, out)
-	}
+	environment = append(environment, "GOOS="+target, "GOARCH=arm64", "CGO_ENABLED="+cgo, "GOFLAGS="+flags, "GOWORK=off", "GOTOOLCHAIN=local", "GOPROXY=off")
+	out := suitebuild.List(t, root, environment, args[1:]...)
 	return out
 }
 

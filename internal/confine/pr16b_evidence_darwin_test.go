@@ -3,19 +3,18 @@
 package confine_test
 
 import (
+	"reflect"
+	"testing"
+
 	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
-	"reflect"
-	"testing"
 )
 
 func TestMacOSNullInput(t *testing.T) {
 	// QH13: real Start supplies /dev/null as standard input.
 	_, launcher := evidenceLauncher(t)
-	program := evidenceProgram(t, `package main
-import("fmt";"syscall")
-func main(){var s syscall.Stat_t;if e:=syscall.Fstat(0,&s);e!=nil{panic(e)};var n syscall.Stat_t;if e:=syscall.Stat("/dev/null",&n);e!=nil{panic(e)};b:=make([]byte,1);count,e:=syscall.Read(0,b);if e!=nil{panic(e)};fmt.Printf("null=%t bytes=%d\n",s.Mode==n.Mode&&s.Rdev==n.Rdev,count)}`)
+	program := evidenceProgram(t, "markerless-null-input")
 	c, inv := evidenceInvocation(t, launcher, program)
 	p, err := c.Start(inv)
 	if err != nil {
@@ -42,9 +41,7 @@ func TestSourceMarkerlessProbeSuite(t *testing.T) {
 			if marked {
 				_, launcher = evidenceLauncher(t)
 			} else {
-				launcher = evidenceProgram(t, `package main
-import "fmt"
-func main(){fmt.Println("markerless_probe")}`)
+				launcher = evidenceProgram(t, "markerless-probe")
 			}
 			w, c, subject, computation := controlFixture(t, launcher)
 			source := confine.NewSourceForTest(w, c, c, subject, computation, nil, nil)
@@ -69,9 +66,7 @@ func main(){fmt.Println("markerless_probe")}`)
 func TestSourceEOFRead(t *testing.T) {
 	// QH28, QP14: a confined read at EOF returns zero bytes and proves a read.
 	_, launcher := evidenceLauncher(t)
-	program := evidenceProgram(t, `package main
-import("fmt";"os";"syscall")
-func main(){fd,e:=syscall.Open(os.Args[1],syscall.O_RDONLY,0);if e!=nil{panic(e)};if _,e=syscall.Seek(fd,0,2);e!=nil{panic(e)};n,e:=syscall.Read(fd,make([]byte,1));if e!=nil{panic(e)};if e=syscall.Close(fd);e!=nil{panic(e)};fmt.Printf("eof_bytes=%d\n",n)}`)
+	program := evidenceProgram(t, "binary-read")
 	w, controls, subject, computation := controlFixture(t, launcher)
 	copies, err := confine.NewCopies(w.Path(), launcher, program)
 	if err != nil {

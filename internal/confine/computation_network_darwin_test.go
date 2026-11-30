@@ -8,42 +8,18 @@ import (
 	"io"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
 // Keep the exact operation bodies shared by the controls and confined probes.
 // The unconfined listen control binds loopback to keep its endpoint local.
 // The confined witness cannot bind first: the engine isolates the listen operation.
-const computationNetworkFunctions = `
-func network(op, target string) {
- kind:=syscall.SOCK_STREAM;domain:=syscall.AF_INET
- if op=="udp" || op=="bind" {kind=syscall.SOCK_DGRAM};if op=="unix" {domain=syscall.AF_UNIX}
- fd,e:=syscall.Socket(domain,kind,0);check(e);defer func(){check(syscall.Close(fd))}()
- fmt.Println("attempt_"+op)
- switch op {
- case "tcp","unix":
-  var addr syscall.Sockaddr
-  if op=="unix" {addr=&syscall.SockaddrUnix{Name:target}} else {port,e:=strconv.Atoi(target);check(e);addr=&syscall.SockaddrInet4{Port:port,Addr:[4]byte{127,0,0,1}}}
-  check(syscall.Connect(fd,addr));n,e:=syscall.Write(fd,[]byte("network_control"));check(e);if n!=15{panic("short write")}
- case "udp":
-  port,e:=strconv.Atoi(target);check(e);check(syscall.Sendto(fd,[]byte("network_control"),0,&syscall.SockaddrInet4{Port:port,Addr:[4]byte{127,0,0,1}}))
- case "bind","listen":
-  if op=="bind" {check(syscall.Bind(fd,&syscall.SockaddrInet4{Addr:[4]byte{127,0,0,1}}))} else {if target=="control"{check(syscall.Bind(fd,&syscall.SockaddrInet4{Addr:[4]byte{127,0,0,1}}))};check(syscall.Listen(fd,1))}
-  addr,e:=syscall.Getsockname(fd);check(e)
-  if target=="control" {a:=addr.(*syscall.SockaddrInet4).Addr;fmt.Printf("address %d.%d.%d.%d\n",a[0],a[1],a[2],a[3])}
-  fmt.Printf("ready %d\n",addr.(*syscall.SockaddrInet4).Port)
-  readFD:=fd
-  if op=="listen" {readFD,_,e=syscall.Accept(fd);check(e);defer func(){check(syscall.Close(readFD))}()}
-  b:=make([]byte,32);n,_,e:=syscall.Recvfrom(readFD,b,0);check(e);if string(b[:n])!="network_control"{panic("wrong payload")}
- }
- fmt.Println("returned network_control")
-}
-`
 
 func networkDecoy(t *testing.T, op string) (string, func()) {
 	t.Helper()
@@ -135,29 +111,8 @@ func networkDecoy(t *testing.T, op string) (string, func()) {
 func TestComputationNetworkControls(t *testing.T) {
 	// QH9, QH20: each unrestricted operation changes socket state and transfers
 	// a known payload; an unreachable decoy or a no-op cannot satisfy the control.
-	source := `package main
-import("fmt";"os";"strconv";"syscall")
-func check(e error){if e!=nil{panic(e)}}
-func main(){network(os.Args[1],os.Args[2])}
-` + computationNetworkFunctions
-	dir := t.TempDir()
-	path := filepath.Join(dir, "main.go")
-	program := filepath.Join(dir, "program")
-	if e := os.WriteFile(path, []byte(source), 0600); e != nil {
-		t.Fatal(e)
-	}
-	goPath, e := exec.LookPath("go")
-	if e != nil {
-		t.Fatal(e)
-	}
-	p, e := os.StartProcess(goPath, []string{goPath, "build", "-o", program, path}, &os.ProcAttr{Env: append(os.Environ(), "CGO_ENABLED=0"), Files: []*os.File{nil, os.Stdout, os.Stderr}})
-	if e != nil {
-		t.Fatal(e)
-	}
-	st, e := p.Wait()
-	if e != nil || !st.Success() {
-		t.Fatalf("build=%v err=%v", st, e)
-	}
+	program := filepath.Join(t.TempDir(), "program")
+	suitebuild.Build(t, "internal/confine/testdata/network", "", program)
 	for _, op := range []string{"tcp", "unix", "udp", "bind", "listen"} {
 		t.Run(op, func(t *testing.T) {
 			target, received := networkDecoy(t, op)

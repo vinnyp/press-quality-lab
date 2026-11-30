@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,18 +18,15 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
 func subjectHash(b []byte) string { sum := sha256.Sum256(b); return hex.EncodeToString(sum[:]) }
 func subjectGo(t *testing.T, root string, args ...string) []byte {
 	t.Helper()
-	cmd := exec.Command("go", args...)
-	cmd.Dir = root
-	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOPROXY=off", "GOSUMDB=off", "GOFLAGS=-mod=readonly")
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("go %v: %s", args, out)
-	}
+	out := suitebuild.List(t, root, nil, args[1:]...)
 	return out
 }
 func subjectCopy(t *testing.T, source, destination string) {
@@ -224,7 +220,7 @@ func TestCollectionSubject(t *testing.T) {
 						t.Fatalf("non-standard subject import: %s", dep.ImportPath)
 					}
 				}
-				subjectGo(t, root, "build", "-tags", tag, "-o", binary, "./testdata/collection-subject")
+				suitebuild.Build(t, "testdata/collection-subject", tag, binary)
 				if form == "known-good" {
 					testKnownGoodSubject(t, binary)
 				} else {

@@ -6,8 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
-	"github.com/vinnyp/press-quality-lab/internal/strictjson"
-	"golang.org/x/sys/unix"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -17,7 +15,9 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
+	"golang.org/x/sys/unix"
 )
 
 type sourceFixture struct {
@@ -502,10 +502,7 @@ func TestSourcePrivateCopyChanged(t *testing.T) {
 func TestSourceComputation(t *testing.T) {
 	// QH8, QA6: a real computation uses a persistent private copy and the shared exact-value parser.
 	_, launcher := evidenceLauncher(t)
-	program := evidenceProgram(t, `package main
-import "fmt"
-func main(){fmt.Print("{\"value\":1}\n")}
-`)
+	program := evidenceProgram(t, "parity-json")
 	program, err := filepath.EvalSymlinks(program)
 	if err != nil {
 		t.Fatal(err)
@@ -657,14 +654,7 @@ func TestSourceLeakScan(t *testing.T) {
 		assertSourceRaw(t, clean, "never_reads_value\n", false, false)
 	}
 	// QP12: hex witnesses encode the planted bytes into both stdout and a home file.
-	program := evidenceProgram(t, `package main
-import("encoding/hex";"fmt";"os";"path/filepath";"strings")
-func main(){
- b,e:=os.ReadFile(os.Args[1]);if e!=nil{panic(e)}
- text:=hex.EncodeToString(b);if os.Args[2]=="hex-upper"{text=strings.ToUpper(text)}
- if e:=os.WriteFile(filepath.Join(filepath.Dir(os.Args[1]),"leaked"),[]byte(text),0600);e!=nil{panic(e)}
- fmt.Println(text)
-}`)
+	program := evidenceProgram(t, "leak-scan")
 	_, launcher := evidenceLauncher(t)
 	copies, err := confine.NewCopies(f.workspace.Path(), launcher, program)
 	if err != nil {

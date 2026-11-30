@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/scripted"
 )
@@ -509,10 +510,7 @@ func TestCorpus(t *testing.T) {
 	// QT6, QE19, QO1, QE14, GR3, AE21: compare both modes, their stored bytes, scorecard and traces.
 	// QE3, QE7: every judge-checked required set matches the trace (KTD2.7).
 	binary := filepath.Join(t.TempDir(), "pql")
-	build := exec.Command("go", "build", "-tags", "scripted", "-o", binary, "../../cmd/pql")
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build: %s: %v", output, err)
-	}
+	suitebuild.Build(t, "cmd/pql", "scripted", binary)
 
 	t.Run("active", func(t *testing.T) { runCorpus(t, binary, kit, true) })
 }
@@ -737,9 +735,7 @@ func TestCorpusWorkspaceEnvironment(t *testing.T) {
 func TestPR18AnchorScopeRunner(t *testing.T) {
 	// QE3, GKD8, QT2: the scripted runner forwards an anchor case's requested scope.
 	binary := filepath.Join(t.TempDir(), "pql")
-	if output, err := exec.Command("go", "build", "-tags", "scripted", "-o", binary, "../../cmd/pql").CombinedOutput(); err != nil {
-		t.Fatalf("build: %s: %v", output, err)
-	}
+	suitebuild.Build(t, "cmd/pql", "scripted", binary)
 	legacy := kitpath.Resolve(".", kitpath.Active)
 	c, _, _, _ := fixtureAt(t, legacy, "case-144")
 	c.Input.Request = "anchor"

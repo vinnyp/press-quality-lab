@@ -5,9 +5,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -16,6 +14,8 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
@@ -56,25 +56,15 @@ func TestMacOSCoreNotExecutable(t *testing.T) {
 		t.Fatalf("run=%+v", run)
 	}
 }
-func coreProgram(t *testing.T, source string) string {
+func coreProgram(t *testing.T, name string) string {
 	t.Helper()
-	dir := t.TempDir()
-	path := filepath.Join(dir, "main.go")
-	if err := os.WriteFile(path, []byte(source), 0600); err != nil {
-		t.Fatal(err)
-	}
-	program := filepath.Join(dir, "subject")
-	cmd := exec.Command("go", "build", "-o", program, path)
-	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("build: %v %s", err, out)
-	}
+	program := filepath.Join(t.TempDir(), "subject")
+	suitebuild.Build(t, "cmd/pql/testdata/"+name, "", program)
 	return program
 }
+
 func TestMacOSCoreWords(t *testing.T) {
-	program := coreProgram(t, `package main
-import("encoding/json";"os")
-func main(){if err:=json.NewEncoder(os.Stdout).Encode(os.Args[1:]);err!=nil{panic(err)}}`)
+	program := coreProgram(t, "words")
 	f := fixture(t, program)
 	words := []string{"--", "-D", confine.LauncherMode}
 	run := coreRun(t, f, coreCopies(t, f), words)
@@ -87,9 +77,7 @@ func main(){if err:=json.NewEncoder(os.Stdout).Encode(os.Args[1:]);err!=nil{pani
 	}
 }
 func TestMacOSCoreForgedFailure(t *testing.T) {
-	program := coreProgram(t, `package main
-import("os";"syscall")
-func main(){p:=os.Args[1];if err:=syscall.Exec(p,[]string{p,"__pql_launcher","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","/missing-program","[]","[]"},os.Environ());err!=nil{panic(err)}}`)
+	program := coreProgram(t, "forged-failure")
 	f := fixture(t, program)
 	// The program discovers the permitted private launcher through its argument.
 	runDir := t.TempDir()
@@ -104,7 +92,7 @@ func main(){p:=os.Args[1];if err:=syscall.Exec(p,[]string{p,"__pql_launcher","aa
 	}
 }
 func TestMacOSCoreChangedCopy(t *testing.T) {
-	f := fixture(t, coreProgram(t, "package main\nfunc main(){}\n"))
+	f := fixture(t, coreProgram(t, "empty"))
 	dir := t.TempDir()
 	copies, err := confine.NewCopies(dir, f.launcher, f.program)
 	if err != nil {
@@ -161,13 +149,7 @@ func TestMacOSCoreEnds(t *testing.T) {
 func TestMacOSMarkerPipeAttacks(t *testing.T) {
 	for _, attack := range []string{"seek", "pread"} {
 		t.Run(attack, func(t *testing.T) {
-			program := coreProgram(t, `package main
-import("os";"syscall")
-func main(){
- if os.Args[1]=="seek" { if _,err:=syscall.Seek(2,0,0);err==nil{os.Exit(9)}; if _,err:=syscall.Pwrite(2,[]byte("overwritten"),0);err==nil{os.Exit(10)} } else { if _,err:=syscall.Pread(2,make([]byte,256),0);err==nil{os.Exit(11)} }
- if _,err:=syscall.Write(1,[]byte("pipe rejected attack\n"));err!=nil{panic(err)}
- fd,err:=syscall.Socket(syscall.AF_INET,syscall.SOCK_STREAM,0);if err!=nil{panic(err)};if err:=syscall.Connect(fd,&syscall.SockaddrInet4{Port:9,Addr:[4]byte{127,0,0,1}});err!=nil{panic(err)}
-}`)
+			program := coreProgram(t, "marker-pipe")
 			f := fixture(t, program)
 			run := coreRun(t, f, coreCopies(t, f), []string{attack})
 			if !run.Markers.Confinement || run.Markers.CouldNotStart || string(run.Stdout) != "pipe rejected attack\n" || run.End.Signal != int(syscall.SIGKILL) || run.End.EngineKilled || run.End.ExitDetail != 0 {
@@ -177,9 +159,7 @@ func main(){
 	}
 }
 func TestMacOSCoreBoundedCapture(t *testing.T) {
-	program := coreProgram(t, `package main
-import("os")
-func main(){ b:=make([]byte,32768);for i:=0;i<96;i++ {if _,err:=os.Stdout.Write(b);err!=nil{panic(err)};if _,err:=os.Stderr.Write(b);err!=nil{panic(err)}} }`)
+	program := coreProgram(t, "bounded-capture")
 	f := fixture(t, program)
 	run := coreRun(t, f, coreCopies(t, f), nil)
 	if run.End.Code != 0 || !run.Markers.Confinement || !run.StdoutCut || !run.StderrCut || run.StdoutSeen != 3145728 || run.StderrSeen != 3145728 {
@@ -188,9 +168,7 @@ func main(){ b:=make([]byte,32768);for i:=0;i<96;i++ {if _,err:=os.Stdout.Write(
 }
 func TestMacOSCoreSession(t *testing.T) {
 	// QH13, QH4: the sandbox launcher starts a new session without a controlling terminal.
-	program := coreProgram(t, `package main
-import("fmt";"os";"syscall";"unsafe")
-func main(){sid,_,err:=syscall.Syscall(syscall.SYS_GETSID,0,0,0);if err!=0{panic(err)};p:=[]byte("/dev/tty\x00");fd,_,openErr:=syscall.Syscall(syscall.SYS_OPEN,uintptr(unsafe.Pointer(&p[0])),uintptr(syscall.O_RDWR),0);fmt.Printf("session=%t tty_closed=%t\n",int(sid)==os.Getpid(),openErr!=0);if openErr==0{if err:=syscall.Close(int(fd));err!=nil{panic(err)}}}`)
+	program := coreProgram(t, "session")
 	f := fixture(t, program)
 	copies := coreCopies(t, f)
 	p, err := copies.Start(confine.Invocation{Workspace: coreWorkspace(t), Paths: f.paths(t, true), Directory: f.home, Computation: true})
@@ -209,9 +187,7 @@ func main(){sid,_,err:=syscall.Syscall(syscall.SYS_GETSID,0,0,0);if err!=0{panic
 	}
 }
 func TestMacOSCoreSubjectEnvironment(t *testing.T) {
-	program := coreProgram(t, `package main
-import("fmt";"os")
-func main(){fmt.Println(os.Getenv("GODEBUG"))}`)
+	program := coreProgram(t, "subject-environment")
 	f := fixture(t, program)
 	p, err := coreCopies(t, f).Start(confine.Invocation{Workspace: coreWorkspace(t), Paths: f.paths(t, false), Directory: f.home, Env: []string{"GODEBUG=inittrace=1"}})
 	if err != nil {
