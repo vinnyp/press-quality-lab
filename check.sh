@@ -59,25 +59,11 @@ PYTHONDONTWRITEBYTECODE=1 uv run runner.py --judge "'$JUDGE/bin/pql' judge" --ca
 # Preserve the sealed predecessor independently of the active kit.
 step collection-legacy-kit 'verify sealed collection 1.0 digest'
 (cd docs/specs/conformance-collection-1.0 && shasum -a 256 -c --quiet KIT.sha256)
-COLLECTION_KIT="$ROOT/docs/specs/conformance-collection-1.1"
-COLLECTION_DRAFT=0
-if [[ ! -e "$COLLECTION_KIT/KIT.sha256" && ! -L "$COLLECTION_KIT/KIT.sha256" ]]; then
- COLLECTION_DRAFT=1
- echo 'collection kit is not sealed; checking a temporary copy with a generated digest'
- collection_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pql-active-kit.XXXXXX")
- [[ -n "$collection_tmp" ]] || fail 'empty temporary path'
- cp -R "$COLLECTION_KIT" "$collection_tmp/kit"
- COLLECTION_KIT="$collection_tmp/kit"
- trap 'status=$?; rm -rf "$collection_tmp"; if (( status != 0 )); then echo "CHECK FAILED at step: $STEP (exit $status)" >&2; fi' EXIT
- PYTHONDONTWRITEBYTECODE=1 python3 -I -B - "$COLLECTION_KIT" <<'PYKIT'
-from pathlib import Path
-import hashlib
-import sys
-root = Path(sys.argv[1])
-files = sorted(p for p in root.rglob('*') if p.is_file() and not p.is_symlink())
-(root / 'KIT.sha256').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.relative_to(root).as_posix() + '\n' for p in files))
-PYKIT
-fi
+collection_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pql-active-kit.XXXXXX")
+[[ -n "$collection_tmp" ]] || fail 'empty temporary path'
+trap 'status=$?; rm -rf "$collection_tmp"; if (( status != 0 )); then echo "CHECK FAILED at step: $STEP (exit $status)" >&2; fi' EXIT
+source scripts/kit-state.sh
+kit_state "$ROOT/$(cat scripts/kitpath.txt)" "$collection_tmp"
 step collection-kit 'verify sealed collection kit'
 (
  cd "$COLLECTION_KIT"

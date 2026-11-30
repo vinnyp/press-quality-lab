@@ -18,7 +18,11 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
+
+// Keep real evidence on the predecessor until the engine writes 1.1 records.
+const realKit = "../../" + kitpath.Collection10
 
 const realRepeats = 25
 
@@ -83,7 +87,7 @@ func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.
 		if err != nil || len(baselines) != 1 {
 			t.Fatal("published baseline set", baselines, err)
 		}
-		validator := exec.Command("uv", "run", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "../../scripts/validate-engine-baselines.py", "--kit", kit, "--baseline", baselines[0])
+		validator := exec.Command("uv", "run", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "../../scripts/validate-engine-baselines.py", "--kit", realKit, "--baseline", baselines[0])
 		validator.Env = append(os.Environ(), "PYTHONDONTWRITEBYTECODE=1")
 		if output, err := validator.CombinedOutput(); err != nil {
 			t.Fatalf("baseline validator: %v %s", err, output)
@@ -96,7 +100,7 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 	// QA1, QT6, QE19, QE14, GR3, AE21: records come from runs of the built form under the subject's confinement and agree with literal expectations and U18.
 	// QA1's "from the private copy QH8 describes" is QH8's, proved by QH8's entries.
 	// QH1, QH2, QE9: a released binary must actually establish confinement and tiers.
-	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
+	entries, err := os.ReadDir(filepath.Join(realKit, "cases"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +108,7 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 	var ids []string
 	for _, entry := range entries {
 		var c caseassembly.Case
-		if err := caseassembly.Read(filepath.Join(kit, "cases", entry.Name(), "case.json"), &c); err != nil {
+		if err := caseassembly.Read(filepath.Join(realKit, "cases", entry.Name(), "case.json"), &c); err != nil {
 			t.Fatal(err)
 		}
 		if c.Input.Verifier == "real" {
@@ -144,8 +148,8 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 		t.Run(strings.ReplaceAll(c.ID, "-", "_"), func(t *testing.T) {
 			passed := 0
 			for repeat := range realRepeats {
-				source := filepath.Join(kit, "cases", c.ID)
-				l := caseassembly.Assemble(t, kit, source, c)
+				source := filepath.Join(realKit, "cases", c.ID)
+				l := caseassembly.Assemble(t, realKit, source, c)
 				if homes[l.Home] {
 					t.Fatal("repeat reused a home")
 				}
@@ -199,7 +203,7 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 				if !reflect.DeepEqual(output, r.Record["judge_output"]) {
 					t.Fatal("rejudgement differs")
 				}
-				jsonLayout := caseassembly.Assemble(t, kit, source, c)
+				jsonLayout := caseassembly.Assemble(t, realKit, source, c)
 				if err := os.WriteFile(filepath.Join(jsonLayout.Subject, "bin/subject"), data, 0700); err != nil {
 					t.Fatal(err)
 				}

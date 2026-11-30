@@ -1555,6 +1555,35 @@
         "file": "internal/grade/pr17_acceptance_scripted_test.go",
         "function": "TestPR17UserX11"
       }
+    ],
+    "QE21": [
+      {
+        "kind": "test",
+        "file": "internal/scorecard/fixtures_test.go",
+        "function": "TestAnchorRows"
+      },
+      {
+        "kind": "test",
+        "file": "internal/scorecard/readme_test.go",
+        "function": "TestREADME"
+      }
+    ],
+    "QH28": [
+      {
+        "kind": "test",
+        "file": "internal/confine/source_decision_test.go",
+        "function": "TestSourceReadDecisionOracle"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/source_evidence_darwin_test.go",
+        "function": "TestSourceHarnessRead"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/pr16b_evidence_darwin_test.go",
+        "function": "TestSourceEOFRead"
+      }
     ]
   }
 }

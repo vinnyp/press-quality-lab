@@ -35,10 +35,14 @@ func ledgerRules(root string) (map[string]bool, error) {
 		return nil, err
 	}
 	rules := map[string]bool{}
+	loose := map[string]bool{}
 	for _, file := range files {
 		data, err := os.ReadFile(file)
 		if err != nil {
 			return nil, err
+		}
+		for _, match := range regexp.MustCompile(`\*\*(Q[A-Z]+[0-9]+)\b`).FindAllStringSubmatch(string(data), -1) {
+			loose[match[1]] = true
 		}
 		for _, match := range collectionDefinition.FindAllStringSubmatch(string(data), -1) {
 			if rules[match[1]] {
@@ -46,6 +50,9 @@ func ledgerRules(root string) (map[string]bool, error) {
 			}
 			rules[match[1]] = true
 		}
+	}
+	if !reflect.DeepEqual(rules, loose) {
+		return nil, fmt.Errorf("rule definition extraction differs from bold ids")
 	}
 	return rules, nil
 }
@@ -104,14 +111,19 @@ func evidenceOnly(source string) bool {
 
 // GR15: derive the not-cited list from the sealed text. These additional
 // ids come from the process/profile/system-version limits in Not expressible.
-var gr15Additional = []string{"QH2", "QH11", "QH13", "QH18", "QH23"}
+var gr15Additional = []string{"QH11", "QH13", "QH18", "QH23"}
 
 func gr15Rules(cases string) map[string]bool {
 	out := map[string]bool{}
 	parts := strings.SplitN(cases, "and the cases do not cite them:", 2)
 	if len(parts) == 2 {
-		for _, m := range regexp.MustCompile(`(?m)^- (Q[A-Z]+[0-9]+):`).FindAllStringSubmatch(parts[1], -1) {
-			out[m[1]] = true
+		for _, line := range strings.Split(strings.TrimSpace(parts[1]), "\n") {
+			if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") {
+				break
+			}
+			for _, m := range regexp.MustCompile(`^- (Q[A-Z]+[0-9]+):`).FindAllStringSubmatch(line, -1) {
+				out[m[1]] = true
+			}
 		}
 	}
 	for _, id := range gr15Additional {
@@ -464,5 +476,36 @@ func TestListGrammar(t *testing.T) {
 	want := map[string]bool{"QH1": true, "QH2": true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("entries %v, want %v", got, want)
+	}
+}
+
+func TestRuleExtractionControls(t *testing.T) {
+	for _, definition := range []string{"- **QS1. Rule.** body", "* **QS1. Rule.** body"} {
+		root := t.TempDir()
+		directory := filepath.Join(root, kitpath.Active)
+		if err := os.MkdirAll(directory, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(directory, "rules.md"), []byte(definition), 0600); err != nil {
+			t.Fatal(err)
+		}
+		rules, err := ledgerRules(root)
+		if strings.HasPrefix(definition, "-") {
+			if err != nil || !rules["QS1"] {
+				t.Fatal(rules, err)
+			}
+		} else if err == nil || err.Error() != "rule definition extraction differs from bold ids" {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestGR15ListBoundary(t *testing.T) {
+	for _, boundary := range []string{"\n\n", "\n## Next\n"} {
+		got := gr15Rules("and the cases do not cite them:\n\n- QE18: first" + boundary + "- QH2: second\n")
+		want := map[string]bool{"QE18": true, "QH11": true, "QH13": true, "QH18": true, "QH23": true}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("got %v want %v", got, want)
+		}
 	}
 }

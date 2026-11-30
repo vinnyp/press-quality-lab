@@ -222,7 +222,7 @@ def check(cases):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("cases", type=Path)
+    parser.add_argument("cases", type=Path, nargs="?", default=Path(__file__).resolve().parents[1] / Path(__file__).with_name("kitpath.txt").read_text().strip() / "cases")
     args = parser.parse_args()
     try:
         check(args.cases)

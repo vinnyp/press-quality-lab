@@ -3,6 +3,7 @@ package kitpath
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -24,5 +25,15 @@ func TestResolve(t *testing.T) {
 				t.Fatalf("kit %s: %s", kit, got)
 			}
 		}
+	}
+}
+
+func TestScriptKitPath(t *testing.T) {
+	data, err := os.ReadFile("../../scripts/kitpath.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(data)) != Active {
+		t.Fatalf("script kit differs: %s", data)
 	}
 }

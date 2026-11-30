@@ -150,6 +150,7 @@ type trace struct {
 }
 
 type result struct {
+	Stderr      string
 	Stdout      []byte
 	RecordBytes []byte
 	Exit        int

@@ -15,10 +15,10 @@ sealed_checks = sealed_checks[sealed_checks.index("(\n") + 2:sealed_checks.rinde
 sealed_checks = sealed_checks.replace(' cd "$COLLECTION_KIT"\n', "", 1)
 
 # The active draft is checked only through a disposable, digested copy.
-active = scripts.parent / "docs/specs/conformance-collection-1.1"
+active = scripts.parent / (scripts / "kitpath.txt").read_text().strip()
 with tempfile.TemporaryDirectory(prefix="pql-active-controls-") as temporary:
     root = Path(temporary) / "kit"
-    shutil.copytree(active, root)
+    shutil.copytree(active, root, symlinks=True)
     seal = root / "KIT.sha256"
     if not seal.exists() and not seal.is_symlink():
         import hashlib
@@ -48,7 +48,13 @@ for mutation, message in (
 ):
     with tempfile.TemporaryDirectory(prefix="pql-sealed-controls-") as temporary:
         root = Path(temporary) / "kit"
-        shutil.copytree(source, root)
+        shutil.copytree(active, root, symlinks=True)
+        # Draft digest generation absorbs changed bytes and incomplete status.
+        # Seal this copy first so those two controls can exercise their guards.
+        import hashlib
+        corpus = root / "CASES.md"
+        corpus.write_text(corpus.read_text().replace('Corpus: incomplete', 'Corpus: complete'))
+        (root / 'KIT.sha256').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.relative_to(root).as_posix() + '\n' for p in sorted(root.rglob('*')) if p.is_file() and p.name != 'KIT.sha256' and not p.is_symlink()))
         corpus = root / "CASES.md"
         if mutation == "pipe":
             os.mkfifo(root / "schema/pipe")
@@ -85,6 +91,19 @@ for mutation, message in (
         if (result.returncode == 0) != (mutation == "unchanged") or message not in result.stdout + result.stderr:
             raise RuntimeError("sealed control " + mutation + ": " + result.stdout + result.stderr)
         print("sealed control: " + mutation + (" passes" if mutation == "unchanged" else " refused: " + message))
+        # Draft preparation generates a digest over the copy, so changed bytes
+        # and incomplete status need the sealed controls above. The other
+        # controls can also fire after draft preparation, before validation.
+        if mutation not in ("changed byte", "incomplete corpus"):
+            draft_result = subprocess.run(
+                ["bash", "-eu", "-o", "pipefail", "-c", sealed_checks], cwd=root,
+                env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", COLLECTION_DRAFT="1"),
+                capture_output=True, text=True, timeout=60, check=False,
+            )
+            if (draft_result.returncode == 0) != (mutation == "unchanged") or message not in draft_result.stdout + draft_result.stderr:
+                raise RuntimeError("draft integrity control " + mutation + ": " + draft_result.stdout + draft_result.stderr)
+            print("draft integrity control: " + mutation + (" passes" if mutation == "unchanged" else " refused"))
+
 
 # Exercise the judge kit's own shell block as well as the collection block.
 judge_checks = check_script.split("step kit ", 1)[1].split("step judge-cases ", 1)[0]
@@ -93,7 +112,7 @@ judge_checks = judge_checks.replace(" cd docs/specs/judge-1.0\n", "", 1)
 for mutation, message in (("unchanged", ""), ("pipe", "unlisted file: schema/pipe"), ("empty directory", "unlisted file: cases/case-999"), ("listed symlink", "not regular: CASES.md")):
     with tempfile.TemporaryDirectory(prefix="pql-judge-sealed-controls-") as temporary:
         root = Path(temporary) / "kit"
-        shutil.copytree(source.parent / "judge-1.0", root)
+        shutil.copytree(source.parent / "judge-1.0", root, symlinks=True)
         if mutation == "pipe":
             os.mkfifo(root / "schema/pipe")
         elif mutation == "empty directory":
@@ -110,7 +129,7 @@ for mutation, message in (("unchanged", ""), ("pipe", "unlisted file: schema/pip
 
 with tempfile.TemporaryDirectory(prefix="pql-draft-controls-") as temporary:
     root = Path(temporary) / "kit"
-    shutil.copytree(source, root)
+    shutil.copytree(source, root, symlinks=True)
 
     # The earlier draft step fills the uv cache used by --offline here.
     def run():
@@ -150,7 +169,7 @@ print("draft controls: regular seal refused; dangling seal refused; UNSEALED fir
 # Case controls use the informative examples, not a second judge oracle.
 with tempfile.TemporaryDirectory(prefix="pql-case-controls-") as temporary:
     root = Path(temporary) / "kit"
-    shutil.copytree(source, root)
+    shutil.copytree(source, root, symlinks=True)
     (root / "KIT.sha256").unlink()
     cases = Path(temporary) / "cases"
     directory = cases / "case-001"
@@ -406,13 +425,13 @@ with tempfile.TemporaryDirectory(prefix="pql-export-controls-") as temporary:
     exporter = scripts.joinpath("collection-export.py")
     scratch_cases = root / "cases"
     directory = scratch_cases / "case-001"
-    shutil.copytree(source / "cases/case-001", directory)
+    shutil.copytree(source / "cases/case-001", directory, symlinks=True)
     candidates = sorted((source / "cases").glob("*/case.json"))
     first_form = json.loads((directory / "case.json").read_text())["input"]["form"]
     other = next(p for p in candidates if json.loads(p.read_text())["input"]["form"] != first_form)
     third = next(p for p in candidates if p.parent.name not in ("case-001", other.parent.name))
     for path in (other, third):
-        shutil.copytree(path.parent, scratch_cases / path.parent.name)
+        shutil.copytree(path.parent, scratch_cases / path.parent.name, symlinks=True)
 
     def export_run(*arguments, expected=0, message="", kit=source):
         result = subprocess.run(
@@ -498,7 +517,7 @@ with tempfile.TemporaryDirectory(prefix="pql-export-controls-") as temporary:
             injected.unlink()
     # Only behaviour-schema keys inside behaviour files get the exemption.
     scratch_kit = root / 'schema-kit'
-    shutil.copytree(source, scratch_kit)
+    shutil.copytree(source, scratch_kit, symlinks=True)
     schema_path = scratch_kit / 'schema/subject-file.schema.json'
     schema = json.loads(schema_path.read_text())
     schema['properties']['held'] = {}
@@ -522,7 +541,7 @@ with tempfile.TemporaryDirectory(prefix="pql-export-controls-") as temporary:
 with tempfile.TemporaryDirectory(prefix="pql-outcome-controls-") as temporary:
     for label in ("unchanged", "store", "failure-kind", "signal"):
         root = Path(temporary) / label
-        shutil.copytree(source, root)
+        shutil.copytree(source, root, symlinks=True)
         expected = 0
         message = "0 outcome disagreements"
         if label == "store":
@@ -599,7 +618,7 @@ with tempfile.TemporaryDirectory(prefix="pql-evidence-controls-") as temporary:
     ]
     for index, (label, number, probe, tool, diagnostic) in enumerate(witnesses):
         root = Path(temporary) / str(index)
-        shutil.copytree(source, root)
+        shutil.copytree(source, root, symlinks=True)
         cases = root / 'cases'
         if number is None:
             shutil.rmtree(cases)
@@ -685,7 +704,7 @@ with tempfile.TemporaryDirectory(prefix="pql-evidence-controls-") as temporary:
 # A depth bound ends the whole walk, including siblings above that depth.
 with tempfile.TemporaryDirectory(prefix="pql-discovery-bound-control-") as temporary:
     root = Path(temporary) / 'kit'
-    shutil.copytree(source, root)
+    shutil.copytree(source, root, symlinks=True)
     for other in (root / 'cases').iterdir():
         if other.name != 'case-001':
             shutil.rmtree(other)
@@ -730,7 +749,7 @@ with tempfile.TemporaryDirectory(prefix="pql-discovery-bound-control-") as tempo
 with tempfile.TemporaryDirectory(prefix="pql-branch-controls-") as temporary:
     for label in ('request bound', 'empty seed', 'help crash', 'numeric precondition'):
         root = Path(temporary) / label
-        shutil.copytree(source, root)
+        shutil.copytree(source, root, symlinks=True)
         number = '093' if label == 'numeric precondition' else '001'
         for other in (root / 'cases').iterdir():
             if other.name != 'case-' + number:
@@ -748,7 +767,7 @@ with tempfile.TemporaryDirectory(prefix="pql-branch-controls-") as temporary:
         seed.mkdir(parents=True)
         if label != 'empty seed':
             original_case = json.loads((source / 'cases' / ('case-' + number) / 'case.json').read_text())
-            shutil.copytree(source / 'subjects' / original_case['input']['form'] / 'seed', seed, dirs_exist_ok=True)
+            shutil.copytree(source / 'subjects' / original_case['input']['form'] / 'seed', seed, dirs_exist_ok=True, symlinks=True)
         probe = 'store_unchanged' if label == 'empty seed' else 'discovery'
         if label == 'numeric precondition':
             evidence = next(e for e in record['evidence'] if e['precondition_observed'] is not None)

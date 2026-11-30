@@ -344,9 +344,6 @@ func computationCaptureCut(key, subject, input, preimages map[string]any) bool {
 	return false
 }
 
-func runGrade(binary string, c caseassembly.Case, l caseassembly.Layout, jsonMode ...bool) (result, error) {
-	return runGradeAt(kit, binary, c, l, jsonMode...)
-}
 func runGradeAt(kit, binary string, c caseassembly.Case, l caseassembly.Layout, jsonMode ...bool) (result, error) {
 	host, err := json.Marshal(c.Input.Host)
 	if err != nil {
@@ -381,7 +378,7 @@ func runGradeAt(kit, binary string, c caseassembly.Case, l caseassembly.Layout, 
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	stdout, runErr := cmd.Output()
-	r := result{Stdout: stdout}
+	r := result{Stdout: stdout, Stderr: stderr.String()}
 	if runErr != nil {
 		var exit *exec.ExitError
 		if !errors.As(runErr, &exit) {
@@ -392,6 +389,9 @@ func runGradeAt(kit, binary string, c caseassembly.Case, l caseassembly.Layout, 
 	match := regexp.MustCompile(`(?m)^pql: rejected: (Q[A-Z]+[0-9]+): [^\n]+$`).FindStringSubmatch(stderr.String())
 	if len(match) > 0 {
 		r.Rule = match[1]
+	}
+	if err := validEnding(r); err != nil {
+		return r, err
 	}
 	r.Trace, err = readTrace(l.Trace)
 	if errors.Is(err, os.ErrNotExist) && r.Rule != "" {
@@ -490,6 +490,13 @@ func TestCorpus(t *testing.T) {
 		t.Fatalf("build: %s: %v", output, err)
 	}
 
+	t.Run("active", func(t *testing.T) { runCorpus(t, binary, kit, true) })
+	// Keep the predecessor fully compared until the engine writes 1.1 records.
+	t.Run("collection10", func(t *testing.T) { runCorpus(t, binary, "../../"+kitpath.Collection10, false) })
+}
+
+func runCorpus(t *testing.T, binary, kit string, active bool) {
+	t.Helper()
 	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
 	if err != nil {
 		t.Fatal(err)
@@ -497,16 +504,22 @@ func TestCorpus(t *testing.T) {
 	if len(entries) == 0 {
 		t.Fatalf("case count %d, want nonempty corpus", len(entries))
 	}
+	if err := caseInventory(kit, entries); err != nil {
+		t.Fatal(err)
+	}
 	data, err := os.ReadFile("pending.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
-	pending := pendingSet(string(data))
+	pending := map[string]bool{}
+	if active {
+		pending = pendingSet(string(data))
+	}
 	found := map[string]bool{}
 	var real []string
 	for _, entry := range entries {
 		source := filepath.Join(kit, "cases", entry.Name())
-		c, want, subject, preimages := fixture(t, entry.Name())
+		c, want, subject, preimages := fixtureAt(t, kit, entry.Name())
 		if c.ID != entry.Name() {
 			t.Fatalf("case id mismatch: %s", entry.Name())
 		}
@@ -523,9 +536,9 @@ func TestCorpus(t *testing.T) {
 		}
 		t.Run(strings.ReplaceAll(c.ID, "-", "_"), func(t *testing.T) {
 			layout := caseassembly.Assemble(t, kit, source, c)
-			r, failure := runGrade(binary, c, layout)
+			r, failure := runGradeAt(kit, binary, c, layout)
 			if failure != nil {
-				if err := ratchet(pending[c.ID], failure); err != nil {
+				if err := ratchet(pending[c.ID] && expectedPendingRun(r, failure), failure); err != nil {
 					t.Fatal(err)
 				}
 				t.Logf("pending run failure: %v", failure)
@@ -535,7 +548,7 @@ func TestCorpus(t *testing.T) {
 				other := caseassembly.Assemble(t, kit, source, c)
 				// Keep the measured subject path identical; only trace and store vary.
 				other.Subject = layout.Subject
-				jr, e := runGrade(binary, c, other, true)
+				jr, e := runGradeAt(kit, binary, c, other, true)
 				if e != nil {
 					t.Fatal(e)
 				}
@@ -562,9 +575,12 @@ func TestCorpus(t *testing.T) {
 				if failure == nil && c.Kind == "judge-checked" {
 					failure = rejudge(binary, r.Record)
 					if failure == nil {
-						failure = exportCopies(os.Getenv("PQL_CORPUS_COPIES"), c.ID, r.Record, r.Baseline)
+						failure = exportCopies(corpusExportDirectory(active), c.ID, r.Record, r.Baseline)
 					}
 				}
+			}
+			if pending[c.ID] && failure != nil && !expectedPendingComparison(failure) {
+				t.Fatalf("unexpected pending comparison: %v", failure)
 			}
 			if err := ratchet(pending[c.ID], failure); err != nil {
 				t.Fatal(err)
@@ -706,5 +722,145 @@ func TestPR18AnchorScopeRunner(t *testing.T) {
 	input := object(r.Record["judge_input"])
 	if !reflect.DeepEqual(input["scope"], []any{"destructive", "conformance"}) {
 		t.Fatal("anchor scope", input["scope"])
+	}
+}
+
+func corpusExportDirectory(active bool) string {
+	if active {
+		return os.Getenv("PQL_CORPUS_COPIES")
+	}
+	return ""
+}
+
+func validEnding(r result) error {
+	if regexp.MustCompile(`(?m)panic:|fatal error:|goroutine [0-9]+ \[`).MatchString(r.Stderr) {
+		return errors.New("runtime failure")
+	}
+	if !slices.Contains([]int{0, 1, 2, 3, 4, 5, 64, 70}, r.Exit) {
+		return fmt.Errorf("exit outside QE16: %d", r.Exit)
+	}
+	return nil
+}
+
+func TestPendingEndingControls(t *testing.T) {
+	for _, tc := range []struct {
+		r    result
+		want string
+	}{
+		{result{Exit: 2}, ""}, {result{Exit: 71}, "exit outside QE16: 71"},
+		{result{Exit: 2, Stderr: "panic: synthetic"}, "runtime failure"},
+		{result{Exit: 2, Stderr: "goroutine 1 [running]:"}, "runtime failure"},
+	} {
+		err := validEnding(tc.r)
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if got != tc.want {
+			t.Fatalf("got %q want %q", got, tc.want)
+		}
+	}
+}
+
+// The predecessor digest inventories its cases; CASES.md declares the added range.
+func caseInventory(kit string, entries []os.DirEntry) error {
+	data, err := os.ReadFile("../../" + kitpath.Collection10 + "/KIT.sha256")
+	if err != nil {
+		return err
+	}
+	want := map[string]bool{}
+	for _, m := range regexp.MustCompile(`(?m)  cases/(case-[0-9]+)/case\.json$`).FindAllStringSubmatch(string(data), -1) {
+		want[m[1]] = true
+	}
+	if filepath.Base(kit) != "conformance-collection-1.0" {
+		data, err = os.ReadFile(filepath.Join(kit, "CASES.md"))
+		if err != nil {
+			return err
+		}
+		ranges := regexp.MustCompile("`case-([0-9]+)` through `case-([0-9]+)`").FindAllStringSubmatch(string(data), -1)
+		if len(ranges) == 0 {
+			return errors.New("CASES.md has no added case range")
+		}
+		for _, bounds := range ranges {
+			var first, last int
+			if _, err := fmt.Sscan(bounds[1], &first); err != nil {
+				return err
+			}
+			if _, err := fmt.Sscan(bounds[2], &last); err != nil {
+				return err
+			}
+			for i := first; i <= last; i++ {
+				want[fmt.Sprintf("case-%03d", i)] = true
+			}
+		}
+	}
+	got := map[string]bool{}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			got[entry.Name()] = true
+		}
+	}
+	if !reflect.DeepEqual(got, want) {
+		return errors.New("case directories differ from sealed inventory and CASES.md additions")
+	}
+	return nil
+}
+
+func TestCaseInventoryControl(t *testing.T) {
+	for _, directory := range []string{kit, "../../" + kitpath.Collection10} {
+		entries, err := os.ReadDir(filepath.Join(directory, "cases"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := caseInventory(directory, entries); err != nil {
+			t.Fatal(err)
+		}
+		for _, changed := range [][]os.DirEntry{entries[1:], entries[:len(entries)-1]} {
+			if err := caseInventory(directory, changed); err == nil || err.Error() != "case directories differ from sealed inventory and CASES.md additions" {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
+func expectedPendingRun(r result, failure error) bool {
+	return validEnding(r) == nil && failure != nil && failure.Error() == "trace required event missing" && r.Exit == 2 && strings.Contains(r.Stderr, "pql: rejected: QT4: host shape refused")
+}
+
+func TestPendingRunClassControls(t *testing.T) {
+	good := result{Exit: 2, Stderr: "pql: rejected: QT4: host shape refused\n"}
+	if !expectedPendingRun(good, errors.New("trace required event missing")) {
+		t.Fatal("unsupported host failure refused")
+	}
+	for _, tc := range []struct {
+		r       result
+		failure error
+	}{
+		{good, errors.New("unexpected harness fault")},
+		{result{Exit: 2, Stderr: "panic: synthetic\n" + good.Stderr}, errors.New("trace required event missing")},
+		{result{Exit: 2, Stderr: "goroutine 1 [running]:\n" + good.Stderr}, errors.New("trace required event missing")},
+		{result{Exit: 71, Stderr: good.Stderr}, errors.New("trace required event missing")},
+	} {
+		if expectedPendingRun(tc.r, tc.failure) {
+			t.Fatal("unexpected failure accepted", tc)
+		}
+	}
+}
+
+func expectedPendingComparison(failure error) bool {
+	return failure != nil && (failure.Error() == "exit code differs" || failure.Error() == "rejection rule differs")
+}
+
+func TestPendingComparisonControls(t *testing.T) {
+	for _, tc := range []struct {
+		failure error
+		want    bool
+	}{
+		{errors.New("exit code differs"), true}, {errors.New("rejection rule differs"), true},
+		{errors.New("stored record missing"), false}, {errors.New("evidence count differs or absent"), false}, {nil, false},
+	} {
+		if got := expectedPendingComparison(tc.failure); got != tc.want {
+			t.Fatalf("%v: got %v want %v", tc.failure, got, tc.want)
+		}
 	}
 }

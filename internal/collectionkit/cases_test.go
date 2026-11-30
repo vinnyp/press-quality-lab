@@ -33,7 +33,7 @@ func writeCorpus(t *testing.T, root, name string, value any) {
 func scratchCorpus(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
-	for _, name := range []string{"collection-rules.md", "collection-contract.md", "credit-and-routes.md", "confinement.md", "release-gate.md", "release-gate.md"} {
+	for _, name := range []string{"collection-rules.md", "collection-contract.md", "credit-and-routes.md", "confinement.md", "release-gate.md"} {
 		if err := os.WriteFile(filepath.Join(root, name), read(t, filepath.Join(kit, name)), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -357,7 +357,7 @@ func checkCorpus(root string) ([]string, []string) {
 	texts := map[string]string{}
 	defined := map[string]bool{}
 	pattern := regexp.MustCompile(`\*\*(Q[A-Z][0-9]+)\.`)
-	for _, name := range []string{"collection-contract.md", "collection-rules.md", "credit-and-routes.md", "confinement.md", "release-gate.md", "release-gate.md"} {
+	for _, name := range []string{"collection-contract.md", "collection-rules.md", "credit-and-routes.md", "confinement.md", "release-gate.md"} {
 		data, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
 			fail("read %s: %v", name, err)

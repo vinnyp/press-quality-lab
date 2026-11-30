@@ -18,10 +18,22 @@ func pinProblems(tree fs.FS) []string {
 		problems = append(problems, "missing or malformed .go-version")
 	}
 	gate, err := fs.ReadFile(tree, "gate.sh")
-	if err != nil || !strings.Contains(string(gate), `PINNED_GO="go$(cat "$(dirname "$0")/.go-version")"`) || regexp.MustCompile(`go[0-9]+\.[0-9]+|go-version:`).Match(gate) {
+	if err != nil || !strings.Contains(string(gate), `PINNED_GO="go$(cat "$(dirname "$0")/.go-version")"`) || gateLiteralVersion(string(gate)) {
 		problems = append(problems, "gate must read .go-version")
 	}
-	files, err := fs.Glob(tree, ".github/workflows/*")
+	if !strings.Contains(string(gate), `[[ "$(go env GOVERSION)" == "$PINNED_GO" ]] || fail`) {
+		problems = append(problems, "gate must refuse a different toolchain")
+	}
+	var files []string
+	err = fs.WalkDir(tree, ".github", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !entry.IsDir() && (strings.HasSuffix(path, ".yml") || strings.HasSuffix(path, ".yaml")) {
+			files = append(files, path)
+		}
+		return nil
+	})
 	if err != nil || len(files) == 0 {
 		problems = append(problems, "missing workflows")
 	}
@@ -32,7 +44,7 @@ func pinProblems(tree fs.FS) []string {
 			continue
 		}
 		text := string(data)
-		if regexp.MustCompile(`(?i)go-version\s*:|go[0-9]+\.[0-9]+|go_?version\s*[:=]|gotoolchain\s*[:=]\s*go|golang:[0-9]`).MatchString(text) {
+		if regexp.MustCompile(`(?i)["']?go[-_]?version["']?\s*:|go[0-9]+\.[0-9]+|gotoolchain["']?\s*[:=]\s*["']?go[0-9]|golang:`).MatchString(text) {
 			problems = append(problems, name+": literal Go version")
 		}
 		versionFiles := regexp.MustCompile(`(?m)^\s*go-version-file:\s*([^\s#]+)`).FindAllStringSubmatch(text, -1)
@@ -41,7 +53,7 @@ func pinProblems(tree fs.FS) []string {
 				problems = append(problems, name+": alternate version file")
 			}
 		}
-		if strings.Contains(text, "actions/setup-go@") && strings.Count(text, "actions/setup-go@") != len(versionFiles) {
+		if setupGoMissingFile(text) {
 			problems = append(problems, name+": missing version file")
 		}
 	}
@@ -55,10 +67,12 @@ func TestGoPin(t *testing.T) {
 }
 
 func TestGoPinControls(t *testing.T) {
+	testGoPinAdditionalControls(t)
 	fixture := func() fstest.MapFS {
 		return fstest.MapFS{
-			".go-version":              {Data: []byte("1.27.4\n")},
-			"gate.sh":                  {Data: []byte(`PINNED_GO="go$(cat "$(dirname "$0")/.go-version")"`)},
+			".go-version": {Data: []byte("1.27.4\n")},
+			"gate.sh": {Data: []byte(`PINNED_GO="go$(cat "$(dirname "$0")/.go-version")"
+[[ "$(go env GOVERSION)" == "$PINNED_GO" ]] || fail "wrong toolchain"`)},
 			".github/workflows/ci.yml": {Data: []byte("uses: actions/setup-go@fixture\ngo-version-file: .go-version\n")},
 		}
 	}
@@ -68,7 +82,8 @@ func TestGoPinControls(t *testing.T) {
 	for _, name := range []string{"gate.sh", ".github/workflows/ci.yml", ".github/workflows/extra.yml"} {
 		f := fixture()
 		if name == "gate.sh" {
-			f[name] = &fstest.MapFile{Data: []byte(`PINNED_GO="go1.27.4"`)}
+			f[name] = &fstest.MapFile{Data: []byte(`PINNED_GO="go1.27.4"
+[[ "$(go env GOVERSION)" == "$PINNED_GO" ]] || fail "wrong toolchain"`)}
 		} else {
 			f[name] = &fstest.MapFile{Data: []byte("go-version: 1.27.4\n")}
 		}
@@ -103,8 +118,83 @@ func TestGoPinControls(t *testing.T) {
 		}
 	}
 	f := fixture()
+	f["gate.sh"].Data = []byte(`PINNED_GO="go$(cat "$(dirname "$0")/.go-version")"`)
+	if got := pinProblems(f); !reflect.DeepEqual(got, []string{"gate must refuse a different toolchain"}) {
+		t.Fatal(got)
+	}
+	f = fixture()
 	delete(f, ".go-version")
 	if ps := pinProblems(f); !reflect.DeepEqual(ps, []string{"missing or malformed .go-version"}) {
 		t.Fatal(ps)
+	}
+}
+
+func gateLiteralVersion(gate string) bool {
+	for _, line := range strings.Split(gate, "\n") {
+		if strings.HasPrefix(line, "PINNED_GO=") {
+			continue
+		}
+
+		if regexp.MustCompile(`(^|[^A-Za-z0-9_.])(go)?[0-9]+\.[0-9]+`).MatchString(line) {
+			return true
+		}
+	}
+	return false
+}
+
+func setupGoMissingFile(text string) bool {
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		if !strings.Contains(line, "actions/setup-go@") {
+			continue
+		}
+		found := false
+		for _, next := range lines[i+1:] {
+			if strings.HasPrefix(strings.TrimSpace(next), "- ") || strings.Contains(next, "uses:") {
+				break
+			}
+			if regexp.MustCompile(`go-version-file:\s*\.go-version(?:\s|$)`).MatchString(next) {
+				found = true
+			}
+		}
+		if !found {
+			return true
+		}
+	}
+	return false
+}
+
+func testGoPinAdditionalControls(t *testing.T) {
+	for _, tc := range []struct{ name, file, extra, want string }{
+		{"nested YAML", ".github/actions/tool/action.yaml", "go-version: 1.27.4\n", "literal Go version"},
+		{"double quoted", ".github/actions/tool/action.yml", "\"go-version\": 1.27.4\n", "literal Go version"},
+		{"single quoted", ".github/actions/tool/action.yml", "'go_version': 1.27.4\n", "literal Go version"},
+		{"bare version", "gate.sh", "OTHER=1.27.4\n", "gate must read .go-version"},
+		{"image", ".github/actions/tool/action.yml", "image: golang:latest\n", "literal Go version"},
+		{"toolchain", ".github/actions/tool/action.yml", "GOTOOLCHAIN: go1.27.4\n", "literal Go version"},
+		{"missing setup version", ".github/actions/tool/action.yml", "uses: actions/setup-go@fixture\n", "missing version file"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := fstest.MapFS{
+				".go-version": {Data: []byte("1.27.4\n")},
+				"gate.sh": {Data: []byte(`PINNED_GO="go$(cat "$(dirname "$0")/.go-version")"
+[[ "$(go env GOVERSION)" == "$PINNED_GO" ]] || fail`)},
+				".github/workflows/ci.yml": {Data: []byte("uses: actions/setup-go@fixture\ngo-version-file: .go-version\n")},
+			}
+			if got := pinProblems(f); len(got) != 0 {
+				t.Fatal(got)
+			}
+			if f[tc.file] == nil {
+				f[tc.file] = &fstest.MapFile{}
+			}
+			f[tc.file].Data = append(f[tc.file].Data, []byte(tc.extra)...)
+			want := tc.want
+			if tc.file != "gate.sh" {
+				want = tc.file + ": " + want
+			}
+			if got := pinProblems(f); !reflect.DeepEqual(got, []string{want}) {
+				t.Fatalf("got %v want %v", got, []string{want})
+			}
+		})
 	}
 }
