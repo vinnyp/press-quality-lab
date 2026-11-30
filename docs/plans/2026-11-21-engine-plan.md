@@ -141,6 +141,8 @@ Its test entry is the specification's scripted verifier and host (QT1 to QT6): c
 3. Every red is checked by hand: is it a real defect in the CLI? Every not-measured reason's next action is followed: does it turn into a measurement?
 4. What the real subject shows the specification got wrong is recorded as findings. A fix that changes a verdict is a new specification version, not an edit.
 
+**Starts when** collection specification 1.1, which grades on any macOS release whose confinement passes its proof and records each grade's standing, has been ratified and sealed, and the first promotion naming macOS 27.2 has merged. A baseline anchored before then would store the standing flagged for good (`docs/plans/2026-11-29-1703-feat-collection-1-1-release-gate-plan.md`).
+
 **Done when:** the real CLI has a conformance scorecard; at least one dimension is judged green or red from generated checks alone; no red has been shown to be the engine's mistake; every not-measured reason's next action has been followed; and the findings are recorded.
 
 ### Phase 5: the steering collection specification
@@ -186,6 +188,7 @@ These are estimates. The trial showed that a build takes hours and a specificati
 | 2026-12-05 | Phase 1 done: milestone part 1. |
 | 2026-12-19 | Phase 2 done. Reached on 2026-11-24. |
 | 2027-01-16 | Phase 3 done. Reached on 2026-11-29. |
+| | Collection specification 1.1 sealed and macOS 27.2 promoted to the named list; phase 4 waits for both. |
 | 2027-01-25 | **Halfway check.** On course if phase 3 is done and the real CLI's first conformance grade has run. |
 | 2027-01-30 | Phase 4 done. |
 | 2027-02-13 | Phase 5 done. |
@@ -201,7 +204,7 @@ These are estimates. The trial showed that a build takes hours and a specificati
 | The collection specification is wrong in ways only a real CLI shows | Phase 4 turns into specification work | Phase 4 has two weeks. The real subject is looked at during phase 2, read-only, to find surprises early. |
 | A real subject exposes a gap in judge 1.0 | A version 1.1, a re-seal, and every case re-derived where it changes | Version policy already written. Settle with the owner the same day; do not work around it in the engine. |
 | The collection build is weaker than the judge build, because its corpus is new | Wrong evidence that the judge then grades faithfully | The corpus and synthetic subject are finished and reviewed before any collection code is written. |
-| `sandbox-exec` is deprecated | A later macOS may drop it or reject the profile, and every grade there is not measured | Version 1.0 names the versions that passed, macOS 27.0.1 and 27.2; macOS 26.7.2 already rejects the profile. A version is added only by a new specification, after the self-test passes on it. |
+| `sandbox-exec` is deprecated | A later macOS may drop it or reject the profile, and every grade there is not measured | Version 1.0 named the versions that passed, macOS 27.0.1 and 27.2; macOS 26.7.2 already rejects the profile. Version 1.1 grades on any release where the confinement passes its proof before any check, so a release that rejects the profile is reported with that cause, never measured; a release joins the named list by a promotion, not a new specification. |
 | Private cases leak into builds through repeated feedback | The private half stops being an independent check | Feedback names a rule id only. New private cases are added from review findings, so the set grows. |
 | Live steering costs more than expected | The owner declines the run, or the cap stops it short and the dimension is not-measured | The rulebook's minimum trial count and the number of prompts fix the cost in advance. It is put to the owner in phase 5, before anything is built around it. |
 | A harness failure is scored as the agent's failure, or the reverse | A steering verdict that is wrong in either direction | The distinction is specified in phase 5 with cases for each, and a sample of live trials is read by hand in phase 7. |

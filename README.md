@@ -23,12 +23,20 @@ This builds the released `pql`, with no build tags, into `$(go env GOBIN)`, or `
 
 Never install with `-tags scripted`. That build is for continuous integration only: it adds the scripted verifier and host that CI grades the corpus with.
 
-`pql` installs on any system, but in version 1.0 `pql grade` and `pql anchor` work only on macOS 27.0.1 and 27.2, the versions the specification names. They run each subject under `sandbox-exec`, and on any other system they cannot measure any check.
+`pql` installs on any system, but `pql grade` and `pql anchor` measure only on an arm64 Mac. They run each subject under `sandbox-exec`, and on any other system they cannot measure any check.
+
+On any macOS release, a grade first proves on your machine that the confinement works: it starts its launcher under both confinement profiles and runs its self-test. When that proof fails, every check is reported as not observed, with the cause and what to do next. When it passes, the grade measures. Either way, its record carries a standing:
+
+- **named**: the release is on the named list, `named/list.jsonl`, because someone ran the published confinement suite on it and the run was merged;
+- **flagged**: the release is not on the list. The grade still measures, but it rests on this machine's self-test alone.
+
+The named list is built into `pql`, so a newly named release reaches you when you rebuild `pql` from `main`. To get a release named, see `docs/promotion-guide.md`.
 
 Warning: grading another person's subject file runs their computations on this machine.
 
 By default, pql grade and pql anchor print a text scorecard on standard output; --json prints the judge output as one JSON line instead.
 The text output is not a stable interface; scripts and agents use --json.
+With --json, the last line of standard error is a JSON report of the grade's standing, written on every exit, a rejected command line included.
 An anchor's exit 0 is not a green run.
 
 The minimum is 16 trials and the default is 40; for a prompt with a true success rate of 95%, the chance of green is 44% at 16 trials and 86% at 40.

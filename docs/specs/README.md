@@ -19,6 +19,13 @@ examples, a synthetic subject's 54 forms with their recordings, 152 cases and a 
 must not be edited. `conformance-collection-1.0-seal.md` records what was ratified, and
 `conformance-collection-1.0-errata.md` is its errata note.
 
+`conformance-collection-1.1/` is version 1.1 of the conformance collection specification. It grades on any
+macOS release whose confinement passes its proof before any check, records each grade's standing (named or
+flagged) against the named list `named/list.jsonl`, and defines the published confinement suite and the
+`promotion` check that add a release to that list. It holds its text files, schemas, examples, census catalog,
+suite manifest, corpus list, promotion fixtures, cases and a runner. It is ratified and sealed with the pull
+request that adds it; until then it is a draft and holds no `KIT.sha256`.
+
 From inside `conformance-collection-1.0/`, run its cases against a judge with:
 
     uv run --with jsonschema==4.23.0 python -I runner.py --judge "<command>" --cases cases
