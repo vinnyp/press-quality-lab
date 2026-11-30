@@ -147,4 +147,7 @@ os/signal
 os/user
 github.com/vinnyp/press-quality-lab/internal/grade
 github.com/vinnyp/press-quality-lab/internal/confine
+embed
+github.com/vinnyp/press-quality-lab/named
+github.com/vinnyp/press-quality-lab/internal/standing
 github.com/vinnyp/press-quality-lab/cmd/pql

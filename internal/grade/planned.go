@@ -9,7 +9,19 @@ import (
 )
 
 // Host holds the single host snapshot used for both collection and the record.
-type Host struct{ OperatingSystem, ProductVersion, Build, Architecture string }
+type Host struct {
+	System
+	// Launcher inputs retain their string form; unread facts become empty strings.
+	OperatingSystem, ProductVersion, Build, Architecture string
+	SubjectVariant, ComputationVariant                   observe.VariantResult
+}
+
+// System is the nullable QR1 snapshot; scripted runs supply it verbatim.
+type System struct {
+	Kind                     string
+	OSVersion, OSBuild, Arch *string
+	BinaryCommit             string
+}
 
 // Executable is a canonical executable pinned to the bytes planning read.
 type Executable struct{ Path, Digest string }

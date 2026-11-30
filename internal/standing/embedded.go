@@ -1,5 +1,3 @@
-//go:build !scripted
-
 package standing
 
 import "github.com/vinnyp/press-quality-lab/named"

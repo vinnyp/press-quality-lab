@@ -372,6 +372,12 @@ func runGradeAt(kit, binary string, c caseassembly.Case, l caseassembly.Layout, 
 		return result{}, err
 	}
 	cmd.Env = append(os.Environ(), "TMPDIR="+l.Work, "HOME="+l.Home, "XDG_CONFIG_HOME="+l.Config, scripted.TraceEnv+"="+l.Trace)
+	// Removed when the 1.0 corpus pass is removed.
+	if filepath.Base(kit) == "conformance-collection-1.0" {
+		cmd.Env = append(cmd.Env, "PQL_SCRIPTED_KIT=1.0")
+	} else {
+		cmd.Env = append(cmd.Env, "PQL_SCRIPTED_KIT=1.1")
+	}
 	if err := workspaceEnvironment(cmd.Env, l.Work); err != nil {
 		return result{}, err
 	}

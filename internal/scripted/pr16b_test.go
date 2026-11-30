@@ -3,7 +3,6 @@
 package scripted
 
 import (
-	"encoding/json"
 	"errors"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -12,35 +11,33 @@ import (
 )
 
 func TestScriptedHostControls(t *testing.T) {
-	// QT3: both scripted variants apply; other controls come from the supplied host.
-	for _, passed := range []bool{false, true} {
-		h := decode(t, []byte(passing))
-		if !passed {
-			h["confinement"] = object{"applied": false, "sandbox_exec_exit": number("65")}
-			h["self_test"] = "failed"
-			h["known_fast"] = "over"
-			h["read_calibration"] = "not_moved"
-			h["store_control"] = "not_detected"
-			h["read_control"] = "not_killed"
-			h["private_copy"] = "changed"
-		}
-		s, err := Read(strictjson.Write(h), readFile(t, kit+"/examples/behaviour-01.json"), nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := s.Controls()
-		want := observe.Controls{SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, ConfinementApplied: passed, SelfTestPassed: passed, KnownFastWithin: passed, ReadCalibrationMoved: passed, StoreControlDetected: passed, ReadControlKilled: passed, PrivateCopyUnchanged: passed}
-		if !passed {
-			exit := 65
-			want.SandboxExecExit = &exit
-			want.SandboxExecExitExact = json.Number("65")
-		}
-		if !reflect.DeepEqual(got, want) {
-			t.Fatalf("controls %+v want %+v", got, want)
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
+	// QT3, QT4: each variant's raw result comes from the host, independently.
+	for _, variant := range []string{"", "subject", "computation"} {
+		t.Run("Variant_"+variant, func(t *testing.T) {
+			h := host11(t)
+			if variant != "" {
+				obj(h["variants"])[variant] = object{"applied": false, "sandbox_exec_exit": number("65")}
+			}
+			s, err := Read11(strictjson.Write(h), readFile(t, kit+"/examples/behaviour-01.json"), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := s.Controls()
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := observe.Controls{SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, ConfinementApplied: true, SelfTestPassed: true, KnownFastWithin: true, ReadCalibrationMoved: true, StoreControlDetected: true, ReadControlKilled: true, PrivateCopyUnchanged: true}
+			code := 65
+			if variant == "subject" {
+				want.SubjectVariant = observe.VariantResult{SandboxExecExit: &code}
+			}
+			if variant == "computation" {
+				want.ComputationVariant = observe.VariantResult{SandboxExecExit: &code}
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("controls %+v want %+v", got, want)
+			}
+		})
 	}
 }
 

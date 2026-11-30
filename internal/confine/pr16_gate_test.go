@@ -80,7 +80,11 @@ func TestPR16Gate(t *testing.T) {
 			if err := os.Remove(marker); err != nil {
 				t.Fatal(err)
 			}
-			host := grade.Host{OperatingSystem: row.system, ProductVersion: row.version, Build: "synthetic", Architecture: "arm64"}
+			kind := "other"
+			if row.system == "darwin" {
+				kind = "macos"
+			}
+			host := grade.HostFromSystem(strictjson.Object{"kind": kind, "os_version": row.version, "os_build": "synthetic", "arch": "arm64", "binary_commit": "unknown"})
 			called, hostReads := 0, 0
 			built := errors.New("fake builder reached")
 			var builder grade.Builder = func(p grade.Planned, h grade.Host, w *throwaway.Workspace, launcher string) (observe.Source, error) {

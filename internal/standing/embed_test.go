@@ -29,7 +29,7 @@ func TestReleasedList(t *testing.T) {
 	}
 }
 func TestCorpusCopy(t *testing.T) {
-	b, e := os.ReadFile("corpus/corpus-list.jsonl")
+	b, e := os.ReadFile("../scripted/corpus-list.jsonl")
 	if e != nil {
 		t.Fatal(e)
 	}

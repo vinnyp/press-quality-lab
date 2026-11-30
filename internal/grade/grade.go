@@ -35,6 +35,7 @@ type Options struct {
 	Scope                              []string
 	Baseline, Retired, Accept          string
 	Anchor, Scripted, JSON             bool
+	NamedListSet                       bool
 	BaselineSet, RetiredSet, AcceptSet bool
 }
 
@@ -52,6 +53,12 @@ func failure(code int, rule, cause string) *Error { return &Error{code, rule, ca
 // Source is constructed inside the funnel. Its trace closes only after groups
 // end and the collector stops; otherwise a stuck collector may still hold it.
 type Dependencies struct {
+	// Standing prepares the immutable list before subject processing.
+	Standing     func() (func(Host, observe.Controls) Standing, error)
+	BinaryCommit func() string
+	// Prepare reads scripted inputs before the named list and subject (QE23).
+	Prepare       func() (func() error, error)
+	Result        *Result
 	CollectorWait time.Duration // Zero uses the five-second production bound.
 	EndGroups     func(*throwaway.Workspace, io.Writer) error
 	Remove        func(*throwaway.Workspace) error
@@ -265,6 +272,23 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if effective == 0 {
 		return 70, failure(70, "QH3", "effective user is root")
 	}
+	if d.Prepare != nil {
+		closeSource, err = d.Prepare()
+		if err != nil {
+			return 2, err
+		}
+	}
+	if o.NamedListSet {
+		return 2, failure(2, "QR6", "named list override refused")
+	}
+	computeStanding := func(h Host, _ observe.Controls) Standing { return Standing{BinaryCommit: h.BinaryCommit} }
+	var listErr error
+	if d.Standing != nil {
+		computeStanding, listErr = d.Standing()
+	}
+	if listErr != nil {
+		return 70, failure(70, "QR6", listErr.Error())
+	}
 	workspace, err = d.Workspace()
 	if err != nil {
 		return 70, err
@@ -360,10 +384,10 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if hostErr != nil {
 		return 70, hostErr
 	}
-	host, hostErr := parseHost(hostValue.ProductVersion, hostValue.Build, hostValue.Architecture)
-	if hostErr != nil {
-		return 70, hostErr
+	if d.BinaryCommit != nil {
+		hostValue.BinaryCommit = d.BinaryCommit()
 	}
+	host := hostValue.recordFields()
 	launcher, launcherErr := os.Executable()
 	if launcherErr != nil {
 		return 70, launcherErr
@@ -419,10 +443,17 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var source observe.Source
 	var closer func() error
 	source, closer, err = buildSource()
-	closeSource = closer
+	if closer != nil {
+		closeSource = closer
+	}
 	if err != nil {
 		return 70, err
 	}
+	controls, controlErr := source.Controls()
+	if controlErr != nil {
+		return 70, controlErr
+	}
+	hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
 	if traced, ok := source.(interface{ Required(any) error }); ok {
 		if err := traced.Required(required); err != nil {
 			return 70, err
@@ -461,6 +492,10 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	output, judgedCode, err := callJudge(d.Judge, inputBytes)
 	if err != nil {
 		return 70, err
+	}
+	result := Result{Host: hostValue, Standing: computeStanding(hostValue, controls)}
+	if d.Result != nil {
+		*d.Result = result
 	}
 	rejected := output["outcome"] == "rejected"
 	code = judgedCode

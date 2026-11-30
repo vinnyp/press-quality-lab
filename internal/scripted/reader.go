@@ -32,8 +32,18 @@ type Source struct {
 	trace     *Trace
 }
 
-// Read validates shape and QT4/QT5 relations before serving any facts.
-func Read(host, recording []byte, trace io.Writer) (source *Source, err error) {
+// Read checks the 1.0 corpus kit. This compatibility entry is removed when
+// the 1.0 corpus pass is removed; current runs must use Read11.
+func Read(host, recording []byte, trace io.Writer) (*Source, error) {
+	return read(host, recording, trace, true)
+}
+
+// Read11 validates QT4/QT5 shapes and relations for collection 1.1.
+func Read11(host, recording []byte, trace io.Writer) (*Source, error) {
+	return read(host, recording, trace, false)
+}
+
+func read(host, recording []byte, trace io.Writer, legacy bool) (source *Source, err error) {
 	defer func() {
 		if p := recover(); p != nil {
 			if fault, ok := p.(*Error); ok && fault.Code == 70 {
@@ -53,7 +63,7 @@ func Read(host, recording []byte, trace io.Writer) (source *Source, err error) {
 	if !ok {
 		return nil, reject("QT1", "recording JSON refused")
 	}
-	if !hostShape(h) {
+	if !hostShapeFor(h, legacy) {
 		return nil, reject("QT4", "host shape refused")
 	}
 	if !recordingShape(b) {
@@ -245,7 +255,11 @@ func readRun(o object) observe.Run {
 func (s *Source) Controls() (observe.Controls, error) {
 	h := s.host
 	confinement := obj(h["confinement"])
-	c := observe.Controls{ConfinementApplied: confinement["applied"] == true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, SelfTestPassed: h["self_test"] == "passed", KnownFastWithin: h["known_fast"] == "within", ReadCalibrationMoved: h["read_calibration"] == "moved", StoreControlDetected: h["store_control"] == "detected", ReadControlKilled: h["read_control"] == "killed", PrivateCopyUnchanged: h["private_copy"] == "unchanged"}
+	c := observe.Controls{ConfinementApplied: confinement["applied"] == true, SubjectVariant: readVariant(obj(h["variants"])["subject"]), ComputationVariant: readVariant(obj(h["variants"])["computation"]), SelfTestPassed: h["self_test"] == "passed", KnownFastWithin: h["known_fast"] == "within", ReadCalibrationMoved: h["read_calibration"] == "moved", StoreControlDetected: h["store_control"] == "detected", ReadControlKilled: h["read_control"] == "killed", PrivateCopyUnchanged: h["private_copy"] == "unchanged"}
+	if h["system"] != nil {
+		system := obj(h["system"])
+		c.SelfTestPassed = c.SelfTestPassed && system["kind"] == "macos" && system["arch"] == "arm64"
+	}
 	for _, value := range arr(h["kill_attribution"]) {
 		e := obj(value)
 		c.KillControls = append(c.KillControls, observe.KillControl{Key: map[string]any(obj(e["invocation"])), Memory: e["by"] == "memory", CodeSigning: e["by"] == "code_signing", Engine: e["by"] == "engine"})
@@ -341,4 +355,30 @@ func validateRecordingIntegers(recording object) {
 			_ = intValue(obj(obj(run["planted"])["control_end"])["code"])
 		}
 	}
+}
+
+// System returns QT4's system snapshot, without consulting the running machine.
+func (s *Source) System() strictjson.Object {
+	if s.host["system"] == nil {
+		// Removed when the 1.0 corpus pass is removed.
+		return strictjson.Object{"kind": "macos", "os_version": "synthetic", "os_build": "synthetic", "arch": "arm64", "binary_commit": "unknown"}
+	}
+	result := strictjson.Object{}
+	for k, v := range obj(s.host["system"]) {
+		result[k] = v
+	}
+	return result
+}
+
+func readVariant(v any) observe.VariantResult {
+	if v == nil {
+		return observe.VariantResult{Applied: true}
+	} // 1.0 corpus only.
+	o := obj(v)
+	r := observe.VariantResult{Applied: o["applied"] == true}
+	if o["sandbox_exec_exit"] != nil {
+		n := int(sandboxExit(o["sandbox_exec_exit"]))
+		r.SandboxExecExit = &n
+	}
+	return r
 }

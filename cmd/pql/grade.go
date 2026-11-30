@@ -28,6 +28,8 @@ type commandOptions struct {
 	Verifier                           string
 	Host                               string
 	Behaviour                          string
+	NamedList                          string
+	NamedListSet                       bool
 }
 
 type rejectionError struct {
@@ -53,10 +55,11 @@ func (e *collectionExit) Error() string {
 var productionBuilder grade.Builder
 
 var collectionDependencies = func(o commandOptions) grade.Dependencies {
-	d := grade.Dependencies{ReadStoreRoot: store.ApplicationSupportRoot, Builder: productionBuilder}
+	d := grade.Dependencies{ReadStoreRoot: store.ApplicationSupportRoot, Builder: productionBuilder, Standing: prepareStanding}
 	d.Source = func(p grade.Planned, w *throwaway.Workspace) (source observe.Source, close func() error, err error) {
 		return buildGradeSource(o, p, w, d.Builder)
 	}
+	prepareGradeDependencies(o, &d)
 	return d
 }
 
@@ -73,7 +76,7 @@ func executeCollection(o commandOptions, anchor bool) error {
 	if d.Stderr == nil {
 		d.Stderr = o.Diagnostic
 	}
-	code, err := grade.Run(grade.Options{SubjectFile: o.SubjectFile, BaselineSet: o.BaselineSet, RetiredSet: o.RetiredSet, AcceptSet: o.AcceptSet, Scope: o.Scope, Baseline: o.Baseline, Retired: o.Retired, Accept: o.Accept, Anchor: anchor, JSON: o.JSON, Scripted: o.Verifier == "scripted"}, d, o.Output)
+	code, err := grade.Run(grade.Options{SubjectFile: o.SubjectFile, BaselineSet: o.BaselineSet, RetiredSet: o.RetiredSet, AcceptSet: o.AcceptSet, Scope: o.Scope, Baseline: o.Baseline, Retired: o.Retired, Accept: o.Accept, Anchor: anchor, JSON: o.JSON, NamedListSet: o.NamedListSet, Scripted: o.Verifier == "scripted"}, d, o.Output)
 	return &collectionExit{code, err}
 }
 
@@ -98,6 +101,7 @@ func newCollectionCommand(name string, maskers ...*record.Masker) *cobra.Command
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			options.SubjectFile = args[0]
+			options.NamedListSet = cmd.Flags().Changed("named-list")
 			options.BaselineSet = cmd.Flags().Changed("baseline")
 			options.RetiredSet = cmd.Flags().Changed("retired")
 			options.AcceptSet = cmd.Flags().Changed("accept")
@@ -113,6 +117,7 @@ func newCollectionCommand(name string, maskers ...*record.Masker) *cobra.Command
 			return runAnchor(options)
 		},
 	}
+	command.Flags().StringVar(&options.NamedList, "named-list", "", "Named list override (refused)")
 	command.Flags().StringVar(&scope, "scope", "conformance", "Comma-separated scope tokens")
 	if name == "grade" {
 		command.Flags().StringVar(&options.Baseline, "baseline", "", "Baseline file")
