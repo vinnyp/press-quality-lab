@@ -32,6 +32,7 @@ func TestBuildProvenance(t *testing.T) {
 	}
 	provenance := filepath.Join(dir, "provenance")
 	t.Setenv("PQL_SUITE_PROVENANCE_DIR", provenance)
+	t.Setenv("GOFLAGS", "-mod=readonly -buildvcs=true")
 	Build(t, "cmd/pql/testdata/clean", "scripted", binary)
 	b, err := os.ReadFile(binary)
 	if err != nil {
@@ -159,11 +160,14 @@ func TestCompileTestAndEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	const source = `package pkg
-import "testing"
-func TestControl(t *testing.T) {}
+import ("testing";"os")
+func TestControl(t *testing.T) {if _,err:=os.ReadFile("relative.txt");err!=nil{t.Fatal(err)}}
 func TestSkipped(t *testing.T) {t.Run("Child",func(t *testing.T){t.Skip("synthetic")})}
 `
 	if err := os.WriteFile(filepath.Join(root, "pkg/control_test.go"), []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "pkg/relative.txt"), []byte("value"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	binary := filepath.Join(root, "pkg.test")
@@ -227,13 +231,106 @@ func TestSuiteScaleReleaseBoundary(t *testing.T) {
 	if err := CompileTest(root, "internal/confine", "", testBinary, env); err != nil {
 		t.Fatal(err)
 	}
-	good, err := TestJSON(root, testBinary, "confine", "TestBudgetScale", env)
-	if err != nil || !bytes.Contains(good, []byte(`"Action":"pass","Package":"confine","Test":"TestBudgetScale"`)) {
+	good, err := TestJSON(root, testBinary, "internal/confine", "TestBudgetScale", env)
+	if err != nil || !bytes.Contains(good, []byte(`"Action":"pass","Package":"internal/confine","Test":"TestBudgetScale"`)) {
 		t.Fatalf("positive control: %s %v", good, err)
 	}
 	env = append(os.Environ(), "PQL_SUITE_SCALE=invalid")
-	bad, err := TestJSON(root, testBinary, "confine", "TestBudgetScale", env)
-	if err == nil || !bytes.Contains(bad, []byte("suite budget: invalid scale")) || bytes.Contains(bad, []byte(`"Action":"run","Package":"confine","Test":"TestBudgetScale"`)) {
+	bad, err := TestJSON(root, testBinary, "internal/confine", "TestBudgetScale", env)
+	if err == nil || !bytes.Contains(bad, []byte("suite budget: invalid scale")) || bytes.Contains(bad, []byte(`"Action":"run","Package":"internal/confine","Test":"TestBudgetScale"`)) {
 		t.Fatalf("invalid scale did not fail TestMain: %s %v", bad, err)
+	}
+}
+
+func TestSuiteTrackedPackage(t *testing.T) {
+	root := t.TempDir()
+	for name, data := range map[string]string{"tracked/main.go": "package main\nfunc main(){}\n", "untracked/main.go": "package main\nfunc main(){}\n", "ignored/main.go": "package main\nfunc main(){}\n", ".gitignore": "ignored/\n"} {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{{"-C", root, "init", "--quiet"}, {"-C", root, "add", "tracked/main.go", ".gitignore"}} {
+		if _, err := runProgram(root, nil, "git", args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PQL_SUITE_PROVENANCE_DIR", filepath.Join(root, "provenance"))
+	t.Setenv("GOFLAGS", "-mod=readonly -buildvcs=true")
+	if _, err := packagePath(root, "tracked"); err != nil {
+		t.Fatal("positive control", err)
+	}
+	for _, name := range []string{"untracked", "ignored"} {
+		t.Run(map[string]string{"untracked": "Untracked", "ignored": "Ignored"}[name], func(t *testing.T) {
+			_, err := packagePath(root, name)
+			if err == nil || err.Error() != "package directory is not tracked" {
+				t.Fatalf("got %v", err)
+			}
+		})
+	}
+	t.Setenv("GOFLAGS", "-mod=readonly -buildvcs=true -trimpath")
+	if _, err := packagePath(root, "tracked"); err == nil || err.Error() != "suite GOFLAGS mismatch" {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestCheckScale(t *testing.T) {
+	original, set := os.LookupEnv("PQL_SUITE_SCALE")
+	t.Cleanup(func() {
+		if set {
+			if err := os.Setenv("PQL_SUITE_SCALE", original); err != nil {
+				t.Error(err)
+			}
+		} else {
+			if err := os.Unsetenv("PQL_SUITE_SCALE"); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	if err := os.Unsetenv("PQL_SUITE_SCALE"); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckScale(); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []struct {
+		raw   string
+		valid bool
+	}{{"1", true}, {"2", true}, {"4", true}, {"", false}, {"invalid", false}, {"3", false}, {"0", false}} {
+		t.Run("Scale_"+map[string]string{"": "Empty"}[row.raw]+strings.ReplaceAll(row.raw, "-", "Negative"), func(t *testing.T) {
+			t.Setenv("PQL_SUITE_SCALE", row.raw)
+			err := CheckScale()
+			if row.valid {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if err == nil || err.Error() != "suite budget: invalid scale" {
+				t.Fatalf("got=%v", err)
+			}
+		})
+	}
+}
+
+func TestSuiteGoFlags(t *testing.T) {
+	root, err := repository()
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := []string{}
+	for _, entry := range os.Environ() {
+		if !strings.HasPrefix(entry, "GOFLAGS=") && !strings.HasPrefix(entry, "PQL_SUITE_PROVENANCE_DIR=") {
+			env = append(env, entry)
+		}
+	}
+	env = append(env, "GOFLAGS=-mod=readonly -buildvcs=true", "PQL_SUITE_PROVENANCE_DIR="+t.TempDir())
+	if _, err := runGo(root, env, "env", "GOVERSION"); err != nil {
+		t.Fatal("positive control", err)
+	}
+	env[len(env)-2] = "GOFLAGS=-mod=readonly -buildvcs=true -trimpath"
+	if _, err := runGo(root, env, "env", "GOVERSION"); err == nil || err.Error() != "suite GOFLAGS mismatch" {
+		t.Fatalf("got=%v", err)
 	}
 }

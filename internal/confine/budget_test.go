@@ -106,6 +106,9 @@ func TestBudgetScale(t *testing.T) {
 func TestReleaseBudgetDefaultsIgnoreEnvironment(t *testing.T) {
 	oldScale, oldKinds := budgetScale, budgetKinds
 	t.Cleanup(func() { budgetScale, budgetKinds = oldScale, oldKinds })
+	if _, set := os.LookupEnv("PQL_SUITE_SCALE"); !set && (oldScale != 1 || oldKinds != nil) {
+		t.Fatalf("release budget defaults: scale=%d kinds=%v", oldScale, oldKinds)
+	}
 	budgetScale, budgetKinds = 1, nil
 	for _, raw := range []string{"", "4", "invalid"} {
 		t.Setenv("PQL_SUITE_SCALE", raw)

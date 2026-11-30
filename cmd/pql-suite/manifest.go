@@ -19,8 +19,9 @@ type manifest struct {
 	Tests       []suiteTest
 }
 type role struct {
-	Name    string
-	TagSets [][]string
+	Name     string
+	Packages []string
+	TagSets  [][]string
 }
 type budget struct {
 	Name, Kind string
@@ -151,7 +152,7 @@ func parseManifest(data []byte, scale int) (m manifest, err error) {
 	}
 	roleTags := map[string]int{}
 	for _, v := range roles {
-		r, ok := object(v, "role tag_sets")
+		r, ok := object(v, "role packages tag_sets")
 		if !ok {
 			return fail("role fields")
 		}
@@ -162,11 +163,27 @@ func parseManifest(data []byte, scale int) (m manifest, err error) {
 		if _, ok := roleTags[name]; ok {
 			return fail("repeated role")
 		}
-		sets, ok := array(r["tag_sets"], 1, 8)
+		sets, ok := array(r["tag_sets"], 1, 64)
 		if !ok {
 			return fail("tag_sets array")
 		}
 		entry := role{Name: name}
+		packages, ok := array(r["packages"], 1, 64)
+		if !ok {
+			return fail("role packages array")
+		}
+		for _, value := range packages {
+			pkg, ok := text(value, `^[A-Za-z0-9_][A-Za-z0-9._/-]{0,199}$`)
+			if !ok || !canonicalPath(pkg, false) {
+				return fail("role package")
+			}
+			for _, previous := range entry.Packages {
+				if previous == pkg {
+					return fail("repeated role package")
+				}
+			}
+			entry.Packages = append(entry.Packages, pkg)
+		}
 		for _, v := range sets {
 			tags, ok := array(v, 0, 8)
 			if !ok {

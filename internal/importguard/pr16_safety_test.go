@@ -300,7 +300,11 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"cmd/pql-suite/checks_test.go":                     "faefde1ad7d01574364e2f9efbcc9da1ebd5915588293d244ac3913e1dd88fe7",
+	"internal/formtest/suitebuild/build_test.go":       "c5c2eb566a866b830396f9afadff11aab870cab3ef21e6902f27fd00c0e015d8",
+	"internal/corpusrunner/main_test.go":               "465c4ce60aece6daf21dfda7ae5de2e429c282a6a863e93e285d178ee6aed231",
+	"cmd/pql/main_isolation_test.go":                   "a514996eb286b91b735facfcfa83d23b6d59818db17734a265a5c74cd274b90b",
+	"cmd/pql-suite/review_test.go":                     "9b8b6ba96fb208fef8491f15fabe92b47b4ce7a848ca109b24fb0f582006421d",
+	"cmd/pql-suite/checks_test.go":                     "7183250901e08b2eadd40adac5b77c542500d885f3862bb65852bb6f91e9046f",
 	"internal/importguard/outcomes_test.go":            "76d61f37e5ad5b849651e8141a48691bcd0568dbdd228946a963e55bfc7196af",
 	"cmd/pql/source_release_test.go":                   "4ba2305af380530dafdb087f46ea9ec29ecd5c44888cc4d8c2afaeaa7d826c9d",
 	"cmd/pql/initlist_test.go":                         "6fa137d5a4dde8f3684928f4e8511d3698105330d5be7672ff59600d20a86c8b",
@@ -389,8 +393,11 @@ func TestPR16BuiltCommandSafetyInventory(t *testing.T) {
 		if err != nil {
 			return err
 		}
+		name := filepath.ToSlash(strings.TrimPrefix(path, "../../"))
+		if strings.HasPrefix(name, "internal/formtest/suitebuild/") {
+			found = true
+		}
 		if found {
-			name := filepath.ToSlash(strings.TrimPrefix(path, "../../"))
 			seen[name] = digest
 			if reviewedProcessTests[name] != digest {
 				t.Errorf("unreviewed process test %s digest %s", name, digest)

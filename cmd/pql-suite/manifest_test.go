@@ -63,8 +63,8 @@ func TestPublishedManifest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := parseManifest(data, 1); err == nil || err.Error() != "manifest: tests array" {
-		t.Fatalf("published empty tests must fail schema: %v", err)
+	if _, err := parseManifest(data, 1); err != nil {
+		t.Fatalf("published manifest: %v", err)
 	}
 }
 func TestDirectoryPathWithoutSlash(t *testing.T) {
@@ -201,5 +201,34 @@ func TestDuplicateBudgetName(t *testing.T) {
 	_, err := parseManifest(encoded(t, m), 1)
 	if err == nil || err.Error() != "manifest: repeated budget name" {
 		t.Fatalf("%v", err)
+	}
+}
+
+func TestRolePackages(t *testing.T) {
+	for _, row := range []struct {
+		name     string
+		packages any
+		want     string
+	}{
+		{"Empty", []any{}, "role packages array"}, {"Null", nil, "role packages array"}, {"TooMany", make([]any, 65), "role packages array"},
+		{"Repeated", []any{"pkg", "pkg"}, "repeated role package"}, {"Absolute", []any{"/pkg"}, "role package"}, {"Escape", []any{"../pkg"}, "role package"}, {"Trailing", []any{"pkg/"}, "role package"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			m := fixtureManifest(t)
+			first(m, "roles")["packages"] = row.packages
+			_, err := parseManifest(encoded(t, m), 1)
+			if err == nil || err.Error() != "manifest: "+row.want {
+				t.Fatalf("got=%v", err)
+			}
+		})
+	}
+	m := fixtureManifest(t)
+	sets := []any{}
+	for range 64 {
+		sets = append(sets, []any{})
+	}
+	first(m, "roles")["tag_sets"] = sets
+	if _, err := parseManifest(encoded(t, m), 1); err != nil {
+		t.Fatal("64 tag sets", err)
 	}
 }

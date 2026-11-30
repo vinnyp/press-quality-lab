@@ -51,7 +51,7 @@ func TestProvenanceFields(t *testing.T) {
 		}
 	})
 	t.Run("MissingRole", func(t *testing.T) {
-		m.Roles = append(m.Roles, role{Name: "pql", TagSets: [][]string{{}}})
+		m.Roles = append(m.Roles, role{Name: "pql", Packages: []string{"cmd/pql"}, TagSets: [][]string{{}}})
 		if check(goodBuildInfo()) {
 			t.Fatal("missing role accepted")
 		}
@@ -60,11 +60,17 @@ func TestProvenanceFields(t *testing.T) {
 
 func TestHelperRoleAttribution(t *testing.T) {
 	info := goodBuildInfo()
-	m := manifest{Roles: []role{{Name: runnerRole, TagSets: [][]string{{}}}, {Name: "pql", TagSets: [][]string{{}}}}}
+	info.Path = "github.com/vinnyp/press-quality-lab/cmd/pql"
+	m := manifest{Roles: []role{{Name: runnerRole, TagSets: [][]string{{}}}, {Name: "pql", Packages: []string{"cmd/pql"}, TagSets: [][]string{{}}}}}
 	if got, err := roleForBuild(info, m); err != nil || got != "pql" {
 		t.Fatalf("role=%s err=%v", got, err)
 	}
-	m.Roles = append(m.Roles, role{Name: "other", TagSets: [][]string{{}}})
+	info.Path = "github.com/vinnyp/press-quality-lab/cmd/other"
+	if _, err := roleForBuild(info, m); err == nil || err.Error() != "unlisted binary role" {
+		t.Fatalf("wrong package: %v", err)
+	}
+	info.Path = "github.com/vinnyp/press-quality-lab/cmd/pql"
+	m.Roles = append(m.Roles, role{Name: "other", Packages: []string{"cmd/pql"}, TagSets: [][]string{{}}})
 	if _, err := roleForBuild(info, m); err == nil || err.Error() != "ambiguous binary role" {
 		t.Fatalf("%v", err)
 	}
@@ -84,5 +90,14 @@ func TestTagSetOrder(t *testing.T) {
 	m := manifest{Roles: []role{{Name: "test", TagSets: [][]string{{"necessity_test", "macos_evidence"}}}}}
 	if !checkProvenance([]binaryProvenance{p}, m, "1.27.4", "arm64", strings.Repeat("a", 40)) {
 		t.Fatal("equivalent tag set refused")
+	}
+}
+
+func TestMainPackageTestSuffix(t *testing.T) {
+	info := goodBuildInfo()
+	info.Path = "github.com/vinnyp/press-quality-lab/cmd/probe.test"
+	m := manifest{Roles: []role{{Name: "probe", Packages: []string{"cmd/probe.test"}, TagSets: [][]string{{}}}}}
+	if got, err := roleForBuild(info, m); err != nil || got != "probe" {
+		t.Fatalf("role=%s err=%v", got, err)
 	}
 }

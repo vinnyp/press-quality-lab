@@ -36,7 +36,7 @@ func passEnvironment(caller []string, keys ...string) []string {
 }
 func gitOutput(root string, caller []string, args ...string) ([]byte, error) {
 	cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
-	cmd.Env = append(passEnvironment(caller, "PATH", "HOME"), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+	cmd.Env = append(passEnvironment(caller, "PATH", "HOME"), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_NO_REPLACE_OBJECTS=1")
 	data, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("git %s: %w", args[0], err)
@@ -168,9 +168,13 @@ func preflight(root string, scale int, caller []string, deps dependencies) (o ou
 	return o, nil
 }
 func packageDirectories(root string, m manifest) error {
+	packages := []string{}
 	for _, test := range m.Tests {
+		packages = append(packages, test.Package)
+	}
+	for _, pkg := range packages {
 		current := root
-		for _, part := range strings.Split(test.Package, "/") {
+		for _, part := range strings.Split(pkg, "/") {
 			current = filepath.Join(current, part)
 			info, err := os.Lstat(current)
 			if err != nil || !info.IsDir() {
@@ -235,7 +239,7 @@ func treeCheck(root string, caller, paths []string, commit string) error {
 		if len(fields) != 3 || fields[1] != "blob" {
 			return fmt.Errorf("unsupported tree entry: %s", name)
 		}
-		want[name] = fields[2]
+		want[name] = fields[0] + ":" + fields[2]
 	}
 	got := map[string]string{}
 	for _, p := range append(append([]string(nil), paths...), "named/") {
@@ -287,7 +291,17 @@ func treeCheck(root string, caller, paths []string, commit string) error {
 			if err != nil {
 				return err
 			}
-			got[name] = blobID(data)
+			mode := "100644"
+			info, err := d.Info()
+			if err != nil {
+				return err
+			}
+			if d.Type()&os.ModeSymlink != 0 {
+				mode = "120000"
+			} else if info.Mode().Perm()&0111 != 0 {
+				mode = "100755"
+			}
+			got[name] = mode + ":" + blobID(data)
 			return nil
 		})
 		if err != nil {

@@ -24,6 +24,9 @@ invalid`, "failed"},
 		{"DuplicatePass", `{"Action":"run","Test":"TestControl"}
 {"Action":"pass","Test":"TestControl"}
 {"Action":"pass","Test":"TestControl"}`, "failed"},
+		{"PackageFailure", `{"Action":"run","Test":"TestControl"}
+{"Action":"pass","Test":"TestControl"}
+{"Action":"fail"}`, "failed"},
 		{"Failed", `{"Action":"run","Test":"TestControl"}
 {"Action":"fail","Test":"TestControl"}`, "failed"},
 	} {

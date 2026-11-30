@@ -79,14 +79,14 @@ func TestScriptedStanding(t *testing.T) {
 						value := row.cause
 						cause = &value
 					}
-					return Standing{Standing: wantStanding, List: ListIdentity{FormatVersion: "1", SHA256: "75e4029d111b9541e015c3342ebadde5bf5e5853f652de67fc47a089c50fc382"}, BinaryCommit: h.BinaryCommit, Promotions: []PromotionRef{{EvidenceSHA256: "injected", TestedCommit: "retained", Build: "synthetic", Arch: "arm64"}}, Cause: cause}
+					return Standing{Standing: wantStanding, List: ListIdentity{FormatVersion: "1", SHA256: "0853edba209371c05410fd6514d1d913b17f6c2d71a18891bfb9b2512a5728e3"}, BinaryCommit: h.BinaryCommit, Promotions: []PromotionRef{{EvidenceSHA256: "injected", TestedCommit: "retained", Build: "synthetic", Arch: "arm64"}}, Cause: cause}
 				}, nil
 			}
 			code, err := Run(o, d, io.Discard)
 			if err != nil || code == 70 || !called {
 				t.Fatalf("%d %v standing called %t", code, err, called)
 			}
-			if result.Standing.Standing != wantStanding || result.Standing.BinaryCommit != "1111111111111111111111111111111111111111" || result.Standing.List != (ListIdentity{FormatVersion: "1", SHA256: "75e4029d111b9541e015c3342ebadde5bf5e5853f652de67fc47a089c50fc382"}) {
+			if result.Standing.Standing != wantStanding || result.Standing.BinaryCommit != "1111111111111111111111111111111111111111" || result.Standing.List != (ListIdentity{FormatVersion: "1", SHA256: "0853edba209371c05410fd6514d1d913b17f6c2d71a18891bfb9b2512a5728e3"}) {
 				t.Fatalf("standing %+v", result.Standing)
 			}
 			wantPromotions := []PromotionRef{{EvidenceSHA256: "injected", TestedCommit: "retained", Build: "synthetic", Arch: "arm64"}}

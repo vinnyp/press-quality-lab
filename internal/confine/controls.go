@@ -44,7 +44,7 @@ func KnownFastWithin(runs []ControlRun) bool {
 		return false
 	}
 	for _, r := range runs {
-		if !cleanEnd(r.Run) || len(r.Run.Stdout) != 0 || len(r.Run.Stderr) != 0 || r.Elapsed < 0 || r.Elapsed > scaled("clean_exit_bound", 2*time.Second) {
+		if !cleanEnd(r.Run) || len(r.Run.Stdout) != 0 || len(r.Run.Stderr) != 0 || r.Elapsed < 0 || r.Elapsed > 2*time.Second {
 			return false
 		}
 	}

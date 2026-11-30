@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func repository() (string, error) {
@@ -24,6 +25,11 @@ func repository() (string, error) {
 }
 
 func packagePath(root, dir string) (string, error) {
+	var err error
+	root, err = filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", err
+	}
 	if !filepath.IsAbs(dir) {
 		dir = filepath.Join(root, dir)
 	}
@@ -41,6 +47,18 @@ func packagePath(root, dir string) (string, error) {
 	}
 	if !info.IsDir() {
 		return "", fmt.Errorf("package directory is not a directory")
+	}
+	if os.Getenv("PQL_SUITE_PROVENANCE_DIR") != "" {
+		if os.Getenv("GOFLAGS") != "-mod=readonly -buildvcs=true" {
+			return "", fmt.Errorf("suite GOFLAGS mismatch")
+		}
+		data, err := runProgram(root, nil, "git", "-C", root, "ls-files", "-z", "--", filepath.ToSlash(rel)+"/*.go")
+		if err != nil {
+			return "", err
+		}
+		if len(data) == 0 {
+			return "", fmt.Errorf("package directory is not tracked")
+		}
 	}
 	return "./" + filepath.ToSlash(rel), nil
 }
@@ -109,9 +127,34 @@ func runGo(root string, env []string, args ...string) (data []byte, resultErr er
 	if env == nil {
 		env = os.Environ()
 	}
+	suite, flags := false, ""
+	for _, entry := range env {
+		if strings.HasPrefix(entry, "PQL_SUITE_PROVENANCE_DIR=") && entry != "PQL_SUITE_PROVENANCE_DIR=" {
+			suite = true
+		}
+		if strings.HasPrefix(entry, "GOFLAGS=") {
+			flags = strings.TrimPrefix(entry, "GOFLAGS=")
+		}
+	}
+	if suite && flags != "-mod=readonly -buildvcs=true" {
+		return nil, fmt.Errorf("suite GOFLAGS mismatch")
+	}
+	return runProgram(root, env, "go", args...)
+}
+
+func runProgram(root string, env []string, name string, args ...string) (data []byte, resultErr error) {
+	if env == nil {
+		env = os.Environ()
+	}
 	goPath := ""
+	if filepath.IsAbs(name) {
+		goPath = name
+	}
 	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
-		candidate, err := filepath.Abs(filepath.Join(dir, "go"))
+		if goPath != "" {
+			break
+		}
+		candidate, err := filepath.Abs(filepath.Join(dir, name))
 		if err != nil {
 			return nil, err
 		}
@@ -122,7 +165,7 @@ func runGo(root string, env []string, args ...string) (data []byte, resultErr er
 		}
 	}
 	if goPath == "" {
-		return nil, fmt.Errorf("go executable missing from PATH")
+		return nil, fmt.Errorf("executable missing from PATH: %s", name)
 	}
 	log, err := os.CreateTemp("", "pql-suite-build-*")
 	if err != nil {
@@ -168,5 +211,26 @@ func CompileTest(root, pkgDir, tags, out string, env []string) error {
 // TestJSON executes exactly one top-level test and returns its test2json stream.
 // An execution failure can still return events that explain a test failure.
 func TestJSON(root, binary, pkg, test string, env []string) ([]byte, error) {
-	return runGo(root, env, "tool", "test2json", "-t", "-p", pkg, binary, "-test.run", "^"+test+"$", "-test.v=test2json")
+	return TestJSONTimeout(root, binary, pkg, test, env, 30*time.Minute)
+}
+
+// TestJSONTimeout runs the trusted tool directly so Go does not augment the test environment.
+func TestJSONTimeout(root, binary, pkg, test string, env []string, timeout time.Duration) ([]byte, error) {
+	toolDir, err := runGo(root, env, "env", "GOTOOLDIR")
+	if err != nil {
+		return nil, err
+	}
+	tool := filepath.Join(strings.TrimSpace(string(toolDir)), "test2json")
+	if _, err := os.Stat(tool); os.IsNotExist(err) {
+		// Go may lazily build standard tools into its trusted build cache.
+		resolved, err := runGo(root, env, "tool", "-n", "test2json")
+		if err != nil {
+			return nil, err
+		}
+		tool = strings.TrimSpace(string(resolved))
+		if !filepath.IsAbs(tool) {
+			return nil, fmt.Errorf("test2json path is not absolute")
+		}
+	}
+	return runProgram(filepath.Join(root, pkg), env, tool, "-t", "-p", pkg, binary, "-test.run", "^"+test+"$", "-test.v=test2json", "-test.timeout", timeout.String())
 }

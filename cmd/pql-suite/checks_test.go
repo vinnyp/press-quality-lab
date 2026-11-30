@@ -14,7 +14,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
-const validManifest = `{"manifest_version":"1","tested_paths":["pkg/",".go-version"],"roles":[{"role":"pql-suite","tag_sets":[[]]},{"role":"test","tag_sets":[["macos_evidence","necessity_test"]]}],"scales":[1,2,4],"budgets":[{"name":"wait","seconds":10,"kind":"scaled"},{"name":"bound","seconds":2,"kind":"fixed"}],"tests":[{"id":"control","package":"pkg","test":"TestControl","role":"test"}]}`
+const validManifest = `{"manifest_version":"1","tested_paths":["pkg/",".go-version"],"roles":[{"role":"pql-suite","packages":["cmd/pql-suite"],"tag_sets":[[]]},{"role":"test","packages":["pkg"],"tag_sets":[["macos_evidence","necessity_test"]]}],"scales":[1,2,4],"budgets":[{"name":"wait","seconds":10,"kind":"scaled"},{"name":"bound","seconds":2,"kind":"fixed"}],"tests":[{"id":"control","package":"pkg","test":"TestControl","role":"test"}]}`
 
 func fixtureManifest(t *testing.T) map[string]any {
 	t.Helper()
@@ -133,7 +133,7 @@ func TestManifest(t *testing.T) {
 		name    string
 		value   any
 		problem string
-	}{{"NoSets", []any{}, "tag_sets array"}, {"NullSets", nil, "tag_sets array"}, {"TooManySets", make([]any, 9), "tag_sets array"}, {"NullTags", []any{nil}, "tags array"}, {"TooManyTags", []any{make([]any, 9)}, "tags array"}} {
+	}{{"NoSets", []any{}, "tag_sets array"}, {"NullSets", nil, "tag_sets array"}, {"TooManySets", make([]any, 65), "tag_sets array"}, {"NullTags", []any{nil}, "tags array"}, {"TooManyTags", []any{make([]any, 9)}, "tags array"}} {
 		t.Run(row.name, func(t *testing.T) {
 			m := fixtureManifest(t)
 			first(m, "roles")["tag_sets"] = row.value
@@ -357,7 +357,7 @@ func TestCommandNoEvidenceWithoutInputs(t *testing.T) {
 	t.Chdir(root)
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"run", "--scale", "1", "--out", "output"}, &stdout, &stderr)
-	if code != 1 || stderr.Len() == 0 || stdout.Len() != 0 {
+	if code != 1 || stderr.String() != "missing fixed test run timeout\n" || stdout.Len() != 0 {
 		t.Fatalf("code %d stdout %q stderr %q", code, stdout.String(), stderr.String())
 	}
 	if _, err := os.Lstat(filepath.Join(root, "output")); !os.IsNotExist(err) {
@@ -374,5 +374,68 @@ func TestGitEnvironment(t *testing.T) {
 	version, err := goVersion(root, caller)
 	if err != nil || version != "go1.27.4" {
 		t.Fatalf("go environment %q %v", version, err)
+	}
+}
+
+func TestTreeModesAndReplacement(t *testing.T) {
+	for _, name := range []string{"TypeChange", "ModeChange", "ReplaceObject", "SymlinkAncestor"} {
+		t.Run(name, func(t *testing.T) {
+			root := repo(t)
+			paths := []string{"pkg/"}
+			if name == "SymlinkAncestor" {
+				writeFile(t, root, "pkg/nested/value", "value")
+				gitTest(t, root, "add", ".")
+				gitTest(t, root, "commit", "--quiet", "-m", "test: synthetic ancestor")
+				paths = []string{"pkg/nested/value"}
+			}
+			data, err := gitOutput(root, os.Environ(), "rev-parse", "HEAD")
+			if err != nil {
+				t.Fatal(err)
+			}
+			commit := strings.TrimSpace(string(data))
+			if err := treeCheck(root, os.Environ(), paths, commit); err != nil {
+				t.Fatal("positive control", err)
+			}
+			want := "tree blob differs: pkg/control.go"
+			switch name {
+			case "ModeChange":
+				if err := os.Chmod(filepath.Join(root, "pkg/control.go"), 0700); err != nil {
+					t.Fatal(err)
+				}
+			case "TypeChange":
+				if err := os.Remove(filepath.Join(root, "pkg/control.go")); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink("package control\n", filepath.Join(root, "pkg/control.go")); err != nil {
+					t.Fatal(err)
+				}
+			case "ReplaceObject":
+				writeFile(t, root, "pkg/control.go", "changed")
+				gitTest(t, root, "add", ".")
+				gitTest(t, root, "commit", "--quiet", "-m", "test: synthetic replacement")
+				replacement, err := gitOutput(root, os.Environ(), "rev-parse", "HEAD")
+				if err != nil {
+					t.Fatal(err)
+				}
+				gitTest(t, root, "update-ref", "HEAD", commit)
+				gitTest(t, root, "replace", commit, strings.TrimSpace(string(replacement)))
+			case "SymlinkAncestor":
+				target := t.TempDir()
+				writeFile(t, target, "value", "value")
+				if err := os.Remove(filepath.Join(root, "pkg/nested/value")); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Remove(filepath.Join(root, "pkg/nested")); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(target, filepath.Join(root, "pkg/nested")); err != nil {
+					t.Fatal(err)
+				}
+				want = "non-directory ancestor: pkg/nested/value"
+			}
+			if err := treeCheck(root, os.Environ(), paths, commit); err == nil || err.Error() != want {
+				t.Fatalf("got=%v want=%s", err, want)
+			}
+		})
 	}
 }

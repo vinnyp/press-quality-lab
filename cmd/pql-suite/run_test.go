@@ -28,18 +28,23 @@ func evidenceFixture(t *testing.T) (string, *outcome, runDependencies) {
 	writeFile(t, root, ".go-version", "1.27.4\n")
 	writeFile(t, root, "scripts/suite-requirements.txt", "synthetic requirements\n")
 	writeFile(t, root, kitpath.Active+"/census/catalog.json", `{"catalog_version":"1","source":"synthetic","entries":[{"operation":"socket-option-get","subject":{"named_by_profile":false,"accepted":"refused"},"computation":{"named_by_profile":false,"accepted":"refused"}}]}`)
-	o := &outcome{Manifest: manifest{Roles: []role{{Name: runnerRole, TagSets: [][]string{{}}}, {Name: "test", TagSets: [][]string{{"macos_evidence"}}}}, Tests: []suiteTest{{ID: "control", Package: "pkg", Test: "TestControl", Role: "test"}}}, Tests: []testResult{{ID: "control", Result: "not_evaluated"}}, TestedCommit: strings.Repeat("a", 40), ManifestSHA256: strings.Repeat("b", 64), SubjectSHA256: strings.Repeat("c", 64), ComputationSHA256: strings.Repeat("d", 64), TreeClean: true}
+	o := &outcome{Manifest: manifest{Budgets: []budget{{Name: "test_run_timeout", Kind: "fixed", Seconds: "1800"}}, Roles: []role{{Name: runnerRole, Packages: []string{"cmd/pql-suite"}, TagSets: [][]string{{}}}, {Name: "test", Packages: []string{"internal/confine"}, TagSets: [][]string{{"macos_evidence"}}}}, Tests: []suiteTest{{ID: "confinement-census", Package: "internal/confine", Test: "TestConfinementCensus", Role: "test"}}}, Tests: []testResult{{ID: "confinement-census", Result: "not_evaluated"}}, TestedCommit: strings.Repeat("a", 40), ManifestSHA256: strings.Repeat("b", 64), SubjectSHA256: strings.Repeat("c", 64), ComputationSHA256: strings.Repeat("d", 64), TreeClean: true}
 	deps := runDependencies{
 		Host: func([]string) (hostFacts, error) { return hostFacts{"X-test.1", "TEST1", "arm64"}, nil },
-		Self: func() (*debug.BuildInfo, bool) { return goodBuildInfo(), true },
+		Self: func() (*debug.BuildInfo, bool) {
+			info := goodBuildInfo()
+			info.Path = "github.com/vinnyp/press-quality-lab/cmd/pql-suite"
+			return info, true
+		},
 		Info: func(string) (*debug.BuildInfo, error) {
 			info := goodBuildInfo()
+			info.Path = "github.com/vinnyp/press-quality-lab/internal/confine.test"
 			info.Settings = append(info.Settings, debug.BuildSetting{Key: "-tags", Value: "macos_evidence"})
 			return info, nil
 		},
 		Build: func(string, string, string, string, []string) error { return nil },
-		Run: func(string, string, string, string, []string) ([]byte, error) {
-			return []byte("{\"Action\":\"run\",\"Test\":\"TestControl\"}\n{\"Action\":\"pass\",\"Test\":\"TestControl\"}\n"), nil
+		Run: func(string, string, string, string, []string, time.Duration) ([]byte, error) {
+			return []byte("{\"Action\":\"run\",\"Test\":\"TestConfinementCensus\"}\n{\"Action\":\"pass\",\"Test\":\"TestConfinementCensus\"}\n"), nil
 		},
 		Now: func() time.Time { return time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC) },
 	}
@@ -50,7 +55,7 @@ func TestSuiteEvidence(t *testing.T) {
 	builds, runs := 0, 0
 	deps.Build = func(_, pkg, tags, _ string, env []string) error {
 		builds++
-		if pkg != "pkg" || tags != "macos_evidence" {
+		if pkg != "internal/confine" || tags != "macos_evidence" {
 			t.Fatalf("package=%q tags=%q", pkg, tags)
 		}
 		for _, v := range env {
@@ -64,9 +69,9 @@ func TestSuiteEvidence(t *testing.T) {
 		return nil
 	}
 	run := deps.Run
-	deps.Run = func(root, binary, pkg, test string, env []string) ([]byte, error) {
+	deps.Run = func(root, binary, pkg, test string, env []string, timeout time.Duration) ([]byte, error) {
 		runs++
-		return run(root, binary, pkg, test, env)
+		return run(root, binary, pkg, test, env, timeout)
 	}
 	out := filepath.Join(root, "evidence")
 	planted := []string{"HOME=/synthetic/privatehome", "PATH=/synthetic/bin", "PLANTED=privateuserprivatehost", "GOEXPERIMENT=privateuserprivatehost"}
@@ -130,7 +135,7 @@ func contains(values []string, want string) bool {
 
 func TestEvidenceRefusals(t *testing.T) {
 	root, control, deps := evidenceFixture(t)
-	if err := runSuite(root, filepath.Join(root, "control"), 1, nil, control, deps); err != nil {
+	if err := runSuite(root, filepath.Join(root, "confinement-census"), 1, nil, control, deps); err != nil {
 		t.Fatal("positive control", err)
 	}
 	for _, name := range []string{"Failed", "NotEvaluated", "InvalidTag", "Oversized", "InvalidHost", "UnlistedRunner"} {
@@ -138,7 +143,7 @@ func TestEvidenceRefusals(t *testing.T) {
 			root, o, deps := evidenceFixture(t)
 			if name == "Failed" || name == "NotEvaluated" {
 				n := 0
-				deps.Run = func(string, string, string, string, []string) ([]byte, error) {
+				deps.Run = func(string, string, string, string, []string, time.Duration) ([]byte, error) {
 					n++
 					action := "pass"
 					if n == 25 {
@@ -147,7 +152,7 @@ func TestEvidenceRefusals(t *testing.T) {
 							action = "skip"
 						}
 					}
-					return []byte("{\"Action\":\"run\",\"Test\":\"TestControl\"}\n{\"Action\":\"" + action + "\",\"Test\":\"TestControl\"}\n"), nil
+					return []byte("{\"Action\":\"run\",\"Test\":\"TestConfinementCensus\"}\n{\"Action\":\"" + action + "\",\"Test\":\"TestConfinementCensus\"}\n"), nil
 				}
 			}
 			if name == "UnlistedRunner" {
@@ -168,7 +173,7 @@ func TestEvidenceRefusals(t *testing.T) {
 				results := make([]testResult, 4095)
 				for i := range tests {
 					id := fmt.Sprintf("%0190d", i)
-					tests[i] = suiteTest{ID: id, Package: fmt.Sprintf("pkg/%d", i), Test: "TestControl", Role: "test"}
+					tests[i] = suiteTest{ID: id, Package: fmt.Sprintf("pkg/%d", i), Test: "TestConfinementCensus", Role: "test"}
 					results[i] = testResult{ID: id, Result: "not_evaluated"}
 				}
 				o.Manifest.Tests = tests
@@ -203,7 +208,7 @@ func TestEvidenceRefusals(t *testing.T) {
 				if name == "NotEvaluated" {
 					want = "not_evaluated"
 				}
-				if !reflect.DeepEqual(log.Tests, []loggedTest{{"control", want, 24}}) {
+				if !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", want, 24}}) {
 					t.Fatalf("%+v", log.Tests)
 				}
 			}
@@ -213,14 +218,28 @@ func TestEvidenceRefusals(t *testing.T) {
 
 func TestPackageBuiltOnce(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
-	o.Manifest.Tests = append(o.Manifest.Tests, suiteTest{ID: "second", Package: "pkg", Test: "TestControl", Role: "test"})
+	o.Manifest.Tests = append(o.Manifest.Tests, suiteTest{ID: "second", Package: "internal/confine", Test: "TestConfinementCensus", Role: "test"})
 	o.Tests = append(o.Tests, testResult{ID: "second"})
 	builds, runs := 0, 0
 	deps.Build = func(string, string, string, string, []string) error { builds++; return nil }
 	base := deps.Run
-	deps.Run = func(a, b, c, d string, e []string) ([]byte, error) { runs++; return base(a, b, c, d, e) }
+	deps.Run = func(a, b, c, d string, e []string, timeout time.Duration) ([]byte, error) {
+		runs++
+		return base(a, b, c, d, e, timeout)
+	}
 	if err := runSuite(root, filepath.Join(root, "out"), 1, nil, o, deps); err != nil {
 		t.Fatal(err)
+	}
+	data, readErr := os.ReadFile(filepath.Join(root, "out/promotion-log.json"))
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	var log evidenceLog
+	if err := json.Unmarshal(data, &log); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", "passed", 25}, {"second", "passed", 25}}) {
+		t.Fatalf("test order=%+v", log.Tests)
 	}
 	if builds != 1 || runs != 50 {
 		t.Fatalf("builds=%d runs=%d", builds, runs)
@@ -228,19 +247,29 @@ func TestPackageBuiltOnce(t *testing.T) {
 }
 
 func TestCensusUnknownEvidence(t *testing.T) {
-	for _, name := range []string{"Known", "Unlisted", "OtherTest"} {
+	for _, name := range []string{"Known", "Unlisted", "OtherTest", "OtherPackage", "Renamed"} {
 		t.Run(name, func(t *testing.T) {
 			root, o, deps := evidenceFixture(t)
 			test := "TestConfinementCensus"
 			if name == "OtherTest" {
-				test = "TestControl"
+				test = "TestOther"
+			}
+			if name == "Renamed" {
+				test = "TestSyntheticCensus"
 			}
 			o.Manifest.Tests[0].Test = test
+			if name == "OtherPackage" {
+				o.Manifest.Tests[0].Package = "other"
+			}
+			if name == "OtherPackage" || name == "OtherTest" {
+				o.Manifest.Tests[0].ID = "other"
+				o.Tests[0].ID = "other"
+			}
 			operation := "socket-option-get"
 			if name == "Unlisted" {
 				operation = "unlisted"
 			}
-			deps.Run = func(string, string, string, string, []string) ([]byte, error) {
+			deps.Run = func(string, string, string, string, []string, time.Duration) ([]byte, error) {
 				events := []map[string]string{{"Action": "run", "Test": test}, {"Action": "output", "Test": test, "Output": "pql-census-unknown: computation " + operation + "\n"}, {"Action": "fail", "Test": test}}
 				var data []byte
 				for _, event := range events {
@@ -271,7 +300,7 @@ func TestCensusUnknownEvidence(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := []unknownEntry{}
-			if name == "Known" {
+			if name == "Known" || name == "Renamed" {
 				want = append(want, unknownEntry{"socket-option-get", "computation"})
 			}
 			if !reflect.DeepEqual(log.Unknown, want) {
@@ -285,6 +314,7 @@ func TestProvenanceMismatchKeepsCounts(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
 	deps.Self = func() (*debug.BuildInfo, bool) {
 		info := goodBuildInfo()
+		info.Path = "github.com/vinnyp/press-quality-lab/cmd/pql-suite"
 		info.GoVersion = "go1.27.3"
 		return info, true
 	}
@@ -300,7 +330,7 @@ func TestProvenanceMismatchKeepsCounts(t *testing.T) {
 	if err := json.Unmarshal(data, &log); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(log.Tests, []loggedTest{{"control", "not_evaluated", 25}}) {
+	if !reflect.DeepEqual(log.Tests, []loggedTest{{"confinement-census", "not_evaluated", 25}}) {
 		t.Fatalf("%+v", log.Tests)
 	}
 	if _, err := os.Stat(filepath.Join(out, "promotion-entry.jsonl")); !os.IsNotExist(err) {
@@ -310,14 +340,15 @@ func TestProvenanceMismatchKeepsCounts(t *testing.T) {
 
 func TestDistinctTagSets(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
-	o.Manifest.Roles = append(o.Manifest.Roles, role{Name: "other_test", TagSets: [][]string{{"necessity_test"}}})
-	o.Manifest.Tests = append(o.Manifest.Tests, suiteTest{ID: "second", Package: "pkg", Test: "TestControl", Role: "other_test"})
+	o.Manifest.Roles = append(o.Manifest.Roles, role{Name: "other_test", Packages: []string{"internal/confine"}, TagSets: [][]string{{"necessity_test"}}})
+	o.Manifest.Tests = append(o.Manifest.Tests, suiteTest{ID: "second", Package: "internal/confine", Test: "TestConfinementCensus", Role: "other_test"})
 	o.Tests = append(o.Tests, testResult{ID: "second"})
 	tagsByBinary := map[string]string{}
 	builds := 0
 	deps.Build = func(_, _, tags, out string, _ []string) error { builds++; tagsByBinary[out] = tags; return nil }
 	deps.Info = func(binary string) (*debug.BuildInfo, error) {
 		info := goodBuildInfo()
+		info.Path = "github.com/vinnyp/press-quality-lab/internal/confine.test"
 		info.Settings = append(info.Settings, debug.BuildSetting{Key: "-tags", Value: tagsByBinary[binary]})
 		return info, nil
 	}
@@ -332,7 +363,7 @@ func TestDistinctTagSets(t *testing.T) {
 
 func TestExistingEvidenceDirectory(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
-	if err := runSuite(root, filepath.Join(root, "control"), 1, nil, o, deps); err != nil {
+	if err := runSuite(root, filepath.Join(root, "confinement-census"), 1, nil, o, deps); err != nil {
 		t.Fatal("positive control", err)
 	}
 	out := filepath.Join(root, "existing")

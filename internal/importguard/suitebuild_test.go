@@ -33,6 +33,7 @@ func suiteGoProblems(data []byte) ([]string, error) {
 	}
 	execNames := importAliases(f, "os/exec", "exec")
 	osNames := importAliases(f, "os", "os")
+	syscallNames := importAliases(f, "syscall", "syscall")
 	// Follow local Go executable aliases, including LookPath and GOROOT paths.
 	goNames := map[string]bool{}
 	var isGo func(ast.Expr) bool
@@ -45,7 +46,12 @@ func suiteGoProblems(data []byte) ([]string, error) {
 			}
 		case *ast.Ident:
 			return goNames[value.Name]
+		case *ast.BinaryExpr:
+			return isGo(value.X) || isGo(value.Y)
 		case *ast.CallExpr:
+			if id, ok := value.Fun.(*ast.Ident); ok {
+				return goNames[id.Name]
+			}
 			if sel, ok := value.Fun.(*ast.SelectorExpr); ok && (sel.Sel.Name == "LookPath" || sel.Sel.Name == "Join" || sel.Sel.Name == "Abs") {
 				for _, arg := range value.Args {
 					if isGo(arg) {
@@ -61,6 +67,18 @@ func suiteGoProblems(data []byte) ([]string, error) {
 		ast.Inspect(f, func(n ast.Node) bool {
 			var names []ast.Expr
 			var values []ast.Expr
+			if fn, ok := n.(*ast.FuncDecl); ok && fn.Body != nil {
+				ast.Inspect(fn.Body, func(n ast.Node) bool {
+					if ret, ok := n.(*ast.ReturnStmt); ok {
+						for _, e := range ret.Results {
+							if isGo(e) {
+								goNames[fn.Name.Name] = true
+							}
+						}
+					}
+					return true
+				})
+			}
 			switch node := n.(type) {
 			case *ast.AssignStmt:
 				names, values = node.Lhs, node.Rhs
@@ -93,8 +111,21 @@ func suiteGoProblems(data []byte) ([]string, error) {
 		ast.Inspect(decl, func(n ast.Node) bool {
 			if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
 				value, err := strconv.Unquote(lit.Value)
-				if err == nil && (value == "-"+"overlay" || strings.HasPrefix(value, "-"+"overlay=")) {
+				if err == nil && (value == "-"+"overlay" || strings.HasPrefix(value, "-"+"overlay=") || strings.HasPrefix(value, "GOFLAGS=") && strings.Contains(value, "-"+"overlay")) {
 					problems = append(problems, caller+": overlay")
+				}
+			}
+			if lit, ok := n.(*ast.CompositeLit); ok {
+				if typ, ok := lit.Type.(*ast.SelectorExpr); ok {
+					if id, ok := typ.X.(*ast.Ident); ok && execNames[id.Name] && typ.Sel.Name == "Cmd" {
+						for _, e := range lit.Elts {
+							if field, ok := e.(*ast.KeyValueExpr); ok {
+								if key, ok := field.Key.(*ast.Ident); ok && key.Name == "Path" && isGo(field.Value) {
+									problems = append(problems, caller+": direct go command")
+								}
+							}
+						}
+					}
 				}
 			}
 			call, ok := n.(*ast.CallExpr)
@@ -119,7 +150,26 @@ func suiteGoProblems(data []byte) ([]string, error) {
 			if osNames[id.Name] && sel.Sel.Name == "StartProcess" {
 				index = 0
 			}
-			if index >= 0 && len(call.Args) > index && isGo(call.Args[index]) {
+			if syscallNames[id.Name] && (sel.Sel.Name == "Exec" || sel.Sel.Name == "ForkExec" || sel.Sel.Name == "StartProcess") {
+				index = 0
+			}
+			shellGo := false
+			if index >= 0 && len(call.Args) > index+2 {
+				shell, sok := call.Args[index].(*ast.BasicLit)
+				flag, fok := call.Args[index+1].(*ast.BasicLit)
+				body, bok := call.Args[index+2].(*ast.BasicLit)
+				if sok && fok && bok {
+					sh, shellErr := strconv.Unquote(shell.Value)
+					fl, flagErr := strconv.Unquote(flag.Value)
+					script, bodyErr := strconv.Unquote(body.Value)
+					if shellErr != nil || flagErr != nil || bodyErr != nil {
+						return true
+					}
+					words := strings.Fields(script)
+					shellGo = (filepath.Base(sh) == "sh" || filepath.Base(sh) == "bash") && fl == "-c" && len(words) > 0 && filepath.Base(words[0]) == "go"
+				}
+			}
+			if index >= 0 && len(call.Args) > index && (isGo(call.Args[index]) || shellGo) {
 				problems = append(problems, caller+": direct go command")
 			}
 			return true
@@ -131,7 +181,15 @@ func suiteGoProblems(data []byte) ([]string, error) {
 
 func TestSuiteBuildBoundary(t *testing.T) {
 	root := moduleRoot(t)
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
+	data, err := os.ReadFile(filepath.Join(root, "docs/specs/conformance-collection-1.1/suite/manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tagSets, err := manifestRoleTagSets(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
@@ -155,7 +213,7 @@ func TestSuiteBuildBoundary(t *testing.T) {
 		if strings.HasSuffix(path, "_test.go") {
 			included := false
 			for _, arch := range []string{"arm64", "amd64"} {
-				for _, tags := range [][]string{{"macos_evidence", "necessity_test"}, {"macos_evidence", "necessity_test", "scripted"}} {
+				for _, tags := range tagSets {
 					ctx := build.Default
 					ctx.GOOS = "darwin"
 					ctx.GOARCH = arch
@@ -262,6 +320,12 @@ func TestSuiteBuildBoundaryControls(t *testing.T) {
 		{"Root", `import("os";"path/filepath");func TestProbe(){goPath:=filepath.Join(root,"bin","go");os.StartProcess(goPath,args,attrs)}`, []string{"TestProbe: direct go command"}},
 		{"InlineStart", `import("os";"path/filepath");func TestProbe(){os.StartProcess(filepath.Join(root,"bin","go"),args,attrs)}`, []string{"TestProbe: direct go command"}},
 		{"Variable", `import "os";var command="go";func TestProbe(){os.StartProcess(command,args,attrs)}`, []string{"TestProbe: direct go command"}},
+		{"GOROOTBinary", `import("os/exec";"runtime");func TestProbe(){exec.Command(runtime.GOROOT()+"/bin/go","build")}`, []string{"TestProbe: direct go command"}},
+		{"Function", `import "os/exec";func tool()string{return "go"};func TestProbe(){exec.Command(tool(),"build")}`, []string{"TestProbe: direct go command"}},
+		{"Shell", `import "os/exec";func TestProbe(){exec.Command("sh","-c","go build .")}`, []string{"TestProbe: direct go command"}},
+		{"Composite", `import "os/exec";func TestProbe(){_=&exec.Cmd{Path:"go"}}`, []string{"TestProbe: direct go command"}},
+		{"Syscall", `import "syscall";func TestProbe(){syscall.Exec("go",args,env)}`, []string{"TestProbe: direct go command"}},
+		{"GOFLAGS", `func TestProbe(){env:=[]string{"GOFLAGS=-overlay=overlay.json"}}`, []string{"TestProbe: overlay"}},
 		{"Overlay", `func TestProbe(){args:=[]string{"-overlay","file"}}`, []string{"TestProbe: overlay"}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
@@ -270,5 +334,28 @@ func TestSuiteBuildBoundaryControls(t *testing.T) {
 				t.Fatalf("got=%v want=%v err=%v", got, row.want, err)
 			}
 		})
+	}
+}
+
+func manifestRoleTagSets(data []byte) ([][]string, error) {
+	var manifest struct {
+		Roles []struct {
+			TagSets [][]string `json:"tag_sets"`
+		}
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		return nil, err
+	}
+	tagSets := [][]string{}
+	for _, role := range manifest.Roles {
+		tagSets = append(tagSets, role.TagSets...)
+	}
+	return tagSets, nil
+}
+func TestManifestRoleTagSets(t *testing.T) {
+	got, err := manifestRoleTagSets([]byte(`{"roles":[{"tag_sets":[[],["custom_tag"]]},{"tag_sets":[["other_tag","necessity_test"]]}]}`))
+	want := [][]string{{}, {"custom_tag"}, {"other_tag", "necessity_test"}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("tags=%v want=%v err=%v", got, want, err)
 	}
 }

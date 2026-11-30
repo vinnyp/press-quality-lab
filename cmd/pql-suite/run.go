@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -54,12 +55,12 @@ type runDependencies struct {
 	Self  func() (*debug.BuildInfo, bool)
 	Info  func(string) (*debug.BuildInfo, error)
 	Build func(string, string, string, string, []string) error
-	Run   func(string, string, string, string, []string) ([]byte, error)
+	Run   func(string, string, string, string, []string, time.Duration) ([]byte, error)
 	Now   func() time.Time
 }
 
 func defaultRunDependencies() runDependencies {
-	return runDependencies{readHost, debug.ReadBuildInfo, buildinfo.ReadFile, suitebuild.CompileTest, suitebuild.TestJSON, time.Now}
+	return runDependencies{readHost, debug.ReadBuildInfo, buildinfo.ReadFile, suitebuild.CompileTest, suitebuild.TestJSONTimeout, time.Now}
 }
 func readHost(caller []string) (hostFacts, error) {
 	h := hostFacts{}
@@ -82,13 +83,11 @@ func roleForBuild(info *debug.BuildInfo, m manifest) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	testRoles := map[string]bool{runnerRole: true}
-	for _, t := range m.Tests {
-		testRoles[t.Role] = true
-	}
+	pkg := strings.TrimPrefix(info.Path, "github.com/vinnyp/press-quality-lab/")
+
 	found := ""
 	for _, r := range m.Roles {
-		if testRoles[r.Name] {
+		if !slices.Contains(r.Packages, pkg) {
 			continue
 		}
 		for _, tags := range r.TagSets {
@@ -136,8 +135,21 @@ func runSuite(root, out string, scale int, caller []string, o *outcome, deps run
 	if err := os.Mkdir(provDir, 0700); err != nil {
 		return fail(err)
 	}
+	timeout := time.Duration(0)
+	for _, b := range o.Manifest.Budgets {
+		if b.Name == "test_run_timeout" && b.Kind == "fixed" {
+			seconds, err := strconv.ParseFloat(string(b.Seconds), 64)
+			if err != nil || seconds <= 0 {
+				return fail(fmt.Errorf("invalid test run timeout"))
+			}
+			timeout = time.Duration(seconds * float64(time.Second))
+		}
+	}
+	if timeout <= 0 {
+		return fail(fmt.Errorf("missing fixed test run timeout"))
+	}
 	env := append(processEnvironment(caller), "PQL_SUITE_SCALE="+strconv.Itoa(scale), "PQL_SUITE_PROVENANCE_DIR="+provDir)
-	host, err := deps.Host(caller)
+	host, err := deps.Host(processEnvironment(caller))
 	if err != nil {
 		return fail(err)
 	}
@@ -177,11 +189,21 @@ func runSuite(root, out string, scale int, caller []string, o *outcome, deps run
 	if !ok {
 		return fail(fmt.Errorf("runner build information unavailable"))
 	}
-	p, err := provenance(self, runnerRole)
+	selfRole, err := roleForBuild(self, o.Manifest)
+	if err != nil {
+		return fail(err)
+	}
+	p, err := provenance(self, selfRole)
 	if err != nil {
 		return fail(err)
 	}
 	log.Binaries = append(log.Binaries, p)
+	census, censusFound := suiteTest{}, false
+	for _, test := range o.Manifest.Tests {
+		if test.ID == "confinement-census" {
+			census, censusFound = test, true
+		}
+	}
 	binaries := map[string]string{}
 	recorded := map[string]bool{}
 	for i, test := range o.Manifest.Tests {
@@ -205,7 +227,13 @@ func runSuite(root, out string, scale int, caller []string, o *outcome, deps run
 		if err != nil {
 			return fail(fmt.Errorf("test build information unavailable"))
 		}
-		p, err := provenance(info, test.Role)
+		testInfo := *info
+		testInfo.Path = strings.TrimSuffix(info.Path, ".test")
+		actualRole, err := roleForBuild(&testInfo, o.Manifest)
+		if err != nil {
+			return fail(err)
+		}
+		p, err := provenance(info, actualRole)
 		if err != nil {
 			return fail(err)
 		}
@@ -215,9 +243,9 @@ func runSuite(root, out string, scale int, caller []string, o *outcome, deps run
 		}
 		runs := make([]string, 25)
 		for j := range runs {
-			data, runErr := deps.Run(root, binary, test.Package, test.Test, env)
+			data, runErr := deps.Run(root, binary, test.Package, test.Test, env, timeout)
 			var output func(string) error
-			if test.Test == "TestConfinementCensus" {
+			if censusFound && test.Package == census.Package && test.Test == census.Test {
 				output = recordOutput
 			}
 			result, err := readRun(bytes.NewReader(data), test.Test, output)
@@ -230,6 +258,9 @@ func runSuite(root, out string, scale int, caller []string, o *outcome, deps run
 			runs[j] = result
 		}
 		o.Tests[i] = summarizeRuns(test.ID, runs)
+	}
+	if !censusFound {
+		invalidate(o)
 	}
 	// Catalog order, then profile order, is independent of process output order.
 	for _, entry := range catalog.Entries {
@@ -293,7 +324,7 @@ func publishEvidence(root, out string, log *evidenceLog, o *outcome, now time.Ti
 	if err := validateDocument(schema, data); err != nil {
 		return fail(err)
 	}
-	passed := len(o.Tests) > 0
+	passed := len(o.Tests) > 0 && len(log.Unknown) == 0
 	for _, test := range o.Tests {
 		passed = passed && test.Result == "passed"
 	}
