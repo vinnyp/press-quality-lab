@@ -394,15 +394,18 @@ func hiddenOnly(file *ast.File, imp *ast.ImportSpec) bool {
 	}
 	seen, only := false, true
 	allowed := map[string]bool{
-		"HiddenPrefix":   true,
-		"SelfTestMode":   true,
-		"SelfTestHidden": true,
-		"DecoyMode":      true,
-		"DecoyHidden":    true,
-		"LauncherMode":   true,
-		"FastMode":       true,
-		"LauncherArgs":   true,
-		"Hidden":         true,
+		"HiddenPrefix":         true,
+		"SelfTestMode":         true,
+		"SelfTestHidden":       true,
+		"DecoyMode":            true,
+		"CensusMode":           true,
+		"CensusHidden":         true,
+		"ValidCensusOperation": true,
+		"DecoyHidden":          true,
+		"LauncherMode":         true,
+		"FastMode":             true,
+		"LauncherArgs":         true,
+		"Hidden":               true,
 	}
 	ast.Inspect(file, func(n ast.Node) bool {
 		if sel, ok := n.(*ast.SelectorExpr); ok {
