@@ -141,3 +141,15 @@ Review-log row 6 corrected: the security reviewer ran only the `status.showUntra
 | 13 | The `network_unverifiable` next action and several names still cite QH1 | code | Confirmed: 1.1 removes QH1 | Fixed |
 | 14 | One self-test flake in about 41 real runs on 27.2 | code | Not tied to either change | Watched in the 27.2 suite run |
 | 15 | The scripted reader hard-codes both variants applied, so QH2 has no end-to-end proof yet | code, test | Confirmed: the variant cases are pending | Deferred to the host-facts change, which must replace the stub row |
+
+## Specification delta from the census and standing build reviews
+
+**Reviewed:** the build reviews of the census (547ddf9) and the standing package (9b22860) found four places where the 1.1 draft could be read two ways or left an input undecided. 1.1 is not sealed, so the text now states what the code does. The delta review of the documentation round covers these edits.
+
+| # | finding | raised by | verify | disposition |
+|---|---|---|---|---|
+| 53 | QR6's parse failures name a CR only in a string or a line ending, so a CR between JSON tokens could be read as parseable | standing code and test lenses | Confirmed: QR6 lists every failure | Fixed: a line holding a CR anywhere cannot be parsed |
+| 54 | The 64-promotion bound is in QR3 and QR14 but not among QR6's parse failures, so a list over it has no stated outcome | standing code and test lenses | Confirmed | Fixed: more than 64 active promotions for one release cannot be parsed |
+| 55 | QR4 accepts any `vcs.revision`, but the record schema holds only 40 lowercase hexadecimal characters | standing code lens | Confirmed against `record.schema.json` | Fixed: any other revision is `unknown` |
+| 56 | QR8's "a list of the same format version" has no stored source, since baseline standings record no list identity | standing code and test lenses | Confirmed | Fixed: 1.1 has one list format, so a promotion missing from the binary's list counts |
+| 57 | QH30 rules 2 and 3 do not say whether other bytes on standard output are allowed beside the readiness and result lines | census test lens | Confirmed | Fixed: standard output is exactly those lines; the code already failed closed |

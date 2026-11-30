@@ -40,8 +40,8 @@ Version 1.0's QH1, a fixed list of supported macOS versions, is removed in versi
   - **Accepted answers.** For each profile, the one answer the census spike recorded on macOS 27.2. `unknown` is never accepted (QH31).
 - **QH30. Each answer.** The engine, not the confined process, decides each answer, by first match:
   1. no readiness line: `unreached`;
-  2. the readiness line, then a kill QH21 attributes to the confinement, no result line and nothing on standard error: `refused`;
-  3. the readiness line and exactly one well-formed result line, exit 0 and nothing on standard error: a return of 0 is `allowed`, a positive return is `refused`, a return of -1 with errno 22 is `unknown`, and any other negative return is `error`;
+  2. standard output exactly the readiness line, ended by a kill QH21 attributes to the confinement, and nothing on standard error: `refused`;
+  3. standard output exactly the readiness line and one well-formed result line, exit 0 and nothing on standard error: a return of 0 is `allowed`, a positive return is `refused`, a return of -1 with errno 22 is `unknown`, and any other negative return is `error`;
   4. anything else: `error`.
 - **QH31. Passing.** The census passes only when every entry's answer, under both profiles, is its accepted answer. An `unknown`, `error` or `unreached` answer fails it, and the evidence log names every entry answered `unknown` (QR11). A release that no longer knows a catalog operation therefore cannot be named under this version.
 - **QH32. When it runs.** The census runs in the published confinement suite (QR9), under both profiles, and never in a grade. The census spike set a bar before it ran: in each of 25 grades on macOS 27.2, every answer as expected, no more than 30 seconds added, and a distinct unknown signal (`docs/spikes/2026-11-29-census.md`). Every answer was as expected and the signal was found, but the census added from 20.6 to 33.4 seconds, more than 30 in three of the 25 grades.
