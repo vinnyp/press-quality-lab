@@ -61,6 +61,9 @@ The version list was a proxy for what the spike observed per version (`docs/spik
 - VKD11. **A named entry matches on the macOS version, not the build or architecture.** Matching on the build would flag every security update until someone submitted another run. Governs VR20. (session-settled: user-approved — chosen over matching version, build and architecture, accepted 2026-11-29.)
 - VKD12. **A false promotion is undone by an appended withdrawal entry.** The list stays append-only. A withdrawal changes the standing of later grades and is noted when an earlier stored "named" is read; it never rewrites a stored standing. Governs VR13, VR19, VR20, VR25. (session-settled: user-approved — the document review's recommendation, accepted 2026-11-29.)
 
+- VKD14. **The census accepts no unknown answer in 1.1.** The spike's control never produced another error, so `EINVAL` is not proven unique to unknown names. Governs VR7. (session-settled: user-approved — chosen over a tightened bound of 16 with cross-profile and second-signal conditions, 2026-11-29.)
+- VKD15. **If the host cannot keep a head-defined check from satisfying the required one, the maintainer runs the base revision's validator against the exact head before merging.** Governs VR28, VR30. (session-settled: user-approved — chosen over a repair exception to the append-only list, and over both, 2026-11-29.)
+
 - VKD13. **A named standing discloses the tested commit its promotion records; later engine changes do not re-flag a named release.** Every grade still runs its own self-test. Governs VR14, VR15. (session-settled: user-directed — chosen over re-flagging every named release whenever a tested path changes, which would turn 27.2 back to flagged after most engine fixes.)
 
 ### Requirements
@@ -100,9 +103,9 @@ The version list was a proxy for what the spike observed per version (`docs/spik
 - VR25. A pull request that touches the named list or its evidence logs changes no other path against its base, and changes the list only by appending one entry after the base's last byte: a promotion with one new log, or a withdrawal with no log; no existing log is changed or removed. When one promotion merges, any other open one is checked again against the new base.
 - VR26. The suite writes its log, and the entry to append, in formats with schemas in 1.1. The log records the host's version, build and architecture, the tested commit, the manifest digest, the profile digests as QT5 defines them, every manifest test's result, the budget scale used, and for every binary that ran, the runner included, the build provenance 1.1 defines: enough to show it was built from the tested paths at the tested commit, with the pinned toolchain and the suite's own settings. When the provenance does not show that, when the tested paths in the working tree (untracked and ignored files included) differ from the tested commit, or when a `go.work`, `go.work.sum` or `vendor/` exists at the module root, every result is not evaluated. Every field has a closed form, with no free text or program output, and the log has a size bound.
 - VR27. A promotion's evidence counts when its tested commit is on `main` (the pull request's base or one of its ancestors) and the manifest's tested paths at the tested commit equal those at the base; a tested path absent at either fails it. 1.1 states this rule in full, and its pull request amends AGENTS.md's macOS evidence rule to point to it as the one exception to the owner-machine requirement; the other macOS evidence rules are unchanged.
-- VR28. The CI check is required. Its definition and every program it runs come from the base revision, a change to them takes effect only once merged, it reads the head's list and log only as data, it runs with a read-only token and no secrets, and no check the head defines can satisfy it. If VAE21's demonstration shows the host cannot guarantee that last property, the maintainer's confirmation of the files changed (VR30) is the control, and the guide says so. It refuses a promotion whose log fails its schema, misses a manifest test or records one that did not pass 25 of 25, or holds a home path; whose log and entry disagree on host or commit; whose digests differ (log to entry, entry to 1.1's profile and manifest digests); whose log digest an earlier entry used; whose budget scale 1.1 does not accept; whose recorded build provenance does not match the tested commit, the pinned toolchain or the suite's settings; whose specification version is not the base's (the newest sealed collection specification at the base revision, in the terms VR32 defines); or that breaks VR25 or VR27. It refuses a withdrawal that names no active promotion, and the specification states that a consistently faked log cannot be told from a real run.
+- VR28. The CI check is required. Its definition and every program it runs come from the base revision, a change to them takes effect only once merged, it reads the head's list and log only as data, it runs with a read-only token and no secrets, and no check the head defines can satisfy it. If VAE21's demonstration shows the host cannot guarantee that last property, the maintainer, before merging a pull request that touches the list, runs the base revision's validator against the exact head and the current base and records both commit ids and the result, and the guide says so. It refuses a promotion whose log fails its schema, misses a manifest test or records one that did not pass 25 of 25, or holds a home path; whose log and entry disagree on host or commit; whose digests differ (log to entry, entry to 1.1's profile and manifest digests); whose log digest an earlier entry used; whose budget scale 1.1 does not accept; whose recorded build provenance does not match the tested commit, the pinned toolchain or the suite's settings; whose specification version is not the base's (the newest sealed collection specification at the base revision, in the terms VR32 defines); or that breaks VR25 or VR27. It refuses a withdrawal that names no active promotion, and the specification states that a consistently faked log cannot be told from a real run.
 - VR29. A named release reaches graders when the merge reaches `main` and they rebuild `pql` (`README.md`'s install step); a withdrawal reaches them the same way. The README's install section and every user-facing text that names supported versions are updated with 1.1.
-- VR30. A promotion guide for contributors gives the command, its expected duration, its prerequisites (not as root, not inside an enclosing sandbox, a volume that records read times, the pinned Go toolchain), when to raise the budget scale, the pull request's shape, and how to re-append after another promotion merges. It says what to do with a failing run (open an issue with the log; the release stays flagged), what a maintainer confirms before merging (the files changed are only the list and one new log, and a withdrawal's reason is fit to publish), and on what ground a maintainer merges a withdrawal (a log defect, or a suite failure reproduced on that release).
+- VR30. A promotion guide for contributors gives the command, its expected duration, its prerequisites (not as root, not inside an enclosing sandbox, a volume that records read times, the pinned Go toolchain), when to raise the budget scale, the pull request's shape, and how to re-append after another promotion merges. It says what to do with a failing run (open an issue with the log; the release stays flagged), what a maintainer confirms before merging (the files changed are only the list and one new log, a withdrawal's reason is fit to publish, and, when VR28's host guarantee does not hold, the base validator's result on the exact head), and on what ground a maintainer merges a withdrawal (a log defect, or a suite failure reproduced on that release).
 
 **The specification and its tests**
 
@@ -621,7 +624,7 @@ Waits on: nothing.
 **Approach:**
 1. On darwin, `NewSource` always reaches the builder, so the probe and controls run on every release. The refusing source stays for non-darwin hosts and a nil builder.
 2. Remove `SystemNamed` from `Controls`. Level 1, discovery and `controlsPermitObservation` key on the confinement, self-test, private-copy and census facts only.
-3. Probe each variant before any check: subject, subject with the read-control line, computation (VR1).
+3. Start the launcher under the subject and computation variants before any check (QH2 of 1.1). The read proof's control variant stays per invocation.
 4. Non-darwin text names macOS without a version (VR8).
 
 **Execution note:** Rewrite the gate tests to the new rule first and watch them fail against today's code.
@@ -639,7 +642,7 @@ Waits on: nothing.
 
 ### U8. The census in the control sequence
 
-**Goal:** Run the census as 1.1 decides, and carry its facts to the record and the scripted host.
+**Goal:** Run the census in the published suite only, as 1.1's QH32 decides from the spike; a grade never runs it.
 
 **Requirements:** VR4, VR5, VR7, VR34.
 
@@ -850,7 +853,7 @@ Waits on: nothing.
 - A test passing 24 of 25 runs is failed.
 - The log contains no home path, user name or host name, checked over a run with a planted one in the environment.
 
-**Verification:** the dress rehearsal passes on 27.2 and writes a log the U15 validator accepts in the temporary-repository construction.
+**Verification:** the dress rehearsal passes on 27.2 and writes a log that validates against the 1.1 log schema.
 
 ### U15. The promotion validator and workflow
 
@@ -882,7 +885,7 @@ Waits on: nothing.
 - Every fixture the validator accepts also parses with `internal/standing`'s parser.
 - The structural test fails when the workflow uses `pull_request`, checks out the head, grants a write permission or references a secret.
 
-**Verification:** all tests run over base and head trees built in a temporary repository, on Linux.
+**Verification:** all tests run over base and head trees built in a temporary repository, on Linux, and the validator accepts U14's dress-rehearsal log in the temporary-repository construction.
 
 ### U16. Guides and user-facing docs
 
@@ -1026,22 +1029,3 @@ Waits on: PR1, needed before this group can start: the suite runs at a commit on
 - How a test binary's provenance is recorded (U3).
 - Whether Cobra has bound `--json` when it rejects a usage error, and so whether exit 64 can write the report (U10).
 
----
-
-## Deferred / Open Questions
-
-These are review items left for the author. They do not block implementation.
-
-### From 2026-11-29 review
-
-- **The fallback control may let a malformed list merge** — Planning Contract, the required check's fallback, and the demonstration unit (P1, security-lens via a cross-model reviewer, confidence 75)
-
-  If the demonstration shows that a check defined in the pull request can satisfy the required one, the fallback asks the maintainer to confirm only which files changed. That does not show the base's validator accepted their contents. A malformed list could then merge and make every rebuilt `pql` exit before any check. Changing the fallback changes VR28 and VR30, which are product rules.
-
-  Change: if the demonstration shows impersonation is possible, require the maintainer to run the base revision's validator against the exact pull request head and the current base, and to record both commit ids and the result before merging.
-
-- **The suite unit's verification needs the validator, which comes after it** — the published suite and the promotion validator units (P2, whole-document cross-model reviewer, confidence 100)
-
-  The suite unit is done only when the validator accepts its rehearsal log, but the validator unit depends on the suite unit, so the suite unit's completion check cannot be met in order.
-
-  Change: verify the dress rehearsal and its log format in the suite unit, and move "the validator accepts that log" into the validator unit's verification.
