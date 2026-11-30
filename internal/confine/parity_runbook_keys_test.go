@@ -3,6 +3,7 @@
 package confine_test
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"path/filepath"
 	"testing"
 
@@ -24,7 +25,7 @@ func TestParityRunbookRecordedKeys(t *testing.T) {
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			p := parityLoadPlan(t, root, "live-first")
-			record, err := parityReadRecord(parityRead(t, filepath.Join(root, "docs/specs/conformance-collection-1.0/behaviour/live-first.json")))
+			record, err := parityReadRecord(parityRead(t, filepath.Join(root, kitpath.Collection10+"/behaviour/live-first.json")))
 			if err != nil {
 				t.Fatal(err)
 			}

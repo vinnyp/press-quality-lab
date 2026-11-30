@@ -2,6 +2,7 @@ package confine_test
 
 import (
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io"
 	"os"
 	"path/filepath"
@@ -18,7 +19,7 @@ import (
 
 func gateSubject(t *testing.T) (string, string) {
 	t.Helper()
-	const kit = "../../docs/specs/conformance-collection-1.0"
+	const kit = "../../" + kitpath.Collection10
 	root := t.TempDir()
 	for _, dir := range []string{"seed", "computations"} {
 		if err := os.CopyFS(filepath.Join(root, dir), os.DirFS(filepath.Join(kit, "subjects/known-good", dir))); err != nil {

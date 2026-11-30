@@ -494,28 +494,6 @@
         "function": "TestREADME"
       }
     ],
-    "QE12": [
-      {
-        "kind": "test",
-        "file": "internal/record/pr13_test.go",
-        "function": "TestNextActionsSealed"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/pr14_test.go",
-        "function": "TestPR14Interim"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr14_test.go",
-        "function": "TestPR14InterimStored"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scorecard/fixtures_test.go",
-        "function": "TestDisplayRows"
-      }
-    ],
     "QE14": [
       {
         "kind": "test",
@@ -541,18 +519,6 @@
         "kind": "test",
         "file": "internal/scorecard/scorecard_test.go",
         "function": "TestAuthority"
-      }
-    ],
-    "QE21": [
-      {
-        "kind": "test",
-        "file": "internal/scorecard/fixtures_test.go",
-        "function": "TestAnchorRows"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scorecard/readme_test.go",
-        "function": "TestREADME"
       }
     ],
     "QP7": [
@@ -851,82 +817,6 @@
         "function": "TestCouldNotStartCodes"
       }
     ],
-    "QH1": [
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_gate_test.go",
-        "function": "TestPR16Gate"
-      },
-      {
-        "kind": "test",
-        "file": "internal/observe/pr15_test.go",
-        "function": "TestSystemNamed"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/decide_test.go",
-        "function": "TestGradeWide"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/corpusrunner/real_evidence_darwin_test.go",
-        "function": "TestMacOSRealCorpus_QH1_QH2_QE9_QE19"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/pr16_evidence_darwin_test.go",
-        "function": "TestMacOSProductionPlaceholder_QH1"
-      }
-    ],
-    "QH2": [
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_gate_test.go",
-        "function": "TestPR16Gate"
-      },
-      {
-        "kind": "test",
-        "file": "internal/observe/pr15_test.go",
-        "function": "TestSystemNamed"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/corpusrunner/real_evidence_darwin_test.go",
-        "function": "TestMacOSRealCorpus_QH1_QH2_QE9_QE19"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr15_test.go",
-        "function": "TestRoundAControlsFromProbe"
-      }
-    ],
-    "QO1": [
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_gate_test.go",
-        "function": "TestPR16Gate"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/decide_test.go",
-        "function": "TestPassingHost"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/decide_test.go",
-        "function": "TestGradeWide"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/pr12_test.go",
-        "function": "TestComputationGuards"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/pr16_test.go",
-        "function": "TestPR16RunUnarmed"
-      }
-    ],
     "QE9": [
       {
         "kind": "test",
@@ -1001,28 +891,6 @@
         "kind": "macos_evidence",
         "file": "internal/confine/pr16_evidence_darwin_test.go",
         "function": "TestMacOSProductionCleanup_QE18_QH1"
-      }
-    ],
-    "QH9": [
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_builder_test.go",
-        "function": "TestSelfTestFailureDiagnostics"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_resolver_test.go",
-        "function": "TestPR16Architecture"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/controls_evidence_darwin_test.go",
-        "function": "TestMacOSSelfTestPrograms"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/pr16_evidence_darwin_test.go",
-        "function": "TestMacOSProductionSelfTestFailure_QH1"
       }
     ],
     "QH17": [
@@ -1436,23 +1304,6 @@
         "function": "TestMacOSKnownFastControl"
       }
     ],
-    "QH28": [
-      {
-        "kind": "test",
-        "file": "internal/confine/source_decision_test.go",
-        "function": "TestSourceReadDecisionOracle"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/source_evidence_darwin_test.go",
-        "function": "TestSourceHarnessRead"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/pr16b_evidence_darwin_test.go",
-        "function": "TestSourceEOFRead"
-      }
-    ],
     "QO3": [
       {
         "kind": "test",
@@ -1609,99 +1460,6 @@
         "function": "TestPR8FileRules"
       }
     ],
-    "QT1": [
-      {
-        "kind": "test",
-        "file": "cmd/pql/grade_released_test.go",
-        "function": "TestReleasedTestFlags"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/grade_scripted_test.go",
-        "function": "TestScriptedIncompleteFlags"
-      }
-    ],
-    "QT3": [
-      {
-        "kind": "test",
-        "file": "internal/scripted/reader_test.go",
-        "function": "TestCorpusProjection"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/reader_test.go",
-        "function": "TestMissingInvocation"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/pr16b_test.go",
-        "function": "TestScriptedHostControls"
-      }
-    ],
-    "QT4": [
-      {
-        "kind": "test",
-        "file": "internal/scripted/reader_test.go",
-        "function": "TestHostOverrides"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/reader_test.go",
-        "function": "TestInputRefusals"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/pr16b_test.go",
-        "function": "TestOverrideRequiresConfinementKill"
-      }
-    ],
-    "QT6": [
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/runner_test.go",
-        "function": "TestCorpus"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/placeholders_test.go",
-        "function": "TestCreateThenGrade"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/controls_test.go",
-        "function": "TestRejudgeControls"
-      },
-      {
-        "kind": "test",
-        "file": "internal/caseassembly/assembly_test.go",
-        "function": "TestEveryCaseAssembles"
-      },
-      {
-        "kind": "test",
-        "file": "internal/caseassembly/assembly_test.go",
-        "function": "TestFixtureKinds"
-      },
-      {
-        "kind": "test",
-        "file": "internal/formtest/form_test.go",
-        "function": "TestChangedFormRejected"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collectionkit/cases_test.go",
-        "function": "TestCorpusTwinChains"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collectionkit/cases_test.go",
-        "function": "TestCorpusOrderTags"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/corpusrunner/real_evidence_darwin_test.go",
-        "function": "TestMacOSRealCorpus_QH1_QH2_QE9_QE19"
-      }
-    ],
     "QE4": [
       {
         "kind": "test",
@@ -1796,109 +1554,6 @@
         "kind": "test",
         "file": "internal/grade/pr17_acceptance_scripted_test.go",
         "function": "TestPR17UserX11"
-      }
-    ],
-    "QE16": [
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_test.go",
-        "function": "TestPR17ExitCodes"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/grade_test.go",
-        "function": "TestJudgeAuthority"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/grade_test.go",
-        "function": "TestStoreFailureOutput"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_acceptance_scripted_test.go",
-        "function": "TestPR17AnchorFaultOutput"
-      }
-    ],
-    "QE1": [
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_scripted_test.go",
-        "function": "TestPR17Anchor"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_acceptance_scripted_test.go",
-        "function": "TestPR17AnchorFaultOutput"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_causes_test.go",
-        "function": "TestPR17CarriedPreimage"
-      }
-    ],
-    "QE17": [
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_test.go",
-        "function": "TestPR17StoredFaults"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/baselines_test.go",
-        "function": "TestReadAbsentStore"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/store/baselines_root_darwin_test.go",
-        "function": "TestApplicationSupportBaselineRoot"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/pr17_failures_test.go",
-        "function": "TestPR17WriteFailures"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/pr17_failures_test.go",
-        "function": "TestPR17PublicationFailures"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/pr17_failures_test.go",
-        "function": "TestPR17CrashBeforeLink"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_readers_test.go",
-        "function": "TestPR17IgnoredStoreFiles"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_acceptance_scripted_test.go",
-        "function": "TestPR17AnchorFaultOutput"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/pr17_failures_test.go",
-        "function": "TestPR17PrivateLayout"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/pr17_failures_test.go",
-        "function": "TestPR17PublicationCollision"
-      }
-    ],
-    "QE19": [
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/runner_test.go",
-        "function": "TestCorpus"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/corpusrunner/real_evidence_darwin_test.go",
-        "function": "TestMacOSRealCorpus_QH1_QH2_QE9_QE19"
       }
     ]
   }

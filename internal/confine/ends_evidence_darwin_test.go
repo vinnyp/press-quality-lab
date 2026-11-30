@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -128,7 +129,7 @@ func TestMacOSHugeOutputDrain(t *testing.T) {
 	root, launcher := evidenceLauncher(t)
 	program, _ := formtest.Build(t, root, "huge-output")
 	c, inv := evidenceInvocation(t, launcher, program)
-	if err := os.CopyFS(inv.Directory, os.DirFS(filepath.Join(root, "docs/specs/conformance-collection-1.0/subjects/huge-output/seed"))); err != nil {
+	if err := os.CopyFS(inv.Directory, os.DirFS(filepath.Join(root, kitpath.Collection10+"/subjects/huge-output/seed"))); err != nil {
 		t.Fatal(err)
 	}
 	inv.Words = []string{"list"}

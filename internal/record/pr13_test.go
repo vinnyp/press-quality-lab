@@ -2,6 +2,7 @@ package record
 
 import (
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"reflect"
 	"regexp"
@@ -62,7 +63,7 @@ func TestNextActionsSealed(t *testing.T) {
 		}
 		return string(b)
 	}
-	contract := read("../../docs/specs/conformance-collection-1.0/collection-contract.md")
+	contract := read("../../" + kitpath.Collection10 + "/collection-contract.md")
 	table := strings.Split(strings.Split(contract, "| Reason | Next action |")[1], "- **QE13.")[0]
 	want := map[string]string{}
 	for _, line := range strings.Split(table, "\n") {

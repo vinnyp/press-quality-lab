@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -39,7 +40,7 @@ func goRun(t testing.TB, root string, args ...string) []byte {
 // repository root; form uses the recording's hyphenated name.
 func Build(t testing.TB, root, form string) (string, []byte) {
 	t.Helper()
-	recording := read(t, filepath.Join(root, "docs/specs/conformance-collection-1.0/behaviour", form+".json"))
+	recording := read(t, filepath.Join(root, kitpath.Collection10+"/behaviour", form+".json"))
 	var record struct {
 		FormSHA string `json:"form_sha256"`
 	}

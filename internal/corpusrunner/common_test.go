@@ -7,12 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"reflect"
 	"slices"
 	"strings"
 )
 
-const kit = "../../docs/specs/conformance-collection-1.0"
+const kit = "../../" + kitpath.Active
 
 func object(v any) map[string]any {
 	m, ok := v.(map[string]any)

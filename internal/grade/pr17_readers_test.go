@@ -1,6 +1,7 @@
 package grade
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io"
 	"os"
 	"path/filepath"
@@ -93,7 +94,7 @@ func TestPR17NamedReader(t *testing.T) {
 	for _, name := range []string{"baseline-QE2-01.json", "baseline-QS5-01.json", "baseline-QS5-02.json", "baseline-QS5-03.json", "baseline-QS5-04.json", "baseline-QS5-05.json", "baseline-QS5-06.json"} {
 		t.Run(strings.NewReplacer("-", "_", ".", "_").Replace(name), func(t *testing.T) {
 			o, d, _ := fixture(t)
-			o.Baseline = filepath.Join("../../docs/specs/conformance-collection-1.0/examples/invalid", name)
+			o.Baseline = filepath.Join("../../"+kitpath.Collection10+"/examples/invalid", name)
 			code, err := Run(o, d, io.Discard)
 			assertFailure(t, code, err, 2, strings.Split(name, "-")[1], "invalid named baseline")
 		})

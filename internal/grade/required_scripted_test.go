@@ -4,6 +4,7 @@ package grade
 
 import (
 	"bytes"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"io"
 	"os"
@@ -22,7 +23,7 @@ func (failingTrace) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
 
 func TestScriptedRequiredFailure(t *testing.T) {
 	// QT5, QE16: a real scripted source propagates a required-trace write failure.
-	recording, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/examples/behaviour-01.json")
+	recording, err := os.ReadFile("../../" + kitpath.Collection10 + "/examples/behaviour-01.json")
 	if err != nil {
 		t.Fatal(err)
 	}

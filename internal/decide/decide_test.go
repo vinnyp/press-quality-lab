@@ -1,6 +1,7 @@
 package decide
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"testing"
@@ -13,7 +14,7 @@ import (
 
 func corpusPlan(t *testing.T, name string) plan.Plan {
 	t.Helper()
-	root := "../../docs/specs/conformance-collection-1.0"
+	root := "../../" + kitpath.Collection10
 	b, err := os.ReadFile(filepath.Join(root, "cases", name, "subject.json"))
 	if err != nil {
 		t.Fatal(err)

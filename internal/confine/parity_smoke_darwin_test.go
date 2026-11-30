@@ -5,6 +5,7 @@ package confine_test
 import (
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"slices"
 
 	"os"
@@ -348,7 +349,7 @@ func main(){fmt.Print("ready\n");time.Sleep(60*time.Second)}
 				t.Fatal(err)
 			}
 			p := parityLoadPlan(t, root, "known-good")
-			record, err := parityReadRecord(parityRead(t, filepath.Join(root, "docs/specs/conformance-collection-1.0/behaviour/known-good.json")))
+			record, err := parityReadRecord(parityRead(t, filepath.Join(root, kitpath.Collection10+"/behaviour/known-good.json")))
 			if err != nil {
 				t.Fatal(err)
 			}

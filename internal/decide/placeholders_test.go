@@ -2,6 +2,7 @@ package decide
 
 import (
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"os"
@@ -104,7 +105,7 @@ func TestPlaceholderClassifiers(t *testing.T) {
 	read("../../scripts/ratchet/pr17-prediction.json", &document)
 	checks := 0
 	for name, predictions := range document.Dependencies {
-		directory := filepath.Join("../../docs/specs/conformance-collection-1.0/cases", name)
+		directory := filepath.Join("../../"+kitpath.Collection10+"/cases", name)
 		decode := func(path string) plan.Object {
 			data, err := os.ReadFile(path)
 			if err != nil {

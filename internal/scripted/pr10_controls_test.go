@@ -5,6 +5,7 @@ package scripted
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"testing"
 
@@ -13,7 +14,7 @@ import (
 
 func TestProbeControlFacts(t *testing.T) {
 	// QT4, QP9, QP11: host controls replace recorded facts before decisions; E-37 uses attribution.
-	recording, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/behaviour/known-good.json")
+	recording, err := os.ReadFile("../../" + kitpath.Collection10 + "/behaviour/known-good.json")
 	if err != nil {
 		t.Fatal(err)
 	}

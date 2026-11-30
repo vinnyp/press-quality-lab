@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -62,7 +63,7 @@ func TestCase004(t *testing.T) {
 	// QE7: required entries are preserved. QE8: level-1 evidence and targets.
 	// QE9: claimed tier. QT2: all scripted tiers. QS4: facts as given.
 	// QE11: markers as given. QE19: corpus comparison excludes value content.
-	root := "../../docs/specs/conformance-collection-1.0"
+	root := "../../" + kitpath.Collection10
 	read := func(p string) []byte {
 		b, e := os.ReadFile(p)
 		if e != nil {

@@ -1,6 +1,7 @@
 package confine_test
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"testing"
@@ -27,7 +28,7 @@ func (s *selfTestSource) Observe(observe.Key, observe.Spec) (observe.Run, error)
 func TestSelfTestFailedAllChecks(t *testing.T) {
 	// QH9, QO1 and E-15: a failed clean program reaches level 1 for all 29
 	// required checks, plus no-command checks, before any subject invocation.
-	root := "../../docs/specs/conformance-collection-1.0"
+	root := "../../" + kitpath.Collection10
 	b, err := os.ReadFile(filepath.Join(root, "cases/case-004/subject.json"))
 	if err != nil {
 		t.Fatal(err)

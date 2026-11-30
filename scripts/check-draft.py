@@ -12,7 +12,29 @@ source = Path(__file__).resolve().parents[1] / "docs/specs/conformance-collectio
 check_script = (scripts.parent / "check.sh").read_text()
 sealed_checks = check_script.split("step collection-kit ", 1)[1].split("step collection-schemas ", 1)[0]
 sealed_checks = sealed_checks[sealed_checks.index("(\n") + 2:sealed_checks.rindex("\n)")]
-sealed_checks = sealed_checks.replace(" cd docs/specs/conformance-collection-1.0\n", "", 1)
+sealed_checks = sealed_checks.replace(' cd "$COLLECTION_KIT"\n', "", 1)
+
+# The active draft is checked only through a disposable, digested copy.
+active = scripts.parent / "docs/specs/conformance-collection-1.1"
+with tempfile.TemporaryDirectory(prefix="pql-active-controls-") as temporary:
+    root = Path(temporary) / "kit"
+    shutil.copytree(active, root)
+    seal = root / "KIT.sha256"
+    if not seal.exists() and not seal.is_symlink():
+        import hashlib
+        print("active collection kit is not sealed; checking a temporary copy")
+        seal.write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.relative_to(root).as_posix() + '\n'
+                                for p in sorted(root.rglob('*')) if p.is_file() and not p.is_symlink()))
+    result = subprocess.run(["bash", "-eu", "-o", "pipefail", "-c", sealed_checks], cwd=root,
+                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", COLLECTION_DRAFT="0" if (active / "KIT.sha256").exists() else "1"), capture_output=True, text=True, timeout=60, check=False)
+    if result.returncode:
+        raise RuntimeError("active integrity: " + result.stdout + result.stderr)
+    result = subprocess.run(["uv", "run", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "runner.py", "--cases", "cases",
+                             "--judge", str(scripts.parent / "bin/pql") + " judge"], cwd=root,
+                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), capture_output=True, text=True, timeout=60, check=False)
+    if result.returncode:
+        raise RuntimeError("active runner: " + result.stdout + result.stderr)
+    print("active integrity and runner passed")
 
 for mutation, message in (
     ("unchanged", ""),
@@ -57,7 +79,7 @@ for mutation, message in (
                 for line in lines) + "\n")
         result = subprocess.run(
             ["bash", "-eu", "-o", "pipefail", "-c", sealed_checks], cwd=root,
-            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
+            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", COLLECTION_DRAFT="0"),
             capture_output=True, text=True, timeout=60, check=False,
         )
         if (result.returncode == 0) != (mutation == "unchanged") or message not in result.stdout + result.stderr:
@@ -81,7 +103,7 @@ for mutation, message in (("unchanged", ""), ("pipe", "unlisted file: schema/pip
             target.write_bytes((root / "CASES.md").read_bytes())
             (root / "CASES.md").unlink()
             (root / "CASES.md").symlink_to(target)
-        result = subprocess.run(["bash", "-eu", "-o", "pipefail", "-c", judge_checks], cwd=root, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), capture_output=True, text=True, timeout=60, check=False)
+        result = subprocess.run(["bash", "-eu", "-o", "pipefail", "-c", judge_checks], cwd=root, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", COLLECTION_DRAFT="0"), capture_output=True, text=True, timeout=60, check=False)
         if (result.returncode == 0) != (mutation == "unchanged") or message not in result.stdout + result.stderr:
             raise RuntimeError("judge sealed control " + mutation + ": " + result.stdout + result.stderr)
         print("judge sealed control: " + mutation + (" passes" if mutation == "unchanged" else " refused: " + message))
@@ -94,7 +116,7 @@ with tempfile.TemporaryDirectory(prefix="pql-draft-controls-") as temporary:
     def run():
         return subprocess.run(
             ["uv", "run", "--offline", "--with", "jsonschema==4.23.0", "python", "-I", "runner.py", "--draft"], cwd=root,
-            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
+            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", COLLECTION_DRAFT="0"),
             capture_output=True, text=True, timeout=60, check=False,
         )
 
@@ -146,7 +168,7 @@ with tempfile.TemporaryDirectory(prefix="pql-case-controls-") as temporary:
     def case_run(expected, message="", judge=None):
         result = subprocess.run(
             ["uv", "run", "--offline", "--with", "jsonschema==4.23.0", "python", "-I", str(root / "runner.py"), "--unsealed", "--schema-root", str(root), "--cases", str(cases), "--judge", (judge or str(source.parents[2] / "bin/pql") + " judge")],
-            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), capture_output=True, text=True, timeout=60, check=False,
+            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", COLLECTION_DRAFT="0"), capture_output=True, text=True, timeout=60, check=False,
         )
         if result.returncode != expected or message not in result.stdout + result.stderr:
             raise RuntimeError("case control: " + result.stdout + result.stderr)
@@ -257,7 +279,7 @@ with tempfile.TemporaryDirectory(prefix="pql-id-controls-") as temporary:
         (directory / "preimages.json").write_text(json.dumps({digest: preimage}))
 
     def cross_run(expected, message):
-        result = subprocess.run(["python3", "-I", str(scripts.joinpath("check-case-ids.py")), str(root / "cases")], env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), capture_output=True, text=True, timeout=20, check=False)
+        result = subprocess.run(["python3", "-I", str(scripts.joinpath("check-case-ids.py")), str(root / "cases")], env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", COLLECTION_DRAFT="0"), capture_output=True, text=True, timeout=20, check=False)
         if result.returncode != expected or message not in result.stdout + result.stderr:
             raise RuntimeError("cross-check control: " + result.stdout + result.stderr)
         print("cross-check control: " + message)
@@ -396,7 +418,7 @@ with tempfile.TemporaryDirectory(prefix="pql-export-controls-") as temporary:
         result = subprocess.run(
             ["python3", "-I", str(exporter), "--kit", str(kit),
              "--cases", str(scratch_cases), *map(str, arguments)],
-            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
+            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", COLLECTION_DRAFT="0"),
             capture_output=True, text=True, timeout=60, check=False,
         )
         if result.returncode != expected or message not in result.stdout + result.stderr:
@@ -540,7 +562,7 @@ with tempfile.TemporaryDirectory(prefix="pql-outcome-controls-") as temporary:
             expected, message = 1, "case-076 check "
         result = subprocess.run(
             ["python3", "-I", str(scripts.joinpath("check-case-outcomes.py")), str(root), str(root / "cases")],
-            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
+            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", COLLECTION_DRAFT="0"),
             capture_output=True, text=True, timeout=60, check=False,
         )
         if result.returncode != expected or message not in result.stdout + result.stderr:

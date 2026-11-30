@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -22,7 +23,7 @@ func TestPR18AnchorScope(t *testing.T) {
 	// QE3, GKD8, QT2, X1: anchor scopes select required checks on both judge calls and the baseline.
 	for _, name := range []string{"Default", "Wide", "Unknown", "Exact"} {
 		t.Run(name, func(t *testing.T) {
-			const kit = "../../docs/specs/conformance-collection-1.0"
+			const kit = "../../" + kitpath.Collection10
 			var c caseassembly.Case
 			dir := filepath.Join(kit, "cases", "case-069")
 			if err := caseassembly.Read(filepath.Join(dir, "case.json"), &c); err != nil {

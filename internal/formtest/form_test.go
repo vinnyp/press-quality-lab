@@ -2,6 +2,7 @@ package formtest
 
 import (
 	"bytes"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,7 +27,7 @@ func TestChangedFormRejected(t *testing.T) {
 		return
 	}
 	root := t.TempDir()
-	for _, name := range []string{"go.mod", "testdata/collection-subject/main.go", "testdata/collection-subject/form_known_good.go", "docs/specs/conformance-collection-1.0/behaviour/known-good.json"} {
+	for _, name := range []string{"go.mod", "testdata/collection-subject/main.go", "testdata/collection-subject/form_known_good.go", kitpath.Collection10 + "/behaviour/known-good.json"} {
 		path := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			t.Fatal(err)

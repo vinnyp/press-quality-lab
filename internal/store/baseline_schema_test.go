@@ -1,6 +1,7 @@
 package store
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"os"
 	"path/filepath"
@@ -10,7 +11,7 @@ import (
 
 func TestSealedExamples(t *testing.T) {
 	// KTD15, QE2, QS5: the sealed examples are independent reader oracles.
-	root := "../../docs/specs/conformance-collection-1.0/examples"
+	root := "../../" + kitpath.Collection10 + "/examples"
 	for _, name := range []string{"baseline-01.json", "baseline-02.json", "baseline-03.json", "baseline-04.json", "baseline-05.json"} {
 		data, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
@@ -34,7 +35,7 @@ func TestSealedExamples(t *testing.T) {
 
 func TestBaselineIntegerSpelling(t *testing.T) {
 	// QE4, X12: entry counts use the judge contract's spelling, including accepted negative zero.
-	data, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/examples/baseline-01.json")
+	data, err := os.ReadFile("../../" + kitpath.Collection10 + "/examples/baseline-01.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -24,6 +24,10 @@ func read(t *testing.T, path string, v any) {
 }
 func fixture(t *testing.T, id string) (caseassembly.Case, map[string]any, map[string]any, map[string]any) {
 	t.Helper()
+	return fixtureAt(t, kit, id)
+}
+func fixtureAt(t *testing.T, kit, id string) (caseassembly.Case, map[string]any, map[string]any, map[string]any) {
+	t.Helper()
 	source := filepath.Join(kit, "cases", id)
 	var c caseassembly.Case
 	var input, subject, pre map[string]any

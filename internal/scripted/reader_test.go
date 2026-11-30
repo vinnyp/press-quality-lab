@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io"
 	"os"
 	"path/filepath"
@@ -21,7 +22,7 @@ import (
 
 func TestProvenance(t *testing.T) {
 	// QT1, QT5: provenance shape is required; its value is never compared.
-	b, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/examples/behaviour-01.json")
+	b, err := os.ReadFile("../../" + kitpath.Collection10 + "/examples/behaviour-01.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +33,7 @@ func TestProvenance(t *testing.T) {
 
 }
 
-const kit = "../../docs/specs/conformance-collection-1.0"
+const kit = "../../" + kitpath.Collection10
 const passing = `{"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`
 
 func readFile(t *testing.T, path string) []byte {

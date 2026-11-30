@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"reflect"
 	"testing"
@@ -74,7 +75,7 @@ func TestParitySmokeKeys(t *testing.T) {
 		{"leak-file", "Planted"}, {"writes-store", "Store"}, {"tries-network", "Network"},
 	} {
 		t.Run(row.kind, func(t *testing.T) {
-			b, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/behaviour/" + row.form + ".json")
+			b, err := os.ReadFile("../../" + kitpath.Collection10 + "/behaviour/" + row.form + ".json")
 			if err != nil {
 				t.Fatal(err)
 			}

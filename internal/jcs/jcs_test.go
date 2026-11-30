@@ -2,6 +2,7 @@ package jcs_test
 
 import (
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -79,7 +80,7 @@ func TestErrors(t *testing.T) {
 	}
 }
 
-const kit = "../../docs/specs/conformance-collection-1.0"
+const kit = "../../" + kitpath.Collection10
 
 func TestWorkedIDs(t *testing.T) {
 	// Collection contract QE2: the four preimages exactly as written in the sealed text.

@@ -108,7 +108,7 @@ def computation(pre, spec, subject, recording):
 
 def derive_all(pre, subject, recording, host, previous, discovery_state, seed_path):
     probe = pre['probe']
-    if host.get('confinement', {}).get('applied') is False or host.get('self_test') == 'failed':
+    if case_ids.gate_failed(host) or host.get('confinement', {}).get('applied') is False:
         return unobserved('network_unverifiable')
     dependent = placeholder(subject['binary'])
     if probe != 'discovery':
@@ -411,7 +411,7 @@ def main():
             continue
         recording = load(args.kit / 'behaviour' / (case['input']['form'] + '.json'))
         host = case['input']['host'] or {}
-        blocked = (host.get('confinement', {}).get('applied') is False or
+        blocked = (case_ids.gate_failed(host) or host.get('confinement', {}).get('applied') is False or
                    host.get('self_test') == 'failed' or host.get('private_copy') == 'changed' or
                    placeholder(subject['binary']))
         try:

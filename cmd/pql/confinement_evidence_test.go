@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -136,7 +137,7 @@ func TestMacOSCoreEnds(t *testing.T) {
 		t.Run(form, func(t *testing.T) {
 			program, _ := formtest.Build(t, root, form)
 			f := fixture(t, program)
-			if err := os.CopyFS(f.home, os.DirFS(filepath.Join(root, "docs/specs/conformance-collection-1.0/subjects", form, "seed"))); err != nil {
+			if err := os.CopyFS(f.home, os.DirFS(filepath.Join(root, kitpath.Collection10+"/subjects", form, "seed"))); err != nil {
 				t.Fatal(err)
 			}
 			words := []string{"list", "--json"}

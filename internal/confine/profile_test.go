@@ -1,6 +1,7 @@
 package confine
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,7 +12,7 @@ import (
 
 func fences(t *testing.T) []string {
 	t.Helper()
-	b, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/confinement.md")
+	b, err := os.ReadFile("../../" + kitpath.Collection10 + "/confinement.md")
 	if err != nil {
 		t.Fatal(err)
 	}

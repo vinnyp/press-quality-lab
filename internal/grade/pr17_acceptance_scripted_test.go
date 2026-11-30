@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -26,7 +27,7 @@ import (
 
 func acceptanceFixture(t *testing.T, name, form string) (Options, Dependencies, string) {
 	t.Helper()
-	const kit = "../../docs/specs/conformance-collection-1.0"
+	const kit = "../../" + kitpath.Collection10
 	dir := filepath.Join(kit, "cases", name)
 	var c caseassembly.Case
 	if err := caseassembly.Read(filepath.Join(dir, "case.json"), &c); err != nil {
@@ -127,7 +128,7 @@ func TestPR17AE19(t *testing.T) {
 				}
 			})
 			if name == "KnownDefect" || name == "Accept" {
-				data, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/cases/case-133/baseline.json")
+				data, err := os.ReadFile("../../" + kitpath.Collection10 + "/cases/case-133/baseline.json")
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -182,7 +183,7 @@ func TestPR17AE19(t *testing.T) {
 func TestPR17AE31(t *testing.T) {
 	// QE4, N7, B3: old rulebook entries are not compared and a green run can re-anchor them.
 	o, d, root := acceptanceFixture(t, "case-069", "known-good")
-	data, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/cases/case-133/baseline.json")
+	data, err := os.ReadFile("../../" + kitpath.Collection10 + "/cases/case-133/baseline.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +235,7 @@ func TestPR17AE31(t *testing.T) {
 func TestPR17AE33Lifecycle(t *testing.T) {
 	// QE4, QE5, N5, N7: a grade's list never retires ids automatically; an explicit user list permits the anchor.
 	o, d, root := acceptanceFixture(t, "case-069", "known-good")
-	data, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/cases/case-133/baseline.json")
+	data, err := os.ReadFile("../../" + kitpath.Collection10 + "/cases/case-133/baseline.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -658,7 +659,7 @@ func TestPR17UserX11(t *testing.T) {
 				}
 			} else {
 				o.Anchor = true
-				data, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/cases/case-133/baseline.json")
+				data, err := os.ReadFile("../../" + kitpath.Collection10 + "/cases/case-133/baseline.json")
 				if err != nil {
 					t.Fatal(err)
 				}
