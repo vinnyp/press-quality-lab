@@ -62,4 +62,4 @@ These rules govern how a real run confines the subject or what only a scorecard 
 - QR16: Rebuilding after merge is a distribution action, not a case input.
 - QR17: Sealing and owner ratification are repository actions, not case inputs.
 
-Corpus: incomplete
+Corpus: complete

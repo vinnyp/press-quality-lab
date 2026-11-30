@@ -23,8 +23,10 @@ must not be edited. `conformance-collection-1.0-seal.md` records what was ratifi
 macOS release whose confinement passes its proof before any check, records each grade's standing (named or
 flagged) against the named list `named/list.jsonl`, and defines the published confinement suite and the
 `promotion` check that add a release to that list. It holds its text files, schemas, examples, census catalog,
-suite manifest, corpus list, promotion fixtures, cases and a runner. It is ratified and sealed with the pull
-request that adds it; until then it is a draft and holds no `KIT.sha256`.
+suite manifest, corpus list, promotion fixtures, cases and a runner. The owner ratifies it by merging the
+pull request that adds it, which seals it. `conformance-collection-1.1/KIT.sha256` lists a SHA-256 digest for
+every other file in it, and its files must not be edited. `conformance-collection-1.1-seal.md` records what was
+ratified.
 
 From inside `conformance-collection-1.0/`, run its cases against a judge with:
 
