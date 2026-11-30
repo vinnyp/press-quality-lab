@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode"
@@ -143,6 +144,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var baselineInUse bool
 	var notes []string
 	var result Result
+	var refreshGate func()
 	d = defaults(d)
 	if d.Masker == nil {
 		d.Masker = record.NewMasker(nil, nil)
@@ -255,6 +257,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				err = classified
 				code = classified.Code
 			}
+		}
+		if refreshGate != nil {
+			refreshGate()
 		}
 		if d.Result != nil {
 			*d.Result = result
@@ -485,7 +490,14 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			return collect.Collect(p, source, collect.Options{RunDirectory: workspace.Path(), CanaryDrawn: d.Masker.AddCanary, SeedDirectory: planned.SeedDirectory, PathCreated: d.PathCreated})
 		}
 	}
-	checks, wait, collectErr := gatherSignals(d.Collect, p, source, signals, d.CollectorWait)
+	tracked := &controlsSource{Source: source}
+	refreshGate = func() {
+		if controls, known := tracked.snapshot(); known {
+			hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
+			result.Host, result.Standing = hostValue, computeStanding(hostValue, controls)
+		}
+	}
+	checks, wait, collectErr := gatherSignals(d.Collect, p, tracked, signals, d.CollectorWait)
 	waitCollector = wait
 	interrupted = wait != nil
 	err = collectErr
@@ -522,7 +534,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	result = Result{Host: hostValue, Standing: computeStanding(hostValue, controls)}
 	result.WithdrawalNote = []string{}
-	if chosen != nil && (!o.Anchor && subjectObject(output["comparison"])["result"] != nil || o.Anchor && subjectObject(output["anchor"])["result"] == "anchored") {
+	if chosen != nil && !o.Anchor && subjectObject(output["comparison"])["result"] != nil && subjectObject(output["comparison"])["result"] != "none" {
 		result.BaselineStanding = baselineStanding(chosen)
 		if d.WithdrawalNote != nil {
 			result.WithdrawalNote = d.WithdrawalNote(chosen)
@@ -552,6 +564,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		display = names
 	}
 	var prepared *store.PreparedBaseline
+	var preparedDoc strictjson.Object
 	var writeFaults []error
 	fault := func(cause string, e error) {
 		if e != nil {
@@ -594,11 +607,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			}
 			fault("baseline was not prepared", e)
 			if e == nil {
-				result.BaselineStanding = baselineStanding(doc)
-				result.WithdrawalNote = []string{}
-				if d.WithdrawalNote != nil {
-					result.WithdrawalNote = d.WithdrawalNote(doc)
-				}
+				preparedDoc = doc
 			}
 		}
 	}
@@ -608,6 +617,12 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		var publishErr error
 		baselineInUse, publishErr = prepared.Publish()
 		fault("baseline publication failed", publishErr)
+		if publishErr == nil && baselineInUse {
+			result.BaselineStanding = baselineStanding(preparedDoc)
+			if d.WithdrawalNote != nil {
+				result.WithdrawalNote = d.WithdrawalNote(preparedDoc)
+			}
+		}
 	}
 	if len(writeFaults) > 0 {
 		return 70, errors.Join(writeFaults...)
@@ -797,4 +812,34 @@ func terminalJSON(raw []byte) []byte {
 		}
 	}
 	return []byte(b.String())
+}
+
+// controlsSource preserves the gate's completed facts on collection faults.
+type controlsSource struct {
+	observe.Source
+	mu       sync.Mutex
+	known    bool
+	controls observe.Controls
+}
+
+func (s *controlsSource) Controls() (observe.Controls, error) {
+	c, err := s.Source.Controls()
+	if err == nil {
+		s.mu.Lock()
+		s.known, s.controls = true, c
+		s.mu.Unlock()
+	}
+	return c, err
+}
+func (s *controlsSource) snapshot() (observe.Controls, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.controls, s.known
+}
+
+func (s *controlsSource) BeforeHome() error {
+	if source, ok := s.Source.(interface{ BeforeHome() error }); ok {
+		return source.BeforeHome()
+	}
+	return nil
 }

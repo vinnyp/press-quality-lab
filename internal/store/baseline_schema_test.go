@@ -11,8 +11,8 @@ import (
 
 func TestSealedExamples(t *testing.T) {
 	// KTD15, QE2, QS5: the sealed examples are independent reader oracles.
-	root := "../../" + kitpath.Collection10 + "/examples"
-	for _, name := range []string{"baseline-01.json", "baseline-02.json", "baseline-03.json", "baseline-04.json", "baseline-05.json"} {
+	root := "../../" + kitpath.Active + "/examples"
+	for _, name := range []string{"baseline-01.json", "baseline-02.json", "baseline-03.json", "baseline-04.json", "baseline-05.json", "baseline-06.json", "baseline-07.json", "baseline-09.json"} {
 		data, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
 			t.Fatal(err)
@@ -21,12 +21,15 @@ func TestSealedExamples(t *testing.T) {
 			t.Fatalf("%s: %s", name, rule)
 		}
 	}
-	for _, name := range []string{"baseline-QE2-01.json", "baseline-QS5-01.json", "baseline-QS5-02.json", "baseline-QS5-03.json", "baseline-QS5-04.json", "baseline-QS5-05.json", "baseline-QS5-06.json"} {
+	for _, name := range []string{"baseline-QR5-01.json", "baseline-QE2-01.json", "baseline-QS5-01.json", "baseline-QS5-02.json", "baseline-QS5-03.json", "baseline-QS5-04.json", "baseline-QS5-05.json", "baseline-QS5-06.json"} {
 		data, err := os.ReadFile(filepath.Join(root, "invalid", name))
 		if err != nil {
 			t.Fatal(err)
 		}
 		want := strings.Split(name, "-")[1]
+		if want == "QR5" {
+			want = "QE4"
+		}
 		if _, rule := ParseBaseline(data); rule != want {
 			t.Fatalf("%s: got %q want %s", name, rule, want)
 		}
@@ -62,5 +65,50 @@ func TestBaselineIntegerSpelling(t *testing.T) {
 		} else if rule != "QE4" {
 			t.Fatal(row.number, rule)
 		}
+	}
+}
+
+func TestBaselineStandingRefusals(t *testing.T) {
+	// QR5: schema and key equality checks each have a held twin.
+	data, err := os.ReadFile("../../" + kitpath.Active + "/examples/baseline-06.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"NamedEmpty", "FlaggedPromotions", "Extra", "VersionLong", "SwappedKey"} {
+		t.Run(name, func(t *testing.T) {
+			doc, rule := ParseBaseline(data)
+			if rule != "" {
+				t.Fatal("positive control", rule)
+			}
+			standings := obj(doc["standings"])
+			var id string
+			var entry object
+			for key, value := range standings {
+				if obj(value) != nil {
+					id, entry = key, obj(value)
+					break
+				}
+			}
+			if entry == nil {
+				t.Fatal("fixture needs measured entry")
+			}
+			switch name {
+			case "NamedEmpty":
+				entry["standing"], entry["promotions"] = "named", array{}
+			case "FlaggedPromotions":
+				entry["standing"] = "flagged"
+				entry["promotions"] = array{object{"evidence_sha256": strings.Repeat("a", 64), "tested_commit": strings.Repeat("b", 40), "build": "TEST", "arch": "arm64"}}
+			case "Extra":
+				entry["extra"] = nil
+			case "VersionLong":
+				entry["os_version"] = strings.Repeat("a", 33)
+			case "SwappedKey":
+				delete(standings, id)
+				standings[strings.Repeat("f", 64)] = entry
+			}
+			if _, rule := ParseBaseline(strictjson.Write(doc)); rule != "QE4" {
+				t.Fatal(name, rule)
+			}
+		})
 	}
 }

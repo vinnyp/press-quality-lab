@@ -21,6 +21,7 @@ class SchemaControls(unittest.TestCase):
         for name, record, baseline, error, message in [
             ('missing_standing', 'record-01.json', None, jsonschema.ValidationError, None),
             ('missing_standings', 'record-01.json', 'baseline-01.json', jsonschema.ValidationError, None),
+            ('swapped_standings', 'record-01.json', 'baseline-01.json', jsonschema.ValidationError, None),
             ('invalid_record', 'record-01.json', None, jsonschema.ValidationError, None),
             ('valid_record', 'record-01.json', None, None, 'corpus exports: 1 records and 0 baselines validated'),
             ('valid_baseline', 'record-01.json', 'baseline-01.json', None, 'corpus exports: 1 records and 1 baselines validated'),
@@ -50,6 +51,12 @@ class SchemaControls(unittest.TestCase):
                     path = copies / ('case-001.record.json' if name == 'missing_standing' else 'case-001.baseline.json')
                     document = json.loads(path.read_text())
                     del document['standing' if name == 'missing_standing' else 'standings']
+                    path.write_text(json.dumps(document))
+                if name == 'swapped_standings':
+                    path = copies / 'case-001.baseline.json'
+                    document = json.loads(path.read_text())
+                    value = document['standings'].pop(next(iter(document['standings'])))
+                    document['standings']['f' * 64] = value
                     path.write_text(json.dumps(document))
                 self.assertEqual(validation.expected_cases(cases, pending), {'case-001'})
                 if error:
@@ -116,10 +123,31 @@ class EngineSchemaControls(unittest.TestCase):
             baseline.write_bytes((KIT / 'examples/baseline-01.json').read_bytes())
             engine.validate_one(KIT, baseline)
             document = json.loads(baseline.read_bytes())
-            del document['standings']
+            document['created_at'] = 7
             baseline.write_text(json.dumps(document))
             with self.assertRaises(jsonschema.ValidationError):
                 engine.validate_one(KIT, baseline)
+
+    def test_standing_key_set(self):
+        spec = importlib.util.spec_from_file_location('key_set_validation', Path(__file__).with_name('validate-engine-baselines.py'))
+        engine = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(engine)
+        with tempfile.TemporaryDirectory(prefix='pql-standing-keys-') as temporary:
+            baseline = Path(temporary) / 'baseline.json'
+            original = json.loads((KIT / 'examples/baseline-01.json').read_bytes())
+            baseline.write_text(json.dumps(original))
+            engine.validate_one(KIT, baseline)
+            for mutation in ('missing', 'extra', 'swapped'):
+                with self.subTest(mutation=mutation):
+                    document = json.loads(json.dumps(original))
+                    keys = document['standings']
+                    if mutation != 'extra':
+                        keys.pop(next(iter(keys)))
+                    if mutation != 'missing':
+                        keys['f' * 64] = 'made_under_1_0'
+                    baseline.write_text(json.dumps(document))
+                    with self.assertRaisesRegex(jsonschema.ValidationError, 'QR5 standings key set differs'):
+                        engine.validate_one(KIT, baseline)
 
 
 if __name__ == '__main__':

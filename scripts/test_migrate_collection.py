@@ -386,7 +386,7 @@ class MigrationTests(unittest.TestCase):
                     if check["id"] in stopped:
                         check["reason"] = "earlier_step_failed"
             self.assertEqual(case["expect"]["judge_output"], expected_output)
-            self.assertEqual(json.loads((directory / "input.json").read_bytes()), expected_input)
+            self.assertEqual((directory / "input.json").read_bytes(), (json.dumps(expected_input, ensure_ascii=False, indent=2) + "\n").encode())
             self.assertEqual(case["twin"], "case-001")
             host = case["input"]["host"]
             self.assertEqual(host["variants"]["computation"], {"applied": True, "sandbox_exec_exit": None})

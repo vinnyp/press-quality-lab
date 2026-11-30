@@ -117,6 +117,9 @@ PYCODE
 )
 step collection-controls 'verify sealed collection and scratch runner controls'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py
+step migration-tests 'test collection migration and gate controls'
+PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_migrate_collection.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
 step jcs-vectors 'verify generated JCS vectors'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_generate_jcs_vectors.py
 step ids-tests 'test canonical JSON and collection check ids'

@@ -1,6 +1,7 @@
 """Deterministically migrate collection cases without changing their recordings."""
 
 import argparse
+import importlib.util
 import hashlib
 import json
 from pathlib import Path
@@ -167,6 +168,9 @@ def new_cases(source, target, data):
         for path in (source / "cases" / source_id).iterdir():
             if path.name != "case.json":
                 shutil.copyfile(path, directory / path.name)
+        judge_path = directory / "input.json"
+        if judge_path.exists():
+            judge_path.write_bytes(encode(json.loads(judge_path.read_bytes())))
         case = json.loads((target / "cases" / source_id / "case.json").read_bytes())
         case.update(id=directory.name, rules=rules, named_check=None, twin=None, covers=[])
         host = case["input"]["host"]
@@ -241,19 +245,37 @@ def new_cases(source, target, data):
             notes = [p["evidence_sha256"] for p in promotions("Y-test.1", active=False)] if change in ("withdrawn", "mixed_withdrawn") else []
             expect["baseline_standing"] = {"overall": overall, "entries": stored["standings"], "withdrawn": notes}
             expect["report"].update(baseline_standing=None if change == "empty_grade" else overall, withdrawn=notes)
-        if change == "invocation_71":
-            # QO1 applies only to invocations made. QA7 stops later steps;
-            # their checks reach earlier_step_failed in the reason order.
-            preimages = json.loads((directory / "preimages.json").read_bytes())
-            stopped = {check_id for check_id, pre in preimages.items() if pre["earlier"]}
+        if cause is None and not host["confinement"]["applied"]:
+            # Derive invocation-only QO1 and all lower-priority reasons from
+            # the subject, recordings and dependency graph, never case ids.
+            spec = importlib.util.spec_from_file_location("migration_outcomes", Path(__file__).with_name("check-case-outcomes.py"))
+            outcomes = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(outcomes)
+            preimages = outcomes.load(directory / "preimages.json")
+            subject = outcomes.load(directory / case["input"]["subject_file"])
+            recording = outcomes.load(target / "behaviour" / (case["input"]["form"] + ".json"))
+            state = outcomes.discovery(subject, recording, host)
+            previous = {}
+
+            def evaluate(check_id):
+                if check_id not in previous:
+                    pre = preimages[check_id]
+                    for earlier in pre["earlier"]:
+                        evaluate(earlier)
+                    previous[check_id] = outcomes.derive_all(pre, subject, recording, host, previous, state,
+                        target / "subjects" / case["input"]["form"] / "seed")
+                return previous[check_id]
+
             judge_path = directory / "input.json"
             judge_input = json.loads(judge_path.read_bytes())
             for evidence in judge_input["evidence"]:
-                if evidence["check_id"] in stopped:
-                    evidence["reason"] = "earlier_step_failed"
+                derived, size = evaluate(evidence["check_id"])
+                if derived[0] != evidence["outcome"] or derived[2] != evidence["failure_kind"] or size != evidence["target_size"]:
+                    raise ValueError("invocation-only migration changes more than a reason")
+                evidence["reason"] = derived[1]
             for check in expect["judge_output"]["checks"]:
-                if check["id"] in stopped:
-                    check["reason"] = "earlier_step_failed"
+                if check["id"] in previous:
+                    check["reason"] = previous[check["id"]][0][1]
             judge_path.write_bytes(encode(judge_input))
         (directory / "case.json").write_bytes(encode(case))
 

@@ -17,10 +17,25 @@ func NextActions() map[string]string {
 	}
 }
 
+// Cause names the closed QE12 gate and invocation causes.
+type Cause string
+
+const (
+	NotRun               Cause = "not_run"
+	NotMacOS             Cause = "not_macos"
+	ProfileRejected      Cause = "profile_rejected"
+	NestedSandbox        Cause = "nested_sandbox"
+	NotApplied           Cause = "not_applied"
+	SelfTestArchitecture Cause = "self_test_architecture"
+	SelfTestFailed       Cause = "self_test_failed"
+	InvocationRejected   Cause = "invocation_rejected"
+	ConfinedKill         Cause = "confined_kill"
+)
+
 // ActionContext supplies grade-time causes without a dependency on standing.
 type ActionContext struct {
-	GateCause        string
-	InvocationCauses map[string]string
+	GateCause        Cause
+	InvocationCauses map[string]Cause
 	Flagged          bool
 }
 

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/vinnyp/press-quality-lab/internal/collect"
+	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -85,57 +86,32 @@ func (r Result) standingNotes() []string {
 }
 
 func actionContext(result Result, checks []collect.Check, controls observe.Controls) record.ActionContext {
-	context := record.ActionContext{Flagged: result.Standing.Standing == "flagged", InvocationCauses: map[string]string{}}
+	context := record.ActionContext{Flagged: result.Standing.Standing == "flagged", InvocationCauses: map[string]record.Cause{}}
 	if result.Standing.Cause != nil {
-		context.GateCause = *result.Standing.Cause
+		context.GateCause = record.Cause(*result.Standing.Cause)
 		return context
 	}
 	for _, ch := range checks {
 		if ch.Result.Reason != "network_unverifiable" {
 			continue
 		}
-		cause := "confined_kill"
-		if !controls.ConfinementApplied && controls.SandboxExecExit != nil {
-			switch *controls.SandboxExecExit {
-			case 65:
-				cause = "invocation_rejected"
-			case 71:
-				cause = "nested_sandbox"
-			default:
-				cause = "not_applied"
-			}
-			context.InvocationCauses[ch.Plan.ID] = cause
-			continue
-		}
-		// QH6: a missing marker reports the launcher's own exit, with the
-		// scripted host's confinement control taking precedence over recording.
-		for _, code := range []int{65, 71} {
-			for _, inv := range ch.Invocations {
-				exit := inv.Run.End.Code
-				applied := inv.Run.Markers.Confinement
-				if !controls.ConfinementApplied && controls.SandboxExecExit != nil {
-					exit, applied = *controls.SandboxExecExit, false
-				}
-				if !applied && exit == code {
-					if code == 65 {
-						cause = "invocation_rejected"
-					} else {
-						cause = "nested_sandbox"
+		cause := record.ConfinedKill
+		if ch.Result.Level != 7 {
+			cause = record.NotApplied
+			runs := decide.ConfinementInvocations(ch.Plan, decide.Evidence{Invocations: ch.Invocations, Captures: ch.Captures})
+			for _, code := range []int{65, 71} {
+				for _, inv := range runs {
+					if !inv.Run.Markers.Confinement && inv.Run.End.Code == code {
+						if code == 65 {
+							cause = record.InvocationRejected
+						} else {
+							cause = record.NestedSandbox
+						}
+						break
 					}
-					break
 				}
-			}
-			if cause != "confined_kill" {
-				break
-			}
-		}
-		if cause == "confined_kill" {
-			if !controls.ConfinementApplied {
-				cause = "not_applied"
-			}
-			for _, inv := range ch.Invocations {
-				if !inv.Run.Markers.Confinement {
-					cause = "not_applied"
+				if cause != record.NotApplied {
+					break
 				}
 			}
 		}

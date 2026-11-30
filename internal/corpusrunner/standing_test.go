@@ -2,7 +2,10 @@
 
 package corpusrunner
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestStoredStandingComparison(t *testing.T) {
 	// QE19: QR3 fields compare exactly, including order and one-byte changes.
@@ -27,24 +30,26 @@ func TestStoredPromotionOrder(t *testing.T) {
 }
 
 func TestBaselineStandingComparison(t *testing.T) {
-	// QR5/QE19: both the overall label and per-entry values are checked.
-	for _, name := range []string{"Entry", "Overall"} {
+	// QE19: only a baseline actually written by an anchor is compared.
+	for _, name := range []string{"Entry", "Missing"} {
 		t.Run(name, func(t *testing.T) {
 			c, in, _, _ := fixture(t, "case-172")
-			var baseline map[string]any
-			read(t, kit+"/cases/case-172/baseline.json", &baseline)
+			c.Input.Request = "anchor"
+			baseline := map[string]any{"standings": clone(t, object(object(c.Expect["baseline_standing"])["entries"]))}
 			r := result{Exit: expectedExit(t, c), Baseline: baseline, Record: map[string]any{"judge_input": in, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": c.Expect["host"], "standing": c.Expect["standing"]}}
 			assertError(t, compareResult(c, in, r), "")
-			if name == "Overall" {
-				c.Expect = clone(t, c.Expect)
-				object(c.Expect["baseline_standing"])["overall"] = "flagged"
+			want := "baseline standing differs"
+			if name == "Missing" {
+				r.Baseline = nil
+				r.ComparedBaseline = baseline
+				want = "written baseline missing"
 			} else {
 				for _, v := range object(baseline["standings"]) {
 					object(v)["os_build"] = "TEST2"
 					break
 				}
 			}
-			assertError(t, compareResult(c, in, r), "baseline standing differs")
+			assertError(t, compareResult(c, in, r), want)
 		})
 	}
 }
@@ -54,9 +59,39 @@ func TestMachineFactsSubstitution(t *testing.T) {
 	c, in, _, _ := fixture(t, "case-069")
 	host := map[string]any{"os_version": "independent", "os_build": nil, "arch": nil}
 	recorded := clone(t, object(c.Expect["standing"]))
-	recorded["binary_commit"] = "unknown"
-	r := result{Exit: expectedExit(t, c), MachineHost: host, BinaryCommit: "unknown", Record: map[string]any{"judge_input": in, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": host, "standing": recorded}}
+	recorded["binary_commit"] = strings.Repeat("a", 40)
+	r := result{Exit: expectedExit(t, c), MachineHost: host, BinaryCommit: strings.Repeat("a", 40), Record: map[string]any{"judge_input": in, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": host, "standing": recorded}}
 	assertError(t, compareResult(c, in, r), "")
 	r.Record["host"] = map[string]any{"os_version": "independenT", "os_build": nil, "arch": nil}
 	assertError(t, compareResult(c, in, r), "stored host differs")
+}
+
+func TestMachineBaselineSubstitution(t *testing.T) {
+	// QE19: substitute the four measured results only; carried entries retain their recorded facts.
+	for _, status := range []string{"held_crediting", "held_non_crediting", "failed", "failed_expected", "out_of_scope", "unobserved"} {
+		t.Run(status, func(t *testing.T) {
+			c, in, _, _ := fixture(t, "case-069")
+			c.Input.Request = "anchor"
+			c.Expect = clone(t, c.Expect)
+			host := map[string]any{"os_version": "independent", "os_build": "BUILD", "arch": "arm64"}
+			commit := strings.Repeat("a", 40)
+			recorded := clone(t, object(c.Expect["standing"]))
+			recorded["binary_commit"] = commit
+			entry := map[string]any{"standing": "flagged", "os_version": nil, "os_build": nil, "arch": nil, "promotions": []any{}}
+			c.Expect["baseline_standing"] = map[string]any{"overall": "flagged", "withdrawn": []any{}, "entries": map[string]any{"measured": clone(t, entry), "outside": clone(t, entry)}}
+			output := clone(t, object(c.Expect["judge_output"]))
+			output["checks"] = []any{map[string]any{"id": "measured", "result": status}, map[string]any{"id": "outside", "result": "out_of_scope"}}
+			c.Expect["judge_output"] = output
+			measured := clone(t, entry)
+			if status != "out_of_scope" && status != "unobserved" {
+				for k, v := range host {
+					measured[k] = v
+				}
+			}
+			r := result{Exit: expectedExit(t, c), MachineHost: host, BinaryCommit: commit, Baseline: map[string]any{"standings": map[string]any{"measured": measured, "outside": clone(t, entry)}}, Record: map[string]any{"judge_input": in, "judge_output": output, "judge_rejected": false, "host": host, "standing": recorded}}
+			assertError(t, compareResult(c, in, r), "")
+			object(object(r.Baseline["standings"])["outside"])["os_version"] = "independent"
+			assertError(t, compareResult(c, in, r), "baseline standing differs")
+		})
+	}
 }

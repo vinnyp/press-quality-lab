@@ -21,15 +21,15 @@ func Interim(subject, output Object, masker *Masker, contexts ...ActionContext) 
 			if reason == "network_unverifiable" {
 				cause := context.GateCause
 				if cause != "" {
-					action = GateActions()[cause]
+					action = GateActions()[string(cause)]
 				} else if id, ok := ch["id"].(string); ok {
 					cause = context.InvocationCauses[id]
 					if cause != "" {
-						action = InvocationActions()[cause]
+						action = InvocationActions()[string(cause)]
 					}
 				}
 				if cause != "" {
-					action = "Cause: " + cause + ". " + action
+					action = "Cause: " + string(cause) + ". " + action
 				}
 				if cause == "confined_kill" && context.Flagged {
 					action += " This release is not named and the kill may be the release's own."

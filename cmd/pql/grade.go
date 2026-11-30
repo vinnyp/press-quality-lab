@@ -59,13 +59,16 @@ func (e *collectionExit) Error() string {
 var productionBuilder grade.Builder
 
 var collectionDependencies = func(o commandOptions) grade.Dependencies {
-	list := new(standing.List)
-	d := grade.Dependencies{ReadStoreRoot: store.ApplicationSupportRoot, Builder: productionBuilder, WithdrawalNote: func(doc strictjson.Object) []string { return baselineWithdrawal(*list, doc) }}
+	list, listErr := standing.Parse(selectedNamedList())
+	d := grade.Dependencies{WithdrawalNote: func(doc strictjson.Object) []string { return baselineWithdrawal(list, doc) }, ReadStoreRoot: store.ApplicationSupportRoot, Builder: productionBuilder}
 	d.Source = func(p grade.Planned, w *throwaway.Workspace) (source observe.Source, close func() error, err error) {
 		return buildGradeSource(o, p, w, d.Builder)
 	}
 	d.Standing = func() (func(grade.Host, observe.Controls) grade.Standing, error) {
-		return prepareStandingWithList(list)
+		if listErr != nil {
+			return nil, listErr
+		}
+		return standingDecision(list), nil
 	}
 	prepareGradeDependencies(o, &d)
 	return d
@@ -115,6 +118,10 @@ func newCollectionCommand(name string, maskers ...*record.Masker) *cobra.Command
 }
 
 func collectionCommand(name string, result *grade.Result, maskers ...*record.Masker) *cobra.Command {
+	return collectionCommandDecision(name, result, nil, maskers...)
+}
+
+func collectionCommandDecision(name string, result *grade.Result, jsonDecision *bool, maskers ...*record.Masker) *cobra.Command {
 	options := commandOptions{Result: result}
 	if len(maskers) > 0 {
 		options.Masker = maskers[0]
@@ -131,6 +138,9 @@ func collectionCommand(name string, result *grade.Result, maskers ...*record.Mas
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if jsonDecision != nil {
+				options.JSON = *jsonDecision
+			}
 			options.SubjectFile = args[0]
 			options.NamedListSet = cmd.Flags().Changed("named-list")
 			options.BaselineSet = cmd.Flags().Changed("baseline")

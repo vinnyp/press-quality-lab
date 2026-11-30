@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -15,6 +16,15 @@ import (
 // record fields directly from the specification, refusing unknown keywords.
 func reportSchema(t *testing.T, value any) {
 	t.Helper()
+	if err := reportSchemaError(t, value); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func reportSchemaError(t *testing.T, value any) error {
+	if t != nil {
+		t.Helper()
+	}
 	dir := "../../docs/specs/conformance-collection-1.1/schema"
 	roots := map[string]map[string]any{}
 	for _, name := range []string{"json-report.schema.json", "record.schema.json"} {
@@ -215,6 +225,39 @@ func reportSchema(t *testing.T, value any) {
 		return true
 	}
 	if !check(roots["json-report.schema.json"], value, "json-report.schema.json") {
-		t.Fatalf("report violates schema: %#v", value)
+		return fmt.Errorf("report violates schema: %#v", value)
+	}
+	return nil
+}
+
+func TestReportSchemaRefusals(t *testing.T) {
+	for _, name := range []string{"Duplicate", "Digest", "Extra", "Host"} {
+		t.Run(name, func(t *testing.T) {
+			raw := []byte(`{"report_version":"1","host":{"os_version":"release","os_build":null,"arch":null},"standing":"not_determined","baseline_standing":null,"withdrawn":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}`)
+			var value map[string]any
+			if err := json.Unmarshal(raw, &value); err != nil {
+				t.Fatal(err)
+			}
+			if err := reportSchemaError(t, value); err != nil {
+				t.Fatal("positive control", err)
+			}
+			switch name {
+			case "Duplicate":
+				value["withdrawn"] = []any{strings.Repeat("a", 64), strings.Repeat("a", 64)}
+			case "Digest":
+				value["withdrawn"] = []any{"BAD"}
+			case "Extra":
+				value["extra"] = nil
+			case "Host":
+				host, ok := value["host"].(map[string]any)
+				if !ok {
+					t.Fatal("host fixture is not an object")
+				}
+				host["os_version"] = strings.Repeat("a", 33)
+			}
+			if err := reportSchemaError(t, value); err == nil {
+				t.Fatal("invalid report accepted")
+			}
+		})
 	}
 }

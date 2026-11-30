@@ -25,8 +25,8 @@ def validate_one(kit, baseline):
     schema = json.loads((kit / 'schema/baseline.schema.json').read_text())
     validator = jsonschema.Draft202012Validator(schema, registry=registry)
     document = json.loads(baseline.read_bytes())
-    if 'standings' not in document:
-        raise jsonschema.ValidationError('standings required')
+    if set(document.get('standings', {})) != {e['check_id'] for e in document['baseline']['entries']}:
+        raise jsonschema.ValidationError('QR5 standings key set differs')
     validator.validate(document)
 
 

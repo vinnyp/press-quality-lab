@@ -457,6 +457,25 @@ func runGradeAt(kit, binary string, c caseassembly.Case, l caseassembly.Layout, 
 			return r, e
 		}
 	}
+	if c.Input.Request == "anchor" {
+		for _, root := range []string{l.Home, l.Config} {
+			walkErr := filepath.WalkDir(root, func(path string, d fs.DirEntry, e error) error {
+				if e != nil {
+					return e
+				}
+				if d.IsDir() || filepath.Base(filepath.Dir(path)) != "baselines" {
+					return nil
+				}
+				if r.Baseline != nil {
+					return errors.New("multiple written baselines")
+				}
+				return caseassembly.Read(path, &r.Baseline)
+			})
+			if walkErr != nil {
+				return r, walkErr
+			}
+		}
+	}
 	return r, err
 }
 
@@ -554,6 +573,9 @@ func runCorpus(t *testing.T, binary, kit string, active bool) {
 				jr, e := runGradeAt(kit, binary, c, other, true)
 				if e != nil {
 					t.Fatal(e)
+				}
+				if !jr.ReportExpected {
+					t.Fatal("scripted report comparison disabled")
 				}
 				if e := compareResult(c, want, jr); e != nil {
 					t.Fatal(e)

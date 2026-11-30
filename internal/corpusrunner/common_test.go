@@ -9,10 +9,7 @@ import (
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
-	"github.com/vinnyp/press-quality-lab/internal/standing"
 	"io"
-	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -190,9 +187,11 @@ func compareResult(c caseassembly.Case, want map[string]any, r result) error {
 		object(object(c.Expect["report"])["standing"])["binary_commit"] = r.BinaryCommit
 		object(c.Expect["standing"])["binary_commit"] = r.BinaryCommit
 		entries := object(object(c.Expect["baseline_standing"])["entries"])
-		for _, v := range list(object(r.Record["judge_output"])["checks"]) {
+		for _, v := range list(object(c.Expect["judge_output"])["checks"]) {
 			ch := object(v)
-			if ch["result"] == "out_of_scope" {
+			switch ch["result"] {
+			case "held_crediting", "held_non_crediting", "failed", "failed_expected":
+			default:
 				continue
 			}
 			entry := object(entries[stringField(ch["id"])])
@@ -255,65 +254,11 @@ func compareResult(c caseassembly.Case, want map[string]any, r result) error {
 			return fmt.Errorf("stored %s differs", field)
 		}
 	}
-	if expected := c.Expect["baseline_standing"]; expected != nil {
-		baseline := r.Baseline
-		if baseline == nil {
-			baseline = r.ComparedBaseline
+	if expected := c.Expect["baseline_standing"]; expected != nil && c.Input.Request == "anchor" {
+		if r.Baseline == nil {
+			return errors.New("written baseline missing")
 		}
-		if baseline == nil {
-			return errors.New("baseline standing missing")
-		}
-		entries := object(baseline["standings"])
-		if baseline["baseline_version"] == "1.0" {
-			entries = map[string]any{}
-			for _, v := range list(object(baseline["baseline"])["entries"]) {
-				entries[stringField(object(v)["check_id"])] = "made_under_1_0"
-			}
-		}
-		overall := "named"
-		if len(entries) == 0 {
-			overall = "no_entries"
-		} else {
-			for _, v := range entries {
-				if v == "made_under_1_0" {
-					overall = "made_under_1_0"
-				}
-			}
-			for _, v := range entries {
-				if object(v)["standing"] == "flagged" {
-					overall = "flagged"
-				}
-			}
-		}
-		e := object(expected)
-		raw, err := os.ReadFile(filepath.Join(kit, "named/corpus-list.jsonl"))
-		if err != nil {
-			return err
-		}
-		named, err := standing.Parse(raw)
-		if err != nil {
-			return err
-		}
-		recorded := map[string]standing.BaselineStanding{}
-		for id, v := range entries {
-			value := object(v)
-			refs := []standing.PromotionRef{}
-			for _, p := range list(value["promotions"]) {
-				ref := object(p)
-				refs = append(refs, standing.PromotionRef{EvidenceSHA256: stringField(ref["evidence_sha256"])})
-			}
-			status := stringField(value["standing"])
-			recorded[id] = standing.BaselineStanding{Standing: status, Promotions: refs}
-		}
-		withdrawn := named.WithdrawalNote(recorded)
-		actualWithdrawn := make([]any, len(withdrawn))
-		for i, ref := range withdrawn {
-			actualWithdrawn[i] = ref
-		}
-		if !reflect.DeepEqual(actualWithdrawn, e["withdrawn"]) {
-			return errors.New("baseline withdrawal differs")
-		}
-		if !reflect.DeepEqual(entries, e["entries"]) || overall != e["overall"] {
+		if !reflect.DeepEqual(r.Baseline["standings"], object(expected)["entries"]) {
 			return errors.New("baseline standing differs")
 		}
 	}

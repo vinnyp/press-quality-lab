@@ -16,14 +16,7 @@ func binaryCommit() string {
 	return standing.BinaryCommit(*info)
 }
 
-func prepareStandingWithList(target *standing.List) (func(grade.Host, observe.Controls) grade.Standing, error) {
-	list, err := standing.Parse(selectedNamedList())
-	if err != nil {
-		return nil, err
-	}
-	if target != nil {
-		*target = list
-	}
+func standingDecision(list standing.List) func(grade.Host, observe.Controls) grade.Standing {
 	return func(h grade.Host, c observe.Controls) grade.Standing {
 		status, refs := list.Match(h.Kind, h.OSVersion)
 		promotions := make([]grade.PromotionRef, len(refs))
@@ -31,7 +24,7 @@ func prepareStandingWithList(target *standing.List) (func(grade.Host, observe.Co
 			promotions[i] = grade.PromotionRef(ref)
 		}
 		return grade.Standing{Standing: status, List: grade.ListIdentity(list.Identity()), BinaryCommit: h.BinaryCommit, Promotions: promotions, Cause: standing.GateCause(true, h.Kind, h.Arch, c)}
-	}, nil
+	}
 }
 
 func baselineWithdrawal(list standing.List, doc strictjson.Object) []string {

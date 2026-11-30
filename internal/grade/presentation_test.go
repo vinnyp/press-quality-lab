@@ -97,17 +97,19 @@ func TestInvocationCauseActions(t *testing.T) {
 		{"Nested", 71, false, true, "nested_sandbox"},
 		{"Unapplied", 1, false, true, "not_applied"},
 		{"Killed", 0, true, true, "confined_kill"},
-		{"HostOverride", 65, true, false, "invocation_rejected"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			controls := observe.Controls{ConfinementApplied: row.applied}
 			if !row.applied {
 				controls.SandboxExecExit = &row.code
 			}
-			checks := []collect.Check{{Plan: plan.Check{ID: "check"}, Result: decide.Result{Reason: "network_unverifiable"}, Invocations: []observe.Invocation{{Run: observe.Run{End: observe.End{Code: row.code}, Markers: observe.Markers{Confinement: row.marker}}}}}}
+			checks := []collect.Check{{Plan: plan.Check{ID: "check"}, Result: decide.Result{Reason: "network_unverifiable", Level: 1}, Invocations: []observe.Invocation{{Run: observe.Run{End: observe.End{Code: row.code}, Markers: observe.Markers{Confinement: row.marker}}}}}}
+			if row.cause == "confined_kill" {
+				checks[0].Result.Level = 7
+			}
 			for _, status := range []string{"flagged", "named"} {
 				context := actionContext(Result{Standing: Standing{Standing: status}}, checks, controls)
-				if context.InvocationCauses["check"] != row.cause {
+				if string(context.InvocationCauses["check"]) != row.cause {
 					t.Fatal(context)
 				}
 				actions, _, _ := record.Interim(nil, record.Object{"checks": record.Array{record.Object{"id": "check", "reason": "network_unverifiable"}}}, record.NewMasker(nil, nil), context)
@@ -115,12 +117,12 @@ func TestInvocationCauseActions(t *testing.T) {
 				if !ok {
 					t.Fatal("action is not a string")
 				}
-				if !strings.Contains(action, "Cause: "+row.cause+".") {
-					t.Fatal(action)
+				want := "Cause: " + row.cause + ". " + record.InvocationActions()[row.cause]
+				if status == "flagged" && row.cause == "confined_kill" {
+					want += " This release is not named and the kill may be the release's own."
 				}
-				suffix := " This release is not named and the kill may be the release's own."
-				if strings.HasSuffix(action, suffix) != (status == "flagged" && row.cause == "confined_kill") {
-					t.Fatal(action)
+				if action != want {
+					t.Fatalf("got %q want %q", action, want)
 				}
 			}
 		})

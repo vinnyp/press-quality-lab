@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
+	"io"
 	"strings"
 	"testing"
 )
@@ -25,6 +27,10 @@ func TestRejectedJSONReport(t *testing.T) {
 		{"UnknownFlag", []string{"grade", "--json", "--unknown"}, 64, true},
 		{"NamedList", []string{"grade", "--json", "--named-list", "x", "missing"}, 2, true},
 		{"MissingValue", []string{"grade", "--json", "--named-list"}, 64, true},
+		{"JSONTrue", []string{"grade", "--json=true", "missing"}, 64, false},
+		{"JSONFalse", []string{"grade", "--json=false", "missing"}, 64, false},
+		{"JSONMixed", []string{"grade", "--json", "--json=false", "missing"}, 64, false},
+		{"JSONEmpty", []string{"grade", "--json="}, 64, false},
 		{"NoJSON", []string{"grade", "--unknown"}, 64, false},
 		{"AfterSeparator", []string{"grade", "--", "--json", "extra"}, 64, false},
 	} {
@@ -68,5 +74,39 @@ func diagnosticsBeforeReport(s string) string {
 	if len(lines) < 2 {
 		return s
 	}
+	var report map[string]any
+	if json.Unmarshal([]byte(lines[len(lines)-2]), &report) != nil {
+		return s
+	}
+	if reportSchemaError(nil, report) != nil {
+		return s
+	}
 	return strings.Join(lines[:len(lines)-2], "")
+}
+
+type reportFailWriter struct{ bytes.Buffer }
+
+func (w *reportFailWriter) Write(p []byte) (int, error) {
+	if bytes.HasPrefix(p, []byte(`{"baseline_standing"`)) {
+		return 0, errors.New("injected report failure")
+	}
+	return w.Buffer.Write(p)
+}
+func TestReportWriteFailure(t *testing.T) {
+	// QE16/QE23: failure of the final report overrides a command-line refusal.
+	var diagnostic reportFailWriter
+	if code := run([]string{"grade", "--json", "--unknown"}, strings.NewReader(""), io.Discard, &diagnostic); code != 70 {
+		t.Fatal(code, diagnostic.String())
+	}
+}
+func TestDiagnosticsBeforeReport(t *testing.T) {
+	good := `{"baseline_standing":null,"host":"not_determined","report_version":"1","standing":"not_determined","withdrawn":[]}` + "\n"
+	if got := diagnosticsBeforeReport("diagnostic\n" + good); got != "diagnostic\n" {
+		t.Fatal(got)
+	}
+	for _, bad := range []string{"diagnostic\n", "diagnostic\n{}\n", "diagnostic\n{invalid}\n"} {
+		if got := diagnosticsBeforeReport(bad); got != bad {
+			t.Fatal(got)
+		}
+	}
 }

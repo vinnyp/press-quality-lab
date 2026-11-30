@@ -91,14 +91,24 @@ func TestPR17NamedReader(t *testing.T) {
 			})
 		}
 	}
-	for _, name := range []string{"baseline-QE2-01.json", "baseline-QS5-01.json", "baseline-QS5-02.json", "baseline-QS5-03.json", "baseline-QS5-04.json", "baseline-QS5-05.json", "baseline-QS5-06.json"} {
+	for _, name := range []string{"baseline-QR5-01.json", "baseline-QE2-01.json", "baseline-QS5-01.json", "baseline-QS5-02.json", "baseline-QS5-03.json", "baseline-QS5-04.json", "baseline-QS5-05.json", "baseline-QS5-06.json"} {
 		t.Run(strings.NewReplacer("-", "_", ".", "_").Replace(name), func(t *testing.T) {
 			o, d, _ := fixture(t)
-			o.Baseline = filepath.Join("../../"+kitpath.Collection10+"/examples/invalid", name)
+			o.Baseline = filepath.Join("../../"+kitpath.Active+"/examples/invalid", name)
 			code, err := Run(o, d, io.Discard)
-			assertFailure(t, code, err, 2, strings.Split(name, "-")[1], "invalid named baseline")
+			rule := strings.Split(name, "-")[1]
+			if rule == "QR5" {
+				rule = "QE4"
+			}
+			assertFailure(t, code, err, 2, rule, "invalid named baseline")
 		})
 	}
+	for _, name := range []string{"baseline-01.json", "baseline-02.json", "baseline-03.json", "baseline-04.json", "baseline-05.json", "baseline-06.json", "baseline-07.json", "baseline-09.json"} {
+		if _, err := namedBaseline(filepath.Join("../../"+kitpath.Active+"/examples", name), defaults(Dependencies{})); err != nil {
+			t.Fatal(name, err)
+		}
+	}
+
 }
 func TestPR17IgnoredStoreFiles(t *testing.T) {
 	// QE17: leftover temporary names and non-hash names are ignored, including nonregular files.
@@ -123,5 +133,53 @@ func TestPR17IgnoredStoreFiles(t *testing.T) {
 	got, err := store.ReadBaseline(root, canonical)
 	if err != nil || got == nil {
 		t.Fatal(got, err)
+	}
+}
+
+func TestNamedStandingRefusals(t *testing.T) {
+	// QE4/QR5: the named reader refuses swapped keys and invalid promotion cardinality.
+	raw, err := os.ReadFile("../../" + kitpath.Active + "/examples/baseline-06.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"SwappedKey", "NamedEmpty", "FlaggedPromotions"} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "baseline.json")
+			if err := os.WriteFile(path, raw, 0600); err != nil {
+				t.Fatal(err)
+			}
+			deps := defaults(Dependencies{})
+			doc, err := namedBaseline(path, deps)
+			if err != nil {
+				t.Fatal("positive control", err)
+			}
+			standings := subjectObject(doc["standings"])
+			var id string
+			var entry strictjson.Object
+			for key, v := range standings {
+				if subjectObject(v) != nil {
+					id, entry = key, subjectObject(v)
+					break
+				}
+			}
+			if entry == nil {
+				t.Fatal("fixture needs measured standing")
+			}
+			switch name {
+			case "SwappedKey":
+				delete(standings, id)
+				standings[strings.Repeat("f", 64)] = entry
+			case "NamedEmpty":
+				entry["standing"], entry["promotions"] = "named", strictjson.Array{}
+			case "FlaggedPromotions":
+				entry["standing"] = "flagged"
+				entry["promotions"] = strictjson.Array{strictjson.Object{"evidence_sha256": strings.Repeat("a", 64), "tested_commit": strings.Repeat("b", 40), "build": "TEST", "arch": "arm64"}}
+			}
+			if err := os.WriteFile(path, strictjson.Write(doc), 0600); err != nil {
+				t.Fatal(err)
+			}
+			_, err = namedBaseline(path, deps)
+			assertFailure(t, 2, err, 2, "QE4", "invalid named baseline")
+		})
 	}
 }

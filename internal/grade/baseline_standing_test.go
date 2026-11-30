@@ -48,11 +48,6 @@ func TestBaselineStandingLifecycle(t *testing.T) {
 		if got := baselineStanding(old); got != want {
 			t.Fatalf("before anchor got %s want %s", got, want)
 		}
-		inputBefore := strictjson.Write(strictjson.Object{"baseline": baselineValue(old)})
-		stripped := strictjson.Object{"baseline": old["baseline"]}
-		if !bytes.Equal(inputBefore, strictjson.Write(strictjson.Object{"baseline": baselineValue(stripped)})) {
-			t.Fatal("standings reached judge")
-		}
 		output["checks"] = strictjson.Array{strictjson.Object{"id": ids[0], "result": "failed_expected"}, strictjson.Object{"id": ids[1], "result": "out_of_scope"}}
 		next, err := buildBaseline(old, plan.Plan{}, output, "/synthetic/subject.json", strings.Repeat("0", 64), time.Now(), named)
 		if err != nil {
@@ -92,8 +87,8 @@ func TestBaselineStandingLifecycle(t *testing.T) {
 }
 
 func TestBaselineWithdrawalResult(t *testing.T) {
-	// QR8: missing promotions count as withdrawn; ids sort before stored promotion order.
-	o, d, _ := fixture(t)
+	// QE22: the pipeline exposes the note returned for the compared baseline.
+	o, d, saved := fixture(t)
 	doc := baselineFixture(t)
 	doc["baseline_version"], doc["spec_version"] = "1.1", "1.1"
 	ids := []string{}
@@ -134,6 +129,9 @@ func TestBaselineWithdrawalResult(t *testing.T) {
 	}
 	if !reflect.DeepEqual(result.WithdrawalNote, []string{b, a}) || result.BaselineStanding != "named" {
 		t.Fatalf("result %+v", result)
+	}
+	if !strictjson.EqualJSON(subjectObject(saved.JudgeInput)["baseline"], doc["baseline"]) {
+		t.Fatal("judge baseline differs from file")
 	}
 	after, err := os.ReadFile(path)
 	if err != nil || !bytes.Equal(before, after) {

@@ -7,12 +7,12 @@ import (
 	"debug/buildinfo"
 	"errors"
 	"fmt"
-	"github.com/vinnyp/press-quality-lab/internal/standing"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -48,7 +48,7 @@ func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	stdout, err := cmd.Output()
-	r := result{Stdout: stdout}
+	r := result{Stdout: stdout, Stderr: stderr.String(), ReportExpected: len(jsonMode) > 0 && jsonMode[0]}
 	if err != nil {
 		var exit *exec.ExitError
 		if !errors.As(err, &exit) {
@@ -111,7 +111,19 @@ func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.BinaryCommit = standing.BinaryCommit(*info)
+	r.BinaryCommit = "unknown"
+	revision, modified := "", ""
+	for _, setting := range info.Settings {
+		switch setting.Key {
+		case "vcs.revision":
+			revision = setting.Value
+		case "vcs.modified":
+			modified = setting.Value
+		}
+	}
+	if modified == "false" && regexp.MustCompile(`^[0-9a-f]{40}$`).MatchString(revision) {
+		r.BinaryCommit = revision
+	}
 	if len(baselines) > 0 {
 		if err := caseassembly.Read(baselines[0], &r.Baseline); err != nil {
 			t.Fatal(err)

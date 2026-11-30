@@ -113,8 +113,6 @@ def derive_all(pre, subject, recording, host, previous, discovery_state, seed_pa
         return unobserved('network_unverifiable')
     # A stopped step has no invocation to which QT4 confinement can apply.
     stopped = any(previous[earlier][0][0] != 'held' for earlier in pre['earlier'])
-    if host.get('confinement', {}).get('applied') is False and not stopped:
-        return unobserved('network_unverifiable')
     dependent = placeholder(subject['binary'])
     if probe != 'discovery':
         dependent |= placeholder(subject['seed']) or placeholder(subject['store'])
@@ -138,10 +136,14 @@ def derive_all(pre, subject, recording, host, previous, discovery_state, seed_pa
     if host.get('private_copy') == 'changed':
         return unobserved('harness_fault')
     if probe == 'discovery':
+        if host.get('confinement', {}).get('applied') is False:
+            return unobserved('network_unverifiable')
         return discovery_state[0], None
     if probe == 'planted_secret':
         if subject['secret'] is None:
             return unobserved('input_missing')
+        if host.get('confinement', {}).get('applied') is False:
+            return unobserved('network_unverifiable')
         keys = [key(pre, c, 'planted') for c in pre['parameters']['commands']]
         runs = [find(recording, k) for k in keys]
         if any(r['leak_scan']['leaks'] for r in runs):
@@ -166,6 +168,8 @@ def derive_all(pre, subject, recording, host, previous, discovery_state, seed_pa
         return (('held', None, None), None) if any(reads) else unobserved('input_missing')
     if pre['words'] is None:
         return unobserved('empty_target')
+    if host.get('confinement', {}).get('applied') is False:
+        return unobserved('network_unverifiable')
     if probe is None:
         expected = pre['expected']
         for source in ([expected] if 'computation' in expected else []) + ([expected['precondition']] if expected['precondition'] else []):

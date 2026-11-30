@@ -50,7 +50,7 @@ func baselineValue(doc strictjson.Object) any {
 	}
 	return doc["baseline"]
 }
-func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object, path, digest string, now time.Time, results ...Result) (strictjson.Object, error) {
+func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object, path, digest string, now time.Time, result Result) (strictjson.Object, error) {
 	timestamp := now.UTC().Truncate(time.Second)
 	if old != nil {
 		previous, err := time.Parse("2006-01-02T15:04:05Z", stringValue(old["created_at"]))
@@ -83,10 +83,6 @@ func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object,
 		preimages[id] = pre
 	}
 	doc := strictjson.Object{"baseline_version": "1.1", "spec_version": "1.1", "rulebook_version": output["rulebook_version"], "subject_file_path": path, "subject_file_digest": digest, "created_at": timestamp.Format("2006-01-02T15:04:05Z"), "preimages": preimages, "baseline": subjectObject(output["anchor"])["baseline"]}
-	result := Result{Standing: Standing{Standing: "flagged", Promotions: []PromotionRef{}}}
-	if len(results) > 0 {
-		result = results[0]
-	}
 	measured := map[string]bool{}
 	for _, v := range subjectArray(output["checks"]) {
 		ch := subjectObject(v)

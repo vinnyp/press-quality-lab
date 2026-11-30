@@ -102,10 +102,19 @@ func TestStandingCorpus(t *testing.T) {
 				if e := json.Unmarshal(raw, &note); e != nil {
 					t.Fatal(e)
 				}
-				if !reflect.DeepEqual(note, expected["withdrawn"]) || result.BaselineStanding != expected["overall"] {
+				expectedReport, ok := c.Expect["report"].(map[string]any)
+				if !ok {
+					t.Fatal("expected report is not an object")
+				}
+				if !reflect.DeepEqual(note, expected["withdrawn"]) || result.Report()["baseline_standing"] != expectedReport["baseline_standing"] {
 					failure = fmt.Errorf("baseline standing or withdrawal differs")
 					return
 				}
+			}
+
+			if c.Expect["baseline_standing"] == nil && (result.BaselineStanding != "" || len(result.WithdrawalNote) != 0) {
+				failure = fmt.Errorf("unexpected baseline standing")
+				return
 			}
 
 			raw, err := json.Marshal(result.Standing)

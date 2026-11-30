@@ -77,6 +77,10 @@ class GateControls(unittest.TestCase):
         self.assertFalse(checker.gate_failed(host))
         self.assertFalse(host['confinement']['applied'])
         # QO1 serves a first step; QA7 decides a later, unrun step.
+        discovery_pre = {'probe': 'discovery', 'earlier': [], 'words': []}
+        discovery_subject = {'binary': 'tool', 'declared_count': 0, 'commands': []}
+        self.assertEqual(outcomes.derive_all(discovery_pre, discovery_subject, {}, host, {}, (None, False, False), None),
+                         (('not_observed', 'network_unverifiable', None), None))
         pre = {'probe': None, 'earlier': [], 'words': []}
         subject = {'binary': 'tool', 'seed': 'seed', 'store': None, 'commands': []}
         self.assertEqual(outcomes.derive_all(pre, subject, {}, host, {}, (None, False, False), None),
@@ -89,6 +93,26 @@ class GateControls(unittest.TestCase):
         previous['first'] = (('held', None, None), None)
         self.assertEqual(outcomes.derive_all(pre, subject, {}, host, previous, (None, False, False), None),
                          (('not_observed', 'network_unverifiable', None), None))
+
+    def test_invocation_free_checks(self):
+        spec = importlib.util.spec_from_file_location('outcomes', SCRIPTS / 'check-case-outcomes.py')
+        outcomes = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(outcomes)
+        host = json.loads((KIT / 'cases/case-179/case.json').read_text())['input']['host']
+        subject = {'binary': 'tool', 'seed': None, 'store': None, 'secret': None, 'commands': []}
+        for probe, words, missing, reason in (
+                ('byte_bound', None, False, 'empty_target'),
+                ('byte_bound', [], True, 'placeholder_unfilled'),
+                ('byte_bound', [], False, 'precondition_unmet'),
+                ('planted_secret', None, False, 'input_missing')):
+            with self.subTest(reason=reason):
+                current = dict(subject)
+                if missing:
+                    current['binary'] = {'placeholder': 'binary'}
+                pre = {'probe': probe, 'words': words, 'earlier': []}
+                self.assertEqual(outcomes.derive_all(pre, current, {}, host, {},
+                    (None, reason == 'precondition_unmet', False), None),
+                    (('not_observed', reason, None), None))
 
     def test_measured_check_after_variant_failure(self):
         with tempfile.TemporaryDirectory(prefix='pql-gate-control-') as temporary:
