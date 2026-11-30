@@ -27,7 +27,9 @@
   "tests": [
     {
       "id": "synthetic/control",
-      "role": "pql-suite"
+      "package": "internal/confine",
+      "test": "TestConfinementCensus",
+      "role": "test"
     }
   ]
 }
