@@ -117,6 +117,8 @@ PYCODE
 )
 step collection-controls 'verify sealed collection and scratch runner controls'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py
+step promotion-tests 'test promotion validation and conformance fixtures'
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_promotion.py
 step migration-tests 'test collection migration and gate controls'
 PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_migrate_collection.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
