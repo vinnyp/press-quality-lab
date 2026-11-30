@@ -14,7 +14,7 @@ import (
 )
 
 func TestPR16RunUnarmed(t *testing.T) {
-	// KTD19, QH1, QO1: run with a Darwin host still supplies no real builder.
+	// KTD19, QR1, QO1: run with a Darwin host still supplies no real builder.
 	root := t.TempDir()
 	if err := os.Mkdir(filepath.Join(root, "bin"), 0700); err != nil {
 		t.Fatal(err)

@@ -120,9 +120,13 @@ func TestGradeWide(t *testing.T) {
 				c.ComputationVariant.Applied = false
 			}
 			for _, ch := range p.Checks {
-				r := Resolve(ch, c, Evidence{})
+				r := level1(ch, c, Evidence{})
 				if r != (Result{Outcome: "not_observed", Reason: "network_unverifiable", Level: 1}) {
-					t.Fatalf("%s: %+v", ch.ID, r)
+					t.Errorf("%s: %+v", ch.ID, r)
+					continue
+				}
+				if r := Resolve(ch, c, Evidence{}); r != (Result{Outcome: "not_observed", Reason: "network_unverifiable", Level: 1}) {
+					t.Errorf("%s: %+v", ch.ID, r)
 				}
 			}
 		})

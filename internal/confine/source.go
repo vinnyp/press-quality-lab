@@ -31,3 +31,17 @@ func refusal() error {
 func controlsPermitObservation(c observe.Controls) bool {
 	return c.SubjectVariant.Applied && c.ComputationVariant.Applied && c.ConfinementApplied && c.SelfTestPassed && c.PrivateCopyUnchanged
 }
+
+func (s *Source) BeforeHome() error {
+	if s.controls == nil || !controlsPermitObservation(*s.controls) {
+		return refusal()
+	}
+	return nil
+}
+
+func (s *Source) Observe(key observe.Key, spec observe.Spec) (observe.Run, error) {
+	if err := s.BeforeHome(); err != nil {
+		return observe.Run{}, err
+	}
+	return s.observe(key, spec)
+}

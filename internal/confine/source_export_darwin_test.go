@@ -41,7 +41,7 @@ func NewSourceForTest(w *throwaway.Workspace, copies, controls *Copies, subject,
 }
 
 func SourceControlsForTest(s *Source) (observe.Run, ControlFacts, string, string) {
-	return s.controlProbe, s.controlFacts, s.product, s.build
+	return s.controlProbe[0], s.controlFacts, s.product, s.build
 }
 
 func TestPrepareExecutablePlannedDigest(t *testing.T) {

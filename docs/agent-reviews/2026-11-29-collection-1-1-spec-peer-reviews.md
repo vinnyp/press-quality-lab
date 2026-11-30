@@ -117,3 +117,27 @@ Review-log row 6 corrected: the security reviewer ran only the `status.showUntra
 | 52 | The repository's case-id and outcome checks fail on 1.1 because they read 1.0's host facts | Gemini | Confirmed by running both on 1.1 | Carried into the tooling unit |
 
 **Gate result.** Passed at the commit holding this entry. No open Blocker or Major in the 1.1 text: the standards, staff, security and measurement lenses confirmed their findings resolved, and Gemini's confirming round's text findings are fixed. Rows 50 to 52 are code and tooling work in later units. The manifest's final roles, tests and budgets get their own delta review before the seal.
+
+## Build round: the active kit (6630832) and the gate on proof (fb30297)
+
+**Reviewed:** 315c9b7..6630832 (the repository's tooling on collection 1.1) and 6630832..fb30297 (the gate decides from proof), each by a code lens and a test lens in its own clone. The same pass wrote each change and its tests, so both briefs said so and asked for a mutant per new test.
+
+**Lenses:** code and test (Claude) for each change. No Tier 2 or Tier 3 lens: the gate's measurement design was reviewed in the specification round, and neither change adds a trust boundary. The first dispatch of the 6630832 pair received briefs with no task body; both reviewers refused, and the briefs were rebuilt and checked before the second dispatch.
+
+| # | finding | raised by | verify | disposition |
+|---|---|---|---|---|
+| 1 | Moving the corpus runner to 1.1 left 32 of 176 cases fully compared; the 1.0 corpus no longer guarded the engine | code (Major), test (Minor) | Confirmed: 136 pending cases end on a run failure | Fixed in b86ed2c: a second pass over 1.0 compares all 149 cases; pending 1.1 cases fail only with an expected class |
+| 2 | check.sh's draft-or-sealed switch has no test | code, test (Major) | Confirmed: `check-draft.py` copied the condition | Fixed: `scripts/kit-state.sh`, tested for draft, sealed, dangling link, changed byte and incomplete corpus |
+| 3 | The Go pin test misses a quoted `"go-version":` key, a bare version, images, `GOTOOLCHAIN` and the toolchain refusal | code, test (Major) | Confirmed by the reviewers' surviving mutants | Fixed: a control row for each |
+| 4 | 1.1 got none of `check-draft.py`'s mutation controls | test (Major) | Confirmed | Fixed: run on 1.1 where they can fire; the two that cannot in draft mode run on a sealed copy |
+| 5 | QE21 and QH28 were unmapped although their text is unchanged | code | Confirmed: byte-identical definitions | Fixed: mappings restored; no other rule qualified |
+| 6 | The GR15 parse runs past its list and still holds QH2 | code, test | Confirmed | Fixed |
+| 7 | Rule and case counts check only each other | test | Confirmed | Fixed: a looser bold-id scan and a case-directory inventory |
+| 8 | The macOS real-verifier test reads the 1.1 kit and cannot pass yet | code | Confirmed | Fixed: pinned to 1.0 until the engine writes 1.1 records |
+| 9 | Nits: duplicated list entry, the kit path named in four places, a copy that follows links | code | Confirmed | Fixed |
+| 10 | No test proves the darwin gate starts the computation variant: probing the subject variant twice survives every test, including the real-sandbox ones | code, test (Major) | Confirmed: both reviewers' mutant survived | Fixed in the next commit: the composition is untagged and tested with a counting fake |
+| 11 | The grade-wide `sandbox_exec_exit` is untested and ignores QE12's first-match order | code (Minor), test (Major) | Confirmed against QE12's table | Fixed: QE12's order, a row per order case |
+| 12 | Probe resets, the second probe's private copy and level 1's attribution are unproven | test | Confirmed | Fixed |
+| 13 | The `network_unverifiable` next action and several names still cite QH1 | code | Confirmed: 1.1 removes QH1 | Fixed |
+| 14 | One self-test flake in about 41 real runs on 27.2 | code | Not tied to either change | Watched in the 27.2 suite run |
+| 15 | The scripted reader hard-codes both variants applied, so QH2 has no end-to-end proof yet | code, test | Confirmed: the variant cases are pending | Deferred to the host-facts change, which must replace the stub row |

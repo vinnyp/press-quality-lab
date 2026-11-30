@@ -96,10 +96,10 @@ func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.
 	return r
 }
 
-func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
+func TestMacOSRealCorpus_QH2_QE9_QE19(t *testing.T) {
 	// QA1, QT6, QE19, QE14, GR3, AE21: records come from runs of the built form under the subject's confinement and agree with literal expectations and U18.
 	// QA1's "from the private copy QH8 describes" is QH8's, proved by QH8's entries.
-	// QH1, QH2, QE9: a released binary must actually establish confinement and tiers.
+	// QH2, QE9: a released binary must actually establish confinement and tiers.
 	entries, err := os.ReadDir(filepath.Join(realKit, "cases"))
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +119,6 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 	if !slices.Equal(ids, []string{"case-069", "case-070", "case-143"}) {
 		t.Fatalf("real cases %v", ids)
 	}
-
 	binary := filepath.Join(t.TempDir(), "pql")
 	cmd := exec.Command("go", "build", "-o", binary, "../../cmd/pql")
 	cmd.Env = append(os.Environ(), "GOFLAGS=-mod=readonly", "CGO_ENABLED=0")

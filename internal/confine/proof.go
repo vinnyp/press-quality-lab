@@ -1,6 +1,8 @@
 package confine
 
 import (
+	"fmt"
+	"io"
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/observe"
@@ -38,11 +40,19 @@ func applyVariantProbes(c observe.Controls, runs [2]observe.Run) observe.Control
 		c.PrivateCopyUnchanged = c.PrivateCopyUnchanged && probe.PrivateCopyUnchanged
 	}
 	c.ConfinementApplied = c.SubjectVariant.Applied && c.ComputationVariant.Applied
-	for _, result := range []observe.VariantResult{c.SubjectVariant, c.ComputationVariant} {
-		if !result.Applied {
-			c.SandboxExecExit = result.SandboxExecExit
-			break
+	c.SandboxExecExit = nil
+	for _, code := range []int{65, 71} {
+		for _, result := range []observe.VariantResult{c.SubjectVariant, c.ComputationVariant} {
+			if result.SandboxExecExit != nil && *result.SandboxExecExit == code {
+				c.SandboxExecExit = result.SandboxExecExit
+				return c
+			}
 		}
+	}
+	if !c.SubjectVariant.Applied {
+		c.SandboxExecExit = c.SubjectVariant.SandboxExecExit
+	} else if !c.ComputationVariant.Applied {
+		c.SandboxExecExit = c.ComputationVariant.SandboxExecExit
 	}
 	return c
 }
@@ -53,4 +63,31 @@ func clonePathValues(values map[string]string) map[string]string {
 		out[k] = v
 	}
 	return out
+}
+
+// controlsFromVariants composes QH2's starts before QH9's control suite.
+func controlsFromVariants(c observe.Controls, subject, computation Invocation, home, absent string, start func(Invocation) (observe.Run, error), suite func() (ControlFacts, error), diagnostic io.Writer) (observe.Controls, [2]observe.Run, ControlFacts, error) {
+	runs, err := probeVariants(subject, computation, home, absent, start)
+	var facts ControlFacts
+	if err != nil {
+		return c, runs, facts, err
+	}
+	c = applyVariantProbes(c, runs)
+	if runs[0].CopyChanged || runs[1].CopyChanged {
+		return c, runs, facts, fmt.Errorf("control private copy changed before probe")
+	}
+	if c.ConfinementApplied {
+		facts, err = suite()
+		if err != nil {
+			c, err = ApplySelfTestError(c, err)
+			return c, runs, facts, err
+		}
+		c = facts.Apply(c)
+		if !c.SelfTestPassed && diagnostic != nil {
+			if err := WriteSelfTestFailures(diagnostic, facts); err != nil {
+				return observe.Controls{}, runs, facts, err
+			}
+		}
+	}
+	return c, runs, facts, nil
 }

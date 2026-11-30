@@ -89,7 +89,6 @@ func (f *productionScenario) edit(t *testing.T, change func(map[string]any)) {
 }
 func (f *productionScenario) run(t *testing.T) (int, error) {
 	t.Helper()
-
 	d := grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, Builder: confine.ProductionBuilder(), Stderr: &f.stderr, Write: func(r store.Record) error { f.record = r; return nil }, PathCreated: func(p string) {
 		f.paths = append(f.paths, p)
 		if filepath.Base(p) == "program" {
