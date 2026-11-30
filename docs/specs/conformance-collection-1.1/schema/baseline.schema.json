@@ -781,7 +781,29 @@
                   }
                 }
               }
-            }
+            },
+            "oneOf": [
+              {
+                "properties": {
+                  "standing": {
+                    "const": "named"
+                  },
+                  "promotions": {
+                    "minItems": 1
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "standing": {
+                    "const": "flagged"
+                  },
+                  "promotions": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            ]
           }
         ]
       }

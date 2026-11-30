@@ -22,7 +22,7 @@
   ],
   "binaries": [
     {
-      "role": "runner",
+      "role": "pql-suite",
       "go_version": "go1.27.4",
       "cgo_enabled": "0",
       "goarch": "arm64",

@@ -16,7 +16,8 @@
     },
     "source": {
       "type": "string",
-      "maxLength": 200
+      "maxLength": 200,
+      "pattern": "^(?![\\s\\S]*[\\n\\r])[\\x20-\\x7e]{1,200}$"
     },
     "entries": {
       "type": "array",

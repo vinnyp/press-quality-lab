@@ -85,7 +85,29 @@
             }
           ]
         }
-      }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "result": {
+              "const": "accepted"
+            },
+            "refusal": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "result": {
+              "const": "refused"
+            },
+            "refusal": {
+              "type": "string"
+            }
+          }
+        }
+      ]
     }
   }
 }
