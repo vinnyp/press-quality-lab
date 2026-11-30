@@ -487,9 +487,9 @@ class PromotionTests(unittest.TestCase):
         validator = importlib.util.module_from_spec(spec)
         with patch.dict(os.environ, GIT_DIR='/synthetic/foreign', GIT_WORK_TREE='/synthetic/foreign', GIT_CONFIG_COUNT='1'):
             spec.loader.exec_module(validator)
-        with patch.object(validator.subprocess, 'check_output', side_effect=[b'/synthetic/root\n', b'blob']) as call:
+        with patch.object(validator.subprocess, 'check_output', side_effect=[b'/synthetic/repo\n', b'blob']) as call:
             self.assertEqual(validator.git('cat-file', '-t', 'a'*40), b'blob')
-            self.assertEqual(call.call_args.args[0][3], '/synthetic/root')
+            self.assertEqual(call.call_args.args[0][3], '/synthetic/repo')
             self.assertEqual(call.call_args.kwargs['env']['GIT_CONFIG_NOSYSTEM'], '1')
             self.assertEqual(call.call_args.kwargs['env']['GIT_CONFIG_GLOBAL'], os.devnull)
             self.assertFalse(set(call.call_args.kwargs['env']) & {'GIT_DIR', 'GIT_WORK_TREE', 'GIT_CONFIG_COUNT'})
