@@ -62,13 +62,13 @@ The listing also passes `-tags=` so tags inherited through `GOFLAGS` cannot chan
 
 The failure is silent. The child runs with the caller's value and nothing reports that the pin was ignored. A test then checks something other than what it names, and passes. Under `gate.sh` and the Linux CI nobody exported `GOOS` or `GOARCH`, so the defect would have stayed latent until a machine that does, such as a cross-compiling build image or an amd64 shell on Apple silicon.
 
-A check that reads the slice can disagree with the child as well. `runGo` in `build.go` checks a suite run's `GOFLAGS` by looping over the environment and keeping the last `GOFLAGS=` entry, while the `go` child uses the first. The check applies only when `PQL_SUITE_PROVENANCE_DIR` is set, as `pql-suite` sets it. An environment built as `append(os.Environ(), "GOFLAGS=-mod=readonly -buildvcs=true")`, as `TestCompileTestAndEvents` in `build_test.go` builds one, would pass that check in a suite run while `go` runs with the inherited flags; under `gate.sh` the check is inactive for that test, and `go` still runs with the gate's inherited `GOFLAGS`. That mismatch is still in the tree.
+A check that reads the slice can disagree with the child as well. `runGo` in `build.go` checks a suite run's `GOFLAGS` by looping over the environment and keeping the last `GOFLAGS=` entry, while the `go` child uses the first. The check applies only when `PQL_SUITE_PROVENANCE_DIR` is set, as `pql-suite` sets it. An environment built as `append(os.Environ(), "GOFLAGS=-mod=readonly -buildvcs=true")`, as `TestCompileTestAndEvents` in `build_test.go` builds one, would pass that check in a suite run while `go` runs with the inherited flags; under `gate.sh` the check is inactive for that test, and `go` still runs with the gate's inherited `GOFLAGS`. A later change fixed the mismatch: `runProgram` removes duplicate keys, keeping the last copy, and `runGo` removes them the same way before its check. `TestCompileTestAndEvents` now builds its environment with `pinnedEnv`.
 
 ## When to Apply
 
-- Any `append(os.Environ(), ...)` whose result reaches `os.StartProcess`, `syscall.ForkExec`, or the repository's `runGo`/`runProgram`, where the appended key may already be set. Under `gate.sh` that includes `GOFLAGS`, `GOPROXY` and `GOTOOLCHAIN`, and `CGO_ENABLED` from the tagged test steps on; on macOS it includes `TMPDIR`.
+- Any `append(os.Environ(), ...)` whose result reaches `os.StartProcess`, `syscall.ForkExec`, or the repository's `runGo`/`runProgram`, where the appended key may already be set. Under `gate.sh` that includes `GOFLAGS`, `GOPROXY` and `GOTOOLCHAIN`, and `CGO_ENABLED` from the tagged test steps on; the grade package's own `TestMain` sets `TMPDIR` on every OS. `t.TempDir()` reads `GOTMPDIR` first.
 - Appending a key that cannot already be set, such as a test-only `PQL_*_HELPER` flag, is safe, but dropping first costs nothing and survives a later rename.
-- Code that inspects an environment slice to validate a setting: read the first copy, or reject duplicates.
+- Code that inspects an environment slice to validate a setting: resolve duplicates before both validation and launch so both read the same value.
 
 ## Examples
 
@@ -91,4 +91,21 @@ Mutations that each failed the fixed test on their own:
 - `-tags=` removed, under `-tags=necessity_test`: `release scan missing allowance_disabled.go in package internal/confine`.
 - `PQL_SUITE_SCALE` planted in `census_darwin.go`: `release source reads suite scale: census_darwin.go`.
 
-Removing duplicates once in `runProgram`, keeping the last copy as `os/exec` does, would make every call site through it behave as its author expects. That change is not made here.
+`runProgram` now removes duplicates, keeping the last copy as `os/exec` does, for every child started through the package. `runGo` removes them before its suite check too, so a later empty `PQL_SUITE_PROVENANCE_DIR=` clears an earlier non-empty one.
+
+## Signal helpers
+
+`signalHelperEnvironment` also appended `TMPDIR` after `os.Environ()` before launching helpers through `syscall.ForkExec`. The inherited value came from the grade package's own `TestMain`, on every OS. The helper kept that value, so the parent checked a directory the helper never used and missed its leaked temporary directories.
+
+The helper environment now drops inherited `TMPDIR`, `GOTMPDIR`, `PQL_SIGNAL_FIXTURE` and mode keys before adding the parent's values. A signal helper's `TestMain` requires a non-empty `TMPDIR`, an empty `GOTMPDIR`, and matching directory identities for `os.TempDir()` and the fixture's parent. It uses the parent's directory directly. Helpers collect into their throwaway workspace, and `fixtureAt` reads the absent store under the fixture instead of calling `t.TempDir()`.
+
+Each mutation failed on its own, then was restored:
+
+- Removing the duplicate removal before `runGo`'s check: the `ClearedProvenance` row failed with `suite GOFLAGS mismatch`.
+- Keeping inherited helper environment entries: all six signal scenarios failed with `test TMPDIR isolation failed`.
+- Always nesting in `TestMain`: cleanup named `pql-test-tmp-`.
+- Planting `os.MkdirTemp("", "leak-")` before the interrupted helper's run: cleanup named `leak-`.
+- Collecting into `t.TempDir()` again: both cleanup-signal scenarios named `TestCleanupSignalHelper` directories.
+- Reading the absent store under `t.TempDir()` again: all six scenarios named helper test directories.
+
+Removing the duplicate removal from `runProgram` alone fails the direct `runProgram` test (`TestRunProgramEnvironment` printed `plan9` and `amd64`). It cannot fail the `runGo` rows, because `runGo` has already removed the duplicates.
