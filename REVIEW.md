@@ -16,6 +16,8 @@ These rank as Blocker or Critical:
 
 A wrong result that is visible is still serious; it ranks with these when it decides a verdict.
 
+A pull request that changes `.github/workflows/` is reviewed for what its checks still run. The `ci` workflow runs the pull request's own definition, so the `gate`, `cases` and `scan` results on that pull request show only what the changed definition ran; only `promotion` runs `main`'s. A change that stops a job from evaluating its subject ranks as a Blocker under the first item above. The 2026-12-01 demonstration showed head-defined jobs satisfying all three (`docs/agent-reviews/2026-12-01-collection-1-1-required-check-demonstration.md`).
+
 ## Evidence a finding needs
 
 - A reviewer's finding is a claim to verify against the text and the code before anyone acts on it. `AGENTS.md` carries the same rule; change both copies together.

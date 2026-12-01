@@ -45,6 +45,7 @@ Test subjects in this repository are synthetic.
 - Commit subjects follow Conventional Commits (`feat:`, `fix:`, `docs:` …).
 - Hooks and checks are never skipped (`--no-verify` and its equivalents are not used).
 - CI must be green before a merge. A local run is not a substitute for checking the pull request's own checks, with one exception, for evidence that needs macOS.
+- The `ci` workflow runs the pull request's own definition, so a pull request that changes `.github/workflows/` can turn `gate`, `cases` and `scan` green without running them. Only `promotion` runs `main`'s definition. A reviewer reads such a change's workflow diff before trusting those three checks (`REVIEW.md`).
 - GitHub Actions run on Linux only. Evidence that needs macOS, such as a run of the real verifier, comes from a run on a machine the owner controls. The one exception is a promotion of a macOS release to the named list (collection specification 1.1, `docs/specs/conformance-collection-1.1/release-gate.md` QR12): its evidence log comes from a contributor's machine, and the `promotion` required check decides whether it counts. Otherwise the pull request states:
   - the exact commit tested;
   - the macOS version and build;
