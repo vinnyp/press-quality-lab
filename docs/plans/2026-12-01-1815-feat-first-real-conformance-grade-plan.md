@@ -14,7 +14,7 @@ Ids in this plan carry an `F` prefix (FR, FKD, FA, FF, FAE), so the repository's
 ## Goal Capsule
 
 - **Objective:** The owner holds a conformance grade of one real printed CLI that they can trust: each red is shown by hand to be a real CLI defect or a recorded spec-caused verdict, each not-measured reason has been followed, and each place where collection specification 1.1 gives a wrong or unreachable verdict for a real CLI is recorded.
-- **Means:** phase 4 of the engine plan (`docs/plans/2026-11-21-engine-plan.md` §5), extended with authored checks and a baseline attempt. The first grade has generated checks only. The seed and its expected values get an independent review before any authored check relies on them. Authored checks then cover every reachable dimension, and `pql anchor` is tried after the hand-checks (FKD12, FKD14, FKD17).
+- **Means:** phase 4 of the engine plan (`docs/plans/2026-11-21-engine-plan.md` §5), extended with authored checks and a baseline attempt. The first grade has generated checks only. The seed and its expected values get an independent review before any authored check relies on them. Authored checks then cover every dimension they can credit offline, three control grades test the checks, and `pql anchor` is tried after the hand-checks (FKD12, FKD14, FKD17).
 - **Product authority:** the owner. The decisions below were settled with the owner on 2026-12-01. A specification 1.2 and phase 5 are not active scope.
 - **Authority order:** sealed collection specification 1.1 and judge specification 1.0 over this plan; this plan's Product Contract over any later Planning Contract. Neither sealed folder is edited.
 - **Execution profile:** agents prepare the subject and run every grade and anchor under the owner's standing run limits (FR1, FR2). The public repository receives a plan pull request, engine fix pull requests as needed, and one closing pull request (FR25).
@@ -28,7 +28,7 @@ Ids in this plan carry an `F` prefix (FR, FKD, FA, FF, FAE), so the repository's
 
 ### Summary
 
-Grade the owner's chosen real CLI in the default scope, offline and confined, with every command's declaration stating what the command actually does. Start with a generated-only grade and work through its reds and not-measured reasons. Then review the seed and expected values independently, add authored checks on every reachable dimension, and try one anchor. Record what spec 1.1 got wrong in a public, subject-neutral findings note, and keep the subject's evidence and defects private.
+Grade the owner's chosen real CLI in the default scope, offline and confined, with every command's declaration stating what the command actually does. Start with a generated-only grade and work through its reds and not-measured reasons. Then review the seed and expected values independently and blind, add authored checks on every dimension they can credit offline, prove the checks can fail with control grades, hand-check every red, gap and green, and try the anchor. Record what spec 1.1 got wrong in a public, subject-neutral findings note, and keep the subject's evidence and defects private.
 
 ### Problem Frame
 
@@ -53,7 +53,7 @@ The phase 2 spike ran the subject once, confined and offline (`docs/spikes/2026-
 
 - FKD1. **Every phase 4 run happens under one standing set of limits.** Governs FR1. (session-settled: user-directed — chosen over asking before each run and over one approved live sync for a realistic seed: offline and keyless keeps every run free and inside the phase 2 approval's terms.)
 - FKD2. **Default scope only.** The `destructive` scope stays out, as the engine plan's phase 4 says. Governs FR11, FR12.
-- FKD3. **Authored checks reach every dimension the subject can be exercised on offline.** They exercise the authored-check machinery, check real output against a known seed, and cover realistic workflows. Governs FR12, FR13, FR15. (session-settled: user-directed — chosen over the plan's generated-only scope, a focused set of dimensions, and workflow-led coverage.)
+- FKD3. **Authored checks reach every dimension the subject can be exercised on offline.** They exercise the authored-check machinery, check real output against a known seed, and cover realistic workflows; FKD22 narrows this for the two probe-only Safety dimensions. Governs FR12, FR13, FR15. (session-settled: user-directed — chosen over the plan's generated-only scope, a focused set of dimensions, and workflow-led coverage.)
 - FKD4. **Agents run the grades.** Their own shell sandbox is off for `pql grade` and `pql anchor` only, because `pql` refuses to measure inside another sandbox (`nested_sandbox`, QE12). Governs FR2. (session-settled: user-directed — chosen over the owner running grades by hand and over agents iterating while the owner runs the final grade.)
 - FKD5. **Real CLI defects are recorded privately and reported upstream, each report approved by the owner.** Phase 4 does not fix the CLI. Governs FR23, FR24. (session-settled: user-directed — chosen over a private record only and over patching the scratch copy to regrade.)
 - FKD6. **Specification 1.2 is separate work.** Phase 4 records verdict-changing findings and can close with them open. Governs FR22. (session-settled: user-approved — chosen over sealing 1.2 inside phase 4 and over fixing only findings that make a red wrong.)
@@ -69,60 +69,100 @@ The phase 2 spike ran the subject once, confined and offline (`docs/spikes/2026-
 - FKD16. **Where the CLI's documentation is silent, an expected value may come from its source, and a red there needs a documented promise to be a CLI defect.** Governs FR9, FR16. (session-settled: user-approved — the document review's recommendation, accepted 2026-12-01, over leaving such behaviour without an oracle.)
 - FKD17. **An anchor refused only by an unstable observation gets one further attempt.** Governs FR20. (session-settled: user-approved — chosen over a single attempt whatever happens and over asking the owner each time, 2026-12-01.)
 - FKD18. **The hand-checks cover a hollow `side-effect-integrity` green, and the planted secret is conditional on an offline reader.** Governs FR8, FR16a. (session-settled: user-approved — the document review's recommendations, accepted 2026-12-01.)
+- FKD19. **The subject binary runs only inside `pql`; the seed helper runs under the agent's own sandbox in a throwaway home.** Diagnostic reruns are reduced, never-anchored grades. Governs FR1. (session-settled: user-approved — chosen over hand-wrapping the helper in pql's profile and over asking before each helper run, 2026-12-01.)
+- FKD20. **A network-only command is declared honestly, and a gap that causes is a spec finding.** Governs FR29. (session-settled: user-approved — chosen over declaring such commands `destructive` to keep the anchor reachable and over a per-command ruling, 2026-12-01.)
+- FKD21. **No fallback scope.** Phase 4 closes only when every success criterion holds; the engine plan's deadline-risk warning on 2027-02-06 applies. (session-settled: user-directed — chosen over closing on the engine plan's done-when after a dated stop, and over deciding at the halfway check, 2026-12-01.)
+- FKD22. **Authored checks on `side-effect-integrity` and `pii-secret-hygiene` are optional.** They never credit and can only lower the verdict. Governs FR12. (session-settled: user-approved — chosen over keeping them required, 2026-12-01.)
+- FKD23. **Probe declarations come from documentation or source, every green is hand-checked, and the checks are proven able to fail.** Governs FR4, FR5, FR10, FR14, FR33, FR34. These close the peer-review gate's findings of 2026-12-01, each verified against the sealed text.
 
 ### Requirements
 
 **Runs and limits**
 
-- FR1. Every phase 4 run of the subject (build, subject-file filling, seed building, grade, anchor) builds from a scratch copy with module downloads off, runs confined, offline, without an API key, without access to the owner's real store, in a throwaway home, and spends no API credit. A step that would need any of these stops and goes to the owner.
+- FR1. Every phase 4 build and run uses a scratch copy with module downloads off, no API key, no access to the owner's real store, and no API credit. A step that would need any of these stops and goes to the owner.
+  - The subject binary runs only inside `pql grade` and `pql anchor`, each invocation in pql's own throwaway home (QH14). A diagnostic rerun is a `pql grade` of a reduced copy of the subject file, never anchored.
+  - The seed helper and the offline builds run under the agent's own shell sandbox, with a throwaway home, and each run is logged.
+  - `pql` itself runs with the owner's own home, so its store and baselines persist between grades (QE4, QE17).
 - FR2. Grades and anchors run on an arm64 Mac on the named macOS 27.2 release, with `pql` built with no tags from a clean `main` commit that includes the 27.2 promotion, so its commit is recorded (QR4). Each run's record states the `pql` commit, the subject binary's digest and the standing; a run whose standing is not `named` stops and goes to the owner, and no anchor runs on it.
-- FR3. Each run, including failed and superseded ones, stays in the private run log; a later run never overwrites an earlier one.
+- FR3. Each run, including failed and superseded ones, stays in the private run log, and a later run never overwrites an earlier one. Every record in pql's store for the subject file has a run-log entry, and every run-log entry has its record.
 
 **Subject file**
 
-- FR4. Every command discovery finds is declared with a safety class. Commands that need the network are declared so that no probe invokes them, and a command that deletes or sends data out is `destructive`.
-- FR5. Each declaration states what the command does, with its source (documentation, source code or an observed run) logged. A later change is logged with its reason, and a declaration is never chosen for the verdict it produces.
-- FR6. Offline settings carry only what keeps the subject off the network. The subject's learning is not switched off.
+- FR4. Every command the CLI's documentation or source defines is declared with a safety class. Discovery's result is compared with that list; a mismatch is ledger evidence, not a reason to redeclare. A command that deletes data or sends data out is `destructive`.
+- FR5. Each declaration states what the command does, taken from documentation or source, with its source logged. A later change is logged with its reason, and a declaration is never chosen for the verdict it produces.
+  - Where documentation and source say nothing, `exit_codes` and `byte_bound` are `null` and the `bounding` fact is `none`.
+  - A declaration a probe uses as its expected value (the command list, `declared_count`, `exit_codes`, `byte_bound`, a bare-binary entry) never comes from an observed run. When only an observed run is available, the declaration log says so, and a green resting on it is marked self-agreement and does not count toward FR11.
+- FR6. Offline settings carry only what keeps the subject off the network, each with a source citation or a confined grade without it that ended in `confined_kill`. The subject's learning is not switched off.
 - FR7. A read found to write the store is declared `writes: true`. The write is recorded as a spec finding (the store-unchanged probe sees only commands declared as not writing), and as a CLI defect too when the CLI's documentation promises that the read does not write.
+- FR29. A command that needs the network is declared `writes: true` when any path of its declared invocation may write outside the bookkeeping paths (QS6), and `writes: false` otherwise. When an honest `writes: false` puts it in the store-unchanged probe and the confinement kills it, the gap is recorded as a spec finding.
+- FR30. A bookkeeping path is declared only for a file the subject writes routinely that holds no seeded data, with its source logged. A path declared to clear a store-unchanged red is a spec finding, never a fix.
 
 **Seed and oracle**
 
-- FR8. The seed makes each reachable dimension evaluable: rows in groups with distinct non-zero counts, rows on date boundaries, more rows than the smallest limit a flag accepts, state for the offline writing command and the offline listings, and, when an offline command can read one, a planted secret file the CLI reads. With no such command, `pii-secret-hygiene` is recorded as unreachable under FR15.
-- FR9. Every expected value derives from the seed and the CLI's documented behaviour, never from the subject's output. Where the documentation is silent on a behaviour a check depends on, the expected value may come from the CLI's source code and is logged as source-derived in the ledger. No crediting check takes its expected value from a capture (QA3).
-- FR10. Before any authored check relies on them, the oracle reviewer checks the seed and every computation, and any computation or seed change made after that review goes to a fresh oracle reviewer before a crediting check uses it. The review checks that the stored rows match the intended rows, each expected value re-derived from the seed and documentation matches, a changed seed row changes the affected values, and no credited check could hold against an empty store.
+- FR8. The seed makes each reachable dimension evaluable: rows in groups with distinct non-zero counts, rows on absolute UTC date boundaries, more rows than the smallest limit a flag accepts, and state for the offline writing command and the offline listings. Its store is checkpointed with no side files.
+  - The planted secret is a credential file the CLI reads, or a `seeded_state` file the CLI genuinely reads with a QP10 reason. Its path shares no directory, other than the home, with any path the subject creates (QH27).
+  - With no offline command that reads either, the seed has no secret and `pii-secret-hygiene` is recorded as unreachable under FR15.
+- FR31. No expected value depends on the time of grading. Checks name explicit dates, and behaviour that depends on the wall clock is exercised only where its expected value is the same at any date after the seed's fixed time, or is recorded as unreachable. The seed is built once with `TZ=UTC`, its fixed time is recorded, and its digest is frozen after the oracle review; every later grade, the anchor and the confirming grade use those bytes.
+- FR32. Before any multi-step runbook is written, what the learning write changes, and whether it can change later output, is settled from source or an observed store difference. `determinism` and `idempotency` invocations are chosen so the learning state cannot change their output, or the oracle models that state. A red traced to the learning write is classed with that evidence, never as a CLI defect by default.
+- FR9. Every expected value derives from the seed and the CLI's documented behaviour, never from the subject's output. Where the documentation is silent on a behaviour a check depends on, the expected value may come from the CLI's source code and is logged as source-derived in the ledger. No crediting check takes its expected value from a capture (QA3), and no computation executes or links the subject's code.
+- FR10. The oracle reviewer checks the seed and every expected value before any authored check relies on them.
+  - The review re-derives each value blind, from the seed's intended rows, the documentation or source passage and each check's invocation and predicate, without seeing the author's value or any run's output. The packet holds one planted wrong value, and a review that misses it is not accepted.
+  - It checks that the stored rows match the intended rows, each re-derived value matches, a changed seed row changes the affected values, and no store-dependent credited check could hold against an empty store.
+  - Any new or changed expected value (literal or computed), precondition, predicate, path or routing, and any seed change, made after the review goes to a fresh oracle reviewer before a crediting check uses it. No authored check is removed, weakened or re-routed after a grade without a ledger row citing documentation or source that does not come from the subject's output.
 
-**Grades and coverage**
+**Grades, controls and coverage**
 
 - FR11. A generated-only grade, run before any authored check is added, judges at least one dimension green or red from generated checks alone.
-- FR12. Each dimension the subject can be exercised on offline gets at least one authored check. An authored check on `side-effect-integrity` or `pii-secret-hygiene` is labelled supplemental, since only their probes credit.
-- FR13. Every authored check in the required set, crediting or not, runs where no earlier runbook step can fail and leave it not observed, because any not-observed check makes its dimension HARNESS (judge D4). Multi-step workflows hold only steps expected to succeed.
-- FR14. One grade of a copy of the subject file, with one deliberately wrong literal and one wrong computed value, shows both checks not held. That copy is never anchored.
-- FR15. A dimension the subject cannot reach offline is recorded with its reason. No check is routed to a dimension it does not measure.
+- FR12. Each of the 17 default-scope dimensions that an authored check can credit, and that the subject can be exercised on offline, gets at least one authored check. An authored check on `side-effect-integrity` or `pii-secret-hygiene` is optional and is added only where a real workflow calls for it.
+- FR13. An authored check follows only steps expected to succeed. A runbook carrying a `determinism` or `idempotency` check holds only checks on that dimension, and a marked runbook holds only its defect's check on that dimension. The final grade has no check left not observed with `earlier_step_failed`.
+- FR14. A control copy of the subject file changes the expected value of every crediting authored check, each in a way suited to its predicate, and one generated declaration (`declared_count` or an exit code). Every altered check must be not held with `failure_kind: predicate`; a check that still holds moves to a stronger predicate or loses its credit. The copy is exempt from FR10 and never anchored.
+- FR33. Two more control copies freeze every computation to a literal of its real-seed value: one runs on an empty store, one on a perturbed seed. Every crediting store-dependent check must be not held with `failure_kind: predicate` (C4 for a check that asserts emptiness). They are never anchored.
+- FR15. A dimension may be recorded as unreachable only for one of these reasons, each with the documentation or source passage or observed output that shows it:
+  - the subject matches the dimension's "No route for" entry (`credit-and-routes.md` §2);
+  - exercising it needs the network, a key or credits;
+  - it is a probe-only dimension whose probe has no honest input (QP9, QP11).
+
+  All 17 dimensions sit in one ledger table before the authored stage. The lead signs off each unreachable entry and a second reader checks it. The lead checks each authored check's dimension against the route column of `credit-and-routes.md` §2, and no check is routed to a dimension it does not measure.
 
 **Hand-checks**
 
-- FR16. Each red and each not-measured check gets one private ledger row, classed as an unstable observation, a subject-file or oracle mistake, an engine bug, a spec-caused verdict, or a real CLI defect, with the evidence that class needs. A row may stay unresolved while evidence is collected. A red on a check whose expected value is source-derived (FR9) is never classed a real CLI defect without a documented promise.
-- FR16a. A crediting `side-effect-integrity` green also gets a ledger row naming the commands that carried it. When none of them opens the declared store, the green is recorded as a spec finding (store-unchanged credit with no store read), not as a measured green.
-- FR17. Each not-measured reason's next action (QE12) is carried out and its result recorded: it became a measurement, it became a red, or it is terminal with a class.
-- FR18. An engine bug is fixed inside phase 4 by a pull request with a synthetic regression test, and the subject is regraded on the fixed build.
-- FR19. When a sealed clause reads two ways for an input, work on the affected decision stops and the input and both readings go to the owner.
+- FR16. Each red and each not-measured check gets a private ledger row with a class and the minimum evidence that class needs:
+  - unstable observation: the stored record names a cause outside the subject (`harness_fault`; `over_budget` close to its budget with the known-fast control close to its own bound; an external kill), with every rerun recorded;
+  - subject-file or oracle mistake: the corrected declaration or value, its FR5 or FR9 source, and a regrade showing the change;
+  - engine bug: the sealed clause, the record field that departs from it, and a synthetic case that fails before the fix;
+  - spec-caused verdict: the clauses, a record showing the engine followed them, and the real-CLI behaviour, documented or observed;
+  - real CLI defect: a documented promise and the observed output; a check with a source-derived expected value (FR9) never qualifies;
+  - unreachable for this subject: the FR15 reason, with the next action followed and shown to be terminal.
+
+  A subject that gives different output for an identical invocation is a CLI-defect candidate, rerun five times with the hit rate recorded. A row may stay unresolved while evidence is collected, and may carry two classes when one event has two (FR7).
+- FR16a. A crediting `side-effect-integrity` green gets a ledger row naming the commands that carried it, with a source citation of whether each one's exact invocation opens the declared store. When none does, the green is recorded as a spec finding (store-unchanged credit with no store read), not as a measured green, and a baseline anchored with it notes so.
+- FR34. Each green dimension in the final grade gets a ledger row: the checks that carried it, one sentence on why each measures that dimension, and the source of its expected value. A dimension whose only crediting checks are source-derived is marked "consistent with source". A reviewer who did not write the checks reviews these rows.
+- FR17. Each not-measured reason's next action (QE12) is carried out and its result recorded: it became a measurement, it became a red, or it is terminal with a class. FR5 to FR7 take precedence over a next action; a next action they block ends as terminal with a class.
+- FR18. An engine bug is fixed inside phase 4 by a pull request whose synthetic regression test fails on the commit before the fix, and the subject is regraded on the fixed build.
+- FR19. When a sealed clause reads two ways for an input, work on the affected decision stops and the input and both readings go to the owner. The owner's ruling decides the row's class: an engine bug when the engine read the clause against the ruling, otherwise a spec-caused verdict with a public finding of the two readings.
 
 **Anchor**
 
-- FR20. After the hand-checks, markers go only on confirmed real defects whose checks can carry one, and `pql anchor` runs once. A red or not-measured reason in the anchor run that the last hand-checked grade did not show is classified under FR16 first; when the refusal comes only from an unstable observation, one further anchor attempt is made. When it anchors, one more grade confirms the subject is not regressed against the baseline.
-- FR21. When the anchor is refused for any other reason, its reason and each blocking dimension are recorded, the owner's baseline objective is recorded as blocked, and phase 4 may still close.
+- FR20. After the hand-checks, markers go only on confirmed real defects whose checks can carry one. One grade runs after the markers are added, then `pql anchor` runs.
+  - A red or not-measured reason in the anchor run that the last grade did not show is classified under FR16 first.
+  - A refusal caused only by an unstable observation gets one further attempt. An engine bug goes through FR18, and a subject-file or marker mistake is corrected, before another attempt.
+  - When it anchors, a confirming grade runs on the anchored subject file and seed bytes. Any result other than "not regressed" is classified under FR16 and does not confirm the baseline. The baseline's record notes a retry and any hollow green (FR16a).
+- FR21. When the anchor is refused after the last permitted attempt, its reason and each blocking dimension are recorded, the owner's baseline objective is recorded as blocked, and phase 4 may still close.
+- FR35. The final grade is the last complete grade of the final subject file on the final build: the confirming grade when one runs, otherwise the last anchor run. A check whose outcome changed between grades with no logged change to the subject file, seed or engine is flagged to FR16 as possible flakiness.
 
-**Findings and reports**
+**Findings, reports and the owner's summary**
 
-- FR22. A public findings note sits beside the sealed 1.1 folder, separate from any errata note. Each entry gives an id, the clauses involved, the CLI trait described generically, what the engine did, the verdict effect, whether it changes a verdict, whether it touches judge 1.0, and how it was established. Only confirmed findings are published.
-- FR23. A private folder outside every repository holds the subject file and its directory, the seed and helper, the computations, the ledger, the declaration log, the run log, scorecards, defect records, review records and upstream drafts.
-- FR24. Each independently actionable CLI defect gets an upstream report draft, and the owner approves each one before it is filed. Each draft is checked for wording or dates that would link the subject to the public findings note.
+- FR22. A public findings note sits beside the sealed 1.1 folder, separate from any errata note, and is listed in `docs/specs/README.md`. Each entry gives an id, the clauses involved, the CLI trait described generically, what the engine did, the verdict effect, whether it changes a verdict, whether it touches judge 1.0, and how it was established (a derivation from the sealed text or a synthetic reproduction). Only resolved rows classed spec-caused, or unreachable for a spec reason, are published.
+- FR23. A private folder outside every repository holds the subject file and its directory, the seed and helper, the computations, the ledger, the declaration log, the run log, scorecards, defect records, review records, the term list (FR37) and upstream drafts.
+- FR24. Each independently actionable CLI defect gets an upstream report draft, and the owner approves each one before it is filed. The lead checks each draft with the term list for wording or dates that would link the subject to the public findings note.
+- FR36. A private grade summary is the owner's sign-off item: the final verdict and each dimension's state, the class of each red and not-measured check with its ledger row, the green rows, the anchor outcome and blockers, and the unreachable dimensions with their reasons.
 
 **Public repository and review**
 
 - FR25. The public work lands as a plan pull request before any run, with a different-model review; engine fix pull requests as needed; and one closing pull request with the findings note, the engine plan's phase 4 status, and its phase 4 section updated to this plan's scope.
 - FR26. No public file, commit message, pull request body or review log names the subject or carries its commands, counts, flags, outputs or data. Each pull request gets a manual privacy read, since `scan.sh` cannot recognise a subject's details.
 - FR27. Codex, agy and other external models review only public, subject-neutral text. The oracle review and any review of private artifacts are done by Claude agents.
+- FR37. A private term list (the subject's name, command words, flags and distinctive output strings) is grepped locally over each pull request's diff, its commit messages, its body, every review log and every external-model brief before dispatch. The check is shown to work once with a planted term on a scratch branch. Neither the list nor its hits are published.
 - FR28. Every merge is the owner's; no phase 4 pull request merges on an agent's own authority.
 
 ### Key Flows
@@ -133,52 +173,56 @@ flowchart TB
   G1 --> H1[Hand-check reds and not-measured]
   H1 -->|engine bug| E[Engine fix PR, regrade]
   E --> H1
-  H1 --> O[Oracle review of seed and computations]
+  H1 --> O[Blind oracle review of seed and expected values]
   O --> A[Authored checks, regrade per increment]
-  A -->|computation or seed changed| O
-  A --> W[Wrong-value control grade]
-  W --> H2[Hand-check every row]
-  H2 --> M[Markers on markable confirmed defects]
+  A -->|expected value, routing or seed changed| O
+  A --> W[Control grades: wrong values, empty store, perturbed seed]
+  W --> H2[Hand-check every red, gap and green]
+  H2 --> M[Markers on markable confirmed defects, then one grade]
   M --> AN{pql anchor}
-  AN -->|anchored| R[Regrade: not regressed]
-  AN -->|refused| B[Record blockers, objective blocked]
-  R --> C[Closing PR: findings note, plan status]
+  AN -->|unstable only, engine bug or file mistake| AN
+  AN -->|anchored| R[Confirming grade]
+  AN -->|refused after last attempt| B[Record blockers, objective blocked]
+  R --> C[Owner summary, closing PR]
   B --> C
 ```
 
 - FF1. Generated-only grade
   - **Trigger:** the plan pull request has merged.
   - **Actors:** FA3, FA2
-  - **Steps:** build the subject; write the declarations, seed and secret with no runbooks; grade; classify every probe result in the ledger; follow each not-measured reason's next action; fix and regrade where the cause is the subject file or the engine.
+  - **Steps:** build the subject; declare every documented command from documentation or source; build the seed and secret with no runbooks; grade; classify every probe result in the ledger; follow each not-measured reason's next action; fix and regrade where the cause is the subject file or the engine.
   - **Outcome:** at least one dimension judged from generated checks alone, and the first findings recorded.
-  - **Covered by:** FR4 to FR8, FR11, FR16 to FR18
+  - **Covered by:** FR1 to FR8, FR11, FR16 to FR18, FR29 to FR31
 - FF2. Oracle review
-  - **Trigger:** generated-only results are classified, and the computations for every planned authored check are written.
+  - **Trigger:** generated-only results are classified, the learning question is settled, and the expected values for every planned authored check are written.
   - **Actors:** FA4
-  - **Steps:** compare the stored rows with the intended rows; re-derive each expected value; perturb the seed and confirm the values move; check empty-store vacuity.
-  - **Outcome:** seed and computation digests frozen for the authored checks.
-  - **Covered by:** FR9, FR10
+  - **Steps:** re-derive every value blind; compare the stored rows with the intended rows; perturb the seed and confirm the values move; check empty-store vacuity for store-dependent checks; flag the planted wrong value.
+  - **Outcome:** seed and expected-value digests frozen for the authored checks.
+  - **Covered by:** FR9, FR10, FR32
 - FF3. Authored checks and anchor
   - **Trigger:** the oracle review has no open finding.
   - **Actors:** FA3, FA2, FA1
-  - **Steps:** add authored checks in increments, regrading each, and send any new or changed computation or seed back to a fresh oracle review (FR10); run the wrong-value control; classify every row; add legal markers; run `pql anchor` once.
-  - **Outcome:** a baseline, or a refusal with its blockers recorded.
-  - **Covered by:** FR12 to FR15, FR20, FR21
+  - **Steps:** add authored checks in increments, regrading each, and send any change back to a fresh oracle review (FR10); run the three control grades; classify every red, gap and green; add legal markers and grade once; run `pql anchor`.
+  - **Outcome:** a baseline confirmed by a later grade, or a refusal with its blockers recorded.
+  - **Covered by:** FR12 to FR15, FR16a, FR20, FR21, FR33 to FR35
 - FF4. Close
   - **Trigger:** the anchor outcome is recorded.
   - **Actors:** FA2, FA5, FA1
-  - **Steps:** finish the findings note; draft upstream reports for the owner; update the engine plan; review; owner merges.
-  - **Covered by:** FR22 to FR26
+  - **Steps:** write the owner's summary; finish the findings note; draft upstream reports for the owner; update the engine plan; run the term-list check; review; owner merges.
+  - **Covered by:** FR22 to FR27, FR36, FR37
 
 ### Acceptance Examples
 
 - FAE1. **Covers FR7.** Given a local read declared `writes: false`, when the store-unchanged probe finds the read changed the store, the declaration is corrected to `writes: true`, a spec finding is recorded, and a CLI defect is recorded only if the CLI's documentation says the read does not write.
-- FAE2. **Covers FR13.** Given a runbook whose first step fails with a confirmed, marked defect, when any later step's check, on any dimension, would be left not observed, that later check is moved to its own runbook before the anchor attempt.
-- FAE3. **Covers FR14.** Given the wrong-value copy of the subject file, when it is graded and either altered check holds, the predicates are not evaluating as assumed, and authored results are not trusted until the cause is found.
-- FAE4. **Covers FR16, FR18.** Given a red where the stored record shows the engine departed from a sealed clause, the row is an engine bug, a fix pull request with a synthetic regression lands, and the subject is regraded; the red is not counted as a CLI defect.
-- FAE5. **Covers FR16.** Given a red where the engine followed the sealed text and the verdict misfits ordinary real-CLI behaviour, the row is a spec-caused verdict, a public finding is recorded, and no engine change is made.
+- FAE2. **Covers FR13.** Given a runbook whose first step fails with a confirmed, marked defect, when any later check in it would be left not observed, that check moves to a runbook whose steps are expected to succeed before the anchor attempt.
+- FAE3. **Covers FR14.** Given the wrong-value control copy, when any altered check holds, or is not held for a reason other than its predicate, the predicate is not evaluating as assumed, and that check moves to a stronger predicate or loses its credit.
+- FAE4. **Covers FR16, FR18.** Given a red where the stored record shows the engine departed from a sealed clause, the row is an engine bug, a fix pull request whose regression test fails before the fix lands, and the subject is regraded; the red is not counted as a CLI defect.
+- FAE5. **Covers FR16.** Given a red where the engine followed the sealed text and the verdict misfits a documented or observed real-CLI behaviour, the row is a spec-caused verdict, a public finding is recorded, and no engine change is made.
 - FAE6. **Covers FR20, FR21.** Given a confirmed red on `side-effect-integrity`, when `pql anchor` runs it is refused with `red`; the refusal, the X4 reason and the blocked objective are recorded, and phase 4 closes on the rest of its done-when.
-- FAE7. **Covers FR15, FR21.** Given output that never states its source, `provenance-honesty` gets no check, is recorded as unreachable with that reason, and its UNCOVERED state is named as an anchor blocker.
+- FAE7. **Covers FR15, FR21.** Given output that never states its source, shown by the documentation and an observed output, `provenance-honesty` gets no check, is recorded as unreachable with that evidence and the second reader's check, and its UNCOVERED state is named as an anchor blocker.
+- FAE8. **Covers FR33.** Given the empty-store control copy, when a crediting store-dependent check holds, that check is vacuous and loses its credit until its expected value depends on seeded rows.
+- FAE9. **Covers FR16, FR35.** Given a red that does not reproduce on rerun with an unchanged record cause inside the subject, it is not an unstable observation; it is rerun five times, its hit rate recorded, and classed a CLI-defect candidate.
+- FAE10. **Covers FR16a.** Given a `side-effect-integrity` green carried only by commands whose invocations never open the store, the green is recorded as a spec finding, and a baseline anchored with it says so.
 
 ### Success Criteria
 
@@ -186,12 +230,12 @@ Phase 4 is done when all of these hold:
 
 - the real CLI has a conformance scorecard with generated and authored checks, and a generated-only grade met FR11;
 - no red has been shown to be the engine's mistake (FKD7);
-- every red and every not-measured check in the final grade has a resolved FR16 ledger row, and each remaining red is classed a real CLI defect or a spec-caused verdict with its finding recorded;
+- every red and every not-measured check in the final grade (FR35) has a resolved FR16 ledger row, and every green dimension has its FR34 row and, where it applies, its FR16a row;
 - every not-measured reason's next action has been followed (FR17);
-- every reachable dimension has an authored check, and every unreachable one is recorded with its reason (FR12, FR15);
-- the oracle review passed before any authored check relied on its values (FR10);
-- `pql anchor` has run under FR20, with a baseline or a recorded refusal (FR21);
-- the findings note is merged (FR22), and each upstream draft is with the owner (FR24).
+- every dimension FR12 covers has an authored check, and every unreachable one is recorded under FR15;
+- the oracle review passed before any authored check relied on its values (FR10), and the three control grades met FR14 and FR33;
+- `pql anchor` has run under FR20, with a confirmed baseline or a recorded refusal (FR21);
+- the owner has the grade summary (FR36), the findings note is merged (FR22), and each upstream draft is with the owner (FR24).
 
 ### Scope Boundaries
 
@@ -208,7 +252,8 @@ Phase 4 is done when all of these hold:
 - The subject builds offline from cached modules. If a module is missing, preparation stops under FR1.
 - At least one offline listing gives stable values derived from the seed, and the offline writing command has a post-state that can be predicted from the seed and one application.
 - Whether an ordinary read writes the store is unknown. The phase 2 run saw a write and attributed it to the subject's learning step; the subject's source opens its local reads read-only. The first grade settles it.
-- Whether the anchor is reachable depends on unconfirmed subject behaviour: an honestly non-writing command for the store-unchanged probe, a command whose read of the planted secret can be proved (QP11), and output that states its source and signals truncation.
+- Whether the anchor is reachable depends on unconfirmed subject behaviour: an honestly non-writing command for the store-unchanged probe, a command whose read of the planted secret can be proved (QP11), output that states its source and signals truncation, and no network-only command honestly declared `writes: false` (FR29).
+- A regrade after an engine fix waits on the owner's merge, and on macOS evidence when the fix touches the real verifier. Phase 4 has no fallback scope (FKD21); if it is not done by 2027-02-06 the owner is told the deadline is at risk, as the engine plan says.
 - A fresh Claude agent can review the private artifacts locally.
 
 ### Outstanding Questions
@@ -217,8 +262,8 @@ Phase 4 is done when all of these hold:
 
 - Where the private folder lives and how it is laid out.
 - Target dates for each stage inside the 2027-01-25 and 2027-01-30 marks.
-- The seed's exact rows, the planted secret's location, and whether a `seeded_state` secret is needed when no command reads the credential file offline.
-- How the ledger, declaration log and run log are kept.
+- The seed's exact rows and the planted secret's location.
+- How the ledger, declaration log, run log and term list are kept.
 - The findings note's file name and entry format beside the sealed folder.
 - How the engine plan's phase 4 section is reworded to this plan's scope.
 
