@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -192,7 +191,7 @@ func TestSkipped(t *testing.T) {t.Run("Child",func(t *testing.T){t.Skip("synthet
 func TestSuiteScaleReleaseBoundary(t *testing.T) {
 	t.Run("DarwinRelease", func(t *testing.T) {
 		t.Setenv("GOOS", "darwin")
-		t.Setenv("GOARCH", runtime.GOARCH)
+		t.Setenv("GOARCH", "arm64")
 		t.Setenv("CGO_ENABLED", "0")
 		binary := filepath.Join(t.TempDir(), "pql")
 		Build(t, "cmd/pql", "", binary)
@@ -211,8 +210,8 @@ func TestSuiteScaleReleaseBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Inspect the release dependency closure rather than unrelated runner sources.
-	list := List(t, root, nil, "-deps", "-json", "./cmd/pql")
+	// Inspect the darwin/arm64 release dependency closure rather than unrelated runner sources.
+	list := List(t, root, append(os.Environ(), "GOOS=darwin", "GOARCH=arm64", "CGO_ENABLED=0"), "-deps", "-json", "./cmd/pql")
 	decoder := json.NewDecoder(bytes.NewReader(list))
 	for decoder.More() {
 		var pkg struct {

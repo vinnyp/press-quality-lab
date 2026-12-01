@@ -585,7 +585,7 @@ def safe_read_refusal(case, directory, built):
 def predict_case(directory, built):
     case = load(directory / 'case.json')
     row = {'case': case['id'], 'kind': case['kind'], 'predicted': False}
-    if case['input']['verifier'] == 'real' or case['id'] in ('case-069', 'case-070', 'case-143'):
+    if case['input']['verifier'] == 'real':
         return dict(row, levels=[], blockers=['real verifier excluded'], detail='',
                     ending=ending(None, phase='excluded'), checks=[])
     if case['kind'] == 'derivation-only':
