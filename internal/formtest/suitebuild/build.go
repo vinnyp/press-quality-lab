@@ -123,10 +123,13 @@ func List(t testing.TB, root string, env []string, args ...string) []byte {
 
 // StartProcess keeps this support usable by confinement's own package tests,
 // whose dependency guard forbids os/exec even through a test helper.
+// A Go child started this way keeps the first copy of each environment key;
+// resolve duplicates before checking flags, with the last copy winning.
 func runGo(root string, env []string, args ...string) (data []byte, resultErr error) {
 	if env == nil {
 		env = os.Environ()
 	}
+	env = dedupEnv(env)
 	suite, flags := false, ""
 	for _, entry := range env {
 		if strings.HasPrefix(entry, "PQL_SUITE_PROVENANCE_DIR=") && entry != "PQL_SUITE_PROVENANCE_DIR=" {
@@ -142,10 +145,13 @@ func runGo(root string, env []string, args ...string) (data []byte, resultErr er
 	return runProgram(root, env, "go", args...)
 }
 
+// runProgram resolves duplicate environment keys with the last copy winning,
+// because a Go child started through os.StartProcess keeps the first copy.
 func runProgram(root string, env []string, name string, args ...string) (data []byte, resultErr error) {
 	if env == nil {
 		env = os.Environ()
 	}
+	env = dedupEnv(env)
 	goPath := ""
 	if filepath.IsAbs(name) {
 		goPath = name
@@ -233,4 +239,32 @@ func TestJSONTimeout(root, binary, pkg, test string, env []string, timeout time.
 		}
 	}
 	return runProgram(filepath.Join(root, pkg), env, tool, "-t", "-p", pkg, binary, "-test.run", "^"+test+"$", "-test.v=test2json", "-test.timeout", timeout.String())
+}
+
+// dedupEnv keeps the last entry for each key in original relative order.
+func dedupEnv(env []string) []string {
+	result := make([]string, 0, len(env))
+	seen := make(map[string]bool, len(env))
+	for i := len(env) - 1; i >= 0; i-- {
+		kv := env[i]
+		if kv == "" {
+			continue
+		}
+		equals := strings.Index(kv, "=")
+		if equals == 0 {
+			equals = strings.Index(kv[1:], "=") + 1
+		}
+		if equals >= 0 {
+			key := kv[:equals]
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+		}
+		result = append(result, kv)
+	}
+	for i, j := 0, len(result)-1; i < j; i, j = i+1, j-1 {
+		result[i], result[j] = result[j], result[i]
+	}
+	return result
 }

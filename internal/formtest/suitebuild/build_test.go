@@ -173,7 +173,7 @@ func TestSkipped(t *testing.T) {t.Run("Child",func(t *testing.T){t.Skip("synthet
 		t.Fatal(err)
 	}
 	binary := filepath.Join(root, "pkg.test")
-	env := append(os.Environ(), "GOTOOLCHAIN=local", "GOENV=off", "GOWORK=off", "GOPROXY=off", "GOFLAGS=-mod=readonly -buildvcs=true", "CGO_ENABLED=0")
+	env := pinnedEnv("GOTOOLCHAIN=local", "GOENV=off", "GOWORK=off", "GOPROXY=off", "GOFLAGS=-mod=readonly -buildvcs=true", "CGO_ENABLED=0")
 	if err := CompileTest(root, "pkg", "", binary, env); err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +278,7 @@ func TestSuiteScaleReleaseBoundary(t *testing.T) {
 		}
 	}
 	testBinary := filepath.Join(t.TempDir(), "confine.test")
-	env := append(os.Environ(), "PQL_SUITE_SCALE=4")
+	env := pinnedEnv("PQL_SUITE_SCALE=4")
 	if err := CompileTest(root, "internal/confine", "", testBinary, env); err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestSuiteScaleReleaseBoundary(t *testing.T) {
 	if err != nil || !bytes.Contains(good, []byte(`"Action":"pass","Package":"internal/confine","Test":"TestBudgetScale"`)) {
 		t.Fatalf("positive control: %s %v", good, err)
 	}
-	env = append(os.Environ(), "PQL_SUITE_SCALE=invalid")
+	env = pinnedEnv("PQL_SUITE_SCALE=invalid")
 	bad, err := TestJSON(root, testBinary, "internal/confine", "TestBudgetScale", env)
 	if err == nil || !bytes.Contains(bad, []byte("suite budget: invalid scale")) || bytes.Contains(bad, []byte(`"Action":"run","Package":"internal/confine","Test":"TestBudgetScale"`)) {
 		t.Fatalf("invalid scale did not fail TestMain: %s %v", bad, err)
@@ -385,5 +385,72 @@ func TestSuiteGoFlags(t *testing.T) {
 	env[len(env)-2] = "GOFLAGS=-mod=readonly -buildvcs=true -trimpath"
 	if _, err := runGo(root, env, "env", "GOVERSION"); err == nil || err.Error() != "suite GOFLAGS mismatch" {
 		t.Fatalf("got=%v", err)
+	}
+}
+
+func TestDedupEnv(t *testing.T) {
+	for _, row := range []struct {
+		name        string
+		input, want []string
+	}{
+		{"Order", []string{"A=1", "B=2", "A=3", "C=4"}, []string{"B=2", "A=3", "C=4"}},
+		{"EqualsValue", []string{"A=1=2"}, []string{"A=1=2"}},
+		{"EmptyValue", []string{"A=1", "A="}, []string{"A="}},
+		{"LeadingEquals", []string{"=C:=1", "=C:=2", "=foo"}, []string{"=C:=2", "=foo"}},
+		{"EmptyKey", []string{"=foo", "=bar"}, []string{"=bar"}},
+		{"Bare", []string{"bare", "bare"}, []string{"bare", "bare"}},
+		{"EmptyEntry", []string{"", "A=1", ""}, []string{"A=1"}},
+		{"Empty", []string{}, []string{}},
+		{"OnlyEmpty", []string{""}, []string{}},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			original := append([]string{}, row.input...)
+			got := dedupEnv(row.input)
+			if !reflect.DeepEqual(got, row.want) {
+				t.Fatalf("got %#v want %#v", got, row.want)
+			}
+			if !reflect.DeepEqual(row.input, original) {
+				t.Fatalf("input changed: %#v", row.input)
+			}
+		})
+	}
+}
+
+func TestRunProgramEnvironment(t *testing.T) {
+	env := append(pinnedEnv("GOOS=plan9", "GOARCH=amd64", "GOFLAGS=", "PQL_SUITE_PROVENANCE_DIR="), "GOOS=linux", "GOARCH=arm64")
+	data, err := runProgram(".", env, "go", "env", "GOOS", "GOARCH")
+	if err != nil || string(data) != "linux\narm64\n" {
+		t.Fatalf("output %q error %v", data, err)
+	}
+}
+
+func TestRunGoEnvironment(t *testing.T) {
+	for _, row := range []struct {
+		name          string
+		extra         []string
+		want, wantErr string
+	}{
+		{"GoodLast", []string{"GOFLAGS=-mod=mod", "GOFLAGS=-mod=readonly -buildvcs=true"}, "-mod=readonly -buildvcs=true\n", ""},
+		{"BadLast", []string{"GOFLAGS=-mod=readonly -buildvcs=true", "GOFLAGS=-mod=mod"}, "", "suite GOFLAGS mismatch"},
+		{"ClearedProvenance", []string{"PQL_SUITE_PROVENANCE_DIR=", "GOFLAGS=-mod=mod"}, "-mod=mod\n", ""},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			// Each row's own GOFLAGS copies are the only ones, so a first-copy rule fails BadLast too.
+			var env []string
+			for _, entry := range pinnedEnv("GOOS=linux", "GOARCH=arm64", "GOFLAGS=", "PQL_SUITE_PROVENANCE_DIR="+t.TempDir()) {
+				if entry != "GOFLAGS=" {
+					env = append(env, entry)
+				}
+			}
+			env = append(env, row.extra...)
+			data, err := runGo(".", env, "env", "GOFLAGS")
+			if row.wantErr != "" {
+				if err == nil || err.Error() != row.wantErr {
+					t.Fatalf("error %v want %s", err, row.wantErr)
+				}
+			} else if err != nil || string(data) != row.want {
+				t.Fatalf("output %q want %q error %v", data, row.want, err)
+			}
+		})
 	}
 }

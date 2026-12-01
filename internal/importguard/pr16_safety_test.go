@@ -300,7 +300,7 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"internal/formtest/suitebuild/build_test.go":       "7fd185a17fd3c60906af9424688c91bfb1009ac1b63c96824fb615ecaaf133ad",
+	"internal/formtest/suitebuild/build_test.go":       "b9f8514d99802e7dd4370c81cd09b4499792dbae9eb4d05f3620a6cb93072b4e",
 	"internal/corpusrunner/main_test.go":               "465c4ce60aece6daf21dfda7ae5de2e429c282a6a863e93e285d178ee6aed231",
 	"cmd/pql/main_isolation_test.go":                   "a514996eb286b91b735facfcfa83d23b6d59818db17734a265a5c74cd274b90b",
 	"cmd/pql-suite/review_test.go":                     "bd235733b955d06429fe98db460b767d83d50c43bf647874eb6916dac69d170c",
@@ -330,7 +330,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/confine/pr15b_test.go":                   "f5f4ceada1037b2c1bb99c94611917481b14d3d6729a4c455c0e5fed90193c53",
 	"internal/confine/pr16_gate_test.go":               "b7f05a5e6a69a7641622039fbca24b1bc6c0fbf2a515bedcdd4353a8f8b03244",
 	"internal/grade/lifecycle_test.go":                 "28b7230900ac617b7c3dcc066fc141006b44478057fbdbf8a72719fbfd0319da",
-	"internal/grade/signals_test.go":                   "1f0b3e4f67bf8dee6895858e22366209306658a271add3f3a4232444d3b36ea7",
+	"internal/grade/signals_test.go":                   "fc0b58180c7df793168fb52a1fd563525bbd9379cdd53ca2b4945720d3e6f819",
 	"internal/throwaway/abandoned_test.go":             "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
 	"internal/throwaway/races_test.go":                 "4e496468d0dc14d180f614b70242dd345a902bbdb1ca6f62bdc717978b00b31e",
 	"internal/throwaway/selftest_decoy_darwin_test.go": "80d8e4c79c0713457c49d29c4a0f87be7e1cd5b7dfd8ddf80ca9a73df2f6a6e7",

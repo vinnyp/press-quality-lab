@@ -39,7 +39,7 @@ func fixtureAt(t *testing.T, dir string) (Options, Dependencies, *store.Record) 
 		t.Fatal(err)
 	}
 	saved := new(store.Record)
-	return Options{SubjectFile: path, Scope: []string{"conformance"}}, Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, StoreRoot: func() (string, error) { return filepath.Join(dir, "durable-store"), nil }, Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+	return Options{SubjectFile: path, Scope: []string{"conformance"}}, Dependencies{ReadStoreRoot: func() (string, error) { return filepath.Join(dir, "absent"), nil }, StoreRoot: func() (string, error) { return filepath.Join(dir, "durable-store"), nil }, Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 		return refusingTestSource{}, func() error { return nil }, nil
 	}, Workspace: func() (*throwaway.Workspace, error) {
 		w, err := throwaway.BeginAt(filepath.Join(dir, "workspaces"))
