@@ -51,7 +51,7 @@ And for steering:
 
 These are two **collection specifications**, one for conformance (phase 2) and one for steering (phase 5). They are the largest risk in the plan (§7).
 
-The conformance items are now specified in `docs/specs/conformance-collection-1.0/`, ratified and sealed on 2026-11-24 (`docs/specs/conformance-collection-1.0-seal.md`). It also specifies what the list above left out: how the subject and each computation are confined on macOS and how a refusal is told from the subject's own end; the self-test and the other controls the engine runs on itself; the order in which reasons a check is not measured are decided; masking and cleanup; and a scripted test entry (its QT1 to QT6) so the corpus runs without a sandbox.
+The conformance items are now specified in `docs/specs/conformance-collection-1.0/`, ratified and sealed on 2026-11-24 (`docs/specs/conformance-collection-1.0-seal.md`). It also specifies what the list above left out: how the subject and each computation are confined on macOS and how a refusal is told from the subject's own end; the self-test and the other controls the engine runs on itself; the order in which reasons a check is not measured are decided; masking and cleanup; and a scripted test entry (its QT1 to QT6) so the corpus runs without a sandbox. Version 1.1, ratified and sealed on 2026-12-01 (`docs/specs/conformance-collection-1.1-seal.md`), replaces 1.0's list of macOS versions with a proof the confinement passes on the grading machine, and records whether each grade's release is named or flagged; a release is named by a promotion to `named/list.jsonl`, not by a new version.
 
 ## 4. Shape of the engine
 
@@ -136,6 +136,8 @@ Its test entry is the specification's scripted verifier and host (QT1 to QT6): c
 
 ### Phase 4: the first real conformance grade
 
+**Status:** next. Its start conditions were met on 2026-12-01: collection specification 1.1 was ratified and sealed with pull request #40, and the promotion naming macOS 27.2 (build 26B123, arm64) merged with #42.
+
 1. One real printed CLI, chosen by the owner. Its subject file stays outside this repository.
 2. Graded in the default scope.
 3. Every red is checked by hand: is it a real defect in the CLI? Every not-measured reason's next action is followed: does it turn into a measurement?
@@ -188,7 +190,7 @@ These are estimates. The trial showed that a build takes hours and a specificati
 | 2026-12-05 | Phase 1 done: milestone part 1. |
 | 2026-12-19 | Phase 2 done. Reached on 2026-11-24. |
 | 2027-01-16 | Phase 3 done. Reached on 2026-11-29. |
-| | Collection specification 1.1 sealed and macOS 27.2 promoted to the named list; phase 4 waits for both. |
+| | Collection specification 1.1 sealed and macOS 27.2 promoted to the named list; phase 4 waits for both. Reached on 2026-12-01. |
 | 2027-01-25 | **Halfway check.** On course if phase 3 is done and the real CLI's first conformance grade has run. |
 | 2027-01-30 | Phase 4 done. |
 | 2027-02-13 | Phase 5 done. |
