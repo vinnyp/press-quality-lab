@@ -4,16 +4,17 @@ import (
 	"debug/macho"
 	"encoding/json"
 	"errors"
-	"github.com/vinnyp/press-quality-lab/internal/confine"
-	"github.com/vinnyp/press-quality-lab/internal/grade"
-	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/vinnyp/press-quality-lab/internal/confine"
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
+	"github.com/vinnyp/press-quality-lab/internal/grade"
+	"github.com/vinnyp/press-quality-lab/internal/observe"
 )
 
 func TestDarwinSourceReleaseBoundary(t *testing.T) {
@@ -35,16 +36,10 @@ func TestDarwinSourceReleaseBoundary(t *testing.T) {
 		for _, tags := range []string{"", "scripted"} {
 			t.Run(arch+"_"+strings.ReplaceAll(tags, ",", "_"), func(t *testing.T) {
 				path := filepath.Join(t.TempDir(), "pql")
-				args := []string{"build", "-o", path}
-				if tags != "" {
-					args = append(args, "-tags", tags)
-				}
-				args = append(args, ".")
-				cmd := exec.Command("go", args...)
-				cmd.Env = append(builderEnvironment(), "GOOS=darwin", "GOARCH="+arch, "CGO_ENABLED=0")
-				if b, err := cmd.CombinedOutput(); err != nil {
-					t.Fatalf("Darwin build: %v %s", err, b)
-				}
+				t.Setenv("GOOS", "darwin")
+				t.Setenv("GOARCH", arch)
+				t.Setenv("CGO_ENABLED", "0")
+				suitebuild.Build(t, "cmd/pql", tags, path)
 				inspectSourceRelease(t, path)
 			})
 		}
@@ -100,12 +95,7 @@ func TestCollectionTestAPIBoundary(t *testing.T) {
 			args = append(args, "-tags", tags)
 		}
 		args = append(args, "github.com/vinnyp/press-quality-lab/internal/collect")
-		command := exec.Command("go", args...)
-		command.Env = builderEnvironment()
-		data, err := command.CombinedOutput()
-		if err != nil {
-			t.Fatalf("go list %v %s", err, data)
-		}
+		data := suitebuild.List(t, "", builderEnvironment(), args[1:]...)
 		var selected struct {
 			Dir     string
 			GoFiles []string

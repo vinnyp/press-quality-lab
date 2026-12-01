@@ -50,7 +50,7 @@ func baselineValue(doc strictjson.Object) any {
 	}
 	return doc["baseline"]
 }
-func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object, path, digest string, now time.Time) (strictjson.Object, error) {
+func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object, path, digest string, now time.Time, result Result) (strictjson.Object, error) {
 	timestamp := now.UTC().Truncate(time.Second)
 	if old != nil {
 		previous, err := time.Parse("2006-01-02T15:04:05Z", stringValue(old["created_at"]))
@@ -82,7 +82,27 @@ func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object,
 		}
 		preimages[id] = pre
 	}
-	doc := strictjson.Object{"baseline_version": "1.0", "spec_version": "1.0", "rulebook_version": output["rulebook_version"], "subject_file_path": path, "subject_file_digest": digest, "created_at": timestamp.Format("2006-01-02T15:04:05Z"), "preimages": preimages, "baseline": subjectObject(output["anchor"])["baseline"]}
+	doc := strictjson.Object{"baseline_version": "1.1", "spec_version": "1.1", "rulebook_version": output["rulebook_version"], "subject_file_path": path, "subject_file_digest": digest, "created_at": timestamp.Format("2006-01-02T15:04:05Z"), "preimages": preimages, "baseline": subjectObject(output["anchor"])["baseline"]}
+	measured := map[string]bool{}
+	for _, v := range subjectArray(output["checks"]) {
+		ch := subjectObject(v)
+		switch ch["result"] {
+		case "held_crediting", "held_non_crediting", "failed", "failed_expected":
+			measured[stringValue(ch["id"])] = true
+		}
+	}
+	standings := strictjson.Object{}
+	for _, v := range entries {
+		id := stringValue(subjectObject(v)["check_id"])
+		if measured[id] {
+			standings[id] = result.entryStanding()
+		} else if old["baseline_version"] == "1.1" {
+			standings[id] = subjectObject(old["standings"])[id]
+		} else {
+			standings[id] = "made_under_1_0"
+		}
+	}
+	doc["standings"] = standings
 	if _, rule := store.ParseBaseline(strictjson.Write(doc)); rule != "" {
 		return nil, fmt.Errorf("new baseline invalid: %s", rule)
 	}
@@ -216,4 +236,25 @@ func missingNotes(missing []missingID, path string) []string {
 func writeMissingDiagnostic(w io.Writer, path string) error {
 	_, err := fmt.Fprintln(w, Escape("ids not in the new required set: "+path))
 	return err
+}
+
+// baselineStanding rolls up recorded standings without consulting the current host.
+func baselineStanding(doc strictjson.Object) string {
+	entries := subjectArray(subjectObject(doc["baseline"])["entries"])
+	if len(entries) == 0 {
+		return "no_entries"
+	}
+	allNamed := true
+	for _, v := range entries {
+		id := stringValue(subjectObject(v)["check_id"])
+		e := subjectObject(subjectObject(doc["standings"])[id])
+		if e["standing"] == "flagged" {
+			return "flagged"
+		}
+		allNamed = allNamed && e["standing"] == "named"
+	}
+	if allNamed {
+		return "named"
+	}
+	return "made_under_1_0"
 }

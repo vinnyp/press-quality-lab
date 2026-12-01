@@ -6,6 +6,7 @@ import (
 	"math/big"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
@@ -203,8 +204,8 @@ func recordingShape(v any) bool {
 		},
 	})
 }
-func hostShape(v any) bool {
-	return fields(v, map[string]predicate{
+func hostShapeFor(v any) bool {
+	fs := map[string]predicate{
 		"confinement": func(v any) bool {
 			if !fields(v, map[string]predicate{"applied": boolean, "sandbox_exec_exit": nullable(integer)}) {
 				return false
@@ -221,7 +222,26 @@ func hostShape(v any) bool {
 		"kill_attribution": list(func(v any) bool {
 			return fields(v, map[string]predicate{"invocation": keyShape, "by": enum("memory", "code_signing", "engine")})
 		}),
-	})
+	}
+	short := nullable(func(v any) bool { s, ok := v.(string); return ok && utf8.RuneCountInString(s) <= 32 })
+	fs["system"] = func(v any) bool {
+		return fields(v, map[string]predicate{
+			"kind": enum("macos", "other"), "os_version": short, "os_build": short, "arch": short,
+			"binary_commit": func(v any) bool { return v == "unknown" || pattern(`^[0-9a-f]{40}$`)(v) },
+		})
+	}
+	fs["variants"] = func(v any) bool {
+		return fields(v, map[string]predicate{"subject": variantShape, "computation": variantShape})
+	}
+	return fields(v, fs)
+}
+
+func variantShape(v any) bool {
+	if !fields(v, map[string]predicate{"applied": boolean, "sandbox_exec_exit": nullable(integer)}) {
+		return false
+	}
+	o := obj(v)
+	return (o["applied"] == true) == (o["sandbox_exec_exit"] == nil)
 }
 
 func numberValue(v any) number {

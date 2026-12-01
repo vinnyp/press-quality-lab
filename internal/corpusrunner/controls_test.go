@@ -24,6 +24,10 @@ func read(t *testing.T, path string, v any) {
 }
 func fixture(t *testing.T, id string) (caseassembly.Case, map[string]any, map[string]any, map[string]any) {
 	t.Helper()
+	return fixtureAt(t, kit, id)
+}
+func fixtureAt(t *testing.T, kit, id string) (caseassembly.Case, map[string]any, map[string]any, map[string]any) {
+	t.Helper()
 	source := filepath.Join(kit, "cases", id)
 	var c caseassembly.Case
 	var input, subject, pre map[string]any
@@ -138,7 +142,7 @@ func TestComparatorMutations(t *testing.T) {
 }
 func TestResultAndRatchet(t *testing.T) {
 	c, input, _, _ := fixture(t, "case-001")
-	r := result{Exit: expectedExit(t, c), Record: map[string]any{"judge_input": input, "judge_output": c.Expect["judge_output"], "judge_rejected": false}}
+	r := result{Exit: expectedExit(t, c), Record: map[string]any{"judge_input": input, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": c.Expect["host"], "standing": c.Expect["standing"]}}
 	assertError(t, compareResult(c, input, r), "")
 	r.Record = nil
 	assertError(t, compareResult(c, input, r), "stored record missing")
@@ -277,7 +281,7 @@ func TestRecordOutputAndExports(t *testing.T) {
 		{c.Expect["judge_output"], true, "judge rejected or missing rejection flag"},
 		{c.Expect["judge_output"], nil, "judge rejected or missing rejection flag"},
 	} {
-		r := result{Exit: expectedExit(t, c), Record: map[string]any{"judge_input": input, "judge_output": row.output, "judge_rejected": row.rejected}}
+		r := result{Exit: expectedExit(t, c), Record: map[string]any{"judge_input": input, "judge_output": row.output, "judge_rejected": row.rejected, "host": c.Expect["host"], "standing": c.Expect["standing"]}}
 		assertError(t, compareResult(c, input, r), row.message)
 	}
 	dir := t.TempDir()
@@ -349,12 +353,14 @@ func TestCutComputationTrace(t *testing.T) {
 }
 
 func TestEachHostGuard(t *testing.T) {
-	for _, name := range []string{"confinement", "self_test", "private_copy", "binary"} {
+	for _, name := range []string{"subject_variant", "computation_variant", "self_test", "private_copy", "binary"} {
 		t.Run(name, func(t *testing.T) {
 			c, input, subject, pre := fixture(t, "case-001")
 			switch name {
-			case "confinement":
-				object(c.Input.Host["confinement"])["applied"] = false
+			case "subject_variant":
+				object(object(c.Input.Host["variants"])["subject"])["applied"] = false
+			case "computation_variant":
+				object(object(c.Input.Host["variants"])["computation"])["applied"] = false
 			case "self_test":
 				c.Input.Host["self_test"] = "failed"
 			case "private_copy":
@@ -414,7 +420,7 @@ func TestReviewControls(t *testing.T) {
 	t.Run("output_absent_both", func(t *testing.T) {
 		c, in, _, _ := fixture(t, "case-001")
 		delete(c.Expect, "judge_output")
-		r := result{Exit: expectedExit(t, c), Record: map[string]any{"judge_input": in, "judge_rejected": false}}
+		r := result{Exit: expectedExit(t, c), Record: map[string]any{"judge_input": in, "judge_rejected": false, "host": c.Expect["host"], "standing": c.Expect["standing"]}}
 		assertError(t, compareResult(c, in, r), "judge output differs")
 	})
 	t.Run("record_without_baseline", func(t *testing.T) {

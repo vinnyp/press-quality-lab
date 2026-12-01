@@ -45,7 +45,8 @@ def command_for(subject, words):
 
 
 def invocation_result(run, invocation, host):
-    if not run['markers']['confinement'] or run['end'].get('by') == 'before_marker':
+    if (host.get('confinement', {}).get('applied') is False or
+            not run['markers']['confinement'] or run['end'].get('by') == 'before_marker'):
         return ('not_observed', 'network_unverifiable', None)
     if run['markers']['could_not_start']:
         return ('not_observed', 'could_not_start', None)
@@ -108,8 +109,10 @@ def computation(pre, spec, subject, recording):
 
 def derive_all(pre, subject, recording, host, previous, discovery_state, seed_path):
     probe = pre['probe']
-    if host.get('confinement', {}).get('applied') is False or host.get('self_test') == 'failed':
+    if case_ids.gate_failed(host):
         return unobserved('network_unverifiable')
+    # A stopped step has no invocation to which QT4 confinement can apply.
+    stopped = any(previous[earlier][0][0] != 'held' for earlier in pre['earlier'])
     dependent = placeholder(subject['binary'])
     if probe != 'discovery':
         dependent |= placeholder(subject['seed']) or placeholder(subject['store'])
@@ -128,15 +131,19 @@ def derive_all(pre, subject, recording, host, previous, discovery_state, seed_pa
         return unobserved('placeholder_unfilled')
     if probe is not None and discovery_state[1]:
         return unobserved('precondition_unmet')
-    if any(previous[earlier][0][0] != 'held' for earlier in pre['earlier']):
+    if stopped:
         return unobserved('earlier_step_failed')
     if host.get('private_copy') == 'changed':
         return unobserved('harness_fault')
     if probe == 'discovery':
+        if host.get('confinement', {}).get('applied') is False:
+            return unobserved('network_unverifiable')
         return discovery_state[0], None
     if probe == 'planted_secret':
         if subject['secret'] is None:
             return unobserved('input_missing')
+        if host.get('confinement', {}).get('applied') is False:
+            return unobserved('network_unverifiable')
         keys = [key(pre, c, 'planted') for c in pre['parameters']['commands']]
         runs = [find(recording, k) for k in keys]
         if any(r['leak_scan']['leaks'] for r in runs):
@@ -161,6 +168,8 @@ def derive_all(pre, subject, recording, host, previous, discovery_state, seed_pa
         return (('held', None, None), None) if any(reads) else unobserved('input_missing')
     if pre['words'] is None:
         return unobserved('empty_target')
+    if host.get('confinement', {}).get('applied') is False:
+        return unobserved('network_unverifiable')
     if probe is None:
         expected = pre['expected']
         for source in ([expected] if 'computation' in expected else []) + ([expected['precondition']] if expected['precondition'] else []):
@@ -390,8 +399,8 @@ def derive(pre, subject, recording, host):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('kit', type=Path)
-    parser.add_argument('cases', type=Path)
+    parser.add_argument('kit', type=Path, nargs='?', default=Path(__file__).resolve().parents[1] / Path(__file__).with_name('kitpath.txt').read_text().strip())
+    parser.add_argument('cases', type=Path, nargs='?', default=Path(__file__).resolve().parents[1] / Path(__file__).with_name('kitpath.txt').read_text().strip() / 'cases')
     args = parser.parse_args()
     bad = checked = compared = 0
     underived = {}
@@ -411,7 +420,7 @@ def main():
             continue
         recording = load(args.kit / 'behaviour' / (case['input']['form'] + '.json'))
         host = case['input']['host'] or {}
-        blocked = (host.get('confinement', {}).get('applied') is False or
+        blocked = (case_ids.gate_failed(host) or host.get('confinement', {}).get('applied') is False or
                    host.get('self_test') == 'failed' or host.get('private_copy') == 'changed' or
                    placeholder(subject['binary']))
         try:

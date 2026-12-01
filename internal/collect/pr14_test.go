@@ -118,7 +118,7 @@ func TestPR14DiscoveryCarried(t *testing.T) {
 		other.Preimage = plan.Object{"probe": "bare", "dimension": "availability", "earlier": plan.Array{}, "expected": nil, "words": plan.Array{}}
 		other.Keys = nil
 		controls := goodControls()
-		controls.ConfinementApplied = ran
+		controls.SubjectVariant.Applied = ran
 		source := &helpSource{controls: controls, serve: func(plan.Array) observe.Run { return help("leaf") }}
 		checks, err := Collect(plan.Plan{Checks: []plan.Check{ch, other}}, source, Options{RunDirectory: t.TempDir()})
 		if err != nil {

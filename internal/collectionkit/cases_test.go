@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,7 +33,7 @@ func writeCorpus(t *testing.T, root, name string, value any) {
 func scratchCorpus(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
-	for _, name := range []string{"collection-rules.md", "collection-contract.md", "credit-and-routes.md", "confinement.md"} {
+	for _, name := range []string{"collection-rules.md", "collection-contract.md", "credit-and-routes.md", "confinement.md", "release-gate.md"} {
 		if err := os.WriteFile(filepath.Join(root, name), read(t, filepath.Join(kit, name)), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -314,7 +315,7 @@ func corpusRuleConcerns(rule string, probe *string) (bool, bool) {
 	if strings.HasPrefix(rule, "QA") {
 		return probe == nil, true
 	}
-	for _, family := range []string{"QS", "QO", "QH", "QE", "QT"} {
+	for _, family := range []string{"QS", "QO", "QH", "QE", "QT", "QR"} {
 		if strings.HasPrefix(rule, family) {
 			return true, true
 		}
@@ -356,7 +357,7 @@ func checkCorpus(root string) ([]string, []string) {
 	texts := map[string]string{}
 	defined := map[string]bool{}
 	pattern := regexp.MustCompile(`\*\*(Q[A-Z][0-9]+)\.`)
-	for _, name := range []string{"collection-contract.md", "collection-rules.md", "credit-and-routes.md", "confinement.md"} {
+	for _, name := range []string{"collection-contract.md", "collection-rules.md", "credit-and-routes.md", "confinement.md", "release-gate.md"} {
 		data, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
 			fail("read %s: %v", name, err)
@@ -559,6 +560,17 @@ func checkCorpus(root string) ([]string, []string) {
 				}
 				if !bytes.Equal(c.subject, twin.subject) {
 					differences++
+				}
+				if baseline, ok := c.Input["baseline"].(string); ok {
+					if other, ok := twin.Input["baseline"].(string); ok && baseline == other {
+						left, e1 := os.ReadFile(filepath.Join(directories[id], baseline))
+						right, e2 := os.ReadFile(filepath.Join(directories[twin.ID], other))
+						if e1 != nil || e2 != nil {
+							fail("%s: cannot read twin baselines", id)
+						} else if !bytes.Equal(left, right) {
+							differences++
+						}
+					}
 				}
 				if differences != 1 {
 					fail("%s: twin differs in %d inputs", id, differences)
@@ -834,7 +846,7 @@ func TestCorpusNotExpressible(t *testing.T) {
 			}
 			put("Corpus: complete\n")
 			failures, _ := checkCorpus(root)
-			if !strings.Contains(strings.Join(failures, "\n"), "uncovered rule QH3") {
+			if !slices.Contains(failures, "uncovered rule QH3") {
 				t.Fatal(failures)
 			}
 			put("Corpus: complete\n## Not expressible as a case\n" + test.entry + "\n## Other\n- invalid outside section\n")
@@ -846,7 +858,7 @@ func TestCorpusNotExpressible(t *testing.T) {
 				}
 				return
 			}
-			if strings.Contains(joined, "uncovered rule QH3") {
+			if slices.Contains(failures, "uncovered rule QH3") {
 				t.Fatal("listed rule remains uncovered")
 			}
 			if !strings.Contains(strings.Join(logs, "\n"), "QH3: not expressible as a case") {

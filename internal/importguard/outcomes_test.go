@@ -10,23 +10,20 @@ import (
 	"go/types"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
 // exportImporter uses the compiler's types, including aliases and dot imports;
 // source spelling and the caller's import name do not define the boundary.
 func exportImporter(t *testing.T) types.Importer {
 	t.Helper()
-	cmd := exec.Command("go", "list", "-export", "-deps", "-json", "../observe", "../decide")
-	data, err := cmd.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := suitebuild.List(t, "", nil, "-export", "-deps", "-json", "../observe", "../decide")
 	exports := map[string]string{}
 	dec := json.NewDecoder(strings.NewReader(string(data)))
 	for {

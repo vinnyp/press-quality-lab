@@ -105,23 +105,25 @@ func TestPR16BuilderCallSite(t *testing.T) {
 
 func TestPR16SourceGuardWiring(t *testing.T) {
 	// QO1: both entry points refuse before resolution for each missing fact and absent controls.
-	base := observe.Controls{SystemNamed: true, ConfinementApplied: true, SelfTestPassed: true, PrivateCopyUnchanged: true}
+	base := observe.Controls{SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, ConfinementApplied: true, SelfTestPassed: true, PrivateCopyUnchanged: true}
 	sentinel := errors.New("resolver reached")
 	called := false
 	resolve := func(observe.Key, observe.Spec) (Invocation, error) { called = true; return Invocation{}, sentinel }
-	positive := &Source{controls: &base, resolve: resolve}
+	positive := &Source{product: "27.4", controls: &base, resolve: resolve}
 	if err := positive.BeforeHome(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := positive.Observe(nil, observe.Spec{}); !errors.Is(err, sentinel) || !called {
 		t.Fatalf("positive %v %t", err, called)
 	}
-	for _, name := range []string{"System", "Confinement", "SelfTest", "Copy", "Absent"} {
+	for _, name := range []string{"SubjectVariant", "ComputationVariant", "Confinement", "SelfTest", "Copy", "Absent"} {
 		t.Run(name, func(t *testing.T) {
 			c := base
 			switch name {
-			case "System":
-				c.SystemNamed = false
+			case "SubjectVariant":
+				c.SubjectVariant.Applied = false
+			case "ComputationVariant":
+				c.ComputationVariant.Applied = false
 			case "Confinement":
 				c.ConfinementApplied = false
 			case "SelfTest":
@@ -145,6 +147,61 @@ func TestPR16SourceGuardWiring(t *testing.T) {
 			check(err)
 			if called {
 				t.Fatal("resolver called")
+			}
+		})
+	}
+}
+
+func TestHostSelfTestArchitecture(t *testing.T) {
+	// QH9: the snapshot's arch, including unread, decides suite support.
+	for _, row := range []struct {
+		name, arch string
+		unread     bool
+	}{
+		{"ARM64", "arm64", false}, {"Intel", "x86_64", false}, {"Unread", "", true},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			w, err := throwaway.BeginAt(filepath.Join(t.TempDir(), "workspaces"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if err := w.Remove(); err != nil {
+					t.Error(err)
+				}
+			}()
+			launcher := filepath.Join(t.TempDir(), "launcher")
+			if err := os.WriteFile(launcher, []byte("synthetic"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			launcher, err = filepath.EvalSymlinks(launcher)
+			if err != nil {
+				t.Fatal(err)
+			}
+			h := grade.Host{Architecture: "arm64"}
+			if !row.unread {
+				h.Arch = &row.arch
+			}
+			raw, err := BuildDarwinSource(grade.Planned{}, h, w, launcher)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s, ok := raw.(*Source)
+			if !ok {
+				t.Fatalf("source type %T", raw)
+			}
+			if s.arch != row.arch {
+				t.Fatalf("source arch %q want %q", s.arch, row.arch)
+			}
+			s.workspace, s.controlCopies = nil, nil
+			_, err = s.runControlSuite()
+			var unsupported *ErrSelfTestUnsupported
+			if row.arch == "arm64" {
+				if err == nil || errors.As(err, &unsupported) {
+					t.Fatalf("arm64: %v", err)
+				}
+			} else if !errors.As(err, &unsupported) || unsupported.Architecture != row.arch {
+				t.Fatalf("unsupported: %v", err)
 			}
 		})
 	}

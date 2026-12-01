@@ -1,6 +1,7 @@
 package subject
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"os"
 	"path/filepath"
@@ -27,7 +28,7 @@ func TestVersion(t *testing.T) {
 func TestCorpus(t *testing.T) {
 	// QS1, QS2, QS3, QS4, QS5, QS6, QS7, QS10, QS11, QP10, QA4, QA9:
 	// declaration refusals; file-content refusals use the grade reader.
-	dirs, err := filepath.Glob("../../docs/specs/conformance-collection-1.0/cases/case-*")
+	dirs, err := filepath.Glob("../../" + kitpath.Collection10 + "/cases/case-*")
 	if err != nil || len(dirs) == 0 {
 		t.Fatal("missing corpus", err)
 	}
@@ -79,7 +80,7 @@ func assertRule(t *testing.T, got *Error, want string) {
 }
 func baseline(t *testing.T) []byte {
 	t.Helper()
-	b, e := os.ReadFile("../../docs/specs/conformance-collection-1.0/cases/case-001/subject.json")
+	b, e := os.ReadFile("../../" + kitpath.Collection10 + "/cases/case-001/subject.json")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -87,7 +88,7 @@ func baseline(t *testing.T) []byte {
 }
 func TestInvalidExamples(t *testing.T) {
 	// QS5 and QP10: the sealed invalid examples name their broken rule.
-	paths, e := filepath.Glob("../../docs/specs/conformance-collection-1.0/examples/invalid/subject-file-*.json")
+	paths, e := filepath.Glob("../../" + kitpath.Collection10 + "/examples/invalid/subject-file-*.json")
 	if e != nil || len(paths) != 8 {
 		t.Fatal(paths, e)
 	}

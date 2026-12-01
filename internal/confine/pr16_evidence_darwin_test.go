@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -19,7 +20,6 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
-	"golang.org/x/sys/unix"
 )
 
 type productionObservation struct {
@@ -90,13 +90,6 @@ func (f *productionScenario) edit(t *testing.T, change func(map[string]any)) {
 }
 func (f *productionScenario) run(t *testing.T) (int, error) {
 	t.Helper()
-	version, err := unix.Sysctl("kern.osproductversion")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !observe.SystemNamed(version) {
-		t.Fatalf("QH1: system %s not named", version)
-	}
 	d := grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, Builder: confine.ProductionBuilder(), Stderr: &f.stderr, Write: func(r store.Record) error { f.record = r; return nil }, PathCreated: func(p string) {
 		f.paths = append(f.paths, p)
 		if filepath.Base(p) == "program" {
@@ -313,6 +306,30 @@ func TestMacOSProductionCleanup_QE18_QH1(t *testing.T) {
 }
 
 func TestMacOSProductionSelfTestFailure_QH1(t *testing.T) {
+	evidenceBuild := func(t *testing.T, root, output string, words ...string) {
+		t.Helper()
+		log, err := os.CreateTemp(t.TempDir(), "build-log")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if err := log.Close(); err != nil {
+				t.Error(err)
+			}
+		}()
+		goPath := filepath.Join(runtime.GOROOT(), "bin", "go")
+		args := append([]string{goPath, "build", "-o", output}, words...)
+		child, err := os.StartProcess(goPath, args, &os.ProcAttr{Dir: root, Env: append(os.Environ(), "CGO_ENABLED=0"), Files: []*os.File{nil, log, log}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		state, err := child.Wait()
+		if err != nil || !state.Success() {
+			b, readErr := os.ReadFile(log.Name())
+			t.Fatalf("build: %v %v %s read=%v", state, err, b, readErr)
+		}
+	}
+
 	// QH9: Source.Controls must reject a clean witness with wrong output and name it.
 	f := productionFixture(t)
 	root, err := filepath.Abs("../..")
@@ -376,9 +393,7 @@ func TestMacOSProductionSelfTestFailure_QH1(t *testing.T) {
 func TestMacOSProductionSeedCapture_QH1(t *testing.T) {
 	// QA4: a production computation reads both planning's seed and an earlier capture.
 	f := productionFixture(t)
-	program := evidenceProgram(t, `package main
-import("encoding/json";"fmt";"os")
-func main(){var a,b struct{Widgets []any};s,e:=os.ReadFile(os.Args[1]);if e!=nil{panic(e)};if e=json.Unmarshal(s,&a);e!=nil{panic(e)};s,e=os.ReadFile(os.Args[2]);if e!=nil{panic(e)};if e=json.Unmarshal(s,&b);e!=nil{panic(e)};if len(a.Widgets)!=len(b.Widgets){panic("capture differs")};fmt.Println(len(a.Widgets))}`)
+	program := evidenceProgram(t, "widget-copy")
 	data, err := os.ReadFile(program)
 	if err != nil {
 		t.Fatal(err)
@@ -419,7 +434,7 @@ func TestMacOSProductionBinaryRead_QH1(t *testing.T) {
 			if err := os.WriteFile(targetFile, []byte("pending"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			program := evidenceProgram(t, `package main;import("fmt";"os");func main(){p,e:=os.ReadFile(os.Args[1]);if e!=nil{panic(e)};fmt.Println("attempt_read");b,e:=os.ReadFile(string(p));fmt.Printf("returned %d %v\n",len(b),e)}`)
+			program := evidenceProgram(t, "declared-read")
 			data, err := os.ReadFile(program)
 			if err != nil {
 				t.Fatal(err)

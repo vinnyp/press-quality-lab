@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/jcs"
 	"github.com/vinnyp/press-quality-lab/internal/judge"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
@@ -22,7 +23,7 @@ import (
 
 func baselineFixture(t *testing.T) strictjson.Object {
 	t.Helper()
-	data, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/examples/baseline-01.json")
+	data, err := os.ReadFile("../../" + kitpath.Collection10 + "/examples/baseline-01.json")
 	if err != nil {
 		t.Fatal(err)
 	}

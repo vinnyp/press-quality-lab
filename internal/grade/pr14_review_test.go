@@ -66,7 +66,7 @@ func TestPR14TextRun(t *testing.T) {
 		}
 	}
 	lines := strings.Split(got, "\n")
-	if lines[1] != "exits 70: cleanup failed; directory left behind: "+maskedPath {
+	if lines[3] != "exits 70: cleanup failed; directory left behind: "+maskedPath {
 		t.Fatal("fault order", got)
 	}
 }

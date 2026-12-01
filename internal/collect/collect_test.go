@@ -2,6 +2,7 @@ package collect
 
 import (
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
@@ -32,7 +33,7 @@ func TestPlanningBeforeCollection(t *testing.T) {
 }
 func TestLoop(t *testing.T) {
 	// QO1: sequence every planned check, without requesting invocation keys.
-	b, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/cases/case-004/subject.json")
+	b, err := os.ReadFile("../../" + kitpath.Collection10 + "/cases/case-004/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,20 +43,20 @@ func TestLoop(t *testing.T) {
 	}
 	// Supply the declared computation contents without starting any computation.
 	files := map[string][]byte{}
-	entries, err := os.ReadDir("../../docs/specs/conformance-collection-1.0/subjects/known-good/computations")
+	entries, err := os.ReadDir("../../" + kitpath.Collection10 + "/subjects/known-good/computations")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, entry := range entries {
 		if !entry.IsDir() {
-			data, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/subjects/known-good/computations/" + entry.Name())
+			data, err := os.ReadFile("../../" + kitpath.Collection10 + "/subjects/known-good/computations/" + entry.Name())
 			if err != nil {
 				t.Fatal(err)
 			}
 			files["computations/"+entry.Name()] = data
 		}
 	}
-	s := &fake{controls: observe.Controls{ConfinementApplied: true, SystemNamed: true}}
+	s := &fake{controls: observe.Controls{ConfinementApplied: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}}}
 	checks, err := Build(plan.Input{Subject: sub, Scopes: []rulebook.Scope{rulebook.ConformanceScope}, Files: files}, s)
 	if err != nil || len(checks) != 29 || s.calls != 1 || s.observations != 0 {
 		t.Fatalf("checks %d err %v source %+v", len(checks), err, s)

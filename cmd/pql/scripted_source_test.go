@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io"
 	"os"
 	"path/filepath"
@@ -15,8 +16,8 @@ import (
 
 func TestScriptedFileInputs(t *testing.T) {
 	// QT1, KTD16: the caller reads files and the byte parser rejects oversized JSON.
-	host := []byte(`{"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
-	recording, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/examples/behaviour-02.json")
+	host := []byte(`{"system":{"kind":"macos","os_version":"X-test.1","os_build":"TEST1","arch":"arm64","binary_commit":"unknown"},"variants":{"subject":{"applied":true,"sandbox_exec_exit":null},"computation":{"applied":true,"sandbox_exec_exit":null}},"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
+	recording, err := os.ReadFile("../../" + kitpath.Collection10 + "/examples/behaviour-02.json")
 	if err != nil {
 		t.Fatal(err)
 	}

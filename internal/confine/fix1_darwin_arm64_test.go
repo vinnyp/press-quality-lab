@@ -296,7 +296,7 @@ func TestDecoyLaunchLifetime(t *testing.T) {
 		if err != nil {
 			t.Error(err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(scaled("wait_1s", time.Second)):
 		if err := unix.Kill(-d.pid, unix.SIGKILL); err != nil {
 			t.Error(err)
 		}
@@ -411,7 +411,7 @@ func TestDrainDeadlineRequiresHUP(t *testing.T) {
 
 func TestControlSuiteErrorDiscardsFacts(t *testing.T) {
 	// QH9, QH24, QH26: infrastructure errors invalidate every control fact.
-	facts, err := RunControlSuite(nil, nil, Invocation{}, Invocation{})
+	facts, err := RunControlSuite(nil, nil, Invocation{}, Invocation{}, "arm64")
 	if err == nil || facts.Error != err || len(facts.Subject) != 0 || len(facts.Computation) != 0 || len(facts.Fast) != 0 || !facts.Before.IsZero() || !facts.After.IsZero() {
 		t.Fatalf("facts=%+v err=%v", facts, err)
 	}

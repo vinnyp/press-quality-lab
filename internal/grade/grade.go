@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode"
@@ -35,6 +36,7 @@ type Options struct {
 	Scope                              []string
 	Baseline, Retired, Accept          string
 	Anchor, Scripted, JSON             bool
+	NamedListSet                       bool
 	BaselineSet, RetiredSet, AcceptSet bool
 }
 
@@ -52,9 +54,16 @@ func failure(code int, rule, cause string) *Error { return &Error{code, rule, ca
 // Source is constructed inside the funnel. Its trace closes only after groups
 // end and the collector stops; otherwise a stuck collector may still hold it.
 type Dependencies struct {
-	CollectorWait time.Duration // Zero uses the five-second production bound.
-	EndGroups     func(*throwaway.Workspace, io.Writer) error
-	Remove        func(*throwaway.Workspace) error
+	// Standing prepares the immutable list before subject processing.
+	Standing     func() (func(Host, observe.Controls) Standing, error)
+	BinaryCommit func() string
+	// Prepare reads scripted inputs before the named list and subject (QE23).
+	Prepare        func() (func() error, error)
+	Result         *Result
+	WithdrawalNote func(strictjson.Object) []string
+	CollectorWait  time.Duration // Zero uses the five-second production bound.
+	EndGroups      func(*throwaway.Workspace, io.Writer) error
+	Remove         func(*throwaway.Workspace) error
 	// Workspace is constructed after root refusal, inside the exit funnel.
 	Workspace func() (*throwaway.Workspace, error)
 	Host      func() (Host, error)
@@ -134,6 +143,8 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var postJudgeFaults []string
 	var baselineInUse bool
 	var notes []string
+	var result Result
+	var refreshGate func()
 	d = defaults(d)
 	if d.Masker == nil {
 		d.Masker = record.NewMasker(nil, nil)
@@ -247,7 +258,25 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				code = classified.Code
 			}
 		}
+		if refreshGate != nil {
+			refreshGate()
+		}
+		if d.Result != nil {
+			*d.Result = result
+		}
+		if decided == nil && err != nil && !o.JSON {
+			for _, line := range result.standingNotes() {
+				if _, e := io.WriteString(d.Stderr, Escape(d.Masker.Mask(line))+"\n"); e != nil {
+					code = 70
+					err = errors.Join(err, e)
+				}
+			}
+		}
 		if decided != nil {
+			standingNotes := result.standingNotes()
+			for _, line := range standingNotes {
+				notes = append(notes, d.Masker.Mask(line))
+			}
 			var printErr error
 			if o.JSON {
 				_, printErr = record.RawWriter(out).Write(terminalJSON(strictjson.Write(decided["judge_output"])))
@@ -264,6 +293,29 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	_, effective := d.IDs()
 	if effective == 0 {
 		return 70, failure(70, "QH3", "effective user is root")
+	}
+	if d.Prepare != nil {
+		closeSource, err = d.Prepare()
+		if err != nil {
+			return 2, err
+		}
+	}
+	if o.NamedListSet {
+		return 2, failure(2, "QR6", "named list override refused")
+	}
+	computeStanding := func(h Host, _ observe.Controls) Standing {
+		commit := h.BinaryCommit
+		if commit == "" {
+			commit = "unknown"
+		}
+		return Standing{Standing: "flagged", List: ListIdentity{"1", fmt.Sprintf("%x", sha256.Sum256([]byte("{\"format_version\":\"1\"}\n")))}, BinaryCommit: commit, Promotions: []PromotionRef{}}
+	}
+	var listErr error
+	if d.Standing != nil {
+		computeStanding, listErr = d.Standing()
+	}
+	if listErr != nil {
+		return 70, failure(70, "QR6", listErr.Error())
 	}
 	workspace, err = d.Workspace()
 	if err != nil {
@@ -360,10 +412,13 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if hostErr != nil {
 		return 70, hostErr
 	}
-	host, hostErr := parseHost(hostValue.ProductVersion, hostValue.Build, hostValue.Architecture)
-	if hostErr != nil {
-		return 70, hostErr
+	if d.BinaryCommit != nil {
+		hostValue.BinaryCommit = d.BinaryCommit()
 	}
+	host := hostValue.recordFields()
+	result = Result{Host: hostValue, Standing: computeStanding(hostValue, observe.Controls{})}
+	notRun := "not_run"
+	result.Standing.Cause = &notRun
 	launcher, launcherErr := os.Executable()
 	if launcherErr != nil {
 		return 70, launcherErr
@@ -419,7 +474,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var source observe.Source
 	var closer func() error
 	source, closer, err = buildSource()
-	closeSource = closer
+	if closer != nil {
+		closeSource = closer
+	}
 	if err != nil {
 		return 70, err
 	}
@@ -433,13 +490,26 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			return collect.Collect(p, source, collect.Options{RunDirectory: workspace.Path(), CanaryDrawn: d.Masker.AddCanary, SeedDirectory: planned.SeedDirectory, PathCreated: d.PathCreated})
 		}
 	}
-	checks, wait, collectErr := gatherSignals(d.Collect, p, source, signals, d.CollectorWait)
+	tracked := &controlsSource{Source: source}
+	refreshGate = func() {
+		if controls, known := tracked.snapshot(); known {
+			hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
+			result.Host, result.Standing = hostValue, computeStanding(hostValue, controls)
+		}
+	}
+	checks, wait, collectErr := gatherSignals(d.Collect, p, tracked, signals, d.CollectorWait)
 	waitCollector = wait
 	interrupted = wait != nil
 	err = collectErr
 	if err != nil {
 		return 70, err
 	}
+	controls, controlErr := source.Controls()
+	if controlErr != nil {
+		return 70, controlErr
+	}
+	hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
+	result = Result{Host: hostValue, Standing: computeStanding(hostValue, controls)}
 	results := map[string]record.Resolution{}
 	for _, ch := range checks {
 		resolution, resolutionErr := checkResolution(ch, d.Masker)
@@ -462,13 +532,21 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if err != nil {
 		return 70, err
 	}
+	result = Result{Host: hostValue, Standing: computeStanding(hostValue, controls)}
+	result.WithdrawalNote = []string{}
+	if chosen != nil && !o.Anchor && subjectObject(output["comparison"])["result"] != nil && subjectObject(output["comparison"])["result"] != "none" {
+		result.BaselineStanding = baselineStanding(chosen)
+		if d.WithdrawalNote != nil {
+			result.WithdrawalNote = d.WithdrawalNote(chosen)
+		}
+	}
 	rejected := output["outcome"] == "rejected"
 	code = judgedCode
 	if rejected {
 		code = 70
 	}
 
-	r := store.Record{Host: host, SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
+	r := store.Record{Host: host, Standing: result.Standing.document(), SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
 	if s["seed"] != nil {
 		digest, digestErr := plan.SeedDigest(in.Seed)
 		if digestErr != nil {
@@ -476,7 +554,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		}
 		r.SeedDigest = &digest
 	}
-	r.NextActions, r.OfflineSettings, r.BookkeepingExcluded = record.Interim(s, output, d.Masker)
+	r.NextActions, r.OfflineSettings, r.BookkeepingExcluded = record.Interim(s, output, d.Masker, actionContext(result, checks, controls))
 	r.BinaryDigest = in.BinaryDigest
 
 	displayPath := d.Masker.Mask(canonical)
@@ -486,6 +564,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		display = names
 	}
 	var prepared *store.PreparedBaseline
+	var preparedDoc strictjson.Object
 	var writeFaults []error
 	fault := func(cause string, e error) {
 		if e != nil {
@@ -518,7 +597,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			}
 		}
 		if o.Anchor && subjectObject(output["anchor"])["result"] == "anchored" && len(writeFaults) == 0 {
-			doc, e := buildBaseline(chosen, p, output, canonical, r.SubjectFileDigest, d.Now())
+			doc, e := buildBaseline(chosen, p, output, canonical, r.SubjectFileDigest, d.Now(), result)
 			if e == nil {
 				var st *store.Store
 				st, e = durableStore(d)
@@ -527,6 +606,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				}
 			}
 			fault("baseline was not prepared", e)
+			if e == nil {
+				preparedDoc = doc
+			}
 		}
 	}
 	storeErr := persist(d, r)
@@ -535,6 +617,12 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		var publishErr error
 		baselineInUse, publishErr = prepared.Publish()
 		fault("baseline publication failed", publishErr)
+		if baselineInUse {
+			result.BaselineStanding = baselineStanding(preparedDoc)
+			if d.WithdrawalNote != nil {
+				result.WithdrawalNote = d.WithdrawalNote(preparedDoc)
+			}
+		}
 	}
 	if len(writeFaults) > 0 {
 		return 70, errors.Join(writeFaults...)
@@ -724,4 +812,34 @@ func terminalJSON(raw []byte) []byte {
 		}
 	}
 	return []byte(b.String())
+}
+
+// controlsSource preserves the gate's completed facts on collection faults.
+type controlsSource struct {
+	observe.Source
+	mu       sync.Mutex
+	known    bool
+	controls observe.Controls
+}
+
+func (s *controlsSource) Controls() (observe.Controls, error) {
+	c, err := s.Source.Controls()
+	if err == nil {
+		s.mu.Lock()
+		s.known, s.controls = true, c
+		s.mu.Unlock()
+	}
+	return c, err
+}
+func (s *controlsSource) snapshot() (observe.Controls, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.controls, s.known
+}
+
+func (s *controlsSource) BeforeHome() error {
+	if source, ok := s.Source.(interface{ BeforeHome() error }); ok {
+		return source.BeforeHome()
+	}
+	return nil
 }

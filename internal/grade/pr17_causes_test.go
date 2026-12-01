@@ -109,7 +109,7 @@ func TestPR17CarriedPreimage(t *testing.T) {
 	entry := subjectArray(subjectObject(old["baseline"])["entries"])[0]
 	id := stringValue(subjectObject(entry)["check_id"])
 	output := strictjson.Object{"rulebook_version": "1.0", "anchor": strictjson.Object{"baseline": strictjson.Object{"entries": strictjson.Array{entry}}}}
-	doc, err := buildBaseline(old, plan.Plan{}, output, "/synthetic/subject.json", strings.Repeat("0", 64), time.Date(2026, 11, 28, 0, 0, 0, 0, time.UTC))
+	doc, err := buildBaseline(old, plan.Plan{}, output, "/synthetic/subject.json", strings.Repeat("0", 64), time.Date(2026, 11, 28, 0, 0, 0, 0, time.UTC), Result{Standing: Standing{Standing: "flagged"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestPR17CarriedPreimage(t *testing.T) {
 	}
 	for _, bad := range []any{nil, strictjson.Object{}} {
 		subjectObject(old["preimages"])[id] = bad
-		_, err := buildBaseline(old, plan.Plan{}, output, "/synthetic/subject.json", strings.Repeat("0", 64), time.Now())
+		_, err := buildBaseline(old, plan.Plan{}, output, "/synthetic/subject.json", strings.Repeat("0", 64), time.Now(), Result{Standing: Standing{Standing: "flagged"}})
 		if err == nil || err.Error() != "anchor preimage missing or invalid" {
 			t.Fatal(err)
 		}

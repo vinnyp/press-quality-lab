@@ -197,7 +197,7 @@ type parityFake struct {
 }
 
 func (f *parityFake) Controls() (observe.Controls, error) {
-	return observe.Controls{SystemNamed: true}, nil
+	return observe.Controls{SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}}, nil
 }
 func (f *parityFake) Observe(_ observe.Key, s observe.Spec) (observe.Run, error) {
 	f.calls++
@@ -216,7 +216,7 @@ func TestParityControlFold(t *testing.T) {
 	// QT5, QH27: controls fold into their key without adding served invocations.
 	f := &parityFake{output: []byte("abc")}
 	p := parityCapture{source: f}
-	if c, err := p.Controls(); err != nil || !c.SystemNamed {
+	if c, err := p.Controls(); err != nil || !c.ComputationVariant.Applied {
 		t.Fatal(c, err)
 	}
 	a, b := observe.Key{"id": "a"}, observe.Key{"id": "b"}

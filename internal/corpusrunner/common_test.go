@@ -3,16 +3,19 @@
 package corpusrunner
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+	"io"
 	"reflect"
 	"slices"
 	"strings"
 )
 
-const kit = "../../docs/specs/conformance-collection-1.0"
+const kit = "../../" + kitpath.Active
 
 func object(v any) map[string]any {
 	m, ok := v.(map[string]any)
@@ -149,20 +152,77 @@ type trace struct {
 }
 
 type result struct {
-	Stdout      []byte
-	RecordBytes []byte
-	Exit        int
-	Record      map[string]any
-	Baseline    map[string]any
-	Rule        string
-	Trace       trace
+	Stderr           string
+	Stdout           []byte
+	RecordBytes      []byte
+	Exit             int
+	Record           map[string]any
+	Baseline         map[string]any
+	ComparedBaseline map[string]any
+	Rule             string
+	MachineHost      map[string]any
+	BinaryCommit     string
+	ReportExpected   bool
+	Trace            trace
 }
 
 func compareResult(c caseassembly.Case, want map[string]any, r result) error {
+	if c.Expect["machine_facts"] == true {
+		raw, err := json.Marshal(c.Expect)
+		if err != nil {
+			return err
+		}
+		decoder := json.NewDecoder(bytes.NewReader(raw))
+		decoder.UseNumber()
+		var expected map[string]any
+		if err := decoder.Decode(&expected); err != nil {
+			return err
+		}
+		c.Expect = expected
+		if r.MachineHost == nil || r.BinaryCommit == "" {
+			return errors.New("machine facts missing")
+		}
+		c.Expect["host"] = r.MachineHost
+		object(c.Expect["report"])["host"] = r.MachineHost
+		object(object(c.Expect["report"])["standing"])["binary_commit"] = r.BinaryCommit
+		object(c.Expect["standing"])["binary_commit"] = r.BinaryCommit
+		entries := object(object(c.Expect["baseline_standing"])["entries"])
+		for _, v := range list(object(c.Expect["judge_output"])["checks"]) {
+			ch := object(v)
+			switch ch["result"] {
+			case "held_crediting", "held_non_crediting", "failed", "failed_expected":
+			default:
+				continue
+			}
+			entry := object(entries[stringField(ch["id"])])
+			if entry != nil {
+				for k, v := range r.MachineHost {
+					entry[k] = v
+				}
+			}
+		}
+	}
+
 	n, ok := c.Expect["exit_code"].(json.Number)
 	expected, err := n.Int64()
 	if !ok || err != nil || int64(r.Exit) != expected {
 		return errors.New("exit code differs")
+	}
+	if r.ReportExpected {
+		lines := strings.Split(strings.TrimSuffix(r.Stderr, "\n"), "\n")
+		decoder := json.NewDecoder(strings.NewReader(lines[len(lines)-1]))
+		decoder.UseNumber()
+		var report map[string]any
+		if err := decoder.Decode(&report); err != nil {
+			return errors.New("report missing or invalid")
+		}
+		var tail any
+		if err := decoder.Decode(&tail); err != io.EOF {
+			return errors.New("report missing or invalid")
+		}
+		if expected, present := c.Expect["report"]; !present || !reflect.DeepEqual(report, expected) {
+			return errors.New("report differs")
+		}
 	}
 	if c.Kind == "derivation-only" {
 		if r.Record != nil {
@@ -187,6 +247,21 @@ func compareResult(c caseassembly.Case, want map[string]any, r result) error {
 	if !present || !expectedPresent || !reflect.DeepEqual(output, expectedOutput) {
 		return errors.New("judge output differs")
 	}
+	for _, field := range []string{"host", "standing"} {
+		got, ok := r.Record[field]
+		expected, present := c.Expect[field]
+		if !ok || !present || !reflect.DeepEqual(got, expected) {
+			return fmt.Errorf("stored %s differs", field)
+		}
+	}
+	if expected := c.Expect["baseline_standing"]; expected != nil && c.Input.Request == "anchor" {
+		if r.Baseline == nil {
+			return errors.New("written baseline missing")
+		}
+		if !reflect.DeepEqual(r.Baseline["standings"], object(expected)["entries"]) {
+			return errors.New("baseline standing differs")
+		}
+	}
 	return nil
 }
 
@@ -208,4 +283,12 @@ func pendingSet(data string) map[string]bool {
 		}
 	}
 	return m
+}
+
+func stringField(v any) string {
+	s, ok := v.(string)
+	if !ok {
+		return ""
+	}
+	return s
 }

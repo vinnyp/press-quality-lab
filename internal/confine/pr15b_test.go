@@ -5,6 +5,7 @@ package confine_test
 import (
 	"bytes"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"io"
@@ -167,7 +168,7 @@ func TestParityPeerLifecycle(t *testing.T) {
 	if closeErr != nil {
 		t.Fatal(closeErr)
 	}
-	if err := r.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+	if err := r.SetReadDeadline(time.Now().Add(confine.ScaledForTest("wait_5s", 5*time.Second))); err != nil {
 		t.Fatal(err)
 	}
 	var ready [6]byte
@@ -181,7 +182,7 @@ func TestParityPeerLifecycle(t *testing.T) {
 	if err := child.Signal(syscall.SIGTERM); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(confine.ScaledForTest("wait_5s", 5*time.Second))
 	for {
 		got, err := d.inspect(home)
 		if err != nil {

@@ -6,7 +6,7 @@ import (
 )
 
 func TestUnameFields(t *testing.T) {
-	// QE9, KTD8: retain complete values, taking only uname version's first token.
+	// QR3: an oversized host fact is unread; the remaining facts are retained.
 	for _, row := range []struct {
 		name, release, version, arch string
 		overflow                     bool
@@ -20,8 +20,15 @@ func TestUnameFields(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			got, err := parseUname(row.release, row.version, row.arch)
 			if row.overflow {
-				if err == nil {
-					t.Fatal("accepted overlong host")
+				field := "os_version"
+				if row.name == "BuildOverflow" {
+					field = "os_build"
+				}
+				if row.name == "ArchOverflow" {
+					field = "arch"
+				}
+				if err != nil || got[field] != nil {
+					t.Fatalf("overflow %v %v", got, err)
 				}
 				return
 			}

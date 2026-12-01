@@ -272,9 +272,7 @@ func TestParityReplay(t *testing.T) {
 	if err != nil || !state.Success() {
 		t.Fatalf("Spotlight status not evaluated: %v %v", state, err)
 	}
-	victim := parityPhysical(t, evidenceProgram(t, `package main
-import("fmt";"time")
-func main(){fmt.Print("ready\n");time.Sleep(24*time.Hour)}`))
+	victim := parityPhysical(t, evidenceProgram(t, "slow-source"))
 	start := time.Now().UTC()
 	for _, form := range forms {
 		t.Run(strings.ReplaceAll(form, "-", "_"), func(t *testing.T) {

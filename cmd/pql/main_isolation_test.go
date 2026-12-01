@@ -2,11 +2,16 @@ package main
 
 import (
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"os"
 	"testing"
 )
 
 func TestMain(m *testing.M) {
+	if err := suitebuild.CheckScale(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	original := os.TempDir()
 	isolated, err := os.MkdirTemp(original, "pql-test-tmp-")
 	if err != nil {

@@ -75,7 +75,7 @@ func TestReleasedProcessSentinels(t *testing.T) {
 	}
 	var out, diagnostic bytes.Buffer
 	code := run([]string{"grade", "--json", filepath.Join(dir, "subject.json")}, bytes.NewReader(nil), &out, &diagnostic)
-	if code != 4 || diagnostic.String() != grade.ComputationWarning+"\n" || !strings.Contains(out.String(), `"exit_code":4`) || watch.observed || strings.Join(watch.events, ",") != "required" {
+	if code != 4 || diagnosticsBeforeReport(diagnostic.String()) != grade.ComputationWarning+"\n" || !strings.Contains(out.String(), `"exit_code":4`) || watch.observed || strings.Join(watch.events, ",") != "required" {
 		t.Fatalf("code=%d stdout=%q stderr=%q trace=%v observed=%v", code, out.String(), diagnostic.String(), watch.events, watch.observed)
 	}
 	// The scorecard twin retains the same no-execution and warning assertions.
@@ -143,7 +143,7 @@ func TestPipelineErrorEscaping(t *testing.T) {
 	}
 	var out, diagnostic bytes.Buffer
 	code := run([]string{"grade", "--json", path}, bytes.NewReader(nil), &out, &diagnostic)
-	if code != 2 || out.Len() != 0 || diagnostic.String() != grade.ComputationWarning+"\n"+"pql: rejected: QS2: subject file unreadable: subject\\u{001b}[31m\n" {
+	if code != 2 || out.Len() != 0 || diagnosticsBeforeReport(diagnostic.String()) != grade.ComputationWarning+"\n"+"pql: rejected: QS2: subject file unreadable: subject\\u{001b}[31m\n" {
 		t.Fatalf("%d %q %q", code, out.String(), diagnostic.String())
 	}
 	// A recovered panic can carry any subject-derived value; it uses the same funnel.
@@ -152,7 +152,7 @@ func TestPipelineErrorEscaping(t *testing.T) {
 	}
 	diagnostic.Reset()
 	code = run([]string{"grade", "--json", path}, bytes.NewReader(nil), &out, &diagnostic)
-	if code != 70 || diagnostic.String() != grade.ComputationWarning+"\n"+`pql: rejected: QE16: engine panic: subject\u{001b}[31m`+"\n" {
+	if code != 70 || diagnosticsBeforeReport(diagnostic.String()) != grade.ComputationWarning+"\n"+`pql: rejected: QE16: engine panic: subject\u{001b}[31m`+"\n" {
 		t.Fatalf("%d %q", code, diagnostic.String())
 	}
 }

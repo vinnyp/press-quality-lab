@@ -4,6 +4,7 @@ package corpusrunner
 
 import (
 	"bytes"
+	"debug/buildinfo"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -11,16 +12,21 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
-	"github.com/vinnyp/press-quality-lab/internal/observe"
-	"golang.org/x/sys/unix"
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
+
+const realKit = "../../" + kitpath.Active
 
 const realRepeats = 25
 
@@ -43,7 +49,7 @@ func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	stdout, err := cmd.Output()
-	r := result{Stdout: stdout}
+	r := result{Stdout: stdout, Stderr: stderr.String(), ReportExpected: len(jsonMode) > 0 && jsonMode[0]}
 	if err != nil {
 		var exit *exec.ExitError
 		if !errors.As(err, &exit) {
@@ -77,28 +83,65 @@ func realGrade(t *testing.T, binary string, c caseassembly.Case, l caseassembly.
 			t.Fatal(err)
 		}
 	}
-	if c.ID == "case-143" {
+	var baselines []string
+	if c.Kind == "judge-checked" && object(object(c.Expect["judge_output"])["anchor"])["baseline"] != nil {
 		if c.Input.Request != "anchor" || r.Exit != 0 || object(object(r.Record["judge_output"])["anchor"])["result"] != "anchored" {
-			t.Fatal("case-143 must anchor with exit zero", r.Exit, r.Record)
+			t.Fatal("an anchor that writes a baseline must anchor with exit zero", r.Exit, r.Record)
 		}
-		baselines, err := filepath.Glob(filepath.Join(l.Home, "Library", "Application Support", "pql", "*", "baselines", "*.json"))
+		var err error
+		baselines, err = filepath.Glob(filepath.Join(l.Home, "Library", "Application Support", "pql", "*", "baselines", "*.json"))
 		if err != nil || len(baselines) != 1 {
 			t.Fatal("published baseline set", baselines, err)
 		}
-		validator := exec.Command("uv", "run", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "../../scripts/validate-engine-baselines.py", "--kit", kit, "--baseline", baselines[0])
+		validator := exec.Command("uv", "run", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "../../scripts/validate-engine-baselines.py", "--kit", realKit, "--baseline", baselines[0])
 		validator.Env = append(os.Environ(), "PYTHONDONTWRITEBYTECODE=1")
 		if output, err := validator.CombinedOutput(); err != nil {
 			t.Fatalf("baseline validator: %v %s", err, output)
 		}
 	}
+	r.MachineHost = map[string]any{}
+	for name, key := range map[string]string{"os_version": "kern.osproductversion", "os_build": "kern.osversion", "arch": "hw.machine"} {
+		value, err := syscall.Sysctl(key)
+		if err != nil || !utf8.ValidString(value) || utf8.RuneCountInString(value) > 32 {
+			r.MachineHost[name] = nil
+		} else {
+			r.MachineHost[name] = value
+		}
+	}
+	info, err := buildinfo.ReadFile(binary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.BinaryCommit = "unknown"
+	revision, modified := "", ""
+	for _, setting := range info.Settings {
+		switch setting.Key {
+		case "vcs.revision":
+			revision = setting.Value
+		case "vcs.modified":
+			modified = setting.Value
+		}
+	}
+	if modified == "false" && regexp.MustCompile(`^[0-9a-f]{40}$`).MatchString(revision) {
+		r.BinaryCommit = revision
+	}
+	if len(baselines) > 0 {
+		if err := caseassembly.Read(baselines[0], &r.Baseline); err != nil {
+			t.Fatal(err)
+		}
+	} else if l.Baseline != "" {
+		if err := caseassembly.Read(l.Baseline, &r.ComparedBaseline); err != nil {
+			t.Fatal(err)
+		}
+	}
 	return r
 }
 
-func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
+func TestMacOSRealCorpus_QH2_QE9_QE19(t *testing.T) {
 	// QA1, QT6, QE19, QE14, GR3, AE21: records come from runs of the built form under the subject's confinement and agree with literal expectations and U18.
 	// QA1's "from the private copy QH8 describes" is QH8's, proved by QH8's entries.
-	// QH1, QH2, QE9: a released binary must actually establish confinement and tiers.
-	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
+	// QH2, QE9: a released binary must actually establish confinement and tiers.
+	entries, err := os.ReadDir(filepath.Join(realKit, "cases"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +149,7 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 	var ids []string
 	for _, entry := range entries {
 		var c caseassembly.Case
-		if err := caseassembly.Read(filepath.Join(kit, "cases", entry.Name(), "case.json"), &c); err != nil {
+		if err := caseassembly.Read(filepath.Join(realKit, "cases", entry.Name(), "case.json"), &c); err != nil {
 			t.Fatal(err)
 		}
 		if c.Input.Verifier == "real" {
@@ -117,22 +160,8 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 	if !slices.Equal(ids, []string{"case-069", "case-070", "case-143"}) {
 		t.Fatalf("real cases %v", ids)
 	}
-	version, err := unix.Sysctl("kern.osproductversion")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !observe.SystemNamed(version) {
-		for _, id := range ids {
-			t.Errorf("%s not run: QH1 does not name %s", id, version)
-		}
-		return
-	}
 	binary := filepath.Join(t.TempDir(), "pql")
-	cmd := exec.Command("go", "build", "-o", binary, "../../cmd/pql")
-	cmd.Env = append(os.Environ(), "GOFLAGS=-mod=readonly", "CGO_ENABLED=0")
-	if b, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("build: %v %s", err, b)
-	}
+	suitebuild.Build(t, "cmd/pql", "scripted", binary)
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -155,8 +184,8 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 		t.Run(strings.ReplaceAll(c.ID, "-", "_"), func(t *testing.T) {
 			passed := 0
 			for repeat := range realRepeats {
-				source := filepath.Join(kit, "cases", c.ID)
-				l := caseassembly.Assemble(t, kit, source, c)
+				source := filepath.Join(realKit, "cases", c.ID)
+				l := caseassembly.Assemble(t, realKit, source, c)
 				if homes[l.Home] {
 					t.Fatal("repeat reused a home")
 				}
@@ -210,7 +239,7 @@ func TestMacOSRealCorpus_QH1_QH2_QE9_QE19(t *testing.T) {
 				if !reflect.DeepEqual(output, r.Record["judge_output"]) {
 					t.Fatal("rejudgement differs")
 				}
-				jsonLayout := caseassembly.Assemble(t, kit, source, c)
+				jsonLayout := caseassembly.Assemble(t, realKit, source, c)
 				if err := os.WriteFile(filepath.Join(jsonLayout.Subject, "bin/subject"), data, 0700); err != nil {
 					t.Fatal(err)
 				}

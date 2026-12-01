@@ -1,0 +1,3 @@
+{"format_version":"1"}
+{"kind":"promotion","spec_version":"1.1","release":"X-test.1","build":"TEST1","arch":"arm64","tested_commit":"@@TESTED_COMMIT@@","manifest_sha256":"934864805b96574da4e16b5e63f594deaef4742e406ed4dfa4ebde42dc6bfd68","subject_profile_sha256":"97a462b627e3a5828bda8cfccb7efd1757af673e84925a49f2993f545cac6e67","computation_profile_sha256":"587f0f0484b769dd00be6538f9b7143158f2e57e58d879bbcf7ebd89315d9396","evidence_sha256":"0000000000000000000000000000000000000000000000000000000000000000","date":"2026-11-30"}
+{"kind":"withdrawal","evidence_sha256":"0000000000000000000000000000000000000000000000000000000000000000","reason":"Synthetic withdrawal","date":"2026-11-30"}

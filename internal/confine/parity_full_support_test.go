@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/collect"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
@@ -156,13 +157,13 @@ func parityExpectedLeaks(t *testing.T, record parityRecord) map[string][]observe
 }
 func TestParityRepeatSelection(t *testing.T) {
 	// QT5: the planted, budget and access-time categories are independently repeated.
-	entries, err := os.ReadDir("../../docs/specs/conformance-collection-1.0/behaviour")
+	entries, err := os.ReadDir("../../" + kitpath.Collection10 + "/behaviour")
 	if err != nil {
 		t.Fatal(err)
 	}
 	planted, budget, touched := 0, 0, 0
 	for _, entry := range entries {
-		r, err := parityReadRecord(parityRead(t, filepath.Join("../../docs/specs/conformance-collection-1.0/behaviour", entry.Name())))
+		r, err := parityReadRecord(parityRead(t, filepath.Join("../../"+kitpath.Collection10+"/behaviour", entry.Name())))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -251,7 +252,7 @@ type parityScheduleFake struct {
 }
 
 func (parityScheduleFake) Controls() (observe.Controls, error) {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, PrivateCopyUnchanged: true, KnownFastWithin: true, ReadCalibrationMoved: true, SystemNamed: true}, nil
+	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, PrivateCopyUnchanged: true, KnownFastWithin: true, ReadCalibrationMoved: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}}, nil
 }
 func (f *parityScheduleFake) Observe(k observe.Key, s observe.Spec) (observe.Run, error) {
 	inv, err := f.resolver.resolve(k, s)

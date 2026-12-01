@@ -1,0 +1,198 @@
+package docrefs
+
+import (
+	"os"
+	"reflect"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// promotionWorkflowProblems checks the deliberately small workflow dialect used
+// here. Unknown trigger, permission, or checkout forms fail closed.
+func promotionWorkflowProblems(text string) []string {
+	var problems []string
+	add := func(rule string) {
+		for _, p := range problems {
+			if p == rule {
+				return
+			}
+		}
+		problems = append(problems, rule)
+	}
+	if strings.Contains(text, "secrets.") {
+		add("secrets")
+	}
+	lines := strings.Split(text, "\n")
+	section := ""
+	runIndent := -1
+	checkout := false
+	checkoutRef, checkoutCredentials := false, false
+	finishCheckout := func() {
+		if checkout {
+			if !checkoutRef {
+				add("checkout base")
+			}
+			if !checkoutCredentials {
+				add("checkout credentials")
+			}
+		}
+	}
+	triggers, permissions, jobs := 0, 0, 0
+	pinned := regexp.MustCompile(`^[^\s@]+@[0-9a-fA-F]{40}\s+#\s+v\S+$`)
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		indent := len(line) - len(strings.TrimLeft(line, " "))
+		if runIndent >= 0 && indent <= runIndent {
+			runIndent = -1
+		}
+		if runIndent >= 0 {
+			if strings.Contains(line, "${{") {
+				add("run expression")
+			}
+			continue
+		}
+		keyLine := strings.TrimPrefix(trimmed, "- ")
+		key, value, found := strings.Cut(keyLine, ":")
+		value = strings.TrimSpace(value)
+		if !found {
+			continue
+		}
+		if indent == 0 {
+			section = key
+		}
+		if key == "run" {
+			if strings.Contains(value, "${{") {
+				add("run expression")
+			}
+			if strings.HasPrefix(value, "|") || strings.HasPrefix(value, ">") {
+				runIndent = indent
+			}
+		}
+		if section == "on" && indent > 0 && indent <= 2 {
+			triggers++
+			if key != "pull_request_target" || value != "" {
+				add("trigger")
+			}
+		}
+		if section == "on" && indent == 0 && value != "" {
+			add("trigger")
+		}
+		if key == "paths" || key == "paths-ignore" {
+			add("path filter")
+		}
+		if key == "permissions" && (indent != 0 || value != "") {
+			add("permissions")
+		}
+		if section == "permissions" && indent > 0 {
+			permissions++
+			if key != "contents" || value != "read" {
+				add("permissions")
+			}
+		}
+		if section == "jobs" && indent == 2 {
+			jobs++
+			if key != "promotion" {
+				add("job name")
+			}
+		}
+		if section == "jobs" && indent == 4 && key == "name" && value != "promotion" {
+			add("job name")
+		}
+		if strings.HasPrefix(key, "cache") || strings.Contains(value, "actions/cache@") {
+			add("cache")
+		}
+		if strings.HasPrefix(trimmed, "- ") {
+			finishCheckout()
+			checkout = false
+		}
+		if key == "uses" {
+			if !pinned.MatchString(value) {
+				add("action pin")
+			}
+			if strings.HasPrefix(value, "actions/checkout@") {
+				checkout = true
+				checkoutRef, checkoutCredentials = false, false
+			}
+		}
+		if checkout && key == "ref" {
+			checkoutRef = value == "${{ env.BASE }}"
+		}
+		if checkout && key == "persist-credentials" {
+			checkoutCredentials = value == "false"
+		}
+	}
+	finishCheckout()
+	if triggers != 1 {
+		add("trigger")
+	}
+	if permissions != 1 {
+		add("permissions")
+	}
+	if jobs != 1 {
+		add("job name")
+	}
+	if !strings.Contains(text, "  BASE: ${{ github.event.pull_request.base.sha }}\n") {
+		add("checkout base")
+	}
+	return problems
+}
+
+func promotionWorkflow(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile("../../.github/workflows/promotion.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// QR14: code-checkable part of the rule.
+func TestPromotionWorkflow(t *testing.T) {
+	if got := promotionWorkflowProblems(promotionWorkflow(t)); len(got) != 0 {
+		t.Fatal(got)
+	}
+}
+
+// QR14: code-checkable part of the rule.
+func TestPromotionWorkflowControls(t *testing.T) {
+	text := promotionWorkflow(t)
+	if got := promotionWorkflowProblems(text); len(got) != 0 {
+		t.Fatal(got)
+	}
+	for _, tc := range []struct{ name, old, replacement, problem string }{
+		{"pull request", "pull_request_target:", "pull_request:", "trigger"},
+		{"other trigger", "pull_request_target:", "push:", "trigger"},
+		{"extra trigger", "\non:\n", "\non:\n  push:\n", "trigger"},
+		{"head sha checkout", "ref: ${{ env.BASE }}", "ref: ${{ github.event.pull_request.head.sha }}", "checkout base"},
+		{"head ref checkout", "ref: ${{ env.BASE }}", "ref: ${{ github.event.pull_request.head.ref }}", "checkout base"},
+		{"credentials true", "persist-credentials: false", "persist-credentials: true", "checkout credentials"},
+		{"credentials absent", "          persist-credentials: false\n", "", "checkout credentials"},
+		{"write contents", "contents: read", "contents: write", "permissions"},
+		{"other permission", "contents: read", "contents: read\n  issues: read", "permissions"},
+		{"job permission", "    steps:", "    permissions: write-all\n    steps:", "permissions"},
+		{"secret", "name: promotion", "name: promotion # secrets.TOKEN", "secrets"},
+		{"block expression", "git fetch --no-tags", "echo ${{ github.event.pull_request.title }}\n          git fetch --no-tags", "run expression"},
+		{"inline expression", "run: |\n          git fetch", "run: echo ${{ github.event.pull_request.title }} # git fetch", "run expression"},
+		{"action tag", "3d3c42e5aac5ba805825da76410c181273ba90b1", "v7", "action pin"},
+		{"cache option", "          fetch-depth: 0", "          fetch-depth: 0\n          cache: false", "cache"},
+		{"cache action", "      - name: Fetch head objects", "      - uses: actions/cache@0000000000000000000000000000000000000000 # v1\n      - name: Fetch head objects", "cache"},
+		{"job id", "  promotion:", "  other:", "job name"},
+		{"job display name", "    steps:", "    name: other\n    steps:", "job name"},
+		{"paths", "    types:", "    paths: [named/**]\n    types:", "path filter"},
+		{"paths ignore", "    steps:", "    paths-ignore: [named/**]\n    steps:", "path filter"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if strings.Count(text, tc.old) != 1 {
+				t.Fatalf("mutation anchor occurs %d times", strings.Count(text, tc.old))
+			}
+			mutated := strings.Replace(text, tc.old, tc.replacement, 1)
+			if got := promotionWorkflowProblems(mutated); !reflect.DeepEqual(got, []string{tc.problem}) {
+				t.Fatalf("got %v, want %v", got, []string{tc.problem})
+			}
+		})
+	}
+}

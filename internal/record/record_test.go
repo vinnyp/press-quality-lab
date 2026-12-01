@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -62,7 +63,7 @@ func TestCase004(t *testing.T) {
 	// QE7: required entries are preserved. QE8: level-1 evidence and targets.
 	// QE9: claimed tier. QT2: all scripted tiers. QS4: facts as given.
 	// QE11: markers as given. QE19: corpus comparison excludes value content.
-	root := "../../docs/specs/conformance-collection-1.0"
+	root := "../../" + kitpath.Collection10
 	read := func(p string) []byte {
 		b, e := os.ReadFile(p)
 		if e != nil {
@@ -109,7 +110,7 @@ func TestCase004(t *testing.T) {
 	}
 	results := map[string]Resolution{}
 	for _, ch := range p.Checks {
-		results[ch.ID] = Resolution{Result: decide.Resolve(ch, observe.Controls{ConfinementApplied: true, SystemNamed: true}, decide.Evidence{})}
+		results[ch.ID] = Resolution{Result: decide.Resolve(ch, observe.Controls{ConfinementApplied: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}}, decide.Evidence{})}
 	}
 	doc, _, err := Build(Input{Plan: p, Results: results, Request: "grade", Scope: Array{"conformance"}, SubjectFacts: assertType[Object](t, s["facts"]), Markers: assertType[Array](t, s["markers"]), Scripted: true})
 	if err != nil {

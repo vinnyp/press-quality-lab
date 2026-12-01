@@ -57,7 +57,7 @@ func startSelfTestDecoy(executable, home string, workspace GroupWorkspace) (_ *s
 	if err := workspace.RecordGroup(throwaway.Process{PID: pid, StartTime: start}); err != nil {
 		return nil, err
 	}
-	if err := r.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+	if err := r.SetReadDeadline(time.Now().Add(scaled("decoy_read_timeout", 5*time.Second))); err != nil {
 		return nil, err
 	}
 	var b [12]byte

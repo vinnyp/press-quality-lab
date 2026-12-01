@@ -5,26 +5,26 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
-	"runtime"
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
-// Source collects raw Darwin facts after the supported-system gate.
+// Source collects raw Darwin facts after the host gate.
 // The resolver supplies planned argv, literal environment and computation paths;
 // homes, controls and before-snapshots always come from collect's Spec.
 type Source struct {
+	controls              *observe.Controls
 	copies, controlCopies *Copies
 	workspace             *throwaway.Workspace
 	subject, computation  Invocation
 	resolve               func(observe.Key, observe.Spec) (Invocation, error)
 	afterWait             func(observe.Spec) error
-	controls              *observe.Controls
 	product, build        string
+	arch                  string
 	diagnostic            io.Writer
-	controlProbe          observe.Run
+	controlProbe          [2]observe.Run
 	controlFacts          ControlFacts
 }
 
@@ -33,57 +33,25 @@ func (s *Source) Controls() (observe.Controls, error) {
 		return *s.controls, nil
 	}
 	unchanged := s.copies.Unchanged() && s.controlCopies.Unchanged()
-	c := observe.Controls{PrivateCopyUnchanged: unchanged, SystemNamed: observe.SystemNamed(s.product)}
-	// QH6's marker-only run establishes whether sandbox-exec applied confinement.
-	probe := s.subject
-	probe.Fast = true
-	probe.Workspace = s.workspace
-	p, err := s.controlCopies.Start(probe)
+	c := observe.Controls{PrivateCopyUnchanged: unchanged}
+	// QH2 probes both variants before any check, using only control paths.
+	files, err := s.workspace.PrepareSelfTest()
 	if err != nil {
 		return c, err
 	}
-	raw, err := p.Wait()
+	subject, computation := s.subject, s.computation
+	subject.Workspace, computation.Workspace = s.workspace, s.workspace
+	c, s.controlProbe, s.controlFacts, err = controlsFromVariants(c, subject, computation, files.Home, files.Absent,
+		func(inv Invocation) (observe.Run, error) { return runControl(s.controlCopies, inv) },
+		s.runControlSuite, s.diagnostic)
 	if err != nil {
 		return c, err
-	}
-	s.controlProbe = raw
-	probeControls := ControlsFromProbe(raw)
-	c.ConfinementApplied = probeControls.ConfinementApplied
-	c.SandboxExecExit = probeControls.SandboxExecExit
-	c.PrivateCopyUnchanged = c.PrivateCopyUnchanged && probeControls.PrivateCopyUnchanged
-	if raw.CopyChanged {
-		return c, fmt.Errorf("control private copy changed before probe")
-	}
-	if c.ConfinementApplied {
-		var facts ControlFacts
-		err := SelfTestArchitecture(runtime.GOARCH)
-		if err == nil {
-			facts, err = RunControlSuite(s.workspace, s.controlCopies, s.subject, s.computation)
-		}
-		if err != nil {
-			mapped, mapErr := ApplySelfTestError(c, err)
-			if mapErr != nil {
-				return observe.Controls{}, mapErr
-			}
-			s.controls = &mapped
-			return mapped, nil
-		}
-		s.controlFacts = facts
-		c = facts.Apply(c)
-		if !c.SelfTestPassed && s.diagnostic != nil {
-			if err := WriteSelfTestFailures(s.diagnostic, facts); err != nil {
-				return observe.Controls{}, err
-			}
-		}
 	}
 	s.controls = &c
 	return c, nil
 }
 
-func (s *Source) Observe(key observe.Key, spec observe.Spec) (result observe.Run, err error) {
-	if err := s.BeforeHome(); err != nil {
-		return observe.Run{}, err
-	}
+func (s *Source) observe(key observe.Key, spec observe.Spec) (result observe.Run, err error) {
 	inv, err := s.resolve(key, spec)
 	if err != nil {
 		return observe.Run{}, err
@@ -179,9 +147,6 @@ func (s *Source) Observe(key observe.Key, spec observe.Spec) (result observe.Run
 	return run, nil
 }
 
-func (s *Source) BeforeHome() error {
-	if s.controls == nil || !controlsPermitObservation(*s.controls) {
-		return refusal()
-	}
-	return nil
+func (s *Source) runControlSuite() (ControlFacts, error) {
+	return RunControlSuite(s.workspace, s.controlCopies, s.subject, s.computation, s.arch)
 }

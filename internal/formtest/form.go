@@ -7,11 +7,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
 func hash(b []byte) string { sum := sha256.Sum256(b); return hex.EncodeToString(sum[:]) }
@@ -23,23 +25,12 @@ func read(t testing.TB, path string) []byte {
 	}
 	return b
 }
-func goRun(t testing.TB, root string, args ...string) []byte {
-	t.Helper()
-	cmd := exec.Command("go", args...)
-	cmd.Dir = root
-	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOPROXY=off", "GOSUMDB=off", "GOFLAGS=-mod=readonly", "CGO_ENABLED=0")
-	b, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("form build %v: %v\n%s", args, err, b)
-	}
-	return b
-}
 
 // Build returns a private binary and the original recording bytes. root is the
 // repository root; form uses the recording's hyphenated name.
 func Build(t testing.TB, root, form string) (string, []byte) {
 	t.Helper()
-	recording := read(t, filepath.Join(root, "docs/specs/conformance-collection-1.0/behaviour", form+".json"))
+	recording := read(t, filepath.Join(root, kitpath.Collection10+"/behaviour", form+".json"))
 	var record struct {
 		FormSHA string `json:"form_sha256"`
 	}
@@ -58,7 +49,7 @@ func Build(t testing.TB, root, form string) (string, []byte) {
 	} else {
 		tag := "form_" + strings.ReplaceAll(form, "-", "_")
 		var info struct{ GoFiles []string }
-		if err := json.Unmarshal(goRun(t, root, "list", "-tags", tag, "-json", "./testdata/collection-subject"), &info); err != nil {
+		if err := json.Unmarshal(suitebuild.List(t, root, nil, "-tags", tag, "-json", "./testdata/collection-subject"), &info); err != nil {
 			t.Fatal(err)
 		}
 		if len(info.GoFiles) == 0 {
@@ -77,7 +68,7 @@ func Build(t testing.TB, root, form string) (string, []byte) {
 		if digest != record.FormSHA {
 			t.Fatal("form source digest differs from recording")
 		}
-		goRun(t, root, "build", "-tags", tag, "-o", binary, "./testdata/collection-subject")
+		suitebuild.Build(t, "testdata/collection-subject", tag, binary)
 	}
 	if digest != record.FormSHA {
 		t.Fatal("form source digest differs from recording")

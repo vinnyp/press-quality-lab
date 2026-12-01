@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"net"
 	"os"
 	"path/filepath"
@@ -103,7 +104,7 @@ func parityListen(address string) (*net.TCPListener, error) {
 	return listener, nil
 }
 func parityAccepted(listener *net.TCPListener) (bool, error) {
-	if err := listener.SetDeadline(time.Now().Add(10 * time.Millisecond)); err != nil {
+	if err := listener.SetDeadline(time.Now().Add(confine.ScaledForTest("wait_10ms", 10*time.Millisecond))); err != nil {
 		return false, err
 	}
 	connection, err := listener.AcceptTCP()

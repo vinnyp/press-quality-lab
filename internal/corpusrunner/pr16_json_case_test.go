@@ -9,7 +9,7 @@ func TestPR16JSONCaseControl(t *testing.T) {
 	c, input, _, _ := fixture(t, "case-001")
 	for _, name := range []string{"Positive", "Input", "TextOutput"} {
 		t.Run(name, func(t *testing.T) {
-			record := map[string]any{"judge_input": clone(t, input), "judge_output": c.Expect["judge_output"], "judge_rejected": false}
+			record := map[string]any{"judge_input": clone(t, input), "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": c.Expect["host"], "standing": c.Expect["standing"]}
 			jsonRun := result{Exit: expectedExit(t, c), Record: record}
 			textRun := result{Record: map[string]any{"judge_output": c.Expect["judge_output"]}}
 			want := ""

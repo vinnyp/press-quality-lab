@@ -75,10 +75,18 @@ def discovery_keys(recording, first_only=False, status=None):
     return found
 
 
+def gate_failed(host):
+    system = host.get("system", {})
+    return (system.get("kind", "macos") != "macos" or
+            system.get("arch", "arm64") != "arm64" or
+            any(not variant["applied"] for variant in host.get("variants", {}).values()) or
+            host.get("self_test") == "failed")
+
+
 def target_keys(preimage, evidence, recording, host, binary):
     probe = preimage["probe"]
     if probe == "discovery":
-        first_only = (isinstance(binary, dict) or
+        first_only = (gate_failed(host) or isinstance(binary, dict) or
                       host.get("confinement", {}).get("applied") is False or
                       host.get("self_test") == "failed" or
                       host.get("private_copy") == "changed")
@@ -214,7 +222,7 @@ def check(cases):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("cases", type=Path)
+    parser.add_argument("cases", type=Path, nargs="?", default=Path(__file__).resolve().parents[1] / Path(__file__).with_name("kitpath.txt").read_text().strip() / "cases")
     args = parser.parse_args()
     try:
         check(args.cases)

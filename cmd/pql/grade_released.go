@@ -8,6 +8,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
+	"github.com/vinnyp/press-quality-lab/named"
 
 	"github.com/spf13/cobra"
 )
@@ -35,3 +36,7 @@ func buildGradeSource(_ commandOptions, p grade.Planned, w *throwaway.Workspace,
 
 // setProductionBuilder is called only by main.
 func setProductionBuilder() { productionBuilder = confine.ProductionBuilder() }
+
+func prepareGradeDependencies(_ commandOptions, d *grade.Dependencies) { d.BinaryCommit = binaryCommit }
+
+func selectedNamedList() []byte { return named.Bytes() }

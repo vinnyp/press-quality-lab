@@ -12,7 +12,7 @@ func assertSourceReadDecision(t *testing.T, key observe.Key, run, control observ
 	t.Helper()
 	run.Details.Planted.ControlEnd = &observe.InvocationProtocol{End: control.End, Markers: control.Markers}
 	ch := plan.Check{Subject: plan.Object{"commands": plan.Array{plan.Object{"words": plan.Array{}, "exit_codes": nil}}}, Preimage: plan.Object{"probe": "planted_secret", "expected": nil, "earlier": plan.Array{}, "parameters": plan.Object{"kind": "token"}}}
-	c := observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SystemNamed: true, KnownFastWithin: true, ReadCalibrationMoved: true, PrivateCopyUnchanged: true}
+	c := observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, KnownFastWithin: true, ReadCalibrationMoved: true, PrivateCopyUnchanged: true}
 	result := decide.Resolve(ch, c, decide.Evidence{Discovery: &decide.Discovery{}, Invocations: []observe.Invocation{{Key: key, Run: run}}})
 	if held {
 		if result.Outcome != "held" {

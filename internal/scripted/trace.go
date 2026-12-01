@@ -101,3 +101,11 @@ func (t *Trace) Home(home string) error {
 }
 func (s *Source) Required(value any) error { return s.trace.Required(value) }
 func (s *Source) Home(home string) error   { return s.trace.Home(home) }
+
+// FinishTrace fixes an empty required set when validation ended before planning.
+func (s *Source) FinishTrace() error {
+	if s.trace.required {
+		return nil
+	}
+	return s.trace.Required(array{})
+}

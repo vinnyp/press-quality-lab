@@ -293,37 +293,44 @@ func TestPR16AliasTagTwins(t *testing.T) {
 	}
 }
 
-// Files importing os/exec or referencing os.StartProcess, syscall.ForkExec or
+// Files importing os/exec or suitebuild, or referencing os.StartProcess, syscall.ForkExec or
 // syscall.Exec are pinned for review. This inventory does not find every way
 // to start a process. Untagged grades use runner_test.go's --verifier scripted;
 // cmd/pql's process tests run hidden modes, judge, create, help or invalid input.
+// cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
+	"internal/formtest/suitebuild/build_test.go":       "0819cd4c661f18e9db5cf0559eb734d4e78d21382b4fdd6cfb58f6579d0e75a5",
+	"internal/corpusrunner/main_test.go":               "465c4ce60aece6daf21dfda7ae5de2e429c282a6a863e93e285d178ee6aed231",
+	"cmd/pql/main_isolation_test.go":                   "a514996eb286b91b735facfcfa83d23b6d59818db17734a265a5c74cd274b90b",
+	"cmd/pql-suite/review_test.go":                     "bd235733b955d06429fe98db460b767d83d50c43bf647874eb6916dac69d170c",
+	"cmd/pql-suite/checks_test.go":                     "10de10d601b92ea34d74977726febfde424c5eae4de1bf0431fbb4a665a7cb05",
+	"internal/importguard/outcomes_test.go":            "76d61f37e5ad5b849651e8141a48691bcd0568dbdd228946a963e55bfc7196af",
+	"cmd/pql/source_release_test.go":                   "4ba2305af380530dafdb087f46ea9ec29ecd5c44888cc4d8c2afaeaa7d826c9d",
+	"cmd/pql/initlist_test.go":                         "6fa137d5a4dde8f3684928f4e8511d3698105330d5be7672ff59600d20a86c8b",
+	"internal/collectionkit/gate_test.go":              "94db9e57fa4cd5e034c7bcd1474e72f1a8f378bb050ecf3e7cfae4579e2a99c9",
 	"cmd/pql/create_test.go":                           "7800ded31f1b7ef5456ba266e683e6ba304e773c7e875bd32a40c5442ba1658f",
 	"cmd/pql/hidden_darwin_test.go":                    "d2e66d72ad94d8661fb9aca9660ed564b2551d7137270c6c5bddcf5438a91112",
 	"cmd/pql/hidden_selftest_darwin_test.go":           "7383f99326b3013b444d991d25051a2a699941fe5184a8a5d30ffc8e5a95fa96",
 	"cmd/pql/hidden_selftest_test.go":                  "8734be4fe52b4ff1780b7f23326d1b77d36b42ba4ac01598069f71f0e1c904e1",
-	"cmd/pql/hidden_test.go":                           "b195845cf720ee25d8fb4f27d4ec85d970e646e80c23489dc7365dae1c4fb5ae",
-	"cmd/pql/initlist_test.go":                         "5330419b6458ce39549431c7401baaeb7e277358d9b270573dca5afbb568bed8",
-	"cmd/pql/main_test.go":                             "c0ef8876877bf3a6edf3da85ab384795d817916b396a1020c17c4104625dd077",
-	"cmd/pql/pipeline_test.go":                         "6fe8105e60956f9f36c4e07a52217091de800570722979d07d2f830790a42b0a",
-	"cmd/pql/source_release_test.go":                   "8f50d54d3576e433ab2fa36376f25af18e993d8bbb30948fe95e2bc897ccae1c",
-	"internal/collectionkit/subject_test.go":           "f6c1ea8cbdf5b1c067dedbfe4eb3efc4289244f8fa73acbc99867f3192411cff",
-	"internal/corpusrunner/controls_test.go":           "e555e88b87d773b781d33524671a0cdee2b38f9dd5528bbd29e6b27df18a58d6",
-	"internal/corpusrunner/placeholders_test.go":       "53459f9845d502717c9455bcda4fb038946f2cba62b17e2b7f1581de1d19ffd1",
-	"internal/corpusrunner/runner_test.go":             "cb2a3e8212a0d82932821b8db7535c3c4eaaf95763e340aca847a61520cd754b",
-	"internal/docrefs/ledger_test.go":                  "69dae0bc6a5738980a1c39fcd26b107b22ca5c1b00dfbb4a626f1ad978d715ba",
-	"internal/formtest/form_test.go":                   "62adbb3f04816eb72ce152116efca61ecd1b66f00351871e0c578ac3e877d8de",
+	"cmd/pql/hidden_test.go":                           "47dd89f11748d6a3a0de755ee78f2ddbcdc6b11718d8e82c5b9cdb1e3e0654d2",
+	"cmd/pql/main_test.go":                             "1ff394d6cd06d4ebe1aa86ba0abfb6c1498b08550e5bdb7140501c37bd29ebe7",
+	"cmd/pql/pipeline_test.go":                         "bc44963fd59f1df091aa243cb5082a62a43668c5bd54f0143bcfb9cd249017e9",
+	"internal/collectionkit/subject_test.go":           "f9e09bea4140a44de80e551df9430222661482ad905ef8eb406cde32773968b8",
+	"internal/corpusrunner/controls_test.go":           "d3d88d1919fa83e0dbcb3326a8d9d759c9ce6bb6cebb8f2494e03190068a587d",
+	"internal/corpusrunner/placeholders_test.go":       "d6220f817d185ead8625af990923242d66a012d1508f0d68466034b0ac72d27b",
+	"internal/corpusrunner/runner_test.go":             "b10dff201e004506177f890a8468517cc7624bd1e16e5a7f8f6eb4a8466ce4e8",
+	"internal/docrefs/ledger_test.go":                  "e78c3e7578922e18f3528ef3b8dc50e00ae784b46b59b32a90ce0e009296465e",
+	"internal/formtest/form_test.go":                   "6edc7785aa8bc9e1e0a3d787111bb1a43bbf00d155d42251dc1fbb9b744eb5bd",
 	"internal/importguard/gate_test.go":                "cf3796e2a5283c67da7a29967077d2920569855f97b7d858ca7ac462b8921bf4",
-	"internal/importguard/importguard_test.go":         "da0be6ed54dc82644edf299b81e629402068e9f4a6ceb7aba24fbeb340cd49dc",
-	"internal/importguard/outcomes_test.go":            "4c4d720a6ff952d304437c9fd8c5507382dcd93dbcec6df778ad8ce07d5e1937",
+	"internal/importguard/importguard_test.go":         "e9d6b91ffb5b1da5d820d9023f5c0795437a828fe46caae5ed0b2d6fd10e561d",
 	"internal/judge/review_round3_test.go":             "d797481a7e9cba8096944408c1e67a008026a4bfecbff702caac90d390635e7e",
-	"internal/confine/fix1_darwin_arm64_test.go":       "905fa260c6130564affd56037385c7a21514d2f422cfa2c90d8cda4260005277",
-	"internal/confine/necessity_build_darwin_test.go":  "6af5662144943c55dde00090b2c33fe30167c9ba60e3370391badf546aa0675a",
-	"internal/confine/pr15b_test.go":                   "0e72f6d96538aef35dc1c73bc247c7126a22533191ef1cf54136e55a5aaf1a98",
-	"internal/confine/pr16_gate_test.go":               "aaa5aa59678655655fd2549b7b752854fc3a1415156081875b956ab8f052badb",
+	"internal/confine/fix1_darwin_arm64_test.go":       "ac8f1f7174ec8a72ed8a70cf33d79fa6009a0cf804df2cc438e1408ed7e499de",
+	"internal/confine/necessity_build_darwin_test.go":  "b4823e2dbfdc97e6c0c306f80328b13e2a6015e77f7bf108921fd4cb859e503a",
+	"internal/confine/pr15b_test.go":                   "f5f4ceada1037b2c1bb99c94611917481b14d3d6729a4c455c0e5fed90193c53",
+	"internal/confine/pr16_gate_test.go":               "b7f05a5e6a69a7641622039fbca24b1bc6c0fbf2a515bedcdd4353a8f8b03244",
 	"internal/grade/lifecycle_test.go":                 "28b7230900ac617b7c3dcc066fc141006b44478057fbdbf8a72719fbfd0319da",
-	"internal/grade/signals_test.go":                   "69b9765c62793784968c7b8c5e3f1df41cfa58ccd5352f851a0a330687beac72",
+	"internal/grade/signals_test.go":                   "1f0b3e4f67bf8dee6895858e22366209306658a271add3f3a4232444d3b36ea7",
 	"internal/throwaway/abandoned_test.go":             "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
 	"internal/throwaway/races_test.go":                 "4e496468d0dc14d180f614b70242dd345a902bbdb1ca6f62bdc717978b00b31e",
 	"internal/throwaway/selftest_decoy_darwin_test.go": "80d8e4c79c0713457c49d29c4a0f87be7e1cd5b7dfd8ddf80ca9a73df2f6a6e7",
@@ -347,7 +354,7 @@ func processTestDigest(data []byte) (string, bool, error) {
 	}
 	aliases := importAliases(f, "os", "os")
 	syscalls := importAliases(f, "syscall", "syscall")
-	found := len(importAliases(f, "os/exec", "exec")) > 0
+	found := len(importAliases(f, "os/exec", "exec")) > 0 || len(importAliases(f, "github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild", "suitebuild")) > 0
 	ast.Inspect(f, func(n ast.Node) bool {
 		sel, ok := n.(*ast.SelectorExpr)
 		if !ok {
@@ -386,8 +393,11 @@ func TestPR16BuiltCommandSafetyInventory(t *testing.T) {
 		if err != nil {
 			return err
 		}
+		name := filepath.ToSlash(strings.TrimPrefix(path, "../../"))
+		if strings.HasPrefix(name, "internal/formtest/suitebuild/") {
+			found = true
+		}
 		if found {
-			name := filepath.ToSlash(strings.TrimPrefix(path, "../../"))
 			seen[name] = digest
 			if reviewedProcessTests[name] != digest {
 				t.Errorf("unreviewed process test %s digest %s", name, digest)
@@ -420,6 +430,7 @@ func TestPR16ProcessInventoryControl(t *testing.T) {
 func TestPR16ProcessForms(t *testing.T) {
 	// KTD19: inventory os/exec imports and the named lower-level process APIs.
 	for _, row := range []struct{ name, body string }{
+		{"SuiteBuild", `import b "github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"; func f(){b.Build(t,"cmd/pql","",out)}`},
 		{"CmdLiteral", `import "os/exec"; var cmd = &exec.Cmd{}`},
 		{"StartProcess", `import o "os"; func f(){o.StartProcess(path,args,attrs)}`},
 		{"CommandValue", `import e "os/exec"; var command = e.Command`},

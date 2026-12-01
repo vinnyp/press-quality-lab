@@ -8,11 +8,13 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"io"
 	"os"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/judge"
 	"github.com/vinnyp/press-quality-lab/internal/record"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 
 	"github.com/spf13/cobra"
 )
@@ -33,6 +35,34 @@ func main() { setProductionBuilder(); os.Exit(entry()) }
 
 // stdout carries help, except under pql judge, whose stdout is reserved for the judge's document.
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
+	reportWriter := stderr
+	var result grade.Result
+	jsonReport, malformedJSON := false, false
+	for _, arg := range args {
+		if arg == "--" {
+			break
+		}
+		if strings.HasPrefix(arg, "--json=") {
+			malformedJSON = true
+		}
+		if arg == "--json" {
+			jsonReport = true
+		}
+	}
+	if malformedJSON {
+		_, err := io.WriteString(stderr, "--json takes no value\n")
+		if err != nil {
+			return exitSoftware
+		}
+		return exitUsage
+	}
+	defer func() {
+		if jsonReport {
+			if _, err := reportWriter.Write(strictjson.Write(result.Report())); err != nil {
+				code = exitSoftware
+			}
+		}
+	}()
 	masker := record.NewMasker(nil, nil)
 	maskedOut, maskedErr := masker.Writer(stdout), masker.Writer(stderr)
 	stdout, stderr = maskedOut, maskedErr
@@ -110,7 +140,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 			return encoder.Encode(subject.Create(args[0]))
 		},
 	}
-	root.AddCommand(createCmd, judgeCmd, newCollectionCommand("grade", masker), newCollectionCommand("anchor", masker))
+	root.AddCommand(createCmd, judgeCmd, collectionCommandDecision("grade", &result, &jsonReport, masker), collectionCommandDecision("anchor", &result, &jsonReport, masker))
 	root.SetHelpCommand(&cobra.Command{
 		Use: "help [command]", Short: "Help about any command",
 		Args: func(_ *cobra.Command, args []string) error {

@@ -5,6 +5,7 @@ package scripted
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"testing"
 
@@ -13,7 +14,7 @@ import (
 
 func TestProbeControlFacts(t *testing.T) {
 	// QT4, QP9, QP11: host controls replace recorded facts before decisions; E-37 uses attribution.
-	recording, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/behaviour/known-good.json")
+	recording, err := os.ReadFile("../../" + kitpath.Collection10 + "/behaviour/known-good.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +27,7 @@ func TestProbeControlFacts(t *testing.T) {
 		t.Fatal("missing invocations")
 	}
 	for _, detected := range []bool{true, false} {
-		host := map[string]any{"confinement": map[string]any{"applied": true, "sandbox_exec_exit": nil}, "self_test": "passed", "known_fast": "within", "read_calibration": "moved", "store_control": "not_detected", "read_control": "not_killed", "private_copy": "unchanged", "kill_attribution": []any{}}
+		host := map[string]any{"system": map[string]any{"kind": "macos", "os_version": "X-test.1", "os_build": "synthetic", "arch": "arm64", "binary_commit": "unknown"}, "variants": map[string]any{"subject": map[string]any{"applied": true, "sandbox_exec_exit": nil}, "computation": map[string]any{"applied": true, "sandbox_exec_exit": nil}}, "confinement": map[string]any{"applied": true, "sandbox_exec_exit": nil}, "self_test": "passed", "known_fast": "within", "read_calibration": "moved", "store_control": "not_detected", "read_control": "not_killed", "private_copy": "unchanged", "kill_attribution": []any{}}
 		if detected {
 			host["store_control"] = "detected"
 			host["read_control"] = "killed"

@@ -15,26 +15,7 @@ type ending struct {
 	Phase string   `json:"phase"`
 	Rules []string `json:"rules"`
 }
-type prediction struct {
-	Case   string `json:"case"`
-	Ending ending `json:"ending"`
-}
 
-func readPredictions(t *testing.T) map[string]prediction {
-	t.Helper()
-	var document struct {
-		Cases []prediction `json:"cases"`
-	}
-	read(t, "../../scripts/ratchet/pr17-prediction.json", &document)
-	out := map[string]prediction{}
-	for _, p := range document.Cases {
-		out[p.Case] = p
-	}
-	if len(out) != 152 {
-		t.Fatalf("prediction count %d", len(out))
-	}
-	return out
-}
 func checkEnding(want ending, exit int, rule string) error {
 	for _, r := range want.Rules {
 		base, _, _ := strings.Cut(r, ".")

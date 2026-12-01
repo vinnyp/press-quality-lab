@@ -16,42 +16,15 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
-func evidenceBuild(t *testing.T, root, output string, words ...string) {
+func evidenceProgram(t *testing.T, name string) string {
 	t.Helper()
-	log, err := os.CreateTemp(t.TempDir(), "build-log")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := log.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
-	goPath := filepath.Join(runtime.GOROOT(), "bin", "go")
-	args := append([]string{goPath, "build", "-o", output}, words...)
-	child, err := os.StartProcess(goPath, args, &os.ProcAttr{Dir: root, Env: append(os.Environ(), "CGO_ENABLED=0"), Files: []*os.File{nil, log, log}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	state, err := child.Wait()
-	if err != nil || !state.Success() {
-		b, readErr := os.ReadFile(log.Name())
-		t.Fatalf("build: %v %v %s read=%v", state, err, b, readErr)
-	}
-}
-
-func evidenceProgram(t *testing.T, source string) string {
-	t.Helper()
-	dir := t.TempDir()
-	path := filepath.Join(dir, "main.go")
-	if err := os.WriteFile(path, []byte(source), 0600); err != nil {
-		t.Fatal(err)
-	}
-	program := filepath.Join(dir, "program")
-	evidenceBuild(t, dir, program, path)
+	program := filepath.Join(t.TempDir(), "program")
+	suitebuild.Build(t, "internal/confine/testdata/"+name, "", program)
 	return program
 }
 
@@ -84,7 +57,7 @@ func evidenceLauncher(t *testing.T) (string, string) {
 		t.Fatal(err)
 	}
 	launcher := filepath.Join(t.TempDir(), "pql")
-	evidenceBuild(t, root, launcher, "./cmd/pql")
+	suitebuild.Build(t, "cmd/pql", "", launcher)
 	return root, launcher
 }
 
@@ -99,17 +72,15 @@ func evidenceInvocation(t *testing.T, launcher, program string) (*confine.Copies
 		t.Fatal(err)
 	}
 	l, p := c.CopyPaths()
-	return c, confine.Invocation{Workspace: evidenceWorkspace{}, Paths: evidencePaths(t, home, l, p), Directory: home, Budget: 10 * time.Second}
+	return c, confine.Invocation{Workspace: evidenceWorkspace{}, Paths: evidencePaths(t, home, l, p), Directory: home, Budget: confine.ScaledForTest("control_timeout", 10*time.Second)}
 }
 
 func TestMacOSBudgetRawFacts(t *testing.T) {
 	// QO4, QH21: the timer reports its sample and engine signal without attribution.
 	_, launcher := evidenceLauncher(t)
-	program := evidenceProgram(t, `package main
-import("fmt";"time")
-func main(){fmt.Println("ready");for{time.Sleep(time.Second)}}`)
+	program := evidenceProgram(t, "budget-wait")
 	c, inv := evidenceInvocation(t, launcher, program)
-	inv.Budget = 2 * time.Second
+	inv.Budget = confine.ScaledForTest("suite_short_invocation_timeout", 2*time.Second)
 	p, err := c.Start(inv)
 	if err != nil {
 		t.Fatal(err)
@@ -128,7 +99,7 @@ func TestMacOSHugeOutputDrain(t *testing.T) {
 	root, launcher := evidenceLauncher(t)
 	program, _ := formtest.Build(t, root, "huge-output")
 	c, inv := evidenceInvocation(t, launcher, program)
-	if err := os.CopyFS(inv.Directory, os.DirFS(filepath.Join(root, "docs/specs/conformance-collection-1.0/subjects/huge-output/seed"))); err != nil {
+	if err := os.CopyFS(inv.Directory, os.DirFS(filepath.Join(root, kitpath.Collection10+"/subjects/huge-output/seed"))); err != nil {
 		t.Fatal(err)
 	}
 	inv.Words = []string{"list"}
@@ -148,9 +119,7 @@ func TestMacOSHugeOutputDrain(t *testing.T) {
 func TestMacOSProtocolCaptureBoundary(t *testing.T) {
 	// QE10, QH7: protocol bytes consume neither subject count nor keep capacity.
 	_, launcher := evidenceLauncher(t)
-	program := evidenceProgram(t, `package main
-import("os";"strconv")
-func main(){n,e:=strconv.Atoi(os.Args[1]);if e!=nil{panic(e)};b:=make([]byte,n);for i:=range b{b[i]='x'};if _,e:=os.Stderr.Write(b);e!=nil{panic(e)}}`)
+	program := evidenceProgram(t, "protocol-capture")
 	c, inv := evidenceInvocation(t, launcher, program)
 	for _, n := range []int{1048576, 1048577} {
 		inv.Words = []string{fmt.Sprint(n)}
@@ -176,6 +145,30 @@ func (evidenceWorkspace) RecordGroup(throwaway.Process) error { return nil }
 func (evidenceWorkspace) ForgetGroup(int) error               { return nil }
 
 func TestMacOSEnvironmentDescriptorProbe(t *testing.T) {
+	evidenceBuild := func(t *testing.T, root, output string, words ...string) {
+		t.Helper()
+		log, err := os.CreateTemp(t.TempDir(), "build-log")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if err := log.Close(); err != nil {
+				t.Error(err)
+			}
+		}()
+		goPath := filepath.Join(runtime.GOROOT(), "bin", "go")
+		args := append([]string{goPath, "build", "-o", output}, words...)
+		child, err := os.StartProcess(goPath, args, &os.ProcAttr{Dir: root, Env: append(os.Environ(), "CGO_ENABLED=0"), Files: []*os.File{nil, log, log}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		state, err := child.Wait()
+		if err != nil || !state.Success() {
+			b, readErr := os.ReadFile(log.Name())
+			t.Fatalf("build: %v %v %s read=%v", state, err, b, readErr)
+		}
+	}
+
 	// QH12, QH13: the real launcher filters engine variables and closes inherited
 	// descriptors. A launcher built with the close loop removed is a knock-out.
 	launcherEnvironment := []string{
@@ -184,9 +177,7 @@ func TestMacOSEnvironmentDescriptorProbe(t *testing.T) {
 		"XDG_CONFIG_HOME=foreign",
 	}
 	root, launcher := evidenceLauncher(t)
-	program := evidenceProgram(t, `package main
-import("fmt";"os";"strings";"syscall")
-func main(){_,_,e:=syscall.Syscall(syscall.SYS_FCNTL,200,syscall.F_GETFD,0);fmt.Printf("fd_closed=%t\n%s",e==syscall.EBADF,strings.Join(os.Environ(),"\x00"))}`)
+	program := evidenceProgram(t, "descriptor-environment")
 	original := filepath.Join(root, "internal/confine/launcher_darwin.go")
 	source, err := os.ReadFile(original)
 	if err != nil {

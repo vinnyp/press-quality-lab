@@ -13,7 +13,7 @@ func TestControlProjection(t *testing.T) {
 		c    Controls
 		want string
 	}{
-		{"Passing", Controls{ConfinementApplied: true, SelfTestPassed: true, SystemNamed: true, KnownFastWithin: true, ReadCalibrationMoved: true, StoreControlDetected: true, ReadControlKilled: true, PrivateCopyUnchanged: true}, `{"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged"}`},
+		{"Passing", Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: VariantResult{Applied: true}, ComputationVariant: VariantResult{Applied: true}, KnownFastWithin: true, ReadCalibrationMoved: true, StoreControlDetected: true, ReadControlKilled: true, PrivateCopyUnchanged: true}, `{"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged"}`},
 		{"Failing", Controls{}, `{"confinement":{"applied":false,"sandbox_exec_exit":null},"self_test":"failed","known_fast":"over","read_calibration":"not_moved","store_control":"not_detected","read_control":"not_killed","private_copy":"changed"}`},
 	} {
 		t.Run(row.name, func(t *testing.T) {
@@ -59,7 +59,7 @@ func TestMarkerProjection(t *testing.T) {
 
 func TestIndependentControlProjection(t *testing.T) {
 	// QT4: each control affects only its own projected field.
-	base := Controls{ConfinementApplied: true, SelfTestPassed: true, SystemNamed: true, KnownFastWithin: true, ReadCalibrationMoved: true, StoreControlDetected: true, ReadControlKilled: true, PrivateCopyUnchanged: true}
+	base := Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: VariantResult{Applied: true}, ComputationVariant: VariantResult{Applied: true}, KnownFastWithin: true, ReadCalibrationMoved: true, StoreControlDetected: true, ReadControlKilled: true, PrivateCopyUnchanged: true}
 	for _, row := range []struct {
 		name   string
 		change func(*Controls)

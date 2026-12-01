@@ -37,11 +37,15 @@ func NewSourceForTest(w *throwaway.Workspace, copies, controls *Copies, subject,
 	if err != nil {
 		panic(err)
 	}
-	return &Source{product: product, build: build, workspace: w, copies: copies, controlCopies: controls, subject: subject, computation: computation, resolve: resolve, afterWait: afterWait}
+	arch, err := unix.Sysctl("hw.machine")
+	if err != nil {
+		panic(err)
+	}
+	return &Source{arch: arch, product: product, build: build, workspace: w, copies: copies, controlCopies: controls, subject: subject, computation: computation, resolve: resolve, afterWait: afterWait}
 }
 
 func SourceControlsForTest(s *Source) (observe.Run, ControlFacts, string, string) {
-	return s.controlProbe, s.controlFacts, s.product, s.build
+	return s.controlProbe[0], s.controlFacts, s.product, s.build
 }
 
 func TestPrepareExecutablePlannedDigest(t *testing.T) {

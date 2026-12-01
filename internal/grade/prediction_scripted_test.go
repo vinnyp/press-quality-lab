@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -39,7 +40,7 @@ func allowedRule(e predictedEnding, rule string) bool {
 func TestPredictedCheckEndings(t *testing.T) {
 	// QD5, QO2, QO4, QE19, QT5: compare pending case evidence and served keys.
 	// QO1, QT6: independent predictions check every resolution, including pending checks.
-	const kit = "../../docs/specs/conformance-collection-1.0"
+	const kit = "../../" + kitpath.Active
 	var predictions struct {
 		Cases []struct {
 			Case   string          `json:"case"`

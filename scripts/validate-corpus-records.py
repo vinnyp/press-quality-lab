@@ -61,6 +61,8 @@ def validate(kit, cases, pending, copies):
             if schema_name == 'baseline' and name + suffix not in baselines:
                 continue
             document = json.loads((copies / (name + suffix)).read_text())
+            if schema_name == 'baseline' and set(document.get('standings', {})) != {e['check_id'] for e in document['baseline']['entries']}:
+                raise jsonschema.ValidationError('QR5 standings key set differs')
             validator.validate(document)
             if schema_name == 'record' and document['judge_rejected']:
                 raise ValueError('corpus record was judge rejected: ' + name)

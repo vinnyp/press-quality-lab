@@ -14,6 +14,12 @@ func hidden(args []string) (int, bool) {
 	if len(args) == 0 || !strings.HasPrefix(args[0], confine.HiddenPrefix) {
 		return 0, false
 	}
+	if strings.TrimPrefix(args[0], confine.HiddenPrefix) == "census" {
+		if len(args) != 2 || !confine.ValidCensusOperation(args[1]) {
+			return exitUsage, true
+		}
+		return confine.CensusHidden(args[1]), true
+	}
 	if args[0] == confine.SelfTestMode {
 		if len(args) != 4 {
 			return exitUsage, true

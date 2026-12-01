@@ -4,6 +4,7 @@ package grade
 
 import (
 	"bytes"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"io"
 	"os"
@@ -22,11 +23,11 @@ func (failingTrace) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
 
 func TestScriptedRequiredFailure(t *testing.T) {
 	// QT5, QE16: a real scripted source propagates a required-trace write failure.
-	recording, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/examples/behaviour-01.json")
+	recording, err := os.ReadFile("../../" + kitpath.Collection10 + "/examples/behaviour-01.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := []byte(`{"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"failed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
+	host := []byte(`{"system":{"kind":"macos","os_version":"X-test.1","os_build":"synthetic","arch":"arm64","binary_commit":"unknown"},"variants":{"subject":{"applied":true,"sandbox_exec_exit":null},"computation":{"applied":true,"sandbox_exec_exit":null}},"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"failed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
 	for _, name := range []string{"Failure", "Control"} {
 		t.Run(name, func(t *testing.T) {
 			var trace bytes.Buffer

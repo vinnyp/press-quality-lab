@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 ROOT="$PWD"
 STEP=preflight
 # Never call fail() inside a subshell.
-fail() { trap - EXIT; echo "CHECK FAILED at step: $STEP ($1)" >&2; exit 1; }
+fail() { if [[ -n "${collection_tmp:-}" ]]; then rm -rf "$collection_tmp"; fi; trap - EXIT; echo "CHECK FAILED at step: $STEP ($1)" >&2; exit 1; }
 trap 'status=$?; if (( status != 0 )); then echo "CHECK FAILED at step: $STEP (exit $status)" >&2; fi' EXIT
 step() { STEP="$1"; echo "==> [$STEP] $2"; }
 need() { command -v "$1" >/dev/null || fail "$1 not found on PATH"; }
@@ -56,9 +56,17 @@ need uv
 JUDGE="${ROOT//\'/\'\\\'\'}"
 PYTHONDONTWRITEBYTECODE=1 uv run runner.py --judge "'$JUDGE/bin/pql' judge" --cases cases
 )
+# Preserve the sealed predecessor independently of the active kit.
+step collection-legacy-kit 'verify sealed collection 1.0 digest'
+(cd docs/specs/conformance-collection-1.0 && shasum -a 256 -c --quiet KIT.sha256)
+collection_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pql-active-kit.XXXXXX")
+[[ -n "$collection_tmp" ]] || fail 'empty temporary path'
+trap 'status=$?; rm -rf "$collection_tmp"; if (( status != 0 )); then echo "CHECK FAILED at step: $STEP (exit $status)" >&2; fi' EXIT
+source scripts/kit-state.sh
+kit_state "$ROOT/$(cat scripts/kitpath.txt)" "$collection_tmp"
 step collection-kit 'verify sealed collection kit'
 (
- cd docs/specs/conformance-collection-1.0
+ cd "$COLLECTION_KIT"
  PYTHONDONTWRITEBYTECODE=1 python3 -I -B - <<'PY'
 from pathlib import Path
 import sys
@@ -86,16 +94,18 @@ for name in sorted(expected - actual):
 sys.exit(bool(actual ^ expected or bad))
 PY
  shasum -a 256 -c --quiet KIT.sha256
+ if [[ "${COLLECTION_DRAFT:-0}" != 1 ]]; then
  PYTHONDONTWRITEBYTECODE=1 python3 -I -B - <<'PYCODE'
 from pathlib import Path
 import sys
 if 'Corpus: complete' not in Path('CASES.md').read_text().splitlines():
     sys.exit('collection corpus is not complete: missing Corpus: complete')
 PYCODE
+ fi
 )
 step collection-schemas 'validate sealed collection schemas and examples'
 (
- cd docs/specs/conformance-collection-1.0
+ cd "$COLLECTION_KIT"
  PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B - <<'PYCODE'
 from pathlib import Path
 import sys
@@ -107,6 +117,11 @@ PYCODE
 )
 step collection-controls 'verify sealed collection and scratch runner controls'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py
+step promotion-tests 'test promotion validation and conformance fixtures'
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_promotion.py
+step migration-tests 'test collection migration and gate controls'
+PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_migrate_collection.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
 step jcs-vectors 'verify generated JCS vectors'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_generate_jcs_vectors.py
 step ids-tests 'test canonical JSON and collection check ids'
@@ -121,15 +136,15 @@ step ratchet-prediction-file 'verify committed ratchet prediction'
  cmp scripts/ratchet/pr17-prediction.json "$prediction_tmp"
 )
 step behaviour 'validate behaviour schemas and agreement'
-PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/check-behaviour.py docs/specs/conformance-collection-1.0
+PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/check-behaviour.py "$COLLECTION_KIT"
 step ids-cross-check 'cross-check collection case ids and recordings'
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-ids.py docs/specs/conformance-collection-1.0/cases
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-ids.py "$COLLECTION_KIT/cases"
 step outcomes 'cross-check collection case outcomes against recordings'
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-outcomes.py docs/specs/conformance-collection-1.0 docs/specs/conformance-collection-1.0/cases
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-outcomes.py "$COLLECTION_KIT" "$COLLECTION_KIT/cases"
 step cases 'run collection judge-checked cases'
-if [[ -d docs/specs/conformance-collection-1.0/cases ]]; then
+if [[ -d "$COLLECTION_KIT/cases" ]]; then
  (
-  cd docs/specs/conformance-collection-1.0
+  cd "$COLLECTION_KIT"
   JUDGE="${ROOT//\'/\'\\\'\'}"
   PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B runner.py --cases cases --judge "'$JUDGE/bin/pql' judge"
  )
@@ -141,7 +156,7 @@ step engine-baselines 'export and independently validate engine baselines'
  baseline_copies=$(mktemp -d "${TMPDIR:-/tmp}/pql-engine-baselines.XXXXXX")
  trap 'rm -rf "$baseline_copies"' EXIT
  PQL_BASELINE_EXPORTS="$baseline_copies" go test -tags scripted ./internal/grade -run '^(TestPR17Anchor|TestPR17AE19|TestPR17AE31|TestPR17AE33Lifecycle|TestPR17OutsideScopeList|TestPR17AnchorFaultOutput)$' -count=1
- PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/validate-engine-baselines.py --kit docs/specs/conformance-collection-1.0 --copies "$baseline_copies"
+ PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/validate-engine-baselines.py --kit "$COLLECTION_KIT" --copies "$baseline_copies"
 )
 step corpus-schema-controls 'exercise schema validation with sealed examples'
 PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_corpus_schema.py
@@ -152,13 +167,13 @@ step corpus-records 'run scripted corpus and validate stored copies'
  corpus_copies=$(mktemp -d "${TMPDIR:-/tmp}/pql-corpus-records.XXXXXX")
  trap 'rm -rf "$corpus_copies"' EXIT
  PQL_CORPUS_COPIES="$corpus_copies" GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go test -count=1 -tags scripted ./internal/corpusrunner
- PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit docs/specs/conformance-collection-1.0 --pending internal/corpusrunner/pending.txt --copies "$corpus_copies"
+ PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit "$COLLECTION_KIT" --pending internal/corpusrunner/pending.txt --copies "$corpus_copies"
 )
 step export 'export blind collection inputs and check for leaks'
 (
  export_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pql-export.XXXXXX")
  trap 'rm -rf "$export_tmp"' EXIT
- kit=docs/specs/conformance-collection-1.0
+ kit="$COLLECTION_KIT"
  PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/collection-export.py --kit "$kit" --cases "$kit/cases" --out "$export_tmp/out" --map "$export_tmp/map.json"
  PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/collection-export.py --check "$export_tmp/out" --cases "$kit/cases" --kit "$kit"
 )

@@ -4,6 +4,7 @@ package caseassembly
 
 import (
 	"bytes"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -15,7 +16,7 @@ import (
 
 func TestEveryCaseAssembles(t *testing.T) {
 	// QT6: every sealed case assembles its declared inputs and fixture paths.
-	kit := "../../docs/specs/conformance-collection-1.0"
+	kit := "../../" + kitpath.Collection10
 	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
 	if err != nil {
 		t.Fatal(err)
@@ -181,7 +182,7 @@ func TestEveryCaseAssembles(t *testing.T) {
 
 func TestFixtureKinds(t *testing.T) {
 	// QT6: special-file fixtures become pipes; descriptive-only fixtures create no files.
-	kit := "../../docs/specs/conformance-collection-1.0"
+	kit := "../../" + kitpath.Collection10
 	source := filepath.Join(kit, "cases/case-001")
 	var c Case
 	if err := Read(filepath.Join(source, "case.json"), &c); err != nil {

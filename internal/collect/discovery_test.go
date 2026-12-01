@@ -28,7 +28,7 @@ func (s *helpSource) Observe(k observe.Key, spec observe.Spec) (observe.Run, err
 	return s.serve(w[:len(w)-1]), nil
 }
 func goodControls() observe.Controls {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SystemNamed: true, PrivateCopyUnchanged: true, KnownFastWithin: true}
+	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true, KnownFastWithin: true}
 }
 func help(text string) observe.Run {
 	return observe.Run{Markers: observe.Markers{Confinement: true}, Stdout: []byte(text), StdoutSeen: int64(len(text))}
@@ -359,7 +359,7 @@ func TestDuplicateDeclaredNameDoesNotOverride(t *testing.T) {
 
 func TestDiscoveryWalkSuppression(t *testing.T) {
 	// QD2, QE8, QO1, QH8, QS5: these conditions leave exactly one unserved bare target.
-	for _, name := range []string{"Confinement", "SelfTest", "System", "ChangedCopy", "Binary"} {
+	for _, name := range []string{"SelfTest", "SubjectVariant", "ComputationVariant", "ChangedCopy", "Binary"} {
 		t.Run(name, func(t *testing.T) {
 			ch := discoveryCheck()
 			c := goodControls()
@@ -368,8 +368,10 @@ func TestDiscoveryWalkSuppression(t *testing.T) {
 				c.ConfinementApplied = false
 			case "SelfTest":
 				c.SelfTestPassed = false
-			case "System":
-				c.SystemNamed = false
+			case "SubjectVariant":
+				c.SubjectVariant.Applied = false
+			case "ComputationVariant":
+				c.ComputationVariant.Applied = false
 			case "ChangedCopy":
 				c.PrivateCopyUnchanged = false
 			case "Binary":
@@ -436,5 +438,21 @@ func TestDiscoveryNumericCount(t *testing.T) {
 				t.Fatal(r)
 			}
 		})
+	}
+}
+
+func TestInvocationConfinementWalk(t *testing.T) {
+	// QO1/QH6: aggregate invocation failure does not suppress the gate-passed walk.
+	ch := discoveryCheck()
+	c := goodControls()
+	c.ConfinementApplied = false
+	source := &helpSource{controls: c, serve: func(plan.Array) observe.Run { return observe.Run{} }}
+	d, keys, err := walk(ch, c, source, nil)
+	if err != nil || !d.Ran || len(keys) != 1 || len(d.Invocations) != 1 {
+		t.Fatal(d, keys, err)
+	}
+	got := decide.Resolve(ch, c, decide.Evidence{Discovery: d, Invocations: d.Invocations})
+	if got.Outcome != "not_observed" || got.Reason != "network_unverifiable" {
+		t.Fatal(got)
 	}
 }

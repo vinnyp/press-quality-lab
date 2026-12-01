@@ -4,6 +4,7 @@ package plan
 
 import (
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,7 +50,7 @@ func TestCorpus(t *testing.T) {
 	// QA9: empty_satisfiable.
 	// QS7: offline settings.
 	// QT5: subject keys.
-	kit := "../../docs/specs/conformance-collection-1.0"
+	kit := "../../" + kitpath.Collection10
 	var prediction struct {
 		Cases []struct {
 			Case   string

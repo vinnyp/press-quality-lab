@@ -9,7 +9,7 @@ import (
 func hostFields() (strictjson.Object, error) {
 	var u syscall.Utsname
 	if err := syscall.Uname(&u); err != nil {
-		return nil, failure(70, "QE9", err.Error())
+		return strictjson.Object{"os_version": nil, "os_build": nil, "arch": nil}, nil
 	}
 	return parseUname(unameString(u.Release[:]), unameString(u.Version[:]), unameString(u.Machine[:]))
 }

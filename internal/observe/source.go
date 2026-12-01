@@ -23,20 +23,30 @@ type Spec struct {
 	Preimage      map[string]any
 }
 
-// Controls are grade-wide facts. False SystemNamed includes an unverified
-// system, not just a system detected and found unsupported.
+// VariantResult records QH2's marker and sandbox-exec exit for one variant.
+type VariantResult struct {
+	Applied         bool
+	SandboxExecExit *int
+}
+
+// Controls are grade-wide facts.
 type Controls struct {
-	SandboxExecExitExact json.Number
-	KillControls         []KillControl
-	ConfinementApplied   bool
-	SandboxExecExit      *int
-	SelfTestPassed       bool
-	SystemNamed          bool
-	KnownFastWithin      bool
-	ReadCalibrationMoved bool
-	StoreControlDetected bool
-	ReadControlKilled    bool
-	PrivateCopyUnchanged bool
+	SandboxExecExitExact               json.Number
+	KillControls                       []KillControl
+	ConfinementApplied                 bool
+	SandboxExecExit                    *int
+	SelfTestPassed                     bool
+	SubjectVariant, ComputationVariant VariantResult
+	KnownFastWithin                    bool
+	ReadCalibrationMoved               bool
+	StoreControlDetected               bool
+	ReadControlKilled                  bool
+	PrivateCopyUnchanged               bool
+}
+
+// GatePassed reports QH2's two applied variants and QH9's self-test.
+func (c Controls) GatePassed() bool {
+	return c.SubjectVariant.Applied && c.ComputationVariant.Applied && c.SelfTestPassed
 }
 
 // Invocation pairs raw facts with the key of a run that actually happened.

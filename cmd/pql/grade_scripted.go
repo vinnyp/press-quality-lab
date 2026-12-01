@@ -59,12 +59,12 @@ func buildScriptedSource(options commandOptions) (*scripted.Source, func() error
 		writer = trace
 		closeTrace = trace.Close
 	}
-	source, err := scripted.Read(host, recording, writer)
+	source, err := scripted.Read11(host, recording, writer)
 	if err != nil {
-		return nil, nil, errors.Join(err, closeTrace())
+		return nil, nil, errors.Join(err, scripted.NewTrace(writer).Required([]any{}), closeTrace())
 	}
 
-	return source, closeTrace, nil
+	return source, func() error { return errors.Join(source.FinishTrace(), closeTrace()) }, nil
 }
 
 func openScriptedInput(path string) ([]byte, error) {
@@ -104,3 +104,29 @@ func buildGradeSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 
 // setProductionBuilder is called only by main.
 func setProductionBuilder() { productionBuilder = confine.ProductionBuilder() }
+
+func prepareGradeDependencies(o commandOptions, d *grade.Dependencies) {
+	if o.Verifier != "scripted" {
+		d.BinaryCommit = binaryCommit
+		return
+	}
+	var source *scripted.Source
+	d.Prepare = func() (func() error, error) {
+		var close func() error
+		var err error
+		source, close, err = buildScriptedSource(o)
+		if err != nil {
+			var e *scripted.Error
+			if errors.As(err, &e) {
+				return close, &grade.Error{Code: e.Code, Rule: e.Rule, Cause: e.Detail}
+			}
+		}
+		return close, err
+	}
+	d.Host = func() (grade.Host, error) { return grade.HostFromSystem(source.System()), nil }
+	d.Source = func(grade.Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+		return source, nil, nil
+	}
+}
+
+func selectedNamedList() []byte { return scripted.NamedListBytes() }

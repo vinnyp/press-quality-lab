@@ -27,7 +27,7 @@ func TestMacOSSystemPrintfInPlace(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Prepare the relative executable before any launch, as planning does.
-	program := evidenceProgram(t, `package main;func main(){}`)
+	program := evidenceProgram(t, "empty")
 	c, base := computationInvocation(t, launcher, tool, program)
 	for range 25 {
 		for _, copied := range []bool{false, true} {

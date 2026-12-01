@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
 // Rulebook §8 reserves these codes for judge verdicts.
@@ -68,9 +69,7 @@ func TestNonVerdictCodes(t *testing.T) {
 }
 func TestProcessExit(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "pql")
-	if output, err := exec.Command("go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
-		t.Fatalf("build: %v\n%s", err, output)
-	}
+	suitebuild.Build(t, "cmd/pql", "", binary)
 	for _, tt := range []struct {
 		arg    string
 		code   int
@@ -142,9 +141,7 @@ func TestJudgeDefectAndIO(t *testing.T) {
 }
 func TestJudgeProcessDocuments(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "pql")
-	if output, err := exec.Command("go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
-		t.Fatalf("build: %v %s", err, output)
-	}
+	suitebuild.Build(t, "cmd/pql", "", binary)
 	data, err := os.ReadFile("../../docs/specs/judge-1.0/examples/case-01.input.json")
 	if err != nil {
 		t.Fatal(err)

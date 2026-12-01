@@ -2,6 +2,7 @@ package grade
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -308,4 +309,52 @@ func signalHelperEnvironment(t *testing.T) []string {
 		}
 	})
 	return append(os.Environ(), "TMPDIR="+parent, "PQL_SIGNAL_FIXTURE="+fixtureDir)
+}
+
+type blockingControls struct {
+	observe.Source
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (s blockingControls) Controls() (observe.Controls, error) {
+	close(s.entered)
+	<-s.release
+	return observe.Controls{}, nil
+}
+func TestInterruptDuringControls(t *testing.T) {
+	// QE20: a gate blocked in Controls is covered by the collector signal wait.
+	o, d, _ := fixture(t)
+	entered, release := make(chan struct{}), make(chan struct{})
+	var diagnostic bytes.Buffer
+	d.Stderr = &diagnostic
+	var workspace *throwaway.Workspace
+	collected := make(chan struct{})
+	d.Collect = func(p plan.Plan, s observe.Source) ([]collect.Check, error) {
+		defer close(collected)
+		return collect.Collect(p, s, collect.Options{RunDirectory: workspace.Path()})
+	}
+	signals := make(chan os.Signal, 1)
+	d.Signals = signals
+	d.CollectorWait = 50 * time.Millisecond
+	d.Source = func(_ Planned, w *throwaway.Workspace) (observe.Source, func() error, error) {
+		workspace = w
+		return blockingControls{refusingTestSource{}, entered, release}, nil, nil
+	}
+	done := make(chan struct{})
+	go func() { defer close(done); <-entered; signals <- syscall.SIGINT }()
+	timer := time.AfterFunc(300*time.Millisecond, func() { close(release) })
+	start := time.Now()
+	code, err := Run(o, d, io.Discard)
+	if timer.Stop() {
+		close(release)
+	}
+	<-done
+	<-collected
+	if _, statErr := os.Stat(workspace.Path()); statErr != nil || !strings.Contains(diagnostic.String(), "cleanup failed; directory left behind:") {
+		t.Fatalf("workspace state %v diagnostic %q", statErr, diagnostic.String())
+	}
+	if code != 70 || err == nil || !strings.Contains(err.Error(), "interrupted by interrupt") || time.Since(start) > 200*time.Millisecond {
+		t.Fatalf("%d %v elapsed %s", code, err, time.Since(start))
+	}
 }

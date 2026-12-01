@@ -5,6 +5,7 @@ package confine_test
 import (
 	"errors"
 	"github.com/vinnyp/press-quality-lab/internal/collect"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
@@ -38,7 +39,7 @@ func parityLoadPlan(t *testing.T, root, form string) plan.Plan {
 	// Copy sealed fixtures to owned storage: scripts need execute bits and the
 	// profile must name physical paths. The sealed tree is never chmod'ed.
 	directory := parityPhysical(t, t.TempDir())
-	if err := os.CopyFS(directory, os.DirFS(filepath.Join(root, "docs/specs/conformance-collection-1.0/subjects", form))); err != nil {
+	if err := os.CopyFS(directory, os.DirFS(filepath.Join(root, kitpath.Collection10+"/subjects", form))); err != nil {
 		t.Fatal(err)
 	}
 	files := map[string][]byte{}
@@ -143,7 +144,7 @@ func TestParityReplayFixtures(t *testing.T) {
 	} {
 		t.Run(row.kind, func(t *testing.T) {
 			p := parityLoadPlan(t, root, row.form)
-			record, err := parityReadRecord(parityRead(t, filepath.Join(root, "docs/specs/conformance-collection-1.0/behaviour", row.form+".json")))
+			record, err := parityReadRecord(parityRead(t, filepath.Join(root, kitpath.Collection10+"/behaviour", row.form+".json")))
 			if err != nil {
 				t.Fatal(err)
 			}

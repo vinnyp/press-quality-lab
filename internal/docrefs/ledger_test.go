@@ -3,6 +3,7 @@ package docrefs
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"go/ast"
 	"go/build"
 	"go/build/constraint"
@@ -26,18 +27,22 @@ type ruleProof struct {
 	Function string `json:"function"`
 }
 
-// Definitions are the sealed Markdown's bullet followed by a bold id and dot,
+// Definitions are the active Markdown's bullet followed by a bold id and dot,
 // never an inline citation. collectionDefinition is shared with root-doc checks.
 func ledgerRules(root string) (map[string]bool, error) {
-	files, err := filepath.Glob(filepath.Join(root, "docs/specs/conformance-collection-1.0/*.md"))
+	files, err := filepath.Glob(filepath.Join(root, kitpath.Active+"/*.md"))
 	if err != nil {
 		return nil, err
 	}
 	rules := map[string]bool{}
+	loose := map[string]bool{}
 	for _, file := range files {
 		data, err := os.ReadFile(file)
 		if err != nil {
 			return nil, err
+		}
+		for _, match := range regexp.MustCompile(`\*\*(Q[A-Z]+[0-9]+)\b`).FindAllStringSubmatch(string(data), -1) {
+			loose[match[1]] = true
 		}
 		for _, match := range collectionDefinition.FindAllStringSubmatch(string(data), -1) {
 			if rules[match[1]] {
@@ -45,6 +50,9 @@ func ledgerRules(root string) (map[string]bool, error) {
 			}
 			rules[match[1]] = true
 		}
+	}
+	if !reflect.DeepEqual(rules, loose) {
+		return nil, fmt.Errorf("rule definition extraction differs from bold ids")
 	}
 	return rules, nil
 }
@@ -101,16 +109,21 @@ func evidenceOnly(source string) bool {
 	return false
 }
 
-// GR15: derive the not-cited list from the sealed text. These six additional
+// GR15: derive the not-cited list from the sealed text. These additional
 // ids come from the process/profile/system-version limits in Not expressible.
-var gr15Additional = []string{"QH1", "QH2", "QH11", "QH13", "QH18", "QH23"}
+var gr15Additional = []string{"QH11", "QH13", "QH18", "QH23"}
 
 func gr15Rules(cases string) map[string]bool {
 	out := map[string]bool{}
 	parts := strings.SplitN(cases, "and the cases do not cite them:", 2)
 	if len(parts) == 2 {
-		for _, m := range regexp.MustCompile(`(?m)^- (Q[A-Z]+[0-9]+):`).FindAllStringSubmatch(parts[1], -1) {
-			out[m[1]] = true
+		for _, line := range strings.Split(strings.TrimSpace(parts[1]), "\n") {
+			if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") {
+				break
+			}
+			for _, m := range regexp.MustCompile(`^- (Q[A-Z]+[0-9]+):`).FindAllStringSubmatch(line, -1) {
+				out[m[1]] = true
+			}
 		}
 	}
 	for _, id := range gr15Additional {
@@ -130,7 +143,45 @@ func listEntries(data string) map[string]bool {
 	return out
 }
 
+// scriptProofExists checks the small, explicit unittest declaration style used
+// by the script suites. Only a direct method of a unittest.TestCase counts.
+func scriptProofExists(root string, p ruleProof) bool {
+	if !regexp.MustCompile(`^scripts/test_[A-Za-z0-9_]+\.py$`).MatchString(p.File) {
+		return false
+	}
+	data, err := os.ReadFile(filepath.Join(root, p.File))
+	if err != nil {
+		return false
+	}
+	check, err := os.ReadFile(filepath.Join(root, "check.sh"))
+	if err != nil {
+		return false
+	}
+	run := regexp.MustCompile(`(?m)^[^#\n]*\bpython(?:3)?[ \t]+-I[ \t]+-B[ \t]+` + regexp.QuoteMeta(p.File) + `[ \t]*$`)
+	if !run.Match(check) {
+		return false
+	}
+	class := regexp.MustCompile(`^class [A-Za-z_][A-Za-z0-9_]*\(unittest\.TestCase\):[ \t]*(?:#.*)?$`)
+	method := regexp.MustCompile(`^    def ` + regexp.QuoteMeta(p.Function) + `\(`)
+	inCase := false
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.TrimSpace(line) == "" || strings.HasPrefix(strings.TrimSpace(line), "#") {
+			continue
+		}
+		if !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "\t") {
+			inCase = class.MatchString(line)
+		}
+		if inCase && strings.HasPrefix(p.Function, "test_") && method.MatchString(line) {
+			return true
+		}
+	}
+	return false
+}
+
 func proofExists(root, cases, id string, p ruleProof) bool {
+	if p.Kind == "script" {
+		return scriptProofExists(root, p)
+	}
 	if p.Kind == "limit" {
 		if p.Section != "Not expressible as a case" {
 			return false
@@ -320,8 +371,8 @@ func TestRuleLedger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rules) != 103 {
-		t.Fatalf("extracted %d binding rules, want 103", len(rules))
+	if len(rules) == 0 {
+		t.Fatalf("extracted %d binding rules, want nonempty definitions", len(rules))
 	}
 	data, err := os.ReadFile("rule-ledger.json")
 	if err != nil {
@@ -338,7 +389,7 @@ func TestRuleLedger(t *testing.T) {
 		t.Fatal(err)
 	}
 	pending := listEntries(string(data))
-	cases, err := os.ReadFile(filepath.Join(root, "docs/specs/conformance-collection-1.0/CASES.md"))
+	cases, err := os.ReadFile(filepath.Join(root, kitpath.Active+"/CASES.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -347,11 +398,11 @@ func TestRuleLedger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(gr15) != 13 || !reflect.DeepEqual(gr15, listEntries(string(checked))) {
+	if !reflect.DeepEqual(gr15, listEntries(string(checked))) {
 		t.Fatalf("GR15 set differs: %v", gr15)
 	}
-	if len(pending)+len(ledger.Rules) != 103 {
-		t.Fatal("ledger must account for all 103 rules")
+	if len(pending)+len(ledger.Rules) != len(rules) {
+		t.Fatal("ledger must account for every active rule")
 	}
 	if ps := ledgerProblems(root, string(cases), rules, ledger.Rules, pending); len(ps) != 0 {
 		t.Fatalf("%v", ps)
@@ -463,5 +514,77 @@ func TestListGrammar(t *testing.T) {
 	want := map[string]bool{"QH1": true, "QH2": true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("entries %v, want %v", got, want)
+	}
+}
+
+func TestRuleExtractionControls(t *testing.T) {
+	for _, definition := range []string{"- **QS1. Rule.** body", "* **QS1. Rule.** body"} {
+		root := t.TempDir()
+		directory := filepath.Join(root, kitpath.Active)
+		if err := os.MkdirAll(directory, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(directory, "rules.md"), []byte(definition), 0600); err != nil {
+			t.Fatal(err)
+		}
+		rules, err := ledgerRules(root)
+		if strings.HasPrefix(definition, "-") {
+			if err != nil || !rules["QS1"] {
+				t.Fatal(rules, err)
+			}
+		} else if err == nil || err.Error() != "rule definition extraction differs from bold ids" {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestGR15ListBoundary(t *testing.T) {
+	for _, boundary := range []string{"\n\n", "\n## Next\n"} {
+		got := gr15Rules("and the cases do not cite them:\n\n- QE18: first" + boundary + "- QH2: second\n")
+		want := map[string]bool{"QE18": true, "QH11": true, "QH13": true, "QH18": true, "QH23": true}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("got %v want %v", got, want)
+		}
+	}
+}
+
+func TestScriptLedgerControls(t *testing.T) {
+	for _, tc := range []struct {
+		name, file, function, source, check string
+		want                                []string
+	}{
+		{"valid", "scripts/test_proof.py", "test_proof", "class Proof(unittest.TestCase):\n    def test_proof(self): pass\n", "python3 -I -B scripts/test_proof.py\n", nil},
+		{"missing_file", "scripts/test_absent.py", "test_proof", "", "python3 -I -B scripts/test_absent.py\n", []string{"QS1: invalid proof"}},
+		{"missing_check", "scripts/test_proof.py", "test_proof", "class Proof(unittest.TestCase):\n    def test_proof(self): pass\n", "<missing>", []string{"QS1: invalid proof"}},
+		{"not_run", "scripts/test_proof.py", "test_proof", "class Proof(unittest.TestCase):\n    def test_proof(self): pass\n", "", []string{"QS1: invalid proof"}},
+		{"commented_run", "scripts/test_proof.py", "test_proof", "class Proof(unittest.TestCase):\n    def test_proof(self): pass\n", "# python3 -I -B scripts/test_proof.py\n", []string{"QS1: invalid proof"}},
+		{"wrong_filename", "scripts/proof.py", "test_proof", "class Proof(unittest.TestCase):\n    def test_proof(self): pass\n", "python3 -I -B scripts/proof.py\n", []string{"QS1: invalid proof"}},
+		{"missing_method", "scripts/test_proof.py", "test_absent", "class Proof(unittest.TestCase):\n    def test_proof(self): pass\n", "python3 -I -B scripts/test_proof.py\n", []string{"QS1: invalid proof"}},
+		{"free_function", "scripts/test_proof.py", "test_proof", "def test_proof(self): pass\n", "python3 -I -B scripts/test_proof.py\n", []string{"QS1: invalid proof"}},
+		{"other_class", "scripts/test_proof.py", "test_proof", "class Proof(object):\n    def test_proof(self): pass\n", "python3 -I -B scripts/test_proof.py\n", []string{"QS1: invalid proof"}},
+		{"later_class", "scripts/test_proof.py", "test_proof", "class Proof(unittest.TestCase):\n    pass\nclass Other(object):\n    def test_proof(self): pass\n", "python3 -I -B scripts/test_proof.py\n", []string{"QS1: invalid proof"}},
+		{"nested_function", "scripts/test_proof.py", "test_proof", "class Proof(unittest.TestCase):\n    def helper(self):\n        def test_proof(): pass\n", "python3 -I -B scripts/test_proof.py\n", []string{"QS1: invalid proof"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.Mkdir(filepath.Join(root, "scripts"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if tc.source != "" {
+				if err := os.WriteFile(filepath.Join(root, tc.file), []byte(tc.source), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.check != "<missing>" {
+				if err := os.WriteFile(filepath.Join(root, "check.sh"), []byte(tc.check), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			proof := ruleProof{Kind: "script", File: tc.file, Function: tc.function}
+			got := ledgerProblems(root, "", map[string]bool{"QS1": true}, map[string][]ruleProof{"QS1": {proof}}, nil)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("got %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

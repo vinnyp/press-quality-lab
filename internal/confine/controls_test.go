@@ -239,7 +239,7 @@ func TestSelfTestResults(t *testing.T) {
 func TestControlResultsMapping(t *testing.T) {
 	// QH9, QH24, QH26: map facts onto Controls without losing unrelated facts.
 	before := time.Unix(100, 0)
-	base := observe.Controls{SystemNamed: true, ConfinementApplied: true, PrivateCopyUnchanged: true, StoreControlDetected: true}
+	base := observe.Controls{SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, ConfinementApplied: true, PrivateCopyUnchanged: true, StoreControlDetected: true}
 	want := base
 	want.SelfTestPassed = true
 	want.KnownFastWithin = true

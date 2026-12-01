@@ -20,6 +20,8 @@ import (
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/scripted"
 )
 
@@ -247,7 +249,7 @@ func checkTrace(c caseassembly.Case, subject, input, preimages map[string]any, t
 		}
 	}
 	host := c.Input.Host
-	noRun := object(host["confinement"])["applied"] == false || host["self_test"] == "failed" || host["private_copy"] == "changed" || placeholder(subject["binary"])
+	noRun := object(object(host["variants"])["subject"])["applied"] == false || object(object(host["variants"])["computation"])["applied"] == false || object(host["system"])["kind"] == "other" || object(host["system"])["arch"] != "arm64" || host["self_test"] == "failed" || host["private_copy"] == "changed" || placeholder(subject["binary"])
 	if noRun && (len(tr.Served) > 0 || len(tr.Homes) > 0) {
 		return errors.New("collection before host/subject guard")
 	}
@@ -343,7 +345,7 @@ func computationCaptureCut(key, subject, input, preimages map[string]any) bool {
 	return false
 }
 
-func runGrade(binary string, c caseassembly.Case, l caseassembly.Layout, jsonMode ...bool) (result, error) {
+func runGradeAt(kit, binary string, c caseassembly.Case, l caseassembly.Layout, jsonMode ...bool) (result, error) {
 	host, err := json.Marshal(c.Input.Host)
 	if err != nil {
 		return result{}, err
@@ -377,7 +379,7 @@ func runGrade(binary string, c caseassembly.Case, l caseassembly.Layout, jsonMod
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	stdout, runErr := cmd.Output()
-	r := result{Stdout: stdout}
+	r := result{Stdout: stdout, Stderr: stderr.String(), ReportExpected: len(jsonMode) > 0 && jsonMode[0]}
 	if runErr != nil {
 		var exit *exec.ExitError
 		if !errors.As(runErr, &exit) {
@@ -388,6 +390,9 @@ func runGrade(binary string, c caseassembly.Case, l caseassembly.Layout, jsonMod
 	match := regexp.MustCompile(`(?m)^pql: rejected: (Q[A-Z]+[0-9]+): [^\n]+$`).FindStringSubmatch(stderr.String())
 	if len(match) > 0 {
 		r.Rule = match[1]
+	}
+	if err := validEnding(r); err != nil {
+		return r, err
 	}
 	r.Trace, err = readTrace(l.Trace)
 	if errors.Is(err, os.ErrNotExist) && r.Rule != "" {
@@ -448,6 +453,30 @@ func runGrade(binary string, c caseassembly.Case, l caseassembly.Layout, jsonMod
 		}
 		return caseassembly.Read(path, &r.Record)
 	})
+	if l.Baseline != "" {
+		if e := caseassembly.Read(l.Baseline, &r.ComparedBaseline); e != nil {
+			return r, e
+		}
+	}
+	if c.Input.Request == "anchor" {
+		for _, root := range []string{l.Home, l.Config} {
+			walkErr := filepath.WalkDir(root, func(path string, d fs.DirEntry, e error) error {
+				if e != nil {
+					return e
+				}
+				if d.IsDir() || filepath.Base(filepath.Dir(path)) != "baselines" {
+					return nil
+				}
+				if r.Baseline != nil {
+					return errors.New("multiple written baselines")
+				}
+				return caseassembly.Read(path, &r.Baseline)
+			})
+			if walkErr != nil {
+				return r, walkErr
+			}
+		}
+	}
 	return r, err
 }
 
@@ -481,29 +510,36 @@ func TestCorpus(t *testing.T) {
 	// QT6, QE19, QO1, QE14, GR3, AE21: compare both modes, their stored bytes, scorecard and traces.
 	// QE3, QE7: every judge-checked required set matches the trace (KTD2.7).
 	binary := filepath.Join(t.TempDir(), "pql")
-	build := exec.Command("go", "build", "-tags", "scripted", "-o", binary, "../../cmd/pql")
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build: %s: %v", output, err)
-	}
-	predictions := readPredictions(t)
+	suitebuild.Build(t, "cmd/pql", "scripted", binary)
 
+	t.Run("active", func(t *testing.T) { runCorpus(t, binary, kit, true) })
+}
+
+func runCorpus(t *testing.T, binary, kit string, active bool) {
+	t.Helper()
 	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 152 {
-		t.Fatalf("case count %d, want 152", len(entries))
+	if len(entries) == 0 {
+		t.Fatalf("case count %d, want nonempty corpus", len(entries))
+	}
+	if err := caseInventory(kit, entries); err != nil {
+		t.Fatal(err)
 	}
 	data, err := os.ReadFile("pending.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
-	pending := pendingSet(string(data))
+	pending := map[string]bool{}
+	if active {
+		pending = pendingSet(string(data))
+	}
 	found := map[string]bool{}
 	var real []string
 	for _, entry := range entries {
 		source := filepath.Join(kit, "cases", entry.Name())
-		c, want, subject, preimages := fixture(t, entry.Name())
+		c, want, subject, preimages := fixtureAt(t, kit, entry.Name())
 		if c.ID != entry.Name() {
 			t.Fatalf("case id mismatch: %s", entry.Name())
 		}
@@ -520,16 +556,26 @@ func TestCorpus(t *testing.T) {
 		}
 		t.Run(strings.ReplaceAll(c.ID, "-", "_"), func(t *testing.T) {
 			layout := caseassembly.Assemble(t, kit, source, c)
-			r, failure := runGrade(binary, c, layout)
+			r, failure := runGradeAt(kit, binary, c, layout)
 			if failure != nil {
-				t.Fatal(failure)
+				if err := ratchet(pending[c.ID] && expectedPendingRun(r, failure), failure); err != nil {
+					t.Fatal(err)
+				}
+				t.Logf("pending run failure: %v", failure)
+				return
 			}
 			if !pending[c.ID] {
 				other := caseassembly.Assemble(t, kit, source, c)
 				// Keep the measured subject path identical; only trace and store vary.
 				other.Subject = layout.Subject
-				jr, e := runGrade(binary, c, other, true)
+				jr, e := runGradeAt(kit, binary, c, other, true)
 				if e != nil {
+					t.Fatal(e)
+				}
+				if !jr.ReportExpected {
+					t.Fatal("scripted report comparison disabled")
+				}
+				if e := compareResult(c, want, jr); e != nil {
 					t.Fatal(e)
 				}
 				if e := agreement(c, r, jr); e != nil {
@@ -544,30 +590,28 @@ func TestCorpus(t *testing.T) {
 					t.Fatal(e)
 				}
 			}
-			if pending[c.ID] {
-				if err := checkEnding(predictions[c.ID].Ending, r.Exit, r.Rule); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := checkTrace(c, subject, want, preimages, r.Trace); err != nil {
-				t.Fatal(err)
-			}
-			if c.Kind == "judge-checked" {
-				if err := checkRequired(r.Trace, want); err != nil {
-					t.Fatal(err)
-				}
-			}
 			if failure == nil {
 				failure = compareResult(c, want, r)
+				if failure == nil && c.Kind == "judge-checked" {
+					failure = checkRequired(r.Trace, want)
+				}
 				if failure == nil {
 					failure = checkTrace(c, subject, want, preimages, r.Trace)
 				}
 				if failure == nil && c.Kind == "judge-checked" {
-					failure = rejudge(binary, r.Record)
+					if active {
+						failure = recordSchema(r.Record)
+					}
 					if failure == nil {
-						failure = exportCopies(os.Getenv("PQL_CORPUS_COPIES"), c.ID, r.Record, r.Baseline)
+						failure = rejudge(binary, r.Record)
+					}
+					if failure == nil {
+						failure = exportCopies(corpusExportDirectory(active && !pending[c.ID]), c.ID, r.Record, r.Baseline)
 					}
 				}
+			}
+			if pending[c.ID] && failure != nil && !expectedPendingComparison(failure) {
+				t.Fatalf("unexpected pending comparison: %v", failure)
 			}
 			if err := ratchet(pending[c.ID], failure); err != nil {
 				t.Fatal(err)
@@ -691,14 +735,13 @@ func TestCorpusWorkspaceEnvironment(t *testing.T) {
 func TestPR18AnchorScopeRunner(t *testing.T) {
 	// QE3, GKD8, QT2: the scripted runner forwards an anchor case's requested scope.
 	binary := filepath.Join(t.TempDir(), "pql")
-	if output, err := exec.Command("go", "build", "-tags", "scripted", "-o", binary, "../../cmd/pql").CombinedOutput(); err != nil {
-		t.Fatalf("build: %s: %v", output, err)
-	}
-	c, _, _, _ := fixture(t, "case-144")
+	suitebuild.Build(t, "cmd/pql", "scripted", binary)
+	legacy := kitpath.Resolve(".", kitpath.Active)
+	c, _, _, _ := fixtureAt(t, legacy, "case-144")
 	c.Input.Request = "anchor"
 	c.Input.Scope = []string{"destructive", "conformance"}
-	l := caseassembly.Assemble(t, kit, filepath.Join(kit, "cases", "case-144"), c)
-	r, err := runGrade(binary, c, l, true)
+	l := caseassembly.Assemble(t, legacy, filepath.Join(legacy, "cases", "case-144"), c)
+	r, err := runGradeAt(legacy, binary, c, l, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -708,5 +751,177 @@ func TestPR18AnchorScopeRunner(t *testing.T) {
 	input := object(r.Record["judge_input"])
 	if !reflect.DeepEqual(input["scope"], []any{"destructive", "conformance"}) {
 		t.Fatal("anchor scope", input["scope"])
+	}
+}
+
+func corpusExportDirectory(active bool) string {
+	if active {
+		return os.Getenv("PQL_CORPUS_COPIES")
+	}
+	return ""
+}
+
+func validEnding(r result) error {
+	if regexp.MustCompile(`(?m)panic:|fatal error:|goroutine [0-9]+ \[`).MatchString(r.Stderr) {
+		return errors.New("runtime failure")
+	}
+	if !slices.Contains([]int{0, 1, 2, 3, 4, 5, 64, 70}, r.Exit) {
+		return fmt.Errorf("exit outside QE16: %d", r.Exit)
+	}
+	return nil
+}
+
+func TestPendingEndingControls(t *testing.T) {
+	for _, tc := range []struct {
+		r    result
+		want string
+	}{
+		{result{Exit: 2}, ""}, {result{Exit: 71}, "exit outside QE16: 71"},
+		{result{Exit: 2, Stderr: "panic: synthetic"}, "runtime failure"},
+		{result{Exit: 2, Stderr: "goroutine 1 [running]:"}, "runtime failure"},
+	} {
+		err := validEnding(tc.r)
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if got != tc.want {
+			t.Fatalf("got %q want %q", got, tc.want)
+		}
+	}
+}
+
+// The predecessor digest inventories its cases; CASES.md declares the added range.
+func caseInventory(kit string, entries []os.DirEntry) error {
+	data, err := os.ReadFile("../../" + kitpath.Collection10 + "/KIT.sha256")
+	if err != nil {
+		return err
+	}
+	want := map[string]bool{}
+	for _, m := range regexp.MustCompile(`(?m)  cases/(case-[0-9]+)/case\.json$`).FindAllStringSubmatch(string(data), -1) {
+		want[m[1]] = true
+	}
+	if filepath.Base(kit) != "conformance-collection-1.0" {
+		data, err = os.ReadFile(filepath.Join(kit, "CASES.md"))
+		if err != nil {
+			return err
+		}
+		ranges := regexp.MustCompile("`case-([0-9]+)` through `case-([0-9]+)`").FindAllStringSubmatch(string(data), -1)
+		if len(ranges) == 0 {
+			return errors.New("CASES.md has no added case range")
+		}
+		for _, bounds := range ranges {
+			var first, last int
+			if _, err := fmt.Sscan(bounds[1], &first); err != nil {
+				return err
+			}
+			if _, err := fmt.Sscan(bounds[2], &last); err != nil {
+				return err
+			}
+			for i := first; i <= last; i++ {
+				want[fmt.Sprintf("case-%03d", i)] = true
+			}
+		}
+	}
+	got := map[string]bool{}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			got[entry.Name()] = true
+		}
+	}
+	if !reflect.DeepEqual(got, want) {
+		return errors.New("case directories differ from sealed inventory and CASES.md additions")
+	}
+	return nil
+}
+
+func TestCaseInventoryControl(t *testing.T) {
+	for _, directory := range []string{kit, "../../" + kitpath.Collection10} {
+		entries, err := os.ReadDir(filepath.Join(directory, "cases"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := caseInventory(directory, entries); err != nil {
+			t.Fatal(err)
+		}
+		for _, changed := range [][]os.DirEntry{entries[1:], entries[:len(entries)-1]} {
+			if err := caseInventory(directory, changed); err == nil || err.Error() != "case directories differ from sealed inventory and CASES.md additions" {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
+func expectedPendingRun(r result, failure error) bool {
+	return validEnding(r) == nil && failure != nil && failure.Error() == "trace required event missing" && r.Exit == 2 && strings.Contains(r.Stderr, "pql: rejected: QT4: host shape refused")
+}
+
+func TestPendingRunClassControls(t *testing.T) {
+	good := result{Exit: 2, Stderr: "pql: rejected: QT4: host shape refused\n"}
+	if !expectedPendingRun(good, errors.New("trace required event missing")) {
+		t.Fatal("unsupported host failure refused")
+	}
+	for _, tc := range []struct {
+		r       result
+		failure error
+	}{
+		{good, errors.New("unexpected harness fault")},
+		{result{Exit: 2, Stderr: "panic: synthetic\n" + good.Stderr}, errors.New("trace required event missing")},
+		{result{Exit: 2, Stderr: "goroutine 1 [running]:\n" + good.Stderr}, errors.New("trace required event missing")},
+		{result{Exit: 71, Stderr: good.Stderr}, errors.New("trace required event missing")},
+	} {
+		if expectedPendingRun(tc.r, tc.failure) {
+			t.Fatal("unexpected failure accepted", tc)
+		}
+	}
+}
+
+func expectedPendingComparison(failure error) bool {
+	return failure != nil && (failure.Error() == "exit code differs" || failure.Error() == "rejection rule differs" || strings.HasPrefix(failure.Error(), "record schema differs: "))
+}
+
+func TestPendingComparisonControls(t *testing.T) {
+	for _, tc := range []struct {
+		failure error
+		want    bool
+	}{
+		{errors.New("exit code differs"), true}, {errors.New("rejection rule differs"), true},
+		{errors.New("stored record missing"), false}, {errors.New("evidence count differs or absent"), false}, {nil, false},
+	} {
+		if got := expectedPendingComparison(tc.failure); got != tc.want {
+			t.Fatalf("%v: got %v want %v", tc.failure, got, tc.want)
+		}
+	}
+}
+
+// recordSchema checks the 1.1 export prerequisites; check.sh validates the full schema.
+func recordSchema(document map[string]any) error {
+	for _, field := range []string{"record_version", "spec_version"} {
+		if document[field] != "1.1" {
+			return fmt.Errorf("record schema differs: missing %s 1.1", field)
+		}
+	}
+	if _, ok := document["standing"].(map[string]any); !ok {
+		return errors.New("record schema differs: missing standing object")
+	}
+	return nil
+}
+func TestRecordSchemaControls(t *testing.T) {
+	var document map[string]any
+	if err := caseassembly.Read(filepath.Join(kit, "examples/record-01.json"), &document); err != nil {
+		t.Fatal(err)
+	}
+	if err := recordSchema(document); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"record_version", "spec_version", "standing"} {
+		t.Run(field, func(t *testing.T) {
+			value := document[field]
+			delete(document, field)
+			defer func() { document[field] = value }()
+			if err := recordSchema(document); err == nil || !strings.Contains(err.Error(), "missing "+field) {
+				t.Fatalf("missing %s: %v", field, err)
+			}
+		})
 	}
 }

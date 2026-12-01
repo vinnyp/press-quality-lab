@@ -3,7 +3,6 @@ package confine
 import (
 	"errors"
 	"fmt"
-	"runtime"
 	"strconv"
 	"time"
 
@@ -15,13 +14,13 @@ import (
 // NewCopies(workspace.Path(), launcher, launcher). Each witness replaces the
 // program in the grade's subject or computation profile; real subject data is
 // never used as an attempted target. The caller owns workspace removal.
-func RunControlSuite(workspace *throwaway.Workspace, copies *Copies, subject, computation Invocation) (facts ControlFacts, err error) {
+func RunControlSuite(workspace *throwaway.Workspace, copies *Copies, subject, computation Invocation, arch string) (facts ControlFacts, err error) {
 	defer func() {
 		if err != nil {
 			facts = ControlFacts{Error: err}
 		}
 	}()
-	if err := SelfTestArchitecture(runtime.GOARCH); err != nil {
+	if err := SelfTestArchitecture(arch); err != nil {
 		return facts, err
 	}
 	if workspace == nil || copies == nil {
@@ -74,16 +73,8 @@ func selfTestInvocation(base Invocation, files *throwaway.SelfTestFiles, workspa
 	base.Directory = files.Home
 	base.Env = nil
 	base.Fast = false
-	base.Budget = 10 * time.Second
+	base.Budget = scaled("control_timeout", 10*time.Second)
 	return base
-}
-
-func clonePathValues(values map[string]string) map[string]string {
-	out := make(map[string]string, len(values))
-	for k, v := range values {
-		out[k] = v
-	}
-	return out
 }
 
 func runProfileSelfTest(c *Copies, inv Invocation, launcher, program string, files *throwaway.SelfTestFiles) (runs []observe.Run, err error) {
@@ -137,7 +128,7 @@ func RunKnownFast(c *Copies, inv Invocation) ([]ControlRun, error) {
 	}
 	inv.Fast = true
 	inv.Words = nil
-	inv.Budget = 10 * time.Second
+	inv.Budget = scaled("control_timeout", 10*time.Second)
 	runs := make([]ControlRun, 0, 5)
 	for range 5 {
 		start := time.Now()

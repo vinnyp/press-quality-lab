@@ -1,6 +1,7 @@
 package decide
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"testing"
@@ -13,7 +14,7 @@ import (
 
 func corpusPlan(t *testing.T, name string) plan.Plan {
 	t.Helper()
-	root := "../../docs/specs/conformance-collection-1.0"
+	root := "../../" + kitpath.Active
 	b, err := os.ReadFile(filepath.Join(root, "cases", name, "subject.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +48,7 @@ func corpusPlan(t *testing.T, name string) plan.Plan {
 	return p
 }
 func passing() observe.Controls {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SystemNamed: true, PrivateCopyUnchanged: true}
+	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true}
 }
 func first(t *testing.T, p plan.Plan, match func(plan.Check) bool) plan.Check {
 	t.Helper()
@@ -90,22 +91,24 @@ func TestTriggers(t *testing.T) {
 }
 func TestPassingHost(t *testing.T) {
 	// QO1: a passing host does not itself decide a check.
+	c := passing()
+	c.ConfinementApplied = false
 	for _, ch := range corpusPlan(t, "case-004").Checks {
-		if r := level1(ch, passing(), Evidence{}); r != (Result{}) {
+		if r := level1(ch, c, Evidence{}); r != (Result{}) {
 			t.Fatal(r)
 		}
 	}
 }
 func TestGradeWide(t *testing.T) {
-	// QO1: all three grade-wide conditions, including E-15's no-run check.
-	// QH1: system fact is injected, never detected here.
+	// QO1: the grade-wide conditions, including E-15's no-run check.
+	// QH2: both variant facts are required independently.
 	// QH9: failed self-test decides all 29 case-004 checks.
 	p := corpusPlan(t, "case-004")
 	if len(p.Checks) != 29 {
 		t.Fatalf("checks %d", len(p.Checks))
 	}
 	p.Checks = append(p.Checks, plan.Check{Preimage: plan.Object{"probe": "byte_bound", "words": nil}, Required: plan.Object{}})
-	for _, name := range []string{"Confinement", "SelfTest", "System"} {
+	for _, name := range []string{"SelfTest", "SubjectVariant", "ComputationVariant"} {
 		t.Run(name, func(t *testing.T) {
 			c := passing()
 			switch name {
@@ -113,13 +116,19 @@ func TestGradeWide(t *testing.T) {
 				c.ConfinementApplied = false
 			case "SelfTest":
 				c.SelfTestPassed = false
-			case "System":
-				c.SystemNamed = false
+			case "SubjectVariant":
+				c.SubjectVariant.Applied = false
+			case "ComputationVariant":
+				c.ComputationVariant.Applied = false
 			}
 			for _, ch := range p.Checks {
-				r := Resolve(ch, c, Evidence{})
+				r := level1(ch, c, Evidence{})
 				if r != (Result{Outcome: "not_observed", Reason: "network_unverifiable", Level: 1}) {
-					t.Fatalf("%s: %+v", ch.ID, r)
+					t.Errorf("%s: %+v", ch.ID, r)
+					continue
+				}
+				if r := Resolve(ch, c, Evidence{}); r != (Result{Outcome: "not_observed", Reason: "network_unverifiable", Level: 1}) {
+					t.Errorf("%s: %+v", ch.ID, r)
 				}
 			}
 		})

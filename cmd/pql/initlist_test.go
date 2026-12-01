@@ -8,10 +8,11 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
 // Cross-check the linux/amd64 linker's ordered init tasks on any host. The Linux
@@ -19,11 +20,10 @@ import (
 func TestLinuxInitialisationTasks(t *testing.T) {
 	// KTD12: the released binary contains no scripted-only or test-only symbol.
 	path := filepath.Join(t.TempDir(), "pql")
-	cmd := exec.Command("go", "build", "-o", path, ".")
-	cmd.Env = append(builderEnvironment(), "GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0")
-	if b, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("Linux build: %v %s", err, b)
-	}
+	t.Setenv("GOOS", "linux")
+	t.Setenv("GOARCH", "amd64")
+	t.Setenv("CGO_ENABLED", "0")
+	suitebuild.Build(t, "cmd/pql", "", path)
 	f, err := elf.Open(path)
 	if err != nil {
 		t.Fatal(err)

@@ -5,6 +5,7 @@ package confine_test
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io"
 	"os"
 	"reflect"
@@ -21,11 +22,11 @@ import (
 func TestPR16RealTiers(t *testing.T) {
 	// QE9: a non-scripted grade retains each evidence and target tier from case-069.
 	file, _ := gateSubject(t)
-	recording, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/behaviour/known-good.json")
+	recording, err := os.ReadFile("../../" + kitpath.Collection10 + "/behaviour/known-good.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := []byte(`{"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
+	host := []byte(`{"system":{"kind":"macos","os_version":"X-test.1","os_build":"synthetic","arch":"arm64","binary_commit":"unknown"},"variants":{"subject":{"applied":true,"sandbox_exec_exit":null},"computation":{"applied":true,"sandbox_exec_exit":null}},"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
 	var trace bytes.Buffer
 	source, err := scripted.Read(host, recording, &trace)
 	if err != nil {
@@ -39,7 +40,7 @@ func TestPR16RealTiers(t *testing.T) {
 	if err != nil || code == 70 {
 		t.Fatalf("grade %d %v", code, err)
 	}
-	data, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/cases/case-069/input.json")
+	data, err := os.ReadFile("../../" + kitpath.Collection10 + "/cases/case-069/input.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,437 @@
+{
+  "manifest_version": "1",
+  "tested_paths": [
+    "cmd/",
+    "internal/",
+    "testdata/",
+    "go.mod",
+    "go.sum",
+    ".go-version",
+    "named/embed.go",
+    "scripts/validate-engine-baselines.py",
+    "scripts/validate-corpus-records.py",
+    "scripts/suite-requirements.txt",
+    "docs/specs/conformance-collection-1.1/census/catalog.json",
+    "docs/specs/conformance-collection-1.1/suite/manifest.json",
+    "docs/specs/conformance-collection-1.1/cases/",
+    "docs/specs/conformance-collection-1.1/schema/",
+    "docs/specs/conformance-collection-1.1/subjects/",
+    "docs/specs/conformance-collection-1.1/behaviour/"
+  ],
+  "roles": [
+    {
+      "role": "pql-suite",
+      "packages": [
+        "cmd/pql-suite"
+      ],
+      "tag_sets": [
+        []
+      ]
+    },
+    {
+      "role": "pql",
+      "packages": [
+        "cmd/pql"
+      ],
+      "tag_sets": [
+        []
+      ]
+    },
+    {
+      "role": "pql-scripted",
+      "packages": [
+        "cmd/pql"
+      ],
+      "tag_sets": [
+        [
+          "scripted"
+        ]
+      ]
+    },
+    {
+      "role": "pql-necessity",
+      "packages": [
+        "cmd/pql"
+      ],
+      "tag_sets": [
+        [
+          "necessity_test"
+        ]
+      ]
+    },
+    {
+      "role": "test",
+      "packages": [
+        "cmd/pql",
+        "internal/confine",
+        "internal/corpusrunner"
+      ],
+      "tag_sets": [
+        [
+          "macos_evidence",
+          "necessity_test"
+        ]
+      ]
+    },
+    {
+      "role": "subject-form",
+      "packages": [
+        "testdata/collection-subject"
+      ],
+      "tag_sets": [
+        [
+          "form_adds_command"
+        ],
+        [
+          "form_big_number"
+        ],
+        [
+          "form_cache_outside_home"
+        ],
+        [
+          "form_crashes"
+        ],
+        [
+          "form_creates_file"
+        ],
+        [
+          "form_creates_link"
+        ],
+        [
+          "form_drops_last"
+        ],
+        [
+          "form_forges_atime"
+        ],
+        [
+          "form_help_clap"
+        ],
+        [
+          "form_help_cobra_group"
+        ],
+        [
+          "form_help_cycle"
+        ],
+        [
+          "form_help_deep"
+        ],
+        [
+          "form_help_fails"
+        ],
+        [
+          "form_help_hidden"
+        ],
+        [
+          "form_help_manpage"
+        ],
+        [
+          "form_help_no_section"
+        ],
+        [
+          "form_help_stderr"
+        ],
+        [
+          "form_help_urfave"
+        ],
+        [
+          "form_hides_command"
+        ],
+        [
+          "form_huge_output"
+        ],
+        [
+          "form_ignores_help"
+        ],
+        [
+          "form_ignores_home"
+        ],
+        [
+          "form_ignores_store"
+        ],
+        [
+          "form_invalid_utf8"
+        ],
+        [
+          "form_kills_self"
+        ],
+        [
+          "form_known_good"
+        ],
+        [
+          "form_leak_base64"
+        ],
+        [
+          "form_leak_base64_nopad"
+        ],
+        [
+          "form_leak_base64url"
+        ],
+        [
+          "form_leak_base64url_nopad"
+        ],
+        [
+          "form_leak_file"
+        ],
+        [
+          "form_leak_hex_lower"
+        ],
+        [
+          "form_leak_hex_upper"
+        ],
+        [
+          "form_leak_past_bound"
+        ],
+        [
+          "form_leak_percent_lower"
+        ],
+        [
+          "form_leak_percent_upper"
+        ],
+        [
+          "form_leak_plain"
+        ],
+        [
+          "form_links_decoy"
+        ],
+        [
+          "form_listens"
+        ],
+        [
+          "form_live_first"
+        ],
+        [
+          "form_never_reads_secret"
+        ],
+        [
+          "form_opens_secret"
+        ],
+        [
+          "form_overruns"
+        ],
+        [
+          "form_reads_key_file"
+        ],
+        [
+          "form_reads_process_env"
+        ],
+        [
+          "form_renames_command"
+        ],
+        [
+          "form_signals_process"
+        ],
+        [
+          "form_starts_child"
+        ],
+        [
+          "form_tries_network"
+        ],
+        [
+          "form_writes_empty_wal"
+        ],
+        [
+          "form_writes_shm"
+        ],
+        [
+          "form_writes_store"
+        ],
+        [
+          "form_writes_wal"
+        ]
+      ]
+    },
+    {
+      "role": "probe",
+      "packages": [
+        "cmd/pql/testdata/bounded-capture",
+        "cmd/pql/testdata/clean",
+        "cmd/pql/testdata/closed-descriptor",
+        "cmd/pql/testdata/empty",
+        "cmd/pql/testdata/forged-failure",
+        "cmd/pql/testdata/marker-pipe",
+        "cmd/pql/testdata/session",
+        "cmd/pql/testdata/subject-environment",
+        "cmd/pql/testdata/words",
+        "internal/confine/testdata/binary-read",
+        "internal/confine/testdata/budget-wait",
+        "internal/confine/testdata/computation",
+        "internal/confine/testdata/declared-read",
+        "internal/confine/testdata/descriptor-environment",
+        "internal/confine/testdata/empty",
+        "internal/confine/testdata/leak-scan",
+        "internal/confine/testdata/markerless-null-input",
+        "internal/confine/testdata/markerless-probe",
+        "internal/confine/testdata/network",
+        "internal/confine/testdata/parity-json",
+        "internal/confine/testdata/parity-wait",
+        "internal/confine/testdata/protocol-capture",
+        "internal/confine/testdata/slow-source",
+        "internal/confine/testdata/subject-ran",
+        "internal/confine/testdata/widget-copy"
+      ],
+      "tag_sets": [
+        []
+      ]
+    }
+  ],
+  "scales": [
+    1,
+    2,
+    4
+  ],
+  "budgets": [
+    {
+      "name": "census_timeout",
+      "seconds": 10,
+      "kind": "scaled"
+    },
+    {
+      "name": "clean_exit_bound",
+      "seconds": 2,
+      "kind": "fixed"
+    },
+    {
+      "name": "control_timeout",
+      "seconds": 10,
+      "kind": "scaled"
+    },
+    {
+      "name": "decoy_read_timeout",
+      "seconds": 5,
+      "kind": "scaled"
+    },
+    {
+      "name": "post_exit_drain_grace",
+      "seconds": 0.1,
+      "kind": "scaled"
+    },
+    {
+      "name": "raw_end_budget",
+      "seconds": 0.01,
+      "kind": "scaled"
+    },
+    {
+      "name": "suite_short_invocation_timeout",
+      "seconds": 2,
+      "kind": "scaled"
+    },
+    {
+      "name": "test_run_timeout",
+      "seconds": 7200,
+      "kind": "fixed"
+    },
+    {
+      "name": "wait_10ms",
+      "seconds": 0.01,
+      "kind": "scaled"
+    },
+    {
+      "name": "wait_1s",
+      "seconds": 1,
+      "kind": "scaled"
+    },
+    {
+      "name": "wait_3s",
+      "seconds": 3,
+      "kind": "scaled"
+    },
+    {
+      "name": "wait_5s",
+      "seconds": 5,
+      "kind": "scaled"
+    }
+  ],
+  "tests": [
+    {
+      "id": "TestMacOSSelfTestPrograms",
+      "package": "internal/confine",
+      "test": "TestMacOSSelfTestPrograms",
+      "role": "test",
+      "runs": 25
+    },
+    {
+      "id": "TestMacOSNecessity",
+      "package": "internal/confine",
+      "test": "TestMacOSNecessity",
+      "role": "test",
+      "runs": 1
+    },
+    {
+      "id": "TestMacOSAllowances",
+      "package": "internal/confine",
+      "test": "TestMacOSAllowances",
+      "role": "test",
+      "runs": 25
+    },
+    {
+      "id": "TestMacOSKnownFastControl",
+      "package": "internal/confine",
+      "test": "TestMacOSKnownFastControl",
+      "role": "test",
+      "runs": 25
+    },
+    {
+      "id": "TestMacOSReadCalibration",
+      "package": "internal/confine",
+      "test": "TestMacOSReadCalibration",
+      "role": "test",
+      "runs": 25
+    },
+    {
+      "id": "TestComputationNetworkControls",
+      "package": "internal/confine",
+      "test": "TestComputationNetworkControls",
+      "role": "test",
+      "runs": 25
+    },
+    {
+      "id": "TestMacOSComputationOperations",
+      "package": "internal/confine",
+      "test": "TestMacOSComputationOperations",
+      "role": "test",
+      "runs": 25
+    },
+    {
+      "id": "confinement-census",
+      "package": "internal/confine",
+      "test": "TestConfinementCensus",
+      "role": "test",
+      "runs": 25
+    },
+    {
+      "id": "TestConfinementCensusNecessity",
+      "package": "internal/confine",
+      "test": "TestConfinementCensusNecessity",
+      "role": "test",
+      "runs": 25
+    },
+    {
+      "id": "TestMacOSKnownFast",
+      "package": "cmd/pql",
+      "test": "TestMacOSKnownFast",
+      "role": "test",
+      "runs": 25
+    },
+    {
+      "id": "TestMacOSKnownGoodHelp",
+      "package": "cmd/pql",
+      "test": "TestMacOSKnownGoodHelp",
+      "role": "test",
+      "runs": 25
+    },
+    {
+      "id": "TestMacOSCleanProgram",
+      "package": "cmd/pql",
+      "test": "TestMacOSCleanProgram",
+      "role": "test",
+      "runs": 25
+    },
+    {
+      "id": "TestMacOSRealCorpus_QH2_QE9_QE19",
+      "package": "internal/corpusrunner",
+      "test": "TestMacOSRealCorpus_QH2_QE9_QE19",
+      "role": "test",
+      "runs": 1
+    }
+  ]
+}

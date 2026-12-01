@@ -2,6 +2,7 @@ package confine_test
 
 import (
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io"
 	"os"
 	"path/filepath"
@@ -18,7 +19,7 @@ import (
 
 func gateSubject(t *testing.T) (string, string) {
 	t.Helper()
-	const kit = "../../docs/specs/conformance-collection-1.0"
+	const kit = "../../" + kitpath.Collection10
 	root := t.TempDir()
 	for _, dir := range []string{"seed", "computations"} {
 		if err := os.CopyFS(filepath.Join(root, dir), os.DirFS(filepath.Join(kit, "subjects/known-good", dir))); err != nil {
@@ -45,17 +46,18 @@ func gateSubject(t *testing.T) (string, string) {
 }
 
 func TestPR16Gate(t *testing.T) {
-	// QH1, QH2, QO1: gate before building, and every required check reaches level 1.
+	// QH2, QO1: host gate before building, and every required check reaches level 1.
 	for _, row := range []struct {
 		name, system, version string
 		nilBuilder, accepted  bool
 	}{
+		{"Unnamed274", "darwin", "27.4", false, true},
 		{"Named272", "darwin", "27.2", false, true},
 		{"Named2701", "darwin", "27.0.1", false, true},
-		{"Unsupported271", "darwin", "27.1", false, false},
-		{"Prefix2720", "darwin", "27.20", false, false},
-		{"Patch2721", "darwin", "27.2.1", false, false},
-		{"Unsupported270", "darwin", "27.0", false, false},
+		{"AcceptedUnnamed271", "darwin", "27.1", false, true},
+		{"AcceptedUnnamed2720", "darwin", "27.20", false, true},
+		{"AcceptedUnnamed2721", "darwin", "27.2.1", false, true},
+		{"AcceptedUnnamed270", "darwin", "27.0", false, true},
 		{"Linux", "linux", "27.2", false, false},
 		{"NilBuilder", "darwin", "27.2", true, false},
 	} {
@@ -78,7 +80,11 @@ func TestPR16Gate(t *testing.T) {
 			if err := os.Remove(marker); err != nil {
 				t.Fatal(err)
 			}
-			host := grade.Host{OperatingSystem: row.system, ProductVersion: row.version, Build: "synthetic", Architecture: "arm64"}
+			kind := "other"
+			if row.system == "darwin" {
+				kind = "macos"
+			}
+			host := grade.HostFromSystem(strictjson.Object{"kind": kind, "os_version": row.version, "os_build": "synthetic", "arch": "arm64", "binary_commit": "unknown"})
 			called, hostReads := 0, 0
 			built := errors.New("fake builder reached")
 			var builder grade.Builder = func(p grade.Planned, h grade.Host, w *throwaway.Workspace, launcher string) (observe.Source, error) {
@@ -100,8 +106,7 @@ func TestPR16Gate(t *testing.T) {
 					if e != nil {
 						t.Fatal(e)
 					}
-					named := row.system == "darwin" && (row.version == "27.2" || row.version == "27.0.1")
-					if c.SystemNamed != named || c.ConfinementApplied {
+					if c.ConfinementApplied {
 						t.Fatalf("gate controls %+v", c)
 					}
 					_, e = s.Observe(nil, observe.Spec{})

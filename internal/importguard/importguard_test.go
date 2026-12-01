@@ -17,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
 const module = "github.com/vinnyp/press-quality-lab"
@@ -74,6 +76,13 @@ func dependencyProblems(packages []listedPackage, target string) []string {
 				}
 				if name == module+"/internal/rulebook" && !standard[dep] {
 					problems = append(problems, name+": nonstandard dependency "+dep)
+				}
+			}
+		}
+		if slices.Contains([]string{"collect", "observe", "confine", "decide", "record"}, strings.TrimPrefix(name, module+"/internal/")) {
+			for _, raw := range append(append([]string(nil), p.Imports...), p.Deps...) {
+				if dep := packageName(raw); dep == module+"/internal/standing" {
+					problems = append(problems, name+": forbidden standing dependency "+dep)
 				}
 			}
 		}
@@ -142,20 +151,15 @@ func moduleRoot(t *testing.T) string {
 
 func goOutput(t *testing.T, root, target, tags, cgo string, args ...string) []byte {
 	t.Helper()
-	cmd := exec.Command("go", args...)
-	cmd.Dir = root
 	// os.Environ may already hold any of these keys. Strip them before adding
 	// the explicit configuration so nested invocations cannot inherit tags.
-	cmd.Env = scrubbedEnv()
+	environment := scrubbedEnv()
 	flags := "-mod=readonly"
 	if tags != "" {
 		flags += " -tags=" + tags
 	}
-	cmd.Env = append(cmd.Env, "GOOS="+target, "GOARCH=arm64", "CGO_ENABLED="+cgo, "GOFLAGS="+flags, "GOWORK=off", "GOTOOLCHAIN=local", "GOPROXY=off")
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("go %v (%s tags=%q cgo=%s): %v\n%s", args, target, tags, cgo, err, out)
-	}
+	environment = append(environment, "GOOS="+target, "GOARCH=arm64", "CGO_ENABLED="+cgo, "GOFLAGS="+flags, "GOWORK=off", "GOTOOLCHAIN=local", "GOPROXY=off")
+	out := suitebuild.List(t, root, environment, args[1:]...)
 	return out
 }
 
@@ -394,15 +398,18 @@ func hiddenOnly(file *ast.File, imp *ast.ImportSpec) bool {
 	}
 	seen, only := false, true
 	allowed := map[string]bool{
-		"HiddenPrefix":   true,
-		"SelfTestMode":   true,
-		"SelfTestHidden": true,
-		"DecoyMode":      true,
-		"DecoyHidden":    true,
-		"LauncherMode":   true,
-		"FastMode":       true,
-		"LauncherArgs":   true,
-		"Hidden":         true,
+		"HiddenPrefix":         true,
+		"SelfTestMode":         true,
+		"SelfTestHidden":       true,
+		"DecoyMode":            true,
+		"CensusMode":           true,
+		"CensusHidden":         true,
+		"ValidCensusOperation": true,
+		"DecoyHidden":          true,
+		"LauncherMode":         true,
+		"FastMode":             true,
+		"LauncherArgs":         true,
+		"Hidden":               true,
 	}
 	ast.Inspect(file, func(n ast.Node) bool {
 		if sel, ok := n.(*ast.SelectorExpr); ok {

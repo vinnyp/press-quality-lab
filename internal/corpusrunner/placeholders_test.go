@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
 func TestPlaceholderClassifiers(t *testing.T) {
@@ -56,12 +58,11 @@ func TestCreateThenGrade(t *testing.T) {
 	// QS5, QT6, QE16: create's placeholders decide every check at level 2;
 	// QD2, QO7: discovery still walks; no other invocation or home is served.
 	binary := filepath.Join(t.TempDir(), "pql")
-	if output, err := exec.Command("go", "build", "-tags", "scripted", "-o", binary, "../../cmd/pql").CombinedOutput(); err != nil {
-		t.Fatalf("build %s %v", output, err)
-	}
-	c, _, _, _ := fixture(t, "case-004")
+	suitebuild.Build(t, "cmd/pql", "scripted", binary)
+	legacy := kitpath.Resolve(".", kitpath.Active)
+	c, _, _, _ := fixtureAt(t, legacy, "case-004")
 	c.Input.Host["self_test"] = "passed"
-	layout := caseassembly.Assemble(t, kit, filepath.Join(kit, "cases", "case-004"), c)
+	layout := caseassembly.Assemble(t, legacy, filepath.Join(legacy, "cases", "case-004"), c)
 	command := exec.Command(binary, "create", "bin/subject")
 	var diagnostic bytes.Buffer
 	command.Stderr = &diagnostic
@@ -72,7 +73,7 @@ func TestCreateThenGrade(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(layout.Subject, c.Input.SubjectFile), data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := runGrade(binary, c, layout)
+	r, err := runGradeAt(legacy, binary, c, layout)
 	if err != nil {
 		t.Fatal(err)
 	}

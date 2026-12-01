@@ -5,7 +5,9 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/record"
+	"github.com/vinnyp/press-quality-lab/internal/standing"
 	"github.com/vinnyp/press-quality-lab/internal/store"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"io"
 	"strings"
@@ -16,6 +18,7 @@ import (
 // commandOptions is the parsed request handed to the pipeline.
 type commandOptions struct {
 	JSON                               bool
+	Result                             *grade.Result
 	Masker                             *record.Masker
 	Output                             io.Writer
 	Diagnostic                         io.Writer
@@ -28,6 +31,9 @@ type commandOptions struct {
 	Verifier                           string
 	Host                               string
 	Behaviour                          string
+	NamedList                          string
+	NamedListSet                       bool
+	ValidateEntry                      func() error
 }
 
 type rejectionError struct {
@@ -53,10 +59,18 @@ func (e *collectionExit) Error() string {
 var productionBuilder grade.Builder
 
 var collectionDependencies = func(o commandOptions) grade.Dependencies {
-	d := grade.Dependencies{ReadStoreRoot: store.ApplicationSupportRoot, Builder: productionBuilder}
+	list, listErr := standing.Parse(selectedNamedList())
+	d := grade.Dependencies{WithdrawalNote: func(doc strictjson.Object) []string { return baselineWithdrawal(list, doc) }, ReadStoreRoot: store.ApplicationSupportRoot, Builder: productionBuilder}
 	d.Source = func(p grade.Planned, w *throwaway.Workspace) (source observe.Source, close func() error, err error) {
 		return buildGradeSource(o, p, w, d.Builder)
 	}
+	d.Standing = func() (func(grade.Host, observe.Controls) grade.Standing, error) {
+		if listErr != nil {
+			return nil, listErr
+		}
+		return standingDecision(list), nil
+	}
+	prepareGradeDependencies(o, &d)
 	return d
 }
 
@@ -67,13 +81,32 @@ func executeCollection(o commandOptions, anchor bool) error {
 		}
 	}
 	d := collectionDependencies(o)
+	if o.Result != nil {
+		d.Result = o.Result
+	}
+	prepare := d.Prepare
+	if o.ValidateEntry != nil {
+		d.Prepare = func() (func() error, error) {
+			if err := o.ValidateEntry(); err != nil {
+				var e *rejectionError
+				if errors.As(err, &e) {
+					return nil, &grade.Error{Code: e.code, Rule: e.rule, Cause: e.cause}
+				}
+				return nil, err
+			}
+			if prepare != nil {
+				return prepare()
+			}
+			return nil, nil
+		}
+	}
 	if o.Masker != nil {
 		d.Masker = o.Masker
 	}
 	if d.Stderr == nil {
 		d.Stderr = o.Diagnostic
 	}
-	code, err := grade.Run(grade.Options{SubjectFile: o.SubjectFile, BaselineSet: o.BaselineSet, RetiredSet: o.RetiredSet, AcceptSet: o.AcceptSet, Scope: o.Scope, Baseline: o.Baseline, Retired: o.Retired, Accept: o.Accept, Anchor: anchor, JSON: o.JSON, Scripted: o.Verifier == "scripted"}, d, o.Output)
+	code, err := grade.Run(grade.Options{SubjectFile: o.SubjectFile, BaselineSet: o.BaselineSet, RetiredSet: o.RetiredSet, AcceptSet: o.AcceptSet, Scope: o.Scope, Baseline: o.Baseline, Retired: o.Retired, Accept: o.Accept, Anchor: anchor, JSON: o.JSON, NamedListSet: o.NamedListSet, Scripted: o.Verifier == "scripted"}, d, o.Output)
 	return &collectionExit{code, err}
 }
 
@@ -81,7 +114,15 @@ var runGrade = func(o commandOptions) error { return executeCollection(o, false)
 var runAnchor = func(o commandOptions) error { return executeCollection(o, true) }
 
 func newCollectionCommand(name string, maskers ...*record.Masker) *cobra.Command {
-	options := commandOptions{}
+	return collectionCommand(name, nil, maskers...)
+}
+
+func collectionCommand(name string, result *grade.Result, maskers ...*record.Masker) *cobra.Command {
+	return collectionCommandDecision(name, result, nil, maskers...)
+}
+
+func collectionCommandDecision(name string, result *grade.Result, jsonDecision *bool, maskers ...*record.Masker) *cobra.Command {
+	options := commandOptions{Result: result}
 	if len(maskers) > 0 {
 		options.Masker = maskers[0]
 	}
@@ -97,15 +138,20 @@ func newCollectionCommand(name string, maskers ...*record.Masker) *cobra.Command
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if jsonDecision != nil {
+				options.JSON = *jsonDecision
+			}
 			options.SubjectFile = args[0]
+			options.NamedListSet = cmd.Flags().Changed("named-list")
 			options.BaselineSet = cmd.Flags().Changed("baseline")
 			options.RetiredSet = cmd.Flags().Changed("retired")
 			options.AcceptSet = cmd.Flags().Changed("accept")
 			options.Output = cmd.OutOrStdout()
 			options.Diagnostic = cmd.ErrOrStderr()
-			if err := validateTestEntry(cmd, options); err != nil {
-				return err
+			if options.Verifier != "real" && options.Verifier != "scripted" {
+				return validateTestEntry(cmd, options)
 			}
+			options.ValidateEntry = func() error { return validateTestEntry(cmd, options) }
 			options.Scope = strings.Split(scope, ",")
 			if name == "grade" {
 				return runGrade(options)
@@ -113,6 +159,7 @@ func newCollectionCommand(name string, maskers ...*record.Masker) *cobra.Command
 			return runAnchor(options)
 		},
 	}
+	command.Flags().StringVar(&options.NamedList, "named-list", "", "Named list override (refused)")
 	command.Flags().StringVar(&scope, "scope", "conformance", "Comma-separated scope tokens")
 	if name == "grade" {
 		command.Flags().StringVar(&options.Baseline, "baseline", "", "Baseline file")

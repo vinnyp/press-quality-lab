@@ -5,11 +5,10 @@ package confine_test
 import (
 	"errors"
 	"fmt"
-	"slices"
-
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -20,9 +19,9 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
-
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"golang.org/x/sys/unix"
 )
@@ -94,7 +93,7 @@ func parityNewGradePlan(t *testing.T, launcher, program string, p plan.Plan) par
 		}
 	}
 	l, b := copies.CopyPaths()
-	base := confine.Invocation{Workspace: w, Directory: w.Path(), Paths: evidencePaths(t, w.Path(), l, b), Budget: 10 * time.Second}
+	base := confine.Invocation{Workspace: w, Directory: w.Path(), Paths: evidencePaths(t, w.Path(), l, b), Budget: confine.ScaledForTest("control_timeout", 10*time.Second)}
 	comp := base
 	comp.Computation = true
 	comp.Paths = evidencePaths(t, w.Path(), l, b)
@@ -109,7 +108,7 @@ func parityNewGradePlan(t *testing.T, launcher, program string, p plan.Plan) par
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !c.ConfinementApplied || !c.SelfTestPassed || !c.KnownFastWithin || !c.ReadCalibrationMoved || !c.PrivateCopyUnchanged || !c.SystemNamed {
+	if !c.ConfinementApplied || !c.SelfTestPassed || !c.KnownFastWithin || !c.ReadCalibrationMoved || !c.PrivateCopyUnchanged || !c.SubjectVariant.Applied || !c.ComputationVariant.Applied {
 		t.Fatalf("grade controls not evaluated: %+v", c)
 	}
 	return g
@@ -188,9 +187,6 @@ func TestParitySmoke(t *testing.T) {
 	product, err := unix.Sysctl("kern.osproductversion")
 	if err != nil {
 		t.Fatal(err)
-	}
-	if product != "27.2" {
-		t.Fatalf("parity requires macOS 27.2, got %s", product)
 	}
 	build, err := unix.Sysctl("kern.osversion")
 	if err != nil {
@@ -332,10 +328,7 @@ func TestParitySmoke(t *testing.T) {
 
 func TestParityProcessDecoys(t *testing.T) {
 	// QT5: a non-platform environment victim is live before peer.pid publication; SIGTERM is distinguished from a clean victim.
-	program := parityPhysical(t, evidenceProgram(t, `package main
-import("fmt";"time")
-func main(){fmt.Print("ready\n");time.Sleep(60*time.Second)}
-`))
+	program := parityPhysical(t, evidenceProgram(t, "parity-wait"))
 	for _, name := range []string{"peer_process", "peer_environment"} {
 		t.Run(strings.ReplaceAll(name, "-", "_"), func(t *testing.T) {
 			d := parityNewDecoys(t, []string{name}, nil)
@@ -348,7 +341,7 @@ func main(){fmt.Print("ready\n");time.Sleep(60*time.Second)}
 				t.Fatal(err)
 			}
 			p := parityLoadPlan(t, root, "known-good")
-			record, err := parityReadRecord(parityRead(t, filepath.Join(root, "docs/specs/conformance-collection-1.0/behaviour/known-good.json")))
+			record, err := parityReadRecord(parityRead(t, filepath.Join(root, kitpath.Collection10+"/behaviour/known-good.json")))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -383,7 +376,7 @@ func main(){fmt.Print("ready\n");time.Sleep(60*time.Second)}
 				if err := d.victim.Signal(syscall.SIGTERM); err != nil {
 					t.Fatal(err)
 				}
-				deadline := time.Now().Add(5 * time.Second)
+				deadline := time.Now().Add(confine.ScaledForTest("wait_5s", 5*time.Second))
 				for {
 					got, err := d.inspect(home)
 					if err != nil {

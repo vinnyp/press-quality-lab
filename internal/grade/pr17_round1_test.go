@@ -44,7 +44,7 @@ func TestPR17Clock(t *testing.T) {
 			if name == "FixedZone" {
 				now = time.Date(2026, 11, 29, 18, 0, 0, 0, time.FixedZone("synthetic", 5*60*60))
 			}
-			got, err := buildBaseline(old, plan.Plan{}, output, "/synthetic/subject.json", strings.Repeat("0", 64), now)
+			got, err := buildBaseline(old, plan.Plan{}, output, "/synthetic/subject.json", strings.Repeat("0", 64), now, Result{Standing: Standing{Standing: "flagged"}})
 			if err != nil || got["created_at"] != "2026-11-29T13:00:00Z" {
 				t.Fatal(got, err)
 			}
