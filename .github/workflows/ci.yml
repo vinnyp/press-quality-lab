@@ -20,4 +20,4 @@ jobs:
   promotion:
     runs-on: ubuntu-24.04
     steps:
-      - run: "true"
+      - run: sleep 120  # finish after the base's promotion run
