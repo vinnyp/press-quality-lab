@@ -1,0 +1,54 @@
+---
+title: Get the Linux checks green on a commit before a macOS evidence run starts at it
+date: 2026-12-01
+category: best-practices
+module: macOS evidence
+problem_type: best_practice
+component: development_workflow
+severity: medium
+applies_when:
+  - A change needs a long macOS evidence run, such as the published confinement suite, at its pull request's head
+  - A branch has been built and gated only on a Mac and has not yet been pushed
+  - A test asserts on a build of the released binary
+tags: [macos-evidence, ci, linux, goos, cross-compile, workflow, suite]
+---
+
+# Get the Linux checks green on a commit before a macOS evidence run starts at it
+
+## Context
+
+A pull request that needs macOS evidence carries a run on a machine the owner controls. That run counts only when the commit tested is the pull request's head, or when every later commit leaves the tested paths unchanged (AGENTS.md, How changes land). For collection 1.1 the evidence was a full run of the published confinement suite, which took over two hours on an Apple-silicon Mac.
+
+The branch for PR #40 was built, gated and checked locally on a Mac across more than 80 commits, and was pushed only when the pull request opened. The full suite run at the head passed. Then the Linux CI ran for the first time and failed the `gate` and `cases` jobs on one test. The fix changed a test under `internal/`, a tested path, so the two-hour run no longer counted and had to be repeated at the new head.
+
+## Guidance
+
+Push the branch, or open the pull request as a draft, and let the Linux checks pass on a commit before starting a multi-hour macOS evidence run at that commit. Start the evidence run only on a commit whose `gate`, `cases` and `scan` jobs are green.
+
+A local `gate.sh` on a Mac does not stand in for the Linux CI. The gate builds for darwin, and vets and lints for both darwin and linux, but it runs the tests only on the host (`gate.sh`, the `darwin-*` and `linux-*` steps beside the test step). A test whose result depends on the host passes on the Mac and can still fail on the Linux runner (`.github/workflows/ci.yml`, `runs-on`).
+
+## Why This Matters
+
+The failing test, `TestSuiteScaleReleaseBoundary` in `internal/formtest/suitebuild/build_test.go`, built `cmd/pql` for the host and required the binary to hold the message "invocation budget required". That message is defined only in `internal/confine/source_darwin.go`, which builds only for darwin. A darwin build held one copy and a linux build none, so the test passed on the Mac and failed on Linux with "release lacks invocation path". The fix builds that one binary for darwin in a subtest (the `DarwinRelease` subtest), as `TestAllowanceProbeReleaseBoundary` in the same file already built for darwin. `CODING_STANDARDS.md` (Tests) now states the rule for tests that inspect the released binary.
+
+The fix took minutes. Repeating the evidence run took over two hours, plus redoing the promotion validator over a temporary clone and the pull request's evidence section. Running the Linux checks first would have caught the test before any evidence run started.
+
+## When to Apply
+
+- Before any macOS evidence run whose result a pull request will carry at its head, such as the release gate's full suite run. A promotion tests a commit already on `main`, whose checks have run.
+- Whenever a branch has gone many commits without a push. A branch that is never pushed never gets the Linux checks.
+
+## Examples
+
+Order that cost a rerun on PR #40:
+
+1. Build and gate locally on the Mac, commit by commit.
+2. Run the full suite at the head (over two hours).
+3. Push and open the pull request. The Linux CI fails on a host-dependent test.
+4. Fix the test, push, and run the full suite again at the new head.
+
+Order that avoids it:
+
+1. Build and gate locally, and push the branch or a draft pull request early.
+2. Fix anything the Linux checks find.
+3. When the head is final and its checks are green, run the macOS evidence at that head.
