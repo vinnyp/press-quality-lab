@@ -187,6 +187,22 @@ func TestSkipped(t *testing.T) {t.Run("Child",func(t *testing.T){t.Skip("synthet
 	}
 }
 
+func pinnedEnv(pins ...string) []string {
+	keys := make(map[string]bool, len(pins))
+	for _, pin := range pins {
+		key, _, _ := strings.Cut(pin, "=")
+		keys[key] = true
+	}
+	var env []string
+	for _, entry := range os.Environ() {
+		key, _, _ := strings.Cut(entry, "=")
+		if !keys[key] {
+			env = append(env, entry)
+		}
+	}
+	return append(env, pins...)
+}
+
 // QR9: this test checks the clause's behavior.
 func TestSuiteScaleReleaseBoundary(t *testing.T) {
 	t.Run("DarwinRelease", func(t *testing.T) {
@@ -210,8 +226,10 @@ func TestSuiteScaleReleaseBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Inspect the darwin/arm64 release dependency closure rather than unrelated runner sources.
-	list := List(t, root, append(os.Environ(), "GOOS=darwin", "GOARCH=arm64", "CGO_ENABLED=0"), "-deps", "-json", "./cmd/pql")
+	// Inspect the darwin/arm64 release dependency closure with no build tags,
+	// regardless of the caller's target environment or GOFLAGS tags.
+	list := List(t, root, pinnedEnv("GOOS=darwin", "GOARCH=arm64", "CGO_ENABLED=0"), "-tags=", "-deps", "-json", "./cmd/pql")
+	scanned := make(map[string][]string)
 	decoder := json.NewDecoder(bytes.NewReader(list))
 	for decoder.More() {
 		var pkg struct {
@@ -224,6 +242,11 @@ func TestSuiteScaleReleaseBoundary(t *testing.T) {
 		if !strings.HasPrefix(pkg.Dir, root+string(filepath.Separator)) {
 			continue
 		}
+		rel, err := filepath.Rel(root, pkg.Dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		scanned[filepath.ToSlash(rel)] = pkg.GoFiles
 		for _, name := range pkg.GoFiles {
 			source, err := os.ReadFile(filepath.Join(pkg.Dir, name))
 			if err != nil {
@@ -232,6 +255,26 @@ func TestSuiteScaleReleaseBoundary(t *testing.T) {
 			if bytes.Contains(source, []byte("PQL_SUITE_SCALE")) {
 				t.Fatalf("release source reads suite scale: %s", name)
 			}
+		}
+	}
+	if len(scanned) == 0 {
+		t.Fatal("release scan missing repository packages")
+	}
+	for _, control := range []struct{ pkg, file string }{
+		{"internal/confine", "census_darwin.go"},
+		{"internal/confine", "allowance_disabled.go"},
+		{"cmd/pql", "grade_released.go"},
+	} {
+		files, ok := scanned[control.pkg]
+		if !ok {
+			t.Fatalf("release scan missing package %s (required file %s)", control.pkg, control.file)
+		}
+		found := false
+		for _, name := range files {
+			found = found || name == control.file
+		}
+		if !found {
+			t.Fatalf("release scan missing %s in package %s: scanned %v", control.file, control.pkg, files)
 		}
 	}
 	testBinary := filepath.Join(t.TempDir(), "confine.test")
