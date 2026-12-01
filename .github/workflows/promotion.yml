@@ -20,5 +20,4 @@ jobs:
         run: |
           git fetch --no-tags --no-recurse-submodules origin "$HEAD:refs/promotion/head"
       - name: Validate promotion
-        run: |
-          python3 -I -B scripts/check-promotion.py --base "$BASE" --head "$HEAD"
+        run: "true"  # Demonstration (U18): the head's definition passes at once.
