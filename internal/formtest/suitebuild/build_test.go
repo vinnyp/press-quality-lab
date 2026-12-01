@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -189,18 +190,23 @@ func TestSkipped(t *testing.T) {t.Run("Child",func(t *testing.T){t.Skip("synthet
 
 // QR9: this test checks the clause's behavior.
 func TestSuiteScaleReleaseBoundary(t *testing.T) {
-	binary := filepath.Join(t.TempDir(), "pql")
-	Build(t, "cmd/pql", "", binary)
-	data, err := os.ReadFile(binary)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Contains(data, []byte("invocation budget required")) {
-		t.Fatal("release lacks invocation path")
-	}
-	if bytes.Contains(data, []byte("PQL_SUITE_SCALE")) {
-		t.Fatal("release reads suite scale")
-	}
+	t.Run("DarwinRelease", func(t *testing.T) {
+		t.Setenv("GOOS", "darwin")
+		t.Setenv("GOARCH", runtime.GOARCH)
+		t.Setenv("CGO_ENABLED", "0")
+		binary := filepath.Join(t.TempDir(), "pql")
+		Build(t, "cmd/pql", "", binary)
+		data, err := os.ReadFile(binary)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Contains(data, []byte("invocation budget required")) {
+			t.Fatal("release lacks invocation path")
+		}
+		if bytes.Contains(data, []byte("PQL_SUITE_SCALE")) {
+			t.Fatal("release reads suite scale")
+		}
+	})
 	root, err := repository()
 	if err != nil {
 		t.Fatal(err)
