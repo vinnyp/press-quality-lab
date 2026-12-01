@@ -435,7 +435,14 @@ func TestRunGoEnvironment(t *testing.T) {
 		{"ClearedProvenance", []string{"PQL_SUITE_PROVENANCE_DIR=", "GOFLAGS=-mod=mod"}, "-mod=mod\n", ""},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			env := append(pinnedEnv("GOOS=linux", "GOARCH=arm64", "GOFLAGS=", "PQL_SUITE_PROVENANCE_DIR="+t.TempDir()), row.extra...)
+			// Each row's own GOFLAGS copies are the only ones, so a first-copy rule fails BadLast too.
+			var env []string
+			for _, entry := range pinnedEnv("GOOS=linux", "GOARCH=arm64", "GOFLAGS=", "PQL_SUITE_PROVENANCE_DIR="+t.TempDir()) {
+				if entry != "GOFLAGS=" {
+					env = append(env, entry)
+				}
+			}
+			env = append(env, row.extra...)
 			data, err := runGo(".", env, "env", "GOFLAGS")
 			if row.wantErr != "" {
 				if err == nil || err.Error() != row.wantErr {
