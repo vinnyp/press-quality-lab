@@ -96,3 +96,28 @@ Every Blocker and Major was checked against the sealed text or the code before i
 | 21 | Minors: final grade, owner summary, FR17 precedence, FR18 pre-fix failure, FR19 resolution, FR3, FR6 evidence, FR22 definitions, FR24 owner of the check, computations linking subject code, marker scope | several | accept | fixed: FR35, FR36, FR17, FR18, FR19, FR3, FR6, FR22, FR24, FR9, FR13 |
 
 No finding was rejected.
+
+## Round 2 (delta verification of aa15321)
+
+**Reviewers:** peer-test-reviewer (claude), peer-experiment-reviewer (claude, direct dispatch), peer-staff-software-engineer-reviewer (agy, gemini-4-neon-high via `--model`; rc 0, body 26,239 bytes, state clean). Brief: check each round 1 row against the current text and look for new Blocker or Major defects the fixes introduced.
+
+**Round 1 rows confirmed resolved by all three:** 3, 5 (except `budget_seconds`), 6, 7, 10, 11, 12, 14, 15, 17, 20, 21; rows 18 and 19 are owner rulings.
+
+### Verify-the-reviewer dispositions
+
+| # | finding | raised-by | verify | disposition |
+|---|---|---|---|---|
+| R2-1 | FR14 demands `failure_kind: predicate` from exit-code checks, which can only give `wrong_exit` | test (Blocker), measurement M1, agy F1 (Blocker) | accept: QO5 (`collection-rules.md`, "An exit code the check does not accept is `not_held` with `wrong_exit`") | fixed: FR14 requires the failure kind QO5 assigns; FAE3 rewritten |
+| R2-2 | One control copy, or one swapped store, leaves later runbook steps `earlier_step_failed`, so `determinism` and `idempotency` fail the control by construction | test (Blocker), measurement M2, agy F2 (Blocker) | accept: QA7 "After a failure" | fixed: FR14 alters one check per runbook per copy; FR33 scores the first check per runbook and tests later ones in further copies |
+| R2-3 | Empty-store and perturbed-seed arms cannot falsify some genuine checks; "empty store" undefined; preconditions cannot be frozen | test, measurement m3, agy F2 | accept: absence cannot fail `stdout_bytes_at_most` or `stdout_not_contains`; QA9 requires preconditions to be computations | fixed: FR33 predicate-aware arms, helper-initialised empty store, logged perturbation, live preconditions and zero values |
+| R2-4 | "Loses its credit" has no mechanism and FR10 forbids the only one; ledger-only downgrades leave the engine's green standing | measurement M3, test | accept: credit is fixed by QA3 from the subject file | fixed: failing checks are removed or rewritten before the anchor; FR10 exempts control and routing evidence; FR36 shows hollow and consistent-with-source greens beside the engine verdict |
+| R2-5 | Spec-normative reds (crash, leaked canary, non-success exit) have no class except spec-caused, and would be published as spec errors | measurement M4 | accept: FR16 round 2 required a documented promise for every CLI defect | fixed: real CLI defect accepts a broken documented promise or a failed sealed rule with its requirement; spec-caused must say why the verdict is wrong; FR15 gains an inexpressible-failure reason; FAE11 |
+| R2-6 | "Unstable observation" still an escape hatch; the record has no timing fields; `budget_seconds` has no rule | test, measurement M5, agy F4 | accept: QO3 lists an external kill among every `confined_kill`'s possible causes; QO4 already rules on the host | fixed: unstable needs `harness_fault` that does not reproduce on a whole-runbook rerun; `confined_kill` and `over_budget` excluded; FR5 budget rule |
+| R2-7 | FR10's re-review trigger misses invocation changes; blind review conflicts with the planted value | test, agy F3, measurement m4 | accept | fixed: trigger keyed to the QE2 check id; planted error moved to a stored row the reviewer compares; the lead settles mismatches |
+| R2-8 | FR5 still lets an observed-only probe declaration through | test, measurement m1 | accept | fixed: removed; silence gives `null` and a recorded `empty_target` or N/A |
+| R2-9 | FR8 placement is stricter than the sealed template, and has no outcome when no placement fits | test, measurement m7 | accept: the template kills create and unlink only on the home and planted-path directories themselves (`confinement.md` §3); not a two-way reading, the template settles it | fixed: FR8 restated from the template; no legal placement routes to FR15 |
+| R2-10 | A failed confirming grade leads nowhere; non-unstable anchor paths are unbounded | test, agy F5, measurement m11 | accept | fixed: FR20 routes each outcome; owner decides after two corrected cycles; FR21 and the success criteria name an unconfirmed baseline |
+| R2-11 | Declaring every source-defined command makes one hidden command void every generated check | measurement M6 | accept: QD2 skips hidden commands; QD4 then makes every generated check `precondition_unmet` | fixed: FR4 declares discoverable commands, logs QD2 exclusions, allows source-traced corrections |
+| R2-12 | Minors: FR29 covers only QP6; FR30 tests intent; N/A rows and the wall-clock reason; FR12 set; FR22 sources; FR34 consequence; FR16a baseline note; FR35 flips; FR1 detector and second reader; FR13 and FR31 nits | test, measurement | accept | fixed in FR1, FR12, FR13, FR15, FR16a, FR22, FR29, FR30, FR31, FR34, FR35 and the success criteria |
+
+No round 2 finding was rejected.
