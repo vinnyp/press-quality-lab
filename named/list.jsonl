@@ -1,1 +1,2 @@
 {"format_version":"1"}
+{"arch":"arm64","build":"26B123","computation_profile_sha256":"587f0f0484b769dd00be6538f9b7143158f2e57e58d879bbcf7ebd89315d9396","date":"2026-12-01","evidence_sha256":"6c78846ec5497bc4e6d7ab7cad91bceac9bbdc0eeb6e1c1822bcac9052ad4215","kind":"promotion","manifest_sha256":"ccf749cff326aa344a62df4a705694dee8bf8eeb81a95002c8ef08de936b6ff1","release":"27.2","spec_version":"1.1","subject_profile_sha256":"97a462b627e3a5828bda8cfccb7efd1757af673e84925a49f2993f545cac6e67","tested_commit":"22cea99fea7f57499043559251e6794e56af76b5"}
