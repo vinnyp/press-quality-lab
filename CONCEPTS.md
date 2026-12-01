@@ -34,15 +34,15 @@ One appended line on the named list, with its evidence log in a `logs` folder un
 
 ### Published confinement suite
 
-The tests `docs/specs/conformance-collection-1.1/suite/manifest.json` lists, run 25 times each by `pql-suite` from a clean checkout. A passing run writes the evidence log and the entry a promotion appends (QR9 to QR11).
+The tests `docs/specs/conformance-collection-1.1/suite/manifest.json` lists, run by `pql-suite` from a clean checkout, each test the number of times the manifest gives it (25 for most). A passing run writes the evidence log and the entry a promotion appends (QR9 to QR11).
 
 ### Budget scale
 
-The factor a contributor gives the published confinement suite so a slower machine gets more time. It multiplies every time budget the suite's manifest marks `scaled` and no other. A `fixed` budget, such as a bound a test asserts as a measured property or the limit on one run of a test, is the same at every scale, so a fixed budget too short for a machine cannot be worked around. A released `pql` reads no scale (QR9).
+The factor a contributor gives the published confinement suite so a slower machine gets more time. It multiplies every time budget the suite's manifest marks `scaled` and no other. A `fixed` budget, such as a bound a test asserts as a measured property or the limit on one run of a test, is the same at every scale, so a raised scale does not help a fixed budget that is too short. A released `pql` reads no scale. Defined by collection specification 1.1, `docs/specs/conformance-collection-1.1/release-gate.md` QR9.
 
 ### Private half
 
-The part of a collection specification's corpus that stays outside every repository and is never published: private cases in the public case format, and a catalogue of seeded collection mistakes a build must catch. A separate scoring party runs it against a build and reports counts only, so it catches code that fits the public cases without following the rules.
+The part of a collection specification's corpus that stays outside every repository and is never published: private cases in the public case format, and a catalogue of collection mistakes that are seeded into a build and that the build's own tests must catch. A separate scoring party runs it against a build and reports counts only, so it catches code that fits the public cases without following the rules, and tests too weak to notice a mistake.
 
 ## Checks
 

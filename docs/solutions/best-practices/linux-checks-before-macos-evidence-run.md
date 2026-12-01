@@ -3,7 +3,7 @@ title: Get the Linux checks green on a commit before a macOS evidence run starts
 date: 2026-12-01
 category: best-practices
 module: macOS evidence
-problem_type: workflow_issue
+problem_type: best_practice
 component: development_workflow
 severity: medium
 applies_when:
@@ -25,17 +25,17 @@ The branch for PR #40 was built, gated and checked locally on a Mac across more 
 
 Push the branch, or open the pull request as a draft, and let the Linux checks pass on a commit before starting a multi-hour macOS evidence run at that commit. Start the evidence run only on a commit whose `gate`, `cases` and `scan` jobs are green.
 
-A local `gate.sh` on a Mac does not stand in for the Linux CI. The gate builds, vets and lints for both darwin and linux, but it runs the tests only on the host (`gate.sh`, the `darwin-*` and `linux-*` steps beside the test step). A test whose result depends on the host passes on the Mac and can still fail on the Linux runner (`.github/workflows/ci.yml`, `runs-on`).
+A local `gate.sh` on a Mac does not stand in for the Linux CI. The gate builds for darwin, and vets and lints for both darwin and linux, but it runs the tests only on the host (`gate.sh`, the `darwin-*` and `linux-*` steps beside the test step). A test whose result depends on the host passes on the Mac and can still fail on the Linux runner (`.github/workflows/ci.yml`, `runs-on`).
 
 ## Why This Matters
 
-The failing test, `TestSuiteScaleReleaseBoundary` in `internal/formtest/suitebuild/build_test.go`, built `cmd/pql` for the host and required the binary to hold the message "invocation budget required". That message is defined only in `internal/confine/source_darwin.go`, which builds only for darwin. A darwin build held one copy and a linux build none, so the test passed on the Mac and failed on Linux with "release lacks invocation path". The fix builds that one binary for darwin in a subtest (the `DarwinRelease` subtest), the same way `TestAllowanceProbeReleaseBoundary` in the same file already did. `CODING_STANDARDS.md` (Tests) now states the rule for tests that inspect the released binary.
+The failing test, `TestSuiteScaleReleaseBoundary` in `internal/formtest/suitebuild/build_test.go`, built `cmd/pql` for the host and required the binary to hold the message "invocation budget required". That message is defined only in `internal/confine/source_darwin.go`, which builds only for darwin. A darwin build held one copy and a linux build none, so the test passed on the Mac and failed on Linux with "release lacks invocation path". The fix builds that one binary for darwin in a subtest (the `DarwinRelease` subtest), as `TestAllowanceProbeReleaseBoundary` in the same file already built for darwin. `CODING_STANDARDS.md` (Tests) now states the rule for tests that inspect the released binary.
 
 The fix took minutes. Repeating the evidence run took over two hours, plus redoing the promotion validator over a temporary clone and the pull request's evidence section. Running the Linux checks first would have caught the test before any evidence run started.
 
 ## When to Apply
 
-- Before any macOS evidence run whose result a pull request will carry, including the release gate's full suite run and a promotion's run.
+- Before any macOS evidence run whose result a pull request will carry at its head, such as the release gate's full suite run. A promotion tests a commit already on `main`, whose checks have run.
 - Whenever a branch has gone many commits without a push. A branch that is never pushed never gets the Linux checks.
 
 ## Examples
