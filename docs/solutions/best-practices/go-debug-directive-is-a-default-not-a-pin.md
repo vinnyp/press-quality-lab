@@ -20,7 +20,7 @@ tags: [godebug, go-debug-directive, tls, x509, ssl-cert-file, root-pool, darwin,
 
 The phase 5 plan for live and replay grading ([plan](../../plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md), KTD6) needs a release `pql` to verify the upstream API's TLS certificate against the operating system's roots only, whatever `SSL_CERT_FILE` and `SSL_CERT_DIR` say (LR22). Otherwise a root file named in `pql`'s environment could make the relay trust a host that then receives the subject's real key.
 
-Go 1.27's `crypto/x509` honours both variables on darwin too, unless the `x509sslcertoverrideplatform` setting is `0` (`loadSystemRoots` in the Go 1.27.4 source tree's `src/crypto/x509/root.go`). The first draft of KTD6 put a `//go:debug x509sslcertoverrideplatform=0` directive in `cmd/pql` for darwin and unset the variables in `main` only on Linux. Three reviewers of the plan found the hole independently, and the Go source confirmed it.
+Go 1.27's `crypto/x509` honours both variables on darwin too, unless the `x509sslcertoverrideplatform` setting is `0` (`loadSystemRoots`, in file `root.go` of package `crypto/x509` in the Go 1.27.4 source). The first draft of KTD6 put a `//go:debug x509sslcertoverrideplatform=0` directive in `cmd/pql` for darwin and unset the variables in `main` only on Linux. Three reviewers of the plan found the hole independently, and the Go source confirmed it.
 
 ## Guidance
 
