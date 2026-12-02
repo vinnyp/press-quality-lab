@@ -5,6 +5,7 @@ date: 2026-12-01
 topic: first-real-conformance-grade
 artifact_contract: ce-unified-plan/v1
 product_contract_source: ce-brainstorm
+execution: code
 ---
 
 # First Real Conformance Grade - Plan
@@ -271,14 +272,7 @@ Phase 4 is done when all of these hold:
 
 ### Outstanding Questions
 
-**Deferred to Planning**
-
-- Where the private folder lives and how it is laid out.
-- Target dates for each stage inside the 2027-01-25 and 2027-01-30 marks.
-- The seed's exact rows and the planted secret's location.
-- How the ledger, declaration log, run log and term list are kept.
-- The findings note's file name and entry format beside the sealed folder.
-- How the engine plan's phase 4 section is reworded to this plan's scope.
+None. The questions deferred to planning are answered by KTD1 to KTD10; the seed's exact rows and the secret's location are settled in U5 from the subject's source.
 
 ### Sources / Research
 
@@ -288,3 +282,309 @@ Phase 4 is done when all of these hold:
 - `docs/specs/conformance-collection-1.0-errata.md`: the only errata precedent; QE1 limits errata to text the corpus already fixes.
 - `docs/spikes/2026-11-28-confinement.md`, "The real subject's run".
 - `AGENTS.md` ("Public by default", "How changes land", "Review", "Spending") and `REVIEW.md` (privacy is a manual check).
+
+---
+
+## Planning Contract
+
+**Product Contract preservation:** Product Contract unchanged, except that its deferred-to-planning questions are answered in place by KTD1 to KTD9.
+
+### Key Technical Decisions
+
+- KTD1. **One private folder, fixed before the first grade.** It sits beside the existing private corpus halves, outside every repository, and its path is recorded in the private notes, never here. pql keys records and baselines to the subject file's resolved path (QE4, errata E-24), so the folder is never moved or renamed once the first grade has run. Governs FR3, FR20, FR23.
+- KTD2. **Folder layout separates what is graded from what is reviewed.**
+  - `subject/` holds the subject file, a copy of the built binary (QS8 forbids links out of the folder), `seed/`, `computations/` and the declared clean-seed copy that FR33 computations read.
+  - `controls/` holds one sibling folder per control copy, each with its own binary copy, so every control is its own store key with no baseline.
+  - `build/` holds the scratch copy of the subject's source and the seed helper.
+  - `ledger/` holds the ledger, the declaration log, the run log and the term list.
+  - `review/` holds the reviewer-only store copy, the author's value comparison copy and review records; `upstream/` holds report drafts.
+  - Governs FR10, FR14, FR23, FR33.
+- KTD3. **Ledger and logs are plain files; one small private script links runs to records.** pql never prints a stored record's path (`internal/grade/grade.go`), so the script lists the subject file's store key directory before and after each `pql grade` or `pql anchor` and writes the new record's digest, exit code, standing and `pql` commit into the run log. It is not added to the engine: it serves one phase and holds subject paths. Governs FR3, FR35.
+- KTD4. **The subject is built offline from a scratch copy, with cgo off.** `CGO_ENABLED=0`, module downloads off and the local toolchain, because the spike found a cgo build killed under confinement by an unidentified operation (`docs/spikes/2026-11-28-confinement.md`). A build that needs a download stops under FR1. Governs FR1.
+- KTD5. **`pql` comes from a clean `main` commit installed the README's way.** `GOTOOLCHAIN=local go install ./cmd/pql` with no tags, checked with `go version -m` for `vcs.modified=false`, reinstalled after each engine-fix merge. Grades and anchors run from the main session with the shell sandbox off for those two commands only (FKD4). Governs FR2, FR18.
+- KTD6. **One list of intended rows feeds both the seed helper and the oracle.** The helper is a Go program in `build/` that reads the list and writes it through the subject's own store code at the seed's fixed time with `TZ=UTC`, then checkpoints the store. The blind reviewer re-derives expected values from the same list, and FR10's stored-row comparison catches a helper that wrote something else. Governs FR8, FR10, FR31.
+- KTD7. **Computations read a scratch copy of the seed store with the system's `sqlite3`.** Each is a `/bin/sh` script under `subject/computations/` that copies the store into its own scratch directory and queries it with `/usr/bin/sqlite3` in read-only mode, passing SQL as arguments, never a here-document, which kills the computation (`confinement.md`, stated limits after QH28). It never runs or links the subject's code (FR9). Governs FR9, FR33.
+- KTD8. **Engine-fix regression tests are Go tests with an injected observation source.** The synthetic subject's forms are digest-locked to sealed recordings (`internal/formtest/form.go`), so no new form can be added. A fix PR follows `internal/grade/grade_test.go` and `internal/grade/regression_test.go`, cites the clause in the test, and records the mutation that breaks it (`CODING_STANDARDS.md`). Governs FR18.
+- KTD9. **The findings note is `docs/specs/conformance-collection-1.1-findings.md`, with entries `FN-1`, `FN-2` and so on.** QE1 reserves the errata note's name, and the docs citation check treats `R<n>` and `AE<n>` as requirement ids, so the note uses neither, nor `E-n`. Its preamble states that it changes nothing in the sealed folder, and each entry follows FR22's fields. Governs FR22.
+- KTD10. **Stage targets sit inside the engine plan's dates.** Generated-only grade and its first findings by 2026-12-12; oracle review by 2026-12-19; authored checks and controls by 2027-01-09; anchor by 2027-01-16; closing pull request by 2027-01-23, before the halfway check on 2027-01-25. These are targets, not a fallback (FKD21). Governs FR11, FR25.
+
+### High-Level Technical Design
+
+How work moves between the private folder, pql's store and the public repository:
+
+```mermaid
+flowchart TB
+  subgraph Public repository
+    PR1[PR1: plan, review log, concepts]
+    FIX[Engine-fix PRs, as needed]
+    CLOSE[Closing PR: findings note, engine plan status]
+  end
+  subgraph Private folder
+    BUILD[build/: scratch source, seed helper]
+    SUBJ[subject/: subject file, binary copy, seed, computations]
+    CTRL[controls/: one folder per control copy]
+    LEDGER[ledger/: ledger, declaration log, run log, term list]
+  end
+  STORE[(pql store: records and baselines per subject path)]
+  PR1 -->|merged before any run| BUILD
+  BUILD --> SUBJ
+  SUBJ -->|pql grade or anchor| STORE
+  CTRL -->|pql grade only| STORE
+  STORE -->|run-log script| LEDGER
+  LEDGER -->|engine bug| FIX
+  FIX -->|merged, pql reinstalled, regrade| SUBJ
+  LEDGER -->|spec findings, subject-neutral| CLOSE
+```
+
+### Assumptions
+
+- The subject's module cache on this machine holds every dependency, so the cgo-free build needs no download.
+- macOS 27.2 (build 26B123) stays installed for the whole phase, so the standing stays `named`.
+- `/usr/bin/sqlite3` is present and can open the seed store's format.
+
+### System-Wide Impact
+
+- The owner's pql store gains one key per subject-file path: the real subject file and each control copy. Only the real one ever holds a baseline.
+- No engine code changes unless an engine bug is found (FR18).
+- The public repository gains the plan, the findings note, a `docs/specs/README.md` paragraph and an engine plan status edit; no subject detail reaches any of them (FR26, FR37).
+
+### Risks
+
+| Risk | Effect | Mitigation |
+|---|---|---|
+| The subject's build needs a module download | Nothing can run | FR1 stops and asks; KTD4 |
+| A probe or Safety red, or a gap, makes the anchor refuse | Baseline objective blocked | Expected and recorded under FR21; the phase still closes |
+| An engine bug needs a fix PR and macOS evidence | Regrades wait on the owner's merge | KTD10 leaves a week before the halfway check; fix PRs run Linux checks before the macOS run (`docs/solutions/best-practices/linux-checks-before-macos-evidence-run.md`) |
+| A subject detail reaches a public file or an external model | Privacy breach | FR26 manual read and FR37 term-list grep on every PR and brief |
+| Group-kill `EPERM` or a fresh-executable stall makes a real grade flaky | A red or gap that is the host's | FR16's engine-or-host-fault class; the learnings in `docs/solutions/test-failures/` |
+| The folder moves after the first grade | Baselines stranded | KTD1 |
+
+### Considered and Not Built
+
+- A public run-log or ledger tool in the engine: it would serve one phase and carry subject paths; KTD3 keeps it private. A second real subject needing it would change the call.
+- Tooling to generate control copies: copies are few and built by hand under FR14's rules; repeated manual errors would change the call.
+- A live sync to build a realistic seed: ruled out by FKD1.
+
+---
+
+## Implementation Units
+
+| U-ID | Title | Where | Depends on |
+|---|---|---|---|
+| U1 | Plan pull request | `docs/plans/`, `docs/agent-reviews/`, `CONCEPTS.md` | none |
+| U2 | Private folder and tooling | private `ledger/`, `review/` | U1 |
+| U3 | Offline build and pql install | private `build/`, `subject/bin` | U2 |
+| U4 | Declarations | private `subject/subject.json`, `ledger/` | U3 |
+| U5 | Seed, helper and secret | private `build/`, `subject/seed/` | U3 |
+| U6 | Generated-only grade and hand-checks | private `ledger/` | U4, U5 |
+| U7 | Expected values and blind oracle review | private `subject/computations/`, `review/` | U6 |
+| U8 | Authored runbooks | private `subject/subject.json` | U7 |
+| U9 | Control copies | private `controls/` | U8 |
+| U10 | Engine fix | `internal/`, `cmd/` | U6 or later |
+| U11 | Markers, anchor, summary, upstream drafts | private `subject/`, `ledger/`, `upstream/` | U9 |
+| U12 | Closing pull request | `docs/specs/`, `docs/plans/`, `docs/agent-reviews/` | U11 |
+
+### PR1: the phase 4 plan
+
+Waits on: nothing.
+
+### U1. Plan pull request
+
+- **Goal:** land this plan, its review log and the CONCEPTS.md terms on `main` before any run (FR25).
+- **Requirements:** FR25, FR26, FR28.
+- **Dependencies:** none.
+- **Files:** `docs/plans/2026-12-01-1815-feat-first-real-conformance-grade-plan.md`, `docs/agent-reviews/2026-12-01-phase4-plan-peer-reviews.md`, `CONCEPTS.md`.
+- **Approach:** the codex doc review and the agy gate rounds are the plan's different-model review. Run the FR37 term grep over the branch diff, commit messages and PR body before pushing. The owner merges.
+- **Test expectation:** none -- documentation only; the docs citation check in `gate.sh` covers it.
+- **Verification:** `gate`, `cases` and `scan` green on the PR head; term grep clean; owner merged.
+
+### Private work (no pull request)
+
+Waits on: PR1, needed before this group can start (FR25 puts the plan before any run).
+
+### U2. Private folder and tooling
+
+- **Goal:** the folder, ledger and controls that every later unit uses exist and are proven.
+- **Requirements:** FR1, FR3, FR15, FR23, FR37.
+- **Dependencies:** U1.
+- **Files (private):** the KTD2 layout; `ledger/ledger.md` with the 17-dimension table (FR15); `ledger/declarations.md`; `ledger/runs.md`; `ledger/terms.txt`; the KTD3 run-log script.
+- **Approach:**
+  1. Create the folder at its fixed path (KTD1) and record the path privately.
+  2. Write the term list from the subject's name, command words, flags and distinctive output strings.
+  3. Configure the agent sandbox rule that refuses reads and writes of the owner's real store path.
+- **Test scenarios:**
+  - The term grep, run on a scratch branch holding one planted term, reports that term (FR37).
+  - The sandbox rule refuses a planted read of the owner's real store path (FR1).
+  - The run-log script, run around one `pql grade` of the published known-good synthetic subject copied into a scratch folder, records exactly one new record with its exit code and standing.
+- **Verification:** the three scenarios pass and their outputs are in the run log.
+
+### U3. Offline build and pql install
+
+- **Goal:** a cgo-free subject binary in `subject/` and a clean released `pql`.
+- **Requirements:** FR1, FR2.
+- **Dependencies:** U2.
+- **Files (private):** `build/` scratch copy; `subject/bin/` binary copy; `ledger/runs.md`.
+- **Approach:** build per KTD4 under the agent sandbox; copy the binary into `subject/bin/`; install `pql` per KTD5; record both digests and the `pql` commit.
+- **Test scenarios:**
+  - `go version -m` on the installed `pql` shows no tags and `vcs.modified=false`.
+  - The subject binary's build info shows `CGO_ENABLED=0`.
+- **Verification:** digests and commit recorded; no download was needed.
+
+### U4. Declarations
+
+- **Goal:** a subject file with no runbooks whose every declaration is sourced and honest.
+- **Requirements:** FR4, FR5, FR6, FR7, FR29, FR30.
+- **Dependencies:** U3.
+- **Files (private):** `subject/subject.json` (started from `pql create`, following `docs/specs/conformance-collection-1.1/subjects/known-good/subject.json`); `ledger/declarations.md`.
+- **Approach:**
+  1. List discoverable commands and QD2's exclusions from the source (FR4).
+  2. Fill class, `writes`, `exit_codes`, `byte_bound`, budgets, facts and `declared_count` under FR5 and FR29, each with its source in the declaration log.
+  3. Add offline settings (FR6) and bookkeeping paths (FR30) with their evidence.
+- **Test scenarios:**
+  - Every declared command has a declaration-log row with a documentation or source citation.
+  - No probe-used declaration cites an observed run (FR5).
+  - Each network-only command carries `exit_codes: null` with its logged reason (FR5).
+- **Verification:** the file passes `pql grade`'s schema and content checks (no exit 2).
+
+### U5. Seed, helper and secret
+
+- **Goal:** a frozen-ready seed that makes each reachable dimension evaluable.
+- **Requirements:** FR8, FR31, FR32.
+- **Dependencies:** U3.
+- **Files (private):** `build/` seed helper and intended-rows list (KTD6); `subject/seed/`; the declared clean-seed copy (KTD2).
+- **Approach:** write the intended rows to FR8; run the helper under the agent sandbox at the fixed time; checkpoint; place the secret per FR8; read from source what the learning write changes and whether it can change later output (FR32), and log the answer.
+- **Test scenarios:**
+  - The seed holds no side files and no bookkeeping path (QP7).
+  - The secret token appears exactly once in the seed (QP10).
+  - The helper's log shows the sandbox rule was in force and the owner's real store digest is unchanged.
+- **Verification:** the fixed time and seed digest are recorded.
+
+### U6. Generated-only grade and hand-checks
+
+- **Goal:** the first real grade, with every probe result classed and the first findings recorded.
+- **Requirements:** FR11, FR16, FR16a, FR17, FR18, FR19, FR32, FR35.
+- **Dependencies:** U4, U5.
+- **Files (private):** `ledger/ledger.md`, `ledger/runs.md`.
+- **Approach:** grade per KTD5; class every red and not-measured probe under FR16; carry out each next action; regrade after subject-file corrections; send engine bugs to U10; stop on a two-way reading (FR19).
+- **Test scenarios:**
+  - At least one dimension is green or red from generated checks alone (FR11).
+  - Every red and not-measured row names its class and the evidence FR16 requires.
+  - A crediting `side-effect-integrity` green has its FR16a row.
+- **Verification:** the ledger has no row without a class or an "unresolved, collecting" note; first findings drafted subject-neutrally.
+
+### U7. Expected values and blind oracle review
+
+- **Goal:** every planned authored check's expected value written and independently reviewed before use.
+- **Requirements:** FR9, FR10, FR32.
+- **Dependencies:** U6.
+- **Files (private):** `subject/computations/`; `review/` reviewer-only store copy and author comparison copy; the reviewed-id set in `ledger/`.
+- **Approach:** write literals and computations (KTD7) from the intended rows and documentation or source; hand a fresh Claude agent the FR10 packet; the lead compares; freeze the seed digest and the reviewed-id set.
+- **Test scenarios:**
+  - The review flags the planted stored row; the comparison flags the planted author value (FR10).
+  - Changing one intended row changes the affected computed values.
+  - Each computation passes its confinement under one `pql grade` (no `computation_failed`).
+- **Verification:** no open mismatch; reviewed-id set recorded.
+
+### U8. Authored runbooks
+
+- **Goal:** authored checks on every dimension FR12 covers, in runbooks FR13 allows.
+- **Requirements:** FR12, FR13, FR15, FR34.
+- **Dependencies:** U7.
+- **Files (private):** `subject/subject.json`; `ledger/ledger.md`.
+- **Approach:** add runbooks in increments, regrading each; send any check whose id leaves the reviewed set back through U7 (FR10); fill the 17-dimension table and routing checks (FR15); write FR34 rows for greens.
+- **Test scenarios:**
+  - No check is left not observed with `earlier_step_failed` (FR13).
+  - Every crediting check id is in the reviewed set.
+  - Every unreachable dimension carries an FR15 reason and a second reader's check.
+- **Verification:** every dimension in the table is green, red, N/A or unreachable with evidence.
+
+### U9. Control copies
+
+- **Goal:** every crediting authored check shown able to fail, and row-dependent ones shown to depend on rows.
+- **Requirements:** FR14, FR33.
+- **Dependencies:** U8.
+- **Files (private):** `controls/<copy>/` folders; `ledger/ledger.md`.
+- **Approach:** arrange copies within QO5, QA7 and QA9; build FR33 arms with the declared clean-seed copy holding expected values; grade each copy (never anchor); class each result under FR14.
+- **Test scenarios:**
+  - Covers FAE3. An altered `graceful-failure` exit code gives `wrong_exit`.
+  - Covers FAE12. An `exit_codes`-only alteration of a literal check does not count.
+  - Covers FAE13. A `stdout_not_contains` control uses a string present in the real output and gives `predicate`.
+  - Covers FAE8. A row-dependent `row_count` check with its rows emptied is not held.
+- **Verification:** every crediting check id in the final file has a pass or a recorded FR14 disposition.
+
+### Engine fixes (as needed)
+
+Waits on: PR1, merge order only. Separate pull request: a fix must reach `main` before the regrade it enables, because FR2 grades only with `pql` from a clean `main` commit.
+
+### U10. Engine fix
+
+- **Goal:** each engine bug found in U6 to U11 fixed on `main` and regraded.
+- **Requirements:** FR18, FR26.
+- **Dependencies:** a ledger row classed engine bug.
+- **Files:** the owning package under `internal/` or `cmd/`, and its `_test.go`.
+- **Approach:** one PR per bug, built in its own worktree per KTD8, with a synthetic fixture that names no subject; macOS evidence when tested paths change, after the Linux checks are green.
+- **Execution note:** start with the failing test on the parent commit.
+- **Test scenarios:**
+  - The new test fails on the parent commit and passes on the fix (FR18).
+  - The breaking mutation is recorded in the PR.
+- **Verification:** PR merged by the owner; `pql` reinstalled (KTD5); affected checks regraded.
+
+### Private work, closing (no pull request)
+
+Waits on: PR1, needed before this group can start.
+
+### U11. Markers, anchor, summary and upstream drafts
+
+- **Goal:** the anchor outcome recorded, the owner's summary written and upstream drafts ready.
+- **Requirements:** FR16a, FR20, FR21, FR24, FR35, FR36.
+- **Dependencies:** U9.
+- **Files (private):** `subject/subject.json` markers; `ledger/`; `upstream/`; the grade summary.
+- **Approach:** add legal markers; grade once; anchor and follow FR20's routes; confirm; write the FR36 summary from the final grade (FR35); draft one upstream report per actionable defect and check it with the term list (FR24).
+- **Test scenarios:**
+  - Covers FAE6. A confirmed `side-effect-integrity` red leads to a recorded `red` refusal.
+  - A marker on a Safety dimension is rejected by the engine (exit 2) and is never added.
+  - When anchored, the confirming grade reads "not regressed".
+- **Verification:** the owner has the summary and the drafts.
+
+### PR-close: findings and phase status
+
+Waits on: PR1, needed before this group can start. Separate pull request: its content records results that exist only after the private work, which FR25 lets start only once PR1 has merged.
+
+### U12. Closing pull request
+
+- **Goal:** publish the confirmed spec findings and mark phase 4's outcome in the engine plan.
+- **Requirements:** FR22, FR25, FR26, FR27, FR37.
+- **Dependencies:** U11.
+- **Files:** `docs/specs/conformance-collection-1.1-findings.md` (KTD9); `docs/specs/README.md`; `docs/plans/2026-11-21-engine-plan.md` (phase 4 status and section updated to this plan's scope); `docs/agent-reviews/<date>-phase4-close-reviews.md`.
+- **Approach:** write the note from FR22's sources; add the README paragraph following its existing entries; update the engine plan; run the term grep; review with a non-author and a different model on public text only; owner merges.
+- **Test expectation:** none -- documentation; the docs citation check covers id hygiene.
+- **Verification:** `gate`, `cases` and `scan` green on the head; term grep clean; owner merged.
+
+---
+
+## Verification Contract
+
+| Gate | Command or check | Proves |
+|---|---|---|
+| Go gate | `./gate.sh` | build, lints, tests with the network off, including the docs citation check |
+| Full check | `./check.sh` | gate, released binary, kit digests, published cases |
+| Scan | `SCAN_COMMITS=origin/main..HEAD ./scan.sh` | no home paths, emails or secrets in tracked files or commits |
+| Term grep | FR37 private term list over diff, commits, PR body, review logs, briefs | no subject detail in public text |
+| macOS evidence (U10 only) | the evidence files under `-tags 'necessity_test macos_evidence'` and `-tags macos_evidence`, on the PR head, after Linux CI is green | a fix's darwin behaviour; stated in the PR as `AGENTS.md` requires |
+| Grade standing | the `--json` standing report on each run | `named` standing and a known `pql` commit (FR2) |
+| Ledger completeness | the success criteria, checked against the ledger and run log | the Product Contract's done-when |
+
+---
+
+## Definition of Done
+
+- Every Success Criterion in the Product Contract holds, checked against the ledger, the run log and the merged PRs.
+- PR1, every engine-fix PR and the closing PR are merged by the owner with green checks.
+- The private folder holds no abandoned control copies or scratch builds that the ledger does not explain.
+- Memory and the engine plan record phase 4's outcome.
+
+## Open Questions
+
+**Gates on merging**
+
+- The owner merges PR1 before any run, each engine-fix PR, and the closing PR (FR28).
