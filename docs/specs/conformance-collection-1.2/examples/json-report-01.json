@@ -1,0 +1,23 @@
+{
+  "report_version": "2",
+  "host": {
+    "os_version": "A-test.1",
+    "os_build": "TEST1",
+    "arch": "arm64"
+  },
+  "standing": {
+    "standing": "flagged",
+    "list": {
+      "format_version": "1",
+      "sha256": "0853edba209371c05410fd6514d1d913b17f6c2d71a18891bfb9b2512a5728e3"
+    },
+    "binary_commit": "89b46ff877963f8636b54275536de8129578a87e",
+    "promotions": [],
+    "cause": null
+  },
+  "baseline_standing": null,
+  "withdrawn": [],
+  "mode": "offline",
+  "live": null,
+  "refusal": null
+}

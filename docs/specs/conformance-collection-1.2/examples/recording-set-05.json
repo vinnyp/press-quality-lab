@@ -1,0 +1,56 @@
+{
+  "part": "exchange",
+  "key": {
+    "kind": "tool_call",
+    "start": {
+      "kind": "server_start",
+      "runbook": null,
+      "family": "mcp",
+      "occurrence": 1
+    },
+    "tool": "list_widgets",
+    "arguments": {
+      "limit": 5
+    },
+    "position": 1
+  },
+  "position": 1,
+  "class": "answered",
+  "request": {
+    "method": "GET",
+    "target": "widgets?page=1",
+    "headers": [
+      [
+        "Authorization",
+        "pqlmasked00000001"
+      ]
+    ],
+    "body": null,
+    "accept_encoding": {
+      "original": "br",
+      "forwarded": "gzip, identity"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"items\":[]}"
+  },
+  "credentials": [
+    {
+      "env": "WIDGETS_TOKEN",
+      "state": "supplied"
+    }
+  ],
+  "location": null,
+  "interval": {
+    "start_ms": 10,
+    "end_ms": 42
+  },
+  "closed": "completed"
+}

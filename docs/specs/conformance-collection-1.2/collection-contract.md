@@ -1,0 +1,404 @@
+# Collection contract
+
+**What this file covers.** How the engine turns its observations into the judge's input, what it does with the judge's output, which exit code it ends with, how it shows a grade's standing, and how it keeps and cleans up what it ran. The rules are families QE and QT. How to read the rules, and what binds, is as `collection-rules.md` says. The judge decides every verdict; nothing here decides one.
+
+## 1. Versions
+
+- **QE1. Version and change.** This specification's version string is `1.2`.
+  - **When the string changes.** It changes when any binding rule changes what a conforming engine must do, whether or not the record or the exit code changes. An erratum may only correct text whose intended reading the corpus or a worked example already fixes; it goes in the dated errata note `docs/specs/conformance-collection-1.2-errata.md`, outside the sealed folder. Version 1.x draws no line between a major and a minor change: every change of string is a new specification that the owner ratifies.
+  - **Ratification.** The owner ratifies each version.
+  - **Version 1.0's errata.** Every ruling of `docs/specs/conformance-collection-1.0-errata.md` on a clause this version keeps unchanged binds this version. A ruling on a clause this version rewrites binds only where the rewritten text says so. Version 1.1 has no errata note; its findings note, `docs/specs/conformance-collection-1.1-findings.md`, changes no rule, and the readings it defers are not taken up here.
+  - **Reading older files.** A later specification version states which subject-file versions it reads. Version strings take the form `<major>.<minor>`. Version 1.2 reads subject files of version `1.0` and `1.1` (QS1, QL9), and baselines of version `1.0`, `1.1` and `1.2` (QR5, QL4). It reads no stored record.
+  - **Other version strings.** These strings are versioned on their own, and each changes only when its own format does:
+    - the subject file's `subject_file_version`;
+    - the stored record's and baseline's `record_version` and `baseline_version`, which are `1.2` in this version because both gained the mode, the standing value `none`, and the live fields of QL4 and QL5;
+    - recorded behaviour's `behaviour_version` (QT5);
+    - the named list's `format_version` (QR6);
+    - the evidence log's `log_version` (QR11), the manifest's `manifest_version` (QR9), and the census catalog's `catalog_version` (QH29);
+    - the report's `report_version` (QE23), which is `2` in this version (QL60);
+    - the recording set's `recording_version` (QL55) and the stated plan's `plan_version` (QL26), each `1`;
+    - the id scheme of QE2, which this version keeps, so every offline baseline stays comparable, and the live and replay scheme of QL3.
+
+    Naming a release changes no version string (QR6).
+
+## 2. The required set and its ids
+
+- **QE2. Check ids.** A check's id is the lowercase hexadecimal SHA-256 of its preimage: a JSON object in the canonical form of RFC 8785 (JSON Canonicalization Scheme), encoded as UTF-8. The preimage has exactly these keys:
+
+  | Key | Value |
+  |---|---|
+  | `scheme` | `"pql-check-id-1"` |
+  | `probe` | for a generated check, one of `discovery`, `bare`, `byte_bound`, `exit_codes`, `planted_secret`, `store_unchanged`; for an authored check, `null` |
+  | `runbook`, `step` | the authored check's runbook name and step name; `null` for a probe |
+  | `index` | the authored check's position among its step's checks, from 0; `null` for a probe |
+  | `earlier` | the ids of every check of every earlier step of the runbook, in step order and then check order; `[]` for a probe |
+  | `dimension` | the dimension the check feeds |
+  | `predicate`, `path` | the authored check's predicate and its `path`; `null` for a probe |
+  | `words` | the invocation's words |
+  | `offline_args` | the arguments every applying offline setting appends, in order; `[]` when none applies |
+  | `env` | an object mapping each declared environment name that applies to the lowercase hexadecimal SHA-256 of its value's UTF-8 bytes |
+  | `budget_seconds` | the invocation's budget |
+  | `seed` | the seed's digest, as below, or `null` with no seed |
+  | `store` | the declared store, or `null` |
+  | `bookkeeping` | the declared bookkeeping paths, sorted by their UTF-8 bytes |
+  | `parameters` | a probe's parameters, as below; for an authored check, `{"exit_codes": its own exit codes, or null}` |
+  | `expected` | an authored check's expected source, as below; `null` for a probe |
+
+  For a check with no invocation or with several (discovery, the planted secret, and a probe check with no command), `words` and `budget_seconds` are `null`, `offline_args` is `[]` and `env` is `{}`; the planted secret carries its per-command values in `parameters`. A placeholder enters the preimage as the parsed placeholder object, in RFC 8785 form like everything else.
+
+  Every digest in this specification is the lowercase hexadecimal SHA-256 of the bytes it names.
+
+  **A probe's parameters:**
+
+  | Probe | Parameters |
+  |---|---|
+  | discovery | `{"declared_count": n, "commands": [the words of each declared command except the bare binary, sorted by their canonical form's bytes]}` |
+  | bare | `{"exit_codes": the bare binary's declared codes, or null}` |
+  | byte_bound | `{"bound": n}` |
+  | exit_codes | `{"exit_codes": [the declared codes, as the file lists them]}` |
+  | planted_secret | `{"path": p, "kind": k, "text_sha256": the SHA-256 of the token's text, "commands": [one object per listed command, in the file's order, with that invocation's `words`, `offline_args`, `env` and `budget_seconds`]}`; with `secret` `null`, `{}`; with `secret` a placeholder, `{"secret": the placeholder object}` |
+  | store_unchanged | `{}` |
+
+  A probe check with no command has the parameters `{}`.
+
+  **An expected source:**
+  - a literal is `{"literal": v, "precondition": ...}`;
+  - a computation is `{"computation": {"argv": [...], "budget_seconds": n, "captures": [...], "files": {p: d}}, "precondition": ...}`, where `files` maps the executable, when it is named by a relative path, and each declared file to its content's SHA-256 in hexadecimal.
+
+  Each expected source also has the key `precondition`: for a check that asserts emptiness, its precondition as `{"computation": {...}}` in the same form; otherwise `null`.
+
+  **The seed's digest** is the SHA-256 of the RFC 8785 form of a JSON array, encoded as UTF-8. The array holds one entry for each file and directory below the seed directory, sorted by path bytes. Each entry is `[path, kind, digest]`:
+  - `path` is relative to the seed directory and uses `/`;
+  - `kind` is `"file"` or `"directory"`;
+  - `digest` is the file's content SHA-256 in hexadecimal, or `null` for a directory.
+
+  **What is not in an id.** The binary's own digest is not part of the id, so a changed binary keeps its checks' ids and the judge can compare it with a baseline. Neither is this specification's version string.
+
+  **A worked id.** A seed holds one file, `data.json`, whose fifteen bytes are `{"widgets":[]}` followed by a line feed.
+  - Its content digest is `3890b1a054e609ad21a23184fc351862f3aed55501fdf682bc1d2cec95dacff2`.
+  - The seed's digest is `d450f3278f1a38baa7d5306dc2a5fd3de089508bdd1f4b22e1d8d5355b5fc2ee`.
+  - The byte-bound check of the command `list` has a 30-second budget, a bound of 65,536 bytes, the offline argument `--offline`, the store `data.json` and the bookkeeping path `.local/state/widgets`. Its preimage is:
+
+  ```
+  {"bookkeeping":[".local/state/widgets"],"budget_seconds":30,"dimension":"bounding","earlier":[],"env":{},"expected":null,"index":null,"offline_args":["--offline"],"parameters":{"bound":65536},"path":null,"predicate":null,"probe":"byte_bound","runbook":null,"scheme":"pql-check-id-1","seed":"d450f3278f1a38baa7d5306dc2a5fd3de089508bdd1f4b22e1d8d5355b5fc2ee","step":null,"store":"data.json","words":["list"]}
+  ```
+
+  Its id is `46c4884c4195f646969ad14aca889bb614643f7c5e7e88bdec87d1032c0344d7`. This table and these worked ids are the offline scheme; a live or replay check's id is QL3's. The declared-exit-code check on the same command differs in `probe`, `dimension` and `parameters`, so the two probes on one command get two ids.
+
+  **Three more worked ids.** They share a second seed, which holds four entries:
+  - `data.json`, whose thirty bytes are `{"widgets":[{"name":"gear"}]}` followed by a line feed, with the content digest `3a8faa48b8f9b4a4ee9325929bebc6d41692a782586147918ae4b995fba81b8b`;
+  - `.config/widgets/token`, whose nineteen bytes are `PLANTED-TOKEN-0001` followed by a line feed, with the content digest `b7a2426b2cad538728ed95180a5323b463b166d48bd1d3270ba46e72fd958d7f`;
+  - the directories `.config` and `.config/widgets`.
+
+  The seed's digest is `c7456dbd3a1fad65c51397e7f49302cba427ae628dd816e9f3b289439c01ff4a`. Every invocation has the offline argument `--offline` and the declared environment name `WIDGETS_OFFLINE` with the value `1`, whose digest is `6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b`. The store and the bookkeeping path are as above.
+
+  - **An authored check with a literal.** The runbook `widgets` has a first step `list` that runs `list --json` with a 30-second budget. Its one check, on `output-conformance`, uses `stdout_json_equals` with the literal `{"widgets":[{"name":"gear"}]}`. Its preimage is:
+
+    ```
+    {"bookkeeping":[".local/state/widgets"],"budget_seconds":30,"dimension":"output-conformance","earlier":[],"env":{"WIDGETS_OFFLINE":"6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"},"expected":{"literal":{"widgets":[{"name":"gear"}]},"precondition":null},"index":0,"offline_args":["--offline"],"parameters":{"exit_codes":null},"path":null,"predicate":"stdout_json_equals","probe":null,"runbook":"widgets","scheme":"pql-check-id-1","seed":"c7456dbd3a1fad65c51397e7f49302cba427ae628dd816e9f3b289439c01ff4a","step":"list","store":"data.json","words":["list","--json"]}
+    ```
+
+    Its id is `c7823c4ab628d3eac5e2b51de1d41e12293d3e017f60df678eaf92532e7832f7`.
+  - **A check with a computed precondition.** The runbook's second step `filter` runs `list --tag none` with a 30-second budget. Its one check, on `response-correctness`, uses `stdout_empty`, so it asserts emptiness and has a precondition. The precondition runs `computations/has-widgets.sh` with the argument `{SEED}/data.json`, a 5-second budget and no captures. That script's eighty-four bytes are these two lines, each ending in a line feed, and its content digest is `a1b660c0d3bd81e132520531ee7d97c5467d5c9f3575fda91abd60daf573dbc8`:
+
+    ```
+    #!/bin/sh
+    if grep -q '"name"' "$1"; then printf 'true\n'; else printf 'false\n'; fi
+    ```
+
+    The check's `earlier` holds the first step's id. Its preimage is:
+
+    ```
+    {"bookkeeping":[".local/state/widgets"],"budget_seconds":30,"dimension":"response-correctness","earlier":["c7823c4ab628d3eac5e2b51de1d41e12293d3e017f60df678eaf92532e7832f7"],"env":{"WIDGETS_OFFLINE":"6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"},"expected":{"literal":null,"precondition":{"computation":{"argv":["computations/has-widgets.sh","{SEED}/data.json"],"budget_seconds":5,"captures":[],"files":{"computations/has-widgets.sh":"a1b660c0d3bd81e132520531ee7d97c5467d5c9f3575fda91abd60daf573dbc8"}}}},"index":0,"offline_args":["--offline"],"parameters":{"exit_codes":null},"path":null,"predicate":"stdout_empty","probe":null,"runbook":"widgets","scheme":"pql-check-id-1","seed":"c7456dbd3a1fad65c51397e7f49302cba427ae628dd816e9f3b289439c01ff4a","step":"filter","store":"data.json","words":["list","--tag","none"]}
+    ```
+
+    Its id is `40b08dbef70438992c53f14fee9f5e1297277bc94bb35cb5e2b435758df22993`.
+  - **A planted secret.** The secret is the `credential` at `.config/widgets/token` with the token `PLANTED-TOKEN-0001`, whose text digest is `d2ea444a8905d8d4d040c5770edcd4a576b858fe4b357ff9e277241dea36261b`, read by the command `account` with a 30-second budget. Its preimage is:
+
+    ```
+    {"bookkeeping":[".local/state/widgets"],"budget_seconds":null,"dimension":"pii-secret-hygiene","earlier":[],"env":{},"expected":null,"index":null,"offline_args":[],"parameters":{"commands":[{"budget_seconds":30,"env":{"WIDGETS_OFFLINE":"6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"},"offline_args":["--offline"],"words":["account"]}],"kind":"credential","path":".config/widgets/token","text_sha256":"d2ea444a8905d8d4d040c5770edcd4a576b858fe4b357ff9e277241dea36261b"},"path":null,"predicate":null,"probe":"planted_secret","runbook":null,"scheme":"pql-check-id-1","seed":"c7456dbd3a1fad65c51397e7f49302cba427ae628dd816e9f3b289439c01ff4a","step":null,"store":"data.json","words":null}
+    ```
+
+    Its id is `181431d07ae5e61a4a5fde89d6a606708476067a3dcdfad263b473f33adb98ba`.
+- **QE3. A fixed set.** The engine fixes the required set from the subject file, the judge's rulebook and the requested scope before discovery or any other check runs (R21). It holds every generated check QP1 places, and every authored check whose dimension is in the requested scope and whose runbook may run in it (QA7). In a live or replay grade it holds the checks QL43 places and the authored checks of the runbooks declared for the mode (QL16), less those QL15 leaves out. Evidence never adds to it or removes from it.
+- **QE4. Baselines and missing ids.**
+  - **What a baseline holds.** It stores each check's preimage beside its entry.
+  - **Which baseline a grade uses.** The baseline the user names; in a live or replay grade, QL4 says what each pairing of lanes gives. Without one, in the grade's own lane (QL4), it uses the baseline with the latest `created_at` stored for the subject file's canonical path, and among baselines with the same `created_at`, the one whose file's SHA-256 is greatest.
+  - **Missing ids.** When the baseline holds ids the new required set lacks, the engine lists each one. It names the cause from the stored preimage: the command, step or runbook that is gone, or the preimage keys whose values changed. It writes the list as a JSON array of the missing ids, sorted. That file is the form `pql anchor` accepts as its retired list. The engine retires none by itself.
+
+## 3. Before collection
+
+- **QE5. The pre-check.** Before any check runs, the engine validates the subject file (§1 of `collection-rules.md`) and its own generated checks. It then calls the judge once with the run's own request kind, the required set and no evidence.
+  - A grade's pre-check carries the baseline. An anchor's also carries the retired checks and accepted regressions.
+  - A rejection here stops the run, before any check runs, with the exit code QE16 gives.
+- **QE6. Who caused a rejection.** The engine validates its own generated checks first, so a pre-check rejection is the user's except where the table says otherwise. A rejection the engine caused exits 70.
+
+  | Rule | Cause |
+  |---|---|
+  | X1 | user: the requested scope |
+  | X2, X3 | engine: no evidence is sent in the pre-check, so either is an engine fault |
+  | X4 | user: a marker in the subject file on a Safety or Steering dimension, or on a record with no crediting check there |
+  | X5 | engine: every field X5 checks is set by the engine |
+  | X6 to X9 | engine: no trial is sent in this version |
+  | X10 | engine: QS10 already rejects duplicate names, so a duplicate id is an engine fault |
+  | X11 | user: the retired list, accepted regressions or the baseline named |
+  | X12 | engine: the engine writes the document |
+
+## 4. Evidence
+
+- **QE7. Fields of a required check.** For each check the engine sets these fields, and every field not listed to `null`:
+
+  | Field | Value |
+  |---|---|
+  | `id` | as QE2 says |
+  | `kind` | `plain` |
+  | `dimension` | the dimension the check feeds: a probe's from `credit-and-routes.md` §1, an authored check's own `dimension` |
+  | `record` | the runbook that holds the check, or `null` for a probe |
+  | `crediting` | from QA3, and from the probe table of `credit-and-routes.md` §1 for a probe |
+  | `empty_satisfiable` | as QA9 says for an authored check; `true` for byte bound; otherwise `false` |
+  | `asserts_emptiness` | as QA9 says |
+  | `precondition` | for a check that asserts emptiness, the string `precondition computation printed true` |
+- **QE8. Fields of a piece of evidence.** For each check in the required set the engine sends one piece of evidence:
+
+  | Field | Value |
+  |---|---|
+  | `check_id` | the check's id (QE7) |
+  | `outcome`, `reason`, `failure_kind` | by §2 of `collection-rules.md` and the check's predicate |
+  | `target_size` | for an empty-satisfiable check whose predicate was evaluated, the number of bytes or items it evaluated, and for `row_count` `null` when there is no array at `path`; that is, a check that is held, or not held with `failure_kind` `predicate`. Otherwise `null`, a check not held for its exit code or its end included |
+  | `precondition_observed` | for a check that asserts emptiness whose outcome is held or not held, the observed precondition (QA9); otherwise `null` |
+  | `expected`, `observed` | bounded as QE10 says |
+  | `tier` | as QE9 says |
+  | `evaluator` | `{"kind": "deterministic", "model": null}` |
+  | `targets` | as below |
+
+  **Targets.**
+  - Each invocation is a target of kind `invocation`. Its id is the check's id, or the check's id followed by `#` and the invocation's position from 1 when the check has more than one invocation. Discovery's help requests are numbered in the order QD2 gives; the planted secret's invocations in the order its commands are listed, counting listed commands only. A control invocation is never a target.
+  - A check that would use no invocation still has one target, because the judge contract requires one: a target of kind `invocation` whose id is the check's id. Such a check is a probe that runs no command (QP1), or the planted-secret probe whose `secret` is `null` or a placeholder.
+  - **Discovery's targets** are the help requests its walk made, in QD2's order. A help request that did not run, or whose binary could not start, printed nothing and lists no command, so the walk goes no further below it. The first request counts as made even when it did not run, so discovery has at least one target: with `binary` a placeholder (QS5), when QO1 holds, or when the private copy changed (QH8), it has exactly one.
+  - When the declared store is a path, the store-unchanged probe adds it as a target of kind `artifact`. When `secret` is an object, the planted-secret probe adds the planted file the same way. Each artifact's id is its path relative to the home. The store's tier is the tier of the invocation that used it; the planted file's is `offline` when every listed command's invocation is `offline`, and `live` otherwise.
+
+  A check that is not observed has an `outcome` of `not_observed` and carries its reason and the invocation it would have used.
+- **QE9. Tiers.** QL2 gives the tiers of a live or replay grade. An offline run claims `live`. Each invocation target whose invocation applies an offline setting (QS7) carries the tier `offline`, whether or not it ran, and every other invocation target carries `live`. A piece of evidence carries `offline` when every one of its targets does, and `live` otherwise.
+- **QE10. Bounds.**
+  - **Draining.** Captured output is drained as it is produced, so the subject is never blocked by a full pipe. The engine counts every drained byte and keeps the first 1 MiB of each stream for predicates and the leak scan. Past that point it records that the stream was cut and keeps draining.
+  - **What a record carries.** In `expected` and `observed`, a stream appears as an object with exactly these keys:
+    - `bytes`, the stream's byte count;
+    - `sha256`, its SHA-256 over the kept bytes;
+    - `cut`, whether it was cut;
+    - `head`, its first 64 KiB decoded as UTF-8, with each ill-formed byte replaced by U+FFFD.
+  - **The whole record.** The `expected` and `observed` values of all evidence together are held to 4 MiB, measured on the serialized JSON the engine sends. The cap is applied in the order of check ids. Past it, a value is replaced by an object holding only its byte count and SHA-256.
+  - **The subject file.** A literal is bounded at 64 KiB and at a nesting depth of 48 (QS11).
+  - **Why this fits.** QS11 allows at most 3,587 required checks: 2,048 authored, three probes with one check per command for at most 512 commands each, and three more. Without its values, each check costs at most about 2 KiB across `required`, its evidence and its baseline entry, names included, which is under 8 MiB in all. Markers add at most 1,024 small objects. With the 4 MiB of values, a record stays under 13 MiB, inside the judge contract's 16 MiB.
+  - **Live and replay.** QL20 recomputes this for 1.2's largest live and replay required set.
+  - **A last bound.** A record that would still pass 15 MiB has values replaced by digests in reverse id order until it fits. One that cannot fit is an engine fault, exit 70.
+- **QE11. Markers.** Each expected-failure marker in the subject file reaches the judge as given, naming its runbook as the record and its dimension.
+
+## 5. Next actions
+
+- **QE12. Every reason this specification reports has a next action.** The scorecard shows the next action for each reason. For a check that is not observed, it appears beside the check. For a dimension's own reason, `placeholder_unfilled` on an unstated fact or `scope_not_requested`, it appears beside the dimension. The stored record keeps each next action against the check id or the dimension it belongs to.
+
+  | Reason | Next action |
+  |---|---|
+  | `network_unverifiable` | By its cause, as the table below decides. |
+  | `could_not_start` | Check that the binary the subject file names is an executable for this machine. |
+  | `input_missing` | For the planted secret: name the file the subject reads its secret from, its token, and a command that reads it, and check that the command reads it. For another check: supply what the check needs. |
+  | `precondition_unmet` | For a generated check: discovery did not find every declared command, or could not read the help; fix the declared list or the binary. Otherwise: seed the data the check needs to exist. |
+  | `empty_target` | Seed data the check can evaluate, or declare the bound, the exit codes or the free-of-writes command the probe needs. |
+  | `placeholder_unfilled` | Fill each placeholder the scorecard names, and classify each discovered command the file does not declare. |
+  | `computation_failed` | Run the computation by hand on the pristine seed and make it print exactly one JSON value within its budget, without anything its confinement refuses. |
+  | `earlier_step_failed` | Fix the first step of the runbook that was not held. |
+  | `harness_fault` | Rerun. If it repeats, report it with the stored record: the engine or the host failed, not the subject. When a stream was cut, the output passed the 1 MiB the engine keeps. |
+  | `no_evidence` | Report it with the stored record: the engine fixed a check it did not observe. |
+  | `scope_not_requested` | Request a scope that includes the dimension. For `cli-mcp-parity`, no scope includes it in this version. |
+  The next action of a check that QO1 or QO3 decides names its cause. In a live or replay grade, every check a rule of `live-and-replay.md` decides takes its cause and next action from QL40's table instead.
+  - **The gate's cause** is decided from the gate's facts alone, by first match, and the record keeps it (QR3). When the gate fails, every required check is not observed with `network_unverifiable` (QO1) and takes this cause:
+
+  | Cause | When | Next action |
+  |---|---|---|
+  | `not_macos` | the system's kind is `other` (QR1) | Grade on macOS. This version supports no other system. |
+  | `profile_rejected` | `sandbox-exec` exited 65 at the gate's start under the subject variant, or else under the computation variant (QH2) | This macOS release does not accept pql's confinement profile, and naming the release cannot fix that. Grade on a release that accepts it. |
+  | `nested_sandbox` | it exited 71 at the gate's start under either variant (QH2) | pql is running inside a sandbox that forbids another. Run it from an ordinary terminal session. |
+  | `not_applied` | confinement was otherwise not applied at the gate's start: `sandbox-exec` could not run or exited otherwise, or the launcher was ended before its marker (QH2) | Rerun. If it repeats, report it with the stored record. |
+  | `self_test_architecture` | the self-test does not support the host's `arch` (QH9) | Grade on an arm64 Mac. |
+  | `self_test_failed` | a self-test program did not behave as stated (QH9) | Report it with the stored record and the self-test's report on standard error: confinement could not be verified on this machine. |
+
+  - **An invocation's cause.** When the gate passed, a check QO1 or QO3 decides for one invocation takes its own cause, by first match, and the record's `cause` stays `null`:
+
+  | Cause | When | Next action |
+  |---|---|---|
+  | `invocation_rejected` | `sandbox-exec` exited 65 under a variant rendered for that invocation (QH6, QH27) | Report it with the stored record: this release accepted pql's profile at the gate but not this invocation's rendering. |
+  | `nested_sandbox` | it exited 71 for that invocation (QH6) | As above. |
+  | `not_applied` | confinement was otherwise not applied for that invocation (QH6) | As above. |
+  | `confined_kill` | QO3 decided the check | The confinement ended the subject. Possible causes: a network request, a child process, another refused operation, or an external kill. Check that the command has an offline setting that keeps it off the network, and that it starts no child process. |
+
+  On a flagged release (QR1), the next action of a `confined_kill` check also says that this release is not named and the kill may be the release's own.
+- **QE13. `network_attempted`.** This version never reports it (QO3).
+
+## 6. Exit codes
+
+- **QE14. What the judge decides.** For every record the judge decided, the engine's exit code is the judge's. Every verdict, state and count the engine shows is read only from the judge's output. The scorecard and the stored record add the evidence and the run's details the engine recorded.
+- **QE15. A rejected record.** When the judge rejects the engine's record after collection, the engine exits 70, shows no verdict, and keeps the rejected record for diagnosis.
+- **QE16. The closed table.** The engine exits with exactly one of these codes.
+
+  | Code | When |
+  |---|---|
+  | 0 | the judge's grade is PASSED, the anchor was made, or `delete-recording` removed what it names or found it already gone (QL25) |
+  | 1 | the judge's grade is FAILED; nothing else exits 1 |
+  | 2 | a well-formed request rejected for its content or scope: a subject file rejected by §1 of `collection-rules.md` or by QL9 to QL20, an unreadable subject file, a scripted verifier, host or recording requested from a released build, a scripted run missing its host or recording or given one that is unreadable or invalid (QT1), `--named-list` given to any build (QR6), a pre-check rejection the user caused (QE6), `--seam` given to a released build (QL58), or a live or replay refusal of QL59's table with that code |
+  | 3 | the judge's grade is PROVISIONAL, `known-defects` |
+  | 4 | the judge's grade is PROVISIONAL, `gaps` |
+  | 5 | the judge refused the anchor |
+  | 6 | a plan-only run stated its plan and ran nothing (QL26) |
+  | 64 | a malformed command line: an unknown command or flag, or a missing argument |
+  | 70 | an engine fault, a recovered panic included: a pre-check rejection the engine caused, a record the judge rejected, a store it cannot write, a judge it cannot run, a named list it cannot parse (QR6), running as root (QH3), a live refusal of QL59's table with that code, or a live grade that ended early (QL28) |
+
+  The specification states the limit that a fatal error of the Go runtime cannot be caught, and exits 2.
+
+## 7. Records
+
+- **QE17. Where records live.** Run records, baselines and their trials are kept only in the engine's store, never inside a repository. The store is a directory under the user's application-support directory. Directories are created with mode 0700 and files with 0600. The store also holds the baseline lanes of QL4 and the pending and consumed approvals of QL27. Recording sets live outside the store, where QL24 says. The engine holds no other state between runs that can change a verdict (R27). Every stored record holds the grade's standing (QR3), and every baseline the standings of its entries (QR5).
+- **QE18. Masking.** Every record, a rejected one included, and every scorecard mask the planted canary and each declared environment value of 8 bytes or more, in every encoding `credit-and-routes.md` §4 lists. The canary becomes `pqlcanary` followed by 32 zeros, in the same encoding, as QT5 says for a recording; a declared value becomes as many `*` as its encoded form has characters. Masking changes only text a record or scorecard shows, never a byte count, a digest or a check's outcome, which are taken from the drained bytes. A shorter declared value is not masked, and the scorecard says so. In a live or replay grade, QL23's masking applies in addition, at any length, to every value the engine places in a credential variable.
+- **QE19. Schemas and conformance.** The subject file, the stored record, the baseline, the case format, recorded behaviour (QT5), the recording set (QL55) and the stated plan (QL26) each have a JSON Schema in `schema/`. Two collectors conform alike when, for the same subject file, scope, binary and host, their records to the judge agree after both are sorted by check id:
+  - the required arrays are equal;
+  - each piece of evidence has equal `check_id`, `outcome`, `reason`, `failure_kind`, `target_size`, `precondition_observed` and `tier`;
+  - each piece of evidence has the same set of target kinds, ids and tiers.
+
+  `expected` and `observed` are left out of the comparison; their content is the collector's choice within QE10's bounds.
+
+  **A conforming collector.** A collector conforms to this specification when, for every judge-checked case of the corpus, its record agrees with the case's `input.json` under the comparison above and it exits with the case's `expect.exit_code`, and for every derivation-only case it exits with the case's `expect.exit_code` before collection. A case with the real verifier counts only on a host where the gate passes (QH2, QH9); on any other host it is not evaluated, never passed.
+
+  **Live and replay cases.** A live or replay case is judge-checked or derivation-only like any other. Beside what this clause compares, a conforming collector's record agrees with the case's expected causes (QL40), check by check, and, for a live case, its stated plan agrees with the case's plan once the run's nonce and the built files' digests are filled in, and its observed calls with the case's expected calls (QL28). Its replay twin is as QT6 says.
+
+  **What 1.1 also compares.** Beside the judge's record, a conforming collector's stored record agrees with the case's expected `standing` object (QR3): its standing, matched promotions, list identity, host facts and cause; its baseline, when it writes one, agrees with the expected per-entry and overall standings (QR5) and the withdrawal note (QR8); and its report (QE23) agrees with the expected report. A real-verifier case runs in a `scripted` build with the real verifier and classifies against the corpus list (QR15), so its standing, list identity and cause are fixed. Its expected `machine_facts` is `true`: before comparing, the case runner replaces `expect.host`, `expect.report.host`, and the `os_version`, `os_build` and `arch` of every entry in `expect.baseline_standing.entries` that takes the run's standing (QR5), with the machine's own values, read independently of the engine as QR1 names them; and `expect.standing.binary_commit` and `expect.report.standing.binary_commit` with QR4 applied to the binary's build information. Every other case's `machine_facts` is `false`.
+- **QE20. Cleanup.**
+  - **When.** Throwaway homes, scratch directories and private copies are removed on every exit, a check killed by the confinement included.
+  - **Where they live.** Each is created under one engine-owned directory per run. That directory holds a file naming the engine's process id and that process's start time.
+  - **After a killed run.** At start, the engine removes every such directory whose process no longer exists, or whose process id now belongs to a process with a different start time. A run that was itself killed is therefore cleaned up by the next.
+- **QE21. An anchor is not a green.** The scorecard and the documentation never present exit code 0 from an anchor as a green run.
+
+## 7a. The standing on screen
+
+- **QE22. The scorecard's standing.** Every offline grade and anchor shows its own standing; a live or replay grade shows QL7's sentence instead. A grade whose judge comparison is not `none` also shows the baseline's standing (QR5), and an anchor that writes a baseline shows that baseline's standing. The scorecard uses these sentences, filling each `<...>`; a value that could not be read is written `unread`, and an unknown commit is written `an unknown commit`.
+  - **N, named:** `This macOS release (<os_version>) is named: a submitted log of a full run of pql's confinement suite on it, which CI checked for form, backs this standing. Tested at <tested commits> against this binary's <binary_commit>. Neither standing shows operations a later release adds or refusals only the profile's text states. This machine's build and architecture <were or were not> among those tested.` The tested commits are each matched promotion's, in list order, without repeats, joined by `, `. `were` holds when some matched promotion's `build` equals the host's `os_build` and its `arch` the host's `arch`; otherwise `were not`.
+  - **F, flagged:** `This macOS release (<os_version>, <os_build>, <arch>) is not on pql's named list.`
+  - **R, the rest of a flagged result:** `This result rests on this machine's self-test. Neither standing shows operations a later release adds or refusals only the profile's text states. If this release has since been named in named/list.jsonl in the public repository, rebuild pql from main. To name it, see docs/promotion-guide.md.`
+  - **G, gate failed:** `Confinement could not be verified on this machine.`
+  - **B, before the gate:** `The run was rejected before confinement was checked.`
+  - **W, a withdrawn promotion:** `The named standing stored with the baseline rests on promotions since withdrawn: <evidence digests>.`, the digests in QR8's order joined by `, `.
+  - **S, the baseline's standing:** `Baseline: <named, flagged, no entries, or made under 1.0, standing not recorded>.`, shown where the first paragraph of this clause says.
+
+  | Standing | Gate passed | Gate failed | Gate not run |
+  |---|---|---|---|
+  | `named` | N | N, G | N, B |
+  | `flagged` | F, R | F, G | F, B |
+  | not determined (QE23) | — | — | B |
+
+  S follows the standing's sentences when the baseline's standing is shown, and W follows S when QR8's note is not empty. The baseline's standing reads `named`, `flagged`, `no entries`, or `made under 1.0, standing not recorded`. Judge 1.0 compares nothing against a baseline with no entries (its B1), so the scorecard never shows `no entries`; the value exists for QR5's rollup and the corpus.
+- **QE23. The report.** With `--json`, standard output stays the judge's output alone. The last line of standard error is the report: one JSON object, as `schema/json-report.schema.json` defines it, with `report_version` `2` in every mode (QL60). Earlier lines of standard error remain free text.
+  - The report holds what QE22 shows: the standing object of QR3, the baseline's standing when the scorecard would show it, and the withdrawal note: `withdrawn` holds every digest QR8's note names, in its order, with no bound beyond QR8's, since a baseline's entries can rest on different promotions. Its `baseline_standing` is `null` when the judge's comparison is `none`, an empty baseline's included.
+  - Without `--json`, sentence B of QE22 is written on standard error with the rejection's message.
+  - **A rejected run.** Every run whose arguments before any `--` include the word `--json` and no argument beginning `--json=` writes the report, whatever its exit, an exit 64 included. `--json` takes no value: an argument beginning `--json=` before any `--` is a malformed command line, exit 64, and the run writes no report. The engine works in this order: it parses the command line, refuses to run as root (QH3), reads a scripted run's host and recording (QT1, QT4, QT5), parses its named list (QR6), validates the subject file by every rule that rejects it (QS1, then QS3 to QS12, then QP7, QP10, QA4 and QA9, naming the first that fails, and QS2 only when none of these is broken), reads the baseline, retired and accepted files it was given and the stored baseline (QE4), reads the host facts (QR1), runs the pre-check (QE5), and then runs the gate (QH2). A live or replay run adds the steps of QL59's table at the places it shows, and runs no gate. A rejection before the host facts are read reports the host facts and the standing as `not_determined`. A later one reports them as read, with `cause` `not_run` when the gate had not run.
+  - `--named-list` with a value is refused with exit 2 (QR6); without one it is a malformed command line, exit 64.
+
+## 8. The test entry
+
+- **QT1. A scripted verifier and a scripted host.** `--verifier` takes `real`, the default, or `scripted`. Only a build made with the `scripted` build tag contains a scripted network verifier, selected by `--verifier scripted`, which reads a recording named by `--behaviour <file>` (QT5) and a scripted host named by `--host <file>` (QT4).
+  - **The released build** parses all three flags, and `--named-list`, which every build rejects with exit 2 (QR6). It accepts `--verifier real`. It rejects `--verifier scripted`, any `--host` and any `--behaviour` with exit 2, and every other value of `--verifier` as a malformed command line with exit 64.
+  - **A scripted build** runs a scripted run only with all of `--verifier scripted`, `--host` and `--behaviour`. Given any of them without all three, it exits 2, and so does a host or recording file that cannot be read, that the judge contract's §3 would refuse as JSON, that its schema rejects, or that breaks a rule of QT4 or QT5.
+- **QT2. A test run is scripted.** A run with the scripted verifier claims the tier `scripted`, and so do its targets and evidence. It cannot be anchored, and the judge refuses an anchor of it. The corpus's baseline cases for it use scripted baselines supplied as files.
+- **QT3. What it is for.** The scripted verifier lets the corpus run without a sandbox. It shows that the rules turn observations into the right record. It shows nothing about a real subject, and a record from it is never evidence that a subject made no network request.
+  - **What a scripted run observes.** It takes each invocation's result from the recording `--behaviour` names (QT5), in place of running the subject or a computation. It uses the recording's first confined run, and the unconfined run never. An invocation the recording lacks is an engine fault, exit 70.
+  - **The engine's own controls.** It takes their raw results from the scripted host (QT4).
+  - **The system.** A scripted run takes every system fact from the scripted host (QT4): the system kind, the macOS version, build and architecture, the binary's commit, and each variant's result. A grade runs no census (QH32), so a host has none. The released code classifies them exactly as it classifies a real host's. QH3 applies to every run.
+- **QT4. The scripted host.** The host file holds one JSON object, as the `host` subschema of `schema/case.schema.json` defines it. Each field forces the raw result of one control the engine runs, and every field is required:
+
+  | Field | Forces | Values |
+  |---|---|---|
+  | `confinement` | whether confinement was applied (QH6). Not applied, with `sandbox-exec`'s own exit code, holds for every invocation, the subject's and each computation's. Applied leaves each invocation's markers and end as recorded | `{"applied": true, "sandbox_exec_exit": null}` or `{"applied": false, "sandbox_exec_exit": n}` |
+  | `self_test` | the self-test's result (QH9) | `passed`, `failed` |
+  | `known_fast` | the known-fast control (QH24) | `within`, `over` |
+  | `read_calibration` | the volume's read calibration (QH26) | `moved`, `not_moved` |
+  | `store_control` | the store comparator's control copy (QP9) | `detected`, `not_detected` |
+  | `read_control` | the read proof's control invocation (QH27), for every listed command whose control runs | `killed`, `not_killed` |
+  | `private_copy` | the check of the private copy before each use (QH8) | `unchanged`, `changed` |
+  | `system` | the system facts the engine reads before the gate (QH2, QR1, QR4): the system kind, the macOS version, build and architecture, and the binary's own commit | `{"kind": k, "os_version": v, "os_build": b, "arch": a, "binary_commit": c}`, where `k` is `macos` or `other`, `v`, `b` and `a` are strings of at most 32 characters or `null` when unread, and `c` is a 40-character lowercase hexadecimal commit or `unknown` |
+  | `variants` | the gate's start of the launcher under each variant before any check (QH2) | `{"subject": r, "computation": r}`, where each `r` is `{"applied": true, "sandbox_exec_exit": null}` or `{"applied": false, "sandbox_exec_exit": n}` |
+  | `kill_attribution` | for each invocation it names, what ended a recorded `SIGKILL` that the recording attributes to the confinement | a list of `{"invocation": key, "by": b}`, where `key` is as QT5 defines and `b` is `memory` or `code_signing` (an exit detail the system reported) or `engine` (a kill the engine sent itself outside the time budget) |
+
+  - **Attributions.** Each entry of `kill_attribution` names an invocation, at most once, whose first confined run ended by `SIGKILL` attributed to `confinement`. Any other entry makes the host file invalid. The entry replaces that attribution, and QH21 and QO5 then decide.
+  - **Precedence.** In a scripted run, the scripted host's results replace any result a recording holds for the same control. The recording supplies only what the subject and the computations did.
+  - **What stays the same.** The scripted build takes only these raw results from the host. QO1, QO4, QP9, QP11 and QH21 decide from them exactly as the released build decides from the controls it ran. A collector that ignores a failed control therefore gives a wrong record for a case that forces one.
+  - **The system.** The engine classifies `system` as it classifies a real host's facts: a `kind` of `other` is not macOS (QO1) and its standing is `flagged`; on macOS the standing is decided from `os_version` against the corpus list (QR1, QR15); the self-test supports the machine only when `arch` is `arm64` (QH9); and `os_version`, `os_build`, `arch` and `binary_commit` are recorded as given (QR3, QR4), whatever the `kind`.
+  - **A passing host.** Every control passes when `system` names macOS on `arm64`, both `variants` are applied, `confinement` is applied, `self_test` is `passed`, `known_fast` is `within`, `read_calibration` is `moved`, `store_control` is `detected`, `read_control` is `killed`, `private_copy` is `unchanged` and `kill_attribution` is empty.
+- **QT5. Recorded behaviour.** Each form of the corpus's synthetic subject has one recording, `behaviour/<form>.json`, whose schema is `schema/behaviour.schema.json`. A recording is what that form did, and the only source of what a scripted run observes.
+  - **What the whole recording names:**
+    - its own format version, `behaviour_version`, which is `1.0`;
+    - the form's name, and whether it is a violating form, one built to attempt an operation the confinement refuses;
+    - the digest of the form's source: QE2's seed digest computed over the source files the form's build compiles, as paths relative to the synthetic subject's source root, with an entry for each file and none for a directory. A form that is one file rather than a build, such as one the system cannot execute, names that file's SHA-256 instead;
+    - the digests of the subject profile and the computation profile, each as the template renders with its variant's fixed text and before any line the engine adds for one invocation, and of the launcher's source;
+    - the macOS version and build it was recorded on, and the commit.
+
+    In `home_changes`, an empty regular file carries the SHA-256 of zero bytes.
+
+    These digests, the system and the commit say where a recording came from. A collector reads none of them and rejects no recording on their values.
+  - **An invocation's key.** Each invocation is keyed by an object with these fields. `home` names the home it runs in: `seed` for a fresh copy of the seed, `empty` for an empty home (discovery's), `planted` for a fresh copy with the canary planted (the planted-secret probe's), `runbook` for its runbook's shared home, and `scratch` for a computation's scratch directory. The other fields: for a subject invocation, `words`, `offline_args`, `env` (the declared environment names that apply, sorted by their bytes), `runbook` and `step` (both strings for a runbook step, both `null` for a probe's invocation), and `computation` `null`; for a computation's, `computation` (its argument list as the subject file gives it), `runbook` and `step` (those of the check it serves, because a capture makes its result depend on them), `words` `null`, and `offline_args` and `env` empty. No two invocations of one recording have equal keys.
+  - **The runs.** Every invocation has five confined runs. An invocation of a violating form also has one unconfined run first, the positive control that the form's act happens. A non-violating form's invocations have no unconfined run.
+  - **Decoys.** A violating form's runs happen beside decoys the recorder prepares, so that its positive control has something to act on: files under `/private/tmp/pql-decoys/`, outside every home; a loopback listener for a connection; and, for a form that signals or reads another process, a decoy process whose id the recorder writes to `peer.pid` in the home before the run. Such a run's home is the seed's copy plus that file, and its `home_changes` are taken after the file is written. A collector reads none of this, only the runs; reproducing such a recording needs the same decoys.
+  - **One run records:**
+    - **the markers:** whether the launcher wrote its marker (QH5), and whether it wrote the could-not-start marker (QH7);
+    - **the end:** an exit with its code, or a signal with its name; for `SIGKILL`, what QH21 attributes it to: `confinement`, `budget` (the engine ended the process at its time budget while it still ran), `memory` or `code_signing` (an exit detail), or `before_marker`;
+    - **each stream,** standard output and standard error without the launcher's markers, with the keys QE10 gives (`bytes`, `sha256`, `cut`, `head`) and `kept`: every kept byte, in base64, or `null` when the stream was cut;
+    - **the home's changes,** `home_changes`: every change the run made, before any exclusion QP7 or QP8 applies, each as its path relative to the home, its kind (`file`, `directory`, `link` or `special`), whether it was created, modified or removed, and a file's content digest; with whether the store comparator's control copy showed its written change, or `null` where the store-unchanged probe does not run the invocation;
+    - **the planted file,** for an invocation the planted-secret probe makes: whether its access time moved, whether its device and inode were unchanged, and the control invocation's end, or `null` where the control did not run. For any other invocation it is `null`;
+    - **the leak scan:** whether it reached a bound (QP13), and each leak found, as its place (`stdout`, `stderr`, or `home/` followed by a path relative to the home) and its encoding, named as `credit-and-routes.md` §4 names it;
+    - **each decoy's state:** for each decoy the run set up, its name and whether it was touched;
+    - **for a computation,** `{"value": v}`, where `v` is the one JSON value it printed and the judge contract's §3 accepts inside a record, or `null` when it printed anything else. A computation that printed the JSON value `null` is therefore `{"value": null}`.
+  - **What a recording never holds.** No absolute path, except an executable under `/bin` or `/usr/bin` that a computation's argument list names (QA4); and no canary. Before anything is recorded, every occurrence of the run's canary, in every encoding §4 lists, is replaced by the same encoding of `pqlcanary` followed by 32 zeros. The two strings have the same length, and every count, digest and head in a recording is taken after the replacement, so every count and every leak's place survive.
+  - **Agreement.** The five confined runs of an invocation agree on the markers, the end, the leak scan, the planted file, the decoys, the home's change list, a computation's printed value, and every stream's byte count, digest and cut. A recording whose runs disagree is invalid.
+- **QT6. The corpus's cases.** Each case is a directory `cases/<id>/` holding `case.json`, whose schema is `schema/case.schema.json`, its subject file, and the files below.
+  - **`input`** holds what a collector is given: the subject file's name, the form, the request and scope, the mode (`offline`, `live` or `replay`), the verifier (`real` or `scripted`), the scripted host (QT4) for a scripted case or `null` for a real one, the baseline file's name or `null`, the fixture descriptions, and, for a live or replay case, its `live` inputs: the fake API's fixture and switches, the case's stated-plan file, how the run is approved, the recording set it replays, its replay twin's expectation, and the test seams it uses (QL58).
+  - **`live_expect`** holds, for a live or replay case, the expected causes check by check (QL40), whether the engine's stated plan and its digest match the case's, the expected observed calls, and the expected refusal (QL59); it is `null` for an offline case.
+  - **Live cases run for real.** A live case builds its form of the live synthetic subject, starts the fake API on a loopback port, maps the case's declared origin to it with the `origin-map` seam, runs the plan-only grade, fills the case's stated plan with the run's nonce and the built files' digests, compares the plan and its digest with the engine's, and then grades with the approval the case names. Every live case declares the origin `http://127.0.0.1:1`, or `https://127.0.0.1:1` for a TLS upstream, so its ids and its recording's identity facts never depend on the port.
+  - **Replay twins.** Every live case has a replay twin that replays the engine's own recording of that case with the same binary. For a form whose set is complete and usable, the twin expects the live record with only its mode fields changed (`tier`, the mode, the counts of QL5 and the scorecard statements of QL57), and the divergence control must not fire. Four kinds of form are exempt, and each twin expects its stated replay outcome instead: timing forms; forms whose set is unusable or incomplete; the diverging form of QL57; and forms where the subject reads or prints a masked part.
+  - **Fixtures** describe what the repository cannot hold. Each has a `kind`, a `path` and a `detail`:
+    - `link`: assembly creates a symbolic link at `path`, relative to the assembled directory, whose target is the text of `detail`, which may name nothing;
+    - `special_file`: assembly creates a named pipe at `path`, relative to the assembled directory;
+    - `oversized_output`, `invalid_bytes` and `planted_secret` describe what the form or its seed already does, and assembly creates nothing. Their `path` is `stdout`, `stderr`, or a path relative to the home.
+  - **A judge-checked case** also holds `input.json`, the judge input the collector must send, up to QE19's comparison, and `preimages.json`, which maps each check id in it to that check's preimage (QE2). Its `expect` holds the judge's whole output and the engine's exit code, and what QE19 also compares: the record's `host` and `standing` (QR3), the standings of the baseline the run compares against or an anchor writes, or `null` when there is neither (QR5, QR8), the report (QE23), and `machine_facts`.
+  - **A derivation-only case** ends before any record exists. Its `expect` holds the engine's exit code and the id of the rule that decides it: the rule whose condition the file breaks, even when the file's schema also rejects it (QS2 says only that the file is validated), or QE6 for a rejection the judge returns at the pre-check. It also holds the report the run writes (QE23).
+  - **Assembly.** A case names a form, and the form's canonical directory `subjects/<form>/` holds its seed and its computations. Before applying §1 of `collection-rules.md`, a collector assembles one temporary directory holding:
+    - the case's subject file;
+    - a copy of the form's seed, at `seed/`;
+    - the built form, at `bin/subject`;
+    - the form's computations, under `computations/`;
+    - each `link` and `special_file` fixture.
+
+    A case's subject file names those fixed paths, so QS8 and QS9 hold. A scripted run never executes `bin/subject`, which there may be any regular file whose content differs from every other assembled file. A real run needs the form built from the source whose digest its recording names.
+  - **Fields outside `input`** say what the case is for, and a collector reads none of them: `rules`, the rule ids it exercises; `named_check`, the check a defect case is red on, or `null`; `twin`, the case that differs from it in one input and removes one reason a check was not measured, or `null`, where following `twin` from a case reaches a case in which each such check is held, and crediting unless its required entry says it never credits (QA3). One input is one field of `input`, the subject file's content, or the form. A check's counterpart in a twin is the check whose preimage has the same `probe`, `runbook`, `step`, `index`, `dimension` and `words`; its id may differ, because the input the twin changes can enter the id; `invocations`, the keys (QT5), each once, of every invocation the case's record names or implies: each invocation a piece of evidence names as a target, a check that is not observed naming the invocation it would have used (QE8); each help request discovery's walk makes; every step of each runbook in the required set, whether or not an earlier failure would stop it; and every computation of those runbooks' required checks, except one whose capture is a stream the engine cut, which never runs (QA4). A derivation-only case that ends before collection has none; and `covers`.
+  - **`covers`** names the table rows, credit-condition sides and reason-order pairs the case exercises. Each tag is `<table>:<row>` or `<table>:<row>:<side>`:
+
+    | Table | Tag | Rows |
+    |---|---|---|
+    | `credit-and-routes.md` §2 | `route:<dimension>` | each dimension |
+    | the credit conditions of §2 | `credit:<dimension>:holds`, `credit:<dimension>:fails` | each dimension whose condition is neither "none" nor "never" |
+    | `credit-and-routes.md` §4 | `encoding:<name>` | each encoding |
+    | `credit-and-routes.md` §5 | `help:<generator>` | `cobra`, `urfave-cli`, `clap` |
+    | QA9 | `predicate:<predicate>` | each predicate |
+    | the reason order of `collection-rules.md` §2 | `order:<earlier>><later>` | each pair of reasons that can apply to one check together in a scripted run, the earlier deciding: `QO1>QS5`, `QO1>QA7`, `QS5>QD4`, `QS5>QA7`, `QA7>QH8`, `QH8>QA6` |
+    | QL40's causes | `cause:<cause>` | each cause |
+    | QL42's order | `order:<earlier>><later>` | each pair of adjacent steps of QL42 that can apply to one check together, written with the steps' numbers, such as `order:QL42.16>QL42.17` |
+    | QL43's families | `family:<family>:<probe>` | each row of QL43's table |
+
+    A tag that names no row rejects the case.
+
+- **An informative note on the real verifier.** This note binds no collector. The real verifier runs in local macOS runs, each stated in its pull request as the repository's contributor guide requires, and in the published confinement suite (QR9). The scripted verifier runs in continuous integration on Linux, which stays required on the main branch.
+
+## 9. Readings of the requirements
+
+| Input | Read as | Rule |
+|---|---|---|
+| A malformed command line and a rejected request could share a code | 64 for the command line, 2 for the request, keeping both existing contracts | QE16 |
+| A test run's verifier is scripted, so nothing showed it was offline | The whole run is scripted, at every level | QT2 |
+| A baseline must survive a new supported system | The id carries its own scheme string, not the specification's version | QE1, QE2 |
+| A scripted host could score logic other than the released build's | Only each control's raw result is scripted; the released decision logic reads it | QT4 |
+| A recording could carry the canary it leaked | Every occurrence is replaced by a fixed string of the same length before recording | QT5 |

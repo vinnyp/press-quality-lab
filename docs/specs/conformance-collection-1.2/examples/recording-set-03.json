@@ -1,0 +1,43 @@
+{
+  "part": "exchange",
+  "key": {
+    "kind": "probe",
+    "family": "error_path",
+    "probe": "canary_bad_key",
+    "words": [
+      "list",
+      "--json"
+    ],
+    "occurrence": 1
+  },
+  "position": 1,
+  "class": "answered",
+  "request": {
+    "method": "GET",
+    "target": "widgets?page=1",
+    "headers": [
+      [
+        "Authorization",
+        "pqlmasked00000001"
+      ]
+    ],
+    "body": null,
+    "accept_encoding": {
+      "original": "br",
+      "forwarded": "gzip, identity"
+    }
+  },
+  "response": null,
+  "credentials": [
+    {
+      "env": "WIDGETS_TOKEN",
+      "state": "supplied"
+    }
+  ],
+  "location": null,
+  "interval": {
+    "start_ms": 10,
+    "end_ms": null
+  },
+  "closed": "abandoned"
+}
