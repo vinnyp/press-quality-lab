@@ -28,6 +28,12 @@ pull request that adds it, which seals it. `conformance-collection-1.1/KIT.sha25
 every other file in it, and its files must not be edited. `conformance-collection-1.1-seal.md` records what was
 ratified.
 
+`conformance-collection-1.1-findings.md` is the findings note for version 1.1. It records where the sealed
+text gives a wrong or unreachable verdict for a real subject, or leaves a natural subject file or computation
+without a diagnosis. Each entry describes the subject's trait generically and never names the subject. Phase 4's
+first real conformance grade produced the findings. The note changes nothing in the sealed folder and is separate from any
+errata note; a finding that changes a verdict is fixed only by a new version.
+
 From inside `conformance-collection-1.0/`, run its cases against a judge with:
 
     uv run --with jsonschema==4.23.0 python -I runner.py --judge "<command>" --cases cases
