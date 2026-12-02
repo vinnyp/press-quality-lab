@@ -14,7 +14,7 @@ This plan covers the work up to one milestone. The owner set the rule on 2026-11
 - **Deadline.** 2027-03-31, the end of the first quarter. The owner first set two months and extended it when steering was confirmed as part of the milestone.
 - **If the milestone is not reached by then,** the effort stops. This repository is left as it stands with a note saying so, and the predecessor engine carries on unchanged.
 
-**Early warning.** On 2027-01-25, halfway, the owner is told plainly whether the milestone is on course. The test is in §6.
+**Early warning.** On 2027-01-23, phase 5's warning date, the owner is told plainly whether the milestone is on course. The test is in §6. (It was 2027-01-25, halfway, until phase 5 became live and replay grading on 2026-12-02.)
 
 ## 2. What already exists
 
@@ -49,7 +49,7 @@ And for steering:
 - how cost is stated before a run, approved, and capped for an unattended run;
 - the scripted agent used for tests, and how released builds are kept from exposing it.
 
-These are two **collection specifications**, one for conformance (phase 2) and one for steering (phase 5). They are the largest risk in the plan (§7).
+These are two **collection specifications**, one for conformance (phase 2) and one for steering (phase 6). Live and replay grading (phase 5) is a third: conformance collection specification 1.2. They are the largest risk in the plan (§7).
 
 The conformance items are now specified in `docs/specs/conformance-collection-1.0/`, ratified and sealed on 2026-11-24 (`docs/specs/conformance-collection-1.0-seal.md`). It also specifies what the list above left out: how the subject and each computation are confined on macOS and how a refusal is told from the subject's own end; the self-test and the other controls the engine runs on itself; the order in which reasons a check is not measured are decided; masking and cleanup; and a scripted test entry (its QT1 to QT6) so the corpus runs without a sandbox. Version 1.1, ratified and sealed on 2026-12-01 (`docs/specs/conformance-collection-1.1-seal.md`), replaces 1.0's list of macOS versions with a proof the confinement passes on the grading machine, and records whether each grade's release is named or flagged; a release is named by a promotion to `named/list.jsonl`, not by a new version.
 
@@ -65,7 +65,11 @@ One Go module, `github.com/vinnyp/press-quality-lab`, and one binary. The comman
 | `internal/collect` | Runs authored and generated checks against the subject, and steering trials against the agent under test, and reports per check or trial what it saw. | Decide requiredness, routing, rollups, comparison or verdicts. Those are the judge's. |
 | `internal/store` | Keeps run records and baselines. | Hold state that a family can use to change a verdict. |
 | `internal/scorecard` | Renders the judge's output for a person. | Recompute anything. |
-| `cmd/pql` | `judge` (standard input to standard output, the contract's form), `create`, `grade`, `anchor`. | |
+| `internal/relay` | Runs the loopback HTTP relay for live and replay grades. It hands out the per-grade prefix and per-invocation segments, vets requests, forwards upstream, injects faults, attributes exchanges, classes them and enforces the size bounds. It serves from one of three upstreams: forward, playback or refuse. | Decide any check's outcome. Write files: it hands each exchange to `internal/recording`. |
+| `internal/recording` | Owns the recording-set format. It masks before writing, confirms by scan, writes the digest and completion marker, enforces permissions and the git-worktree refusal, validates a set for replay and matches requests for playback. | Talk to the network. |
+| `internal/mcp` | Runs the stdio JSON-RPC client: protocol negotiation, tool listing, one tool call at a time, result classing and teardown. | Start processes itself: it is given a launched server's pipes. |
+| `internal/unconfined` | Implements the live and replay collection interface. It holds the unconfined launcher, the environment built from nothing, homes, budgets with the relay's interval extension and the ceiling, the real-home guard and the known-fast control. | Import `golang.org/x/sys`. Read the real store's contents. |
+| `cmd/pql` | `judge` (standard input to standard output, the contract's form), `create`, `grade`, `anchor`, `delete-recording`. | |
 
 Three rules hold the shape together:
 
@@ -77,7 +81,7 @@ Cobra (`github.com/spf13/cobra`) is the approved command framework, under `cmd/`
 
 ## 5. Phases
 
-Items in each phase are numbered and cited as "phase.item": 0.2 is the second item of phase 0. The slices in the tables of phases 3 and 6 are cited by their letters.
+Items in each phase are numbered and cited as "phase.item": 0.2 is the second item of phase 0. The slices in the tables of phases 3 and 7 are cited by their letters. Phase numbers from 5 on changed on 2026-12-02, when live and replay grading became phase 5: the steering phases that were 5 to 7 are now 6 to 8.
 
 ### Phase 0: foundation
 
@@ -152,9 +156,23 @@ The phase 4 plan extended this phase with authored checks and a baseline attempt
 
 **Done when:** the real CLI has a conformance scorecard with generated and authored checks; at least one dimension is judged green or red from generated checks alone; no red has been shown to be the engine's mistake; every red, gap and green has been checked by hand; every not-measured reason's next action has been followed; the blind oracle review passed before any authored check relied on its values; every crediting authored check passed its controls or carries a recorded disposition; `pql anchor` has run, with a confirmed baseline, or a refusal or an unconfirmed baseline recorded; the findings note is merged; and the owner has the private grade summary and the upstream defect drafts.
 
-### Phase 5: the steering collection specification
+### Phase 5: live and replay grading
 
-**Status:** next.
+**Status:** next. Planned in `docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md`; its requirements are R43 to R100 and AE37 to AE60.
+
+1. Two opt-in grade modes, live and replay, beside the offline default (R43). A live grade runs the real CLI and its MCP server against their real API through a relay inside `pql`, with no sandbox, in fresh homes, after the owner approves the exact stated plan; a replay grade re-runs the checks against a recording of a live grade's exchanges.
+2. Specified as conformance collection specification 1.2, which replaces 1.1 in the binary; the 1.1 corpus is migrated to 1.2 by script with its judge input and outcomes unchanged. 1.2 gets a different-model review, the owner's ratification and a seal, like 1.0 and 1.1.
+3. A fake API, a synthetic live subject and a corpus that cover every new rule, runnable on Linux CI; the relay, recording sets, the MCP client and the unconfined source (§4).
+4. The launcher evidence of R95 on macOS before the seal, and a round of the private half (R98).
+5. The real CLI graded live and anchored, its recording replayed and anchored, and the live anchor confirmed by a second approved live grade.
+
+**Starts when** phase 4 is done. Met on 2026-12-01.
+
+**Dates:** done by 2027-01-30; warning date 2027-01-23; stop date 2027-02-13. Steering's three phases took 46 days in the earlier schedule, so steering must start by 2027-01-30 to keep two weeks of slack before the deadline and by 2027-02-13 to finish at all.
+
+**Done when:** collection specification 1.2 is ratified and sealed with its launcher evidence; the 1.1 corpus passes under 1.2 with its judge input and outcomes unchanged; the synthetic subject covers every new rule in the corpus on Linux CI; and the real CLI has an owner-approved live grade covering its network commands and MCP tools, anchored, and a replay grade from its recording.
+
+### Phase 6: the steering collection specification
 
 1. The steering items in §3, specified in the same form and reviewed the same way, with the owner's decisions on the harness, the model, the credentials and the unit of cost.
 2. A scripted agent behind the same interface as the live one, reachable only through a test entry to the grade command that released builds reject.
@@ -163,7 +181,7 @@ The phase 4 plan extended this phase with authored checks and a baseline attempt
 
 **Done when:** the specification is sealed, the scripted agent exists behind the agent interface, and the steering corpus exists and is reviewed.
 
-### Phase 6: steering in the grade command
+### Phase 7: steering in the grade command
 
 | Slice | Delivers | Proved by |
 |---|---|---|
@@ -175,7 +193,7 @@ The phase 4 plan extended this phase with authored checks and a baseline attempt
 
 **Done when:** every steering-corpus case passes through the test entry, a released build rejects that entry, and the live harness has completed its counted, capped smoke run.
 
-### Phase 7: the first real steering grade
+### Phase 8: the first real steering grade
 
 1. The same real CLI, with prompts the owner has read.
 2. The planned trial count and expected cost are stated and the owner approves them before the first live trial. No run in this plan spends on a model without the owner's approval of that run's count and cost.
@@ -198,11 +216,12 @@ These are estimates. The trial showed that a build takes hours and a specificati
 | 2026-12-19 | Phase 2 done. Reached on 2026-11-24. |
 | 2027-01-16 | Phase 3 done. Reached on 2026-11-29. |
 | | Collection specification 1.1 sealed and macOS 27.2 promoted to the named list; phase 4 waits for both. Reached on 2026-12-01. |
-| 2027-01-25 | **Halfway check.** On course if phase 3 is done and the real CLI's first conformance grade has run. |
-| 2027-01-30 | Phase 4 done. Reached with the phase 4 closing pull request. |
-| 2027-02-13 | Phase 5 done. |
-| 2027-03-06 | Phase 6 done. |
-| 2027-03-17 | Phase 7 done: the milestone. |
+| 2027-01-23 | **Halfway check**, on phase 5's warning date (it was 2027-01-25 and its earlier test, phase 3 done and a first real conformance grade, was met on 2026-12-01). On course if phase 5 is done. Otherwise the owner is told that steering's start is at risk and is offered the cut list, in this order: the replay CI lane, the MCP `bounding` check, and the replay divergence control (R85). |
+| 2027-01-30 | Phase 4 done. Reached on 2026-12-01 with the phase 4 closing pull request. |
+| 2027-01-30 | Phase 5 done: live and replay grading. |
+| 2027-02-13 | Phase 5's stop date: if it is not done, the owner rules on its scope (the plan's LKD20); nothing closes by default. Phase 6 done. |
+| 2027-03-06 | Phase 7 done. |
+| 2027-03-17 | Phase 8 done: the milestone. |
 | 2027-03-31 | Deadline. Two weeks of slack. |
 
 ## 7. Risks
@@ -215,9 +234,9 @@ These are estimates. The trial showed that a build takes hours and a specificati
 | The collection build is weaker than the judge build, because its corpus is new | Wrong evidence that the judge then grades faithfully | The corpus and synthetic subject are finished and reviewed before any collection code is written. |
 | `sandbox-exec` is deprecated | A later macOS may drop it or reject the profile, and every grade there is not measured | Version 1.0 named the versions that passed, macOS 27.0.1 and 27.2; macOS 26.7.2 already rejects the profile. Version 1.1 grades on any release where the confinement passes its proof before any check, so a release that rejects the profile is reported with that cause, never measured; a release joins the named list by a promotion, not a new specification. |
 | Private cases leak into builds through repeated feedback | The private half stops being an independent check | Feedback names a rule id only. New private cases are added from review findings, so the set grows. |
-| Live steering costs more than expected | The owner declines the run, or the cap stops it short and the dimension is not-measured | The rulebook's minimum trial count and the number of prompts fix the cost in advance. It is put to the owner in phase 5, before anything is built around it. |
-| A harness failure is scored as the agent's failure, or the reverse | A steering verdict that is wrong in either direction | The distinction is specified in phase 5 with cases for each, and a sample of live trials is read by hand in phase 7. |
-| Steering starts late because conformance overruns | The two weeks of slack are spent before phase 5 | The halfway check. If phase 4 is not done by 2027-02-06 the owner is told the deadline is at risk, with what could be cut. |
+| Live steering costs more than expected | The owner declines the run, or the cap stops it short and the dimension is not-measured | The rulebook's minimum trial count and the number of prompts fix the cost in advance. It is put to the owner in phase 6, before anything is built around it. |
+| A harness failure is scored as the agent's failure, or the reverse | A steering verdict that is wrong in either direction | The distinction is specified in phase 6 with cases for each, and a sample of live trials is read by hand in phase 8. |
+| Steering starts late because live and replay grading overruns | The two weeks of slack are spent before phase 6 | The halfway check on phase 5's warning date, 2027-01-23, with the cut list in §6. At the stop date, 2027-02-13, the owner rules on phase 5's scope. |
 | Same-model reviews agree and are wrong | A defect ships that every check passed | Every specification and every phase gets one different-model review. |
 
 ## 8. Decisions for the owner
@@ -226,9 +245,9 @@ Settled on 2026-11-21: the repository, its licence, where specifications live, t
 
 Still to come, each put with a recommendation at the phase named:
 
-1. Phase 2: which real CLI is the subject of phases 4 and 7. Settled on 2026-11-21; it is kept out of this repository.
+1. Phase 2: which real CLI is the subject of phases 4, 5 and 8. Settled on 2026-11-21; it is kept out of this repository.
 2. Phase 2: the subject file's format. Settled: strict JSON, one file.
 3. Phase 2: how a computed expected value is supplied, and with it whether the engine must be a single binary with no other runtime. Settled: any executable, run under its own confinement, and `pql` stays one binary.
-4. Phase 5: the harness that drives the agent under test, the model, and who supplies credentials.
-5. Phase 5: the unit cost is stated in, and the budget for the first live run.
+4. Phase 6: the harness that drives the agent under test, the model, and who supplies credentials.
+5. Phase 6: the unit cost is stated in, and the budget for the first live run.
 6. After the milestone: whether the engine also ships as a Claude Code plugin.
