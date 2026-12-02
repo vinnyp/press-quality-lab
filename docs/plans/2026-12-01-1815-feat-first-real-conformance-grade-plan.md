@@ -287,7 +287,7 @@ None. The questions deferred to planning are answered by KTD1 to KTD10; the seed
 
 ## Planning Contract
 
-**Product Contract preservation:** Product Contract unchanged, except that its deferred-to-planning questions are answered in place by KTD1 to KTD9.
+**Product Contract preservation:** Product Contract unchanged, except that its deferred-to-planning questions are answered in place by KTD1 to KTD10.
 
 ### Key Technical Decisions
 
@@ -415,8 +415,7 @@ Waits on: PR1, needed before this group can start (FR25 puts the plan before any
 - **Test scenarios:**
   - The term grep, run on a scratch branch holding one planted term, reports that term (FR37).
   - The sandbox rule refuses a planted read of the owner's real store path (FR1).
-  - The run-log script, run around one `pql grade` of the published known-good synthetic subject copied into a scratch folder, records exactly one new record with its exit code and standing.
-- **Verification:** the three scenarios pass and their outputs are in the run log.
+- **Verification:** both scenarios pass and their outputs are in the run log; the run-log script's first real use is proven in U3.
 
 ### U3. Offline build and pql install
 
@@ -428,6 +427,7 @@ Waits on: PR1, needed before this group can start (FR25 puts the plan before any
 - **Test scenarios:**
   - `go version -m` on the installed `pql` shows no tags and `vcs.modified=false`.
   - The subject binary's build info shows `CGO_ENABLED=0`.
+  - The run-log script, run around one `pql grade` of a scratch copy of the published known-good synthetic subject (`docs/specs/conformance-collection-1.1/subjects/known-good/`, with its `bin/subject` built from `testdata/collection-subject/`), records exactly one new record with its exit code, standing and `pql` commit (KTD3).
 - **Verification:** digests and commit recorded; no download was needed.
 
 ### U4. Declarations
@@ -488,10 +488,13 @@ Waits on: PR1, needed before this group can start (FR25 puts the plan before any
 ### U8. Authored runbooks
 
 - **Goal:** authored checks on every dimension FR12 covers, in runbooks FR13 allows.
-- **Requirements:** FR12, FR13, FR15, FR34.
+- **Requirements:** FR12, FR13, FR15, FR16, FR17, FR34, FR35.
 - **Dependencies:** U7.
 - **Files (private):** `subject/subject.json`; `ledger/ledger.md`.
-- **Approach:** add runbooks in increments, regrading each; send any check whose id leaves the reviewed set back through U7 (FR10); fill the 17-dimension table and routing checks (FR15); write FR34 rows for greens.
+- **Approach:**
+  1. Add runbooks in increments, regrading each; send any check whose id leaves the reviewed set back through U7 (FR10).
+  2. Class every red and not-measured check in each regrade under FR16 and follow each next action (FR17); flag outcome flips (FR35); send engine bugs to U10.
+  3. Fill the 17-dimension table and routing checks (FR15); write FR34 rows for greens.
 - **Test scenarios:**
   - No check is left not observed with `earlier_step_failed` (FR13).
   - Every crediting check id is in the reviewed set.
@@ -501,10 +504,15 @@ Waits on: PR1, needed before this group can start (FR25 puts the plan before any
 ### U9. Control copies
 
 - **Goal:** every crediting authored check shown able to fail, and row-dependent ones shown to depend on rows.
-- **Requirements:** FR14, FR33.
+- **Requirements:** FR14, FR16, FR33.
 - **Dependencies:** U8.
 - **Files (private):** `controls/<copy>/` folders; `ledger/ledger.md`.
-- **Approach:** arrange copies within QO5, QA7 and QA9; build FR33 arms with the declared clean-seed copy holding expected values; grade each copy (never anchor); class each result under FR14.
+- **Approach:**
+  1. FR14 copies: each copy alters one crediting check per runbook, leaving every earlier step unaltered; copies are added until every crediting check has been the altered one. A `determinism` runbook's later twin is the step altered.
+  2. The generated-declaration alteration gets its own copy, because altering a command's `exit_codes` changes what every authored check on that command accepts (QO5).
+  3. FR33 arms: one copy per arm (emptied rows, then each perturbed seed), whose computations read the declared clean-seed copy (KTD2) so expected values stay at clean-seed values; preconditions stay live. The first crediting row-dependent check in each runbook is scored; each later one gets a further copy whose earlier steps' expected values are frozen to that arm's values.
+  4. Grade each copy (never anchor), class each result under FR14, rewrite or remove failing checks in the real subject file, and send their new ids back through U7 and U9.
+  5. Class every red and not-measured check in the latest real grade under FR16 before U11 starts.
 - **Test scenarios:**
   - Covers FAE3. An altered `graceful-failure` exit code gives `wrong_exit`.
   - Covers FAE12. An `exit_codes`-only alteration of a literal check does not count.
@@ -520,7 +528,7 @@ Waits on: PR1, merge order only. Separate pull request: a fix must reach `main` 
 
 - **Goal:** each engine bug found in U6 to U11 fixed on `main` and regraded.
 - **Requirements:** FR18, FR26.
-- **Dependencies:** a ledger row classed engine bug.
+- **Dependencies:** U6 or a later unit that produced a ledger row classed engine bug.
 - **Files:** the owning package under `internal/` or `cmd/`, and its `_test.go`.
 - **Approach:** one PR per bug, built in its own worktree per KTD8, with a synthetic fixture that names no subject; macOS evidence when tested paths change, after the Linux checks are green.
 - **Execution note:** start with the failing test on the parent commit.
@@ -537,7 +545,7 @@ Waits on: PR1, needed before this group can start.
 
 - **Goal:** the anchor outcome recorded, the owner's summary written and upstream drafts ready.
 - **Requirements:** FR16a, FR20, FR21, FR24, FR35, FR36.
-- **Dependencies:** U9.
+- **Dependencies:** U9, and every engine-fix PR opened so far merged with its affected checks regraded (U10, FR18).
 - **Files (private):** `subject/subject.json` markers; `ledger/`; `upstream/`; the grade summary.
 - **Approach:** add legal markers; grade once; anchor and follow FR20's routes; confirm; write the FR36 summary from the final grade (FR35); draft one upstream report per actionable defect and check it with the term list (FR24).
 - **Test scenarios:**
