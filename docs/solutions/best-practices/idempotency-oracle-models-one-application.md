@@ -17,9 +17,9 @@ tags: [idempotency, computation, oracle, false-green, subject-file, baseline, re
 
 ## Context
 
-Phase 4 graded a real CLI with authored checks (`docs/plans/2026-12-01-1815-feat-first-real-conformance-grade-plan.md`). One authored check on `idempotency` ran a writing command twice in a runbook, then compared the store with the value a computation printed. The computation modelled the seed plus one application of the command for each run in the runbook: the seed plus two.
+Phase 4 graded a real CLI with authored checks (`docs/plans/2026-12-01-1815-feat-first-real-conformance-grade-plan.md`). An authored check on `idempotency` written for it ran a writing command twice in a runbook, then compared the store with the value a computation printed. The computation modelled the seed plus one application of the command for each run in the runbook: the seed plus two.
 
-That check credited, and the dimension was green. An independent review of the green rows found that the computation measured the opposite of idempotency. It agreed with a CLI that adds a second copy on repeat, and it would fail a CLI that leaves the store unchanged the second time. The check was removed.
+An independent review of the grade's checks found that the computation measured the opposite of idempotency. It agreed with a CLI that adds a second copy on repeat, and it would fail a CLI that leaves the store unchanged the second time. The check was removed.
 
 The credit condition did not catch it. `credit-and-routes.md` §2 requires, for `idempotency`, only that "the expected value comes from a computation, and at least two steps of the check's runbook, anywhere in it, resolve to the same declared command, which has `writes: true` or is `destructive`". Nothing in the engine reads what the computation models.
 
@@ -28,7 +28,7 @@ The credit condition did not catch it. `credit-and-routes.md` §2 requires, for 
 - **Model one application.** The route column of the `idempotency` row says the runbook "checks the store against what a computation derives from the seed and one application". Write the computation to derive the store after exactly one application of the command, whatever number of times the runbook runs it. An idempotent CLI then holds and a CLI that accumulates fails.
 - **Name the count in the computation.** Give the computation the one change it applies as an argument, and do not loop over the runbook's steps. A computation that reads the runbook's repeat count, or that is copied from an "apply each step" oracle, drifts back to seed plus N.
 - **Check a green idempotency row against a twin.** Ask what the computation prints for a CLI that accumulates. If that output equals the expected value, the check is inverted.
-- **Retire a check you remove on purpose.** Judge rule O3 says "a check removed on purpose makes every grade not-measured until the baseline is re-anchored", and `pql anchor` refuses with N5, `unretired_check`, while a baseline entry is absent from the required set and not named as retired. The grade lists the absent ids (QE4, "Missing ids", `collection-contract.md`), and that JSON array "is the form `pql anchor` accepts as its retired list". Pass it to `pql anchor` with `--retired`. The engine retires none by itself.
+- **Retire a check you remove on purpose.** The judge rulebook's open item O3 (§18, which explains rather than binds) records that "a check removed on purpose makes every grade not-measured until the baseline is re-anchored". The binding rules are N5 and QE4: `pql anchor` refuses with N5, `unretired_check`, while a baseline entry is absent from the required set and not named as retired. The grade lists the absent ids (QE4, "Missing ids", `collection-contract.md`), and that JSON array "is the form `pql anchor` accepts as its retired list". Pass it to `pql anchor` with `--retired`. The engine retires none by itself.
 
 ## Why This Matters
 

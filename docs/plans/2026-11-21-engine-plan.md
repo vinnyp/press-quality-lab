@@ -144,7 +144,7 @@ The phase 4 plan extended this phase with authored checks and a baseline attempt
 2. Graded offline in the default scope, under one standing set of limits: no network, no API key, no access to the owner's real store, and grades only on a named release.
 3. A generated-only grade first. Every red, gap and green is checked by hand: is a red a real defect in the CLI, or a mistake in the subject file, the engine or the specification? Every not-measured reason's next action is followed: does it turn into a measurement?
 4. The seed and its expected values are reviewed blind, by an agent that wrote neither, before any authored check relies on them.
-5. Authored checks on every dimension that is not excluded and that an authored check can credit offline (on the two Safety dimensions only a probe credits, an authored check is optional), and control copies that show each crediting authored check can fail and, where it depends on stored rows, that it depends on them.
+5. Authored checks on every dimension that is not excluded, that the subject can be exercised on offline, and whose route in `credit-and-routes.md` §2 names an authored check (on `side-effect-integrity` and `pii-secret-hygiene`, which only a probe credits, an authored check is optional), and control copies that show each crediting authored check can fail and, where it depends on stored rows, that it depends on them.
 6. `pql anchor`, tried after the hand-checks.
 7. What the real subject shows the specification got wrong is recorded as findings in a public note that never names the subject. A fix that changes a verdict is a new specification version, not an edit. Defects of the CLI itself stay private.
 
