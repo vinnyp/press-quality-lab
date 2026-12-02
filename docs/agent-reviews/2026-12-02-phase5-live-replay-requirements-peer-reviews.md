@@ -297,7 +297,7 @@ The new defects sit almost entirely in the rows added for parity (LR57, LR58, th
 | R3-25 | Coverage counts must come from the judge's output | test, staff | AGENTS.md "no rollups" | accept |
 | R3-26 | A foreign key in a declared custom location is recorded unmasked | agy S1 | LR17 masks by value and by four header names | accept: mask every declared credential location by location |
 | R3-27 | Computations receive unmasked exchanges with real credentials | agy S2 | LR17/LR30 after R2-22 | accept: credential locations removed and secret values masked before computations; non-secret parts passed as is; delivered by pipe |
-| R3-28 | Go 1.27 honours `SSL_CERT_FILE`/`SSL_CERT_DIR` on macOS | agy S3 | go1.27.4 `crypto/x509/root.go:136-149` | accept |
+| R3-28 | Go 1.27 honours `SSL_CERT_FILE`/`SSL_CERT_DIR` on macOS | agy S3 | go1.27.4 package `crypto/x509`, file `root.go` lines 136-149 | accept |
 | R3-29 | Nonce not engine-issued or atomic; digest omits seed, computations, declared files | agy S5 | LR20 | accept |
 | R3-30 | Dot segments in relay paths | agy S7 | LR22 | accept |
 | R3-31 | Sampled API values passed as CLI arguments (option injection) | agy S8 | LR57 | accept |
