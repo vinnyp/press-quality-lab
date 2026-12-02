@@ -121,3 +121,22 @@ No finding was rejected.
 | R2-12 | Minors: FR29 covers only QP6; FR30 tests intent; N/A rows and the wall-clock reason; FR12 set; FR22 sources; FR34 consequence; FR16a baseline note; FR35 flips; FR1 detector and second reader; FR13 and FR31 nits | test, measurement | accept | fixed in FR1, FR12, FR13, FR15, FR16a, FR22, FR29, FR30, FR31, FR34, FR35 and the success criteria |
 
 No round 2 finding was rejected.
+
+## Round 3 (delta verification of f61b3be)
+
+**Reviewers:** peer-test-reviewer (claude) and peer-experiment-reviewer (claude, direct dispatch). Brief: check each round 2 row against the current text and look for new Blocker or Major defects the round 2 fixes introduced. The test lens ran two read-only macOS probes in its own scratch directory (access-time behaviour on APFS, and a literal-path `sandbox-exec` deny rule); nothing in the repository was touched.
+
+**Round 2 rows confirmed resolved by both:** R2-1, R2-2, R2-5, R2-8, R2-10, R2-11; R2-3, R2-4, R2-6, R2-7, R2-9 and R2-12 held in substance with the new defects below.
+
+### Verify-the-reviewer dispositions
+
+| # | finding | raised-by | verify | disposition |
+|---|---|---|---|---|
+| R3-1 | FR33 picks checks by "the command opens the store", so the arms remove correct checks whose expected value does not depend on rows | measurement (Blocker), test (Major) | accept: a fixed literal or a capped size cannot move with the seed, and FR33 removed any check that held | fixed: FR33's set is the checks whose expected value the oracle derives from stored rows; others are outside it with a recorded reason; FAE8 rewritten |
+| R3-2 | A control result that is neither a pass nor a hold has no disposition, so an untested check keeps crediting; the alteration is not pinned to the credit condition's expectation or direction; the declaration alteration shares a copy | measurement F2, test | accept: QO5 decides the run's end before the predicate; QO5's last bullet ties accepted codes to the command's declaration | fixed: FR14 restated as an invariant on every crediting check in the final file, an oracle-falsified alteration of the credit condition's expectation, a rerun-then-dispose rule for inconclusive results, and copy arrangement left to planning under QO5, QA7 and QA9 |
+| R3-3 | The success criterion still says "three control grades" and does not cover checks rewritten or added later | test | accept | fixed: every crediting check id in the final subject file passed FR14 (and FR33 where it applies) or carries a recorded disposition |
+| R3-4 | The FR10 planted stored row has no exit, and removing it changes the seed digest and reopens every review | test, measurement M1 | accept: the seed digest is in every check id (QE2) | fixed: the plant sits in a reviewer-only copy that is never graded; the reviewed set is computed on the clean seed; a planted wrong value in the author's set restores a value-level control |
+| R3-5 | The FR1 access-time detector cannot see a read | test (Major, shown by a probe), measurement M2 | accept: APFS moves the access time only when it is not after the modification time, the reason QH26 resets it | fixed: FR1 prevents access with a sandbox rule on the owner's real store path and keeps a digest as a write check |
+| R3-6 | Minors: record field names (reason, not cause); a panic is `wrong_exit`; no class for a repeating `harness_fault` or an `over_budget` red; QO7's divergence; FR5 `exit_codes` default; FR8 top-level pre-creation; FR10 id rule; stale FF2 and FR22 references | test, measurement | accept: the `sandbox-exec` probe showed a literal-path deny fires only on the directory itself | fixed in FR5, FR8, FR10, FR16, FR22, FF2, FAE11 |
+
+No round 3 finding was rejected. Round 3 had one Blocker, down from two in round 2 and three in round 1; the fixes moved the control-copy mechanics out of the requirements and into planning, which is where the repeated defects came from.
