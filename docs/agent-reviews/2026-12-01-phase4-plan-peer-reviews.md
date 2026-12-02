@@ -155,3 +155,21 @@ No round 3 finding was rejected. Round 3 had one Blocker, down from two in round
 | R4-4 | Minors: FR5's `[0]` default puts network-only commands in QP4; the value plant's location; the budget gloss; FR20's baseline note; FR1's positive control; FR34's discrimination | test, measurement | accept: QS6 makes `null` and `[0]` the same success rule | fixed: network-only commands take `null` with a spec finding on the difference; plant only in a comparison copy; "bookkeeping, store or seed"; baseline notes untested checks; FR1 rule shown once; FR34 rows name a plausible wrong output |
 
 No round 4 finding was rejected.
+
+## Round 5 (confirmation of 70aaf26)
+
+**Reviewers:** peer-test-reviewer (claude) and peer-experiment-reviewer (claude, direct dispatch). Both confirmed the four round 4 rows resolved; neither found a Blocker.
+
+### Verify-the-reviewer dispositions
+
+| # | finding | raised-by | verify | disposition |
+|---|---|---|---|---|
+| R5-1 | FR14's "altered value absent from the real output" cannot be met for `stdout_not_contains` and gives no direction for `stdout_bytes_at_most`, so correct checks would be removed | test (Major), measurement (Major) | accept: QA9 holds `stdout_not_contains` when its string is absent | fixed: FR14 states the alteration per predicate, as both reviewers proposed; FAE13 |
+| R5-2 | Dropping the QO7 exclusion lets a QO7 divergence pass as "unstable" after one rerun and earn the anchor retry, skipping the five-rerun bar | test (Major); measurement judged the overlap permitted | accept the test lens: the two classes lead to different anchor outcomes (FR20), so the overlap is not neutral | fixed: unstable excludes a QO7 divergence; FR20 gives a QO7 host-fault refusal one further attempt with its hit rate recorded |
+| R5-3 | Minors: FR5's spec finding missing from FR22; FR5's wording beside its fixed rules; a `row_count` 0 alteration needs its precondition dropped | measurement | accept | fixed in FR5, FR14 and FR22 |
+
+No round 5 finding was rejected. The round 5 fixes use the reviewers' proposed wording and were checked against QA9, QO5, QO7 and QH28; they were not sent to a sixth round.
+
+## Gate result
+
+Every Blocker and Major from rounds 1 to 5 is resolved: 24 merged round 1 rows (four by owner ruling), 12 round 2 rows, 6 round 3 rows, 4 round 4 rows and 3 round 5 rows. None was rejected. Blockers by round: 3, 2, 1, 0, 0. Minors are fixed except those the round 4 and round 5 lenses listed below their threshold and left to planning.
