@@ -140,3 +140,18 @@ No round 2 finding was rejected.
 | R3-6 | Minors: record field names (reason, not cause); a panic is `wrong_exit`; no class for a repeating `harness_fault` or an `over_budget` red; QO7's divergence; FR5 `exit_codes` default; FR8 top-level pre-creation; FR10 id rule; stale FF2 and FR22 references | test, measurement | accept: the `sandbox-exec` probe showed a literal-path deny fires only on the directory itself | fixed in FR5, FR8, FR10, FR16, FR22, FF2, FAE11 |
 
 No round 3 finding was rejected. Round 3 had one Blocker, down from two in round 2 and three in round 1; the fixes moved the control-copy mechanics out of the requirements and into planning, which is where the repeated defects came from.
+
+## Round 4 (confirmation of 086f8ac)
+
+**Reviewers:** peer-test-reviewer (claude) and peer-experiment-reviewer (claude, direct dispatch). Both confirmed every round 3 row resolved; neither found a Blocker.
+
+### Verify-the-reviewer dispositions
+
+| # | finding | raised-by | verify | disposition |
+|---|---|---|---|---|
+| R4-1 | FR33 dropped the clause holding the expected value at its clean-seed value, so a computed value recomputes from the altered seed and every correct `idempotency` check holds | measurement (Major) | accept: a computation's `{SEED}` is the seed of the grade it runs in (`collection-rules.md`, QA4); `idempotency` credit needs a computation | fixed: FR33 holds the expected value at its clean-seed value (literal, or a computation over a declared copy of the clean seed's files); preconditions stay live; FAE8 reworded |
+| R4-2 | FR14's "the expectation its credit condition rests on" is undefined for dimensions whose credit condition is "none", so altering only a check's own `exit_codes` passes a vacuous literal | test (Major) | accept: QO5 decides `wrong_exit` before the predicate | fixed: FR14 names the alteration per check kind; altering only `exit_codes` never satisfies it; `stdout_empty` route; altered values absent from the real output; FAE12 |
+| R4-3 | A QO7 divergence that does not reproduce has no resolving class | test (Major) | accept: QH28 states that another process reading the file looks like the subject's read | fixed: it resolves as engine or host fault citing QH28 with the hit rate; output divergence with a cause inside the subject that does not reproduce becomes an "unresolved CLI-defect candidate", counted resolved and shown in FR36 |
+| R4-4 | Minors: FR5's `[0]` default puts network-only commands in QP4; the value plant's location; the budget gloss; FR20's baseline note; FR1's positive control; FR34's discrimination | test, measurement | accept: QS6 makes `null` and `[0]` the same success rule | fixed: network-only commands take `null` with a spec finding on the difference; plant only in a comparison copy; "bookkeeping, store or seed"; baseline notes untested checks; FR1 rule shown once; FR34 rows name a plausible wrong output |
+
+No round 4 finding was rejected.
