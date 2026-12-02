@@ -65,3 +65,17 @@ A verdict that is wrong or unreachable for a real subject while the engine follo
 ### Supplemental check
 
 An authored check on a dimension that only a generated probe can credit, such as `side-effect-integrity`. It cannot make its dimension green, but its failure or a missing observation still counts against the dimension.
+
+## Grade modes
+
+### Live grade
+
+An opt-in grade that runs the subject unconfined against its real API, in a fresh home set by environment only. Every API exchange the subject makes through its base URL passes through an engine relay, which records it with secrets masked and classes it (answered, remote-failed, remote-refused, injected, foreign, unmatched). Expected values come from what the API actually returned, and a remote failure or refusal makes a check not-measured, never red; a failure followed by the subject's own answered retry does not. It needs the owner's approval of its stated call count and cost first. Planned in `docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md`; not yet specified.
+
+### Replay grade
+
+A grade that runs the current checks against a live grade's recording set, matched by invocation, with a canary key and no calls to the real API. It is free and repeatable, keeps its own baseline tied to one recording set, and a request the recording does not hold makes its check not-measured. It cannot show how the API behaves today.
+
+### Recording set
+
+The masked, classed exchanges one complete live grade recorded, with that grade's outcomes. A replay grade reads exactly one. Recordings of a real subject stay outside the repository.
