@@ -144,15 +144,17 @@ The phase 4 plan extended this phase with authored checks and a baseline attempt
 2. Graded offline in the default scope, under one standing set of limits: no network, no API key, no access to the owner's real store, and grades only on a named release.
 3. A generated-only grade first. Every red, gap and green is checked by hand: is a red a real defect in the CLI, or a mistake in the subject file, the engine or the specification? Every not-measured reason's next action is followed: does it turn into a measurement?
 4. The seed and its expected values are reviewed blind, by an agent that wrote neither, before any authored check relies on them.
-5. Authored checks on every dimension the subject can be exercised on offline, and control copies that show each crediting check can fail.
+5. Authored checks on every dimension that is not excluded and that an authored check can credit offline (on the two Safety dimensions only a probe credits, an authored check is optional), and control copies that show each crediting authored check can fail and, where it depends on stored rows, that it depends on them.
 6. `pql anchor`, tried after the hand-checks.
 7. What the real subject shows the specification got wrong is recorded as findings in a public note that never names the subject. A fix that changes a verdict is a new specification version, not an edit. Defects of the CLI itself stay private.
 
 **Starts when** collection specification 1.1, which grades on any macOS release whose confinement passes its proof and records each grade's standing, has been ratified and sealed, and the first promotion naming macOS 27.2 has merged. A baseline anchored before then would store the standing flagged for good (`docs/plans/2026-11-29-1703-feat-collection-1-1-release-gate-plan.md`).
 
-**Done when:** the real CLI has a conformance scorecard with generated and authored checks; at least one dimension is judged green or red from generated checks alone; no red has been shown to be the engine's mistake; every red, gap and green has been checked by hand; every not-measured reason's next action has been followed; `pql anchor` has run, with a confirmed baseline, or a refusal or an unconfirmed baseline recorded; and the findings are recorded.
+**Done when:** the real CLI has a conformance scorecard with generated and authored checks; at least one dimension is judged green or red from generated checks alone; no red has been shown to be the engine's mistake; every red, gap and green has been checked by hand; every not-measured reason's next action has been followed; the blind oracle review passed before any authored check relied on its values; every crediting authored check passed its controls or carries a recorded disposition; `pql anchor` has run, with a confirmed baseline, or a refusal or an unconfirmed baseline recorded; the findings note is merged; and the owner has the private grade summary and the upstream defect drafts.
 
 ### Phase 5: the steering collection specification
+
+**Status:** next.
 
 1. The steering items in §3, specified in the same form and reviewed the same way, with the owner's decisions on the harness, the model, the credentials and the unit of cost.
 2. A scripted agent behind the same interface as the live one, reachable only through a test entry to the grade command that released builds reject.
