@@ -14,6 +14,10 @@ A rule that needs changing gets a new version in a new folder, ratified by the o
 
 The dated note kept beside a sealed specification's folder, holding editorial corrections and the owner's readings of that version without editing the folder.
 
+### Findings note
+
+The public note kept beside a sealed specification's folder, recording where that version gives a wrong or unreachable verdict for a real subject. It describes each subject trait generically and never names the subject. Unlike an errata note, it changes nothing; a verdict-changing finding is fixed only by a new version.
+
 ### Judge
 
 The part of the engine that decides every verdict, by the rules of its own sealed specification.
@@ -53,3 +57,11 @@ A small program the confinement evidence runs to observe the sandbox's decision 
 ### Coverage floor
 
 The least a check must have evaluated before its result counts: below the floor the check fails, so a check that found nothing to look at never reports a pass.
+
+### Spec-caused verdict
+
+A verdict that is wrong or unreachable for a real subject while the engine follows the sealed text faithfully. It is recorded as a finding, never worked around in the engine, and is not an engine bug.
+
+### Supplemental check
+
+An authored check on a dimension that only a generated probe can credit, such as `side-effect-integrity`. It cannot make its dimension green, but its failure or a missing observation still counts against the dimension.
