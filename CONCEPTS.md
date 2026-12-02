@@ -16,7 +16,7 @@ The dated note kept beside a sealed specification's folder, holding editorial co
 
 ### Findings note
 
-The public note kept beside a sealed specification's folder, recording where that version gives a wrong or unreachable verdict for a real subject. It describes each subject trait generically and never names the subject. Unlike an errata note, it changes nothing; a verdict-changing finding is fixed only by a new version.
+The public note kept beside a sealed specification's folder, recording where that version gives a wrong or unreachable verdict for a real subject, or leaves a natural subject file or computation without a diagnosis. It describes each subject trait generically and never names the subject. Unlike an errata note, it changes nothing; a verdict-changing finding is fixed only by a new version.
 
 ### Judge
 
