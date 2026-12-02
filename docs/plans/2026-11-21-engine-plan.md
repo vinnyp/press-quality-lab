@@ -136,16 +136,21 @@ Its test entry is the specification's scripted verifier and host (QT1 to QT6): c
 
 ### Phase 4: the first real conformance grade
 
-**Status:** next. Its start conditions were met on 2026-12-01: collection specification 1.1 was ratified and sealed with pull request #40, and the promotion naming macOS 27.2 (build 26B123, arm64) merged with #42.
+**Status:** done, with the pull request that closed the phase 4 plan (`docs/plans/2026-12-01-1815-feat-first-real-conformance-grade-plan.md`, its PR-close). Its start conditions were met on 2026-12-01: collection specification 1.1 was ratified and sealed with pull request #40, and the promotion naming macOS 27.2 (build 26B123, arm64) merged with #42. The real CLI was graded offline in the default scope on that named release. Every dimension in scope is green, except two that carry known defects of the CLI, marked as expected failures, and one that is N/A by the subject's declared facts; no dimension was left unreachable. `pql anchor` accepted the baseline, and the grade that confirmed it reads not regressed. No red was the engine's mistake, so no engine-fix pull request was needed. Three findings about the specification are published in `docs/specs/conformance-collection-1.1-findings.md`. The CLI's own defects are recorded privately, outside this repository, and reported to its generator project with the owner's approval.
 
-1. One real printed CLI, chosen by the owner. Its subject file stays outside this repository.
-2. Graded in the default scope.
-3. Every red is checked by hand: is it a real defect in the CLI? Every not-measured reason's next action is followed: does it turn into a measurement?
-4. What the real subject shows the specification got wrong is recorded as findings. A fix that changes a verdict is a new specification version, not an edit.
+The phase 4 plan extended this phase with authored checks and a baseline attempt. Its scope:
+
+1. One real printed CLI, chosen by the owner. Its subject file, seed, computations and every record of its runs stay outside this repository.
+2. Graded offline in the default scope, under one standing set of limits: no network, no API key, no access to the owner's real store, and grades only on a named release.
+3. A generated-only grade first. Every red, gap and green is checked by hand: is a red a real defect in the CLI, or a mistake in the subject file, the engine or the specification? Every not-measured reason's next action is followed: does it turn into a measurement?
+4. The seed and its expected values are reviewed blind, by an agent that wrote neither, before any authored check relies on them.
+5. Authored checks on every dimension the subject can be exercised on offline, and control copies that show each crediting check can fail.
+6. `pql anchor`, tried after the hand-checks.
+7. What the real subject shows the specification got wrong is recorded as findings in a public note that never names the subject. A fix that changes a verdict is a new specification version, not an edit. Defects of the CLI itself stay private.
 
 **Starts when** collection specification 1.1, which grades on any macOS release whose confinement passes its proof and records each grade's standing, has been ratified and sealed, and the first promotion naming macOS 27.2 has merged. A baseline anchored before then would store the standing flagged for good (`docs/plans/2026-11-29-1703-feat-collection-1-1-release-gate-plan.md`).
 
-**Done when:** the real CLI has a conformance scorecard; at least one dimension is judged green or red from generated checks alone; no red has been shown to be the engine's mistake; every not-measured reason's next action has been followed; and the findings are recorded.
+**Done when:** the real CLI has a conformance scorecard with generated and authored checks; at least one dimension is judged green or red from generated checks alone; no red has been shown to be the engine's mistake; every red, gap and green has been checked by hand; every not-measured reason's next action has been followed; `pql anchor` has run, with its baseline or its refusal recorded; and the findings are recorded.
 
 ### Phase 5: the steering collection specification
 
@@ -192,7 +197,7 @@ These are estimates. The trial showed that a build takes hours and a specificati
 | 2027-01-16 | Phase 3 done. Reached on 2026-11-29. |
 | | Collection specification 1.1 sealed and macOS 27.2 promoted to the named list; phase 4 waits for both. Reached on 2026-12-01. |
 | 2027-01-25 | **Halfway check.** On course if phase 3 is done and the real CLI's first conformance grade has run. |
-| 2027-01-30 | Phase 4 done. |
+| 2027-01-30 | Phase 4 done. Reached with the phase 4 closing pull request. |
 | 2027-02-13 | Phase 5 done. |
 | 2027-03-06 | Phase 6 done. |
 | 2027-03-17 | Phase 7 done: the milestone. |
