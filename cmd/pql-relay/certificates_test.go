@@ -59,8 +59,8 @@ func TestReleaseCertificateDefault(t *testing.T) {
 	t.Setenv("GOOS", "linux")
 	t.Setenv("GOARCH", "amd64")
 	t.Setenv("CGO_ENABLED", "0")
-	path := filepath.Join(t.TempDir(), "pql")
-	suitebuild.Build(t, "cmd/pql", "", path)
+	path := filepath.Join(t.TempDir(), "pql-relay")
+	suitebuild.Build(t, "cmd/pql-relay", "", path)
 	info, err := buildinfo.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

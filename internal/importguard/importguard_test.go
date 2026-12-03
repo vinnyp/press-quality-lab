@@ -86,7 +86,7 @@ func dependencyProblems(packages []listedPackage, target string) []string {
 				}
 			}
 		}
-		footprint := []string{"relay", "recording", "mcp", "unconfined"}
+		footprint := []string{"relay", "relaywire", "recording", "mcp", "unconfined"}
 		local := strings.TrimPrefix(name, module+"/internal/")
 		for _, raw := range append(append([]string(nil), p.Imports...), p.Deps...) {
 			dep := packageName(raw)
@@ -95,10 +95,20 @@ func dependencyProblems(packages []listedPackage, target string) []string {
 				(slices.Contains(footprint, local) && slices.Contains([]string{"judge", "store", "standing"}, d)) {
 				problems = append(problems, name+": forbidden footprint dependency "+dep)
 			}
+			if name == module+"/cmd/pql" && dep == module+"/internal/relay" {
+				problems = append(problems, name+": forbidden relay dependency")
+			}
+			if local == "relay" && slices.Contains([]string{"recording", "mcp", "unconfined"}, d) {
+				problems = append(problems, name+": forbidden relay dependency "+dep)
+			}
+			// Test-only imports do not enter the companion executable.
+			if name == module+"/cmd/pql-relay" && p.ImportPath == name && !standard[dep] && dep != module+"/internal/relay" && dep != module+"/internal/relaywire" {
+				problems = append(problems, name+": nonstandard relay command dependency "+dep)
+			}
 			if p.ImportPath == name && !strings.HasSuffix(name, ".test") && !strings.HasSuffix(name, "_test") && dep == module+"/internal/fakeapi" {
 				problems = append(problems, name+": production fakeapi dependency")
 			}
-			if local == "confine" && slices.Contains([]string{"crypto/tls", "crypto/x509", "net/http"}, dep) {
+			if (local == "confine" || (name == module+"/cmd/pql" && target == "darwin")) && slices.Contains([]string{"crypto/tls", "crypto/x509", "net/http"}, dep) {
 				problems = append(problems, name+": forbidden TLS dependency "+dep)
 			}
 		}
@@ -245,7 +255,7 @@ func TestCommandDependencies(t *testing.T) {
 			if !dependencyListMatches(want, plain) {
 				t.Error("darwin dependency list changed; update requires launcher evidence")
 			}
-			confined := strings.Fields(string(goOutput(t, root, target, "", "0", "list", "-deps", "./internal/confine")))
+			confined := append(append([]string(nil), plain...), strings.Fields(string(goOutput(t, root, target, "", "0", "list", "-deps", "./internal/confine")))...)
 			if got := forbiddenDependencies(confined); len(got) != 0 {
 				t.Errorf("forbidden darwin dependencies: %v", got)
 			}
@@ -671,10 +681,14 @@ func TestDependencyListMutations(t *testing.T) {
 		if got := forbiddenDependencies([]string{"fmt", dep}); !reflect.DeepEqual(got, []string{dep}) {
 			t.Fatal(got)
 		}
-		name := module + "/internal/confine"
-		want := []string{name + ": forbidden TLS dependency " + dep}
-		if got := dependencyProblems([]listedPackage{{ImportPath: name, Deps: []string{dep}}}, "darwin"); !reflect.DeepEqual(got, want) {
-			t.Fatalf("confine dependency: got %v want %v", got, want)
+		for _, name := range []string{module + "/internal/confine", module + "/cmd/pql"} {
+			if got := dependencyProblems([]listedPackage{{ImportPath: name}}, "darwin"); len(got) != 0 {
+				t.Fatal(got)
+			}
+			want := []string{name + ": forbidden TLS dependency " + dep}
+			if got := dependencyProblems([]listedPackage{{ImportPath: name, Deps: []string{dep}}}, "darwin"); !reflect.DeepEqual(got, want) {
+				t.Fatalf("%s dependency: got %v want %v", name, got, want)
+			}
 		}
 	}
 	if got := forbiddenDependencies([]string{"fmt", "net"}); len(got) != 0 {
@@ -964,9 +978,9 @@ func TestPR16HiddenSelector(t *testing.T) {
 
 // Each row changes only the dependency named by its rule, beside a clean control.
 func TestFootprintDependencyRules(t *testing.T) {
-	for _, source := range []string{"confine", "grade", "decide", "collect", "observe", "relay", "recording", "mcp", "unconfined"} {
-		targets := []string{"relay", "recording", "mcp", "unconfined"}
-		if slices.Contains([]string{"relay", "recording", "mcp", "unconfined"}, source) {
+	for _, source := range []string{"confine", "grade", "decide", "collect", "observe", "relay", "relaywire", "recording", "mcp", "unconfined"} {
+		targets := []string{"relay", "relaywire", "recording", "mcp", "unconfined"}
+		if slices.Contains([]string{"relay", "relaywire", "recording", "mcp", "unconfined"}, source) {
 			targets = []string{"judge", "store", "standing"}
 		}
 		for _, target := range targets {
@@ -1058,5 +1072,42 @@ func TestSuiteUtilitySelection(t *testing.T) {
 				t.Fatalf("got %v want %v", got, want)
 			}
 		})
+	}
+}
+
+func TestRelayCommandBoundaries(t *testing.T) {
+	for _, row := range []struct{ name, dep, problem string }{
+		{"cmd/pql", "relay", "forbidden relay dependency"},
+		{"cmd/pql-relay", "judge", "nonstandard relay command dependency " + module + "/internal/judge"},
+		{"internal/relay", "recording", "forbidden relay dependency " + module + "/internal/recording"},
+		{"internal/relay", "mcp", "forbidden relay dependency " + module + "/internal/mcp"},
+		{"internal/relay", "unconfined", "forbidden relay dependency " + module + "/internal/unconfined"},
+	} {
+		for _, transitive := range []bool{false, true} {
+			p := listedPackage{ImportPath: module + "/" + row.name}
+			if got := dependencyProblems([]listedPackage{p}, "darwin"); len(got) != 0 {
+				t.Fatal(got)
+			}
+			dep := module + "/internal/" + row.dep
+			if transitive {
+				p.Deps = []string{dep}
+			} else {
+				p.Imports = []string{dep}
+			}
+			want := []string{p.ImportPath + ": " + row.problem}
+			if row.dep == "unconfined" && !transitive {
+				want = append(want, p.ImportPath+": source selected outside cmd/pql")
+			}
+			slices.Sort(want)
+			if got := dependencyProblems([]listedPackage{p}, "darwin"); !reflect.DeepEqual(got, want) {
+				t.Fatalf("%s: got %v want %v", row.name, got, want)
+			}
+		}
+	}
+	for _, dep := range []string{"fmt", module + "/internal/relay", module + "/internal/relaywire"} {
+		p := listedPackage{ImportPath: module + "/cmd/pql-relay", Imports: []string{dep}}
+		if got := dependencyProblems([]listedPackage{p, {ImportPath: "fmt", Standard: true}}, "linux"); len(got) != 0 {
+			t.Fatal(got)
+		}
 	}
 }

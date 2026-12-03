@@ -1,5 +1,3 @@
-//go:debug x509sslcertoverrideplatform=0
-
 // Command pql measures agent-facing command-line tools.
 package main
 
@@ -9,11 +7,10 @@ import (
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/mcp"
 	"github.com/vinnyp/press-quality-lab/internal/recording"
-	"github.com/vinnyp/press-quality-lab/internal/relay"
+	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 	"io"
-	"net/http"
 	"os"
 	"strings"
 	"unicode/utf8"
@@ -41,32 +38,10 @@ var judging = judge.Judge
 // footprintEnabled is reserved for exercising the future live package footprint.
 var footprintEnabled bool
 
-func clearCertificateOverrides() {
-	// Unsetenv cannot fail for these valid keys.
-	if err := os.Unsetenv("SSL_CERT_FILE"); err != nil {
-		panic(err)
-	}
-	if err := os.Unsetenv("SSL_CERT_DIR"); err != nil {
-		panic(err)
-	}
-}
-
 func main() {
-	clearCertificateOverrides()
 	setProductionBuilder()
 	if footprintEnabled {
-		transport, err := relay.NewTransport(relay.Bounds{}, nil)
-		if err != nil {
-			panic(err)
-		}
-		target := relay.UpstreamURL("https", "127.0.0.1:1", "/")
-		response, requestErr := transport.RoundTrip(&http.Request{Method: "GET", URL: &target, Header: make(http.Header)})
-		if requestErr == nil {
-			if err := response.Body.Close(); err != nil {
-				panic(err)
-			}
-		}
-		transport.CloseIdleConnections()
+		_ = relaywire.NewReader(os.Stdin, 0)
 		_ = recording.Digest(nil)
 		_ = mcp.Reader(os.Stdin)
 		process, err := (unconfined.Launcher{}).Start("", nil, nil, nil)
