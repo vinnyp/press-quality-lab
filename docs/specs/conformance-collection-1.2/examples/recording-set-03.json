@@ -11,7 +11,7 @@
     "occurrence": 1
   },
   "position": 1,
-  "class": "answered",
+  "class": "remote-failed",
   "request": {
     "method": "GET",
     "target": "widgets?page=1",
@@ -22,6 +22,7 @@
       ]
     ],
     "body": null,
+    "body_encoding": null,
     "accept_encoding": {
       "original": "br",
       "forwarded": "gzip, identity"

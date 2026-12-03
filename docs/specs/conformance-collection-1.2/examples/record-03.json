@@ -663,6 +663,16 @@
           "count": 2
         }
       ],
+      "refusals": [
+        {
+          "rule": "QL29",
+          "count": 1
+        },
+        {
+          "rule": "QL44",
+          "count": 2
+        }
+      ],
       "cost_report": {
         "calls": [
           {

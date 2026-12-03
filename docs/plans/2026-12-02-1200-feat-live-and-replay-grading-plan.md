@@ -466,7 +466,7 @@ Enrichment kept every LR, LKD, LF and LAE id and its wording, with eight changes
   - the presence of the key value;
   - that the recording location is allowed and writable;
   - that the real-home metadata is readable;
-  - that `pql-relay`'s copy matches its approved digest and `pql`'s own build, starts, accepts its configuration and reports a bound port; it serves no segment and sends nothing upstream before consumption (KTD23);
+  - that `pql-relay`'s copy matches its approved digest and `pql`'s own build, starts, accepts its configuration and reports a bound port; it serves no segment before consumption, and sends nothing upstream then except the identity check of a loopback origin, which goes out through its transport (KTD23, QL59);
   - the copies of the binary, any MCP executable, the computations and the declared files, each checked against its approved digest (KTD8);
   - that the pending nonce's stored plan digest equals the approved digest and the digest of the plan about to run (KTD11).
 

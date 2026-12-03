@@ -1,0 +1,32 @@
+{
+  "part": "refusal",
+  "key": {
+    "kind": "probe",
+    "family": "discovery",
+    "probe": "help",
+    "words": [
+      "list",
+      "--help"
+    ],
+    "occurrence": 1
+  },
+  "rule": "QL44",
+  "status": 503,
+  "request": {
+    "method": "GET",
+    "target": "widgets?page=1",
+    "headers": [
+      [
+        "Authorization",
+        "pqlmasked00000001"
+      ]
+    ],
+    "body": null,
+    "body_encoding": null,
+    "accept_encoding": {
+      "original": "br",
+      "forwarded": "gzip, identity"
+    }
+  },
+  "incomplete": true
+}

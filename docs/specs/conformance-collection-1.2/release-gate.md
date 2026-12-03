@@ -59,7 +59,7 @@ Version 1.0 graded only on two named macOS versions. Version 1.1 lets a grade me
   - An entry carried from a 1.0 baseline holds the value `made_under_1_0`, which records that its standing was not recorded. It is not a third standing.
   - An entry of a live or replay lane (QL4) holds `none`, with the grade id and recording digest QL4 names. A live or replay baseline's standing is `none`.
   - The keys of `standings` are exactly the check ids of `baseline.entries`. A baseline whose keys differ is invalid, as a baseline that fails its schema is.
-  - **The baseline's standing** is `flagged` when any entry is flagged; `named` when it has entries and every entry is named; `no_entries` when it has none; and otherwise `made_under_1_0`.
+  - **The baseline's standing** is `flagged` when any entry is flagged; `named` when it has entries and every entry is named; `no_entries` when it has none; `none` when every entry is `none`, as a live or replay baseline's entries are (QL7); and otherwise `made_under_1_0`.
   - The `standings` object never reaches the judge: the judge's input carries the baseline's `baseline` value alone, as in 1.0.
 - **QR6. The named list.** The named list is `named/list.jsonl` at the repository's root, outside every specification folder. The released `pql` holds the bytes of that file in the tree it was built from.
   - It is UTF-8 with one header line followed by one entry per line. The header's bytes are exactly `{"format_version":"1"}`.

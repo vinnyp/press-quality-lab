@@ -51,6 +51,12 @@
         "count": 2
       }
     ],
+    "refusals": [
+      {
+        "rule": "QL44",
+        "count": 1
+      }
+    ],
     "cost_report": {
       "calls": [
         {

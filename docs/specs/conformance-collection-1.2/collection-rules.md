@@ -13,7 +13,7 @@
 
 These rules describe the offline grade. `live-and-replay.md` defines the live and replay modes, and says which of these rules apply there and how (QL8).
 
-`live-and-replay.md` defines the live and replay grades. `confinement.md` defines how the subject and a computation are confined and how a refusal is seen. `release-gate.md` defines the standing every grade records and the named list that decides it. `collection-contract.md` defines how observations become a record for the judge, and the engine's exit codes. `credit-and-routes.md` holds the routing and crediting tables.
+`confinement.md` defines how the subject and a computation are confined and how a refusal is seen. `release-gate.md` defines the standing every grade records and the named list that decides it. `collection-contract.md` defines how observations become a record for the judge, and the engine's exit codes. `credit-and-routes.md` holds the routing and crediting tables.
 
 **How to read the rules.** Rules have stable ids made of `Q`, a family letter and a number:
 

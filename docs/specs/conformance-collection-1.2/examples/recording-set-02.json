@@ -25,6 +25,7 @@
       ]
     ],
     "body": null,
+    "body_encoding": null,
     "accept_encoding": {
       "original": "br",
       "forwarded": "gzip, identity"
@@ -38,7 +39,8 @@
         "application/json"
       ]
     ],
-    "body": "{\"items\":[]}"
+    "body": "{\"items\":[]}",
+    "body_encoding": "utf8"
   },
   "credentials": [
     {

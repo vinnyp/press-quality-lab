@@ -90,8 +90,13 @@
       "bookkeeping": [],
       "origin": "https://api.widgets.example",
       "base_path": "/v1",
-      "volatile": {
-        "list": {
+      "volatile": [
+        {
+          "invocation": {
+            "words": [
+              "list"
+            ]
+          },
           "request": [
             {
               "query": "ts"
@@ -106,7 +111,7 @@
             }
           ]
         }
-      },
+      ],
       "parameters": {
         "arm": "canary_bad_key",
         "exit_codes": [
@@ -143,8 +148,11 @@
       "bookkeeping": [],
       "origin": "https://api.widgets.example",
       "base_path": "/v1",
-      "volatile": {
-        "list": {
+      "volatile": [
+        {
+          "invocation": {
+            "tool": "list_widgets"
+          },
           "request": [
             {
               "query": "ts"
@@ -159,7 +167,7 @@
             }
           ]
         }
-      },
+      ],
       "parameters": {
         "arm": "canary_bad_key",
         "exit_codes": [
@@ -195,8 +203,13 @@
       "bookkeeping": [],
       "origin": "https://api.widgets.example",
       "base_path": "/v1",
-      "volatile": {
-        "list": {
+      "volatile": [
+        {
+          "invocation": {
+            "words": [
+              "list"
+            ]
+          },
           "request": [
             {
               "query": "ts"
@@ -211,7 +224,7 @@
             }
           ]
         }
-      },
+      ],
       "parameters": {
         "arm": "canary_bad_key",
         "exit_codes": [
@@ -265,8 +278,13 @@
       ],
       "origin": "https://api.widgets.example",
       "base_path": "/v1",
-      "volatile": {
-        "list": {
+      "volatile": [
+        {
+          "invocation": {
+            "words": [
+              "list"
+            ]
+          },
           "request": [
             {
               "query": "ts"
@@ -281,7 +299,7 @@
             }
           ]
         }
-      },
+      ],
       "parameters": {
         "arm": "canary_bad_key",
         "exit_codes": [
@@ -302,7 +320,10 @@
             "captures": [],
             "files": {
               "has_rows.py": "abababababababababababababababababababababababababababababababab"
-            }
+            },
+            "reads": [
+              "list"
+            ]
           }
         },
         "reads": []

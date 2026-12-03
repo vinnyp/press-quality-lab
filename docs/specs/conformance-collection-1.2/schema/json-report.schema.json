@@ -117,6 +117,7 @@
                 "nonce_consumed",
                 "copy_changed",
                 "real_home_unreadable",
+                "relay_unusable",
                 "relay_bind"
               ]
             }

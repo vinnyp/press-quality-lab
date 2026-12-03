@@ -817,7 +817,7 @@ def draft(root):
     open_objects.update({
         ("schema/baseline.schema.json", "/properties/live_preimages"),
         ("schema/baseline.schema.json", "/$defs/live_preimage/properties/env"),
-        ("schema/baseline.schema.json", "/$defs/live_preimage/properties/volatile"),
+        ("schema/baseline.schema.json", "/$defs/live_source/properties/computation/properties/files"),
         ("schema/baseline.schema.json", "/$defs/live_preimage/properties/expected/oneOf/2/properties/computation/properties/files"),
         ("schema/subject-file.schema.json", "/$defs/live/properties/env"),
     })

@@ -1,0 +1,23 @@
+{
+  "part": "refusal",
+  "key": null,
+  "rule": "QL34",
+  "status": 403,
+  "request": {
+    "method": "GET",
+    "target": "widgets?page=1",
+    "headers": [
+      [
+        "Authorization",
+        "pqlmasked00000001"
+      ]
+    ],
+    "body": null,
+    "body_encoding": null,
+    "accept_encoding": {
+      "original": "br",
+      "forwarded": "gzip, identity"
+    }
+  },
+  "incomplete": false
+}

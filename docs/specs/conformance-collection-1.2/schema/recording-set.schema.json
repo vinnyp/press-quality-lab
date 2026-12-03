@@ -2,13 +2,16 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "recording-set.schema.json",
   "title": "Conformance collection 1.2 recording set file",
-  "description": "One file of a recording set, or one line of an exchange file (QL55).",
+  "description": "One file of a recording set, or one line of an exchange or refusal file (QL55).",
   "oneOf": [
     {
       "$ref": "#/$defs/facts"
     },
     {
       "$ref": "#/$defs/exchange"
+    },
+    {
+      "$ref": "#/$defs/refusal"
     },
     {
       "$ref": "#/$defs/outcomes"
@@ -219,6 +222,7 @@
         "mcp_executable_digest",
         "date",
         "grade_id",
+        "per_grade",
         "synthetic"
       ],
       "properties": {
@@ -234,7 +238,7 @@
         "origin": {
           "type": "string",
           "maxLength": 300,
-          "pattern": "^(https://[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?|http://(127\\.0\\.0\\.1|\\[::1\\]):[0-9]{1,5})$"
+          "pattern": "^(https://([A-Za-z0-9.-]{1,253}|\\[[0-9A-Fa-f:.]{2,45}\\])(:[0-9]{1,5})?|http://(127\\.0\\.0\\.1|\\[::1\\]):[0-9]{1,5})$"
         },
         "base_path": {
           "type": "string",
@@ -279,6 +283,60 @@
               "type": "boolean"
             }
           }
+        },
+        "per_grade": {
+          "type": "array",
+          "maxItems": 640,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "invocation",
+              "value"
+            ],
+            "properties": {
+              "invocation": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "words"
+                    ],
+                    "properties": {
+                      "words": {
+                        "type": "array",
+                        "maxItems": 64,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "tool"
+                    ],
+                    "properties": {
+                      "tool": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      }
+                    }
+                  }
+                ]
+              },
+              "value": {
+                "type": "string",
+                "pattern": "^pql-[0-9a-f]{32}$"
+              }
+            }
+          }
         }
       }
     },
@@ -312,7 +370,6 @@
         "class": {
           "enum": [
             "injected",
-            "refused",
             "unmatched",
             "foreign",
             "remote-failed",
@@ -328,6 +385,7 @@
             "target",
             "headers",
             "body",
+            "body_encoding",
             "accept_encoding"
           ],
           "properties": {
@@ -388,6 +446,13 @@
                   "maxLength": 4096
                 }
               }
+            },
+            "body_encoding": {
+              "enum": [
+                "utf8",
+                "base64",
+                null
+              ]
             }
           }
         },
@@ -402,7 +467,8 @@
               "required": [
                 "status",
                 "headers",
-                "body"
+                "body",
+                "body_encoding"
               ],
               "properties": {
                 "status": {
@@ -435,6 +501,13 @@
                     "null"
                   ],
                   "maxLength": 16777216
+                },
+                "body_encoding": {
+                  "enum": [
+                    "utf8",
+                    "base64",
+                    null
+                  ]
                 }
               }
             }
@@ -580,6 +653,52 @@
           }
         }
       }
+    },
+    "refusal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "part",
+        "key",
+        "rule",
+        "status",
+        "request",
+        "incomplete"
+      ],
+      "properties": {
+        "part": {
+          "const": "refusal"
+        },
+        "key": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/key"
+            }
+          ]
+        },
+        "rule": {
+          "enum": [
+            "QL29",
+            "QL34",
+            "QL44"
+          ]
+        },
+        "status": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 599
+        },
+        "request": {
+          "$ref": "#/$defs/exchange/properties/request"
+        },
+        "incomplete": {
+          "type": "boolean"
+        }
+      },
+      "description": "A request the relay refused before forwarding (QL33): not an exchange, and of no class."
     }
   }
 }

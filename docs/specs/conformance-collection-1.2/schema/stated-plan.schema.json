@@ -15,6 +15,7 @@
     "credentials",
     "digests",
     "nonce",
+    "record_to",
     "invocations",
     "server_starts",
     "enumerations",
@@ -50,7 +51,7 @@
     "origin": {
       "type": "string",
       "maxLength": 300,
-      "pattern": "^(https://[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?|http://(127\\.0\\.0\\.1|\\[::1\\]):[0-9]{1,5})$"
+      "pattern": "^(https://([A-Za-z0-9.-]{1,253}|\\[[0-9A-Fa-f:.]{2,45}\\])(:[0-9]{1,5})?|http://(127\\.0\\.0\\.1|\\[::1\\]):[0-9]{1,5})$"
     },
     "base_path": {
       "type": "string",
@@ -85,6 +86,7 @@
         "subject_file",
         "binary",
         "mcp_executable",
+        "relay",
         "seed",
         "computations",
         "declared_files"
@@ -127,6 +129,10 @@
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
           }
+        },
+        "relay": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
         }
       }
     },
@@ -193,54 +199,55 @@
           "invocations": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 1000000
+            "maximum": 9007199254740991
           },
           "remote_write_runs": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 1000000
+            "maximum": 9007199254740991
           },
           "max_calls_per_invocation": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 1000000
+            "maximum": 9007199254740991
           },
           "calls_per_start": {
             "type": [
               "integer",
               "null"
             ],
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 65536
           },
           "bad_key_calls": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 1000000
+            "maximum": 9007199254740991
           },
           "forwarded_retries": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 1000000
+            "maximum": 9007199254740991
           },
           "forced_budget_calls": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 1000000
+            "maximum": 9007199254740991
           },
           "cost_per_call": {
             "type": "string",
             "maxLength": 64,
-            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$"
           },
           "max_calls": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 1000000
+            "maximum": 9007199254740991
           },
           "max_cost": {
             "type": "string",
             "maxLength": 64,
-            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$"
           }
         }
       }
@@ -256,12 +263,12 @@
         "count": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 1000000
+          "maximum": 9007199254740991
         },
         "max_calls": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 1000000
+          "maximum": 9007199254740991
         }
       }
     },
@@ -276,12 +283,12 @@
         "count": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 1000000
+          "maximum": 9007199254740991
         },
         "max_pages": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 1000000
+          "maximum": 9007199254740991
         }
       }
     },
@@ -297,12 +304,12 @@
         "calls": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 1000000
+          "maximum": 9007199254740991
         },
         "cost": {
           "type": "string",
           "maxLength": 64,
-          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$"
         },
         "unit": {
           "type": "string",
@@ -311,40 +318,44 @@
       }
     },
     "worst_case": {
-      "oneOf": [
-        {
-          "const": "unbounded"
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "calls",
+        "cost"
+      ],
+      "properties": {
+        "calls": {
+          "const": 65536
         },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "calls",
-            "cost"
-          ],
-          "properties": {
-            "calls": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 1000000
-            },
-            "cost": {
-              "type": "string",
-              "maxLength": 64,
-              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-            }
-          }
+        "cost": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$"
         }
-      ]
+      }
     },
     "notices": {
       "type": "array",
-      "maxItems": 16,
+      "maxItems": 4,
+      "uniqueItems": true,
       "items": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 4096
+        "enum": [
+          "discovery_no_upstream",
+          "stop_other_users",
+          "canary_failed_login",
+          "remote_writes"
+        ]
       }
+    },
+    "record_to": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 4096,
+      "pattern": "^/"
     }
   }
 }

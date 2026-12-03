@@ -18,6 +18,7 @@
       ]
     ],
     "body": null,
+    "body_encoding": null,
     "accept_encoding": {
       "original": "br",
       "forwarded": "gzip, identity"
@@ -28,10 +29,11 @@
     "headers": [
       [
         "Content-Type",
-        "application/json"
+        "application/octet-stream"
       ]
     ],
-    "body": "{\"items\":[]}"
+    "body": "AAEC",
+    "body_encoding": "base64"
   },
   "credentials": [
     {

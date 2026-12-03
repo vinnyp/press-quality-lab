@@ -339,6 +339,7 @@
           "calls": null,
           "cost_per_call": "0",
           "needs_credential": true,
+          "per_grade_arg": null,
           "budget_seconds": 30,
           "arguments": {
             "limit": 5
@@ -375,6 +376,7 @@
           "needs_credential": {
             "placeholder": "Supply this so a live grade can run."
           },
+          "per_grade_arg": null,
           "budget_seconds": 30,
           "arguments": {
             "limit": 5

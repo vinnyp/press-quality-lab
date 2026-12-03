@@ -285,7 +285,10 @@
       }
     ],
     "response_credentials": [
-      "/session/token"
+      "/session/token",
+      {
+        "header": "X-Session-Token"
+      }
     ],
     "cost_unit": "credits",
     "pacing_ms": 250,
@@ -439,6 +442,7 @@
           },
           "cost_per_call": "0.002",
           "needs_credential": true,
+          "per_grade_arg": null,
           "budget_seconds": 30,
           "arguments": {
             "limit": 5
@@ -473,6 +477,9 @@
           },
           "cost_per_call": "0.002",
           "needs_credential": true,
+          "per_grade_arg": {
+            "argument": "name"
+          },
           "budget_seconds": 30,
           "arguments": {
             "limit": 5
@@ -583,11 +590,14 @@
           }
         ],
         "paging": {
-          "kind": "cursor",
-          "part": "/next_cursor",
-          "param": "cursor",
-          "step": null,
-          "limit": null
+          "kind": "counter",
+          "part": null,
+          "param": "page",
+          "step": 1,
+          "limit": 5,
+          "limit_arg": {
+            "flag": "--pages"
+          }
         }
       },
       "end_marker": {
@@ -621,7 +631,6 @@
       {
         "runbook": "add then list",
         "modes": [
-          "offline",
           "live",
           "replay"
         ]
@@ -669,13 +678,15 @@
                       "part": "/links/next",
                       "param": null,
                       "step": null,
-                      "limit": null
+                      "limit": null,
+                      "limit_arg": null
                     }
                   }
                 },
                 "precondition": null,
                 "exit_codes": null,
-                "expects_truncation": false
+                "expects_truncation": false,
+                "compares": null
               },
               {
                 "dimension": "response-correctness",
@@ -709,13 +720,15 @@
                     "declared_files": [
                       "has_rows.py"
                     ],
-                    "captures": []
+                    "captures": [],
+                    "reads": []
                   }
                 },
                 "exit_codes": [
                   0
                 ],
-                "expects_truncation": false
+                "expects_truncation": false,
+                "compares": null
               }
             ]
           },
@@ -738,7 +751,37 @@
                 },
                 "precondition": null,
                 "exit_codes": null,
-                "expects_truncation": false
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          },
+          {
+            "name": "list again",
+            "call": {
+              "words": [
+                "list",
+                "--json"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "determinism",
+                "predicate": "exit_code",
+                "path": null,
+                "expected": {
+                  "literal": 0
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": {
+                  "steps": [
+                    "list",
+                    "list again"
+                  ]
+                }
               }
             ]
           }

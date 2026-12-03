@@ -20,6 +20,7 @@
     "subject_file": "abababababababababababababababababababababababababababababababab",
     "binary": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
     "mcp_executable": null,
+    "relay": "efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef",
     "seed": "abababababababababababababababababababababababababababababababab",
     "computations": [
       "abababababababababababababababababababababababababababababababab"
@@ -29,6 +30,7 @@
     ]
   },
   "nonce": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+  "record_to": null,
   "invocations": [
     {
       "target": {
@@ -66,7 +68,7 @@
     "cost": "9.6"
   },
   "notices": [
-    "Discovery makes no upstream call.",
-    "Stop every other user of the subject and every other write to the account during the grade."
+    "discovery_no_upstream",
+    "stop_other_users"
   ]
 }

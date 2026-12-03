@@ -20,6 +20,7 @@
     "subject_file": "abababababababababababababababababababababababababababababababab",
     "binary": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
     "mcp_executable": null,
+    "relay": "efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef",
     "seed": "abababababababababababababababababababababababababababababababab",
     "computations": [
       "abababababababababababababababababababababababababababababababab"
@@ -29,6 +30,7 @@
     ]
   },
   "nonce": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+  "record_to": null,
   "invocations": [
     {
       "target": {
@@ -44,8 +46,8 @@
       "forwarded_retries": 2,
       "forced_budget_calls": 0,
       "cost_per_call": "0.002",
-      "max_calls": 30,
-      "max_cost": "0.06"
+      "max_calls": 28,
+      "max_cost": "0.056"
     }
   ],
   "server_starts": {
@@ -57,16 +59,17 @@
     "max_pages": 100
   },
   "totals": {
-    "calls": 135,
-    "cost": "0.27",
+    "calls": 133,
+    "cost": "0.266",
     "unit": "credits"
   },
   "worst_case": {
-    "calls": 4800,
-    "cost": "9.6"
+    "calls": 65536,
+    "cost": "131.072"
   },
   "notices": [
-    "Discovery makes no upstream call.",
-    "Stop every other user of the subject and every other write to the account during the grade."
+    "discovery_no_upstream",
+    "stop_other_users",
+    "canary_failed_login"
   ]
 }

@@ -22,3 +22,13 @@ AGENTS.private.md
 
 # Compound Engineering local scratch
 .context/compound-engineering/
+
+# Recording sets outside the corpus's recordings/ folders (collection 1.2, QL62)
+facts.json
+refusals.jsonl
+COMPLETE
+exchanges/
+!**/recordings/**/facts.json
+!**/recordings/**/refusals.jsonl
+!**/recordings/**/COMPLETE
+!**/recordings/**/exchanges/

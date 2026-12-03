@@ -1,0 +1,75 @@
+{
+  "plan_version": "1",
+  "request": "grade",
+  "mode": "live",
+  "scope": [
+    "conformance"
+  ],
+  "origin": "https://api.widgets.example",
+  "base_path": "/v1",
+  "credentials": [
+    {
+      "env": "WIDGETS_TOKEN",
+      "location": {
+        "header": "Authorization",
+        "scheme": "Bearer"
+      }
+    }
+  ],
+  "digests": {
+    "subject_file": "abababababababababababababababababababababababababababababababab",
+    "binary": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+    "mcp_executable": null,
+    "relay": "efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef",
+    "seed": "abababababababababababababababababababababababababababababababab",
+    "computations": [
+      "abababababababababababababababababababababababababababababababab"
+    ],
+    "declared_files": [
+      "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+    ]
+  },
+  "nonce": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+  "record_to": null,
+  "invocations": [
+    {
+      "target": {
+        "words": [
+          "list"
+        ]
+      },
+      "invocations": 9,
+      "remote_write_runs": 0,
+      "max_calls_per_invocation": 3,
+      "calls_per_start": null,
+      "bad_key_calls": 1,
+      "forwarded_retries": 2,
+      "forced_budget_calls": 0,
+      "cost_per_call": "0.0020",
+      "max_calls": 28,
+      "max_cost": "0.056"
+    }
+  ],
+  "server_starts": {
+    "count": 5,
+    "max_calls": 5
+  },
+  "enumerations": {
+    "count": 2,
+    "max_pages": 100
+  },
+  "totals": {
+    "calls": 133,
+    "cost": "0.266",
+    "unit": "credits"
+  },
+  "worst_case": {
+    "calls": 65536,
+    "cost": "131.072"
+  },
+  "notices": [
+    "discovery_no_upstream",
+    "stop_other_users",
+    "canary_failed_login"
+  ]
+}

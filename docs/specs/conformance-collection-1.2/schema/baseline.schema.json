@@ -1088,19 +1088,49 @@
           "type": "string"
         },
         "volatile": {
-          "type": "object",
-          "propertyNames": {
-            "pattern": "^[^\\u0000]{1,4096}$"
-          },
-          "additionalProperties": {
+          "type": "array",
+          "maxItems": 1024,
+          "items": {
             "type": "object",
             "additionalProperties": false,
             "required": [
+              "invocation",
               "request",
               "response",
               "output"
             ],
             "properties": {
+              "invocation": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "words"
+                    ],
+                    "properties": {
+                      "words": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "tool"
+                    ],
+                    "properties": {
+                      "tool": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              },
               "request": {
                 "type": "array",
                 "items": {
@@ -1150,7 +1180,7 @@
                       "type": "null"
                     },
                     {
-                      "$ref": "#/$defs/source"
+                      "$ref": "#/$defs/live_source"
                     }
                   ]
                 },
@@ -1218,6 +1248,56 @@
           ]
         }
       }
+    },
+    "live_source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "computation"
+      ],
+      "properties": {
+        "computation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "argv",
+            "budget_seconds",
+            "captures",
+            "files",
+            "reads"
+          ],
+          "properties": {
+            "argv": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "budget_seconds": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "captures": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "files": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            "reads": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "description": "A live precondition's computation, which may read recorded exchanges (QL3, QL45)."
     }
   }
 }

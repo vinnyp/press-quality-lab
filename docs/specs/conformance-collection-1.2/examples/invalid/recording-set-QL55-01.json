@@ -9,6 +9,7 @@
   "mcp_executable_digest": null,
   "date": "2026-12-02T12:00:00Z",
   "grade_id": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+  "per_grade": [],
   "synthetic": {
     "loopback_identity": true,
     "synthetic_credentials": true

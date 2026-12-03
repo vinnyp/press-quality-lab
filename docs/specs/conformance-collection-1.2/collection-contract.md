@@ -155,7 +155,7 @@
   | `dimension` | the dimension the check feeds: a probe's from `credit-and-routes.md` §1, an authored check's own `dimension` |
   | `record` | the runbook that holds the check, or `null` for a probe |
   | `crediting` | from QA3, and from the probe table of `credit-and-routes.md` §1 for a probe |
-  | `empty_satisfiable` | as QA9 says for an authored check; `true` for byte bound; otherwise `false` |
+  | `empty_satisfiable` | as QA9 says for an authored check; `true` for byte bound; in a live or replay grade, also `true` for an authored check that declares `compares`, for the determinism probe and for the MCP `bounding` check (QL39, QL48, QL53); otherwise `false` |
   | `asserts_emptiness` | as QA9 says |
   | `precondition` | for a check that asserts emptiness, the string `precondition computation printed true` |
 - **QE8. Fields of a piece of evidence.** For each check in the required set the engine sends one piece of evidence:
@@ -171,7 +171,7 @@
   | `evaluator` | `{"kind": "deterministic", "model": null}` |
   | `targets` | as below |
 
-  **Targets.**
+  **Targets.** In a live or replay grade, QL43 and QL48 of `live-and-replay.md` give each generated check's targets, and this list applies as they say.
   - Each invocation is a target of kind `invocation`. Its id is the check's id, or the check's id followed by `#` and the invocation's position from 1 when the check has more than one invocation. Discovery's help requests are numbered in the order QD2 gives; the planted secret's invocations in the order its commands are listed, counting listed commands only. A control invocation is never a target.
   - A check that would use no invocation still has one target, because the judge contract requires one: a target of kind `invocation` whose id is the check's id. Such a check is a probe that runs no command (QP1), or the planted-secret probe whose `secret` is `null` or a placeholder.
   - **Discovery's targets** are the help requests its walk made, in QD2's order. A help request that did not run, or whose binary could not start, printed nothing and lists no command, so the walk goes no further below it. The first request counts as made even when it did not run, so discovery has at least one target: with `binary` a placeholder (QS5), when QO1 holds, or when the private copy changed (QH8), it has exactly one.
@@ -285,7 +285,7 @@
   - **G, gate failed:** `Confinement could not be verified on this machine.`
   - **B, before the gate:** `The run was rejected before confinement was checked.`
   - **W, a withdrawn promotion:** `The named standing stored with the baseline rests on promotions since withdrawn: <evidence digests>.`, the digests in QR8's order joined by `, `.
-  - **S, the baseline's standing:** `Baseline: <named, flagged, no entries, or made under 1.0, standing not recorded>.`, shown where the first paragraph of this clause says.
+  - **S, the baseline's standing:** `Baseline: <named, flagged, no entries, made under 1.0, standing not recorded, or none>.`, shown where the first paragraph of this clause says.
 
   | Standing | Gate passed | Gate failed | Gate not run |
   |---|---|---|---|
@@ -293,10 +293,10 @@
   | `flagged` | F, R | F, G | F, B |
   | not determined (QE23) | — | — | B |
 
-  S follows the standing's sentences when the baseline's standing is shown, and W follows S when QR8's note is not empty. The baseline's standing reads `named`, `flagged`, `no entries`, or `made under 1.0, standing not recorded`. Judge 1.0 compares nothing against a baseline with no entries (its B1), so the scorecard never shows `no entries`; the value exists for QR5's rollup and the corpus.
+  S follows the standing's sentences when the baseline's standing is shown, and W follows S when QR8's note is not empty. The baseline's standing reads `named`, `flagged`, `no entries`, `made under 1.0, standing not recorded`, or, for a live or replay baseline, `none` (QL7). Judge 1.0 compares nothing against a baseline with no entries (its B1), so the scorecard never shows `no entries`; the value exists for QR5's rollup and the corpus.
 - **QE23. The report.** With `--json`, standard output stays the judge's output alone. The last line of standard error is the report: one JSON object, as `schema/json-report.schema.json` defines it, with `report_version` `2` in every mode (QL60). Earlier lines of standard error remain free text.
   - The report holds what QE22 shows: the standing object of QR3, the baseline's standing when the scorecard would show it, and the withdrawal note: `withdrawn` holds every digest QR8's note names, in its order, with no bound beyond QR8's, since a baseline's entries can rest on different promotions. Its `baseline_standing` is `null` when the judge's comparison is `none`, an empty baseline's included.
-  - Without `--json`, sentence B of QE22 is written on standard error with the rejection's message.
+  - Without `--json`, an offline run writes sentence B of QE22 on standard error with the rejection's message; a live or replay run writes the rejection's message alone, since no confinement is checked there (QL7).
   - **A rejected run.** Every run whose arguments before any `--` include the word `--json` and no argument beginning `--json=` writes the report, whatever its exit, an exit 64 included. `--json` takes no value: an argument beginning `--json=` before any `--` is a malformed command line, exit 64, and the run writes no report. The engine works in this order: it parses the command line, refuses to run as root (QH3), reads a scripted run's host and recording (QT1, QT4, QT5), parses its named list (QR6), validates the subject file by every rule that rejects it (QS1, then QS3 to QS12, then QP7, QP10, QA4 and QA9, naming the first that fails, and QS2 only when none of these is broken), reads the baseline, retired and accepted files it was given and the stored baseline (QE4), reads the host facts (QR1), runs the pre-check (QE5), and then runs the gate (QH2). A live or replay run adds the steps of QL59's table at the places it shows, and runs no gate. A rejection before the host facts are read reports the host facts and the standing as `not_determined`. A later one reports them as read, with `cause` `not_run` when the gate had not run.
   - `--named-list` with a value is refused with exit 2 (QR6); without one it is a malformed command line, exit 64.
 
