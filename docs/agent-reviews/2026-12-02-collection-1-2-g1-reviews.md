@@ -37,6 +37,7 @@ The revised text (after round 3 and its verify pass): QL52's run order, steps 1 
 | False green: a sync that requests the wrong collection, answered 200 | Step 1: the first request does not match | `not_held`, `predicate` | as above |
 | False green: a sync that requests the wrong collection and gets a 503 | Step 1 compares position 1, whose chain is the first holding a covered exchange, and finds the mismatch before step 2 | `not_held`, `predicate`, unless QL42's ceiling or a not-measured budget outcome (steps 13 and 16) applied first | The wrong request is red unless the run could not be measured at all |
 | False green: a pinned sync whose page 3 carries the marker, then requests page 4 and gets a 404 | Position 4 is past the end: step 1 never compares it and it is never covered, so step 2 does not apply; step 3: continued past its end | `not_held`, `predicate` | Red is the subject's own failure |
+| False green: a runbook step whose `request_sequence` pins one request, `GET widgets`, with a sibling check that accepts exit 0; position 1 answered 200, then an extra `GET widgets/7` answered 404, and the CLI exits 1 | The closing check's path (C-SE-M1, C-AG-B2). The sequence lists one request, so position 2 is after its end and the sequence does not qualify at 2: the 404 is not covered (Terms, G1). QL46 step 3 makes the assertion red for going past its end; the sibling is judged, and no unasserted-4xx next action is shown, since the sequence compares position 1 (QL40) | assertion `not_held`, `predicate`; sibling `not_held`, `wrong_exit` | R66: an assertion that did not hold never excuses a 4xx |
 | False red by design: an unpinned sync whose page 2 is answered 404, so it exits non-success | No request assertion, so the answered 4xx is not covered (QL52 step 2, R66); step 3 | `not_held`, `wrong_exit`; the scorecard's next action beside it suggests pinning the requests (QL37, QL40) | R66 makes the assertion the price of the 4xx rule |
 | False red: a step with `request_equals` at position 1 whose page 2 is answered 503 with no retry, and which exits 1 | Step 1 compares position 1 only (position `n` is its end); step 2: `request_equals` reads a covered exchange at any position | not observed, `remote_failed` | as above |
 | Correct by design: an error-path step with `exit_codes` `[1]` whose request is answered 404 | The check does not expect its step to succeed, so the 404 is not covered (Terms) | held | The expected failure is judged |
@@ -462,3 +463,19 @@ After the round, the owner ruled on the four findings listed for them (also reco
 **Counts.** Staff: 3 applied. Agy standards: 1 applied. None rejected.
 
 **Verdicts.** R9-1: resolved; both reviewers agree. R9-2: resolved.
+
+## Closing check
+
+**Reviewers.** A Claude staff engineer (C-SE) and an agy standards reviewer (C-AG) read the draft at fbf992a. Both confirmed F1, F3's canary-arm count and F4. Both found one path that F2 reopened, and agy found one drift in F3. The orchestrator's dispositions G1 and G2 chose the fixes.
+
+**Owner rulings.** None. No disposition changes `docs/requirements.md`.
+
+| Id | Severity | Claim | Verified? | Disposition | Where fixed |
+|---|---|---|---|---|---|
+| C-SE-M1 | Major | F2 dropped "k not after a `request_sequence`'s end", so a 4xx after a pinned sequence's end is covered for a sibling check although QL46 step 3 makes the assertion red and R66 asks for an assertion that held; a runbook step pinning `GET widgets`, then `GET widgets/7` answered 404 and exit 1, leaves a sibling that accepts exit 0 not-measured instead of red | Yes; the sync is unaffected, since QL52 already leaves a past-the-end position uncovered | Applied (G1), with agy's Terms wording: an assertion qualifies at k when it is a `request_equals` whose position is at or before k, or a `request_sequence` for which k is not after its end; the term still reads only positions at or before k; mirrored in QL37 and §12's R66 row; QL40's next action stays off, since an ended sequence compares an earlier position; the runbook trace row added | Terms, QL37, QL40, §12, this log (traces) |
+| C-AG-B1 | Blocker | `printable` partial runs are stated two ways: QL11's middle sentence and §12 count a value with no `.` after its prefix, while QL11's closing sentence, QL23, §11 and the schema count only after the last `.`, so a dotless value, every `printable` canary bad key among them, has partial runs under one reading and none under the other; a `.` inside the prefix is ambiguous too | Yes | Applied (G2): one definition, "the characters after the last `.` in the part of the value after the prefix, or every character after the prefix when that part holds no `.`", repeated in QL11's two sentences, QL23, §11, §12 and the schema description (there with `'.'` for the backticks); common.py counts only the canary arm and the examples state no partial-run count, so neither changed | QL11, QL23, §11, §12, subject-file schema |
+| C-AG-B2 | Blocker | The same end-guard path as C-SE-M1 | Yes | Applied (G1), as C-SE-M1 | Terms, QL37, QL40, §12 |
+
+**Counts.** Staff: 1 applied. Agy standards: 2 applied. None rejected.
+
+**Verdicts.** R9-1: resolved again by G1, which closes the runbook path; the sync's order was not affected. R9-2: resolved.
