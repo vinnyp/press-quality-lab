@@ -2,6 +2,7 @@ package relaywire
 
 import (
 	"bytes"
+	"crypto/rand"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -122,6 +123,125 @@ func TestFrameErrors(t *testing.T) {
 	}
 	over := wire(`{"cause":"` + strings.Repeat("x", 65510) + `","type":"fault"}`)
 	if _, err := NewReader(bytes.NewReader(over), 0).Read(); err == nil || err.Error() != "relay frame exceeds bound" {
+		t.Fatalf("reader: %v", err)
+	}
+}
+
+func TestFrameLimit(t *testing.T) {
+	for _, row := range []struct {
+		body uint32
+		want uint64
+	}{
+		{0, 65536},
+		{1, 65544},
+		{8 * 1024 * 1024, 22435160},
+		{^uint32(0), 11453311656},
+	} {
+		if got := FrameLimit(row.body); got != row.want {
+			t.Errorf("FrameLimit(%d) = %d, want %d", row.body, got, row.want)
+		}
+	}
+}
+
+func TestBodyEncoding(t *testing.T) {
+	body := []byte{0, 1, 34, 255}
+	if got := EncodeBody(body); got != "AAEi/w==" {
+		t.Fatalf("encoded body %q", got)
+	}
+	got, err := DecodeBody("AAEi/w==")
+	if err != nil || !bytes.Equal(got, body) {
+		t.Fatalf("decoded body %x, error %v", got, err)
+	}
+	if _, err := DecodeBody("AAEi/w"); err == nil {
+		t.Fatal("accepted missing padding")
+	}
+}
+
+func TestExchangeBodyRoundTrip(t *testing.T) {
+	const exchangeBytes = 64 * 1024
+	for _, name := range []string{"random", "escape-heavy"} {
+		t.Run(name, func(t *testing.T) {
+			request, response := make([]byte, exchangeBytes), make([]byte, exchangeBytes)
+			for _, body := range [][]byte{request, response} {
+				if name == "random" {
+					if _, err := rand.Read(body); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					pattern := []byte{'"', 0, 1, '\n', '\r', '\t', 31}
+					for i := range body {
+						body[i] = pattern[i%len(pattern)]
+					}
+				}
+			}
+			message := func(body []byte) json.RawMessage {
+				encoded, err := json.Marshal(struct {
+					Headers map[string][]string `json:"headers"`
+					Body    string              `json:"body"`
+				}{map[string][]string{"Content-Type": {"application/octet-stream"}, "X-Request-Id": {"synthetic"}}, EncodeBody(body)})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return encoded
+			}
+			frame := &Exchange{Invocation: "synthetic", Position: 1, Class: "answered",
+				Attribution: json.RawMessage(`{"segment":"s"}`), Timing: json.RawMessage(`{"duration_nanoseconds":1000}`),
+				Request: message(request), Response: message(response)}
+			var out bytes.Buffer
+			if err := NewWriter(&out, exchangeBytes).Write(frame); err != nil {
+				t.Fatal(err)
+			}
+			got, err := NewReader(&out, exchangeBytes).Read()
+			if err != nil {
+				t.Fatal(err)
+			}
+			exchange, ok := got.(*Exchange)
+			if !ok || !reflect.DeepEqual(exchange, frame) {
+				t.Fatal("exchange changed during round trip")
+			}
+			for i, raw := range []json.RawMessage{exchange.Request, exchange.Response} {
+				var payload struct {
+					Body string `json:"body"`
+				}
+				if err := json.Unmarshal(raw, &payload); err != nil {
+					t.Fatal(err)
+				}
+				decoded, err := DecodeBody(payload.Body)
+				if err != nil || !bytes.Equal(decoded, [][]byte{request, response}[i]) {
+					t.Fatalf("body %d changed: %v", i, err)
+				}
+			}
+		})
+	}
+}
+
+func TestFrameLimitBoundary(t *testing.T) {
+	const exchangeBytes = 1
+	// A fault object has 27 bytes besides its unescaped cause string.
+	const limit = 65544
+	if FrameLimit(exchangeBytes) != limit {
+		t.Fatal("unexpected frame limit")
+	}
+	frame := &Fault{Cause: strings.Repeat("x", limit-27)}
+	var out bytes.Buffer
+	if err := NewWriter(&out, exchangeBytes).Write(frame); err != nil {
+		t.Fatal(err)
+	}
+	if out.Len() != limit+4 {
+		t.Fatalf("wire size %d", out.Len())
+	}
+	if _, err := NewReader(bytes.NewReader(out.Bytes()), exchangeBytes).Read(); err != nil {
+		t.Fatal(err)
+	}
+	frame.Cause += "x"
+	if err := NewWriter(io.Discard, exchangeBytes).Write(frame); err == nil || err.Error() != "relay frame exceeds bound" {
+		t.Fatalf("writer: %v", err)
+	}
+	over := wire(`{"cause":"` + frame.Cause + `","type":"fault"}`)
+	if len(over) != limit+5 {
+		t.Fatalf("oversized wire size %d", len(over))
+	}
+	if _, err := NewReader(bytes.NewReader(over), exchangeBytes).Read(); err == nil || err.Error() != "relay frame exceeds bound" {
 		t.Fatalf("reader: %v", err)
 	}
 }

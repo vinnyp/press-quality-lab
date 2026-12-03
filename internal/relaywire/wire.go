@@ -1,7 +1,10 @@
 // Package relaywire defines the bounded pipe protocol between pql and pql-relay.
+// Every request and response body inside an exchange or refusal frame uses
+// padded standard base64, so its wire size never depends on JSON escaping.
 package relaywire
 
 import (
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -152,9 +155,22 @@ type Reader struct {
 	limit uint64
 }
 
-// NewReader bounds frames by exchangeBytes plus the protocol allowance.
+// EncodeBody encodes a body using padded standard base64.
+func EncodeBody(body []byte) string { return base64.StdEncoding.EncodeToString(body) }
+
+// DecodeBody decodes a padded standard base64 body.
+func DecodeBody(body string) ([]byte, error) { return base64.StdEncoding.DecodeString(body) }
+
+// FrameLimit allows two base64-encoded bodies plus protocol overhead.
+func FrameLimit(exchangeBytes uint32) uint64 {
+	// Compute EncodedLen in uint64 so even the uint32 maximum cannot overflow.
+	encoded := ((uint64(exchangeBytes) + 2) / 3) * 4
+	return 2*encoded + uint64(Overhead)
+}
+
+// NewReader bounds frames by FrameLimit(exchangeBytes).
 func NewReader(input io.Reader, exchangeBytes uint32) *Reader {
-	return &Reader{input: input, limit: uint64(exchangeBytes) + uint64(Overhead)}
+	return &Reader{input: input, limit: FrameLimit(exchangeBytes)}
 }
 
 // Read returns io.EOF only when the pipe closes between frames.
@@ -220,9 +236,9 @@ type Writer struct {
 	limit  uint64
 }
 
-// NewWriter bounds frames by exchangeBytes plus the protocol allowance.
+// NewWriter bounds frames by FrameLimit(exchangeBytes).
 func NewWriter(output io.Writer, exchangeBytes uint32) *Writer {
-	return &Writer{output: output, limit: uint64(exchangeBytes) + uint64(Overhead)}
+	return &Writer{output: output, limit: FrameLimit(exchangeBytes)}
 }
 
 // Write encodes the frame's type, independent of its payload.
