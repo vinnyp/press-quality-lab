@@ -712,7 +712,71 @@
           "type": "boolean"
         }
       },
-      "description": "A request the relay refused before forwarding (QL33): not an exchange, and of no class."
+      "description": "A request the relay refused before forwarding (QL33): not an exchange, and of no class.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "incomplete": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "QL34"
+              },
+              "status": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "key": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "request": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "target": {
+                        "type": "null"
+                      },
+                      "headers": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^(pqlheader|pqlmasked[0-9a-f]{8})$"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
     },
     "refusal_request": {
       "type": "object",
@@ -723,7 +787,8 @@
         "target_sha256",
         "headers",
         "body_bytes",
-        "body_sha256",
+        "truncated",
+        "headers_truncated",
         "accept_encoding"
       ],
       "properties": {
@@ -766,9 +831,11 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
-        "body_sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
+        "truncated": {
+          "type": "boolean"
+        },
+        "headers_truncated": {
+          "type": "boolean"
         },
         "accept_encoding": {
           "type": "object",
@@ -791,7 +858,7 @@
           }
         }
       },
-      "description": "A refused request without its body (QL33): the target is null when the record's key is null."
+      "description": "A refused request without its body, masked (QL33): target relative to the segment, target_sha256 over the masked raw request-target, body_bytes a lower bound when truncated."
     }
   }
 }

@@ -666,14 +666,25 @@ def integer_errors(raw, obj, schema):
     return errors
 
 
-PLAN_DERIVATIONS = {"stated-plan-01.json": "subject-file-11.json", "stated-plan-02.json": "subject-file-13.json"}
+PLAN_DERIVATIONS = {
+    "stated-plan-01.json": "subject-file-11.json",
+    "stated-plan-02.json": "subject-file-13.json",
+    "stated-plan-03.json": "subject-file-14.json",
+}
+
+ALPHABET_SIZES = {
+    "alnum": 62, "alnum-lower": 36, "hex-lower": 16, "hex-upper": 16,
+    "base64url": 64, "base64": 64, "printable": 94, "digits": 10,
+}
 
 
 def plan_derivation(examples):
-    """Check each stated-plan example against the subject file it is derived from (QL26).
+    """Derive each stated-plan example from the subject file it names (QL26, QL43).
 
-    The planned invocation counts come from QL43's required set and are taken as written; every
-    other field the subject file fixes, and all of QL26's arithmetic, is recomputed here.
+    Every count of QL26 is derived here from QL43's required set as QL26's table counts it, for the
+    declarations the examples use: generated families, the MCP family and the forced budget, the sync
+    and its enumerations, runbook steps, writers and run-once writers, and a Basic pair. QL26's
+    arithmetic, the digests' counts and the notices are recomputed too.
     """
     from decimal import Decimal
     failures = []
@@ -689,11 +700,18 @@ def plan_derivation(examples):
                 gather(v, key, found)
         return found
 
+    def placeholder(value):
+        return isinstance(value, dict) and set(value) == {"placeholder"}
+
+    def has_placeholder(node):
+        return bool(gather({"node": node}, "placeholder", []))
+
     for plan_name, subject_name in sorted(PLAN_DERIVATIONS.items()):
         raw = read(examples / subject_name)
         subject = load(raw)
         plan = load(read(examples / plan_name))
         live = subject["live"]
+        scope = plan["scope"]
 
         def want(label, expected, actual):
             if expected != actual:
@@ -705,19 +723,132 @@ def plan_derivation(examples):
         want("digests.subject_file", hashlib.sha256(raw).hexdigest(), plan["digests"]["subject_file"])
         files = {f for group in gather(subject, "declared_files", []) for f in group}
         want("digests.declared_files count", len(files), len(plan["digests"]["declared_files"]))
-        relative = {c["argv"][0] for c in gather(subject, "computation", []) if isinstance(c, dict) and c.get("argv") and not c["argv"][0].startswith("/")}
+        sync = live["sync"] if isinstance(live["sync"], dict) else None
+        computations = gather(subject, "computation", []) + ([sync["seed_records"]] if sync and sync["seed_records"] else [])
+        relative = {c["argv"][0] for c in computations if isinstance(c, dict) and c.get("argv") and not c["argv"][0].startswith("/")}
         want("digests.computations count", len(relative), len(plan["digests"]["computations"]))
+
         mcp = live["mcp"] if isinstance(live["mcp"], dict) else None
         tools = mcp["tools"] if mcp else []
-        declared = [({"words": c["words"]}, c, None) for c in live["commands"]]
-        declared += [({"tool": t["name"]}, t, mcp["calls_per_start"]["max"]) for t in tools]
-        want("entry targets", [t for t, _, _ in declared], [e["target"] for e in plan["invocations"]])
+        budget = mcp["output_budget"] if mcp and isinstance(mcp["output_budget"], dict) else None
+        offline = {tuple(c["words"]): c for c in subject["commands"]}
+
+        def runs_live(entry, offline_entry):
+            # QL26: calls not null, no placeholder left, not kept from running by QL15, in scope.
+            if entry["calls"] is None or has_placeholder(entry) or entry["remote_safe"] is False:
+                return False
+            if offline_entry is not None:
+                if placeholder(offline_entry["class"]) or placeholder(offline_entry["writes"]):
+                    return False
+                if offline_entry["class"] == "destructive" and "destructive" not in scope:
+                    return False
+            return True
+
+        def random_bits(form):
+            length = form["length"]["min"] if isinstance(form["length"], dict) else form["length"]
+            return (length - len(form["prefix"])) * math.log2(ALPHABET_SIZES[form["alphabet"]])
+
+        secrets = [c for c in live["credentials"] if c["secret"]]
+        arm_placed = all(isinstance(c["form"], dict) and not placeholder(c["form"]) and random_bits(c["form"]) >= 64 for c in secrets)
+        basic_pair = any(c["part_of"] is not None and c["location"] == {"header": "Authorization", "scheme": "Basic"} for c in live["credentials"])
+
+        # Runbooks in the required set (QL16, QL43), in QL43's order: offline-section ones, then live ones.
+        live_entries = {tuple(c["words"]): c for c in live["commands"]}
+        tool_entries = {t["name"]: t for t in tools}
+
+        def step_target(step):
+            call = step.get("call", {"words": step.get("words")})
+            if "tool" in call:
+                return ("tool", call["tool"])
+            words = call["words"]
+            best = max((w for w in live_entries if list(w) == words[:len(w)]), key=len, default=None)
+            return ("command", best)
+
+        runbooks = [rb for rb in subject.get("runbooks", []) if any(m["runbook"] == rb["name"] and "live" in m["modes"] for m in live["modes"])]
+        runbooks += [rb for rb in live["runbooks"] if "live" in rb["modes"]]
+
+        def runbook_runs(rb):
+            for step in rb["steps"]:
+                kind, key = step_target(step)
+                entry = tool_entries.get(key) if kind == "tool" else live_entries.get(key)
+                if entry is not None and entry["remote_safe"] is False:
+                    return False
+                if kind == "command" and key is not None and offline.get(key, {}).get("class") == "destructive" and "destructive" not in scope:
+                    return False
+            return True
+
+        runbooks = [rb for rb in runbooks if runbook_runs(rb)]
+
+        counts = {}
+        first_bad_key = [True]
+        sync_words = tuple(sync["command"]) if sync else None
+        for entry in live["commands"]:
+            key = ("command", tuple(entry["words"]))
+            o = offline.get(tuple(entry["words"]))
+            c = {"invocations": 0, "remote_write_runs": 0, "bad_key_calls": 0, "forwarded_retries": 0, "forced_budget_calls": 0}
+            counts[key] = c
+            if not runs_live(entry, o):
+                continue
+            reads = entry["remote_effect"] == "none"
+            writer = entry["remote_effect"] == "writes"
+            safe = o is not None and o["class"] == "safe"
+            n = 0
+            if entry["words"] == []:
+                n += 1  # bare
+            if safe and o["byte_bound"] is not None:
+                n += 1
+            if safe and o["exit_codes"] is not None:
+                n += 1
+            if safe and entry["local_writes"] is False:
+                n += 1  # store unchanged (QL51)
+            if reads:
+                n += 2  # determinism
+                if entry["prints_source"]:
+                    n += 1  # source label, remote run
+            n += 2  # the injected 429 and 5xx arms, for a read command or a remote-safe writer
+            c["forwarded_retries"] = 2
+            if sync and tuple(entry["words"]) == sync_words:
+                n += 1  # the sync's own run
+            steps = [s for rb in runbooks for s in rb["steps"] if step_target(s) == key]
+            n += len(steps)
+            if entry["needs_credential"] and arm_placed and (first_bad_key[0] or not basic_pair):
+                c["bad_key_calls"] = 1
+                first_bad_key[0] = False
+            if writer and entry["remote_safe"] == "once":
+                # QL15: one run per grade; every repeat leaves the required set.
+                n, c["forwarded_retries"] = 1, 0
+            c["invocations"] = n
+            if writer:
+                c["remote_write_runs"] = n
+        for tool in tools:
+            key = ("tool", tool["name"])
+            c = {"invocations": 0, "remote_write_runs": 0, "bad_key_calls": 0, "forwarded_retries": 0, "forced_budget_calls": 0}
+            counts[key] = c
+            if not runs_live(tool, None):
+                continue
+            n = 1  # call
+            if tool["remote_effect"] == "none" and tool["invalid_arguments"] is not None:
+                n += 2  # invalid, and recovers' second valid call
+            n += len([s for rb in runbooks for s in rb["steps"] if step_target(s) == key])
+            if tool["remote_effect"] == "writes" and tool["remote_safe"] == "once":
+                n = 1
+            c["invocations"] = n
+            if tool["remote_effect"] == "writes":
+                c["remote_write_runs"] = n
+            if budget and budget["tool"] == tool["name"]:
+                c["forced_budget_calls"] = 3 * tool["calls"]["max"]
+
+        declared = [({"words": c["words"]}, c, None, ("command", tuple(c["words"]))) for c in live["commands"]]
+        declared += [({"tool": t["name"]}, t, mcp["calls_per_start"]["max"], ("tool", t["name"])) for t in tools]
+        want("entry targets", [t for t, _, _, _ in declared], [e["target"] for e in plan["invocations"]])
         prices = []
         total_calls = 0
         total_cost = Decimal(0)
-        for (target, decl, per_start), entry in zip(declared, plan["invocations"]):
+        for (target, decl, per_start, key), entry in zip(declared, plan["invocations"]):
             label = json.dumps(target)
             calls = decl["calls"]
+            for field, value in counts[key].items():
+                want(label + " " + field, value, entry[field])
             want(label + " max_calls_per_invocation", calls["max"] if calls else 0, entry["max_calls_per_invocation"])
             want(label + " cost_per_call", decl["cost_per_call"], entry["cost_per_call"])
             want(label + " calls_per_start", per_start, entry["calls_per_start"])
@@ -727,21 +858,39 @@ def plan_derivation(examples):
             want(label + " max_cost", Decimal(entry["max_calls"]) * Decimal(entry["cost_per_call"]), Decimal(entry["max_cost"]))
             total_calls += entry["max_calls"]
             total_cost += Decimal(entry["max_cost"])
+
         starts = plan["server_starts"]
+        count = 0
+        if mcp:
+            count += 1 + (3 if budget else 0)
+            count += len([rb for rb in runbooks if any(step_target(s)[0] == "tool" for s in rb["steps"])])
+            if mcp["revision"] is None:
+                count *= 2
+        want("server_starts.count", count, starts["count"])
         want("server_starts.max_calls", starts["count"] * (mcp["calls_per_start"]["max"] if mcp else 0), starts["max_calls"])
         tool_price = max((Decimal(t["cost_per_call"]) for t in tools), default=Decimal(0))
+
         enum = plan["enumerations"]
-        if live["sync"] == "none":
-            want("enumerations", {"count": 0, "max_pages": 0}, enum)
+        sync_entry = live_entries.get(sync_words) if sync else None
+        sync_runs = sync_entry is not None and runs_live(sync_entry, offline.get(sync_words))
+        if sync and sync["enumeration"] is not None and sync_runs:
+            want("enumerations", {"count": 2, "max_pages": 2 * sync["enumeration"]["max_pages"]}, enum)
+            enum_price = Decimal(sync_entry["cost_per_call"])
         else:
-            failures.append(f"derivation {plan_name}: a declared sync is not derived here; pair the plan with a file whose sync is none")
+            want("enumerations", {"count": 0, "max_pages": 0}, enum)
+            enum_price = Decimal(0)
         total_calls += starts["max_calls"] + enum["max_pages"]
-        total_cost += tool_price * starts["max_calls"]
+        total_cost += tool_price * starts["max_calls"] + enum_price * enum["max_pages"]
         want("totals.calls", total_calls, plan["totals"]["calls"])
         want("totals.cost", total_cost, Decimal(plan["totals"]["cost"]))
         want("totals.unit", live["cost_unit"], plan["totals"]["unit"])
         want("worst_case.calls", 65536, plan["worst_case"]["calls"])
         want("worst_case.cost", max(prices, default=Decimal(0)) * 65536, Decimal(plan["worst_case"]["cost"]))
+
+        canary = any(e["needs_credential"] and runs_live(e, offline.get(tuple(e["words"]))) for e in live["commands"])
+        writes = any(counts[k]["remote_write_runs"] for k in counts)
+        notices = ["discovery_no_upstream", "stop_other_users"] + (["canary_failed_login"] if canary else []) + (["remote_writes"] if writes else [])
+        want("notices", notices, plan["notices"])
     return failures
 
 
@@ -905,6 +1054,18 @@ def draft(root):
     fragments.update({
         ("schema/subject-file.schema.json", ""),
         ("schema/subject-file.schema.json", "/if"),
+    })
+    # QL11: a secret credential's form is never null. QL33: an incomplete refusal record is QL34's with no
+    # status, and a refusal record with no key keeps no target and no header value.
+    fragments.update({
+        ("schema/subject-file.schema.json", "/$defs/credential/if"),
+        ("schema/subject-file.schema.json", "/$defs/credential/then"),
+        ("schema/subject-file.schema.json", "/$defs/credential/then/properties/form"),
+        ("schema/recording-set.schema.json", "/$defs/refusal/allOf/0/if"),
+        ("schema/recording-set.schema.json", "/$defs/refusal/allOf/0/then"),
+        ("schema/recording-set.schema.json", "/$defs/refusal/allOf/1/if"),
+        ("schema/recording-set.schema.json", "/$defs/refusal/allOf/1/then"),
+        ("schema/recording-set.schema.json", "/$defs/refusal/allOf/1/then/properties/request/oneOf/1"),
     })
     # JSON values a subject declares: markers, signals, bodies and literals.
     arbitrary_values.update({(name, pointer + "/additionalProperties") for name, pointer in arbitrary_objects})

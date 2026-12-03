@@ -212,7 +212,7 @@
         "failure_kind": null,
         "target_size": null,
         "precondition_observed": null,
-        "tier": "live",
+        "tier": "replay",
         "expected": {
           "declared_count": 1,
           "commands": [
@@ -233,12 +233,12 @@
           {
             "kind": "invocation",
             "id": "8d6d60f4ab78969c007363a17c0165fde56eba31845de5e6cbb2b7a01af39ee3#1",
-            "tier": "live"
+            "tier": "replay"
           },
           {
             "kind": "invocation",
             "id": "8d6d60f4ab78969c007363a17c0165fde56eba31845de5e6cbb2b7a01af39ee3#2",
-            "tier": "live"
+            "tier": "replay"
           }
         ],
         "evaluator": {
@@ -253,14 +253,14 @@
         "failure_kind": null,
         "target_size": null,
         "precondition_observed": null,
-        "tier": "live",
+        "tier": "replay",
         "expected": null,
         "observed": null,
         "targets": [
           {
             "kind": "invocation",
             "id": "9f515966d31505fe9538dfbdc479c455749bd03eaddb2e41e9dbad4b49690ab1",
-            "tier": "live"
+            "tier": "replay"
           }
         ],
         "evaluator": {
@@ -275,7 +275,7 @@
         "failure_kind": null,
         "target_size": null,
         "precondition_observed": null,
-        "tier": "live",
+        "tier": "replay",
         "expected": {
           "exit_codes": [
             0
@@ -288,7 +288,7 @@
           {
             "kind": "invocation",
             "id": "bacb79da173d79dd7b736a8f8716b1e7eb9a2cbfa25d1427bb7f9a701036348e",
-            "tier": "live"
+            "tier": "replay"
           }
         ],
         "evaluator": {
@@ -650,12 +650,12 @@
       ],
       "exchanges": [
         {
-          "class": "answered",
-          "count": 31
-        },
-        {
           "class": "injected",
           "count": 2
+        },
+        {
+          "class": "answered",
+          "count": 31
         }
       ],
       "refusals": [],

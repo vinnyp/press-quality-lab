@@ -264,9 +264,12 @@
         "secret": true,
         "part_of": null,
         "form": {
-          "prefix": "wdg_",
-          "length": 36,
-          "alphabet": "alnum"
+          "prefix": "eyJ",
+          "length": {
+            "min": 40,
+            "max": 512
+          },
+          "alphabet": "printable"
         }
       },
       {
@@ -277,11 +280,7 @@
         },
         "secret": false,
         "part_of": "WIDGETS_TOKEN",
-        "form": {
-          "prefix": "",
-          "length": 12,
-          "alphabet": "alnum-lower"
-        }
+        "form": null
       }
     ],
     "response_credentials": [
@@ -313,7 +312,7 @@
       "--mine"
     ],
     "kept_headers": [
-      "X-Next-Page"
+      "x-next-page"
     ],
     "commands": [
       {

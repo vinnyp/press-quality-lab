@@ -1105,9 +1105,34 @@
                   "maxLength": 32
                 },
                 "length": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 512
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 512
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "min",
+                        "max"
+                      ],
+                      "properties": {
+                        "min": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 511
+                        },
+                        "max": {
+                          "type": "integer",
+                          "minimum": 2,
+                          "maximum": 512
+                        }
+                      }
+                    }
+                  ],
+                  "description": "The whole value's length, or a range whose min is below its max (QL11)."
                 },
                 "alphabet": {
                   "enum": [
@@ -1116,6 +1141,8 @@
                     "hex-lower",
                     "hex-upper",
                     "base64url",
+                    "base64",
+                    "printable",
                     "digits"
                   ]
                 }
@@ -1123,8 +1150,26 @@
             },
             {
               "$ref": "#/$defs/placeholder"
+            },
+            {
+              "type": "null"
             }
-          ]
+          ],
+          "description": "The key's form; null only on a part marked not secret (QL11)."
+        }
+      },
+      "if": {
+        "properties": {
+          "secret": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "form": {
+            "type": "object"
+          }
         }
       }
     },
@@ -2508,9 +2553,9 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,256}$"
+            "pattern": "^(?![!#$%&'*+.^_`|~0-9a-z-]*(auth|token|key|secret|session|signature|cookie|csrf))(?!(cache-control|content-encoding|content-length|content-type|etag|last-modified|link|location|retry-after|vary)$)[!#$%&'*+.^_`|~0-9a-z-]{1,256}$"
           },
-          "description": "Response headers a recording keeps, masked and scanned as a body is (QL18, QL23)."
+          "description": "Response headers a recording keeps, masked and scanned as a body is (QL18, QL23): lower case, so unique without regard to case, never an always-masked or kept response header, and never a name that suggests a credential."
         },
         "commands": {
           "type": "array",

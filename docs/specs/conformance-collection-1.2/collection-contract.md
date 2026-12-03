@@ -387,6 +387,8 @@
     | the reason order of `collection-rules.md` §2 | `order:<earlier>><later>` | each pair of reasons that can apply to one check together in a scripted run, the earlier deciding: `QO1>QS5`, `QO1>QA7`, `QS5>QD4`, `QS5>QA7`, `QA7>QH8`, `QH8>QA6` |
     | QL40's causes | `cause:<cause>` | each cause |
     | QL42's order | `order:<earlier>><later>` | each pair of adjacent steps of QL42 that can apply to one check together, written with the steps' numbers, such as `order:QL42.16>QL42.17` |
+    | QL46's and QL52's orders | `order:<earlier>><later>` | each pair of adjacent steps of a request assertion's order (QL46) and of the sync's run order (QL52), written with the steps' numbers, such as `order:QL46.1>QL46.2` and `order:QL52.3>QL52.4` |
+    | the orders within QL42 step 25 and QL47 | `order:<earlier>><later>` | each pair of adjacent conditions of a record check's order at QL42 step 25 (`search_sample_empty`, `listing_truncated`, `predicate`, `record_floor`) and of the key-leak probe's order at that step (`scan_bound`, `key_short`, `no_read_proof`), such as `order:QL42.25.listing_truncated>QL42.25.predicate` and `order:QL47.scan_bound>QL47.key_short` |
     | QL43's families | `family:<family>:<probe>` | each row of QL43's table |
 
     A tag that names no row rejects the case.

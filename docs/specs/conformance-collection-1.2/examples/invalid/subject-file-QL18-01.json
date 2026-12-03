@@ -280,8 +280,8 @@
     "env": {},
     "personal_args": [],
     "kept_headers": [
-      "X-Next-Page",
-      "X-Next-Page"
+      "x-next-page",
+      "x-next-page"
     ],
     "commands": [
       {
