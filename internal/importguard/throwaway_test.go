@@ -19,6 +19,7 @@ import (
 var filesystemAllowed = map[string]bool{
 	"throwaway":    true, // KTD20: sole owner of unconfined workspace operations.
 	"caseassembly": true, // Corpus harness reads the sealed case inputs.
+	"fakeapi":      true, // Synthetic test support reads declarative API fixtures.
 	"formtest":     true, // Test support reads schema files; never a live collector.
 }
 

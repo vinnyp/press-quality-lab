@@ -1,0 +1,17 @@
+{
+  "plain": {},
+  "links": {"links": true},
+  "redirect_relative_inside": {"redirect": "/api/widgets"},
+  "redirect_relative_outside": {"redirect": "/outside"},
+  "redirect_absolute_inside": {"redirect": "{HOST}/api/widgets"},
+  "redirect_absolute_outside": {"redirect": "{HOST}/outside"},
+  "wrong_403": {"wrong_key_status": 403},
+  "rate_limit": {"status": 429, "retry_after": "1", "fault_calls": 1},
+  "server_error": {"status": 503, "retry_after": "1", "fault_calls": 1},
+  "delay": {"delay_ms": 1000},
+  "reset": {"reset": true},
+  "create": {"repeat_create": true, "per_grade_param": "grade"},
+  "call_ids": {"call_ids": true},
+  "changing": {"changing": true},
+  "token": {"token": {"shape": "github", "seed": "fixture-one"}}
+}
