@@ -173,7 +173,7 @@ func unresolved(definitions map[string]int, citations []citation) []problem {
 
 const (
 	requirements           = "docs/requirements.md"
-	requirementsDigest     = "4fb5104077c1144c746043affbdbdc866204878e15a11ea32ec9f92feca397fa"
+	requirementsDigest     = "71777aa66a9448a723cda0a6f5987fbfcefd91196087168cb382ce0b5c896efb"
 	requirementCount       = 100
 	acceptanceExampleCount = 60
 )

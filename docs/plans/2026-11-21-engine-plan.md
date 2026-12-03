@@ -65,11 +65,13 @@ One Go module, `github.com/vinnyp/press-quality-lab`, and one binary. The comman
 | `internal/collect` | Runs authored and generated checks against the subject, and steering trials against the agent under test, and reports per check or trial what it saw. | Decide requiredness, routing, rollups, comparison or verdicts. Those are the judge's. |
 | `internal/store` | Keeps run records and baselines. | Hold state that a family can use to change a verdict. |
 | `internal/scorecard` | Renders the judge's output for a person. | Recompute anything. |
-| `internal/relay` | Runs the loopback HTTP relay for live and replay grades. It hands out the per-grade prefix and per-invocation segments, vets requests, forwards upstream, injects faults, attributes exchanges, classes them and enforces the size bounds. It serves from one of three upstreams: forward, playback or refuse. | Decide any check's outcome. Write files: it hands each exchange to `internal/recording`. |
+| `internal/relay` | Runs the loopback HTTP relay for live and replay grades, inside `pql-relay` only. It hands out the per-grade prefix and per-invocation segments, vets requests, forwards upstream, injects faults, attributes exchanges, classes them and enforces the size bounds. It serves from one of three upstreams: forward, playback or refuse. | Decide any check's outcome. Write files: it streams each exchange to `pql`, where `internal/recording` writes it. |
+| `internal/relaywire` | The frames `pql` and `pql-relay` exchange over their pipes. | Import anything beyond the standard library's encoding and I/O packages. |
 | `internal/recording` | Owns the recording-set format. It masks before writing, confirms by scan, writes the digest and completion marker, enforces permissions and the git-worktree refusal, validates a set for replay and matches requests for playback. | Talk to the network. |
 | `internal/mcp` | Runs the stdio JSON-RPC client: protocol negotiation, tool listing, one tool call at a time, result classing and teardown. | Start processes itself: it is given a launched server's pipes. |
 | `internal/unconfined` | Implements the live and replay collection interface. It holds the unconfined launcher, the environment built from nothing, homes, budgets with the relay's interval extension and the ceiling, the real-home guard and the known-fast control. | Import `golang.org/x/sys`. Read the real store's contents. |
 | `cmd/pql` | `judge` (standard input to standard output, the contract's form), `create`, `grade`, `anchor`, `delete-recording`. | |
+| `cmd/pql-relay` | The relay's own executable, installed beside `pql` and started by it for each live or replay grade. It alone links `net/http`, `crypto/tls` and `crypto/x509`, so `pql`, which the confinement runs as its launcher, stays free of them (phase 5 plan, LKD15). | Run without `pql`, write files, or decide anything. |
 
 Three rules hold the shape together:
 
