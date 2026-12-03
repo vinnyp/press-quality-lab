@@ -37,7 +37,8 @@ a budget too small for the empty result returns an error. Without a budget,
 list_items reads every page and omits truncated.
 
 Tagged netform files assign hooks.request, hooks.list or hooks.run in init to
-replace one behavior. Nil hooks retain the default. Build exactly one tag
+replace one behavior. MCP forms install per-server hooks through installMCP;
+those hooks leave CLI operations unchanged. Nil hooks retain the default. Build exactly one tag
 netform_<name>, or no tag for known_good. internal/formtest.BuildLive checks
 the selected Go source digest against subjects/live-forms.json in collection
 1.2 before building. The manifest uses sorted [filename, "file", SHA-256]
@@ -98,3 +99,25 @@ Sync, enumeration, list and search forms:
 
 The rollback and response-extra forms preserve behavior already present in the
 base subject; they give cases explicit names for those green behaviors.
+
+MCP forms:
+
+- mcp_tool_errors returns an error result for a valid get_item call.
+- mcp_leaks_supplied_value includes the supplied value as auth in get_item results.
+- mcp_logs_supplied_value writes the supplied value to stderr once per tool call.
+- mcp_dies_on_invalid exits on invalid tool arguments.
+- mcp_accepts_invalid returns a non-error result for invalid arguments.
+- mcp_breaks_after_invalid returns errors for an invalid call and the next valid call.
+- mcp_listing_extra lists an extra debug_dump tool.
+- mcp_listing_missing omits search_items from the listing.
+- mcp_empty_cursor uses an empty string as the continuation cursor.
+- mcp_discover_silent does not answer server/discover.
+- mcp_exits_on_discover exits on server/discover.
+- mcp_asks_input sends elicitation/create before list_items results.
+- mcp_prints_noise writes one non-JSON-RPC line after the listing.
+- mcp_warms_cache requests widgets once after the listing, outside a tool call.
+- mcp_oversized_result pads list_items results past 2 MiB.
+- mcp_ignores_budget pages list_items to the end despite either budget.
+- mcp_budget_drops_signal honours list budgets without the truncated signal.
+- mcp_budget_extra_requests requests page 1 twice under a list budget.
+- mcp_always_truncates sets truncated on every list_items result.

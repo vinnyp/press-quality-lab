@@ -131,6 +131,7 @@ func serveMCP(args []string, in io.Reader, out io.Writer) error {
 	scanner := bufio.NewScanner(in)
 	scanner.Buffer(make([]byte, 4096), 1024*1024)
 	enc := json.NewEncoder(out)
+	variant := newMCPVariant()
 	for scanner.Scan() {
 		var req rpcRequest
 		response := map[string]any{"jsonrpc": "2.0", "id": nil}
@@ -146,6 +147,15 @@ func serveMCP(args []string, in io.Reader, out io.Writer) error {
 			}
 			if len(req.ID) == 0 {
 				continue
+			}
+			if variant.before != nil {
+				skip, err := variant.before(req, out)
+				if err != nil {
+					return err
+				}
+				if skip {
+					continue
+				}
 			}
 			current := req.Params.Meta.ProtocolVersion == "2026-07-28" && req.Params.Meta.Capabilities != nil && mode != "legacy"
 			switch req.Method {
@@ -181,8 +191,15 @@ func serveMCP(args []string, in io.Reader, out io.Writer) error {
 					} else {
 						response["error"] = rpcError(-32602, "invalid cursor")
 					}
+					if variant.listing != nil {
+						variant.listing(req, response)
+					}
 				case "tools/call":
-					response["result"] = callTool(req.Params.Name, req.Params.Arguments)
+					if variant.call != nil {
+						response["result"] = variant.call(req.Params.Name, req.Params.Arguments)
+					} else {
+						response["result"] = callTool(req.Params.Name, req.Params.Arguments)
+					}
 				default:
 					response["error"] = rpcError(-32601, "method not found")
 				}
@@ -190,6 +207,11 @@ func serveMCP(args []string, in io.Reader, out io.Writer) error {
 		}
 		if err := enc.Encode(response); err != nil {
 			return err
+		}
+		if variant.after != nil {
+			if err := variant.after(req, response, out); err != nil {
+				return err
+			}
 		}
 	}
 	return scanner.Err()
