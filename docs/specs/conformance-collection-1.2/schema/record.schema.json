@@ -913,7 +913,8 @@
                   "data_fit_in_read",
                   "unbudgeted_truncated",
                   "result_cut",
-                  "search_sample_empty"
+                  "search_sample_empty",
+                  "canary_form_short"
                 ]
               },
               "exchange": {

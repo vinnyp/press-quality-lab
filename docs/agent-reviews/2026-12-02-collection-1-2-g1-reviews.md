@@ -79,7 +79,14 @@ No rule above removes a check from the required set, or changes its crediting, b
 2. Refusal records sit outside the six exchange classes, and discovery's 503 is a refusal record (R64; QL33, QL44).
 3. The R74 seed exemption: a known-shape match the pristine seed also holds is listed on the scorecard, not red; a match only in the subject's binary or output stays red (R74; QL47).
 
-**How the findings were handled.** Each claim was checked against the draft's text and schemas before acting. Verified Blockers and Majors were applied, and so were Minors and Nits whose fix was cheap and correct. A finding whose fix would change a requirement beyond the three rulings was not applied; it is listed for the owner below, with a stated limit added in §11 where one fits. Ids are the reviewer's own, prefixed: P privacy, ME measurement, SF staff, X security, ST Claude standards, AG agy standards. "Applied" means the fix is in this revision.
+After the round, the owner ruled on the four findings listed for them (also recorded in `docs/requirements.md` on 2026-12-02):
+
+4. X-M2, P-L5: R59 is amended. Masking and its scan also read text with whitespace and ANSI escapes removed, base64 with line breaks ignored, and any run of a secret value of at least 16 characters and 64 random bits (QL23).
+5. X-L10: R59 is amended. Whole-value masking stays at any length; the byte-offset base64 forms apply only to values of 8 bytes or more; mask text is left out of the rescan (QL23).
+6. X-L1: R76 is amended. When the key form's random part holds fewer than 64 bits, the canary arm is not placed and is listed as not measured with `input_missing` and the cause `canary_form_short`; the plan's lockout notice stays either way (QL26, QL40, QL49).
+7. X-L3: R92 stays as written. A request outside the prefix is a refusal record, counted, and still voids the checks running at the time; §11 states the interference limit (QL34).
+
+**How the findings were handled.** Each claim was checked against the draft's text and schemas before acting. Verified Blockers and Majors were applied, and so were Minors and Nits whose fix was cheap and correct. A finding whose fix would change a requirement beyond the three rulings was first held for the owner; the owner's later rulings 4 to 7 settled all four. Ids are the reviewer's own, prefixed: P privacy, ME measurement, SF staff, X security, ST Claude standards, AG agy standards. "Applied" means the fix is in this revision.
 
 | Id | Reviewer | Severity | Claim | Verified? | Disposition | Where fixed |
 |---|---|---|---|---|---|---|
@@ -92,7 +99,7 @@ No rule above removes a check from the required set, or changes its crediting, b
 | P-L2 | privacy | Low | `live.env` values are not masked | Yes | Applied (8 bytes or more, as QE18) | QL23 |
 | P-L3 | privacy | Low | CI wording lets a workflow replay or keep a real set | Yes | Applied | QL62 |
 | P-L4 | privacy | Low | Enumerations record full bodies twice | Yes | Rejected: the two enumerations are distinct exchanges; the before/after comparison and replay need both | — |
-| P-L5 | privacy | Low | Only whole values are masked | Yes | Owner: R59's list of forms is closed; §11 limit added | §11 |
+| P-L5 | privacy | Low | Only whole values are masked | Yes | Applied after owner ruling 4 (R59 amended) | QL23, §11 |
 | P-L6 | privacy | Low | `live.env` digests in baselines are unsalted | Yes | Rejected: the same as 1.1's QE2 `env`, and no credential may sit in `live.env` | — |
 | P-I1 | privacy | Info | Backups and `pql-` records on the account are unstated | Yes | Applied | §11 |
 | P-I2 | privacy | Info | Location check runs before the identity check | Yes | Applied: reordered | QL59 |
@@ -135,18 +142,18 @@ No rule above removes a check from the required set, or changes its crediting, b
 | SF-N2 | staff | Nit | `volatile` keys collide | Yes | Applied: an array | QL3, schema |
 | SF-N3 | staff | Nit | MCP probe parameters carry `calls` | Yes | Rejected: harmless; the values come from declarations, so ids stay stable | — |
 | X-M1 | security | Medium | Undeclared credential headers are recorded | Yes | Applied: header allowlist; header response credentials | QL11, QL23 |
-| X-M2 | security | Medium | Split or partial keys pass masking and the scan | Yes | Owner: R59's list is closed; §11 limit added | §11 |
+| X-M2 | security | Medium | Split or partial keys pass masking and the scan | Yes | Applied after owner ruling 4 (R59 amended): normalized text and partial runs | QL23, §11 |
 | X-M3 | security | Medium | Basic composites cannot be declared | Yes | Applied (as SF-M3) | QL11, QL33 |
-| X-L1 | security | Low | The canary is a failed login; a short form can match another account | Yes | Applied in part: plan notice and limit; skipping the arm is for the owner (R76) | QL11, QL26, §11 |
+| X-L1 | security | Low | The canary is a failed login; a short form can match another account | Yes | Applied after owner ruling 6 (R76 amended): the arm is not placed under 64 random bits, cause `canary_form_short`; the plan's lockout notice stays either way | QL11, QL26, QL40, QL42, QL49, §11 |
 | X-L2 | security | Low | The approval binds neither credential nor `--record-to` | Yes | Applied in part: `record_to` in the plan; credential fingerprint rejected, since a keyed hash with the printed nonce is guessable for a short key | QL26 |
-| X-L3 | security | Low | Any local process can void running checks; the schema cannot hold such a request | Yes | Applied in part: refusal records with a nullable key; not voiding is for the owner (R92) | QL33, schema |
+| X-L3 | security | Low | Any local process can void running checks; the schema cannot hold such a request | Yes | Applied in part: refusal records with a nullable key, counted; owner ruling 7 keeps R92, so they still void running checks, a stated limit | QL33, QL34, §11, schema |
 | X-L4 | security | Low | A double-encoded dot escapes the path check | Yes | Applied | QL29 |
 | X-L5 | security | Low | `GODEBUG` can bring back weak suites; macOS admin roots | Yes | Applied: fixed suites and curves; limit | QL30, §11 |
 | X-L6 | security | Low | The key stays readable in `pql`'s environment | Yes | Applied as a limit | §11 |
 | X-L7 | security | Low | Argument-vector exposure is unstated | Yes | Applied as a limit | §11 |
 | X-L8 | security | Low | `delete-recording` trusts the grade id in `facts.json` | Yes | Applied | QL25 |
 | X-L9 | security | Low | Record-key digests are unsalted | Yes | Rejected the HMAC: a store-held secret would make replay's digests differ across machines; the digests are now stated as no privacy control | QL52 |
-| X-L10 | security | Low | Masking short values makes every set unusable | Yes | Applied in part: mask text left out of the rescan, empty offset forms dropped; limiting offset forms to 8 bytes or more is for the owner (R59 "at any length") | QL23 |
+| X-L10 | security | Low | Masking short values makes every set unusable | Yes | Applied after owner ruling 5 (R59 amended): whole values at any length, byte-offset base64 forms only for 8 bytes or more, mask text left out of the rescan | QL23 |
 | X-L11 | security | Low | Off-origin redirects are never shown | Yes | Applied | QL31 |
 | X-I1 | security | Info | The plan's worst case reads `unbounded` | Yes | Applied | QL26 |
 | X-I2 | security | Info | §13 | Yes | Applied | line 3 |
@@ -202,13 +209,9 @@ No rule above removes a check from the required set, or changes its crediting, b
 | AG-n1 | agy standards | Nit | Duplicate sentence | Yes | Applied | collection-rules |
 | AG-n2 | agy standards | Nit | `case-10` mode | Yes | Applied | examples |
 
-**Counts.** Privacy: 11 applied, 2 rejected, 1 for the owner. Measurement: 17 applied (one in part). Staff: 19 applied, 1 rejected. Security: 11 applied, 4 applied in part, 1 rejected (X-L9, with the digests restated), 1 for the owner. Claude standards: 24 applied. Agy standards: 26 applied (two in part).
+**Counts.** Privacy: 12 applied, 2 rejected. Measurement: 17 applied (one in part). Staff: 19 applied, 1 rejected. Security: 14 applied, 2 applied in part, 1 rejected (X-L9, with the digests restated). Claude standards: 24 applied. Agy standards: 26 applied (two in part).
 
-**For the owner** (each would change a requirement; none is applied):
-1. X-M2, P-L5: mask and scan split, escaped or partial keys. R59's list of forms is closed. Meanwhile §11 states the limit.
-2. X-L1: skip the canary arm when the key form has fewer than 64 random bits (R76 places the arm for every command that needs the credential). Meanwhile the plan's notice and §11 state the lockout and match risks.
-3. X-L3: do not let a request without the prefix void running checks (R92 voids them). Meanwhile such requests are refusal records.
-4. X-L10: look for base64-offset forms only for values of 8 bytes or more (R59 masks "at any length"). Meanwhile empty forms are dropped and mask text is left out of the rescan.
+**For the owner:** none left. The four findings first listed here were ruled on as items 4 to 7 above and are applied.
 
 **Verdicts.** R9-2: resolved; no reviewer disputed it. R9-1: the reviewers found three residual paths (a diverted sequence, a retried failure followed by an early stop, and `could_not_start` under an assertion) and a wrong trace; all four are fixed above, and the author's verdict is resolved. Round 2 must confirm both.
 
