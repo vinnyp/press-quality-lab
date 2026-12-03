@@ -479,3 +479,17 @@ After the round, the owner ruled on the four findings listed for them (also reco
 **Counts.** Staff: 1 applied. Agy standards: 2 applied. None rejected.
 
 **Verdicts.** R9-1: resolved again by G1, which closes the runbook path; the sync's order was not affected. R9-2: resolved.
+
+## Seal check
+
+**Reviewer.** An agy standards reviewer (S-AG) read 4763696, the closing check's two fixes. It confirmed G1 (the end guard is restored with one reading and stays non-circular) and confirmed G2 in QL11's middle sentence, QL23, §12 and the schema. It found one remaining drift.
+
+**Owner rulings.** None.
+
+| Id | Severity | Claim | Verified? | Disposition | Where fixed |
+|---|---|---|---|---|---|
+| S-AG-B1 | Blocker | QL11's closing sentence ("its runs within" the partial-run part) and §11 ("only in" it) read as containment: a run must lie wholly inside the part, while QL11's middle sentence, QL23, §12 and the schema count bits, so a 16-character run starting in the prefix or before the last `.` with 64 random bits in the part is masked and found under one reading and not under the other | Yes | Applied: both sentences now count bits, 6 for each character in the part and none for the others, as QL23 does | QL11, §11 |
+
+**Counts.** 1 applied. None rejected.
+
+**Verdicts.** R9-1: resolved. R9-2: resolved. With S-AG-B1 applied, every finding of every G1 round is applied or rejected with a reason, and 1.2's text is ready for U22's seal, which waits on the final launcher evidence at PR1's head (KTD19) and the kit digest.
