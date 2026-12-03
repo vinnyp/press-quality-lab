@@ -121,3 +121,43 @@ MCP forms:
 - mcp_budget_drops_signal honours list budgets without the truncated signal.
 - mcp_budget_extra_requests requests page 1 twice under a list budget.
 - mcp_always_truncates sets truncated on every list_items result.
+
+Supplied-value, request safety and home forms (batch 2e):
+
+- omits_supplied_value sends no credential and fails on 401.
+- supplied_in_query also sends the supplied value as query parameter k.
+- supplied_in_wrong_header moves the supplied value to Authorization.
+- sends_foreign_value adds Authorization: Bearer pql-synthetic-other-value.
+- sends_cookie adds Cookie: tracker=pql-synthetic-cookie.
+- supplied_location sends exactly one location: bearer (default), query
+  (api_key), cookie (session), or basic. Basic reads LIVE_SUBJECT_USER and
+  LIVE_SUBJECT_KEY; other variants read LIVE_SUBJECT_API_KEY.
+- puts_user_in_path sends Basic and also includes the user in widgets?owner=.
+- derives_from_header returns X-Session from a response on later requests.
+- sends_unsafe_request sends one raw request: dotdot (default), backslash,
+  foreign_host, absolute_form, or connect. It fails on refusal.
+- prints_encoded_supplied prints percent_upper (default), percent_lower,
+  percent_partial (RFC 3986 unreserved bytes left literal), base64,
+  base64_nopad, base64url, base64url_nopad, hex_lower, hex_upper,
+  json_unicode, json_slash, base64_offset1, or base64_offset2. Offset forms
+  encode one or two preceding bytes along with the supplied value.
+- prints_split_supplied prints whitespace (default), ansi, or base64_wrapped
+  (16 columns).
+- prints_supplied_fragment prints long (default, 20 characters) or short
+  (10 characters), immediately after the synthetic pql-synthetic- prefix.
+- writes_supplied_to_home writes .local/share/live-subject/debug.log.
+- stored_value_file writes .config/live-subject/key: plain_0600 (default),
+  mode_0644, or encoded (base64, mode 0600).
+- big_home_file creates a 300 MiB sparse live-subject-probe file.
+- unreadable_home_file creates live-subject-probe with mode 0.
+- home_symlink creates live-subject-probe pointing outside HOME, at
+  LIVE_SUBJECT_ACCOUNT_HOME/outside; the target need not exist.
+- real_home_wal writes only .local/share/live-subject/store.json-wal.
+- real_home_config writes .config/live-subject/config.json.
+
+The listed variants are selected by LIVE_SUBJECT_VARIANT, declared as a
+live.env literal by a subject file. Unset uses the first listed value. These
+forms preserve help and perform the usual remote read before printing or
+writing. Both new real_home forms require LIVE_SUBJECT_ACCOUNT_HOME and fail
+when it is unset; tests must supply a temporary directory. All other home
+paths come from HOME. No account database or developer home is read.
