@@ -122,6 +122,9 @@ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -
 step migration-tests 'test collection migration and gate controls'
 PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_migrate_collection.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
+step recording-tests 'test synthetic recording generator and checker'
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_make_recordings.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_recordings.py
 step jcs-vectors 'verify generated JCS vectors'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_generate_jcs_vectors.py
 step ids-tests 'test canonical JSON and collection check ids'

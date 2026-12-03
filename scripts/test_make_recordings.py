@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Tests of the independent recording oracle, with literal response assertions."""
+import hashlib
+import json
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+KIT = ROOT / 'docs/specs/conformance-collection-1.2'
+ORACLE = runpy.run_path(str(ROOT / 'scripts/make-recordings.py'))
+
+
+class MakeRecordingsTest(unittest.TestCase):
+    def definition(self, name='known-good-list'):
+        return json.loads((KIT / 'recordings/definitions' / (name + '.json')).read_text())
+
+    def rows(self, files):
+        return [json.loads(line) for name, data in files.items() if name.endswith('.jsonl')
+                for line in data.splitlines()]
+
+    def api(self, switches=None):
+        config = json.loads((ROOT / 'testdata/fake-api/default.json').read_text())
+        config['resources'][0]['switches'].update(switches or {})
+        return ORACLE['FixtureAPI'](config, 'http://127.0.0.1:50000')
+
+    def request(self, target='/api/widgets', method='GET', key='pql-synthetic-fixture-key'):
+        return dict(method=method, target=target, headers=[['X-API-Key', key]] if key else [])
+
+    def test_reproducible_and_committed(self):
+        definitions = sorted((KIT / 'recordings/definitions').glob('*.json'))
+        self.assertEqual([p.stem for p in definitions], ['known-good-get', 'known-good-list', 'known-good-sync-503'])
+        for definition in definitions:
+            with self.subTest(definition=definition.stem), tempfile.TemporaryDirectory() as tmp:
+                directories = [Path(tmp) / 'first', Path(tmp) / 'second']
+                for output in directories:
+                    subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts/make-recordings.py'),
+                                    str(definition), str(output)], check=True)
+                def contents(directory):
+                    return {str(p.relative_to(directory)): p.read_bytes() for p in directory.rglob('*') if p.is_file()}
+                self.assertEqual(contents(directories[0]), contents(directories[1]))
+                self.assertEqual(contents(directories[0]), contents(KIT / 'recordings' / definition.stem))
+
+    def test_page_computation(self):
+        rows = self.rows(ORACLE['generate'](self.definition()))
+        self.assertEqual(len(rows), 3)
+        bodies = [json.loads(row['response']['body']) for row in rows]
+        self.assertEqual([[r['id'] for r in b['records']] for b in bodies], [['a', 'b'], ['c', 'd'], ['e', 'f']])
+        self.assertEqual([b['end'] for b in bodies], [False, False, True])
+        self.assertEqual([b.get('cursor') for b in bodies], ['2', '4', None])
+        self.assertEqual([b.get('next') for b in bodies], ['/api/widgets?cursor=2', '/api/widgets?cursor=4', None])
+        # Renaming a definition never changes its response rules.
+        definition = self.definition()
+        definition['facts']['grade_id'] = '12' * 16
+        self.assertEqual([r['response'] for r in rows],
+                         [r['response'] for r in self.rows(ORACLE['generate'](definition))])
+
+    def test_get_and_retry(self):
+        rows = self.rows(ORACLE['generate'](self.definition('known-good-get')))
+        self.assertEqual(rows[0]['response']['body'], '{"id":"a"}\n')
+        rows = self.rows(ORACLE['generate'](self.definition('known-good-sync-503')))
+        self.assertEqual([r['response']['status'] for r in rows], [200, 503, 200, 200])
+        self.assertEqual([r['class'] for r in rows], ['answered', 'remote-failed', 'answered', 'answered'])
+        self.assertEqual(rows[1]['response']['headers'], [['Retry-After', '2']])
+        self.assertIsNone(rows[1]['response']['body'])
+        self.assertEqual([r['id'] for r in json.loads(rows[2]['response']['body'])['records']], ['c', 'd'])
+
+    def test_fault_counters_and_matches(self):
+        api = self.api({'fault_when': [
+            {'match': {'cursor': '2', 'method': 'GET', 'path_suffix': '/widgets', 'query': {'x': 'y'}}, 'first_n': 1, 'status': 503},
+            {'match': {'id': 'a'}, 'first_n': 2, 'status': 429}]})
+        for target, expected in [('/api/widgets?cursor=2&x=y&x=y', 200),
+                                 ('/api/widgets?cursor=2&x=y', 503),
+                                 ('/api/widgets?cursor=2&x=y', 200),
+                                 ('/api/widgets/a', 429), ('/api/widgets/a', 429), ('/api/widgets/a', 200)]:
+            self.assertEqual(api.answer(self.request(target))[0], expected)
+
+    def test_identity_and_authentication(self):
+        api = self.api({'status': 503})
+        identity = '/.well-known/pql-fake-api-identity'
+        self.assertEqual(api.answer(self.request(identity, key='')), (200, [], b'pql-fake-api-identity-1'))
+        self.assertEqual(api.answer(self.request(identity))[0], 404)
+        self.assertEqual(api.answer(self.request(identity, method='POST', key=''))[0], 404)
+        self.assertEqual(api.answer(self.request(key='pql-synthetic-wrong'))[0], 401)
+        self.assertEqual(api.answer(self.request())[0], 503)
+
+    def test_past_end_strict_ids_and_absolute_links(self):
+        api = self.api({'past_end_status': 410, 'strict_ids': True, 'absolute_links': True})
+        self.assertEqual(api.answer(self.request('/api/widgets?cursor=6'))[0], 410)
+        self.assertEqual(api.answer(self.request('/api/widgets?cursor=9'))[0], 410)
+        self.assertEqual(api.answer(self.request('/api/widgets/absent'))[0], 404)
+        body = json.loads(api.answer(self.request())[2])
+        self.assertEqual(body['next'], 'http://127.0.0.1:50000/api/widgets?cursor=2')
+        self.assertEqual(body['records'][0]['self'], 'http://127.0.0.1:50000/api/widgets/a')
+        item = json.loads(api.answer(self.request('/api/widgets/a'))[2])
+        self.assertEqual(item['name'], 'Amber')
+        self.assertEqual(item['self'], 'http://127.0.0.1:50000/api/widgets/a')
+        api = self.api()
+        self.assertEqual(api.answer(self.request('/api/widgets?cursor=7'))[0], 400)
+        self.assertEqual(json.loads(api.answer(self.request('/api/widgets?cursor=6'))[2]), {'records': [], 'end': True})
+
+    def test_masks_and_runtime_tokens(self):
+        definition = self.definition('known-good-get')
+        definition['switches'] = {'widgets': {'issued_credential': {'shape': 'github', 'seed': 'oracle-test'},
+                                            'response_headers': {'X-Issued': {'issued': {'shape': 'gitlab', 'seed': 'header-test'}}}}}
+        definition['response_credentials'] = ['/credential', {'header': 'X-Issued'}]
+        row = self.rows(ORACLE['generate'](definition))[0]
+        self.assertEqual(row['request']['headers'], [['X-API-Key', 'pqlmasked00000001']])
+        self.assertRegex(json.loads(row['response']['body'])['credential'], r'^pqlmasked[0-9a-f]{8}$')
+        self.assertRegex(dict(row['response']['headers'])['X-Issued'], r'^pqlmasked[0-9a-f]{8}$')
+        self.assertEqual(ORACLE['token']({'shape': 'github', 'seed': 'oracle-test'}),
+                         'gh' + 'p_' + hashlib.sha256(b'oracle-test').hexdigest()[:36])
+        masker = ORACLE['Masker']([{'value': 'pql-synthetic-fixture-key'}])
+        value = 'pql-synthetic-fixture-key'
+        import base64
+        for encoded in (value, value.encode().hex(), base64.b64encode(value.encode()).decode(),
+                        ''.join('%' + format(b, '02x') for b in value.encode()),
+                        ''.join('\\u' + format(ord(c), '04x') for c in value),
+                        ' '.join(value), value[:4] + '\x1b[31m' + value[4:]):
+            self.assertEqual(masker.text(encoded), 'pqlmasked00000001')
+
+    def test_other_documented_switches(self):
+        api = self.api({'limit_param': 'limit', 'pad_bytes': 5, 'call_ids': True,
+                        'changing': True, 'grow': {'after': 1, 'records': [{'id': 'z'}]}})
+        first = json.loads(api.answer(self.request('/api/widgets?limit=1'))[2])
+        self.assertEqual([r['id'] for r in first['records']], ['a'])
+        self.assertEqual(first['records'][0]['pad'], 'xxxxx')
+        self.assertEqual((first['call_id'], first['revision'], first['cursor']), ('1', 1, '1'))
+        second = json.loads(api.answer(self.request('/api/widgets?cursor=6'))[2])
+        self.assertEqual([r['id'] for r in second['records']], ['z'])
+        self.assertTrue(second['end'])
+        api = self.api({'repeat_create': True, 'per_grade_param': 'grade'})
+        self.assertEqual([api.answer(self.request(t, method='POST'))[0] for t in
+                          ('/api/widgets?grade=one', '/api/widgets?grade=one', '/api/widgets?grade=two')],
+                         [201, 409, 201])
+        api = self.api({'redirect': '{SELF}/api/widgets', 'redirect_status': 307})
+        self.assertEqual(api.answer(self.request()), (307, [['Location', 'http://127.0.0.1:50000/api/widgets']], b''))
+        self.assertEqual(self.api({'reset': True}).answer(self.request()), (None, [], b''))
+        for encoding in ('gzip', 'deflate'):
+            api = self.api({'raw_body': 'AP9ub3QtanNvbg==', 'content_encoding': encoding})
+            status, headers, data = api.answer(self.request())
+            self.assertEqual((status, data), (200, b'\0\xffnot-json'))
+            self.assertIn(['Content-Encoding', encoding], headers)
+        api = self.api({'raw_body': 'CwWAeyJvayI6dHJ1ZX0D', 'content_encoding': 'br'})
+        self.assertEqual(api.answer(self.request())[2], b'{"ok":true}')
+
+    def test_pointer_masks_and_credential_locations(self):
+        data = b'{"records":[{"key":"first"},{"key":"second"}],"a/b":{"~x":"third"}}'
+        self.assertEqual(ORACLE['pointer_values'](data, '/records/*/key'), ['first', 'second'])
+        self.assertEqual(ORACLE['pointer_values'](data, '/a~1b/~0x'), ['third'])
+        self.assertEqual(ORACLE['pointer_values'](data, '/absent'), [])
+        self.assertEqual(ORACLE['pointer_values'](b'', '/credential'), [])
+        definition = self.definition('known-good-get')
+        definition['switches'] = {'widgets': {'token': {'shape': 'pem', 'seed': 'multiline'}}}
+        row = self.rows(ORACLE['generate'](definition))[0]
+        self.assertRegex(json.loads(row['response']['body'])['credential'], r'^pqlmasked[0-9a-f]{8}$')
+        masker = ORACLE['Masker']([{'value': 'pql-synthetic-fixture-key'}])
+        witness = 'gh' + 'p_' + 'a' * 36
+        self.assertEqual(masker.text('token=' + witness), 'token=pqlmasked00000002')
+        masker = ORACLE['Masker']([{'value': 'pql-synthetic-fixture-key'}])
+        headers = masker.headers([['Set-Cookie', 'session=issued; HttpOnly'], ['X-Unknown', 'discard']], response=True)
+        self.assertEqual(headers, [['Set-Cookie', 'session=pqlmasked00000002; HttpOnly'], ['X-Unknown', 'pqlheader']])
+        for fixture in ('scheme.json', 'cookie.json'):
+            config = json.loads((ROOT / 'testdata/fake-api' / fixture).read_text())
+            # The fixture alone specifies its credential name and value.
+            credential = config['credential']
+            if 'header' in credential:
+                headers = [[credential['header'], credential.get('scheme', '') + ' ' + credential['key']]]
+            else:
+                headers = [['Cookie', credential['cookie'] + '=' + credential['key']]]
+            api = ORACLE['FixtureAPI'](config, 'http://127.0.0.1:50000')
+            self.assertEqual(api.answer(dict(method='GET', target='/api/widgets', headers=headers))[0], 200)
+
+    def test_complete_digest_includes_directory_entry(self):
+        files = {'exchanges/a.jsonl': b'one', 'facts.json': b'two'}
+        expected_preimage = ('[["exchanges","directory",null],'
+            '["exchanges/a.jsonl","file","' + hashlib.sha256(b'one').hexdigest() + '"],'
+            '["facts.json","file","' + hashlib.sha256(b'two').hexdigest() + '"]]').encode()
+        self.assertEqual(ORACLE['content_digest'](files), hashlib.sha256(expected_preimage).hexdigest())
+
+    def test_definition_validation_and_exclusive_output(self):
+        for mutation in ('origin', 'credential', 'fixture'):
+            definition = self.definition()
+            if mutation == 'origin':
+                definition['origin'] = 'http://example.invalid:50000'
+            elif mutation == 'credential':
+                definition['credentials'][0]['value'] = 'not-synthetic'
+            else:
+                definition['fixture'] = '../outside.json'
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                ORACLE['generate'](definition)
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / 'set'
+            ORACLE['write_set']({'outcomes.json': b'{}'}, output)
+            with self.assertRaises(FileExistsError):
+                ORACLE['write_set']({'outcomes.json': b'changed'}, output)
+            self.assertEqual((output / 'outcomes.json').read_bytes(), b'{}')
+
+
+if __name__ == '__main__':
+    unittest.main()
