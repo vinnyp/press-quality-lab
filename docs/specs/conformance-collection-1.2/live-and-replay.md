@@ -383,7 +383,7 @@
   - any overrun of the plan's totals, by command and tool, which is reported and never judged; the identity check is never an overrun, and is left out when the observed calls are compared with the plan;
   - that calls bypassing the base URL were not counted.
 
-  A live grade that ends early, interrupted by a signal or by an engine fault, still reports the calls observed until then and that the grade did not complete, ends every invocation, leaves its recording set without `COMPLETE`, and keeps its nonce consumed. It exits 70.
+  A live grade that ends early, interrupted by a signal or by an engine fault, still reports the calls observed until then and that the grade did not complete, ends every invocation, leaves its recording set without `COMPLETE`, and keeps its nonce consumed. It exits 70. A grade that a relay's end ends (QL36) writes its record, every check not yet decided not observed with `relay_fault`, and that record carries this cost report.
   - In a replay grade the relay sends nothing upstream and no approval is needed. The scorecard states that requests bypassing the base URL are neither prevented nor observed, and that the engine supplied only canaries.
 
 ## 5. The relay
@@ -457,7 +457,7 @@
   - An absolute URL that is merely present in a body is recorded, not acted on.
   - This rule does not apply to help requests from discovery, to invocations with store-only arguments (QL52), to invocations under the closed-port stimulus (QL49, QL53), to the arms of QL49, or to the key-leak check.
 - **QL36. Faults of the relay.** A fault of the relay itself during an invocation, such as an exchange it could not hand over, makes that invocation's checks not observed with `harness_fault` and the cause `relay_fault` (R94).
-  - **A relay that ends.** A relay that exits, or sends `pql` a message `pql` cannot read, ends the grade: the checks of every invocation then running are not observed with `harness_fault` and the cause `relay_fault`, no later invocation runs, and the grade ends early as QL28 says, exit 70, its recording set without `COMPLETE`.
+  - **A relay that ends.** A relay that exits, or sends `pql` a message `pql` cannot read, ends the grade: the checks of every invocation then running are not observed with `harness_fault` and the cause `relay_fault`, no later invocation runs, and every other check not yet decided, one whose invocations never ran or a check with no invocation included, is not observed with `harness_fault` and the cause `relay_fault` too (the author, 2026-12-03). The record is then written, holding every check of the required set, and the judge decides it as any record; the grade ends early as QL28 says, exit 70 whatever the judge's verdict, its recording set without `COMPLETE`.
   - A relay that is not ready within 10 seconds of its start refuses the grade before any invocation (QL29, QL59).
   - A fault of the relay at any time during the grade, during an invocation or between invocations, also decides the key-leak check (QL42 step 8), because a request the relay did not hand over was never scanned.
 
@@ -543,7 +543,7 @@
   5. QD4;
   6. `earlier_step_failed` (QA7);
   7. a changed private copy (QL21);
-  8. a fault of the relay during one of the check's invocations, or, for the key-leak check, at any time during the grade (QL36);
+  8. a fault of the relay during one of the check's invocations, or, for the key-leak check, at any time during the grade; or a relay that ended the grade before the check was decided, whether or not its invocations ran (QL36);
   9. the computation of the check's expected value or precondition (QA6), and a cut capture (QA4); but when a covered exchange that step 19 decides for this check (QL37) is among the exchanges the computation reads, step 9 does not apply, so steps 10 to 19 decide;
   10. a refusal record that voids the check (QL33, QL34): a request QL29 refused on the check's own segment; a request on an MCP server's segment between tool calls or after the last, which voids every later invocation of that server start; or a request after its invocation ended, a request outside the prefix or on an unknown segment, or any other request the relay could not attribute, each of which voids the checks of every invocation running when it arrived; then a relayed request of a store-only invocation (`store_not_read_alone`, QL52);
   11. a foreign exchange (QL33);
@@ -887,5 +887,6 @@ The specification states these limits and does not detect them:
 | QT6's "every live case has a replay twin" | Two readings: every live case, refused ones included; or only one whose run writes a recording set. The author's decision of 2026-12-03: only one that writes a set; a refused, plan-only or derivation-only live case has none | QT6 |
 | QL47's scan of a used home that holds a symbolic link | Two readings: an entry the scan cannot read, so `scan_bound`; or an entry QH25 says is never followed, so skipped. The author's decision of 2026-12-03: skipped, and the skip alone is not `scan_bound`; §11 states the limit | QL47, QH25 |
 | QL47's proof of a read in replay, where nothing is forwarded | Two readings: no request is forwarded, so replay never proves a read and the probe is never held; or the matched recorded exchange stands for the forwarded one. The author's decision of 2026-12-03: a matched recorded exchange whose recorded request carried the supplied key proves the read, so the probe can hold in replay | QL47, QL56 |
+| QL36's grade that a relay's end ends, and a check whose invocations never ran or that has none | Three readings: every check not yet decided is not observed with `harness_fault` and `relay_fault`, as the checks then running are; a new cause for a grade that ended; or the record holds only the checks that were decided. The author's decision of 2026-12-03: the first, so the record is written with the whole required set, the judge decides it, and the engine exits 70; a case of it is judge-checked | QL28, QL36, QL42 |
 | `live_expect`'s observed calls beside QL28's identity check | Two readings: the cost report's total, which counts the identity check; or the calls compared with the plan, which leave it out. The author's decision of 2026-12-03: the calls compared with the plan; the cost report's `total_calls` still counts it | QT6, QL28, QL60 |
 | QT6's switches, several named for one case | Two readings: each named switch object replaces the resource's switches, so the last wins; or they merge. The author's decision of 2026-12-03: they merge in order onto every resource's switches, a later key replacing an earlier one, the fixture's own keys included | QT6 |
