@@ -121,8 +121,42 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	return runDefault(args, in, out)
 }
 func runDefault(args []string, in io.Reader, out io.Writer) error {
-	if len(args) == 0 || args[0] == "--help" || (len(args) == 2 && args[1] == "--help") {
-		_, err := fmt.Fprintln(out, "live-subject: list [--local], get <id>, search (--query=V | -- V), count, create [--grade=V], sync, mcp [--mcp-revision legacy|current|both]")
+	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" || (len(args) == 1 && args[0] == "help") {
+		_, err := fmt.Fprint(out, `Synthetic live command-line subject.
+
+Usage:
+  live-subject [command]
+
+Available Commands:
+  list        List remote records or the local store
+  get         Get a remote record by id
+  search      Search the local store
+  count       Count local records
+  create      Create a remote record
+  sync        Replace the local store with remote records
+  mcp         Serve the MCP interface
+  help        Help about any command
+
+Flags:
+  -h, --help   help for live-subject
+
+Use "live-subject [command] --help" for more information about a command.
+`)
+		return err
+	}
+	if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
+		flags := ""
+		switch args[0] {
+		case "list":
+			flags = "      --local   read the local store\n"
+		case "search":
+			flags = "      --query string   search text\n"
+		case "create":
+			flags = "      --grade string   grade value\n"
+		case "mcp":
+			flags = "      --mcp-revision string   legacy, current, or both\n"
+		}
+		_, err := fmt.Fprintf(out, "Usage:\n  live-subject %s [flags]\n\nFlags:\n%s  -h, --help   help for %s\n", args[0], flags, args[0])
 		return err
 	}
 	if args[0] == "mcp" {

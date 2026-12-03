@@ -1,7 +1,7 @@
 {
   "credentials": [
     {
-      "env": "WIDGETS_TOKEN",
+      "env": "LIVE_SUBJECT_API_KEY",
       "value": "pql-synthetic-fixture-key"
     }
   ],
@@ -81,7 +81,7 @@
       ]
     }
   ],
-  "origin": "http://127.0.0.1:50000",
+  "origin": "http://127.0.0.1:1",
   "switches": {
     "widgets": {
       "fault_when": [
@@ -95,5 +95,6 @@
         }
       ]
     }
-  }
+  },
+  "outcomes": []
 }

@@ -417,7 +417,7 @@ func TestLimitParam(t *testing.T) {
 	}
 }
 func TestDataFixtures(t *testing.T) {
-	for _, name := range []string{"deleted", "small", "empty-field", "awkward", "eight", "large", "jwt", "short-random"} {
+	for _, name := range []string{"deleted", "small", "empty-field", "awkward", "eight", "large", "jwt", "short-random", "long-random"} {
 		t.Run(name, func(t *testing.T) {
 			c, err := Load("../../testdata/fake-api/" + name + ".json")
 			if err != nil {

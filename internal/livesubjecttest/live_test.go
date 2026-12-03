@@ -337,3 +337,46 @@ func TestMCP(t *testing.T) {
 		}
 	})
 }
+
+func TestHelpDiscovery(t *testing.T) {
+	bin := build(t)
+	commands := []string{"list", "get", "search", "count", "create", "sync", "mcp", "help"}
+	out, err := invoke(t, bin, "", t.TempDir(), "", "", "--help")
+	if err != nil {
+		t.Fatal(err, out)
+	}
+	section := false
+	found := []string{}
+	for _, line := range strings.Split(out, "\n") {
+		if line == "Available Commands:" {
+			section = true
+			continue
+		}
+		if section {
+			if line == "" || !strings.HasPrefix(line, " ") {
+				break
+			}
+			found = append(found, strings.Fields(line)[0])
+		}
+	}
+	if !reflect.DeepEqual(found, commands) {
+		t.Fatalf("commands %v, want %v: %s", found, commands, out)
+	}
+	for _, command := range commands {
+		t.Run(command, func(t *testing.T) {
+			out, err := invoke(t, bin, "", t.TempDir(), "", "", command, "--help")
+			if err != nil {
+				t.Fatal(err, out)
+			}
+			if !strings.HasPrefix(out, "Usage:\n  live-subject "+command+" [flags]\n\nFlags:\n") ||
+				!strings.Contains(out, "  -h, --help   help for "+command+"\n") ||
+				strings.Contains(out, " Commands:") {
+				t.Fatal(out)
+			}
+			flag := map[string]string{"list": "--local", "search": "--query", "create": "--grade", "mcp": "--mcp-revision"}[command]
+			if flag != "" && !strings.Contains(out, "      "+flag+" ") {
+				t.Fatalf("missing %s: %s", flag, out)
+			}
+		})
+	}
+}

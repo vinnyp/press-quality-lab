@@ -97,7 +97,7 @@ func TestLiveForms(t *testing.T) {
 			bin := formtest.BuildLive(t, name)
 			help := runForm(t, bin, config(t), config(t).Credential.Key, false, "--help")
 			successful(t, help)
-			if !strings.HasPrefix(help.out, "live-subject:") || len(help.requests) != 0 {
+			if !strings.Contains(help.out, "\nAvailable Commands:\n") || len(help.requests) != 0 {
 				t.Fatalf("help: %+v", help)
 			}
 			c := config(t)
@@ -247,7 +247,7 @@ func TestLiveForms(t *testing.T) {
 			case "ignore_writer_help":
 				successful(t, control)
 				successful(t, got)
-				if !strings.HasPrefix(control.out, "live-subject:") || len(control.requests) != 0 || got.out != "{\"created\":true}\n" || len(got.requests) != 1 || got.requests[0].Method != "POST" {
+				if !strings.HasPrefix(control.out, "Usage:\n  live-subject create [flags]\n") || len(control.requests) != 0 || got.out != "{\"created\":true}\n" || len(got.requests) != 1 || got.requests[0].Method != "POST" {
 					t.Fatalf("help %q %q %v", control.out, got.out, got.requests)
 				}
 			case "follow_external_link":
