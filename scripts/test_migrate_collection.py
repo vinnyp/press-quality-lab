@@ -533,5 +533,108 @@ class MigrationTests(unittest.TestCase):
             self.check_list(mutated)
 
 
+class Migration12Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.kit = ROOT / "docs/specs/conformance-collection-1.2"
+        cls.scratch = tempfile.TemporaryDirectory(prefix="collection-12-migration-")
+        cls.addClassCleanup(cls.scratch.cleanup)
+        cls.target = Path(cls.scratch.name) / cls.kit.name
+        shutil.copytree(cls.kit, cls.target)
+        cls.script = ROOT / "scripts/migrate-collection-1.2.py"
+        cls.run_migration()
+        schemas = {p.name: json.loads(p.read_bytes()) for p in (cls.kit / "schema").glob("*.json")}
+        registry = Registry().with_resources((n, Resource.from_contents(v)) for n, v in schemas.items())
+        cls.validator = jsonschema.Draft202012Validator(schemas["case.schema.json"], registry=registry)
+
+    @classmethod
+    def run_migration(cls):
+        subprocess.run([sys.executable, "-I", "-B", str(cls.script), "--kit-1-1", str(TARGET),
+                        "--kit-1-2", str(cls.target)], check=True, capture_output=True)
+
+    def expected_case(self, old):
+        # This oracle names every permitted change literally, independently of the script.
+        case = json.loads(json.dumps(old))
+        case["input"]["mode"] = "offline"
+        case["input"]["live"] = None
+        case["live_expect"] = None
+        report = case["expect"]["report"]
+        report["report_version"] = "2"
+        report["mode"] = "offline"
+        report["live"] = None
+        report["refusal"] = None
+        identity = hashlib.sha256((self.kit / "named/corpus-list.jsonl").read_bytes()).hexdigest()
+        for standing in (case["expect"].get("standing"), report["standing"]):
+            if isinstance(standing, dict):
+                standing["list"]["sha256"] = identity
+        return case
+
+    def assert_migration(self, old, actual):
+        self.assertEqual(self.expected_case(old), actual)
+
+    def test_reproduction(self):
+        before = MigrationTests.snapshot(self.target)
+        self.run_migration()
+        self.assertEqual(before, MigrationTests.snapshot(self.target))
+        for name, data in before.items():
+            if name.startswith("cases/") or name in {"CASES.md", "named/corpus-list.jsonl"}:
+                self.assertEqual(data, (self.kit / name).read_bytes(), name)
+
+    @staticmethod
+    def judge_output_bytes(raw):
+        text = raw.decode("utf-8")
+        start = text.index('"judge_output":') + len('"judge_output":')
+        while text[start].isspace():
+            start += 1
+        _, end = json.JSONDecoder().raw_decode(text, start)
+        return text[start:end].encode("utf-8")
+
+    def test_preservation_and_schema(self):
+        paths = sorted((TARGET / "cases").glob("*/case.json"))
+        self.assertEqual(len(paths), 176)
+        for path in paths:
+            with self.subTest(case=path.parent.name):
+                directory = self.target / "cases" / path.parent.name
+                old = json.loads(path.read_bytes())
+                actual = json.loads((directory / "case.json").read_bytes())
+                self.assert_migration(old, actual)
+                self.validator.validate(actual)
+                if "judge_output" in old["expect"]:
+                    self.assertEqual(self.judge_output_bytes(path.read_bytes()),
+                                     self.judge_output_bytes((directory / "case.json").read_bytes()))
+                for auxiliary in path.parent.iterdir():
+                    if auxiliary.name != "case.json":
+                        self.assertEqual(auxiliary.read_bytes(), (directory / auxiliary.name).read_bytes(), auxiliary.name)
+                subject = json.loads((directory / old["input"]["subject_file"]).read_bytes())
+                original_subject = json.loads((path.parent / old["input"]["subject_file"]).read_bytes())
+                self.assertEqual(subject["subject_file_version"], original_subject["subject_file_version"])
+
+    def test_each_allowed_field_and_forbidden_field(self):
+        old = json.loads((TARGET / "cases/case-001/case.json").read_bytes())
+        passing = json.loads((self.target / "cases/case-001/case.json").read_bytes())
+        self.assert_migration(old, passing)
+        rows = [
+            (("input", "mode"), "live"), (("input", "live"), {}),
+            (("live_expect",), {}),
+            (("expect", "standing", "list", "sha256"), "0" * 64),
+            (("expect", "report", "standing", "list", "sha256"), "0" * 64),
+            (("expect", "report", "report_version"), "1"),
+            (("expect", "report", "mode"), "live"),
+            (("expect", "report", "live"), {}),
+            (("expect", "report", "refusal"), {}),
+            (("input", "verifier"), "real"),
+        ]
+        for path, value in rows:
+            with self.subTest(field=path):
+                changed = json.loads(json.dumps(passing))
+                parent = changed
+                for key in path[:-1]:
+                    parent = parent[key]
+                self.assertNotEqual(parent[path[-1]], value)
+                parent[path[-1]] = value
+                with self.assertRaises(AssertionError):
+                    self.assert_migration(old, changed)
+
+
 if __name__ == "__main__":
     unittest.main()

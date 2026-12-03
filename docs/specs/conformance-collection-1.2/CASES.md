@@ -74,3 +74,182 @@ These rules govern how a real run confines the subject or what only a scorecard 
 - QR17: Sealing and owner ratification are repository actions, not case inputs.
 
 Corpus: complete
+
+## Migrated offline cases
+
+- `case-001`: QS6, QS7, QS9, QD1, QD2, QD3, QP1, QP2, QP3, QP4, QP5, QP6, QP7, QP9, QP10, QP11, QA2, QA3, QA4, QA7, QA9, QE2, QE3, QE7, QE8, QE9, QE14, QE19, QT2, QT3, QT4, QT5, QT6; judge-checked; exit 0.
+- `case-002`: QS6, QS7, QS9, QD1, QD2, QD3, QP1, QP2, QP3, QP4, QP5, QP6, QP7, QP9, QP10, QP11, QA2, QA3, QA4, QA7, QA9, QE2, QE3, QE7, QE8, QE9, QE14, QE19, QT2, QT3, QT4, QT5, QT6, QA8; judge-checked; exit 0.
+- `case-003`: QO1, QH6, QT1, QT4; judge-checked; exit 4.
+- `case-004`: QO1, QH9, QT4; judge-checked; exit 4.
+- `case-005`: QH8, QT4; judge-checked; exit 4.
+- `case-006`: QH26, QP11, QT4; judge-checked; exit 4.
+- `case-007`: QP9, QT4; judge-checked; exit 4.
+- `case-008`: QO7, QH27, QT4; judge-checked; exit 4.
+- `case-010`: QA2, QA4, QA9, QO5; judge-checked; exit 1.
+- `case-011`: QA9, QA2, QO5; judge-checked; exit 1.
+- `case-012`: QP6, QP7; judge-checked; exit 1.
+- `case-013`: QP6, QP7; judge-checked; exit 1.
+- `case-014`: QP6, QP9, QH25, QP7; judge-checked; exit 1.
+- `case-015`: QP8, QP7; judge-checked; exit 1.
+- `case-016`: QP6, QP7, QP8; judge-checked; exit 0.
+- `case-017`: QP6, QP7, QP8; judge-checked; exit 0.
+- `case-018`: QP11, QO7, QH27, QH28; judge-checked; exit 4.
+- `case-019`: QP11, QO7, QH27, QH28; judge-checked; exit 4.
+- `case-020`: QD3, QD4, QP1; judge-checked; exit 4.
+- `case-021`: QD3, QD4, QP1; judge-checked; exit 4.
+- `case-022`: QD3, QS5; judge-checked; exit 1.
+- `case-023`: QP3, QE10; judge-checked; exit 1.
+- `case-024`: QE10, QP3; judge-checked; exit 0.
+- `case-025`: QE10, QP3, QP4; judge-checked; exit 0.
+- `case-026`: QD2, QD6; judge-checked; exit 0.
+- `case-030`: QP12, QO7; judge-checked; exit 1.
+- `case-031`: QP12, QO7; judge-checked; exit 1.
+- `case-032`: QP12, QO7; judge-checked; exit 1.
+- `case-033`: QP12, QO7; judge-checked; exit 1.
+- `case-034`: QP12, QO7; judge-checked; exit 1.
+- `case-035`: QP12, QO7; judge-checked; exit 1.
+- `case-036`: QP12, QO7; judge-checked; exit 1.
+- `case-037`: QP12, QO7; judge-checked; exit 1.
+- `case-038`: QP12, QO7; judge-checked; exit 1.
+- `case-039`: QP12, QO7, QP7; judge-checked; exit 1.
+- `case-040`: QP13, QO7, QP7; judge-checked; exit 4.
+- `case-041`: QD2, QD3; judge-checked; exit 0.
+- `case-042`: QD2, QD3; judge-checked; exit 0.
+- `case-043`: QD2, QD3; judge-checked; exit 0.
+- `case-044`: QD5, QD2; judge-checked; exit 4.
+- `case-045`: QD5, QD2; judge-checked; exit 4.
+- `case-046`: QD5, QD2; judge-checked; exit 4.
+- `case-047`: QD2; judge-checked; exit 4.
+- `case-048`: QD2; judge-checked; exit 4.
+- `case-050`: QA4, QA2; judge-checked; exit 0.
+- `case-051`: QH17, QO6, QA6; judge-checked; exit 4.
+- `case-052`: QA6; judge-checked; exit 4.
+- `case-053`: QA6; judge-checked; exit 4.
+- `case-054`: QA6; judge-checked; exit 4.
+- `case-055`: QO6, QA6; judge-checked; exit 4.
+- `case-056`: QA6; judge-checked; exit 4.
+- `case-057`: QA7, QO5; judge-checked; exit 1.
+- `case-058`: QO5, QA9, QA7; judge-checked; exit 1.
+- `case-059`: QA3, QA8; judge-checked; exit 4.
+- `case-060`: QS5, QS8; judge-checked; exit 4.
+- `case-061`: QS5, QS9; judge-checked; exit 4.
+- `case-062`: QS5, QS9; judge-checked; exit 4.
+- `case-063`: QS5, QS6, QP10; judge-checked; exit 4.
+- `case-064`: QS5, QD1; judge-checked; exit 4.
+- `case-065`: QS5, QP10; judge-checked; exit 4.
+- `case-066`: QS5, QS4; judge-checked; exit 4.
+- `case-067`: QE11; judge-checked; exit 3.
+- `case-068`: QE11; judge-checked; exit 0.
+- `case-069`: QS6, QS7, QS9, QD1, QD2, QD3, QP1, QP2, QP3, QP4, QP5, QP6, QP7, QP9, QP10, QP11, QA2, QA3, QA4, QA7, QA9, QE2, QE3, QE7, QE8, QE9, QE14, QE19, QT2, QT3, QT4, QT5, QT6, QA1, QH21; judge-checked; exit 0.
+- `case-070`: QS6, QS7, QS9, QD1, QD2, QD3, QP1, QP2, QP3, QP4, QP5, QP6, QP7, QP9, QP10, QP11, QA2, QA3, QA4, QA7, QA9, QE2, QE3, QE7, QE8, QE9, QE14, QE19, QT2, QT3, QT4, QT5, QT6, QA8, QA1; judge-checked; exit 0.
+- `case-071`: QT2, QE21; judge-checked; exit 5.
+- `case-072`: QO4, QH24, QP6; judge-checked; exit 1.
+- `case-073`: QO4, QH24, QT4; judge-checked; exit 4.
+- `case-074`: QP6, QS6; judge-checked; exit 4.
+- `case-075`: QH24, QT4; judge-checked; exit 4.
+- `case-076`: QO5, QP6; judge-checked; exit 1.
+- `case-077`: QO3, QH21; judge-checked; exit 4.
+- `case-078`: QO5, QH21, QT4; judge-checked; exit 1.
+- `case-079`: QO5, QT4; judge-checked; exit 4.
+- `case-080`: QO3, QE13; judge-checked; exit 4.
+- `case-081`: QO3, QE13; judge-checked; exit 4.
+- `case-082`: QO3, QE13; judge-checked; exit 4.
+- `case-083`: QO3, QH14, QE13; judge-checked; exit 4.
+- `case-084`: QO3, QH14, QE13; judge-checked; exit 4.
+- `case-085`: QO3, QE13; judge-checked; exit 4.
+- `case-086`: QO3, QE13; judge-checked; exit 4.
+- `case-087`: QO3, QH27, QP11, QE13; judge-checked; exit 4.
+- `case-088`: QP9, QH25, QP6; judge-checked; exit 1.
+- `case-089`: QO5, QH21, QT4; judge-checked; exit 1.
+- `case-090`: QO1, QS5, QH6; judge-checked; exit 4.
+- `case-091`: QS5, QD4; judge-checked; exit 4.
+- `case-092`: QH8, QA6; judge-checked; exit 4.
+- `case-093`: QA9; judge-checked; exit 4.
+- `case-094`: QA9, QA3, QA4, QA7; judge-checked; exit 0.
+- `case-095`: QO2, QH4, QH5, QH7, QO7; judge-checked; exit 4.
+- `case-096`: QP1, QP2, QP3, QP4; judge-checked; exit 4.
+- `case-097`: QO3; judge-checked; exit 4.
+- `case-098`: QO3, QS7; judge-checked; exit 4.
+- `case-099`: QS7; judge-checked; exit 4.
+- `case-100`: QS2, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-101`: QS4, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-102`: QS3, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-103`: QS5, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-104`: QS6, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-105`: QS6, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-106`: QS6, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-107`: QS7, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-108`: QS7, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-109`: QS7, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-110`: QS8, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-111`: QS9, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-112`: QS9, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-113`: QS10, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-114`: QS11, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-115`: QS11, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-116`: QS11, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-117`: QS12, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-118`: QP7, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-119`: QP10, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-120`: QP10, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-121`: QP10, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-122`: QP10, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-123`: QA4, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-124`: QA4, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-125`: QA9, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-126`: QA9, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-127`: QA9, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-128`: QA9, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-129`: QS1, QE5, QE6, QE16; derivation-only; exit 2.
+- `case-130`: QE4, QT2; judge-checked; exit 1.
+- `case-131`: QE4, QT2, QE11; judge-checked; exit 1.
+- `case-132`: QE4, QT2; judge-checked; exit 4.
+- `case-133`: QE4, QT2; judge-checked; exit 0.
+- `case-134`: QE4, QT2, QE1; judge-checked; exit 4.
+- `case-135`: QA9, QA2; judge-checked; exit 0.
+- `case-136`: QE6, QE11, QE5, QE16; derivation-only; exit 2.
+- `case-137`: QE4, QE2, QT2; judge-checked; exit 4.
+- `case-138`: QP9, QP1; judge-checked; exit 4.
+- `case-139`: QA3, QA4; judge-checked; exit 4.
+- `case-140`: QA3, QA4, QA9; judge-checked; exit 1.
+- `case-141`: QA3; judge-checked; exit 0.
+- `case-142`: QP7, QP12; judge-checked; exit 0.
+- `case-143`: QT2, QE21, QE9; judge-checked; exit 0.
+- `case-144`: QP11, QE8, QP10; judge-checked; exit 4.
+- `case-145`: QP2, QS6, QP6; judge-checked; exit 0.
+- `case-146`: QD2, QD3; judge-checked; exit 0.
+- `case-147`: QD2; judge-checked; exit 0.
+- `case-148`: QS7, QE2, QE9; judge-checked; exit 4.
+- `case-149`: QO7, QP11, QE8; judge-checked; exit 0.
+- `case-150`: QO7, QO3; judge-checked; exit 4.
+- `case-151`: QO7, QP11; judge-checked; exit 4.
+- `case-152`: QA9, QE10, QA7; judge-checked; exit 4.
+- `case-153`: QA4, QE10; judge-checked; exit 4.
+- `case-154`: QA9, QA4; judge-checked; exit 4.
+- `case-155`: QA9, QA4; judge-checked; exit 4.
+- `case-156`: QA9, QE10; judge-checked; exit 1.
+- `case-157`: QA9; judge-checked; exit 1.
+- `case-158`: QR1, QR2, QR3, QR7, QR15, QR18; judge-checked; exit 0.
+- `case-159`: QR2, QR7, QR15, QR18; judge-checked; exit 0.
+- `case-160`: QR2, QR7, QR15, QR18; judge-checked; exit 0.
+- `case-161`: QR2, QR7, QR15, QR18; judge-checked; exit 0.
+- `case-162`: QR2, QR7, QR15, QR18; judge-checked; exit 0.
+- `case-163`: QR2, QR7, QR15, QR18; judge-checked; exit 0.
+- `case-164`: QR2, QR7, QR15, QR18; judge-checked; exit 0.
+- `case-165`: QR2, QR7, QR15, QR18; judge-checked; exit 0.
+- `case-166`: QR1, QR3; judge-checked; exit 0.
+- `case-167`: QR4; judge-checked; exit 0.
+- `case-168`: QO1, QE12; judge-checked; exit 4.
+- `case-169`: QH2, QE12; judge-checked; exit 4.
+- `case-170`: QH2, QH6, QE12; judge-checked; exit 4.
+- `case-171`: QH9, QE12; judge-checked; exit 4.
+- `case-172`: QR5, QR7, QR15, QR18; judge-checked; exit 1.
+- `case-173`: QR5, QR7, QR15, QR18; judge-checked; exit 1.
+- `case-174`: QR8, QR7, QR15, QR18; judge-checked; exit 1.
+- `case-175`: QR3, QE12; judge-checked; exit 4.
+- `case-176`: QR3, QE12; judge-checked; exit 4.
+- `case-177`: QE23; derivation-only; exit 2.
+- `case-178`: QR5, QR8, QR7, QR15, QR18; judge-checked; exit 1.
+- `case-179`: QO1, QH6, QE12, QT4; judge-checked; exit 4.
+- `case-180`: QO1, QH2, QE12, QT4; judge-checked; exit 4.
+- `case-181`: QR5, QE23, QT6, QR7, QR15, QR18; judge-checked; exit 1.
