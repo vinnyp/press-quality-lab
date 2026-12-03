@@ -6,7 +6,7 @@
   "request": {
     "method": "GET",
     "target": "widgets?page=1",
-    "target_sha256": "3eb217b99b583f564cf22b2b17875e644622d6ec1b63cc46ba85a97c315e3677",
+    "target_sha256": "c164afab11dccc3998c4bb1a2fbbcae1a6d015f32395f63148278429a9919f79",
     "headers": [
       [
         "Authorization",
@@ -21,7 +21,7 @@
     "truncated": false,
     "headers_truncated": false,
     "accept_encoding": {
-      "original": "br",
+      "original": "pqlheader",
       "forwarded": null
     }
   },

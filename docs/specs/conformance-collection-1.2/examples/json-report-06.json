@@ -7,7 +7,7 @@
     "arch": "arm64"
   },
   "standing": "none",
-  "baseline_standing": "none",
+  "baseline_standing": null,
   "withdrawn": [],
   "live": {
     "grade_id": null,

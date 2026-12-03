@@ -15,7 +15,7 @@
   "request": {
     "method": "GET",
     "target": "widgets?page=1",
-    "target_sha256": "3eb217b99b583f564cf22b2b17875e644622d6ec1b63cc46ba85a97c315e3677",
+    "target_sha256": "1232f5c164a6790981a8c8aca3137c7d0f7309a173d0505296883110c811696d",
     "headers": [
       [
         "Accept",

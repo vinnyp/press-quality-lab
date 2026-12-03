@@ -95,7 +95,7 @@
               "$ref": "record.schema.json#/$defs/summary"
             }
           },
-          "description": "A live or replay grade's summary and, for a live grade, its grade id (QL60). In the plan-only run and a live run refused after the plan is stated, grade_id is null and the summary holds the plan alone, its counts empty or zero."
+          "description": "A live or replay grade's summary and, for a live grade, its grade id (QL60). In the plan-only run and a live run refused after the plan is stated, grade_id is null and the summary holds the plan alone, its counts empty or zero, and cost_report null, or, after the identity check was sent, that one call at cost 0 (QL28)."
         }
       ]
     },

@@ -768,6 +768,17 @@
                             }
                           ]
                         }
+                      },
+                      "accept_encoding": {
+                        "type": "object",
+                        "properties": {
+                          "original": {
+                            "enum": [
+                              null,
+                              "pqlheader"
+                            ]
+                          }
+                        }
                       }
                     }
                   }
@@ -858,7 +869,7 @@
           }
         }
       },
-      "description": "A refused request without its body, masked (QL33): target relative to the segment, target_sha256 over the masked raw request-target, body_bytes a lower bound when truncated."
+      "description": "A refused request without its body, masked (QL33): target relative to the segment, or null when it alone would not fit the 64 KiB line; target_sha256 over the masked request-target exactly as received, in its raw form, prefix and segment included; body_bytes a lower bound when truncated."
     }
   }
 }

@@ -672,9 +672,11 @@ PLAN_DERIVATIONS = {
     "stated-plan-03.json": "subject-file-14.json",
 }
 
-ALPHABET_SIZES = {
-    "alnum": 62, "alnum-lower": 36, "hex-lower": 16, "hex-upper": 16,
-    "base64url": 64, "base64": 64, "printable": 94, "digits": 10,
+# QL11: bits per character of a form's random part. A printable form does not say which of its
+# characters are random (a JWT's header is fixed per issuer), so it counts none.
+ALPHABET_BITS = {
+    "alnum": math.log2(62), "alnum-lower": math.log2(36), "hex-lower": 4.0, "hex-upper": 4.0,
+    "base64url": 6.0, "base64": 6.0, "printable": 0.0, "digits": math.log2(10),
 }
 
 
@@ -746,7 +748,7 @@ def plan_derivation(examples):
 
         def random_bits(form):
             length = form["length"]["min"] if isinstance(form["length"], dict) else form["length"]
-            return (length - len(form["prefix"])) * math.log2(ALPHABET_SIZES[form["alphabet"]])
+            return (length - len(form["prefix"])) * ALPHABET_BITS[form["alphabet"]]
 
         secrets = [c for c in live["credentials"] if c["secret"]]
         arm_placed = all(isinstance(c["form"], dict) and not placeholder(c["form"]) and random_bits(c["form"]) >= 64 for c in secrets)
@@ -782,7 +784,9 @@ def plan_derivation(examples):
         counts = {}
         first_bad_key = [True]
         sync_words = tuple(sync["command"]) if sync else None
-        for entry in live["commands"]:
+        # QL43: within a family, commands go in declared order with the bare binary first, so a Basic
+        # pair's one forwarded canary (QL26, QL49) lands on the first such command in that order.
+        for entry in sorted(live["commands"], key=lambda e: e["words"] != []):
             key = ("command", tuple(entry["words"]))
             o = offline.get(tuple(entry["words"]))
             c = {"invocations": 0, "remote_write_runs": 0, "bad_key_calls": 0, "forwarded_retries": 0, "forced_budget_calls": 0}
@@ -1066,6 +1070,7 @@ def draft(root):
         ("schema/recording-set.schema.json", "/$defs/refusal/allOf/1/if"),
         ("schema/recording-set.schema.json", "/$defs/refusal/allOf/1/then"),
         ("schema/recording-set.schema.json", "/$defs/refusal/allOf/1/then/properties/request/oneOf/1"),
+        ("schema/recording-set.schema.json", "/$defs/refusal/allOf/1/then/properties/request/oneOf/1/properties/accept_encoding"),
     })
     # JSON values a subject declares: markers, signals, bodies and literals.
     arbitrary_values.update({(name, pointer + "/additionalProperties") for name, pointer in arbitrary_objects})
