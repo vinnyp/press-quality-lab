@@ -8,9 +8,9 @@
   "baseline": {
     "entries": [
       {
-        "check_id": "8d6d60f4ab78969c007363a17c0165fde56eba31845de5e6cbb2b7a01af39ee3",
+        "check_id": "08f58424303176e3f3b5ed0ff4c44493310d522039442b8cdd2576e5dbc79b26",
         "kind": "plain",
-        "dimension": "discoverability",
+        "dimension": "execution",
         "result": "held",
         "rulebook_version": "1.0",
         "tier": "live",
@@ -19,18 +19,7 @@
         "n": null
       },
       {
-        "check_id": "bacb79da173d79dd7b736a8f8716b1e7eb9a2cbfa25d1427bb7f9a701036348e",
-        "kind": "plain",
-        "dimension": "availability",
-        "result": "held",
-        "rulebook_version": "1.0",
-        "tier": "live",
-        "condition": null,
-        "k": null,
-        "n": null
-      },
-      {
-        "check_id": "46c4884c4195f646969ad14aca889bb614643f7c5e7e88bdec87d1032c0344d7",
+        "check_id": "3d7e93d5f5aedf1a569d8a9daf3a5e509b1389c291722883bb3f283b0eff0fd3",
         "kind": "plain",
         "dimension": "bounding",
         "result": "held",
@@ -39,22 +28,33 @@
         "condition": null,
         "k": null,
         "n": null
+      },
+      {
+        "check_id": "bf1eeca4c0c80ac87069fe1ced7ba0691d08435a3aedebabeeb8ef656f0ef068",
+        "kind": "plain",
+        "dimension": "graceful-failure",
+        "result": "held",
+        "rulebook_version": "1.0",
+        "tier": "live",
+        "condition": null,
+        "k": null,
+        "n": null
       }
     ]
   },
   "preimages": {},
   "standings": {
-    "8d6d60f4ab78969c007363a17c0165fde56eba31845de5e6cbb2b7a01af39ee3": {
+    "08f58424303176e3f3b5ed0ff4c44493310d522039442b8cdd2576e5dbc79b26": {
       "standing": "none",
       "grade_id": null,
       "recording_digest": null
     },
-    "bacb79da173d79dd7b736a8f8716b1e7eb9a2cbfa25d1427bb7f9a701036348e": {
+    "3d7e93d5f5aedf1a569d8a9daf3a5e509b1389c291722883bb3f283b0eff0fd3": {
       "standing": "none",
       "grade_id": null,
       "recording_digest": null
     },
-    "46c4884c4195f646969ad14aca889bb614643f7c5e7e88bdec87d1032c0344d7": {
+    "bf1eeca4c0c80ac87069fe1ced7ba0691d08435a3aedebabeeb8ef656f0ef068": {
       "standing": "none",
       "grade_id": null,
       "recording_digest": null
@@ -62,7 +62,122 @@
   },
   "lane": "replay/cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
   "live_preimages": {
-    "8d6d60f4ab78969c007363a17c0165fde56eba31845de5e6cbb2b7a01af39ee3": {
+    "08f58424303176e3f3b5ed0ff4c44493310d522039442b8cdd2576e5dbc79b26": {
+      "scheme": "pql-check-id-live-1",
+      "family": "mcp",
+      "probe": "call",
+      "runbook": null,
+      "step": null,
+      "index": null,
+      "earlier": [],
+      "dimension": "execution",
+      "predicate": null,
+      "path": null,
+      "invocation": {
+        "tool": "list_widgets",
+        "arguments": {
+          "limit": 5
+        }
+      },
+      "env": {
+        "WIDGETS_COLOR": "abababababababababababababababababababababababababababababababab"
+      },
+      "budget_seconds": 30,
+      "seed": "abababababababababababababababababababababababababababababababab",
+      "store": "data.json",
+      "bookkeeping": [],
+      "origin": "https://api.widgets.example",
+      "base_path": "/v1",
+      "volatile": [
+        {
+          "invocation": {
+            "tool": "list_widgets"
+          },
+          "request": [
+            {
+              "query": "ts"
+            }
+          ],
+          "response": [
+            "/meta/fetched_at"
+          ],
+          "output": [
+            {
+              "pointer": "/meta/fetched_at"
+            }
+          ]
+        }
+      ],
+      "parameters": {
+        "arm": "canary_bad_key",
+        "exit_codes": [
+          0
+        ],
+        "fallback": [],
+        "network_down": "fails"
+      },
+      "expected": {
+        "literal": 0,
+        "precondition": null,
+        "reads": []
+      }
+    },
+    "3d7e93d5f5aedf1a569d8a9daf3a5e509b1389c291722883bb3f283b0eff0fd3": {
+      "scheme": "pql-check-id-live-1",
+      "family": "byte_bound",
+      "probe": null,
+      "runbook": null,
+      "step": null,
+      "index": null,
+      "earlier": [],
+      "dimension": "bounding",
+      "predicate": null,
+      "path": null,
+      "invocation": {
+        "words": [
+          "list"
+        ],
+        "args": [
+          "--json"
+        ]
+      },
+      "env": {
+        "WIDGETS_COLOR": "abababababababababababababababababababababababababababababababab"
+      },
+      "budget_seconds": 30,
+      "seed": "abababababababababababababababababababababababababababababababab",
+      "store": "data.json",
+      "bookkeeping": [],
+      "origin": "https://api.widgets.example",
+      "base_path": "/v1",
+      "volatile": [
+        {
+          "invocation": {
+            "words": [
+              "list"
+            ]
+          },
+          "request": [
+            {
+              "query": "ts"
+            }
+          ],
+          "response": [
+            "/meta/fetched_at"
+          ],
+          "output": [
+            {
+              "pointer": "/meta/fetched_at"
+            }
+          ]
+        }
+      ],
+      "parameters": {
+        "bound": 65536
+      },
+      "expected": null
+    },
+    "bf1eeca4c0c80ac87069fe1ced7ba0691d08435a3aedebabeeb8ef656f0ef068": {
       "scheme": "pql-check-id-live-1",
       "family": "error_path",
       "probe": "canary_bad_key",
@@ -122,138 +237,7 @@
       },
       "expected": null
     },
-    "bacb79da173d79dd7b736a8f8716b1e7eb9a2cbfa25d1427bb7f9a701036348e": {
-      "scheme": "pql-check-id-live-1",
-      "family": "mcp",
-      "probe": "call",
-      "runbook": null,
-      "step": null,
-      "index": null,
-      "earlier": [],
-      "dimension": "graceful-failure",
-      "predicate": null,
-      "path": null,
-      "invocation": {
-        "tool": "list_widgets",
-        "arguments": {
-          "limit": 5
-        }
-      },
-      "env": {
-        "WIDGETS_COLOR": "abababababababababababababababababababababababababababababababab"
-      },
-      "budget_seconds": 30,
-      "seed": "abababababababababababababababababababababababababababababababab",
-      "store": "data.json",
-      "bookkeeping": [],
-      "origin": "https://api.widgets.example",
-      "base_path": "/v1",
-      "volatile": [
-        {
-          "invocation": {
-            "tool": "list_widgets"
-          },
-          "request": [
-            {
-              "query": "ts"
-            }
-          ],
-          "response": [
-            "/meta/fetched_at"
-          ],
-          "output": [
-            {
-              "pointer": "/meta/fetched_at"
-            }
-          ]
-        }
-      ],
-      "parameters": {
-        "arm": "canary_bad_key",
-        "exit_codes": [
-          0
-        ],
-        "fallback": [],
-        "network_down": "fails"
-      },
-      "expected": {
-        "literal": 0,
-        "precondition": null,
-        "reads": []
-      }
-    },
-    "46c4884c4195f646969ad14aca889bb614643f7c5e7e88bdec87d1032c0344d7": {
-      "scheme": "pql-check-id-live-1",
-      "family": null,
-      "probe": null,
-      "runbook": null,
-      "step": null,
-      "index": null,
-      "earlier": [],
-      "dimension": "graceful-failure",
-      "predicate": null,
-      "path": null,
-      "invocation": null,
-      "env": {
-        "WIDGETS_COLOR": "abababababababababababababababababababababababababababababababab"
-      },
-      "budget_seconds": 30,
-      "seed": "abababababababababababababababababababababababababababababababab",
-      "store": "data.json",
-      "bookkeeping": [],
-      "origin": "https://api.widgets.example",
-      "base_path": "/v1",
-      "volatile": [
-        {
-          "invocation": {
-            "words": [
-              "list"
-            ]
-          },
-          "request": [
-            {
-              "query": "ts"
-            }
-          ],
-          "response": [
-            "/meta/fetched_at"
-          ],
-          "output": [
-            {
-              "pointer": "/meta/fetched_at"
-            }
-          ]
-        }
-      ],
-      "parameters": {
-        "arm": "canary_bad_key",
-        "exit_codes": [
-          0
-        ],
-        "fallback": [],
-        "network_down": "fails"
-      },
-      "expected": {
-        "computation": {
-          "argv": [
-            "python3",
-            "expected_list.py"
-          ],
-          "budget_seconds": 10,
-          "captures": [
-            "count"
-          ],
-          "files": {
-            "expected_list.py": "abababababababababababababababababababababababababababababababab"
-          }
-        },
-        "precondition": null,
-        "reads": [
-          "list"
-        ]
-      }
-    },
-    "0000000000000000000000000000000000000000000000000000000000000003": {
+    "ddec8bdc7b1296b6636a3845eedff6b275d1a0ba0e1e3445e13ee6817b242241": {
       "scheme": "pql-check-id-live-1",
       "family": "key_leak",
       "probe": null,
@@ -263,13 +247,11 @@
       "earlier": [
         "abababababababababababababababababababababababababababababababab"
       ],
-      "dimension": "graceful-failure",
+      "dimension": "pii-secret-hygiene",
       "predicate": null,
       "path": null,
       "invocation": null,
-      "env": {
-        "WIDGETS_COLOR": "abababababababababababababababababababababababababababababababab"
-      },
+      "env": {},
       "budget_seconds": 30,
       "seed": "abababababababababababababababababababababababababababababababab",
       "store": "data.json",

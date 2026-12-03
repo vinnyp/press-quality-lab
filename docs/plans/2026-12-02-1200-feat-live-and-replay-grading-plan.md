@@ -915,7 +915,6 @@ Every code unit runs test-first: for each rule test, run it failing, implement t
    - LR25's two not-measured branches (the known-fast control over its bound; over budget with a remote-failed exchange), through the known-fast seam;
    - LR51's redirect outside the base path that the subject follows, and fewer calls than the declared minimum with every exchange answered, each with a green twin;
    - LKD25's all-volatile declaration on the "output that differs between two runs" form, which must be not-measured, not Held;
-   - `delete-recording` with and without `--with-live`;
    - a plan-only run's exit code and output, and one derivation-only case per cell of the command surface table's rejections.
 6. The rule ledger gains a `case` kind. A check fails when an outcome-changing 1.2 clause names no case and no twin, so `CASES.md`'s completeness is checked mechanically rather than claimed.
 7. Add the cases G1's second round found missing (2026-12-03):
@@ -925,7 +924,7 @@ Every code unit runs test-first: for each rule test, run it failing, implement t
    - an exchange frame dropped for an invocation whose request carried the key in an undeclared query parameter: the key-leak probe is `harness_fault` with `relay_fault`;
    - an error-path step with `exit_codes` `[1]` answered 404: held; a lone 401 in a sync: not-measured; a 401 then an answered retry of the same request: judged.
 
-   A frame-limit case is tested in code (U12), not in the corpus.
+   A frame-limit case is tested in code (U12), not in the corpus. So is `delete-recording` with and without `--with-live` (U13's tests), because deleting a recording changes the store, which a case does not expect (`CASES.md`, QL25; 2026-12-03).
 
 **Execution note:** dispatch in three parts, each with its own `check.sh` checkpoint against the pending list: (a) the migration; (b) the id and stated-plan mirrors; (c) the new cases, family by family.
 

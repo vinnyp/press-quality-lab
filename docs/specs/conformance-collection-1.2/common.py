@@ -973,6 +973,12 @@ def draft(root):
         ('schema/case.schema.json', '/if'),
         ('schema/case.schema.json', '/then'),
         ('schema/case.schema.json', '/else'),
+        ('schema/case.schema.json', '/allOf/0/if'),
+        ('schema/case.schema.json', '/allOf/0/if/properties/input'),
+        ('schema/case.schema.json', '/allOf/0/then'),
+        ('schema/case.schema.json', '/allOf/0/then/properties/input'),
+        ('schema/case.schema.json', '/allOf/0/else'),
+        ('schema/case.schema.json', '/allOf/0/else/properties/input'),
         ('schema/baseline.schema.json', '/properties/preimages/additionalProperties/allOf/0/if'),
         ('schema/baseline.schema.json', '/properties/preimages/additionalProperties/allOf/0/then'),
         ('schema/baseline.schema.json', '/properties/preimages/additionalProperties/allOf/1/if'),
@@ -1424,6 +1430,11 @@ def collection_cases(root, cases_root, command, timeout):
         allowed = {"case.json", case["input"]["subject_file"]}
         if case["input"]["baseline"] is not None:
             allowed.add(case["input"]["baseline"])
+        # A live or replay case may hold its stated-plan file (QT6). The live
+        # comparisons belong to the repository's corpus runner, not this one.
+        live = case["input"].get("live")
+        if live is not None and live["plan"] is not None:
+            allowed.add(live["plan"])
         if case["kind"] == "judge-checked":
             allowed.update(("input.json", "preimages.json"))
         if any(Path(name).name != name for name in allowed):

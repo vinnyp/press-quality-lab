@@ -13,8 +13,12 @@ A config (see default.json) has:
 - resources: named collections, each with records (JSON objects), page_size
   (positive), and switches. Resource names occupy one path segment.
 
-switches.json maps case names to switch objects. Tests replace a resource's
-switches with the chosen object. An absolute redirect's {HOST} is replaced by
+switches.json maps case names to switch objects. The fake API's own unit
+tests replace a resource's switches with the chosen object. A corpus case
+(collection 1.2, QT6) instead lists switch names in input.live.switches:
+their objects merge, in the order listed, onto the switches of every resource
+the fixture declares, and a later key replaces an earlier one, the fixture's
+own keys included. An empty list keeps the fixture's switches as written. An absolute redirect's {HOST} is replaced by
 the second listener's URL before constructing the API, or config.host supplies
 that URL. {SELF} expands to the request's own HTTP or HTTPS origin.
 

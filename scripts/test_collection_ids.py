@@ -15,7 +15,7 @@ KIT = Path(__file__).resolve().parents[1] / "docs/specs/conformance-collection-1
 
 class CollectionIDs(unittest.TestCase):
     def live_preimage(self):
-        return dict(scheme="pql-check-id-live-1", family="byte_bound", probe="byte_bound",
+        return dict(scheme="pql-check-id-live-1", family="byte_bound", probe=None,
                     runbook=None, step=None, index=None, earlier=[], dimension="bounding",
                     predicate=None, path=None, invocation={"words": ["list"], "args": []},
                     env={}, budget_seconds=30, seed=None, store="data.json", bookkeeping=[],

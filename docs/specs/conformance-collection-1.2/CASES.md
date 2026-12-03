@@ -44,8 +44,13 @@ A case fixes a subject file, a form and its recording, a request and scope, a ve
 - QL19: what `pql create` writes is not a grade, and a case expects only a grade's output.
 - QL21: the environment, homes and private copies of a live run are not part of what a case expects.
 - QL24: where a real recording lives, and the gate test over tracked recordings, are repository rules, not case inputs.
-- QL25: deleting a recording changes the store, which a case does not expect.
+- QL25: deleting a recording changes the store, which a case does not expect. The engine tests of `pql delete-recording`, in `internal/recording` and `internal/store`, cover it, with and without `--with-live`.
 - QL61, QL62, QL63: launcher evidence, CI workflows and the private half are repository and governance actions.
+- QL27, QL59 (`approval_declined`): declining needs a person at a terminal, and a case runs with no terminal. The engine test of `cmd/pql`'s grade command, which injects the terminal check, covers it.
+- QL27, QL59 (`nonce_expired`): a nonce expires after 24 hours, and no seam moves the engine's clock. The engine test of the approval store in `internal/store` covers it.
+- QL29, QL59 (`relay_unusable`, `copy_changed`, `relay_bind`): each needs a `pql-relay` that is missing, from another build, changed between its two checks, or unable to bind, and a case builds the engine and its relay unchanged. The engine tests of the relay client in `internal/unconfined` cover them, each with a passing twin.
+- QL47 (`key_short`) in a live case: every key a live case supplies begins `pql-synthetic-` and is longer than the floor. A replay case, whose canary follows the declared key form (QL11) and is shorter than the floor when that form is, expresses it instead, and the key-leak family's engine test in `internal/collect` covers the live path.
+- QL32 (`recording_bound`): reaching the grade's request count or the set's size needs more exchanges than a case can afford to run. The engine tests of `internal/relay`'s bounds and `internal/recording`'s set size cover it.
 
 These rules govern how a real run confines the subject or what only a scorecard shows. A scripted run takes each invocation's end from its recording (QT3), so its record cannot break them, and the cases do not cite them:
 

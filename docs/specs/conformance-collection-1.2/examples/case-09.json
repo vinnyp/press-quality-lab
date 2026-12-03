@@ -28,20 +28,6 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "46c4884c4195f646969ad14aca889bb614643f7c5e7e88bdec87d1032c0344d7",
-          "k": null,
-          "lower": null,
-          "n": null,
-          "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
-          "to_run": null,
-          "upper": null
-        },
-        {
-          "d_hi": null,
-          "d_lo": null,
-          "detail": null,
           "id": "857b2142118c45a4c55883b9cd26cb8c681a05bdcd2357469ac108eb8b066ad0",
           "k": null,
           "lower": null,
@@ -74,7 +60,7 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": "input_missing",
+          "reason": "precondition_unmet",
           "result": "unobserved",
           "rule": "C2",
           "to_run": null,
@@ -85,6 +71,20 @@
           "d_lo": null,
           "detail": null,
           "id": "bacb79da173d79dd7b736a8f8716b1e7eb9a2cbfa25d1427bb7f9a701036348e",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "d81497eb25122fc3e36312ed966367ba8158dfa15a99f32ff26cef19ac3203e3",
           "k": null,
           "lower": null,
           "n": null,
@@ -122,8 +122,8 @@
         {
           "dimension": "graceful-failure",
           "reason": null,
-          "rule": "D8",
-          "state": "UNCOVERED"
+          "rule": "D4",
+          "state": "HARNESS"
         },
         {
           "dimension": "robustness",
@@ -218,8 +218,8 @@
         {
           "dimension": "pii-secret-hygiene",
           "reason": null,
-          "rule": "D4",
-          "state": "HARNESS"
+          "rule": "D7",
+          "state": "GREEN"
         },
         {
           "dimension": "steering",
@@ -284,45 +284,113 @@
       }
     },
     "host": {
-      "os_version": "A-test.1",
-      "os_build": "TEST1",
-      "arch": "arm64"
+      "os_version": null,
+      "os_build": null,
+      "arch": null
     },
-    "standing": {
-      "standing": "flagged",
-      "list": {
-        "format_version": "1",
-        "sha256": "0853edba209371c05410fd6514d1d913b17f6c2d71a18891bfb9b2512a5728e3"
-      },
-      "binary_commit": "89b46ff877963f8636b54275536de8129578a87e",
-      "promotions": [],
-      "cause": null
-    },
+    "standing": "none",
     "baseline_standing": null,
     "report": {
       "report_version": "2",
       "host": {
-        "os_version": "A-test.1",
-        "os_build": "TEST1",
-        "arch": "arm64"
+        "os_version": null,
+        "os_build": null,
+        "arch": null
       },
-      "standing": {
-        "standing": "flagged",
-        "list": {
-          "format_version": "1",
-          "sha256": "0853edba209371c05410fd6514d1d913b17f6c2d71a18891bfb9b2512a5728e3"
-        },
-        "binary_commit": "89b46ff877963f8636b54275536de8129578a87e",
-        "promotions": [],
-        "cause": null
-      },
+      "standing": "none",
       "baseline_standing": null,
       "withdrawn": [],
       "mode": "live",
-      "live": null,
+      "live": {
+        "grade_id": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "summary": {
+          "plan": {
+            "digest": "abababababababababababababababababababababababababababababababab",
+            "calls": 6,
+            "cost": "0.006",
+            "unit": "credits"
+          },
+          "recording_digest": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+          "complete": true,
+          "families": [
+            {
+              "family": "discovery",
+              "judged": 1,
+              "not_measured": 0
+            },
+            {
+              "family": "bare",
+              "judged": 1,
+              "not_measured": 0
+            },
+            {
+              "family": "byte_bound",
+              "judged": 1,
+              "not_measured": 0
+            },
+            {
+              "family": "exit_codes",
+              "judged": 1,
+              "not_measured": 0
+            },
+            {
+              "family": "store_unchanged",
+              "judged": 1,
+              "not_measured": 0
+            },
+            {
+              "family": "error_path",
+              "judged": 0,
+              "not_measured": 1
+            },
+            {
+              "family": "key_leak",
+              "judged": 1,
+              "not_measured": 0
+            }
+          ],
+          "authored": {
+            "judged": 0,
+            "not_measured": 0
+          },
+          "behaviours": [],
+          "exchanges": [
+            {
+              "class": "answered",
+              "count": 6
+            }
+          ],
+          "refusals": [],
+          "refusals_not_kept": 0,
+          "cost_report": {
+            "calls": [
+              {
+                "target": {
+                  "words": [
+                    "list"
+                  ]
+                },
+                "calls": 6,
+                "cost": "0.006"
+              },
+              {
+                "target": {
+                  "engine": "identity_check"
+                },
+                "calls": 1,
+                "cost": "0"
+              }
+            ],
+            "total_calls": 7,
+            "total_cost": "0.006",
+            "overruns": [],
+            "bypass_counted": false
+          }
+        }
+      },
       "refusal": null
     },
-    "machine_facts": false
+    "machine_facts": true
   },
   "twin": null,
   "input": {
@@ -331,16 +399,16 @@
     "scope": [
       "conformance"
     ],
-    "form": "byte-bound",
+    "form": "known_good",
     "baseline": null,
     "fixtures": [],
-    "verifier": "real",
+    "verifier": null,
     "host": null,
     "mode": "live",
     "live": {
-      "fixture": "widgets-api",
+      "fixture": "default",
       "switches": [
-        "reject-bad-key"
+        "wrong_accept"
       ],
       "plan": "plan.json",
       "approval": "digest",
@@ -357,31 +425,47 @@
   "named_check": null,
   "invocations": [
     {
+      "kind": "probe",
+      "family": "bare",
+      "probe": null,
+      "words": [],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "byte_bound",
+      "probe": null,
       "words": [
         "list"
       ],
-      "offline_args": [
-        "--offline"
-      ],
-      "env": [
-        "WIDGETS_OFFLINE"
-      ],
-      "runbook": null,
-      "step": null,
-      "computation": null,
-      "home": "seed"
+      "occurrence": 1
     },
     {
-      "words": null,
-      "offline_args": [],
-      "env": [],
-      "runbook": "widgets",
-      "step": "list",
-      "computation": [
-        "/usr/bin/true",
-        "{SEED}/data.json"
+      "kind": "probe",
+      "family": "exit_codes",
+      "probe": null,
+      "words": [
+        "list"
       ],
-      "home": "scratch"
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "store_unchanged",
+      "probe": null,
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "error_path",
+      "probe": "canary_bad_key",
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
     }
   ],
   "covers": [
@@ -392,12 +476,12 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "abababababababababababababababababababababababababababababababab",
+        "check_id": "9f515966d31505fe9538dfbdc479c455749bd03eaddb2e41e9dbad4b49690ab1",
         "cause": "stimulus_status"
       }
     ],
     "plan_digest_matches": true,
-    "observed_calls": 7,
+    "observed_calls": 6,
     "refusal": null
   }
 }
