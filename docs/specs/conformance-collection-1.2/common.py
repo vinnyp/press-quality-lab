@@ -672,11 +672,11 @@ PLAN_DERIVATIONS = {
     "stated-plan-03.json": "subject-file-14.json",
 }
 
-# QL11: bits per character of a form's random part. A printable form does not say which of its
-# characters are random (a JWT's header is fixed per issuer), so it counts none.
+# QL11: bits per character of a form's random part, as the canary arm counts it. A printable form's
+# canaries are drawn from base64url, so the arm counts 6 bits a character of that draw.
 ALPHABET_BITS = {
     "alnum": math.log2(62), "alnum-lower": math.log2(36), "hex-lower": 4.0, "hex-upper": 4.0,
-    "base64url": 6.0, "base64": 6.0, "printable": 0.0, "digits": math.log2(10),
+    "base64url": 6.0, "base64": 6.0, "printable": 6.0, "digits": math.log2(10),
 }
 
 

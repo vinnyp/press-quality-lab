@@ -1145,7 +1145,7 @@
                     "printable",
                     "digits"
                   ],
-                  "description": "The alphabet of the value after its prefix (QL11). A printable character counts no random bits, and a printable form's canaries are drawn from base64url."
+                  "description": "The alphabet of the value after its prefix (QL11). A printable form's canaries are drawn from base64url; its random bits are 6 a character of that draw for the canary arm, and, for partial runs, 6 a character only after the value's last '.'."
                 }
               }
             },
