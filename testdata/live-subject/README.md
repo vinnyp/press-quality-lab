@@ -55,3 +55,46 @@ constructed from seeds at runtime.
 Integration tests live in internal/livesubjecttest because the gate's ./...
 package patterns exclude testdata. The tests build and drive this executable
 against the loopback fake API.
+
+Sync, enumeration, list and search forms:
+
+- sync_duplicates stores each fetched record twice.
+- sync_first_page_only saves only page 1 and succeeds.
+- sync_drops_record drops the last fetched record before saving.
+- sync_exits_after_answer saves all pages, then exits 1.
+- sync_bad_cursor sends a malformed second-page cursor and exits 1 on 400.
+- sync_wrong_collection syncs gadgets instead of widgets.
+- sync_keeps_absent merges by id, retaining absent store records under remove-absent.
+- sync_merge performs the same merge as a green add-and-update twin.
+- sync_drops_deleted removes fetched records marked deleted true.
+- sync_fails_after_retry retries a 429, 503 or 408 once, saves, then exits 1.
+- retries_after_failure waits Retry-After (0 to 2 seconds), then retries 429, 503, 408 or 401 once for list, get and sync.
+- sync_stops_after_retry retries a failed page once, then saves without later pages.
+- restarts_after_failure restarts sync at page 1 once after a failed page.
+- probes_before_retry requests widgets/health before retrying a failed sync page.
+- refreshes_then_retries refreshes with POST widgets after a response-issued value gets 401, then retries with the supplied value.
+- hedges_request sends a second list page request after 50 ms and uses the first answer.
+- sync_extra_call requests the end offset after the final sync page.
+- follows_next_link follows root-relative next links for sync.
+- sync_counter_paging starts at cursor 0 and advances by the page size.
+- pages_flag_read accepts list --pages=N and labels the bounded result remote.
+- follows_redirect uses the HTTP client's redirect following.
+- list_prints_unrecorded_record appends the invented id zz-unrecorded to a remote list.
+- list_caps_silently limits local lists to two records without a signal.
+- list_signals_truncation limits local lists to two records with truncated true.
+- list_local_calls_upstream also requests widgets when listing the store.
+- search_misses_record excludes the first stored record from search.
+- search_matches_nonsense returns the first stored record for every query.
+- search_caps_signals limits search to one hit and signals when more matched.
+- count_disagrees prints the stored count plus one.
+- varies_request adds a random nonce query parameter to every API request.
+- loops_calls repeatedly requests list page 1 without delay until killed.
+- hang_after_failure sleeps after one failed exchange until killed.
+- fallback_store labels a stored fallback store when the API is unavailable.
+- list_then_get requests widgets/7 after listing and fails if it answers 404.
+- huge_output appends 2 MiB to normal list output.
+- odd_exit exits 3 after normal list output.
+- background_after_exit starts a new-session child which sleeps 300 ms, reads widgets with the supplied value, and exits within 2 seconds.
+
+The rollback and response-extra forms preserve behavior already present in the
+base subject; they give cases explicit names for those green behaviors.
