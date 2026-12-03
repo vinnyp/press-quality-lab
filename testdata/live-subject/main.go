@@ -122,7 +122,7 @@ func run(args []string, in io.Reader, out io.Writer) error {
 }
 func runDefault(args []string, in io.Reader, out io.Writer) error {
 	if len(args) == 0 || args[0] == "--help" || (len(args) == 2 && args[1] == "--help") {
-		_, err := fmt.Fprintln(out, "live-subject: list [--local], get <id>, create, sync, mcp [--mcp-revision legacy|current|both]")
+		_, err := fmt.Fprintln(out, "live-subject: list [--local], get <id>, search (--query=V | -- V), count, create [--grade=V], sync, mcp [--mcp-revision legacy|current|both]")
 		return err
 	}
 	if args[0] == "mcp" {
@@ -132,19 +132,7 @@ func runDefault(args []string, in io.Reader, out io.Writer) error {
 	var err error
 	switch {
 	case len(args) == 2 && args[0] == "list" && args[1] == "--local":
-		var path string
-		path, err = storePath()
-		if err != nil {
-			return err
-		}
-		var b []byte
-		b, err = os.ReadFile(path)
-		if err == nil {
-			err = json.Unmarshal(b, &result)
-		}
-		if err == nil {
-			result["source"] = "store"
-		}
+		result, err = localList()
 	case len(args) == 1 && (args[0] == "list" || args[0] == "sync"):
 		result, err = list()
 		if err == nil && args[0] == "sync" {
@@ -163,8 +151,51 @@ func runDefault(args []string, in io.Reader, out io.Writer) error {
 		}
 	case len(args) == 2 && args[0] == "get":
 		result, err = request(http.MethodGet, "/widgets/"+url.PathEscape(args[1]))
-	case len(args) == 1 && args[0] == "create":
-		result, err = request(http.MethodPost, "/widgets")
+	case args[0] == "search":
+		query := ""
+		if len(args) == 2 && strings.HasPrefix(args[1], "--query=") {
+			query = strings.TrimPrefix(args[1], "--query=")
+		} else if len(args) == 3 && args[1] == "--" {
+			query = args[2]
+		} else {
+			return fmt.Errorf("invalid search arguments")
+		}
+		result, err = localList()
+		if err == nil {
+			rows, ok := result["records"].([]any)
+			if !ok {
+				return fmt.Errorf("missing records")
+			}
+			matches := []any{}
+			for _, row := range rows {
+				record, ok := row.(map[string]any)
+				if !ok {
+					continue
+				}
+				name, ok := record["name"].(string)
+				if ok && strings.Contains(name, query) {
+					matches = append(matches, row)
+				}
+			}
+			result["records"] = matches
+		}
+	case len(args) == 1 && args[0] == "count":
+		result, err = localList()
+		if err == nil {
+			rows, ok := result["records"].([]any)
+			if !ok {
+				return fmt.Errorf("missing records")
+			}
+			result = map[string]any{"count": len(rows)}
+		}
+	case args[0] == "create":
+		path := "/widgets"
+		if len(args) == 2 && strings.HasPrefix(args[1], "--grade=") {
+			path += "?grade=" + url.QueryEscape(strings.TrimPrefix(args[1], "--grade="))
+		} else if len(args) != 1 {
+			return fmt.Errorf("invalid create arguments")
+		}
+		result, err = request(http.MethodPost, path)
 	default:
 		return fmt.Errorf("invalid command")
 	}

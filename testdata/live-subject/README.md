@@ -12,7 +12,9 @@ Commands:
 
 - list reads all pages through the end marker and prints records, end and source.
 - get <id> reads one escaped record identifier.
-- create posts once to the collection.
+- create [--grade=V] posts once, passing grade as a query parameter.
+- search --query=V or search -- V matches name substrings in the store (case sensitive).
+- count prints the number of stored records.
 - sync reads all pages, then saves the result with mode 0600.
 - list --local reads only the saved result and labels its source store.
 
@@ -25,9 +27,14 @@ are newline-delimited JSON-RPC on stdio. Current requests put protocolVersion
 2026-07-28 and a capabilities object in params._meta on every request. Legacy
 clients initialize with 2025-11-25 or 2025-06-18, then send
 notifications/initialized. Tool enumeration has two pages; cursor 2 requests
-the final page. Tools list_items, get_item and search_items use the same API
+the final page. Tools list_items, get_item, search_items and create_item use the same API
 operations as the CLI; search filters the complete list. Invalid arguments and
-API failures produce tool results with isError true.
+API failures produce tool results with isError true. create_item accepts an optional
+grade string. list_items accepts positive integer max_items and max_bytes budgets;
+max_items is sent upstream as limit. A budget fetches only the first page and
+reports truncated true when cut short. max_bytes bounds the encoded result data;
+a budget too small for the empty result returns an error. Without a budget,
+list_items reads every page and omits truncated.
 
 Tagged netform files assign hooks.request, hooks.list or hooks.run in init to
 replace one behavior. Nil hooks retain the default. Build exactly one tag

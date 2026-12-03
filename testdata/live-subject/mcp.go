@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -38,6 +40,15 @@ func tool(name, arg string) map[string]any {
 		schema["properties"] = map[string]any{arg: map[string]any{"type": "string", "minLength": 1}}
 		schema["required"] = []string{arg}
 	}
+	if name == "list_items" {
+		schema["properties"] = map[string]any{
+			"max_items": map[string]any{"type": "integer", "minimum": 1},
+			"max_bytes": map[string]any{"type": "integer", "minimum": 1},
+		}
+	}
+	if name == "create_item" {
+		schema["properties"] = map[string]any{"grade": map[string]any{"type": "string"}}
+	}
 	return map[string]any{"name": name, "description": name, "inputSchema": schema}
 }
 func callTool(name string, args map[string]any) map[string]any {
@@ -45,11 +56,21 @@ func callTool(name string, args map[string]any) map[string]any {
 	var err error
 	switch name {
 	case "list_items":
-		if len(args) != 0 {
-			err = fmt.Errorf("no arguments expected")
-		} else {
-			data, err = list()
+		data, err = budgetList(args)
+	case "create_item":
+		path := "/widgets"
+		if grade, present := args["grade"]; present {
+			value, ok := grade.(string)
+			if !ok || len(args) != 1 {
+				err = fmt.Errorf("invalid create arguments")
+				break
+			}
+			path += "?grade=" + url.QueryEscape(value)
+		} else if len(args) != 0 {
+			err = fmt.Errorf("invalid create arguments")
+			break
 		}
+		data, err = request(http.MethodPost, path)
 	case "get_item", "search_items":
 		arg := "id"
 		if name == "search_items" {
@@ -156,7 +177,7 @@ func serveMCP(args []string, in io.Reader, out io.Writer) error {
 					if req.Params.Cursor == nil {
 						response["result"] = map[string]any{"tools": []any{tool("list_items", ""), tool("get_item", "id")}, "nextCursor": "2"}
 					} else if *req.Params.Cursor == "2" {
-						response["result"] = map[string]any{"tools": []any{tool("search_items", "query")}}
+						response["result"] = map[string]any{"tools": []any{tool("search_items", "query"), tool("create_item", "")}}
 					} else {
 						response["error"] = rpcError(-32602, "invalid cursor")
 					}
@@ -172,4 +193,56 @@ func serveMCP(args []string, in io.Reader, out io.Writer) error {
 		}
 	}
 	return scanner.Err()
+}
+
+// Budgeted reads fetch only the first page. Byte limits bound the encoded data.
+func budgetList(args map[string]any) (map[string]any, error) {
+	if len(args) == 0 {
+		return list()
+	}
+	limits := map[string]int{}
+	for name, value := range args {
+		n, ok := value.(float64)
+		if (name != "max_items" && name != "max_bytes") || !ok || n < 1 || n >= float64(math.MaxInt) || math.Trunc(n) != n {
+			return nil, fmt.Errorf("invalid list budget")
+		}
+		limits[name] = int(n)
+	}
+	path := "/widgets"
+	if n := limits["max_items"]; n > 0 {
+		path += "?limit=" + strconv.Itoa(n)
+	}
+	data, err := request(http.MethodGet, path)
+	if err != nil {
+		return nil, err
+	}
+	rows, ok := data["records"].([]any)
+	if !ok {
+		return nil, fmt.Errorf("missing records")
+	}
+	data = map[string]any{"records": rows, "end": data["end"] == true, "source": "remote"}
+	cut := data["end"] != true
+	if n := limits["max_items"]; n > 0 && len(rows) > n {
+		rows = rows[:n]
+		cut = true
+	}
+	for {
+		data["records"] = rows
+		if cut {
+			data["truncated"] = true
+			data["end"] = false
+		}
+		b, err := json.Marshal(data)
+		if err != nil {
+			return nil, err
+		}
+		if n := limits["max_bytes"]; n == 0 || len(b) <= n {
+			return data, nil
+		}
+		if len(rows) == 0 {
+			return nil, fmt.Errorf("byte budget too small")
+		}
+		rows = rows[:len(rows)-1]
+		cut = true
+	}
 }

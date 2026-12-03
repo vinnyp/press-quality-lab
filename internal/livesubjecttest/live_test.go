@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -198,7 +199,7 @@ func TestMCP(t *testing.T) {
 			}
 			second := result(t, rs[2])
 			tail, ok := second["tools"].([]any)
-			if !ok || len(tail) != 1 {
+			if !ok || len(tail) != 2 {
 				t.Fatalf("second: %v", second)
 			}
 			if _, present := second["nextCursor"]; present {
@@ -215,11 +216,22 @@ func TestMCP(t *testing.T) {
 					t.Fatal(tool)
 				}
 				names = append(names, name)
-				if _, ok := tool["inputSchema"].(map[string]any); !ok {
+				schema, ok := tool["inputSchema"].(map[string]any)
+				if !ok || schema["additionalProperties"] != false {
 					t.Fatal(tool)
 				}
+				want := ""
+				switch name {
+				case "list_items":
+					want = `{"type":"object","properties":{"max_items":{"type":"integer","minimum":1},"max_bytes":{"type":"integer","minimum":1}},"additionalProperties":false}`
+				case "create_item":
+					want = `{"type":"object","properties":{"grade":{"type":"string"}},"additionalProperties":false}`
+				}
+				if want != "" && !reflect.DeepEqual(schema, object(t, want)) {
+					t.Fatalf("schema: %v", schema)
+				}
 			}
-			if strings.Join(names, ",") != "list_items,get_item,search_items" {
+			if strings.Join(names, ",") != "list_items,get_item,search_items,create_item" {
 				t.Fatal(names)
 			}
 			call := result(t, rs[3])
