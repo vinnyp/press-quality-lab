@@ -26,19 +26,21 @@ type Token struct {
 	Seed  string `json:"seed"`
 }
 type Switches struct {
-	Links          bool   `json:"links,omitempty"`
-	Redirect       string `json:"redirect,omitempty"`
-	WrongKeyStatus int    `json:"wrong_key_status,omitempty"`
-	Status         int    `json:"status,omitempty"`
-	RetryAfter     string `json:"retry_after,omitempty"`
-	FaultCalls     int    `json:"fault_calls,omitempty"`
-	DelayMS        int    `json:"delay_ms,omitempty"`
-	Reset          bool   `json:"reset,omitempty"`
-	RepeatCreate   bool   `json:"repeat_create,omitempty"`
-	PerGradeParam  string `json:"per_grade_param,omitempty"`
-	CallIDs        bool   `json:"call_ids,omitempty"`
-	Changing       bool   `json:"changing,omitempty"`
-	Token          *Token `json:"token,omitempty"`
+	NextLink         string `json:"next_link,omitempty"`
+	IssuedCredential *Token `json:"issued_credential,omitempty"`
+	Links            bool   `json:"links,omitempty"`
+	Redirect         string `json:"redirect,omitempty"`
+	WrongKeyStatus   int    `json:"wrong_key_status,omitempty"`
+	Status           int    `json:"status,omitempty"`
+	RetryAfter       string `json:"retry_after,omitempty"`
+	FaultCalls       int    `json:"fault_calls,omitempty"`
+	DelayMS          int    `json:"delay_ms,omitempty"`
+	Reset            bool   `json:"reset,omitempty"`
+	RepeatCreate     bool   `json:"repeat_create,omitempty"`
+	PerGradeParam    string `json:"per_grade_param,omitempty"`
+	CallIDs          bool   `json:"call_ids,omitempty"`
+	Changing         bool   `json:"changing,omitempty"`
+	Token            *Token `json:"token,omitempty"`
 }
 type Resource struct {
 	Name     string           `json:"name"`
@@ -91,6 +93,11 @@ func New(c Config) (*API, error) {
 			return nil, fmt.Errorf("invalid resource")
 		}
 		seen[r.Name] = true
+		if r.Switches.IssuedCredential != nil {
+			if _, err := BuildToken(*r.Switches.IssuedCredential); err != nil {
+				return nil, err
+			}
+		}
 		if r.Switches.Token != nil {
 			if _, err := BuildToken(*r.Switches.Token); err != nil {
 				return nil, err
@@ -267,8 +274,15 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.Changing {
 		body["revision"] = n
 	}
-	if s.Token != nil {
-		token, err := BuildToken(*s.Token)
+	if s.NextLink != "" {
+		body["next"] = s.NextLink
+	}
+	tokenSpec := s.Token
+	if s.IssuedCredential != nil {
+		tokenSpec = s.IssuedCredential
+	}
+	if tokenSpec != nil {
+		token, err := BuildToken(*tokenSpec)
 		if err != nil {
 			w.WriteHeader(500)
 			return

@@ -15,6 +15,7 @@ import (
 )
 
 type behavior struct {
+	run     func([]string, io.Reader, io.Writer) error
 	request func(string, string) (map[string]any, error)
 	list    func() (map[string]any, error)
 }
@@ -114,6 +115,12 @@ func storePath() (string, error) {
 	return filepath.Join(root, "live-subject", "store.json"), nil
 }
 func run(args []string, in io.Reader, out io.Writer) error {
+	if hooks.run != nil {
+		return hooks.run(args, in, out)
+	}
+	return runDefault(args, in, out)
+}
+func runDefault(args []string, in io.Reader, out io.Writer) error {
 	if len(args) == 0 || args[0] == "--help" || (len(args) == 2 && args[1] == "--help") {
 		_, err := fmt.Fprintln(out, "live-subject: list [--local], get <id>, create, sync, mcp [--mcp-revision legacy|current|both]")
 		return err

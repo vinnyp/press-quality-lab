@@ -29,8 +29,21 @@ the final page. Tools list_items, get_item and search_items use the same API
 operations as the CLI; search filters the complete list. Invalid arguments and
 API failures produce tool results with isError true.
 
-Tagged netform files may assign hooks.request or hooks.list in init to replace
-one behavior. Nil hooks retain the default. No defect tags are supplied here.
+Tagged netform files assign hooks.request, hooks.list or hooks.run in init to
+replace one behavior. Nil hooks retain the default. Build exactly one tag
+netform_<name>, or no tag for known_good. internal/formtest.BuildLive checks
+the selected Go source digest against subjects/live-forms.json in collection
+1.2 before building. The manifest uses sorted [filename, "file", SHA-256]
+entries encoded as compact JSON, then hashes that JSON, as the offline helper
+does. It includes every Go file selected by the tag set.
+
+Forms cover response fields and requests, CLI error exits, provenance, key
+leaks, store writes, hangs, foreign and derived credentials, and green read
+variants. Tests assert subject behavior; the corpus assigns grading outcomes.
+The real_home form uses the account database home rather than HOME, with
+LIVE_SUBJECT_ACCOUNT_HOME as an explicit test substitute. Always set that
+substitute to a temporary directory when testing this form. Shape tokens are
+constructed from seeds at runtime.
 
 Integration tests live in internal/livesubjecttest because the gate's ./...
 package patterns exclude testdata. The tests build and drive this executable
