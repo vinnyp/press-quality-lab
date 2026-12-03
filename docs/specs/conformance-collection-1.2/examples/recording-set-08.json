@@ -2,21 +2,22 @@
   "part": "refusal",
   "key": null,
   "rule": "QL34",
-  "status": 403,
+  "status": 409,
   "request": {
     "method": "GET",
-    "target": "widgets?page=1",
+    "target": null,
+    "target_sha256": "3eb217b99b583f564cf22b2b17875e644622d6ec1b63cc46ba85a97c315e3677",
     "headers": [
       [
         "Authorization",
         "pqlmasked00000001"
       ]
     ],
-    "body": null,
-    "body_encoding": null,
+    "body_bytes": 0,
+    "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "accept_encoding": {
       "original": "br",
-      "forwarded": "gzip, identity"
+      "forwarded": null
     }
   },
   "incomplete": false

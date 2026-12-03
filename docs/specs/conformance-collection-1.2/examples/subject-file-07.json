@@ -291,6 +291,7 @@
     },
     "env": {},
     "personal_args": [],
+    "kept_headers": [],
     "commands": [
       {
         "words": [

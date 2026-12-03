@@ -666,6 +666,85 @@ def integer_errors(raw, obj, schema):
     return errors
 
 
+PLAN_DERIVATIONS = {"stated-plan-01.json": "subject-file-11.json", "stated-plan-02.json": "subject-file-13.json"}
+
+
+def plan_derivation(examples):
+    """Check each stated-plan example against the subject file it is derived from (QL26).
+
+    The planned invocation counts come from QL43's required set and are taken as written; every
+    other field the subject file fixes, and all of QL26's arithmetic, is recomputed here.
+    """
+    from decimal import Decimal
+    failures = []
+
+    def gather(node, key, found):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k == key:
+                    found.append(v)
+                gather(v, key, found)
+        elif isinstance(node, list):
+            for v in node:
+                gather(v, key, found)
+        return found
+
+    for plan_name, subject_name in sorted(PLAN_DERIVATIONS.items()):
+        raw = read(examples / subject_name)
+        subject = load(raw)
+        plan = load(read(examples / plan_name))
+        live = subject["live"]
+
+        def want(label, expected, actual):
+            if expected != actual:
+                failures.append(f"derivation {plan_name}: {label}: expected {expected!r}, found {actual!r}")
+
+        want("origin", live["origin"], plan["origin"])
+        want("base_path", live["base_path"], plan["base_path"])
+        want("credentials", [{"env": c["env"], "location": c["location"]} for c in live["credentials"]], plan["credentials"])
+        want("digests.subject_file", hashlib.sha256(raw).hexdigest(), plan["digests"]["subject_file"])
+        files = {f for group in gather(subject, "declared_files", []) for f in group}
+        want("digests.declared_files count", len(files), len(plan["digests"]["declared_files"]))
+        relative = {c["argv"][0] for c in gather(subject, "computation", []) if isinstance(c, dict) and c.get("argv") and not c["argv"][0].startswith("/")}
+        want("digests.computations count", len(relative), len(plan["digests"]["computations"]))
+        mcp = live["mcp"] if isinstance(live["mcp"], dict) else None
+        tools = mcp["tools"] if mcp else []
+        declared = [({"words": c["words"]}, c, None) for c in live["commands"]]
+        declared += [({"tool": t["name"]}, t, mcp["calls_per_start"]["max"]) for t in tools]
+        want("entry targets", [t for t, _, _ in declared], [e["target"] for e in plan["invocations"]])
+        prices = []
+        total_calls = 0
+        total_cost = Decimal(0)
+        for (target, decl, per_start), entry in zip(declared, plan["invocations"]):
+            label = json.dumps(target)
+            calls = decl["calls"]
+            want(label + " max_calls_per_invocation", calls["max"] if calls else 0, entry["max_calls_per_invocation"])
+            want(label + " cost_per_call", decl["cost_per_call"], entry["cost_per_call"])
+            want(label + " calls_per_start", per_start, entry["calls_per_start"])
+            prices.append(Decimal(decl["cost_per_call"]))
+            made = entry["invocations"] * entry["max_calls_per_invocation"] + entry["bad_key_calls"] + entry["forced_budget_calls"]
+            want(label + " max_calls", made, entry["max_calls"])
+            want(label + " max_cost", Decimal(entry["max_calls"]) * Decimal(entry["cost_per_call"]), Decimal(entry["max_cost"]))
+            total_calls += entry["max_calls"]
+            total_cost += Decimal(entry["max_cost"])
+        starts = plan["server_starts"]
+        want("server_starts.max_calls", starts["count"] * (mcp["calls_per_start"]["max"] if mcp else 0), starts["max_calls"])
+        tool_price = max((Decimal(t["cost_per_call"]) for t in tools), default=Decimal(0))
+        enum = plan["enumerations"]
+        if live["sync"] == "none":
+            want("enumerations", {"count": 0, "max_pages": 0}, enum)
+        else:
+            failures.append(f"derivation {plan_name}: a declared sync is not derived here; pair the plan with a file whose sync is none")
+        total_calls += starts["max_calls"] + enum["max_pages"]
+        total_cost += tool_price * starts["max_calls"]
+        want("totals.calls", total_calls, plan["totals"]["calls"])
+        want("totals.cost", total_cost, Decimal(plan["totals"]["cost"]))
+        want("totals.unit", live["cost_unit"], plan["totals"]["unit"])
+        want("worst_case.calls", 65536, plan["worst_case"]["calls"])
+        want("worst_case.cost", max(prices, default=Decimal(0)) * 65536, Decimal(plan["worst_case"]["cost"]))
+    return failures
+
+
 def draft(root):
     """Validate the unsealed schemas and exercise every example location locally."""
     import copy
@@ -809,7 +888,8 @@ def draft(root):
         ("schema/subject-file.schema.json", "/$defs/tool/properties/invalid_arguments/oneOf/1"),
         ("schema/subject-file.schema.json", "/$defs/output_budget/properties/arguments"),
         ("schema/subject-file.schema.json", "/$defs/live_step/properties/call/oneOf/1/properties/arguments"),
-        ("schema/baseline.schema.json", "/$defs/live_preimage/properties/invocation/oneOf/2/properties/arguments"),
+        ("schema/baseline.schema.json", "/$defs/live_preimage/properties/invocation/oneOf/2/properties/arguments/oneOf/0"),
+        ("schema/baseline.schema.json", "/$defs/live_preimage/properties/invocation/oneOf/2/properties/arguments/oneOf/1/items"),
         ("schema/baseline.schema.json", "/$defs/live_preimage/properties/parameters"),
         ("schema/recording-set.schema.json", "/$defs/key/oneOf/3/properties/arguments"),
     }
@@ -1104,6 +1184,7 @@ def draft(root):
                         counts[kind]["rejected"] += 1
                     else:
                         failures.append(f"accepted {kind} mutant: {label} {location}")
+    failures.extend(plan_derivation(root / "examples"))
     if seen != {Path(name).name for name in schemas if name.endswith(".schema.json") and Path(name).name not in ("judge-input.schema.json", "judge-output.schema.json")}:
         raise Error("missing example for a kit schema")
     unreached = sorted(schema_sites - reached)

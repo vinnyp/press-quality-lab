@@ -10,93 +10,97 @@
   "baseline_standing": "none",
   "withdrawn": [],
   "live": {
-    "plan": {
-      "digest": "abababababababababababababababababababababababababababababababab",
-      "calls": 120,
-      "cost": "0.24",
-      "unit": "credits"
-    },
-    "recording_digest": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
-    "complete": true,
-    "families": [
-      {
-        "family": "discovery",
-        "judged": 1,
-        "not_measured": 0
+    "grade_id": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+    "summary": {
+      "plan": {
+        "digest": "abababababababababababababababababababababababababababababababab",
+        "calls": 120,
+        "cost": "0.24",
+        "unit": "credits"
       },
-      {
-        "family": "error_path",
-        "judged": 3,
-        "not_measured": 2
-      }
-    ],
-    "authored": {
-      "judged": 4,
-      "not_measured": 1
-    },
-    "behaviours": [
-      {
-        "behaviour": "auth_and_errors",
-        "qualifying": 1,
-        "judged": 1
-      }
-    ],
-    "exchanges": [
-      {
-        "class": "answered",
-        "count": 31
-      },
-      {
-        "class": "injected",
-        "count": 2
-      }
-    ],
-    "refusals": [
-      {
-        "rule": "QL44",
-        "count": 1
-      }
-    ],
-    "cost_report": {
-      "calls": [
+      "recording_digest": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "complete": true,
+      "families": [
         {
-          "target": {
-            "words": [
-              "list"
-            ]
-          },
-          "calls": 12,
-          "cost": "0.024"
+          "family": "discovery",
+          "judged": 1,
+          "not_measured": 0
         },
         {
-          "target": {
-            "tool": "list_widgets"
-          },
-          "calls": 4,
-          "cost": "0.008"
+          "family": "error_path",
+          "judged": 3,
+          "not_measured": 2
+        }
+      ],
+      "authored": {
+        "judged": 4,
+        "not_measured": 1
+      },
+      "behaviours": [
+        {
+          "behaviour": "auth_and_errors",
+          "qualifying": 1,
+          "judged": 1
+        }
+      ],
+      "exchanges": [
+        {
+          "class": "injected",
+          "count": 2
         },
         {
-          "target": {
-            "engine": "enumeration"
-          },
-          "calls": 2,
-          "cost": "0.004"
+          "class": "answered",
+          "count": 31
         }
       ],
-      "total_calls": 18,
-      "total_cost": "0.036",
-      "overruns": [
+      "refusals": [
         {
-          "target": {
-            "words": [
-              "list"
-            ]
-          },
-          "calls_over": 1,
-          "cost_over": "0.002"
+          "rule": "QL44",
+          "count": 1
         }
       ],
-      "bypass_counted": false
+      "refusals_not_kept": 0,
+      "cost_report": {
+        "calls": [
+          {
+            "target": {
+              "words": [
+                "list"
+              ]
+            },
+            "calls": 12,
+            "cost": "0.024"
+          },
+          {
+            "target": {
+              "tool": "list_widgets"
+            },
+            "calls": 4,
+            "cost": "0.008"
+          },
+          {
+            "target": {
+              "engine": "enumeration"
+            },
+            "calls": 2,
+            "cost": "0.004"
+          }
+        ],
+        "total_calls": 18,
+        "total_cost": "0.036",
+        "overruns": [
+          {
+            "target": {
+              "words": [
+                "list"
+              ]
+            },
+            "calls_over": 1,
+            "cost_over": "0.002"
+          }
+        ],
+        "bypass_counted": false
+      }
     }
   },
   "refusal": null

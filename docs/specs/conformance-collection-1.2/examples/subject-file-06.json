@@ -312,6 +312,9 @@
     "personal_args": [
       "--mine"
     ],
+    "kept_headers": [
+      "X-Next-Page"
+    ],
     "commands": [
       {
         "words": [

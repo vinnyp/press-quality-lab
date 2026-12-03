@@ -279,6 +279,7 @@
     "source_field": "none",
     "env": {},
     "personal_args": [],
+    "kept_headers": [],
     "commands": [
       {
         "words": [

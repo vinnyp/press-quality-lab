@@ -1,0 +1,33 @@
+{
+  "part": "refusal",
+  "key": {
+    "kind": "probe",
+    "family": "discovery",
+    "probe": null,
+    "words": [
+      "list",
+      "--help"
+    ],
+    "occurrence": 1
+  },
+  "rule": "QL44",
+  "status": 503,
+  "request": {
+    "method": "GET",
+    "target": "widgets?page=1",
+    "target_sha256": "3eb217b99b583f564cf22b2b17875e644622d6ec1b63cc46ba85a97c315e3677",
+    "headers": [
+      [
+        "Accept",
+        "pqlheader"
+      ]
+    ],
+    "body_bytes": 0,
+    "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "accept_encoding": {
+      "original": null,
+      "forwarded": "gzip, identity"
+    }
+  },
+  "incomplete": false
+}

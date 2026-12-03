@@ -1048,9 +1048,24 @@
                   "type": "string"
                 },
                 "arguments": {
-                  "type": "object",
-                  "maxProperties": 256,
-                  "additionalProperties": true
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "maxProperties": 256,
+                      "additionalProperties": true
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "items": {
+                        "type": "object",
+                        "maxProperties": 256,
+                        "additionalProperties": true
+                      },
+                      "description": "recovers: the invalid arguments, then the valid ones (QL3)."
+                    }
+                  ]
                 }
               }
             }

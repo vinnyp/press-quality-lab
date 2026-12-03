@@ -312,6 +312,7 @@
     "personal_args": [
       "--mine"
     ],
+    "kept_headers": [],
     "commands": [
       {
         "words": [

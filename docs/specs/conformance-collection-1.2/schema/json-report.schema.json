@@ -77,7 +77,25 @@
           "type": "null"
         },
         {
-          "$ref": "record.schema.json#/$defs/summary"
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "grade_id",
+            "summary"
+          ],
+          "properties": {
+            "grade_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "summary": {
+              "$ref": "record.schema.json#/$defs/summary"
+            }
+          },
+          "description": "A live or replay grade's summary and, for a live grade, its grade id (QL60)."
         }
       ]
     },
@@ -104,6 +122,7 @@
                 "mode_usage",
                 "live_declarations_missing",
                 "key_missing",
+                "credential_form_mismatch",
                 "baseline_set_gone",
                 "baseline_other_set",
                 "recording_unreadable",

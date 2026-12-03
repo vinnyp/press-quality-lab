@@ -687,18 +687,111 @@
           ]
         },
         "status": {
-          "type": "integer",
-          "minimum": 400,
-          "maximum": 599
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 599
+            }
+          ]
         },
         "request": {
-          "$ref": "#/$defs/exchange/properties/request"
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/refusal_request"
+            }
+          ]
         },
         "incomplete": {
           "type": "boolean"
         }
       },
       "description": "A request the relay refused before forwarding (QL33): not an exchange, and of no class."
+    },
+    "refusal_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "target",
+        "target_sha256",
+        "headers",
+        "body_bytes",
+        "body_sha256",
+        "accept_encoding"
+      ],
+      "properties": {
+        "method": {
+          "type": "string",
+          "pattern": "^[A-Z]{1,16}$"
+        },
+        "target": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 65536
+        },
+        "target_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "headers": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              {
+                "type": "string",
+                "maxLength": 256
+              },
+              {
+                "type": "string",
+                "maxLength": 65536
+              }
+            ]
+          }
+        },
+        "body_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "body_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "accept_encoding": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "original",
+            "forwarded"
+          ],
+          "properties": {
+            "original": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 4096
+            },
+            "forwarded": {
+              "type": "null"
+            }
+          }
+        }
+      },
+      "description": "A refused request without its body (QL33): the target is null when the record's key is null."
     }
   }
 }

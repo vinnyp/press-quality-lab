@@ -673,6 +673,7 @@
           "count": 2
         }
       ],
+      "refusals_not_kept": 0,
       "cost_report": {
         "calls": [
           {

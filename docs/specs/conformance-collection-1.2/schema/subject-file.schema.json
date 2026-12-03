@@ -2292,6 +2292,7 @@
         "source_field",
         "env",
         "personal_args",
+        "kept_headers",
         "commands",
         "mcp",
         "sync",
@@ -2500,6 +2501,16 @@
             "minLength": 1,
             "maxLength": 256
           }
+        },
+        "kept_headers": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,256}$"
+          },
+          "description": "Response headers a recording keeps, masked and scanned as a body is (QL18, QL23)."
         },
         "commands": {
           "type": "array",

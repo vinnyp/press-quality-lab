@@ -659,6 +659,7 @@
         }
       ],
       "refusals": [],
+      "refusals_not_kept": 2,
       "cost_report": null
     },
     "grade_id": null,

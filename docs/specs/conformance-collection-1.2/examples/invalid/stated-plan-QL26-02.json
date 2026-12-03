@@ -5,28 +5,26 @@
   "scope": [
     "conformance"
   ],
-  "origin": "https://api.widgets.example",
-  "base_path": "/v1",
+  "origin": "http://127.0.0.1:1",
+  "base_path": "/",
   "credentials": [
     {
       "env": "WIDGETS_TOKEN",
       "location": {
-        "header": "Authorization",
-        "scheme": "Bearer"
+        "cookie": "session"
       }
     }
   ],
   "digests": {
-    "subject_file": "abababababababababababababababababababababababababababababababab",
+    "subject_file": "2c58557343ab2d655707422b1e6db30ba579d26ceef08aa491a3ddd5d55bd581",
     "binary": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
     "mcp_executable": null,
     "relay": "efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef",
     "seed": "abababababababababababababababababababababababababababababababab",
-    "computations": [
-      "abababababababababababababababababababababababababababababababab"
-    ],
+    "computations": [],
     "declared_files": [
-      "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+      "a010923759e5cb1f27a73af83cb1a85cfcbb116183314d01f03e5fb2057963bf",
+      "ff9c1b3295ff51bc1cf55a0095481b8fa22abd57a5816f98cdd28da6cef7ca98"
     ]
   },
   "nonce": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
@@ -38,7 +36,7 @@
           "list"
         ]
       },
-      "invocations": 9,
+      "invocations": 7,
       "remote_write_runs": 0,
       "max_calls_per_invocation": 3,
       "calls_per_start": null,
@@ -46,22 +44,22 @@
       "forwarded_retries": 2,
       "forced_budget_calls": 0,
       "cost_per_call": "0.002",
-      "max_calls": 28,
-      "max_cost": "0.056"
+      "max_calls": 22,
+      "max_cost": "0.044"
     }
   ],
   "server_starts": {
-    "count": 5,
-    "max_calls": 5
+    "count": 0,
+    "max_calls": 0
   },
   "enumerations": {
-    "count": 2,
-    "max_pages": 100
+    "count": 0,
+    "max_pages": 0
   },
   "totals": {
-    "calls": 133,
-    "cost": "0.266",
-    "unit": "credits"
+    "calls": 22,
+    "cost": "0.044",
+    "unit": "calls"
   },
   "worst_case": "unbounded",
   "notices": [
