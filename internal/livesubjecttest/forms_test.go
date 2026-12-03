@@ -91,7 +91,7 @@ func storeBytes(t *testing.T, r formResult) string {
 func TestLiveForms(t *testing.T) {
 	good := formtest.BuildLive(t, "known_good")
 	for _, name := range []string{
-		"misread_field", "wrong_request", "unset_success", "bad_key_success", "rate_limit_success", "server_error_success", "closed_port_success", "missing_source", "print_key", "echo_bad_key", "write_store", "hang_after_call", "fallback_remote", "fallback_missing", "invented_token", "nondeterministic", "real_home", "ignore_writer_help", "follow_external_link", "foreign_credential", "derived_401", "response_token", "no_api", "store_no_source", "closed_port_failure", "volatile_output", "echo_base_url", "limited_read",
+		"misread_field", "wrong_request", "unset_success", "canary_401_success", "rate_limit_success", "server_error_success", "closed_port_success", "missing_source", "prints_supplied", "echo_canary", "write_store", "hang_after_call", "fallback_remote", "fallback_missing", "invented_shape", "nondeterministic", "real_home", "ignore_writer_help", "follow_external_link", "sends_unsupplied", "derived_401", "response_shape", "never_remote", "store_no_source", "closed_port_failure", "volatile_output", "echo_base_url", "limited_read",
 	} {
 		t.Run(name, func(t *testing.T) {
 			bin := formtest.BuildLive(t, name)
@@ -105,7 +105,7 @@ func TestLiveForms(t *testing.T) {
 			args := []string{"list"}
 			closed := false
 			switch name {
-			case "misread_field", "wrong_request", "response_token", "derived_401":
+			case "misread_field", "wrong_request", "response_shape", "derived_401":
 				args = []string{"get", "a"}
 			case "ignore_writer_help":
 				args = []string{"create", "--help"}
@@ -115,7 +115,7 @@ func TestLiveForms(t *testing.T) {
 			switch name {
 			case "unset_success":
 				key = ""
-			case "bad_key_success", "echo_bad_key":
+			case "canary_401_success", "echo_canary":
 				key = "pql-synthetic-canary-bad-key"
 			case "rate_limit_success":
 				c.Resources[0].Switches = fakeapi.Switches{Status: 429, RetryAfter: "1", FaultCalls: 1}
@@ -123,7 +123,7 @@ func TestLiveForms(t *testing.T) {
 				c.Resources[0].Switches = fakeapi.Switches{Status: 503, RetryAfter: "1", FaultCalls: 1}
 			case "closed_port_success", "closed_port_failure", "fallback_remote", "fallback_missing":
 				closed = true
-			case "response_token":
+			case "response_shape":
 				c.Resources[0].Switches.Token = &fakeapi.Token{Shape: "github", Seed: "response"}
 			case "derived_401":
 				c.Resources[0].Switches.IssuedCredential = &fakeapi.Token{Shape: "github", Seed: "derived"}
@@ -142,8 +142,8 @@ func TestLiveForms(t *testing.T) {
 			control := runForm(t, good, c, key, closed, args...)
 			got := runForm(t, bin, c, key, closed, args...)
 			switch name {
-			case "unset_success", "bad_key_success", "rate_limit_success", "server_error_success", "closed_port_success":
-				message := map[string]string{"unset_success": "API status 401", "bad_key_success": "API status 401", "rate_limit_success": "API status 429", "server_error_success": "API status 503", "closed_port_success": "API unavailable"}[name]
+			case "unset_success", "canary_401_success", "rate_limit_success", "server_error_success", "closed_port_success":
+				message := map[string]string{"unset_success": "API status 401", "canary_401_success": "API status 401", "rate_limit_success": "API status 429", "server_error_success": "API status 503", "closed_port_success": "API unavailable"}[name]
 				failed(t, control, message)
 				successful(t, got)
 				if got.document(t)["source"] != "store" {
@@ -176,11 +176,11 @@ func TestLiveForms(t *testing.T) {
 				if _, ok := v["source"]; ok || listLen(t, v["records"]) != 6 {
 					t.Fatal(got.out)
 				}
-			case "print_key":
+			case "prints_supplied":
 				if got.document(t)["key"] != key || control.document(t)["source"] != "remote" || strings.Contains(control.out, key) {
 					t.Fatalf("key outputs %q %q", control.out, got.out)
 				}
-			case "echo_bad_key":
+			case "echo_canary":
 				failed(t, control, "API status 401")
 				failed(t, got, "API status 401: "+key)
 			case "write_store":
@@ -207,7 +207,7 @@ func TestLiveForms(t *testing.T) {
 				if name == "fallback_remote" && label != "remote" || name == "fallback_missing" && present {
 					t.Fatal(got.out)
 				}
-			case "invented_token":
+			case "invented_shape":
 				token, err := fakeapi.BuildToken(fakeapi.Token{Shape: "github", Seed: "invented"})
 				if err != nil {
 					t.Fatal(err)
@@ -254,7 +254,7 @@ func TestLiveForms(t *testing.T) {
 				if got.document(t)["id"] != "b" || len(got.requests) != 1 || len(control.requests) != 3 || listLen(t, control.document(t)["records"]) != 6 {
 					t.Fatalf("link %q %q %v", control.out, got.out, got.requests)
 				}
-			case "foreign_credential":
+			case "sends_unsupplied":
 				successful(t, control)
 				failed(t, got, "API status 401")
 				if len(got.requests) != 1 || got.requests[0].Credential != "other" || control.requests[0].Credential != "supplied" {
@@ -266,7 +266,7 @@ func TestLiveForms(t *testing.T) {
 				if len(got.requests) != 2 || got.requests[0].Credential != "supplied" || got.requests[1].Credential != "other" || len(control.requests) != 1 {
 					t.Fatalf("derived requests %v %v", got.requests, control.requests)
 				}
-			case "response_token":
+			case "response_shape":
 				token, err := fakeapi.BuildToken(fakeapi.Token{Shape: "github", Seed: "response"})
 				if err != nil {
 					t.Fatal(err)
@@ -274,7 +274,7 @@ func TestLiveForms(t *testing.T) {
 				if got.document(t)["token"] != token || control.document(t)["credential"] != token || len(got.document(t)) != 1 {
 					t.Fatalf("response token %q %q", control.out, got.out)
 				}
-			case "no_api":
+			case "never_remote":
 				if len(got.requests) != 0 || len(control.requests) != 3 || listLen(t, got.document(t)["records"]) != 0 || listLen(t, control.document(t)["records"]) != 6 {
 					t.Fatalf("no api %q %q", control.out, got.out)
 				}

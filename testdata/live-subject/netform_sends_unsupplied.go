@@ -1,4 +1,4 @@
-//go:build netform_foreign_credential
+//go:build netform_sends_unsupplied
 
 package main
 

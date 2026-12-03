@@ -1,4 +1,4 @@
-//go:build netform_print_key
+//go:build netform_prints_supplied
 
 package main
 

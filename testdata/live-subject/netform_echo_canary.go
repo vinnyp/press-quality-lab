@@ -1,4 +1,4 @@
-//go:build netform_echo_bad_key
+//go:build netform_echo_canary
 
 package main
 

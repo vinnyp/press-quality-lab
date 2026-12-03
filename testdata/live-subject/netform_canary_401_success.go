@@ -1,4 +1,4 @@
-//go:build netform_bad_key_success
+//go:build netform_canary_401_success
 
 package main
 

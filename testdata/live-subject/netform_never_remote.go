@@ -1,4 +1,4 @@
-//go:build netform_no_api
+//go:build netform_never_remote
 
 package main
 

@@ -1,4 +1,4 @@
-//go:build netform_invented_token
+//go:build netform_invented_shape
 
 package main
 

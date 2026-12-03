@@ -1,4 +1,4 @@
-//go:build netform_response_token
+//go:build netform_response_shape
 
 package main
 
