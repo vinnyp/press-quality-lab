@@ -1,0 +1,28 @@
+{
+  "base_path": "/api",
+  "credential": {
+    "basic": {
+      "user": "pql-synthetic-fixture-key",
+      "secret": "fixture"
+    }
+  },
+  "resources": [
+    {
+      "name": "widgets",
+      "page_size": 2,
+      "records": [
+        {
+          "id": "a",
+          "name": "Amber"
+        },
+        {
+          "id": "b",
+          "name": "Blue"
+        }
+      ],
+      "switches": {
+        "links": true
+      }
+    }
+  ]
+}

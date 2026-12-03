@@ -43,6 +43,17 @@
       "switches": {
         "links": true
       }
+    },
+    {
+      "name": "gadgets",
+      "page_size": 2,
+      "records": [
+        {
+          "id": "g",
+          "name": "Gadget"
+        }
+      ],
+      "switches": {}
     }
   ]
 }

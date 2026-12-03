@@ -5,19 +5,29 @@ generators. They hold no generated secret-shaped token.
 
 A config (see default.json) has:
 - base_path: the API path prefix; default /api.
-- credential: exactly one of header or query, and a key beginning
-  pql-synthetic-. Header values are bare values.
+- credential: exactly one of header, query, cookie, or basic. A bare header or
+  query/cookie uses a key beginning pql-synthetic-. A header may add scheme
+  (for example Authorization with Bearer). basic is {user, secret}; at least
+  one part starts with pql-synthetic-. issued: {shape: "synthetic_jwt", seed: ...}
+  builds a JWT-shaped synthetic key at runtime; Load exposes the expanded key.
 - resources: named collections, each with records (JSON objects), page_size
   (positive), and switches. Resource names occupy one path segment.
 
 switches.json maps case names to switch objects. Tests replace a resource's
 switches with the chosen object. An absolute redirect's {HOST} is replaced by
-the second listener's URL before constructing the API.
+the second listener's URL before constructing the API, or config.host supplies
+that URL. {SELF} expands to the request's own HTTP or HTTPS origin.
 
 Switch fields:
+- pad_bytes is a nonnegative integer per resource. List responses split that many
+  x characters evenly across records in pad fields (the first records receive
+  any remainder), so a nonempty page body exceeds that size. Empty pages have no pad.
 - links adds next-page links, independently of the always-present cursor.
-- redirect sends 302 with its literal Location (relative or absolute).
-- wrong_key_status selects 401 or 403 for a wrong key; absent keys get 401.
+- redirect sends Location (relative or absolute); redirect_status selects
+  301, 302, 307 or 308, default 302. Both placeholders above are supported.
+- wrong_key_status accepts 200 through 599 (default 401). A 2xx accepts a
+  wrong key and answers normally. absent_key_status selects the response for
+  an absent value (default 401), including a literal 2xx response when set.
 - status injects an HTTP status; retry_after supplies Retry-After.
   fault_calls limits injection to the first N authenticated calls; zero means
   every call.
@@ -29,7 +39,7 @@ Switch fields:
 - changing adds an integer revision, counted per resource.
 - token is {shape, seed}; the credential response field receives a token
   generated at runtime. Shapes: github, github_fine, gitlab, slack, aws,
-  google, stripe, npm, pem.
+  google, stripe, npm, pem, jwt, synthetic_jwt.
 
 GET /<base>/<resource> returns records and end. Nonfinal pages have cursor,
 a decimal record offset; links also adds next, a root-relative URL.
@@ -62,3 +72,49 @@ Requests returns a detached log snapshot with method,
 escaped path, sanitized query and credential state (absent, supplied, other).
 Declared credential query parameters are omitted; key echoes are redacted.
 No request header values or bodies are logged.
+
+Additional resource switches:
+- fault_when is an ordered list of {match, first_n, action}. Match fields are
+  cursor (including "" for no cursor on a collection request), id (a GET item
+  id), method, path_suffix (decoded path), and query (exact single values).
+  All supplied fields must match. Each rule has its own counter per server;
+  first_n zero/absent means unlimited. The first matching unexhausted rule
+  replaces the ordinary fault switches for that request. Actions are status
+  with optional retry_after, redirect with optional redirect_status, delay_ms,
+  or reset. Authentication happens first; faults remain in Requests.
+- past_end_status replaces an empty list response at or beyond the last
+  record offset. Without it the original cursor validation is unchanged.
+- strict_ids returns 404 for GET of an id absent from the records.
+- absolute_links adds own-origin next URLs on nonfinal list pages and self
+  URLs on each listed record and on item responses, independently of links.
+- grow is {after: N, records: [...]}. The first N authenticated GET list
+  requests see the original collection; the next appends records once.
+  Item requests and faults do not count. Each server owns its own growth.
+- response_headers maps names to strings, arrays of strings (including
+  repeated Set-Cookie), or {issued: {shape, seed}} values. Generated values
+  follow the same wrong-key policy as issued_credential. Headers also appear
+  on authentication failures and injected answered responses for the resource.
+- content_encoding gzip or deflate compresses the JSON body (deflate uses
+  the zlib wrapper). br uses raw_body's fixed pre-encoded bytes; no encoder
+  dependency is required. The br fixture encodes {"ok":true}.
+- raw_body is base64 encoding of literal response bytes, replacing JSON.
+  gzip and deflate compress those bytes too, when selected.
+- limit_param names a positive integer query parameter used as page size,
+  capped at the record count. Missing, invalid or nonpositive values retain
+  page_size. The last page is also capped at the remaining record count.
+- next_link overrides next with a literal URL, including on terminal pages.
+- issued_credential is {shape, seed}, like token, and overrides token's
+  credential response field. It does not grant authentication on its own;
+  wrong_key_status controls whether a derived value is accepted.
+
+Data fixtures: deleted has a deleted marker; default also has gadgets;
+small has two records; empty-field has empty names; awkward has a leading
+-- name and an embedded NUL; eight has eight records; large has one page
+larger than 1 MiB; jwt constructs pql-synthetic- followed by three base64url segments at runtime:
+HS256/JWT header, fixture claims, and the full SHA-256 seed digest as a
+43-character signature; only synthetic_jwt may supply an issued key. The jwt
+response-token shape retains its alg:none header and short synthetic signature; short-random uses a four-digit hex tail
+following the synthetic prefix. These are synthetic shape witnesses.
+
+Credential-location fixtures scheme.json, cookie.json, basic_user.json and
+basic_secret.json exercise the additional locations with synthetic values.
