@@ -1,0 +1,13 @@
+{
+  "help_walk": [
+    ["--help"],
+    ["list", "--help"],
+    ["get", "--help"],
+    ["search", "--help"],
+    ["count", "--help"],
+    ["create", "--help"],
+    ["sync", "--help"],
+    ["mcp", "--help"]
+  ],
+  "search_samples": ["d", "a", "f", "b", "e"]
+}
