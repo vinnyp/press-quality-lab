@@ -1501,6 +1501,7 @@ Every code unit runs test-first: for each rule test, run it failing, implement t
 - No cause text appears in the judge input document. The test first shows the document has the fields it inspects.
 - Reason-order tests for the steps no corpus case can reach (`CASES.md`, "Not expressible as a case"; 2026-12-03):
   - a changed private copy (QL42 step 7) beside an earlier step's failure (step 6) and beside a relay fault (step 8);
+  - a check that step 5, 6 or 7 decides has no cause, takes QE12's next action for its reason (`precondition_unmet`, `earlier_step_failed`, `harness_fault`), and is not listed among the record's causes; a copy that changes after the first run fails only the invocations that use it and never refuses the grade (QL21, QL40; G1 round 4, 2026-12-04);
   - QL38's ceiling (step 13) beside a bound (step 12) and beside an unmatched replay request (step 14);
   - `calls_exceeded`: an invocation past its declared maximum calls that reaches the ceiling.
   Each drives `internal/decide` with a controlled clock and a planted copy digest, and shows the earlier step wins.
