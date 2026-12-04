@@ -1165,7 +1165,7 @@
     },
     "expected": null
   },
-  "b126c10f28e25f1c2bb88c8a9b98ca1090c61197953f060c2b46299e64314870": {
+  "6e9ac9f6c91b61393ae7adf5630ca391b6d0d140990aefcf6e19476e85ae9f2a": {
     "scheme": "pql-check-id-live-1",
     "family": "sync",
     "probe": "run",
@@ -1235,7 +1235,7 @@
         "requests": [
           {
             "method": "GET",
-            "path": "/widgets",
+            "path": "widgets",
             "query": [],
             "body": null
           }
@@ -1257,7 +1257,7 @@
     },
     "expected": null
   },
-  "4add108ce47e01693f39f820373a237b3a14bae9c7065b343b73b6fb165db9db": {
+  "1594640ab0d5c792d783cd47faacded278b85e08e818c253c103ac3f9d27d57e": {
     "scheme": "pql-check-id-live-1",
     "family": "sync",
     "probe": "list",
@@ -1327,7 +1327,7 @@
         "requests": [
           {
             "method": "GET",
-            "path": "/widgets",
+            "path": "widgets",
             "query": [],
             "body": null
           }
@@ -1349,7 +1349,7 @@
     },
     "expected": null
   },
-  "c1ae505575179c68a61190bbf2c15f3b924d26881dbe727a2f31ea7ffdf4dc67": {
+  "29296913d7da17c5f34586143e5a60469ed5c9bfb03bfa0b6ef49293f4945071": {
     "scheme": "pql-check-id-live-1",
     "family": "sync",
     "probe": "search",
@@ -1419,7 +1419,7 @@
         "requests": [
           {
             "method": "GET",
-            "path": "/widgets",
+            "path": "widgets",
             "query": [],
             "body": null
           }
@@ -1441,7 +1441,7 @@
     },
     "expected": null
   },
-  "6bf2066bb060ce19cb3d5f8af50dee723e43b76f84fadaa369ec72e601e428aa": {
+  "58e4481b5b3fe4e29154af9912796e3c1dc727db5757157579d18e4b5cd87fae": {
     "scheme": "pql-check-id-live-1",
     "family": "sync",
     "probe": "nonsense",
@@ -1511,7 +1511,7 @@
         "requests": [
           {
             "method": "GET",
-            "path": "/widgets",
+            "path": "widgets",
             "query": [],
             "body": null
           }
@@ -1533,7 +1533,7 @@
     },
     "expected": null
   },
-  "821c40cebc323e36d8b4f11d9d461471f577efa7ef19638aae1b7ff95626c99e": {
+  "6534693578e8941534dd6f0ce0fec2575db77d5175238d41b002c6fb54c16797": {
     "scheme": "pql-check-id-live-1",
     "family": "sync",
     "probe": "count",
@@ -1603,7 +1603,7 @@
         "requests": [
           {
             "method": "GET",
-            "path": "/widgets",
+            "path": "widgets",
             "query": [],
             "body": null
           }
@@ -1625,7 +1625,7 @@
     },
     "expected": null
   },
-  "4d045a30918ea4472e9a02aedb733b84b36ccb5e2850c9e7c76f393d4c7a94c3": {
+  "4b71997cc4007e721a01c8c9fab2915937afdffe98956fe1b654ea30a0f48e9b": {
     "scheme": "pql-check-id-live-1",
     "family": "sync",
     "probe": "completeness",
@@ -1695,7 +1695,7 @@
         "requests": [
           {
             "method": "GET",
-            "path": "/widgets",
+            "path": "widgets",
             "query": [],
             "body": null
           }

@@ -880,7 +880,8 @@
         },
         "path": {
           "type": "string",
-          "maxLength": 4096
+          "maxLength": 4096,
+          "pattern": "^(?:[^/].*)?$"
         },
         "query": {
           "type": "array",
@@ -2668,7 +2669,8 @@
         },
         "path": {
           "type": "string",
-          "maxLength": 4096
+          "maxLength": 4096,
+          "pattern": "^(?:[^/].*)?$"
         },
         "query": {
           "type": "array",

@@ -501,7 +501,7 @@
         "requests": [
           {
             "method": "GET",
-            "path": "/widgets",
+            "path": "widgets",
             "query": [],
             "body": null
           }

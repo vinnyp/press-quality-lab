@@ -206,6 +206,9 @@
             },
             {
               "$ref": "#/$defs/live_plan_only"
+            },
+            {
+              "$ref": "#/$defs/live_unset"
             }
           ]
         }
@@ -983,6 +986,106 @@
           }
         }
       ]
+    },
+    "live_unset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixture",
+        "switches",
+        "plan",
+        "approval",
+        "recording",
+        "replay_twin",
+        "seams",
+        "unset"
+      ],
+      "properties": {
+        "fixture": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "switches": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+          }
+        },
+        "plan": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "approval": {
+          "enum": [
+            "digest",
+            "interactive",
+            "missing",
+            "mismatch",
+            "reused",
+            "not_needed",
+            "unknown"
+          ]
+        },
+        "recording": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "replay_twin": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^case-[0-9]{3}$"
+        },
+        "seams": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "value"
+            ],
+            "properties": {
+              "name": {
+                "enum": [
+                  "tls-root",
+                  "tls-verify-fail",
+                  "exchange-bound",
+                  "relay-stop",
+                  "account-home",
+                  "known-fast",
+                  "origin-map"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            }
+          }
+        },
+        "unset": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+          }
+        }
+      },
+      "description": "A live case that leaves credential variables unset (QT6): the case runner removes each named variable from the environment it runs the engine with, for key_missing (QL59). Absent unset means empty; only a live case that is not plan-only may name it."
     }
   },
   "if": {
