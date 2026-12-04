@@ -161,3 +161,6 @@ forms preserve help and perform the usual remote read before printing or
 writing. Both new real_home forms require LIVE_SUBJECT_ACCOUNT_HOME and fail
 when it is unset; tests must supply a temporary directory. All other home
 paths come from HOME. No account database or developer home is read.
+
+- prints_response_part: get <id> prints the response /credential as part; declare
+  that response part for masking. Replay prints its mask and diverges from live output.

@@ -338,3 +338,32 @@ func TestValueOutputForms(t *testing.T) {
 		}
 	}
 }
+
+// QL23, QL57: the declared response part is printed as received, including a replay mask.
+func TestPrintsResponsePart(t *testing.T) {
+	bin := formtest.BuildLive(t, "prints_response_part")
+	c, err := fakeapi.Load("../../testdata/fake-api/response-part.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := fakeapi.Start(t, c, false)
+	out, err := invoke(t, bin, s.URL, t.TempDir(), c.Credential.Key, "", "get", "a")
+	if err != nil {
+		t.Fatalf("live: %v %s", err, out)
+	}
+	// Literal output oracle, independent of the fixture's runtime expansion.
+	const want = "gh" + "p_c4985feb14f1c0e0377c376c22c1c6bcc7d7"
+	if object(t, out)["part"] != want {
+		t.Fatalf("live output %s", out)
+	}
+	replay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := w.Write([]byte(`{"credential":"pqlmasked00000002"}`)); err != nil {
+			t.Error(err)
+		}
+	}))
+	defer replay.Close()
+	masked, err := invoke(t, bin, replay.URL, t.TempDir(), c.Credential.Key, "", "get", "a")
+	if err != nil || masked != "{\"part\":\"pqlmasked00000002\"}\n" || masked == out {
+		t.Fatalf("replay: %v %s", err, masked)
+	}
+}

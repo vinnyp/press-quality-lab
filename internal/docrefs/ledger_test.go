@@ -374,6 +374,9 @@ func ledgerProblems(root, cases string, rules map[string]bool, mapping map[strin
 					namesRule = true
 				}
 			}
+			if strings.HasPrefix(id, "cause:") && strings.HasPrefix(p.Route, "- "+id+": ") {
+				namesRule = true
+			}
 			if !proofExists(root, cases, id, p) || (p.Kind == "limit" && !namesRule) {
 				problems = append(problems, id+": invalid proof")
 			}
@@ -650,5 +653,23 @@ func TestLedgerCaseProof(t *testing.T) {
 	proof.Case = "../case-999"
 	if proofExists(root, "", "QL43", proof) {
 		t.Fatal("nonlocal case accepted")
+	}
+}
+
+// QT6: an explicitly listed cause can be proved without a corpus case.
+func TestLedgerCauseLimit(t *testing.T) {
+	const id = "cause:relay_fault"
+	const route = "- cause:relay_fault: engine test TestRelayFault"
+	cases := "## Not expressible as a case\n" + route + "\n## Other\n"
+	proof := ruleProof{Kind: "limit", Section: "Not expressible as a case", Route: route}
+	rules := map[string]bool{id: true}
+	mapping := map[string][]ruleProof{id: {proof}}
+	if got := ledgerProblems(t.TempDir(), cases, rules, mapping, nil); len(got) != 0 {
+		t.Fatalf("listed cause: %v", got)
+	}
+	for _, text := range []string{"## Other\n" + route + "\n", "## Not expressible as a case\n- cause:other: engine test\n"} {
+		if got := ledgerProblems(t.TempDir(), text, rules, mapping, nil); !reflect.DeepEqual(got, []string{id + ": invalid proof"}) {
+			t.Fatalf("unlisted cause: %v", got)
+		}
 	}
 }

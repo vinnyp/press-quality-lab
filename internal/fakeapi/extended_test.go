@@ -568,3 +568,63 @@ func TestPaddingDistribution(t *testing.T) {
 		t.Fatal("input mutated")
 	}
 }
+
+func TestFaultSkip(t *testing.T) {
+	for _, status := range []int{401, 503, 308} {
+		c := fixture(t, "plain")
+		fault := Fault{Match: Match{PathSuffix: "/widgets"}, Skip: 2, FirstN: 2, Status: status, RetryAfter: "3"}
+		if status == 308 {
+			fault.Status = 0
+			fault.Redirect = "/api/widgets/a"
+			fault.RedirectStatus = 308
+		}
+		c.Resources[0].Switches.FaultWhen = []Fault{fault}
+		s := Start(t, c, false)
+		client := s.Client()
+		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		// Neither failed authentication nor unmatched item requests consume skip.
+		request(t, client, "GET", s.URL+"/api/widgets", "", "")
+		request(t, client, "GET", s.URL+"/api/widgets/a", c.Credential.Header, c.Credential.Key)
+		for i, want := range []int{200, 200, status, status, 200} {
+			got, h, _ := request(t, client, "GET", s.URL+"/api/widgets", c.Credential.Header, c.Credential.Key)
+			if got != want {
+				t.Fatalf("status %d request %d: %d want %d", status, i, got, want)
+			}
+			if got == 503 && h.Get("Retry-After") != "3" {
+				t.Fatal(h)
+			}
+			if got == 308 && h.Get("Location") != "/api/widgets/a" {
+				t.Fatal(h)
+			}
+		}
+		c.Resources[0].Switches.FaultWhen[0].Skip = -1
+		if _, err := New(c); err == nil {
+			t.Fatal("negative skip accepted")
+		}
+	}
+	c := fixture(t, "plain")
+	c.Resources[0].Switches.FaultWhen = []Fault{{Skip: 1, FirstN: 1, Status: 503}, {Skip: 1, FirstN: 1, Status: 401}}
+	s := Start(t, c, false)
+	for _, want := range []int{200, 503, 401, 200} {
+		got, _, _ := get(t, s, c, "")
+		if got != want {
+			t.Fatalf("per-rule count: %d want %d", got, want)
+		}
+	}
+}
+
+func TestNoPrefixFixture(t *testing.T) {
+	c, err := Load("../../testdata/fake-api/noprefix.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := Start(t, c, false)
+	code, _, _ := get(t, s, c, "")
+	if code != 200 || c.Credential.Key != "plainsyntheticvalueforidentity" {
+		t.Fatalf("fixture status %d", code)
+	}
+	c.Credential.Key = "ordinary"
+	if _, err := New(c); err == nil {
+		t.Fatal("arbitrary non-synthetic value accepted")
+	}
+}

@@ -123,8 +123,13 @@ small has two records; empty-field has empty names; awkward has a leading
 larger than 1 MiB; jwt constructs pql-synthetic- followed by three base64url segments at runtime:
 HS256/JWT header, fixture claims, and the full SHA-256 seed digest as a
 43-character signature; only synthetic_jwt may supply an issued key. The jwt
-response-token shape retains its alg:none header and short synthetic signature; short-random uses a four-digit hex tail
+response-token shape retains its alg:none header and short synthetic signature; short-random uses a two-letter tail
 following the synthetic prefix. These are synthetic shape witnesses.
 
 Credential-location fixtures scheme.json, cookie.json, basic_user.json and
 basic_secret.json exercise the additional locations with synthetic values.
+
+`noprefix.json` uses the fixed literal `plainsyntheticvalueforidentity`, the
+sole non-prefixed test value the fake API accepts, for the early identity
+refusal. `response-part.json` returns an issued value at `/credential`; a
+subject declaration marks that JSON pointer as a response credential part.

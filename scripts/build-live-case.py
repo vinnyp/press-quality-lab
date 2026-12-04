@@ -143,22 +143,26 @@ def outcomes(rows, values):
 
 def check_spec(spec):
     subject, rows = enumerate_spec(spec)
-    evidence = outcomes(rows, spec['outcomes'])
-    red = [r['selector'] for r, e in zip(rows, evidence) if e['outcome'] == 'not_held']
-    if (spec['named'] is None and red) or (spec['named'] is not None and red != [spec['named']]):
-        raise ValueError('named must select the one red check')
+    evidence = [] if spec.get('plan_only') else outcomes(rows, spec['outcomes'])
+    nonheld = {r['selector'] for r, e in zip(rows, evidence) if e['outcome'] != 'held'}
+    if spec['named'] is not None and spec['named'] not in nonheld:
+        raise ValueError('named must select a non-held check')
     schema = ids.load(KIT / 'schema/case.schema.json')['properties']['covers']
     required.jsonschema.Draft202012Validator(schema).validate(spec['covers'])
     if not (ROOT / 'testdata/fake-api' / (spec['fixture'] + '.json')).is_file():
         raise ValueError('unknown fixture')
     switches = ids.load(ROOT / 'testdata/fake-api/switches.json')
-    if any(s not in switches for s in spec['switches']):
+    if any(not isinstance(s, dict) and s not in switches for s in spec['switches']):
         raise ValueError('unknown switch')
-    if spec['replay'] != 'same':
+    if not spec.get('plan_only') and not spec['refusal'] and spec['replay'] != 'same':
         if spec['replay']['exempt'] not in ('timing', 'unusable_or_incomplete', 'diverging', 'masked_part'):
             raise ValueError('unknown QT6 replay exemption')
         _, replay_rows = enumerate_spec(spec, 'replay')
         outcomes(replay_rows, spec['replay']['outcomes'])
+    if spec.get('plan_only') and spec['mode'] != 'live':
+        raise ValueError('plan_only requires live mode')
+    if spec.get('unset') and (spec['mode'] != 'live' or spec.get('plan_only')):
+        raise ValueError('unset requires a live grade')
     return subject, rows, evidence
 
 
@@ -257,9 +261,6 @@ def invocation_keys(subject, rows, observations):
                 keys.append(dict(kind='tool_call', start=server, tool=inv['tool'], arguments=inv['arguments'], position=pos))
         elif inv is not None:
             words = inv['words'] + inv['args']
-            if f == 'source_label' and p == 'store':
-                entry = next(c for c in subject['live']['commands'] if c['words'] == inv['words'])
-                words = inv['words'] + entry['store_only_args']
             for _ in range(2 if f == 'determinism' else 1):
                 probe(f, p, words)
     return keys
@@ -325,11 +326,54 @@ def prune_case(directory, keep):
         directory.rmdir()
 
 
+def stated_plan(subject_path, spec, binary):
+    plan = plans.build(subject_path, request=spec['request'], scope=spec['scope'], nonce='0' * 32,
+        binary=binary, relay=binary)
+    for name in ('binary', 'relay'):
+        plan['digests'][name] = '0' * 64
+    subject = ids.load(subject_path)
+    if isinstance(subject['live']['mcp'], dict) and subject['live']['mcp']['executable']:
+        plan['digests']['mcp_executable'] = '0' * 64
+    return plan
+
+
+def build_derivation(spec, case_id, binary, directory, subject):
+    plan = stated_plan(directory / 'subject.json', spec, binary)
+    if plan:
+        write(directory / 'plan.json', plan)
+    summary = dict(plan=dict(digest='0' * 64, **plan['totals']), recording_digest=None,
+        complete=False, families=[], authored=dict(judged=0, not_measured=0), behaviours=[],
+        exchanges=[], refusals=[], refusals_not_kept=0, cost_report=None) if plan else None
+    report = dict(report_version='2', host=dict(os_version=None, os_build=None, arch=None), standing='none', baseline_standing=None,
+        withdrawn=[], mode=spec['mode'], live=dict(grade_id=None, summary=summary), refusal=None)
+    live = dict(fixture=spec['fixture'], switches=spec['switches'], plan='plan.json' if plan else None,
+        approval=spec['approval'], recording=spec.get('recording') if spec['mode'] == 'replay' else None,
+        replay_twin=None, seams=([dict(name='origin-map', value=subject['live']['origin'] + '=127.0.0.1:0')]
+            if spec['mode'] == 'live' else []) + spec['seams'])
+    for field in ('plan_only', 'unset'):
+        if spec.get(field):
+            live[field] = spec[field]
+    case = dict(id=case_id, rules=spec['rules'], kind='derivation-only',
+        expect=dict(exit_code=6, rule='QL26', report=report), twin=None,
+        input=dict(subject_file='subject.json', request=spec['request'], scope=spec['scope'], form=spec['form'],
+            baseline=None, fixtures=[], verifier=None, host=None, mode=spec['mode'], live=live),
+        named_check=None, invocations=[], covers=spec['covers'],
+        live_expect=dict(causes=[], plan_digest_matches=True if plan else None,
+            observed_calls=0, refusal=None))
+    validate(case, 'case.schema.json')
+    validate(report, 'json-report.schema.json')
+    write(directory / 'case.json', case)
+    prune_case(directory, {'case.json', 'subject.json'} | ({'plan.json'} if plan else set()))
+    return case
+
+
 def build_one(spec, case_id, twin_id, binary, destination):
     subject, rows, evidence = check_spec(spec)
     mode = spec['mode']
     case_dir = destination / case_id
     write(case_dir / 'subject.json', subject)
+    if spec.get('plan_only'):
+        return build_derivation(spec, case_id, binary, case_dir, subject)
     document = dict(request=spec['request'], scope=spec['scope'], claimed_tier='live', subject_facts=subject['facts'],
         required=sorted([r['required'] for r in rows], key=lambda r: r['id']),
         evidence=sorted(evidence, key=lambda e: e['check_id']), trials=[], markers=subject['markers'], baseline=spec['baseline'], retired=[], accepted_regressions=[])
@@ -340,12 +384,7 @@ def build_one(spec, case_id, twin_id, binary, destination):
     plan = None
     if mode == 'live':
         # QT6 replaces these artifact digests and nonce before comparison.
-        plan = plans.build(case_dir / 'subject.json', request=spec['request'], scope=spec['scope'], nonce='0' * 32,
-            binary=binary, relay=binary)
-        for name in ('binary', 'relay'):
-            plan['digests'][name] = '0' * 64
-        if isinstance(subject['live']['mcp'], dict) and subject['live']['mcp']['executable']:
-            plan['digests']['mcp_executable'] = '0' * 64
+        plan = stated_plan(case_dir / 'subject.json', spec, binary)
         write(case_dir / 'plan.json', plan)
     output = judge(binary, document)
     results = {r['id']: r for r in output['checks']}
@@ -416,6 +455,8 @@ def build_one(spec, case_id, twin_id, binary, destination):
         invocations=[] if kind == 'derivation-only' else invocation_keys(subject, rows, observations), covers=spec['covers'],
         live_expect=dict(causes=causes, plan_digest_matches=True if mode == 'live' else None,
             observed_calls=sum(r['calls'] for r in obs['calls'] if r['target'].get('engine') != 'identity_check') if mode == 'live' else None, refusal=spec['refusal']))
+    if spec.get('unset'):
+        case['input']['live']['unset'] = spec['unset']
     validate(case, 'case.schema.json')
     write(case_dir / 'case.json', case)
     keep = {'case.json', 'subject.json'}
@@ -441,7 +482,7 @@ def build_specs(paths, *, binary, destination=None, mapping_file=None, cases_md=
         if spec['mode'] == 'replay' and 'recording' not in spec:
             raise ValueError('standalone replay requires a recording-set source; QT6 does not infer one from the form')
         name = path.stem
-        twin = spec['mode'] == 'live' and not spec['refusal'] and not spec['ends_early']
+        twin = spec['mode'] == 'live' and not spec['refusal'] and not spec.get('plan_only') and not spec['ends_early']
         allocation = mapping.setdefault(name, {})
         for label in ['case'] + (['replay'] if twin else []):
             if label not in allocation:
@@ -463,6 +504,7 @@ def build_specs(paths, *, binary, destination=None, mapping_file=None, cases_md=
         if twin:
             replay = copy.deepcopy(spec)
             replay.update(mode='replay', approval='not_needed', twin=None, seams=[])
+            replay.pop('unset', None)
             if spec['replay'] != 'same':
                 replay['outcomes'] = spec['replay']['outcomes']
             result.append(build_one(replay, allocation['replay'], None, binary, destination))

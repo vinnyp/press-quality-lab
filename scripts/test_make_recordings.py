@@ -32,7 +32,7 @@ class MakeRecordingsTest(unittest.TestCase):
 
     def test_reproducible_and_committed(self):
         definitions = sorted((KIT / 'recordings/definitions').glob('*.json'))
-        self.assertEqual([p.stem for p in definitions], ['known-good-get', 'known-good-list', 'known-good-sync-503'])
+        self.assertEqual([p.stem for p in definitions], ['known-good-get', 'known-good-list', 'known-good-sync-503', 'short-random'])
         for definition in definitions:
             with self.subTest(definition=definition.stem), tempfile.TemporaryDirectory() as tmp:
                 directories = [Path(tmp) / 'first', Path(tmp) / 'second']
@@ -77,6 +77,35 @@ class MakeRecordingsTest(unittest.TestCase):
                                  ('/api/widgets?cursor=2&x=y', 200),
                                  ('/api/widgets/a', 429), ('/api/widgets/a', 429), ('/api/widgets/a', 200)]:
             self.assertEqual(api.answer(self.request(target))[0], expected)
+
+    def test_fault_skip(self):
+        for action, status in [({'status': 401}, 401),
+                               ({'status': 503, 'retry_after': '3'}, 503),
+                               ({'redirect': '/api/widgets/a', 'redirect_status': 308}, 308)]:
+            api = self.api({'fault_when': [dict(match={'path_suffix': '/widgets'}, skip=2, first_n=2, **action)]})
+            self.assertEqual(api.answer(self.request(key=''))[0], 401)
+            self.assertEqual(api.answer(self.request('/api/widgets/a'))[0], 200)
+            responses = [api.answer(self.request()) for _ in range(5)]
+            self.assertEqual([r[0] for r in responses], [200, 200, status, status, 200])
+            if status == 503:
+                self.assertEqual(responses[2][1], [['Retry-After', '3']])
+            if status == 308:
+                self.assertEqual(responses[2][1], [['Location', '/api/widgets/a']])
+        api = self.api({'fault_when': [dict(match={}, skip=1, first_n=1, status=503),
+                                       dict(match={}, skip=1, first_n=1, status=401)]})
+        self.assertEqual([api.answer(self.request())[0] for _ in range(4)], [200, 503, 401, 200])
+        for skip in (-1, True, 1.5):
+            with self.assertRaisesRegex(ValueError, 'invalid fault skip'):
+                self.api({'fault_when': [dict(match={}, skip=skip, status=401)]})
+
+    def test_short_random_recording(self):
+        definition = self.definition('short-random')
+        self.assertEqual(definition['fixture'], 'short-random.json')
+        self.assertEqual(definition['credentials'][0]['value'], 'pql-synthetic-zz')
+        row = self.rows(ORACLE['generate'](definition))[0]
+        self.assertEqual(row['credentials'], [{'env': 'LIVE_SUBJECT_API_KEY', 'state': 'supplied'}])
+        self.assertEqual(row['response']['status'], 200)
+        self.assertEqual(row['request']['headers'], [['X-API-Key', 'pqlmasked00000001']])
 
     def test_identity_and_authentication(self):
         api = self.api({'status': 503})

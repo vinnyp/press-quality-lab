@@ -300,10 +300,10 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"internal/livesubjecttest/value_forms_test.go":     "c7d79d46160ed20b4c57f30a42ed04efc14838e3cc72f6202e8bbdb2bc21f191",
+	"internal/livesubjecttest/value_forms_test.go":     "fb7992930b06e8b74863648475d132fd2862cec2843cc64b6e804095b1718f93",
 	"internal/livesubjecttest/mcp_forms_test.go":       "5aa02fa31c5b7e3fbda7b1e2970ddc089ee9f9dd62e2c030dd2a3f024d203b61",
 	"internal/livesubjecttest/enumeration_test.go":     "342970d5cfce0fa8af3ae5de9330feaba4babe390f2e2d50dd9ddd620f4e4dc0",
-	"internal/formtest/live_test.go":                   "038fa83e380323d250c9c799f2840ceaf1b288a197e9bdebfc60e2f6ae25a31f",
+	"internal/formtest/live_test.go":                   "9d1333762527419c019ccfa4a87b951ade6898824bb42851cb486419a904760b",
 	"internal/livesubjecttest/forms_test.go":           "2093479faf464d3c7f4ec96c4f77918ef8c68b8a4509679dfb7ed1fa9654081d",
 	"internal/livesubjecttest/live_test.go":            "56d804d7cc21f11d360a59b68980bbf486e346fc41abee6e1adc00d42f7ac9de",
 	"cmd/pql-relay/certificates_test.go":               "8cf0b6523bb9a8932e054833a4ddd7accea50542f8230f2020f26a8dffef5767",
@@ -327,7 +327,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/corpusrunner/controls_test.go":           "d3d88d1919fa83e0dbcb3326a8d9d759c9ce6bb6cebb8f2494e03190068a587d",
 	"internal/corpusrunner/placeholders_test.go":       "d6220f817d185ead8625af990923242d66a012d1508f0d68466034b0ac72d27b",
 	"internal/corpusrunner/runner_test.go":             "b10dff201e004506177f890a8468517cc7624bd1e16e5a7f8f6eb4a8466ce4e8",
-	"internal/docrefs/ledger_test.go":                  "fcd3cf89277670507411bd8d80c126839d715269489710a5f97e8738b6600e9a",
+	"internal/docrefs/ledger_test.go":                  "f02f62232c84f7d6fb3bafbb96f0d9ac91f54f5f838434494f984bc69df610ac",
 	"internal/formtest/form_test.go":                   "6edc7785aa8bc9e1e0a3d787111bb1a43bbf00d155d42251dc1fbb9b744eb5bd",
 	"internal/importguard/gate_test.go":                "cf3796e2a5283c67da7a29967077d2920569855f97b7d858ca7ac462b8921bf4",
 	"internal/importguard/importguard_test.go":         "346df56dd1479196e23ae447e667bc3dba9b1a2bcdcbfb2668b1544f5ee278a3",

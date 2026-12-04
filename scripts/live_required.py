@@ -204,6 +204,7 @@ def build(subject, mode='live', *, directory=Path('.'), observations=None):
                 add('sync', probe, 'execution' if probe == 'run' else 'completeness-signaling' if probe in ('completeness', 'enumeration') else 'response-correctness',
                     params, no_inv=True, count=count, used=[target_entry], credit=credit)
         for c in reads:
+            # QL53 changes the stimulus and home, never the live arguments.
             if c['prints_source'] is True and c['network_down'] == 'store':
                 add('source_label', 'store', 'provenance-honesty', live['source_field'], c)
     add_runbooks(subject, live, entries, tools, offline, mode, directory, add, invocation)

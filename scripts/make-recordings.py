@@ -203,6 +203,11 @@ class Masker:
 class FixtureAPI:
     """Python response rules from testdata/fake-api/README.md and JSON data."""
     def __init__(self, config, origin):
+        for resource in config['resources']:
+            for rule in resource.get('switches', {}).get('fault_when', []):
+                skip = rule.get('skip', 0)
+                if type(skip) is not int or skip < 0:
+                    raise ValueError('invalid fault skip')
         self.config = copy.deepcopy(config)
         self.origin = origin
         self.base = config.get('base_path', '/api').rstrip('/')
@@ -264,11 +269,11 @@ class FixtureAPI:
                 continue
             counter = (name, i)
             self.counters[counter] = count = self.counters.get(counter, 0) + 1
-            if rule.get('first_n', 0) and count > rule['first_n']:
+            if count <= rule.get('skip', 0) or (rule.get('first_n', 0) and count - rule.get('skip', 0) > rule['first_n']):
                 continue
             for key in ('delay_ms', 'reset', 'status', 'retry_after', 'redirect', 'redirect_status', 'fault_calls'):
                 s.pop(key, None)
-            s.update({k: v for k, v in rule.items() if k not in {'match', 'first_n'}})
+            s.update({k: v for k, v in rule.items() if k not in {'match', 'skip', 'first_n'}})
             break
         if s.get('reset'):
             return None, [], b''

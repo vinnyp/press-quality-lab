@@ -17,7 +17,7 @@ CHECK = runpy.run_path(str(ROOT / 'scripts/check-recordings.py'))
 
 class CheckRecordingsTest(unittest.TestCase):
     def test_committed_sets(self):
-        paths = [KIT / 'recordings' / name for name in ('known-good-get', 'known-good-list', 'known-good-sync-503')]
+        paths = [KIT / 'recordings' / name for name in ('known-good-get', 'known-good-list', 'known-good-sync-503', 'short-random')]
         for path in paths:
             self.assertEqual(CHECK['check'](path), [])
         result = subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts/check-recordings.py'),

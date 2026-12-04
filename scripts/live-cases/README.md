@@ -10,8 +10,13 @@ A specification contains:
 - `profile`: `cli` or `mcp`; optional `patch`: RFC 6902 operations on that profile.
 - `form`, `fixture`, `switches`, `seams`: the synthetic subject and upstream inputs.
 - `request`, `scope`, `mode`, `approval`, `baseline`: the run's inputs.
+- Optional `plan_only: true`: live derivation-only case, exit 6, with a plan
+  and plan-only report, no record, judge output or replay twin.
+- Optional `unset`: credential variable names left unset for a live grade.
+- `switches` accepts names or inline switch objects. `{ACCOUNT_HOME}` in
+  patches and seams is preserved for the runner to replace.
 - `rules`, `covers`, `named`, `twin`: citations, schema coverage tokens, the selector
-  of exactly one red check (or null), and a one-input green twin's spec name (or null).
+  of a non-held check (red or not observed, or null); other non-held checks are allowed, and a one-input green twin's spec name (or null).
 - Optional `observations`: overrides the profile's observed help walk and sample.
 - `outcomes`: every selector, with no implicit outcome. Use `"held"`,
   `{"held": true, "target_size": n}`, `{"not_held": "predicate"}`, or

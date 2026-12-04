@@ -78,8 +78,84 @@ class BuilderTests(unittest.TestCase):
         self.spec['named'] = 'discovery'
         self.build()
         self.spec['named'] = 'exit_codes/list'
-        with self.assertRaisesRegex(ValueError, 'named must select the one red check'):
+        with self.assertRaisesRegex(ValueError, 'named must select a non-held check'):
             self.build()
+
+    def test_named_nonheld(self):
+        self.spec['outcomes']['discovery'] = {'not_held': 'predicate'}
+        self.spec['outcomes']['bare'] = {'not_held': 'predicate'}
+        self.spec['named'] = 'bare'
+        self.assertIsNotNone(self.build()[0]['named_check'])
+        self.spec['outcomes']['bare'] = {'not_observed': 'precondition_unmet', 'cause': 'remote_failed'}
+        self.assertIsNotNone(self.build()[0]['named_check'])
+        for absent in ('exit_codes/list', 'absent'):
+            self.spec['named'] = absent
+            with self.assertRaisesRegex(ValueError, 'named must select a non-held check'):
+                self.build()
+
+    def test_source_store_words(self):
+        self.spec['patch'].append(dict(op='replace', path='/live/commands/0/network_down', value='store'))
+        subject, rows = builder.enumerate_spec(self.spec)
+        remote, store = [r for r in rows if r['family'] == 'source_label' and r['preimage']['invocation']['words'] == ['list']]
+        self.assertEqual(store['preimage']['invocation'], remote['preimage']['invocation'])
+        keys = builder.invocation_keys(subject, rows, self.spec['observations'])
+        self.assertEqual([k['words'] for k in keys if k.get('family') == 'source_label'], [['list'], ['list']])
+
+    def test_plan_only_no_record_or_judge(self):
+        self.spec['plan_only'] = True
+        self.spec['outcomes'] = {}  # No collector or judge observations exist.
+        from unittest.mock import patch
+        with patch.object(builder, 'judge', side_effect=AssertionError('judge ran')):
+            cases = self.build()
+        self.assertEqual(len(cases), 1)
+        case = cases[0]
+        self.assertTrue(case['input']['live']['plan_only'])
+        self.assertEqual(case['expect']['exit_code'], 6)
+        self.assertEqual(case['expect']['rule'], 'QL26')
+        self.assertEqual(case['kind'], 'derivation-only')
+        self.assertIsNone(case['input']['live']['replay_twin'])
+        summary = case['expect']['report']['live']['summary']
+        self.assertIsNotNone(summary['plan'])
+        self.assertEqual({k: v for k, v in summary.items() if k != 'plan'},
+            dict(recording_digest=None, complete=False, families=[], authored=dict(judged=0, not_measured=0),
+                 behaviours=[], exchanges=[], refusals=[], refusals_not_kept=0, cost_report=None))
+        self.assertEqual(sorted(p.name for p in (self.root / 'cases/case-001').iterdir()),
+                         ['case.json', 'plan.json', 'subject.json'])
+
+    def test_plan_only_removes_old_record_and_twin(self):
+        live, twin = self.build()
+        self.spec['plan_only'] = True
+        self.build()
+        self.assertFalse((self.root / 'cases' / twin['id']).exists())
+        self.assertEqual(sorted(p.name for p in (self.root / 'cases' / live['id']).iterdir()),
+                         ['case.json', 'plan.json', 'subject.json'])
+
+    def test_live_only_fields(self):
+        self.spec['plan_only'] = True
+        self.build()
+        self.spec.update(mode='replay', recording='known-good-list')
+        with self.assertRaisesRegex(ValueError, 'plan_only requires live mode'):
+            self.build()
+        self.spec.update(mode='live', plan_only=False, unset=['LIVE_SUBJECT_API_KEY'])
+        self.build()
+        self.spec['plan_only'] = True
+        with self.assertRaisesRegex(ValueError, 'unset requires a live grade'):
+            self.build()
+        self.spec.update(mode='replay', plan_only=False)
+        with self.assertRaisesRegex(ValueError, 'unset requires a live grade'):
+            self.build()
+
+    def test_unset_switches_and_account_home(self):
+        self.spec['unset'] = ['LIVE_SUBJECT_API_KEY']
+        self.spec['switches'] = ['plain', {'fault_when': [{'match': {}, 'skip': 2, 'first_n': 1, 'status': 401}]}]
+        self.spec['patch'].append(dict(op='add', path='/live/env/LIVE_SUBJECT_ACCOUNT_HOME', value='{ACCOUNT_HOME}'))
+        self.spec['seams'].append(dict(name='account-home', value='{ACCOUNT_HOME}'))
+        live, replay = self.build()
+        self.assertEqual(live['input']['live']['unset'], ['LIVE_SUBJECT_API_KEY'])
+        self.assertEqual(live['input']['live']['switches'], self.spec['switches'])
+        self.assertEqual(live['input']['live']['seams'][-1], dict(name='account-home', value='{ACCOUNT_HOME}'))
+        subject = builder.ids.load(self.root / 'cases' / live['id'] / 'subject.json')
+        self.assertEqual(subject['live']['env']['LIVE_SUBJECT_ACCOUNT_HOME'], '{ACCOUNT_HOME}')
 
     def test_unknown_covers(self):
         self.build()
@@ -231,6 +307,17 @@ class BuilderTests(unittest.TestCase):
             dict(op='remove', path='/object/a~1b')]
         self.assertEqual(builder.patch(doc, operations), {'array': [4, 2, 1], 'object': {}, 'copy': 5})
         self.assertEqual(doc, {'array': [1, 2], 'object': {'a/b': 3}})
+
+    def test_cause_exemption(self):
+        kit = self.root / 'kit'
+        builder.write(kit / 'schema/case.schema.json', {'properties': {'covers': {'items': {'pattern': '^(?:cause:relay_fault)$'}}}})
+        (kit / 'live-and-replay.md').write_text('')
+        (kit / 'CASES.md').write_text('## Not expressible as a case\n- `cause:relay_fault`: engine test\n## Other\n')
+        specs = self.root / 'specs'
+        builder.write(specs / 'one.json', {'plan_item': list(coverage.PLAN_ITEMS)})
+        self.assertEqual(coverage.uncovered(kit, specs), {'covers': [], 'rules': [], 'plan_items': []})
+        (kit / 'CASES.md').write_text('## Other\n- `cause:relay_fault`: engine test\n')
+        self.assertEqual(coverage.uncovered(kit, specs), {'covers': ['cause:relay_fault'], 'rules': [], 'plan_items': []})
 
     def test_coverage_branches(self):
         kit = self.root / 'kit'

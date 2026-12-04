@@ -43,6 +43,7 @@ type Match struct {
 type Fault struct {
 	Match          Match  `json:"match"`
 	FirstN         int    `json:"first_n,omitempty"`
+	Skip           int    `json:"skip,omitempty"`
 	Status         int    `json:"status,omitempty"`
 	RetryAfter     string `json:"retry_after,omitempty"`
 	Redirect       string `json:"redirect,omitempty"`
@@ -141,7 +142,7 @@ func New(c Config) (*API, error) {
 			locations++
 		}
 	}
-	synthetic := strings.HasPrefix(c.Credential.Key, "pql-synthetic-")
+	synthetic := strings.HasPrefix(c.Credential.Key, "pql-synthetic-") || c.Credential.Key == "plainsyntheticvalueforidentity"
 	if c.Credential.Issued != nil {
 		if c.Credential.Issued.Shape != "synthetic_jwt" {
 			return nil, fmt.Errorf("only synthetic jwt may be configured as issued key")
@@ -163,6 +164,11 @@ func New(c Config) (*API, error) {
 	for _, r := range c.Resources {
 		if r.Name == "" || strings.ContainsAny(r.Name, "/\\%") || seen[r.Name] || r.PageSize < 1 || r.Switches.PadBytes < 0 {
 			return nil, fmt.Errorf("invalid resource")
+		}
+		for _, f := range r.Switches.FaultWhen {
+			if f.Skip < 0 {
+				return nil, fmt.Errorf("negative fault skip")
+			}
 		}
 		seen[r.Name] = true
 		if r.Switches.IssuedCredential != nil {
@@ -286,7 +292,7 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		a.matches[resource.Name][i]++
-		if f.FirstN > 0 && a.matches[resource.Name][i] > f.FirstN {
+		if a.matches[resource.Name][i] <= f.Skip || (f.FirstN > 0 && a.matches[resource.Name][i]-f.Skip > f.FirstN) {
 			continue
 		}
 		s.DelayMS, s.Reset, s.Status, s.RetryAfter, s.Redirect, s.RedirectStatus, s.FaultCalls = f.DelayMS, f.Reset, f.Status, f.RetryAfter, f.Redirect, f.RedirectStatus, 0

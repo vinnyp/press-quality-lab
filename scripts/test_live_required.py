@@ -110,6 +110,16 @@ class RequiredTests(unittest.TestCase):
         self.assertNotIn('source_label/store:list', after)
         self.assertIn('source_label/remote:list', after)
 
+    def test_source_store_uses_live_arguments(self):
+        s = profile()
+        s['live']['commands'][0]['network_down'] = 'store'
+        s['live']['commands'][0]['live_args'] = ['--json']
+        rows = checks(s)
+        selected = [r for r in rows if r['family'] == 'source_label' and r['preimage']['invocation']['words'] == ['list']]
+        self.assertEqual(len(selected), 2)
+        self.assertEqual([r['preimage']['invocation'] for r in selected],
+                         [{'words': ['list'], 'args': ['--json']}] * 2)
+
     def test_empty_target(self):
         s = profile()
         # One qualifying command, then change only its bound.
