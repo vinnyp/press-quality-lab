@@ -13,6 +13,13 @@ import (
 func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rulebook.Scope) (*decide.Discovery, []plan.Object, error) {
 	d := &decide.Discovery{}
 	keys := []plan.Object{plan.DiscoveryKey(plan.Array{})}
+	if ch.Mode.IsLive() {
+		keys = []plan.Object{plan.ProbeKey("discovery", nil, plan.Array{"--help"}, 1)}
+		// QO7 still walks help when only declared_count is unfilled.
+		if decide.LiveDependency(ch) {
+			return d, keys, nil
+		}
+	}
 	binary := discoveryObject(ch.Subject["binary"])
 	if !ch.Mode.IsLive() && (!c.GatePassed() || !c.PrivateCopyUnchanged) || binary["placeholder"] != nil {
 		return d, keys, nil
@@ -145,7 +152,7 @@ func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rul
 			}
 			if run.CopyChanged || run.Live.CouldNotStart {
 				a = observe.CouldNotStart
-			} else if run.End.EngineKilled || run.End.Signal != 0 || run.End.SignalName != "" {
+			} else if observe.LiveEngineSignal(run.End) || run.End.Signal != 0 || run.End.SignalName != "" {
 				a = observe.Crashed
 			}
 		}

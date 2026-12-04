@@ -144,3 +144,7 @@ func liveSyncWords(ch plan.Check) []strictjson.Array {
 	}
 	return words
 }
+
+// LiveDependency reports live declarations that leave this invocation unrun.
+// It excludes QS5 dependencies such as declared_count, which QO7 handles.
+func LiveDependency(ch plan.Check) bool { return liveCheckDependency(ch) }

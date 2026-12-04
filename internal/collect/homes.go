@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"reflect"
 	"time"
@@ -105,6 +106,13 @@ func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, e
 	}
 	if err := throwaway.EmptyHome(home); err != nil {
 		return "", err
+	}
+	if ch.Mode.IsLive() {
+		for _, name := range []string{".config", ".local/share", ".cache", ".local/state"} {
+			if err := os.MkdirAll(filepath.Join(home, name), 0700); err != nil {
+				return "", err
+			}
+		}
 	}
 	if s.options.PathCreated != nil {
 		s.options.PathCreated(home)

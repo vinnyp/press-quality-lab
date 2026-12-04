@@ -3,12 +3,16 @@ package observe
 import "time"
 
 // LiveTiming is the final measurement after an invocation's group has ended.
-// Decisions compare elapsed time with the final extended deadline, never an
-// in-loop budget flag. Budget is the original, unextended invocation budget.
+// Decisions require a budget/ceiling stop and compare elapsed time with the
+// final extended deadline. A natural exit may be sampled after that deadline.
+// Budget is the original, unextended invocation budget.
 // The source excludes the engine's teardown interval.
 type LiveTiming struct {
 	Budget, Elapsed, Deadline, Ceiling           time.Duration
 	CallsExceeded, RemoteFailed, KnownFastWithin bool
+	// OverBudget and AtCeiling retain the source's stop measurement. Both are
+	// false when it found the group already ended, even after a delayed sample.
+	OverBudget, AtCeiling bool
 }
 
 // Exchange holds attributed exchange facts without a transport dependency.
@@ -46,4 +50,10 @@ type LiveInput struct {
 type LiveSource interface {
 	Controls() (Controls, error)
 	Invoke(Key, Spec, LiveInput) (Run, error)
+}
+
+// LiveEngineSignal reports a leader ending by a signal the engine sends.
+// A group teardown can signal descendants after the leader already exited.
+func LiveEngineSignal(e End) bool {
+	return e.EngineKilled && (e.Signal == 9 || e.Signal == 15 || e.SignalName == "SIGKILL" || e.SignalName == "SIGTERM")
 }

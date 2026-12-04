@@ -30,6 +30,15 @@ func (d *Discovery) missing(ch plan.Check) bool {
 	return d.Missing
 }
 
+func (d *Discovery) hasDiscoveryRequest() bool {
+	for _, inv := range d.Invocations {
+		if inv.Run.Live != nil && len(inv.Run.Live.Exchanges) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // DiscoveryInvocation decides only QO1 to QO4, leaving every other end to QD5.
 func DiscoveryInvocation(ch plan.Check, c observe.Controls, run observe.Run) Result {
 	if ch.Mode.IsLive() {
@@ -102,12 +111,8 @@ func discoveryLevel8(ch plan.Check, d *Discovery) Result {
 	if !d.Ran {
 		panic("QD2: discovery reached level 8 without a walk")
 	}
-	if ch.Mode.IsLive() {
-		for _, inv := range d.Invocations {
-			if inv.Run.Live != nil && len(inv.Run.Live.Exchanges) > 0 {
-				return Result{Level: 8, Outcome: NotObserved, Reason: "precondition_unmet", Cause: "discovery_request"}
-			}
-		}
+	if ch.Mode.IsLive() && d.hasDiscoveryRequest() {
+		return Result{Level: 8, Outcome: NotObserved, Reason: "precondition_unmet", Cause: "discovery_request"}
 	}
 	if d.RequestBound || d.DepthBound || d.Unreadable || d.missing(ch) {
 		return Result{Level: 8, Outcome: NotObserved, Reason: "precondition_unmet"}

@@ -23,6 +23,13 @@ func MayServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error {
 	if placeholder(cmd["class"]) || placeholder(cmd["writes"]) {
 		return &plan.Fault{Rule: "QS5", Cause: "placeholder invocation"}
 	}
+	if ch.Mode.IsLive() {
+		serving := ch
+		serving.Preimage = plan.Object{"family": nil, "invocation": plan.Object{"words": key["words"]}}
+		if liveCheckDependency(serving) {
+			return &plan.Fault{Rule: "QS5", Cause: "placeholder live invocation"}
+		}
+	}
 	return nil
 }
 
@@ -64,6 +71,17 @@ func MayPlanServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error
 				if call := object(object(st)["call"]); call != nil {
 					w = call["words"]
 				}
+				if ch.Mode.IsLive() {
+					command := plan.DeclaredCommand(ch.Subject, array(w))
+					for _, entry := range array(object(ch.Subject["live"])["commands"]) {
+						c := object(entry)
+						if strictjson.EqualJSON(c["words"], command["words"]) {
+							if flag, ok := object(c["per_grade_arg"])["flag"].(string); ok {
+								w = append(append(plan.Array{}, array(w)...), flag+"={PER_GRADE}")
+							}
+						}
+					}
+				}
 				words = words || reflect.DeepEqual(w, key["words"])
 			}
 		}
@@ -85,6 +103,9 @@ func MayPlanServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error
 			for _, step := range array(book["steps"]) {
 				w := object(step)["words"]
 				if call := object(object(step)["call"]); call != nil {
+					if ch.Mode.IsLive() && call["tool"] != nil {
+						continue
+					}
 					w = call["words"]
 				}
 				destructive = destructive || servingCommand(ch, array(w))["class"] == "destructive"

@@ -51,7 +51,7 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		return Result{Outcome: NotObserved, Reason: reason, Cause: cause, Level: 7}
 	}
 	// QL42 steps 13 and 16 precede crashes and accepted exit codes.
-	if t.Deadline > t.Budget && t.Ceiling > 0 && t.Elapsed >= t.Ceiling {
+	if t.AtCeiling && t.Deadline > t.Budget && t.Ceiling > 0 && t.Elapsed >= t.Ceiling {
 		cause := "remote_slow"
 		if t.CallsExceeded {
 			cause = "calls_exceeded"
@@ -61,7 +61,7 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	if run.Live.CouldNotStart {
 		return unobserved("could_not_start", ""), 16
 	}
-	if t.Deadline > 0 && t.Elapsed >= t.Deadline {
+	if (t.OverBudget || t.AtCeiling) && t.Deadline > 0 && t.Elapsed >= t.Deadline {
 		if t.RemoteFailed {
 			return unobserved("precondition_unmet", "remote_slow"), 16
 		}
@@ -91,10 +91,10 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 			return unobserved("precondition_unmet", cause), 19
 		}
 	}
-	if t.Deadline > 0 && t.Elapsed >= t.Deadline {
+	if (t.OverBudget || t.AtCeiling) && t.Deadline > 0 && t.Elapsed >= t.Deadline {
 		return Result{Outcome: "not_held", FailureKind: "over_budget", Level: 7}, 20
 	}
-	if run.End.EngineKilled {
+	if observe.LiveEngineSignal(run.End) {
 		return unobserved("harness_fault", ""), 20
 	}
 	if run.End.Signal != 0 || run.End.SignalName != "" {

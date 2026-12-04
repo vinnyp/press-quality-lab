@@ -191,6 +191,12 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 					panic("QA7: invalid step key")
 				}
 				ch := plan.Check{Mode: context.Mode, ID: "runbook:" + bookName + ":step:" + stepName, Subject: context.Subject, Seed: context.Seed, Scopes: p.Scopes, Keys: []plan.Object{step.Key}, Preimage: plan.Object{"probe": nil, "runbook": step.Key["runbook"], "step": step.Key["step"], "words": step.Key["words"], "earlier": plan.Array{}, "expected": nil, "budget_seconds": step.BudgetSeconds, "offline_args": step.OfflineArgs, "env": step.Env}}
+				if context.Mode.IsLive() {
+					ch.Preimage["family"] = nil
+					ch.Preimage["invocation"] = plan.Object{"words": step.Key["words"], "args": plan.Array{}}
+					delete(ch.Preimage, "words")
+					delete(ch.Preimage, "offline_args")
+				}
 				if decide.StepRuns(decide.StepFacts{Stopped: stopped, Controls: controls, Check: &ch}) {
 					inv, err := serve(step.Key, ch)
 					if err != nil {

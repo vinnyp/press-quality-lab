@@ -54,7 +54,7 @@ func level6(ch plan.Check, _ observe.Controls, e Evidence) Result {
 	failed := func() Result { return Result{Outcome: NotObserved, Reason: "computation_failed", Level: 6} }
 	for _, run := range runs {
 		if ch.Mode.IsLive() {
-			if run.Live == nil || run.Live.CouldNotStart || run.End.EngineKilled || run.End.Signal != 0 || run.End.SignalName != "" {
+			if run.Live == nil || run.Live.CouldNotStart || observe.LiveEngineSignal(run.End) || run.End.Signal != 0 || run.End.SignalName != "" {
 				return failed()
 			}
 			continue
@@ -115,7 +115,7 @@ func Expected(ch plan.Check, e Evidence) any {
 	return ex["literal"]
 }
 func authoredFields(ch plan.Check, e Evidence, r Result) Result {
-	if ch.Preimage["probe"] != nil {
+	if ch.Preimage["probe"] != nil || ch.Mode.IsLive() && ch.Preimage["family"] != nil {
 		return r
 	}
 	if r.Outcome == "held" || r.Outcome == "not_held" {
