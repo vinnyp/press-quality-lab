@@ -1,0 +1,244 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "add",
+      "path": "/live/runbooks/-",
+      "value": {
+        "name": "order",
+        "modes": [
+          "live",
+          "replay"
+        ],
+        "steps": [
+          {
+            "name": "first",
+            "call": {
+              "words": [
+                "list"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "graceful-failure",
+                "predicate": "exit_code",
+                "path": null,
+                "expected": {
+                  "literal": 0
+                },
+                "precondition": null,
+                "exit_codes": [
+                  0
+                ],
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          },
+          {
+            "name": "second",
+            "call": {
+              "words": [
+                "list"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "graceful-failure",
+                "predicate": "exit_code",
+                "path": null,
+                "expected": {
+                  "literal": 0
+                },
+                "precondition": null,
+                "exit_codes": [
+                  0
+                ],
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QA7",
+    "QL16",
+    "QL21",
+    "QL42",
+    "QT6"
+  ],
+  "covers": [],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "leak_probe": "held",
+    "order/first/0": "held",
+    "order/second/0": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 25
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 25
+      },
+      {
+        "class": "injected",
+        "count": 3
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "Every check is held: the form is the known-good one, so no private copy changes, and the two steps of the live runbook `order` each run `list` and exit 0, so neither step fails and the second is not cut by QA7. Twin of run-order-earlier-step-over-changed-copy, which differs only in the form.",
+    "The runbook's two runs read three pages each, so list makes 25 forwarded calls (19 and 6) and every exchange is answered; the 3 injected exchanges are the list arms' (QL49). The counts are derived, not checked against a run."
+  ]
+}

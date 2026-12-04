@@ -1,0 +1,284 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "add",
+      "path": "/live/runbooks/-",
+      "value": {
+        "name": "order",
+        "modes": [
+          "live",
+          "replay"
+        ],
+        "steps": [
+          {
+            "name": "first",
+            "call": {
+              "words": [
+                "list"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "graceful-failure",
+                "predicate": "exit_code",
+                "path": null,
+                "expected": {
+                  "literal": 0
+                },
+                "precondition": null,
+                "exit_codes": [
+                  0
+                ],
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          },
+          {
+            "name": "second",
+            "call": {
+              "words": [
+                "list"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "graceful-failure",
+                "predicate": "exit_code",
+                "path": null,
+                "expected": {
+                  "literal": 0
+                },
+                "precondition": null,
+                "exit_codes": [
+                  0
+                ],
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "form": "replaces_own_copy",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QA7",
+    "QL16",
+    "QL21",
+    "QL40",
+    "QL42",
+    "QL47",
+    "QT6"
+  ],
+  "covers": [
+    "order:QL42.6>QL42.7"
+  ],
+  "named": "order/second/0",
+  "twin": "run-order-earlier-step-twin-known-good",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "bare": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "byte_bound/list": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "byte_bound/search": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "byte_bound/count": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "exit_codes/list": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "exit_codes/search": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "exit_codes/count": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "store_unchanged/list": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "store_unchanged/search": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "store_unchanged/count": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "determinism:list": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "source_label/remote:list": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "error_path/unset:list": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "error_path/rejected:list": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "error_path/injected_429:list": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "error_path/injected_5xx:list": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "error_path/closed_port:list": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "leak_probe": {
+      "not_observed": "input_missing",
+      "cause": "no_read_proof"
+    },
+    "order/first/0": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "order/second/0": {
+      "not_observed": "earlier_step_failed",
+      "cause": null
+    }
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "order/first/0 and every generated check but the key-leak probe: the form renames a copy with one appended byte over its own executable after each successful run, so the engine's first run of the grade, discovery's first help request, succeeds and changes the private copy (QL21). Every later invocation would use the changed copy and fails with harness_fault, QL42's step 7, so none runs. A check that step 7 decides has no QL40 cause (QL42, QE12, QH8; the author, 2026-12-04): each is not observed with harness_fault and a null cause, and none is listed among the record's causes. Discovery is decided by the first help request that step 7 decides, the second (QO7, QL42 step 7); bare, byte_bound, exit_codes, store_unchanged, determinism, source_label, every error-path arm and the first step of the runbook are each the same, the first of their invocations deciding.",
+    "order/second/0: the check carries two reasons. QA7 makes every check of a step after one that is not held not observed with earlier_step_failed, and the first step is not held, being not observed. Its own invocation would also fail step 7. Step 6 comes before step 7, so the reason is earlier_step_failed, not harness_fault, and it has no cause (QL42, QA7, R33). This is the order pair QL42.6>QL42.7.",
+    "leak_probe: the key-leak check passes through steps 1 to 5, 8, 12, 25 and 26 only, so a changed copy does not decide it (QL42). No invocation after the first help request ran and no request was forwarded, so no forwarded request carried the supplied key: the proof of a read is missing and the probe is not observed with input_missing and the cause no_read_proof (QL47). The first help request made no request.",
+    "Calls and exchanges: the identity check's one call; nothing else reaches the relay. Replay: the replay grade runs the form again, which changes its copy after its first run in the same way, so every outcome is the same; a not-observed result is never replaced by step 26. The counts and the replay twin's outcomes are derived, not checked against a run."
+  ]
+}

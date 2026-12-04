@@ -1,0 +1,200 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/commands/0/budget_seconds",
+      "value": 2
+    }
+  ],
+  "form": "hang_after_call",
+  "fixture": "default",
+  "switches": [
+    {
+      "fault_when": [
+        {
+          "match": {
+            "cursor": "",
+            "method": "GET"
+          },
+          "first_n": 1,
+          "delay_ms": 3000
+        }
+      ]
+    }
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL38",
+    "QL42",
+    "QO4",
+    "QL43"
+  ],
+  "covers": [],
+  "named": "byte_bound/list",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "not_held": "over_budget"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_held": "over_budget"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": {
+      "not_held": "over_budget"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_held": "over_budget"
+    },
+    "source_label/remote:list": {
+      "not_held": "over_budget"
+    },
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 7
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 7
+      },
+      {
+        "class": "injected",
+        "count": 3
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list: the same 3-second delayed first request extends the deadline by its outstanding interval to about 5 seconds, but the form then reads that one page and sleeps until the engine ends it. Only the time an upstream request was outstanding extends the deadline (QL38), and a sleep is not one, so the run ends at the extended deadline over budget; the known-fast control, with no seam, kept within its bound, and no exchange of the run is remote-failed, so the overrun is red: not_held with over_budget at step 20 (QL38 Over budget, QL42, QO4). The twin slow-first-request-extends-deadline differs in the form alone and holds it.",
+    "exit_codes/list, store_unchanged/list, determinism:list and source_label/remote:list: each run reads one page, then sleeps past its 2-second budget with no outstanding request to extend it, so each is not_held with over_budget; determinism's first run decides. The arms fail on their first request before the form reaches its sleep, as in err-known-fast-over, so they hold; discovery, bare and the help probes of search and count make no request. Calls: six runs of one page and the canary arm's request, 7, all answered; 3 injected. The counts are derived, not checked against a run."
+  ]
+}

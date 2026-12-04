@@ -928,5 +928,95 @@
   "writers-safe-create-runs-unsafe-get-skipped": {
     "case": "case-626",
     "replay": "case-627"
+  },
+  "cli-known-good-passed-destructive": {
+    "case": "case-628",
+    "replay": "case-629"
+  },
+  "cli-known-good-passed": {
+    "case": "case-630",
+    "replay": "case-631"
+  },
+  "err-hex16-live-canary-placed": {
+    "case": "case-632",
+    "replay": "case-633"
+  },
+  "huge-output-live-byte-bound": {
+    "case": "case-634",
+    "replay": "case-635"
+  },
+  "leak-basic-composite": {
+    "case": "case-636",
+    "replay": "case-637"
+  },
+  "leak-fragment16-at-64-bits": {
+    "case": "case-638",
+    "replay": "case-639"
+  },
+  "leak-home-symlink-inside": {
+    "case": "case-640",
+    "replay": "case-641"
+  },
+  "refuse-identity-check-after-relay": {
+    "case": "case-642"
+  },
+  "run-order-bypass-over-budget": {
+    "case": "case-643",
+    "replay": "case-644"
+  },
+  "run-order-earlier-step-over-changed-copy": {
+    "case": "case-645",
+    "replay": "case-646"
+  },
+  "run-order-earlier-step-twin-known-good": {
+    "case": "case-647",
+    "replay": "case-648"
+  },
+  "run-order-unmatched-over-bypass": {
+    "case": "case-649"
+  },
+  "slow-first-request-extends-deadline": {
+    "case": "case-650",
+    "replay": "case-651"
+  },
+  "slow-first-request-then-hang": {
+    "case": "case-652",
+    "replay": "case-653"
+  },
+  "sync-drops-deleted-with-seed": {
+    "case": "case-654",
+    "replay": "case-655"
+  },
+  "sync-keeps-absent-add-update": {
+    "case": "case-656",
+    "replay": "case-657"
+  },
+  "sync-keeps-absent-remove-absent": {
+    "case": "case-658",
+    "replay": "case-659"
+  },
+  "sync-keeps-seed-drops-deleted": {
+    "case": "case-660",
+    "replay": "case-661"
+  },
+  "sync-merge-add-update": {
+    "case": "case-662",
+    "replay": "case-663"
+  },
+  "sync-seed-before-responses": {
+    "case": "case-664",
+    "replay": "case-665"
+  },
+  "trace-hedged-second-copy-503": {
+    "case": "case-666",
+    "replay": "case-667"
+  },
+  "trace-hedged-without-fault": {
+    "case": "case-668",
+    "replay": "case-669"
+  },
+  "writers-once-declared-runs-once": {
+    "case": "case-670",
+    "replay": "case-671"
   }
 }

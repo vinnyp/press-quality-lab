@@ -1,0 +1,197 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    }
+  ],
+  "form": "bypass_then_hang",
+  "fixture": "default",
+  "switches": [],
+  "seams": [
+    {
+      "name": "known-fast",
+      "value": "over"
+    }
+  ],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL35",
+    "QL38",
+    "QL42",
+    "QL58"
+  ],
+  "covers": [
+    "order:QL42.15>QL42.16",
+    "cause:bypass",
+    "cause:host_slow"
+  ],
+  "named": "byte_bound/list",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "bypass"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "bypass"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "bypass"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "bypass"
+    },
+    "source_label/remote:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "bypass"
+    },
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 19
+      },
+      {
+        "class": "injected",
+        "count": 3
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list: the form reads `list`'s three pages, prints them with one more record, id zz-unrecorded, and then sleeps until the engine ends it at its extended deadline. With the known-fast seam over, the known-fast control did not keep within its bound, so step 16 would make the over-budget run harness_fault with host_slow (QL38). But `list` has a declared record key (live.sync.list.key) and the output carries zz-unrecorded, found in no recorded response of the grade and not in the seed, so QL35's second signal applies at step 15, which comes first: the check is not observed with network_unverifiable and the cause bypass, not harness_fault and host_slow (QL35, QL42 steps 15 and 16). The output the run printed before it was ended is read, as for any ended run.",
+    "exit_codes/list, store_unchanged/list and source_label/remote:list: each is a run of the same form with the same output, so the same two steps decide the same way. determinism:list: its first run decides, bypass at step 15 before QL39's comparison or the budget outcome; the second run is made too.",
+    "Every other check stays held: the arms of list fail on their first request or on the injected fault, before the form prints or hangs, so none prints the key; discovery, bare and the help probes of search and count make no request; the key-leak probe holds, since the id is not a secret shape and a forwarded request carried the supplied key (QL47). Calls and exchanges are those of run-green-list: each of the six runs reads three pages and the canary arm one request. In replay the seam is kept (QT6) and the output is the same, so the replay twin gives the same outcomes; no twin is named because a case that removes only the signal needs a form that prints no unrecorded record and still hangs, which no form does, and a case that removes only the hang is run-bypass-unrecorded-key, which differs in the form."
+  ]
+}

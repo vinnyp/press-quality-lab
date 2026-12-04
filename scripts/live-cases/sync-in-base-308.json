@@ -215,12 +215,14 @@
     "QL46",
     "QL52"
   ],
-  "covers": [],
+  "covers": [
+    "term:followed_redirect"
+  ],
   "named": null,
   "twin": "sync-redirect-followed",
   "plan_item": "U5.7:sync-in-base-308",
   "notes": [
-    "All checks hold: the rule answers the sync run's second request (cursor=2) with 308 and a Location inside the base path, the same page. QL31 rewrites it into the invocation's segment, keeping the path below the base path and the query, and the client follows it; the followed request joins position 2's chain (Terms), is answered 200, and the chain ends there. Position 2 is compared by its first request, which matches the pinned second request, position 3 carries cursor=4 and ends at the end marker, so the pinned sequence ends exactly (QL46, QL52 steps 1 to 5).",
+    "All checks hold: the rule answers the sync run's second request (cursor=2) with 308 and a Location inside the base path, the same page. QL31 rewrites it into the invocation's segment, keeping the path below the base path and the query, and the client follows it; the followed request joins position 2's chain (Terms), is answered 200, and the chain ends there. Position 2 is compared by its first request, which matches the pinned second request, position 3 carries cursor=4 and ends at the end marker, so the pinned sequence ends exactly (QL46, QL52 steps 1 to 5). This is the Terms' followed redirect: the request that arrived next after the answered 308, at or after its end, to the location it gave, joins position 2's chain.",
     "The 308 is class answered (QL33: every other forwarded exchange) and is not a covered exchange: it is not an off-origin 3xx, so no bypass (QL35), and no remote failure. The exchange adds 1 call to the sync target (17) and 1 answered exchange (42). The skip counts the 10 invocations that send a cursor=2 request before the sync family's run, one page-2 request each: byte bound list and sync, declared exit codes list and sync, store unchanged list, determinism list twice and sync twice, and the remote run of source label. The error-path arms send no page-2 request."
   ]
 }

@@ -595,7 +595,7 @@
     },
     "machine_facts": true
   },
-  "twin": null,
+  "twin": "case-640",
   "input": {
     "subject_file": "subject.json",
     "request": "grade",

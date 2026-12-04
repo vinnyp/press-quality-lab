@@ -1,0 +1,193 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    }
+  ],
+  "form": "huge_output",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QP3",
+    "QA9",
+    "QE10",
+    "QL43",
+    "QL47",
+    "QL53",
+    "QL42",
+    "QT6"
+  ],
+  "covers": [
+    "family:byte_bound:null",
+    "cause:scan_bound"
+  ],
+  "named": "byte_bound/list",
+  "twin": "run-green-list",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "not_held": "predicate",
+      "target_size": 2099428
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "source_label/remote:list": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "leak_probe": {
+      "not_observed": "harness_fault",
+      "cause": "scan_bound"
+    }
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 19
+      },
+      {
+        "class": "injected",
+        "count": 3
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list: each plain `list` run prints 2,276 bytes of JSON and then 2 MiB of `x`, so the bytes drained from standard output are 2,276 + 2,097,152 = 2,099,428, past the declared bound of 65,536; the engine keeps only 1 MiB of them (QE10). The byte-bound probe counts every drained byte and is judged, not observed never: not_held with predicate and the drained count as its target size (QP3, QE8, QE10, QL42 step 25).",
+    "determinism:list and source_label/remote:list: each reads the content of standard output, which the engine cut. QL42 step 25 makes such a generated check not observed with harness_fault, ahead of its predicate (the author, 2026-12-04, reading A of QA9's cut-stream rule); both runs exited 0 with answered exchanges and the same chains, so steps 1 to 24 do not decide first. No cause of QL40 names a cut stream, so the cause is null, as for a check a 1.1 rule decides.",
+    "leak_probe: the byte-bound run's standard output is past the 1 MiB the engine keeps, so the scan read it only up to that bound: not observed with harness_fault and the cause scan_bound, never held (QL47 Bounds, QE10, QL42 step 25).",
+    "Every other check stays held: exit_codes/list and store_unchanged/list read only the exit code and the home, not a cut stream, and the run exits 0 and writes nothing; the error-path arms fail before the form prints anything, since every arm's list ends in an error on its fault; discovery, bare and the help probes of search and count do not run the form's `list` action. Calls and exchanges are run-green-list's. Replay: the replayed form prints the same output, every outcome is the same, and a not-observed or red result is never replaced by step 26. The twin run-green-list differs in the form alone. The replay twin's outcomes are derived, not checked against a run."
+  ]
+}

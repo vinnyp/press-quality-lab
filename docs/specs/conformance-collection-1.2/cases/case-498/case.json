@@ -1507,7 +1507,9 @@
       "occurrence": 1
     }
   ],
-  "covers": [],
+  "covers": [
+    "term:followed_redirect"
+  ],
   "live_expect": {
     "causes": [],
     "plan_digest_matches": true,

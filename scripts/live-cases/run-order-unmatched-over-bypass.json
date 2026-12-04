@@ -1,0 +1,197 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/credentials/0/form",
+      "value": {
+        "prefix": "pql-synthetic-",
+        "length": 25,
+        "alphabet": "alnum-lower"
+      }
+    }
+  ],
+  "form": "invents_and_extra",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "replay",
+  "approval": "not_needed",
+  "baseline": null,
+  "rules": [
+    "QL35",
+    "QL42",
+    "QL55",
+    "QL56"
+  ],
+  "covers": [
+    "order:QL42.14>QL42.15"
+  ],
+  "named": "byte_bound/list",
+  "twin": "run-replay-not-recorded",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "source_label/remote:list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/unset:list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/rejected:list": {
+      "not_observed": "input_missing",
+      "cause": "canary_form_short"
+    },
+    "error_path/injected_429:list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/injected_5xx:list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/closed_port:list": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 3
+      },
+      {
+        "class": "unmatched",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list: replay the form invents_and_extra against the sealed set known-good-list. Every request of the byte-bound run's three pages matches a recorded exchange and is served again; the form then prints the page's records with one more, id zz-unrecorded, and requests widgets/zz-unrecorded, which has no recorded match: the relay answers 503 `pql: not recorded`, classed unmatched (QL55, QL56). Two reasons apply to the run. Step 14 gives not observed with input_missing and not_recorded for the unmatched request; step 15 would give network_unverifiable and bypass, because `list` has a declared record key (live.sync.list.key) and its output carries the key zz-unrecorded, found in no recorded response of the grade and not in the seed (QL35, the author's reading of 2026-12-04: the values at the declared output part, found when equal to a value in a recorded response's body). Step 14 comes first, so the cause is not_recorded and the check is not bypass (QL42 steps 14 and 15).",
+    "leak_probe: held. The extra record's id is not a known secret shape and no run of the supplied value is printed, and a matched recorded request carried the supplied value, so the read is proved (QL47). exit_codes/list, store_unchanged/list, determinism:list, source_label/remote:list and the three arms with no recorded key keep run-replay-not-recorded's outcomes: their first request has no recorded match, the form fails on it before it appends anything, and each is not_recorded at step 14. error_path/rejected:list is canary_form_short at step 4 and the closed-port arm holds, as there.",
+    "Exchanges: 3 answered, the pages of the recorded run; 9 unmatched, the 8 of run-replay-not-recorded and zz-unrecorded's request. The count is derived, not checked against a run. The twin run-replay-not-recorded differs in the form alone, a known-good binary in place of invents_and_extra, and holds byte_bound/list."
+  ],
+  "recording": "known-good-list"
+}

@@ -1504,6 +1504,7 @@ Every code unit runs test-first: for each rule test, run it failing, implement t
   - a check that step 5, 6 or 7 decides has no cause, takes QE12's next action for its reason (`precondition_unmet`, `earlier_step_failed`, `harness_fault`), and is not listed among the record's causes; a copy that changes after the first run fails only the invocations that use it and never refuses the grade (QL21, QL40; G1 round 4, 2026-12-04);
   - QL38's ceiling (step 13) beside a bound (step 12) and beside an unmatched replay request (step 14);
   - `calls_exceeded`: an invocation past its declared maximum calls that reaches the ceiling.
+  - an off-origin 3xx that ends its request chain: a covered exchange with the cause `bypass` and the reason `network_unverifiable`, decided at step 19 (2026-12-04).
   Each drives `internal/decide` with a controlled clock and a planted copy digest, and shows the earlier step wins.
 - QL36's relay end (G1 round 4, 2026-12-03): a check whose invocations all ended and passed the barrier before the relay ended keeps the outcome steps 1 to 25 give it, with QL34's voiding applied from the refusal records received; a check with an invocation running, or one that never ran, is `relay_fault`; the key-leak check is `relay_fault` unless a found leak decides it (step 1); a real-home change (step 2) decides every check first.
 
