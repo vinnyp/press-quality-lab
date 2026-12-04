@@ -3,6 +3,7 @@ package unconfined
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -45,7 +46,7 @@ func TestStreamCutAfterExit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := w.StageLive(executable, true)
+	c, err := w.StageLive(executable, true, filepath.Dir(executable))
 	if err != nil {
 		t.Fatal(err)
 	}

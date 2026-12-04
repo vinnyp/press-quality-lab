@@ -31,10 +31,13 @@ func (w *Workspace) LiveHome(seed string) (_ string, err error) {
 		return "", err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	for _, name := range []string{".config", ".local/share", ".cache", ".local/state", ".pql-tmp"} {
+	for _, name := range []string{".config", ".local/share", ".cache", ".local/state"} {
 		if err := root.MkdirAll(name, 0700); err != nil {
 			return "", err
 		}
+	}
+	if err := root.Mkdir(".pql-tmp", 0700); err != nil {
+		return "", err
 	}
 	w.RecordPath(home)
 	return home, nil
@@ -46,19 +49,14 @@ type LiveCopy struct {
 	Sum  [32]byte
 }
 
-// StageLive resolves links within the declared subject directory. If omitted,
-// the source parent is the declared directory.
-func (w *Workspace) StageLive(source string, executable bool, declared ...string) (c LiveCopy, err error) {
+// StageLive resolves links within the required declared subject directory.
+func (w *Workspace) StageLive(source string, executable bool, directory string) (c LiveCopy, err error) {
+	if directory == "" {
+		return c, fmt.Errorf("declared directory required")
+	}
 	dir, err := os.MkdirTemp(w.path, "staging-")
 	if err != nil {
 		return c, err
-	}
-	directory := filepath.Dir(source)
-	if len(declared) > 1 {
-		return c, fmt.Errorf("one declared directory required")
-	}
-	if len(declared) == 1 {
-		directory = declared[0]
 	}
 	directory, err = filepath.EvalSymlinks(directory)
 	if err != nil {

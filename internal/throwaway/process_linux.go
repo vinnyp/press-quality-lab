@@ -66,6 +66,10 @@ func renameAt(fd int, from, to string) error { return syscall.Renameat(fd, from,
 func unlinkAt(fd int, name string) error { return syscall.Unlinkat(fd, name) }
 
 func groupLive(pid int) (bool, error) {
+	return groupLiveAfterLeader(pid, processFields, scanGroup)
+}
+
+func scanGroup(pid int) (bool, error) {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
 		return false, err

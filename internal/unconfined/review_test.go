@@ -95,7 +95,8 @@ func (failingRelay) Snapshot() (RelayFacts, error) {
 func runReview(t *testing.T, script string, relay Intervals, budget time.Duration) Result {
 	t.Helper()
 	w := workspace(t)
-	c, err := w.StageLive(shellFixture(t), true)
+	shell := shellFixture(t)
+	c, err := w.StageLive(shell, true, filepath.Dir(shell))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,23 +122,23 @@ func TestProcessReview(t *testing.T) {
 			t.Fatalf("natural %+v", got)
 		}
 	})
-	t.Run("subject-kill", func(t *testing.T) {
+	t.Run("subjectKill", func(t *testing.T) {
 		got := runReview(t, "kill -KILL $$", nil, time.Second)
 		if got.Signal != syscall.SIGKILL || got.EngineKilled || got.Timing.OverBudget || got.Timing.AtCeiling {
 			t.Fatalf("subject kill %+v", got)
 		}
 	})
-	t.Run("snapshot-error", func(t *testing.T) { runReview(t, "sleep 20", failingRelay{}, time.Second) })
+	t.Run("snapshotError", func(t *testing.T) { runReview(t, "sleep 20", failingRelay{}, time.Second) })
 	t.Run("term", func(t *testing.T) {
-		got := runReview(t, "trap 'printf terminated; exit 0' TERM; printf ready; while :; do sleep 1; done", nil, 100*time.Millisecond)
+		got := runReview(t, "trap 'printf terminated; exit 0' TERM; printf ready; while :; do sleep 1; done", nil, time.Second)
 		if string(got.Stdout) != "readyterminated" || !got.EngineKilled {
 			t.Fatalf("term %+v %q", got, got.Stdout)
 		}
 	})
 	t.Run("ignore", func(t *testing.T) {
 		start := time.Now()
-		got := runReview(t, "trap '' TERM; printf ready; sleep 20", nil, 100*time.Millisecond)
-		if !got.EngineKilled || got.Signal != syscall.SIGKILL || time.Since(start) < 2*time.Second || got.Timing.Elapsed > time.Second {
+		got := runReview(t, "trap '' TERM; printf ready; sleep 20", nil, time.Second)
+		if !got.EngineKilled || got.Signal != syscall.SIGKILL || time.Since(start) < 2*time.Second || time.Since(start) >= 4*time.Second || got.Timing.Elapsed >= 2*time.Second {
 			t.Fatalf("ignore %+v", got)
 		}
 	})
@@ -168,7 +169,8 @@ func (r *cutReader) Read(p []byte) (int, error) {
 
 func TestInvocationHome(t *testing.T) {
 	w := workspace(t)
-	c, err := w.StageLive(shellFixture(t), true)
+	shell := shellFixture(t)
+	c, err := w.StageLive(shell, true, filepath.Dir(shell))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,6 +184,11 @@ func TestInvocationHome(t *testing.T) {
 	resolved, resolveErr := filepath.EvalSymlinks(home)
 	if err != nil || resolveErr != nil || strings.TrimSpace(string(got.Stdout)) != resolved {
 		t.Fatalf("cwd %q %v", got.Stdout, err)
+	}
+	inv.Settings.Home = w.Path()
+	got, err = s.Observe(inv)
+	if err == nil || err.Error() != "home must be inside workspace" || got.PID != 0 {
+		t.Fatalf("workspace home %+v %v", got, err)
 	}
 	inv.Settings.Home = t.TempDir()
 	got, err = s.Observe(inv)
@@ -344,7 +351,8 @@ func (s *slowSnapshot) Snapshot() (RelayFacts, error) {
 }
 func TestSampleBeforeSnapshot(t *testing.T) {
 	w := workspace(t)
-	c, err := w.StageLive(shellFixture(t), true)
+	shell := shellFixture(t)
+	c, err := w.StageLive(shell, true, filepath.Dir(shell))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -431,7 +439,8 @@ func (s *finishSnapshot) Snapshot() (RelayFacts, error) {
 }
 func TestEndedBeforeBudgetSample(t *testing.T) {
 	w := workspace(t)
-	c, err := w.StageLive(shellFixture(t), true)
+	shell := shellFixture(t)
+	c, err := w.StageLive(shell, true, filepath.Dir(shell))
 	if err != nil {
 		t.Fatal(err)
 	}

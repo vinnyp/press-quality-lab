@@ -29,7 +29,7 @@ func TestLiveArtifactsSweep(t *testing.T) {
 	if err := os.WriteFile(source, []byte("synthetic"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	staged, err := w.StageLive(source, false)
+	staged, err := w.StageLive(source, false, filepath.Dir(source))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,11 +146,55 @@ func TestStageLiveResolvedSource(t *testing.T) {
 	if err != nil || string(got) != string(want) {
 		t.Fatalf("resolved %q %v", got, err)
 	}
+	if _, err := w.StageLive(link, false, ""); err == nil || err.Error() != "declared directory required" {
+		t.Fatalf("missing declared directory: %v", err)
+	}
 	outside := t.TempDir()
 	if _, err := w.StageLive(link, false, outside); err == nil || err.Error() != "staging source outside declared directory" {
 		t.Fatalf("escape %v", err)
 	}
 	if _, err := w.StageLive(dir, false, dir); err == nil {
 		t.Fatal("directory staged")
+	}
+}
+
+func TestLiveHomeDirectories(t *testing.T) {
+	w, err := BeginAt(filepath.Join(t.TempDir(), "workspace"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := w.Remove(); err != nil {
+			t.Error(err)
+		}
+	}()
+	seed := t.TempDir()
+	for _, input := range []string{"", seed} {
+		home, err := w.LiveHome(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{".", "..", ".config", ".local", ".local/share", ".cache", ".local/state", ".pql-tmp"} {
+			info, err := os.Stat(filepath.Join(home, name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !info.IsDir() || info.Mode().Perm() != 0700 {
+				t.Fatalf("%s: %v", name, info.Mode())
+			}
+		}
+		entries, err := os.ReadDir(filepath.Join(home, ".pql-tmp"))
+		if err != nil || len(entries) != 0 {
+			t.Fatalf("temporary storage %v %v", entries, err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(seed, ".pql-tmp"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(seed, ".pql-tmp/x"), []byte("seed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.LiveHome(seed); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("seed temporary storage: %v", err)
 	}
 }

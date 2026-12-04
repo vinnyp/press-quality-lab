@@ -54,9 +54,6 @@ func union(intervals []Interval, now time.Duration) (time.Duration, error) {
 		if i.Start < 0 || (i.End != nil && end < i.Start) {
 			return 0, fmt.Errorf("invalid relay interval")
 		}
-		if i.Start >= now {
-			continue
-		}
 		end = min(end, now)
 		if i.Start < end {
 			spans = append(spans, span{i.Start, end})

@@ -120,3 +120,15 @@ func EndLiveGroup(pid int) (sent bool, err error) {
 	}
 	return sent, EndGroup(pid)
 }
+
+// An executing leader proves the group is live without enumerating /proc.
+func groupLiveAfterLeader(pid int, fields func(int) ([]string, error), scan func(int) (bool, error)) (bool, error) {
+	f, err := fields(pid)
+	if err == nil && f[0] != "Z" && f[0] != "X" {
+		return true, nil
+	}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, err
+	}
+	return scan(pid)
+}

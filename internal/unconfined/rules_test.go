@@ -18,7 +18,7 @@ func TestEnvironment(t *testing.T) {
 		t.Setenv(n, "foreign")
 	}
 	home := t.TempDir()
-	s := Settings{Home: home, UID: 0, realUID: func() int { return 27 }, BaseName: "SYNTH_BASE", BaseURL: "http://127.0.0.1:1", StoreName: "SYNTH_STORE", StorePath: filepath.Join(home, "data"), Declared: map[string]string{"SYNTH_MODE": "safe"}, Credentials: map[string]string{"SYNTH_VALUE": "value"}}
+	s := Settings{Home: home, realUID: func() int { return 27 }, BaseName: "SYNTH_BASE", BaseURL: "http://127.0.0.1:1", StoreName: "SYNTH_STORE", StorePath: filepath.Join(home, "data"), Declared: map[string]string{"SYNTH_MODE": "safe"}, Credentials: map[string]string{"SYNTH_VALUE": "value"}}
 	env, err := Environment(s)
 	if err != nil {
 		t.Fatal(err)

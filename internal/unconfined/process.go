@@ -75,7 +75,7 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 		return result, e
 	}
 	relative, e := filepath.Rel(workspace, home)
-	if e != nil || !filepath.IsLocal(relative) {
+	if e != nil || !filepath.IsLocal(relative) || relative == "." {
 		return result, fmt.Errorf("home must be inside workspace")
 	}
 	if inv.Directory == "" {

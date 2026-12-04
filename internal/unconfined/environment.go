@@ -13,7 +13,6 @@ import (
 // Settings are runtime values, separate from identity and plan preimages.
 type Settings struct {
 	Home                                    string
-	UID                                     int
 	StoreName, StorePath, BaseName, BaseURL string
 	Declared                                map[string]string
 	Credentials                             map[string]string

@@ -18,7 +18,8 @@ import (
 
 func TestLiveControl(t *testing.T) {
 	w := workspace(t)
-	c, err := w.StageLive(shellFixture(t), true)
+	shell := shellFixture(t)
+	c, err := w.StageLive(shell, true, filepath.Dir(shell))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +53,7 @@ exit 0`
 		t.Fatal(errno)
 	}
 	s := Source{Workspace: w, KnownFastWithin: true}
-	inv := Invocation{Copy: c, Args: []string{"-c", script}, Settings: Settings{Home: home, UID: os.Getuid()}, Budget: Budget{Duration: time.Second}}
+	inv := Invocation{Copy: c, Args: []string{"-c", script}, Settings: Settings{Home: home}, Budget: Budget{Duration: time.Second}}
 	got, err := s.Observe(inv)
 	if err != nil {
 		t.Fatal(err)
@@ -114,7 +115,8 @@ func TestLiveBudgetAndGroup(t *testing.T) {
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			w := workspace(t)
-			c, err := w.StageLive(shellFixture(t), true)
+			shell := shellFixture(t)
+			c, err := w.StageLive(shell, true, filepath.Dir(shell))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -186,7 +188,8 @@ func shellFixture(t *testing.T) string {
 
 func TestNaturalExitEndsGroup(t *testing.T) {
 	w := workspace(t)
-	c, err := w.StageLive(shellFixture(t), true)
+	shell := shellFixture(t)
+	c, err := w.StageLive(shell, true, filepath.Dir(shell))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +213,8 @@ func TestNaturalExitEndsGroup(t *testing.T) {
 }
 func TestCalibrate(t *testing.T) {
 	w := workspace(t)
-	c, err := w.StageLive(shellFixture(t), true)
+	shell := shellFixture(t)
+	c, err := w.StageLive(shell, true, filepath.Dir(shell))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +237,7 @@ func TestChildEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := w.StageLive(name, true)
+	c, err := w.StageLive(name, true, filepath.Dir(name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +246,7 @@ func TestChildEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := Source{Workspace: w}
-	run, err := s.Observe(Invocation{Copy: c, Args: []string{"-test.run=TestEnvironmentChild"}, Settings: Settings{Home: home, UID: os.Getuid(), Declared: map[string]string{"SYNTH_CHILD": "true"}}, Budget: Budget{Duration: 5 * time.Second}})
+	run, err := s.Observe(Invocation{Copy: c, Args: []string{"-test.run=TestEnvironmentChild"}, Settings: Settings{Home: home, Declared: map[string]string{"SYNTH_CHILD": "true"}}, Budget: Budget{Duration: 5 * time.Second}})
 	if err != nil || run.ExitCode != 0 || string(run.Stdout) != "PASS\n" {
 		t.Fatalf("environment child %+v %q %q %v", run, run.Stdout, run.Stderr, err)
 	}
@@ -298,7 +302,8 @@ func (s *publicationStub) Snapshot() (RelayFacts, error) {
 }
 func TestGroupPublication(t *testing.T) {
 	w := workspace(t)
-	c, err := w.StageLive(shellFixture(t), true)
+	shell := shellFixture(t)
+	c, err := w.StageLive(shell, true, filepath.Dir(shell))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +332,8 @@ func TestGroupPublication(t *testing.T) {
 
 func TestSourceRootRefusal(t *testing.T) {
 	w := workspace(t)
-	c, err := w.StageLive(shellFixture(t), true)
+	shell := shellFixture(t)
+	c, err := w.StageLive(shell, true, filepath.Dir(shell))
 	if err != nil {
 		t.Fatal(err)
 	}
