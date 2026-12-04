@@ -1,0 +1,20 @@
+{
+  "mode": "live",
+  "covers": [
+    "order:QL42.15>QL42.16"
+  ],
+  "rules": [
+    "QL35",
+    "QL38",
+    "QL42"
+  ],
+  "blocked": {
+    "kind": "missing input",
+    "need": "One invocation that both follows a link outside the relay (a redirect to the upstream origin outside the base path, or an invented record key in its output) and ends at step 16: over budget with the unconfined known-fast control over its bound (host_slow), or over budget with a remote-failed exchange (remote_slow). The hang forms (hang_after_call, hang_after_failure) hang before they print or follow anything, and the redirect and unrecorded-record forms (follows_redirect, list_prints_unrecorded_record) never run long; the fake API's delay switch is added to the deadline as outstanding upstream time (QL38), so it does not make a run over budget. Determinism's two runs use one form, so they cannot split the reasons.",
+    "options": [
+      "a live form that follows the redirect (or prints the invented record) and then hangs;",
+      "or a live form that hangs after a successful read and prints an invented key before it hangs, with the known-fast seam over."
+    ],
+    "expected": "The checks that read the invocation are not observed with network_unverifiable and bypass (step 15), not harness_fault and host_slow (step 16)."
+  }
+}

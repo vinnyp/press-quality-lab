@@ -1,0 +1,216 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/commands/5/byte_bound",
+      "value": null
+    },
+    {
+      "op": "replace",
+      "path": "/commands/5/exit_codes",
+      "value": null
+    },
+    {
+      "op": "replace",
+      "path": "/live/sync/count",
+      "value": "absent"
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL17",
+    "QL52"
+  ],
+  "covers": [],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 11
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": "held",
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:get": {
+      "held": true,
+      "target_size": 10
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": "held",
+    "sync/list": "held",
+    "sync/search": "held",
+    "sync/nonsense": "held",
+    "sync/completeness": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 10
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 35
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "sync/count: QL17 declares count absent, so the count check is not placed and the scorecard lists it; the other record checks run on the same saved store and hold (QL17, QL52).",
+    "Every placed check stays held: the declaration changes only which sync checks are placed, the sync exits 0 by itself and no exchange is covered (QL37). The checks that stay in the required set behave as in sync-ended-green, which differs in the declaration alone."
+  ]
+}

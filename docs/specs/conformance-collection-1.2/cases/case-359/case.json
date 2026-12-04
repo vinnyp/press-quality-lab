@@ -1345,16 +1345,6 @@
       "probe": "search",
       "words": [
         "search",
-        "--query=Dune"
-      ],
-      "occurrence": 1
-    },
-    {
-      "kind": "probe",
-      "family": "sync",
-      "probe": "search",
-      "words": [
-        "search",
         "--query=Amber"
       ],
       "occurrence": 1
@@ -1365,27 +1355,7 @@
       "probe": "search",
       "words": [
         "search",
-        "--query=Fern"
-      ],
-      "occurrence": 1
-    },
-    {
-      "kind": "probe",
-      "family": "sync",
-      "probe": "search",
-      "words": [
-        "search",
         "--query=Blue"
-      ],
-      "occurrence": 1
-    },
-    {
-      "kind": "probe",
-      "family": "sync",
-      "probe": "search",
-      "words": [
-        "search",
-        "--query=Elm"
       ],
       "occurrence": 1
     },

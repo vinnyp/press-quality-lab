@@ -177,11 +177,8 @@
       ]
     ],
     "search_samples": [
-      "d",
       "a",
-      "f",
-      "b",
-      "e"
+      "b"
     ]
   },
   "outcomes": {
@@ -329,6 +326,7 @@
     "sync/nonsense: QL52; the sync did not exit by itself with a success code (exit 1 after the 400), so the check is not observed with precondition_unmet and the cause sync_ended, which QL42 step 21 decides before a covered exchange of the sync's run.",
     "sync/count: QL52; the sync did not exit by itself with a success code (exit 1 after the 400), so the check is not observed with precondition_unmet and the cause sync_ended, which QL42 step 21 decides before a covered exchange of the sync's run.",
     "sync/completeness: QL52; the sync did not exit by itself with a success code (exit 1 after the 400), so the check is not observed with precondition_unmet and the cause sync_ended, which QL42 step 21 decides before a covered exchange of the sync's run.",
-    "Every other check stays held: the sync's byte-bound and exit-code probes are not declared, so no other sync probe judges its exit; the form changes only sync's second request; no other exchange is covered (QL37)."
+    "Every other check stays held: the sync's byte-bound and exit-code probes are not declared, so no other sync probe judges its exit; the form changes only sync's second request; no other exchange is covered (QL37).",
+    "Search sample: QL52's sample is drawn from the expected set, the records the sync's recorded responses carry, whatever the sync's exit; page 1 carried a and b and the malformed second cursor was answered 400 with no record, so the sample is those two, in QL52's hash order."
   ]
 }

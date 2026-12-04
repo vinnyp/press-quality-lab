@@ -710,27 +710,7 @@
       "targets": [
         {
           "kind": "invocation",
-          "id": "29296913d7da17c5f34586143e5a60469ed5c9bfb03bfa0b6ef49293f4945071#1",
-          "tier": "replay"
-        },
-        {
-          "kind": "invocation",
-          "id": "29296913d7da17c5f34586143e5a60469ed5c9bfb03bfa0b6ef49293f4945071#2",
-          "tier": "replay"
-        },
-        {
-          "kind": "invocation",
-          "id": "29296913d7da17c5f34586143e5a60469ed5c9bfb03bfa0b6ef49293f4945071#3",
-          "tier": "replay"
-        },
-        {
-          "kind": "invocation",
-          "id": "29296913d7da17c5f34586143e5a60469ed5c9bfb03bfa0b6ef49293f4945071#4",
-          "tier": "replay"
-        },
-        {
-          "kind": "invocation",
-          "id": "29296913d7da17c5f34586143e5a60469ed5c9bfb03bfa0b6ef49293f4945071#5",
+          "id": "29296913d7da17c5f34586143e5a60469ed5c9bfb03bfa0b6ef49293f4945071",
           "tier": "replay"
         }
       ],

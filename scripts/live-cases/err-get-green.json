@@ -112,7 +112,7 @@
     "bare": "held",
     "byte_bound/get": {
       "held": true,
-      "target_size": 373
+      "target_size": 11
     },
     "byte_bound/search": {
       "held": true,
@@ -130,7 +130,7 @@
     "store_unchanged/count": "held",
     "determinism:get": {
       "held": true,
-      "target_size": 372
+      "target_size": 10
     },
     "error_path/unset:get": "held",
     "error_path/rejected:get": "held",

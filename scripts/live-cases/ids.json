@@ -682,5 +682,46 @@
   "sync-source-label-store-wrong": {
     "case": "case-508",
     "replay": "case-509"
+  },
+  "run-reject-version-1-0-file": {
+    "case": "case-510"
+  },
+  "run-order-leak-over-real-home": {
+    "case": "case-511",
+    "replay": "case-512"
+  },
+  "run-order-real-home-over-unusable": {
+    "case": "case-513"
+  },
+  "run-order-refused-over-foreign": {
+    "case": "case-514",
+    "replay": "case-515"
+  },
+  "run-order-foreign-over-bound": {
+    "case": "case-516",
+    "replay": "case-517"
+  },
+  "run-order-covered-over-crash": {
+    "case": "case-518",
+    "replay": "case-519"
+  },
+  "run-order-host-slow-over-sync-run": {
+    "case": "case-520",
+    "replay": "case-521"
+  },
+  "leak-scan-bound-over-key-short": {
+    "case": "case-522"
+  },
+  "sync-count-absent": {
+    "case": "case-523",
+    "replay": "case-524"
+  },
+  "sync-search-absent": {
+    "case": "case-525",
+    "replay": "case-526"
+  },
+  "sync-none-declared": {
+    "case": "case-527",
+    "replay": "case-528"
   }
 }

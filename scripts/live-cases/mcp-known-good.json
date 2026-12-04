@@ -139,7 +139,7 @@
     },
     "byte_bound/get": {
       "held": true,
-      "target_size": 373
+      "target_size": 11
     },
     "byte_bound/search": {
       "held": true,
@@ -168,7 +168,7 @@
     },
     "determinism:get": {
       "held": true,
-      "target_size": 372
+      "target_size": 10
     },
     "determinism:sync": {
       "held": true,
@@ -204,7 +204,7 @@
     "mcp/recovers:get_item": "held",
     "mcp/bounding:get_item": {
       "held": true,
-      "target_size": 372
+      "target_size": 10
     },
     "mcp/call:search_items": "held",
     "mcp/invalid:search_items": "held",

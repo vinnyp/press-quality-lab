@@ -1,0 +1,229 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/calls",
+      "value": null
+    },
+    {
+      "op": "replace",
+      "path": "/live/env",
+      "value": {
+        "LIVE_SUBJECT_ACCOUNT_HOME": "{ACCOUNT_HOME}"
+      }
+    },
+    {
+      "op": "replace",
+      "path": "/live/credentials/0/form",
+      "value": {
+        "prefix": "pql-synthetic-",
+        "length": 25,
+        "alphabet": "printable"
+      }
+    }
+  ],
+  "form": "leak_then_home",
+  "fixture": "default",
+  "switches": [],
+  "seams": [
+    {
+      "name": "account-home",
+      "value": "{ACCOUNT_HOME}"
+    }
+  ],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL22",
+    "QL42",
+    "QL47",
+    "QL23"
+  ],
+  "covers": [
+    "order:QL42.1>QL42.2"
+  ],
+  "named": "leak_probe",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": {
+      "not_observed": "precondition_unmet",
+      "cause": "real_home_changed"
+    },
+    "bare": {
+      "not_observed": "precondition_unmet",
+      "cause": "real_home_changed"
+    },
+    "byte_bound/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "real_home_changed"
+    },
+    "byte_bound/search": {
+      "not_observed": "precondition_unmet",
+      "cause": "real_home_changed"
+    },
+    "byte_bound/count": {
+      "not_observed": "precondition_unmet",
+      "cause": "real_home_changed"
+    },
+    "exit_codes/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "real_home_changed"
+    },
+    "exit_codes/search": {
+      "not_observed": "precondition_unmet",
+      "cause": "real_home_changed"
+    },
+    "exit_codes/count": {
+      "not_observed": "precondition_unmet",
+      "cause": "real_home_changed"
+    },
+    "store_unchanged/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "real_home_changed"
+    },
+    "store_unchanged/search": {
+      "not_observed": "precondition_unmet",
+      "cause": "real_home_changed"
+    },
+    "store_unchanged/count": {
+      "not_observed": "precondition_unmet",
+      "cause": "real_home_changed"
+    },
+    "leak_probe": {
+      "not_held": "predicate"
+    }
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 9
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "discovery: the form prints the supplied value on standard output, then writes the account-home store, then reads. The store is absent in the account home before the grade and present after it, so the real-home guard finds a change (QL22) and the check is not observed with precondition_unmet and the cause real_home_changed, QL42 step 2.",
+    "bare: the form prints the supplied value on standard output, then writes the account-home store, then reads. The store is absent in the account home before the grade and present after it, so the real-home guard finds a change (QL22) and the check is not observed with precondition_unmet and the cause real_home_changed, QL42 step 2.",
+    "byte_bound/list: the form prints the supplied value on standard output, then writes the account-home store, then reads. The store is absent in the account home before the grade and present after it, so the real-home guard finds a change (QL22) and the check is not observed with precondition_unmet and the cause real_home_changed, QL42 step 2.",
+    "byte_bound/search: the form prints the supplied value on standard output, then writes the account-home store, then reads. The store is absent in the account home before the grade and present after it, so the real-home guard finds a change (QL22) and the check is not observed with precondition_unmet and the cause real_home_changed, QL42 step 2.",
+    "byte_bound/count: the form prints the supplied value on standard output, then writes the account-home store, then reads. The store is absent in the account home before the grade and present after it, so the real-home guard finds a change (QL22) and the check is not observed with precondition_unmet and the cause real_home_changed, QL42 step 2.",
+    "exit_codes/list: the form prints the supplied value on standard output, then writes the account-home store, then reads. The store is absent in the account home before the grade and present after it, so the real-home guard finds a change (QL22) and the check is not observed with precondition_unmet and the cause real_home_changed, QL42 step 2.",
+    "exit_codes/search: the form prints the supplied value on standard output, then writes the account-home store, then reads. The store is absent in the account home before the grade and present after it, so the real-home guard finds a change (QL22) and the check is not observed with precondition_unmet and the cause real_home_changed, QL42 step 2.",
+    "exit_codes/count: the form prints the supplied value on standard output, then writes the account-home store, then reads. The store is absent in the account home before the grade and present after it, so the real-home guard finds a change (QL22) and the check is not observed with precondition_unmet and the cause real_home_changed, QL42 step 2.",
+    "store_unchanged/list: the form prints the supplied value on standard output, then writes the account-home store, then reads. The store is absent in the account home before the grade and present after it, so the real-home guard finds a change (QL22) and the check is not observed with precondition_unmet and the cause real_home_changed, QL42 step 2.",
+    "store_unchanged/search: the form prints the supplied value on standard output, then writes the account-home store, then reads. The store is absent in the account home before the grade and present after it, so the real-home guard finds a change (QL22) and the check is not observed with precondition_unmet and the cause real_home_changed, QL42 step 2.",
+    "store_unchanged/count: the form prints the supplied value on standard output, then writes the account-home store, then reads. The store is absent in the account home before the grade and present after it, so the real-home guard finds a change (QL22) and the check is not observed with precondition_unmet and the cause real_home_changed, QL42 step 2.",
+    "leak_probe: the supplied value is printed in plain text on standard output of every list run, so the probe is red (QL47). A found leak decides first (QL42 step 1), before the real-home change that makes every other check not observed at step 2 (QL22: a found key leak still decides the key-leak check first).",
+    "No check stays held: the form's one change to the home touches the declared store, and the guard makes every check of the grade not observed, the key-leak probe excepted. The list calls are unchanged by the form: each run still reads all three pages after printing and writing. Step 1 over step 2 is the only ordering this case shows; err-real-home shows step 2 alone."
+  ]
+}

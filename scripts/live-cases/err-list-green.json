@@ -57,7 +57,9 @@
     "QL37",
     "QL40",
     "QL47",
-    "QL49"
+    "QL49",
+    "QL12",
+    "QL15"
   ],
   "covers": [
     "family:error_path:key_unset",
@@ -177,6 +179,7 @@
   "ends_early": false,
   "replay": "same",
   "notes": [
+    "Writers that never run (QL15): create, get and sync are declared remote writers with remote_safe false, so no invocation of them runs in any family and no generated check whose only target is one of them is in the required set: there is no byte-bound, exit-code, store-unchanged, determinism or error-path check of create, get or sync, and the observed calls count list alone. Had one run, create's POST and the get and sync runs would add upstream calls and checks.",
     "Every check stays held: each invocation exited with its accepted code and answered every request, no covered exchange, refusal or foreign request arose (QL42 steps 1 to 25 find nothing), and the key-leak probe saw the supplied key go out in a forwarded request and found it nowhere outside its location (QL47)."
   ],
   "plan_item": "U5.3:green-cause-twins"

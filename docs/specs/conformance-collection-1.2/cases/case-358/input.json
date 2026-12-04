@@ -1027,21 +1027,6 @@
           "kind": "invocation",
           "id": "91f31f44e31664c02d347c1b26d69262add70b5aedc9cea9ba2a5f352f49eba6#2",
           "tier": "live"
-        },
-        {
-          "kind": "invocation",
-          "id": "91f31f44e31664c02d347c1b26d69262add70b5aedc9cea9ba2a5f352f49eba6#3",
-          "tier": "live"
-        },
-        {
-          "kind": "invocation",
-          "id": "91f31f44e31664c02d347c1b26d69262add70b5aedc9cea9ba2a5f352f49eba6#4",
-          "tier": "live"
-        },
-        {
-          "kind": "invocation",
-          "id": "91f31f44e31664c02d347c1b26d69262add70b5aedc9cea9ba2a5f352f49eba6#5",
-          "tier": "live"
         }
       ],
       "evaluator": {

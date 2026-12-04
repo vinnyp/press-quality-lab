@@ -1,0 +1,20 @@
+{
+  "mode": "replay",
+  "covers": [
+    "order:QL42.14>QL42.15"
+  ],
+  "rules": [
+    "QL35",
+    "QL42",
+    "QL56"
+  ],
+  "blocked": {
+    "kind": "missing input",
+    "need": "One replayed check whose invocations hold both an unrecorded request (QL56, step 14) and a QL35 first-two-signals bypass (step 15). Signal 2 needs output that carries a key found in no recorded response; list_prints_unrecorded_record prints it only after a successful read, so a replayed request that is not matched (503 pql: not recorded) makes the subject exit before it prints, and a matched run has no unmatched request. Signal 1 needs a recorded redirect whose Location is on the upstream origin outside the base path, and no sealed set (known-good-list, known-good-get, known-good-sync-503, short-random) records one; a replay twin replays identical requests, so none is unmatched. Determinism's two runs could split the two reasons across one check, but no sealed set records a determinism run.",
+    "options": [
+      "a live form that prints an invented record key AND makes one extra request the byte-bound run does not make, replayed over known-good-list (whose byte_bound list run has all three pages recorded, so the extra request is the unmatched one);",
+      "or a recording set definition under recordings/definitions whose byte_bound list exchange is a redirect with an outside Location, replayed with a form that follows it and then sends a request beyond the recorded count."
+    ],
+    "expected": "Every check that reads such an invocation is not observed with input_missing and not_recorded (step 14), not network_unverifiable and bypass (step 15)."
+  }
+}

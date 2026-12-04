@@ -5,7 +5,9 @@
     "QL37",
     "QL40",
     "QL47",
-    "QL49"
+    "QL49",
+    "QL12",
+    "QL15"
   ],
   "kind": "judge-checked",
   "expect": {

@@ -1,0 +1,188 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/calls",
+      "value": null
+    }
+  ],
+  "form": "refused_and_foreign",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL29",
+    "QL33",
+    "QL34",
+    "QL42"
+  ],
+  "covers": [
+    "order:QL42.10>QL42.11"
+  ],
+  "named": "byte_bound/list",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "relay_refused_request"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "relay_refused_request"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "relay_refused_request"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 9
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "foreign",
+        "count": 3
+      },
+      {
+        "class": "answered",
+        "count": 9
+      }
+    ],
+    "refusals": [
+      {
+        "rule": "QL29",
+        "count": 3
+      }
+    ],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list: each run first sends a request with a . . path segment, which QL29 refuses before forwarding, and then a request with an Authorization: Bearer value the engine did not supply, which the relay classes foreign. A request QL29 refuses on the invocation's own segment makes its checks not observed with network_unverifiable and relay_refused_request, QL42 step 10, before the foreign exchange's precondition_unmet and foreign_credential at step 11 (QL33).",
+    "exit_codes/list: each run first sends a request with a . . path segment, which QL29 refuses before forwarding, and then a request with an Authorization: Bearer value the engine did not supply, which the relay classes foreign. A request QL29 refuses on the invocation's own segment makes its checks not observed with network_unverifiable and relay_refused_request, QL42 step 10, before the foreign exchange's precondition_unmet and foreign_credential at step 11 (QL33).",
+    "store_unchanged/list: each run first sends a request with a . . path segment, which QL29 refuses before forwarding, and then a request with an Authorization: Bearer value the engine did not supply, which the relay classes foreign. A request QL29 refuses on the invocation's own segment makes its checks not observed with network_unverifiable and relay_refused_request, QL42 step 10, before the foreign exchange's precondition_unmet and foreign_credential at step 11 (QL33).",
+    "Every other check stays held: discovery, bare and the help probes of search and count send no request; the key-leak probe saw the supplied key go out in each run's normal read, which proves the read, and no engine-placed value left its declared location (QL47). After the refused and the foreign request, each run reads all three pages normally, so the observed calls are those of a green list run."
+  ]
+}
