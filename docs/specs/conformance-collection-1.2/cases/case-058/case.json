@@ -4,7 +4,8 @@
   "rules": [
     "QO5",
     "QA9",
-    "QA7"
+    "QA7",
+    "QL6"
   ],
   "input": {
     "subject_file": "subject.json",

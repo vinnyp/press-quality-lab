@@ -5,7 +5,8 @@
     "QR5",
     "QR7",
     "QR15",
-    "QR18"
+    "QR18",
+    "QL6"
   ],
   "input": {
     "subject_file": "subject.json",

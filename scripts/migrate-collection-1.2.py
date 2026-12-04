@@ -34,6 +34,7 @@ def migrate(source, target):
             if auxiliary.name != "case.json":
                 shutil.copyfile(auxiliary, directory / auxiliary.name)
         case = json.loads(path.read_bytes())
+        case["rules"].append("QL6")
         case["input"].update(mode="offline", live=None)
         case["live_expect"] = None
         expect = case["expect"]

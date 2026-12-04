@@ -3,7 +3,8 @@
   "kind": "judge-checked",
   "rules": [
     "QA7",
-    "QO5"
+    "QO5",
+    "QL6"
   ],
   "input": {
     "subject_file": "subject.json",

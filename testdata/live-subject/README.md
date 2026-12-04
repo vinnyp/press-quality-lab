@@ -164,3 +164,11 @@ paths come from HOME. No account database or developer home is read.
 
 - prints_response_part: get <id> prints the response /credential as part; declare
   that response part for masking. Replay prints its mask and diverges from live output.
+
+| Form | Observations in one list invocation |
+|---|---|
+| leak_then_home | Prints supplied value, writes account-home store, then reads. |
+| home_before_read | Writes account-home store before any request, then reads. |
+| refused_and_foreign | Sends dotdot and foreign bearer requests, then reads. |
+| foreign_and_large | Sends a foreign bearer request, then reads the fixture list. |
+| crash_after_failure | Reads the list; a 5xx response ends the process with SIGSEGV. |

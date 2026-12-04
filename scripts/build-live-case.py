@@ -495,9 +495,9 @@ def build_derivation(spec, case_id, binary, directory, subject):
     report = dict(report_version='2', host='not_determined' if standing == 'not_determined' else dict(os_version=None, os_build=None, arch=None), standing=standing, baseline_standing=None,
         withdrawn=[], mode=spec['mode'], live=dict(grade_id=None, summary=summary) if plan else None, refusal=refusal)
     live = dict(fixture=spec['fixture'], switches=spec['switches'], plan='plan.json' if plan else None,
-        approval=spec['approval'], recording=spec.get('recording') if spec['mode'] == 'replay' else None,
+        approval=spec['approval'] if plan else 'not_needed', recording=spec.get('recording') if spec['mode'] == 'replay' else None,
         replay_twin=None, seams=([dict(name='origin-map', value=subject['live']['origin'] + '=127.0.0.1:0')]
-            if spec['mode'] == 'live' and isinstance(subject['live']['origin'], str) else []) + spec['seams'])
+            if spec['mode'] == 'live' and isinstance(subject.get('live', {}).get('origin'), str) else []) + spec['seams'])
     for field in ('plan_only', 'unset'):
         if spec.get(field):
             live[field] = spec[field]

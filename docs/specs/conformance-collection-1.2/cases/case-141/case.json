@@ -2,7 +2,8 @@
   "id": "case-141",
   "kind": "judge-checked",
   "rules": [
-    "QA3"
+    "QA3",
+    "QL6"
   ],
   "input": {
     "subject_file": "subject.json",

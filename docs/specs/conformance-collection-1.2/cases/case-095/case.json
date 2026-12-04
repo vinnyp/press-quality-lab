@@ -6,7 +6,8 @@
     "QH4",
     "QH5",
     "QH7",
-    "QO7"
+    "QO7",
+    "QL6"
   ],
   "input": {
     "subject_file": "subject.json",

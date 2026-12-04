@@ -555,6 +555,7 @@ class Migration12Tests(unittest.TestCase):
     def expected_case(self, old):
         # This oracle names every permitted change literally, independently of the script.
         case = json.loads(json.dumps(old))
+        case["rules"].append("QL6")
         case["input"]["mode"] = "offline"
         case["input"]["live"] = None
         case["live_expect"] = None
@@ -616,6 +617,7 @@ class Migration12Tests(unittest.TestCase):
         rows = [
             (("input", "mode"), "live"), (("input", "live"), {}),
             (("live_expect",), {}),
+            (("rules",), old["rules"]),
             (("expect", "standing", "list", "sha256"), "0" * 64),
             (("expect", "report", "standing", "list", "sha256"), "0" * 64),
             (("expect", "report", "report_version"), "1"),

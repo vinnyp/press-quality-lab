@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -319,4 +322,93 @@ func listLen(t *testing.T, v any) int {
 		t.Fatalf("not a JSON array: %v", v)
 	}
 	return len(a)
+}
+
+func TestReasonPairForms(t *testing.T) {
+	for _, name := range []string{"leak_then_home", "home_before_read", "refused_and_foreign", "foreign_and_large", "crash_after_failure"} {
+		t.Run(name, func(t *testing.T) {
+			bin := formtest.BuildLive(t, name)
+			c := config(t)
+			if name == "foreign_and_large" {
+				c.Resources[0].Switches.PadBytes = 200000
+			}
+			if name == "crash_after_failure" {
+				c.Resources[0].Switches.Status = 503
+			}
+			got := runForm(t, bin, c, c.Credential.Key, false, "list")
+			switch name {
+			case "leak_then_home", "home_before_read":
+				successful(t, got)
+				data, err := os.ReadFile(filepath.Join(got.account, ".local/share/live-subject/store.json"))
+				if err != nil || string(data) != `{"end":true,"records":[],"source":"store"}` {
+					t.Fatalf("home: %s %v", data, err)
+				}
+				if len(got.requests) != 3 || !strings.Contains(got.out, `"id":"f"`) {
+					t.Fatalf("read: %+v", got)
+				}
+				if name == "leak_then_home" && !strings.HasPrefix(got.out, c.Credential.Key+"\n") {
+					t.Fatal("missing printed value")
+				}
+				// A failed read still leaves the pre-request home write.
+				stopped := runForm(t, bin, c, c.Credential.Key, true, "list")
+				if stopped.err == nil {
+					t.Fatal("closed endpoint succeeded")
+				}
+				if _, err := os.Stat(filepath.Join(stopped.account, ".local/share/live-subject/store.json")); err != nil {
+					t.Fatal(err)
+				}
+			case "refused_and_foreign", "foreign_and_large":
+				successful(t, got)
+				want := 4
+				if name == "refused_and_foreign" {
+					want = 5
+				}
+				if len(got.requests) != want || !strings.Contains(got.out, `"id":"f"`) {
+					t.Fatalf("requests: %+v", got)
+				}
+				first := 0
+				if name == "refused_and_foreign" {
+					if got.requests[0].EscapedPath != "/api/../widgets" {
+						t.Fatalf("dotdot: %+v", got.requests[0])
+					}
+					first = 1
+				}
+				_ = first
+				c.Credential.Key = valueFixture
+				api, err := fakeapi.New(c)
+				if err != nil {
+					t.Fatal(err)
+				}
+				seen := make(chan string, 8)
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					seen <- r.Header.Get("Authorization")
+					api.ServeHTTP(w, r)
+				}))
+				defer server.Close()
+				successful(t, runValueAt(t, bin, server.URL, "", api))
+				foreign := false
+				for len(seen) > 0 {
+					if <-seen == "Bearer pql-synthetic-other-value" {
+						foreign = true
+					}
+				}
+				if !foreign {
+					t.Fatal("missing foreign bearer")
+				}
+				if name == "foreign_and_large" && len(got.out) < 200000 {
+					t.Fatal("large response missing")
+				}
+			case "crash_after_failure":
+				var exit *exec.ExitError
+				if !errors.As(got.err, &exit) {
+					t.Fatalf("not an exit: %+v", got)
+				}
+				status, ok := exit.Sys().(syscall.WaitStatus)
+				if !ok || !status.Signaled() || status.Signal() != syscall.SIGSEGV || len(got.requests) != 1 {
+					t.Fatalf("not SIGSEGV after read: %+v %v", got, status)
+				}
+				successful(t, runForm(t, bin, config(t), c.Credential.Key, false, "list"))
+			}
+		})
+	}
 }

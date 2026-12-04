@@ -225,6 +225,8 @@ class BuilderTests(unittest.TestCase):
                 self.assertEqual(sorted(p.name for p in (self.root / 'cases' / case['id']).iterdir()),
                                  ['case.json', 'plan.json', 'subject.json'] if plan else ['case.json', 'subject.json'])
                 self.assertIsNone(case['input']['live']['replay_twin'])
+                self.assertEqual(case['input']['live']['approval'], self.spec['approval'] if plan else 'not_needed')
+                self.assertEqual(case['input']['live']['plan'], 'plan.json' if plan else None)
                 if plan:
                     summary = report['live']['summary']
                     self.assertIsNotNone(summary['plan'])
@@ -307,7 +309,7 @@ class BuilderTests(unittest.TestCase):
         self.spec.update(mode='replay', recording='known-good-list', approval='not_needed', baseline={'kind': 'replay_same'})
         case, = self.build()
         baseline = self.baseline_file(case)
-        self.assertEqual(baseline['lane'], 'replay/592c383fc03fd08754b858ce2d64856106fc50146a3c7bc7455c20bc7ed86285')
+        self.assertEqual(baseline['lane'], 'replay/84fd744a2dd909310fd4a4795e5dea4663fee66c34751f34dc73681d99898f6a')
         self.assertEqual({e['tier'] for e in baseline['baseline']['entries']}, {'replay'})
         self.assertTrue(all(s == {'standing': 'none', 'grade_id': None, 'recording_digest': None}
                             for s in baseline['standings'].values()))
@@ -315,7 +317,7 @@ class BuilderTests(unittest.TestCase):
         self.spec['baseline'] = {'kind': 'replay_other', 'set': 'known-good-get'}
         case, = self.build()
         baseline = self.baseline_file(case)
-        self.assertNotEqual(baseline['lane'], 'replay/592c383fc03fd08754b858ce2d64856106fc50146a3c7bc7455c20bc7ed86285')
+        self.assertNotEqual(baseline['lane'], 'replay/84fd744a2dd909310fd4a4795e5dea4663fee66c34751f34dc73681d99898f6a')
         self.assertEqual(case['kind'], 'derivation-only')
         self.assertEqual(case['expect'], {'exit_code': 2, 'rule': 'QL4', 'report': {
             'report_version': '2', 'host': 'not_determined', 'standing': 'not_determined',
@@ -337,6 +339,19 @@ class BuilderTests(unittest.TestCase):
             case, = self.build()
         self.assertIsNone(case['input']['live']['plan'])
         self.assertEqual(case['expect']['report']['host'], 'not_determined')
+
+    def test_version_10_refusal(self):
+        self.spec['patch'].extend([
+            {'op': 'remove', 'path': '/live'},
+            {'op': 'replace', 'path': '/subject_file_version', 'value': '1.0'}])
+        self.spec.update(refusal={'rule': 'QL9', 'cause': 'live_declarations_missing'}, outcomes={})
+        for mode in ('live', 'replay'):
+            with self.subTest(mode=mode):
+                self.spec.update(mode=mode, recording='known-good-list')
+                case, = self.build()
+                self.assertIsNone(case['input']['live']['plan'])
+                self.assertEqual(case['input']['live']['approval'], 'not_needed')
+                self.assertEqual(case['input']['live']['seams'], [])
 
     def test_measured_baseline(self):
         document = {'required': [{'id': str(i), 'dimension': 'bounding'} for i in range(6)],
@@ -485,14 +500,14 @@ class BuilderTests(unittest.TestCase):
 
     def test_cause_exemption(self):
         kit = self.root / 'kit'
-        builder.write(kit / 'schema/case.schema.json', {'properties': {'covers': {'items': {'pattern': '^(?:cause:relay_fault)$'}}}})
+        builder.write(kit / 'schema/case.schema.json', {'properties': {'covers': {'items': {'pattern': '^(?:cause:relay_fault|order:QL42.1>QL42.2)$'}}}})
         (kit / 'live-and-replay.md').write_text('')
-        (kit / 'CASES.md').write_text('## Not expressible as a case\n- `cause:relay_fault`: engine test\n## Other\n')
+        (kit / 'CASES.md').write_text('## Not expressible as a case\n- `cause:relay_fault`: engine test\n- `order:QL42.1>QL42.2`: engine test\n## Other\n')
         specs = self.root / 'specs'
         builder.write(specs / 'one.json', {'plan_item': list(coverage.PLAN_ITEMS)})
         self.assertEqual(coverage.uncovered(kit, specs), {'covers': [], 'rules': [], 'plan_items': []})
         (kit / 'CASES.md').write_text('## Other\n- `cause:relay_fault`: engine test\n')
-        self.assertEqual(coverage.uncovered(kit, specs), {'covers': ['cause:relay_fault'], 'rules': [], 'plan_items': []})
+        self.assertEqual(coverage.uncovered(kit, specs), {'covers': ['cause:relay_fault', 'order:QL42.1>QL42.2'], 'rules': [], 'plan_items': []})
 
     def test_coverage_branches(self):
         kit = self.root / 'kit'

@@ -44,6 +44,23 @@ class MakeRecordingsTest(unittest.TestCase):
                 self.assertEqual(contents(directories[0]), contents(directories[1]))
                 self.assertEqual(contents(directories[0]), contents(KIT / 'recordings' / definition.stem))
 
+    def test_live_outcomes(self):
+        directory = KIT / 'cases/case-182'
+        preimages = json.loads((directory / 'preimages.json').read_text())
+        checks = json.loads((directory / 'case.json').read_text())['expect']['judge_output']['checks']
+        for name, words in [('known-good-list', ['list']), ('known-good-get', ['get'])]:
+            with self.subTest(name=name):
+                check_ids = [i for i, p in preimages.items() if p['family'] == 'byte_bound'
+                             and p['invocation'] and p['invocation']['words'] == words]
+                self.assertEqual(len(check_ids), 1)
+                check = next(c for c in checks if c['id'] == check_ids[0])
+                self.assertEqual(check['result'], 'held_crediting')
+                expected = [{'check_id': check_ids[0], 'outcome': 'held', 'reason': None, 'failure_kind': None}]
+                definition = self.definition(name)
+                self.assertEqual(definition['outcomes'], expected)
+                files = ORACLE['generate'](definition)
+                self.assertEqual(json.loads(files['outcomes.json']), {'part': 'outcomes', 'outcomes': expected})
+
     def test_page_computation(self):
         rows = self.rows(ORACLE['generate'](self.definition()))
         self.assertEqual(len(rows), 3)

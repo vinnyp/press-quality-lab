@@ -68,5 +68,12 @@
     }
   ],
   "origin": "http://127.0.0.1:1",
-  "outcomes": []
+  "outcomes": [
+    {
+      "check_id": "2cc9433df5f56da14de22453b09d22bb2bcdc9bc3d8b974df0e62cffff31daaf",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null
+    }
+  ]
 }

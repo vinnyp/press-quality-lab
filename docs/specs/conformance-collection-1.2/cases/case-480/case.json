@@ -41,7 +41,7 @@
       "fixture": "default",
       "switches": [],
       "plan": null,
-      "approval": "digest",
+      "approval": "not_needed",
       "recording": null,
       "replay_twin": null,
       "seams": [
