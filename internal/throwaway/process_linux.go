@@ -70,30 +70,18 @@ func groupLive(pid int) (bool, error) {
 }
 
 func scanGroup(pid int) (bool, error) {
-	entries, err := os.ReadDir("/proc")
-	if err != nil {
-		return false, err
-	}
-	live := false
-	for _, e := range entries {
-		id, err := strconv.Atoi(e.Name())
+	return scanGroupListings(pid, func() ([]int, error) {
+		entries, err := os.ReadDir("/proc")
 		if err != nil {
-			continue
+			return nil, err
 		}
-		f, err := processFields(id)
-		if errors.Is(err, os.ErrNotExist) {
-			continue
+		var ids []int
+		for _, entry := range entries {
+			id, err := strconv.Atoi(entry.Name())
+			if err == nil {
+				ids = append(ids, id)
+			}
 		}
-		if err != nil {
-			return false, err
-		}
-		group, err := strconv.Atoi(f[2])
-		if err != nil {
-			return false, err
-		}
-		if group == pid && f[0] != "Z" && f[0] != "X" {
-			live = true
-		}
-	}
-	return live, nil
+		return ids, nil
+	}, processFields)
 }

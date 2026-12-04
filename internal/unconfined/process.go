@@ -58,7 +58,7 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 	if s.Workspace == nil {
 		return result, fmt.Errorf("workspace required")
 	}
-	if _, err = inv.Budget.Measure(0, RelayFacts{}, s.KnownFastWithin); err != nil {
+	if result.Timing, err = inv.Budget.Measure(0, RelayFacts{}, s.KnownFastWithin); err != nil {
 		return result, err
 	}
 	changed, e := inv.Copy.Changed()

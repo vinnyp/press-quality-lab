@@ -138,7 +138,7 @@ func TestProcessReview(t *testing.T) {
 	t.Run("ignore", func(t *testing.T) {
 		start := time.Now()
 		got := runReview(t, "trap '' TERM; printf ready; sleep 20", nil, time.Second)
-		if !got.EngineKilled || got.Signal != syscall.SIGKILL || time.Since(start) < 2*time.Second || time.Since(start) >= 4*time.Second || got.Timing.Elapsed >= 2*time.Second {
+		if !got.EngineKilled || got.Signal != syscall.SIGKILL || time.Since(start) < 3*time.Second || time.Since(start) >= 4*time.Second || got.Timing.Elapsed >= 2*time.Second {
 			t.Fatalf("ignore %+v", got)
 		}
 	})

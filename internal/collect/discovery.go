@@ -152,7 +152,7 @@ func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rul
 			}
 			if run.CopyChanged || run.Live.CouldNotStart {
 				a = observe.CouldNotStart
-			} else if observe.LiveEngineSignal(run.End) || run.End.Signal != 0 || run.End.SignalName != "" {
+			} else if run.End.Signal != 0 || run.End.SignalName != "" {
 				a = observe.Crashed
 			}
 		}

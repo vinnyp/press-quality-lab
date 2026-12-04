@@ -10,13 +10,13 @@ import (
 
 func TestRound2DiscoveryRequestMissing(t *testing.T) {
 	ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{"declared_count": strictjson.Number("0")}, Preimage: plan.Object{"family": "discovery", "probe": nil, "earlier": plan.Array{}, "expected": nil}}
-	d := &Discovery{Ran: true, Missing: true, Invocations: []observe.Invocation{{Run: observe.Run{Live: &observe.LiveFacts{Exchanges: []observe.Exchange{{Refusal: "discovery"}}}}}}}
+	d := &Discovery{Ran: true, Missing: true, Invocations: []observe.Invocation{{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: 1000000000}, Exchanges: []observe.Exchange{{Refusal: "discovery"}}}}}}}
 	if got := Resolve(ch, observe.Controls{}, Evidence{Discovery: d}); got != (Result{Level: 8, Outcome: NotObserved, Reason: "precondition_unmet", Cause: "discovery_request"}) {
 		t.Fatal(got)
 	}
 	ch.Preimage["family"] = "bare"
 	ch.Preimage["parameters"] = plan.Object{}
-	if got := Resolve(ch, observe.Controls{}, Evidence{Discovery: d, Invocations: []observe.Invocation{{Run: observe.Run{End: observe.End{Code: 1}, Live: &observe.LiveFacts{}}}}}); got != (Result{Level: 7, Outcome: "not_held", FailureKind: "wrong_exit"}) {
+	if got := Resolve(ch, observe.Controls{}, Evidence{Discovery: d, Invocations: []observe.Invocation{{Run: observe.Run{End: observe.End{Code: 1}, Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: 1000000000}}}}}}); got != (Result{Level: 7, Outcome: "not_held", FailureKind: "wrong_exit"}) {
 		t.Fatal(got)
 	}
 }
@@ -41,12 +41,10 @@ func TestRound2NaturalEnd(t *testing.T) {
 		if end.Code == 1 {
 			want = Result{Level: 7, Outcome: "not_held", FailureKind: "wrong_exit"}
 		}
-		if end.Signal == 11 {
+		if end.Signal != 0 || end.SignalName != "" {
 			want = Result{Level: 7, Outcome: "not_held", FailureKind: "crashed"}
 		}
-		if end.Signal == 15 || end.SignalName == "SIGKILL" {
-			want = Result{Level: 7, Outcome: NotObserved, Reason: "harness_fault"}
-		}
+
 		if got := liveInvocationOutcome(ch, r, Evidence{}); got != want {
 			t.Fatalf("%+v: %+v want %+v", end, got, want)
 		}
@@ -54,13 +52,13 @@ func TestRound2NaturalEnd(t *testing.T) {
 	// Slow or remote-failed controls do not turn a natural delayed exit into a
 	// budget event. The source cleared both stop flags when the group had ended.
 	for _, remote := range []bool{false, true} {
-		r := observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Elapsed: 3 * time.Second, Deadline: 2 * time.Second, RemoteFailed: remote}}}
+		r := observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: 1000000000, Elapsed: 3 * time.Second, Deadline: 2 * time.Second, RemoteFailed: remote}}}
 		if got := liveInvocationOutcome(ch, r, Evidence{}); got != (Result{}) {
 			t.Fatal(got)
 		}
 	}
 	// A loop stop is insufficient when the final relay deadline extended past it.
-	r := observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{OverBudget: true, Elapsed: time.Second, Deadline: 2 * time.Second, KnownFastWithin: true}}}
+	r := observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: 1000000000, OverBudget: true, Elapsed: time.Second, Deadline: 2 * time.Second, KnownFastWithin: true}}}
 	if got := liveInvocationOutcome(ch, r, Evidence{}); got != (Result{}) {
 		t.Fatal(got)
 	}

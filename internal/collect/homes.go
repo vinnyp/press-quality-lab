@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"reflect"
 	"time"
@@ -104,15 +103,12 @@ func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, e
 			return "", &plan.Fault{Rule: "QE2", Cause: "seed copy differs from plan"}
 		}
 	}
-	if err := throwaway.EmptyHome(home); err != nil {
-		return "", err
-	}
 	if ch.Mode.IsLive() {
-		for _, name := range []string{".config", ".local/share", ".cache", ".local/state"} {
-			if err := os.MkdirAll(filepath.Join(home, name), 0700); err != nil {
-				return "", err
-			}
+		if err := throwaway.PrepareLiveHome(home); err != nil {
+			return "", err
 		}
+	} else if err := throwaway.EmptyHome(home); err != nil {
+		return "", err
 	}
 	if s.options.PathCreated != nil {
 		s.options.PathCreated(home)
@@ -128,7 +124,10 @@ func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, e
 func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, canary string) (observe.Spec, error) {
 	kind := homeText(key["home"])
 	if ch.Mode.IsLive() {
-		spec.NeedsCredential = plan.LiveNeedsCredential(ch.Subject, ch.Preimage)
+		spec.NeedsCredential = false
+		if key["family"] != "discovery" && key["computation"] == nil {
+			spec.NeedsCredential = plan.LiveNeedsCredential(ch.Subject, ch.Preimage)
+		}
 		kind = liveHome(ch, key)
 	}
 	switch kind {

@@ -121,6 +121,16 @@ func TestRound2DiscoveryPlaceholders(t *testing.T) {
 			if len(source.keys) != want {
 				t.Fatalf("invocations %d want %d", len(source.keys), want)
 			}
+			result := decide.Result{Outcome: decide.NotObserved, Reason: "placeholder_unfilled", Level: 2}
+			if field == "filled" {
+				result = decide.Result{Outcome: "held", Level: 8}
+			}
+			if field == "config_paths" || field == "personal_args" {
+				result.Cause = "placeholder_unfilled"
+			}
+			if !reflect.DeepEqual(got[0].Result, result) {
+				t.Fatalf("result %+v want %+v", got[0].Result, result)
+			}
 			if !reflect.DeepEqual(got[0].Plan.Keys, []plan.Object{plan.ProbeKey("discovery", nil, plan.Array{"--help"}, 1)}) {
 				t.Fatal(got[0].Plan.Keys)
 			}
@@ -139,8 +149,12 @@ func TestRound2LiveHomes(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{".config", ".local/share", ".cache", ".local/state", ".pql-tmp", "store", "token"} {
-		if _, err := os.Stat(filepath.Join(spec.HomePath, name)); err != nil {
+		info, err := os.Stat(filepath.Join(spec.HomePath, name))
+		if err != nil {
 			t.Fatal(name, err)
+		}
+		if info.IsDir() && info.Mode().Perm() != 0700 {
+			t.Fatalf("%s mode %o", name, info.Mode().Perm())
 		}
 	}
 	entries := map[string]bool{}

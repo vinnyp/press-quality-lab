@@ -93,7 +93,7 @@ func TestBudget(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.Deadline != r.deadline || got.Ceiling != r.ceiling || got.OverBudget != r.over || got.AtCeiling != r.at {
+			if got.Budget != time.Second || got.Deadline != r.deadline || got.Ceiling != r.ceiling || got.OverBudget != r.over || got.AtCeiling != r.at {
 				t.Fatalf("%+v", got)
 			}
 		})

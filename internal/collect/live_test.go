@@ -39,7 +39,7 @@ func (s *liveStub) Invoke(k observe.Key, spec observe.Spec, in observe.LiveInput
 		if spec.HomeKind != "scratch" || in.Credentials != "none" {
 			s.t.Fatalf("computation context: %+v %+v", spec, in)
 		}
-		return observe.Run{Details: observe.RunDetails{Printed: &observe.PrintedValue{Value: "ok"}}, Live: &observe.LiveFacts{}}, nil
+		return observe.Run{Details: observe.RunDetails{Printed: &observe.PrintedValue{Value: "ok"}}, Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: 1000000000}}}, nil
 	}
 	if k["family"] == "discovery" {
 		text = "Usage: synthetic\n"
@@ -47,7 +47,7 @@ func (s *liveStub) Invoke(k observe.Key, spec observe.Spec, in observe.LiveInput
 			s.t.Fatalf("discovery context: %+v %+v", spec, in)
 		}
 	}
-	run := observe.Run{Stdout: []byte(text), StdoutSeen: int64(len(text)), Live: &observe.LiveFacts{Timing: observe.LiveTiming{KnownFastWithin: true}}}
+	run := observe.Run{Stdout: []byte(text), StdoutSeen: int64(len(text)), Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: 1000000000, KnownFastWithin: true}}}
 	if s.change != nil {
 		run = s.change(k, run)
 	}

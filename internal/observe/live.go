@@ -52,8 +52,8 @@ type LiveSource interface {
 	Invoke(Key, Spec, LiveInput) (Run, error)
 }
 
-// LiveEngineSignal reports a leader ending by a signal the engine sends.
-// A group teardown can signal descendants after the leader already exited.
-func LiveEngineSignal(e End) bool {
-	return e.EngineKilled && (e.Signal == 9 || e.Signal == 15 || e.SignalName == "SIGKILL" || e.SignalName == "SIGTERM")
+// LiveEngineEnded reports an engine stop using the final budget measurement.
+// Descendant cleanup after a natural exit alone does not end the invocation.
+func LiveEngineEnded(e End, t LiveTiming) bool {
+	return e.EngineKilled && (t.OverBudget || t.AtCeiling)
 }

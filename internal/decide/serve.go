@@ -25,7 +25,7 @@ func MayServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error {
 	}
 	if ch.Mode.IsLive() {
 		serving := ch
-		serving.Preimage = plan.Object{"family": nil, "invocation": plan.Object{"words": key["words"]}}
+		serving.Preimage = plan.Object{"family": ch.Preimage["family"], "probe": ch.Preimage["probe"], "invocation": plan.Object{"words": key["words"]}}
 		if liveCheckDependency(serving) {
 			return &plan.Fault{Rule: "QS5", Cause: "placeholder live invocation"}
 		}
@@ -69,6 +69,9 @@ func MayPlanServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error
 			for _, st := range array(b["steps"]) {
 				w := object(st)["words"]
 				if call := object(object(st)["call"]); call != nil {
+					if ch.Mode.IsLive() && call["tool"] != nil {
+						continue
+					}
 					w = call["words"]
 				}
 				if ch.Mode.IsLive() {

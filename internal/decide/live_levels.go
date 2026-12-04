@@ -43,6 +43,7 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	if run.Live == nil {
 		panic(&plan.Fault{Rule: "QL8", Cause: "live invocation lacks final facts"})
 	}
+	validateLiveFacts(run.Live)
 	t := run.Live.Timing
 	for _, x := range run.Live.Exchanges {
 		t.RemoteFailed = t.RemoteFailed || x.Class == "remote-failed"
@@ -73,7 +74,7 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	// QL37, QL42 step 19: an answered retry clears the failure in its
 	// request chain. A separate request at another position does not.
 	for i, x := range run.Live.Exchanges {
-		if x.Refusal != "" || x.Class != "remote-failed" && x.Class != "remote-refused" {
+		if x.Class != "remote-failed" && x.Class != "remote-refused" {
 			continue
 		}
 		cleared := false
@@ -94,7 +95,7 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	if (t.OverBudget || t.AtCeiling) && t.Deadline > 0 && t.Elapsed >= t.Deadline {
 		return Result{Outcome: "not_held", FailureKind: "over_budget", Level: 7}, 20
 	}
-	if observe.LiveEngineSignal(run.End) {
+	if observe.LiveEngineEnded(run.End, t) {
 		return unobserved("harness_fault", ""), 20
 	}
 	if run.End.Signal != 0 || run.End.SignalName != "" {
@@ -126,4 +127,15 @@ func CommonCheck(ch plan.Check) plan.Check {
 	}
 	ch.Preimage = pre
 	return ch
+}
+
+func validateLiveFacts(f *observe.LiveFacts) {
+	if f.Timing.Budget <= 0 {
+		panic(&plan.Fault{Rule: "QL8", Cause: "live invocation budget is not positive"})
+	}
+	for _, x := range f.Exchanges {
+		if x.Refusal != "" && x.Class != "" {
+			panic(&plan.Fault{Rule: "QL8", Cause: "refusal record carries an exchange class"})
+		}
+	}
 }

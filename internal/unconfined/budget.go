@@ -32,7 +32,7 @@ type Intervals interface{ Snapshot() (RelayFacts, error) }
 
 // Timing contains measured facts only; the decision layer applies QL38.
 type Timing struct {
-	Elapsed, Deadline, Ceiling           time.Duration
+	Budget, Elapsed, Deadline, Ceiling   time.Duration
 	OverBudget, AtCeiling, CallsExceeded bool
 	RemoteFailed, KnownFastWithin        bool
 }
@@ -72,7 +72,7 @@ func union(intervals []Interval, now time.Duration) (time.Duration, error) {
 
 // Measure clips intervals and counts overlapping outstanding and own time once.
 func (b Budget) Measure(elapsed time.Duration, f RelayFacts, fast bool) (Timing, error) {
-	t := Timing{Elapsed: elapsed, KnownFastWithin: fast, RemoteFailed: f.RemoteFailed, CallsExceeded: f.Calls > b.MaxCalls}
+	t := Timing{Budget: b.Duration, Elapsed: elapsed, KnownFastWithin: fast, RemoteFailed: f.RemoteFailed, CallsExceeded: f.Calls > b.MaxCalls}
 	if b.Duration <= 0 || b.Duration > 3600*time.Second || b.MaxCalls < 0 || b.MaxCalls > 65536 || b.Pacing < 0 || b.Pacing > time.Minute || elapsed < 0 {
 		return t, fmt.Errorf("invalid invocation budget")
 	}

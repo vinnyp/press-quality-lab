@@ -54,7 +54,11 @@ func level6(ch plan.Check, _ observe.Controls, e Evidence) Result {
 	failed := func() Result { return Result{Outcome: NotObserved, Reason: "computation_failed", Level: 6} }
 	for _, run := range runs {
 		if ch.Mode.IsLive() {
-			if run.Live == nil || run.Live.CouldNotStart || observe.LiveEngineSignal(run.End) || run.End.Signal != 0 || run.End.SignalName != "" {
+			if run.Live == nil {
+				panic(&plan.Fault{Rule: "QL8", Cause: "live invocation lacks final facts"})
+			}
+			validateLiveFacts(run.Live)
+			if run.Live.CouldNotStart || observe.LiveEngineEnded(run.End, run.Live.Timing) || run.End.Signal != 0 || run.End.SignalName != "" {
 				return failed()
 			}
 			continue

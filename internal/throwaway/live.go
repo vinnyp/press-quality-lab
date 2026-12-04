@@ -26,21 +26,32 @@ func (w *Workspace) LiveHome(seed string) (_ string, err error) {
 	if err != nil {
 		return "", err
 	}
-	root, err := os.OpenRoot(home)
-	if err != nil {
-		return "", err
-	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-	for _, name := range []string{".config", ".local/share", ".cache", ".local/state"} {
-		if err := root.MkdirAll(name, 0700); err != nil {
-			return "", err
-		}
-	}
-	if err := root.Mkdir(".pql-tmp", 0700); err != nil {
+	if err := PrepareLiveHome(home); err != nil {
 		return "", err
 	}
 	w.RecordPath(home)
 	return home, nil
+}
+
+// PrepareLiveHome creates missing XDG directories and a new empty temporary directory.
+func PrepareLiveHome(home string) (err error) {
+	if err := os.MkdirAll(home, 0700); err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	for _, name := range []string{".config", ".local/share", ".cache", ".local/state"} {
+		if err := root.MkdirAll(name, 0700); err != nil {
+			return err
+		}
+	}
+	if err := root.Mkdir(".pql-tmp", 0700); err != nil {
+		return err
+	}
+	return nil
 }
 
 // LiveCopy is a private staging file; Changed never repairs it.
