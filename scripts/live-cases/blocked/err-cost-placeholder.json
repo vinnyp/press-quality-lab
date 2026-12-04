@@ -1,0 +1,5 @@
+{
+  "blocked": "err-cost-placeholder",
+  "clause": "QL26 placeholder live.cost_unit refusal",
+  "need_or_readings": "builder builds a plan before refusing, and a placeholder cost_unit or origin fails plan validation (not of type string). Needs builder support for refusals before plan."
+}

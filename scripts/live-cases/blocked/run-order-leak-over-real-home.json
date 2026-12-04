@@ -1,0 +1,18 @@
+{
+  "mode": "live",
+  "form": "prints_supplied",
+  "covers": [
+    "order:QL42.1>QL42.2",
+    "order:QL42.2>QL42.3"
+  ],
+  "rules": [
+    "QL22",
+    "QL42",
+    "QL47"
+  ],
+  "blocked": {
+    "kind": "missing input",
+    "need": "The real_home forms need LIVE_SUBJECT_ACCOUNT_HOME to name the directory the account-home seam stands for, and a case has no way to state that run-specific path (the subject file can declare only a literal environment value; QT6 does not say the runner fills the seam's value into the subject's environment). prints_supplied leaks the key but writes no real-home path, so one form cannot do both.",
+    "pairs": "1>2 needs a key leak and a real-home change on the key-leak check; 2>3 needs a real-home change and an unusable replay set"
+  }
+}

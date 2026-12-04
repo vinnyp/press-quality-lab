@@ -1,0 +1,281 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "add",
+      "path": "/live/runbooks/0",
+      "value": {
+        "name": "authored",
+        "modes": [
+          "live",
+          "replay"
+        ],
+        "steps": [
+          {
+            "name": "one",
+            "call": {
+              "words": [
+                "list",
+                "--pages=1"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "execution",
+                "predicate": "exit_code",
+                "path": null,
+                "expected": {
+                  "literal": 0
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          },
+          {
+            "name": "two",
+            "call": {
+              "words": [
+                "list",
+                "--pages=1"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "determinism",
+                "predicate": "exit_code",
+                "path": null,
+                "expected": {
+                  "literal": 0
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": {
+                  "steps": [
+                    "one",
+                    "two"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "form": "pages_flag_read",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL39",
+    "QL16",
+    "QL42"
+  ],
+  "covers": [],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 11
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 2276
+    },
+    "exit_codes/list": "held",
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:get": {
+      "held": true,
+      "target_size": 10
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": "held",
+    "sync/list": "held",
+    "sync/search": "held",
+    "sync/nonsense": "held",
+    "sync/count": "held",
+    "sync/completeness": "held",
+    "authored/one/0": "held",
+    "authored/two/0": {
+      "held": true,
+      "target_size": 814
+    },
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 21
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 16
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 43
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "authored/two/0: QL39; both steps sent the same single page request and the exchanges are equal, so the check is judged and holds; its target size is the page body's size.",
+    "authored/one/0: held; the step exits 0.",
+    "Every other check stays held: the steps add answered calls of list and two authored checks, and nothing the generated checks read; no exchange is covered (QL37)."
+  ],
+  "plan_item": "U5.3:green-cause-twins"
+}

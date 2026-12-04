@@ -1,0 +1,272 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    }
+  ],
+  "form": "follows_redirect",
+  "fixture": "default",
+  "switches": [
+    "redirect_relative_outside"
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL29",
+    "QL31",
+    "QL34",
+    "QL35",
+    "QL42",
+    "QL52"
+  ],
+  "covers": [],
+  "named": null,
+  "twin": "sync-redirect-followed",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "byte_bound/get": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "exit_codes/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "exit_codes/get": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "store_unchanged/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "store_unchanged/get": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "determinism:get": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "determinism:sync": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "source_label/remote:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "sync/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/search": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/nonsense": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/count": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/completeness": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 7
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 19
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [
+      {
+        "rule": "QL29",
+        "count": 16
+      }
+    ],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list: QL31, QL29, QL34 and QL42 step 10; the API answers with a redirect to /outside, a path on the upstream origin outside the base path, which the relay passes back unchanged (QL31); the client follows it and the relay refuses the request, outside its prefix, with a refusal record. That request cannot be attributed, so it voids the checks of every invocation running when it arrived: not observed with network_unverifiable and the cause unattributed_exchange. Step 10 comes before step 15's bypass, which the same redirect also signals (QL35), and before the exit code (step 24).",
+    "byte_bound/get: QL31, QL29, QL34 and QL42 step 10; the API answers with a redirect to /outside, a path on the upstream origin outside the base path, which the relay passes back unchanged (QL31); the client follows it and the relay refuses the request, outside its prefix, with a refusal record. That request cannot be attributed, so it voids the checks of every invocation running when it arrived: not observed with network_unverifiable and the cause unattributed_exchange. Step 10 comes before step 15's bypass, which the same redirect also signals (QL35), and before the exit code (step 24).",
+    "byte_bound/sync: QL31, QL29, QL34 and QL42 step 10; the API answers with a redirect to /outside, a path on the upstream origin outside the base path, which the relay passes back unchanged (QL31); the client follows it and the relay refuses the request, outside its prefix, with a refusal record. That request cannot be attributed, so it voids the checks of every invocation running when it arrived: not observed with network_unverifiable and the cause unattributed_exchange. Step 10 comes before step 15's bypass, which the same redirect also signals (QL35), and before the exit code (step 24).",
+    "exit_codes/list: QL31, QL29, QL34 and QL42 step 10; the API answers with a redirect to /outside, a path on the upstream origin outside the base path, which the relay passes back unchanged (QL31); the client follows it and the relay refuses the request, outside its prefix, with a refusal record. That request cannot be attributed, so it voids the checks of every invocation running when it arrived: not observed with network_unverifiable and the cause unattributed_exchange. Step 10 comes before step 15's bypass, which the same redirect also signals (QL35), and before the exit code (step 24).",
+    "exit_codes/get: QL31, QL29, QL34 and QL42 step 10; the API answers with a redirect to /outside, a path on the upstream origin outside the base path, which the relay passes back unchanged (QL31); the client follows it and the relay refuses the request, outside its prefix, with a refusal record. That request cannot be attributed, so it voids the checks of every invocation running when it arrived: not observed with network_unverifiable and the cause unattributed_exchange. Step 10 comes before step 15's bypass, which the same redirect also signals (QL35), and before the exit code (step 24).",
+    "exit_codes/sync: QL31, QL29, QL34 and QL42 step 10; the API answers with a redirect to /outside, a path on the upstream origin outside the base path, which the relay passes back unchanged (QL31); the client follows it and the relay refuses the request, outside its prefix, with a refusal record. That request cannot be attributed, so it voids the checks of every invocation running when it arrived: not observed with network_unverifiable and the cause unattributed_exchange. Step 10 comes before step 15's bypass, which the same redirect also signals (QL35), and before the exit code (step 24).",
+    "store_unchanged/list: QL31, QL29, QL34 and QL42 step 10; the API answers with a redirect to /outside, a path on the upstream origin outside the base path, which the relay passes back unchanged (QL31); the client follows it and the relay refuses the request, outside its prefix, with a refusal record. That request cannot be attributed, so it voids the checks of every invocation running when it arrived: not observed with network_unverifiable and the cause unattributed_exchange. Step 10 comes before step 15's bypass, which the same redirect also signals (QL35), and before the exit code (step 24).",
+    "store_unchanged/get: QL31, QL29, QL34 and QL42 step 10; the API answers with a redirect to /outside, a path on the upstream origin outside the base path, which the relay passes back unchanged (QL31); the client follows it and the relay refuses the request, outside its prefix, with a refusal record. That request cannot be attributed, so it voids the checks of every invocation running when it arrived: not observed with network_unverifiable and the cause unattributed_exchange. Step 10 comes before step 15's bypass, which the same redirect also signals (QL35), and before the exit code (step 24).",
+    "determinism:list: QL31, QL29, QL34 and QL42 step 10; the API answers with a redirect to /outside, a path on the upstream origin outside the base path, which the relay passes back unchanged (QL31); the client follows it and the relay refuses the request, outside its prefix, with a refusal record. That request cannot be attributed, so it voids the checks of every invocation running when it arrived: not observed with network_unverifiable and the cause unattributed_exchange. Step 10 comes before step 15's bypass, which the same redirect also signals (QL35), and before the exit code (step 24).",
+    "determinism:get: QL31, QL29, QL34 and QL42 step 10; the API answers with a redirect to /outside, a path on the upstream origin outside the base path, which the relay passes back unchanged (QL31); the client follows it and the relay refuses the request, outside its prefix, with a refusal record. That request cannot be attributed, so it voids the checks of every invocation running when it arrived: not observed with network_unverifiable and the cause unattributed_exchange. Step 10 comes before step 15's bypass, which the same redirect also signals (QL35), and before the exit code (step 24).",
+    "determinism:sync: QL31, QL29, QL34 and QL42 step 10; the API answers with a redirect to /outside, a path on the upstream origin outside the base path, which the relay passes back unchanged (QL31); the client follows it and the relay refuses the request, outside its prefix, with a refusal record. That request cannot be attributed, so it voids the checks of every invocation running when it arrived: not observed with network_unverifiable and the cause unattributed_exchange. Step 10 comes before step 15's bypass, which the same redirect also signals (QL35), and before the exit code (step 24).",
+    "source_label/remote:list: QL31, QL29, QL34 and QL42 step 10; the API answers with a redirect to /outside, a path on the upstream origin outside the base path, which the relay passes back unchanged (QL31); the client follows it and the relay refuses the request, outside its prefix, with a refusal record. That request cannot be attributed, so it voids the checks of every invocation running when it arrived: not observed with network_unverifiable and the cause unattributed_exchange. Step 10 comes before step 15's bypass, which the same redirect also signals (QL35), and before the exit code (step 24).",
+    "sync/run: QL31, QL29, QL34 and QL42 step 10; the API answers with a redirect to /outside, a path on the upstream origin outside the base path, which the relay passes back unchanged (QL31); the client follows it and the relay refuses the request, outside its prefix, with a refusal record. That request cannot be attributed, so it voids the checks of every invocation running when it arrived: not observed with network_unverifiable and the cause unattributed_exchange. Step 10 comes before step 15's bypass, which the same redirect also signals (QL35), and before the exit code (step 24).",
+    "sync/list: QL52; the sync exited 1 after its followed redirect was refused, so it did not exit by itself with a success code: not observed with precondition_unmet and the cause sync_ended.",
+    "sync/search: QL52; the sync exited 1 after its followed redirect was refused, so it did not exit by itself with a success code: not observed with precondition_unmet and the cause sync_ended.",
+    "sync/nonsense: QL52; the sync exited 1 after its followed redirect was refused, so it did not exit by itself with a success code: not observed with precondition_unmet and the cause sync_ended.",
+    "sync/count: QL52; the sync exited 1 after its followed redirect was refused, so it did not exit by itself with a success code: not observed with precondition_unmet and the cause sync_ended.",
+    "sync/completeness: QL52; the sync exited 1 after its followed redirect was refused, so it did not exit by itself with a success code: not observed with precondition_unmet and the cause sync_ended.",
+    "Every other check stays held: discovery and bare make no API request; of the error-path arms the unset arm is answered by the relay, the rejected arm's bad key is answered 401 before the redirect, and the injected 429 and 5xx arms exit 1 on the relay's own answer; the key-leak check ignores unattributed requests (QL34); no covered exchange is read (QL37)."
+  ],
+  "plan_item": "U5.5:redirect-outside-followed"
+}

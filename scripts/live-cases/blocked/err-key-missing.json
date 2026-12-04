@@ -1,0 +1,5 @@
+{
+  "blocked": "err-key-missing",
+  "clause": "QL59 key_missing refusal",
+  "need_or_readings": "no case input leaves a credential variable unset."
+}

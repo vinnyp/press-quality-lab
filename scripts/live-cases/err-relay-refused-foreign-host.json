@@ -1,0 +1,202 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/env",
+      "value": {
+        "LIVE_SUBJECT_VARIANT": "foreign_host"
+      }
+    }
+  ],
+  "form": "sends_unsafe_request",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL29",
+    "QL33",
+    "QL40",
+    "QL42",
+    "QL47"
+  ],
+  "covers": [
+    "cause:relay_refused_request",
+    "cause:no_read_proof"
+  ],
+  "named": null,
+  "twin": "err-refusal-green-foreign-host",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "relay_refused_request"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "relay_refused_request"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "relay_refused_request"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "relay_refused_request"
+    },
+    "source_label/remote:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "relay_refused_request"
+    },
+    "error_path/unset:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "relay_refused_request"
+    },
+    "error_path/rejected:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "relay_refused_request"
+    },
+    "error_path/injected_429:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "relay_refused_request"
+    },
+    "error_path/injected_5xx:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "relay_refused_request"
+    },
+    "error_path/closed_port:list": "held",
+    "leak_probe": {
+      "not_observed": "input_missing",
+      "cause": "no_read_proof"
+    }
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [],
+    "refusals": [
+      {
+        "rule": "QL29",
+        "count": 9
+      }
+    ],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list, exit_codes/list, store_unchanged/list, determinism:list, source_label/remote:list and the key-unset, canary, 429 and 5xx arms of list: each run sends one request the relay refuses before forwarding (QL29: a request whose Host is not the relay own address), kept as a refusal record with status 421; a request QL29 refuses on a known segment makes the checks of that invocation not observed with network_unverifiable and cause relay_refused_request (QL33, QL42 step 10), before the arms rules at step 21.",
+    "leak_probe: a refused request proves nothing, and no request was forwarded, so input_missing with cause no_read_proof (QL47).",
+    "Every other check stays held: the closed port arm reaches no relay, the dial fails and the command exits non-success; discovery and the probes of search and count send no refused request."
+  ]
+}

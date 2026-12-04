@@ -1,0 +1,24 @@
+{
+  "mode": "live",
+  "scope": [
+    "steering"
+  ],
+  "plan_item": "U5.5:command-rejections",
+  "rules": [
+    "QL1",
+    "QL58",
+    "QL59",
+    "QL60"
+  ],
+  "blocked": {
+    "kind": "missing input",
+    "need": "scripts/build-live-case.py cannot write this case: a refusal always reports standing none and a populated live summary, and always exits 2 with the plan built.",
+    "builder_needs": [
+      "refusal.standing (here not_determined, QL59: before the host facts are read)",
+      "report.live null for a refusal before the plan is stated (QL60)",
+      "a spec that skips plans.build for a disallowed scope",
+      "refusal.exit_code, for the cells with exit 64 (unknown_mode) or 70 (relay_unusable, copy_changed, relay_bind)"
+    ],
+    "expected": "Derivation-only, exit 2, refusal {rule QL1, cause mode_usage}, standing not_determined, live null. The same need covers live_declarations_missing (a placeholder live.cost_unit), key_missing, credential_form_mismatch and the early identity_check (all exit 2, not_determined, live null) and recording_unreadable and the baseline refusals of replay (live null in replay)."
+  }
+}

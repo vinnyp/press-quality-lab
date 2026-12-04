@@ -1,0 +1,5 @@
+{
+  "blocked": "err-unattributed-exchange",
+  "clause": "unattributed_exchange",
+  "need_or_readings": "background_after_exit sends after its invocation ends, but timing (300 ms child, 2 s exit) is unverified against QL33 attribution; the exact outcome set is not derivable from the text without engine behaviour."
+}

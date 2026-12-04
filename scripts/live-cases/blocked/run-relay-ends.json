@@ -1,0 +1,23 @@
+{
+  "mode": "live",
+  "ends_early": true,
+  "rules": [
+    "QL28",
+    "QL36",
+    "QL42",
+    "QT6"
+  ],
+  "covers": [
+    "cause:relay_fault"
+  ],
+  "blocked": {
+    "kind": "two readings",
+    "clause": "QL58 (seam relay-stop: \"the position of the invocation during which the relay stops\")",
+    "input": "relay-stop=1 on a profile with search and count probes",
+    "readings": [
+      "Position counts every subject run in QL43's order, help requests of discovery and the bare run included: position 1 is the first `--help`, so no check is decided before the relay ends and every check is not observed with harness_fault and relay_fault.",
+      "Position counts only the invocations that reach the API: position 1 is the first byte-bound run of a command with calls, discovery, bare and the help-only probes are decided and kept, and only the later checks are relay_fault."
+    ],
+    "expected_if_resolved": "ends_early true, exit 70, observed.complete false, every undecided check not observed harness_fault relay_fault (QL36)."
+  }
+}

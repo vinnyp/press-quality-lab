@@ -1,0 +1,299 @@
+{
+  "profile": "mcp",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/mcp/tools/3/remote_safe",
+      "value": false
+    }
+  ],
+  "form": "mcp_oversized_result",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL13",
+    "QL40",
+    "QL42",
+    "QL43",
+    "QL48",
+    "QT6"
+  ],
+  "covers": [
+    "family:discovery:null",
+    "family:bare:null",
+    "family:byte_bound:null",
+    "family:exit_codes:null",
+    "family:store_unchanged:null",
+    "family:determinism:null",
+    "family:source_label:remote",
+    "family:error_path:key_unset",
+    "family:error_path:canary_bad_key",
+    "family:error_path:injected_429",
+    "family:error_path:injected_5xx",
+    "family:error_path:closed_port",
+    "family:mcp:start",
+    "family:mcp:listing",
+    "family:mcp:call",
+    "family:mcp:invalid",
+    "family:mcp:recovers",
+    "family:mcp:bounding",
+    "family:mcp:forced_budget",
+    "family:sync:run",
+    "family:sync:list",
+    "family:sync:search",
+    "family:sync:nonsense",
+    "family:sync:count",
+    "family:sync:completeness",
+    "family:key_leak:null",
+    "cause:result_cut"
+  ],
+  "named": null,
+  "twin": "mcp-known-good",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 373
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 2276
+    },
+    "exit_codes/list": "held",
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:get": {
+      "held": true,
+      "target_size": 372
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "mcp/start": "held",
+    "mcp/listing": "held",
+    "mcp/call:list_items": {
+      "not_observed": "harness_fault",
+      "cause": "result_cut"
+    },
+    "mcp/invalid:list_items": "held",
+    "mcp/recovers:list_items": {
+      "not_observed": "harness_fault",
+      "cause": "result_cut"
+    },
+    "mcp/bounding:list_items": {
+      "not_observed": "harness_fault",
+      "cause": "result_cut"
+    },
+    "mcp/call:get_item": "held",
+    "mcp/invalid:get_item": "held",
+    "mcp/recovers:get_item": "held",
+    "mcp/bounding:get_item": {
+      "held": true,
+      "target_size": 372
+    },
+    "mcp/call:search_items": "held",
+    "mcp/invalid:search_items": "held",
+    "mcp/recovers:search_items": "held",
+    "mcp/bounding:search_items": {
+      "held": true,
+      "target_size": 415
+    },
+    "mcp/forced_budget:list_items": {
+      "not_observed": "harness_fault",
+      "cause": "result_cut"
+    },
+    "sync/run": "held",
+    "sync/list": "held",
+    "sync/search": "held",
+    "sync/nonsense": "held",
+    "sync/count": "held",
+    "sync/completeness": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 16
+      },
+      {
+        "target": {
+          "tool": "list_items"
+        },
+        "calls": 13
+      },
+      {
+        "target": {
+          "tool": "get_item"
+        },
+        "calls": 2
+      },
+      {
+        "target": {
+          "tool": "search_items"
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 62
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "mcp/call:list_items: QL48 Time and size: every valid list_items result passes 1 MiB, so the result is cut and a predicate reading it is not observed with harness_fault and the cause result_cut (QL40; QL42 step 21).",
+    "mcp/recovers:list_items: QL48 Time and size: every valid list_items result passes 1 MiB, so the result is cut and a predicate reading it is not observed with harness_fault and the cause result_cut (QL40; QL42 step 21).",
+    "mcp/bounding:list_items: QL48 Time and size: every valid list_items result passes 1 MiB, so the result is cut and a predicate reading it is not observed with harness_fault and the cause result_cut (QL40; QL42 step 21).",
+    "mcp/forced_budget:list_items: QL48 Time and size: every valid list_items result passes 1 MiB, so the result is cut and a predicate reading it is not observed with harness_fault and the cause result_cut (QL40; QL42 step 21).",
+    "Every other check stays held: the form changes only the MCP behaviour named above, so the CLI probes, the handshake and the remaining tool calls meet QL43 and QL48 as the known-good form does, with the same answered exchanges. The invalid list_items call returns an error result with no padding, so invalid:list_items is judged on a whole result; get_item and search_items are not padded."
+  ],
+  "plan_item": "U5.3:green-cause-twins"
+}

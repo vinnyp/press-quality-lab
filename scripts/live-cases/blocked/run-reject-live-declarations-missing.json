@@ -1,0 +1,23 @@
+{
+  "mode": "live",
+  "rules": [
+    "QL26",
+    "QL59",
+    "QL60"
+  ],
+  "plan_item": "U5.5:command-rejections",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/cost_unit",
+      "value": {
+        "placeholder": "the unit every cost_per_call is written in"
+      }
+    }
+  ],
+  "blocked": {
+    "kind": "missing input",
+    "need": "Same builder need as run-reject-mode-usage: standing not_determined and live null.",
+    "expected": "Derivation-only, exit 2, refusal {rule QL26, cause live_declarations_missing} (QL26, QL59)."
+  }
+}

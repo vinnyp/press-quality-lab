@@ -1,0 +1,15 @@
+{
+  "mode": "live",
+  "covers": [
+    "cause:recording_bound"
+  ],
+  "rules": [
+    "QL32",
+    "QL40"
+  ],
+  "blocked": {
+    "kind": "not expressible",
+    "clause": "QL32",
+    "note": "CASES.md lists QL32 recording_bound as not expressible: it needs 65,536 exchanges or a 1 GiB set, which no case can afford; engine tests of internal/relay and internal/recording cover it."
+  }
+}

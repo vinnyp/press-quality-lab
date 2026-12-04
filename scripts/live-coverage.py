@@ -34,6 +34,7 @@ def uncovered(kit=KIT, specs=ROOT / 'scripts/live-cases'):
             body = text.split('## ' + section + '\n', 1)[1].split('\n## ', 1)[0]
             if section == 'Not expressible as a case':
                 covered.update(re.findall(r'\bcause:[a-z_]+\b', body))
+                covered.update('cause:' + n for n in re.findall(r'`([a-z_]+)`', body) if 'cause:' + n in tokens)
             exempt.update(re.findall(r'\bQL[0-9]+\b', body))
     cited = {r for c in cases for r in c['rules']}
     tags = set()

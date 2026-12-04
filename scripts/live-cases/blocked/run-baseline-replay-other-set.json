@@ -1,0 +1,20 @@
+{
+  "mode": "replay",
+  "recording": "known-good-list",
+  "baseline": "replay/<digest> baseline of known-good-get",
+  "plan_item": "U5.5:named-baseline-pairings",
+  "rules": [
+    "QL4",
+    "QL59"
+  ],
+  "blocked": {
+    "kind": "missing input",
+    "need": "scripts/build-live-case.py writes input.baseline null, no baseline.json and a judge input whose baseline is the spec's value, so the file a collector would be given does not exist.",
+    "builder_needs": [
+      "write baseline.json (lane, live_preimages, entries) from the spec and set input.baseline to its name",
+      "report.baseline_standing for the baseline compared against (QR5, QR8)",
+      "for the refused pairing, refusal.standing not_determined and live null (QL59)"
+    ],
+    "expected": "A replay baseline of set A for a replay grade of set B is refused before collection, exit 2, refusal {rule QL4, cause baseline_other_set}, standing not_determined, live null (QL4, QL59)."
+  }
+}

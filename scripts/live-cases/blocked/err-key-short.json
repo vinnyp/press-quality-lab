@@ -1,0 +1,5 @@
+{
+  "blocked": "err-key-short",
+  "clause": "QL47 key_short and order:QL47.scan_bound>key_short, key_short>no_read_proof",
+  "need_or_readings": "replay only; CASES.md lists key_short live as not expressible. Needs a standalone recording set with a canary under 8 bytes; recordings come from scripts/make-recordings.py definitions, which this task cannot add."
+}

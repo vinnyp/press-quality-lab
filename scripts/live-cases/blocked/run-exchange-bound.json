@@ -1,0 +1,28 @@
+{
+  "mode": "live",
+  "fixture": "small",
+  "seams": [
+    {
+      "name": "exchange-bound",
+      "value": "40"
+    }
+  ],
+  "covers": [
+    "cause:exchange_bound"
+  ],
+  "rules": [
+    "QL32",
+    "QL40",
+    "QL42"
+  ],
+  "blocked": {
+    "kind": "two readings",
+    "clause": "QL32, QT6 (replay twins)",
+    "input": "seam exchange-bound=40, fixture small, a list command whose one-page response is larger than 40 bytes",
+    "readings": [
+      "The replay twin replays a recording of the over-bound exchange without the seam (the builder gives a twin no seams), so its checks are held and the twin cannot expect the live record with only mode fields changed.",
+      "The recording keeps the over-bound exchange marked so that replay reproduces exchange_bound; QL32 and QL55 say nothing of how an over-bound exchange is recorded."
+    ],
+    "note": "QT6's four replay exemptions (timing, unusable_or_incomplete, diverging, masked_part) do not name this form. Live outcomes if resolved: byte_bound, exit_codes, store_unchanged, determinism and source_label of list are not observed harness_fault exchange_bound; every other check is held; one request per invocation."
+  }
+}

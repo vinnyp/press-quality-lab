@@ -1,0 +1,199 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "add",
+      "path": "/live/runbooks/0",
+      "value": {
+        "name": "authored",
+        "modes": [
+          "live",
+          "replay"
+        ],
+        "steps": [
+          {
+            "name": "read-pages",
+            "call": {
+              "words": [
+                "list",
+                "--pages=2"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "flag-conformance",
+                "predicate": "request_equals",
+                "path": null,
+                "expected": {
+                  "literal": {
+                    "position": 2,
+                    "method": "GET",
+                    "path": "widgets",
+                    "query": [
+                      [
+                        "cursor",
+                        "2"
+                      ]
+                    ],
+                    "body": null
+                  }
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "form": "pages_flag_read",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL46",
+    "QL37",
+    "QL42"
+  ],
+  "covers": [
+    "predicate:request_equals"
+  ],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {},
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 16
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 41
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [],
+  "plan_item": "U5.7:request-equals-page2-503",
+  "blocked": {
+    "kind": "missing_input",
+    "clauses": [
+      "QL46 step 2",
+      "QL33",
+      "QL37"
+    ],
+    "intended_outcome": "authored/read-pages/0 not observed, precondition_unmet, cause remote_failed (a 503 at position 2, which the request_equals covers, a remote-failed exchange at any position covering it); every other check held; named null.",
+    "need": "A switch (or fixture key) that answers the page-2 request of one authored step with 503, and no other request: for example a fault_when entry matched by a request marker only that step sends, or by the invocation's segment or ordinal. The fake API's fault counters are per server (fault_when first_n and fault_calls), so a fault is served to the first invocation of the grade that makes a matching request: for a cursor-2 match that is byte_bound/list, never a later authored step or the sync family's run. testdata/fake-api/switches.json has no switch that scopes a fault to one invocation, and fixtures cannot be added from this task."
+  }
+}

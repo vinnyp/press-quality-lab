@@ -1,0 +1,5 @@
+{
+  "blocked": "err-canary-401-success",
+  "clause": "QL49 canary_401_success",
+  "need_or_readings": "form suppresses any API status 401, so both the unset and rejected arms go red: two reds, but named must be single."
+}

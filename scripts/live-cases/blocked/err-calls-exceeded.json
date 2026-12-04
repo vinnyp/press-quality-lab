@@ -1,0 +1,5 @@
+{
+  "blocked": "err-calls-exceeded",
+  "clause": "calls_exceeded, ceiling remote_slow",
+  "need_or_readings": "ceiling is at least 121 s; 65,536 request bound (step 12) would give recording_bound before step 13. Needs a seam shrinking the ceiling."
+}

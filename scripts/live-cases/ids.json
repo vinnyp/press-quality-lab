@@ -6,5 +6,515 @@
   "mcp-known-good": {
     "case": "case-184",
     "replay": "case-185"
+  },
+  "err-closed-port-succeeds": {
+    "case": "case-186",
+    "replay": "case-187"
+  },
+  "err-derived-green": {
+    "case": "case-188",
+    "replay": "case-189"
+  },
+  "err-derived-refused": {
+    "case": "case-190",
+    "replay": "case-191"
+  },
+  "err-fast-green": {
+    "case": "case-192",
+    "replay": "case-193"
+  },
+  "err-form-mismatch": {
+    "case": "case-194"
+  },
+  "err-form-placeholder": {
+    "case": "case-195"
+  },
+  "err-get-green": {
+    "case": "case-196",
+    "replay": "case-197"
+  },
+  "err-known-fast-over": {
+    "case": "case-198",
+    "replay": "case-199"
+  },
+  "err-lg-green": {
+    "case": "case-200",
+    "replay": "case-201"
+  },
+  "err-list-green": {
+    "case": "case-202",
+    "replay": "case-203"
+  },
+  "err-loc-bearer": {
+    "case": "case-204",
+    "replay": "case-205"
+  },
+  "err-loc-cookie": {
+    "case": "case-206",
+    "replay": "case-207"
+  },
+  "err-placeholder-unfilled": {
+    "case": "case-208",
+    "replay": "case-209"
+  },
+  "err-rate-limit-succeeds": {
+    "case": "case-210",
+    "replay": "case-211"
+  },
+  "err-refusal-green-absolute-form": {
+    "case": "case-212",
+    "replay": "case-213"
+  },
+  "err-refusal-green-backslash": {
+    "case": "case-214",
+    "replay": "case-215"
+  },
+  "err-refusal-green-connect": {
+    "case": "case-216",
+    "replay": "case-217"
+  },
+  "err-refusal-green-foreign-host": {
+    "case": "case-218",
+    "replay": "case-219"
+  },
+  "err-refused-no-key": {
+    "case": "case-220",
+    "replay": "case-221"
+  },
+  "err-relay-refused-absolute-form": {
+    "case": "case-222",
+    "replay": "case-223"
+  },
+  "err-relay-refused-backslash": {
+    "case": "case-224",
+    "replay": "case-225"
+  },
+  "err-relay-refused-connect": {
+    "case": "case-226",
+    "replay": "case-227"
+  },
+  "err-relay-refused-dotdot": {
+    "case": "case-228",
+    "replay": "case-229"
+  },
+  "err-relay-refused-foreign-host": {
+    "case": "case-230",
+    "replay": "case-231"
+  },
+  "err-server-error-succeeds": {
+    "case": "case-232",
+    "replay": "case-233"
+  },
+  "err-slow-green": {
+    "case": "case-234",
+    "replay": "case-235"
+  },
+  "err-unset-succeeds": {
+    "case": "case-236",
+    "replay": "case-237"
+  },
+  "leak-big-home": {
+    "case": "case-238",
+    "replay": "case-239"
+  },
+  "leak-echo-canary": {
+    "case": "case-240",
+    "replay": "case-241"
+  },
+  "leak-encoded-base64-nopad": {
+    "case": "case-242",
+    "replay": "case-243"
+  },
+  "leak-encoded-base64-offset1": {
+    "case": "case-244",
+    "replay": "case-245"
+  },
+  "leak-encoded-base64-offset2": {
+    "case": "case-246",
+    "replay": "case-247"
+  },
+  "leak-encoded-base64": {
+    "case": "case-248",
+    "replay": "case-249"
+  },
+  "leak-encoded-base64url-nopad": {
+    "case": "case-250",
+    "replay": "case-251"
+  },
+  "leak-encoded-base64url": {
+    "case": "case-252",
+    "replay": "case-253"
+  },
+  "leak-encoded-hex-lower": {
+    "case": "case-254",
+    "replay": "case-255"
+  },
+  "leak-encoded-hex-upper": {
+    "case": "case-256",
+    "replay": "case-257"
+  },
+  "leak-encoded-json-unicode": {
+    "case": "case-258",
+    "replay": "case-259"
+  },
+  "leak-encoded-percent-lower": {
+    "case": "case-260",
+    "replay": "case-261"
+  },
+  "leak-encoded-percent-upper": {
+    "case": "case-262",
+    "replay": "case-263"
+  },
+  "leak-home-log": {
+    "case": "case-264",
+    "replay": "case-265"
+  },
+  "leak-home-symlink": {
+    "case": "case-266",
+    "replay": "case-267"
+  },
+  "leak-in-query": {
+    "case": "case-268",
+    "replay": "case-269"
+  },
+  "leak-keyfile-encoded": {
+    "case": "case-270",
+    "replay": "case-271"
+  },
+  "leak-keyfile-mode": {
+    "case": "case-272",
+    "replay": "case-273"
+  },
+  "leak-keyfile-plain-declared": {
+    "case": "case-274",
+    "replay": "case-275"
+  },
+  "leak-keyfile-undeclared": {
+    "case": "case-276",
+    "replay": "case-277"
+  },
+  "leak-no-read-proof": {
+    "case": "case-278",
+    "replay": "case-279"
+  },
+  "leak-printed-plain": {
+    "case": "case-280",
+    "replay": "case-281"
+  },
+  "leak-split-ansi": {
+    "case": "case-282",
+    "replay": "case-283"
+  },
+  "leak-split-whitespace": {
+    "case": "case-284",
+    "replay": "case-285"
+  },
+  "leak-split-wrapped": {
+    "case": "case-286",
+    "replay": "case-287"
+  },
+  "leak-unreadable-home": {
+    "case": "case-288",
+    "replay": "case-289"
+  },
+  "mcp-always-truncates": {
+    "case": "case-290",
+    "replay": "case-291"
+  },
+  "mcp-asks-input": {
+    "case": "case-292",
+    "replay": "case-293"
+  },
+  "mcp-authored-complete-read": {
+    "case": "case-294",
+    "replay": "case-295"
+  },
+  "mcp-authored-data-fit": {
+    "case": "case-296",
+    "replay": "case-297"
+  },
+  "mcp-authored-exit-before-predicate": {
+    "case": "case-298",
+    "replay": "case-299"
+  },
+  "mcp-authored-green": {
+    "case": "case-300",
+    "replay": "case-301"
+  },
+  "mcp-authored-request-mismatch": {
+    "case": "case-302",
+    "replay": "case-303"
+  },
+  "mcp-authored-shortfall": {
+    "case": "case-304",
+    "replay": "case-305"
+  },
+  "mcp-authored-tool-call": {
+    "case": "case-306",
+    "replay": "case-307"
+  },
+  "mcp-authored-truncation-expected": {
+    "case": "case-308",
+    "replay": "case-309"
+  },
+  "mcp-budget-drops-signal": {
+    "case": "case-310",
+    "replay": "case-311"
+  },
+  "mcp-budget-extra-requests": {
+    "case": "case-312",
+    "replay": "case-313"
+  },
+  "mcp-budget-fits": {
+    "case": "case-314",
+    "replay": "case-315"
+  },
+  "mcp-budget-ignored": {
+    "case": "case-316",
+    "replay": "case-317"
+  },
+  "mcp-dies-on-invalid": {
+    "case": "case-318",
+    "replay": "case-319"
+  },
+  "mcp-empty-cursor": {
+    "case": "case-320",
+    "replay": "case-321"
+  },
+  "mcp-fallback-declared": {
+    "case": "case-322",
+    "replay": "case-323"
+  },
+  "mcp-fallback-store": {
+    "case": "case-324",
+    "replay": "case-325"
+  },
+  "mcp-fallback-unverifiable": {
+    "case": "case-326",
+    "replay": "case-327"
+  },
+  "mcp-list-truncated": {
+    "case": "case-328",
+    "replay": "case-329"
+  },
+  "mcp-listing-extra": {
+    "case": "case-330",
+    "replay": "case-331"
+  },
+  "mcp-listing-missing": {
+    "case": "case-332",
+    "replay": "case-333"
+  },
+  "mcp-oversized-result": {
+    "case": "case-334",
+    "replay": "case-335"
+  },
+  "mcp-p1-known-good": {
+    "case": "case-336",
+    "replay": "case-337"
+  },
+  "mcp-p2-known-good": {
+    "case": "case-338",
+    "replay": "case-339"
+  },
+  "mcp-revision-legacy": {
+    "case": "case-340",
+    "replay": "case-341"
+  },
+  "mcp-revision-null": {
+    "case": "case-342",
+    "replay": "case-343"
+  },
+  "mcp-tool-errors": {
+    "case": "case-344",
+    "replay": "case-345"
+  },
+  "mcp-unbudgeted-error": {
+    "case": "case-346",
+    "replay": "case-347"
+  },
+  "run-approval-interactive": {
+    "case": "case-348",
+    "replay": "case-349"
+  },
+  "run-green-list": {
+    "case": "case-350",
+    "replay": "case-351"
+  },
+  "run-order-placeholder-over-qd4": {
+    "case": "case-352",
+    "replay": "case-353"
+  },
+  "run-order-unusable-over-placeholder": {
+    "case": "case-354"
+  },
+  "run-refuse-approval-mismatch": {
+    "case": "case-355"
+  },
+  "run-refuse-approval-missing": {
+    "case": "case-356"
+  },
+  "run-refuse-nonce-unknown": {
+    "case": "case-357"
+  },
+  "sync-4xx-covered-by-pin": {
+    "case": "case-358",
+    "replay": "case-359"
+  },
+  "sync-all-volatile": {
+    "case": "case-360",
+    "replay": "case-361"
+  },
+  "sync-answered-shortfall": {
+    "case": "case-362",
+    "replay": "case-363"
+  },
+  "sync-authored-sequence-continues": {
+    "case": "case-364",
+    "replay": "case-365"
+  },
+  "sync-compared-runs-twin": {
+    "case": "case-366",
+    "replay": "case-367"
+  },
+  "sync-data-changes": {
+    "case": "case-368",
+    "replay": "case-369"
+  },
+  "sync-ended-green": {
+    "case": "case-370",
+    "replay": "case-371"
+  },
+  "sync-first-page-only": {
+    "case": "case-372",
+    "replay": "case-373"
+  },
+  "sync-list-truncation": {
+    "case": "case-374",
+    "replay": "case-375"
+  },
+  "sync-past-end-404": {
+    "case": "case-376",
+    "replay": "case-377"
+  },
+  "sync-record-floor": {
+    "case": "case-378",
+    "replay": "case-379"
+  },
+  "sync-redirect-followed": {
+    "case": "case-380",
+    "replay": "case-381"
+  },
+  "sync-redirect-outside-followed": {
+    "case": "case-382",
+    "replay": "case-383"
+  },
+  "sync-request-equals-held": {
+    "case": "case-384",
+    "replay": "case-385"
+  },
+  "sync-request-equals-mismatch": {
+    "case": "case-386",
+    "replay": "case-387"
+  },
+  "sync-request-sequence-held": {
+    "case": "case-388",
+    "replay": "case-389"
+  },
+  "sync-request-sequence-stopped": {
+    "case": "case-390",
+    "replay": "case-391"
+  },
+  "sync-runs-not-comparable": {
+    "case": "case-392",
+    "replay": "case-393"
+  },
+  "sync-search-sample-empty": {
+    "case": "case-394",
+    "replay": "case-395"
+  },
+  "sync-shortfall-unpinned": {
+    "case": "case-396",
+    "replay": "case-397"
+  },
+  "sync-source-label-store": {
+    "case": "case-398",
+    "replay": "case-399"
+  },
+  "sync-store-reads-upstream": {
+    "case": "case-400",
+    "replay": "case-401"
+  },
+  "sync-truncation-signalled": {
+    "case": "case-402",
+    "replay": "case-403"
+  },
+  "err-canary-accepted": {
+    "case": "case-404",
+    "replay": "case-405"
+  },
+  "err-canary-form-short": {
+    "case": "case-406",
+    "replay": "case-407"
+  },
+  "err-foreign-bearer": {
+    "case": "case-408",
+    "replay": "case-409"
+  },
+  "err-foreign-cookie": {
+    "case": "case-410",
+    "replay": "case-411"
+  },
+  "err-foreign-swapped": {
+    "case": "case-412",
+    "replay": "case-413"
+  },
+  "err-incidental-503": {
+    "case": "case-414",
+    "replay": "case-415"
+  },
+  "err-over-budget-remote-failed": {
+    "case": "case-416",
+    "replay": "case-417"
+  },
+  "mcp-accepts-invalid": {
+    "case": "case-418",
+    "replay": "case-419"
+  },
+  "mcp-authored-marker-missing": {
+    "case": "case-420",
+    "replay": "case-421"
+  },
+  "mcp-breaks-after-invalid": {
+    "case": "case-422",
+    "replay": "case-423"
+  },
+  "mcp-discover-exit": {
+    "case": "case-424",
+    "replay": "case-425"
+  },
+  "mcp-fallback-not-taken": {
+    "case": "case-426",
+    "replay": "case-427"
+  },
+  "run-bypass-unrecorded-key": {
+    "case": "case-428",
+    "replay": "case-429"
+  },
+  "run-discovery-request": {
+    "case": "case-430",
+    "replay": "case-431"
+  },
+  "sync-count-disagrees": {
+    "case": "case-432",
+    "replay": "case-433"
+  },
+  "sync-data-fit-in-read": {
+    "case": "case-434",
+    "replay": "case-435"
+  },
+  "sync-ended-after-answer": {
+    "case": "case-436",
+    "replay": "case-437"
   }
 }

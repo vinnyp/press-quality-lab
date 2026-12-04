@@ -1,0 +1,22 @@
+{
+  "mode": "live",
+  "approval": "digest",
+  "plan_item": "U5.5:plan-only",
+  "rules": [
+    "QL26",
+    "QL58",
+    "QL60",
+    "QT6"
+  ],
+  "blocked": {
+    "kind": "missing input",
+    "need": "scripts/build-live-case.py cannot write this case: no spec field sets input.live.plan_only; build_one always emits a record-bearing live case or, for a refusal, exit code 2.",
+    "builder_needs": [
+      "spec field plan_only: true, written as input.live.plan_only with replay_twin null",
+      "expect.exit_code 6 and expect.rule QL26",
+      "report: standing none, baseline_standing null, live.grade_id null and summary.plan filled as QL60 gives the plan-only run",
+      "no input.json, no replay twin"
+    ],
+    "expected": "Derivation-only, exit 6, rule QL26: the plan is stated with its digest and nonce and nothing starts (QL26, QL58, QL60)."
+  }
+}
