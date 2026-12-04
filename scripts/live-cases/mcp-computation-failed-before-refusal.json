@@ -154,10 +154,6 @@
       [
         "sync",
         "--help"
-      ],
-      [
-        "mcp",
-        "--help"
       ]
     ],
     "search_samples": [
@@ -170,7 +166,10 @@
   },
   "outcomes": {
     "discovery": "held",
-    "bare": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
     "byte_bound/list": {
       "not_observed": "network_unverifiable",
       "cause": "relay_refused_request"

@@ -122,10 +122,6 @@
       [
         "sync",
         "--help"
-      ],
-      [
-        "mcp",
-        "--help"
       ]
     ],
     "search_samples": [
@@ -193,7 +189,10 @@
   "replay": "same",
   "outcomes": {
     "discovery": "held",
-    "bare": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
     "byte_bound/list": {
       "held": true,
       "target_size": 2276

@@ -208,9 +208,9 @@
       "condition_a": null
     },
     {
-      "id": "5d6494addfffa34d13ca97b17b5f010e57591302c0e9cd5528e0d7adcff9aebb",
+      "id": "6b5be5002d825336b176407739b8a039c4ebcfb2542e7d30904ce458e9c78891",
       "kind": "plain",
-      "dimension": "discoverability",
+      "dimension": "response-correctness",
       "record": null,
       "crediting": true,
       "empty_satisfiable": false,
@@ -221,9 +221,9 @@
       "condition_a": null
     },
     {
-      "id": "6b5be5002d825336b176407739b8a039c4ebcfb2542e7d30904ce458e9c78891",
+      "id": "7300a180b4673045f0ec00d83f3cb2c09bea5638c208e2b84de7619809aeb00a",
       "kind": "plain",
-      "dimension": "response-correctness",
+      "dimension": "discoverability",
       "record": null,
       "crediting": true,
       "empty_satisfiable": false,
@@ -896,63 +896,6 @@
       }
     },
     {
-      "check_id": "5d6494addfffa34d13ca97b17b5f010e57591302c0e9cd5528e0d7adcff9aebb",
-      "outcome": "held",
-      "reason": null,
-      "failure_kind": null,
-      "target_size": null,
-      "precondition_observed": null,
-      "tier": "live",
-      "expected": null,
-      "observed": null,
-      "targets": [
-        {
-          "kind": "invocation",
-          "id": "5d6494addfffa34d13ca97b17b5f010e57591302c0e9cd5528e0d7adcff9aebb#1",
-          "tier": "live"
-        },
-        {
-          "kind": "invocation",
-          "id": "5d6494addfffa34d13ca97b17b5f010e57591302c0e9cd5528e0d7adcff9aebb#2",
-          "tier": "live"
-        },
-        {
-          "kind": "invocation",
-          "id": "5d6494addfffa34d13ca97b17b5f010e57591302c0e9cd5528e0d7adcff9aebb#3",
-          "tier": "live"
-        },
-        {
-          "kind": "invocation",
-          "id": "5d6494addfffa34d13ca97b17b5f010e57591302c0e9cd5528e0d7adcff9aebb#4",
-          "tier": "live"
-        },
-        {
-          "kind": "invocation",
-          "id": "5d6494addfffa34d13ca97b17b5f010e57591302c0e9cd5528e0d7adcff9aebb#5",
-          "tier": "live"
-        },
-        {
-          "kind": "invocation",
-          "id": "5d6494addfffa34d13ca97b17b5f010e57591302c0e9cd5528e0d7adcff9aebb#6",
-          "tier": "live"
-        },
-        {
-          "kind": "invocation",
-          "id": "5d6494addfffa34d13ca97b17b5f010e57591302c0e9cd5528e0d7adcff9aebb#7",
-          "tier": "live"
-        },
-        {
-          "kind": "invocation",
-          "id": "5d6494addfffa34d13ca97b17b5f010e57591302c0e9cd5528e0d7adcff9aebb#8",
-          "tier": "live"
-        }
-      ],
-      "evaluator": {
-        "kind": "deterministic",
-        "model": null
-      }
-    },
-    {
       "check_id": "6b5be5002d825336b176407739b8a039c4ebcfb2542e7d30904ce458e9c78891",
       "outcome": "held",
       "reason": null,
@@ -976,6 +919,58 @@
         {
           "kind": "invocation",
           "id": "6b5be5002d825336b176407739b8a039c4ebcfb2542e7d30904ce458e9c78891#3",
+          "tier": "live"
+        }
+      ],
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      }
+    },
+    {
+      "check_id": "7300a180b4673045f0ec00d83f3cb2c09bea5638c208e2b84de7619809aeb00a",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null,
+      "target_size": null,
+      "precondition_observed": null,
+      "tier": "live",
+      "expected": null,
+      "observed": null,
+      "targets": [
+        {
+          "kind": "invocation",
+          "id": "7300a180b4673045f0ec00d83f3cb2c09bea5638c208e2b84de7619809aeb00a#1",
+          "tier": "live"
+        },
+        {
+          "kind": "invocation",
+          "id": "7300a180b4673045f0ec00d83f3cb2c09bea5638c208e2b84de7619809aeb00a#2",
+          "tier": "live"
+        },
+        {
+          "kind": "invocation",
+          "id": "7300a180b4673045f0ec00d83f3cb2c09bea5638c208e2b84de7619809aeb00a#3",
+          "tier": "live"
+        },
+        {
+          "kind": "invocation",
+          "id": "7300a180b4673045f0ec00d83f3cb2c09bea5638c208e2b84de7619809aeb00a#4",
+          "tier": "live"
+        },
+        {
+          "kind": "invocation",
+          "id": "7300a180b4673045f0ec00d83f3cb2c09bea5638c208e2b84de7619809aeb00a#5",
+          "tier": "live"
+        },
+        {
+          "kind": "invocation",
+          "id": "7300a180b4673045f0ec00d83f3cb2c09bea5638c208e2b84de7619809aeb00a#6",
+          "tier": "live"
+        },
+        {
+          "kind": "invocation",
+          "id": "7300a180b4673045f0ec00d83f3cb2c09bea5638c208e2b84de7619809aeb00a#7",
           "tier": "live"
         }
       ],
@@ -1150,8 +1145,8 @@
     },
     {
       "check_id": "9fb969e8b16735b145a1eafa7116c191c87492b68d3d4dd184206c9e05f2c62e",
-      "outcome": "held",
-      "reason": null,
+      "outcome": "not_observed",
+      "reason": "placeholder_unfilled",
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,

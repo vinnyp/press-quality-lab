@@ -2,6 +2,7 @@
 import hashlib
 import importlib.util
 import json
+import shutil
 from pathlib import Path
 import tempfile
 import unittest
@@ -28,7 +29,7 @@ def profile(name='cli'):
 
 
 def checks(subject=None, name='cli', mode='live', observations=True):
-    return mirror.build(subject or profile(name), mode, directory=PROFILES,
+    return mirror.build(subject or profile(name), mode, directory=ROOT / 'testdata/live-subject/assets',
         observations=mirror.ids.load(PROFILES / (name + '.observations.json')) if observations else None)
 
 
@@ -70,7 +71,7 @@ class RequiredTests(unittest.TestCase):
         observed = checks()
         self.assertEqual([c['id'] for c in rows], [c['id'] for c in observed])
         discovery = observed[0]
-        self.assertEqual(discovery['targets'], [dict(kind='invocation', id=discovery['id'] + '#' + str(i), tier='live') for i in range(1, 9)])
+        self.assertEqual(discovery['targets'], [dict(kind='invocation', id=discovery['id'] + '#' + str(i), tier='live') for i in range(1, 8)])
         search = next(c for c in observed if c['selector'] == 'sync/search')
         self.assertEqual(search['targets'], [dict(kind='invocation', id=search['id'] + '#' + str(i), tier='live') for i in range(1, 6)])
         records = mirror.ids.load(ROOT / 'testdata/fake-api/default.json')['resources'][0]['records']
@@ -200,6 +201,7 @@ class RequiredTests(unittest.TestCase):
                 root = Path(tmp)
                 subject_path = root / 'subject.json'
                 subject_path.write_text(json.dumps(profile(name)))
+                shutil.copytree(ROOT / 'testdata/live-subject/assets/empty-store', root / 'empty-store')
                 artifact = root / 'artifact'
                 artifact.write_bytes(b'synthetic')
                 plan = plans.build(subject_path, request='grade', scope=['conformance'], nonce='0' * 32, binary=artifact, relay=artifact)

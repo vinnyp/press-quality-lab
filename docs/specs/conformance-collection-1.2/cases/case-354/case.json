@@ -18,7 +18,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "041b7520eca7855456155e57e58ec1896389fb0cd21bf5dd565e318855865d19",
+          "id": "0544f64d3723f547e1dc4423060a10c09bdfa38280039e72d57c86605b267d8f",
           "k": null,
           "lower": null,
           "n": null,
@@ -32,7 +32,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "317a6efcad57a34e48682410eb1a88ddc65791ad13644e801edc202793a7d9ea",
+          "id": "23f0d64bcebb8a679acf010d0e7ef3b1610aa8d01ce3bd043df9a982372d57e9",
           "k": null,
           "lower": null,
           "n": null,
@@ -46,7 +46,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "4971ff3cf85e68491184001c387169807f6c2dc003da8bcd376ba1d600bf41f4",
+          "id": "35f644fd76bdcef201f842ab0a41250f0143366266f4c85505b703843477991f",
           "k": null,
           "lower": null,
           "n": null,
@@ -60,7 +60,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "4fb8d247201ab03526b241072da732784422b43ab965263d91e2100108f1e611",
+          "id": "3612a6f84b13856ab652a654eb5d9f58f52199365c5116c87cc32b48c0b3400b",
           "k": null,
           "lower": null,
           "n": null,
@@ -74,7 +74,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "61a5a01d7f5f6952ff4808dbb082f2913ce74eda6c8cb2416e4804971823fb12",
+          "id": "4e5c4093af3989149fa6f7b9fb6b386a29ea102a630c430ed8baf3e646f2854b",
           "k": null,
           "lower": null,
           "n": null,
@@ -88,7 +88,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "626741fc9aa164ed41cd227ee67218181a94655eaadf297460fb70025ed6b10e",
+          "id": "54488192e4b8f0485a169559cb1558e4f71e5ae8f3fadcfd76c19e20fd35e5ab",
           "k": null,
           "lower": null,
           "n": null,
@@ -102,7 +102,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "a3d88fbedb3f06e4bf078ac25a12c4ba928e0b065630d4c6e054d92b44e2badc",
+          "id": "6bd64f64a81b101b3c0a3dc30ab814472bba4595fcb45b4c8ea41827c9ea8a31",
           "k": null,
           "lower": null,
           "n": null,
@@ -116,7 +116,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "d46a0d6b3ff6642a37202f563acdd68083bde2cb9dc746eb6c5bae2eb8a7210e",
+          "id": "73fc1a5bed913a6af2a311df2dabad5caf2e3072dcdf37cee1680c54f291d859",
           "k": null,
           "lower": null,
           "n": null,
@@ -130,7 +130,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "eae512793b3c2de8c42c997284625aac1af76edccf7f4fd4a1c67ced8e064c02",
+          "id": "9b9824ac77aaa54b3b54fa17b67d34c9cfeed5f415184154073f1d3065d36ee7",
           "k": null,
           "lower": null,
           "n": null,
@@ -144,7 +144,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "f6d1949330e9033cafd2574f8111376641cc6debe16d72887430160d8b23c358",
+          "id": "b024692c5da2ee7efb3babb2bb23f1fdc09a6a7d3209692e1ccc6aaec6c6d51c",
           "k": null,
           "lower": null,
           "n": null,
@@ -158,7 +158,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "fd81de9ce5de2ee973b61bd36c8ce106c4d82b4eac75484bc4eaa943efb79c15",
+          "id": "f312ed9d948fc8115ef9dd155682a2b6fd29d49714aac328a46906ca535b2db1",
           "k": null,
           "lower": null,
           "n": null,
@@ -172,7 +172,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "ff7dfff4a0729a66fc57053f176e933dd6add15fc373e41d378ccc73636a8a65",
+          "id": "ff6395f364c5a30be4f8dfa9ff1e4e81f98dccff2b091eadc05b0af01d7b9ef6",
           "k": null,
           "lower": null,
           "n": null,
@@ -393,7 +393,7 @@
         "grade_id": null,
         "summary": {
           "plan": null,
-          "recording_digest": "84fd744a2dd909310fd4a4795e5dea4663fee66c34751f34dc73681d99898f6a",
+          "recording_digest": "e99771e277d197fc92401672724aa5d8967779e9cb94a6c41fc56f93c2f6d36f",
           "complete": true,
           "families": [
             {
@@ -538,16 +538,6 @@
     },
     {
       "kind": "probe",
-      "family": "discovery",
-      "probe": null,
-      "words": [
-        "mcp",
-        "--help"
-      ],
-      "occurrence": 1
-    },
-    {
-      "kind": "probe",
       "family": "bare",
       "probe": null,
       "words": [],
@@ -648,51 +638,51 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "a3d88fbedb3f06e4bf078ac25a12c4ba928e0b065630d4c6e054d92b44e2badc",
+        "check_id": "73fc1a5bed913a6af2a311df2dabad5caf2e3072dcdf37cee1680c54f291d859",
         "cause": "recording_unusable"
       },
       {
-        "check_id": "4971ff3cf85e68491184001c387169807f6c2dc003da8bcd376ba1d600bf41f4",
+        "check_id": "9b9824ac77aaa54b3b54fa17b67d34c9cfeed5f415184154073f1d3065d36ee7",
         "cause": "recording_unusable"
       },
       {
-        "check_id": "fd81de9ce5de2ee973b61bd36c8ce106c4d82b4eac75484bc4eaa943efb79c15",
+        "check_id": "6bd64f64a81b101b3c0a3dc30ab814472bba4595fcb45b4c8ea41827c9ea8a31",
         "cause": "recording_unusable"
       },
       {
-        "check_id": "ff7dfff4a0729a66fc57053f176e933dd6add15fc373e41d378ccc73636a8a65",
+        "check_id": "23f0d64bcebb8a679acf010d0e7ef3b1610aa8d01ce3bd043df9a982372d57e9",
         "cause": "recording_unusable"
       },
       {
-        "check_id": "626741fc9aa164ed41cd227ee67218181a94655eaadf297460fb70025ed6b10e",
+        "check_id": "f312ed9d948fc8115ef9dd155682a2b6fd29d49714aac328a46906ca535b2db1",
         "cause": "recording_unusable"
       },
       {
-        "check_id": "317a6efcad57a34e48682410eb1a88ddc65791ad13644e801edc202793a7d9ea",
+        "check_id": "ff6395f364c5a30be4f8dfa9ff1e4e81f98dccff2b091eadc05b0af01d7b9ef6",
         "cause": "recording_unusable"
       },
       {
-        "check_id": "f6d1949330e9033cafd2574f8111376641cc6debe16d72887430160d8b23c358",
+        "check_id": "3612a6f84b13856ab652a654eb5d9f58f52199365c5116c87cc32b48c0b3400b",
         "cause": "recording_unusable"
       },
       {
-        "check_id": "eae512793b3c2de8c42c997284625aac1af76edccf7f4fd4a1c67ced8e064c02",
+        "check_id": "35f644fd76bdcef201f842ab0a41250f0143366266f4c85505b703843477991f",
         "cause": "recording_unusable"
       },
       {
-        "check_id": "4fb8d247201ab03526b241072da732784422b43ab965263d91e2100108f1e611",
+        "check_id": "4e5c4093af3989149fa6f7b9fb6b386a29ea102a630c430ed8baf3e646f2854b",
         "cause": "recording_unusable"
       },
       {
-        "check_id": "d46a0d6b3ff6642a37202f563acdd68083bde2cb9dc746eb6c5bae2eb8a7210e",
+        "check_id": "0544f64d3723f547e1dc4423060a10c09bdfa38280039e72d57c86605b267d8f",
         "cause": "recording_unusable"
       },
       {
-        "check_id": "041b7520eca7855456155e57e58ec1896389fb0cd21bf5dd565e318855865d19",
+        "check_id": "b024692c5da2ee7efb3babb2bb23f1fdc09a6a7d3209692e1ccc6aaec6c6d51c",
         "cause": "recording_unusable"
       },
       {
-        "check_id": "61a5a01d7f5f6952ff4808dbb082f2913ce74eda6c8cb2416e4804971823fb12",
+        "check_id": "54488192e4b8f0485a169559cb1558e4f71e5ae8f3fadcfd76c19e20fd35e5ab",
         "cause": "recording_unusable"
       }
     ],

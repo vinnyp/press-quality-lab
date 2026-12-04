@@ -17,11 +17,11 @@
     }
   ],
   "digests": {
-    "subject_file": "43065792485bf6f7bcec5f9139184c9bde954008b2e42cb583cf8225b0cad539",
+    "subject_file": "e58e53a7be8878bc10bf2ac1ac9d5120a19cd01ae8d98dc215b10a5a1ba9c191",
     "binary": "0000000000000000000000000000000000000000000000000000000000000000",
     "relay": "0000000000000000000000000000000000000000000000000000000000000000",
     "mcp_executable": null,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "computations": [],
     "declared_files": []
   },

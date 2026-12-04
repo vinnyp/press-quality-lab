@@ -15,7 +15,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "0a079bb42d2c1e1ad6cd43ad1e1494eefccc0575ac377730f2fb2498b25e5a86",
+          "id": "1bdb81199060755433a09397aabefb1dcadf1a33f0317cce4e355ebead3f19cd",
           "k": null,
           "lower": null,
           "n": null,
@@ -29,7 +29,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "0dc015076e9ba4c6d89ad2d70b26885189214de60f7f62875d9c015d9a713a30",
+          "id": "1e338607f3f33acdc6f747a8124b4c6667c214c4b81088b5a26d8fb812ecfd62",
           "k": null,
           "lower": null,
           "n": null,
@@ -43,7 +43,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "17e38af9d73963cb86d607d23fe109dee47473dcbc57da297c98dfed51f94a8b",
+          "id": "2281db73f41dff9a6ed46ec475efee3775a5944fdba5a262f9dde7389718e8bb",
           "k": null,
           "lower": null,
           "n": null,
@@ -57,7 +57,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "1b292d5961b11f299e7ab274e7defebc3734f080683ebf1d4bb431bb62c9fc2a",
+          "id": "2598e248c3b5550c26cedecd44cdbd68d1ed4e3689e64ebebac838d9fd062930",
           "k": null,
           "lower": null,
           "n": null,
@@ -71,7 +71,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "36abf708f59f139421cacc300fd69ec5464bd7044cca0b19b28c31002c697bd2",
+          "id": "31d22911b61cf5294ede4b71ab80a63dba63dbcc5fa62ac935d98ac961cc26f4",
           "k": null,
           "lower": null,
           "n": null,
@@ -85,7 +85,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "38cd4447a959c90dfcb72238675a83e18863981512ee328e14186b02c8196e7d",
+          "id": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",
           "k": null,
           "lower": null,
           "n": null,
@@ -99,7 +99,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "4cc84ffe8ba97089e26b9a6c1d8792df3fd86f765ff7fb8e7b1b048b9f230ac0",
+          "id": "461e9f93c1c19884550c2a380571a63e62ebcaab408da8feeb08e970c664461e",
           "k": null,
           "lower": null,
           "n": null,
@@ -113,7 +113,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "7837802ea1b98abc86bf4cf56fea616a1740107390feb9eec7bcd94253fa80d4",
+          "id": "6bfcc304c05040970db4df519d41ac2105538227cab082e6f735d760ab01a7a3",
           "k": null,
           "lower": null,
           "n": null,
@@ -127,7 +127,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "83acdfbb866310535a5d6cfaec12818a243e27af816eb11cef98aa7397de106e",
+          "id": "7b44eacee0ad67b1275258452603b605579accece32cf06831ca6207408962ca",
           "k": null,
           "lower": null,
           "n": null,
@@ -141,7 +141,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "b14d6db56c347be619e6de4aad7a1eaf93f187f35025589e4ad597a44c0f5014",
+          "id": "92bddc531844a1e81012b2c128492932123b347abb8af89bf624ca208ecd8159",
           "k": null,
           "lower": null,
           "n": null,
@@ -155,7 +155,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "c1c84f353a79e9604de4d3bd76f3e52bc776a9cb84e4bb00ca4759f50b174fb9",
+          "id": "96276f617f5894c06c62ca867540752f0fe3c9d493e5676e5e2883cfff4902a5",
           "k": null,
           "lower": null,
           "n": null,
@@ -169,7 +169,21 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "c805a0b1fe5ce91b2434e6fd08ea50d85f13146c4d7ebeae24fd570369e94ccf",
+          "id": "973c6f4d94903b1512d7bbee8cb827929c4989c9bb486fe7b119f29cc2f334ec",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": "placeholder_unfilled",
+          "result": "unobserved",
+          "rule": "C2",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "bb9fbf9c5e7158a74b4498e0c60f16588f1b74849b424fd9c46b9007de3709ce",
           "k": null,
           "lower": null,
           "n": null,
@@ -183,7 +197,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "da326a301df8ed2ab4ed0f50ed4ac7a0fb2638e52be84a8caf1fadd7ce22fd63",
+          "id": "d0a4431de48931c9904b05115bcbf18af4ae626f8df638bf5bfcd0edbbc381be",
           "k": null,
           "lower": null,
           "n": null,
@@ -197,7 +211,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "db8767619484d32a4169e410e10f69049444fa289b4cf947793ed5b1cd09a0c2",
+          "id": "d9310e3d223e499ac9e9853bc43981946b7d520a48e93dc6d437503f37742adb",
           "k": null,
           "lower": null,
           "n": null,
@@ -211,7 +225,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "df26ba43dd9646556200eb36271202ef1b4fa04b28896061a304e3438eebed56",
+          "id": "dcfe30b950c888bcb8cc3f6d8f0538d2aaff244c7888f0515370dcaaa041efa0",
           "k": null,
           "lower": null,
           "n": null,
@@ -225,7 +239,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "e0a666ed0abc7815e201c43bee1bf4e0b9535019984b343e5e7a7f2ae554d490",
+          "id": "ea4994d3544871937161c8d35c0f8c2de5ffb74504f261952a62506d2d246bd1",
           "k": null,
           "lower": null,
           "n": null,
@@ -239,7 +253,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "e358d3395eb4de16795993bc56be9af82a5d170c05d96f0888fc2ca9b2731bfe",
+          "id": "f4bbb12b607cd65c6be0e5aa33a5381359acbecb0517b5fdeb5c373d8afa6eee",
           "k": null,
           "lower": null,
           "n": null,
@@ -253,21 +267,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "e670c837e8f6a80992a28ab5538ad9a2c1f59b024f89d23915db1949c02c937b",
-          "k": null,
-          "lower": null,
-          "n": null,
-          "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
-          "to_run": null,
-          "upper": null
-        },
-        {
-          "d_hi": null,
-          "d_lo": null,
-          "detail": null,
-          "id": "fa8f0a5e0507f53fecf38d4c5c6fcc433d0b34220fe1ee5d52fc6127a7101868",
+          "id": "f77a6e26f651bd0404664d59e1de083da070d26e9d3899c44b604c22013670b5",
           "k": null,
           "lower": null,
           "n": null,
@@ -293,8 +293,8 @@
         {
           "dimension": "availability",
           "reason": null,
-          "rule": "D7",
-          "state": "GREEN"
+          "rule": "D4",
+          "state": "HARNESS"
         },
         {
           "dimension": "execution",
@@ -422,8 +422,8 @@
       "groups": [
         {
           "group": "Operability",
-          "rule": "G5",
-          "state": "GREEN"
+          "rule": "G3",
+          "state": "GAPPED"
         },
         {
           "group": "Correctness",
@@ -503,8 +503,8 @@
             },
             {
               "family": "bare",
-              "judged": 1,
-              "not_measured": 0
+              "judged": 0,
+              "not_measured": 1
             },
             {
               "family": "byte_bound",
@@ -696,16 +696,6 @@
     },
     {
       "kind": "probe",
-      "family": "discovery",
-      "probe": null,
-      "words": [
-        "mcp",
-        "--help"
-      ],
-      "occurrence": 1
-    },
-    {
-      "kind": "probe",
       "family": "bare",
       "probe": null,
       "words": [],
@@ -875,7 +865,12 @@
     "family:key_leak:null"
   ],
   "live_expect": {
-    "causes": [],
+    "causes": [
+      {
+        "check_id": "973c6f4d94903b1512d7bbee8cb827929c4989c9bb486fe7b119f29cc2f334ec",
+        "cause": "placeholder_unfilled"
+      }
+    ],
     "plan_digest_matches": true,
     "observed_calls": 19,
     "refusal": null

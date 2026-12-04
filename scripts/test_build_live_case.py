@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -132,7 +133,7 @@ class BuilderTests(unittest.TestCase):
             self.assertEqual([k['family'] for k in forwarded], ['exit_codes'])
 
     def test_seed_and_computations_from_assets(self):
-        spec = builder.ids.load(builder.SPECS / 'blocked/sync-seed-before-responses.json')
+        spec = builder.ids.load(builder.SPECS / 'sync-seed-before-responses.json')
         subject, rows = builder.enumerate_spec(spec)
         expected = builder.required.build(subject, directory=builder.ASSETS,
                                           observations=spec.get('observations'))
@@ -151,6 +152,51 @@ class BuilderTests(unittest.TestCase):
         self.assertIn(hashlib.sha256(script.read_bytes()).hexdigest(),
                       plan['digests']['computations'])
 
+
+    def test_assembly_copies_seed_bytes(self):
+        subject, _ = builder.enumerate_spec(self.spec)
+        builder.assemble_assets(self.root, subject)
+        copied = self.root / 'empty-store/.local/share/live-subject/store.json'
+        self.assertEqual(copied.read_bytes(), b'{"end":true,"records":[],"source":"remote"}')
+        self.assertFalse(copied.is_symlink())
+        path = self.root / 'subject.json'
+        builder.write(path, subject)
+        plan = builder.stated_plan(path, self.spec, self.binary)
+        self.assertIsInstance(plan['digests']['seed'], str)
+        copied.write_bytes(b'changed')
+        self.assertEqual((builder.ASSETS / 'empty-store/.local/share/live-subject/store.json').read_bytes(),
+                         b'{"end":true,"records":[],"source":"remote"}')
+
+    def test_assembly_copies_computation(self):
+        subject = {'seed': None, 'live': {'sync': {'seed_records':
+                   {'argv': ['computations/seed-records.sh']}}}}
+        original = (builder.ASSETS / 'computations/seed-records.sh').read_bytes()
+        builder.assemble_assets(self.root, subject)
+        copied = self.root / 'computations/seed-records.sh'
+        self.assertEqual(copied.read_bytes(), original)
+        self.assertFalse(copied.is_symlink())
+        self.assertEqual(copied.stat().st_mode & 0o111, 0o111)
+        copied.write_bytes(b'changed')
+        self.assertEqual((builder.ASSETS / 'computations/seed-records.sh').read_bytes(), original)
+
+    def test_assembly_rejects_escaping_paths(self):
+        builder.assemble_assets(self.root, {'seed': 'empty-store'})
+        for name in ('../outside', '/outside'):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'asset path must stay inside assembly'):
+                builder.assemble_assets(self.root, {'seed': name})
+
+    def test_assembly_rejects_linked_computation(self):
+        assets = self.root / 'assets'
+        assets.mkdir()
+        (assets / 'run').write_bytes(b'synthetic computation')
+        subject = {'computation': {'argv': ['run']}}
+        with patch.object(builder, 'ASSETS', assets):
+            builder.assemble_assets(self.root / 'good', subject)
+            self.assertEqual((self.root / 'good/run').read_bytes(), b'synthetic computation')
+            (assets / 'linked').symlink_to('run')
+            with self.assertRaisesRegex(ValueError, 'asset is not a regular file'):
+                builder.assemble_assets(self.root / 'bad', {'computation': {'argv': ['linked']}})
+        self.assertFalse((self.root / 'bad/linked').exists())
 
     def test_plan_only_no_record_or_judge(self):
         self.spec['plan_only'] = True
@@ -601,7 +647,12 @@ class BuilderTests(unittest.TestCase):
                 builder.validate(document, 'judge-input.schema.json')
                 self.assertEqual(document['claimed_tier'], 'live')
                 self.assertTrue(document['evidence'])
-                self.assertTrue(all(e['outcome'] == 'held' for e in document['evidence']))
+                preimages = builder.ids.load(self.root / 'cases' / case['id'] / 'preimages.json')
+                bare = [e for e in document['evidence'] if preimages[e['check_id']]['family'] == 'bare']
+                self.assertEqual([(e['outcome'], e['reason']) for e in bare],
+                                 [('not_observed', 'placeholder_unfilled')])
+                self.assertTrue(all(e['outcome'] == 'held' for e in document['evidence']
+                                    if preimages[e['check_id']]['family'] != 'bare'))
 
     def test_required_size(self):
         self.build()

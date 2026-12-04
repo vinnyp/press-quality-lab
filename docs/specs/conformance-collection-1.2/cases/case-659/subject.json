@@ -82,7 +82,7 @@
       "budget_seconds": 30
     }
   ],
-  "declared_count": 7,
+  "declared_count": 6,
   "seed": "sync-seed",
   "store": ".local/share/live-subject/store.json",
   "offline": [],

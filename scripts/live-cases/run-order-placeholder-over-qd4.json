@@ -59,7 +59,7 @@
     {
       "op": "replace",
       "path": "/declared_count",
-      "value": 8
+      "value": 6
     }
   ],
   "form": "known_good",
@@ -116,10 +116,6 @@
       [
         "sync",
         "--help"
-      ],
-      [
-        "mcp",
-        "--help"
       ]
     ],
     "search_samples": [
@@ -136,8 +132,8 @@
       "cause": null
     },
     "bare": {
-      "not_observed": "precondition_unmet",
-      "cause": null
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
     },
     "byte_bound/list": {
       "not_observed": "precondition_unmet",

@@ -74,7 +74,7 @@
     {
       "op": "replace",
       "path": "/declared_count",
-      "value": 8
+      "value": 6
     },
     {
       "op": "replace",
@@ -134,10 +134,6 @@
       ],
       [
         "sync",
-        "--help"
-      ],
-      [
-        "mcp",
         "--help"
       ]
     ],

@@ -94,8 +94,8 @@
       "budget_seconds": 30
     }
   ],
-  "declared_count": 8,
-  "seed": null,
+  "declared_count": 6,
+  "seed": "empty-store",
   "store": ".local/share/live-subject/store.json",
   "offline": [],
   "bookkeeping": [],

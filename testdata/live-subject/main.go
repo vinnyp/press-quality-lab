@@ -134,7 +134,7 @@ Available Commands:
   count       Count local records
   create      Create a remote record
   sync        Replace the local store with remote records
-  mcp         Serve the MCP interface
+  mcp         (hidden) Serve the MCP interface
   help        Help about any command
 
 Flags:

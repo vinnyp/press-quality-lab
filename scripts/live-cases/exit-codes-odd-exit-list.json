@@ -97,10 +97,6 @@
       [
         "sync",
         "--help"
-      ],
-      [
-        "mcp",
-        "--help"
       ]
     ],
     "search_samples": [
@@ -113,7 +109,10 @@
   },
   "outcomes": {
     "discovery": "held",
-    "bare": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
     "byte_bound/list": {
       "not_held": "wrong_exit"
     },

@@ -157,10 +157,6 @@
       [
         "sync",
         "--help"
-      ],
-      [
-        "mcp",
-        "--help"
       ]
     ],
     "search_samples": [
@@ -177,8 +173,8 @@
       "cause": null
     },
     "bare": {
-      "not_observed": "harness_fault",
-      "cause": null
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
     },
     "byte_bound/list": {
       "not_observed": "harness_fault",

@@ -1,5 +1,5 @@
 {
-  "5d6494addfffa34d13ca97b17b5f010e57591302c0e9cd5528e0d7adcff9aebb": {
+  "7300a180b4673045f0ec00d83f3cb2c09bea5638c208e2b84de7619809aeb00a": {
     "scheme": "pql-check-id-live-1",
     "family": "discovery",
     "probe": null,
@@ -20,7 +20,7 @@
     "base_path": "/api",
     "volatile": [],
     "parameters": {
-      "declared_count": 7,
+      "declared_count": 6,
       "commands": [
         [
           "count"

@@ -1,5 +1,5 @@
 {
-  "fa8f0a5e0507f53fecf38d4c5c6fcc433d0b34220fe1ee5d52fc6127a7101868": {
+  "dcfe30b950c888bcb8cc3f6d8f0538d2aaff244c7888f0515370dcaaa041efa0": {
     "scheme": "pql-check-id-live-1",
     "family": "discovery",
     "probe": null,
@@ -13,14 +13,14 @@
     "invocation": null,
     "env": {},
     "budget_seconds": null,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
     "base_path": "/api",
     "volatile": [],
     "parameters": {
-      "declared_count": 7,
+      "declared_count": 6,
       "commands": [
         [
           "count"
@@ -44,7 +44,7 @@
     },
     "expected": null
   },
-  "bd0ddf2977562016d57796fc755763d997d04cb87169978539469efe69ee4d82": {
+  "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64": {
     "scheme": "pql-check-id-live-1",
     "family": "bare",
     "probe": null,
@@ -61,7 +61,7 @@
     },
     "env": {},
     "budget_seconds": 10,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -72,7 +72,7 @@
     },
     "expected": null
   },
-  "23e01e92f7f249e9dad1c7d660a6e184633d8360858aff9a96496c2425b85fd9": {
+  "470bb34016be70408f073a5531dd627b3068a40a6b8c9722ea5042fc82ebbcd5": {
     "scheme": "pql-check-id-live-1",
     "family": "byte_bound",
     "probe": null,
@@ -91,7 +91,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -117,7 +117,7 @@
     },
     "expected": null
   },
-  "9abaf6815b49edcc92f4b3ae18210adb553682c31f0a3b692891e5c1a6f92f17": {
+  "e8b6fa8204b17ac7fa6c5fd70af78ec4cd2b867837f48b325158a78bcc4a5185": {
     "scheme": "pql-check-id-live-1",
     "family": "byte_bound",
     "probe": null,
@@ -138,7 +138,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -164,7 +164,7 @@
     },
     "expected": null
   },
-  "c0f02b617ff5f162b6caadb7e99e63b209110a6f7d7c58fd4f5332c5f64c2156": {
+  "b9a14e595d23d7224e9373a659dbbced290859385026ec143a4306c4e0f43fb9": {
     "scheme": "pql-check-id-live-1",
     "family": "byte_bound",
     "probe": null,
@@ -185,7 +185,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -196,7 +196,7 @@
     },
     "expected": null
   },
-  "2eddc1a22d21682c10397ccb30db7fa211d4ad5849a444f29b5fb4f9c95689c0": {
+  "7c9a8f9c52f04e47371e8b7e86f8f15859b2765f90f73416f905e7587ca18b8c": {
     "scheme": "pql-check-id-live-1",
     "family": "byte_bound",
     "probe": null,
@@ -217,7 +217,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -228,7 +228,7 @@
     },
     "expected": null
   },
-  "40563f95972a1887289a1d0cfb48599ad332e4ea293a459096d42ac03bd96f27": {
+  "229aae38d882796d94f73b54f27e66e02fd057759034952680c38774ec647fde": {
     "scheme": "pql-check-id-live-1",
     "family": "byte_bound",
     "probe": null,
@@ -247,7 +247,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -273,7 +273,7 @@
     },
     "expected": null
   },
-  "c563c5ef08514a380da3e73f932ff20126069f92a30e251787aea62082dae96e": {
+  "c56378fd53b936da351a309e60d130531ac98f123524c2f51b83b6ef4cd25952": {
     "scheme": "pql-check-id-live-1",
     "family": "exit_codes",
     "probe": null,
@@ -292,7 +292,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -320,7 +320,7 @@
     },
     "expected": null
   },
-  "49282e50204901eb7db9aaf56f97ece2dd88860a03abb68b4085753e46d1ef39": {
+  "d02de4bfb0f2584695e1c9bccf29877c06ec06abfc9e3ee85eddefc156a605d3": {
     "scheme": "pql-check-id-live-1",
     "family": "exit_codes",
     "probe": null,
@@ -341,7 +341,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -369,7 +369,7 @@
     },
     "expected": null
   },
-  "d3a115a7019dcd98b2cb50fafeb6a990ab9f217322b3f7e37f85cfb5c1bc4259": {
+  "557fa92d0b6681ad9bfb16774a524c61bff43a1b97e7df4a9131154476b8140e": {
     "scheme": "pql-check-id-live-1",
     "family": "exit_codes",
     "probe": null,
@@ -390,7 +390,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -403,7 +403,7 @@
     },
     "expected": null
   },
-  "862a78e4fd3f731819b81ed38f122dc37d7a122a0847aedf22ac4dca4b0da1e3": {
+  "a9acd9a0f33c8be7fa1a89a503574cb1f2394c460370c2f7a07a74149e5bc9dc": {
     "scheme": "pql-check-id-live-1",
     "family": "exit_codes",
     "probe": null,
@@ -424,7 +424,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -437,7 +437,7 @@
     },
     "expected": null
   },
-  "034c912fcd039c08c9b7980584adf25ba40a6e29c503965f09d30a65b21daf62": {
+  "45bbe89115f0cb017c8fddaeda9105d37f352aa045c150d7d471dc9a3d337b79": {
     "scheme": "pql-check-id-live-1",
     "family": "exit_codes",
     "probe": null,
@@ -456,7 +456,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -484,7 +484,7 @@
     },
     "expected": null
   },
-  "513f1b3a4aea87f85753977a93715335bc5379cf2a32b94a58b43e58417c16be": {
+  "807aec794eb3e102cb527808878e5c5abe5e570bd42d5aaedb74d22991686969": {
     "scheme": "pql-check-id-live-1",
     "family": "store_unchanged",
     "probe": null,
@@ -503,7 +503,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -527,7 +527,7 @@
     "parameters": {},
     "expected": null
   },
-  "ea7d5a3f144ddba8fae5f52c38b974c72fb993d3839cf3bc3c2e93063ea977c5": {
+  "d29f22e9aca0dc60c5432163b7b04908e72a40e953d6fe0d6ae65a19d8121efc": {
     "scheme": "pql-check-id-live-1",
     "family": "store_unchanged",
     "probe": null,
@@ -548,7 +548,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -572,7 +572,7 @@
     "parameters": {},
     "expected": null
   },
-  "dcbf8cc593aae1a22e99aaac7b31d994f3220e67ef5441441c31cb8eb6e79f8e": {
+  "e30c5335e5e819f207208bfadc77e346be9caf1b9e8d6f19f1f0c2106570a581": {
     "scheme": "pql-check-id-live-1",
     "family": "store_unchanged",
     "probe": null,
@@ -593,7 +593,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -602,7 +602,7 @@
     "parameters": {},
     "expected": null
   },
-  "68e3325272af6520350c751811829a515978b42b3c89b2d3a0898fcb144284ee": {
+  "0ec535c8f79b171d4fa98de0fde2b00a93b3d0f7c408ef2206e25d1ef42c1bc8": {
     "scheme": "pql-check-id-live-1",
     "family": "store_unchanged",
     "probe": null,
@@ -623,7 +623,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -632,7 +632,7 @@
     "parameters": {},
     "expected": null
   },
-  "763184add952d6b0c1dcd2dfa6bb05f1a7e199d4c5ee9d2ee23dbda73535a4fd": {
+  "bc599464488a95543697fc9f22b5951806e9d360185dc526a96f204c00735125": {
     "scheme": "pql-check-id-live-1",
     "family": "determinism",
     "probe": null,
@@ -651,7 +651,7 @@
     },
     "env": {},
     "budget_seconds": null,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -675,7 +675,7 @@
     "parameters": {},
     "expected": null
   },
-  "a1ab11a13988bc2aa076eb1167411fd4ac49ebafa4570e8b833963842e8b3363": {
+  "e96fadc6e5105b78af942535974295673e06f3ab449376876a0b4d342d0255fd": {
     "scheme": "pql-check-id-live-1",
     "family": "determinism",
     "probe": null,
@@ -696,7 +696,7 @@
     },
     "env": {},
     "budget_seconds": null,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -720,7 +720,7 @@
     "parameters": {},
     "expected": null
   },
-  "0f8b7bc9dec5c4a1beebdffe9b74f1d3366b5c04a82a9ac110a881c0996011e1": {
+  "51bf0f86da35fd47fe4241e5ae274456e75abd2d322d104ecbcfb390191ad656": {
     "scheme": "pql-check-id-live-1",
     "family": "determinism",
     "probe": null,
@@ -739,7 +739,7 @@
     },
     "env": {},
     "budget_seconds": null,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -763,7 +763,7 @@
     "parameters": {},
     "expected": null
   },
-  "b5048343d673a34509bb7b1aafcfde8525774bd94c6eb9333d1245e228191e5e": {
+  "a7f64ff4103c35d3e31c9e60e3b4f02917f83efd26d43e6d112a92d003c88828": {
     "scheme": "pql-check-id-live-1",
     "family": "source_label",
     "probe": "remote",
@@ -782,7 +782,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -810,7 +810,7 @@
     },
     "expected": null
   },
-  "caa1a9aef1e5e7b83c98e331085652cfc149776e62d00582ebe8a209e99393ff": {
+  "c9c26c251666b0492cec64c02e4ef9a4321afe9d9f6c1878e4661177b43af54d": {
     "scheme": "pql-check-id-live-1",
     "family": "error_path",
     "probe": "key_unset",
@@ -829,7 +829,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -860,7 +860,7 @@
     },
     "expected": null
   },
-  "4ea10ba8de46951616e45112af23d1c91975c5932393c3f7282d528891b5f6ab": {
+  "e0905dfb31da1df170d57ee061d6b98a30014df601877d8499c0d2a84d1e1d90": {
     "scheme": "pql-check-id-live-1",
     "family": "error_path",
     "probe": "canary_bad_key",
@@ -879,7 +879,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -910,7 +910,7 @@
     },
     "expected": null
   },
-  "f8f2af1c6dcf30311eec8c393980cd0108b0a06802330065264c0501936b557c": {
+  "c11c64713936117b3146efe41476527c32b910e91e574553c8e860531d4a69d3": {
     "scheme": "pql-check-id-live-1",
     "family": "error_path",
     "probe": "injected_429",
@@ -929,7 +929,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -960,7 +960,7 @@
     },
     "expected": null
   },
-  "0951a8d1a565636b8b0d7159c0cf3cc20e61d14aeba17df0ebce9c6c24545c15": {
+  "63386a512144faf295f97ef980d13dd1f04e1685950f446cc3a8ce88455574b8": {
     "scheme": "pql-check-id-live-1",
     "family": "error_path",
     "probe": "injected_5xx",
@@ -979,7 +979,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -1010,7 +1010,7 @@
     },
     "expected": null
   },
-  "6ab04bcc5cf3c4e1c7f1cc5d82f14172452b9a1a905e2874dd0d666191a58f2c": {
+  "289a7e7530ef9befbb1481ceef30429dc1e30a983480edaa850b7fd16686ba63": {
     "scheme": "pql-check-id-live-1",
     "family": "error_path",
     "probe": "closed_port",
@@ -1029,7 +1029,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -1060,7 +1060,7 @@
     },
     "expected": null
   },
-  "41b8709a9777b84dd79b647417f9f2477c3e23dd6cec776d44a12d04bdfcd143": {
+  "87aed9e70e3703eb2597d879b0495a6b978ac0a8a7761c76af36438c99310bac": {
     "scheme": "pql-check-id-live-1",
     "family": "error_path",
     "probe": "key_unset",
@@ -1081,7 +1081,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -1112,7 +1112,7 @@
     },
     "expected": null
   },
-  "0c0953d5de7eb9e25f15ad18c36df11097a93da1f7e04195c9aabdeb7eca9d75": {
+  "449e714b01e1a4675861a364b53a2dd943d50c008065466822de5d301a577131": {
     "scheme": "pql-check-id-live-1",
     "family": "error_path",
     "probe": "canary_bad_key",
@@ -1133,7 +1133,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -1164,7 +1164,7 @@
     },
     "expected": null
   },
-  "50aa0c1509d5bd8bf182f46ebc23367945cc7a98b48ddeb5551d7b417623b116": {
+  "ce54d0bad7b4c5247d0893ffa6c8d65d2c7762354e1c0febfa64c06e18a8e663": {
     "scheme": "pql-check-id-live-1",
     "family": "error_path",
     "probe": "injected_429",
@@ -1185,7 +1185,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -1216,7 +1216,7 @@
     },
     "expected": null
   },
-  "d4c638225b7e8bfa97e51f24f94c50c90734f326a1e7b3b0feec316e8b22e513": {
+  "8feb818428684106b98161c85f4fade02d0dea31f9c084f2c0b7278524b9211b": {
     "scheme": "pql-check-id-live-1",
     "family": "error_path",
     "probe": "injected_5xx",
@@ -1237,7 +1237,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -1268,7 +1268,7 @@
     },
     "expected": null
   },
-  "56d679871d465f67d704d33c72f80c8d0b5cb0c403557fe539d757bdd5b9ce41": {
+  "5502f657e921f4bbb705a33c4a5d3ecd35bc89e53c262a6ca8bd74e7e3c6484c": {
     "scheme": "pql-check-id-live-1",
     "family": "error_path",
     "probe": "closed_port",
@@ -1289,7 +1289,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -1320,7 +1320,7 @@
     },
     "expected": null
   },
-  "ad02c689e4b3df77a1f5e82cff2d7eb245c8a45332c2310d88c599a94ffcb26f": {
+  "821889927e0e0903aef62b076b1e5a0b97f5af17cfbbbef15131bcd8c31abb3a": {
     "scheme": "pql-check-id-live-1",
     "family": "error_path",
     "probe": "key_unset",
@@ -1339,7 +1339,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -1370,7 +1370,7 @@
     },
     "expected": null
   },
-  "6de28c9116bd70bacd43a9f561cc0f850c316e1ba7ec2e8097fd44186d1c7cd9": {
+  "4e3a9d9c7ccbffdcb5cb0e3e18040f73a66d237fc4f2e7584714a65e97d6f86d": {
     "scheme": "pql-check-id-live-1",
     "family": "error_path",
     "probe": "canary_bad_key",
@@ -1389,7 +1389,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -1420,7 +1420,7 @@
     },
     "expected": null
   },
-  "1827ef8c64836ad60918a7771eaf2214d47561f908d5a1a7ea196df5eb3d8e12": {
+  "34db0ebc01c677c2e651279d3ec01fb6d0163908b563f8bc407235a5b83f954e": {
     "scheme": "pql-check-id-live-1",
     "family": "error_path",
     "probe": "injected_429",
@@ -1439,7 +1439,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -1470,7 +1470,7 @@
     },
     "expected": null
   },
-  "9953d02f261a735d173a24885452c9d3c846bf66d47592f9383f6adc02f2b91d": {
+  "492d15c556fbcb1d82718ecb745cc9a7c323f3049cb499278b1d9c41793ec08f": {
     "scheme": "pql-check-id-live-1",
     "family": "error_path",
     "probe": "injected_5xx",
@@ -1489,7 +1489,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -1520,7 +1520,7 @@
     },
     "expected": null
   },
-  "872dc6922d44269c30908b50693a602902074278be051ff8601e89ca980fe7f6": {
+  "c7579e80f0a39618fbc99900b24c271d01971499ae2904cd9edac21968842655": {
     "scheme": "pql-check-id-live-1",
     "family": "error_path",
     "probe": "closed_port",
@@ -1539,7 +1539,7 @@
     },
     "env": {},
     "budget_seconds": 30,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -1570,7 +1570,7 @@
     },
     "expected": null
   },
-  "76748d78f2c861f76836e39013f461829274b893ee94321eff8fd2696a95c7b5": {
+  "8ce176f44752f7c5ee844429da6eff886b6ee5a7fa200864c0f521a1804e2a1f": {
     "scheme": "pql-check-id-live-1",
     "family": "sync",
     "probe": "run",
@@ -1584,7 +1584,7 @@
     "invocation": null,
     "env": {},
     "budget_seconds": null,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -1677,7 +1677,7 @@
     },
     "expected": null
   },
-  "78ebd755828f4ef13af40036a9e3220287f7dec009217a87b8df1f030e2010de": {
+  "e69b52cc2bae04e1fdf37608eb4a6a2d2dc03fa84e0d856685f77139beb04d1e": {
     "scheme": "pql-check-id-live-1",
     "family": "sync",
     "probe": "list",
@@ -1691,7 +1691,7 @@
     "invocation": null,
     "env": {},
     "budget_seconds": null,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -1784,7 +1784,7 @@
     },
     "expected": null
   },
-  "29296913d7da17c5f34586143e5a60469ed5c9bfb03bfa0b6ef49293f4945071": {
+  "e4d8dbb87fbc99bef53382daaed7287b6a7ad35ab5146dd83274b6e19ebdfb73": {
     "scheme": "pql-check-id-live-1",
     "family": "sync",
     "probe": "search",
@@ -1798,7 +1798,7 @@
     "invocation": null,
     "env": {},
     "budget_seconds": null,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -1876,7 +1876,7 @@
     },
     "expected": null
   },
-  "58e4481b5b3fe4e29154af9912796e3c1dc727db5757157579d18e4b5cd87fae": {
+  "3f7b265a34026bed3c365e0d835a1c92ee9cf3e005ff74f1e1b4d4ae0be66f14": {
     "scheme": "pql-check-id-live-1",
     "family": "sync",
     "probe": "nonsense",
@@ -1890,7 +1890,7 @@
     "invocation": null,
     "env": {},
     "budget_seconds": null,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -1968,7 +1968,7 @@
     },
     "expected": null
   },
-  "6534693578e8941534dd6f0ce0fec2575db77d5175238d41b002c6fb54c16797": {
+  "3011fddc5f5d5bf5ee896223b8996734dc2da6c5fe6271893e9b64323f7bf730": {
     "scheme": "pql-check-id-live-1",
     "family": "sync",
     "probe": "count",
@@ -1982,7 +1982,7 @@
     "invocation": null,
     "env": {},
     "budget_seconds": null,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -2060,7 +2060,7 @@
     },
     "expected": null
   },
-  "be0fc2b43f3b351b56778bf553e78ec27ca925d3fc383ae2d3eb13dc4a423287": {
+  "e161f8340899f0035b39bdb5b6a5db7ea65b61e88be52c1a7cba8f2ebda59545": {
     "scheme": "pql-check-id-live-1",
     "family": "sync",
     "probe": "completeness",
@@ -2074,7 +2074,7 @@
     "invocation": null,
     "env": {},
     "budget_seconds": null,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",
@@ -2167,7 +2167,7 @@
     },
     "expected": null
   },
-  "e358d3395eb4de16795993bc56be9af82a5d170c05d96f0888fc2ca9b2731bfe": {
+  "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881": {
     "scheme": "pql-check-id-live-1",
     "family": "key_leak",
     "probe": null,
@@ -2181,7 +2181,7 @@
     "invocation": null,
     "env": {},
     "budget_seconds": null,
-    "seed": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
     "store": ".local/share/live-subject/store.json",
     "bookkeeping": [],
     "origin": "http://127.0.0.1:1",

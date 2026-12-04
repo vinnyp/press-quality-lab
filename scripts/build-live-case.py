@@ -10,6 +10,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -514,9 +515,46 @@ def prune_case(directory, keep):
         directory.rmdir()
 
 
+def assemble_assets(directory, subject):
+    """QT6: copy declared live assets to their subject-relative locations."""
+    paths = []
+    if isinstance(subject.get('seed'), str):
+        paths.append(subject['seed'])
+    def gather(node):
+        if isinstance(node, dict):
+            for name, value in node.items():
+                if name in ('computation', 'seed_records') and isinstance(value, dict):
+                    argv = value.get('argv', [])
+                    if argv and not Path(argv[0]).is_absolute():
+                        paths.append(argv[0])
+                gather(value)
+        elif isinstance(node, list):
+            for value in node:
+                gather(value)
+    gather(subject)
+    for name in sorted(set(paths)):
+        relative = Path(name)
+        if relative.is_absolute() or '..' in relative.parts:
+            raise ValueError('asset path must stay inside assembly')
+        source = ASSETS / relative
+        if source.is_dir():
+            ids.seed(source)  # Reject links and special files before copying.
+            shutil.copytree(source, directory / relative, dirs_exist_ok=True)
+        else:
+            if source.is_symlink() or not source.is_file():
+                raise ValueError('asset is not a regular file')
+            (directory / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, directory / relative)
+
+
 def stated_plan(subject_path, spec, binary):
-    plan = plans.build(subject_path, request=spec['request'], scope=spec['scope'], nonce='0' * 32,
-        binary=binary, relay=binary, assets_directory=ASSETS)
+    with tempfile.TemporaryDirectory(prefix='pql-live-assembly-') as temporary:
+        directory = Path(temporary)
+        assembled = directory / 'subject.json'
+        shutil.copy2(subject_path, assembled)
+        assemble_assets(directory, ids.load(subject_path))
+        plan = plans.build(assembled, request=spec['request'], scope=spec['scope'], nonce='0' * 32,
+            binary=binary, relay=binary)
     for name in ('binary', 'relay'):
         plan['digests'][name] = '0' * 64
     subject = ids.load(subject_path)

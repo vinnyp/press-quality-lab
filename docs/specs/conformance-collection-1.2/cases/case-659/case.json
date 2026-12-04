@@ -225,20 +225,6 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "5d6494addfffa34d13ca97b17b5f010e57591302c0e9cd5528e0d7adcff9aebb",
-          "k": null,
-          "lower": null,
-          "n": null,
-          "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
-          "to_run": null,
-          "upper": null
-        },
-        {
-          "d_hi": null,
-          "d_lo": null,
-          "detail": null,
           "id": "684c38fe874522147fe89fd9b91ad6cf84604d67c9de1657fe97a71cf0b9a20e",
           "k": null,
           "lower": null,
@@ -268,6 +254,20 @@
           "d_lo": null,
           "detail": null,
           "id": "6fc358d3b4cadea79be716d7ad4272d1972ad16326a82a71e5f6653258e27d03",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "7300a180b4673045f0ec00d83f3cb2c09bea5638c208e2b84de7619809aeb00a",
           "k": null,
           "lower": null,
           "n": null,
@@ -355,9 +355,9 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
+          "reason": "placeholder_unfilled",
+          "result": "unobserved",
+          "rule": "C2",
           "to_run": null,
           "upper": null
         },
@@ -615,8 +615,8 @@
         {
           "dimension": "availability",
           "reason": null,
-          "rule": "D7",
-          "state": "GREEN"
+          "rule": "D4",
+          "state": "HARNESS"
         },
         {
           "dimension": "execution",
@@ -744,8 +744,8 @@
       "groups": [
         {
           "group": "Operability",
-          "rule": "G5",
-          "state": "GREEN"
+          "rule": "G3",
+          "state": "GAPPED"
         },
         {
           "group": "Correctness",
@@ -820,8 +820,8 @@
             },
             {
               "family": "bare",
-              "judged": 1,
-              "not_measured": 0
+              "judged": 0,
+              "not_measured": 1
             },
             {
               "family": "byte_bound",
@@ -989,16 +989,6 @@
       "probe": null,
       "words": [
         "sync",
-        "--help"
-      ],
-      "occurrence": 1
-    },
-    {
-      "kind": "probe",
-      "family": "discovery",
-      "probe": null,
-      "words": [
-        "mcp",
         "--help"
       ],
       "occurrence": 1
@@ -1443,7 +1433,12 @@
     "family:sync:list"
   ],
   "live_expect": {
-    "causes": [],
+    "causes": [
+      {
+        "check_id": "9fb969e8b16735b145a1eafa7116c191c87492b68d3d4dd184206c9e05f2c62e",
+        "cause": "placeholder_unfilled"
+      }
+    ],
     "plan_digest_matches": null,
     "observed_calls": null,
     "refusal": null
