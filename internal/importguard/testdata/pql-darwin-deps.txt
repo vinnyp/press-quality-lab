@@ -154,5 +154,17 @@ github.com/vinnyp/press-quality-lab/internal/kitpath
 embed
 github.com/vinnyp/press-quality-lab/named
 github.com/vinnyp/press-quality-lab/internal/standing
+compress/flate
+hash/adler32
+compress/zlib
+debug/dwarf
+internal/saferio
+internal/zstd
+debug/elf
+debug/macho
+debug/pe
+debug/plan9obj
+internal/xcoff
+debug/buildinfo
 github.com/vinnyp/press-quality-lab/internal/unconfined
 github.com/vinnyp/press-quality-lab/cmd/pql

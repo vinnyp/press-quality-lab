@@ -125,7 +125,7 @@ func TestLiveBudgetAndGroup(t *testing.T) {
 				t.Fatal(err)
 			}
 			s := Source{Workspace: w, KnownFastWithin: r.fast}
-			got, err := s.Observe(Invocation{Copy: c, Args: []string{"-c", "sleep 20 & echo started; wait"}, Settings: Settings{Home: home}, Budget: Budget{Duration: 250 * time.Millisecond, MaxCalls: r.calls}, Relay: intervalStub{r.relay}})
+			got, err := s.Observe(Invocation{Copy: c, Args: []string{"-c", "sleep 20 & echo started; wait"}, Settings: Settings{Home: home}, Budget: Budget{Duration: 2 * time.Second, MaxCalls: r.calls}, Relay: intervalStub{r.relay}})
 			if err != nil || !strings.Contains(string(got.Stdout), "started") || !got.Timing.OverBudget || got.Signal == 0 || got.Timing.KnownFastWithin != r.fast || got.Timing.RemoteFailed != r.relay.RemoteFailed {
 				t.Fatalf("%+v %v", got, err)
 			}

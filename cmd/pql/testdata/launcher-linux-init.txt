@@ -20,6 +20,8 @@ os
 os/signal
 unicode
 reflect
+internal/zstd
+compress/flate
 crypto/internal/fips140
 crypto/internal/fips140/sha3
 crypto/internal/fips140/sha256
@@ -31,6 +33,7 @@ crypto/internal/fips140/aes
 crypto/internal/fips140/drbg
 crypto/internal/fips140/aes/gcm
 crypto/sha256
+debug/dwarf
 encoding/json/jsontext
 encoding/json/v2
 encoding/json
