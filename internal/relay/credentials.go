@@ -72,18 +72,31 @@ func (h *Handler) credentials(r *http.Request, body []byte, v Invocation) ([]Sta
 		state := "absent"
 		for _, value := range values {
 			rawValue := value
-			if strings.EqualFold(loc.Name, "Authorization") || strings.EqualFold(loc.Name, "Proxy-Authorization") {
-				if value == "" || (loc.Scheme != "" && strings.EqualFold(value, loc.Scheme)) {
-					continue
-				}
+			auth := loc.Location == "header" && (strings.EqualFold(loc.Name, "Authorization") || strings.EqualFold(loc.Name, "Proxy-Authorization"))
+			if auth {
+				value = strings.TrimSpace(value)
 			}
-			if loc.Scheme != "" && !strings.HasPrefix(value, loc.Scheme+" ") {
-				c.Foreign = true
-				state = "other"
+			if auth && (value == "" || (loc.Scheme != "" && strings.EqualFold(value, loc.Scheme))) {
 				continue
 			}
+			if loc.Scheme != "" {
+				scheme, rest, ok := strings.Cut(value, " ")
+				matches := scheme == loc.Scheme
+				if auth {
+					matches = strings.EqualFold(scheme, loc.Scheme)
+				}
+				if !ok || !matches {
+					c.Foreign = true
+					state = "other"
+					continue
+				}
+				value = rest
+				if auth {
+					value = strings.TrimLeft(rest, " ")
+				}
+			}
 			if paired := h.basicSecret(loc); paired != nil {
-				decoded, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(value, "Basic "))
+				decoded, err := base64.StdEncoding.DecodeString(value)
 				user, secret, ok := strings.Cut(string(decoded), ":")
 				if err != nil || !ok {
 					c.Foreign = true
@@ -106,9 +119,6 @@ func (h *Handler) credentials(r *http.Request, body []byte, v Invocation) ([]Sta
 					state = "other"
 				}
 				continue
-			}
-			if loc.Scheme != "" && strings.HasPrefix(value, loc.Scheme+" ") {
-				value = strings.TrimPrefix(value, loc.Scheme+" ")
 			}
 			switch {
 			case contains(loc.Values, value) || contains(loc.Values, rawValue):
@@ -153,6 +163,7 @@ func (h *Handler) credentials(r *http.Request, body []byte, v Invocation) ([]Sta
 				continue
 			}
 			if name != "Cookie" {
+				value = strings.TrimSpace(value)
 				fields := strings.Fields(value)
 				if len(fields) == 0 || (len(fields) == 1 && schemeWord(fields[0])) {
 					continue

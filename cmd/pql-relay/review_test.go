@@ -311,11 +311,11 @@ func TestWireBarrierWhileUpstreamHeld(t *testing.T) {
 	if err := <-fetched; err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := p.next(t).(*relaywire.Exchange); !ok {
-		t.Fatal("exchange")
-	}
 	if _, ok := p.next(t).(*relaywire.ExchangeClose); !ok {
 		t.Fatal("exchange_close")
+	}
+	if _, ok := p.next(t).(*relaywire.Exchange); !ok {
+		t.Fatal("exchange")
 	}
 	if _, ok := p.next(t).(*relaywire.Closed); !ok {
 		t.Fatal("closed")

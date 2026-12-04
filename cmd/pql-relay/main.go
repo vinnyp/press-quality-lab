@@ -55,6 +55,9 @@ func run(input io.Reader, output io.Writer) (result error) {
 	if err := checkSeams(config); err != nil {
 		return err
 	}
+	if config.PacingNanoseconds < 0 {
+		return errors.New("invalid pacing")
+	}
 	if config.Bounds.ExchangeBytes == 0 || config.Bounds.ExchangeBytes > 8<<20 {
 		return errors.New("invalid exchange_bytes")
 	}

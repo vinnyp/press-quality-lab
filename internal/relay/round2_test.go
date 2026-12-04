@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -47,45 +48,45 @@ func roundFixture(t *testing.T, c Config, inv Invocation, fn roundTrip) (*Handle
 }
 func TestDeclaredAuthorizationValues(t *testing.T) {
 	for _, name := range []string{"Authorization", "Proxy-Authorization"} {
-		t.Run(strings.ReplaceAll(name, "-", ""), func(t *testing.T) {
-			for _, row := range []struct {
-				name, value, state, class string
-				calls                     int
-			}{
-				{"empty", "", "absent", "answered", 1}, {"scheme", "bEaReR", "absent", "answered", 1}, {"supplied", "Bearer pql-synthetic-key", "supplied", "answered", 1},
-				{"wrongScheme", "Token pql-synthetic-key", "other", "foreign", 0}, {"bareSupplied", "pql-synthetic-key", "other", "foreign", 0}, {"foreignToken", "sk-foreign-personal-token-0123456789", "other", "foreign", 0},
-			} {
-				t.Run(row.name, func(t *testing.T) {
-					calls := 0
-					h, s := roundFixture(t, Config{Credentials: []Credential{{Env: "KEY", Location: "header", Name: name, Scheme: "Bearer", Secret: true, Values: []string{"pql-synthetic-key"}}}}, Invocation{Given: true}, func(r *http.Request) (*http.Response, error) { calls++; return answer(r) })
-					r := httptest.NewRequest("GET", targetPath(), nil)
-					r.Header.Set(name, row.value)
-					serve(t, h, r)
-					if len(s.ex) != 1 || s.ex[0].Class != row.class || s.ex[0].Credentials[0].State != row.state || calls != row.calls {
-						t.Fatal(s.ex, calls)
-					}
-				})
-			}
-		})
+		for _, row := range []struct {
+			name, value, state, class string
+			calls                     int
+		}{
+			{"empty", "", "absent", "answered", 1}, {"scheme", "bEaReR", "absent", "answered", 1}, {"supplied", "Bearer pql-synthetic-key", "supplied", "answered", 1},
+			{"caseSpaces", "bEaReR   pql-synthetic-key", "supplied", "answered", 1},
+			{"emptyOWS", " Bearer ", "absent", "answered", 1},
+			{"wrongScheme", "Token pql-synthetic-key", "other", "foreign", 0}, {"bareSupplied", "pql-synthetic-key", "other", "foreign", 0}, {"foreignToken", "sk-foreign-personal-token-0123456789", "other", "foreign", 0},
+		} {
+			t.Run(strings.ReplaceAll(name, "-", "")+row.name, func(t *testing.T) {
+				calls := 0
+				h, s := roundFixture(t, Config{Credentials: []Credential{{Env: "KEY", Location: "header", Name: name, Scheme: "Bearer", Secret: true, Values: []string{"pql-synthetic-key"}}}}, Invocation{Given: true}, func(r *http.Request) (*http.Response, error) { calls++; return answer(r) })
+				r := httptest.NewRequest("GET", targetPath(), nil)
+				r.Header.Set(name, row.value)
+				serve(t, h, r)
+				if len(s.ex) != 1 || s.ex[0].Class != row.class || s.ex[0].Credentials[0].State != row.state || calls != row.calls {
+					t.Fatal(s.ex, calls)
+				}
+			})
+		}
+
 	}
 }
 func TestUndeclaredSingleTokenAuthorization(t *testing.T) {
 	for _, name := range []string{"Authorization", "Proxy-Authorization"} {
-		t.Run(strings.ReplaceAll(name, "-", ""), func(t *testing.T) {
-			for i, value := range []string{"", "bEaReR", "Basic", "Concealed", "Digest", "DPoP", "GNAP", "HOBA", "Mutual", "Negotiate", "OAuth", "PrivateToken", "SCRAM-SHA-1", "SCRAM-SHA-256", "vapid", "pql-synthetic-key", "pql-synthetic-bad", "sk-foreign-personal-token-0123456789", "u"} {
-				t.Run(fmt.Sprintf("value%d", i), func(t *testing.T) {
-					calls := 0
-					h, s := roundFixture(t, Config{Credentials: []Credential{{Env: "USER", Location: "header", Name: "X-User", Values: []string{"u"}}, {Env: "KEY", Location: "header", Name: "X-Key", Secret: true, Values: []string{"pql-synthetic-key"}, BadValues: []string{"pql-synthetic-bad"}}}}, Invocation{}, func(r *http.Request) (*http.Response, error) { calls++; return answer(r) })
-					r := httptest.NewRequest("GET", targetPath(), nil)
-					r.Header.Set(name, value)
-					serve(t, h, r)
-					foreign := i >= 17
-					if (s.ex[0].Class == "foreign") != foreign || (calls == 0) != foreign {
-						t.Fatal(value, s.ex, calls)
-					}
-				})
-			}
-		})
+		for i, value := range []string{"", "bEaReR", "Basic", "Concealed", "Digest", "DPoP", "GNAP", "HOBA", "Mutual", "Negotiate", "OAuth", "PrivateToken", "SCRAM-SHA-1", "SCRAM-SHA-256", "vapid", "pql-synthetic-key", "pql-synthetic-bad", "sk-foreign-personal-token-0123456789", "u"} {
+			t.Run(fmt.Sprintf("%svalue%d", strings.ReplaceAll(name, "-", ""), i), func(t *testing.T) {
+				calls := 0
+				h, s := roundFixture(t, Config{Credentials: []Credential{{Env: "USER", Location: "header", Name: "X-User", Values: []string{"u"}}, {Env: "KEY", Location: "header", Name: "X-Key", Secret: true, Values: []string{"pql-synthetic-key"}, BadValues: []string{"pql-synthetic-bad"}}}}, Invocation{}, func(r *http.Request) (*http.Response, error) { calls++; return answer(r) })
+				r := httptest.NewRequest("GET", targetPath(), nil)
+				r.Header.Set(name, value)
+				serve(t, h, r)
+				foreign := i >= 17
+				if (s.ex[0].Class == "foreign") != foreign || (calls == 0) != foreign {
+					t.Fatal(value, s.ex, calls)
+				}
+			})
+		}
+
 	}
 }
 func TestRawDeclaredCookieAndScopedQuery(t *testing.T) {
@@ -308,7 +309,7 @@ func TestHeaderSectionBounds(t *testing.T) {
 	var calls atomic.Int32
 	h, s := roundFixture(t, Config{}, Invocation{}, func(r *http.Request) (*http.Response, error) { calls.Add(1); return answer(r) })
 	address := listenRelay(t, h)
-	for _, size := range []int{65536, 65537, 1<<20 + 100} {
+	for _, size := range []int{65536, 65537, 70000, 1<<20 + 100} {
 		c, err := net.DialTimeout("tcp", strings.TrimPrefix(address, "http://"), time.Second)
 		if err != nil {
 			t.Fatal(err)
@@ -321,6 +322,9 @@ func TestHeaderSectionBounds(t *testing.T) {
 		raw := prefix + strings.Repeat("x", size-len(prefix)-len(suffix)) + suffix
 		_, writeErr := io.WriteString(c, raw)
 		response, readErr := http.ReadResponse(bufio.NewReader(c), nil)
+		if size >= 1<<20 && response != nil {
+			t.Fatal("unreadable headers received status", response.StatusCode)
+		}
 		if size < 1<<20 {
 			if writeErr != nil || readErr != nil {
 				t.Fatal(writeErr, readErr)
@@ -343,8 +347,13 @@ func TestHeaderSectionBounds(t *testing.T) {
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	if calls.Load() != 1 || len(s.ex) != 1 || len(s.ref) != 1 || s.ref[0].Rule != "QL32" || s.ref[0].Status != 431 || s.ref[0].Class != "injected" || !s.ref[0].HeadersTruncated || len(s.ref[0].RawHeaders) != 65536 || h.UnreadableHeaders() != 1 {
-		t.Fatal(calls.Load(), s.ex, s.ref, h.UnreadableHeaders())
+	if calls.Load() != 1 || len(s.ex) != 3 || len(s.ref) != 0 || h.UnreadableHeaders() != 1 {
+		t.Fatalf("calls=%d exchanges=%d refusals=%d unreadable=%d", calls.Load(), len(s.ex), len(s.ref), h.UnreadableHeaders())
+	}
+	for _, e := range s.ex[1:] {
+		if e.Class != "injected" || e.Response.Status != 431 || e.Closed != "bound" || e.Cause != "exchange_bound" || !e.RequestTruncated || headerSize(e.Request.Headers) > 65536 || e.Request.Body != nil {
+			t.Fatal("431 exchange not bounded")
+		}
 	}
 }
 func TestResponseHeaderBound(t *testing.T) {
@@ -426,6 +435,8 @@ func TestCanaryConcurrentAndFailedFirst(t *testing.T) {
 		t.Run(fmt.Sprint(failed), func(t *testing.T) {
 			var calls atomic.Int32
 			entered, release := make(chan struct{}), make(chan struct{})
+			var releaseOnce sync.Once
+			defer releaseOnce.Do(func() { close(release) })
 			h, s := roundFixture(t, Config{Credentials: []Credential{{Env: "KEY", Location: "header", Name: "X-Key", Secret: true, BadValues: []string{"pql-synthetic-bad"}}}}, Invocation{Given: true, Stimulus: "canary_bad_key", Command: "list"}, func(r *http.Request) (*http.Response, error) {
 				if calls.Add(1) == 1 {
 					close(entered)
@@ -445,8 +456,16 @@ func TestCanaryConcurrentAndFailedFirst(t *testing.T) {
 			done := make(chan struct{}, 2)
 			go func() { send(); done <- struct{}{} }()
 			<-entered
-			go func() { send(); done <- struct{}{} }()
-			close(release)
+			waiting := make(chan struct{})
+			go func() {
+				r := httptest.NewRequest("POST", targetPath(), strings.NewReader("pql-synthetic-bad"))
+				r.Body = io.NopCloser(&notifyingEOF{Reader: strings.NewReader("pql-synthetic-bad"), done: waiting})
+				serve(t, h, r)
+				done <- struct{}{}
+			}()
+			<-waiting
+			awaitCanaryWait(t)
+			releaseOnce.Do(func() { close(release) })
 			for range 2 {
 				select {
 				case <-done:
@@ -471,6 +490,13 @@ func TestCanaryConcurrentAndFailedFirst(t *testing.T) {
 					}
 				}
 			}
+			if !failed {
+				for _, e := range s.ex {
+					if e.Ordinal == 1 && (e.Response == nil || e.Response.Status != 403 || e.Class == "injected") {
+						t.Fatal("first canary lost upstream status")
+					}
+				}
+			}
 			if injected != 2 {
 				t.Fatal(s.ex)
 			}
@@ -488,9 +514,12 @@ func TestPlainHTTPRequiresIdentity(t *testing.T) {
 		return a, nil
 	})
 	w := request(h, targetPath())
-	if calls != 0 || w.Code != 503 {
+	if calls != 0 || w.Code != 503 || len(s.ex) != 0 || len(s.faults) != 1 || h.Err() == nil {
 		t.Fatal(calls, w)
 	}
+	h.mu.Lock()
+	h.fault = nil
+	h.mu.Unlock()
 	if err := h.Identity(context.Background(), "identity"); err != nil {
 		t.Fatal(err)
 	}
@@ -584,7 +613,7 @@ func (s *timingSink) OwnInterval(_ string, _ int64, open bool, at time.Duration)
 	}
 	return nil
 }
-func TestPacingIntervalsDoNotOverlap(t *testing.T) {
+func TestPacingInsideOutstanding(t *testing.T) {
 	s := &timingSink{}
 	h, err := NewHandler(Config{Origin: "https://upstream.invalid", Prefix: testPrefix, Address: "127.0.0.1:1234", Pacing: 40 * time.Millisecond}, roundTrip(answer), s, nil)
 	if err != nil {
@@ -598,7 +627,7 @@ func TestPacingIntervalsDoNotOverlap(t *testing.T) {
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	if s.ownClose-s.ownOpen < 30*time.Millisecond || s.upOpen < s.ownClose || s.upClose < s.upOpen || s.ex[1].Own != s.ownClose-s.ownOpen {
+	if s.ownClose-s.ownOpen < 30*time.Millisecond || s.upOpen > s.ownOpen || s.upClose < s.upOpen || s.ex[1].Own != s.ownClose-s.ownOpen {
 		t.Fatal(s.ownOpen, s.ownClose, s.upOpen, s.upClose, s.ex)
 	}
 }
@@ -718,7 +747,7 @@ func TestClosedConnectionDeadlineIsBenign(t *testing.T) {
 	r := httptest.NewRequest("GET", targetPath(), nil)
 	r.Host = h.cfg.Address
 	w := closedDeadlineWriter{httptest.NewRecorder()}
-	h.ServeHTTP(w, r)
+	serve(t, h, r, w)
 	if err := h.Err(); err != nil || len(s.ex) != 1 || len(s.faults) != 0 {
 		t.Fatal(err, s.ex, s.faults)
 	}
@@ -790,4 +819,20 @@ func TestDeadlineCallbackJoinsBeforeBarrier(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("handler did not return")
 	}
+}
+
+func awaitCanaryWait(t *testing.T) {
+	t.Helper()
+	until := time.Now().Add(2 * time.Second)
+	for time.Now().Before(until) {
+		stack := make([]byte, 1<<20)
+		n := runtime.Stack(stack, true)
+		for _, g := range bytes.Split(stack[:n], []byte("\n\n")) {
+			if bytes.Contains(g, []byte("[select]:")) && bytes.Contains(g, []byte("/relay.(*Handler).inject(")) {
+				return
+			}
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatal("second canary never reached pending wait")
 }

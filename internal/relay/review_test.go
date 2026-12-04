@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-func serve(t *testing.T, h *Handler, r *http.Request) (w *httptest.ResponseRecorder, aborted bool) {
+func serve(t *testing.T, h *Handler, r *http.Request, writers ...http.ResponseWriter) (w *httptest.ResponseRecorder, aborted bool) {
 	t.Helper()
 	w = httptest.NewRecorder()
 	defer func() {
@@ -31,7 +31,11 @@ func serve(t *testing.T, h *Handler, r *http.Request) (w *httptest.ResponseRecor
 		}
 	}()
 	r.Host = h.cfg.Address
-	h.ServeHTTP(w, r)
+	writer := http.ResponseWriter(w)
+	if len(writers) != 0 {
+		writer = writers[0]
+	}
+	h.ServeHTTP(writer, r)
 	return
 }
 func targetPath() string { return "/" + testPrefix + "/" + testSegment }

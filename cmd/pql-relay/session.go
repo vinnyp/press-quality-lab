@@ -45,6 +45,7 @@ func (s *session) exchange(e relay.Exchange, degraded bool) error {
 		return err
 	}
 	attribution, err := json.Marshal(struct {
+		RawHeaders         []byte        `json:"raw_headers,omitempty"`
 		Credentials        []relay.State `json:"credentials"`
 		TransportCause     string        `json:"transport_cause"`
 		Closed             string        `json:"closed"`
@@ -53,7 +54,7 @@ func (s *session) exchange(e relay.Exchange, degraded bool) error {
 		MaskingUnconfirmed bool          `json:"masking_unconfirmed"`
 		OriginalLocation   string        `json:"original_location"`
 		RewrittenLocation  string        `json:"rewritten_location"`
-	}{e.Credentials, e.TransportCause, e.Closed, e.Cause, e.RequestTruncated, e.MaskingUnconfirmed, e.OriginalLocation, e.RewrittenLocation})
+	}{e.RawHeaders, e.Credentials, e.TransportCause, e.Closed, e.Cause, e.RequestTruncated, e.MaskingUnconfirmed, e.OriginalLocation, e.RewrittenLocation})
 	if err != nil {
 		return err
 	}
@@ -61,11 +62,9 @@ func (s *session) exchange(e relay.Exchange, degraded bool) error {
 	if errors.Is(err, relaywire.ErrFrameBound) && !degraded {
 		e.Closed, e.Cause = "bound", "exchange_bound"
 		e.RequestTruncated = true
-		e.Request = relay.Request{}
+		e.RawHeaders = nil
+		e.Request = relay.Request{Method: e.Request.Method}
 		e.OriginalLocation, e.RewrittenLocation, e.TransportCause = "", "", ""
-		e.Request.Body = nil
-		e.Request.Headers = nil
-		e.Request.Target = ""
 		if e.Response != nil {
 			e.Response.Body = nil
 			e.Response.WireBody = nil
@@ -75,12 +74,20 @@ func (s *session) exchange(e relay.Exchange, degraded bool) error {
 	}
 	return err
 }
-func (s *session) Refusal(r relay.Refusal) error {
+func (s *session) Refusal(r relay.Refusal) error { return s.refusal(r, false) }
+func (s *session) refusal(r relay.Refusal, degraded bool) error {
 	b, err := json.Marshal(r)
 	if err != nil {
 		return err
 	}
-	return s.send(&relaywire.Refusal{Record: b})
+	err = s.send(&relaywire.Refusal{Record: b})
+	if errors.Is(err, relaywire.ErrFrameBound) && !degraded {
+		r.RequestTruncated, r.HeadersTruncated, r.Truncated = true, true, true
+		r.Request = relay.Request{Method: r.Request.Method}
+		r.RawHeaders = nil
+		return s.refusal(r, true)
+	}
+	return err
 }
 func (s *session) Interval(id string, n int64, open bool, offset time.Duration) error {
 	if open {

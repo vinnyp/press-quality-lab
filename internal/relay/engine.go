@@ -25,12 +25,11 @@ func (h *Handler) Identity(ctx context.Context, id string) error {
 		return errors.Join(errors.New("recording_bound"), h.sink.Fault(id, "recording_bound"))
 	}
 	start := time.Since(h.epoch)
-	opened := false
+	h.report(h.sink.Interval(id, 1, true, start))
 	e := Exchange{Invocation: id, Ordinal: 1, Start: start, Closed: "completed", Class: "remote-failed", Request: Request{Method: "GET", Target: "/.well-known/pql-fake-api-identity", Headers: make(http.Header)}}
 	defer func() {
-		e.End = time.Since(h.epoch)
-		if !opened {
-			h.report(h.sink.Interval(id, 1, true, e.End))
+		if e.End == 0 {
+			e.End = time.Since(h.epoch)
 		}
 		h.report(h.sink.Exchange(e))
 		h.report(h.sink.Interval(id, 1, false, e.End))
@@ -39,11 +38,6 @@ func (h *Handler) Identity(ctx context.Context, id string) error {
 		h.closeFailure(&e, ctx, ctx, ctx, err)
 		return err
 	}
-	if err := h.sink.Interval(id, 1, true, time.Since(h.epoch)); err != nil {
-		h.finishUpstream()
-		return err
-	}
-	opened = true
 	released := false
 	defer func() {
 		if !released {
@@ -70,6 +64,7 @@ func (h *Handler) Identity(ctx context.Context, id string) error {
 	b, cut, err := readLimited(ctx, response.Body, h.cfg.BodyLimit)
 	h.finishUpstream()
 	released = true
+	e.End = time.Since(h.epoch)
 	e.Response = &Response{Status: response.StatusCode, Headers: response.Header.Clone(), Body: b, WireBody: b, BodyBytes: int64(len(b))}
 	e.Class = Classify(ClassInput{Status: response.StatusCode})
 	if cut || err != nil {

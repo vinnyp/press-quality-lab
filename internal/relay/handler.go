@@ -57,6 +57,7 @@ type Response struct {
 
 // Exchange is one observation, without a check outcome or verdict.
 type Exchange struct {
+	RawHeaders         []byte        `json:"raw_headers,omitempty"`
 	Invocation         string        `json:"invocation"`
 	Ordinal            int64         `json:"ordinal"`
 	Class              string        `json:"class"`
@@ -213,7 +214,7 @@ func NewHandler(c Config, tr http.RoundTripper, sink Sink, playback Playback) (*
 	if c.RequestLimit == 0 {
 		c.RequestLimit = 65536
 	}
-	if c.BodyLimit < 1 || c.Whole < 0 || c.Idle < 0 || c.RequestLimit < 1 || sink == nil || tr == nil {
+	if c.BodyLimit < 1 || c.Whole < 0 || c.Idle < 0 || c.Pacing < 0 || c.RequestLimit < 1 || sink == nil || tr == nil {
 		return nil, errors.New("invalid relay bounds or dependencies")
 	}
 	gradeCtx, gradeCancel := context.WithCancel(context.Background())
@@ -392,6 +393,18 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	if registered {
 		defer s.wg.Done()
 	}
+	setHeaderBody(r)
+	if status == 0 {
+		h.reportFor(id, h.sink.Interval(id, ordinal, true, start))
+	}
+	intervalClosed := false
+	closeInterval := func(at time.Duration) {
+		if status == 0 && !intervalClosed {
+			intervalClosed = true
+			h.reportFor(id, h.sink.Interval(id, ordinal, false, at))
+		}
+	}
+	defer func() { closeInterval(time.Since(h.epoch)) }()
 	subjectContext := r.Context()
 	ctx, gradeCancel := context.WithCancel(subjectContext)
 	stopGrade := context.AfterFunc(h.gradeCtx, gradeCancel)
@@ -429,17 +442,20 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		})
 	}
 	defer stopDeadlines()
-	raw, cut, readErr := h.readSubject(ctx, controller, r.Body, whole)
+	headerCut := requestHeaderSize(r) > HeaderLimit
+	var raw []byte
+	var cut bool
+	var readErr error
+	if !headerCut || status != 0 {
+		raw, cut, readErr = h.readSubject(ctx, controller, r.Body, whole)
+	}
 	body, decodeCut, unconfirmed := decodeBody(raw, r.Header.Get("Content-Encoding"), h.cfg.BodyLimit)
 	if cut || readErr != nil {
 		unconfirmed = false
 	}
 	cut = cut || decodeCut
 	req := Request{Method: r.Method, Target: r.RequestURI, Headers: r.Header.Clone(), Body: body, OriginalEncoding: r.Header.Values("Accept-Encoding")}
-	headerCut := requestHeaderSize(r) > HeaderLimit
-	if headerCut && rule != "QL44" {
-		status, rule = 431, "QL32"
-	}
+
 	if status != 0 {
 		stopDeadlines()
 		lineCut := len(req.Method) > HeaderLimit || len(req.Target) > HeaderLimit
@@ -450,9 +466,10 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 			req.Target = req.Target[:HeaderLimit]
 		}
 		if headerCut {
-			req.Headers = boundedHeaders(req.Headers, HeaderLimit)
+			req.Headers = boundedHeaders(req.Headers, HeaderLimit-2)
+			req.OriginalEncoding = req.Headers.Values("Accept-Encoding")
 		}
-		h.reportFor(id, h.sink.Refusal(Refusal{Invocation: id, Rule: rule, Status: status, Truncated: cut || readErr != nil, Request: req, Running: running, Server: serverOf(s), RequestTruncated: lineCut, RawHeaders: limitedHeader(rawHeader(r)), HeadersTruncated: headerCut, Class: refusalClass(status)}))
+		h.reportFor(id, h.sink.Refusal(Refusal{Invocation: id, Rule: rule, Status: status, Truncated: cut || readErr != nil, Request: req, Running: running, Server: serverOf(s), RequestTruncated: lineCut, RawHeaders: limitedHeader(rawHeader(r)), HeadersTruncated: headerCut}))
 		w.WriteHeader(status)
 		if rule == "QL44" {
 			if _, err := io.WriteString(w, "pql: discovery makes no API call"); err != nil {
@@ -470,20 +487,16 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	if r.URL.RawQuery != "" {
 		req.Target += "?" + r.URL.RawQuery
 	}
-	e := Exchange{Invocation: id, Ordinal: ordinal, Request: req, Start: start, MaskingUnconfirmed: unconfirmed, Closed: "completed", Class: "remote-failed"}
-	intervalStart := start
-	intervalOpened := false
+	e := Exchange{RawHeaders: limitedHeader(rawHeader(r)), Invocation: id, Ordinal: ordinal, Request: req, Start: start, MaskingUnconfirmed: unconfirmed, Closed: "completed", Class: "remote-failed"}
 	defer func() {
 		stopDeadlines()
 		if e.End == 0 {
 			e.End = time.Since(h.epoch)
 		}
-		if !intervalOpened {
-			intervalStart = e.End
-			h.reportFor(id, h.sink.Interval(id, ordinal, true, intervalStart))
+		closeInterval(e.End)
+		if e.Class != "" {
+			h.reportFor(id, h.sink.Exchange(e))
 		}
-		h.reportFor(id, h.sink.Exchange(e))
-		h.reportFor(id, h.sink.Interval(id, ordinal, false, e.End))
 	}()
 
 	states, ci := h.credentials(r, body, s.inv)
@@ -495,6 +508,22 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		if _, err := w.Write(b); err != nil {
 			return
 		}
+	}
+	if headerCut {
+		e.Request.Body = nil
+		e.Request.Target = r.RequestURI
+		e.RequestTruncated = true
+		if len(e.Request.Target) > HeaderLimit {
+			e.Request.Target = e.Request.Target[:HeaderLimit]
+		}
+		if len(e.Request.Method) > HeaderLimit {
+			e.Request.Method = e.Request.Method[:HeaderLimit]
+		}
+		e.Request.Headers = boundedHeaders(e.Request.Headers, HeaderLimit-2)
+		e.Request.OriginalEncoding = e.Request.Headers.Values("Accept-Encoding")
+		e.Class, e.Closed, e.Cause = "injected", "bound", "exchange_bound"
+		respond(431, nil)
+		return
 	}
 	if cut {
 		ci.Injected = true
@@ -529,6 +558,8 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 			respond(503, []byte("pql: not recorded"))
 			return
 		}
+		e.End = time.Since(h.epoch)
+		closeInterval(e.End)
 		e.Response = response
 		e.Class = response.Class
 		if response.Closed != "" {
@@ -551,7 +582,6 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		response.WireBody = response.Body
 		target := h.target(relative, r.URL.RawQuery)
 		h.rewriteResponse(&e, &target, s.inv.Segment)
-		e.End = time.Since(h.epoch)
 		writeResponse(w, response)
 		return
 	}
@@ -568,8 +598,9 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		panic(http.ErrAbortHandler)
 	}
 	var canaryResponse *Response
+	attempted := false
 	if claimed {
-		defer func() { h.finishCanary(s.inv, canaryResponse) }()
+		defer func() { h.finishCanary(s.inv, canaryResponse, attempted) }()
 	}
 	if code != 0 {
 		ci.Injected = true
@@ -591,8 +622,9 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	identified := h.identified
 	h.mu.Unlock()
 	if h.origin.Scheme == "http" && !identified {
-		e.Class, e.Closed = "injected", "failed"
-		respond(503, nil)
+		e.Class = ""
+		h.reportFor(id, errors.New("plain HTTP requires verified identity"))
+		w.WriteHeader(503)
 		return
 	}
 	h.mu.Lock()
@@ -629,11 +661,9 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		h.closeFailure(&e, ctx, subjectContext, s.ctx, err)
 		panic(http.ErrAbortHandler)
 	}
-	intervalStart = time.Since(h.epoch)
-	h.reportFor(id, h.sink.Interval(id, ordinal, true, intervalStart))
-	intervalOpened = true
 	// QL32 imposes no concurrency bound. Each outstanding exchange buffers up to
 	// its size bound; aggregate memory from concurrent exchanges is a stated limit.
+	attempted = true
 	response, err := h.transport.RoundTrip(upstream)
 	if err != nil {
 		h.finishUpstream()
@@ -642,16 +672,18 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		h.closeFailure(&e, ctx, subjectContext, s.ctx, err)
 		panic(http.ErrAbortHandler)
 	}
-	canaryResponse = &Response{Status: response.StatusCode}
 	if responseHeaderSize(response) > HeaderLimit {
 		h.reportFor(id, response.Body.Close())
 		h.finishUpstream()
 		e.Class, e.Closed, e.Cause = "remote-failed", "bound", "exchange_bound"
 		panic(http.ErrAbortHandler)
 	}
+	canaryResponse = &Response{Status: response.StatusCode}
 	defer func() { h.reportFor(id, response.Body.Close()) }()
 	wire, bound, bodyErr := readLimited(ctx, response.Body, h.cfg.BodyLimit)
 	h.finishUpstream()
+	e.End = time.Since(h.epoch)
+	closeInterval(e.End)
 	decodedBody, decodedBound, uncertain := decodeBody(wire, response.Header.Get("Content-Encoding"), h.cfg.BodyLimit)
 	if bound || bodyErr != nil {
 		uncertain = false
@@ -679,7 +711,6 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	}
 	h.rewriteResponse(&e, &target, s.inv.Segment)
 	stripHop(e.Response.Headers)
-	e.End = time.Since(h.epoch)
 	writeResponse(w, e.Response)
 }
 func serverOf(s *segment) string {
@@ -814,7 +845,7 @@ func (h *Handler) inject(ctx context.Context, s *segment, ordinal int64, canary 
 	}
 	return 0, false, nil
 }
-func (h *Handler) finishCanary(v Invocation, response *Response) {
+func (h *Handler) finishCanary(v Invocation, response *Response, attempted bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	name := h.canaryName(v)
@@ -822,7 +853,9 @@ func (h *Handler) finishCanary(v Invocation, response *Response) {
 	if response != nil {
 		code = response.Status
 	}
-	h.canaries[name] = code
+	if attempted {
+		h.canaries[name] = code
+	}
 	if pending := h.canaryPending[name]; pending != nil {
 		delete(h.canaryPending, name)
 		close(pending)
@@ -880,7 +913,7 @@ func (h *Handler) canaryName(v Invocation) string {
 }
 
 func (h *Handler) finishUpstream() {
-	if h.cfg.Pacing == 0 {
+	if h.cfg.Pacing <= 0 {
 		return
 	}
 	h.paceMu.Lock()
@@ -910,8 +943,7 @@ func (h *Handler) readSubject(ctx context.Context, controller *http.ResponseCont
 	return b, cut, err
 }
 
-// Own intervals end before the outstanding interval starts. Budget.Measure adds
-// their unions separately, so overlapping spans would count pacing twice.
+// Pacing is own time within the outstanding interval; consumers union both.
 func (h *Handler) paceExchange(ctx context.Context, e *Exchange) error {
 	if h.cfg.Pacing <= 0 {
 		return ctx.Err()

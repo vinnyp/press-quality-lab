@@ -21,7 +21,7 @@ func TestBoundObservationFallbackClearsRequest(t *testing.T) {
 	var b bytes.Buffer
 	s := &session{writer: relaywire.NewWriter(&b, 4)}
 	large := strings.Repeat("<", 600000)
-	err := s.Exchange(relay.Exchange{Invocation: "one", Class: "injected", Closed: "bound", Request: relay.Request{Method: "POST", Target: large, Headers: http.Header{"X-Large": {large}}, OriginalEncoding: []string{large}, ForwardedEncoding: "gzip, identity", Body: []byte("pql-synthetic-key")}, OriginalLocation: large, RewrittenLocation: large, TransportCause: large})
+	err := s.Exchange(relay.Exchange{RawHeaders: []byte(large), Invocation: "one", Class: "injected", Closed: "bound", Request: relay.Request{Method: "POST", Target: large, Headers: http.Header{"X-Large": {large}}, OriginalEncoding: []string{large}, ForwardedEncoding: "gzip, identity", Body: []byte("pql-synthetic-key")}, OriginalLocation: large, RewrittenLocation: large, TransportCause: large})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,8 @@ func TestBoundObservationFallbackClearsRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	var attr struct {
-		RequestTruncated  bool `json:"request_truncated"`
+		RawHeaders        []byte `json:"raw_headers"`
+		RequestTruncated  bool   `json:"request_truncated"`
 		Closed, Cause     string
 		OriginalLocation  string `json:"original_location"`
 		RewrittenLocation string `json:"rewritten_location"`
@@ -47,7 +48,7 @@ func TestBoundObservationFallbackClearsRequest(t *testing.T) {
 	if err := json.Unmarshal(e.Attribution, &attr); err != nil {
 		t.Fatal(err)
 	}
-	if !attr.RequestTruncated || attr.Closed != "bound" || attr.Cause != "exchange_bound" || req.Method != "" || req.Target != "" || req.Headers != nil || req.Body != nil || req.OriginalEncoding != nil || req.ForwardedEncoding != "" || attr.OriginalLocation != "" || attr.RewrittenLocation != "" || attr.TransportCause != "" {
+	if attr.RawHeaders != nil || !attr.RequestTruncated || attr.Closed != "bound" || attr.Cause != "exchange_bound" || req.Method != "POST" || req.Target != "" || req.Headers != nil || req.Body != nil || req.OriginalEncoding != nil || req.ForwardedEncoding != "" || attr.OriginalLocation != "" || attr.RewrittenLocation != "" || attr.TransportCause != "" {
 		t.Fatal(req, attr)
 	}
 }
@@ -91,7 +92,9 @@ func TestFinalReportsDroppedPlaybacksAndUnreadableHeaders(t *testing.T) {
 func TestStopAndEOFWithTricklingStraggler(t *testing.T) {
 	for _, ending := range []string{"stop", "eof"} {
 		t.Run(ending, func(t *testing.T) {
-			p := startPipe(t, pipeConfig("https://upstream.invalid"))
+			config := pipeConfig("https://upstream.invalid")
+			config.Bounds.ExchangeNanoseconds = int64(30 * time.Second)
+			p := startPipe(t, config)
 			ready, ok := p.next(t).(*relaywire.Ready)
 			if !ok {
 				t.Fatal("ready")
@@ -104,7 +107,7 @@ func TestStopAndEOFWithTricklingStraggler(t *testing.T) {
 			if err := c.SetDeadline(time.Now().Add(3 * time.Second)); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := io.WriteString(c, fmt.Sprintf("POST /0123456789abcdef0123456789abcdef/0123456789abcdef/items HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nContent-Length: 100\r\nExpect: 100-continue\r\n\r\n", ready.Port)); err != nil {
+			if _, err := io.WriteString(c, fmt.Sprintf("POST /unregistered HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nContent-Length: 100\r\nExpect: 100-continue\r\n\r\n", ready.Port)); err != nil {
 				t.Fatal(err)
 			}
 			status := make([]byte, len("HTTP/1.1 100 Continue\r\n\r\n"))
@@ -114,6 +117,7 @@ func TestStopAndEOFWithTricklingStraggler(t *testing.T) {
 			if string(status) != "HTTP/1.1 100 Continue\r\n\r\n" {
 				t.Fatalf("status %q", status)
 			}
+			start := time.Now()
 			if ending == "stop" {
 				p.send(t, &relaywire.Stop{})
 			}
@@ -128,13 +132,16 @@ func TestStopAndEOFWithTricklingStraggler(t *testing.T) {
 					if err := json.Unmarshal(f.Record, &r); err != nil {
 						t.Fatal(err)
 					}
-					if r.Rule != "QL44" || !r.Truncated {
+					if r.Rule != "QL29" || !r.Truncated {
 						t.Fatal(r)
 					}
 					refusal = true
 				case *relaywire.Fault:
 					t.Fatal(f)
 				case *relaywire.Final:
+					if time.Since(start) > 2*time.Second {
+						t.Fatal("stop did not cancel grade promptly")
+					}
 					if !refusal {
 						t.Fatal("missing straggler refusal")
 					}
