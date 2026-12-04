@@ -594,6 +594,7 @@
             "completed",
             "abandoned",
             "cut_by_engine",
+            "bound",
             "failed"
           ]
         }
