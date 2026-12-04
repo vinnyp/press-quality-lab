@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"fmt"
 	"math/big"
 	"sort"
 	"strconv"
@@ -371,7 +372,7 @@ func (b *liveBuilder) generated() {
 	for i, words := range declared {
 		encoded, err := jcs.Canonical(words)
 		if err != nil {
-			b.err = err
+			b.err = fmt.Errorf("discovery command canonicalization: %w", err)
 			return
 		}
 		canonical[i] = string(encoded)

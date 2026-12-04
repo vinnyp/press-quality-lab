@@ -218,7 +218,15 @@ func missingCause(id string, pre strictjson.Object, p plan.Plan, s subject.File)
 	}
 	if runbook != nil && !includes("destructive-guard") {
 		for _, v := range subjectArray(runbook["steps"]) {
-			command := plan.DeclaredCommand(s, subjectArray(subjectObject(v)["words"]))
+			step := subjectObject(v)
+			words := subjectArray(step["words"])
+			if call := subjectObject(step["call"]); call != nil {
+				if call["tool"] != nil {
+					continue
+				}
+				words = subjectArray(call["words"])
+			}
+			command := plan.DeclaredCommand(s, words)
 			if command["class"] == "destructive" {
 				return "not in this scope"
 			}

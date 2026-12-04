@@ -422,6 +422,9 @@ func TestRunbookScopeAndFirstOmissionCause(t *testing.T) {
 	}
 }
 func TestToolStepDoesNotResolveBareCommandClass(t *testing.T) {
+	// The tool skip is defence in depth: nil tool words cannot equal the
+	// bare command's non-nil empty array under reflect.DeepEqual. Removing
+	// only that skip has no failing mutant today.
 	in := liveFixture(t, "case-184")
 	in.Subject["commands"] = append(arr(in.Subject["commands"]), Object{"words": Array{}, "class": "destructive", "writes": true, "budget_seconds": number(30), "byte_bound": nil, "exit_codes": Array{number(0)}})
 	l := obj(in.Subject["live"])
@@ -575,8 +578,8 @@ func TestCorpusDynamicKeyAllowances(t *testing.T) {
 func TestDiscoveryCanonicalizationReturnsError(t *testing.T) {
 	in := liveFixture(t, "case-182")
 	obj(arr(in.Subject["commands"])[0])["words"] = Array{strictjson.Number("invalid")}
-	if _, err := Build(in); err == nil {
-		t.Fatal("invalid words accepted")
+	if _, err := Build(in); err == nil || !strings.Contains(err.Error(), "discovery command canonicalization:") {
+		t.Fatal("discovery error not returned", err)
 	}
 }
 
@@ -595,5 +598,32 @@ func TestRunOnceOwnerKeepsNamesSeparate(t *testing.T) {
 		if ch.Preimage["step"] == "b/c" {
 			t.Fatal("different owner reused writer")
 		}
+	}
+}
+
+// QL12 and section 12: only offline-declared generated families are placed.
+func TestCommandWithoutLiveEntry(t *testing.T) {
+	for _, fixture := range []string{"case-352", "case-353", "case-354"} {
+		t.Run(fixture, func(t *testing.T) {
+			in := liveFixture(t, fixture)
+			// Rename the missing declaration to prove placement follows content.
+			for _, v := range arr(in.Subject["commands"]) {
+				if same(obj(v)["words"], Array{"ghost"}) {
+					obj(v)["words"] = Array{"undeclaredLive"}
+				}
+			}
+			p := mustLive(t, in)
+			counts := map[string]int{}
+			for _, ch := range p.Checks {
+				if !same(obj(ch.Preimage["invocation"])["words"], Array{"undeclaredLive"}) {
+					continue
+				}
+				counts[text(ch.Preimage["family"])]++
+			}
+			want := map[string]int{"byte_bound": 1, "exit_codes": 1, "store_unchanged": 1}
+			if !reflect.DeepEqual(counts, want) {
+				t.Fatal(counts, want)
+			}
+		})
 	}
 }

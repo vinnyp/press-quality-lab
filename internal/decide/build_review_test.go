@@ -140,10 +140,32 @@ func TestPlaceholderOutputBudgetDependency(t *testing.T) {
 	}
 }
 func TestToolStepDoesNotUseBarePlaceholderClass(t *testing.T) {
+	// The tool skip is defence in depth: nil tool words cannot equal the
+	// bare command's non-nil empty array under reflect.DeepEqual. Removing
+	// only that skip has no failing mutant today.
 	ph := plan.Object{"placeholder": "Supply class."}
 	live := plan.Object{"mcp": plan.Object{"tools": plan.Array{plan.Object{"name": "read"}}}, "runbooks": plan.Array{plan.Object{"name": "tools", "steps": plan.Array{plan.Object{"call": plan.Object{"tool": "read", "arguments": plan.Object{}}}}}}}
 	ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{"commands": plan.Array{plan.Object{"words": plan.Array{}, "class": ph}}, "live": live}, Preimage: plan.Object{"family": nil, "runbook": "tools", "invocation": plan.Object{"tool": "read"}}}
 	if r := level2(ch, passing(), Evidence{}); r != (Result{}) {
 		t.Fatal(r)
+	}
+}
+
+// QL12 and section 12: each family placed without an entry is not observed.
+func TestCommandWithoutLiveEntryCause(t *testing.T) {
+	for _, family := range []string{"byte_bound", "exit_codes", "store_unchanged"} {
+		t.Run(family, func(t *testing.T) {
+			command := plan.Object{"words": plan.Array{"synthetic"}, "class": "safe", "writes": false}
+			live := plan.Object{"commands": plan.Array{plan.Object{"words": plan.Array{"synthetic"}, "remote_effect": "none", "local_writes": false}}}
+			s := plan.Object{"commands": plan.Array{command}, "live": live}
+			ch := plan.Check{Mode: plan.LiveMode, Subject: s, Preimage: plan.Object{"family": family, "probe": nil, "invocation": plan.Object{"words": plan.Array{"synthetic"}}}}
+			if got := level2(ch, passing(), Evidence{}); got != (Result{}) {
+				t.Fatal("positive control", got)
+			}
+			live["commands"] = plan.Array{}
+			if got := level2(ch, passing(), Evidence{}); got.Outcome != NotObserved || got.Reason != "placeholder_unfilled" || got.Cause != "placeholder_unfilled" {
+				t.Fatal(got)
+			}
+		})
 	}
 }

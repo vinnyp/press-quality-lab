@@ -476,3 +476,30 @@ func TestPR17DestructiveCause(t *testing.T) {
 		t.Fatal("positive control", got)
 	}
 }
+
+// QL4 and QL15: live runbooks resolve command words through call, and tool
+// calls do not inherit the bare command's destructive class.
+func TestLiveMissingDestructiveCause(t *testing.T) {
+	pre := strictjson.Object{"scheme": "pql-check-id-live-1", "family": nil, "runbook": "book", "step": "first", "index": strictjson.Number("0"), "dimension": "execution"}
+	id, err := plan.CheckID(pre)
+	if err != nil {
+		t.Fatal(err)
+	}
+	step := strictjson.Object{"name": "first", "call": strictjson.Object{"words": strictjson.Array{"remove", "gear"}}}
+	sub := subject.File{"commands": strictjson.Array{strictjson.Object{"words": strictjson.Array{"remove"}, "class": "destructive"}}, "live": strictjson.Object{"runbooks": strictjson.Array{strictjson.Object{"name": "book", "steps": strictjson.Array{step}}}}}
+	p := plan.Plan{Scopes: []rulebook.Scope{rulebook.ConformanceScope}}
+	old := strictjson.Object{"baseline_version": "1.2", "lane": "live", "live_preimages": strictjson.Object{id: pre}, "baseline": strictjson.Object{"entries": strictjson.Array{strictjson.Object{"check_id": id}}}}
+	if got := missingIDs(old, p, sub); !reflect.DeepEqual(got, []missingID{{id, "not in this scope"}}) {
+		t.Fatal(got)
+	}
+	p.Scopes = append(p.Scopes, rulebook.DestructiveScope)
+	if got := missingCause(id, pre, p, sub); got != "no check of this kind is placed now" {
+		t.Fatal("positive control", got)
+	}
+	p.Scopes = p.Scopes[:1]
+	sub["commands"] = strictjson.Array{strictjson.Object{"words": strictjson.Array(nil), "class": "destructive"}}
+	step["call"] = strictjson.Object{"tool": "read"}
+	if got := missingCause(id, pre, p, sub); got != "no check of this kind is placed now" {
+		t.Fatal("tool treated as bare", got)
+	}
+}

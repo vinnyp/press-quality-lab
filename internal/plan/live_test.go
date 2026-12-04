@@ -4,6 +4,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -130,6 +131,28 @@ func TestLiveCorpus(t *testing.T) {
 				if expectedCauses[id] != cause {
 					t.Errorf("check %s planned cause %s, corpus cause %s", id, cause, expectedCauses[id])
 				}
+			}
+			wantPreimages := liveJSON(t, filepath.Join(source, "preimages.json"))
+			actual := plannedCauses(got)
+			wantCounts, gotCounts := map[string]int{}, map[string]int{}
+			for id, cause := range expectedCauses {
+				pre := obj(wantPreimages[id])
+				f, probe := pre["family"], pre["probe"]
+				live := obj(in.Subject["live"])
+				decided := cause == "canary_form_short" || cause == "placeholder_unfilled" &&
+					(f == "mcp" && (placeholder(live["mcp"]) || probe == "forced_budget" && placeholder(obj(live["mcp"])["output_budget"])) || f == "sync" && placeholder(live["sync"]))
+				if decided {
+					wantCounts[cause]++
+					if actual[id] != cause {
+						t.Errorf("check %s missing planned cause %s (got %s)", id, cause, actual[id])
+					}
+				}
+			}
+			for _, cause := range actual {
+				gotCounts[cause]++
+			}
+			if !reflect.DeepEqual(gotCounts, wantCounts) {
+				t.Errorf("planned cause counts %v, want %v", gotCounts, wantCounts)
 			}
 			pres := Object{}
 			required := Object{}

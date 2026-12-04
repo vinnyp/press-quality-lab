@@ -26,6 +26,7 @@ func TestRejectedJSONReport(t *testing.T) {
 		report bool
 	}{
 		{"UnknownFlag", []string{"grade", "--json", "--unknown"}, 64, true},
+		{"UnknownVerifier", []string{"grade", "--json", "--verifier", "unknown", "missing"}, 64, true},
 		{"NamedList", []string{"grade", "--json", "--named-list", "x", "missing"}, 2, true},
 		{"MissingValue", []string{"grade", "--json", "--named-list"}, 64, true},
 		{"JSONTrue", []string{"grade", "--json=true", "missing"}, 64, false},
@@ -56,7 +57,7 @@ func TestRejectedJSONReport(t *testing.T) {
 			}
 			reportSchema(t, report)
 			wantMode := "not_determined"
-			if row.name == "NamedList" {
+			if row.name == "NamedList" || row.name == "UnknownVerifier" {
 				wantMode = "offline"
 			}
 			if report["mode"] != wantMode {

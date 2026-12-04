@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -498,7 +500,7 @@ func TestU10ApprovalVerificationOrder(t *testing.T) {
 	// QL59 and section 12: mismatch, unknown, expired pending, consumed.
 	now := time.Now().UTC()
 	digest, other := strings.Repeat("a", 64), strings.Repeat("b", 64)
-	for _, scenario := range []string{"verify", "expired-digest", "expired-binding", "consumed-plan", "consumed-digest", "consumed"} {
+	for _, scenario := range []string{"verify", "expiredDigest", "expiredBinding", "consumedPlan", "consumedDigest", "consumedExpired", "consumed"} {
 		t.Run(scenario, func(t *testing.T) {
 			s := u10Store(t)
 			bindings := []Binding{{"SYNTHETIC", "value"}}
@@ -523,15 +525,18 @@ func TestU10ApprovalVerificationOrder(t *testing.T) {
 				}
 			}
 			switch scenario {
-			case "expired-digest":
+			case "expiredDigest":
 				approved, planned, stamp = other, other, now.Add(24*time.Hour)
-			case "expired-binding":
+			case "expiredBinding":
 				bindings[0].Value = "changed"
 				stamp = now.Add(24 * time.Hour)
-			case "consumed-plan":
+			case "consumedPlan":
 				planned = other
-			case "consumed-digest":
+			case "consumedDigest":
 				approved, planned = other, other
+			case "consumedExpired":
+				stamp = now.Add(24 * time.Hour)
+				want = "nonce_consumed"
 			case "consumed":
 				want = "nonce_consumed"
 			case "verify":
@@ -556,8 +561,8 @@ func TestU10NonceDigest(t *testing.T) {
 
 func TestU10DamagedApprovals(t *testing.T) {
 	// QL27: unrelated damaged files cannot disable store startup. An interrupted
-	// consumption retains no binding material and uses mtime for retention.
-	for _, scenario := range []string{"half-consumed", "corrupt", "shape", "link", "mode"} {
+	// consumption retains no binding material and is stamped when first swept.
+	for _, scenario := range []string{"halfConsumed", "corrupt", "shape", "link", "mode"} {
 		t.Run(scenario, func(t *testing.T) {
 			s := u10Store(t)
 			now := time.Now().UTC().Truncate(time.Second)
@@ -566,7 +571,7 @@ func TestU10DamagedApprovals(t *testing.T) {
 			pending := filepath.Join(s.root, "approvals", nonceName(nonce)+".pending")
 			path := pending
 			switch scenario {
-			case "half-consumed":
+			case "halfConsumed":
 				path = strings.TrimSuffix(pending, ".pending") + ".consumed"
 				if e := os.Rename(pending, path); e != nil {
 					t.Fatal(e)
@@ -594,25 +599,27 @@ func TestU10DamagedApprovals(t *testing.T) {
 					t.Fatal(e)
 				}
 			}
-			reopened, e := New(s.root)
+			reopened := s
+			stamp := now.Add(23 * time.Hour)
+			e := reopened.SweepApprovals(stamp)
 			if e != nil {
-				t.Fatal("startup", e)
+				t.Fatal("sweep", e)
 			}
-			if scenario != "half-consumed" {
+			if scenario != "halfConsumed" {
 				u10Cause(t, reopened.ConsumeApproval(nonce, digest, digest, now, nil), "nonce_unknown")
 				return
 			}
 			doc, e := readApproval(path)
-			if e != nil || len(doc) != 3 || doc["consumed"] != now.Format(time.RFC3339Nano) || doc["salt"] != nil || doc["bindings"] != nil {
+			if e != nil || len(doc) != 3 || doc["consumed"] != stamp.Format(time.RFC3339Nano) || doc["salt"] != nil || doc["bindings"] != nil {
 				t.Fatal("not scrubbed", doc, e)
 			}
-			if e = reopened.SweepApprovals(now.Add(24 * time.Hour)); e != nil {
+			if e = reopened.SweepApprovals(stamp.Add(24 * time.Hour)); e != nil {
 				t.Fatal(e)
 			}
 			if _, e = os.Stat(path); e != nil {
 				t.Fatal("removed at boundary", e)
 			}
-			if e = reopened.SweepApprovals(now.Add(24*time.Hour + time.Nanosecond)); e != nil {
+			if e = reopened.SweepApprovals(stamp.Add(24*time.Hour + time.Nanosecond)); e != nil {
 				t.Fatal(e)
 			}
 			if _, e = os.Stat(path); !errors.Is(e, os.ErrNotExist) {
@@ -678,7 +685,7 @@ func TestU10RemovalSelection(t *testing.T) {
 
 func TestU10AdditionalLaneFaults(t *testing.T) {
 	// QL4/QL7: lane documents cannot mix preimages or standing provenance.
-	for _, fault := range []string{"offline-live-preimages", "offline-none", "replay-grade", "replay-digest", "replay-flagged", "directory"} {
+	for _, fault := range []string{"offlineLivePreimages", "offlineNone", "replayGrade", "replayDigest", "replayFlagged", "directory"} {
 		t.Run(fault, func(t *testing.T) {
 			lane := "replay/" + strings.Repeat("a", 64)
 			doc := u10Baseline(t, lane)
@@ -696,7 +703,7 @@ func TestU10AdditionalLaneFaults(t *testing.T) {
 				t.Fatal("positive control", rule)
 			}
 			switch fault {
-			case "offline-live-preimages":
+			case "offlineLivePreimages":
 				raw, e := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
 				if e != nil {
 					t.Fatal(e)
@@ -706,17 +713,17 @@ func TestU10AdditionalLaneFaults(t *testing.T) {
 					t.Fatal(rule)
 				}
 				doc["live_preimages"] = live["live_preimages"]
-			case "offline-none":
+			case "offlineNone":
 				entries, ok := obj(doc["baseline"])["entries"].(array)
 				if !ok {
 					t.Fatal("fixture entries")
 				}
 				obj(doc["standings"])[stringField(obj(entries[0])["check_id"])] = standing
-			case "replay-grade":
+			case "replayGrade":
 				standing["grade_id"] = strings.Repeat("b", 32)
-			case "replay-digest":
+			case "replayDigest":
 				standing["recording_digest"] = strings.Repeat("b", 64)
-			case "replay-flagged":
+			case "replayFlagged":
 				obj(doc["standings"])[id] = object{"standing": "flagged", "os_version": nil, "os_build": nil, "arch": nil, "promotions": array{}}
 			case "directory":
 				s := u10Store(t)
@@ -773,38 +780,67 @@ func TestU10EmptyLiveRemoval(t *testing.T) {
 }
 
 func TestU10RemovalPublishFailure(t *testing.T) {
-	// QL25: a failed publish cannot leave the removed entries selectable.
-	s := u10Store(t)
-	raw, e := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
-	if e != nil {
-		t.Fatal(e)
-	}
-	doc, rule := ParseBaseline(raw)
-	if rule != "" {
-		t.Fatal(rule)
-	}
-	doc["subject_file_path"] = "/synthetic/subject.json"
-	entries, ok := obj(doc["baseline"])["entries"].(array)
-	if !ok {
-		t.Fatal("fixture entries")
-	}
-	digest := strings.Repeat("a", 64)
-	obj(obj(doc["standings"])[stringField(obj(entries[0])["check_id"])])["recording_digest"] = digest
-	original := u10Publish(t, s, doc)
-	s.io = &fileIO{link: func(string, string) error { return errors.New("publish fault") }}
-	if _, e = s.RemoveRecording(Removal{Digest: digest, WithLive: true}); e == nil || !strings.Contains(e.Error(), "publish fault") {
-		t.Fatal(e)
-	}
-	if _, e = os.Stat(original); !errors.Is(e, os.ErrNotExist) {
-		t.Fatal("original selectable", e)
-	}
-	got, e := ReadBaselineLane(s.root, "/synthetic/subject.json", "live")
-	if e != nil || got != nil {
-		t.Fatal("removed entries selectable", got, e)
-	}
-	files, e := os.ReadDir(filepath.Dir(original))
-	if e != nil || len(files) != 0 {
-		t.Fatal(files, e)
+	// QL25: preparation preserves the original; failed publication retains
+	// the filtered bytes at the temporary path named in the error.
+	for _, fault := range []string{"prepare", "publish"} {
+		t.Run(fault, func(t *testing.T) {
+			s := u10Store(t)
+			raw, e := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
+			if e != nil {
+				t.Fatal(e)
+			}
+			doc, rule := ParseBaseline(raw)
+			if rule != "" {
+				t.Fatal(rule)
+			}
+			doc["subject_file_path"] = "/synthetic/subject.json"
+			entries, ok := obj(doc["baseline"])["entries"].(array)
+			if !ok || len(entries) == 0 {
+				t.Fatal("fixture baseline has no entries")
+			}
+			digest := strings.Repeat("a", 64)
+			selected := stringField(obj(entries[0])["check_id"])
+			obj(obj(doc["standings"])[selected])["recording_digest"] = digest
+			originalBytes := strictjson.Write(doc)
+			original := u10Publish(t, s, doc)
+			obj(doc["baseline"])["entries"] = entries[1:]
+			delete(obj(doc["standings"]), selected)
+			delete(obj(doc["live_preimages"]), selected)
+			want := strictjson.Write(doc)
+			var temporaryPath string
+			s.io = &fileIO{createTemp: func(dir, prefix string) (privateFile, error) {
+				if fault == "prepare" {
+					return nil, errors.New("prepare fault")
+				}
+				f, err := os.CreateTemp(dir, prefix)
+				if err == nil {
+					temporaryPath = f.Name()
+				}
+				return f, err
+			}, link: func(string, string) error { return errors.New("publish fault") }}
+			_, e = s.RemoveRecording(Removal{Digest: digest, WithLive: true})
+			if e == nil || !strings.Contains(e.Error(), fault+" fault") {
+				t.Fatal(e)
+			}
+			if fault == "prepare" {
+				got, err := os.ReadFile(original)
+				if err != nil || !bytes.Equal(got, originalBytes) {
+					t.Fatal("original lost", err)
+				}
+				return
+			}
+			if _, err := os.Stat(original); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("original selectable", err)
+			}
+			got, err := ReadBaselineLane(s.root, "/synthetic/subject.json", "live")
+			if err != nil || got != nil {
+				t.Fatal("removed entries selectable", got, err)
+			}
+			retained, err := os.ReadFile(temporaryPath)
+			if err != nil || !bytes.Equal(retained, want) || !strings.Contains(e.Error(), "bytes retained at "+temporaryPath) {
+				t.Fatal("kept bytes not retained and named", temporaryPath, err, e)
+			}
+		})
 	}
 }
 
@@ -834,5 +870,78 @@ func TestU10VerifyUnknownNoWrites(t *testing.T) {
 	after, e := os.ReadDir(s.root)
 	if e != nil || !reflect.DeepEqual(before, after) {
 		t.Fatal("verification wrote files", before, after, e)
+	}
+}
+
+// QL27/QL59: damaged or absent approvals are unknown, while read failures
+// remain engine errors rather than approval refusals.
+func TestApprovalReadErrorClassification(t *testing.T) {
+	for _, row := range []struct {
+		err     error
+		unknown bool
+	}{
+		{os.ErrNotExist, true}, {syscall.ELOOP, true}, {errApprovalMode, true}, {errApprovalShape, true},
+		{syscall.EACCES, false}, {syscall.EIO, false}, {syscall.EMFILE, false},
+	} {
+		if got := approvalUnknown(&os.PathError{Op: "open", Path: "synthetic", Err: row.err}); got != row.unknown {
+			t.Fatal(row.err, got)
+		}
+	}
+}
+
+// A child confines the descriptor-limit fault to its own process. Its parent
+// owns the store directory; the child creates no temporary directories.
+func TestApprovalReadFailure(t *testing.T) {
+	const helper = "PQL_APPROVAL_READ_FAILURE"
+	if os.Getenv(helper) == "1" {
+		var limit syscall.Rlimit
+		if err := syscall.Getrlimit(syscall.RLIMIT_NOFILE, &limit); err != nil {
+			t.Fatal(err)
+		}
+		reduced := limit
+		reduced.Cur = 64
+		if err := syscall.Setrlimit(syscall.RLIMIT_NOFILE, &reduced); err != nil {
+			t.Fatal(err)
+		}
+		files := []*os.File{}
+		for {
+			f, err := os.Open(os.DevNull)
+			if err != nil {
+				if !errors.Is(err, syscall.EMFILE) {
+					t.Fatal(err)
+				}
+				break
+			}
+			files = append(files, f)
+		}
+		s := &Store{root: os.Getenv("PQL_APPROVAL_ROOT")}
+		digest := strings.Repeat("a", 64)
+		err := s.VerifyApproval(os.Getenv("PQL_APPROVAL_NONCE"), digest, digest, time.Now(), nil)
+		for _, f := range files {
+			if e := f.Close(); e != nil {
+				t.Fatal(e)
+			}
+		}
+		if e := syscall.Setrlimit(syscall.RLIMIT_NOFILE, &limit); e != nil {
+			t.Fatal(e)
+		}
+		var refusal *ApprovalError
+		if !errors.Is(err, syscall.EMFILE) || errors.As(err, &refusal) {
+			t.Fatal("read failure became refusal", err)
+		}
+		return
+	}
+	s := u10Store(t)
+	nonce := u10Issue(t, s, time.Now(), nil)
+	digest := strings.Repeat("a", 64)
+	if err := s.VerifyApproval(nonce, digest, digest, time.Now(), nil); err != nil {
+		t.Fatal("positive control", err)
+	}
+	t.Setenv(helper, "1")
+	t.Setenv("PQL_APPROVAL_ROOT", s.root)
+	t.Setenv("PQL_APPROVAL_NONCE", nonce)
+	cmd := exec.Command(os.Args[0], "-test.run=^TestApprovalReadFailure$")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
 	}
 }

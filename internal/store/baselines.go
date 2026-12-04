@@ -260,11 +260,17 @@ func openBaselineWith(path string, open func(string, int, os.FileMode) (*os.File
 		return nil, err
 	}
 	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
-		return nil, errors.Join(err, errors.New("baseline must be a regular file with mode 0600"), f.Close())
+	if err != nil {
+		return nil, errors.Join(err, f.Close())
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
+		return nil, errors.Join(errStoredMode, f.Close())
 	}
 	return f, nil
 }
+
+// errStoredMode refuses a stored file that is not a regular file with mode 0600.
+var errStoredMode = errors.New("baseline must be a regular file with mode 0600")
 
 var lanePattern = regexp.MustCompile(`^(offline|live|replay/[0-9a-f]{64})$`)
 

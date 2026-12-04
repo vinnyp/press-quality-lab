@@ -22,6 +22,7 @@ type Removal struct {
 
 // RemoveRecording removes only records and baseline entries tied to the given
 // recording or live grade. The returned paths are in directory traversal order.
+// An error may accompany the removals already made.
 func (s *Store) RemoveRecording(selection Removal) ([]string, error) {
 	if s == nil {
 		return nil, ErrRootRequired
@@ -123,21 +124,24 @@ func (s *Store) RemoveRecording(selection Removal) ([]string, error) {
 					}
 					obj(doc["baseline"])["entries"] = kept
 					if !selection.DryRun {
-						// Remove and durably sync before publishing: an interrupted
-						// rewrite must never select this original's removed entries.
+						// Stage kept entries before removing the original so a failed
+						// preparation leaves them selectable.
+						var prepared *PreparedBaseline
+						if len(kept) > 0 {
+							prepared, e = s.PrepareBaseline(stringField(doc["subject_file_path"]), strictjson.Write(doc))
+							if e != nil {
+								return nil, e
+							}
+						}
 						if e = s.io.cleanup(path); e != nil {
 							return nil, e
 						}
 						if e = s.io.sync(dest); e != nil {
 							return nil, e
 						}
-						if len(kept) == 0 {
+						if prepared == nil {
 							paths = append(paths, path)
 							continue
-						}
-						prepared, e := s.PrepareBaseline(stringField(doc["subject_file_path"]), strictjson.Write(doc))
-						if e != nil {
-							return nil, e
 						}
 						if _, e = prepared.Publish(); e != nil {
 							return nil, e
