@@ -46,7 +46,7 @@ func liveEntryDependency(c strictjson.Object) bool {
 func liveCheckDependency(ch plan.Check) bool {
 	live := object(ch.Subject["live"])
 	// Global declarations control safe generation and the real-home/key scans.
-	for _, field := range []string{"base_url", "origin", "base_path", "cost_unit", "config_paths", "personal_args"} {
+	for _, field := range []string{"base_url", "origin", "base_path", "cost_unit", "config_paths"} {
 		if placeholder(live[field]) {
 			return true
 		}
@@ -58,19 +58,36 @@ func liveCheckDependency(ch plan.Check) bool {
 		}
 	}
 	family := ch.Preimage["family"]
+	if family != nil && placeholder(live["personal_args"]) {
+		return true
+	}
+	inv := object(ch.Preimage["invocation"])
 	if family == "mcp" {
 		if placeholder(live["mcp"]) {
 			return true
 		}
 		m := object(live["mcp"])
-		if placeholder(m["output_budget"]) {
+		if ch.Preimage["probe"] == "forced_budget" && placeholder(m["output_budget"]) {
 			return true
 		}
-		for _, v := range array(m["tools"]) {
-			if liveEntryDependency(object(v)) {
-				return true
+		if name, ok := inv["tool"].(string); ok {
+			for _, v := range array(m["tools"]) {
+				c := object(v)
+				if c["name"] == name {
+					return liveEntryDependency(c)
+				}
+			}
+			return true
+		}
+	}
+	if family != "mcp" && inv["tool"] != nil {
+		for _, v := range array(object(live["mcp"])["tools"]) {
+			c := object(v)
+			if strictjson.EqualJSON(c["name"], inv["tool"]) {
+				return liveEntryDependency(c)
 			}
 		}
+		return true
 	}
 	if family == "sync" && placeholder(live["sync"]) {
 		return true
@@ -84,7 +101,7 @@ func liveCheckDependency(ch plan.Check) bool {
 	if ch.Preimage["probe"] == "discovery" || family == "discovery" {
 		return false
 	}
-	if words := ch.Preimage["words"]; words != nil {
+	if words := inv["words"]; words != nil {
 		command := plan.DeclaredCommand(ch.Subject, array(words))
 		found := false
 		for _, v := range array(live["commands"]) {

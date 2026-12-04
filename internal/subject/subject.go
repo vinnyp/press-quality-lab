@@ -55,7 +55,9 @@ func ParseWithFiles(data []byte, inspect func(File) []string) (File, *Error) {
 		if _, exists := root["live"]; !exists {
 			failures["QL9"] = true
 		}
-		liveSemantic(root, failures)
+		if liveTree := tree.fields["live"]; liveTree != nil && liveTree.valid(root["live"]) {
+			liveSemantic(root, failures)
+		}
 	}
 	semantic(root, failures)
 	if inspect != nil {
@@ -92,7 +94,8 @@ func ParseWithFiles(data []byte, inspect func(File) []string) (File, *Error) {
 type shape struct {
 	variants               []*shape
 	literals               []any
-	expression             string
+	expression             *regexp.Regexp
+	boundRule              string
 	unique, arbitraryNames bool
 	nameShape              *shape
 	kind                   string
@@ -197,7 +200,9 @@ func (s *shape) check(v any, failures map[string]bool) {
 			return
 		}
 		if !ok || utf8.RuneCountInString(x) < s.min || utf8.RuneCountInString(x) > s.max {
-			if ok && utf8.RuneCountInString(x) > s.max && s.schemaMax {
+			if ok && s.boundRule != "" {
+				failures[s.boundRule] = true
+			} else if ok && utf8.RuneCountInString(x) > s.max && s.schemaMax {
 				failures["QS2"] = true
 			} else {
 				bad()
@@ -215,7 +220,7 @@ func (s *shape) check(v any, failures map[string]bool) {
 				bad()
 			}
 		}
-		if s.expression != "" && !regexp.MustCompile(s.expression).MatchString(x) {
+		if s.expression != nil && !s.expression.MatchString(x) {
 			bad()
 		}
 		switch s.pattern {
@@ -261,7 +266,11 @@ func (s *shape) check(v any, failures map[string]bool) {
 			return
 		}
 		if err != nil || n < int64(s.min) || n > int64(s.max) {
-			bad()
+			if s.boundRule != "" && !strings.ContainsAny(string(x), ".eE") {
+				failures[s.boundRule] = true
+			} else {
+				bad()
+			}
 		}
 	case "array":
 		a, ok := v.(strictjson.Array)
@@ -274,8 +283,10 @@ func (s *shape) check(v any, failures map[string]bool) {
 			return
 		}
 		if len(a) < s.min || len(a) > s.max {
-			if strings.HasPrefix(s.rule, "QL") {
-				failures["QL20"] = true
+			if s.boundRule != "" {
+				failures[s.boundRule] = true
+			} else if strings.HasPrefix(s.rule, "QL") {
+				bad()
 			} else if s.minRule && len(a) < s.min {
 				bad()
 			} else if s.rule == "QS11" {
@@ -331,7 +342,11 @@ func (s *shape) check(v any, failures map[string]bool) {
 			}
 		}
 		if s.item != nil && len(o) > s.max {
-			bad()
+			if s.boundRule != "" {
+				failures[s.boundRule] = true
+			} else {
+				bad()
+			}
 		}
 	}
 }

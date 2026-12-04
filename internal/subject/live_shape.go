@@ -1,5 +1,7 @@
 package subject
 
+import "regexp"
+
 // Live shapes follow QL9 to QL20. Literal JSON positions remain opaque: their
 // object members do not become declarations or placeholder positions.
 func liveShape() *shape {
@@ -11,13 +13,13 @@ func liveShape() *shape {
 	choice := func(rule string, shapes ...*shape) *shape { return &shape{rule: rule, variants: shapes} }
 	constant := func(v ...any) *shape { return &shape{literals: v} }
 	calls := func(minimum int) *shape {
-		return object("QL12", map[string]*shape{"min": integer(0, 65536), "max": named("QL20", integer(minimum, 65536))})
+		return object("QL12", map[string]*shape{"min": integer(0, 65536), "max": integer(minimum, 65536)})
 	}
 	marker := optional(object("QL14", map[string]*shape{"pointer": p, "value": anyValue()}))
 	requestPart := choice("QL14", object("QL14", map[string]*shape{"query": str(1, 256)}), object("QL14", map[string]*shape{"body": p}), object("QL14", map[string]*shape{"path": integer(0, 255)}))
 	volatile := object("QL14", map[string]*shape{
 		"request": array(0, 64, requestPart), "response": array(0, 64, p),
-		"output": array(0, 64, choice("QL14", object("QL14", map[string]*shape{"pointer": p}), object("QL14", map[string]*shape{"pattern": str(0, 256)}))),
+		"output": array(0, 64, choice("QL14", object("QL14", map[string]*shape{"pointer": p}), object("QL14", map[string]*shape{"pattern": str(1, 256)}))),
 	})
 	truncation := choice("QL52", object("QL52", map[string]*shape{"stream": enumeration("stdout", "stderr"), "contains": str(1, 4096)}), object("QL52", map[string]*shape{"pointer": p, "value": anyValue()}))
 	arguments := &shape{kind: "object", max: 256, item: anyValue(), arbitraryNames: true}
@@ -59,9 +61,9 @@ func liveShape() *shape {
 		"command": words(), "treatment": choice("QL52", enumeration("add_update", "remove_absent"), object("QL52", map[string]*shape{"deleted": p, "value": anyValue()})),
 		"records": response, "list": list, "search": choice("QL52", constant("absent"), search),
 		"count":        choice("QL52", constant("absent"), object("QL52", map[string]*shape{"words": words(), "store_only_args": words(), "pointer": p})),
-		"seed_records": optional(computation()), "requests": choice("QL52", constant("not_pinned"), requestSequenceShape()), "end_marker": marker,
+		"seed_records": optional(computation()), "requests": choice("QL52", constant("not_pinned"), ruleTree(requestSequenceShape(), "QL52")), "end_marker": marker,
 		"enumeration": optional(object("QL52", map[string]*shape{
-			"request": requestShape(true), "paging": choice("QL52", constant("unpaged"), object("QL52", map[string]*shape{"link": p})),
+			"request": ruleTree(requestShape(true), "QL52"), "paging": choice("QL52", constant("unpaged"), object("QL52", map[string]*shape{"link": p})),
 			"end_marker": marker, "max_pages": integer(1, 10000), "seed_has_no_cursor": constant(true),
 		})),
 	})
@@ -71,16 +73,16 @@ func liveShape() *shape {
 		"budget_part": optional(requestPart), "signal": truncation,
 	})
 	mcp := object("QL13", map[string]*shape{
-		"executable": optional(relative()), "args": words(), "revision": constant("2026-07-28", "2025-11-25", "2025-06-18", nil),
-		"calls_per_start": calls(0), "start_budget_seconds": integer(1, 60), "tools": array(0, 128, entry(true)),
+		"executable": optional(named("QL13", relative())), "args": words(), "revision": constant("2026-07-28", "2025-11-25", "2025-06-18", nil),
+		"calls_per_start": named("QL13", calls(0)), "start_budget_seconds": integer(1, 60), "tools": array(0, 128, entry(true)),
 		"output_budget": fill(choice("QL48", constant("none"), budget)),
 	})
 	live := object("QL9", map[string]*shape{
 		"base_url": fill(named("QL10", object("QL10", map[string]*shape{"env": env()}))), "origin": fill(named("QL10", str(1, 300))), "base_path": fill(named("QL10", str(1, 1024))),
 		"credentials": named("QL11", array(0, 16, credential)), "response_credentials": named("QL11", array(0, 64, choice("QL11", p, object("QL11", map[string]*shape{"header": patterned(str(1, 128), `^[A-Za-z0-9-]+$`)})))),
 		"cost_unit": fill(named("QL18", patterned(str(1, 16), `^[A-Za-z_]+$`))), "pacing_ms": optional(integer(1, 60000)), "store_env": optional(env()),
-		"store_max_bytes": fill(named("QL18", integer(0, 1073741824))), "config_paths": fill(named("QL18", array(0, 64, relative()))),
-		"key_file":      fill(optional(object("QL18", map[string]*shape{"path": relative(), "form": constant("plain")}))),
+		"store_max_bytes": fill(named("QL18", integer(0, 1073741824))), "config_paths": fill(named("QL18", array(0, 64, named("QL18", relative())))),
+		"key_file":      fill(optional(object("QL18", map[string]*shape{"path": named("QL18", relative()), "form": constant("plain")}))),
 		"source_field":  fill(choice("QL18", constant("none"), object("QL18", map[string]*shape{"pointer": p, "remote": anyValue(), "store": anyValue()}))),
 		"env":           {kind: "object", rule: "QL18", max: 256, item: str(0, 4096), nameShape: env()},
 		"personal_args": fill(named("QL18", array(0, 256, str(1, 256)))), "kept_headers": named("QL18", unique(array(0, 32, patterned(str(1, 256), "^[!#$%&'*+.^_`|~0-9a-z-]+$")))),
@@ -91,10 +93,13 @@ func liveShape() *shape {
 	return live
 }
 
-func patterned(s *shape, expression string) *shape { s.expression = expression; return s }
-func unique(s *shape) *shape                       { s.unique = true; return s }
-func partPointer() *shape                          { return patterned(str(0, 1024), `^(/([^/~]|~[01])*)*$`) }
-func modesShape() *shape                           { return unique(array(1, 2, enumeration("live", "replay"))) }
+func patterned(s *shape, expression string) *shape {
+	s.expression = regexp.MustCompile(expression)
+	return s
+}
+func unique(s *shape) *shape { s.unique = true; return s }
+func partPointer() *shape    { return patterned(str(0, 1024), `^(/([^/~]|~[01])*)*$`) }
+func modesShape() *shape     { return unique(array(1, 2, enumeration("live", "replay"))) }
 func requestShape(get bool) *shape {
 	method := patterned(str(1, 16), `^[A-Z]+$`)
 	body := &shape{kind: "any"}
@@ -114,6 +119,7 @@ func requestSequenceShape() *shape {
 }
 func liveRunbookShape(arguments *shape) *shape {
 	comp := computation()
+	comp.fields["captures"] = named("QL45", array(0, 0, name()))
 	comp.fields["reads"] = unique(array(0, 256, name()))
 	check := subjectShape().fields["runbooks"].item.fields["steps"].item.fields["checks"].item
 	check.fields["predicate"] = enumeration("exit_code", "stdout_equals", "stdout_json_equals", "stdout_contains", "stdout_not_contains", "stderr_contains", "stdout_bytes_at_most", "json_path_equals", "row_count", "stdout_empty", "request_equals", "request_sequence")
@@ -129,6 +135,9 @@ func copyShape(s *shape) *shape { c := *s; return &c }
 func liveShapeRules(s *shape, inherited string) {
 	if s.rule == "" {
 		s.rule = inherited
+	}
+	if liveBoundClause(s.rule) {
+		s.boundRule = "QL20"
 	}
 	fields := make(map[string]*shape, len(s.fields))
 	for name, child := range s.fields {
@@ -149,4 +158,30 @@ func liveShapeRules(s *shape, inherited string) {
 		s.choices[i] = copyShape(child)
 		liveShapeRules(s.choices[i], s.rule)
 	}
+}
+
+// ruleTree assigns the defining clause to a shape reused in another context.
+func ruleTree(s *shape, rule string) *shape {
+	s.rule = rule
+	for _, child := range s.fields {
+		ruleTree(child, rule)
+	}
+	if s.item != nil {
+		ruleTree(s.item, rule)
+	}
+	for _, child := range s.variants {
+		ruleTree(child, rule)
+	}
+	for _, child := range s.choices {
+		ruleTree(child, rule)
+	}
+	return s
+}
+
+func liveBoundClause(rule string) bool {
+	switch rule {
+	case "QL9", "QL10", "QL11", "QL12", "QL13", "QL14", "QL16", "QL17", "QL18":
+		return true
+	}
+	return false
 }

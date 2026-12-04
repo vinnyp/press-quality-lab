@@ -103,7 +103,7 @@ func TestLiveCorpus(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	ids, plans, unresolved := 0, 0, 0
+	ids, plans := 0, 0
 	for _, p := range paths {
 		meta := liveJSON(t, p)
 		mode := Mode(text(obj(meta["input"])["mode"]))
@@ -169,13 +169,7 @@ func TestLiveCorpus(t *testing.T) {
 			wantPlan := liveJSON(t, filepath.Join(source, planPath))
 			doc, e := got.StatedPlan(StatedInput{Request: text(obj(meta["input"])["request"]), Nonce: text(wantPlan["nonce"]), SubjectBytes: liveRead(t, filepath.Join(source, text(obj(meta["input"])["subject_file"]))), BinaryDigest: text(obj(wantPlan["digests"])["binary"]), RelayDigest: text(obj(wantPlan["digests"])["relay"]), MCPDigest: obj(wantPlan["digests"])["mcp_executable"], RecordTo: wantPlan["record_to"]})
 			if e != nil {
-				f, ok := e.(*Fault)
-				if !ok || f.Rule != "QL26" || f.Cause != "unresolved canary notice for unfilled command" {
-					t.Fatal(e)
-				}
-				unresolved++
-				t.Log("unresolved QL26 notice: case plan omits required-set canary warning")
-				return
+				t.Fatal(e)
 			}
 			plans++
 			if liveCanonical(t, doc) != liveCanonical(t, wantPlan) {
@@ -183,8 +177,8 @@ func TestLiveCorpus(t *testing.T) {
 			}
 		})
 	}
-	if ids != 486 || plans != 236 || unresolved != 1 {
-		t.Fatalf("corpus inventory: ids=%d plans=%d unresolved=%d", ids, plans, unresolved)
+	if ids != 486 || plans != 237 {
+		t.Fatalf("corpus inventory: ids=%d plans=%d", ids, plans)
 	}
 	if ids == 0 {
 		t.Fatal("no live corpus")

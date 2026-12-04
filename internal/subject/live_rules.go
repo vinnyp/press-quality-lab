@@ -37,11 +37,7 @@ func liveSemantic(s File, bad map[string]bool) {
 		}
 	}
 	liveCredentials(s, live, bad)
-	for name := range obj(live["env"]) {
-		if liveReserved(name) {
-			bad["QL18"] = true
-		}
-	}
+	liveEnvironment(live, bad)
 	for _, v := range arr(s["offline"]) {
 		for name := range obj(obj(v)["env"]) {
 			if liveReserved(name) {
@@ -67,7 +63,7 @@ func liveSemantic(s File, bad map[string]bool) {
 		if !HomePath(name) {
 			bad["QL18"] = true
 		}
-		if store, ok := s["store"].(string); ok && (name == store || name == store+"-wal" || name == store+"-journal") {
+		if store, ok := s["store"].(string); ok && (name == store || name == store+"-wal" || name == store+"-journal" || name == store+"-shm") {
 			bad["QL47"] = true
 		}
 		for _, value := range arr(s["bookkeeping"]) {
@@ -99,6 +95,9 @@ func liveSemantic(s File, bad map[string]bool) {
 		bad["QL20"] = true
 	}
 	mcp := obj(live["mcp"])
+	if executable, ok := mcp["executable"].(string); ok && !HomePath(executable) {
+		bad["QL13"] = true
+	}
 	rangeCalls(obj(mcp["calls_per_start"]), "QL13", bad)
 	tools := map[string]strictjson.Object{}
 	for _, v := range arr(mcp["tools"]) {
@@ -152,6 +151,9 @@ func liveSemantic(s File, bad map[string]bool) {
 			}
 			personalTokens(personal, c["store_only_args"], bad)
 		}
+		if comp := obj(sync["seed_records"]); comp != nil {
+			checkComputationRules(s, File{"expected": File{"computation": comp}}, nil, map[string]strictjson.Object{}, bad)
+		}
 		cmd := liveCommand(live, arr(sync["command"]))
 		words := append(append(strictjson.Array{}, arr(sync["command"])...), arr(cmd["live_args"])...)
 		pagingRules(obj(sync["requests"]), words, cmd, sync["end_marker"], "QL52", bad)
@@ -159,8 +161,11 @@ func liveSemantic(s File, bad map[string]bool) {
 	liveBooks(s, live, tools, bad)
 }
 
+var originPattern = regexp.MustCompile(`^(https://([A-Za-z0-9.-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\])(:[0-9]{1,5})?|http://(127\.0\.0\.1|\[::1\]):[0-9]{1,5})$`)
+var numericHostPattern = regexp.MustCompile(`^[0-9.]+$`)
+
 func liveOrigin(value string) bool {
-	if !regexp.MustCompile(`^(https://([A-Za-z0-9.-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\])(:[0-9]{1,5})?|http://(127\.0\.0\.1|\[::1\]):[0-9]{1,5})$`).MatchString(value) {
+	if !originPattern.MatchString(value) {
 		return false
 	}
 	u, err := url.Parse(value)
@@ -172,7 +177,7 @@ func liveOrigin(value string) bool {
 	if strings.Contains(host, ":") && addressError != nil {
 		return false
 	}
-	if regexp.MustCompile(`^[0-9.]+$`).MatchString(host) {
+	if numericHostPattern.MatchString(host) {
 		if addressError != nil || len(strings.Split(host, ".")) != 4 {
 			return false
 		}
@@ -192,15 +197,10 @@ func liveReserved(name string) bool {
 }
 func liveCredentials(s, live File, bad map[string]bool) {
 	entries := arr(live["credentials"])
-	seen := map[string]bool{}
 	for _, value := range entries {
 		c := obj(value)
 		name := text(c["env"])
 		if !placeholder(c["env"]) {
-			if seen[name] || liveReserved(name) {
-				bad["QL11"] = true
-			}
-			seen[name] = true
 			if _, exists := obj(live["env"])[name]; exists {
 				bad["QL11"] = true
 			}
@@ -230,7 +230,7 @@ func liveCredentials(s, live File, bad map[string]bool) {
 			found := false
 			for _, other := range entries {
 				d := obj(other)
-				if d["env"] == c["part_of"] && d["secret"] == true {
+				if strictjson.EqualJSON(d["env"], c["part_of"]) && d["secret"] == true {
 					found = true
 				}
 			}
@@ -264,7 +264,7 @@ func sameLocation(a, b File) bool {
 func basicPair(a, b File) bool {
 	l := obj(a["location"])
 	r := obj(b["location"])
-	return a["secret"] == false && b["secret"] == true && a["part_of"] == b["env"] && strings.EqualFold(text(l["header"]), "Authorization") && l["scheme"] == "Basic" && r["scheme"] == "Basic"
+	return a["secret"] == false && b["secret"] == true && strictjson.EqualJSON(a["part_of"], b["env"]) && strings.EqualFold(text(l["header"]), "Authorization") && l["scheme"] == "Basic" && r["scheme"] == "Basic"
 }
 func liveInteger(value any) int64 {
 	n, ok := value.(strictjson.Number)
@@ -310,7 +310,7 @@ func personalTokens(personal strictjson.Array, value any, bad map[string]bool) {
 	for _, token := range arr(value) {
 		s := strings.SplitN(text(token), "=", 2)[0]
 		for _, forbidden := range personal {
-			if s == text(forbidden) {
+			if text(token) == text(forbidden) || s == text(forbidden) {
 				bad["QL18"] = true
 			}
 		}
@@ -339,7 +339,7 @@ func liveCommand(live File, words strictjson.Array) File {
 	for _, v := range arr(live["commands"]) {
 		c := obj(v)
 		prefix := arr(c["words"])
-		if len(prefix) > length && len(prefix) <= len(words) && strictjson.EqualJSON(prefix, words[:len(prefix)]) {
+		if (len(prefix) > 0 || len(words) == 0) && len(prefix) > length && len(prefix) <= len(words) && strictjson.EqualJSON(prefix, words[:len(prefix)]) {
 			best = c
 			length = len(prefix)
 		}
@@ -382,7 +382,7 @@ func pagingRules(sequence File, words strictjson.Array, command File, marker any
 		}
 	}
 	for _, v := range arr(obj(command["volatile"])["request"]) {
-		if g["param"] != nil && obj(v)["query"] == g["param"] {
+		if g["param"] != nil && strictjson.EqualJSON(obj(v)["query"], g["param"]) {
 			bad[rule] = true
 		}
 	}
@@ -428,6 +428,7 @@ func liveBooks(s, live File, tools map[string]strictjson.Object, bad map[string]
 			words := arr(call["words"])
 			command := liveCommand(live, words)
 			if call["tool"] != nil {
+				command = tools[text(call["tool"])]
 				if tools[text(call["tool"])] == nil {
 					bad["QL16"] = true
 				}
@@ -435,7 +436,7 @@ func liveBooks(s, live File, tools map[string]strictjson.Object, bad map[string]
 				declared := false
 				for _, c := range arr(s["commands"]) {
 					prefix := arr(obj(c)["words"])
-					if len(prefix) <= len(words) && strictjson.EqualJSON(prefix, words[:len(prefix)]) {
+					if (len(prefix) > 0 || len(words) == 0) && len(prefix) <= len(words) && strictjson.EqualJSON(prefix, words[:len(prefix)]) {
 						declared = true
 					}
 				}
@@ -443,9 +444,11 @@ func liveBooks(s, live File, tools map[string]strictjson.Object, bad map[string]
 					bad["QS6"] = true
 				}
 			}
+			computationsByArgs := map[string]strictjson.Object{}
 			for _, v := range arr(st["checks"]) {
 				total++
 				c := obj(v)
+				checkComputationRules(s, c, previous, computationsByArgs, bad)
 				predicate := text(c["predicate"])
 				if c["expects_truncation"] == true && c["dimension"] != "completeness-signaling" {
 					bad["QL45"] = true
@@ -457,15 +460,11 @@ func liveBooks(s, live File, tools map[string]strictjson.Object, bad map[string]
 				}
 				for _, holder := range []File{obj(c["expected"]), obj(c["precondition"])} {
 					if comp := obj(holder["computation"]); comp != nil {
-						computationRules(comp, previous, bad)
 						for _, read := range arr(comp["reads"]) {
 							if !available[text(read)] {
 								bad["QL16"] = true
 							}
 						}
-					}
-					if literal, ok := holder["literal"]; ok && (literalDepth(literal) > 48 || len(strictjson.Write(literal)) > 64<<10) {
-						bad["QS11"] = true
 					}
 				}
 				if predicate == "request_equals" || predicate == "request_sequence" {
@@ -493,5 +492,27 @@ func liveBooks(s, live File, tools map[string]strictjson.Object, bad map[string]
 	}
 	if total > 2048 {
 		bad["QL20"] = true
+	}
+}
+
+func liveEnvironment(live File, bad map[string]bool) {
+	seen := map[string]bool{}
+	add := func(value any) {
+		name, ok := value.(string)
+		if !ok {
+			return
+		}
+		if seen[name] || liveReserved(name) {
+			bad["QL21"] = true
+		}
+		seen[name] = true
+	}
+	add(obj(live["base_url"])["env"])
+	add(live["store_env"])
+	for name := range obj(live["env"]) {
+		add(name)
+	}
+	for _, value := range arr(live["credentials"]) {
+		add(obj(value)["env"])
 	}
 }

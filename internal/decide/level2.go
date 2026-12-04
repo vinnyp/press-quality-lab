@@ -33,6 +33,10 @@ func level2(ch plan.Check, _ observe.Controls, _ Evidence) Result {
 			for _, w := range array(object(s["secret"])["commands"]) {
 				words = append(words, array(w))
 			}
+		} else if ch.Mode.IsLive() {
+			if w := object(ch.Preimage["invocation"])["words"]; w != nil {
+				words = append(words, array(w))
+			}
 		} else if ch.Preimage["words"] != nil {
 			words = append(words, array(ch.Preimage["words"]))
 		}

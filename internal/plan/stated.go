@@ -123,20 +123,11 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 	total := 0
 	cost := new(big.Rat)
 	canaryNotice, writeNotice := false, false
-	canaryRunnable, canaryUnfilled := false, false
 	for _, ch := range p.Checks {
 		if ch.Preimage["family"] == "error_path" && ch.Preimage["probe"] == "canary_bad_key" {
 			canaryNotice = true
-			c := liveCommand(s, arr(obj(ch.Preimage["invocation"])["words"]))
-			if liveRunnable(c) {
-				canaryRunnable = true
-			} else {
-				canaryUnfilled = true
-			}
+
 		}
-	}
-	if canaryUnfilled && !canaryRunnable {
-		return nil, &Fault{"QL26", "unresolved canary notice for unfilled command"}
 	}
 	basic := false
 	for _, v := range arr(live["credentials"]) {

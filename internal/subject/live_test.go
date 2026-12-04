@@ -24,31 +24,19 @@ func TestLiveKitSubjects(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				v, ok := strictjson.Read(data, strictjson.Bounds{Bytes: 16 << 20, Depth: 64, NumberChars: 32, ExponentDigits: 4}, nil)
-				if strings.HasPrefix(pattern, "cases/") && (!ok || obj(v)["subject_file_version"] != "1.1") {
-					return
+				if strings.HasPrefix(pattern, "cases/") {
+					v, ok := strictjson.Read(data, strictjson.Bounds{Bytes: 16 << 20, Depth: 64, NumberChars: 32, ExponentDigits: 4}, nil)
+					if !ok || obj(v)["subject_file_version"] != "1.1" {
+						return
+					}
 				}
 				want := ""
-				known := map[string]string{"subject-file-05.json": "QA9", "subject-file-06.json": "QA4", "subject-file-07.json": "QA9", "subject-file-08.json": "QA9", "subject-file-09.json": "QA9", "subject-file-10.json": "QA9", "subject-file-11.json": "QA9", "subject-file-12.json": "QA9", "subject-file-13.json": "QA9", "subject-file-14.json": "QA4"}
-				if !strings.Contains(path, "/invalid/") && !strings.HasPrefix(pattern, "cases/") {
-					want = known[filepath.Base(path)]
-				}
-				if strings.HasPrefix(pattern, "cases/") {
-					// Inventory expectations include parse refusals and the six corpus files
-					// that retain contradictory QA9 declarations (see U8's handoff).
-					cases := map[string]string{"case-570": "QL20", "case-571": "QL18", "case-572": "QL18", "case-573": "QL18", "case-574": "QL46", "case-442": "QA9", "case-443": "QA9", "case-645": "QA9", "case-646": "QA9", "case-647": "QA9", "case-648": "QA9"}
-					want = cases[filepath.Base(filepath.Dir(path))]
-				}
-
 				if strings.Contains(path, "/invalid/") {
 					want = strings.Split(filepath.Base(path), "-")[2]
-					// These examples also break the already enforced offline QA9/QA4 rules.
-					if strings.HasPrefix(want, "QL") {
-						want = "QA9"
-						if !strings.Contains(filepath.Base(path), "QL9-") && !strings.Contains(filepath.Base(path), "QL10-") && filepath.Base(path) != "subject-file-QL12-01.json" && filepath.Base(path) != "subject-file-QL18-01.json" {
-							want = "QA4"
-						}
-					}
+				}
+				if strings.HasPrefix(pattern, "cases/") {
+					cases := map[string]string{"case-570": "QL20", "case-571": "QL18", "case-572": "QL18", "case-573": "QL18", "case-574": "QL46"}
+					want = cases[filepath.Base(filepath.Dir(path))]
 				}
 				_, refusal := Parse(data)
 				assertRule(t, refusal, want)
@@ -111,7 +99,7 @@ func TestLiveRefusals(t *testing.T) {
 			c := obj(arr(l["credentials"])[0])
 			obj(l["env"])[text(c["env"])] = "synthetic"
 		}},
-		{"reserved", "QL18", func(s File) { obj(obj(s["live"])["env"])["https_proxy"] = "synthetic" }},
+		{"reserved", "QL21", func(s File) { obj(obj(s["live"])["env"])["https_proxy"] = "synthetic" }},
 		{"credential_form", "QL11", func(s File) { obj(arr(obj(s["live"])["credentials"])[0])["form"] = nil }},
 		{"credential_repeat", "QL11", func(s File) {
 			l := obj(s["live"])

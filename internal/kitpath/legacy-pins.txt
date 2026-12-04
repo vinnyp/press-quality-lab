@@ -1,3 +1,4 @@
+# This file stays, empty, after the last pin is removed.
 internal/store/baseline_schema_test.go U10
 internal/grade/pr17_readers_test.go U10
 cmd/pql/json_report_test.go U18

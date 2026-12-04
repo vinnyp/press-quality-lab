@@ -910,7 +910,7 @@ func TestPendingRunClassControls(t *testing.T) {
 }
 
 func expectedPendingComparison(failure error) bool {
-	return failure != nil && (failure.Error() == "exit code differs" || failure.Error() == "rejection rule differs" || failure.Error() == "report differs" || strings.HasPrefix(failure.Error(), "record schema differs: "))
+	return failure != nil && (failure.Error() == "report differs" || strings.HasPrefix(failure.Error(), "record schema differs: "))
 }
 
 func TestPendingComparisonControls(t *testing.T) {
@@ -918,7 +918,7 @@ func TestPendingComparisonControls(t *testing.T) {
 		failure error
 		want    bool
 	}{
-		{errors.New("exit code differs"), true}, {errors.New("rejection rule differs"), true}, {errors.New("report differs"), true},
+		{errors.New("exit code differs"), false}, {errors.New("rejection rule differs"), false}, {errors.New("report differs"), true},
 		{errors.New("stored record missing"), false}, {errors.New("evidence count differs or absent"), false}, {nil, false},
 	} {
 		if got := expectedPendingComparison(tc.failure); got != tc.want {
@@ -931,7 +931,7 @@ func TestPendingComparisonControls(t *testing.T) {
 func recordSchema(document map[string]any) error {
 	for _, field := range []string{"record_version", "spec_version"} {
 		if document[field] != kitpath.Version {
-			return fmt.Errorf("record schema differs: missing %s 1.1", field)
+			return fmt.Errorf("record schema differs: missing %s %s", field, kitpath.Version)
 		}
 	}
 	if _, ok := document["standing"].(map[string]any); !ok {

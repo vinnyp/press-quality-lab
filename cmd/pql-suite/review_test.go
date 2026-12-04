@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"runtime/debug"
@@ -347,5 +348,54 @@ func TestCensusManifestPair(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(out, "promotion-entry.jsonl")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPromotionEntryAcceptedByChecker(t *testing.T) {
+	root, o, deps := evidenceFixture(t)
+	out := filepath.Join(root, "out")
+	if err := runSuite(root, out, 1, nil, o, deps); err != nil {
+		t.Fatal(err)
+	}
+	checker, err := filepath.Abs("../../scripts/check-promotion.py")
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema, err := filepath.Abs(filepath.Join("../..", kitpath.Active, "schema/named-list.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, err := os.ReadFile(filepath.Join(out, "promotion-entry.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := `import importlib.util, pathlib, sys
+spec = importlib.util.spec_from_file_location("promotion", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+schema = m.load(pathlib.Path(sys.argv[2]).read_bytes())
+m.check_keywords(schema)
+entries, active = m.parse_list(b'{"format_version":"1"}\n' + sys.stdin.buffer.read(), schema)
+assert len(entries) == 1 and len(active) == 1
+print("accepted one promotion")
+`
+	for _, mutant := range []bool{false, true} {
+		data := entry
+		if mutant {
+			data = bytes.ReplaceAll(entry, []byte(`"spec_version":"1.2"`), []byte(`"spec_version":"wrong"`))
+			if bytes.Equal(data, entry) {
+				t.Fatal("mutation did not apply")
+			}
+		}
+		command := exec.Command("python3", "-I", "-B", "-c", script, checker, schema)
+		command.Stdin = bytes.NewReader(data)
+		output, err := command.CombinedOutput()
+		if mutant {
+			if err == nil {
+				t.Fatal("checker accepted invalid entry")
+			}
+		} else if err != nil || string(output) != "accepted one promotion\n" {
+			t.Fatalf("checker: %v %s", err, output)
+		}
 	}
 }
