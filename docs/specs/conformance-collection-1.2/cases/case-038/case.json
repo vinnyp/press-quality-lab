@@ -987,7 +987,7 @@
       "standing": "flagged",
       "list": {
         "format_version": "1",
-        "sha256": "0bc5b42d15223eb438fcb165292da13cb6010c386dda82217cd9304eec44eec0"
+        "sha256": "e051805fc0c3e0c980e55f7bd17187a0f55ed34052235ca23a61baee17b60db4"
       },
       "binary_commit": "89b46ff877963f8636b54275536de8129578a87e",
       "promotions": [],
@@ -1005,7 +1005,7 @@
         "standing": "flagged",
         "list": {
           "format_version": "1",
-          "sha256": "0bc5b42d15223eb438fcb165292da13cb6010c386dda82217cd9304eec44eec0"
+          "sha256": "e051805fc0c3e0c980e55f7bd17187a0f55ed34052235ca23a61baee17b60db4"
         },
         "binary_commit": "89b46ff877963f8636b54275536de8129578a87e",
         "promotions": [],

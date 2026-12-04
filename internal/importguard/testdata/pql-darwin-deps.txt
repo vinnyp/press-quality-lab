@@ -150,6 +150,7 @@ github.com/vinnyp/press-quality-lab/internal/confine
 github.com/vinnyp/press-quality-lab/internal/mcp
 github.com/vinnyp/press-quality-lab/internal/recording
 github.com/vinnyp/press-quality-lab/internal/relaywire
+github.com/vinnyp/press-quality-lab/internal/kitpath
 embed
 github.com/vinnyp/press-quality-lab/named
 github.com/vinnyp/press-quality-lab/internal/standing

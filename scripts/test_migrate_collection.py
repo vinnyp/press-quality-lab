@@ -552,6 +552,29 @@ class Migration12Tests(unittest.TestCase):
         subprocess.run([sys.executable, "-I", "-B", str(cls.script), "--kit-1-1", str(TARGET),
                         "--kit-1-2", str(cls.target)], check=True, capture_output=True)
 
+    def test_corpus_versions(self):
+        data = (self.target / "named/corpus-list.jsonl").read_bytes()
+        self.assertEqual(data, (self.kit / "named/corpus-list.jsonl").read_bytes())
+        entries = [json.loads(line) for line in data.splitlines()][1:]
+        promotions = [e for e in entries if e["kind"] == "promotion"]
+        self.assertEqual([e["release"] for e in promotions],
+                         ["X-test.1"] * 3 + ["V-test.1", "Z-test.subject",
+                          "Z-test.computation", "W-test.1", "Y-test.1", "C-test.1"])
+        self.assertEqual([e["spec_version"] for e in promotions],
+                         ["1.2"] * 3 + ["1.0"] + ["1.2"] * 4 + ["1.1"])
+        manifest = hashlib.sha256((self.kit / "suite/manifest.json").read_bytes()).hexdigest()
+        for index, entry in enumerate(promotions, 1):
+            self.assertEqual(entry["tested_commit"], hashlib.sha256(f"corpus-commit-{index}".encode()).hexdigest()[:40])
+            self.assertEqual(entry["evidence_sha256"], hashlib.sha256(f"corpus-evidence-{index}".encode()).hexdigest())
+            if entry["release"] == "C-test.1":
+                self.assertEqual(entry["manifest_sha256"], "ccf749cff326aa344a62df4a705694dee8bf8eeb81a95002c8ef08de936b6ff1")
+            elif entry["release"] == "W-test.1":
+                self.assertNotEqual(entry["manifest_sha256"], manifest)
+            else:
+                self.assertEqual(entry["manifest_sha256"], manifest)
+        self.assertEqual([e["evidence_sha256"] for e in entries if e["kind"] == "withdrawal"],
+                         [promotions[2]["evidence_sha256"], promotions[7]["evidence_sha256"]])
+
     def expected_case(self, old):
         # This oracle names every permitted change literally, independently of the script.
         case = json.loads(json.dumps(old))

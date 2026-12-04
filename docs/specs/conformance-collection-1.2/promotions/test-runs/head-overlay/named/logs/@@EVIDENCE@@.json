@@ -1,6 +1,6 @@
 {
   "log_version": "1",
-  "spec_version": "1.1",
+  "spec_version": "1.2",
   "host": {
     "os_version": "X-test.1",
     "os_build": "TEST1",

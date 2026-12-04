@@ -13,7 +13,7 @@ spec = importlib.util.spec_from_file_location(
     'validation', Path(__file__).with_name('validate-corpus-records.py'))
 validation = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(validation)
-KIT = Path(__file__).resolve().parents[1] / 'docs/specs/conformance-collection-1.1'
+KIT = Path(__file__).resolve().parents[1] / 'docs/specs/conformance-collection-1.2'
 
 
 class SchemaControls(unittest.TestCase):

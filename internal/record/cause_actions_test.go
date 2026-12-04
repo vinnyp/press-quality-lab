@@ -1,6 +1,7 @@
 package record
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"reflect"
 	"strings"
@@ -8,7 +9,7 @@ import (
 )
 
 func TestCauseActionsContract(t *testing.T) {
-	b, err := os.ReadFile("../../docs/specs/conformance-collection-1.1/collection-contract.md")
+	b, err := os.ReadFile("../../" + kitpath.Active + "/collection-contract.md")
 	if err != nil {
 		t.Fatal(err)
 	}

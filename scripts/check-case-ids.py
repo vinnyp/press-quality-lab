@@ -148,6 +148,11 @@ def check(cases):
         check_pairing(record, preimages)
         if set(preimages) != {entry["id"] for entry in record["required"]}:
             raise ValueError(case["id"] + ": preimage keys differ from required")
+        # Live preimages and invocation outcomes come from the live builder
+        # and runner, rather than offline behaviour recordings. Keep pairing
+        # checks above common to all modes.
+        if case['input'].get('mode', 'offline') in ('live', 'replay'):
+            continue
         root = cases.parent
         seed_path = root / "subjects" / case["input"]["form"] / "seed"
         # These fixtures exist only after assembly. A link or named pipe in

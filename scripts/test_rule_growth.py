@@ -27,6 +27,13 @@ class GrowthTest(unittest.TestCase):
             with self.subTest(base=base, current=current, ledger=ledger):
                 self.assertEqual(growth.compare(base, current, ledger), expected)
 
+    def test_legacy_pins(self):
+        self.assertEqual(growth.check_pins(''), [])
+        self.assertEqual(growth.check_pins('# comment\n'), [])
+        self.assertEqual(growth.check_pins('sample_test.go U18\n'),
+                         ['legacy test pin remains: sample_test.go U18'])
+        self.assertEqual(growth.check_pins(None), ['legacy pin list removed'])
+
     def test_line_grammar(self):
         self.assertEqual(growth.entries("  # comment\n\n  QH1  \nQH2\n"), {"QH1", "QH2"})
 
@@ -45,7 +52,7 @@ class GrowthTest(unittest.TestCase):
             git('init', '-q')
             for path, data in [(growth.LIST, 'QH1\nQH2\n'),
                                (growth.PENDING, 'case-001\ncase-002\n'),
-                               (growth.LEDGER, '{}'), (growth.RUNNER, '// fixture')]:
+                               (growth.PINS, ''), (growth.LEDGER, '{}'), (growth.RUNNER, '// fixture')]:
                 target = root / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(data)
@@ -69,6 +76,12 @@ class GrowthTest(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(result.stdout.strip(), 'rule growth: no unmapped rules or pending cases added')
                     (root / path).write_text(original)
+            (root / growth.PINS).write_text('sample_test.go U18\n')
+            result = subprocess.run([sys.executable, '-I', '-B', str(script)],
+                                    cwd=root, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stderr.strip(),
+                             'legacy test pin remains: sample_test.go U18')
         finally:
             shutil.rmtree(root)
 

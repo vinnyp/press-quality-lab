@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -24,11 +25,27 @@ import (
 
 func reportCase(t *testing.T, id string) (caseassembly.Case, caseassembly.Layout, []string) {
 	t.Helper()
-	kit := "../../" + kitpath.Active
+	kit := "../../" + kitpath.Collection11Dir
 	source := filepath.Join(kit, "cases", id)
 	var c caseassembly.Case
 	if err := caseassembly.Read(filepath.Join(source, "case.json"), &c); err != nil {
 		t.Fatal(err)
+	}
+	// Pin the report format until U18; standing still identifies the active list.
+	listing, err := os.ReadFile("../../" + kitpath.Active + "/named/corpus-list.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, ok := c.Expect["report"].(map[string]any)
+	if !ok {
+		t.Fatal("report is not an object")
+	}
+	if standing, ok := report["standing"].(map[string]any); ok {
+		identity, ok := standing["list"].(map[string]any)
+		if !ok {
+			t.Fatal("standing list is not an object")
+		}
+		identity["sha256"] = fmt.Sprintf("%x", sha256.Sum256(listing))
 	}
 	l := caseassembly.Assemble(t, kit, source, c)
 	host := filepath.Join(l.Work, "host.json")

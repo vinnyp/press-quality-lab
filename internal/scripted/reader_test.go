@@ -104,10 +104,14 @@ func TestCorpusProjection(t *testing.T) {
 	if len(cases) == 0 {
 		t.Fatalf("cases: %d", len(cases))
 	}
-	hosts, real := 0, 0
+	hosts, real, live := 0, 0, 0
 	for _, path := range cases {
 		c := decode(t, readFile(t, path))
 		in := obj(c["input"])
+		if in["mode"] == "live" || in["mode"] == "replay" {
+			live++
+			continue
+		}
 		if in["host"] == nil {
 			if in["verifier"] != "real" {
 				t.Fatal("scripted case missing host", path)
@@ -147,7 +151,7 @@ func TestCorpusProjection(t *testing.T) {
 		}
 
 	}
-	if hosts == 0 || hosts+real != len(cases) {
+	if hosts == 0 || live == 0 || hosts+real+live != len(cases) {
 		t.Fatalf("host count %d", hosts)
 	}
 }

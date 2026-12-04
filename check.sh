@@ -2,6 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$PWD"
+# U10 moves the engine baseline writer to 1.2. Keep its independent
+# export validation on the format the writer currently emits.
+BASELINE_SCHEMA_KIT=docs/specs/conformance-collection-1.1
 STEP=preflight
 # Never call fail() inside a subshell.
 fail() { if [[ -n "${collection_tmp:-}" ]]; then rm -rf "$collection_tmp"; fi; trap - EXIT; echo "CHECK FAILED at step: $STEP ($1)" >&2; exit 1; }
@@ -59,6 +62,8 @@ PYTHONDONTWRITEBYTECODE=1 uv run runner.py --judge "'$JUDGE/bin/pql' judge" --ca
 # Preserve the sealed predecessor independently of the active kit.
 step collection-legacy-kit 'verify sealed collection 1.0 digest'
 (cd docs/specs/conformance-collection-1.0 && shasum -a 256 -c --quiet KIT.sha256)
+step collection-legacy-kit 'verify sealed collection 1.1 digest'
+(cd docs/specs/conformance-collection-1.1 && shasum -a 256 -c --quiet KIT.sha256)
 collection_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pql-active-kit.XXXXXX")
 [[ -n "$collection_tmp" ]] || fail 'empty temporary path'
 trap 'status=$?; rm -rf "$collection_tmp"; if (( status != 0 )); then echo "CHECK FAILED at step: $STEP (exit $status)" >&2; fi' EXIT
@@ -123,6 +128,7 @@ PYCODE
 )
 step collection-controls 'verify sealed collection and scratch runner controls'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py docs/specs/conformance-collection-1.1
 step promotion-tests 'test promotion validation and conformance fixtures'
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_promotion.py
 step migration-tests 'test collection migration and gate controls'
@@ -168,7 +174,7 @@ step engine-baselines 'export and independently validate engine baselines'
  baseline_copies=$(mktemp -d "${TMPDIR:-/tmp}/pql-engine-baselines.XXXXXX")
  trap 'rm -rf "$baseline_copies"' EXIT
  PQL_BASELINE_EXPORTS="$baseline_copies" go test -tags scripted ./internal/grade -run '^(TestPR17Anchor|TestPR17AE19|TestPR17AE31|TestPR17AE33Lifecycle|TestPR17OutsideScopeList|TestPR17AnchorFaultOutput)$' -count=1
- PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/validate-engine-baselines.py --kit "$COLLECTION_KIT" --copies "$baseline_copies"
+ PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/validate-engine-baselines.py --kit "$ROOT/$BASELINE_SCHEMA_KIT" --copies "$baseline_copies"
 )
 step corpus-schema-controls 'exercise schema validation with sealed examples'
 PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_corpus_schema.py

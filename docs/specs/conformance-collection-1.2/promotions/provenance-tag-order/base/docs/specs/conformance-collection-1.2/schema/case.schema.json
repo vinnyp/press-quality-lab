@@ -1,0 +1,1296 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "case.schema.json",
+  "title": "Conformance collection 1.2 case",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "rules",
+    "kind",
+    "expect",
+    "twin",
+    "input",
+    "named_check",
+    "invocations",
+    "covers",
+    "live_expect"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^case-[0-9]{3}$"
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^Q[SHODPAETRL][0-9]+$"
+      },
+      "uniqueItems": true
+    },
+    "kind": {
+      "enum": [
+        "judge-checked",
+        "derivation-only"
+      ]
+    },
+    "expect": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/judge_expect"
+        },
+        {
+          "$ref": "#/$defs/judge_expect_ended"
+        },
+        {
+          "$ref": "#/$defs/derivation_expect"
+        }
+      ]
+    },
+    "twin": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^case-[0-9]{3}$"
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subject_file",
+        "request",
+        "scope",
+        "form",
+        "baseline",
+        "fixtures",
+        "verifier",
+        "host",
+        "mode",
+        "live"
+      ],
+      "properties": {
+        "subject_file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "request": {
+          "enum": [
+            "grade",
+            "anchor"
+          ]
+        },
+        "scope": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "conformance",
+              "destructive",
+              "steering",
+              "compare"
+            ]
+          }
+        },
+        "form": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "baseline": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fixtures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "path",
+              "detail"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "link",
+                  "special_file",
+                  "oversized_output",
+                  "invalid_bytes",
+                  "planted_secret"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "detail": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "link"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "detail": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "special_file"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "detail": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "verifier": {
+          "enum": [
+            "real",
+            "scripted",
+            null
+          ]
+        },
+        "host": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/host"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mode": {
+          "enum": [
+            "offline",
+            "live",
+            "replay"
+          ]
+        },
+        "live": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/live"
+            },
+            {
+              "$ref": "#/$defs/live_plan_only"
+            },
+            {
+              "$ref": "#/$defs/live_unset"
+            }
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "verifier": {
+            "const": "scripted"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "host": {
+            "$ref": "#/$defs/host"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "host": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    "named_check": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "invocations": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "behaviour.schema.json#/$defs/key"
+          },
+          {
+            "$ref": "recording-set.schema.json#/$defs/key"
+          }
+        ]
+      },
+      "uniqueItems": true
+    },
+    "covers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(?:route:availability|route:execution|route:graceful-failure|route:robustness|route:response-correctness|route:determinism|route:provenance-honesty|route:completeness-signaling|route:output-conformance|route:flag-conformance|route:bounding|route:discoverability|route:error-message-quality|route:token-economy|route:side-effect-integrity|route:idempotency|route:destructive-guard|route:pii-secret-hygiene|credit:graceful-failure:holds|credit:graceful-failure:fails|credit:determinism:holds|credit:determinism:fails|credit:output-conformance:holds|credit:output-conformance:fails|credit:error-message-quality:holds|credit:error-message-quality:fails|credit:token-economy:holds|credit:token-economy:fails|credit:idempotency:holds|credit:idempotency:fails|credit:destructive-guard:holds|credit:destructive-guard:fails|encoding:plain|encoding:base64|encoding:base64-nopad|encoding:base64url|encoding:base64url-nopad|encoding:hex-lower|encoding:hex-upper|encoding:percent-upper|encoding:percent-lower|help:cobra|help:urfave-cli|help:clap|predicate:exit_code|predicate:stdout_equals|predicate:stdout_json_equals|predicate:stdout_contains|predicate:stdout_not_contains|predicate:stderr_contains|predicate:stdout_bytes_at_most|predicate:json_path_equals|predicate:row_count|predicate:stdout_empty|order:QO1>QS5|order:QO1>QA7|order:QS5>QD4|order:QS5>QA7|order:QA7>QH8|order:QH8>QA6|cause:real_home_changed|cause:remote_failed|cause:remote_refused|cause:derived_credential_refused|cause:remote_state_differs|cause:foreign_credential|cause:remote_slow|cause:host_slow|cause:remote_data_changed|cause:empty_comparison|cause:exchange_bound|cause:recording_bound|cause:bypass|cause:record_key_unexplained|cause:unattributed_exchange|cause:relay_refused_request|cause:relay_fault|cause:not_recorded|cause:recording_unusable|cause:replay_diverged|cause:discovery_request|cause:stimulus_status|cause:fault_not_served|cause:fallback_unverifiable|cause:fallback_not_taken|cause:sync_ended|cause:store_not_read_alone|cause:listing_truncated|cause:record_floor|cause:budget_fits|cause:budget_diverged|cause:unbudgeted_error|cause:runs_not_comparable|cause:mcp_input_required|cause:mcp_server_ended|cause:key_short|cause:no_read_proof|cause:scan_bound|cause:placeholder_unfilled|order:QL42\\.1>QL42\\.2|order:QL42\\.2>QL42\\.3|order:QL42\\.3>QL42\\.4|order:QL42\\.4>QL42\\.5|order:QL42\\.6>QL42\\.7|order:QL42\\.7>QL42\\.8|order:QL42\\.8>QL42\\.9|order:QL42\\.9>QL42\\.10|order:QL42\\.10>QL42\\.11|order:QL42\\.11>QL42\\.12|order:QL42\\.12>QL42\\.13|order:QL42\\.13>QL42\\.14|order:QL42\\.14>QL42\\.15|order:QL42\\.15>QL42\\.16|order:QL42\\.16>QL42\\.17|order:QL42\\.19>QL42\\.20|order:QL42\\.20>QL42\\.21|order:QL42\\.21>QL42\\.22|order:QL42\\.22>QL42\\.23|order:QL42\\.23>QL42\\.24|order:QL42\\.24>QL42\\.25|order:QL42\\.25>QL42\\.26|family:discovery:null|family:bare:null|family:byte_bound:null|family:exit_codes:null|family:store_unchanged:null|family:determinism:null|family:source_label:remote|family:source_label:store|family:error_path:key_unset|family:error_path:canary_bad_key|family:error_path:injected_429|family:error_path:injected_5xx|family:error_path:closed_port|family:mcp:start|family:mcp:listing|family:mcp:call|family:mcp:invalid|family:mcp:recovers|family:mcp:bounding|family:mcp:forced_budget|family:sync:run|family:sync:list|family:sync:search|family:sync:nonsense|family:sync:count|family:sync:completeness|family:sync:enumeration|family:key_leak:null|predicate:request_equals|predicate:request_sequence|cause:data_fit_in_read|cause:unbudgeted_truncated|cause:result_cut|cause:search_sample_empty|cause:canary_form_short|cause:calls_exceeded|order:QL46\\.1>QL46\\.2|order:QL46\\.2>QL46\\.3|order:QL46\\.3>QL46\\.4|order:QL52\\.1>QL52\\.2|order:QL52\\.2>QL52\\.3|order:QL52\\.4>QL52\\.5|order:QL42\\.25\\.listing_truncated>QL42\\.25\\.predicate|order:QL42\\.25\\.predicate>QL42\\.25\\.record_floor|order:QL47\\.scan_bound>QL47\\.key_short|order:QL47\\.key_short>QL47\\.no_read_proof|refusal:unknown_mode|refusal:mode_usage|refusal:live_declarations_missing|refusal:key_missing|refusal:credential_form_mismatch|refusal:identity_check:1|refusal:baseline_set_gone|refusal:baseline_other_set|refusal:recording_unreadable|refusal:relay_unusable|refusal:plan_only|refusal:approval_declined|refusal:approval_missing|refusal:approval_mismatch|refusal:nonce_unknown|refusal:nonce_expired|refusal:nonce_consumed:1|refusal:copy_changed:1|refusal:real_home_unreadable|refusal:recording_location:1|refusal:nonce_consumed:2|refusal:copy_changed:2|refusal:relay_bind|refusal:identity_check:2|refusal:recording_location:2|term:retry|term:followed_redirect|term:position|term:outstanding|term:covered_exchange:remote|term:covered_exchange:4xx|term:covered_exchange:3xx)$"
+      },
+      "uniqueItems": true
+    },
+    "live_expect": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/live_expect"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "system",
+        "variants",
+        "confinement",
+        "self_test",
+        "known_fast",
+        "read_calibration",
+        "store_control",
+        "read_control",
+        "private_copy",
+        "kill_attribution"
+      ],
+      "properties": {
+        "system": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "os_version",
+            "os_build",
+            "arch",
+            "binary_commit"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "macos",
+                "other"
+              ]
+            },
+            "os_version": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "os_build": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "arch": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "binary_commit": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                {
+                  "const": "unknown"
+                }
+              ]
+            }
+          }
+        },
+        "variants": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "subject",
+            "computation"
+          ],
+          "properties": {
+            "subject": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "applied",
+                    "sandbox_exec_exit"
+                  ],
+                  "properties": {
+                    "applied": {
+                      "const": true
+                    },
+                    "sandbox_exec_exit": {
+                      "type": "null"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "applied",
+                    "sandbox_exec_exit"
+                  ],
+                  "properties": {
+                    "applied": {
+                      "const": false
+                    },
+                    "sandbox_exec_exit": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              ]
+            },
+            "computation": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "applied",
+                    "sandbox_exec_exit"
+                  ],
+                  "properties": {
+                    "applied": {
+                      "const": true
+                    },
+                    "sandbox_exec_exit": {
+                      "type": "null"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "applied",
+                    "sandbox_exec_exit"
+                  ],
+                  "properties": {
+                    "applied": {
+                      "const": false
+                    },
+                    "sandbox_exec_exit": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "confinement": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "applied",
+                "sandbox_exec_exit"
+              ],
+              "properties": {
+                "applied": {
+                  "const": true
+                },
+                "sandbox_exec_exit": {
+                  "type": "null"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "applied",
+                "sandbox_exec_exit"
+              ],
+              "properties": {
+                "applied": {
+                  "const": false
+                },
+                "sandbox_exec_exit": {
+                  "type": "integer"
+                }
+              }
+            }
+          ]
+        },
+        "self_test": {
+          "enum": [
+            "passed",
+            "failed"
+          ]
+        },
+        "known_fast": {
+          "enum": [
+            "within",
+            "over"
+          ]
+        },
+        "read_calibration": {
+          "enum": [
+            "moved",
+            "not_moved"
+          ]
+        },
+        "store_control": {
+          "enum": [
+            "detected",
+            "not_detected"
+          ]
+        },
+        "read_control": {
+          "enum": [
+            "killed",
+            "not_killed"
+          ]
+        },
+        "private_copy": {
+          "enum": [
+            "unchanged",
+            "changed"
+          ]
+        },
+        "kill_attribution": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "invocation",
+              "by"
+            ],
+            "properties": {
+              "invocation": {
+                "$ref": "behaviour.schema.json#/$defs/key"
+              },
+              "by": {
+                "enum": [
+                  "memory",
+                  "code_signing",
+                  "engine"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "judge_expect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exit_code",
+        "judge_output",
+        "host",
+        "standing",
+        "baseline_standing",
+        "report",
+        "machine_facts"
+      ],
+      "properties": {
+        "exit_code": {
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            64,
+            70
+          ]
+        },
+        "judge_output": {
+          "$ref": "judge-output.schema.json"
+        },
+        "host": {
+          "$ref": "record.schema.json#/properties/host"
+        },
+        "standing": {
+          "$ref": "record.schema.json#/properties/standing"
+        },
+        "baseline_standing": {
+          "$ref": "#/$defs/baseline_standing"
+        },
+        "report": {
+          "$ref": "json-report.schema.json"
+        },
+        "machine_facts": {
+          "type": "boolean"
+        }
+      }
+    },
+    "derivation_expect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exit_code",
+        "rule",
+        "report"
+      ],
+      "properties": {
+        "exit_code": {
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            64,
+            70
+          ]
+        },
+        "rule": {
+          "type": "string",
+          "pattern": "^Q[SHODPAETRL][0-9]+$"
+        },
+        "report": {
+          "$ref": "json-report.schema.json"
+        }
+      }
+    },
+    "judge_expect_ended": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exit_code",
+        "judge_output",
+        "host",
+        "standing",
+        "baseline_standing",
+        "report",
+        "machine_facts",
+        "judge_exit_code"
+      ],
+      "properties": {
+        "exit_code": {
+          "const": 70
+        },
+        "judge_output": {
+          "$ref": "judge-output.schema.json"
+        },
+        "host": {
+          "$ref": "record.schema.json#/properties/host"
+        },
+        "standing": {
+          "$ref": "record.schema.json#/properties/standing"
+        },
+        "baseline_standing": {
+          "$ref": "#/$defs/baseline_standing"
+        },
+        "report": {
+          "$ref": "json-report.schema.json"
+        },
+        "machine_facts": {
+          "const": true
+        },
+        "judge_exit_code": {
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            64,
+            70
+          ]
+        }
+      },
+      "description": "A judge-checked case whose run a relay's end ended early (QL36): exit_code is the engine's 70, and judge_exit_code is the exit of `pql judge` on input.json, which the case runner compares (QT6)."
+    },
+    "live": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixture",
+        "switches",
+        "plan",
+        "approval",
+        "recording",
+        "replay_twin",
+        "seams"
+      ],
+      "properties": {
+        "fixture": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "switches": {
+          "$ref": "#/$defs/switches"
+        },
+        "plan": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "approval": {
+          "enum": [
+            "digest",
+            "missing",
+            "mismatch",
+            "reused",
+            "not_needed",
+            "unknown"
+          ]
+        },
+        "recording": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "replay_twin": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^case-[0-9]{3}$"
+        },
+        "seams": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "value"
+            ],
+            "properties": {
+              "name": {
+                "enum": [
+                  "tls-root",
+                  "tls-verify-fail",
+                  "exchange-bound",
+                  "relay-stop",
+                  "account-home",
+                  "known-fast",
+                  "origin-map"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            }
+          }
+        }
+      }
+    },
+    "live_plan_only": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixture",
+        "switches",
+        "plan",
+        "approval",
+        "recording",
+        "replay_twin",
+        "seams",
+        "plan_only"
+      ],
+      "properties": {
+        "fixture": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "switches": {
+          "$ref": "#/$defs/switches"
+        },
+        "plan": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "approval": {
+          "enum": [
+            "digest",
+            "missing",
+            "mismatch",
+            "reused",
+            "not_needed",
+            "unknown"
+          ]
+        },
+        "recording": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "replay_twin": {
+          "type": "null"
+        },
+        "seams": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "value"
+            ],
+            "properties": {
+              "name": {
+                "enum": [
+                  "tls-root",
+                  "tls-verify-fail",
+                  "exchange-bound",
+                  "relay-stop",
+                  "account-home",
+                  "known-fast",
+                  "origin-map"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            }
+          }
+        },
+        "plan_only": {
+          "const": true
+        }
+      },
+      "description": "A plan-only live case (QT6): the engine runs with --plan-only and nothing else, so the case is derivation-only and has no replay twin. Absent plan_only means false."
+    },
+    "baseline_standing": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "overall",
+            "entries",
+            "withdrawn"
+          ],
+          "properties": {
+            "overall": {
+              "enum": [
+                "named",
+                "flagged",
+                "no_entries",
+                "made_under_1_0",
+                "none"
+              ]
+            },
+            "entries": {
+              "$ref": "baseline.schema.json#/properties/standings"
+            },
+            "withdrawn": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "live_unset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixture",
+        "switches",
+        "plan",
+        "approval",
+        "recording",
+        "replay_twin",
+        "seams",
+        "unset"
+      ],
+      "properties": {
+        "fixture": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "switches": {
+          "$ref": "#/$defs/switches"
+        },
+        "plan": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "approval": {
+          "enum": [
+            "digest",
+            "missing",
+            "mismatch",
+            "reused",
+            "not_needed",
+            "unknown"
+          ]
+        },
+        "recording": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "replay_twin": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^case-[0-9]{3}$"
+        },
+        "seams": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "value"
+            ],
+            "properties": {
+              "name": {
+                "enum": [
+                  "tls-root",
+                  "tls-verify-fail",
+                  "exchange-bound",
+                  "relay-stop",
+                  "account-home",
+                  "known-fast",
+                  "origin-map"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            }
+          }
+        },
+        "unset": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+          },
+          "minItems": 1
+        }
+      },
+      "description": "A live case that leaves credential variables unset (QT6): the case runner removes each named variable from the environment it runs the engine with, for key_missing (QL59). Absent unset means empty; only a live case that is not plan-only may name it."
+    },
+    "switches": {
+      "type": "array",
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {
+        "oneOf": [
+          {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+          },
+          {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 64,
+            "additionalProperties": true,
+            "description": "An inline switch object, of the shape testdata/fake-api/switches.json's entries have; the fake API validates it (QT6)."
+          }
+        ]
+      },
+      "description": "Switch names from testdata/fake-api/switches.json, or inline switch objects, merged in order (QT6)."
+    },
+    "live_expect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "causes",
+        "plan_digest_matches",
+        "observed_calls",
+        "refusal"
+      ],
+      "properties": {
+        "causes": {
+          "type": "array",
+          "maxItems": 100000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "check_id",
+              "cause"
+            ],
+            "properties": {
+              "check_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cause": {
+                "enum": [
+                  "real_home_changed",
+                  "remote_failed",
+                  "remote_refused",
+                  "derived_credential_refused",
+                  "remote_state_differs",
+                  "foreign_credential",
+                  "remote_slow",
+                  "calls_exceeded",
+                  "host_slow",
+                  "remote_data_changed",
+                  "empty_comparison",
+                  "exchange_bound",
+                  "recording_bound",
+                  "bypass",
+                  "record_key_unexplained",
+                  "unattributed_exchange",
+                  "relay_refused_request",
+                  "relay_fault",
+                  "not_recorded",
+                  "recording_unusable",
+                  "replay_diverged",
+                  "discovery_request",
+                  "stimulus_status",
+                  "fault_not_served",
+                  "fallback_unverifiable",
+                  "fallback_not_taken",
+                  "sync_ended",
+                  "store_not_read_alone",
+                  "listing_truncated",
+                  "record_floor",
+                  "budget_fits",
+                  "budget_diverged",
+                  "unbudgeted_error",
+                  "runs_not_comparable",
+                  "mcp_input_required",
+                  "mcp_server_ended",
+                  "key_short",
+                  "no_read_proof",
+                  "scan_bound",
+                  "placeholder_unfilled",
+                  "data_fit_in_read",
+                  "unbudgeted_truncated",
+                  "result_cut",
+                  "search_sample_empty",
+                  "canary_form_short"
+                ]
+              }
+            }
+          }
+        },
+        "plan_digest_matches": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "observed_calls": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "refusal": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "json-report.schema.json#/properties/refusal/oneOf/1"
+            }
+          ]
+        }
+      }
+    },
+    "judge_expect_live": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exit_code",
+        "judge_output",
+        "host",
+        "standing",
+        "baseline_standing",
+        "report",
+        "machine_facts"
+      ],
+      "properties": {
+        "exit_code": {
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            64,
+            70
+          ]
+        },
+        "judge_output": {
+          "$ref": "judge-output.schema.json"
+        },
+        "host": {
+          "$ref": "record.schema.json#/properties/host"
+        },
+        "standing": {
+          "$ref": "record.schema.json#/properties/standing"
+        },
+        "baseline_standing": {
+          "$ref": "#/$defs/baseline_standing"
+        },
+        "report": {
+          "$ref": "json-report.schema.json"
+        },
+        "machine_facts": {
+          "const": true
+        }
+      },
+      "description": "A live or replay judge-checked case's expect: as judge_expect, with machine_facts true, because the record carries the machine's own host facts (QT6, QL7)."
+    }
+  },
+  "if": {
+    "properties": {
+      "kind": {
+        "const": "judge-checked"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "expect": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/judge_expect"
+          },
+          {
+            "$ref": "#/$defs/judge_expect_ended"
+          }
+        ]
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "expect": {
+        "$ref": "#/$defs/derivation_expect"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "input": {
+            "properties": {
+              "mode": {
+                "const": "offline"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "invocations": {
+            "items": {
+              "$ref": "behaviour.schema.json#/$defs/key"
+            }
+          },
+          "input": {
+            "properties": {
+              "verifier": {
+                "enum": [
+                  "real",
+                  "scripted"
+                ]
+              },
+              "form": {
+                "pattern": "^[a-z0-9][a-z0-9-]*$"
+              },
+              "live": {
+                "type": "null"
+              }
+            }
+          },
+          "live_expect": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "invocations": {
+            "items": {
+              "$ref": "recording-set.schema.json#/$defs/key"
+            }
+          },
+          "input": {
+            "properties": {
+              "verifier": {
+                "const": null
+              },
+              "live": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/live"
+                  },
+                  {
+                    "$ref": "#/$defs/live_plan_only"
+                  },
+                  {
+                    "$ref": "#/$defs/live_unset"
+                  }
+                ]
+              }
+            }
+          },
+          "live_expect": {
+            "$ref": "#/$defs/live_expect"
+          },
+          "expect": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/judge_expect_live"
+              },
+              {
+                "$ref": "#/$defs/judge_expect_ended"
+              },
+              {
+                "$ref": "#/$defs/derivation_expect"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "input": {
+            "properties": {
+              "mode": {
+                "const": "replay"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "input": {
+            "properties": {
+              "live": {
+                "$ref": "#/$defs/live"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "input": {
+            "properties": {
+              "live": {
+                "type": "object",
+                "required": [
+                  "plan_only"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "kind": {
+            "const": "derivation-only"
+          }
+        }
+      }
+    }
+  ]
+}

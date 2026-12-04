@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "census-catalog.schema.json",
+  "title": "Conformance collection 1.2 census catalog",
+  "description": "The census's operations and accepted answers (QH29, QH31).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "catalog_version",
+    "source",
+    "entries"
+  ],
+  "properties": {
+    "catalog_version": {
+      "const": "1"
+    },
+    "source": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^(?![\\s\\S]*[\\n\\r])[\\x20-\\x7e]{1,200}$"
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1024,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operation",
+          "subject",
+          "computation"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "pattern": "^(?![\\s\\S]*[\\n\\r])[\\x21-\\x7e]{1,128}$"
+          },
+          "subject": {
+            "$ref": "#/$defs/answer"
+          },
+          "computation": {
+            "$ref": "#/$defs/answer"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "answer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "named_by_profile",
+        "accepted"
+      ],
+      "properties": {
+        "named_by_profile": {
+          "type": "boolean"
+        },
+        "accepted": {
+          "enum": [
+            "allowed",
+            "refused"
+          ]
+        }
+      }
+    }
+  }
+}

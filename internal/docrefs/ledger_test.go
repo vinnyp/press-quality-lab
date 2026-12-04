@@ -35,10 +35,6 @@ func ledgerRules(root string) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Draft live clauses are tracked before the active-kit switch in U6.
-	if kitpath.Active != "docs/specs/conformance-collection-1.2" {
-		files = append(files, filepath.Join(root, "docs/specs/conformance-collection-1.2/live-and-replay.md"))
-	}
 	rules := map[string]bool{}
 	loose := map[string]bool{}
 	for _, file := range files {

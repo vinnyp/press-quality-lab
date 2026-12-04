@@ -95,6 +95,7 @@ func TestJudgeSchemaCopies(t *testing.T) {
 	}
 }
 func TestSchemaEnums(t *testing.T) {
+	const kit = "../../" + kitpath.Collection11Dir
 	type policy struct{ oracle, site, owned string }
 	policies := map[string]policy{
 		"behaviour.schema.json/$defs/stream/if/properties/cut":                                                                                                                    {owned: "[true]"},

@@ -1,0 +1,951 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "record.schema.json",
+  "title": "Conformance collection 1.2 stored record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record_version",
+    "spec_version",
+    "request",
+    "scope",
+    "host",
+    "subject_file_digest",
+    "binary_digest",
+    "seed_digest",
+    "judge_input",
+    "judge_output",
+    "judge_rejected",
+    "exit_code",
+    "next_actions",
+    "bookkeeping_excluded",
+    "offline_settings",
+    "subject_file_path",
+    "standing",
+    "mode",
+    "live"
+  ],
+  "properties": {
+    "record_version": {
+      "const": "1.2"
+    },
+    "spec_version": {
+      "const": "1.2"
+    },
+    "request": {
+      "enum": [
+        "grade",
+        "anchor"
+      ]
+    },
+    "scope": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {
+        "enum": [
+          "conformance",
+          "destructive",
+          "steering",
+          "compare"
+        ]
+      }
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "os_version",
+        "os_build",
+        "arch"
+      ],
+      "properties": {
+        "os_version": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 32
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "os_build": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 32
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "arch": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 32
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "subject_file_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "binary_digest": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "seed_digest": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "judge_input": {
+      "$ref": "judge-input.schema.json"
+    },
+    "judge_output": {
+      "$ref": "judge-output.schema.json"
+    },
+    "judge_rejected": {
+      "type": "boolean"
+    },
+    "exit_code": {
+      "enum": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        64,
+        70
+      ]
+    },
+    "next_actions": {
+      "type": "array",
+      "maxItems": 100000,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "check_id",
+              "dimension",
+              "reason",
+              "action"
+            ],
+            "properties": {
+              "check_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "dimension": {
+                "type": "null"
+              },
+              "reason": {
+                "enum": [
+                  "arms_not_comparable",
+                  "computation_failed",
+                  "could_not_start",
+                  "earlier_step_failed",
+                  "empty_target",
+                  "error_cap",
+                  "harness_fault",
+                  "input_missing",
+                  "interval_undecided",
+                  "judgement_unverified",
+                  "live_not_run",
+                  "network_attempted",
+                  "network_unverifiable",
+                  "no_evidence",
+                  "placeholder_unfilled",
+                  "precondition_unmet",
+                  "trials_short"
+                ]
+              },
+              "action": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "check_id",
+              "dimension",
+              "reason",
+              "action"
+            ],
+            "properties": {
+              "check_id": {
+                "type": "null"
+              },
+              "dimension": {
+                "enum": [
+                  "availability",
+                  "execution",
+                  "graceful-failure",
+                  "robustness",
+                  "response-correctness",
+                  "determinism",
+                  "cli-mcp-parity",
+                  "provenance-honesty",
+                  "completeness-signaling",
+                  "output-conformance",
+                  "flag-conformance",
+                  "bounding",
+                  "discoverability",
+                  "error-message-quality",
+                  "token-economy",
+                  "side-effect-integrity",
+                  "idempotency",
+                  "destructive-guard",
+                  "pii-secret-hygiene",
+                  "steering",
+                  "tool-description-efficacy"
+                ]
+              },
+              "reason": {
+                "enum": [
+                  "placeholder_unfilled",
+                  "scope_not_requested",
+                  "live_not_run"
+                ]
+              },
+              "action": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              }
+            }
+          }
+        ]
+      }
+    },
+    "bookkeeping_excluded": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+      }
+    },
+    "offline_settings": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "applies_to",
+          "args",
+          "env_names"
+        ],
+        "properties": {
+          "applies_to": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "env_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "subject_file_path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "standing": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/standing"
+        },
+        {
+          "const": "none"
+        }
+      ]
+    },
+    "mode": {
+      "enum": [
+        "offline",
+        "live",
+        "replay"
+      ]
+    },
+    "live": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/live"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "standing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "standing",
+        "list",
+        "binary_commit",
+        "promotions",
+        "cause"
+      ],
+      "properties": {
+        "standing": {
+          "enum": [
+            "named",
+            "flagged"
+          ]
+        },
+        "list": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "format_version",
+            "sha256"
+          ],
+          "properties": {
+            "format_version": {
+              "const": "1"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        "binary_commit": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            {
+              "const": "unknown"
+            }
+          ]
+        },
+        "promotions": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "evidence_sha256",
+              "tested_commit",
+              "build",
+              "arch"
+            ],
+            "properties": {
+              "evidence_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "tested_commit": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              "build": {
+                "type": "string",
+                "pattern": "^[0-9A-Za-z]{1,32}$"
+              },
+              "arch": {
+                "enum": [
+                  "arm64"
+                ]
+              }
+            }
+          }
+        },
+        "cause": {
+          "oneOf": [
+            {
+              "enum": [
+                "not_macos",
+                "profile_rejected",
+                "nested_sandbox",
+                "not_applied",
+                "self_test_architecture",
+                "self_test_failed",
+                "not_run"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "standing": {
+              "const": "named"
+            },
+            "promotions": {
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "properties": {
+            "standing": {
+              "const": "flagged"
+            },
+            "promotions": {
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "target": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "words"
+          ],
+          "properties": {
+            "words": {
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tool"
+          ],
+          "properties": {
+            "tool": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "engine"
+          ],
+          "properties": {
+            "engine": {
+              "enum": [
+                "enumeration",
+                "identity_check"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plan",
+        "recording_digest",
+        "complete",
+        "families",
+        "authored",
+        "behaviours",
+        "exchanges",
+        "refusals",
+        "refusals_not_kept",
+        "cost_report"
+      ],
+      "properties": {
+        "plan": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "digest",
+                "calls",
+                "cost",
+                "unit"
+              ],
+              "properties": {
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "calls": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "cost": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$"
+                },
+                "unit": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_]{1,16}$"
+                }
+              }
+            }
+          ]
+        },
+        "recording_digest": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "families": {
+          "type": "array",
+          "maxItems": 11,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "family",
+              "judged",
+              "not_measured"
+            ],
+            "properties": {
+              "family": {
+                "enum": [
+                  "discovery",
+                  "bare",
+                  "byte_bound",
+                  "exit_codes",
+                  "store_unchanged",
+                  "determinism",
+                  "source_label",
+                  "error_path",
+                  "mcp",
+                  "sync",
+                  "key_leak"
+                ]
+              },
+              "judged": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "not_measured": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            }
+          }
+        },
+        "authored": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "judged",
+            "not_measured"
+          ],
+          "properties": {
+            "judged": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "not_measured": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        },
+        "behaviours": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "behaviour",
+              "qualifying",
+              "judged"
+            ],
+            "properties": {
+              "behaviour": {
+                "enum": [
+                  "response_handling",
+                  "sync",
+                  "mcp",
+                  "auth_and_errors"
+                ]
+              },
+              "qualifying": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "judged": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            }
+          }
+        },
+        "exchanges": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "class",
+              "count"
+            ],
+            "properties": {
+              "class": {
+                "enum": [
+                  "injected",
+                  "unmatched",
+                  "foreign",
+                  "remote-failed",
+                  "remote-refused",
+                  "answered"
+                ]
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            }
+          }
+        },
+        "cost_report": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "calls",
+                "total_calls",
+                "total_cost",
+                "overruns",
+                "bypass_counted"
+              ],
+              "properties": {
+                "calls": {
+                  "type": "array",
+                  "maxItems": 1024,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "target",
+                      "calls",
+                      "cost"
+                    ],
+                    "properties": {
+                      "target": {
+                        "$ref": "#/$defs/target"
+                      },
+                      "calls": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000000
+                      },
+                      "cost": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$"
+                      }
+                    }
+                  }
+                },
+                "total_calls": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "total_cost": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$"
+                },
+                "overruns": {
+                  "type": "array",
+                  "maxItems": 1024,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "target",
+                      "calls_over",
+                      "cost_over"
+                    ],
+                    "properties": {
+                      "target": {
+                        "$ref": "#/$defs/target"
+                      },
+                      "calls_over": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000000
+                      },
+                      "cost_over": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$"
+                      }
+                    }
+                  }
+                },
+                "bypass_counted": {
+                  "const": false
+                }
+              }
+            }
+          ]
+        },
+        "refusals": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule",
+              "count"
+            ],
+            "properties": {
+              "rule": {
+                "enum": [
+                  "QL29",
+                  "QL34",
+                  "QL44"
+                ]
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            }
+          }
+        },
+        "refusals_not_kept": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Refusal records the recording set did not keep after its first 1,000 (QL32, QL55)."
+        }
+      }
+    },
+    "live": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary",
+        "grade_id",
+        "approval",
+        "causes",
+        "statements"
+      ],
+      "properties": {
+        "summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "grade_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "approval": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "plan_digest",
+                "nonce_sha256"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "digest",
+                    "interactive"
+                  ]
+                },
+                "plan_digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "nonce_sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            }
+          ]
+        },
+        "causes": {
+          "type": "array",
+          "maxItems": 100000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "check_id",
+              "cause",
+              "exchange"
+            ],
+            "properties": {
+              "check_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "cause": {
+                "enum": [
+                  "real_home_changed",
+                  "remote_failed",
+                  "remote_refused",
+                  "derived_credential_refused",
+                  "remote_state_differs",
+                  "foreign_credential",
+                  "remote_slow",
+                  "calls_exceeded",
+                  "host_slow",
+                  "remote_data_changed",
+                  "empty_comparison",
+                  "exchange_bound",
+                  "recording_bound",
+                  "bypass",
+                  "record_key_unexplained",
+                  "unattributed_exchange",
+                  "relay_refused_request",
+                  "relay_fault",
+                  "not_recorded",
+                  "recording_unusable",
+                  "replay_diverged",
+                  "discovery_request",
+                  "stimulus_status",
+                  "fault_not_served",
+                  "fallback_unverifiable",
+                  "fallback_not_taken",
+                  "sync_ended",
+                  "store_not_read_alone",
+                  "listing_truncated",
+                  "record_floor",
+                  "budget_fits",
+                  "budget_diverged",
+                  "unbudgeted_error",
+                  "runs_not_comparable",
+                  "mcp_input_required",
+                  "mcp_server_ended",
+                  "key_short",
+                  "no_read_proof",
+                  "scan_bound",
+                  "placeholder_unfilled",
+                  "data_fit_in_read",
+                  "unbudgeted_truncated",
+                  "result_cut",
+                  "search_sample_empty",
+                  "canary_form_short"
+                ]
+              },
+              "exchange": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 4096
+              }
+            }
+          }
+        },
+        "statements": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        }
+      }
+    }
+  }
+}

@@ -2,6 +2,7 @@ package grade
 
 import (
 	"bytes"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"reflect"
 	"strings"
@@ -15,7 +16,7 @@ import (
 )
 
 func TestStandingSentenceContract(t *testing.T) {
-	b, err := os.ReadFile("../../docs/specs/conformance-collection-1.1/collection-contract.md")
+	b, err := os.ReadFile("../../" + kitpath.Collection11Dir + "/collection-contract.md")
 	if err != nil {
 		t.Fatal(err)
 	}

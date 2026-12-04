@@ -94,7 +94,7 @@ func TestPR17NamedReader(t *testing.T) {
 	for _, name := range []string{"baseline-QR5-01.json", "baseline-QE2-01.json", "baseline-QS5-01.json", "baseline-QS5-02.json", "baseline-QS5-03.json", "baseline-QS5-04.json", "baseline-QS5-05.json", "baseline-QS5-06.json"} {
 		t.Run(strings.NewReplacer("-", "_", ".", "_").Replace(name), func(t *testing.T) {
 			o, d, _ := fixture(t)
-			o.Baseline = filepath.Join("../../"+kitpath.Active+"/examples/invalid", name)
+			o.Baseline = filepath.Join("../../"+kitpath.Collection11Dir+"/examples/invalid", name)
 			code, err := Run(o, d, io.Discard)
 			rule := strings.Split(name, "-")[1]
 			if rule == "QR5" {
@@ -104,7 +104,7 @@ func TestPR17NamedReader(t *testing.T) {
 		})
 	}
 	for _, name := range []string{"baseline-01.json", "baseline-02.json", "baseline-03.json", "baseline-04.json", "baseline-05.json", "baseline-06.json", "baseline-07.json", "baseline-09.json"} {
-		if _, err := namedBaseline(filepath.Join("../../"+kitpath.Active+"/examples", name), defaults(Dependencies{})); err != nil {
+		if _, err := namedBaseline(filepath.Join("../../"+kitpath.Collection11Dir+"/examples", name), defaults(Dependencies{})); err != nil {
 			t.Fatal(name, err)
 		}
 	}
@@ -138,7 +138,7 @@ func TestPR17IgnoredStoreFiles(t *testing.T) {
 
 func TestNamedStandingRefusals(t *testing.T) {
 	// QE4/QR5: the named reader refuses swapped keys and invalid promotion cardinality.
-	raw, err := os.ReadFile("../../" + kitpath.Active + "/examples/baseline-06.json")
+	raw, err := os.ReadFile("../../" + kitpath.Collection11Dir + "/examples/baseline-06.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -25,7 +26,7 @@ func reportSchemaError(t *testing.T, value any) error {
 	if t != nil {
 		t.Helper()
 	}
-	dir := "../../docs/specs/conformance-collection-1.1/schema"
+	dir := "../../" + kitpath.Collection11Dir + "/schema"
 	roots := map[string]map[string]any{}
 	for _, name := range []string{"json-report.schema.json", "record.schema.json"} {
 		b, err := os.ReadFile(filepath.Join(dir, name))

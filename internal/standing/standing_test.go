@@ -20,6 +20,7 @@ func corpusBytes(t *testing.T) []byte {
 	}
 	return b
 }
+
 // QR1, QR2, QR3, QR15: this test checks the clause's behavior.
 func TestMatch(t *testing.T) {
 	l, e := Parse(corpusBytes(t))
@@ -60,13 +61,14 @@ func TestMatch(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+
 // QR6, QR7: this test checks the clause's behavior.
 func TestParse(t *testing.T) {
 	b := string(corpusBytes(t))
 	lines := strings.Split(b, "\n")
 	good := lines[0] + "\n" + lines[1] + "\n"
-	withdrawal := lines[9]
-	validWithdrawal := lines[0] + "\n" + lines[8] + "\n" + lines[10] + "\n"
+	withdrawal := lines[10]
+	validWithdrawal := lines[0] + "\n" + lines[8] + "\n" + lines[11] + "\n"
 	many := lines[0] + "\n"
 	for i := 0; i < 64; i++ {
 		line := strings.Replace(lines[1], "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4", fmt.Sprintf("%064x", i), 1)
@@ -85,7 +87,7 @@ func TestParse(t *testing.T) {
 		{"reason control", strings.Replace(validWithdrawal, "Synthetic withdrawal", `control\tcharacter`, 1), "schema"},
 		{"year zero", strings.Replace(good, "2026-11-29", "0000-11-29", 1), "date"},
 		{"date", strings.Replace(good, "2026-11-29", "2026-02-30", 1), "date"},
-		{"duplicate withdrawal", validWithdrawal + lines[10] + "\n", "withdrawal"},
+		{"duplicate withdrawal", validWithdrawal + lines[11] + "\n", "withdrawal"},
 		{"later header", good + lines[0] + "\n", "schema kind"},
 		{"blank line", good + "\n", "JSON object"},
 		{"array", lines[0] + "\n[]\n", "JSON object"},
@@ -121,6 +123,7 @@ func TestParse(t *testing.T) {
 		t.Fatal("withdrawal reason changed")
 	}
 }
+
 // QR4: this test checks the clause's behavior.
 func TestBinaryCommit(t *testing.T) {
 	for _, r := range []struct {
@@ -132,6 +135,7 @@ func TestBinaryCommit(t *testing.T) {
 		}
 	}
 }
+
 // QR8: this test checks the clause's behavior.
 func TestWithdrawalNote(t *testing.T) {
 	l, e := Parse(corpusBytes(t))
