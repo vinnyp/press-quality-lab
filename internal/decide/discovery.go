@@ -34,7 +34,7 @@ func (d *Discovery) missing(ch plan.Check) bool {
 func DiscoveryInvocation(ch plan.Check, c observe.Controls, run observe.Run) Result {
 	if ch.Mode.IsLive() {
 		r := liveInvocationOutcome(ch, run, Evidence{})
-		if r.FailureKind == "crashed" || r.FailureKind == "wrong_exit" {
+		if r.FailureKind == "crashed" || r.FailureKind == "wrong_exit" || run.End.EngineKilled && r.Reason == "harness_fault" && r.Cause == "" {
 			return Result{}
 		}
 		return r
@@ -58,10 +58,14 @@ func (d *Discovery) invocationResult(ch plan.Check, c observe.Controls) Result {
 		var best Result
 		priority := 100
 		for _, inv := range d.Invocations {
+			// QL21: level 5 decides the changed copy; other checks keep running.
+			if inv.Run.CopyChanged {
+				continue
+			}
 			r, step := liveInvocationDecision(ch, inv.Run, Evidence{})
 			// QL42 step 20 leaves discovery's crashes to QD5; its exit codes
 			// likewise belong to QD5 rather than step 24.
-			if r.FailureKind == "crashed" || r.FailureKind == "wrong_exit" {
+			if r.FailureKind == "crashed" || r.FailureKind == "wrong_exit" || inv.Run.End.EngineKilled && r.Reason == "harness_fault" && r.Cause == "" {
 				continue
 			}
 			if r.Level != 0 && step < priority {

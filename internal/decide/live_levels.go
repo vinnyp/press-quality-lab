@@ -51,7 +51,7 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		return Result{Outcome: NotObserved, Reason: reason, Cause: cause, Level: 7}
 	}
 	// QL42 steps 13 and 16 precede crashes and accepted exit codes.
-	if t.Ceiling > 0 && t.Elapsed >= t.Ceiling {
+	if t.Deadline > t.Budget && t.Ceiling > 0 && t.Elapsed >= t.Ceiling {
 		cause := "remote_slow"
 		if t.CallsExceeded {
 			cause = "calls_exceeded"
@@ -73,7 +73,7 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	// QL37, QL42 step 19: an answered retry clears the failure in its
 	// request chain. A separate request at another position does not.
 	for i, x := range run.Live.Exchanges {
-		if x.Class != "remote-failed" && x.Class != "remote-refused" {
+		if x.Refusal != "" || x.Class != "remote-failed" && x.Class != "remote-refused" {
 			continue
 		}
 		cleared := false
@@ -100,11 +100,9 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	if run.End.Signal != 0 || run.End.SignalName != "" {
 		return Result{Outcome: "not_held", FailureKind: "crashed", Level: 7}, 20
 	}
+	// TODO U16a: QL42 step 21 family conditions must precede step 24 exit codes.
 	if !acceptedCodeWithEvidence(ch, run.End.Code, e) {
 		return Result{Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}, 24
-	}
-	if run.OutputCutAfterExit {
-		return unobserved("harness_fault", ""), 25
 	}
 	return Result{}, 0
 }

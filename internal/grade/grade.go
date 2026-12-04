@@ -83,6 +83,7 @@ type Dependencies struct {
 	AccountHome       func() (string, error) // Nil uses the system account record, never an environment fallback.
 	IDs               func() (real, effective int)
 	Open              func(string) (io.ReadCloser, error)
+	// TODO U12a: wire LiveSource into the live grade path.
 	// LiveSource is constructed by cmd/pql with its relay dependency. Its closer
 	// owns relay shutdown; grade never imports the launcher or relay packages.
 	LiveSource    func(Planned, *throwaway.Workspace) (observe.LiveSource, func() error, error)

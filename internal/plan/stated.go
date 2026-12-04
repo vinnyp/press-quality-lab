@@ -227,7 +227,7 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 			if len(ch.Keys) > 0 {
 				fresh := 0
 				for _, k := range ch.Keys {
-					if k["kind"] == "server_start" {
+					if k["kind"] == "server_start" || k["computation"] != nil {
 						continue
 					}
 					bytes, e := jcs.Canonical(k)

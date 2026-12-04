@@ -156,6 +156,15 @@ func buildLive(in Input) (Plan, error) {
 		return Plan{}, b.err
 	}
 	b.shareOnce()
+	for i := range b.p.Checks {
+		ch := &b.p.Checks[i]
+		ex := obj(ch.Preimage["expected"])
+		for _, value := range []any{obj(ex["precondition"])["computation"], ex["computation"]} {
+			if comp := obj(value); comp != nil {
+				ch.Keys = append(ch.Keys, Object{"computation": comp["argv"], "runbook": ch.Preimage["runbook"], "step": ch.Preimage["step"], "words": nil, "home": "scratch"})
+			}
+		}
+	}
 	return b.p, nil
 }
 func (b *liveBuilder) omit(f, p, cause string, target Object) {
@@ -993,4 +1002,17 @@ func (b *liveBuilder) reserveOnce() {
 		selected = append(selected, r)
 	}
 	b.books = selected
+}
+
+// LiveNeedsCredential reads QL21's declaration for a CLI invocation or tool.
+func LiveNeedsCredential(subject, preimage Object) bool {
+	inv := obj(preimage["invocation"])
+	if inv == nil {
+		// A scheduled step without required checks has words but no check preimage invocation.
+		inv = Object{"words": preimage["words"]}
+	}
+	if inv["tool"] != nil {
+		return liveTool(subject, inv["tool"])["needs_credential"] == true
+	}
+	return liveCommand(subject, arr(inv["words"]))["needs_credential"] == true
 }

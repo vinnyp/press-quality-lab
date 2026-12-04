@@ -112,50 +112,41 @@ func (s *Store) IssueApproval(now time.Time, bindings []Binding, build func(stri
 var errApprovalShape = errors.New("invalid approval shape")
 var errApprovalMode = errors.New("approval must be a regular file with mode 0600")
 
+// readApproval reads through the no-follow descriptor whose mode was checked at open.
 func readApproval(path string) (object, error) {
-	doc, _, err := readApprovalEntry(path)
-	return doc, err
-}
-
-// readApprovalEntry inspects and reads through the same no-follow descriptor.
-func readApprovalEntry(path string) (object, os.FileInfo, error) {
 	f, err := openStoredPrivate(path)
 	if errors.Is(err, errStoredMode) {
-		return nil, nil, errors.Join(errApprovalMode, err)
+		return nil, errors.Join(errApprovalMode, err)
 	}
 	if err != nil {
-		return nil, nil, err
-	}
-	info, statErr := f.Stat()
-	if statErr != nil {
-		return nil, nil, errors.Join(statErr, f.Close())
+		return nil, err
 	}
 	data, readErr := io.ReadAll(io.LimitReader(f, 1<<20))
-	if err = errors.Join(statErr, readErr, f.Close()); err != nil {
-		return nil, nil, err
+	if err = errors.Join(readErr, f.Close()); err != nil {
+		return nil, err
 	}
 	v, ok := strictjson.Read(data, strictjson.Bounds{Bytes: 1 << 20, Depth: 16}, nil)
 	doc, isObject := v.(object)
 	if !ok || !isObject || !hashPattern.MatchString(stringField(doc["digest"])) {
-		return nil, nil, fmt.Errorf("invalid approval file: %w", errApprovalShape)
+		return nil, fmt.Errorf("invalid approval file: %w", errApprovalShape)
 	}
 	if _, err := time.Parse(time.RFC3339Nano, stringField(doc["issued"])); err != nil {
-		return nil, nil, fmt.Errorf("invalid approval issue time: %w", errApprovalShape)
+		return nil, fmt.Errorf("invalid approval issue time: %w", errApprovalShape)
 	}
 	if doc["salt"] != nil || doc["bindings"] != nil {
 		salt, e := hex.DecodeString(stringField(doc["salt"]))
 		bound, ok := doc["bindings"].(array)
 		if e != nil || len(salt) != 32 || !ok {
-			return nil, nil, fmt.Errorf("invalid approval binding material: %w", errApprovalShape)
+			return nil, fmt.Errorf("invalid approval binding material: %w", errApprovalShape)
 		}
 		for _, v := range bound {
 			b := obj(v)
 			if len(b) != 2 || stringField(b["env"]) == "" || !hashPattern.MatchString(stringField(b["hmac"])) {
-				return nil, nil, fmt.Errorf("invalid approval binding: %w", errApprovalShape)
+				return nil, fmt.Errorf("invalid approval binding: %w", errApprovalShape)
 			}
 		}
 	}
-	return doc, info, nil
+	return doc, nil
 }
 
 // approvalUnknown distinguishes an absent or damaged approval from a store
@@ -289,7 +280,7 @@ func (s *Store) SweepApprovals(now time.Time) error {
 			continue
 		}
 		path := filepath.Join(dir, name)
-		doc, _, e := readApprovalEntry(path)
+		doc, e := readApproval(path)
 		if e != nil {
 			continue
 		}

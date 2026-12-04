@@ -21,7 +21,11 @@ func TestModeTable(t *testing.T) {
 				run.Live = &observe.LiveFacts{Timing: observe.LiveTiming{KnownFastWithin: true}}
 			}
 			e := Evidence{Discovery: &Discovery{}, Invocations: []observe.Invocation{{Run: run}}}
-			got := Resolve(ch, observe.Controls{PrivateCopyUnchanged: true}, e)
+			controls := observe.Controls{PrivateCopyUnchanged: true}
+			if mode.IsLive() {
+				controls = observe.Controls{}
+			}
+			got := Resolve(ch, controls, e)
 			want := Result{Outcome: NotObserved, Reason: NetworkUnverifiable, Level: 1}
 			if mode.IsLive() {
 				want = Result{Outcome: "held", Level: 8}
@@ -33,7 +37,7 @@ func TestModeTable(t *testing.T) {
 				run.CopyChanged = true
 				run.Live = nil
 				e.Invocations[0].Run = run
-				if got := Resolve(ch, observe.Controls{PrivateCopyUnchanged: true}, e); got != (Result{Outcome: NotObserved, Reason: "harness_fault", Level: 5}) {
+				if got := Resolve(ch, observe.Controls{}, e); got != (Result{Outcome: NotObserved, Reason: "harness_fault", Level: 5}) {
 					t.Fatal(got)
 				}
 			}
@@ -46,7 +50,6 @@ func TestLiveInvocationEndTable(t *testing.T) {
 		name   string
 		end    observe.End
 		timing observe.LiveTiming
-		cut    bool
 		want   Result
 	}{
 		{name: "within", want: Result{}},
@@ -55,15 +58,14 @@ func TestLiveInvocationEndTable(t *testing.T) {
 		{name: "budget", timing: observe.LiveTiming{Elapsed: 2 * time.Second, Deadline: time.Second, KnownFastWithin: true}, want: Result{Outcome: "not_held", FailureKind: "over_budget", Level: 7}},
 		{name: "host", timing: observe.LiveTiming{Elapsed: 2 * time.Second, Deadline: time.Second}, want: Result{Outcome: NotObserved, Reason: "harness_fault", Cause: "host_slow", Level: 7}},
 		{name: "remote", timing: observe.LiveTiming{Elapsed: 2 * time.Second, Deadline: time.Second, KnownFastWithin: true, RemoteFailed: true}, want: Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "remote_slow", Level: 7}},
-		{name: "ceiling", timing: observe.LiveTiming{Elapsed: 2 * time.Second, Deadline: 3 * time.Second, Ceiling: 2 * time.Second}, want: Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "remote_slow", Level: 7}},
-		{name: "calls", timing: observe.LiveTiming{Elapsed: 2 * time.Second, Deadline: 3 * time.Second, Ceiling: 2 * time.Second, CallsExceeded: true}, want: Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "calls_exceeded", Level: 7}},
-		{name: "cut after exit", cut: true, want: Result{Outcome: NotObserved, Reason: "harness_fault", Level: 7}},
+		{name: "ceiling", timing: observe.LiveTiming{Budget: time.Second, Elapsed: 121 * time.Second, Deadline: 121 * time.Second, Ceiling: 121 * time.Second}, want: Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "remote_slow", Level: 7}},
+		{name: "calls", timing: observe.LiveTiming{Budget: time.Second, Elapsed: 121 * time.Second, Deadline: 121 * time.Second, Ceiling: 121 * time.Second, CallsExceeded: true}, want: Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "calls_exceeded", Level: 7}},
 	}
 	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
 		for _, row := range rows {
 			t.Run(string(mode)+"/"+row.name, func(t *testing.T) {
 				ch := plan.Check{Mode: mode, Subject: plan.Object{}, Preimage: plan.Object{"probe": "bare", "parameters": plan.Object{}}}
-				run := observe.Run{End: row.end, OutputCutAfterExit: row.cut, Live: &observe.LiveFacts{Timing: row.timing}}
+				run := observe.Run{End: row.end, Live: &observe.LiveFacts{Timing: row.timing}}
 				if got := InvocationOutcome(ch, observe.Controls{}, run); got != row.want {
 					t.Fatalf("got %+v want %+v", got, row.want)
 				}
@@ -116,7 +118,7 @@ func TestLiveInvocationOrderAcrossReasons(t *testing.T) {
 	ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{}, Preimage: plan.Object{"probe": "bare", "earlier": plan.Array{}, "expected": nil, "parameters": plan.Object{}}, Keys: []plan.Object{{}}}
 	e := Evidence{Discovery: &Discovery{}, Invocations: []observe.Invocation{
 		{Run: observe.Run{End: observe.End{Signal: 9}, Live: &observe.LiveFacts{}}},
-		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Elapsed: time.Second, Ceiling: time.Second}}}},
+		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second, Elapsed: 121 * time.Second, Deadline: 121 * time.Second, Ceiling: 121 * time.Second}}}},
 	}}
 	want := Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "remote_slow", Level: 7}
 	if got := Resolve(ch, observe.Controls{}, e); got != want {
@@ -151,16 +153,23 @@ func TestLiveComputationWithoutMarker(t *testing.T) {
 	comp := plan.Object{"argv": plan.Array{"/bin/synthetic"}, "captures": plan.Array{}}
 	ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{}, Preimage: plan.Object{"probe": nil, "earlier": plan.Array{}, "predicate": "stdout_equals", "expected": plan.Object{"computation": comp}}, Keys: []plan.Object{{}}}
 	key := observe.Key{"runbook": nil, "step": nil, "computation": plan.Array{"/bin/synthetic"}}
-	for _, ended := range []bool{false, true} {
-		t.Run(map[bool]string{false: "exited", true: "engine ended"}[ended], func(t *testing.T) {
+	for _, end := range []struct {
+		name  string
+		end   observe.End
+		start bool
+		want  Result
+	}{
+		{"exited", observe.End{}, false, Result{Outcome: "held", Level: 8, Expected: "ok"}},
+		{"engine ended", observe.End{EngineKilled: true}, false, Result{Outcome: NotObserved, Reason: "computation_failed", Level: 6}},
+		{"could not start", observe.End{}, true, Result{Outcome: NotObserved, Reason: "computation_failed", Level: 6}},
+		{"signal", observe.End{Signal: 9}, false, Result{Outcome: NotObserved, Reason: "computation_failed", Level: 6}},
+	} {
+		t.Run(end.name, func(t *testing.T) {
 			e := Evidence{Invocations: []observe.Invocation{
 				{Key: observe.Key{}, Run: observe.Run{Stdout: []byte("ok"), StdoutSeen: 2, Live: &observe.LiveFacts{}}},
-				{Key: key, Run: observe.Run{End: observe.End{EngineKilled: ended}, Details: observe.RunDetails{Printed: &observe.PrintedValue{Value: "ok"}}, Live: &observe.LiveFacts{}}},
+				{Key: key, Run: observe.Run{End: end.end, Details: observe.RunDetails{Printed: &observe.PrintedValue{Value: "ok"}}, Live: &observe.LiveFacts{CouldNotStart: end.start}}},
 			}}
-			want := Result{Outcome: "held", Level: 8, Expected: "ok"}
-			if ended {
-				want = Result{Outcome: NotObserved, Reason: "computation_failed", Level: 6}
-			}
+			want := end.want
 			if got := Resolve(ch, observe.Controls{}, e); !reflect.DeepEqual(got, want) {
 				t.Fatalf("got %+v want %+v", got, want)
 			}
@@ -181,7 +190,7 @@ func TestLiveDiscoveryReasonOrder(t *testing.T) {
 	ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{}, Preimage: plan.Object{"family": "discovery", "probe": nil, "earlier": plan.Array{}, "expected": nil}}
 	d := &Discovery{Ran: true, Unreadable: true, Invocations: []observe.Invocation{
 		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Elapsed: time.Second, Deadline: time.Second, KnownFastWithin: true}}}},
-		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Elapsed: time.Second, Ceiling: time.Second}}}},
+		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second, Elapsed: 121 * time.Second, Deadline: 121 * time.Second, Ceiling: 121 * time.Second}}}},
 	}}
 	want := Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "remote_slow", Level: 7}
 	if got := Resolve(ch, observe.Controls{}, Evidence{Discovery: d}); got != want {
@@ -241,5 +250,65 @@ func TestLiveRunbookServingBrake(t *testing.T) {
 	}
 	if err := MayPlanServe(ch, key, []rulebook.Scope{"destructive"}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestLiveUnextendedCeiling(t *testing.T) {
+	// Budget.Measure with Duration=1s, MaxCalls=0 and no relay intervals produces
+	// Deadline=Ceiling=1s. No extension: step 16/20, never step 13.
+	ch := plan.Check{Mode: plan.LiveMode, Preimage: plan.Object{"probe": "bare", "parameters": plan.Object{}}}
+	for _, row := range []struct {
+		fast, remote bool
+		want         Result
+	}{
+		{true, false, Result{Outcome: "not_held", FailureKind: "over_budget", Level: 7}},
+		{false, false, Result{Outcome: NotObserved, Reason: "harness_fault", Cause: "host_slow", Level: 7}},
+		{true, true, Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "remote_slow", Level: 7}},
+	} {
+		run := observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second, Elapsed: time.Second, Deadline: time.Second, Ceiling: time.Second, KnownFastWithin: row.fast, RemoteFailed: row.remote}}}
+		if got := InvocationOutcome(ch, observe.Controls{}, run); got != row.want {
+			t.Fatalf("got %+v want %+v", got, row.want)
+		}
+	}
+}
+
+func TestLiveSameStepInvocationOrder(t *testing.T) {
+	ch := plan.Check{Mode: plan.LiveMode, Preimage: plan.Object{"probe": "bare"}}
+	e := Evidence{Invocations: []observe.Invocation{
+		{Run: observe.Run{Live: &observe.LiveFacts{Exchanges: []observe.Exchange{{Class: "remote-failed"}}}}},
+		{Run: observe.Run{Live: &observe.LiveFacts{Exchanges: []observe.Exchange{{Class: "remote-refused"}}}}},
+	}}
+	want := Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "remote_failed", Level: 7}
+	if got := liveLevel7(ch, observe.Controls{}, e); got != want {
+		t.Fatal(got)
+	}
+	d := Discovery{Invocations: []observe.Invocation{
+		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second, Elapsed: 121 * time.Second, Deadline: 121 * time.Second, Ceiling: 121 * time.Second}}}},
+		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second, Elapsed: 121 * time.Second, Deadline: 121 * time.Second, Ceiling: 121 * time.Second, CallsExceeded: true}}}},
+	}}
+	want.Cause = "remote_slow"
+	if got := d.invocationResult(ch, observe.Controls{}); got != want {
+		t.Fatal(got)
+	}
+}
+
+func TestLiveDiscoveryQD5Ends(t *testing.T) {
+	ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{}, Preimage: plan.Object{"family": "discovery", "probe": nil, "earlier": plan.Array{}, "expected": nil}}
+	for _, end := range []observe.End{{Code: 2}, {EngineKilled: true, Signal: 9}} {
+		d := Discovery{Ran: true, Unreadable: true, Invocations: []observe.Invocation{{Run: observe.Run{End: end, Live: &observe.LiveFacts{}}}}}
+		want := Result{Outcome: NotObserved, Reason: "precondition_unmet", Level: 8}
+		if got := Resolve(ch, observe.Controls{}, Evidence{Discovery: &d}); got != want {
+			t.Fatal(got)
+		}
+		if got := DiscoveryInvocation(ch, observe.Controls{}, d.Invocations[0].Run); got != (Result{}) {
+			t.Fatal(got)
+		}
+	}
+}
+
+func TestLiveDiscoveryChangedCopyIsNotInvocationEnd(t *testing.T) {
+	d := Discovery{Invocations: []observe.Invocation{{Run: observe.Run{CopyChanged: true}}}}
+	if got := d.invocationResult(plan.Check{Mode: plan.LiveMode}, observe.Controls{}); got != (Result{}) {
+		t.Fatal(got)
 	}
 }

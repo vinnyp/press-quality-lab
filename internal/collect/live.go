@@ -28,7 +28,10 @@ func (s *liveSource) BeforeHome() error {
 	return nil
 }
 func (s *liveSource) Observe(key observe.Key, spec observe.Spec) (observe.Run, error) {
-	in := observe.LiveInput{Credentials: "supplied"}
+	in := observe.LiveInput{Credentials: "none"}
+	if spec.NeedsCredential {
+		in.Credentials = "supplied"
+	}
 	if key["family"] == "discovery" {
 		in.Credentials = "none"
 		in.Stimulus = "refuse"
@@ -53,7 +56,7 @@ func liveHome(ch plan.Check, key observe.Key) string {
 	if key["runbook"] != nil {
 		return "runbook"
 	}
-	if ch.Preimage["family"] == "discovery" || ch.Preimage["family"] == "bare" {
+	if ch.Preimage["family"] == "discovery" {
 		return "empty"
 	}
 	return "seed"

@@ -39,15 +39,6 @@ func collect(p plan.Plan, source observe.Source, resolve func(plan.Check, observ
 }
 func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, observe.Controls, decide.Evidence) decide.Result) ([]Check, error) {
 	p.Checks = append([]plan.Check(nil), p.Checks...)
-	for i, ch := range p.Checks {
-		if !ch.Mode.IsLive() {
-			continue
-		}
-		p.Checks[i].Keys = append([]plan.Object(nil), ch.Keys...)
-		for _, comp := range decide.Computations(ch) {
-			p.Checks[i].Keys = append(p.Checks[i].Keys, plan.Object{"computation": comp["argv"], "runbook": ch.Preimage["runbook"], "step": ch.Preimage["step"], "words": nil, "home": "scratch"})
-		}
-	}
 	// QE3, QA7: validate the entire schedule before discovery can serve a key.
 	scheduledAtStart := map[int]bool{}
 	for _, book := range p.Runbooks {
@@ -141,7 +132,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		if err != nil {
 			return observe.Invocation{}, err
 		}
-		if err := observe.ValidateCounts(run, ch.Preimage["probe"] == "byte_bound"); err != nil {
+		if err := observe.ValidateCounts(run, decide.CommonCheck(ch).Preimage["probe"] == "byte_bound"); err != nil {
 			return observe.Invocation{}, err
 		}
 		return observe.Invocation{Key: map[string]any(key), Run: run}, nil

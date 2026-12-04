@@ -139,6 +139,7 @@ func TestLiveCorpus(t *testing.T) {
 				pre := obj(wantPreimages[id])
 				f, probe := pre["family"], pre["probe"]
 				live := obj(in.Subject["live"])
+				// QL49 canary form; QL12 unfilled MCP; QL48 unfilled output budget; QL52 unfilled sync.
 				decided := cause == "canary_form_short" || cause == "placeholder_unfilled" &&
 					(f == "mcp" && (placeholder(live["mcp"]) || probe == "forced_budget" && placeholder(obj(live["mcp"])["output_budget"])) || f == "sync" && placeholder(live["sync"]))
 				if decided {
@@ -170,6 +171,11 @@ func TestLiveCorpus(t *testing.T) {
 					t.Error("preimage envelope refused")
 				}
 				for _, k := range ch.Keys {
+					// Corpus invocation rows describe subject invocations; computation keys
+					// are tested independently below.
+					if k["computation"] != nil {
+						continue
+					}
 					placedKeys[liveCanonical(t, k)] = true
 					if k["kind"] == "tool_call" {
 						placedKeys[liveCanonical(t, k["start"])] = true
@@ -619,5 +625,28 @@ func TestPlannedCausesMatchEachCheck(t *testing.T) {
 				t.Fatal("unrelated check acquired cause")
 			}
 		})
+	}
+}
+
+func TestLiveComputationKeysPlanned(t *testing.T) {
+	p := mustLive(t, liveFixture(t, "case-294"))
+	var found bool
+	for _, ch := range p.Checks {
+		if ch.Preimage["runbook"] != "reads" || ch.Preimage["step"] != "list-all" {
+			continue
+		}
+		for _, key := range ch.Keys {
+			if key["computation"] == nil {
+				continue
+			}
+			want := Object{"computation": Array{"/usr/bin/printf", "0"}, "runbook": "reads", "step": "list-all", "words": nil, "home": "scratch"}
+			if !reflect.DeepEqual(key, want) {
+				t.Fatalf("got %+v want %+v", key, want)
+			}
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("plan lacks expected computation key")
 	}
 }

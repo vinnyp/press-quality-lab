@@ -120,6 +120,7 @@ func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, e
 func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, canary string) (observe.Spec, error) {
 	kind := homeText(key["home"])
 	if ch.Mode.IsLive() {
+		spec.NeedsCredential = plan.LiveNeedsCredential(ch.Subject, ch.Preimage)
 		kind = liveHome(ch, key)
 	}
 	switch kind {

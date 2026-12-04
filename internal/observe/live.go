@@ -4,13 +4,16 @@ import "time"
 
 // LiveTiming is the final measurement after an invocation's group has ended.
 // Decisions compare elapsed time with the final extended deadline, never an
-// in-loop budget flag. The source excludes the engine's teardown interval.
+// in-loop budget flag. Budget is the original, unextended invocation budget.
+// The source excludes the engine's teardown interval.
 type LiveTiming struct {
-	Elapsed, Deadline, Ceiling                   time.Duration
+	Budget, Elapsed, Deadline, Ceiling           time.Duration
 	CallsExceeded, RemoteFailed, KnownFastWithin bool
 }
 
 // Exchange holds attributed exchange facts without a transport dependency.
+// Class is an exchange class only. Refusal records have an empty Class and
+// a non-empty Refusal; they are never answered or remote-failed exchanges.
 // Position and Ordinal are one-based within the invocation and request chain.
 type Exchange struct {
 	Position, Ordinal         int

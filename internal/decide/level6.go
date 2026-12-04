@@ -35,6 +35,9 @@ func capturedRun(ch plan.Check, name any, e Evidence) observe.Run {
 	}
 	panic("QA4: missing captured run")
 }
+
+// TODO U16a: QL42 step 9 does not apply when a covered exchange that step 19
+// decides is among the exchanges the computation reads.
 func level6(ch plan.Check, _ observe.Controls, e Evidence) Result {
 	if _, known := ch.Preimage["expected"]; !known {
 		panic("QA2: missing expected context")
