@@ -83,13 +83,16 @@ type Dependencies struct {
 	AccountHome       func() (string, error) // Nil uses the system account record, never an environment fallback.
 	IDs               func() (real, effective int)
 	Open              func(string) (io.ReadCloser, error)
-	Source            func(Planned, *throwaway.Workspace) (observe.Source, func() error, error)
-	Judge             func([]byte) ([]byte, int)
-	ReadStoreRoot     func() (string, error)
-	Now               func() time.Time
-	StoreRoot         func() (string, error)
-	Write             func(store.Record) error
-	Collect           func(plan.Plan, observe.Source) ([]collect.Check, error)
+	// LiveSource is constructed by cmd/pql with its relay dependency. Its closer
+	// owns relay shutdown; grade never imports the launcher or relay packages.
+	LiveSource    func(Planned, *throwaway.Workspace) (observe.LiveSource, func() error, error)
+	Source        func(Planned, *throwaway.Workspace) (observe.Source, func() error, error)
+	Judge         func([]byte) ([]byte, int)
+	ReadStoreRoot func() (string, error)
+	Now           func() time.Time
+	StoreRoot     func() (string, error)
+	Write         func(store.Record) error
+	Collect       func(plan.Plan, observe.Source) ([]collect.Check, error)
 }
 
 func UserIDs() (int, int) { return os.Getuid(), os.Geteuid() }

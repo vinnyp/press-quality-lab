@@ -14,7 +14,7 @@ func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rul
 	d := &decide.Discovery{}
 	keys := []plan.Object{plan.DiscoveryKey(plan.Array{})}
 	binary := discoveryObject(ch.Subject["binary"])
-	if !c.GatePassed() || !c.PrivateCopyUnchanged || binary["placeholder"] != nil {
+	if !ch.Mode.IsLive() && (!c.GatePassed() || !c.PrivateCopyUnchanged) || binary["placeholder"] != nil {
 		return d, keys, nil
 	}
 	d.Ran = true
@@ -113,6 +113,9 @@ func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rul
 			break
 		}
 		key := plan.DiscoveryKey(words)
+		if ch.Mode.IsLive() {
+			key = plan.ProbeKey("discovery", nil, append(append(plan.Array{}, words...), "--help"), 1)
+		}
 		// Discovery is exempt; call MayServe for uniformity with every other serve.
 		if err := decide.MayServe(ch, key, scopes); err != nil {
 			return nil, nil, err
@@ -133,6 +136,19 @@ func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rul
 		retained.Details.Stderr.Head = ""
 		d.Invocations = append(d.Invocations, observe.Invocation{Key: map[string]any(key), Run: retained})
 		a, err := observe.Attribute(run)
+		if ch.Mode.IsLive() {
+			a, err = observe.Exited, nil
+			if run.CopyChanged {
+				a = observe.CouldNotStart
+			} else if run.Live == nil {
+				return nil, nil, &plan.Fault{Rule: "QL8", Cause: "live discovery lacks final facts"}
+			}
+			if run.CopyChanged || run.Live.CouldNotStart {
+				a = observe.CouldNotStart
+			} else if run.End.EngineKilled || run.End.Signal != 0 || run.End.SignalName != "" {
+				a = observe.Crashed
+			}
+		}
 		if err != nil {
 			return nil, nil, err
 		}

@@ -49,14 +49,22 @@ func MayPlanServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error
 	}
 	if key["runbook"] != nil {
 		matches, words := 0, false
-		for _, v := range array(ch.Subject["runbooks"]) {
+		books := append(plan.Array{}, array(ch.Subject["runbooks"])...)
+		if ch.Mode.IsLive() {
+			books = append(books, array(object(ch.Subject["live"])["runbooks"])...)
+		}
+		for _, v := range books {
 			b := object(v)
 			if b["name"] != key["runbook"] {
 				continue
 			}
 			matches++
 			for _, st := range array(b["steps"]) {
-				words = words || reflect.DeepEqual(object(st)["words"], key["words"])
+				w := object(st)["words"]
+				if call := object(object(st)["call"]); call != nil {
+					w = call["words"]
+				}
+				words = words || reflect.DeepEqual(w, key["words"])
 			}
 		}
 		if matches != 1 || !words {
@@ -65,13 +73,21 @@ func MayPlanServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error
 	}
 	destructive := servingCommand(ch, array(key["words"]))["class"] == "destructive"
 	if key["runbook"] != nil {
-		for _, v := range array(ch.Subject["runbooks"]) {
+		books := append(plan.Array{}, array(ch.Subject["runbooks"])...)
+		if ch.Mode.IsLive() {
+			books = append(books, array(object(ch.Subject["live"])["runbooks"])...)
+		}
+		for _, v := range books {
 			book := object(v)
 			if book["name"] != key["runbook"] {
 				continue
 			}
 			for _, step := range array(book["steps"]) {
-				destructive = destructive || servingCommand(ch, array(object(step)["words"]))["class"] == "destructive"
+				w := object(step)["words"]
+				if call := object(object(step)["call"]); call != nil {
+					w = call["words"]
+				}
+				destructive = destructive || servingCommand(ch, array(w))["class"] == "destructive"
 			}
 		}
 	}
@@ -89,7 +105,7 @@ func MayPlanServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error
 }
 
 func exemptKey(ch plan.Check, key plan.Object) bool {
-	return ch.Preimage["probe"] == "discovery" || key["computation"] != nil && key["words"] == nil && key["home"] == "scratch"
+	return ch.Preimage["family"] == "discovery" || ch.Preimage["probe"] == "discovery" || key["computation"] != nil && key["words"] == nil && key["home"] == "scratch"
 }
 
 func servingCommand(ch plan.Check, words plan.Array) plan.Object {

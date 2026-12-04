@@ -1,0 +1,131 @@
+package decide
+
+import (
+	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
+)
+
+func liveLevel1(plan.Check, observe.Controls, Evidence) Result { return Result{} }
+
+func liveLevel5(ch plan.Check, _ observe.Controls, e Evidence) Result {
+	// QL21: each copy use supplies its own approved-digest check. No grade-wide
+	// confinement/private-copy control decides an invocation that did not run.
+	return level5(ch, observe.Controls{PrivateCopyUnchanged: true}, e)
+}
+
+func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
+	if ch.Preimage["probe"] == "discovery" {
+		if e.Discovery == nil {
+			panic(&plan.Fault{Rule: "QO7", Cause: "discovery check lacks discovery facts"})
+		}
+		return e.Discovery.invocationResult(ch, c)
+	}
+	var best Result
+	priority := 100
+	for _, inv := range e.Invocations {
+		if inv.Key["computation"] != nil {
+			continue
+		}
+		r, step := liveInvocationDecision(ch, inv.Run, e)
+		if r.Level != 0 && step < priority {
+			best, priority = r, step
+		}
+	}
+	return best
+}
+
+func liveInvocationOutcome(ch plan.Check, run observe.Run, e Evidence) Result {
+	r, _ := liveInvocationDecision(ch, run, e)
+	return r
+}
+
+func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result, int) {
+	if run.Live == nil {
+		panic(&plan.Fault{Rule: "QL8", Cause: "live invocation lacks final facts"})
+	}
+	t := run.Live.Timing
+	for _, x := range run.Live.Exchanges {
+		t.RemoteFailed = t.RemoteFailed || x.Class == "remote-failed"
+	}
+	unobserved := func(reason Reason, cause string) Result {
+		return Result{Outcome: NotObserved, Reason: reason, Cause: cause, Level: 7}
+	}
+	// QL42 steps 13 and 16 precede crashes and accepted exit codes.
+	if t.Ceiling > 0 && t.Elapsed >= t.Ceiling {
+		cause := "remote_slow"
+		if t.CallsExceeded {
+			cause = "calls_exceeded"
+		}
+		return unobserved("precondition_unmet", cause), 13
+	}
+	if run.Live.CouldNotStart {
+		return unobserved("could_not_start", ""), 16
+	}
+	if t.Deadline > 0 && t.Elapsed >= t.Deadline {
+		if t.RemoteFailed {
+			return unobserved("precondition_unmet", "remote_slow"), 16
+		}
+		if !t.KnownFastWithin {
+			return unobserved("harness_fault", "host_slow"), 16
+		}
+		// A red budget outcome is step 20, after covered exchanges.
+	}
+	// QL37, QL42 step 19: an answered retry clears the failure in its
+	// request chain. A separate request at another position does not.
+	for i, x := range run.Live.Exchanges {
+		if x.Class != "remote-failed" && x.Class != "remote-refused" {
+			continue
+		}
+		cleared := false
+		for _, next := range run.Live.Exchanges[i+1:] {
+			if next.Position == x.Position && next.Class == "answered" {
+				cleared = true
+				break
+			}
+		}
+		if !cleared {
+			cause := "remote_failed"
+			if x.Class == "remote-refused" {
+				cause = "remote_refused"
+			}
+			return unobserved("precondition_unmet", cause), 19
+		}
+	}
+	if t.Deadline > 0 && t.Elapsed >= t.Deadline {
+		return Result{Outcome: "not_held", FailureKind: "over_budget", Level: 7}, 20
+	}
+	if run.End.EngineKilled {
+		return unobserved("harness_fault", ""), 20
+	}
+	if run.End.Signal != 0 || run.End.SignalName != "" {
+		return Result{Outcome: "not_held", FailureKind: "crashed", Level: 7}, 20
+	}
+	if !acceptedCodeWithEvidence(ch, run.End.Code, e) {
+		return Result{Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}, 24
+	}
+	if run.OutputCutAfterExit {
+		return unobserved("harness_fault", ""), 25
+	}
+	return Result{}, 0
+}
+
+// CommonCheck supplies the existing families' decision context without changing
+// their live preimages or identities. Offline checks are returned unchanged.
+func CommonCheck(ch plan.Check) plan.Check {
+	if !ch.Mode.IsLive() {
+		return ch
+	}
+	pre := plan.Object{}
+	for k, v := range ch.Preimage {
+		pre[k] = v
+	}
+	switch pre["family"] {
+	case "discovery", "bare", "byte_bound", "exit_codes", "store_unchanged":
+		pre["probe"] = pre["family"]
+	}
+	if inv := object(pre["invocation"]); inv != nil {
+		pre["words"] = inv["words"]
+	}
+	ch.Preimage = pre
+	return ch
+}

@@ -42,6 +42,9 @@ func InvocationOutcome(ch plan.Check, c observe.Controls, run observe.Run) Resul
 }
 
 func invocationOutcome(ch plan.Check, c observe.Controls, run observe.Run, e Evidence) Result {
+	if ch.Mode.IsLive() {
+		return liveInvocationOutcome(ch, run, e)
+	}
 	a, err := observe.Attribute(run)
 	if err != nil {
 		panic(err)

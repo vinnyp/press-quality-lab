@@ -39,6 +39,15 @@ func collect(p plan.Plan, source observe.Source, resolve func(plan.Check, observ
 }
 func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, observe.Controls, decide.Evidence) decide.Result) ([]Check, error) {
 	p.Checks = append([]plan.Check(nil), p.Checks...)
+	for i, ch := range p.Checks {
+		if !ch.Mode.IsLive() {
+			continue
+		}
+		p.Checks[i].Keys = append([]plan.Object(nil), ch.Keys...)
+		for _, comp := range decide.Computations(ch) {
+			p.Checks[i].Keys = append(p.Checks[i].Keys, plan.Object{"computation": comp["argv"], "runbook": ch.Preimage["runbook"], "step": ch.Preimage["step"], "words": nil, "home": "scratch"})
+		}
+	}
 	// QE3, QA7: validate the entire schedule before discovery can serve a key.
 	scheduledAtStart := map[int]bool{}
 	for _, book := range p.Runbooks {
@@ -60,7 +69,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		}
 	}
 	for i, ch := range p.Checks {
-		if ch.Preimage["probe"] == nil && !scheduledAtStart[i] {
+		if ch.Preimage["probe"] == nil && ch.Preimage["family"] == nil && !scheduledAtStart[i] {
 			return nil, &plan.Fault{Rule: "QA7", Cause: "unscheduled authored check"}
 		}
 		for _, key := range ch.Keys {
@@ -76,7 +85,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 	}
 	var discovery *decide.Discovery
 	for i := range p.Checks {
-		if p.Checks[i].Preimage["probe"] == "discovery" {
+		if decide.CommonCheck(p.Checks[i]).Preimage["probe"] == "discovery" {
 			var keys []plan.Object
 			discovery, keys, err = walk(p.Checks[i], controls, source, p.Scopes)
 			if err != nil {
@@ -141,7 +150,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		ch := p.Checks[i]
 		result := resolve(ch, controls, facts)
 		checks[i] = Check{Plan: ch, Result: result, Invocations: facts.Invocations, Captures: facts.Captures}
-		if ch.Preimage["probe"] == "discovery" {
+		if decide.CommonCheck(ch).Preimage["probe"] == "discovery" {
 			checks[i].Discovery = discovery
 		}
 		earlier[ch.ID] = result
@@ -152,10 +161,10 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 			continue
 		}
 		facts := decide.Evidence{Discovery: discovery, Membership: membership, Earlier: earlier}
-		if ch.Preimage["probe"] == "discovery" && discovery != nil {
+		if decide.CommonCheck(ch).Preimage["probe"] == "discovery" && discovery != nil {
 			facts.Invocations = discovery.Invocations
 		}
-		if ch.Preimage["probe"] != "discovery" && decide.BeforeInvocationsWithEvidence(ch, controls, facts).Level == 0 {
+		if decide.CommonCheck(ch).Preimage["probe"] != "discovery" && mayInvoke(ch, controls, facts) {
 			for _, key := range ch.Keys {
 				inv, err := serve(key, ch)
 				if err != nil {
@@ -190,7 +199,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 				if !bookOK || !stepOK {
 					panic("QA7: invalid step key")
 				}
-				ch := plan.Check{ID: "runbook:" + bookName + ":step:" + stepName, Subject: context.Subject, Seed: context.Seed, Scopes: p.Scopes, Keys: []plan.Object{step.Key}, Preimage: plan.Object{"probe": nil, "runbook": step.Key["runbook"], "step": step.Key["step"], "words": step.Key["words"], "earlier": plan.Array{}, "expected": nil, "budget_seconds": step.BudgetSeconds, "offline_args": step.OfflineArgs, "env": step.Env}}
+				ch := plan.Check{Mode: context.Mode, ID: "runbook:" + bookName + ":step:" + stepName, Subject: context.Subject, Seed: context.Seed, Scopes: p.Scopes, Keys: []plan.Object{step.Key}, Preimage: plan.Object{"probe": nil, "runbook": step.Key["runbook"], "step": step.Key["step"], "words": step.Key["words"], "earlier": plan.Array{}, "expected": nil, "budget_seconds": step.BudgetSeconds, "offline_args": step.OfflineArgs, "env": step.Env}}
 				if decide.StepRuns(decide.StepFacts{Stopped: stopped, Controls: controls, Check: &ch}) {
 					inv, err := serve(step.Key, ch)
 					if err != nil {

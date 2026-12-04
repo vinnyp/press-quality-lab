@@ -39,12 +39,13 @@ var levels = [...]level{level1, level2, level3, level4, level5, level6, level7, 
 
 // Resolve tries every level in specification order until one decides.
 func Resolve(ch plan.Check, controls observe.Controls, facts Evidence) Result {
+	ch = CommonCheck(ch)
 	for _, inv := range append(append([]observe.Invocation(nil), facts.Invocations...), facts.Captures...) {
 		if inv.Run.CopyChanged && !reflect.DeepEqual(inv.Run, observe.Run{CopyChanged: true}) {
 			panic(&plan.Fault{Rule: "QH8", Cause: "changed copy carries launch facts"})
 		}
 	}
-	for _, step := range levels {
+	for _, step := range modeLevels(ch.Mode) {
 		r := step(ch, controls, facts)
 		if r.Level != 0 {
 			return authoredFields(ch, facts, r)
@@ -90,10 +91,21 @@ func dependency(v any, mode plan.Mode) bool {
 
 // BeforeInvocationsWithEvidence includes the already completed discovery walk.
 func BeforeInvocationsWithEvidence(ch plan.Check, c observe.Controls, e Evidence) Result {
-	for _, step := range levels[:5] {
+	ch = CommonCheck(ch)
+	table := modeLevels(ch.Mode)
+	for _, step := range table[:5] {
 		if r := step(ch, c, e); r.Level != 0 {
 			return r
 		}
 	}
 	return Result{}
+}
+
+// modeLevels preserves the offline precedence table verbatim. Live readings
+// replace confinement proof, copy standing and invocation attribution.
+func modeLevels(mode plan.Mode) []level {
+	if mode.IsLive() {
+		return []level{liveLevel1, level2, level3, level4, liveLevel5, level6, liveLevel7, level8}
+	}
+	return levels[:]
 }
