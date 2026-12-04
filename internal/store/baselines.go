@@ -94,7 +94,7 @@ func ReadBaselineLane(root, subject, lane string) (strictjson.Object, error) {
 			return nil, fmt.Errorf("invalid stored baseline: %s", rule)
 		}
 		if BaselineLane(doc) != lane {
-			return nil, errors.New("baseline lane differs")
+			return nil, errors.New("invalid stored baseline: QE4: baseline lane differs")
 		}
 		if doc["subject_file_path"] != subject {
 			return nil, errors.New("baseline subject path differs")
@@ -137,7 +137,11 @@ func (s *Store) subjectDirectory(subject string) (string, error) {
 	return dir, nil
 }
 func temporary(fs *fileIO, dir string, data []byte) (string, error) {
-	f, err := fs.temporary(dir, ".baseline-")
+	return temporaryPrefix(fs, dir, ".baseline-", data)
+}
+
+func temporaryPrefix(fs *fileIO, dir, prefix string, data []byte) (string, error) {
+	f, err := fs.temporary(dir, prefix)
 	if err != nil {
 		return "", err
 	}
@@ -292,17 +296,18 @@ type BaselineRefusal struct{ Rule, Cause string }
 func (e *BaselineRefusal) Error() string { return e.Rule + ": " + e.Cause }
 
 // ValidateReplayBaseline leaves cross-mode comparisons to the judge. A replay
-// lane must belong to the requested set and that set must still exist (QL4, QL25).
+// lane must belong to the requested set. exists describes the baseline's own
+// set, checked before comparing it with the requested digest (QL25, QL4).
 func ValidateReplayBaseline(doc strictjson.Object, digest string, exists bool) error {
 	lane := BaselineLane(doc)
 	if len(lane) < len("replay/") || lane[:len("replay/")] != "replay/" {
 		return nil
 	}
-	if lane != "replay/"+digest {
-		return &BaselineRefusal{"QL4", "baseline_other_set"}
-	}
 	if !exists {
 		return &BaselineRefusal{"QL25", "baseline_set_gone"}
+	}
+	if lane != "replay/"+digest {
+		return &BaselineRefusal{"QL4", "baseline_other_set"}
 	}
 	return nil
 }

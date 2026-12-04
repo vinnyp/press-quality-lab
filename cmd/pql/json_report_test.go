@@ -55,6 +55,13 @@ func TestRejectedJSONReport(t *testing.T) {
 				t.Fatal(err, diagnostic.String())
 			}
 			reportSchema(t, report)
+			wantMode := "not_determined"
+			if row.name == "NamedList" {
+				wantMode = "offline"
+			}
+			if report["mode"] != wantMode {
+				t.Fatal("mode", report)
+			}
 			withdrawn, ok := report["withdrawn"].([]any)
 			if !ok {
 				t.Fatal("withdrawn is not an array", report)
@@ -111,5 +118,17 @@ func TestDiagnosticsBeforeReport(t *testing.T) {
 		if got := diagnosticsBeforeReport(bad); got != bad {
 			t.Fatal(got)
 		}
+	}
+}
+
+func TestU10NilCommandResult(t *testing.T) {
+	// QE23: optional report capture cannot panic after successful flag parsing.
+	command := collectionCommand("grade", nil)
+	var diagnostic bytes.Buffer
+	command.SetOut(io.Discard)
+	command.SetErr(&diagnostic)
+	command.SetArgs([]string{"--named-list", "x", "missing"})
+	if e := command.Execute(); e == nil || !strings.Contains(e.Error(), "QR6: named list override refused") {
+		t.Fatal(e)
 	}
 }

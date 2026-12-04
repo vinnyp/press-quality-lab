@@ -265,7 +265,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			*d.Result = result
 		}
 		if decided == nil && err != nil && !o.JSON {
-			for _, line := range result.standingNotes() {
+			for _, line := range result.rejectionNotes() {
 				if _, e := io.WriteString(d.Stderr, Escape(d.Masker.Mask(line))+"\n"); e != nil {
 					code = 70
 					err = errors.Join(err, e)

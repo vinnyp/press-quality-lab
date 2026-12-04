@@ -137,7 +137,11 @@ func missingIDs(old strictjson.Object, p plan.Plan, s subject.File) []missingID 
 		if required[id] {
 			continue
 		}
-		missing = append(missing, missingID{id, missingCause(id, subjectObject(subjectObject(old["preimages"])[id]), p, s)})
+		field := "preimages"
+		if store.BaselineLane(old) != "offline" {
+			field = "live_preimages"
+		}
+		missing = append(missing, missingID{id, missingCause(id, subjectObject(subjectObject(old[field])[id]), p, s)})
 	}
 	sort.Slice(missing, func(i, j int) bool { return missing[i].id < missing[j].id })
 	return missing
@@ -148,10 +152,17 @@ func missingCause(id string, pre strictjson.Object, p plan.Plan, s subject.File)
 	if pre == nil || err != nil || hash != id {
 		return "no preimage stored"
 	}
-	if pre["probe"] != nil && pre["words"] != nil && len(subjectArray(pre["words"])) > 0 {
+	live := pre["scheme"] == "pql-check-id-live-1"
+	generated := pre["probe"] != nil
+	words := pre["words"]
+	if live {
+		generated = pre["family"] != nil
+		words = subjectObject(pre["invocation"])["words"]
+	}
+	if generated && words != nil && len(subjectArray(words)) > 0 {
 		found := false
 		for _, v := range subjectArray(s["commands"]) {
-			if equalJSON(subjectObject(v)["words"], pre["words"]) {
+			if equalJSON(subjectObject(v)["words"], words) {
 				found = true
 			}
 		}
@@ -160,8 +171,12 @@ func missingCause(id string, pre strictjson.Object, p plan.Plan, s subject.File)
 		}
 	}
 	var runbook strictjson.Object
-	if pre["probe"] == nil {
-		for _, v := range subjectArray(s["runbooks"]) {
+	if !generated {
+		books := subjectArray(s["runbooks"])
+		if live {
+			books = append(append(strictjson.Array{}, books...), subjectArray(subjectObject(s["live"])["runbooks"])...)
+		}
+		for _, v := range books {
 			if subjectObject(v)["name"] == pre["runbook"] {
 				runbook = subjectObject(v)
 				break
@@ -212,7 +227,9 @@ func missingCause(id string, pre strictjson.Object, p plan.Plan, s subject.File)
 	for _, check := range p.Checks {
 		current := check.Preimage
 		same := false
-		if pre["probe"] != nil {
+		if live {
+			same = pre["family"] == current["family"] && pre["probe"] == current["probe"] && equalJSON(subjectObject(pre["invocation"])["words"], subjectObject(current["invocation"])["words"]) && equalJSON(subjectObject(pre["invocation"])["tool"], subjectObject(current["invocation"])["tool"]) && equalJSON(pre["path"], current["path"]) && pre["runbook"] == current["runbook"] && pre["step"] == current["step"] && equalJSON(pre["index"], current["index"])
+		} else if pre["probe"] != nil {
 			same = pre["probe"] == current["probe"] && equalJSON(pre["words"], current["words"]) && equalJSON(pre["path"], current["path"])
 		} else {
 			same = current["probe"] == nil && pre["runbook"] == current["runbook"] && pre["step"] == current["step"] && equalJSON(pre["index"], current["index"])

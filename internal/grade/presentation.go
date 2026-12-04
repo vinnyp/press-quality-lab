@@ -40,6 +40,14 @@ func (r Result) Report() strictjson.Object {
 	return strictjson.Object{"report_version": "2", "mode": mode, "live": nil, "refusal": refusal, "host": host, "standing": standing, "baseline_standing": baseline, "withdrawn": withdrawn}
 }
 
+// rejectionNotes implements QE23's text before any scorecard is available.
+func (r Result) rejectionNotes() []string {
+	if r.Mode == "live" || r.Mode == "replay" {
+		return []string{}
+	}
+	return r.standingNotes()
+}
+
 func (r Result) standingNotes() []string {
 	if r.Mode == "live" || r.Mode == "replay" {
 		notes := []string{"This grade ran without confinement. The subject and its computations ran with your privileges, in a fresh home set by environment only."}

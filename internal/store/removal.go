@@ -2,6 +2,7 @@ package store
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -33,6 +34,7 @@ func (s *Store) RemoveRecording(selection Removal) ([]string, error) {
 		return nil, err
 	}
 	paths := []string{}
+	var recordErrors error
 	for _, entry := range dirs {
 		if !hashPattern.MatchString(entry.Name()) {
 			continue
@@ -50,15 +52,14 @@ func (s *Store) RemoveRecording(selection Removal) ([]string, error) {
 				continue
 			}
 			path := filepath.Join(dir, r.Name())
-			doc, e := readStoredDocument(path)
+			doc, e := readRemovalRecord(path)
 			if e != nil {
-				return nil, e
+				recordErrors = errors.Join(recordErrors, fmt.Errorf("record %s: %w", path, e))
+				continue
 			}
-			mode := doc["mode"]
-			live := obj(doc["live"])
-			selected := mode == "replay" && selection.Digest != "" && obj(live["summary"])["recording_digest"] == selection.Digest
-			if mode == "live" && selection.WithLive {
-				selected = selection.matches(live["grade_id"], obj(live["summary"])["recording_digest"])
+			selected := doc.Mode == "replay" && selection.Digest != "" && doc.Live.Summary.RecordingDigest == selection.Digest
+			if doc.Mode == "live" && selection.WithLive {
+				selected = selection.matches(doc.Live.GradeID, doc.Live.Summary.RecordingDigest)
 			}
 			if selected {
 				paths = append(paths, path)
@@ -122,6 +123,18 @@ func (s *Store) RemoveRecording(selection Removal) ([]string, error) {
 					}
 					obj(doc["baseline"])["entries"] = kept
 					if !selection.DryRun {
+						// Remove and durably sync before publishing: an interrupted
+						// rewrite must never select this original's removed entries.
+						if e = s.io.cleanup(path); e != nil {
+							return nil, e
+						}
+						if e = s.io.sync(dest); e != nil {
+							return nil, e
+						}
+						if len(kept) == 0 {
+							paths = append(paths, path)
+							continue
+						}
 						prepared, e := s.PrepareBaseline(stringField(doc["subject_file_path"]), strictjson.Write(doc))
 						if e != nil {
 							return nil, e
@@ -132,7 +145,7 @@ func (s *Store) RemoveRecording(selection Removal) ([]string, error) {
 					}
 				}
 				paths = append(paths, path)
-				if !selection.DryRun {
+				if !selection.DryRun && lane != "live" {
 					if e = s.io.cleanup(path); e != nil {
 						return nil, e
 					}
@@ -150,7 +163,7 @@ func (s *Store) RemoveRecording(selection Removal) ([]string, error) {
 			}
 		}
 	}
-	return paths, nil
+	return paths, recordErrors
 }
 func (r Removal) matches(grade, digest any) bool {
 	if r.GradeID != "" {
@@ -158,7 +171,29 @@ func (r Removal) matches(grade, digest any) bool {
 	}
 	return digest == r.Digest
 }
-func readStoredDocument(path string) (object, error) {
+
+// removalRecord deliberately decodes only selection metadata. The JSON decoder
+// skips judge_input without imposing the baseline parser's depth-64 bound; the
+// writer wraps judge input (whose own bound is 64) in the record envelope.
+type removalRecord struct {
+	Mode string `json:"mode"`
+	Live struct {
+		GradeID string `json:"grade_id"`
+		Summary struct {
+			RecordingDigest string `json:"recording_digest"`
+		} `json:"summary"`
+	} `json:"live"`
+}
+
+func readRemovalRecord(path string) (removalRecord, error) {
+	var doc removalRecord
+	data, err := readStoredBytes(path)
+	if err == nil {
+		err = json.Unmarshal(data, &doc)
+	}
+	return doc, err
+}
+func readStoredBytes(path string) ([]byte, error) {
 	f, err := openStoredPrivate(path)
 	if err != nil {
 		return nil, err
@@ -169,6 +204,13 @@ func readStoredDocument(path string) (object, error) {
 	}
 	if fmt.Sprintf("%x.json", sha256.Sum256(data)) != filepath.Base(path) {
 		return nil, errors.New("stored content digest differs")
+	}
+	return data, nil
+}
+func readStoredDocument(path string) (object, error) {
+	data, err := readStoredBytes(path)
+	if err != nil {
+		return nil, err
 	}
 	v, ok := strictjson.Read(data, strictjson.Bounds{Bytes: BaselineByteLimit, Depth: 64, NumberChars: 4096, ExponentDigits: 4}, nil)
 	doc, isObject := v.(object)

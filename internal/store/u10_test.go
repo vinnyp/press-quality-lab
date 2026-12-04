@@ -2,9 +2,12 @@ package store
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -103,9 +106,7 @@ func TestU10Approval(t *testing.T) {
 			bindings[1].Value = "now-bound-only-by-grade"
 			e = s.ConsumeApproval(nonce, approved, planned, stamp, bindings)
 			if scenario == "link" {
-				if e == nil {
-					t.Fatal("followed pending link")
-				}
+				u10Cause(t, e, "nonce_unknown")
 				if _, e = os.Stat(pending + ".saved"); e != nil {
 					t.Fatal(e)
 				}
@@ -158,8 +159,14 @@ func TestU10ConcurrentConsumption(t *testing.T) {
 		go func() { defer group.Done(); <-start; results <- s.ConsumeApproval(nonce, digest, digest, now, nil) }()
 	}
 	close(start)
-	<-ready
-	<-ready
+	for range 2 {
+		select {
+		case <-ready:
+		case <-time.After(10 * time.Second):
+			close(proceed)
+			t.Fatal("consumers did not reach rename")
+		}
+	}
 	close(proceed)
 	group.Wait()
 	close(results)
@@ -195,6 +202,12 @@ func TestU10Sweep(t *testing.T) {
 		if exists && e != nil || !exists && !errors.Is(e, os.ErrNotExist) {
 			t.Fatal(name, e)
 		}
+	}
+	if e := s.SweepApprovals(now.Add(22 * time.Hour)); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := os.Stat(filepath.Join(dir, nonceName(consumed)+".consumed")); e != nil {
+		t.Fatal("consumed removed at exactly 24 hours", e)
 	}
 	if e := s.SweepApprovals(now.Add(23 * time.Hour)); e != nil {
 		t.Fatal(e)
@@ -359,7 +372,7 @@ func TestU10ReplayBaselineRefusal(t *testing.T) {
 		lane, digest string
 		exists       bool
 		cause        string
-	}{{"offline", a, false, ""}, {"live", a, false, ""}, {"replay/" + a, a, true, ""}, {"replay/" + a, a, false, "baseline_set_gone"}, {"replay/" + a, b, true, "baseline_other_set"}} {
+	}{{"offline", a, false, ""}, {"live", a, false, ""}, {"replay/" + a, a, true, ""}, {"replay/" + a, a, false, "baseline_set_gone"}, {"replay/" + a, b, true, "baseline_other_set"}, {"replay/" + a, b, false, "baseline_set_gone"}} {
 		e := ValidateReplayBaseline(u10Baseline(t, row.lane), row.digest, row.exists)
 		if row.cause == "" {
 			if e != nil {
@@ -378,10 +391,13 @@ func TestU10RecordEnvelope(t *testing.T) {
 	// QL5, QL6, QL7: every mode writes 1.2; only live/replay use standing none.
 	for _, mode := range []string{"offline", "live", "replay"} {
 		live := object{"grade_id": nil, "summary": object{"recording_digest": nil}}
+		if mode == "offline" {
+			live = nil
+		}
 		standing := object{"standing": "flagged"}
 		r := Record{Mode: mode, Live: live, Standing: standing}
 		doc := r.Document()
-		if doc["record_version"] != "1.2" || doc["spec_version"] != "1.2" || doc["mode"] != mode || !strictjson.EqualJSON(doc["live"], live) {
+		if doc["record_version"] != "1.2" || doc["spec_version"] != "1.2" || doc["mode"] != mode || !(mode == "offline" && doc["live"] == nil || mode != "offline" && strictjson.EqualJSON(doc["live"], live)) {
 			t.Fatal(doc)
 		}
 		if mode == "offline" {
@@ -422,6 +438,23 @@ func TestU10LiveEntryRemoval(t *testing.T) {
 			selection.Digest = ""
 			selection.GradeID = grade
 		}
+		selection.DryRun = true
+		before, e := os.ReadDir(filepath.Dir(original))
+		if e != nil {
+			t.Fatal(e)
+		}
+		if _, e = s.RemoveRecording(selection); e != nil {
+			t.Fatal(e)
+		}
+		after, e := os.ReadDir(filepath.Dir(original))
+		if e != nil || !reflect.DeepEqual(before, after) {
+			t.Fatal("dry run changed file set", before, after, e)
+		}
+		unchanged, e := ReadBaselineLane(s.root, "/synthetic/subject.json", "live")
+		if e != nil || !reflect.DeepEqual(unchanged, doc) {
+			t.Fatal("dry run changed baseline", unchanged, e)
+		}
+		selection.DryRun = false
 		paths, e := s.RemoveRecording(selection)
 		if e != nil || len(paths) != 1 || paths[0] != original {
 			t.Fatal(paths, e)
@@ -459,4 +492,347 @@ func TestU10StartupSweep(t *testing.T) {
 		t.Fatal(e)
 	}
 	u10Cause(t, reopened.ConsumeApproval(nonce, strings.Repeat("a", 64), strings.Repeat("a", 64), now, nil), "nonce_unknown")
+}
+
+func TestU10ApprovalVerificationOrder(t *testing.T) {
+	// QL59 and section 12: mismatch, unknown, expired pending, consumed.
+	now := time.Now().UTC()
+	digest, other := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	for _, scenario := range []string{"verify", "expired-digest", "expired-binding", "consumed-plan", "consumed-digest", "consumed"} {
+		t.Run(scenario, func(t *testing.T) {
+			s := u10Store(t)
+			bindings := []Binding{{"SYNTHETIC", "value"}}
+			nonce := u10Issue(t, s, now, bindings)
+			pending := filepath.Join(s.root, "approvals", nonceName(nonce)+".pending")
+			before, e := os.ReadFile(pending)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if e = s.VerifyApproval(nonce, digest, digest, now, bindings); e != nil {
+				t.Fatal("positive control", e)
+			}
+			after, e := os.ReadFile(pending)
+			if e != nil || !bytes.Equal(before, after) {
+				t.Fatal("verify changed pending", e)
+			}
+			approved, planned, stamp := digest, digest, now
+			want := "approval_mismatch"
+			if strings.HasPrefix(scenario, "consumed") {
+				if e = s.ConsumeApproval(nonce, digest, digest, now, bindings); e != nil {
+					t.Fatal(e)
+				}
+			}
+			switch scenario {
+			case "expired-digest":
+				approved, planned, stamp = other, other, now.Add(24*time.Hour)
+			case "expired-binding":
+				bindings[0].Value = "changed"
+				stamp = now.Add(24 * time.Hour)
+			case "consumed-plan":
+				planned = other
+			case "consumed-digest":
+				approved, planned = other, other
+			case "consumed":
+				want = "nonce_consumed"
+			case "verify":
+				if e = s.ConsumeApproval(nonce, digest, digest, now, bindings); e != nil {
+					t.Fatal(e)
+				}
+				return
+			}
+			u10Cause(t, s.VerifyApproval(nonce, approved, planned, stamp, bindings), want)
+		})
+	}
+}
+
+func TestU10NonceDigest(t *testing.T) {
+	// QL27 section 12: SHA-256 of the 32 lowercase hexadecimal ASCII digits.
+	const nonce = "0123456789abcdef0123456789abcdef"
+	const want = "3eb1bd439947eb762998e566ccc2e099c791118b2f40579cc4f7da2b5061b7f9"
+	if NonceDigest(nonce) != want || nonceName(nonce) != want {
+		t.Fatal(NonceDigest(nonce), nonceName(nonce))
+	}
+}
+
+func TestU10DamagedApprovals(t *testing.T) {
+	// QL27: unrelated damaged files cannot disable store startup. An interrupted
+	// consumption retains no binding material and uses mtime for retention.
+	for _, scenario := range []string{"half-consumed", "corrupt", "shape", "link", "mode"} {
+		t.Run(scenario, func(t *testing.T) {
+			s := u10Store(t)
+			now := time.Now().UTC().Truncate(time.Second)
+			digest := strings.Repeat("a", 64)
+			nonce := u10Issue(t, s, now, nil)
+			pending := filepath.Join(s.root, "approvals", nonceName(nonce)+".pending")
+			path := pending
+			switch scenario {
+			case "half-consumed":
+				path = strings.TrimSuffix(pending, ".pending") + ".consumed"
+				if e := os.Rename(pending, path); e != nil {
+					t.Fatal(e)
+				}
+				if e := os.Chtimes(path, now, now); e != nil {
+					t.Fatal(e)
+				}
+			case "corrupt":
+				if e := os.WriteFile(path, []byte("{"), 0600); e != nil {
+					t.Fatal(e)
+				}
+			case "shape":
+				if e := os.WriteFile(path, []byte("{}"), 0600); e != nil {
+					t.Fatal(e)
+				}
+			case "link":
+				if e := os.Rename(path, path+".saved"); e != nil {
+					t.Fatal(e)
+				}
+				if e := os.Symlink(path+".saved", path); e != nil {
+					t.Fatal(e)
+				}
+			case "mode":
+				if e := os.Chmod(path, 0644); e != nil {
+					t.Fatal(e)
+				}
+			}
+			reopened, e := New(s.root)
+			if e != nil {
+				t.Fatal("startup", e)
+			}
+			if scenario != "half-consumed" {
+				u10Cause(t, reopened.ConsumeApproval(nonce, digest, digest, now, nil), "nonce_unknown")
+				return
+			}
+			doc, e := readApproval(path)
+			if e != nil || len(doc) != 3 || doc["consumed"] != now.Format(time.RFC3339Nano) || doc["salt"] != nil || doc["bindings"] != nil {
+				t.Fatal("not scrubbed", doc, e)
+			}
+			if e = reopened.SweepApprovals(now.Add(24 * time.Hour)); e != nil {
+				t.Fatal(e)
+			}
+			if _, e = os.Stat(path); e != nil {
+				t.Fatal("removed at boundary", e)
+			}
+			if e = reopened.SweepApprovals(now.Add(24*time.Hour + time.Nanosecond)); e != nil {
+				t.Fatal(e)
+			}
+			if _, e = os.Stat(path); !errors.Is(e, os.ErrNotExist) {
+				t.Fatal("retained after boundary", e)
+			}
+		})
+	}
+}
+
+func TestU10RemovalMetadata(t *testing.T) {
+	// QL25: a deeply nested diagnostic input and a corrupt unrelated record
+	// cannot prevent selected records from being removed.
+	for _, corrupt := range []bool{false, true} {
+		s := u10Store(t)
+		digest, grade := strings.Repeat("a", 64), strings.Repeat("b", 32)
+		deep := any(strictjson.Number("0"))
+		for range 63 {
+			deep = array{deep}
+		}
+		input := object{"diagnostic": deep} // depth 64, depth 65 inside a record
+		unrelated, e := s.Write(Record{SubjectFilePath: "/synthetic/subject.json", JudgeInput: input})
+		if e != nil {
+			t.Fatal(e)
+		}
+		if corrupt {
+			if e = os.WriteFile(unrelated, []byte("{"), 0600); e != nil {
+				t.Fatal(e)
+			}
+		}
+		selected, e := s.Write(Record{Mode: "live", SubjectFilePath: "/synthetic/subject.json", Live: object{"grade_id": grade, "summary": object{"recording_digest": digest}}})
+		if e != nil {
+			t.Fatal(e)
+		}
+		paths, e := s.RemoveRecording(Removal{GradeID: grade, WithLive: true})
+		if corrupt {
+			if e == nil || !strings.Contains(e.Error(), "stored content digest differs") || !strings.Contains(e.Error(), unrelated) {
+				t.Fatal("missing unreadable-record report", e)
+			}
+		} else if e != nil {
+			t.Fatal(e)
+		}
+		if !reflect.DeepEqual(paths, []string{selected}) {
+			t.Fatal(paths)
+		}
+		if _, e = os.Stat(selected); !errors.Is(e, os.ErrNotExist) {
+			t.Fatal("selected remains", e)
+		}
+		if _, e = os.Stat(unrelated); e != nil {
+			t.Fatal("unrelated removed", e)
+		}
+	}
+}
+
+func TestU10RemovalSelection(t *testing.T) {
+	// QL25: exactly one valid selector; grade ids require live opt-in.
+	s := u10Store(t)
+	for _, selection := range []Removal{{GradeID: strings.Repeat("b", 32)}, {Digest: strings.Repeat("a", 64), GradeID: strings.Repeat("b", 32), WithLive: true}, {}, {Digest: "bad"}, {GradeID: "bad", WithLive: true}} {
+		if _, e := s.RemoveRecording(selection); e == nil || e.Error() != "invalid recording selection" {
+			t.Fatal(selection, e)
+		}
+	}
+}
+
+func TestU10AdditionalLaneFaults(t *testing.T) {
+	// QL4/QL7: lane documents cannot mix preimages or standing provenance.
+	for _, fault := range []string{"offline-live-preimages", "offline-none", "replay-grade", "replay-digest", "replay-flagged", "directory"} {
+		t.Run(fault, func(t *testing.T) {
+			lane := "replay/" + strings.Repeat("a", 64)
+			doc := u10Baseline(t, lane)
+			id := strings.Repeat("a", 64)
+			entry := object{"check_id": id, "kind": "plain", "dimension": "execution", "result": "held", "rulebook_version": "1.0", "tier": "replay", "condition": nil, "k": nil, "n": nil}
+			standing := object{"standing": "none", "grade_id": nil, "recording_digest": nil}
+			doc["baseline"], doc["standings"] = object{"entries": array{entry}}, object{id: standing}
+			if strings.HasPrefix(fault, "offline") {
+				doc = u10Baseline(t, "offline")
+			}
+			if fault == "directory" {
+				doc = u10Baseline(t, "live")
+			}
+			if _, rule := ParseBaseline(strictjson.Write(doc)); rule != "" {
+				t.Fatal("positive control", rule)
+			}
+			switch fault {
+			case "offline-live-preimages":
+				raw, e := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
+				if e != nil {
+					t.Fatal(e)
+				}
+				live, rule := ParseBaseline(raw)
+				if rule != "" {
+					t.Fatal(rule)
+				}
+				doc["live_preimages"] = live["live_preimages"]
+			case "offline-none":
+				entries, ok := obj(doc["baseline"])["entries"].(array)
+				if !ok {
+					t.Fatal("fixture entries")
+				}
+				obj(doc["standings"])[stringField(obj(entries[0])["check_id"])] = standing
+			case "replay-grade":
+				standing["grade_id"] = strings.Repeat("b", 32)
+			case "replay-digest":
+				standing["recording_digest"] = strings.Repeat("b", 64)
+			case "replay-flagged":
+				obj(doc["standings"])[id] = object{"standing": "flagged", "os_version": nil, "os_build": nil, "arch": nil, "promotions": array{}}
+			case "directory":
+				s := u10Store(t)
+				// Create a valid target directory, then plant a valid live doc in it.
+				path := u10Publish(t, s, u10Baseline(t, lane))
+				data := strictjson.Write(doc)
+				planted := filepath.Join(filepath.Dir(path), fmt.Sprintf("%x.json", sha256.Sum256(data)))
+				if e := os.WriteFile(planted, data, 0600); e != nil {
+					t.Fatal(e)
+				}
+				if _, e := ReadBaselineLane(s.root, "/synthetic/subject.json", lane); e == nil || e.Error() != "invalid stored baseline: QE4: baseline lane differs" {
+					t.Fatal(e)
+				}
+				return
+			}
+			if _, rule := ParseBaseline(strictjson.Write(doc)); rule != "QE4" {
+				t.Fatal(rule)
+			}
+		})
+	}
+}
+
+func TestU10EmptyLiveRemoval(t *testing.T) {
+	// QL25: removing all entries deletes the file instead of publishing an
+	// empty document that can hide an older intact baseline.
+	s := u10Store(t)
+	raw, e := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
+	if e != nil {
+		t.Fatal(e)
+	}
+	doc, rule := ParseBaseline(raw)
+	if rule != "" {
+		t.Fatal(rule)
+	}
+	doc["subject_file_path"] = "/synthetic/subject.json"
+	older := u10Publish(t, s, doc)
+	doc["created_at"] = "2099-01-01T00:00:00Z"
+	digest := strings.Repeat("a", 64)
+	for _, v := range obj(doc["standings"]) {
+		obj(v)["recording_digest"] = digest
+	}
+	original := u10Publish(t, s, doc)
+	if _, e = s.RemoveRecording(Removal{Digest: digest, WithLive: true}); e != nil {
+		t.Fatal(e)
+	}
+	files, e := os.ReadDir(filepath.Dir(original))
+	if e != nil || len(files) != 1 || files[0].Name() != filepath.Base(older) {
+		t.Fatal(files, e)
+	}
+	got, e := ReadBaselineLane(s.root, "/synthetic/subject.json", "live")
+	if e != nil || got == nil || got["created_at"] == "2099-01-01T00:00:00Z" {
+		t.Fatal(got, e)
+	}
+}
+
+func TestU10RemovalPublishFailure(t *testing.T) {
+	// QL25: a failed publish cannot leave the removed entries selectable.
+	s := u10Store(t)
+	raw, e := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
+	if e != nil {
+		t.Fatal(e)
+	}
+	doc, rule := ParseBaseline(raw)
+	if rule != "" {
+		t.Fatal(rule)
+	}
+	doc["subject_file_path"] = "/synthetic/subject.json"
+	entries, ok := obj(doc["baseline"])["entries"].(array)
+	if !ok {
+		t.Fatal("fixture entries")
+	}
+	digest := strings.Repeat("a", 64)
+	obj(obj(doc["standings"])[stringField(obj(entries[0])["check_id"])])["recording_digest"] = digest
+	original := u10Publish(t, s, doc)
+	s.io = &fileIO{link: func(string, string) error { return errors.New("publish fault") }}
+	if _, e = s.RemoveRecording(Removal{Digest: digest, WithLive: true}); e == nil || !strings.Contains(e.Error(), "publish fault") {
+		t.Fatal(e)
+	}
+	if _, e = os.Stat(original); !errors.Is(e, os.ErrNotExist) {
+		t.Fatal("original selectable", e)
+	}
+	got, e := ReadBaselineLane(s.root, "/synthetic/subject.json", "live")
+	if e != nil || got != nil {
+		t.Fatal("removed entries selectable", got, e)
+	}
+	files, e := os.ReadDir(filepath.Dir(original))
+	if e != nil || len(files) != 0 {
+		t.Fatal(files, e)
+	}
+}
+
+func TestU10ApprovalTemporaryPrefix(t *testing.T) {
+	// Approval staging files have their own namespace.
+	s := u10Store(t)
+	prefixes := []string{}
+	s.io = &fileIO{createTemp: func(dir, prefix string) (privateFile, error) {
+		prefixes = append(prefixes, prefix)
+		return os.CreateTemp(dir, prefix)
+	}}
+	u10Issue(t, s, time.Now(), nil)
+	if !reflect.DeepEqual(prefixes, []string{".approval-"}) {
+		t.Fatal(prefixes)
+	}
+}
+
+func TestU10VerifyUnknownNoWrites(t *testing.T) {
+	// QL27: verification has no creation path, even for an unknown approval.
+	s := u10Store(t)
+	before, e := os.ReadDir(s.root)
+	if e != nil {
+		t.Fatal(e)
+	}
+	digest := strings.Repeat("a", 64)
+	u10Cause(t, s.VerifyApproval(strings.Repeat("a", 32), digest, digest, time.Now(), nil), "nonce_unknown")
+	after, e := os.ReadDir(s.root)
+	if e != nil || !reflect.DeepEqual(before, after) {
+		t.Fatal("verification wrote files", before, after, e)
+	}
 }

@@ -28,7 +28,10 @@ type Binding struct{ Env, Value string }
 
 var noncePattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
-func nonceName(nonce string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(nonce))) }
+// NonceDigest hashes the lowercase hexadecimal ASCII nonce for filenames and records.
+func NonceDigest(nonce string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(nonce))) }
+
+func nonceName(nonce string) string { return NonceDigest(nonce) }
 func (s *Store) approvalDirectory() (string, error) {
 	if s == nil {
 		return "", ErrRootRequired
@@ -40,7 +43,7 @@ func (s *Store) approvalDirectory() (string, error) {
 	return dir, nil
 }
 func (s *Store) replaceApproval(dir, name string, doc object) error {
-	tmp, err := temporary(s.io, dir, strictjson.Write(doc))
+	tmp, err := temporaryPrefix(s.io, dir, ".approval-", strictjson.Write(doc))
 	if err != nil {
 		return err
 	}
@@ -105,76 +108,127 @@ func (s *Store) IssueApproval(now time.Time, bindings []Binding, build func(stri
 	return nonce, nil
 }
 func readApproval(path string) (object, error) {
+	doc, _, err := readApprovalEntry(path)
+	return doc, err
+}
+
+// readApprovalEntry keeps the retention timestamp tied to the same no-follow
+// descriptor used to read the approval, including an interrupted consumption.
+func readApprovalEntry(path string) (object, os.FileInfo, error) {
 	f, err := openStoredPrivate(path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	info, statErr := f.Stat()
 	data, readErr := io.ReadAll(io.LimitReader(f, 1<<20))
-	if err = errors.Join(readErr, f.Close()); err != nil {
-		return nil, err
+	if err = errors.Join(statErr, readErr, f.Close()); err != nil {
+		return nil, nil, err
 	}
 	v, ok := strictjson.Read(data, strictjson.Bounds{Bytes: 1 << 20, Depth: 16}, nil)
 	doc, isObject := v.(object)
-	if !ok || !isObject {
-		return nil, errors.New("invalid approval file")
+	if !ok || !isObject || !hashPattern.MatchString(stringField(doc["digest"])) {
+		return nil, nil, errors.New("invalid approval file")
 	}
-	return doc, nil
+	if _, err := time.Parse(time.RFC3339Nano, stringField(doc["issued"])); err != nil {
+		return nil, nil, errors.New("invalid approval issue time")
+	}
+	if doc["salt"] != nil || doc["bindings"] != nil {
+		salt, e := hex.DecodeString(stringField(doc["salt"]))
+		bound, ok := doc["bindings"].(array)
+		if e != nil || len(salt) != 32 || !ok {
+			return nil, nil, errors.New("invalid approval binding material")
+		}
+		for _, v := range bound {
+			b := obj(v)
+			if len(b) != 2 || stringField(b["env"]) == "" || !hashPattern.MatchString(stringField(b["hmac"])) {
+				return nil, nil, errors.New("invalid approval binding")
+			}
+		}
+	}
+	return doc, info, nil
 }
 
-// ConsumeApproval checks all bindings before its single competing rename.
-// Exactly one caller can rename the pending name; all others are refused.
-func (s *Store) ConsumeApproval(nonce, approved, planned string, now time.Time, bindings []Binding) error {
-	if !noncePattern.MatchString(nonce) {
-		return approvalRefusal("nonce_unknown")
+// VerifyApproval checks an approval without consuming or rewriting it. Callers
+// may check private copies and the real home before ConsumeApproval re-verifies.
+func (s *Store) VerifyApproval(nonce, approved, planned string, now time.Time, bindings []Binding) error {
+	_, _, err := s.verifyApproval(nonce, approved, planned, now, bindings)
+	return err
+}
+
+func (s *Store) verifyApproval(nonce, approved, planned string, now time.Time, bindings []Binding) (object, string, error) {
+	refuse := func(cause string) (object, string, error) { return nil, "", approvalRefusal(cause) }
+	if approved != planned {
+		return refuse("approval_mismatch")
 	}
-	dir, err := s.approvalDirectory()
+	if !noncePattern.MatchString(nonce) {
+		return refuse("nonce_unknown")
+	}
+	if s == nil {
+		return nil, "", ErrRootRequired
+	}
+	dir := filepath.Join(s.root, "approvals")
+	if err := readDirectory(dir); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return refuse("nonce_unknown")
+		}
+		return nil, "", err
+	}
+	name := nonceName(nonce)
+	doc, err := readApproval(filepath.Join(dir, name+".pending"))
+	consumed := false
+	if errors.Is(err, os.ErrNotExist) {
+		doc, err = readApproval(filepath.Join(dir, name+".consumed"))
+		consumed = true
+	}
+	if err != nil {
+		return refuse("nonce_unknown")
+	}
+	if doc["digest"] != approved {
+		return refuse("approval_mismatch")
+	}
+	// A completed consumption has already discarded its salt and bindings.
+	// A rename interrupted before that rewrite still has them to verify.
+	if !consumed || doc["salt"] != nil || doc["bindings"] != nil {
+		salt, e := hex.DecodeString(stringField(doc["salt"]))
+		bound, ok := doc["bindings"].(array)
+		if e != nil || len(salt) != 32 || !ok {
+			return refuse("nonce_unknown")
+		}
+		values := map[string]string{}
+		for _, b := range bindings {
+			values[b.Env] = b.Value
+		}
+		for _, v := range bound {
+			b := obj(v)
+			if b["env"] == nil || b["hmac"] == nil {
+				return refuse("nonce_unknown")
+			}
+			if saltMAC(salt, values[stringField(b["env"])]) != b["hmac"] {
+				return refuse("approval_mismatch")
+			}
+		}
+	}
+	issued, e := time.Parse(time.RFC3339Nano, stringField(doc["issued"]))
+	if e != nil {
+		return refuse("nonce_unknown")
+	}
+	if !consumed && !now.Before(issued.Add(24*time.Hour)) {
+		return refuse("nonce_expired")
+	}
+	if consumed {
+		return refuse("nonce_consumed")
+	}
+	return doc, dir, nil
+}
+
+// ConsumeApproval re-verifies, then competes for the single pending rename.
+func (s *Store) ConsumeApproval(nonce, approved, planned string, now time.Time, bindings []Binding) error {
+	doc, dir, err := s.verifyApproval(nonce, approved, planned, now, bindings)
 	if err != nil {
 		return err
 	}
 	name := nonceName(nonce)
-	pending := filepath.Join(dir, name+".pending")
-	doc, err := readApproval(pending)
-	if errors.Is(err, os.ErrNotExist) {
-		if _, e := readApproval(filepath.Join(dir, name+".consumed")); e == nil {
-			return approvalRefusal("nonce_consumed")
-		} else if !errors.Is(e, os.ErrNotExist) {
-			return e
-		}
-		return approvalRefusal("nonce_unknown")
-	}
-	if err != nil {
-		return err
-	}
-	issued, e := time.Parse(time.RFC3339Nano, stringField(doc["issued"]))
-	if e != nil {
-		return e
-	}
-	if !now.Before(issued.Add(24 * time.Hour)) {
-		return approvalRefusal("nonce_expired")
-	}
-	if doc["digest"] != approved || approved != planned {
-		return approvalRefusal("approval_mismatch")
-	}
-	salt, e := hex.DecodeString(stringField(doc["salt"]))
-	if e != nil || len(salt) != 32 {
-		return errors.New("invalid approval salt")
-	}
-	values := map[string]string{}
-	for _, b := range bindings {
-		values[b.Env] = b.Value
-	}
-	bound, ok := doc["bindings"].(array)
-	if !ok {
-		return errors.New("invalid approval bindings")
-	}
-	for _, v := range bound {
-		b := obj(v)
-		mac := saltMAC(salt, values[stringField(b["env"])])
-		if mac != b["hmac"] {
-			return approvalRefusal("approval_mismatch")
-		}
-	}
-	if err = s.io.move(pending, filepath.Join(dir, name+".consumed")); err != nil {
+	if err = s.io.move(filepath.Join(dir, name+".pending"), filepath.Join(dir, name+".consumed")); err != nil {
 		return approvalRefusal("nonce_consumed")
 	}
 	return s.replaceApproval(dir, name+".consumed", object{"digest": planned, "issued": doc["issued"], "consumed": now.UTC().Format(time.RFC3339Nano)})
@@ -216,13 +270,16 @@ func (s *Store) SweepApprovals(now time.Time) error {
 			continue
 		}
 		path := filepath.Join(dir, name)
-		doc, e := readApproval(path)
+		doc, info, e := readApprovalEntry(path)
 		if e != nil {
-			return e
+			continue
 		}
 		stamp, e := time.Parse(time.RFC3339Nano, stringField(doc[field]))
 		if e != nil {
-			return e
+			if field != "consumed" {
+				continue
+			}
+			stamp = info.ModTime()
 		}
 		expired := !now.Before(stamp.Add(24 * time.Hour))
 		if field == "consumed" {
@@ -230,7 +287,11 @@ func (s *Store) SweepApprovals(now time.Time) error {
 		}
 		if expired {
 			if e = s.io.cleanup(path); e != nil {
-				return e
+				continue
+			}
+		} else if field == "consumed" && (doc["salt"] != nil || doc["bindings"] != nil || doc["consumed"] == nil) {
+			if e = s.replaceApproval(dir, name, object{"digest": doc["digest"], "issued": doc["issued"], "consumed": stamp.UTC().Format(time.RFC3339Nano)}); e != nil {
+				continue
 			}
 		}
 	}
