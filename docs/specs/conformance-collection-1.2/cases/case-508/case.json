@@ -160,8 +160,8 @@
           "lower": null,
           "n": null,
           "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
+          "result": "failed",
+          "rule": "C6",
           "to_run": null,
           "upper": null
         },

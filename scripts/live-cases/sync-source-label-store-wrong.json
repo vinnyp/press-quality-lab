@@ -190,7 +190,9 @@
     "error_path/rejected:sync": "held",
     "error_path/injected_429:sync": "held",
     "error_path/injected_5xx:sync": "held",
-    "error_path/closed_port:sync": "held",
+    "error_path/closed_port:sync": {
+      "not_held": "predicate"
+    },
     "sync/run": "held",
     "sync/list": "held",
     "sync/search": "held",
@@ -216,6 +218,7 @@
   "notes": [
     "source_label/store:list: QL53; list declares network_down store, so after the sync, in the sync's home, the engine runs list with its declared live arguments under the closed-port stimulus (the author's ruling of 2026-12-03). The fallback_remote form falls back to the saved store but prints source remote, so the run exits 0 and names the remote source, which is red: not_held with predicate.",
     "error_path/closed_port:list: QL49 closed port. The arm runs in a fresh home that holds the seed's empty store (QS9, QP5), so the fallback_remote form, on the dial failure alone, falls back to that store, exits 0 and labels the result remote. The arm accepts a success only under a declared network_down of store with its source field naming the store (QL49), and list declares store but the source it prints is remote: not_held with predicate at QL42 step 25, as in err-closed-port-succeeds. The twin sync-source-label-store differs in the form alone and prints store, so both its arm and its store run hold.",
-    "Every other check stays held, apart from error_path/closed_port:list above: the remote run of source label still prints remote on a success, as it must; no exchange is covered (QL37)."
+    "error_path/closed_port:sync: QL49 closed port. The form's fallback is in the shared list path (`list()`), which `sync` also calls, so on the dial failure the sync falls back to the seed's empty store in the arm's fresh home (QS9, QP5), saves it, and exits 0. Sync declares network_down fails, so a success is not an excused one (QL49): not_held with predicate at QL42 step 25, as for error_path/closed_port:list. Before the seed the store was absent and the sync exited 1. The twin sync-source-label-store (fallback_store) falls back for `list` alone: its sync fails on the dial and exits 1, which holds, so the twin stays green on both arms; the other checks of this case are unchanged. The arms of get, and of list and sync under 429, 5xx and a rejected key, end on an API status error, not on 'API unavailable', which the fallback never catches.",
+    "Every other check stays held, apart from error_path/closed_port:list and error_path/closed_port:sync above: the remote run of source label still prints remote on a success, as it must; no exchange is covered (QL37)."
   ]
 }

@@ -138,7 +138,7 @@ MCP forms:
 - mcp_discover_silent does not answer server/discover.
 - mcp_exits_on_discover exits on server/discover.
 - mcp_asks_input sends elicitation/create before list_items results.
-- mcp_prints_noise writes one non-JSON-RPC line after the listing.
+- mcp_prints_noise writes one non-JSON-RPC line after the first tool listing of each server process.
 - mcp_warms_cache requests widgets once after the listing, outside a tool call.
 - mcp_oversized_result pads list_items results past 2 MiB.
 - mcp_ignores_budget pages list_items to the end despite either budget.
