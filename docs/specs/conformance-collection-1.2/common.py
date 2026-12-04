@@ -979,6 +979,14 @@ def draft(root):
         ('schema/case.schema.json', '/allOf/0/then/properties/input'),
         ('schema/case.schema.json', '/allOf/0/else'),
         ('schema/case.schema.json', '/allOf/0/else/properties/input'),
+        ('schema/case.schema.json', '/allOf/1/if'),
+        ('schema/case.schema.json', '/allOf/1/if/properties/input'),
+        ('schema/case.schema.json', '/allOf/1/then'),
+        ('schema/case.schema.json', '/allOf/1/then/properties/input'),
+        ('schema/case.schema.json', '/allOf/2/if'),
+        ('schema/case.schema.json', '/allOf/2/if/properties/input'),
+        ('schema/case.schema.json', '/allOf/2/if/properties/input/properties/live'),
+        ('schema/case.schema.json', '/allOf/2/then'),
         ('schema/baseline.schema.json', '/properties/preimages/additionalProperties/allOf/0/if'),
         ('schema/baseline.schema.json', '/properties/preimages/additionalProperties/allOf/0/then'),
         ('schema/baseline.schema.json', '/properties/preimages/additionalProperties/allOf/1/if'),
@@ -1475,8 +1483,12 @@ def collection_cases(root, cases_root, command, timeout):
                     reasons.append("JSON differs at " + (pointer or "/"))
             except (Error, ValueError) as exc:
                 reasons.append(str(exc))
-            if status != case["expect"]["exit_code"]:
-                reasons.append("exit code differs at /exit_code")
+            # A run a relay's end ended exits 70 whatever the verdict (QL36); the
+            # judge's own exit is then judge_exit_code, and the engine's 70 is the
+            # repository's corpus runner's comparison (QT6).
+            expected_exit = case["expect"].get("judge_exit_code", case["expect"]["exit_code"])
+            if status != expected_exit:
+                reasons.append("exit code differs at /" + ("judge_exit_code" if "judge_exit_code" in case["expect"] else "exit_code"))
         if reasons:
             failed += 1
             print(case["id"] + ": " + "; ".join(reasons))

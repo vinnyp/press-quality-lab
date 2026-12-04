@@ -42,6 +42,9 @@
           "$ref": "#/$defs/judge_expect"
         },
         {
+          "$ref": "#/$defs/judge_expect_ended"
+        },
+        {
           "$ref": "#/$defs/derivation_expect"
         }
       ]
@@ -199,93 +202,10 @@
               "type": "null"
             },
             {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "fixture",
-                "switches",
-                "plan",
-                "approval",
-                "recording",
-                "replay_twin",
-                "seams"
-              ],
-              "properties": {
-                "fixture": {
-                  "type": "string",
-                  "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
-                },
-                "switches": {
-                  "type": "array",
-                  "maxItems": 64,
-                  "uniqueItems": true,
-                  "items": {
-                    "type": "string",
-                    "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
-                  }
-                },
-                "plan": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "minLength": 1
-                },
-                "approval": {
-                  "enum": [
-                    "digest",
-                    "interactive",
-                    "missing",
-                    "mismatch",
-                    "reused",
-                    "not_needed",
-                    "unknown"
-                  ]
-                },
-                "recording": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "minLength": 1
-                },
-                "replay_twin": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "pattern": "^case-[0-9]{3}$"
-                },
-                "seams": {
-                  "type": "array",
-                  "maxItems": 16,
-                  "items": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "name",
-                      "value"
-                    ],
-                    "properties": {
-                      "name": {
-                        "enum": [
-                          "tls-root",
-                          "tls-verify-fail",
-                          "exchange-bound",
-                          "relay-stop",
-                          "account-home",
-                          "known-fast",
-                          "origin-map"
-                        ]
-                      },
-                      "value": {
-                        "type": "string",
-                        "maxLength": 4096
-                      }
-                    }
-                  }
-                }
-              }
+              "$ref": "#/$defs/live"
+            },
+            {
+              "$ref": "#/$defs/live_plan_only"
             }
           ]
         }
@@ -745,42 +665,7 @@
           "$ref": "record.schema.json#/properties/standing"
         },
         "baseline_standing": {
-          "oneOf": [
-            {
-              "type": "null"
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "overall",
-                "entries",
-                "withdrawn"
-              ],
-              "properties": {
-                "overall": {
-                  "enum": [
-                    "named",
-                    "flagged",
-                    "no_entries",
-                    "made_under_1_0",
-                    "none"
-                  ]
-                },
-                "entries": {
-                  "$ref": "baseline.schema.json#/properties/standings"
-                },
-                "withdrawn": {
-                  "type": "array",
-                  "uniqueItems": true,
-                  "items": {
-                    "type": "string",
-                    "pattern": "^[0-9a-f]{64}$"
-                  }
-                }
-              }
-            }
-          ]
+          "$ref": "#/$defs/baseline_standing"
         },
         "report": {
           "$ref": "json-report.schema.json"
@@ -820,6 +705,284 @@
           "$ref": "json-report.schema.json"
         }
       }
+    },
+    "judge_expect_ended": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exit_code",
+        "judge_output",
+        "host",
+        "standing",
+        "baseline_standing",
+        "report",
+        "machine_facts",
+        "judge_exit_code"
+      ],
+      "properties": {
+        "exit_code": {
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            64,
+            70
+          ]
+        },
+        "judge_output": {
+          "$ref": "judge-output.schema.json"
+        },
+        "host": {
+          "$ref": "record.schema.json#/properties/host"
+        },
+        "standing": {
+          "$ref": "record.schema.json#/properties/standing"
+        },
+        "baseline_standing": {
+          "$ref": "#/$defs/baseline_standing"
+        },
+        "report": {
+          "$ref": "json-report.schema.json"
+        },
+        "machine_facts": {
+          "type": "boolean"
+        },
+        "judge_exit_code": {
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            64,
+            70
+          ]
+        }
+      },
+      "description": "A judge-checked case whose run a relay's end ended early (QL36): exit_code is the engine's 70, and judge_exit_code is the exit of `pql judge` on input.json, which the case runner compares (QT6)."
+    },
+    "live": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixture",
+        "switches",
+        "plan",
+        "approval",
+        "recording",
+        "replay_twin",
+        "seams"
+      ],
+      "properties": {
+        "fixture": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "switches": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+          }
+        },
+        "plan": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "approval": {
+          "enum": [
+            "digest",
+            "interactive",
+            "missing",
+            "mismatch",
+            "reused",
+            "not_needed",
+            "unknown"
+          ]
+        },
+        "recording": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "replay_twin": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^case-[0-9]{3}$"
+        },
+        "seams": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "value"
+            ],
+            "properties": {
+              "name": {
+                "enum": [
+                  "tls-root",
+                  "tls-verify-fail",
+                  "exchange-bound",
+                  "relay-stop",
+                  "account-home",
+                  "known-fast",
+                  "origin-map"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            }
+          }
+        }
+      }
+    },
+    "live_plan_only": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixture",
+        "switches",
+        "plan",
+        "approval",
+        "recording",
+        "replay_twin",
+        "seams",
+        "plan_only"
+      ],
+      "properties": {
+        "fixture": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "switches": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+          }
+        },
+        "plan": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "approval": {
+          "enum": [
+            "digest",
+            "interactive",
+            "missing",
+            "mismatch",
+            "reused",
+            "not_needed",
+            "unknown"
+          ]
+        },
+        "recording": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "replay_twin": {
+          "type": "null"
+        },
+        "seams": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "value"
+            ],
+            "properties": {
+              "name": {
+                "enum": [
+                  "tls-root",
+                  "tls-verify-fail",
+                  "exchange-bound",
+                  "relay-stop",
+                  "account-home",
+                  "known-fast",
+                  "origin-map"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            }
+          }
+        },
+        "plan_only": {
+          "const": true
+        }
+      },
+      "description": "A plan-only live case (QT6): the engine runs with --plan-only and nothing else, so the case is derivation-only and has no replay twin. Absent plan_only means false."
+    },
+    "baseline_standing": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "overall",
+            "entries",
+            "withdrawn"
+          ],
+          "properties": {
+            "overall": {
+              "enum": [
+                "named",
+                "flagged",
+                "no_entries",
+                "made_under_1_0",
+                "none"
+              ]
+            },
+            "entries": {
+              "$ref": "baseline.schema.json#/properties/standings"
+            },
+            "withdrawn": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        }
+      ]
     }
   },
   "if": {
@@ -832,7 +995,14 @@
   "then": {
     "properties": {
       "expect": {
-        "$ref": "#/$defs/judge_expect"
+        "oneOf": [
+          {
+            "$ref": "#/$defs/judge_expect"
+          },
+          {
+            "$ref": "#/$defs/judge_expect_ended"
+          }
+        ]
       }
     }
   },
@@ -891,6 +1061,53 @@
                 "const": null
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "input": {
+            "properties": {
+              "mode": {
+                "const": "replay"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "input": {
+            "properties": {
+              "live": {
+                "$ref": "#/$defs/live"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "input": {
+            "properties": {
+              "live": {
+                "type": "object",
+                "required": [
+                  "plan_only"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "kind": {
+            "const": "derivation-only"
           }
         }
       }

@@ -47,8 +47,11 @@ def migrate(source, target):
     document = target / "CASES.md"
     text = document.read_text(encoding="utf-8")
     heading = "\n## Migrated offline cases\n"
-    text = text.split(heading, 1)[0].rstrip()
-    document.write_text(text + "\n" + heading + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
+    text, _, rest = text.partition(heading)
+    # Keep any later section, such as the live cases scripts/build-live-case.py writes.
+    later = rest.find("\n## ")
+    tail = "\n" + rest[later:].lstrip("\n") if later >= 0 else ""
+    document.write_text(text.rstrip() + "\n" + heading + "\n" + "\n".join(rows) + "\n" + tail, encoding="utf-8")
     print(f"Migrated {len(paths)} offline cases")
 
 

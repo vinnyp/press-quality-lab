@@ -133,6 +133,8 @@ class BuilderTests(unittest.TestCase):
         self.assertEqual(case['kind'], 'judge-checked')
         self.assertEqual(case['expect']['exit_code'], 70)
         self.assertEqual(case['expect']['judge_output']['outcome'], 'verdict')
+        self.assertEqual(case['expect']['judge_exit_code'], case['expect']['judge_output']['exit_code'])
+        self.assertNotEqual(case['expect']['judge_exit_code'], 70)
         self.assertIsNone(case['input']['live']['replay_twin'])
         self.assertFalse((self.root / 'cases' / twin['id']).exists())
         directory = self.root / 'cases' / live['id']
@@ -154,6 +156,11 @@ class BuilderTests(unittest.TestCase):
         self.assertEqual(summary['cost_report']['total_calls'],
                          sum(r['calls'] for r in self.spec['observed']['calls']))
         self.assertEqual(summary['exchanges'], self.spec['observed']['exchanges'])
+
+    def test_judge_exit_code_only_when_ended_early(self):
+        for case in self.build():
+            self.assertNotIn('judge_exit_code', case['expect'])
+            self.assertNotEqual(case['expect']['exit_code'], 70)
 
     def test_refusal_rebuild_removes_previous_twin(self):
         live, twin = self.build()

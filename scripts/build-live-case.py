@@ -396,6 +396,9 @@ def build_one(spec, case_id, twin_id, binary, destination):
         live=dict(grade_id='0' * 32 if mode == 'live' and not spec['refusal'] else None, summary=summary), refusal=spec['refusal'])
     expect = dict(exit_code=output['exit_code'], judge_output=output, host=host, standing='none', baseline_standing=None, report=report, machine_facts=True)
     if spec['ends_early']:
+        # QT6: the engine exits 70 whatever the verdict; the case runner compares
+        # the judge's own exit, which judge_exit_code holds.
+        expect['judge_exit_code'] = output['exit_code']
         expect['exit_code'] = 70
     kind = 'judge-checked'
     if spec['refusal']:
