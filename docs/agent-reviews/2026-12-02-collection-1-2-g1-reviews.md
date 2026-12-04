@@ -711,3 +711,16 @@ After the round, the owner ruled on the four findings listed for them (also reco
 **Counts.** Measurement: 7; 6 applied, 1 applied in part with the rest waiting on K1. Agy: 9; all applied. No finding needed an owner ruling.
 
 **Verdicts.** The text has no open Blocker or Major except MS6-M3's second part, which waits on K1. Cases C1 and C2 are open with the case author.
+
+**Closed after round 6 (2026-12-04).** K1 and MS6-M3's second part: QL52's `list` and `search` declare `response` (13fc63b), and the schema, examples and every live subject file carry it (d52e22e). C1 and C2: the second-signal specs take `record_key_unexplained` and coverage passes (1b84592).
+
+### Blind derivation, second full run, 2026-12-04
+
+A different model derived every live and replay case (case-182 to case-696, 513 cases) from the text at 1b84592 and the response member of d52e22e. It agreed with 500. A ruling against the text found no collector error among the other 13:
+
+| Cases | Ruling | Disposition |
+|---|---|---|
+| case-292, case-314, case-344, case-666, case-668 | Reader error: the live subject's README did not say which requests a form makes | README wording for mcp_asks_input, the one-argument tools, mcp_tool_errors and hedges_request_ordered |
+| case-334, case-335, case-487, case-488 | Reader error: QL47's scan bound for an MCP result; byte bound of a masked replay output | None |
+| case-489, case-575 | Reader error: a batch-wide key form assumed instead of each packet's | Derivation brief: read each packet's key form |
+| case-376, case-377 | Two readings of whether a request after the end marker is a page of the sync | QL52 Crediting and a §12 row: it is not; the pinned continuation judges it; committed outcomes stand |

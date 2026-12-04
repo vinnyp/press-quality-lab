@@ -215,7 +215,8 @@
   "replay": "same",
   "notes": [
     "sync/run: QL52 step 3, QL46 step 3 and QL42 step 17; the sync requested the end offset after the page that carried the end marker, a fourth position after the pinned sequence's end. That position has no counterpart and is not covered, so continuing past the end is red whatever the 404 means: not_held with predicate (the exit code is 0, so no wrong_exit).",
-    "Every other check stays held: the sync exited 0 by itself, and the 404 at a position after the end is not a covered exchange for any check (Terms, QL52); the generated probes of sync carry no request assertion, so the unasserted 404 covers nothing, the stored records and the determinism runs are unchanged, and the extra request is the same in both determinism runs. Sync's declared maximum is raised to 4 calls so the extra request is no overrun."
+    "Every other check stays held: the sync exited 0 by itself, and the 404 at a position after the end is not a covered exchange for any check (Terms, QL52); the generated probes of sync carry no request assertion, so the unasserted 404 covers nothing, the stored records and the determinism runs are unchanged, and the extra request is the same in both determinism runs. Sync's declared maximum is raised to 4 calls so the extra request is no overrun.",
+    "sync/completeness: held. Page 3 carried the end marker, so the past-end request after it is not a page of the sync's paged request (QL52 Crediting); only the pinned sequence's continuation judges it, which makes sync/run red (QL46 step 3)."
   ],
   "plan_item": "U5.7:sync-past-end-404"
 }

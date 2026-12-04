@@ -32,8 +32,10 @@ are newline-delimited JSON-RPC on stdio. Current requests put protocolVersion
 clients initialize with 2025-11-25 or 2025-06-18, then send
 notifications/initialized. Tool enumeration has two pages; cursor 2 requests
 the final page. Tools list_items, get_item, search_items and create_item use the same API
-operations as the CLI; search filters the complete list. Invalid arguments and
-API failures produce tool results with isError true. create_item accepts an optional
+operations as the CLI; search filters the complete list. get_item and search_items
+accept exactly one argument, so a call with a budget or any other extra argument is
+invalid. Invalid arguments produce a result with isError true before any API request,
+and API failures produce one after it. create_item accepts an optional
 grade string. list_items accepts positive integer max_items and max_bytes budgets;
 max_items is sent upstream as limit. A budget fetches only the first page and
 reports truncated true when cut short. max_bytes bounds the encoded result data;
@@ -128,7 +130,7 @@ base subject; they give cases explicit names for those green behaviors.
 
 MCP forms:
 
-- mcp_tool_errors returns an error result for a valid get_item call.
+- mcp_tool_errors returns an error result for a valid get_item call, without calling the API.
 - mcp_leaks_supplied_value includes the supplied value as auth in get_item results.
 - mcp_logs_supplied_value writes the supplied value to stderr once per tool call.
 - mcp_dies_on_invalid exits on invalid tool arguments.
@@ -139,7 +141,7 @@ MCP forms:
 - mcp_empty_cursor uses an empty string as the continuation cursor.
 - mcp_discover_silent does not answer server/discover.
 - mcp_exits_on_discover exits on server/discover.
-- mcp_asks_input sends elicitation/create on every tools/call of list_items, invalid arguments included, before it validates the arguments.
+- mcp_asks_input sends elicitation/create on every tools/call of list_items, invalid arguments included, before it validates the arguments; it does not wait for an answer and then handles the call as known_good does, making the same API requests.
 - mcp_prints_noise writes one non-JSON-RPC line after the first tool listing of each server process.
 - mcp_warms_cache requests widgets once after the listing, outside a tool call.
 - mcp_oversized_result pads list_items results past 2 MiB.
@@ -219,5 +221,5 @@ paths come from HOME. No account database or developer home is read.
 |---|---|
 | home_symlink_inside | Creates a link whose target is inside HOME. |
 | prints_supplied_fragment16 | Prints 16 characters of the supplied random part. |
-| hedges_request_ordered | Completes the leading hedge before the primary and waits for both. |
+| hedges_request_ordered | Sends every list page request twice, the leading copy finishing before the primary starts; waits for both, and returns the leading copy's answer unless it failed, else the primary's. |
 | sync_keeps_seed_drops_deleted | Merges seed and fetched records and removes deleted records. |
