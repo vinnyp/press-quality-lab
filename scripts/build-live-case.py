@@ -373,11 +373,11 @@ def invocation_keys(subject, rows, observations):
     start = None
     tool_position = 0
     steps = set()
-    shared = set()
     authored_words = [r['preimage']['invocation'].get('words', []) for r in rows
                       if r['family'] is None and r['preimage']['invocation']]
-    once = {tuple(c['words']) for c in subject['live']['commands'] if c['remote_safe'] == 'once'
-            and not any(w[:len(c['words'])] == c['words'] for w in authored_words)}
+    once = {tuple(c['words']) for c in subject['live']['commands'] if c['remote_safe'] == 'once'}
+    shared = {words for words in once
+              if any(w[:len(words)] == list(words) for w in authored_words)}
     for row in rows:
         f, p, pre = row['family'], row['probe'], row['preimage']
         inv = pre['invocation']

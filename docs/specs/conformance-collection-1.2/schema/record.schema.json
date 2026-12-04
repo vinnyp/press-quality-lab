@@ -893,6 +893,7 @@
                   "exchange_bound",
                   "recording_bound",
                   "bypass",
+                  "record_key_unexplained",
                   "unattributed_exchange",
                   "relay_refused_request",
                   "relay_fault",

@@ -65,7 +65,7 @@
   ],
   "covers": [
     "order:QL42.15>QL42.16",
-    "cause:bypass",
+    "cause:record_key_unexplained",
     "cause:host_slow"
   ],
   "named": "byte_bound/list",
@@ -116,7 +116,7 @@
     },
     "byte_bound/list": {
       "not_observed": "network_unverifiable",
-      "cause": "bypass"
+      "cause": "record_key_unexplained"
     },
     "byte_bound/search": {
       "held": true,
@@ -128,23 +128,23 @@
     },
     "exit_codes/list": {
       "not_observed": "network_unverifiable",
-      "cause": "bypass"
+      "cause": "record_key_unexplained"
     },
     "exit_codes/search": "held",
     "exit_codes/count": "held",
     "store_unchanged/list": {
       "not_observed": "network_unverifiable",
-      "cause": "bypass"
+      "cause": "record_key_unexplained"
     },
     "store_unchanged/search": "held",
     "store_unchanged/count": "held",
     "determinism:list": {
       "not_observed": "network_unverifiable",
-      "cause": "bypass"
+      "cause": "record_key_unexplained"
     },
     "source_label/remote:list": {
       "not_observed": "network_unverifiable",
-      "cause": "bypass"
+      "cause": "record_key_unexplained"
     },
     "error_path/unset:list": "held",
     "error_path/rejected:list": "held",

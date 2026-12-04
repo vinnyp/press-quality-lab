@@ -61,7 +61,7 @@
     "QT6"
   ],
   "covers": [
-    "cause:bypass"
+    "cause:record_key_unexplained"
   ],
   "named": null,
   "twin": "run-green-list",
@@ -111,7 +111,7 @@
     },
     "byte_bound/list": {
       "not_observed": "network_unverifiable",
-      "cause": "bypass"
+      "cause": "record_key_unexplained"
     },
     "byte_bound/search": {
       "held": true,
@@ -123,23 +123,23 @@
     },
     "exit_codes/list": {
       "not_observed": "network_unverifiable",
-      "cause": "bypass"
+      "cause": "record_key_unexplained"
     },
     "exit_codes/search": "held",
     "exit_codes/count": "held",
     "store_unchanged/list": {
       "not_observed": "network_unverifiable",
-      "cause": "bypass"
+      "cause": "record_key_unexplained"
     },
     "store_unchanged/search": "held",
     "store_unchanged/count": "held",
     "determinism:list": {
       "not_observed": "network_unverifiable",
-      "cause": "bypass"
+      "cause": "record_key_unexplained"
     },
     "source_label/remote:list": {
       "not_observed": "network_unverifiable",
-      "cause": "bypass"
+      "cause": "record_key_unexplained"
     },
     "error_path/unset:list": "held",
     "error_path/rejected:list": "held",
@@ -186,7 +186,7 @@
   "notes": [
     "byte_bound/list: the remote list prints the id zz-unrecorded, which no recorded response of the grade and not the seed holds; `list` has a declared record key (live.sync.list.key), so QL35's second signal makes the checks that read this invocation's exchanges not observed with network_unverifiable and the cause bypass, at QL42 step 15 (QL35, QL40).",
     "exit_codes/list, store_unchanged/list and source_label/remote:list: the same remote list invocation prints the same key, so the same signal decides them (QL35, QL42 step 15).",
-    "determinism:list: both runs print the key; the first invocation in the check's order decides, so the check is not observed bypass before QL39's comparison is tried (QL42 steps 15 and 21).",
+    "determinism:list: both runs print the key; the first invocation in the check's order decides, so the check is not observed record_key_unexplained before QL39's comparison is tried (QL42 steps 15 and 21).",
     "The error-path arms stay held: QL35 does not apply to the arms of QL49, and none of their invocations prints the key because every arm's list fails. The key-leak probe stays held: QL35 does not apply to it and a forwarded request carried the supplied key (QL47).",
     "search and count probes run help only and reach no API, so they stay held; discovery, bare and the key-leak probe are untouched by the form (QL44, QL47)."
   ],

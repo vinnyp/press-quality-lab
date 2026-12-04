@@ -865,7 +865,7 @@
     }
   ],
   "covers": [
-    "cause:bypass"
+    "cause:record_key_unexplained"
   ],
   "live_expect": {
     "causes": [
@@ -875,23 +875,23 @@
       },
       {
         "check_id": "f84480b333d74ec0eedd1c8d6c4b197eeafa7d8c1049e55613a4e92924f2e8ad",
-        "cause": "bypass"
+        "cause": "record_key_unexplained"
       },
       {
         "check_id": "5eed38a99c52f7ebb988dc0630ba9a5f9e79f7bb914eafd1cb793b69ae281aa1",
-        "cause": "bypass"
+        "cause": "record_key_unexplained"
       },
       {
         "check_id": "d4ba8ff69501092ac2e365d274f1e6393247ae8c347b082346fd05d7df4f53b6",
-        "cause": "bypass"
+        "cause": "record_key_unexplained"
       },
       {
         "check_id": "1823c068b6031b84e1ea0f8e2d5f067eb560b4c4fb90d8386e9d9273d9b9ba40",
-        "cause": "bypass"
+        "cause": "record_key_unexplained"
       },
       {
         "check_id": "5fc6068157b3a38142466d4ddf5052ec35e67f00f0ef9f6874e669545106d285",
-        "cause": "bypass"
+        "cause": "record_key_unexplained"
       }
     ],
     "plan_digest_matches": true,

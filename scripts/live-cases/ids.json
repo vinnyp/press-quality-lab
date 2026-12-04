@@ -1042,5 +1042,32 @@
   "sync-redirect-off-origin-unpinned": {
     "case": "case-682",
     "replay": "case-683"
+  },
+  "bypass-key-held-only-by-enumeration-twin": {
+    "case": "case-684",
+    "replay": "case-685"
+  },
+  "bypass-key-held-only-by-enumeration": {
+    "case": "case-686",
+    "replay": "case-687"
+  },
+  "bypass-integer-key-outside-records-twin": {
+    "case": "case-688",
+    "replay": "case-689"
+  },
+  "bypass-integer-key-outside-records": {
+    "case": "case-690",
+    "replay": "case-691"
+  },
+  "writers-once-runbook-step": {
+    "case": "case-692",
+    "replay": "case-693"
+  },
+  "run-order-exchange-bound-over-ceiling": {
+    "case": "case-694",
+    "replay": "case-695"
+  },
+  "run-order-ceiling-over-unmatched": {
+    "case": "case-696"
   }
 }

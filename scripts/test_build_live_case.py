@@ -132,6 +132,21 @@ class BuilderTests(unittest.TestCase):
                          and k['family'] not in ('error_path', 'discovery')]
             self.assertEqual([k['family'] for k in forwarded], ['exit_codes'])
 
+    def test_once_writer_runbook_invocation(self):
+        spec = builder.ids.load(builder.SPECS / 'writers-once-runbook-step.json')
+        for mode in ('live', 'replay'):
+            with self.subTest(mode=mode):
+                subject, rows = builder.enumerate_spec(spec, mode)
+                invocations = builder.invocation_keys(subject, rows, spec['observations'])
+                selected = [k for k in invocations if k.get('words', [])[:1] == ['create']
+                            and k.get('family') != 'discovery']
+                self.assertEqual(selected, [
+                    dict(kind='probe', family='error_path', probe=p,
+                         words=['create', '--grade={PER_GRADE}'], occurrence=1)
+                    for p in ('key_unset', 'canary_bad_key', 'closed_port')
+                ] + [dict(kind='step', runbook='writes', step='create-once', position=1,
+                          words=['create', '--grade={PER_GRADE}'], env=[])])
+
     def test_once_writer_evidence_has_own_invocation_ids(self):
         spec = builder.ids.load(builder.SPECS / 'writers-once-declared-runs-once.json')
         for mode in ('live', 'replay'):
