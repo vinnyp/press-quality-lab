@@ -177,7 +177,7 @@ func TestLiveCorpus(t *testing.T) {
 			}
 		})
 	}
-	if ids != 486 || plans != 237 {
+	if ids != 490 || plans != 239 {
 		t.Fatalf("corpus inventory: ids=%d plans=%d", ids, plans)
 	}
 	if ids == 0 {

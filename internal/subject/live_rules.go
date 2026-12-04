@@ -283,6 +283,9 @@ func rangeCalls(c File, rule string, bad map[string]bool) {
 	}
 }
 func liveEntry(c File, _ bool, bad map[string]bool) {
+	if c["remote_effect"] == "writes" && c["store_only_args"] != nil {
+		bad["QL12"] = true
+	}
 	rangeCalls(obj(c["calls"]), "QL12", bad)
 	if c["remote_effect"] == "none" && !placeholder(c["remote_safe"]) && c["remote_safe"] != nil || c["remote_effect"] == "writes" && c["remote_safe"] == nil {
 		bad["QL12"] = true

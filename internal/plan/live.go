@@ -706,7 +706,11 @@ func (b *liveBuilder) authored() {
 					step.Outside = append(step.Outside, id)
 					continue
 				}
-				credit := credits(b.in.Subject, r, st, ch)
+				creditStep := copyObject(st)
+				if call != nil {
+					creditStep["words"] = call["words"]
+				}
+				credit := credits(b.in.Subject, r, creditStep, ch)
 				if dim == "idempotency" && expected["computation"] != nil {
 					count := 0
 					for _, sv := range arr(r["steps"]) {

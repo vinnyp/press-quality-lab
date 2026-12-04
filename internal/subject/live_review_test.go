@@ -39,6 +39,12 @@ func TestLiveReviewRefusals(t *testing.T) {
 		setup      func(File)
 		change     func(File)
 	}{
+		{"writerstoreargs", "QL12", func(s File) {
+			c := obj(arr(obj(s["live"])["commands"])[0])
+			c["remote_effect"] = "writes"
+			c["remote_safe"] = true
+			c["store_only_args"] = nil
+		}, func(s File) { obj(arr(obj(s["live"])["commands"])[0])["store_only_args"] = A{} }},
 		{"version10live", "QL9", nil, func(s File) { s["subject_file_version"] = "1.0" }},
 		{"version11missinglive", "QL9", nil, func(s File) { delete(s, "live") }},
 		{"personalwholeequals", "QL18", func(s File) { obj(s["live"])["personal_args"] = A{"--mine=x"} }, func(s File) { obj(arr(obj(s["live"])["commands"])[0])["live_args"] = A{"--mine=x"} }},
@@ -129,7 +135,7 @@ func TestLiveMCPRefusals(t *testing.T) {
 func TestLiveSyncRefusals(t *testing.T) {
 	for _, field := range []string{"command", "list", "search", "count"} {
 		t.Run(field, func(t *testing.T) {
-			s := liveExample(t, "cases/case-196/subject.json")
+			s := liveExample(t, "cases/case-190/subject.json")
 			sync := obj(obj(s["live"])["sync"])
 			checkFixture(t, s, "")
 			if field == "command" {
@@ -149,7 +155,7 @@ func TestLiveSyncRefusals(t *testing.T) {
 		{"counter", func(g File) { g["kind"] = "counter" }},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			s := liveExample(t, "cases/case-196/subject.json")
+			s := liveExample(t, "cases/case-190/subject.json")
 			sync := obj(obj(s["live"])["sync"])
 			checkFixture(t, s, "")
 			row.change(obj(obj(sync["requests"])["paging"]))
@@ -161,7 +167,7 @@ func TestLiveSyncRefusals(t *testing.T) {
 func TestLiveWrongTypesRefuse(t *testing.T) {
 	// Walk declaration fields, retaining literal payloads as opaque values. Each
 	// row starts from the accepted kit subject and replaces exactly one member.
-	for _, name := range []string{"examples/subject-file-05.json", "examples/subject-file-06.json", "cases/case-196/subject.json"} {
+	for _, name := range []string{"examples/subject-file-05.json", "examples/subject-file-06.json", "cases/case-190/subject.json"} {
 		s := liveExample(t, name)
 		var walk func(File, string)
 		walk = func(o File, prefix string) {
@@ -211,7 +217,7 @@ func TestLiveComputationRules(t *testing.T) {
 			c["precondition"] = File{"computation": other}
 		}},
 		{"captures", "QL45", func(s, c File) { obj(obj(c["expected"])["computation"])["captures"] = A{"read"} }},
-		{"canonicalsize", "QS11", func(s, c File) {
+		{"nonfinite", "QS11", func(s, c File) {
 			c["expected"] = File{"literal": A{strictjson.Number("1e9999"), strictjson.Number("1e9999"), strictjson.Number("1e9999"), strictjson.Number("1e9999"), strictjson.Number("1e9999"), strictjson.Number("1e9999"), strictjson.Number("1e9999")}}
 		}},
 	} {
@@ -225,7 +231,7 @@ func TestLiveComputationRules(t *testing.T) {
 			checkFixture(t, s, row.rule)
 		})
 	}
-	s := liveExample(t, "cases/case-196/subject.json")
+	s := liveExample(t, "cases/case-190/subject.json")
 	sync := obj(obj(s["live"])["sync"])
 	seed := comp()
 	delete(seed, "reads")
@@ -352,4 +358,20 @@ func TestLiveRunbookAndMCPBounds(t *testing.T) {
 			checkFixture(t, s, "QL20")
 		})
 	}
+}
+
+// Each 1e20 occupies 21 canonical digits. Including commas and brackets,
+// 2,978 entries occupy 65,517 bytes and 2,979 occupy 65,539 bytes.
+func TestLiveLiteralCanonicalBound(t *testing.T) {
+	s := liveFixture(t)
+	_, c := requestBook(s)
+	c["predicate"] = "stdout_json_equals"
+	values := make(strictjson.Array, 2978)
+	for i := range values {
+		values[i] = strictjson.Number("1e20")
+	}
+	c["expected"] = File{"literal": values}
+	checkFixture(t, s, "")
+	c["expected"] = File{"literal": append(values, strictjson.Number("1e20"))}
+	checkFixture(t, s, "QS11")
 }
