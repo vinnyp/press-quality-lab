@@ -3,6 +3,7 @@ package unconfined
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -18,6 +19,7 @@ type Settings struct {
 	Credentials                             map[string]string
 	NeedsCredential                         bool
 	AccountHome                             string
+	realUID                                 func() int
 }
 
 func reserved(name string) bool {
@@ -37,12 +39,12 @@ func reserved(name string) bool {
 
 // Environment builds QL21's table from nothing, rejecting all collisions.
 func Environment(s Settings) ([]string, error) {
-	if !filepath.IsAbs(s.Home) {
+	if !filepath.IsAbs(s.Home) || strings.ContainsRune(s.Home, 0) {
 		return nil, fmt.Errorf("home must be absolute")
 	}
 	env := []string{"HOME=" + s.Home, "XDG_CONFIG_HOME=" + filepath.Join(s.Home, ".config"), "XDG_DATA_HOME=" + filepath.Join(s.Home, ".local/share"), "XDG_CACHE_HOME=" + filepath.Join(s.Home, ".cache"), "XDG_STATE_HOME=" + filepath.Join(s.Home, ".local/state"), "TMPDIR=" + filepath.Join(s.Home, ".pql-tmp") + "/", "PATH=/usr/bin:/bin", "LANG=C", "LC_ALL=C", "TZ=UTC"}
 	if runtime.GOOS == "darwin" {
-		env = append(env, fmt.Sprintf("__CF_USER_TEXT_ENCODING=0x%X:0x0:0x0", s.UID))
+		env = append(env, fmt.Sprintf("__CF_USER_TEXT_ENCODING=0x%X:0x0:0x0", environmentUID(s)))
 	}
 	seen := map[string]bool{}
 	add := func(name, value string) error {
@@ -88,4 +90,11 @@ func Environment(s Settings) ([]string, error) {
 		}
 	}
 	return accountEnvironment(env, s.AccountHome)
+}
+
+func environmentUID(s Settings) int {
+	if s.realUID != nil {
+		return s.realUID()
+	}
+	return os.Getuid()
 }

@@ -18,7 +18,7 @@ func TestEnvironment(t *testing.T) {
 		t.Setenv(n, "foreign")
 	}
 	home := t.TempDir()
-	s := Settings{Home: home, UID: 27, BaseName: "SYNTH_BASE", BaseURL: "http://127.0.0.1:1", StoreName: "SYNTH_STORE", StorePath: filepath.Join(home, "data"), Declared: map[string]string{"SYNTH_MODE": "safe"}, Credentials: map[string]string{"SYNTH_VALUE": "value"}}
+	s := Settings{Home: home, UID: 0, realUID: func() int { return 27 }, BaseName: "SYNTH_BASE", BaseURL: "http://127.0.0.1:1", StoreName: "SYNTH_STORE", StorePath: filepath.Join(home, "data"), Declared: map[string]string{"SYNTH_MODE": "safe"}, Credentials: map[string]string{"SYNTH_VALUE": "value"}}
 	env, err := Environment(s)
 	if err != nil {
 		t.Fatal(err)
@@ -46,7 +46,7 @@ func TestEnvironment(t *testing.T) {
 	if err != nil || !strings.Contains(strings.Join(env, "\n"), "SYNTH_VALUE=value") {
 		t.Fatalf("credential absent: %v %v", env, err)
 	}
-	for _, name := range []string{"HTTP_PROXY", "hTtPs_PrOxY", "ALL_PROXY", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "GODEBUG", "GOFLAGS", "PQL_MODE", "HOME", "XDG_STATE_HOME", "__CF_USER_TEXT_ENCODING"} {
+	for _, name := range []string{"HTTP_PROXY", "hTtPs_PrOxY", "ALL_PROXY", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "GODEBUG", "GOFLAGS", "PQL_MODE", "HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "TMPDIR", "PATH", "LANG", "LC_ALL", "TZ", "__CF_USER_TEXT_ENCODING"} {
 		t.Run(name, func(t *testing.T) {
 			bad := s
 			bad.Declared = map[string]string{name: "synthetic"}

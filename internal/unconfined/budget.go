@@ -14,12 +14,17 @@ type Interval struct {
 }
 type Delay struct{ Start, Duration time.Duration }
 
-// RelayFacts is a snapshot, including intervals still outstanding.
+// RelayFacts is a snapshot. A request is outstanding from its start, even
+// before its exchange completes; U12 must report it in every such snapshot.
 type RelayFacts struct {
 	Outstanding, Own []Interval
-	RetryAfter       []Delay
-	Calls            int
-	RemoteFailed     bool
+	// RetryAfter is indexed by forwarded call, first at index 0. A call with
+	// no delay keeps a zero-duration slot, so later calls retain their indices.
+	RetryAfter []Delay
+	// InjectedRetryAfter contains the injected fault's delay, if any.
+	InjectedRetryAfter *Delay
+	Calls              int
+	RemoteFailed       bool
 }
 
 // Intervals is owned here so the future relay can supply facts without coupling.
@@ -46,8 +51,11 @@ func union(intervals []Interval, now time.Duration) (time.Duration, error) {
 		if i.End != nil {
 			end = *i.End
 		}
-		if i.Start < 0 || end < i.Start {
+		if i.Start < 0 || (i.End != nil && end < i.Start) {
 			return 0, fmt.Errorf("invalid relay interval")
+		}
+		if i.Start >= now {
+			continue
 		}
 		end = min(end, now)
 		if i.Start < end {
@@ -74,7 +82,11 @@ func (b Budget) Measure(elapsed time.Duration, f RelayFacts, fast bool) (Timing,
 	}
 	intervals := append([]Interval(nil), f.Outstanding...)
 	var delays time.Duration
-	for _, d := range f.RetryAfter {
+	delaysDue := append([]Delay(nil), f.RetryAfter...)
+	if f.InjectedRetryAfter != nil {
+		delaysDue = append(delaysDue, *f.InjectedRetryAfter)
+	}
+	for index, d := range delaysDue {
 		if d.Start < 0 || d.Duration < 0 {
 			return t, fmt.Errorf("invalid retry delay")
 		}
@@ -82,7 +94,11 @@ func (b Budget) Measure(elapsed time.Duration, f RelayFacts, fast bool) (Timing,
 			continue
 		}
 		duration := min(d.Duration, time.Minute)
-		delays += duration
+		// The ordered delays represent at most one exchange per call, plus
+		// the injected fault. Excess calls cannot move the ceiling.
+		if index < b.MaxCalls || index == len(f.RetryAfter) && f.InjectedRetryAfter != nil {
+			delays += duration
+		}
 		end := d.Start + duration
 		intervals = append(intervals, Interval{d.Start, &end})
 	}

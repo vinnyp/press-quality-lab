@@ -5,14 +5,20 @@ import (
 	"os"
 	"os/user"
 	"sort"
+	"strconv"
 
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
-func userHome() (string, error) {
-	u, err := user.Current()
+func userHome() (string, error) { return accountHomeFrom(user.LookupId) }
+
+func accountHomeFrom(lookup func(string) (*user.User, error)) (string, error) {
+	u, err := lookup(strconv.Itoa(os.Getuid()))
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("real_home_unreadable: account lookup: %w", err)
+	}
+	if u.HomeDir == "" {
+		return "", fmt.Errorf("real_home_unreadable: account has no home")
 	}
 	return u.HomeDir, nil
 }
@@ -40,8 +46,13 @@ func guardAt(homes []string, store string, configs []string) (*Guard, error) {
 		if err != nil {
 			return nil, err
 		}
-		for name, entry := range m {
-			if entry.Unreadable {
+		names := make([]string, 0, len(m))
+		for name := range m {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			if m[name].Unreadable {
 				return nil, fmt.Errorf("real_home_unreadable: %s", name)
 			}
 		}

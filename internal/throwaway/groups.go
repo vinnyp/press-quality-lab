@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"syscall"
+	"time"
 )
 
 // SweepOptions supplies process effects and the diagnostic destination. End
@@ -90,4 +92,31 @@ func (w *Workspace) EndGroups(report io.Writer) error {
 		report = os.Stderr
 	}
 	return endRecorded(w.groups, ProcessStart, SweepOptions{End: EndGroup, Report: report})
+}
+
+// GroupEnded observes the whole group without reaping its leader. Keeping the
+// leader until cleanup prevents its PID from being reused for another group.
+func GroupEnded(pid int) (bool, error) { live, err := groupLive(pid); return !live, err }
+
+// EndLiveGroup gives the verified invocation group two seconds to handle TERM.
+// Its caller keeps the leader unreaped until this function returns.
+func EndLiveGroup(pid int) (sent bool, err error) {
+	ended, err := GroupEnded(pid)
+	if err != nil || ended {
+		return false, err
+	}
+	err = syscall.Kill(-pid, syscall.SIGTERM)
+	if err != nil && !errors.Is(err, syscall.ESRCH) && !errors.Is(err, syscall.EPERM) {
+		return false, err
+	}
+	sent = err == nil
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		ended, err = GroupEnded(pid)
+		if err != nil || ended {
+			return sent, err
+		}
+		time.Sleep(time.Millisecond)
+	}
+	return sent, EndGroup(pid)
 }

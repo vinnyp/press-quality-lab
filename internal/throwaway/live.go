@@ -10,9 +10,9 @@ import (
 	"syscall"
 )
 
-// LiveHome copies a seed into a new workspace child and empties QL21's five
-// runtime directories. Runbooks retain the returned path across their steps.
-func (w *Workspace) LiveHome(seed string) (string, error) {
+// LiveHome copies a seed and creates missing XDG directories and empty temporary
+// storage. Runbooks retain the returned path across their steps.
+func (w *Workspace) LiveHome(seed string) (_ string, err error) {
 	parent, err := os.MkdirTemp(w.path, "live-")
 	if err != nil {
 		return "", err
@@ -26,12 +26,13 @@ func (w *Workspace) LiveHome(seed string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return "", err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
 	for _, name := range []string{".config", ".local/share", ".cache", ".local/state", ".pql-tmp"} {
-		// CopySeed has already refused links and special files.
-		if err := os.RemoveAll(filepath.Join(home, name)); err != nil {
-			return "", err
-		}
-		if err := os.MkdirAll(filepath.Join(home, name), 0700); err != nil {
+		if err := root.MkdirAll(name, 0700); err != nil {
 			return "", err
 		}
 	}
@@ -45,12 +46,45 @@ type LiveCopy struct {
 	Sum  [32]byte
 }
 
-func (w *Workspace) StageLive(source string, executable bool) (c LiveCopy, err error) {
+// StageLive resolves links within the declared subject directory. If omitted,
+// the source parent is the declared directory.
+func (w *Workspace) StageLive(source string, executable bool, declared ...string) (c LiveCopy, err error) {
 	dir, err := os.MkdirTemp(w.path, "staging-")
 	if err != nil {
 		return c, err
 	}
-	in, err := os.OpenFile(source, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	directory := filepath.Dir(source)
+	if len(declared) > 1 {
+		return c, fmt.Errorf("one declared directory required")
+	}
+	if len(declared) == 1 {
+		directory = declared[0]
+	}
+	directory, err = filepath.EvalSymlinks(directory)
+	if err != nil {
+		return c, err
+	}
+	source, err = filepath.EvalSymlinks(source)
+	if err != nil {
+		return c, err
+	}
+	relative, err := filepath.Rel(directory, source)
+	if err != nil || !filepath.IsLocal(relative) {
+		return c, fmt.Errorf("staging source outside declared directory")
+	}
+	root, err := os.OpenRoot(directory)
+	if err != nil {
+		return c, err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	resolved, err := root.Lstat(relative)
+	if err != nil {
+		return c, err
+	}
+	if !resolved.Mode().IsRegular() {
+		return c, fmt.Errorf("staging source is not regular")
+	}
+	in, err := root.OpenFile(relative, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return c, err
 	}

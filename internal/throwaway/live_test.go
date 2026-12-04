@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestLiveArtifactsSweep(t *testing.T) {
@@ -95,6 +96,8 @@ func TestLiveMetadataValues(t *testing.T) {
 	if got["data"].Absent || got["data"].Unreadable || got["data"].Size != 9 || !got["data"].Modified.Equal(info.ModTime()) || got["data"].Inode == 0 || got["data"].Changed.IsZero() {
 		t.Fatalf("metadata %+v", got["data"])
 	}
+	// Ensure a filesystem clock tick before the metadata-only mode change.
+	time.Sleep(10 * time.Millisecond)
 	if err := os.Chmod(name, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -111,5 +114,43 @@ func TestLiveMetadataValues(t *testing.T) {
 	dirs, err := RealHomeMetadata(home, "data", []string{"config"})
 	if err != nil || dirs["config"].Type != os.ModeDir {
 		t.Fatalf("type not read: %v %v", dirs, err)
+	}
+}
+
+func TestStageLiveResolvedSource(t *testing.T) {
+	parent := t.TempDir()
+	w, err := BeginAt(filepath.Join(parent, "workspace"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := w.Remove(); err != nil {
+			t.Error(err)
+		}
+	}()
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target")
+	want := []byte("synthetic source")
+	if err := os.WriteFile(target, want, 0600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	c, err := w.StageLive(link, false, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(c.Path)
+	if err != nil || string(got) != string(want) {
+		t.Fatalf("resolved %q %v", got, err)
+	}
+	outside := t.TempDir()
+	if _, err := w.StageLive(link, false, outside); err == nil || err.Error() != "staging source outside declared directory" {
+		t.Fatalf("escape %v", err)
+	}
+	if _, err := w.StageLive(dir, false, dir); err == nil {
+		t.Fatal("directory staged")
 	}
 }

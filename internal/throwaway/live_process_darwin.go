@@ -7,9 +7,13 @@ import (
 )
 
 func ProcessExited(pid int) (bool, error) {
-	procs, err := unix.SysctlKinfoProcSlice("kern.proc.pid", pid)
+	return processExitedFrom(pid, unix.SysctlKinfoProcSlice)
+}
+
+func processExitedFrom(pid int, lookup func(string, ...int) ([]unix.KinfoProc, error)) (bool, error) {
+	procs, err := lookup("kern.proc.pid", pid)
 	if err != nil {
-		return false, err
+		return false, processLookupError(err)
 	}
 	if len(procs) == 0 {
 		return false, os.ErrNotExist

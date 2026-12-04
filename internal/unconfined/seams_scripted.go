@@ -9,19 +9,18 @@ import (
 )
 
 func accountEnvironment(env []string, home string) ([]string, error) {
+	for _, e := range env {
+		if strings.HasPrefix(e, "LIVE_SUBJECT_ACCOUNT_HOME=") {
+			return nil, fmt.Errorf("reserved account-home environment name")
+		}
+	}
 	if home == "" {
 		return env, nil
 	}
 	if !filepath.IsAbs(home) || strings.ContainsRune(home, 0) {
 		return nil, fmt.Errorf("invalid account-home seam")
 	}
-	out := make([]string, 0, len(env)+1)
-	for _, e := range env {
-		if !strings.HasPrefix(e, "LIVE_SUBJECT_ACCOUNT_HOME=") {
-			out = append(out, e)
-		}
-	}
-	return append(out, "LIVE_SUBJECT_ACCOUNT_HOME="+home), nil
+	return append(env, "LIVE_SUBJECT_ACCOUNT_HOME="+home), nil
 }
 func accountDirectory(home string) (string, error) {
 	if home != "" {

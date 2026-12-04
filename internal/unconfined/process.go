@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sync"
 	"syscall"
 	"time"
@@ -12,8 +13,8 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
-// Invocation runs only an already staged copy. Input is nil for CLI and
-// computations; an MCP caller supplies its engine pipe. No shell is inserted.
+// Invocation runs an already staged CLI or computation copy, without a shell.
+// Input is nil for CLI invocations and computations; server entry belongs to U13.
 type Invocation struct {
 	Copy      throwaway.LiveCopy
 	Args      []string
@@ -33,6 +34,8 @@ type Result struct {
 	Signal                     syscall.Signal
 	CouldNotStart, CopyChanged bool
 	Timing                     Timing
+	EngineKilled               bool
+	StdoutCut, StderrCut       bool
 }
 
 // Source owns workspace lifetime and the grade-wide control observation.
@@ -63,6 +66,21 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 		result.CopyChanged = true
 		return result, nil
 	}
+	home, e := filepath.EvalSymlinks(inv.Settings.Home)
+	if e != nil {
+		return result, e
+	}
+	workspace, e := filepath.EvalSymlinks(s.Workspace.Path())
+	if e != nil {
+		return result, e
+	}
+	relative, e := filepath.Rel(workspace, home)
+	if e != nil || !filepath.IsLocal(relative) {
+		return result, fmt.Errorf("home must be inside workspace")
+	}
+	if inv.Directory == "" {
+		inv.Directory = home
+	}
 	env, err := Environment(inv.Settings)
 	if err != nil {
 		return result, err
@@ -85,6 +103,9 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 		return result, errors.Join(err, outW.Close())
 	}
 	defer func() { err = errors.Join(err, errR.Close()) }()
+	if e := closeInherited(); e != nil {
+		return result, errors.Join(e, outW.Close(), errW.Close())
+	}
 	start := time.Now()
 	proc, e := os.StartProcess(inv.Copy.Path, append([]string{inv.Copy.Path}, inv.Args...), &os.ProcAttr{Dir: inv.Directory, Env: env, Files: []*os.File{input, outW, errW}, Sys: &syscall.SysProcAttr{Setsid: true}})
 	err = errors.Join(outW.Close(), errW.Close())
@@ -93,6 +114,8 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 		return result, err
 	}
 	result.PID = proc.Pid
+	// A group started just before the engine is killed may not be recorded.
+	// The subject can rewrite its run's process.json; this is not confinement.
 	// Start identity is kept until EndGroup completes; Wait never races it.
 	identity, e := throwaway.ProcessStart(proc.Pid)
 	if e == nil {
@@ -101,15 +124,16 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 	var wg sync.WaitGroup
 	wg.Add(2)
 	var outErr, errErr error
-	go func() { defer wg.Done(); result.Stdout, result.StdoutSeen, outErr = capture(outR) }()
-	go func() { defer wg.Done(); result.Stderr, result.StderrSeen, errErr = capture(errR) }()
+	go func() { defer wg.Done(); result.Stdout, result.StdoutSeen, result.StdoutCut, outErr = capture(outR) }()
+	go func() { defer wg.Done(); result.Stderr, result.StderrSeen, result.StderrCut, errErr = capture(errR) }()
 	if e == nil && err == nil {
 		for {
-			exited, pollErr := throwaway.ProcessExited(proc.Pid)
+			exited, pollErr := throwaway.GroupEnded(proc.Pid)
 			if pollErr != nil {
 				e = pollErr
 				break
 			}
+			elapsed := time.Since(start)
 			facts := RelayFacts{}
 			if inv.Relay != nil {
 				facts, e = inv.Relay.Snapshot()
@@ -117,14 +141,19 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 					break
 				}
 			}
-			result.Timing, e = inv.Budget.Measure(time.Since(start), facts, s.KnownFastWithin)
+			result.Timing, e = inv.Budget.Measure(elapsed, facts, s.KnownFastWithin)
+			if exited {
+				result.Timing.OverBudget = false
+				result.Timing.AtCeiling = false
+			}
 			if e != nil || exited || result.Timing.OverBudget || result.Timing.AtCeiling {
 				break
 			}
 			time.Sleep(time.Millisecond)
 		}
 	}
-	endErr := throwaway.EndGroup(proc.Pid)
+	sent, endErr := throwaway.EndLiveGroup(proc.Pid)
+	result.EngineKilled = sent
 	state, waitErr := proc.Wait()
 	// Escaped descendants may keep a pipe open; bound their drain as QL34's limit.
 	outDeadline := outR.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
@@ -142,20 +171,28 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 	}
 	return result, errors.Join(err, e, endErr, waitErr, outDeadline, errDeadline, outErr, errErr, forgetErr)
 }
-func capture(r io.Reader) ([]byte, int64, error) {
-	head := make([]byte, 0, 1<<20)
+func capture(r io.Reader) ([]byte, int64, bool, error) {
+	var head []byte
 	var seen int64
 	buf := make([]byte, 32<<10)
 	for {
 		n, err := r.Read(buf)
 		seen += int64(n)
 		keep := min(n, (1<<20)-len(head))
+		if len(head)+keep > cap(head) {
+			grown := make([]byte, len(head), min(1<<20, max(len(head)+keep, 2*cap(head))))
+			copy(grown, head)
+			head = grown
+		}
 		head = append(head, buf[:keep]...)
-		if err == io.EOF || errors.Is(err, os.ErrDeadlineExceeded) {
-			return head, seen, nil
+		if err == io.EOF {
+			return head, seen, seen > 1<<20, nil
+		}
+		if errors.Is(err, os.ErrDeadlineExceeded) {
+			return head, seen, true, nil
 		}
 		if err != nil {
-			return head, seen, err
+			return head, seen, true, err
 		}
 	}
 }
@@ -192,7 +229,11 @@ func KnownFast(r ControlRunner, over bool) (bool, error) {
 // The command layer supplies its hidden mode arguments without coupling this
 // package to cmd or the offline confinement implementation.
 func (s *Source) Calibrate(engine throwaway.LiveCopy, args []string, settings Settings, over bool) (bool, error) {
-	if err := refuseRoot(os.Geteuid()); err != nil {
+	uid := os.Geteuid()
+	if s.effectiveUID != nil {
+		uid = s.effectiveUID()
+	}
+	if err := refuseRoot(uid); err != nil {
 		return false, err
 	}
 	if s.Workspace == nil {

@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -46,6 +47,10 @@ exit 0`
 			t.Error(err)
 		}
 	}()
+	// Deliberately clear CLOEXEC: os.Open alone cannot prove inheritance control.
+	if _, _, errno := syscall.Syscall(syscall.SYS_FCNTL, foreign.Fd(), syscall.F_SETFD, 0); errno != 0 {
+		t.Fatal(errno)
+	}
 	s := Source{Workspace: w, KnownFastWithin: true}
 	inv := Invocation{Copy: c, Args: []string{"-c", script}, Settings: Settings{Home: home, UID: os.Getuid()}, Budget: Budget{Duration: time.Second}}
 	got, err := s.Observe(inv)
@@ -157,7 +162,11 @@ func TestSeedAndCopies(t *testing.T) {
 		if err != nil || string(data) != "seed" {
 			t.Fatal("seed copy", err)
 		}
-		for _, n := range []string{".config", ".local/share", ".local/state", ".cache", ".pql-tmp"} {
+		old, err := os.ReadFile(filepath.Join(home, ".config", "old"))
+		if err != nil || string(old) != "old" {
+			t.Fatalf("seed config lost: %q %v", old, err)
+		}
+		for _, n := range []string{".local/share", ".local/state", ".cache", ".pql-tmp"} {
 			entries, err := os.ReadDir(filepath.Join(home, n))
 			if err != nil || len(entries) != 0 {
 				t.Fatal("directory not empty", n, err)
@@ -187,7 +196,7 @@ func TestNaturalExitEndsGroup(t *testing.T) {
 	}
 	source := Source{Workspace: w}
 	got, err := source.Observe(Invocation{Copy: c, Args: []string{"-c", "sleep 20 & echo $!; exit 0"}, Settings: Settings{Home: home}, Budget: Budget{Duration: time.Second}})
-	if err != nil || got.ExitCode != 0 {
+	if err != nil || got.ExitCode != 0 || !got.Timing.OverBudget {
 		t.Fatalf("%+v %v", got, err)
 	}
 	pid, err := strconv.Atoi(strings.TrimSpace(string(got.Stdout)))
