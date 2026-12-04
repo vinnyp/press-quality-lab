@@ -37,15 +37,19 @@ def computation(value, directory):
                 captures=value['captures'], files={p: ids.file_digest(directory / p) for p in names})
 
 
-def build(subject, mode='live', *, directory=Path('.'), observations=None):
+def build(subject, mode='live', *, directory=Path('.'), observations=None, scope=('conformance',)):
     """Return QL43's ordered checks, with QE7 fields and QE8 targets.
 
     Observations contain help_walk (argv arrays) and search_samples (record keys).
     They affect targets only, never placement, crediting, preimages or ids.
+    The scope is QL1's: `conformance`, then `destructive` when it includes it.
     """
     validate(subject)
     if mode not in ('live', 'replay'):
         raise ValueError('mode must be live or replay')
+    if list(scope) not in (['conformance'], ['conformance', 'destructive']):
+        raise ValueError('live and replay accept only the scopes conformance and conformance+destructive (QL1)')
+    destructive = 'destructive' in scope
     directory = Path(directory)
     live = subject['live']
     commands = sorted(subject['commands'], key=lambda c: c['words'] != [])
@@ -60,8 +64,11 @@ def build(subject, mode='live', *, directory=Path('.'), observations=None):
     result = []
 
     def allowed(entry):
+        # QL15: a writer declared not remote-safe never runs; a destructive command
+        # runs only in a scope that includes `destructive` (R16).
         return entry is None or (entry['remote_safe'] is not False
-                                 and ('words' not in entry or offline.get(tuple(entry['words']), {}).get('class') != 'destructive'))
+                                 and (destructive or 'words' not in entry
+                                      or offline.get(tuple(entry['words']), {}).get('class') != 'destructive'))
 
     def invocation(entry):
         if 'name' in entry:
@@ -207,7 +214,7 @@ def build(subject, mode='live', *, directory=Path('.'), observations=None):
             # QL53 changes the stimulus and home, never the live arguments.
             if c['prints_source'] is True and c['network_down'] == 'store':
                 add('source_label', 'store', 'provenance-honesty', live['source_field'], c)
-    add_runbooks(subject, live, entries, tools, offline, mode, directory, add, invocation)
+    add_runbooks(subject, live, entries, tools, offline, mode, directory, add, invocation, destructive)
     add('key_leak', None, 'pii-secret-hygiene', dict(credentials=[{k: c[k] for k in ('env', 'location', 'secret')} for c in live['credentials']],
         floor=8, key_file=live['key_file'], store_max_bytes=live['store_max_bytes']))
     # QL15: stream, exit and home checks read one forwarded run of a once writer.
@@ -227,7 +234,7 @@ def build(subject, mode='live', *, directory=Path('.'), observations=None):
     return result
 
 
-def add_runbooks(subject, live, entries, tools, offline, mode, directory, add, invocation):
+def add_runbooks(subject, live, entries, tools, offline, mode, directory, add, invocation, destructive=False):
     runbooks = [r for r in subject['runbooks'] if any(m['runbook'] == r['name'] and mode in m['modes'] for m in live['modes'])]
     runbooks += [r for r in live['runbooks'] if mode in r['modes']]
 
@@ -248,17 +255,21 @@ def add_runbooks(subject, live, entries, tools, offline, mode, directory, add, i
         cli_words = [s.get('call', {'words': s.get('words')}).get('words') for s in rb['steps']]
         targets = [max((w for w in offline if list(w) == words[:len(w)]), key=len, default=None)
                    for words in cli_words if words is not None]
-        if any(offline.get(w, {}).get('class') == 'destructive' for w in targets):
+        # QA7, QL15: a runbook that uses a destructive command is in the required
+        # set only in a scope that includes `destructive`.
+        if not destructive and any(offline.get(w, {}).get('class') == 'destructive' for w in targets):
             continue
         resolved = [resolve(s) for s in rb['steps']]
-        if any(e and (e['remote_safe'] is False or ('words' in e and offline[tuple(e['words'])]['class'] == 'destructive')) for _, e in resolved):
+        if any(e and (e['remote_safe'] is False or (not destructive and 'words' in e and offline[tuple(e['words'])]['class'] == 'destructive')) for _, e in resolved):
             continue
         earlier = []
         for step, (inv, entry) in zip(rb['steps'], resolved):
             current = []
             for index, check in enumerate(step['checks']):
-                if check['dimension'] in ('destructive-guard', 'cli-mcp-parity', 'steering', 'tool-description-efficacy'):
+                if check['dimension'] in ('cli-mcp-parity', 'steering', 'tool-description-efficacy'):
                     continue
+                if check['dimension'] == 'destructive-guard' and not destructive:
+                    continue  # QA8: a destructive-refusal check runs only in a scope with `destructive`.
                 source = check['expected']
                 expected = copy.deepcopy(source)
                 if 'computation' in source:
@@ -271,7 +282,10 @@ def add_runbooks(subject, live, entries, tools, offline, mode, directory, add, i
                 predicate, dim = check['predicate'], check['dimension']
                 asserts = predicate == 'stdout_empty' or (predicate == 'row_count' and source == {'literal': 0})
                 empty = predicate in ('stdout_not_contains', 'stdout_bytes_at_most') or (predicate == 'row_count' and 'computation' in source) or check.get('compares') is not None
-                credit = authored_credit(check, step, rb, entry, resolved)
+                words = step.get('call', {'words': step.get('words')}).get('words')
+                target = max((w for w in offline if words is not None and list(w) == words[:len(w)]), key=len, default=None)
+                credit = authored_credit(check, step, rb, entry, resolved,
+                                         step_destructive=offline.get(target, {}).get('class') == 'destructive')
                 pre = dict(runbook=rb['name'], step=step['name'], index=index, earlier=list(earlier),
                            predicate=predicate, path=check['path'], expected=expected, budget_seconds=step['budget_seconds'])
                 params = dict(exit_codes=check['exit_codes'], expects_truncation=check.get('expects_truncation', False), compares=check.get('compares'))
@@ -281,7 +295,7 @@ def add_runbooks(subject, live, entries, tools, offline, mode, directory, add, i
             earlier.extend(current)
 
 
-def authored_credit(check, step, rb, entry, resolved):
+def authored_credit(check, step, rb, entry, resolved, step_destructive=False):
     """QA3, routes section 2, QL39, QL45 and QL46 placement conditions."""
     dim, predicate, source = check['dimension'], check['predicate'], check['expected']
     comps = [s['computation'] for s in (source, check['precondition']) if s and 'computation' in s]
@@ -294,8 +308,8 @@ def authored_credit(check, step, rb, entry, resolved):
     conditions = {'output-conformance': ('stdout_json_equals', 'json_path_equals', 'row_count'), 'error-message-quality': ('stderr_contains',), 'token-economy': ('stdout_bytes_at_most',)}
     if dim in conditions and predicate not in conditions[dim]:
         return False
-    if dim == 'destructive-guard':
-        return False  # This mirror's scope is conformance, without destructive.
+    if dim == 'destructive-guard' and not step_destructive:
+        return False  # credit-and-routes.md section 2: the step's command is destructive.
     if dim in ('determinism', 'idempotency') and not check.get('compares'):
         return False
     if dim == 'determinism':
@@ -327,10 +341,12 @@ def main():
     parser.add_argument('mode', choices=('live', 'replay'))
     parser.add_argument('--observations', type=Path)
     parser.add_argument('--selectors', action='store_true')
+    parser.add_argument('--scope', choices=('conformance', 'conformance,destructive'), default='conformance')
     args = parser.parse_args()
     try:
         checks = build(ids.load(args.subject), args.mode, directory=args.subject.parent,
-                       observations=ids.load(args.observations) if args.observations else None)
+                       observations=ids.load(args.observations) if args.observations else None,
+                       scope=args.scope.split(','))
         print('\n'.join(c['selector'] for c in checks) if args.selectors else ids.canon(checks))
         return 0
     except (ValueError, OSError, KeyError, TypeError, jsonschema.ValidationError) as exc:

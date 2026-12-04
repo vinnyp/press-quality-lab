@@ -1069,5 +1069,13 @@
   },
   "run-order-ceiling-over-unmatched": {
     "case": "case-696"
+  },
+  "writers-destructive-in-scope": {
+    "case": "case-697",
+    "replay": "case-698"
+  },
+  "writers-destructive-out-of-scope": {
+    "case": "case-699",
+    "replay": "case-700"
   }
 }

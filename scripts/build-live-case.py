@@ -106,7 +106,7 @@ def enumerate_spec(spec, mode=None):
         raise ValueError('unknown profile')
     subject = patch(ids.load(PROFILES / (spec['profile'] + '.json')), spec.get('patch', []))
     observations = spec.get('observations', ids.load(PROFILES / (spec['profile'] + '.observations.json')))
-    rows = required.build(subject, mode or spec['mode'], directory=ASSETS, observations=observations)
+    rows = required.build(subject, mode or spec['mode'], directory=ASSETS, observations=observations, scope=spec['scope'])
     return subject, rows
 
 
