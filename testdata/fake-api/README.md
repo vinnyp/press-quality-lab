@@ -15,8 +15,9 @@ A config (see default.json) has:
 
 switches.json maps case names to switch objects. The fake API's own unit
 tests replace a resource's switches with the chosen object. A corpus case
-(collection 1.2, QT6) instead lists switch names in input.live.switches:
-their objects merge, in the order listed, onto the switches of every resource
+(collection 1.2, QT6) instead lists switches in input.live.switches, each a
+name from switches.json or an inline switch object of the same shape, which
+the fake API validates: their objects merge, in the order listed, onto the switches of every resource
 the fixture declares, and a later key replaces an earlier one, the fixture's
 own keys included. An empty list keeps the fixture's switches as written. An absolute redirect's {HOST} is replaced by
 the second listener's URL before constructing the API, or config.host supplies
@@ -78,12 +79,17 @@ Declared credential query parameters are omitted; key echoes are redacted.
 No request header values or bodies are logged.
 
 Additional resource switches:
-- fault_when is an ordered list of {match, first_n, action}. Match fields are
+- fault_when is an ordered list of {match, skip, first_n, action}. Match fields are
   cursor (including "" for no cursor on a collection request), id (a GET item
   id), method, path_suffix (decoded path), and query (exact single values).
-  All supplied fields must match. Each rule has its own counter per server;
-  first_n zero/absent means unlimited. The first matching unexhausted rule
-  replaces the ordinary fault switches for that request. Actions are status
+  All supplied fields must match. Each rule has its own counter per server.
+  skip, an integer of 0 or more (absent means 0), ignores the rule's first
+  skip matching requests, which are treated as if the rule did not match
+  them; it then fires. A case uses it to confine a fault to a later step,
+  such as an authored step or the sync's run, by counting the matching
+  requests that QL43's order runs before it. first_n counts from the first
+  request the rule fires on; zero/absent means unlimited. The first matching
+  unexhausted rule replaces the ordinary fault switches for that request. Actions are status
   with optional retry_after, redirect with optional redirect_status, delay_ms,
   or reset. Authentication happens first; faults remain in Requests.
 - past_end_status replaces an empty list response at or beyond the last

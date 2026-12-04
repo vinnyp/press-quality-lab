@@ -941,6 +941,8 @@ def draft(root):
                 check_keywords(child)
 
     open_objects = {
+        # QT6: an inline switch object; the fake API validates its shape.
+        ("schema/case.schema.json", "/$defs/switches/items/oneOf/1"),
         # QR5 stores one standing per check id.
         ("schema/baseline.schema.json", "/properties/standings"),
         ("schema/baseline.schema.json", "/properties/preimages"),
@@ -1034,6 +1036,7 @@ def draft(root):
     })
 
     arbitrary_values = {
+            ("schema/case.schema.json", "/$defs/switches/items/oneOf/1/additionalProperties"),
             ("schema/behaviour.schema.json", "/$defs/run/properties/printed_value/oneOf/1/properties/value"),
             ("schema/subject-file.schema.json", "/$defs/expected/oneOf/0/properties/literal"),
             ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/properties/expected/oneOf/1/properties/literal"),

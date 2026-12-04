@@ -408,7 +408,19 @@
     "live": {
       "fixture": "default",
       "switches": [
-        "wrong_accept"
+        "wrong_accept",
+        {
+          "fault_when": [
+            {
+              "match": {
+                "cursor": "2"
+              },
+              "skip": 1,
+              "first_n": 1,
+              "status": 503
+            }
+          ]
+        }
       ],
       "plan": "plan.json",
       "approval": "digest",
