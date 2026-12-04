@@ -3,6 +3,7 @@ package unconfined
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -23,7 +24,7 @@ func (c *RelayClient) exchangeTiming(f *relaywire.Exchange) error {
 		return fmt.Errorf("invalid exchange timing")
 	}
 	base := int64(c.ready.Sub(c.clock))
-	if timing.End > int64(time.Duration(1<<63-1))-base {
+	if base < 0 || timing.End > int64(time.Duration(1<<63-1))-base {
 		return fmt.Errorf("relay clock overflow")
 	}
 	timing.Start += base
@@ -38,32 +39,46 @@ func alwaysMasked(name string) bool {
 	return strings.EqualFold(name, "Authorization") || strings.EqualFold(name, "Proxy-Authorization") || strings.EqualFold(name, "Cookie")
 }
 
-// reduceHeaders is used only after QL23 masking. Always-masked values retain
-// their masks; every other null-key value loses its content.
-func reduceHeaders(headers map[string][]string) {
-	for name, values := range headers {
-		if !alwaysMasked(name) {
-			for i := range values {
-				values[i] = "pqlheader"
-			}
-		}
+func validHeaderName(name string) bool {
+	if name == "" {
+		return false
 	}
-}
-func reduceRawHeaders(raw []byte) []byte {
-	lines := strings.Split(string(raw), "\r\n")
-	for i, line := range lines {
-		name, _, ok := strings.Cut(line, ":")
-		if !ok {
-			if line != "" {
-				lines[i] = ""
-			}
+	for _, ch := range name {
+		if ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z' || ch >= '0' && ch <= '9' || strings.ContainsRune("!#$%&'*+-.^_`|~", ch) {
 			continue
 		}
-		if !alwaysMasked(name) {
-			lines[i] = name + ": pqlheader"
-		}
+		return false
 	}
-	return []byte(strings.Join(lines, "\r\n"))
+	return true
+}
+func (c *RelayClient) maskedHeader(name string) bool {
+	return alwaysMasked(name) || c.credentialHeaders[strings.ToLower(name)]
+}
+func (c *RelayClient) reduceRawHeaders(raw []byte) []byte {
+	lines := strings.Split(string(raw), "\n")
+	var out []string
+	for i, line := range lines {
+		line = strings.TrimSuffix(line, "\r")
+		// The first line is the request line, never a recorded header.
+		if i == 0 {
+			continue
+		}
+		if line == "" {
+			break
+		}
+		name, _, ok := strings.Cut(line, ":")
+		if !ok || !validHeaderName(name) {
+			continue
+		}
+		if !c.maskedHeader(name) {
+			line = name + ": pqlheader"
+		}
+		out = append(out, line)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return []byte(strings.Join(out, "\r\n") + "\r\n")
 }
 func (c *RelayClient) maskRawHeaders(frame relaywire.Frame) (relaywire.Frame, error) {
 	switch f := frame.(type) {
@@ -88,33 +103,73 @@ func (c *RelayClient) maskRawHeaders(frame relaywire.Frame) (relaywire.Frame, er
 			return nil, err
 		}
 		var invocation string
-		if err := json.Unmarshal(record["invocation"], &invocation); err != nil {
-			return nil, err
+		if data := record["invocation"]; len(data) > 0 {
+			if err := json.Unmarshal(data, &invocation); err != nil {
+				return nil, err
+			}
 		}
 		nullKey := invocation == ""
 		if err := c.rawHeaderField(record, nullKey); err != nil {
 			return nil, err
 		}
-		if nullKey {
+		if nullKey && len(record["request"]) > 0 && string(record["request"]) != "null" {
 			var request map[string]json.RawMessage
 			if err := json.Unmarshal(record["request"], &request); err != nil {
 				return nil, err
 			}
 			var headers map[string][]string
-			if err := json.Unmarshal(request["headers"], &headers); err != nil {
-				return nil, err
+			if data := request["headers"]; len(data) > 0 {
+				if err := json.Unmarshal(data, &headers); err != nil {
+					return nil, err
+				}
 			}
-			reduceHeaders(headers)
+			for name, values := range headers {
+				if !c.maskedHeader(name) {
+					for i := range values {
+						values[i] = "pqlheader"
+					}
+				}
+			}
 			data, err := json.Marshal(headers)
 			if err != nil {
 				return nil, err
 			}
 			request["headers"] = data
+			request["target"] = json.RawMessage("null")
+			original := json.RawMessage("null")
+			if len(headers["Accept-Encoding"]) > 0 {
+				original = json.RawMessage(`"pqlheader"`)
+			}
+			for name, values := range headers {
+				if strings.EqualFold(name, "Accept-Encoding") && len(values) > 0 {
+					original = json.RawMessage(`"pqlheader"`)
+				}
+			}
+			request["accept_encoding"], err = json.Marshal(map[string]json.RawMessage{"original": original, "forwarded": json.RawMessage("null")})
+			if err != nil {
+				return nil, err
+			}
 			data, err = json.Marshal(request)
 			if err != nil {
 				return nil, err
 			}
 			record["request"] = data
+		}
+		if data := record["request"]; len(data) > 0 && string(data) != "null" {
+			var request map[string]json.RawMessage
+			if err := json.Unmarshal(data, &request); err != nil {
+				return nil, err
+			}
+			delete(request, "body")
+			delete(request, "wire_body")
+			data, err := json.Marshal(request)
+			if err != nil {
+				return nil, err
+			}
+			record["request"] = data
+		}
+		if err := boundRefusal(record); err != nil {
+			return nil, err
 		}
 		data, err := json.Marshal(record)
 		if err != nil {
@@ -138,7 +193,7 @@ func (c *RelayClient) rawHeaderField(object map[string]json.RawMessage, nullKey 
 		return err
 	}
 	if nullKey {
-		masked = reduceRawHeaders(masked)
+		masked = c.reduceRawHeaders(masked)
 	}
 	data, err = json.Marshal(masked)
 	if err != nil {
@@ -164,7 +219,7 @@ func (c *RelayClient) exchangeFacts(f *relaywire.Exchange) error {
 	var retry string
 	for name, values := range response.Headers {
 		if strings.EqualFold(name, "Retry-After") && len(values) > 0 {
-			retry = values[0]
+			retry = strings.TrimSpace(values[0])
 			break
 		}
 	}
@@ -195,4 +250,63 @@ func (c *RelayClient) exchangeFacts(f *relaywire.Exchange) error {
 	facts.RemoteFailed = facts.RemoteFailed || f.Class == "remote-failed"
 	c.facts[f.Invocation] = facts
 	return nil
+}
+
+// boundRefusal bounds the encoded record, after masks and null-key reduction.
+func boundRefusal(record map[string]json.RawMessage) error {
+	data, err := json.Marshal(record)
+	if err != nil || len(data) < 65536 {
+		return err
+	}
+	var request map[string]json.RawMessage
+	if len(record["request"]) > 0 && string(record["request"]) != "null" {
+		if err := json.Unmarshal(record["request"], &request); err != nil {
+			return err
+		}
+	}
+	record["headers_truncated"] = json.RawMessage("true")
+	delete(record, "raw_headers")
+	if request != nil {
+		request["headers_truncated"] = json.RawMessage("true")
+		var headers map[string]json.RawMessage
+		if len(request["headers"]) > 0 {
+			if err := json.Unmarshal(request["headers"], &headers); err != nil {
+				return err
+			}
+		}
+		names := make([]string, 0, len(headers))
+		for name := range headers {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for {
+			request["headers"], err = json.Marshal(headers)
+			if err != nil {
+				return err
+			}
+			record["request"], err = json.Marshal(request)
+			if err != nil {
+				return err
+			}
+			data, err = json.Marshal(record)
+			if err != nil || len(data) < 65536 {
+				return err
+			}
+			if len(names) == 0 {
+				request["target"] = json.RawMessage("null")
+				record["request"], err = json.Marshal(request)
+				if err != nil {
+					return err
+				}
+				break
+			}
+			delete(headers, names[len(names)-1])
+			names = names[:len(names)-1]
+		}
+	}
+	data, err = json.Marshal(record)
+	if err == nil && len(data) >= 65536 {
+		return fmt.Errorf("refusal metadata exceeds record bound")
+	}
+	return err
 }

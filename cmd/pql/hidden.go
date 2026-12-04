@@ -71,6 +71,9 @@ func hidden(args []string) (int, bool) {
 
 // Keep hidden dispatch ahead of Cobra and its error/diagnostic machinery.
 func entry() int {
+	if err := protectCredentials(); err != nil {
+		return exitSoftware
+	}
 	if code, ok := hidden(os.Args[1:]); ok {
 		return code
 	}

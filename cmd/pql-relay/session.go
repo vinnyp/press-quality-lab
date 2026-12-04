@@ -13,12 +13,13 @@ import (
 )
 
 type session struct {
-	mu      sync.Mutex
-	writer  *relaywire.Writer
-	waiting map[string]chan *relaywire.Playback
-	serial  uint64
-	dropped uint64
-	ctx     context.Context
+	mu        sync.Mutex
+	waitingMu sync.Mutex
+	writer    *relaywire.Writer
+	waiting   map[string]chan *relaywire.Playback
+	serial    uint64
+	dropped   uint64
+	ctx       context.Context
 }
 
 func (s *session) send(f relaywire.Frame) error {
@@ -106,13 +107,13 @@ func (s *session) Match(ctx context.Context, id string, r relay.Request, states 
 	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
+	s.waitingMu.Lock()
 	s.serial++
 	name := fmt.Sprint(s.serial)
 	ch := make(chan *relaywire.Playback, 1)
 	s.waiting[name] = ch
-	s.mu.Unlock()
-	defer func() { s.mu.Lock(); delete(s.waiting, name); s.mu.Unlock() }()
+	s.waitingMu.Unlock()
+	defer func() { s.waitingMu.Lock(); delete(s.waiting, name); s.waitingMu.Unlock() }()
 	if err := s.send(&relaywire.Match{ID: name, Invocation: id, Request: data}); err != nil {
 		return nil, err
 	}
@@ -134,8 +135,8 @@ func (s *session) Match(ctx context.Context, id string, r relay.Request, states 
 	}
 }
 func (s *session) playback(p *relaywire.Playback) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.waitingMu.Lock()
+	defer s.waitingMu.Unlock()
 	ch := s.waiting[p.ID]
 	if ch == nil {
 		s.dropped++

@@ -2,6 +2,7 @@ package unconfined
 
 import (
 	"context"
+	"crypto/sha256"
 	"debug/buildinfo"
 	"encoding/binary"
 	"encoding/json"
@@ -33,6 +34,11 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 func relayClientHelper() {
+	if len(os.Args) > 1 && os.Args[1] == "descendant" {
+		for {
+			time.Sleep(time.Hour)
+		}
+	}
 	r := relaywire.NewReader(os.Stdin, 8)
 	f, err := r.Read()
 	if err != nil {
@@ -46,6 +52,31 @@ func relayClientHelper() {
 		os.Exit(93)
 	}
 	w := relaywire.NewWriter(os.Stdout, 8)
+	if config.Origin == "stubborn" || config.Origin == "handshakecancel" {
+		child, e := os.StartProcess(os.Args[0], []string{os.Args[0], "descendant"}, &os.ProcAttr{Env: []string{}, Files: []*os.File{os.Stdin, os.Stdout, os.Stderr}})
+		if e != nil {
+			os.Exit(110)
+		}
+		if e = os.WriteFile(config.BasePath, []byte(fmt.Sprint(child.Pid)), 0600); e != nil {
+			os.Exit(111)
+		}
+		if config.Origin == "handshakecancel" {
+			for {
+				time.Sleep(time.Hour)
+			}
+		}
+		if e = w.Write(&relaywire.Ready{Port: 12345}); e != nil {
+			os.Exit(112)
+		}
+		for {
+			time.Sleep(time.Hour)
+		}
+	}
+	if config.Origin == "stderrpartial" {
+		if _, err = os.Stderr.Write([]byte(strings.Repeat("x", (1<<20)-4) + "test-secret")); err != nil {
+			os.Exit(115)
+		}
+	}
 	if config.Origin == "stderr" {
 		if _, err = os.Stderr.Write([]byte("test-secret" + strings.Repeat("x", 1<<20))); err != nil {
 			os.Exit(107)
@@ -56,6 +87,17 @@ func relayClientHelper() {
 			os.Exit(102)
 		}
 		os.Exit(0)
+	}
+	if config.Origin == "readygate" {
+		if err := os.WriteFile(config.BasePath+".waiting", nil, 0600); err != nil {
+			os.Exit(116)
+		}
+		for {
+			if _, err := os.Stat(config.BasePath); err == nil {
+				break
+			}
+			time.Sleep(time.Millisecond)
+		}
 	}
 	if config.Origin == "early-exit" {
 		os.Exit(94)
@@ -75,7 +117,22 @@ func relayClientHelper() {
 			os.Exit(96)
 		}
 		switch v := f.(type) {
+		case *relaywire.Playback:
+			if err = w.Write(&relaywire.EngineResult{ID: v.ID, Handled: v.Unmatched}); err != nil {
+				os.Exit(114)
+			}
 		case *relaywire.Open:
+			if config.Origin == "match" || config.Origin == "matchflood" {
+				if err = w.Write(&relaywire.Match{ID: "m1", Invocation: v.Invocation, Request: json.RawMessage("{}")}); err != nil {
+					os.Exit(113)
+				}
+				if config.Origin == "matchflood" {
+					if err = w.Write(&relaywire.EngineResult{ID: "flood", Cause: strings.Repeat("x", 1<<20)}); err != nil {
+						os.Exit(117)
+					}
+				}
+				continue
+			}
 			if config.Origin == "exit" {
 				os.Exit(97)
 			}
@@ -83,7 +140,9 @@ func relayClientHelper() {
 				if _, err = os.Stdout.Write([]byte{0, 0, 0, 1, '!'}); err != nil {
 					os.Exit(104)
 				}
-				os.Exit(0)
+				for {
+					time.Sleep(time.Hour)
+				}
 			}
 			if config.Origin == "oversized" {
 				var b [4]byte
@@ -287,7 +346,7 @@ func TestRelayClientBarrierClockAndStop(t *testing.T) {
 }
 func TestRelayClientFaultRows(t *testing.T) {
 	for _, scenario := range []string{"exit", "malformed", "oversized"} {
-		t.Run(scenario, func(t *testing.T) {
+		t.Run(strings.ReplaceAll(scenario, "-", ""), func(t *testing.T) {
 			// The same stub/config succeeds with only the injected fault removed.
 			good, _ := startStub(t, "good")
 			if err := good.Open(relaywire.Open{Invocation: "one", Segment: "s"}); err != nil {
@@ -308,6 +367,9 @@ func TestRelayClientFaultRows(t *testing.T) {
 			if !errors.As(c.Err(), &fault) || !reflect.DeepEqual(fault.Running, []string{"one"}) {
 				t.Fatalf("%#v", c.Err())
 			}
+			if scenario == "malformed" && !strings.Contains(fault.Err.Error(), "invalid relay object") {
+				t.Fatal(fault.Err)
+			}
 			if scenario == "oversized" && !errors.Is(fault, relaywire.ErrFrameBound) {
 				t.Fatal(fault.Err)
 			}
@@ -324,7 +386,7 @@ func TestRelayClientReadyAndChangedRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, scenario := range []string{"no-ready", "early-exit", "copy-changed"} {
-		t.Run(scenario, func(t *testing.T) {
+		t.Run(strings.ReplaceAll(scenario, "-", ""), func(t *testing.T) {
 			checked := relayStub(t)
 			cause := "relay_bind"
 			if scenario == "copy-changed" {
@@ -367,7 +429,7 @@ func TestRelayClientCancelAndExitFunnel(t *testing.T) {
 func TestRelayRefusalRawHeadersMasking(t *testing.T) {
 	for _, id := range []string{"one", ""} {
 		t.Run(id, func(t *testing.T) {
-			raw := []byte("Authorization: test-secret\r\nAccept: private-value\r\n")
+			raw := []byte("GET /private?q=a:b HTTP/1.1\r\nAuthorization: test-secret\r\nAccept: private-value\r\n")
 			record, err := json.Marshal(map[string]any{"invocation": id, "raw_headers": raw, "request": map[string]any{"headers": map[string][]string{"Authorization": {"test-secret"}, "Accept": {"private-value"}}}})
 			if err != nil {
 				t.Fatal(err)
@@ -394,7 +456,11 @@ func TestRelayRefusalRawHeadersMasking(t *testing.T) {
 			if id == "" {
 				want = "pqlheader"
 			}
-			if string(got.RawHeaders) != "Authorization: pqlmasked00000001\r\nAccept: "+want+"\r\n" || got.Request.Headers["Accept"][0] != want || got.Request.Headers["Authorization"][0] != "pqlmasked00000001" {
+			prefix := ""
+			if id != "" {
+				prefix = "GET /private?q=a:b HTTP/1.1\r\n"
+			}
+			if string(got.RawHeaders) != prefix+"Authorization: pqlmasked00000001\r\nAccept: "+want+"\r\n" || got.Request.Headers["Accept"][0] != want || got.Request.Headers["Authorization"][0] != "pqlmasked00000001" {
 				t.Fatalf("%q %#v", got.RawHeaders, got.Request.Headers)
 			}
 			observed, ok := sink.raw[0].(*relaywire.Refusal)
@@ -413,7 +479,7 @@ func TestRelayBuildIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, key := range []string{"vcs.revision", "vcs.modified", "-tags", "CGO_ENABLED", "GOOS", "GOARCH", "module", "version"} {
-		t.Run(key, func(t *testing.T) {
+		t.Run(strings.ReplaceAll(key, "-", ""), func(t *testing.T) {
 			b := *a
 			b.Settings = append([]debug.BuildSetting(nil), a.Settings...)
 			switch key {
@@ -476,8 +542,24 @@ func TestRelayPreflightRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if good.Digest() == [32]byte{} {
-		t.Fatal("missing digest")
+	contents, err := os.ReadFile(good.copy.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if good.Digest() != sha256.Sum256(contents) {
+		t.Fatal("wrong digest")
+	}
+	if changed, err := good.Changed(); changed || err != nil {
+		t.Fatal(changed, err)
+	}
+	engineBuild := filepath.Join(t.TempDir(), "pql")
+	suitebuild.Build(t, "cmd/pql", "scripted", engineBuild)
+	engineInfo, err := buildinfo.ReadFile(engineBuild)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sameRelayBuild(engineInfo, own); err != nil {
+		t.Fatal(err)
 	}
 	for _, mode := range []os.FileMode{0720, 0702} {
 		t.Run(fmt.Sprint(mode), func(t *testing.T) {
@@ -521,9 +603,16 @@ func TestRelayPreflightRows(t *testing.T) {
 	if _, err = checkRelay(w, engine, own); err != nil {
 		t.Fatal(err)
 	}
-	t.Run("foreign-owner", func(t *testing.T) {
+	t.Run("foreignowner", func(t *testing.T) {
 		t.Skip("changing ownership to another uid requires privileges; launcher refuses root")
 	})
+	link := filepath.Join(t.TempDir(), "engine")
+	if err := os.Symlink(engine, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := checkRelay(w, link, own); err != nil {
+		t.Fatal(err)
+	}
 	otherDir := t.TempDir()
 	other := relayBuild(t, otherDir, "scripted,otherbuild")
 	different, err := buildinfo.ReadFile(other)
@@ -532,6 +621,12 @@ func TestRelayPreflightRows(t *testing.T) {
 	}
 	_, err = checkRelay(w, engine, different)
 	requireUnusable(t, err, "setting mismatch")
+	if err := os.WriteFile(good.copy.Path, []byte("changed"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := good.Changed(); !changed || err != nil {
+		t.Fatal(changed, err)
+	}
 }
 func requireUnusable(t *testing.T, err error, detail string) {
 	t.Helper()
@@ -599,11 +694,25 @@ func TestRelayReleaseSeamAndEOF(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireGroupGone(t, c)
-	config.Seams = json.RawMessage(`{"relay-stop-after":1}`)
+	config.Seams = json.RawMessage(`{"relay-stop":"1"}`)
 	refused, err := startRelay(context.Background(), checked, config, time.Now(), &relayMemory{}, relayTestMask{}, time.Second)
 	var refusal *RelayRefusal
 	if refused != nil || !errors.As(err, &refusal) || refusal.Cause != "relay_bind" || !strings.Contains(refusal.Err.Error(), "release relay refuses seams") {
 		t.Fatal(refused, err)
+	}
+
+	scriptedDir := t.TempDir()
+	scriptedPath := relayBuild(t, scriptedDir, "scripted")
+	scriptedCopy, err := w.StageLive(scriptedPath, true, scriptedDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accepted, err := startRelay(context.Background(), &CheckedRelay{copy: scriptedCopy, workspace: w}, config, time.Now(), &relayMemory{}, relayTestMask{}, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := accepted.Stop(context.Background()); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -648,4 +757,17 @@ func TestRelayRetryAfterFacts(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TextHead models the production masker's safe-prefix contract at a cut.
+func (m relayTestMask) TextHead(head []byte, cut bool) []byte {
+	if cut {
+		for n := len("test-secret") - 1; n > 0; n-- {
+			if strings.HasSuffix(string(head), "test-secret"[:n]) {
+				head = head[:len(head)-n]
+				break
+			}
+		}
+	}
+	return m.Text(head)
 }

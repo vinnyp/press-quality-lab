@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -16,7 +17,7 @@ import (
 
 // RelaySink receives observations serially. Observe is for in-memory predicates
 // only; Record receives the separate masked copy. Neither callback may block
-// awaiting another relay frame. Match may send Playback through the client.
+// awaiting another relay frame. Match returns the playback queued by the client.
 type RelaySink interface {
 	Observe(relaywire.Frame) error
 	Record(relaywire.Frame) error
@@ -31,6 +32,9 @@ type RelayMasker interface {
 	Frame(relaywire.Frame) (relaywire.Frame, error)
 	Headers([]byte) ([]byte, error)
 	Text([]byte) []byte
+	// TextHead masks a bounded diagnostic head. When cut is true it also drops
+	// any suffix that could begin a credential match in the missing continuation.
+	TextHead(head []byte, cut bool) []byte
 }
 
 // RelayFault ends a grade without COMPLETE. Running is captured at the fault,
@@ -43,6 +47,12 @@ type RelayFault struct {
 func (e *RelayFault) Error() string { return "relay_fault" }
 func (e *RelayFault) Unwrap() error { return e.Err }
 
+// RelayEnd distinguishes caller cancellation from a relay failure.
+type RelayEnd struct{ Err error }
+
+func (e *RelayEnd) Error() string { return "relay ended by caller" }
+func (e *RelayEnd) Unwrap() error { return e.Err }
+
 type relayKey struct {
 	invocation string
 	position   int64
@@ -53,6 +63,10 @@ type relayWindow struct{ invocation, segment, window string }
 // RelayClient owns one relay process. Abort belongs in the grade's exit funnel
 // (including its signal path); context cancellation calls it automatically.
 type RelayClient struct {
+	playMu                  sync.Mutex
+	playbackQueue           []*relaywire.Playback
+	playbackWake            chan struct{}
+	credentialHeaders       map[string]bool
 	maskMu                  sync.Mutex
 	mu                      sync.Mutex
 	writeMu                 sync.Mutex
@@ -69,6 +83,7 @@ type RelayClient struct {
 	intervals               map[relayKey]int
 	barriers                map[relayWindow]chan struct{}
 	done, ended, stderrDone chan struct{}
+	faulted                 chan struct{}
 	final                   *relaywire.Final
 	failure                 error
 	cleanupErr              error
@@ -120,12 +135,20 @@ func startRelay(ctx context.Context, checked *CheckedRelay, config relaywire.Con
 	if clock.IsZero() {
 		clock = time.Now()
 	}
-	c := &RelayClient{process: proc, checked: checked, input: inW, output: outR, stderr: errR, writer: relaywire.NewWriter(inW, config.Bounds.ExchangeBytes), sink: sink, masker: masker, clock: clock, running: map[string]bool{}, facts: map[string]RelayFacts{}, intervals: map[relayKey]int{}, barriers: map[relayWindow]chan struct{}{}, done: make(chan struct{}), ended: make(chan struct{}), stderrDone: make(chan struct{})}
+	c := &RelayClient{process: proc, checked: checked, input: inW, output: outR, stderr: errR, writer: relaywire.NewWriter(inW, config.Bounds.ExchangeBytes), sink: sink, masker: masker, clock: clock, running: map[string]bool{}, facts: map[string]RelayFacts{}, intervals: map[relayKey]int{}, barriers: map[relayWindow]chan struct{}{}, done: make(chan struct{}), faulted: make(chan struct{}), ended: make(chan struct{}), stderrDone: make(chan struct{})}
+	c.credentialHeaders = map[string]bool{}
+	for _, credential := range config.Credentials {
+		if credential.Location == "header" {
+			c.credentialHeaders[strings.ToLower(credential.Name)] = true
+		}
+	}
+	// The exchange-bound seam must be accompanied by the matching Bounds.ExchangeBytes;
+	// configuration owners supply both so the two frame readers share a limit.
 	go func() {
 		defer close(c.stderrDone)
-		head, _, _, e := capture(errR)
+		head, _, cut, e := capture(errR)
 		c.maskMu.Lock()
-		masked := masker.Text(head)
+		masked := masker.TextHead(head, cut)
 		c.maskMu.Unlock()
 		c.mu.Lock()
 		c.head = masked
@@ -193,11 +216,17 @@ func startRelay(ctx context.Context, checked *CheckedRelay, config relaywire.Con
 		close(c.done)
 		return nil, errors.Join(e, c.Abort())
 	}
+	c.playbackWake = make(chan struct{}, 1)
+	go c.writePlayback()
 	go c.read(reader)
 	go func() {
 		select {
 		case <-ctx.Done():
 			c.fail(ctx.Err())
+			if err := c.Abort(); err != nil {
+				c.fail(err)
+			}
+		case <-c.faulted:
 			if err := c.Abort(); err != nil {
 				c.fail(err)
 			}
@@ -232,7 +261,14 @@ func (c *RelayClient) fail(err error) {
 		running = append(running, id)
 	}
 	sort.Strings(running)
-	c.failure = &RelayFault{Running: running, Err: err}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		c.failure = &RelayEnd{Err: err}
+	} else {
+		c.failure = &RelayFault{Running: running, Err: err}
+	}
+	if c.faulted != nil {
+		close(c.faulted)
+	}
 }
 func (c *RelayClient) Err() error { c.mu.Lock(); defer c.mu.Unlock(); return c.failure }
 func (c *RelayClient) send(frame relaywire.Frame) error {
@@ -252,7 +288,7 @@ func (c *RelayClient) send(frame relaywire.Frame) error {
 	c.writeMu.Unlock()
 	if err != nil {
 		c.fail(err)
-		return errors.Join(c.Err(), c.Abort())
+		return c.Err()
 	}
 	return nil
 }
@@ -264,7 +300,13 @@ func (c *RelayClient) Open(frame relaywire.Open) error {
 	}
 	c.running[frame.Invocation] = true
 	c.mu.Unlock()
-	return c.send(&frame)
+	err := c.send(&frame)
+	if err != nil {
+		c.mu.Lock()
+		delete(c.running, frame.Invocation)
+		c.mu.Unlock()
+	}
+	return err
 }
 func (c *RelayClient) EngineRequest(frame relaywire.EngineRequest) error { return c.send(&frame) }
 func (c *RelayClient) Playback(frame relaywire.Playback) error           { return c.send(&frame) }
@@ -282,12 +324,20 @@ func (c *RelayClient) Close(ctx context.Context, frame relaywire.Close) error {
 	c.barriers[key] = ch
 	c.mu.Unlock()
 	if err := c.send(&frame); err != nil {
+		c.mu.Lock()
+		delete(c.barriers, key)
+		c.mu.Unlock()
 		return err
 	}
 	select {
 	case <-ch:
 		return nil
 	case <-c.done:
+		select {
+		case <-ch:
+			return nil
+		default:
+		}
 		if err := c.Err(); err != nil {
 			return err
 		}
@@ -333,6 +383,12 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 		close(ch)
 		return nil
 	case *relaywire.Match:
+		c.mu.Lock()
+		stopping := c.stopping
+		c.mu.Unlock()
+		if stopping {
+			return nil
+		}
 		playback, err := c.sink.Match(f)
 		if err != nil {
 			return err
@@ -341,9 +397,20 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 			return fmt.Errorf("missing playback")
 		}
 		playback.ID = f.ID
-		return c.Playback(*playback)
+		c.playMu.Lock()
+		c.playbackQueue = append(c.playbackQueue, playback)
+		c.playMu.Unlock()
+		select {
+		case c.playbackWake <- struct{}{}:
+		default:
+		}
+		return nil
 	case *relaywire.Fault:
-		return fmt.Errorf("relay reported fault")
+		copy := *f
+		c.maskMu.Lock()
+		copy.Cause = string(c.masker.Text([]byte(copy.Cause)))
+		c.maskMu.Unlock()
+		return c.sink.Observe(&copy)
 	case *relaywire.Final:
 		c.mu.Lock()
 		defer c.mu.Unlock()
@@ -461,6 +528,8 @@ func (b relayBudget) Snapshot() (RelayFacts, error) {
 	return f, c.failure
 }
 func (c *RelayClient) stopInput() error {
+	// Interrupt any pending write before waiting for its lock.
+	interruptErr := c.input.SetWriteDeadline(time.Now())
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
 	c.mu.Lock()
@@ -471,7 +540,7 @@ func (c *RelayClient) stopInput() error {
 		return nil
 	}
 	// A broken or wedged relay cannot hold the grade's exit funnel forever.
-	err := c.input.SetWriteDeadline(time.Now().Add(100 * time.Millisecond))
+	err := errors.Join(interruptErr, c.input.SetWriteDeadline(time.Now().Add(100*time.Millisecond)))
 	if err == nil {
 		err = c.writer.Write(&relaywire.Stop{})
 	}
@@ -504,10 +573,19 @@ func (c *RelayClient) Stop(ctx context.Context) (*relaywire.Final, error) {
 // Abort is idempotent and synchronous. It never waits for final.
 func (c *RelayClient) Abort() error {
 	c.once.Do(func() {
+		c.mu.Lock()
+		if c.final == nil && c.failure == nil {
+			c.failure = &RelayEnd{Err: context.Canceled}
+		}
+		c.mu.Unlock()
 		stopErr := c.stopInput()
+		if errors.Is(stopErr, os.ErrDeadlineExceeded) {
+			stopErr = nil
+		}
 		endErr := throwaway.EndGroup(c.process.Pid)
 		_, waitErr := c.process.Wait()
 		closeErr := c.output.Close()
+		<-c.done
 		deadlineErr := c.stderr.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
 		<-c.stderrDone
 		stderrErr := c.stderr.Close()
@@ -520,4 +598,34 @@ func (c *RelayClient) Abort() error {
 	})
 	<-c.ended
 	return c.cleanupErr
+}
+
+func (c *RelayClient) writePlayback() {
+	for {
+		select {
+		case <-c.done:
+			return
+		case <-c.playbackWake:
+		}
+		for {
+			c.playMu.Lock()
+			if len(c.playbackQueue) == 0 {
+				c.playMu.Unlock()
+				break
+			}
+			frame := c.playbackQueue[0]
+			c.playbackQueue[0] = nil
+			c.playbackQueue = c.playbackQueue[1:]
+			c.playMu.Unlock()
+			if err := c.Playback(*frame); err != nil {
+				c.mu.Lock()
+				stopped := c.stopping
+				c.mu.Unlock()
+				if !stopped {
+					c.fail(err)
+				}
+				return
+			}
+		}
+	}
 }

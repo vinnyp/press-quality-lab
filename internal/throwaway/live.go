@@ -105,6 +105,9 @@ func (w *Workspace) StageLive(source string, executable bool, directory string) 
 	if !info.Mode().IsRegular() {
 		return c, fmt.Errorf("staging source is not regular")
 	}
+	return w.stageLiveFD(in, executable, dir)
+}
+func (w *Workspace) stageLiveFD(in *os.File, executable bool, dir string) (c LiveCopy, err error) {
 	c.Path = filepath.Join(dir, "copy")
 	mode := os.FileMode(0600)
 	if executable {

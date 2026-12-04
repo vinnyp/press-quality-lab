@@ -26,6 +26,8 @@ type CheckedRelay struct {
 	workspace *throwaway.Workspace
 }
 
+func (r *CheckedRelay) Changed() (bool, error) { return r.copy.Changed() }
+
 func (r *CheckedRelay) Digest() [32]byte { return r.copy.Sum }
 
 // CheckRelay finds only the companion beside the resolved engine executable.
