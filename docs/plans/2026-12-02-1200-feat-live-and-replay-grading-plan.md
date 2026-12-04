@@ -1042,6 +1042,8 @@ Every code unit runs test-first: for each rule test, run it failing, implement t
 - A live file with an unfilled LR11, LR12, LR33 or LR57 placeholder makes the always-applicable live checks `placeholder_unfilled` when `decide` is called with the live mode, one row per position; these are `decide`-level tests, not live grades.
 - A missing MCP declaration leaves MCP checks `placeholder_unfilled` (LR12, through U9's required set).
 - A file naming a separate MCP executable parses, and the stated plan's digest changes when that executable's digest changes (LR20, through U9's test). LR43's same-binary test fails when only the MCP executable differs (through U17).
+- QL18's `personal_args` (G1 round 4, 2026-12-03): a declared live argument `--mine`, a `--mine=x` form of it, and a tool argument member that a `personal_args` entry names at depth are each refused with exit 2 and QL18's rule id, each beside a passing twin without the personal argument.
+- QL46's malformed expected value (G1 round 4, 2026-12-03): a runbook check's `request_equals` or `request_sequence` whose expected literal does not have QL46's shape, one whose `path` begins with `/` included, is refused with exit 2, while the same literal without the leading `/` parses.
 
 **Verification:** subject tests pass, and the kit's subject-file schema validates every case's subject file.
 
@@ -1160,6 +1162,8 @@ Every code unit runs test-first: for each rule test, run it failing, implement t
 - Covers LAE6's metadata-only claim: a real-home store and config file at mode 0000 compare as unchanged, with no error, which holds only if the guard never opens contents.
 - Run as root, the launcher refuses before any process starts.
 - A killed grade leaves homes and staging files that the next start removes.
+- QH13's live control (QL8; `CASES.md` names this test): a CLI child has no controlling terminal, reads standard input from the null device and has no descriptor open beyond the three standard streams; an MCP server child reads standard input from the engine's pipe.
+- The `account-home` seam (QL58, G1 round 4, 2026-12-03): in a `scripted` build, every subject process's environment holds `LIVE_SUBJECT_ACCOUNT_HOME=<dir>` after QL21's environment is built, the real-home guard reads `<dir>` in place of the account database's home, and no check id, preimage, plan digest or subject-file digest changes with `<dir>`; a released build rejects the seam. The guard runs, and refuses unreadable metadata, in a replay grade as in a live one (QL22).
 - Process groups are ended at each invocation's end. No gate step runs `-race`, so a `-race -count=20` run of this package and `internal/relay` is recorded once in the review log as evidence.
 
 **Verification:** the launcher works on Linux in CI, and the darwin tests pass in U22's darwin live run.
@@ -1247,6 +1251,8 @@ Every code unit runs test-first: for each rule test, run it failing, implement t
 - KTD5's request-handling rows: an absolute-form request with a matching `Host`; `%2e%2e`, `%2f` and `%5c` in the raw target; a hop-by-hop header named in `Connection`; a second `X-Api-Key` value or a second query value carrying a foreign credential; a gzip request body carrying the key (masked) and a `br` one (masking unconfirmed); an upstream dial error for a URL with a query credential (reported without the query); and `Location` values that are relative with `..`, protocol-relative, a scheme downgrade, another port, userinfo, and `/v1-admin` against base `/v1`. Each refusal or pass-back has a passing twin.
 - LR9's `http://localhost` is refused where `http://127.0.0.1` is accepted; the identity check made with `HTTP_PROXY` set in `pql`'s environment still reaches the fake API directly.
 - KTD23's rows, each with a passing twin: a missing `pql-relay`, a copy whose digest differs from the plan's, and a relay from another build are each refused before the nonce is consumed; a relay that exits mid-grade, or writes a malformed or oversized frame, ends the grade with exit 70 and no `COMPLETE`, its running invocations' checks relay faults; a relay that misses its 10-second `ready` deadline is refused as `relay_bind`; a relay file or directory writable by others, and a build whose `-tags`, `CGO_ENABLED`, `GOOS` or `GOARCH` differ, are refused before the nonce is consumed; a release `pql-relay` refuses a `config` frame naming a seam; closing the relay's standard input ends it; after a grade ends by a signal, no relay process remains.
+- Bound exchanges (QL32, G1 round 4, 2026-12-03): an exchange cut by the size bound after its status, and one cut by the idle or whole-exchange time bound after its status, are each recorded with that status, the kept headers and `body_bytes`, no body and `closed` `bound`, classed by the status (`answered` for a 2xx); one cut before any status is `remote-failed`; a request body over the bound is answered 413 by the relay, never forwarded, and classed `injected`; each makes its invocation's checks `exchange_bound`. A gzip body stopped at the bound does not make masking unconfirmed.
+- The grade's request bound (`recording_bound`, QL32), which no corpus case can afford (`CASES.md`, excluded for cost): with the bound lowered in the test, the first request past it is not forwarded, every check still to be decided is not observed with `recording_bound`, and the set is marked unusable.
 - `unattributed_exchange` (QL29, QL34), which no corpus case can time (`CASES.md`, 2026-12-03): a background request that arrives after its invocation ended, and one on an MCP server's segment between tool calls, each refused with 409, kept as a refusal record, and voiding the checks QL42 step 10 names. A request inside the invocation is attributed and decided.
 
 **Verification:** relay tests pass on Linux. The live corpus cases that rest on classes and attribution pass in U19.
@@ -1316,6 +1322,8 @@ Every code unit runs test-first: for each rule test, run it failing, implement t
 - Matching: two identical requests match the first and second recorded exchanges. A request with the canary where the recording had the supplied key matches. A request with another value in a credential location does not match.
 - Covers LAE11: a recorded canary bad-key 401 and an injected 429 replay with their classes.
 - Covers LAE3: an unmatched request gets the fixed refusal.
+- The set's size bound (`recording_bound`, QL32), which no corpus case can afford (`CASES.md`, excluded for cost): with the bound lowered in the test, the write that would pass it stops the set, every check still to be decided is not observed with `recording_bound`, and the set has no `COMPLETE`.
+- QL57 (G1 round 4, 2026-12-03): a recorded `closed` `bound` exchange is served with its status and headers and no body, or by closing the connection when it has no response, and its invocation's checks are `exchange_bound`; a request of a key-unset, injected 429 or injected 5xx invocation with no recorded match is `unmatched` and `not_recorded`, never injected afresh, while a recorded injected exchange is served again with its class.
 
 **Verification:** recording tests pass, and `scan.sh` finds nothing in the synthetic sets.
 
@@ -1388,6 +1396,10 @@ Every code unit runs test-first: for each rule test, run it failing, implement t
   - unbudgeted results that fit the budget are `precondition_unmet` with the next action LR33 gives.
 - A key file declared with mode 0644 makes the probe red.
 - An unreadable home entry gives `harness_fault`, never held.
+- QL47's detection floor on the live path, which no corpus case reaches (`CASES.md`): a live grade whose supplied secret value is 7 bytes makes the probe not observed with `key_short`; the same grade with an 8-byte value does not.
+- QL47's replay proof of a read (G1 round 4, 2026-12-03): a request matched to a recorded `answered`, `remote-failed` or `remote-refused` exchange whose recorded request carried the supplied key proves the read; one matched only to a recorded `injected` or `foreign` exchange does not, and the probe is `no_read_proof`.
+- QL47's links (G1 round 4, 2026-12-03): a symbolic link in a used home whose target lies inside the home is skipped and the probe can hold; one whose target lies outside the home makes the probe `scan_bound`.
+- QL48's result bound: a tool result over 1 MiB with a declared `result_bound` makes `bounding` not observed with `result_cut`, never red (§11).
 
 **Verification:** family tests pass, and the family's corpus cases pass in U19.
 
@@ -1492,6 +1504,7 @@ Every code unit runs test-first: for each rule test, run it failing, implement t
   - QL38's ceiling (step 13) beside a bound (step 12) and beside an unmatched replay request (step 14);
   - `calls_exceeded`: an invocation past its declared maximum calls that reaches the ceiling.
   Each drives `internal/decide` with a controlled clock and a planted copy digest, and shows the earlier step wins.
+- QL36's relay end (G1 round 4, 2026-12-03): a check whose invocations all ended and passed the barrier before the relay ended keeps the outcome steps 1 to 25 give it, with QL34's voiding applied from the refusal records received; a check with an invocation running, or one that never ran, is `relay_fault`; the key-leak check is `relay_fault` unless a found leak decides it (step 1); a real-home change (step 2) decides every check first.
 
 **Verification:** decide and record tests pass, and every case's causes match its expected record.
 
@@ -1517,7 +1530,7 @@ Every code unit runs test-first: for each rule test, run it failing, implement t
 **Test scenarios:**
 - Covers LAE5 and LAE17: a non-interactive live grade with no approval, a mismatched digest, named calls or cost that differ from the plan's totals, or a reused nonce exits with its QE16 code before any subject process starts. A process census in the test shows none started.
 - Plan-only writes the nonce as pending and starts nothing.
-- An approved grade whose real-home metadata cannot be read, or whose supplied key differs from the one the approval bound, is refused with the nonce still pending; one whose recording location is inside a git working tree, for a grade that cannot be synthetic, is refused before consumption with the nonce still pending; one whose loopback grade fails the identity check is refused after consumption, and the same approval is then refused as `nonce_consumed` (KTD18).
+- An approved grade whose real-home metadata cannot be read, or whose supplied key differs from the one the approval bound, is refused with the nonce still pending; one whose recording location is inside a git working tree, for a grade that cannot be synthetic, is refused before consumption with the nonce still pending; one whose loopback grade fails the identity check is refused after consumption, and the same approval is then refused as `nonce_consumed` (KTD18). A replay grade whose real-home metadata cannot be read is refused the same way, as `real_home_unreadable` (QL22, QL59). A live grade whose recording location becomes an existing or unwritable directory, or one inside a git working tree for a recording that cannot be synthetic, between the pre-check and the set's creation is refused after consumption as `recording_location` (QL59's second row of that cause; G1 round 4, 2026-12-03).
 - An offline grade of a 1.1 subject file with live declarations gives the same record as the 1.0 file (LR6).
 - Covers LAE24 (`TestReleaseIgnoresCertOverrides`): a release build with `SSL_CERT_FILE` naming a test root refuses a TLS upstream signed by that root, and so does the same run with `GODEBUG=x509sslcertoverrideplatform=1` also set. Each refusal is asserted on its cause in the same release build: an unknown-authority remote failure, a ClientHello seen by the test server, and a grade past consumption and relay start (KTD6). The seam row that connects with the root injected stays as a second control.
 - A release build grades the live known-good form against the fake API over loopback `http` with synthetic credentials and the identity check (LR9), then replays its recording; both are PASSED. It runs in `gate` on Linux and in U22's darwin live run.
@@ -1565,6 +1578,11 @@ Every code unit runs test-first: for each rule test, run it failing, implement t
 - `pending.txt` empty at PR1's head is checked by the existing mechanism.
 - If the live cases run only in `check.sh`, removing them from `check.sh` fails the gate test that asserts they run.
 - A live case whose replay twin diverges from its expected record fails, naming the case; an exempt form whose twin unexpectedly equals the live record also fails.
+- QT6's runner duties (G1 round 4, 2026-12-03), each with a failing control:
+  - the runner sets each declared credential not named in `input.live.unset` from the fixture's `credential` object, never from its own environment; a control that leaves a variable in the runner's environment and removes it from the fixture is refused;
+  - the runner passes `--seam account-home=<dir>` to a live case and to its replay twin with the same directory, and the twin carries no `origin-map`, `tls-root`, `tls-verify-fail`, `exchange-bound` or `relay-stop` seam;
+  - the runner scans each live and replay case's in-run recording set, stored record and report for every credential value it set and every credential value the fake API received, in every form of QL23's list; a planted unmasked supplied value in a recorded header fails the case;
+  - with `CASES.md` stating `Corpus: complete`, the kit's checks run `scripts/live-coverage.py --strict`, and a removed case that leaves a tag uncovered fails them.
 
 **Verification:** `./check.sh` passes with every 1.2 case, and the pull request's `gate`, `cases` and `scan` are green.
 
@@ -1596,7 +1614,8 @@ Every code unit runs test-first: for each rule test, run it failing, implement t
    - the key stays in `pql`'s own process environment for the whole grade, readable by same-user processes on Linux through `/proc`;
    - a generated probe can go red on remote state, such as a 404 for a record deleted upstream, so every red is checked against its exchange;
    - an older binary refuses a store holding a 1.2 baseline, as with 1.0 to 1.1;
-   - the scope flag's spelling is `--scope conformance,destructive`.
+   - the scope flag's spelling is `--scope conformance,destructive`;
+   - the stated plan prints `record_to`, which can hold the owner's user name in a home path, so a plan pasted into a shared place carries it (G1 round 4, 2026-12-03).
 2. Keep each `CONCEPTS.md` entry to its glossary role.
 
 **Test expectation:** none. The root-document clause checks cover cited ids.

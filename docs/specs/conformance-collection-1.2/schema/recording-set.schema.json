@@ -15,6 +15,9 @@
     },
     {
       "$ref": "#/$defs/outcomes"
+    },
+    {
+      "$ref": "#/$defs/exchange_bound"
     }
   ],
   "$defs": {
@@ -594,7 +597,6 @@
             "completed",
             "abandoned",
             "cut_by_engine",
-            "bound",
             "failed"
           ]
         }
@@ -871,6 +873,89 @@
         }
       },
       "description": "A refused request without its body, masked (QL33): target relative to the segment, or null when it alone would not fit the 64 KiB line; target_sha256 over the masked request-target exactly as received, in its raw form, prefix and segment included; body_bytes a lower bound when truncated."
+    },
+    "exchange_bound": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "part",
+        "key",
+        "position",
+        "class",
+        "request",
+        "response",
+        "credentials",
+        "location",
+        "interval",
+        "closed"
+      ],
+      "properties": {
+        "part": {
+          "const": "exchange"
+        },
+        "key": {
+          "$ref": "#/$defs/exchange/properties/key"
+        },
+        "position": {
+          "$ref": "#/$defs/exchange/properties/position"
+        },
+        "class": {
+          "$ref": "#/$defs/exchange/properties/class"
+        },
+        "request": {
+          "$ref": "#/$defs/exchange/properties/request"
+        },
+        "response": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "status",
+                "headers",
+                "body",
+                "body_encoding",
+                "body_bytes"
+              ],
+              "properties": {
+                "status": {
+                  "$ref": "#/$defs/exchange/properties/response/oneOf/1/properties/status"
+                },
+                "headers": {
+                  "$ref": "#/$defs/exchange/properties/response/oneOf/1/properties/headers"
+                },
+                "body": {
+                  "type": "null"
+                },
+                "body_encoding": {
+                  "type": "null"
+                },
+                "body_bytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8388608
+                }
+              }
+            }
+          ]
+        },
+        "credentials": {
+          "$ref": "#/$defs/exchange/properties/credentials"
+        },
+        "location": {
+          "$ref": "#/$defs/exchange/properties/location"
+        },
+        "interval": {
+          "$ref": "#/$defs/exchange/properties/interval"
+        },
+        "closed": {
+          "const": "bound"
+        }
+      },
+      "description": "An exchange a size or time bound of QL32 cut (closed bound): its status and kept headers when a status arrived before the cut, else response null; never a body; body_bytes counts the response body bytes read up to the cut (QL32, QL55)."
     }
   }
 }

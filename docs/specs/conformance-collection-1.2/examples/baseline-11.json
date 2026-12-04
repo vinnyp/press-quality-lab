@@ -8,17 +8,6 @@
   "baseline": {
     "entries": [
       {
-        "check_id": "08f58424303176e3f3b5ed0ff4c44493310d522039442b8cdd2576e5dbc79b26",
-        "kind": "plain",
-        "dimension": "execution",
-        "result": "held",
-        "rulebook_version": "1.0",
-        "tier": "replay",
-        "condition": null,
-        "k": null,
-        "n": null
-      },
-      {
         "check_id": "3d7e93d5f5aedf1a569d8a9daf3a5e509b1389c291722883bb3f283b0eff0fd3",
         "kind": "plain",
         "dimension": "bounding",
@@ -39,16 +28,22 @@
         "condition": null,
         "k": null,
         "n": null
+      },
+      {
+        "check_id": "caae96c61fc6efd4dbad1ae8783821fb38521ae855c68030533bb803de469afa",
+        "kind": "plain",
+        "dimension": "execution",
+        "result": "held",
+        "rulebook_version": "1.0",
+        "tier": "replay",
+        "condition": null,
+        "k": null,
+        "n": null
       }
     ]
   },
   "preimages": {},
   "standings": {
-    "08f58424303176e3f3b5ed0ff4c44493310d522039442b8cdd2576e5dbc79b26": {
-      "standing": "none",
-      "grade_id": null,
-      "recording_digest": null
-    },
     "3d7e93d5f5aedf1a569d8a9daf3a5e509b1389c291722883bb3f283b0eff0fd3": {
       "standing": "none",
       "grade_id": null,
@@ -58,26 +53,33 @@
       "standing": "none",
       "grade_id": null,
       "recording_digest": null
+    },
+    "caae96c61fc6efd4dbad1ae8783821fb38521ae855c68030533bb803de469afa": {
+      "standing": "none",
+      "grade_id": null,
+      "recording_digest": null
     }
   },
   "lane": "replay/cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
   "live_preimages": {
-    "08f58424303176e3f3b5ed0ff4c44493310d522039442b8cdd2576e5dbc79b26": {
+    "0248e421cf94dd055a8c4e4db9d39840e96b9e7cfc1718c0fc5f78d93f819015": {
       "scheme": "pql-check-id-live-1",
-      "family": "mcp",
-      "probe": "call",
-      "runbook": null,
-      "step": null,
-      "index": null,
-      "earlier": [],
-      "dimension": "execution",
-      "predicate": null,
+      "family": null,
+      "probe": null,
+      "runbook": "reads",
+      "step": "list-again",
+      "index": 0,
+      "earlier": [
+        "abababababababababababababababababababababababababababababababab"
+      ],
+      "dimension": "response-correctness",
+      "predicate": "stdout_contains",
       "path": null,
       "invocation": {
-        "tool": "list_widgets",
-        "arguments": {
-          "limit": 5
-        }
+        "words": [
+          "list"
+        ],
+        "args": []
       },
       "env": {
         "WIDGETS_COLOR": "abababababababababababababababababababababababababababababababab"
@@ -85,13 +87,17 @@
       "budget_seconds": 30,
       "seed": "abababababababababababababababababababababababababababababababab",
       "store": "data.json",
-      "bookkeeping": [],
+      "bookkeeping": [
+        "cache"
+      ],
       "origin": "https://api.widgets.example",
       "base_path": "/v1",
       "volatile": [
         {
           "invocation": {
-            "tool": "list_widgets"
+            "words": [
+              "list"
+            ]
           },
           "request": [
             {
@@ -109,18 +115,69 @@
         }
       ],
       "parameters": {
-        "arm": "canary_bad_key",
-        "exit_codes": [
-          0
-        ],
-        "fallback": [],
-        "network_down": "fails"
+        "exit_codes": null,
+        "expects_truncation": false,
+        "compares": null
       },
       "expected": {
-        "literal": 0,
-        "precondition": null,
+        "literal": "x",
+        "precondition": {
+          "computation": {
+            "argv": [
+              "python3",
+              "has_rows.py"
+            ],
+            "budget_seconds": 10,
+            "captures": [],
+            "files": {
+              "has_rows.py": "abababababababababababababababababababababababababababababababab"
+            },
+            "reads": [
+              "list"
+            ]
+          }
+        },
         "reads": []
       }
+    },
+    "0eaa0e4b556015f69d63bb6d3ce003f39e13e14c7da65b0125f3fac18e8c4692": {
+      "scheme": "pql-check-id-live-1",
+      "family": "key_leak",
+      "probe": null,
+      "runbook": null,
+      "step": null,
+      "index": null,
+      "earlier": [],
+      "dimension": "pii-secret-hygiene",
+      "predicate": null,
+      "path": null,
+      "invocation": null,
+      "env": {},
+      "budget_seconds": null,
+      "seed": "abababababababababababababababababababababababababababababababab",
+      "store": "data.json",
+      "bookkeeping": [
+        "cache"
+      ],
+      "origin": "https://api.widgets.example",
+      "base_path": "/v1",
+      "volatile": [],
+      "parameters": {
+        "credentials": [
+          {
+            "env": "WIDGETS_API_KEY",
+            "location": {
+              "header": "Authorization",
+              "scheme": "Bearer"
+            },
+            "secret": true
+          }
+        ],
+        "floor": 8,
+        "key_file": null,
+        "store_max_bytes": 1048576
+      },
+      "expected": null
     },
     "3d7e93d5f5aedf1a569d8a9daf3a5e509b1389c291722883bb3f283b0eff0fd3": {
       "scheme": "pql-check-id-live-1",
@@ -237,35 +294,36 @@
       },
       "expected": null
     },
-    "ddec8bdc7b1296b6636a3845eedff6b275d1a0ba0e1e3445e13ee6817b242241": {
+    "caae96c61fc6efd4dbad1ae8783821fb38521ae855c68030533bb803de469afa": {
       "scheme": "pql-check-id-live-1",
-      "family": "key_leak",
-      "probe": null,
+      "family": "mcp",
+      "probe": "call",
       "runbook": null,
       "step": null,
       "index": null,
-      "earlier": [
-        "abababababababababababababababababababababababababababababababab"
-      ],
-      "dimension": "pii-secret-hygiene",
+      "earlier": [],
+      "dimension": "execution",
       "predicate": null,
       "path": null,
-      "invocation": null,
-      "env": {},
+      "invocation": {
+        "tool": "list_widgets",
+        "arguments": {
+          "limit": 5
+        }
+      },
+      "env": {
+        "WIDGETS_COLOR": "abababababababababababababababababababababababababababababababab"
+      },
       "budget_seconds": 30,
       "seed": "abababababababababababababababababababababababababababababababab",
       "store": "data.json",
-      "bookkeeping": [
-        "cache"
-      ],
+      "bookkeeping": [],
       "origin": "https://api.widgets.example",
       "base_path": "/v1",
       "volatile": [
         {
           "invocation": {
-            "words": [
-              "list"
-            ]
+            "tool": "list_widgets"
           },
           "request": [
             {
@@ -283,33 +341,16 @@
         }
       ],
       "parameters": {
-        "arm": "canary_bad_key",
-        "exit_codes": [
-          0
-        ],
-        "fallback": [],
-        "network_down": "fails"
-      },
-      "expected": {
-        "literal": "x",
-        "precondition": {
-          "computation": {
-            "argv": [
-              "python3",
-              "has_rows.py"
-            ],
-            "budget_seconds": 10,
-            "captures": [],
-            "files": {
-              "has_rows.py": "abababababababababababababababababababababababababababababababab"
-            },
-            "reads": [
-              "list"
-            ]
-          }
+        "calls": {
+          "min": 1,
+          "max": 3
         },
-        "reads": []
-      }
+        "arguments": {
+          "limit": 5
+        },
+        "bound": null
+      },
+      "expected": null
     }
   }
 }

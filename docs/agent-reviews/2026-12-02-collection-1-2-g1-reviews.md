@@ -2,7 +2,7 @@
 
 **Subject.** The draft of conformance collection specification 1.2, `docs/specs/conformance-collection-1.2/`, written for unit U3 of `docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md`.
 
-**Status.** Rounds 1, 2 and 3 have run and their findings are disposed of below; the traces were corrected against the draft as revised after round 3 and after its verify pass. Round 3 found R9-1 open on one more path, a restart whose repeated request joined a failed chain as its retry, and the revision closes it by defining a retry by adjacency (see [Round 3](#round-3-2026-12-03)); R9-2 stands resolved. AG2-M4's two readings were decided by the author on 2026-12-03, and so were round 3's two author decisions, D1 and D16. A verify-only pass over round 3's dispositions then ran on c86a730; its findings are disposed of in [Verify pass](#verify-pass), which corrects D1's rationale.
+**Status.** Rounds 1, 2 and 3 have run and their findings are disposed of below; the traces were corrected against the draft as revised after round 3 and after its verify pass. Round 3 found R9-1 open on one more path, a restart whose repeated request joined a failed chain as its retry, and the revision closes it by defining a retry by adjacency (see [Round 3](#round-3-2026-12-03)); R9-2 stands resolved. AG2-M4's two readings were decided by the author on 2026-12-03, and so were round 3's two author decisions, D1 and D16. A verify-only pass over round 3's dispositions then ran on c86a730; its findings are disposed of in [Verify pass](#verify-pass), which corrects D1's rationale. After the seal check, round 4 reviewed the draft and the first corpus at 7626ba1; its findings are disposed of in [Round 4](#round-4-2026-12-03), and the corpus is marked incomplete until the cases it calls for exist.
 
 ## Traces
 
@@ -493,3 +493,101 @@ After the round, the owner ruled on the four findings listed for them (also reco
 **Counts.** 1 applied. None rejected.
 
 **Verdicts.** R9-1: resolved. R9-2: resolved. With S-AG-B1 applied, every finding of every G1 round is applied or rejected with a reason, and 1.2's text is ready for U22's seal, which waits on the final launcher evidence at PR1's head (KTD19) and the kit digest.
+
+## Rounds after the seal check
+
+### Round 4, 2026-12-03
+
+**Reviewers and tiers.** The same five Claude lenses (privacy, security, measurement, standards, staff engineering) read the draft and the first 328 live and replay cases at 7626ba1, and an agy standards reviewer gave the different-model pass. The agy run finished with state warn(1), because other sessions moved the repository while it ran; its body was complete and its findings are AG4-1 to AG4-17, numbered as it numbered them. Round 4 was asked whether the text and the corpus agree, whether any rule is still read two ways, and whether the corpus measures each rule it claims.
+
+**Owner rulings.** None were taken in round 4. No disposition changes `docs/requirements.md`.
+
+**Author decisions, 2026-12-03.** Each is recorded as a row of §12 of `live-and-replay.md`. The account home reaches the subject through the `account-home` seam and enters no id (D1); the real-home guard runs in replay (D1); only a recorded exchange of a class the live relay forwarded proves a read in replay (D2); replay never makes up an exchange (D3, agy's reading B); an exchange cut by a size or time bound is recorded without its body and classed by its status (D4); a relay that ends leaves a check decided when its invocations all passed the barrier (D8, reading A); the corpus runner scans each case's recording, record and report (D5); `live-forms.json` holds source digests (D7); no case approves interactively (D9); completeness is checked by tag (D11); and the smaller readings of D12 and D13.
+
+**How the findings were handled.** Each claim was checked against the draft and the corpus at 7626ba1, and against 5bc6038, the round 3 cases built since, before acting; the orchestrator's dispositions D1 to D16 governed where they chose a fix. Text fixes are in this commit. Fixes that need cases or code are accepted and assigned: "case round 4" is the next round of case authoring (D12, D16), and "code batch" is D14's builder, fake API, synthetic subject, coverage reporter and corpus runner work. One row per finding id; a duplicate names the disposition its fix shares.
+
+| Id | Severity | Claim | Verified? | Disposition | Where fixed |
+|---|---|---|---|---|---|
+| P4-M1 | Medium | A cut body is recorded, so a response credential in truncated JSON is unmasked on disk; a gzip cut is undecided | Yes | Applied (D4): a bound exchange keeps no body | QL23, QL32, QL55, QL57, recording-set schema, recording-set-12, -13, invalid QL55-02 to -04 |
+| P4-M2 | Medium | QL18's `personal_args` has no case and no U8 scenario | Yes | Applied (D12): U8 scenario; the three derivation-only cases in case round 4 | plan U8; case round 4 |
+| P4-L1 | Low | The `.gitignore` negation is broader than QL62 | Yes | Accepted (D14): anchor it to the kit's `recordings/` | code batch |
+| P4-L2 | Low | A link whose target lies outside the home leaves the probe held | Yes | Applied (D12): such a link is `scan_bound`; one inside is skipped | QL47, §11, §12, plan U15 |
+| P4-L3 | Low | The QL24 entry is wrong; `recording_location` rows are engine behaviour | Yes | Applied (D10): QL24's entry names its gate test; both rows listed by tag with U13 and U18 | CASES.md, plan U18 |
+| P4-L4 | Low | No case fails if the recording keeps a credential unmasked | Yes | Applied (D5): the corpus runner's scan | QT6, CASES.md, plan U19; code batch |
+| P4-L5 | Low | QT6 sets `LIVE_SUBJECT_ACCOUNT_HOME` in `pql`'s environment, against QL18 and QL21 | Yes | Applied (D1): the clause is deleted; the seam adds the variable | QT6, QL21, QL58 |
+| P4-L6 | Low | Ids hash the literal `{ACCOUNT_HOME}`, so a substituted run cannot match | Yes (17 preimages) | Applied (D1): the variable leaves `live.env`, so no id holds it; cases 446, 447, 450, 451, 511 and 512 rebuilt in case round 4 | QT6, QL58; case round 4 |
+| X4-M1 | Medium | Replay's read proof counts injected and foreign exchanges | Yes | Applied (D2) | QL47, §12, plan U15 |
+| X4-M2 | Medium | As P4-L5 and P4-L6, and twins drop the `account-home` seam | Yes | Applied (D1): twins keep `account-home` and `known-fast` | QT6, §12; code batch |
+| X4-M3 | Medium | Cases 487 and 488 name the form `netform_prints_response_part` | Yes | Accepted (D6): the form is `prints_response_part`; the builder refuses an unknown form | QT6; code batch, case round 4 |
+| X4-M4 | Medium | Recording-side masking is unmeasured | Yes | Applied (D5), as P4-L4 | QT6 |
+| X4-M5 | Medium | No case for an MCP result leak, an MCP stderr leak or a key in an undeclared `Authorization` | Yes | Accepted (D12) | case round 4 |
+| X4-L1 | Low | A gzip body cut at the bound | Yes | Applied (D4): no cut body is recorded, and a decoder stopped at the bound has not failed | QL23, QL32 |
+| X4-L2 | Low | QT6 does not say where a supplied value comes from; the fake API accepts a Basic pair with one synthetic part | Yes | Applied (D13): the fixture's `credential` object; the fake API change in the code batch | QT6, §12, plan U19; code batch |
+| X4-L3 | Low | Case 266's link target does not exist, so it does not discriminate | Yes | Accepted (D12): rebuilt against the new link rule | case round 4 |
+| X4-L4 | Low | No TLS case, and QL30 is neither cited nor listed | Yes | Accepted (D10): a `tls-verify-fail` case and the root base-path case (D16) | case round 4 |
+| X4-L5 | Low | The fake API's redirect switch accepts any absolute host | Yes | Accepted (D14): only `{HOST}` or `{SELF}`; a loopback-only dialer in the synthetic subject | code batch |
+| X4-I | Info | The plan names no `key_short` test | Yes | Applied (D10) | plan U15 |
+| ST4-B1 | Blocker | The account home contradicts QL18 and QL21, enters ids and the plan digest, and twins lose the seam | Yes | Applied (D1), as P4-L5, P4-L6 and X4-M2 | QT6, QL21, QL22, QL58, §12 |
+| ST4-M1 | Major | QL36's "not yet decided" is undefined | Yes | Applied (D8, reading A), with no fail-closed half | QL36, QL28, QE14, QE16, §12, plan U17 |
+| ST4-M2 | Major | A size-bound exchange's class, and an over-bound request body, are unstated | Yes | Applied (D4): classed by status; a request body over the bound gets 413, `injected`. QL32 said nothing on forwarding it, so the rule is added. Case 474's `answered: 5` stands, since its cut exchange had a 200 | QL32, QL33 |
+| ST4-M3 | Major | Case 348 approves interactively, but the runner has no terminal | Yes | Applied (D9): no case approves interactively; the schema drops `interactive`; case 348 is deleted in case round 4, since 161 cases approve by digest | QT6, case schema, invalid case-QT6-15, CASES.md, §12 |
+| ST4-M4 | Major | Not-expressible entries rest on false premises | Yes | Applied (D10): `unattributed_exchange` scoped to its timing paths; pairs 6>7 and 7>8 removed, since a live subject can rename a file over its own private copy in its staging directory and QL21's per-run check then fails it; cost exclusions relabelled | CASES.md; code batch (`netform_replaces_own_copy`), case round 4 |
+| ST4-M5 | Major | Exemptions are by rule, the completeness rule lacks order tags, and `Corpus: complete` is unchecked | Yes | Applied (D11): QT6's completeness rule, `refusal:` and `term:` tags, `Corpus: incomplete` | QT6, case schema, CASES.md, plan U19; code batch |
+| ST4-M6 | Major | As X4-M1 | Yes | Applied (D2) | QL47 |
+| ST4-m1 | Minor | A time bound in replay should record `closed` `bound` too | Yes | Applied (D4) | QL32, QL55, QL57 |
+| ST4-m2 | Minor | QL43's "qualifies" before or after QL15 | Yes | Applied (D13): after | QL43, §12 |
+| ST4-m3 | Minor | CASES.md says every live case has a twin; the live-cases README's `unusable_or_incomplete` is stale | Yes | Applied (D13) to CASES.md; the README is case tooling | CASES.md; case round 4 |
+| ST4-m4 | Minor | QL22's modes are unstated | Yes | Applied (D1) | QL22, QL59 |
+| ST4-m5 | Minor | Seams could make the cost exclusions cheap | Yes | Deferred (D15) to a later version; engine tests cover them | — |
+| ST4-m6 | Minor | No exact-threshold cases | Yes | Accepted (D12) | case round 4 |
+| ST4-m7 | Minor | The schema allows any exit code for an ended grade and any `machine_facts` | Yes | Applied (D13): 70 and `true` | case schema, invalid case-QT6-18, -19 |
+| ST4-n1 | Nit | `relay-stop`'s "nth invocation" | Yes | Applied (D13): CLI processes and tool calls; not a server start alone, an enumeration, a computation or a control run; cases 441, 463 and 486 agree | QL58, §12 |
+| ST4-n2 | Nit | Special files and links in the scan are asymmetric | Yes | Confirmed as intended: a special file is an entry the scan cannot read, `scan_bound`; a link now follows D12's target rule | — |
+| MS4-B1 | Blocker | Zero red cases for many rules; 54 forms unused; the marker is set by hand | Yes | Accepted (D11, D12): the marker is incomplete, the completeness rule is checked, and the red cases are case round 4 | QT6, CASES.md; case round 4 |
+| MS4-M1 | Major | The R9-1 trace paths never run | Yes | Accepted (D12): one case per trace row whose form exists | case round 4 |
+| MS4-M2 | Major | Order pairs uncovered | Yes | Partly done in round 3's cases; the remaining pairs need D16's forms | code batch, case round 4 |
+| MS4-M3 | Major | Writers never run and no destructive scope | Yes (no writer is `remote_safe` true or `once` at 7626ba1) | Accepted (D12, D16) | case round 4 |
+| MS4-M4 | Major | No replay with a different binary | Yes | Accepted (D12) | case round 4 |
+| MS4-m1 | Minor | `unattributed_exchange` comes from the outside-prefix path, so tag it and scope the entry | Yes | Applied (D10) to the entry; the tag in case round 4 | CASES.md; case round 4 |
+| MS4-m2 | Minor | Stale not-expressible reasons for QH13, QH18, QH23 and QL21 | Yes | Applied (D10): no live form yet; U11's tests named, with a QH13 test added | CASES.md, plan U11 |
+| MS4-m3 | Minor | The wrong-collection limit has no case | No | Rejected: cases 496 and 497, built in round 3, show it (unpinned, end marker declared) | — |
+| MS4-m4 | Minor | As X4-M1 | Yes | Applied (D2) | QL47 |
+| MS4-m5 | Minor | QL36 against step 1's found leak | Yes | Applied (D8): steps 1 and 2 decide first | QL36 |
+| MS4-m6 | Minor | QL48's bounding is never red on a 2 MiB result | Yes | Applied (D12) as a stated limit: the cut is on the JSON-RPC message, not the content, so the text gives no count of the content past it | §11, §12, plan U15 |
+| MS4-m7 | Minor | The coverage tooling inflates coverage | Yes | Applied (D11): exemptions by tag; the reporter follows in the code batch | QT6; code batch |
+| MS4-n1 | Nit | Seams for time bounds, the request count and the clock | Yes | Deferred (D15) | — |
+| MS4-n2 | Nit | List skipped links on the scorecard | Yes | Deferred (D15) to a later version | — |
+| SE4-B1 | Blocker | As ST4-B1 | Yes | Applied (D1) | QT6, QL58 |
+| SE4-M1 | Major | As MS4-M1, plus `sync_fails_after_retry` and `follows_next_link`; coverage should read the Terms | Yes | Applied (D11) for the Terms; cases in case round 4 | QT6, case schema; case round 4 |
+| SE4-M2 | Major | The sync treatment and seed branches have no case; `assets/` does not exist | Yes | Accepted (D12); QT6 already says `assets/` is created with the first case that needs it | case round 4 |
+| SE4-M3 | Major | Every computation ignores its input | Yes | Accepted (D12) | case round 4 |
+| SE4-M4 | Major | Completeness; QL59 rows with neither case nor entry; one tagged spec satisfies a plan item | Yes | Applied (D10, D11): each row has a tag; unreachable rows are listed with their tests | QT6, CASES.md, plan U18; code batch |
+| SE4-M5 | Major | QT6 says the built binary's digest must match `live-forms.json`, which holds source digests | Yes | Applied (D7) | QT6, §12 |
+| SE4-M6 | Major | As ST4-M4's `unattributed_exchange` | Yes | Applied (D10) | CASES.md |
+| SE4-m1 | Minor | Pairs 6>7 and 7>8 with a `replaces_own_copy` form | Yes | Applied (D10), as ST4-M4 | CASES.md; code batch, case round 4 |
+| SE4-m2 | Minor | Relabel the cost exclusions or add seams | Yes | Applied (D10): relabelled | CASES.md |
+| SE4-m3 | Minor | Steps 17 and 18 stand in up to 26 | Yes | Applied (D13): up to 25; step 26 still applies | QL42, §12 |
+| SE4-m4 | Minor | As ST4-m1 | Yes | Applied (D4) | QL55 |
+| SE4-N | Nit | What `relay-stop` counts | Yes | Applied (D13), as ST4-n1 | QL58 |
+| SE4-Q | Question | QL22 in replay; unreadable in replay; step 26 with no live outcome | Yes | Applied (D1, D13) | QL22, QL42, QL59 |
+| AG4-1 | Blocker | Replay of an injected arm with no recorded exchange is read two ways; case 489 contradicts 449, 454 and 455 | Yes | Applied (D3, reading B); case 489 rebuilt in case round 4 | QL49, QL57, §12, plan U13; case round 4 |
+| AG4-2 | Blocker | As ST4-B1 | Yes | Applied (D1) | QT6, QL58 |
+| AG4-3 | Blocker | As X4-M3 | Yes | Accepted (D6) | code batch, case round 4 |
+| AG4-4 | Blocker | QL38 leaves `calls: null` undefined; cases 416 and 417 would hit the ceiling | Yes | Applied (D13): 0; cases 416, 417, 234 and 235 declare a calls object in case round 4. They set `null` only to drop the per-command checks, which QL12 does not allow for a command that reaches the API | QL38, §12; case round 4 |
+| AG4-5 | Blocker | `Corpus: complete` is refuted | Yes | Applied (D11) | CASES.md, QT6 |
+| AG4-6 | Major | As X4-M1 | Yes | Applied (D2) | QL47 |
+| AG4-7 | Major | A bound exchange's class, time-bound recording and playback | Yes | Applied (D4) | QL32, QL33, QL55, QL57 |
+| AG4-8 | Major | Whether the sync's checks share the list run; what `relay-stop` counts | Yes | Applied (D13) | QL52, QL58, §12 |
+| AG4-9 | Major | QL46's end rule with `paging` `null` | Yes | Applied (D13): only an answered 2xx ends any sequence; case 358 holds under it, since its covered 400 lies at a position not after the end | QL46, §12 |
+| AG4-10 | Major | The schema does not hold a runbook check's path to no leading `/`; a malformed literal's outcome is unstated | Yes | Applied (D13): it rejects the file, exit 2; §12 names the validator | QL46, §12, plan U8 |
+| AG4-11 | Major | Live `key_short` is expressible through TLS; two entries lack plan tests; QL59 rows are neither cased nor listed | Partly | The TLS route is rejected: the fake API accepts only its synthetic keys, each longer than the floor, whatever the origin. The entry's reason is corrected and moved to "Paths no case reaches"; plan tests added; rows listed (D10) | CASES.md, plan U12, U13, U15 |
+| AG4-12 | Major | `named_check` names not-observed checks; three twins differ in more than one input | Yes | Applied (D13) to QT6; twins of 388, 506 and 489 in case round 4 | QT6, §12; case round 4 |
+| AG4-13 | Major | QT6 omits where credential values come from | Yes | Applied (D13), as X4-L2 | QT6 |
+| AG4-14 | Minor | Ended-grade wording drifts; the exit code is not pinned | Yes | Applied (D8, D13) | QE14, QE16, QL28, QL36, case schema |
+| AG4-15 | Minor | `baseline-11.json`'s `key_leak` and `mcp/call` preimages break QL3 and QL43 | Yes | Applied (D13): both obey QL3 and QL43; the coverage they carried moved to an authored preimage | baseline-11 |
+| AG4-16 | Minor | `mode` is not coupled to `input.live` and `live_expect`; `unset` may be empty | Yes | Applied (D13) | case schema, invalid case-QT6-16, -17, -20 to -22 |
+| AG4-17 | Nit | A stale note in `run-replay-not-recorded.json` | Yes | Accepted (D13) | case round 4 |
+
+**Counts.** Privacy: 8; 7 applied, 1 accepted for code. Security: 11; 6 applied, 5 accepted for code or cases. Claude standards: 16; 13 applied, 1 confirmed with no change, 1 deferred, 1 accepted for cases. Measurement: 14; 6 applied, 4 accepted for cases, 1 partly done by round 3's cases with the rest for code and cases, 2 deferred, 1 rejected. Staff: 13; 11 applied, 2 accepted for cases. Agy standards: 17; 14 applied, 2 accepted for code or cases, and AG4-11 applied in part, its TLS route rejected. No finding needed an owner ruling.
+
+**Verdicts.** R9-1 and R9-2: resolved; no round-4 reviewer reopened either (agy confirmed both). The corpus is marked `Corpus: incomplete` until case round 4 and the code batch close the gaps QT6's completeness rule now names.
