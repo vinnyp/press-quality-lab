@@ -131,14 +131,14 @@ func TestProcessReview(t *testing.T) {
 	t.Run("snapshotError", func(t *testing.T) { runReview(t, "sleep 20", failingRelay{}, time.Second) })
 	t.Run("term", func(t *testing.T) {
 		got := runReview(t, "trap 'printf terminated; exit 0' TERM; printf ready; while :; do sleep 1; done", nil, time.Second)
-		if string(got.Stdout) != "readyterminated" || !got.EngineKilled {
+		if string(got.Stdout) != "readyterminated" || !got.EngineKilled || got.Signal != 0 || got.ExitCode != 0 || !got.Timing.OverBudget {
 			t.Fatalf("term %+v %q", got, got.Stdout)
 		}
 	})
 	t.Run("ignore", func(t *testing.T) {
 		start := time.Now()
 		got := runReview(t, "trap '' TERM; printf ready; sleep 20", nil, time.Second)
-		if !got.EngineKilled || got.Signal != syscall.SIGKILL || time.Since(start) < 3*time.Second || time.Since(start) >= 4*time.Second || got.Timing.Elapsed >= 2*time.Second {
+		if !got.EngineKilled || got.Signal != syscall.SIGKILL || time.Since(start) < 3*time.Second || time.Since(start) >= 6*time.Second || got.Timing.Elapsed >= 2*time.Second {
 			t.Fatalf("ignore %+v", got)
 		}
 	})

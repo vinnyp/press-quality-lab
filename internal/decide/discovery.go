@@ -114,6 +114,13 @@ func discoveryLevel8(ch plan.Check, d *Discovery) Result {
 	if ch.Mode.IsLive() && d.hasDiscoveryRequest() {
 		return Result{Level: 8, Outcome: NotObserved, Reason: "precondition_unmet", Cause: "discovery_request"}
 	}
+	if ch.Mode.IsLive() {
+		for _, inv := range d.Invocations {
+			if inv.Run.Live != nil && observe.LiveEngineEnded(inv.Run.End, inv.Run.Live.Timing) {
+				return Result{Level: 8, Outcome: NotObserved, Reason: "precondition_unmet"}
+			}
+		}
+	}
 	if d.RequestBound || d.DepthBound || d.Unreadable || d.missing(ch) {
 		return Result{Level: 8, Outcome: NotObserved, Reason: "precondition_unmet"}
 	}

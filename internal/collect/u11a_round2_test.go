@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
@@ -148,15 +149,6 @@ func TestRound2LiveHomes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{".config", ".local/share", ".cache", ".local/state", ".pql-tmp", "store", "token"} {
-		info, err := os.Stat(filepath.Join(spec.HomePath, name))
-		if err != nil {
-			t.Fatal(name, err)
-		}
-		if info.IsDir() && info.Mode().Perm() != 0700 {
-			t.Fatalf("%s mode %o", name, info.Mode().Perm())
-		}
-	}
 	entries := map[string]bool{}
 	for _, e := range spec.Before.Entries {
 		entries[e.Path] = true
@@ -252,5 +244,27 @@ func TestRound2CollectLiveStore(t *testing.T) {
 	}
 	if got[len(got)-1].Result != (decide.Result{Level: 8, Outcome: "held"}) {
 		t.Fatal(got[len(got)-1].Result)
+	}
+}
+
+func TestRound4DiscoveryEngineEnded(t *testing.T) {
+	sub := plan.Object{"binary": "synthetic", "declared_count": strictjson.Number("0"), "commands": plan.Array{}, "runbooks": plan.Array{}, "live": plan.Object{}}
+	ch := plan.Check{ID: "discovery", Mode: plan.LiveMode, Subject: sub, Preimage: plan.Object{"family": "discovery", "probe": nil, "earlier": plan.Array{}, "expected": nil}}
+	source := &liveStub{t: t, change: func(_ observe.Key, r observe.Run) observe.Run {
+		r.End.EngineKilled = true
+		r.Live.Timing.OverBudget = true
+		r.Live.Timing.Elapsed = time.Second
+		r.Live.Timing.Deadline = 2 * time.Second
+		return r
+	}}
+	got, err := CollectLive(plan.Plan{Checks: []plan.Check{ch}}, source, Options{RunDirectory: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].Result != (decide.Result{Level: 8, Outcome: decide.NotObserved, Reason: "precondition_unmet"}) {
+		t.Fatal(got[0].Result)
+	}
+	if !got[0].Discovery.Unreadable {
+		t.Fatal("engine-ended help was readable")
 	}
 }

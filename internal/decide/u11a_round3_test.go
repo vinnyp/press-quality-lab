@@ -92,13 +92,14 @@ func TestRound3LiveFactFaults(t *testing.T) {
 
 func TestRound3CutAfterExit(t *testing.T) {
 	ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{}, Preimage: plan.Object{"family": "byte_bound", "earlier": plan.Array{}, "parameters": plan.Object{"bound": strictjson.Number("1")}, "expected": nil}, Keys: []plan.Object{{}}}
-	r := observe.Run{StdoutCut: true, StdoutSeen: 2, Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}}}
+	r := observe.Run{OutputCutAfterExit: true, StdoutCut: true, StdoutSeen: 2, Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}}}
 	want := Result{Outcome: "not_held", FailureKind: "predicate", Level: 8}
 	if got := Resolve(ch, observe.Controls{}, Evidence{Discovery: &Discovery{}, Invocations: []observe.Invocation{{Run: r}}}); got != want {
 		t.Fatalf("got %+v want %+v", got, want)
 	}
 }
 
+// TODO U13: cover MayServe retaining probe for MCP forced_budget dependencies.
 func TestRound3ServingDependencies(t *testing.T) {
 	for _, field := range []string{"personal_args", "source_field", "sync"} {
 		t.Run(field, func(t *testing.T) {
@@ -134,5 +135,63 @@ func TestRound3ToolDoesNotResolveCLIKey(t *testing.T) {
 	var fault *plan.Fault
 	if err := MayPlanServe(ch, key, nil); !errors.As(err, &fault) || fault.Rule != "QA7" || fault.Cause != "unresolved runbook key" {
 		t.Fatalf("fault %v", err)
+	}
+}
+
+func TestRound4ComputationFactFaults(t *testing.T) {
+	comp := plan.Object{"argv": plan.Array{"/bin/synthetic"}, "captures": plan.Array{}}
+	ch := plan.Check{Mode: plan.LiveMode, Preimage: plan.Object{"expected": plan.Object{"computation": comp}, "predicate": "stdout_equals"}}
+	for _, row := range []struct {
+		name  string
+		live  *observe.LiveFacts
+		cause string
+	}{
+		{"positive", &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}}, ""},
+		{"nil", nil, "live invocation lacks final facts"},
+		{"zero budget", &observe.LiveFacts{}, "live invocation budget is not positive"},
+		{"refusal class", &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}, Exchanges: []observe.Exchange{{Refusal: "discovery_request", Class: "answered"}}}, "refusal record carries an exchange class"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			defer func() {
+				got := recover()
+				if row.cause == "" {
+					if got != nil {
+						t.Fatalf("unexpected fault %v", got)
+					}
+					return
+				}
+				fault, ok := got.(*plan.Fault)
+				if !ok || fault.Rule != "QL8" || fault.Cause != row.cause {
+					t.Fatalf("fault %+v", got)
+				}
+			}()
+			e := Evidence{Invocations: []observe.Invocation{{Key: observe.Key{"computation": plan.Array{"/bin/synthetic"}}, Run: observe.Run{Live: row.live, Details: observe.RunDetails{Printed: &observe.PrintedValue{Value: "ok"}}}}}}
+			if got := level6(ch, observe.Controls{}, e); got != (Result{}) {
+				t.Fatal(got)
+			}
+		})
+	}
+}
+
+func TestRound4DiscoveryEngineEnded(t *testing.T) {
+	ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{"declared_count": strictjson.Number("0")}, Preimage: plan.Object{"family": "discovery", "probe": nil, "earlier": plan.Array{}, "expected": nil}}
+	for i, timing := range []observe.LiveTiming{
+		{Budget: time.Second},
+		{Budget: time.Second, OverBudget: true, Elapsed: time.Second, Deadline: 2 * time.Second},
+	} {
+		d := Discovery{Ran: true, Invocations: []observe.Invocation{{Run: observe.Run{End: observe.End{EngineKilled: true}, Live: &observe.LiveFacts{Timing: timing}}}}}
+		if got := d.invocationResult(ch, observe.Controls{}); got != (Result{}) {
+			t.Fatal(got)
+		}
+		if got := DiscoveryInvocation(ch, observe.Controls{}, d.Invocations[0].Run); got != (Result{}) {
+			t.Fatal(got)
+		}
+		want := Result{Level: 8, Outcome: "held"}
+		if i == 1 {
+			want = Result{Level: 8, Outcome: NotObserved, Reason: "precondition_unmet"}
+		}
+		if got := Resolve(ch, observe.Controls{}, Evidence{Discovery: &d}); got != want {
+			t.Fatal(got)
+		}
 	}
 }

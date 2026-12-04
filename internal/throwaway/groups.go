@@ -126,7 +126,7 @@ func EndLiveGroup(pid int) (sent bool, err error) {
 // An executing leader proves the group is live without enumerating /proc.
 func groupLiveAfterLeader(pid int, fields func(int) ([]string, error), scan func(int) (bool, error)) (bool, error) {
 	f, err := fields(pid)
-	if err == nil && len(f) > 2 && f[2] == strconv.Itoa(pid) && f[0] != "Z" && f[0] != "X" {
+	if err == nil && f[2] == strconv.Itoa(pid) && f[0] != "Z" && f[0] != "X" {
 		return true, nil
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -136,15 +136,21 @@ func groupLiveAfterLeader(pid int, fields func(int) ([]string, error), scan func
 }
 
 // scanGroupListings requires a stable pair of empty-of-live-member scans.
-// A live member is sufficient evidence immediately, including during churn.
+// Only the leader's session matters; host churn cannot prevent settling.
+// A live member is sufficient evidence immediately; eight unsettled scans
+// conservatively report live so callers retain control of their deadlines.
 func scanGroupListings(pid int, list func() ([]int, error), fields func(int) ([]string, error)) (bool, error) {
 	var previous []int
 	scanned := false
-	for {
+	for attempt := 0; attempt < 8; attempt++ {
+		if attempt > 0 {
+			time.Sleep(time.Millisecond)
+		}
 		ids, err := list()
 		if err != nil {
 			return false, err
 		}
+		var sessionIDs []int
 		for _, id := range ids {
 			f, err := fields(id)
 			if errors.Is(err, os.ErrNotExist) {
@@ -153,9 +159,10 @@ func scanGroupListings(pid int, list func() ([]int, error), fields func(int) ([]
 			if err != nil {
 				return false, err
 			}
-			if len(f) < 3 {
-				return false, errors.New("short process stat")
+			if f[3] != strconv.Itoa(pid) {
+				continue
 			}
+			sessionIDs = append(sessionIDs, id)
 			group, err := strconv.Atoi(f[2])
 			if err != nil {
 				return false, err
@@ -164,10 +171,12 @@ func scanGroupListings(pid int, list func() ([]int, error), fields func(int) ([]
 				return true, nil
 			}
 		}
-		if scanned && slices.Equal(previous, ids) {
+		if scanned && slices.Equal(previous, sessionIDs) {
 			return false, nil
 		}
-		previous = append([]int(nil), ids...)
+		previous = append([]int(nil), sessionIDs...)
 		scanned = true
 	}
+	// Unsettled membership is not evidence that the group ended.
+	return true, nil
 }

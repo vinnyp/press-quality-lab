@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"testing"
+	"time"
 )
 
 func TestLiveLeaderPolling(t *testing.T) {
@@ -77,7 +78,7 @@ func TestLiveStableGroupScans(t *testing.T) {
 			}, func(id int) ([]string, error) {
 				reads++
 				f := make([]string, 20)
-				f[0], f[2] = "Z", "123"
+				f[0], f[2], f[3] = "Z", "123", "123"
 				if id == row.live {
 					f[0] = "S"
 				}
@@ -87,5 +88,37 @@ func TestLiveStableGroupScans(t *testing.T) {
 				t.Fatalf("live=%v scans=%d reads=%d err=%v", got, scans, reads, err)
 			}
 		})
+	}
+}
+
+// QL21 starts a new session; QL34 explicitly excludes escaped descendants.
+func TestRound4SessionChurn(t *testing.T) {
+	for _, foreign := range []bool{false, true} {
+		scans := 0
+		start := time.Now()
+		got, err := scanGroupListings(123, func() ([]int, error) {
+			scans++
+			if scans > 8 {
+				t.Fatal("unbounded scan")
+			}
+			return []int{123, 1000 + scans}, nil
+		}, func(id int) ([]string, error) {
+			f := make([]string, 20)
+			f[0], f[2], f[3] = "Z", "123", "123"
+			if foreign && id != 123 {
+				f[0], f[2], f[3] = "S", "999", "999"
+			}
+			return f, nil
+		})
+		wantScans := 8
+		if foreign {
+			wantScans = 2
+		}
+		if time.Since(start) < time.Duration(scans-1)*time.Millisecond {
+			t.Fatal("scans did not pause")
+		}
+		if err != nil || got != !foreign || scans != wantScans {
+			t.Fatalf("foreign=%v live=%v scans=%d err=%v", foreign, got, scans, err)
+		}
 	}
 }
