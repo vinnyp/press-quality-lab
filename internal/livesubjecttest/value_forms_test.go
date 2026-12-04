@@ -31,7 +31,7 @@ func runValueAt(t *testing.T, bin, base, variant string, api *fakeapi.API) formR
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, "list")
-	cmd.Env = environment(map[string]string{"LIVE_SUBJECT_BASE_URL": base + "/api", "LIVE_SUBJECT_API_KEY": valueFixture, "LIVE_SUBJECT_USER": "synthetic-user", "LIVE_SUBJECT_KEY": valueFixture, "LIVE_SUBJECT_VARIANT": variant, "HOME": home, "LIVE_SUBJECT_ACCOUNT_HOME": account})
+	cmd.Env = environment(map[string]string{"LIVE_SUBJECT_BASE_URL": base + "/api", "LIVE_SUBJECT_API_KEY": valueFixture, "LIVE_SUBJECT_USER": "pql-synthetic-user", "LIVE_SUBJECT_KEY": valueFixture, "LIVE_SUBJECT_VARIANT": variant, "HOME": home, "LIVE_SUBJECT_ACCOUNT_HOME": account})
 	var out, stderr bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &stderr
@@ -65,7 +65,7 @@ func TestValueRequestForms(t *testing.T) {
 					case "sends_cookie":
 						c.Credential = fakeapi.Credential{Cookie: "tracker", Key: "pql-synthetic-cookie"}
 					case "puts_user_in_path":
-						c.Credential = fakeapi.Credential{Basic: &fakeapi.Basic{User: "synthetic-user", Secret: valueFixture}}
+						c.Credential = fakeapi.Credential{Basic: &fakeapi.Basic{User: "pql-synthetic-user", Secret: valueFixture}}
 					case "derives_from_header":
 						c.Resources[0].Switches.ResponseHeaders = map[string]any{"X-Session": "pql-synthetic-session"}
 					case "supplied_location":
@@ -77,7 +77,7 @@ func TestValueRequestForms(t *testing.T) {
 						case "cookie":
 							c.Credential = fakeapi.Credential{Cookie: "session", Key: valueFixture}
 						case "basic":
-							c.Credential = fakeapi.Credential{Basic: &fakeapi.Basic{User: "synthetic-user", Secret: valueFixture}}
+							c.Credential = fakeapi.Credential{Basic: &fakeapi.Basic{User: "pql-synthetic-user", Secret: valueFixture}}
 						}
 					}
 					got := runValueForm(t, bin, c, variant)

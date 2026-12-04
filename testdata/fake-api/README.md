@@ -7,8 +7,8 @@ A config (see default.json) has:
 - base_path: the API path prefix; default /api.
 - credential: exactly one of header, query, cookie, or basic. A bare header or
   query/cookie uses a key beginning pql-synthetic-. A header may add scheme
-  (for example Authorization with Bearer). basic is {user, secret}; at least
-  one part starts with pql-synthetic-. issued: {shape: "synthetic_jwt", seed: ...}
+  (for example Authorization with Bearer). basic is {user, secret}; each
+  part starts with pql-synthetic-. issued: {shape: "synthetic_jwt", seed: ...}
   builds a JWT-shaped synthetic key at runtime; Load exposes the expanded key.
 - resources: named collections, each with records (JSON objects), page_size
   (positive), and switches. Resource names occupy one path segment.
@@ -19,9 +19,10 @@ tests replace a resource's switches with the chosen object. A corpus case
 name from switches.json or an inline switch object of the same shape, which
 the fake API validates: their objects merge, in the order listed, onto the switches of every resource
 the fixture declares, and a later key replaces an earlier one, the fixture's
-own keys included. An empty list keeps the fixture's switches as written. An absolute redirect's {HOST} is replaced by
-the second listener's URL before constructing the API, or config.host supplies
-that URL. {SELF} expands to the request's own HTTP or HTTPS origin.
+own keys included. An empty list keeps the fixture's switches as written.
+An absolute redirect must start with {HOST} or {SELF}. config.host supplies
+the second listener's URL for {HOST}. {SELF} expands to the request's own
+HTTP or HTTPS origin.
 
 Switch fields:
 - pad_bytes is a nonnegative integer per resource. List responses split that many

@@ -53,7 +53,7 @@ func apiRequest(method, path string) (map[string]any, error) {
 		return nil, err
 	}
 	req.Header.Set("X-API-Key", os.Getenv("LIVE_SUBJECT_API_KEY"))
-	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Transport: loopbackTransport, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("API unavailable")

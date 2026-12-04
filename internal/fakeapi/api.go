@@ -127,9 +127,15 @@ func Load(path string) (Config, error) {
 	if err == nil && c.Credential.Issued != nil {
 		c.Credential.Key, err = BuildToken(*c.Credential.Issued)
 	}
+	if err == nil {
+		err = validateRedirects(c)
+	}
 	return c, err
 }
 func New(c Config) (*API, error) {
+	if err := validateRedirects(c); err != nil {
+		return nil, err
+	}
 	if c.BasePath == "" {
 		c.BasePath = "/api"
 	}
@@ -155,7 +161,7 @@ func New(c Config) (*API, error) {
 		synthetic = true
 	}
 	if c.Credential.Basic != nil {
-		synthetic = strings.HasPrefix(c.Credential.Basic.User, "pql-synthetic-") || strings.HasPrefix(c.Credential.Basic.Secret, "pql-synthetic-")
+		synthetic = strings.HasPrefix(c.Credential.Basic.User, "pql-synthetic-") && strings.HasPrefix(c.Credential.Basic.Secret, "pql-synthetic-")
 	}
 	if locations != 1 || !synthetic || (c.Credential.Scheme != "" && c.Credential.Header == "") {
 		return nil, fmt.Errorf("one credential location and synthetic key required")
@@ -538,4 +544,36 @@ func redact(value string, keys ...string) string {
 		}
 	}
 	return value
+}
+
+// Absolute redirects may name only a listener selected by the test harness.
+func validateRedirects(c Config) error {
+	for _, r := range c.Resources {
+		targets := []string{r.Switches.Redirect}
+		for _, f := range r.Switches.FaultWhen {
+			targets = append(targets, f.Redirect)
+		}
+		for _, target := range targets {
+			rest := target
+			based := false
+			for _, base := range []string{"{HOST}", "{SELF}"} {
+				if strings.HasPrefix(target, base) {
+					rest = strings.TrimPrefix(target, base)
+					based = true
+					break
+				}
+			}
+			if based {
+				if rest == "" || strings.HasPrefix(rest, "/") && !strings.HasPrefix(rest, "//") || strings.HasPrefix(rest, "?") || strings.HasPrefix(rest, "#") {
+					continue
+				}
+				return fmt.Errorf("redirect must use a listener placeholder as its origin")
+			}
+			u, err := url.Parse(target)
+			if err != nil || u.IsAbs() || u.Host != "" || strings.HasPrefix(target, "//") {
+				return fmt.Errorf("absolute redirect requires a listener placeholder")
+			}
+		}
+	}
+	return nil
 }

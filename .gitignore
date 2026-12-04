@@ -28,7 +28,7 @@ facts.json
 refusals.jsonl
 COMPLETE
 exchanges/
-!**/recordings/**/facts.json
-!**/recordings/**/refusals.jsonl
-!**/recordings/**/COMPLETE
-!**/recordings/**/exchanges/
+!/docs/specs/conformance-collection-1.2/recordings/**/facts.json
+!/docs/specs/conformance-collection-1.2/recordings/**/refusals.jsonl
+!/docs/specs/conformance-collection-1.2/recordings/**/COMPLETE
+!/docs/specs/conformance-collection-1.2/recordings/**/exchanges/

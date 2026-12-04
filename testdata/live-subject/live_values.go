@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -80,7 +81,7 @@ func installValueRequest(form string) {
 		case "sends_unsafe_request":
 			return unsafeValueRequest(base, value)
 		}
-		client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		client := &http.Client{Transport: loopbackTransport, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 		resp, err := client.Do(req)
 		if err != nil {
 			return nil, fmt.Errorf("API unavailable")
@@ -99,7 +100,7 @@ func installValueRequest(form string) {
 }
 
 func unsafeValueRequest(base *url.URL, value string) (map[string]any, error) {
-	conn, err := net.DialTimeout("tcp", base.Host, 2*time.Second)
+	conn, err := loopbackDial(context.Background(), "tcp", base.Host)
 	if err != nil {
 		return nil, err
 	}

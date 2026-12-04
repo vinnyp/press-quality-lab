@@ -390,7 +390,7 @@ func enumerationRequest(mode string) func(string, string) (map[string]any, error
 				return nil, 0, "", err
 			}
 			req.Header.Set("X-API-Key", value)
-			client := &http.Client{Timeout: time.Second * 10}
+			client := &http.Client{Transport: loopbackTransport, Timeout: time.Second * 10}
 			if mode != "follows_redirect" {
 				client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 			}

@@ -367,7 +367,7 @@ func TestRedirectsAndSecondHost(t *testing.T) {
 	for _, mode := range []string{"redirect_relative_inside", "redirect_relative_outside", "redirect_absolute_inside", "redirect_absolute_outside"} {
 		c := fixture(t, mode)
 		location := strings.ReplaceAll(c.Resources[0].Switches.Redirect, "{HOST}", destination.URL)
-		c.Resources[0].Switches.Redirect = location
+		c.Host = destination.URL
 		s := Start(t, c, false)
 		client := s.Client()
 		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }

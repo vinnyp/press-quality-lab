@@ -3,7 +3,7 @@
   "credential": {
     "basic": {
       "user": "pql-synthetic-fixture-key",
-      "secret": "fixture"
+      "secret": "pql-synthetic-fixture"
     }
   },
   "resources": [

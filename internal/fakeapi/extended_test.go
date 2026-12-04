@@ -302,9 +302,9 @@ func TestCredentialLocations(t *testing.T) {
 				case "cookie":
 					r.AddCookie(&http.Cookie{Name: "session", Value: value})
 				case "basic_user":
-					r.SetBasicAuth(value, "fixture")
+					r.SetBasicAuth(value, "pql-synthetic-fixture")
 				case "basic_secret":
-					r.SetBasicAuth("fixture", value)
+					r.SetBasicAuth("pql-synthetic-fixture", value)
 				}
 				res, err := s.Client().Do(r)
 				if err != nil {

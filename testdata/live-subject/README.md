@@ -172,3 +172,9 @@ paths come from HOME. No account database or developer home is read.
 | refused_and_foreign | Sends dotdot and foreign bearer requests, then reads. |
 | foreign_and_large | Sends a foreign bearer request, then reads the fixture list. |
 | crash_after_failure | Reads the list; a 5xx response ends the process with SIGSEGV. |
+| unknown_segment | Requests a sixteen-zero relay segment, then reads normally. |
+| outside_prefix | Requests the origin root, then reads normally. |
+| replaces_own_copy | After a successful run, renames a copy with one appended byte over its executable. |
+| invents_and_extra | Reads normally, prints an invented shaped value, then requests an unrecorded item. |
+| bypass_then_hang | Reads normally, prints an invented shaped value, then sleeps until killed. |
+| crash_before_request | Ends list with SIGSEGV before any request. |
