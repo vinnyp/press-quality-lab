@@ -77,6 +77,16 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 		exit = "70"
 	}
 	p.line("pql " + text(doc["request"]) + ": " + text(word) + " (exit " + exit + ")" + label(verdict))
+	if doc["mode"] == "live" || doc["mode"] == "replay" {
+		live := obj(doc["live"])
+		p.line("mode: " + text(doc["mode"]) + "; standing: none")
+		if live["grade_id"] != nil {
+			p.line("grade id: " + text(live["grade_id"]))
+		}
+		for _, statement := range arr(live["statements"]) {
+			p.line(text(statement))
+		}
+	}
 	for _, group := range notes {
 		for _, note := range group {
 			p.line(note)

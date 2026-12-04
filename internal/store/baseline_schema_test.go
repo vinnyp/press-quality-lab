@@ -11,7 +11,7 @@ import (
 
 func TestSealedExamples(t *testing.T) {
 	// KTD15, QE2, QS5: the sealed examples are independent reader oracles.
-	root := "../../" + kitpath.Collection11Dir + "/examples"
+	root := "../../" + kitpath.Active + "/examples"
 	for _, name := range []string{"baseline-01.json", "baseline-02.json", "baseline-03.json", "baseline-04.json", "baseline-05.json", "baseline-06.json", "baseline-07.json", "baseline-09.json"} {
 		data, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
@@ -70,7 +70,7 @@ func TestBaselineIntegerSpelling(t *testing.T) {
 
 func TestBaselineStandingRefusals(t *testing.T) {
 	// QR5: schema and key equality checks each have a held twin.
-	data, err := os.ReadFile("../../" + kitpath.Collection11Dir + "/examples/baseline-06.json")
+	data, err := os.ReadFile("../../" + kitpath.Active + "/examples/baseline-06.json")
 	if err != nil {
 		t.Fatal(err)
 	}

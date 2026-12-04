@@ -211,6 +211,7 @@ func obj(v any) object {
 
 var baselineShape = newBaselineShape()
 var baseline11Shape = newBaseline11Shape()
+var baseline12Shape = newBaseline12Shape()
 
 func newBaseline11Shape() *shape {
 	s := newBaselineShape()
@@ -257,6 +258,9 @@ func ParseBaseline(data []byte) (strictjson.Object, string) {
 	if o["baseline_version"] == "1.1" {
 		schema = baseline11Shape
 	}
+	if o["baseline_version"] == "1.2" {
+		schema = baseline12Shape
+	}
 	if !schema.valid(o) {
 		if schema.invalidPlaceholder(o) {
 			return nil, "QS5"
@@ -270,7 +274,10 @@ func ParseBaseline(data []byte) (strictjson.Object, string) {
 		}
 		return nil, "QE4"
 	}
-	if o["baseline_version"] == "1.1" && !validStandings(o) {
+	if (o["baseline_version"] == "1.1" || o["baseline_version"] == "1.2") && !validStandings(o) {
+		return nil, "QE4"
+	}
+	if o["baseline_version"] == "1.2" && !validLane(o) {
 		return nil, "QE4"
 	}
 	for _, v := range obj(o["preimages"]) {
@@ -374,6 +381,9 @@ func validStandings(doc object) bool {
 			continue
 		}
 		e := obj(v)
+		if e["standing"] == "none" {
+			continue
+		}
 		promotions, ok := e["promotions"].(array)
 		if !ok {
 			return false
@@ -444,6 +454,66 @@ func LivePreimageValid(v object) bool {
 		return a
 	}() {
 		if len(obj(a)) > 256 {
+			return false
+		}
+	}
+	return true
+}
+
+func newBaseline12Shape() *shape {
+	s := newBaseline11Shape()
+	s.fields["baseline_version"], s.fields["spec_version"] = enum("1.2"), enum("1.2")
+	lane := str()
+	lane.pattern = regexp.MustCompile(`^(offline|live|replay/[0-9a-f]{64})$`)
+	s.fields["lane"] = lane
+	s.fields["live_preimages"] = dictionary(&shape{kind: "any"})
+	none := fields(map[string]*shape{"standing": enum("none"), "grade_id": null(str()), "recording_digest": null(hash())})
+	none.fields["grade_id"].pattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	standings := s.fields["standings"]
+	standings.item = anyOf(standings.item, none)
+	return s
+}
+
+func validLane(doc object) bool {
+	lane := stringField(doc["lane"])
+	live := obj(doc["live_preimages"])
+	for id, v := range live {
+		if !hashPattern.MatchString(id) || !LivePreimageValid(obj(v)) {
+			return false
+		}
+	}
+	if lane == "offline" {
+		if len(live) != 0 {
+			return false
+		}
+		for _, v := range obj(doc["standings"]) {
+			if obj(v)["standing"] == "none" {
+				return false
+			}
+		}
+		return true
+	}
+	if len(obj(doc["preimages"])) != 0 {
+		return false
+	}
+	tier := "live"
+	if strings.HasPrefix(lane, "replay/") {
+		tier = "replay"
+	}
+	entries, ok := obj(doc["baseline"])["entries"].(array)
+	if !ok {
+		return false
+	}
+	for _, v := range entries {
+		e := obj(v)
+		standing := obj(obj(doc["standings"])[stringField(e["check_id"])])
+		if e["kind"] != "plain" || e["tier"] != tier || standing["standing"] != "none" {
+			return false
+		}
+		if tier == "replay" && (standing["grade_id"] != nil || standing["recording_digest"] != nil) {
+			return false
+		}
+		if tier == "live" && standing["grade_id"] == nil {
 			return false
 		}
 	}

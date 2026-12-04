@@ -2,9 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$PWD"
-# U10 moves the engine baseline writer to 1.2. Keep its independent
-# export validation on the format the writer currently emits.
-BASELINE_SCHEMA_KIT=docs/specs/conformance-collection-1.1
+BASELINE_SCHEMA_KIT=docs/specs/conformance-collection-1.2
 STEP=preflight
 # Never call fail() inside a subshell.
 fail() { if [[ -n "${collection_tmp:-}" ]]; then rm -rf "$collection_tmp"; fi; trap - EXIT; echo "CHECK FAILED at step: $STEP ($1)" >&2; exit 1; }

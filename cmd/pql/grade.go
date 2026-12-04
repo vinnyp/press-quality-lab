@@ -138,6 +138,7 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			result.Mode = "offline"
 			if jsonDecision != nil {
 				options.JSON = *jsonDecision
 			}

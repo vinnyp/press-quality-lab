@@ -25,7 +25,7 @@ import (
 
 func reportCase(t *testing.T, id string) (caseassembly.Case, caseassembly.Layout, []string) {
 	t.Helper()
-	kit := "../../" + kitpath.Collection11Dir
+	kit := "../../" + kitpath.Active
 	source := filepath.Join(kit, "cases", id)
 	var c caseassembly.Case
 	if err := caseassembly.Read(filepath.Join(source, "case.json"), &c); err != nil {

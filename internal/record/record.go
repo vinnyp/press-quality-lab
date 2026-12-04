@@ -27,6 +27,7 @@ type Resolution struct {
 	Keys                                                              []Object
 }
 type Input struct {
+	Mode         plan.Mode
 	Plan         plan.Plan
 	Results      map[string]Resolution
 	Request      string
@@ -112,6 +113,9 @@ func Build(in Input) (docResult Object, display EvidenceCopy, buildErr error) {
 			if n > 1 {
 				id = fmt.Sprintf("%s#%d", id, i+1)
 			}
+			if in.Mode.IsLive() {
+				t = string(in.Mode)
+			}
 			targets = append(targets, Object{"kind": "invocation", "id": id, "tier": t})
 		}
 		artifact := any(nil)
@@ -124,6 +128,9 @@ func Build(in Input) (docResult Object, display EvidenceCopy, buildErr error) {
 		}
 		if in.Scripted {
 			tier = "scripted"
+		}
+		if in.Mode.IsLive() {
+			tier = string(in.Mode)
 		}
 		if path, ok := artifact.(string); ok {
 			targets = append(targets, Object{"kind": "artifact", "id": path, "tier": tier})

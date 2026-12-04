@@ -143,7 +143,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var postJudgeFaults []string
 	var baselineInUse bool
 	var notes []string
-	var result Result
+	var result = Result{Mode: "offline"}
 	var refreshGate func()
 	d = defaults(d)
 	if d.Masker == nil {
@@ -416,7 +416,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		hostValue.BinaryCommit = d.BinaryCommit()
 	}
 	host := hostValue.recordFields()
-	result = Result{Host: hostValue, Standing: computeStanding(hostValue, observe.Controls{})}
+	result = Result{Mode: "offline", Host: hostValue, Standing: computeStanding(hostValue, observe.Controls{})}
 	notRun := "not_run"
 	result.Standing.Cause = &notRun
 	launcher, launcherErr := os.Executable()
@@ -509,7 +509,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		return 70, controlErr
 	}
 	hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
-	result = Result{Host: hostValue, Standing: computeStanding(hostValue, controls)}
+	result = Result{Mode: "offline", Host: hostValue, Standing: computeStanding(hostValue, controls)}
 	results := map[string]record.Resolution{}
 	for _, ch := range checks {
 		resolution, resolutionErr := checkResolution(ch, d.Masker)
@@ -532,7 +532,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if err != nil {
 		return 70, err
 	}
-	result = Result{Host: hostValue, Standing: computeStanding(hostValue, controls)}
+	result = Result{Mode: "offline", Host: hostValue, Standing: computeStanding(hostValue, controls)}
 	result.WithdrawalNote = []string{}
 	if chosen != nil && !o.Anchor && subjectObject(output["comparison"])["result"] != nil && subjectObject(output["comparison"])["result"] != "none" {
 		result.BaselineStanding = baselineStanding(chosen)

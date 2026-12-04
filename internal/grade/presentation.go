@@ -26,10 +26,28 @@ func (r Result) Report() strictjson.Object {
 	for _, digest := range r.WithdrawalNote {
 		withdrawn = append(withdrawn, digest)
 	}
-	return strictjson.Object{"report_version": "1", "host": host, "standing": standing, "baseline_standing": baseline, "withdrawn": withdrawn}
+	mode := r.Mode
+	if mode == "" {
+		mode = "not_determined"
+	}
+	var refusal any
+	if r.Refusal != nil {
+		refusal = r.Refusal
+	}
+	if r.Standing.Standing == "none" {
+		standing = "none"
+	}
+	return strictjson.Object{"report_version": "2", "mode": mode, "live": nil, "refusal": refusal, "host": host, "standing": standing, "baseline_standing": baseline, "withdrawn": withdrawn}
 }
 
 func (r Result) standingNotes() []string {
+	if r.Mode == "live" || r.Mode == "replay" {
+		notes := []string{"This grade ran without confinement. The subject and its computations ran with your privileges, in a fresh home set by environment only."}
+		if r.BaselineLane != "" {
+			notes = append(notes, "Baseline lane: "+r.BaselineLane+".")
+		}
+		return notes
+	}
 	if r.Standing.Standing == "" {
 		return []string{beforeGate}
 	}

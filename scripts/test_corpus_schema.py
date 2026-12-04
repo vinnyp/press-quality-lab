@@ -23,6 +23,10 @@ class SchemaControls(unittest.TestCase):
             ('missing_standings', 'record-01.json', 'baseline-01.json', jsonschema.ValidationError, None),
             ('swapped_standings', 'record-01.json', 'baseline-01.json', jsonschema.ValidationError, None),
             ('invalid_record', 'record-01.json', None, jsonschema.ValidationError, None),
+            ('missing_mode', 'record-01.json', None, jsonschema.ValidationError, None),
+            ('missing_live', 'record-01.json', None, jsonschema.ValidationError, None),
+            ('missing_lane', 'record-01.json', 'baseline-01.json', jsonschema.ValidationError, None),
+            ('missing_live_preimages', 'record-01.json', 'baseline-01.json', jsonschema.ValidationError, None),
             ('valid_record', 'record-01.json', None, None, 'corpus exports: 1 records and 0 baselines validated'),
             ('valid_baseline', 'record-01.json', 'baseline-01.json', None, 'corpus exports: 1 records and 1 baselines validated'),
             ('rejected_record', 'record-02.json', None, ValueError, 'corpus record was judge rejected: case-001'),
@@ -47,6 +51,13 @@ class SchemaControls(unittest.TestCase):
                     path.write_text(json.dumps(document))
                 if baseline:
                     (copies / 'case-001.baseline.json').write_bytes((KIT / 'examples' / baseline).read_bytes())
+                if name in ('missing_mode', 'missing_live', 'missing_lane', 'missing_live_preimages'):
+                    field = name.removeprefix('missing_')
+                    suffix = 'record' if field in ('mode', 'live') else 'baseline'
+                    path = copies / ('case-001.' + suffix + '.json')
+                    document = json.loads(path.read_text())
+                    del document[field]
+                    path.write_text(json.dumps(document))
                 if name in ('missing_standing', 'missing_standings'):
                     path = copies / ('case-001.record.json' if name == 'missing_standing' else 'case-001.baseline.json')
                     document = json.loads(path.read_text())

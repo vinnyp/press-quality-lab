@@ -26,7 +26,7 @@ func reportSchemaError(t *testing.T, value any) error {
 	if t != nil {
 		t.Helper()
 	}
-	dir := "../../" + kitpath.Collection11Dir + "/schema"
+	dir := "../../" + kitpath.Active + "/schema"
 	roots := map[string]map[string]any{}
 	for _, name := range []string{"json-report.schema.json", "record.schema.json"} {
 		b, err := os.ReadFile(filepath.Join(dir, name))
@@ -234,7 +234,7 @@ func reportSchemaError(t *testing.T, value any) error {
 func TestReportSchemaRefusals(t *testing.T) {
 	for _, name := range []string{"Duplicate", "Digest", "Extra", "Host"} {
 		t.Run(name, func(t *testing.T) {
-			raw := []byte(`{"report_version":"1","host":{"os_version":"release","os_build":null,"arch":null},"standing":"not_determined","baseline_standing":null,"withdrawn":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}`)
+			raw := []byte(`{"report_version":"2","mode":"offline","live":null,"refusal":null,"host":{"os_version":"release","os_build":null,"arch":null},"standing":"not_determined","baseline_standing":null,"withdrawn":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}`)
 			var value map[string]any
 			if err := json.Unmarshal(raw, &value); err != nil {
 				t.Fatal(err)

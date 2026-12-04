@@ -64,6 +64,11 @@ func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object,
 	}
 	entries := subjectArray(subjectObject(subjectObject(output["anchor"])["baseline"])["entries"])
 	preimages := strictjson.Object{}
+	liveMode := result.Mode == "live" || result.Mode == "replay"
+	preimageField := "preimages"
+	if liveMode {
+		preimageField = "live_preimages"
+	}
 	for _, v := range entries {
 		id := stringValue(subjectObject(v)["check_id"])
 		var pre strictjson.Object
@@ -74,7 +79,7 @@ func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object,
 			}
 		}
 		if pre == nil {
-			pre = subjectObject(subjectObject(old["preimages"])[id])
+			pre = subjectObject(subjectObject(old[preimageField])[id])
 		}
 		hash, err := plan.CheckID(pre)
 		if err != nil || hash != id {
@@ -82,7 +87,17 @@ func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object,
 		}
 		preimages[id] = pre
 	}
-	doc := strictjson.Object{"baseline_version": "1.1", "spec_version": "1.1", "rulebook_version": output["rulebook_version"], "subject_file_path": path, "subject_file_digest": digest, "created_at": timestamp.Format("2006-01-02T15:04:05Z"), "preimages": preimages, "baseline": subjectObject(output["anchor"])["baseline"]}
+	doc := strictjson.Object{"baseline_version": "1.2", "spec_version": "1.2", "lane": "offline", "live_preimages": strictjson.Object{}, "rulebook_version": output["rulebook_version"], "subject_file_path": path, "subject_file_digest": digest, "created_at": timestamp.Format("2006-01-02T15:04:05Z"), "preimages": preimages, "baseline": subjectObject(output["anchor"])["baseline"]}
+	if liveMode {
+		lane := "live"
+		if result.Mode == "replay" {
+			if result.RecordingDigest == nil {
+				return nil, errors.New("replay recording digest missing")
+			}
+			lane = "replay/" + *result.RecordingDigest
+		}
+		doc["lane"], doc["preimages"], doc["live_preimages"] = lane, strictjson.Object{}, preimages
+	}
 	measured := map[string]bool{}
 	for _, v := range subjectArray(output["checks"]) {
 		ch := subjectObject(v)
@@ -96,7 +111,7 @@ func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object,
 		id := stringValue(subjectObject(v)["check_id"])
 		if measured[id] {
 			standings[id] = result.entryStanding()
-		} else if old["baseline_version"] == "1.1" {
+		} else if old["baseline_version"] == "1.1" || old["baseline_version"] == "1.2" {
 			standings[id] = subjectObject(old["standings"])[id]
 		} else {
 			standings[id] = "made_under_1_0"
@@ -244,7 +259,7 @@ func baselineStanding(doc strictjson.Object) string {
 	if len(entries) == 0 {
 		return "no_entries"
 	}
-	allNamed := true
+	allNamed, allNone := true, true
 	for _, v := range entries {
 		id := stringValue(subjectObject(v)["check_id"])
 		e := subjectObject(subjectObject(doc["standings"])[id])
@@ -252,6 +267,10 @@ func baselineStanding(doc strictjson.Object) string {
 			return "flagged"
 		}
 		allNamed = allNamed && e["standing"] == "named"
+		allNone = allNone && e["standing"] == "none"
+	}
+	if allNone {
+		return "none"
 	}
 	if allNamed {
 		return "named"

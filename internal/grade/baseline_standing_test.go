@@ -160,7 +160,7 @@ func TestStoredRecordStanding(t *testing.T) {
 		t.Fatal("nullable host facts lost")
 	}
 	want := []byte(`{"binary_commit":"unknown","cause":"not_macos","list":{"format_version":"1","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"promotions":[],"standing":"flagged"}`)
-	if doc["record_version"] != "1.1" || doc["spec_version"] != "1.1" || !bytes.Equal(bytes.TrimSpace(strictjson.Write(doc["standing"])), want) {
+	if doc["record_version"] != "1.2" || doc["spec_version"] != "1.2" || !bytes.Equal(bytes.TrimSpace(strictjson.Write(doc["standing"])), want) {
 		t.Fatalf("record %s", strictjson.Write(doc))
 	}
 }
