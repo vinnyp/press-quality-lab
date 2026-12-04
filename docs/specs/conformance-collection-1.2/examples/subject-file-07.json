@@ -282,7 +282,9 @@
     "store_max_bytes": {
       "placeholder": "Supply this so a live grade can run."
     },
-    "config_paths": [],
+    "config_paths": {
+      "placeholder": "Supply this so a live grade can run."
+    },
     "key_file": {
       "placeholder": "Supply this so a live grade can run."
     },
@@ -290,7 +292,9 @@
       "placeholder": "Supply this so a live grade can run."
     },
     "env": {},
-    "personal_args": [],
+    "personal_args": {
+      "placeholder": "Supply this so a live grade can run."
+    },
     "kept_headers": [],
     "commands": [
       {

@@ -15,6 +15,7 @@ const NotObserved Outcome = "not_observed"
 const NetworkUnverifiable Reason = "network_unverifiable"
 
 type Result struct {
+	Cause                string
 	Expected             any
 	TargetSize           *int64
 	PreconditionObserved *bool
@@ -60,9 +61,12 @@ func object(v any) strictjson.Object {
 }
 
 // dependency inspects only the positions QS5 permits, excluding literal data.
-func dependency(v any) bool {
+func dependency(v any, mode plan.Mode) bool {
 	s := object(v)
 	for _, key := range []string{"binary", "declared_count", "seed", "store", "secret"} {
+		if key == "secret" && mode.IsLive() {
+			continue
+		}
 		if placeholder(s[key]) {
 			return true
 		}
@@ -77,6 +81,9 @@ func dependency(v any) bool {
 		if placeholder(c["class"]) || placeholder(c["writes"]) {
 			return true
 		}
+	}
+	if mode.IsLive() && liveDependency(object(s["live"])) {
+		return true
 	}
 	return false
 }

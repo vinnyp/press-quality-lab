@@ -377,7 +377,8 @@ func predicateRules(c strictjson.Object, bad map[string]bool) {
 // and preconditions, never lookalike objects within a literal.
 func Computations(s File) []strictjson.Object {
 	var result []strictjson.Object
-	for _, b := range arr(s["runbooks"]) {
+	books := append(append(strictjson.Array{}, arr(s["runbooks"])...), arr(obj(s["live"])["runbooks"])...)
+	for _, b := range books {
 		for _, step := range arr(obj(b)["steps"]) {
 			for _, check := range arr(obj(step)["checks"]) {
 				c := obj(check)
@@ -389,5 +390,11 @@ func Computations(s File) []strictjson.Object {
 			}
 		}
 	}
+	if comp := obj(obj(s["live"])["sync"]); comp != nil {
+		if seed := obj(comp["seed_records"]); seed != nil {
+			result = append(result, seed)
+		}
+	}
+
 	return result
 }

@@ -69,13 +69,16 @@ func level2(ch plan.Check, _ observe.Controls, _ Evidence) Result {
 	if blocked {
 		return Result{Outcome: NotObserved, Reason: "placeholder_unfilled", Level: 2}
 	}
+	if ch.Mode.IsLive() && liveCheckDependency(ch) {
+		return Result{Outcome: NotObserved, Reason: "placeholder_unfilled", Cause: "placeholder_unfilled", Level: 2}
+	}
 	return Result{}
 }
 
 // FinalOverride applies QS5 after the otherwise final result. It must not be used
 // to decide whether a runbook continues (QA7).
 func FinalOverride(ch plan.Check, result Result) Result {
-	return finalOverride(ch, result, dependency(ch.Subject))
+	return finalOverride(ch, result, dependency(ch.Subject, ch.Mode))
 }
 
 func finalOverride(ch plan.Check, result Result, trigger bool) Result {

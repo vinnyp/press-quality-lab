@@ -24,6 +24,7 @@ type snapshot struct {
 	plan.Input
 	BinaryDigest  *string
 	Binary        Executable
+	MCPExecutable *Executable
 	SeedDirectory string
 	Executables   map[string]Executable
 	DeclaredFiles map[string]string
@@ -179,6 +180,18 @@ func planningInputWith(o Options, s subject.File, access inputAccess) (in snapsh
 		in.BinaryDigest = &sum
 		in.Binary = Executable{Path: resolvedNames[binary], Digest: sum}
 	}
+	if live, ok := s["live"].(strictjson.Object); ok {
+		if mcp, ok := live["mcp"].(strictjson.Object); ok {
+			if name, ok := mcp["executable"].(string); ok {
+				sum, e := digest(name)
+				if e != nil {
+					return in, safeReadFailure("QS8", "MCP executable", e)
+				}
+				in.MCPExecutable = &Executable{Path: resolvedNames[name], Digest: sum}
+			}
+		}
+	}
+
 	// Only schema positions naming computations are inspected. An arbitrary
 	// literal may itself have keys such as argv or declared_files.
 	for _, computation := range subject.Computations(s) {
