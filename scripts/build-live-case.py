@@ -293,7 +293,15 @@ def check_spec(spec):
         raise ValueError('unknown live form: ' + spec['form'])
     if 'LIVE_SUBJECT_ACCOUNT_HOME' in subject.get('live', {}).get('env', {}):
         raise ValueError('LIVE_SUBJECT_ACCOUNT_HOME belongs in the account-home seam, not live.env')
-    evidence = [] if spec.get('plan_only') or spec['refusal'] or spec.get('rejected_subject_file') else outcomes(rows, spec['outcomes'])
+    # QL12 defines store_only_args only for a read command and rejects the file
+    # that gives it on a writer, an empty list included; only a case built to
+    # show that rejection may carry one.
+    commands = subject.get('live', {}).get('commands', [])
+    writers = [c['words'] for c in (commands if isinstance(commands, list) else [])
+               if isinstance(c, dict) and c.get('remote_effect') == 'writes' and c.get('store_only_args') is not None]
+    if writers and spec.get('rejected_subject_file') != 'QL12':
+        raise ValueError('QL12 rejects store_only_args on a writer: ' + repr(writers))
+    evidence =[] if spec.get('plan_only') or spec['refusal'] or spec.get('rejected_subject_file') else outcomes(rows, spec['outcomes'])
     if spec['refusal']:
         refusal_row(spec['refusal'])
     nonheld = {r['selector'] for r, e in zip(rows, evidence) if e['outcome'] != 'held'}

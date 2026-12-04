@@ -151,9 +151,7 @@
         "fallback": [],
         "per_grade_arg": null,
         "live_args": [],
-        "store_only_args": [
-          "--local"
-        ],
+        "store_only_args": null,
         "prints_source": true,
         "volatile": {
           "request": [],

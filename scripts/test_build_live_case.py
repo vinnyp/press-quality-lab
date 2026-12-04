@@ -312,6 +312,24 @@ class BuilderTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'belongs in the account-home seam'):
             self.build()
 
+    def test_writer_store_only_args(self):
+        self.build()
+        writer = '/live/commands/4'  # create: remote_effect writes, store_only_args null
+        self.spec['patch'].append(dict(op='test', path=writer + '/remote_effect', value='writes'))
+        self.build()
+        for value in (['--local'], []):
+            spec = copy.deepcopy(self.spec)
+            spec['patch'].append(dict(op='replace', path=writer + '/store_only_args', value=value))
+            with self.assertRaisesRegex(ValueError, 'QL12 rejects store_only_args on a writer'):
+                self.build(spec)
+        spec['patch'][-1]['value'] = ['--local']
+        spec.update(rejected_subject_file='QL10', rules=['QL10'], outcomes={})
+        with self.assertRaisesRegex(ValueError, 'QL12 rejects store_only_args on a writer'):
+            self.build(spec)
+        spec.update(rejected_subject_file='QL12', rules=['QL12'])
+        case, = self.build(spec)
+        self.assertEqual(case['expect']['rule'], 'QL12')
+
     def test_rejected_subject_file(self):
         from unittest.mock import patch
         self.spec.update(rejected_subject_file='QL10', rules=['QL10'], outcomes={})

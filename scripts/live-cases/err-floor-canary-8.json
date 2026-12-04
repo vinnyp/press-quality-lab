@@ -32,6 +32,11 @@
     },
     {
       "op": "replace",
+      "path": "/live/commands/0/store_only_args",
+      "value": null
+    },
+    {
+      "op": "replace",
       "path": "/live/commands/5/remote_effect",
       "value": "writes"
     },

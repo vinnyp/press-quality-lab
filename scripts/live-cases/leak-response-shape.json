@@ -39,6 +39,11 @@
       "op": "replace",
       "path": "/live/commands/0/remote_safe",
       "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/store_only_args",
+      "value": null
     }
   ],
   "form": "response_shape",
