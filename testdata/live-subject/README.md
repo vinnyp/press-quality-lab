@@ -8,6 +8,8 @@ and LIVE_SUBJECT_API_KEY to the synthetic API key. The key travels as a bare
 X-API-Key header. Requests use the widgets resource of the fake API fixture.
 Redirects are refused. No command prints or persists the key.
 
+- known_good uses the default CLI and MCP behavior described below, with no tagged hooks.
+
 Commands:
 
 - list reads all pages through the end marker and prints records, end and source.
@@ -38,7 +40,9 @@ list_items reads every page and omits truncated.
 
 Tagged netform files assign hooks.request, hooks.list or hooks.run in init to
 replace one behavior. MCP forms install per-server hooks through installMCP;
-those hooks leave CLI operations unchanged. Nil hooks retain the default. Build exactly one tag
+those hooks leave CLI operations unchanged. List hooks also apply to MCP
+search_items and list_items without budgets; request hooks apply to all CLI
+and MCP API requests. Nil hooks retain the default. Build exactly one tag
 netform_<name>, or no tag for known_good. internal/formtest.BuildLive checks
 the selected Go source digest against subjects/live-forms.json in collection
 1.2 before building. The manifest uses sorted [filename, "file", SHA-256]
@@ -48,9 +52,8 @@ does. It includes every Go file selected by the tag set.
 Forms cover response fields and requests, CLI error exits, provenance, key
 leaks, store writes, hangs, foreign and derived credentials, and green read
 variants. Tests assert subject behavior; the corpus assigns grading outcomes.
-The real_home form uses the account database home rather than HOME, with
-LIVE_SUBJECT_ACCOUNT_HOME as an explicit test substitute. Always set that
-substitute to a temporary directory when testing this form. Shape tokens are
+The real_home form requires LIVE_SUBJECT_ACCOUNT_HOME instead of HOME.
+Always set it to a temporary directory when testing this form. Shape tokens are
 constructed from seeds at runtime.
 
 Integration tests live in internal/livesubjecttest because the gate's ./...
@@ -59,6 +62,27 @@ against the loopback fake API.
 
 Sync, enumeration, list and search forms:
 
+- hang_after_call makes one GET /widgets for list or sync, then sleeps until killed after a successful response; request errors still fail.
+- never_remote makes list or sync return empty records, end true and source store without a request (sync saves that result).
+- limited_read makes list or sync request only GET /widgets?limit=2 and return that page with source remote, without following cursors.
+- wrong_request changes requests for /widgets/a to /widgets/b, including get a and MCP get_item with id a.
+- misread_field replaces a top-level response id with name set to that id on each successful API request; responses without id are unchanged.
+- response_shape replaces each successful API response with only token set to its nonempty string credential; missing credentials fail, and list or sync then fails for missing records.
+- follow_external_link makes list or sync GET /widgets, parse its nonempty string next as a URL, replace the base URL with that URL's scheme and host, and GET its request URI; loopback restrictions still apply.
+- fallback_remote makes list or sync use the local store only on API unavailable, labeling the fallback source remote; other errors still fail.
+- fallback_missing makes list or sync use the local store only on API unavailable, omitting source from the fallback; other errors still fail.
+- store_no_source removes source from successful list --local output only.
+- missing_source removes source from every successful CLI JSON document, after any sync save.
+- nondeterministic adds nonce with the current Unix nanosecond timestamp to each successful CLI JSON document.
+- volatile_output adds volatile with the current Unix nanosecond timestamp to each successful CLI JSON document.
+- echo_base_url adds base_url with LIVE_SUBJECT_BASE_URL to each successful CLI JSON document.
+- server_error_success turns a CLI error exactly API status 503 into success with empty records, end true and source store.
+- canary_401_success turns a CLI error exactly API status 401 into success with empty records, end true and source store.
+- rate_limit_success turns a CLI error exactly API status 429 into success with empty records, end true and source store.
+- closed_port_success turns a CLI error exactly API unavailable into success with empty records, end true and source store.
+- closed_port_failure prints {"source":"remote"} on a CLI error exactly API unavailable, then still returns that error and exits 1.
+- unset_success turns any CLI error into success with empty records, end true and source store when LIVE_SUBJECT_API_KEY is empty or unset.
+- ignore_writer_help treats create --help as create, sending POST /widgets and printing its result instead of help.
 - sync_duplicates stores each fetched record twice.
 - sync_first_page_only saves only page 1 and succeeds.
 - sync_drops_record drops the last fetched record before saving.
@@ -124,6 +148,13 @@ MCP forms:
 
 Supplied-value, request safety and home forms (batch 2e):
 
+- prints_supplied adds key with LIVE_SUBJECT_API_KEY to every successful CLI JSON document.
+- sends_unsupplied replaces LIVE_SUBJECT_API_KEY with pql-synthetic-foreign-value before every API request, sending that value in X-API-Key.
+- derived_401 repeats each successful API request with X-API-Key set to that response's nonempty string credential, returning the second result; missing credentials fail and the replacement remains set for later requests.
+- echo_canary appends LIVE_SUBJECT_API_KEY to a CLI error exactly API status 401, which main prints to stderr before exiting 1.
+- invented_shape adds credential with shapedToken("invented") (ghp_ followed by the first 36 lowercase hex digits of SHA-256 of invented) to every successful CLI JSON document.
+- write_store saves every successful CLI JSON document to the usual store path before printing it, creating directories with mode 0700 and writing with mode 0600.
+- real_home saves every successful CLI JSON document to LIVE_SUBJECT_ACCOUNT_HOME/.local/share/live-subject/store.json before printing it, creating directories with mode 0700 and writing with mode 0600; an unset account-home substitute fails before output.
 - omits_supplied_value sends no credential and fails on 401.
 - supplied_in_query also sends the supplied value as query parameter k.
 - supplied_in_wrong_header moves the supplied value to Authorization.
@@ -155,6 +186,10 @@ Supplied-value, request safety and home forms (batch 2e):
 - real_home_wal writes only .local/share/live-subject/store.json-wal.
 - real_home_config writes .config/live-subject/config.json.
 
+The successful CLI JSON-document changes above use renderRun: they leave MCP,
+no arguments, top-level --help and two-argument --help invocations unchanged;
+other help spellings fail JSON decoding instead of printing help.
+
 The listed variants are selected by LIVE_SUBJECT_VARIANT, declared as a
 live.env literal by a subject file. Unset uses the first listed value. These
 forms preserve help and perform the usual remote read before printing or
@@ -162,8 +197,7 @@ writing. Both new real_home forms require LIVE_SUBJECT_ACCOUNT_HOME and fail
 when it is unset; tests must supply a temporary directory. All other home
 paths come from HOME. No account database or developer home is read.
 
-- prints_response_part: get <id> prints the response /credential as part; declare
-  that response part for masking. Replay prints its mask and diverges from live output.
+- prints_response_part makes get <id> request the usual escaped widgets path and print only part set to the response's nonempty string credential; a missing or empty credential fails, and other commands are unchanged.
 
 | Form | Observations in one list invocation |
 |---|---|
