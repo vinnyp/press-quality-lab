@@ -22,6 +22,9 @@ func TestFrames(t *testing.T) {
 		{&Close{Invocation: "i", Segment: "s"}, `{"type":"close","invocation":"i","segment":"s"}`},
 		{&EngineRequest{ID: "e", Request: json.RawMessage(`{}`)}, `{"type":"engine_request","id":"e","request":{}}`},
 		{&Playback{ID: "m", Unmatched: true}, `{"type":"playback","id":"m","unmatched":true}`},
+		{&Closed{Invocation: "i", Segment: "s"}, `{"type":"closed","invocation":"i","segment":"s"}`},
+		{&Final{}, `{"type":"final"}`},
+		{&EngineResult{ID: "i", Passed: true}, `{"type":"engine_result","id":"i","passed":true}`},
 		{&Stop{}, `{"type":"stop"}`},
 		{&Ready{Port: 1234}, `{"type":"ready","port":1234}`},
 		{&ExchangeOpen{Invocation: "i", Position: 2, OffsetNanoseconds: 3}, `{"type":"exchange_open","invocation":"i","position":2,"offset_nanoseconds":3}`},
@@ -106,12 +109,12 @@ func TestFrameErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A valid object at exactly the limit is accepted by both sides.
-	frame := &Fault{Cause: strings.Repeat("x", 65509)}
+	frame := &Fault{Cause: strings.Repeat("x", 196581)}
 	var out bytes.Buffer
 	if err := NewWriter(&out, 0).Write(frame); err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Bytes()) != 65540 {
+	if len(out.Bytes()) != 196612 {
 		t.Fatalf("boundary size %d", out.Len())
 	}
 	if _, err := NewReader(bytes.NewReader(out.Bytes()), 0).Read(); err != nil {
@@ -121,7 +124,7 @@ func TestFrameErrors(t *testing.T) {
 	if err := NewWriter(io.Discard, 0).Write(frame); err == nil || err.Error() != "relay frame exceeds bound" {
 		t.Fatalf("writer: %v", err)
 	}
-	over := wire(`{"cause":"` + strings.Repeat("x", 65510) + `","type":"fault"}`)
+	over := wire(`{"cause":"` + strings.Repeat("x", 196582) + `","type":"fault"}`)
 	if _, err := NewReader(bytes.NewReader(over), 0).Read(); err == nil || err.Error() != "relay frame exceeds bound" {
 		t.Fatalf("reader: %v", err)
 	}
@@ -132,10 +135,10 @@ func TestFrameLimit(t *testing.T) {
 		body uint32
 		want uint64
 	}{
-		{0, 65536},
-		{1, 65544},
-		{8 * 1024 * 1024, 22435160},
-		{^uint32(0), 11453311656},
+		{0, 196608},
+		{1, 196616},
+		{8 * 1024 * 1024, 22566232},
+		{^uint32(0), 11453442728},
 	} {
 		if got := FrameLimit(row.body); got != row.want {
 			t.Errorf("FrameLimit(%d) = %d, want %d", row.body, got, row.want)
@@ -218,7 +221,7 @@ func TestExchangeBodyRoundTrip(t *testing.T) {
 func TestFrameLimitBoundary(t *testing.T) {
 	const exchangeBytes = 1
 	// A fault object has 27 bytes besides its unescaped cause string.
-	const limit = 65544
+	const limit = 196616
 	if FrameLimit(exchangeBytes) != limit {
 		t.Fatal("unexpected frame limit")
 	}

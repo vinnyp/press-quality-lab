@@ -14,7 +14,19 @@ import (
 	"time"
 )
 
-func TestMain(m *testing.M) { loopbackOnly = true; os.Exit(m.Run()) }
+var initialLoopbackOnly = loopbackOnly
+
+func TestMain(m *testing.M) {
+	if !scriptedLoopback {
+		loopbackOnly = true
+	}
+	os.Exit(m.Run())
+}
+func TestBuildLoopbackConstant(t *testing.T) {
+	if initialLoopbackOnly != scriptedLoopback {
+		t.Fatal("build loopback guard")
+	}
+}
 
 type observations struct {
 	mu        sync.Mutex
@@ -77,10 +89,15 @@ func okResponse(_ *http.Request) *http.Response {
 	return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader("ok"))}
 }
 func answer(r *http.Request) (*http.Response, error) { return okResponse(r), nil }
-func request(h *Handler, target string) *httptest.ResponseRecorder {
+func request(h *Handler, target string) (w *httptest.ResponseRecorder) {
+	defer func() {
+		if p := recover(); p != nil && p != http.ErrAbortHandler {
+			panic(p)
+		}
+	}()
 	r := httptest.NewRequest("GET", target, nil)
 	r.Host = "127.0.0.1:1234"
-	w := httptest.NewRecorder()
+	w = httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	return w
 }
@@ -97,6 +114,9 @@ func TestVettingTwins(t *testing.T) {
 		{"dot", base + "/%2e%2e/items", "127.0.0.1:1234", "GET", 400},
 		{"slash_safe", base + "/a%2fb", "127.0.0.1:1234", "GET", 200},
 		{"backslash", base + "/a%5cb", "127.0.0.1:1234", "GET", 400},
+		{"double_slash", base + "/%252f", "127.0.0.1:1234", "GET", 400},
+		{"double_backslash", base + "/%255c", "127.0.0.1:1234", "GET", 400},
+		{"raw_backslash", base + "/a\\b", "127.0.0.1:1234", "GET", 400},
 		{"double", base + "/%252e%252e", "127.0.0.1:1234", "GET", 400},
 		{"neighbor", "/" + testPrefix + "/0123456789abcdee/a", "127.0.0.1:1234", "GET", 400},
 		{"outside", "/other", "127.0.0.1:1234", "GET", 400},
@@ -140,10 +160,10 @@ func TestForwardingAndRedirectTwins(t *testing.T) {
 		location string
 		rewrite  bool
 	}{
-		{"/v1/items", true}, {"https://upstream.invalid/v1/items?q=x", true}, {"../items", true},
+		{"/v1/items", true}, {"https://upstream.invalid/v1/items?q=x", true}, {"../items", false}, {"../../items", false},
 		{"/v1-admin", false}, {"//other.invalid/v1/items", false}, {"http://upstream.invalid/v1/items", false}, {"https://upstream.invalid:444/v1/items", false}, {"https://user@upstream.invalid/v1/items", false},
 	} {
-		t.Run(row.location, func(t *testing.T) {
+		t.Run(strings.NewReplacer("/", "_", ":", "_").Replace(row.location), func(t *testing.T) {
 			h, s := fixture(t, func(r *http.Request) (*http.Response, error) {
 				if r.Header.Get("X-Hop") != "" || r.Header.Get("Accept-Encoding") != "gzip, identity" {
 					t.Error("forwarded headers", r.Header)
@@ -191,7 +211,7 @@ func TestCredentialLocationsAllValues(t *testing.T) {
 				a.StatusCode = 401
 				return a, nil
 			})
-			h.cfg.Credentials = []Credential{{Env: "SYNTHETIC", Location: loc, Name: "X-Api-Key", Values: []string{"pql-synthetic-good"}}}
+			h.cfg.Credentials = []Credential{{Secret: true, Env: "SYNTHETIC", Location: loc, Name: "X-Api-Key", Values: []string{"pql-synthetic-good"}}}
 			for _, foreign := range []bool{false, true} {
 				r := httptest.NewRequest("GET", "/"+testPrefix+"/"+testSegment+"/items", nil)
 				r.Host = h.cfg.Address
@@ -427,8 +447,8 @@ func TestInjectedArms(t *testing.T) {
 		calls    int
 	}{
 		{"key_unset", []int{401, 401}, []string{"injected", "injected"}, 0},
-		{"rate_limit", []int{429, 401}, []string{"injected", "answered"}, 1},
-		{"server_error", []int{503, 401}, []string{"injected", "answered"}, 1},
+		{"injected_429", []int{429, 401}, []string{"injected", "answered"}, 1},
+		{"injected_5xx", []int{503, 401}, []string{"injected", "answered"}, 1},
 		{"canary_bad_key", []int{401, 401}, []string{"answered", "injected"}, 1},
 	} {
 		t.Run(row.stimulus, func(t *testing.T) {

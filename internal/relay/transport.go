@@ -26,8 +26,12 @@ func NewTransport(b Bounds, roots *x509.CertPool) (*http.Transport, error) {
 			return nil, err
 		}
 	}
+	if b.MaxHeaderBytes <= 0 || b.MaxHeaderBytes > 4096 {
+		b.MaxHeaderBytes = 4096
+	}
 	return &http.Transport{
-		Proxy: nil, DisableCompression: true,
+		MaxResponseHeaderBytes: int64(b.MaxHeaderBytes),
+		Proxy:                  nil, DisableCompression: true,
 		DialContext:         dialWithIdle(b),
 		TLSHandshakeTimeout: b.TLSHandshake, ResponseHeaderTimeout: b.ResponseHeader,
 		ForceAttemptHTTP2: false, TLSNextProto: map[string]func(string, *tls.Conn) http.RoundTripper{},
@@ -48,6 +52,9 @@ func NewTransport(b Bounds, roots *x509.CertPool) (*http.Transport, error) {
 
 // NewServer constructs a listener server with explicit bounds.
 func NewServer(b Bounds, handler http.Handler) *http.Server {
+	if b.MaxHeaderBytes <= 0 || b.MaxHeaderBytes > 4096 {
+		b.MaxHeaderBytes = 4096
+	}
 	return &http.Server{Handler: handler, ReadHeaderTimeout: b.ReadHeader, IdleTimeout: b.Idle, MaxHeaderBytes: b.MaxHeaderBytes}
 }
 

@@ -17,6 +17,7 @@ type session struct {
 	writer  *relaywire.Writer
 	waiting map[string]chan *relaywire.Playback
 	serial  uint64
+	dropped uint64
 	ctx     context.Context
 }
 
@@ -34,22 +35,40 @@ func (s *session) Exchange(e relay.Exchange) error {
 	if err != nil {
 		return err
 	}
-	timing, err := json.Marshal(struct{ Start, End int64 }{int64(e.Start), int64(e.End)})
+	timing, err := json.Marshal(struct {
+		Start int64 `json:"start"`
+		End   int64 `json:"end"`
+		Own   int64 `json:"own"`
+	}{int64(e.Start), int64(e.End), int64(e.Own)})
 	if err != nil {
 		return err
 	}
 	attribution, err := json.Marshal(struct {
 		Credentials        []relay.State `json:"credentials"`
+		TransportCause     string        `json:"transport_cause"`
 		Closed             string        `json:"closed"`
 		Cause              string        `json:"cause"`
 		MaskingUnconfirmed bool          `json:"masking_unconfirmed"`
 		OriginalLocation   string        `json:"original_location"`
 		RewrittenLocation  string        `json:"rewritten_location"`
-	}{e.Credentials, e.Closed, e.Cause, e.MaskingUnconfirmed, e.OriginalLocation, e.RewrittenLocation})
+	}{e.Credentials, e.TransportCause, e.Closed, e.Cause, e.MaskingUnconfirmed, e.OriginalLocation, e.RewrittenLocation})
 	if err != nil {
 		return err
 	}
-	return s.send(&relaywire.Exchange{Invocation: e.Invocation, Position: e.Ordinal, Class: e.Class, Request: req, Response: response, Timing: timing, Attribution: attribution})
+	err = s.send(&relaywire.Exchange{Invocation: e.Invocation, Position: e.Ordinal, Class: e.Class, Request: req, Response: response, Timing: timing, Attribution: attribution})
+	if errors.Is(err, relaywire.ErrFrameBound) && e.Closed != "bound" {
+		e.Closed, e.Cause = "bound", "exchange_bound"
+		e.Request.Body = nil
+		e.Request.Headers = nil
+		e.Request.Target = ""
+		if e.Response != nil {
+			e.Response.Body = nil
+			e.Response.WireBody = nil
+			e.Response.Headers = nil
+		}
+		return s.Exchange(e)
+	}
+	return err
 }
 func (s *session) Refusal(r relay.Refusal) error {
 	b, err := json.Marshal(r)
@@ -64,7 +83,9 @@ func (s *session) Interval(id string, n int64, open bool, offset time.Duration) 
 	}
 	return s.send(&relaywire.ExchangeClose{Invocation: id, Position: n, OffsetNanoseconds: int64(offset)})
 }
-func (s *session) Fault(_, cause string) error { return s.send(&relaywire.Fault{Cause: cause}) }
+func (s *session) Fault(id, cause string) error {
+	return s.send(&relaywire.Fault{Invocation: id, Cause: cause})
+}
 func (s *session) Match(ctx context.Context, id string, r relay.Request, states []relay.State) (*relay.Response, error) {
 	data, err := json.Marshal(struct {
 		Request     relay.Request `json:"request"`
@@ -105,12 +126,14 @@ func (s *session) playback(p *relaywire.Playback) error {
 	defer s.mu.Unlock()
 	ch := s.waiting[p.ID]
 	if ch == nil {
-		return errors.New("playback has no pending match")
+		s.dropped++
+		return nil
 	}
 	select {
 	case ch <- p:
 		return nil
 	default:
-		return errors.New("duplicate playback")
+		s.dropped++
+		return nil
 	}
 }

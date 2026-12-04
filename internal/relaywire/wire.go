@@ -13,7 +13,12 @@ import (
 )
 
 // Overhead is the protocol allowance beyond the per-exchange body bound.
-const Overhead uint32 = 64 * 1024
+// Headers are capped at 4 KiB on each leg. Allow sixfold JSON escaping,
+// the HTTP server parser's additional 4 KiB, and fixed protocol metadata.
+const Overhead uint32 = 192 * 1024
+
+// ErrFrameBound identifies an observation that must degrade to exchange_bound.
+var ErrFrameBound = errors.New("relay frame exceeds bound")
 
 // Bounds carries the exchange size and time limits and listener header limit.
 type Bounds struct {
@@ -24,6 +29,7 @@ type Bounds struct {
 
 // Credential identifies a credential location and the values to recognise.
 type Credential struct {
+	PartOf    string   `json:"part_of,omitempty"`
 	Secret    bool     `json:"secret,omitempty"`
 	Prefix    string   `json:"prefix,omitempty"`
 	Alphabet  string   `json:"alphabet,omitempty"`
@@ -56,6 +62,7 @@ func (*Config) wireType() string { return "config" }
 
 // Open is the open protocol frame.
 type Open struct {
+	Engine     bool            `json:"engine,omitempty"`
 	Invocation string          `json:"invocation"`
 	Segment    string          `json:"segment"`
 	Server     string          `json:"server,omitempty"`
@@ -96,6 +103,15 @@ type Playback struct {
 }
 
 func (*Playback) wireType() string { return "playback" }
+
+// EngineResult acknowledges an engine request before the next control step.
+type EngineResult struct {
+	ID     string `json:"id"`
+	Passed bool   `json:"passed"`
+	Cause  string `json:"cause,omitempty"`
+}
+
+func (*EngineResult) wireType() string { return "engine_result" }
 
 // Stop is the stop protocol frame.
 type Stop struct{}
@@ -172,7 +188,8 @@ func (*Match) wireType() string { return "match" }
 
 // Fault is the fault protocol frame.
 type Fault struct {
-	Cause string `json:"cause"`
+	Invocation string `json:"invocation,omitempty"`
+	Cause      string `json:"cause"`
 }
 
 func (*Fault) wireType() string { return "fault" }
@@ -209,7 +226,7 @@ func (r *Reader) Read() (Frame, error) {
 	}
 	size := binary.BigEndian.Uint32(header[:])
 	if uint64(size) > r.limit {
-		return nil, errors.New("relay frame exceeds bound")
+		return nil, ErrFrameBound
 	}
 	body := make([]byte, int(size))
 	if _, err := io.ReadFull(r.input, body); err != nil {
@@ -233,6 +250,8 @@ func (r *Reader) Read() (Frame, error) {
 		frame = &EngineRequest{}
 	case "playback":
 		frame = &Playback{}
+	case "engine_result":
+		frame = &EngineResult{}
 	case "stop":
 		frame = &Stop{}
 	case "closed":
@@ -299,7 +318,7 @@ func (w *Writer) Write(frame Frame) error {
 		return err
 	}
 	if uint64(len(body)) > w.limit || uint64(len(body)) > uint64(^uint32(0)) {
-		return errors.New("relay frame exceeds bound")
+		return ErrFrameBound
 	}
 	var header [4]byte
 	binary.BigEndian.PutUint32(header[:], uint32(len(body)))

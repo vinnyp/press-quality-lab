@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -19,6 +20,7 @@ import (
 // a scheme or a Basic pair) by the configuration's caller.
 type Credential struct {
 	Env, Location, Name, Scheme string
+	PartOf                      string
 	Values, BadValues           []string
 	Secret                      bool
 	Prefix, Alphabet            string
@@ -52,26 +54,33 @@ type Response struct {
 
 // Exchange is one observation, without a check outcome or verdict.
 type Exchange struct {
-	Invocation                          string    `json:"invocation"`
-	Ordinal                             int64     `json:"ordinal"`
-	Class                               string    `json:"class"`
-	Request                             Request   `json:"request"`
-	Response                            *Response `json:"response"`
-	Credentials                         []State   `json:"credentials"`
-	Start, End                          time.Duration
-	Closed, Cause                       string
-	MaskingUnconfirmed                  bool
-	OriginalLocation, RewrittenLocation string
+	Invocation         string        `json:"invocation"`
+	Ordinal            int64         `json:"ordinal"`
+	Class              string        `json:"class"`
+	Request            Request       `json:"request"`
+	Response           *Response     `json:"response"`
+	Credentials        []State       `json:"credentials"`
+	Start              time.Duration `json:"start"`
+	End                time.Duration `json:"end"`
+	Own                time.Duration `json:"own"`
+	Closed             string        `json:"closed"`
+	Cause              string        `json:"cause"`
+	TransportCause     string        `json:"transport_cause"`
+	MaskingUnconfirmed bool          `json:"masking_unconfirmed"`
+	OriginalLocation   string        `json:"original_location"`
+	RewrittenLocation  string        `json:"rewritten_location"`
 }
 
 // Refusal keeps the whole request in memory for the engine's leak scan.
 type Refusal struct {
-	Invocation, Rule      string
-	Status                int
-	Incomplete, Truncated bool
-	Request               Request
-	Running               []string
-	Server                string
+	Invocation string   `json:"invocation"`
+	Rule       string   `json:"rule"`
+	Status     int      `json:"status"`
+	Incomplete bool     `json:"incomplete"`
+	Truncated  bool     `json:"truncated"`
+	Request    Request  `json:"request"`
+	Running    []string `json:"running"`
+	Server     string   `json:"server"`
 }
 
 // Sink consumes unmasked observations. Implementations must serialize their output.
@@ -100,8 +109,8 @@ type Config struct {
 
 // Invocation describes a CLI segment or an MCP window on a shared segment.
 type Invocation struct {
-	ID, Segment, Server, Stimulus, Command string
-	Given, NotNeeded, Discovery, Tool      bool
+	ID, Segment, Server, Stimulus, Command    string
+	Given, NotNeeded, Discovery, Tool, Engine bool
 }
 
 type segment struct {
@@ -115,22 +124,23 @@ type segment struct {
 
 // Handler is a bare HTTP handler: no ServeMux path cleaning precedes vetting.
 type Handler struct {
-	all       sync.WaitGroup
-	stopped   bool
-	cfg       Config
-	origin    *url.URL
-	transport http.RoundTripper
-	sink      Sink
-	playback  Playback
-	epoch     time.Time
-	mu        sync.Mutex
-	segments  map[string]*segment
-	derived   map[string]bool
-	canaries  map[string]int
-	calls     int64
-	paceMu    sync.Mutex
-	next      time.Time
-	fault     error
+	all           sync.WaitGroup
+	stopped       bool
+	cfg           Config
+	origin        *url.URL
+	transport     http.RoundTripper
+	sink          Sink
+	playback      Playback
+	epoch         time.Time
+	mu            sync.Mutex
+	segments      map[string]*segment
+	derived       map[string]bool
+	canaries      map[string]int
+	canaryPending map[string]chan struct{}
+	calls         int64
+	paceMu        sync.Mutex
+	next          time.Time
+	fault         error
 }
 
 // RandomPrefix returns QL29's 128-bit per-grade prefix.
@@ -163,6 +173,9 @@ func NewHandler(c Config, tr http.RoundTripper, sink Sink, playback Playback) (*
 	if err != nil || u == nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
 		return nil, errors.New("invalid relay origin")
 	}
+	if u.Scheme == "http" && !literalHTTP(u) {
+		return nil, errors.New("HTTP origin requires literal loopback with port")
+	}
 	if c.BasePath == "" {
 		c.BasePath = "/"
 	}
@@ -187,7 +200,7 @@ func NewHandler(c Config, tr http.RoundTripper, sink Sink, playback Playback) (*
 	if c.BodyLimit < 1 || c.Whole < 0 || c.Idle < 0 || c.RequestLimit < 1 || sink == nil || tr == nil {
 		return nil, errors.New("invalid relay bounds or dependencies")
 	}
-	return &Handler{cfg: c, origin: u, transport: tr, sink: sink, playback: playback, epoch: time.Now(), segments: map[string]*segment{}, derived: map[string]bool{}, canaries: map[string]int{}}, nil
+	return &Handler{cfg: c, origin: u, transport: tr, sink: sink, playback: playback, epoch: time.Now(), segments: map[string]*segment{}, derived: map[string]bool{}, canaries: map[string]int{}, canaryPending: map[string]chan struct{}{}}, nil
 }
 
 // Ready fixes the zero of all reports at the ready report.
@@ -195,7 +208,7 @@ func (h *Handler) Ready() { h.mu.Lock(); defer h.mu.Unlock(); h.epoch = time.Now
 
 // Open installs a segment, or opens the next window of an idle MCP segment.
 func (h *Handler) Open(v Invocation) error {
-	if v.ID == "" || !hexSize(v.Segment, 16) {
+	if v.ID == "" || !hexSize(v.Segment, 16) || !validStimulus(v.Stimulus) {
 		return errors.New("invalid relay invocation")
 	}
 	h.mu.Lock()
@@ -218,7 +231,7 @@ func (h *Handler) Close(id, seg string) error {
 		return errors.New("unknown relay invocation")
 	}
 	s.active = false
-	if !s.inv.Tool {
+	if !s.inv.Tool && !s.inv.Engine {
 		s.cancel()
 	}
 	h.mu.Unlock()
@@ -253,6 +266,13 @@ func (h *Handler) report(err error) {
 		h.mu.Unlock()
 	}
 }
+func (h *Handler) reportFor(id string, err error) {
+	if err == nil {
+		return
+	}
+	h.report(err)
+	h.report(h.sink.Fault(id, err.Error()))
+}
 func dotPath(p string) bool {
 	for _, s := range strings.Split(p, "/") {
 		if s == "." || s == ".." {
@@ -265,6 +285,12 @@ func dotPath(p string) bool {
 func (h *Handler) vet(r *http.Request) (*segment, string, int) {
 	raw := r.RequestURI
 	path := strings.SplitN(raw, "?", 2)[0]
+	if r.URL.IsAbs() {
+		path = r.URL.EscapedPath()
+	}
+	if r.Method == http.MethodConnect {
+		return nil, "", 421
+	}
 	root := "/" + h.cfg.Prefix + "/"
 	var s *segment
 	if strings.HasPrefix(path, root) {
@@ -292,7 +318,15 @@ func (h *Handler) vet(r *http.Request) (*segment, string, int) {
 	return s, strings.TrimPrefix(strings.TrimPrefix(path, base), "/"), 0
 }
 
-func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.serveHTTP(w, r, nil) }
+func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func()) {
+	if started != nil {
+		defer func() {
+			if started != nil {
+				started()
+			}
+		}()
+	}
 	h.mu.Lock()
 	if h.stopped {
 		h.mu.Unlock()
@@ -308,7 +342,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		rule = "QL34"
 	}
 	if status == 0 && s.inv.Discovery {
-		status = 409
+		status = 503
 		rule = "QL44"
 	}
 	running := []string{}
@@ -319,9 +353,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.Strings(running)
 	var id string
+	registered := s != nil && s.active
 	if s != nil {
 		id = s.inv.ID
-		s.wg.Add(1)
+		if registered {
+			s.wg.Add(1)
+		}
 	}
 	start := time.Since(h.epoch)
 	var ordinal int64
@@ -330,12 +367,22 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ordinal = s.ordinal
 	}
 	h.mu.Unlock()
-	if s != nil {
+	if started != nil {
+		started()
+		started = nil
+	}
+	if registered {
 		defer s.wg.Done()
 	}
-	ctx := r.Context()
+	subjectContext := r.Context()
+	ctx := subjectContext
 	if s != nil && status == 0 {
-		ctx = s.ctx
+		var stop func() bool
+		merged, cancelSegment := context.WithCancel(ctx)
+		stop = context.AfterFunc(s.ctx, cancelSegment)
+		defer stop()
+		defer cancelSegment()
+		ctx = merged
 	}
 	ctx, cancel := context.WithTimeout(ctx, h.cfg.Whole)
 	defer cancel()
@@ -347,46 +394,62 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		deadline = whole
 	}
 	if err := controller.SetReadDeadline(deadline); err != nil && !errors.Is(err, http.ErrNotSupported) {
-		h.report(err)
-		return
+		h.reportFor(id, err)
+		panic(http.ErrAbortHandler)
+	}
+	if err := controller.SetWriteDeadline(whole); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		h.reportFor(id, err)
+		panic(http.ErrAbortHandler)
 	}
 	interrupt := context.AfterFunc(ctx, func() {
+		if err := controller.SetWriteDeadline(time.Now()); err != nil && !errors.Is(err, http.ErrNotSupported) {
+			h.reportFor(id, err)
+		}
 		if err := controller.SetReadDeadline(time.Now()); err != nil && !errors.Is(err, http.ErrNotSupported) {
-			h.report(err)
+			h.reportFor(id, err)
 		}
 	})
 	defer interrupt()
 	raw, cut, readErr := readLimited(ctx, &deadlineReader{reader: r.Body, controller: controller, idle: h.cfg.Idle, whole: whole}, h.cfg.BodyLimit)
 	body, decodeCut, unconfirmed := decodeBody(raw, r.Header.Get("Content-Encoding"), h.cfg.BodyLimit)
+	if cut || readErr != nil {
+		unconfirmed = false
+	}
 	cut = cut || decodeCut
 	req := Request{Method: r.Method, Target: r.RequestURI, Headers: r.Header.Clone(), Body: body, OriginalEncoding: r.Header.Values("Accept-Encoding")}
 	if status != 0 {
-		h.report(h.sink.Refusal(Refusal{Invocation: id, Rule: rule, Status: status, Truncated: cut || readErr != nil, Request: req, Running: running, Server: serverOf(s)}))
+		h.reportFor(id, h.sink.Refusal(Refusal{Invocation: id, Rule: rule, Status: status, Truncated: cut || readErr != nil, Request: req, Running: running, Server: serverOf(s)}))
 		w.WriteHeader(status)
+		if rule == "QL44" {
+			if _, err := io.WriteString(w, "pql: discovery makes no API call"); err != nil {
+				return
+			}
+		}
 		return
+	}
+	if readErr != nil {
+		h.reportFor(id, h.sink.Refusal(Refusal{Invocation: id, Rule: "QL34", Incomplete: true, Truncated: true, Request: req}))
+		panic(http.ErrAbortHandler)
 	}
 	req.Target = relative
 	if r.URL.RawQuery != "" {
 		req.Target += "?" + r.URL.RawQuery
 	}
-	if readErr != nil {
-		h.report(h.sink.Refusal(Refusal{Invocation: id, Rule: "QL34", Incomplete: true, Truncated: true, Request: req}))
-		return
-	}
-	e := Exchange{Invocation: id, Ordinal: ordinal, Request: req, Start: start, MaskingUnconfirmed: unconfirmed, Closed: "complete"}
-	h.report(h.sink.Interval(id, ordinal, true, start))
+	e := Exchange{Invocation: id, Ordinal: ordinal, Request: req, Start: start, MaskingUnconfirmed: unconfirmed, Closed: "completed"}
+	h.reportFor(id, h.sink.Interval(id, ordinal, true, start))
 	defer func() {
 		if e.End == 0 {
 			e.End = time.Since(h.epoch)
 		}
-		h.report(h.sink.Exchange(e))
-		h.report(h.sink.Interval(id, ordinal, false, e.End))
+		h.reportFor(id, h.sink.Exchange(e))
+		h.reportFor(id, h.sink.Interval(id, ordinal, false, e.End))
 	}()
 
 	states, ci := h.credentials(r, body, s.inv)
 	e.Credentials = states
 	respond := func(code int, b []byte) {
-		e.Response = &Response{Status: code, Headers: make(http.Header), Body: b, WireBody: b, BodyBytes: int64(len(b))}
+		e.End = time.Since(h.epoch)
+		e.Response = &Response{Status: code, Headers: w.Header().Clone(), Body: b, WireBody: b, BodyBytes: int64(len(b))}
 		w.WriteHeader(code)
 		if _, err := w.Write(b); err != nil {
 			return
@@ -403,7 +466,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if h.cfg.Mode == "replay" {
 		if h.playback == nil {
-			h.report(errors.New("missing playback hook"))
+			h.reportFor(id, errors.New("missing playback hook"))
 			w.WriteHeader(502)
 			return
 		}
@@ -411,25 +474,56 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			if ctx.Err() != nil {
 				e.Class = "remote-failed"
-				e.Closed = "engine"
+				e.Closed = "cut_by_engine"
 				w.WriteHeader(504)
 				return
 			}
-			h.report(err)
+			h.reportFor(id, err)
 			w.WriteHeader(502)
 			return
 		}
 		if response == nil {
 			e.Class = "unmatched"
-			respond(409, nil)
+			respond(503, []byte("pql: not recorded"))
 			return
 		}
 		e.Response = response
 		e.Class = response.Class
+		if response.Status == 0 {
+			e.Response = nil
+			panic(http.ErrAbortHandler)
+		}
+		h.learnResponse(response)
+		response.Headers = response.Headers.Clone()
+		if response.Headers == nil {
+			response.Headers = make(http.Header)
+		}
+		response.Headers.Del("Content-Encoding")
+		response.Headers.Set("Content-Length", fmt.Sprint(len(response.Body)))
+		response.WireBody = response.Body
+		target := h.target(relative, r.URL.RawQuery)
+		h.rewriteResponse(&e, &target, s.inv.Segment)
+		e.End = time.Since(h.epoch)
 		writeResponse(w, response)
 		return
 	}
-	if code := h.inject(s, ordinal, ci.Canary); code != 0 {
+	if ci.Foreign && (s.inv.Stimulus == "" || s.inv.Stimulus == "closed_port" || (s.inv.Stimulus == "canary_bad_key" && ci.Canary)) {
+		ci.Status = 403
+		e.Class = Classify(ci)
+		respond(403, []byte("pql: credential not supplied by the engine"))
+		return
+	}
+	code, claimed, err := h.inject(ctx, s, ordinal, ci.Canary)
+	if err != nil {
+		e.Class = "remote-failed"
+		e.Closed = "cut_by_engine"
+		panic(http.ErrAbortHandler)
+	}
+	var canaryResponse *Response
+	if claimed {
+		defer func() { h.finishCanary(s.inv, canaryResponse) }()
+	}
+	if code != 0 {
 		ci.Injected = true
 		ci.Status = code
 		e.Class = Classify(ci)
@@ -451,56 +545,54 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.mu.Unlock()
 	if over {
 		e.Cause = "recording_bound"
-		h.report(h.sink.Fault(id, e.Cause))
+		h.reportFor(id, h.sink.Fault(id, e.Cause))
 		e.Class = "injected"
 		respond(503, nil)
 		return
 	}
-	if err := h.pace(ctx); err != nil {
-		ci.Status = 0
-		e.Class = Classify(ci)
-		e.Closed = "engine"
-		w.WriteHeader(504)
-		return
-	}
-	target := *h.origin
-	escaped := strings.TrimSuffix(h.cfg.BasePath, "/") + "/" + relative
-	decoded, err := url.PathUnescape(escaped)
+	target := h.target(relative, r.URL.RawQuery)
+	upstream, err := http.NewRequestWithContext(ctx, r.Method, "", bytes.NewReader(raw))
 	if err != nil {
-		h.report(err)
-		return
+		h.reportFor(id, errors.New("cannot build upstream request"))
+		e.Class = "remote-failed"
+		e.Closed = "failed"
+		panic(http.ErrAbortHandler)
 	}
-	target.Path = decoded
-	target.RawPath = escaped
-	target.RawQuery = r.URL.RawQuery
-	upstream, err := http.NewRequestWithContext(ctx, r.Method, target.String(), bytes.NewReader(raw))
-	if err != nil {
-		h.report(errors.New("cannot build upstream request"))
-		return
-	}
+	upstream.URL = &target
 	upstream.Header = r.Header.Clone()
+	if upstream.Header == nil {
+		upstream.Header = make(http.Header)
+	}
 	stripHop(upstream.Header)
 	upstream.Header.Set("Accept-Encoding", "gzip, identity")
 	upstream.Host = h.origin.Host
 	e.Request.ForwardedEncoding = "gzip, identity"
-	defer h.finishUpstream()
-	response, err := h.transport.RoundTrip(upstream)
+	ownStart := time.Now()
+	err = h.pace(ctx)
+	e.Own = time.Since(ownStart)
 	if err != nil {
 		e.Class = "remote-failed"
-		e.Cause = "remote_failed"
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) || isTimeout(err) {
-			e.Closed = "bound"
-			e.Cause = "exchange_bound"
-		}
-		if errors.Is(ctx.Err(), context.Canceled) {
-			e.Closed = "engine"
-		}
-		w.WriteHeader(502)
-		return
+		h.closeFailure(&e, ctx, subjectContext, s.ctx, err)
+		panic(http.ErrAbortHandler)
 	}
-	defer func() { h.report(response.Body.Close()) }()
+	// QL32 imposes no concurrency bound. Each outstanding exchange buffers up to
+	// its size bound; aggregate memory from concurrent exchanges is a stated limit.
+	response, err := h.transport.RoundTrip(upstream)
+	if err != nil {
+		h.finishUpstream()
+		e.Class = "remote-failed"
+		e.TransportCause = transportCause(err)
+		h.closeFailure(&e, ctx, subjectContext, s.ctx, err)
+		panic(http.ErrAbortHandler)
+	}
+	canaryResponse = &Response{Status: response.StatusCode}
+	defer func() { h.reportFor(id, response.Body.Close()) }()
 	wire, bound, bodyErr := readLimited(ctx, response.Body, h.cfg.BodyLimit)
+	h.finishUpstream()
 	decodedBody, decodedBound, uncertain := decodeBody(wire, response.Header.Get("Content-Encoding"), h.cfg.BodyLimit)
+	if bound || bodyErr != nil {
+		uncertain = false
+	}
 	e.MaskingUnconfirmed = e.MaskingUnconfirmed || uncertain
 	ci.Status = response.StatusCode
 	e.Class = Classify(ci)
@@ -508,33 +600,22 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		e.Cause = "derived_credential_refused"
 	}
 	e.Response = &Response{Status: response.StatusCode, Headers: response.Header.Clone(), Body: decodedBody, WireBody: wire, BodyBytes: int64(len(wire))}
-	if bound || decodedBound || bodyErr != nil {
+	if bound || decodedBound || (bodyErr != nil && (isTimeout(bodyErr) || errors.Is(ctx.Err(), context.DeadlineExceeded))) {
 		e.Closed = "bound"
 		e.Cause = "exchange_bound"
 		e.Response.Body = nil
 		e.Response.WireBody = nil
+	} else if bodyErr != nil {
+		e.Class = "remote-failed"
+		e.Response = nil
+		e.TransportCause = transportCause(bodyErr)
+		h.closeFailure(&e, ctx, subjectContext, s.ctx, bodyErr)
+		panic(http.ErrAbortHandler)
+	} else {
+		h.learnResponse(e.Response)
 	}
-	h.learnBody(decodedBody)
-	h.mu.Lock()
-	for _, name := range h.cfg.ResponseHeaders {
-		for _, v := range response.Header.Values(name) {
-			if v != "" {
-				h.derived[v] = true
-			}
-		}
-	}
-	h.mu.Unlock()
-	e.OriginalLocation = response.Header.Get("Location")
-	if e.OriginalLocation != "" {
-		e.RewrittenLocation = h.rewrite(&target, s.inv.Segment, e.OriginalLocation)
-		e.Response.Headers.Set("Location", e.RewrittenLocation)
-	}
+	h.rewriteResponse(&e, &target, s.inv.Segment)
 	stripHop(e.Response.Headers)
-	if ci.Canary {
-		h.mu.Lock()
-		h.canaries[h.canaryName(s.inv)] = response.StatusCode
-		h.mu.Unlock()
-	}
 	e.End = time.Since(h.epoch)
 	writeResponse(w, e.Response)
 }
@@ -571,7 +652,7 @@ func readLimited(ctx context.Context, r io.Reader, limit int64) ([]byte, bool, e
 	}
 	b, err := io.ReadAll(io.LimitReader(r, limit+1))
 	if int64(len(b)) > limit {
-		return b[:limit], true, nil
+		return b, true, nil
 	}
 	return b, false, err
 }
@@ -591,20 +672,24 @@ func decodeBody(b []byte, coding string, limit int64) ([]byte, bool, bool) {
 	return out, cut, !cut && (err != nil || closeErr != nil)
 }
 func (h *Handler) pace(ctx context.Context) error {
-	h.paceMu.Lock()
-
-	wait := time.Until(h.next)
-	if wait > 0 {
+	if h.cfg.Pacing == 0 {
+		return ctx.Err()
+	}
+	for {
+		h.paceMu.Lock()
+		wait := time.Until(h.next)
+		h.paceMu.Unlock()
+		if wait <= 0 {
+			return ctx.Err()
+		}
 		timer := time.NewTimer(wait)
-		defer timer.Stop()
 		select {
 		case <-ctx.Done():
-			h.paceMu.Unlock()
+			timer.Stop()
 			return ctx.Err()
 		case <-timer.C:
 		}
 	}
-	return nil
 }
 func canaryID(v Invocation) string {
 	if v.Command != "" {
@@ -612,41 +697,74 @@ func canaryID(v Invocation) string {
 	}
 	return v.ID
 }
-func (h *Handler) inject(s *segment, ordinal int64, canary bool) int {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+func validStimulus(s string) bool {
+	switch s {
+	case "", "key_unset", "injected_429", "injected_5xx", "canary_bad_key", "closed_port":
+		return true
+	}
+	return false
+}
+func (h *Handler) inject(ctx context.Context, s *segment, ordinal int64, canary bool) (int, bool, error) {
 	switch s.inv.Stimulus {
 	case "key_unset":
-		return 401
-	case "rate_limit":
+		return 401, false, nil
+	case "injected_429":
 		if ordinal == 1 {
-			return 429
+			return 429, false, nil
 		}
-	case "server_error":
+	case "injected_5xx":
 		if ordinal == 1 {
-			return 503
+			return 503, false, nil
 		}
 	case "canary_bad_key":
 		if !canary {
-			return 401
+			return 401, false, nil
 		}
-		if code, ok := h.canaries[h.canaryName(s.inv)]; ok {
-			if code == 0 {
-				return 401
+		name := h.canaryName(s.inv)
+		for {
+			h.mu.Lock()
+			if code, ok := h.canaries[name]; ok {
+				h.mu.Unlock()
+				return code, false, nil
 			}
-			return code
+			pending := h.canaryPending[name]
+			if pending == nil {
+				h.canaryPending[name] = make(chan struct{})
+				h.mu.Unlock()
+				return 0, true, nil
+			}
+			h.mu.Unlock()
+			select {
+			case <-ctx.Done():
+				return 0, false, ctx.Err()
+			case <-pending:
+			}
 		}
-		h.canaries[h.canaryName(s.inv)] = 0
 	}
-	return 0
+	return 0, false, nil
+}
+func (h *Handler) finishCanary(v Invocation, response *Response) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	name := h.canaryName(v)
+	if response != nil {
+		h.canaries[name] = response.Status
+	}
+	if pending := h.canaryPending[name]; pending != nil {
+		delete(h.canaryPending, name)
+		close(pending)
+	}
 }
 func (h *Handler) rewrite(request *url.URL, seg, location string) string {
 	target, err := url.Parse(location)
 	if err != nil {
 		return location
 	}
+	if dotPath(target.Path) {
+		return location
+	}
 	target = request.ResolveReference(target)
-	if target.Scheme != h.origin.Scheme || !strings.EqualFold(target.Host, h.origin.Host) || target.User != nil || dotPath(target.Path) {
+	if target.Scheme != h.origin.Scheme || !sameOriginHost(target, h.origin) || target.User != nil {
 		return location
 	}
 	base := strings.TrimSuffix(h.cfg.BasePath, "/")
@@ -655,8 +773,9 @@ func (h *Handler) rewrite(request *url.URL, seg, location string) string {
 	}
 	target.Scheme = "http"
 	target.Host = h.cfg.Address
+	escaped := "/" + h.cfg.Prefix + "/" + seg + strings.TrimPrefix(target.EscapedPath(), base)
 	target.Path = "/" + h.cfg.Prefix + "/" + seg + strings.TrimPrefix(target.Path, base)
-	target.RawPath = ""
+	target.RawPath = escaped
 	return target.String()
 }
 
@@ -680,11 +799,18 @@ func (r *deadlineReader) Read(p []byte) (int, error) {
 
 func (h *Handler) canaryName(v Invocation) string {
 	for _, c := range h.cfg.Credentials {
-		if strings.EqualFold(c.Name, "Authorization") && c.Scheme == "Basic" && len(c.BadValues) > 0 {
+		if c.PartOf != "" && strings.EqualFold(c.Name, "Authorization") && c.Scheme == "Basic" {
 			return "basic-pair"
 		}
 	}
 	return canaryID(v)
 }
 
-func (h *Handler) finishUpstream() { h.next = time.Now().Add(h.cfg.Pacing); h.paceMu.Unlock() }
+func (h *Handler) finishUpstream() {
+	if h.cfg.Pacing == 0 {
+		return
+	}
+	h.paceMu.Lock()
+	h.next = time.Now().Add(h.cfg.Pacing)
+	h.paceMu.Unlock()
+}

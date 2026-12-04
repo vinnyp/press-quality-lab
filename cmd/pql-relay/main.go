@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/relay"
@@ -54,6 +55,9 @@ func run(input io.Reader, output io.Writer) (result error) {
 	if err := checkSeams(config); err != nil {
 		return err
 	}
+	if config.Bounds.ExchangeBytes == 0 || config.Bounds.ExchangeBytes > 8<<20 {
+		return errors.New("invalid exchange_bytes")
+	}
 	bounds := relay.Bounds{
 		Dial:           30 * time.Second,
 		TLSHandshake:   30 * time.Second,
@@ -86,7 +90,7 @@ func run(input io.Reader, output io.Writer) (result error) {
 	prefix := config.Prefix
 	credentials := make([]relay.Credential, 0, len(config.Credentials))
 	for _, c := range config.Credentials {
-		credentials = append(credentials, relay.Credential{Secret: c.Secret, Prefix: c.Prefix, Alphabet: c.Alphabet, Env: c.Env, Location: c.Location, Name: c.Name, Scheme: c.Scheme, Values: c.Values, BadValues: c.BadValues})
+		credentials = append(credentials, relay.Credential{PartOf: c.PartOf, Secret: c.Secret, Prefix: c.Prefix, Alphabet: c.Alphabet, Env: c.Env, Location: c.Location, Name: c.Name, Scheme: c.Scheme, Values: c.Values, BadValues: c.BadValues})
 	}
 	handler, err := relay.NewHandler(relay.Config{Origin: config.Origin, BasePath: config.BasePath, Prefix: prefix, Address: listener.Addr().String(), Mode: config.Mode, Credentials: credentials, ResponseHeaders: config.ResponseHeaders, ResponseBodies: config.ResponseBodies, BodyLimit: int64(config.Bounds.ExchangeBytes), Whole: time.Duration(config.Bounds.ExchangeNanoseconds), Pacing: time.Duration(config.PacingNanoseconds)}, upstream, session, session)
 	if err != nil {
@@ -114,8 +118,7 @@ func run(input io.Reader, output io.Writer) (result error) {
 	if err := session.send(&relaywire.Ready{Port: address.Port}); err != nil {
 		return err
 	}
-	closing := make(chan error, 1024)
-	pending := 0
+	var pending sync.WaitGroup
 	stopped := false
 	starts := 0
 	for {
@@ -131,7 +134,7 @@ func run(input io.Reader, output io.Writer) (result error) {
 		}
 		switch f := frame.(type) {
 		case *relaywire.Open:
-			if f.Server == "" || f.Tool {
+			if !f.Engine && (f.Server == "" || f.Tool) {
 				starts++
 				if seamStop(config, starts) {
 					return errors.New("relay stop seam")
@@ -143,17 +146,22 @@ func run(input io.Reader, output io.Writer) (result error) {
 					return err
 				}
 			}
-			if err := handler.Open(relay.Invocation{ID: f.Invocation, Segment: f.Segment, Server: f.Server, Stimulus: stimulus, Given: f.Given, NotNeeded: f.NotNeeded, Discovery: f.Discovery, Tool: f.Tool, Command: f.Command}); err != nil {
+			if err := handler.Open(relay.Invocation{Engine: f.Engine, ID: f.Invocation, Segment: f.Segment, Server: f.Server, Stimulus: stimulus, Given: f.Given, NotNeeded: f.NotNeeded, Discovery: f.Discovery, Tool: f.Tool, Command: f.Command}); err != nil {
 				return err
 			}
 		case *relaywire.Close:
-			pending++
+			pending.Add(1)
 			go func() {
+				defer pending.Done()
 				err := handler.Close(f.Invocation, f.Segment)
 				if err == nil {
 					err = session.send(&relaywire.Closed{Invocation: f.Invocation, Segment: f.Segment, Window: f.Window})
 				}
-				closing <- err
+				if err != nil {
+					if sendErr := session.Fault(f.Invocation, err.Error()); sendErr != nil {
+						cancel()
+					}
+				}
 			}()
 		case *relaywire.EngineRequest:
 			var request struct {
@@ -164,16 +172,26 @@ func run(input io.Reader, output io.Writer) (result error) {
 			if err := json.Unmarshal(f.Request, &request); err != nil {
 				return err
 			}
-			pending++
+			pending.Add(1)
+			started := make(chan struct{})
 			go func() {
+				defer pending.Done()
 				var err error
 				if request.Identity {
+					close(started)
 					err = handler.Identity(ctx, f.ID)
 				} else {
-					err = handler.EngineRequest(ctx, request.Segment, request.Request)
+					err = handler.EngineRequestStarted(ctx, request.Segment, request.Request, func() { close(started) })
 				}
-				closing <- err
+				cause := ""
+				if err != nil {
+					cause = err.Error()
+				}
+				if sendErr := session.send(&relaywire.EngineResult{ID: f.ID, Passed: err == nil, Cause: cause}); sendErr != nil {
+					cancel()
+				}
 			}()
+			<-started
 		case *relaywire.Playback:
 			if err := session.playback(f); err != nil {
 				return err
@@ -194,10 +212,6 @@ func run(input io.Reader, output io.Writer) (result error) {
 	if err := handler.Stop(); err != nil {
 		return err
 	}
-	for range pending {
-		if err := <-closing; err != nil {
-			return err
-		}
-	}
+	pending.Wait()
 	return session.send(&relaywire.Final{})
 }

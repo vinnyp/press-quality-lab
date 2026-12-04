@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"net"
 	"net/http"
 	"time"
 )
@@ -13,8 +12,7 @@ import (
 // Identity makes QL10's credential-free request directly through this transport.
 // Plain HTTP accepts only a literal loopback origin, never a resolving hostname.
 func (h *Handler) Identity(ctx context.Context, id string) error {
-	ip := net.ParseIP(h.origin.Hostname())
-	if h.origin.Scheme != "http" || ip == nil || !ip.IsLoopback() {
+	if !literalHTTP(h.origin) {
 		return errors.New("identity requires a literal loopback HTTP origin")
 	}
 	ctx, cancel := context.WithTimeout(ctx, h.cfg.Whole)
@@ -24,21 +22,23 @@ func (h *Handler) Identity(ctx context.Context, id string) error {
 	over := h.calls > h.cfg.RequestLimit
 	h.mu.Unlock()
 	if over {
-		return h.sink.Fault(id, "recording_bound")
+		return errors.Join(errors.New("recording_bound"), h.sink.Fault(id, "recording_bound"))
 	}
 	start := time.Since(h.epoch)
 	if err := h.sink.Interval(id, 1, true, start); err != nil {
 		return err
 	}
-	e := Exchange{Invocation: id, Ordinal: 1, Start: start, Closed: "complete", Class: "remote-failed", Request: Request{Method: "GET", Target: "/.well-known/pql-fake-api-identity", Headers: make(http.Header)}}
+	e := Exchange{Invocation: id, Ordinal: 1, Start: start, Closed: "completed", Class: "remote-failed", Request: Request{Method: "GET", Target: "/.well-known/pql-fake-api-identity", Headers: make(http.Header)}}
 	defer func() {
 		e.End = time.Since(h.epoch)
 		h.report(h.sink.Exchange(e))
 		h.report(h.sink.Interval(id, 1, false, e.End))
 	}()
+	ownStart := time.Now()
 	if err := h.pace(ctx); err != nil {
 		return err
 	}
+	e.Own = time.Since(ownStart)
 	defer h.finishUpstream()
 	u := *h.origin
 	u.Path = "/.well-known/pql-fake-api-identity"
@@ -48,6 +48,8 @@ func (h *Handler) Identity(ctx context.Context, id string) error {
 	}
 	response, err := h.transport.RoundTrip(r)
 	if err != nil {
+		e.TransportCause = transportCause(err)
+		h.closeFailure(&e, ctx, ctx, ctx, err)
 		return errors.New("fake API identity request failed")
 	}
 	defer func() { h.report(response.Body.Close()) }()
@@ -70,14 +72,35 @@ func (h *Handler) Identity(ctx context.Context, id string) error {
 // EngineRequest runs an enumeration through the same vetting and observation path.
 // The caller opens its engine segment first and closes it at the normal barrier.
 func (h *Handler) EngineRequest(ctx context.Context, seg string, r Request) error {
+	return h.EngineRequestStarted(ctx, seg, r, nil)
+}
+
+// EngineRequestStarted signals admission before a control-pipe Close can overtake it.
+func (h *Handler) EngineRequestStarted(ctx context.Context, seg string, r Request, started func()) (result error) {
+	defer func() {
+		if p := recover(); p != nil {
+			if p == http.ErrAbortHandler {
+				result = errors.New("engine exchange aborted")
+			} else {
+				panic(p)
+			}
+		}
+	}()
 	target := "http://" + h.cfg.Address + "/" + h.cfg.Prefix + "/" + seg + "/" + r.Target
 	req, err := http.NewRequestWithContext(ctx, r.Method, target, bytes.NewReader(r.Body))
 	if err != nil {
+		if started != nil {
+			started()
+		}
 		return errors.New("invalid engine request")
 	}
 	req.RequestURI = req.URL.RequestURI()
+	req.URL.Scheme, req.URL.Host = "", ""
 	req.Header = r.Headers.Clone()
-	h.ServeHTTP(discardResponse{header: make(http.Header)}, req)
+	if req.Header == nil {
+		req.Header = make(http.Header)
+	}
+	h.serveHTTP(discardResponse{header: make(http.Header)}, req, started)
 	return h.Err()
 }
 
