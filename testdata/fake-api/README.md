@@ -9,7 +9,9 @@ A config (see default.json) has:
   query/cookie uses a key beginning pql-synthetic-. A header may add scheme
   (for example Authorization with Bearer). basic is {user, secret}; each
   part starts with pql-synthetic-. issued: {shape: "synthetic_jwt", seed: ...}
-  builds a JWT-shaped synthetic key at runtime; Load exposes the expanded key.
+  builds a JWT-shaped synthetic key at runtime; synthetic_hex16 builds the
+  synthetic prefix plus the first 16 lowercase hex digits of SHA-256(seed).
+  Load exposes the expanded key.
 - resources: named collections, each with records (JSON objects), page_size
   (positive), and switches. Resource names occupy one path segment.
 
@@ -23,6 +25,9 @@ own keys included. An empty list keeps the fixture's switches as written.
 An absolute redirect must start with {HOST} or {SELF}. config.host supplies
 the second listener's URL for {HOST}. {SELF} expands to the request's own
 HTTP or HTTPS origin.
+
+hex16 copies default with a synthetic prefix and 16 lowercase hex characters
+(64 random bits), declared as hex-lower.
 
 Switch fields:
 - pad_bytes is a nonnegative integer per resource. List responses split that many
@@ -64,7 +69,8 @@ prefix and h[0:35]; stripe uses its live-secret prefix and h[0:24];
 npm uses its prefix and h[0:36]. pem wraps h in private-key marker lines
 (with no final newline); this is a shape witness, not usable key material.
 
-The identity endpoint is independent of these switches. Only an uncredentialed
+The identity endpoint is independent of resource faults. identity_fail makes it return
+404, as an ordinary API without the fake identity endpoint would. Only an uncredentialed
 GET of /.well-known/pql-fake-api-identity returns 200 and exactly
 pql-fake-api-identity-1, with no newline.
 
@@ -127,8 +133,8 @@ HS256/JWT header, fixture claims, and the full SHA-256 seed digest as a
 response-token shape retains its alg:none header and short synthetic signature; short-random uses a two-letter tail
 following the synthetic prefix. These are synthetic shape witnesses.
 
-Credential-location fixtures scheme.json, cookie.json, basic_user.json and
-basic_secret.json exercise the additional locations with synthetic values.
+Credential-location fixtures scheme.json, cookie.json, basic-user.json and
+basic-secret.json exercise the additional locations with synthetic values.
 
 `noprefix.json` uses the fixed literal `plainsyntheticvalueforidentity`, the
 sole non-prefixed test value the fake API accepts, for the early identity

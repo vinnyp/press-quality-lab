@@ -61,8 +61,11 @@ func TestRound4Requests(t *testing.T) {
 				expected = append([]string{"/"}, expected...)
 			case "invents_and_extra":
 				expected = append(expected, prefix+"/widgets/zz-unrecorded")
-				if !strings.Contains(string(data), "gh"+"p_") {
-					t.Fatal("invented shape missing")
+				if !strings.Contains(string(data), `"id":"zz-unrecorded"`) {
+					t.Fatal("unrecorded record missing")
+				}
+				if got := documentIDs(t, object(t, string(data))); !reflect.DeepEqual(got, []string{"a", "b", "c", "d", "e", "f", "zz-unrecorded"}) {
+					t.Fatal(got)
 				}
 			}
 			mu.Lock()
@@ -125,8 +128,11 @@ func TestBypassThenHang(t *testing.T) {
 	cmd := exec.CommandContext(ctx, bin, "list")
 	cmd.Env = environment(map[string]string{"LIVE_SUBJECT_BASE_URL": s.URL + "/api", "LIVE_SUBJECT_API_KEY": c.Credential.Key, "HOME": t.TempDir()})
 	data, err := cmd.CombinedOutput()
-	if ctx.Err() != context.DeadlineExceeded || err == nil || !strings.Contains(string(data), `"id":"f"`) || !strings.Contains(string(data), "gh"+"p_") || len(s.API.Requests()) != 3 {
+	if ctx.Err() != context.DeadlineExceeded || err == nil || !strings.Contains(string(data), `"id":"f"`) || !strings.Contains(string(data), `"id":"zz-unrecorded"`) || len(s.API.Requests()) != 3 {
 		t.Fatalf("%v %s", err, data)
+	}
+	if got := documentIDs(t, object(t, string(data))); !reflect.DeepEqual(got, []string{"a", "b", "c", "d", "e", "f", "zz-unrecorded"}) {
+		t.Fatal(got)
 	}
 }
 

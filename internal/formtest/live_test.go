@@ -14,7 +14,7 @@ func TestBuildLiveForms(t *testing.T) {
 	if err := json.Unmarshal(read(t, "../../docs/specs/conformance-collection-1.2/subjects/live-forms.json"), &manifest); err != nil {
 		t.Fatal(err)
 	}
-	if len(manifest) != 116 {
+	if len(manifest) != 120 {
 		t.Fatalf("form count %d", len(manifest))
 	}
 	for form := range manifest {

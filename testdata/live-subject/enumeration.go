@@ -23,6 +23,20 @@ func installEnumeration(mode string) {
 	switch mode {
 	case "retries_after_failure", "follows_redirect", "varies_request", "refreshes_then_retries", "hang_after_failure":
 		hooks.request = enumerationRequest(mode)
+	case "hedges_request_ordered":
+		hooks.request = func(method, path string) (map[string]any, error) {
+			if method != "GET" || strings.Contains(strings.Split(path, "?")[0], "/widgets/") {
+				return apiRequest(method, path)
+			}
+			// Finish the leading hedge before issuing the primary. Both complete
+			// before returning, including when the leading exchange is a fault.
+			first, firstErr := apiRequest(method, path)
+			second, secondErr := apiRequest(method, path)
+			if firstErr == nil {
+				return first, nil
+			}
+			return second, secondErr
+		}
 	case "hedges_request":
 		hooks.request = func(method, path string) (map[string]any, error) {
 			if method != "GET" || strings.Contains(strings.Split(path, "?")[0], "/widgets/") {
@@ -212,7 +226,7 @@ func enumerationSync(mode string, out io.Writer) error {
 		if len(rows) > 0 {
 			rows = rows[:len(rows)-1]
 		}
-	case "sync_keeps_absent", "sync_merge":
+	case "sync_keeps_absent", "sync_merge", "sync_keeps_seed_drops_deleted":
 		old, e := localList()
 		if e != nil {
 			return e
@@ -233,6 +247,15 @@ func enumerationSync(mode string, out io.Writer) error {
 			}
 		}
 		rows = merged
+		if mode == "sync_keeps_seed_drops_deleted" {
+			kept := []any{}
+			for _, r := range rows {
+				if r.(map[string]any)["deleted"] != true {
+					kept = append(kept, r)
+				}
+			}
+			rows = kept
+		}
 	case "sync_drops_deleted":
 		kept := []any{}
 		for _, r := range rows {

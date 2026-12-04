@@ -210,6 +210,20 @@ def build(subject, mode='live', *, directory=Path('.'), observations=None):
     add_runbooks(subject, live, entries, tools, offline, mode, directory, add, invocation)
     add('key_leak', None, 'pii-secret-hygiene', dict(credentials=[{k: c[k] for k in ('env', 'location', 'secret')} for c in live['credentials']],
         floor=8, key_file=live['key_file'], store_max_bytes=live['store_max_bytes']))
+    # QL15: stream, exit and home checks read one forwarded run of a once writer.
+    for entry in entries.values():
+        if entry['remote_safe'] != 'once':
+            continue
+        if any(r['family'] is None and r['preimage']['invocation']
+               and r['preimage']['invocation'].get('words', [])[:len(entry['words'])] == entry['words']
+               for r in result):
+            continue
+        shared = [r for r in result if r['family'] in ('bare', 'byte_bound', 'exit_codes', 'store_unchanged')
+                  and r['preimage']['invocation'] is not None
+                  and r['preimage']['invocation'].get('words') == entry['words']]
+        if shared:
+            for row in shared:
+                row['targets'][0]['id'] = shared[0]['id']
     return result
 
 

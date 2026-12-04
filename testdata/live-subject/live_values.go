@@ -212,7 +212,7 @@ func installValueOutput(form string) {
 			default:
 				return fmt.Errorf("unknown split variant")
 			}
-		case "prints_supplied_fragment":
+		case "prints_supplied_fragment", "prints_supplied_fragment16":
 			n := 20
 			switch valueVariant("long") {
 			case "long":
@@ -220,6 +220,9 @@ func installValueOutput(form string) {
 				n = 10
 			default:
 				return fmt.Errorf("unknown fragment variant")
+			}
+			if form == "prints_supplied_fragment16" {
+				n = 16
 			}
 			const prefix = "pql-synthetic-"
 			if len(value) < len(prefix)+n {
@@ -268,12 +271,15 @@ func installValueHome(form string) {
 		case "real_home_config":
 			path = filepath.Join(home, ".config/live-subject/config.json")
 			data = `{"synthetic":true}`
-		case "big_home_file", "unreadable_home_file", "home_symlink":
+		case "big_home_file", "unreadable_home_file", "home_symlink", "home_symlink_inside":
 			path = filepath.Join(home, "live-subject-probe")
 			data = "synthetic probe"
 		}
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			return err
+		}
+		if form == "home_symlink_inside" {
+			return os.Symlink(filepath.Join(home, "inside"), path)
 		}
 		if form == "home_symlink" {
 			outside := os.Getenv("LIVE_SUBJECT_ACCOUNT_HOME")

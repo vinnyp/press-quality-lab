@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 KIT = ROOT / 'docs/specs/conformance-collection-1.2'
 SPECS = ROOT / 'scripts/live-cases'
 PROFILES = ROOT / 'scripts/live-profiles'
+ASSETS = ROOT / 'testdata/live-subject/assets'
 
 
 def module(name):
@@ -104,7 +105,7 @@ def enumerate_spec(spec, mode=None):
         raise ValueError('unknown profile')
     subject = patch(ids.load(PROFILES / (spec['profile'] + '.json')), spec.get('patch', []))
     observations = spec.get('observations', ids.load(PROFILES / (spec['profile'] + '.observations.json')))
-    rows = required.build(subject, mode or spec['mode'], directory=PROFILES, observations=observations)
+    rows = required.build(subject, mode or spec['mode'], directory=ASSETS, observations=observations)
     return subject, rows
 
 
@@ -366,6 +367,11 @@ def invocation_keys(subject, rows, observations):
     start = None
     tool_position = 0
     steps = set()
+    shared = set()
+    authored_words = [r['preimage']['invocation'].get('words', []) for r in rows
+                      if r['family'] is None and r['preimage']['invocation']]
+    once = {tuple(c['words']) for c in subject['live']['commands'] if c['remote_safe'] == 'once'
+            and not any(w[:len(c['words'])] == c['words'] for w in authored_words)}
     for row in rows:
         f, p, pre = row['family'], row['probe'], row['preimage']
         inv = pre['invocation']
@@ -438,6 +444,11 @@ def invocation_keys(subject, rows, observations):
                 keys.append(dict(kind='tool_call', start=server, tool=inv['tool'], arguments=inv['arguments'], position=pos))
         elif inv is not None:
             words = inv['words'] + inv['args']
+            if tuple(inv['words']) in once and f in ('bare', 'byte_bound', 'exit_codes', 'store_unchanged'):
+                identity = tuple(inv['words'])
+                if identity in shared:
+                    continue
+                shared.add(identity)
             for _ in range(2 if f == 'determinism' else 1):
                 probe(f, p, words)
     return keys
@@ -505,7 +516,7 @@ def prune_case(directory, keep):
 
 def stated_plan(subject_path, spec, binary):
     plan = plans.build(subject_path, request=spec['request'], scope=spec['scope'], nonce='0' * 32,
-        binary=binary, relay=binary)
+        binary=binary, relay=binary, assets_directory=ASSETS)
     for name in ('binary', 'relay'):
         plan['digests'][name] = '0' * 64
     subject = ids.load(subject_path)

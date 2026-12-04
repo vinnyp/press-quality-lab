@@ -1,7 +1,7 @@
 package main
 
 import (
-	"fmt"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/url"
@@ -76,10 +76,12 @@ func installRound4(form string) {
 			}
 		}
 		if form == "invents_and_extra" || form == "bypass_then_hang" {
-			if err := runDefault(args, in, out); err != nil {
+			v, err := listItems()
+			if err != nil {
 				return err
 			}
-			if _, err := fmt.Fprintln(out, shapedToken("invented")); err != nil {
+			v["records"] = append(v["records"].([]any), map[string]any{"id": "zz-unrecorded"})
+			if err := json.NewEncoder(out).Encode(v); err != nil {
 				return err
 			}
 			if form == "invents_and_extra" {

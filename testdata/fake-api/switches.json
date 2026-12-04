@@ -141,5 +141,8 @@
       "shape": "github",
       "seed": "derived"
     }
+  },
+  "identity_fail": {
+    "identity_fail": true
   }
 }

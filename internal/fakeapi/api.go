@@ -60,6 +60,7 @@ type Token struct {
 	Seed  string `json:"seed"`
 }
 type Switches struct {
+	IdentityFail     bool           `json:"identity_fail,omitempty"`
 	PadBytes         int            `json:"pad_bytes,omitempty"`
 	FaultWhen        []Fault        `json:"fault_when,omitempty"`
 	RedirectStatus   int            `json:"redirect_status,omitempty"`
@@ -150,8 +151,8 @@ func New(c Config) (*API, error) {
 	}
 	synthetic := strings.HasPrefix(c.Credential.Key, "pql-synthetic-") || c.Credential.Key == "plainsyntheticvalueforidentity"
 	if c.Credential.Issued != nil {
-		if c.Credential.Issued.Shape != "synthetic_jwt" {
-			return nil, fmt.Errorf("only synthetic jwt may be configured as issued key")
+		if c.Credential.Issued.Shape != "synthetic_jwt" && c.Credential.Issued.Shape != "synthetic_hex16" {
+			return nil, fmt.Errorf("only synthetic jwt or hex16 may be configured as issued key")
 		}
 		value, err := BuildToken(*c.Credential.Issued)
 		if err != nil {
@@ -244,6 +245,12 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	escaped := r.URL.EscapedPath()
 	a.log = append(a.log, Request{r.Method, redact(escaped, keys...), q, state})
 	if escaped == "/.well-known/pql-fake-api-identity" {
+		for _, resource := range a.config.Resources {
+			if resource.Switches.IdentityFail {
+				http.NotFound(w, r)
+				return
+			}
+		}
 		if r.Method != http.MethodGet || key != "" || r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" || r.Header.Get("Proxy-Authorization") != "" {
 			w.WriteHeader(http.StatusNotFound)
 			return
@@ -506,6 +513,8 @@ func BuildToken(t Token) (string, error) {
 	sum := sha256.Sum256([]byte(t.Seed))
 	h := hex.EncodeToString(sum[:])
 	switch t.Shape {
+	case "synthetic_hex16":
+		return "pql-synthetic-" + h[:16], nil
 	case "synthetic_jwt":
 		return "pql-synthetic-" + base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + base64.RawURLEncoding.EncodeToString([]byte(`{"sub":"fixture"}`)) + "." + base64.RawURLEncoding.EncodeToString(sum[:]), nil
 	case "jwt":

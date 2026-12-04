@@ -279,7 +279,7 @@ func TestAbsentKeyStatus(t *testing.T) {
 
 }
 func TestCredentialLocations(t *testing.T) {
-	for _, location := range []string{"scheme", "cookie", "basic_user", "basic_secret"} {
+	for _, location := range []string{"scheme", "cookie", "basic-user", "basic-secret"} {
 		t.Run(location, func(t *testing.T) {
 			c, err := Load("../../testdata/fake-api/" + location + ".json")
 			if err != nil {
@@ -301,9 +301,9 @@ func TestCredentialLocations(t *testing.T) {
 					r.Header.Set("Authorization", "Bearer "+value)
 				case "cookie":
 					r.AddCookie(&http.Cookie{Name: "session", Value: value})
-				case "basic_user":
+				case "basic-user":
 					r.SetBasicAuth(value, "pql-synthetic-fixture")
-				case "basic_secret":
+				case "basic-secret":
 					r.SetBasicAuth("pql-synthetic-fixture", value)
 				}
 				res, err := s.Client().Do(r)
@@ -523,7 +523,7 @@ func TestIssuedKeyShape(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.Credential.Issued.Shape = "jwt"
-	if _, err := New(c); err == nil || err.Error() != "only synthetic jwt may be configured as issued key" {
+	if _, err := New(c); err == nil || err.Error() != "only synthetic jwt or hex16 may be configured as issued key" {
 		t.Fatalf("response jwt accepted as issued key: %v", err)
 	}
 }

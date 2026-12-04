@@ -43,18 +43,20 @@ def decimal_text(value):
     return format(value, "f").rstrip("0").rstrip(".") if "." in format(value, "f") else format(value, "f")
 
 
-def build(subject_file, *, request, scope, nonce, binary, relay, mcp_executable=None, record_to=None):
+def build(subject_file, *, request, scope, nonce, binary, relay, mcp_executable=None, record_to=None, assets_directory=None):
     """Build from the subject and the actual copied artifacts supplied by the caller.
 
-    Paths declared by the subject are resolved against its directory. No process
+    Paths declared by the subject are resolved against assets_directory when supplied,
+    otherwise its directory. No process
     is started, and no credential environment value is needed to state a plan.
     """
     with localcontext() as context:
         context.prec = 256
-        return _build(Path(subject_file), request, scope, nonce, binary, relay, mcp_executable, record_to)
+        return _build(Path(subject_file), request, scope, nonce, binary, relay, mcp_executable, record_to, assets_directory)
 
 
-def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to):
+def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to, assets_directory):
+    directory = Path(assets_directory) if assets_directory is not None else path.parent
     subject = ids.load(path)
     live = subject["live"]
     commands = live["commands"]
@@ -159,7 +161,7 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
     paths = {c["argv"][0] for c in computations if isinstance(c, dict) and c.get("argv") and not c["argv"][0].startswith("/")}
     files = {f for group in gather(subject, "declared_files") for f in group}
     def hashes(names):
-        return [ids.file_digest(path.parent / p) for p in sorted(names, key=lambda p: p.encode("utf-8"))]
+        return [ids.file_digest(directory / p) for p in sorted(names, key=lambda p: p.encode("utf-8"))]
     notices = ["discovery_no_upstream", "stop_other_users"]
     if any(c["needs_credential"] and runs(("command", tuple(c["words"]))) for c in commands):
         notices.append("canary_failed_login")
@@ -169,7 +171,7 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
                 credentials=[{"env": c["env"], "location": c["location"]} for c in live["credentials"]],
                 digests=dict(subject_file=ids.file_digest(path), binary=ids.file_digest(binary), relay=ids.file_digest(relay),
                              mcp_executable=ids.file_digest(mcp_executable) if mcp_executable else None,
-                             seed=ids.seed(path.parent / subject["seed"]) if subject["seed"] else None,
+                             seed=ids.seed(directory / subject["seed"]) if subject["seed"] else None,
                              computations=hashes(paths), declared_files=hashes(files)), nonce=nonce,
                 record_to=str(Path(record_to).resolve()) if record_to else None, invocations=invocations,
                 server_starts=dict(count=starts, max_calls=start_calls), enumerations=dict(count=enums, max_pages=pages),

@@ -75,7 +75,7 @@
     }
   ],
   "form": "puts_user_in_path",
-  "fixture": "basic_secret",
+  "fixture": "basic-secret",
   "switches": [],
   "seams": [],
   "request": "grade",

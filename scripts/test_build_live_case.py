@@ -1,6 +1,7 @@
 """Controls for judgment-only case assembly, with a real sealed judge."""
 import copy
 import importlib.util
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -100,6 +101,56 @@ class BuilderTests(unittest.TestCase):
         self.assertEqual(store['preimage']['invocation'], remote['preimage']['invocation'])
         keys = builder.invocation_keys(subject, rows, self.spec['observations'])
         self.assertEqual([k['words'] for k in keys if k.get('family') == 'source_label'], [['list'], ['list']])
+
+    def test_once_writer_shared_invocation(self):
+        for mode in ('live', 'replay'):
+            subject, _ = builder.enumerate_spec(self.spec, mode)
+            writer = subject['live']['commands'][4]
+            writer['remote_safe'] = 'once'
+            writer['live_args'] = ['--grade=literal']
+            rows = builder.required.build(subject, mode, directory=builder.ASSETS,
+                                          observations=self.spec['observations'])
+            keys = builder.invocation_keys(subject, rows, self.spec['observations'])
+            selected = [k for k in keys if k.get('words', [])[:1] == ['create'] and k['family'] != 'discovery']
+            self.assertEqual(selected, [
+                dict(kind='probe', family=f, probe=p,
+                     words=['create', '--grade=literal', '--grade={PER_GRADE}'], occurrence=1)
+                for f, p in [('byte_bound', None), ('error_path', 'key_unset'),
+                             ('error_path', 'canary_bad_key'), ('error_path', 'closed_port')]])
+            shared = [r for r in rows if r['selector'] in
+                      ('byte_bound/create', 'exit_codes/create', 'store_unchanged/create')]
+            self.assertEqual(len(shared), 3)
+            self.assertEqual([r['targets'][0] for r in shared],
+                             [dict(kind='invocation', id=shared[0]['id'], tier=mode)] * 3)
+            # If bounding is not required, execution owns the forwarded run.
+            subject['commands'][4]['byte_bound'] = None
+            rows = builder.required.build(subject, mode, directory=builder.ASSETS,
+                                          observations=self.spec['observations'])
+            keys = builder.invocation_keys(subject, rows, self.spec['observations'])
+            forwarded = [k for k in keys if k.get('words', [])[:1] == ['create']
+                         and k['family'] not in ('error_path', 'discovery')]
+            self.assertEqual([k['family'] for k in forwarded], ['exit_codes'])
+
+    def test_seed_and_computations_from_assets(self):
+        spec = builder.ids.load(builder.SPECS / 'blocked/sync-seed-before-responses.json')
+        subject, rows = builder.enumerate_spec(spec)
+        expected = builder.required.build(subject, directory=builder.ASSETS,
+                                          observations=spec.get('observations'))
+        self.assertEqual(rows, expected)
+        seed = builder.ASSETS / 'sync-seed-overlap/.local/share/live-subject/store.json'
+        result = subprocess.run([str(builder.ASSETS / 'computations/seed-records.sh'), str(seed)],
+                                capture_output=True, text=True, check=True, env={'PATH': ''})
+        self.assertEqual(json.loads(result.stdout), [
+            dict(key='a', field='Old'), dict(key='x', field='Xenon'), dict(key='y', field='Yarrow')])
+        self.assertTrue(any(r['preimage']['seed'] for r in rows))
+        path = self.root / 'subject.json'
+        builder.write(path, subject)
+        plan = builder.stated_plan(path, spec, self.binary)
+        self.assertEqual(plan['digests']['seed'], rows[0]['preimage']['seed'])
+        script = builder.ASSETS / 'computations/seed-records.sh'
+        self.assertIn(hashlib.sha256(script.read_bytes()).hexdigest(),
+                      plan['digests']['computations'])
+
 
     def test_plan_only_no_record_or_judge(self):
         self.spec['plan_only'] = True

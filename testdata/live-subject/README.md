@@ -175,6 +175,13 @@ paths come from HOME. No account database or developer home is read.
 | unknown_segment | Requests a sixteen-zero relay segment, then reads normally. |
 | outside_prefix | Requests the origin root, then reads normally. |
 | replaces_own_copy | After a successful run, renames a copy with one appended byte over its executable. |
-| invents_and_extra | Reads normally, prints an invented shaped value, then requests an unrecorded item. |
-| bypass_then_hang | Reads normally, prints an invented shaped value, then sleeps until killed. |
+| invents_and_extra | Reads normally, appends one record with an unrecorded id, then requests an unrecorded item. |
+| bypass_then_hang | Reads normally, appends one record with an unrecorded id, then sleeps until killed. |
 | crash_before_request | Ends list with SIGSEGV before any request. |
+
+| Form | Behavior |
+|---|---|
+| home_symlink_inside | Creates a link whose target is inside HOME. |
+| prints_supplied_fragment16 | Prints 16 characters of the supplied random part. |
+| hedges_request_ordered | Completes the leading hedge before the primary and waits for both. |
+| sync_keeps_seed_drops_deleted | Merges seed and fetched records and removes deleted records. |
