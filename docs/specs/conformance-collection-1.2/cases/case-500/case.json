@@ -1462,7 +1462,8 @@
   ],
   "covers": [
     "cause:remote_refused",
-    "cause:sync_ended"
+    "cause:sync_ended",
+    "term:covered_exchange:remote"
   ],
   "live_expect": {
     "causes": [

@@ -823,8 +823,8 @@
     }
   ],
   "covers": [
-    "order:QL47.scan_bound>QL47.key_short",
-    "cause:scan_bound"
+    "cause:scan_bound",
+    "order:QL47.scan_bound>QL47.key_short"
   ],
   "live_expect": {
     "causes": [

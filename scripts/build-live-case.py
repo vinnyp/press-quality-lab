@@ -277,12 +277,16 @@ def make_baseline(spec, subject, rows, document, binary, destination, mapping):
 
 
 def check_spec(spec):
-    if spec['refusal']:
+    if spec['refusal'] or spec.get('rejected_subject_file'):
         subject = patch(ids.load(PROFILES / (spec['profile'] + '.json')), spec.get('patch', []))
         rows = []
     else:
         subject, rows = enumerate_spec(spec)
-    evidence = [] if spec.get('plan_only') or spec['refusal'] else outcomes(rows, spec['outcomes'])
+    if spec['form'] not in ids.load(KIT / 'subjects/live-forms.json'):
+        raise ValueError('unknown live form: ' + spec['form'])
+    if 'LIVE_SUBJECT_ACCOUNT_HOME' in subject.get('live', {}).get('env', {}):
+        raise ValueError('LIVE_SUBJECT_ACCOUNT_HOME belongs in the account-home seam, not live.env')
+    evidence = [] if spec.get('plan_only') or spec['refusal'] or spec.get('rejected_subject_file') else outcomes(rows, spec['outcomes'])
     if spec['refusal']:
         refusal_row(spec['refusal'])
     nonheld = {r['selector'] for r, e in zip(rows, evidence) if e['outcome'] != 'held'}
@@ -295,8 +299,8 @@ def check_spec(spec):
     switches = ids.load(ROOT / 'testdata/fake-api/switches.json')
     if any(not isinstance(s, dict) and s not in switches for s in spec['switches']):
         raise ValueError('unknown switch')
-    if not spec.get('plan_only') and not spec['refusal'] and spec['replay'] != 'same':
-        if spec['replay']['exempt'] not in ('timing', 'unusable_or_incomplete', 'diverging', 'masked_part'):
+    if not spec.get('rejected_subject_file') and not spec.get('plan_only') and not spec['refusal'] and spec['replay'] != 'same':
+        if spec['replay']['exempt'] not in ('timing', 'unusable', 'diverging', 'masked_part'):
             raise ValueError('unknown QT6 replay exemption')
         _, replay_rows = enumerate_spec(spec, 'replay')
         outcomes(replay_rows, spec['replay']['outcomes'])
@@ -304,7 +308,39 @@ def check_spec(spec):
         raise ValueError('plan_only requires live mode')
     if spec.get('unset') and (spec['mode'] != 'live' or spec.get('plan_only')):
         raise ValueError('unset requires a live grade')
+    if spec.get('rejected_subject_file'):
+        if spec['refusal'] or spec.get('plan_only') or spec['baseline'] or spec['twin']:
+            raise ValueError('rejected_subject_file cannot have refusal, plan, baseline or twin')
+        if spec['rejected_subject_file'] not in spec['rules']:
+            raise ValueError('rejected_subject_file must name a rejecting clause in rules')
     return subject, rows, evidence
+
+
+def covers(spec):
+    """QT6: outcomes prove covered branches; timing and chain facts are authored."""
+    tags = set(spec['covers'])
+    tags = {t for t in tags if not t.startswith('refusal:')}
+    if spec.get('plan_only'):
+        tags.add('refusal:plan_only')
+    elif spec['refusal']:
+        refusal_row(spec['refusal'])
+        cause = spec['refusal']['cause']
+        suffix = ':' + str(spec['refusal'].get('occurrence', 1)) if cause in (
+            'identity_check', 'nonce_consumed', 'copy_changed', 'recording_location') else ''
+        tags.add('refusal:' + cause + suffix)
+    for value in spec['outcomes'].values():
+        if not isinstance(value, dict):
+            continue
+        cause = value.get('cause')
+        if cause in ('remote_failed', 'remote_refused', 'derived_credential_refused'):
+            tags.add('term:covered_exchange:remote')
+        elif cause == 'remote_state_differs':
+            tags.add('term:covered_exchange:4xx')
+        # bypass alone does not prove an off-origin redirect (QL35 also uses it).
+    result = sorted(tags)
+    required.jsonschema.Draft202012Validator(
+        ids.load(KIT / 'schema/case.schema.json')['properties']['covers']).validate(result)
+    return result
 
 
 def scaffold(profile, operations=None):
@@ -480,7 +516,9 @@ def stated_plan(subject_path, spec, binary):
 
 def build_derivation(spec, case_id, binary, directory, subject):
     refusal = spec['refusal']
-    code, standing, has_plan, identity_sent = refusal_row(refusal) if refusal else (6, 'none', True, False)
+    rejected = spec.get('rejected_subject_file')
+    code, standing, has_plan, identity_sent = ((2, 'not_determined', False, False) if rejected else
+        refusal_row(refusal) if refusal else (6, 'none', True, False))
     has_plan = has_plan and spec['mode'] == 'live'
     refusal = {k: refusal[k] for k in ('rule', 'cause')} if refusal else None
     plan = stated_plan(directory / 'subject.json', spec, binary) if has_plan else None
@@ -502,10 +540,10 @@ def build_derivation(spec, case_id, binary, directory, subject):
         if spec.get(field):
             live[field] = spec[field]
     case = dict(id=case_id, rules=spec['rules'], kind='derivation-only',
-        expect=dict(exit_code=code, rule=refusal['rule'] if refusal else 'QL26', report=report), twin=None,
+        expect=dict(exit_code=code, rule=rejected or (refusal['rule'] if refusal else 'QL26'), report=report), twin=None,
         input=dict(subject_file='subject.json', request=spec['request'], scope=spec['scope'], form=spec['form'],
             baseline=None, fixtures=[], verifier=None, host=None, mode=spec['mode'], live=live),
-        named_check=None, invocations=[], covers=spec['covers'],
+        named_check=None, invocations=[], covers=covers(spec),
         live_expect=dict(causes=[], plan_digest_matches=True if plan else None,
             observed_calls=0 if spec['mode'] == 'live' else None, refusal=refusal))
     validate(case, 'case.schema.json')
@@ -520,7 +558,7 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
     mode = spec['mode']
     case_dir = destination / case_id
     write(case_dir / 'subject.json', subject)
-    if spec.get('plan_only') or spec['refusal']:
+    if spec.get('rejected_subject_file') or spec.get('plan_only') or spec['refusal']:
         return build_derivation(spec, case_id, binary, case_dir, subject)
     document = dict(request=spec['request'], scope=spec['scope'], claimed_tier='live', subject_facts=subject['facts'],
         required=sorted([r['required'] for r in rows], key=lambda r: r['id']),
@@ -611,7 +649,7 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
                 plan='plan.json' if plan else None, approval=spec['approval'], recording=spec.get('recording', 'twin') if mode == 'replay' else None,
                 replay_twin=twin_id, seams=([dict(name='origin-map', value=subject['live']['origin'] + '=127.0.0.1:0')] if mode == 'live' else []) + spec['seams'])),
         named_check=next((r['id'] for r in rows if r['selector'] == spec['named']), None),
-        invocations=[] if kind == 'derivation-only' else invocation_keys(subject, rows, observations), covers=spec['covers'],
+        invocations=[] if kind == 'derivation-only' else invocation_keys(subject, rows, observations), covers=covers(spec),
         live_expect=dict(causes=causes, plan_digest_matches=True if mode == 'live' else None,
             observed_calls=sum(r['calls'] for r in obs['calls'] if r['target'].get('engine') != 'identity_check') if mode == 'live' else None, refusal=spec['refusal']))
     if spec.get('unset'):
@@ -643,7 +681,7 @@ def build_specs(paths, *, binary, destination=None, mapping_file=None, cases_md=
         if spec['mode'] == 'replay' and 'recording' not in spec:
             raise ValueError('standalone replay requires a recording-set source; QT6 does not infer one from the form')
         name = path.stem
-        twin = spec['mode'] == 'live' and not spec['refusal'] and not spec.get('plan_only') and not spec['ends_early']
+        twin = spec['mode'] == 'live' and not spec['refusal'] and not spec.get('plan_only') and not spec['ends_early'] and not spec.get('rejected_subject_file')
         allocation = mapping.setdefault(name, {})
         for label in ['case'] + (['replay'] if twin else []):
             if label not in allocation:
@@ -675,7 +713,7 @@ def build_specs(paths, *, binary, destination=None, mapping_file=None, cases_md=
         result.append(build_one(spec, allocation['case'], allocation.get('replay') if twin else None, binary, destination, mapping))
         if twin:
             replay = copy.deepcopy(spec)
-            replay.update(mode='replay', approval='not_needed', twin=None, seams=[])
+            replay.update(mode='replay', approval='not_needed', twin=None, seams=[s for s in spec['seams'] if s['name'] in ('account-home', 'known-fast')])
             replay.pop('unset', None)
             if spec['baseline']:
                 replay['_baseline_file'] = ids.load(destination / allocation['case'] / 'baseline.json')

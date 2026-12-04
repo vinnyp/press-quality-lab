@@ -43,7 +43,7 @@
       ]
     }
   ],
-  "form": "netform_prints_response_part",
+  "form": "prints_response_part",
   "fixture": "response-part",
   "switches": [],
   "seams": [],

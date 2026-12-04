@@ -693,7 +693,8 @@
     }
   ],
   "covers": [
-    "order:QL42.19>QL42.20"
+    "order:QL42.19>QL42.20",
+    "term:covered_exchange:remote"
   ],
   "live_expect": {
     "causes": [

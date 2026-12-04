@@ -790,7 +790,8 @@
   "covers": [
     "cause:no_read_proof",
     "cause:remote_refused",
-    "family:key_leak:null"
+    "family:key_leak:null",
+    "term:covered_exchange:remote"
   ],
   "live_expect": {
     "causes": [

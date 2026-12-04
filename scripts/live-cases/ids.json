@@ -333,10 +333,6 @@
     "case": "case-346",
     "replay": "case-347"
   },
-  "run-approval-interactive": {
-    "case": "case-348",
-    "replay": "case-349"
-  },
   "run-green-list": {
     "case": "case-350",
     "replay": "case-351"

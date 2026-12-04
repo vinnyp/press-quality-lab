@@ -81,7 +81,9 @@
   },
   "named_check": null,
   "invocations": [],
-  "covers": [],
+  "covers": [
+    "refusal:approval_missing"
+  ],
   "live_expect": {
     "causes": [],
     "plan_digest_matches": true,

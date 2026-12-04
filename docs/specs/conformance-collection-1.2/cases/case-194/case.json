@@ -53,7 +53,9 @@
   },
   "named_check": null,
   "invocations": [],
-  "covers": [],
+  "covers": [
+    "refusal:credential_form_mismatch"
+  ],
   "live_expect": {
     "causes": [],
     "plan_digest_matches": null,

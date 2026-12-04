@@ -1020,8 +1020,8 @@
     }
   ],
   "covers": [
-    "order:QL42.16>QL42.17",
-    "cause:host_slow"
+    "cause:host_slow",
+    "order:QL42.16>QL42.17"
   ],
   "live_expect": {
     "causes": [

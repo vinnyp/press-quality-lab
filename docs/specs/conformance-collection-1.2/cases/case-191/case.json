@@ -846,7 +846,8 @@
     }
   ],
   "covers": [
-    "cause:derived_credential_refused"
+    "cause:derived_credential_refused",
+    "term:covered_exchange:remote"
   ],
   "live_expect": {
     "causes": [

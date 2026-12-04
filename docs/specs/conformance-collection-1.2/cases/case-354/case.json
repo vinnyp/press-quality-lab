@@ -642,8 +642,8 @@
     }
   ],
   "covers": [
-    "order:QL42.3>QL42.4",
-    "cause:recording_unusable"
+    "cause:recording_unusable",
+    "order:QL42.3>QL42.4"
   ],
   "live_expect": {
     "causes": [

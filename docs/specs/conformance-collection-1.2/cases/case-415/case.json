@@ -847,7 +847,8 @@
     }
   ],
   "covers": [
-    "cause:remote_failed"
+    "cause:remote_failed",
+    "term:covered_exchange:remote"
   ],
   "live_expect": {
     "causes": [

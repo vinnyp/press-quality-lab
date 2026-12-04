@@ -3,6 +3,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -51,7 +52,7 @@ class CoverageTests(unittest.TestCase):
         self.write('cases/one/case.json', {'covers': ['term:retry'], 'rules': ['QL1']})
         for section in ('Not expressible as a case', 'Live and replay limits'):
             self.text('CASES.md', f'## {section}\n- `QL2`: `cause:remote_failed`, `order:QL42.1>QL42.2`.\n')
-            self.result()
+            self.result(rules=['QL2'])
             self.text('CASES.md', f'## {section}\n- `QL2`: `remote_failed`, order:QL42.1>QL42.2.\n')
             self.result(covers=['cause:remote_failed', 'order:QL42.1>QL42.2'])
         self.text('CASES.md', '## Other\n- `QL2`: `cause:remote_failed`, `order:QL42.1>QL42.2`.\n')
@@ -71,46 +72,8 @@ class CoverageTests(unittest.TestCase):
         self.result()
         self.assertEqual(coverage.term_information(self.kit), 'Terms coverage unavailable: the case schema covers pattern has no term: tokens.')
 
-    def test_refusal_rows_and_occurrences(self):
-        self.text('live-and-replay.md', self.live + '''- **QL59. Rejections**
-  | Order | Step | Refusal cause | Exit | Standing |
-  |---|---|---|---|---|
-  | first | approval (QL27) | `nonce_consumed` | 2 | `none` |
-  | second | raced approval (QL27) | `nonce_consumed` | 2 | `none` |
-- **QL60. Report**
-''')
-        case = {'id': 'one', 'covers': ['cause:remote_failed', 'order:QL42.1>QL42.2', 'term:retry'],
-                'rules': ['QL1', 'QL59', 'QL60'],
-                'expect': {'report': {'standing': 'none', 'refusal': {'rule': 'QL27', 'cause': 'nonce_consumed'}}}}
-        self.write('cases/one/case.json', case)
-        self.result(refusals=['QL27:nonce_consumed:1', 'QL27:nonce_consumed:2'])
-        (self.specs / 'ids.json').write_text(json.dumps({'proof': {'case': 'one'}}))
-        (self.specs / 'proof.json').write_text(json.dumps({'refusal': {'rule': 'QL27', 'cause': 'nonce_consumed', 'occurrence': 2}}))
-        self.result(refusals=['QL27:nonce_consumed:1'])
-        case['expect']['report']['refusal']['cause'] = 'approval_missing'
-        self.write('cases/one/case.json', case)
-        self.result(refusals=['QL27:nonce_consumed:1', 'QL27:nonce_consumed:2'])
-        self.text('CASES.md', '## Not expressible as a case\n- `QL2`: engine.\n- `QL27`: `nonce_consumed`.\n')
-        self.result()
-        self.text('CASES.md', '## Not expressible as a case\n- `QL2`: QL27 `nonce_consumed`.\n')
-        self.result(refusals=['QL27:nonce_consumed:1', 'QL27:nonce_consumed:2'])
-
-    def test_refusal_rules_per_cause(self):
-        text = """- **QL59. Rejections**
- | Order | Step | Refusal cause | Exit | Standing |
- |---|---|---|---|---|
- | first | copies or metadata (QL21, QL22, QL29) | `copy_changed`, `real_home_unreadable` | 70 | `none` |
- | second | relay copy (QL29) | `copy_changed` | 70 | `none` |
- | host | unreadable set | `recording_unreadable` | 2 | `none` |
-- **QL60. Report**
-"""
-        self.assertEqual(coverage.refusal_rows(text), [
-            ('QL21', 'copy_changed', 1, 'none'), ('QL29', 'copy_changed', 1, 'none'),
-            ('QL22', 'real_home_unreadable', 1, 'none'), ('QL29', 'copy_changed', 2, 'none'),
-            ('QL55', 'recording_unreadable', 1, 'none')])
-
     def test_all_terms(self):
-        names = ['request_chain', 'retry', 'position', 'covered_exchange']
+        names = ['retry', 'followed_redirect', 'position', 'outstanding', 'covered_exchange:remote', 'covered_exchange:4xx', 'covered_exchange:3xx']
         self.write('schema/case.schema.json', {'properties': {'covers': {'items': {
             'pattern': '^(?:' + '|'.join('term:' + n for n in names) + ')$'}}}})
         self.write('cases/one/case.json', {'covers': ['term:' + n for n in names], 'rules': ['QL1']})
@@ -119,20 +82,36 @@ class CoverageTests(unittest.TestCase):
             self.write('cases/one/case.json', {'covers': ['term:' + n for n in names if n != name], 'rules': ['QL1']})
             self.result(covers=['term:' + name], terms=['term:' + name])
 
-    def test_unambiguous_refusal(self):
-        self.text('live-and-replay.md', self.live + '''- **QL59. Rejections**
- | Order | Step | Refusal cause | Exit | Standing |
- |---|---|---|---|---|
- | parse | unknown mode | `unknown_mode` | 64 | `not_determined` |
-- **QL60. Report**
-''')
-        case = {'covers': ['cause:remote_failed', 'order:QL42.1>QL42.2', 'term:retry'], 'rules': ['QL1','QL59','QL60'],
-                'expect': {'report': {'standing': 'not_determined', 'refusal': {'rule': 'QL58', 'cause': 'unknown_mode'}}}}
-        self.write('cases/one/case.json', case)
+    def test_rules_in_other_files(self):
+        self.text('collection-contract.md', '- **QE1. Another rule**\n')
+        self.result(rules=['QE1'])
+        self.text('CASES.md', '## Not expressible as a case\n- QL2, QE1: engine test.\n')
         self.result()
-        case['expect']['report']['refusal']['rule'] = 'QL1'
-        self.write('cases/one/case.json', case)
-        self.result(refusals=['QL58:unknown_mode:1'])
+
+    def test_head_rules_and_paths(self):
+        self.text('CASES.md', '## Not expressible as a case\n- QL1, QL2: engine test.\n')
+        self.result()
+        self.text('CASES.md', '## Paths no case reaches\n- QL2: engine test.\n')
+        self.result(rules=['QL2'])
+
+    def test_refusal_tags(self):
+        self.write('schema/case.schema.json', {'properties': {'covers': {'items': {
+            'pattern': '^(?:refusal:identity_check:1|refusal:identity_check:2|refusal:plan_only)$'}}}})
+        self.write('cases/one/case.json', {'covers': ['refusal:identity_check:1'], 'rules': ['QL1']})
+        self.text('CASES.md', '## Not expressible as a case\n- QL2: test.\n- QL59 (`refusal:identity_check:2`): test.\n')
+        self.result(covers=['refusal:plan_only'], refusals=['refusal:plan_only'])
+
+    def test_corpus_marker(self):
+        root = Path(__file__).resolve().parents[1]
+        check = (root / 'check.sh').read_text()
+        command = check.split("step live-coverage ", 1)[1].split("step collection-schemas ", 1)[0].split('\n', 1)[1]
+        command = command.replace('docs/specs/conformance-collection-1.2/CASES.md', str(self.kit / 'CASES.md'))
+        command = command.replace('scripts/live-coverage.py', str(root / 'scripts/live-coverage.py') + ' --kit ' + str(self.kit) + ' --specs ' + str(self.specs))
+        for marker, expected in [('incomplete', 0), ('complete', 1)]:
+            self.text('CASES.md', 'Corpus: ' + marker + '\n')
+            result = subprocess.run(['bash', '-eu', '-c', command], capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+            self.assertEqual(result.stdout, 'covers:\nrules:\n  QL2\nrefusals:\nterms:\nplan_items:\n')
 
     def test_strict_all_categories(self):
         for category in self.empty:

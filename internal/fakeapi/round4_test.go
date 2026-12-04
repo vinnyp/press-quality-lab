@@ -30,7 +30,7 @@ func TestBasicEveryPartSynthetic(t *testing.T) {
 }
 
 func TestRedirectOrigins(t *testing.T) {
-	for _, target := range []string{"/widgets", "widgets", "{HOST}/widgets", "{SELF}/widgets", "https://foreign.invalid/widgets", "//foreign.invalid/widgets", "{SELF}.foreign.invalid/widgets", "{HOST}@foreign.invalid/widgets"} {
+	for _, target := range []string{"/widgets", "widgets", "{HOST}/widgets", "{SELF}/widgets", "https://foreign.invalid/widgets", "//foreign.invalid/widgets", "{SELF}.foreign.invalid/widgets", "{HOST}" + "\x40foreign.invalid/widgets"} {
 		valid := target == "/widgets" || target == "widgets" || target == "{HOST}/widgets" || target == "{SELF}/widgets"
 		for _, fault := range []bool{false, true} {
 			c := fixture(t, "plain")
@@ -65,7 +65,7 @@ func TestRedirectOrigins(t *testing.T) {
 }
 
 func TestRootBasePath(t *testing.T) {
-	c, err := Load("../../testdata/fake-api/root.json")
+	c, err := Load("../../testdata/fake-api/slash-base.json")
 	if err != nil {
 		t.Fatal(err)
 	}

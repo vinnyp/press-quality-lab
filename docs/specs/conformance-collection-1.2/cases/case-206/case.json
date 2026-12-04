@@ -873,8 +873,8 @@
     }
   ],
   "covers": [
-    "family:key_leak:null",
-    "family:error_path:canary_bad_key"
+    "family:error_path:canary_bad_key",
+    "family:key_leak:null"
   ],
   "live_expect": {
     "causes": [],

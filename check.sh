@@ -103,6 +103,12 @@ if 'Corpus: complete' not in Path('CASES.md').read_text().splitlines():
 PYCODE
  fi
 )
+step live-coverage 'report live corpus coverage and enforce complete marker'
+coverage_flag=
+if PYTHONDONTWRITEBYTECODE=1 python3 -I -B -c 'from pathlib import Path; import sys; sys.exit("Corpus: complete" not in Path("docs/specs/conformance-collection-1.2/CASES.md").read_text().splitlines())'; then
+ coverage_flag=--strict
+fi
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/live-coverage.py ${coverage_flag:+"$coverage_flag"}
 step collection-schemas 'validate sealed collection schemas and examples'
 (
  cd "$COLLECTION_KIT"

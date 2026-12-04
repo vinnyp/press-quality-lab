@@ -127,9 +127,7 @@
       "remote": "remote",
       "store": "store"
     },
-    "env": {
-      "LIVE_SUBJECT_ACCOUNT_HOME": "{ACCOUNT_HOME}"
-    },
+    "env": {},
     "personal_args": [],
     "kept_headers": [],
     "commands": [

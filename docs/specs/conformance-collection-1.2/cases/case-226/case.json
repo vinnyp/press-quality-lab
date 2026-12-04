@@ -861,8 +861,8 @@
     }
   ],
   "covers": [
-    "cause:relay_refused_request",
-    "cause:no_read_proof"
+    "cause:no_read_proof",
+    "cause:relay_refused_request"
   ],
   "live_expect": {
     "causes": [

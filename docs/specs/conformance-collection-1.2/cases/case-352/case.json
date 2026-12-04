@@ -945,8 +945,8 @@
     }
   ],
   "covers": [
-    "order:QL42.4>QL42.5",
-    "cause:placeholder_unfilled"
+    "cause:placeholder_unfilled",
+    "order:QL42.4>QL42.5"
   ],
   "live_expect": {
     "causes": [

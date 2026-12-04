@@ -1442,11 +1442,12 @@
   ],
   "covers": [
     "cause:remote_state_differs",
-    "cause:sync_ended",
     "cause:runs_not_comparable",
+    "cause:sync_ended",
     "order:QL46.2>QL46.3",
     "order:QL52.2>QL52.3",
-    "predicate:request_sequence"
+    "predicate:request_sequence",
+    "term:covered_exchange:4xx"
   ],
   "live_expect": {
     "causes": [

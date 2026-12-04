@@ -1067,7 +1067,8 @@
   ],
   "covers": [
     "cause:remote_refused",
-    "family:error_path:injected_429"
+    "family:error_path:injected_429",
+    "term:covered_exchange:remote"
   ],
   "live_expect": {
     "causes": [

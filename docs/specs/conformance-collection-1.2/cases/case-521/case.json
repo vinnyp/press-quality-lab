@@ -663,7 +663,12 @@
       "approval": "not_needed",
       "recording": "twin",
       "replay_twin": null,
-      "seams": []
+      "seams": [
+        {
+          "name": "known-fast",
+          "value": "over"
+        }
+      ]
     }
   },
   "named_check": "6e9ac9f6c91b61393ae7adf5630ca391b6d0d140990aefcf6e19476e85ae9f2a",
@@ -964,8 +969,8 @@
     }
   ],
   "covers": [
-    "order:QL42.16>QL42.17",
-    "cause:host_slow"
+    "cause:host_slow",
+    "order:QL42.16>QL42.17"
   ],
   "live_expect": {
     "causes": [

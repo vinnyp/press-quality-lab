@@ -882,8 +882,8 @@
     }
   ],
   "covers": [
-    "cause:relay_refused_request",
     "cause:no_read_proof",
+    "cause:relay_refused_request",
     "order:QL42.9>QL42.10"
   ],
   "live_expect": {

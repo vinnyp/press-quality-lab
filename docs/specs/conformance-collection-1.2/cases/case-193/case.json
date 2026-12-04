@@ -586,7 +586,12 @@
       "approval": "not_needed",
       "recording": "twin",
       "replay_twin": null,
-      "seams": []
+      "seams": [
+        {
+          "name": "known-fast",
+          "value": "over"
+        }
+      ]
     }
   },
   "named_check": null,

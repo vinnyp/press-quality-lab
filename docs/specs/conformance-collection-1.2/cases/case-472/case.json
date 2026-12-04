@@ -48,7 +48,9 @@
   },
   "named_check": null,
   "invocations": [],
-  "covers": [],
+  "covers": [
+    "refusal:baseline_other_set"
+  ],
   "live_expect": {
     "causes": [],
     "plan_digest_matches": null,

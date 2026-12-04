@@ -739,7 +739,7 @@
     "scope": [
       "conformance"
     ],
-    "form": "netform_prints_response_part",
+    "form": "prints_response_part",
     "baseline": null,
     "fixtures": [],
     "verifier": null,

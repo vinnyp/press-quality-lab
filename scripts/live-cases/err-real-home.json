@@ -43,9 +43,7 @@
     {
       "op": "replace",
       "path": "/live/env",
-      "value": {
-        "LIVE_SUBJECT_ACCOUNT_HOME": "{ACCOUNT_HOME}"
-      }
+      "value": {}
     }
   ],
   "form": "real_home",

@@ -1391,8 +1391,8 @@
     }
   ],
   "covers": [
-    "cause:search_sample_empty",
-    "cause:record_floor"
+    "cause:record_floor",
+    "cause:search_sample_empty"
   ],
   "live_expect": {
     "causes": [

@@ -855,8 +855,8 @@
     }
   ],
   "covers": [
-    "cause:placeholder_unfilled",
-    "cause:no_read_proof"
+    "cause:no_read_proof",
+    "cause:placeholder_unfilled"
   ],
   "live_expect": {
     "causes": [

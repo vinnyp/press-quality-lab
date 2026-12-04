@@ -843,8 +843,8 @@
     }
   ],
   "covers": [
-    "family:error_path:key_unset",
     "family:error_path:canary_bad_key",
+    "family:error_path:key_unset",
     "family:key_leak:null"
   ],
   "live_expect": {

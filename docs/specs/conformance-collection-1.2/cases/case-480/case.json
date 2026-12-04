@@ -54,7 +54,9 @@
   },
   "named_check": null,
   "invocations": [],
-  "covers": [],
+  "covers": [
+    "refusal:live_declarations_missing"
+  ],
   "live_expect": {
     "causes": [],
     "plan_digest_matches": null,

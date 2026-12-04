@@ -148,14 +148,88 @@ class BuilderTests(unittest.TestCase):
     def test_unset_switches_and_account_home(self):
         self.spec['unset'] = ['LIVE_SUBJECT_API_KEY']
         self.spec['switches'] = ['plain', {'fault_when': [{'match': {}, 'skip': 2, 'first_n': 1, 'status': 401}]}]
-        self.spec['patch'].append(dict(op='add', path='/live/env/LIVE_SUBJECT_ACCOUNT_HOME', value='{ACCOUNT_HOME}'))
         self.spec['seams'].append(dict(name='account-home', value='{ACCOUNT_HOME}'))
         live, replay = self.build()
         self.assertEqual(live['input']['live']['unset'], ['LIVE_SUBJECT_API_KEY'])
         self.assertEqual(live['input']['live']['switches'], self.spec['switches'])
         self.assertEqual(live['input']['live']['seams'][-1], dict(name='account-home', value='{ACCOUNT_HOME}'))
         subject = builder.ids.load(self.root / 'cases' / live['id'] / 'subject.json')
-        self.assertEqual(subject['live']['env']['LIVE_SUBJECT_ACCOUNT_HOME'], '{ACCOUNT_HOME}')
+        self.assertNotIn('LIVE_SUBJECT_ACCOUNT_HOME', subject['live']['env'])
+        self.assertEqual(replay['input']['live']['seams'], [dict(name='account-home', value='{ACCOUNT_HOME}')])
+
+    def test_twin_keeps_only_shared_seams(self):
+        self.spec['seams'] = [dict(name=n, value=v) for n, v in [
+            ('account-home', '{ACCOUNT_HOME}'), ('known-fast', 'over'),
+            ('tls-root', 'root.pem'), ('tls-verify-fail', 'true'),
+            ('exchange-bound', '1024'), ('relay-stop', '1')]]
+        live, replay = self.build()
+        self.assertEqual(live['input']['live']['seams'][1:], self.spec['seams'])
+        self.assertEqual(replay['input']['live']['seams'], self.spec['seams'][:2])
+
+    def test_unknown_form_and_account_env(self):
+        self.build()
+        self.spec['form'] = 'netform_prints_response_part'
+        with self.assertRaisesRegex(ValueError, 'unknown live form'):
+            self.build()
+        self.spec['form'] = 'prints_response_part'
+        self.build()
+        self.spec['patch'].append(dict(op='add', path='/live/env/LIVE_SUBJECT_ACCOUNT_HOME', value='{ACCOUNT_HOME}'))
+        with self.assertRaisesRegex(ValueError, 'belongs in the account-home seam'):
+            self.build()
+
+    def test_rejected_subject_file(self):
+        from unittest.mock import patch
+        self.spec.update(rejected_subject_file='QL10', rules=['QL10'], outcomes={})
+        self.spec['patch'].append(dict(op='replace', path='/live/base_path', value='not-absolute'))
+        with patch.object(builder, 'stated_plan', side_effect=AssertionError('plan ran')), patch.object(builder, 'judge', side_effect=AssertionError('judge ran')):
+            cases = self.build()
+        self.assertEqual(len(cases), 1)
+        case = cases[0]
+        self.assertEqual(case['kind'], 'derivation-only')
+        self.assertEqual(case['expect']['exit_code'], 2)
+        self.assertEqual(case['expect']['rule'], 'QL10')
+        self.assertIsNone(case['expect']['report']['refusal'])
+        self.assertIsNone(case['expect']['report']['live'])
+        self.assertIsNone(case['input']['live']['plan'])
+        self.assertIsNone(case['input']['live']['replay_twin'])
+        self.assertEqual(case['invocations'], [])
+        self.assertEqual(sorted(p.name for p in (self.root / 'cases' / case['id']).iterdir()), ['case.json', 'subject.json'])
+
+    def test_rejected_subject_file_guard(self):
+        self.spec.update(rejected_subject_file='QL10', rules=['QL10'], outcomes={})
+        self.spec['patch'].append(dict(op='replace', path='/live/base_path', value='not-absolute'))
+        self.build()
+        self.spec['rules'] = []
+        with self.assertRaisesRegex(ValueError, 'must name a rejecting clause in rules'):
+            self.build()
+        self.spec['rules'] = ['QL10']
+        self.spec['plan_only'] = True
+        with self.assertRaisesRegex(ValueError, 'cannot have refusal, plan, baseline or twin'):
+            self.build()
+
+    def test_derived_coverage_tags(self):
+        self.spec['outcomes']['bare'] = {'not_observed': 'precondition_unmet', 'cause': 'remote_failed'}
+        self.assertIn('term:covered_exchange:remote', self.build()[0]['covers'])
+        for cause in ('remote_refused', 'derived_credential_refused'):
+            self.spec['outcomes']['bare']['cause'] = cause
+            self.assertIn('term:covered_exchange:remote', self.build()[0]['covers'])
+        self.spec['outcomes']['bare']['cause'] = 'remote_state_differs'
+        self.assertIn('term:covered_exchange:4xx', self.build()[0]['covers'])
+        for cause, rule in [('identity_check', 'QL10'), ('nonce_consumed', 'QL27'), ('copy_changed', 'QL29'), ('recording_location', 'QL24')]:
+            for occurrence in (1, 2):
+                self.spec['refusal'] = dict(rule=rule, cause=cause, occurrence=occurrence)
+                self.assertIn(f'refusal:{cause}:{occurrence}', self.build()[0]['covers'])
+        self.spec['refusal'] = dict(rule='QL11', cause='key_missing')
+        self.assertIn('refusal:key_missing', self.build()[0]['covers'])
+        self.spec.update(refusal=None, plan_only=True, outcomes={})
+        self.assertIn('refusal:plan_only', self.build()[0]['covers'])
+
+    def test_unusable_replay_exemption(self):
+        self.spec['replay'] = dict(exempt='unusable', outcomes=self.spec['outcomes'])
+        self.build()
+        self.spec['replay']['exempt'] = 'unusable_or_incomplete'
+        with self.assertRaisesRegex(ValueError, 'unknown QT6 replay exemption'):
+            self.build()
 
     def test_unknown_covers(self):
         self.build()
