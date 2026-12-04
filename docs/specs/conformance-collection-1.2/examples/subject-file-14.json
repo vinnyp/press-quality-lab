@@ -652,7 +652,8 @@
         "truncation": {
           "stream": "stderr",
           "contains": "truncated"
-        }
+        },
+        "response": null
       },
       "search": {
         "words": [
@@ -667,7 +668,8 @@
         "field": "/name",
         "key": "/items/*/id",
         "truncation": null,
-        "empty_on_no_match": true
+        "empty_on_no_match": true,
+        "response": null
       },
       "count": {
         "words": [

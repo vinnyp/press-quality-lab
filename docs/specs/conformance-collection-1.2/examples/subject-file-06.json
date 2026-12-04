@@ -540,6 +540,10 @@
         "truncation": {
           "stream": "stderr",
           "contains": "truncated"
+        },
+        "response": {
+          "part": "/rows/*",
+          "key": "/id"
         }
       },
       "search": {
@@ -555,7 +559,11 @@
         "field": "/name",
         "key": "/items/*/id",
         "truncation": null,
-        "empty_on_no_match": true
+        "empty_on_no_match": true,
+        "response": {
+          "part": "/rows/*",
+          "key": "/id"
+        }
       },
       "count": {
         "words": [

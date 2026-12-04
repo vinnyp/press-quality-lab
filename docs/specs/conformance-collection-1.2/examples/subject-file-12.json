@@ -366,7 +366,8 @@
           "--local"
         ],
         "key": "/items/*/id",
-        "truncation": null
+        "truncation": null,
+        "response": null
       },
       "search": {
         "words": [
@@ -382,7 +383,8 @@
           "stream": "stdout",
           "contains": "more"
         },
-        "empty_on_no_match": false
+        "empty_on_no_match": false,
+        "response": null
       },
       "count": "absent",
       "seed_records": null,

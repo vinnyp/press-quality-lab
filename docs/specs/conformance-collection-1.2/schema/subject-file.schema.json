@@ -1769,7 +1769,8 @@
             "words",
             "store_only_args",
             "key",
-            "truncation"
+            "truncation",
+            "response"
           ],
           "properties": {
             "words": {
@@ -1804,6 +1805,33 @@
                   "$ref": "#/$defs/truncation"
                 }
               ]
+            },
+            "response": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "part",
+                    "key"
+                  ],
+                  "properties": {
+                    "part": {
+                      "type": "string",
+                      "maxLength": 1024,
+                      "pattern": "^(/([^/~]|~[01])*)*$"
+                    },
+                    "key": {
+                      "type": "string",
+                      "maxLength": 1024,
+                      "pattern": "^(/([^/~]|~[01])*)*$"
+                    }
+                  }
+                }
+              ]
             }
           }
         },
@@ -1822,7 +1850,8 @@
                 "field",
                 "key",
                 "truncation",
-                "empty_on_no_match"
+                "empty_on_no_match",
+                "response"
               ],
               "properties": {
                 "words": {
@@ -1894,6 +1923,33 @@
                 },
                 "empty_on_no_match": {
                   "type": "boolean"
+                },
+                "response": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "part",
+                        "key"
+                      ],
+                      "properties": {
+                        "part": {
+                          "type": "string",
+                          "maxLength": 1024,
+                          "pattern": "^(/([^/~]|~[01])*)*$"
+                        },
+                        "key": {
+                          "type": "string",
+                          "maxLength": 1024,
+                          "pattern": "^(/([^/~]|~[01])*)*$"
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }

@@ -3842,7 +3842,8 @@
           "truncation": {
             "pointer": "/truncated",
             "value": true
-          }
+          },
+          "response": null
         },
         "search": {
           "words": [
@@ -3858,7 +3859,8 @@
             "pointer": "/truncated",
             "value": true
           },
-          "empty_on_no_match": true
+          "empty_on_no_match": true,
+          "response": null
         },
         "count": {
           "words": [
@@ -3961,7 +3963,8 @@
           "truncation": {
             "pointer": "/truncated",
             "value": true
-          }
+          },
+          "response": null
         },
         "search": {
           "words": [
@@ -3977,7 +3980,8 @@
             "pointer": "/truncated",
             "value": true
           },
-          "empty_on_no_match": true
+          "empty_on_no_match": true,
+          "response": null
         },
         "count": {
           "words": [
@@ -4080,7 +4084,8 @@
           "truncation": {
             "pointer": "/truncated",
             "value": true
-          }
+          },
+          "response": null
         },
         "search": {
           "words": [
@@ -4096,7 +4101,8 @@
             "pointer": "/truncated",
             "value": true
           },
-          "empty_on_no_match": true
+          "empty_on_no_match": true,
+          "response": null
         },
         "count": {
           "words": [
@@ -4219,7 +4225,8 @@
           "truncation": {
             "pointer": "/truncated",
             "value": true
-          }
+          },
+          "response": null
         },
         "search": {
           "words": [
@@ -4235,7 +4242,8 @@
             "pointer": "/truncated",
             "value": true
           },
-          "empty_on_no_match": true
+          "empty_on_no_match": true,
+          "response": null
         },
         "count": {
           "words": [
@@ -4338,7 +4346,8 @@
           "truncation": {
             "pointer": "/truncated",
             "value": true
-          }
+          },
+          "response": null
         },
         "search": {
           "words": [
@@ -4354,7 +4363,8 @@
             "pointer": "/truncated",
             "value": true
           },
-          "empty_on_no_match": true
+          "empty_on_no_match": true,
+          "response": null
         },
         "count": {
           "words": [
@@ -4457,7 +4467,8 @@
           "truncation": {
             "pointer": "/truncated",
             "value": true
-          }
+          },
+          "response": null
         },
         "search": {
           "words": [
@@ -4473,7 +4484,8 @@
             "pointer": "/truncated",
             "value": true
           },
-          "empty_on_no_match": true
+          "empty_on_no_match": true,
+          "response": null
         },
         "count": {
           "words": [

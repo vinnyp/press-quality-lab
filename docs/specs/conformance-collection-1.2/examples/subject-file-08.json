@@ -349,7 +349,8 @@
           "--local"
         ],
         "key": "/items/*/id",
-        "truncation": null
+        "truncation": null,
+        "response": null
       },
       "search": "absent",
       "count": "absent",

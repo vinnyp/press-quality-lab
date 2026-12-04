@@ -326,7 +326,8 @@
         "truncation": {
           "pointer": "/truncated",
           "value": true
-        }
+        },
+        "response": null
       },
       "search": "absent",
       "count": {
