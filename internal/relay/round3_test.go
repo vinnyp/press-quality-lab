@@ -17,7 +17,7 @@ import (
 )
 
 func TestHeaderCapturePipelines(t *testing.T) {
-	for _, mode := range []string{"none", "length", "chunked", "lf"} {
+	for _, mode := range []string{"none", "length", "chunked", "lf", "blank", "431body"} {
 		t.Run(mode, func(t *testing.T) {
 			var calls atomic.Int32
 			h, s := roundFixture(t, Config{}, Invocation{}, func(r *http.Request) (*http.Response, error) {
@@ -57,7 +57,7 @@ func TestHeaderCapturePipelines(t *testing.T) {
 			}
 			first := "GET " + targetPath() + " HTTP/1.1\r\nHost: " + h.cfg.Address + "\r\n\r\n"
 			body := ""
-			if mode == "length" || mode == "lf" {
+			if mode == "length" || mode == "lf" || mode == "blank" {
 				body = strings.Repeat("b", 1100000)
 				first = fmt.Sprintf("POST %s HTTP/1.1\r\nHost: %s\r\nContent-Length: %d\r\n\r\n", targetPath(), h.cfg.Address, len(body))
 			}
@@ -69,9 +69,17 @@ func TestHeaderCapturePipelines(t *testing.T) {
 				first = strings.ReplaceAll(first, "\r\n", "\n")
 			}
 			second := "GET " + targetPath() + " HTTP/1.1\r\nHost: " + h.cfg.Address + "\r\nX-Large: " + strings.Repeat("x", 70000) + "\r\n\r\n"
+			if mode == "blank" {
+				body += "\r\n\r\n"
+			}
+			secondBody := ""
+			if mode == "431body" {
+				second = strings.Replace(second, "X-Large:", "Content-Length: 4\r\nX-Large:", 1)
+				secondBody = "body"
+			}
 			third := "GET /missing HTTP/1.1\r\nHost: " + h.cfg.Address + "\r\nX-Third: distinct\r\nConnection: close\r\n\r\n"
 			wrote := make(chan error, 1)
-			go func() { _, err := io.WriteString(c, first+body+second+third); wrote <- err }()
+			go func() { _, err := io.WriteString(c, first+body+second+secondBody+third); wrote <- err }()
 			reader := bufio.NewReader(c)
 			for _, want := range []int{200, 431, 400} {
 				response, err := http.ReadResponse(reader, nil)
@@ -88,7 +96,7 @@ func TestHeaderCapturePipelines(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if err := <-wrote; err != nil {
+			if err := awaitValue(t, wrote); err != nil {
 				t.Fatal(err)
 			}
 			if err := h.Stop(); err != nil {
@@ -103,8 +111,8 @@ func TestHeaderCapturePipelines(t *testing.T) {
 			if len(s.ex[0].RawHeaders) != len(first) || string(s.ex[0].RawHeaders) != first || string(s.ex[1].RawHeaders) != second[:65536] {
 				t.Fatal("exchange raw header capture drifted")
 			}
-			if mode == "length" || mode == "lf" {
-				if string(s.ex[0].Request.Body) != body {
+			if mode == "length" || mode == "lf" || mode == "blank" {
+				if string(s.ex[0].Request.Body) != strings.TrimSuffix(body, "\r\n\r\n") {
 					t.Fatal("body corrupted")
 				}
 			}
@@ -142,7 +150,7 @@ func TestOversizedRefusalPrecedence(t *testing.T) {
 				t.Fatal(w.Code, calls)
 			}
 			if rule == "" {
-				if len(s.ex) != 1 || s.ex[0].Request.Target != target[:65536] || !s.ex[0].RequestTruncated || headerSize(s.ex[0].Request.Headers) > 65536 || len(strings.Join(s.ex[0].Request.OriginalEncoding, "")) > 65536 {
+				if len(s.ex) != 1 || s.ex[0].Request.Target != strings.Repeat("x", 70000)[:65536] || !s.ex[0].RequestTruncated || headerSize(s.ex[0].Request.Headers) > 65536 || len(strings.Join(s.ex[0].Request.OriginalEncoding, "")) > 65536 {
 					t.Fatal("target not bounded")
 				}
 				return
@@ -385,7 +393,11 @@ type heldResponseWriter struct {
 
 func (w heldResponseWriter) Write(b []byte) (int, error) {
 	close(w.entered)
-	<-w.release
+	select {
+	case <-w.release:
+	case <-time.After(10 * time.Second):
+		return 0, errors.New("writer release timed out")
+	}
 	return w.ResponseRecorder.Write(b)
 }
 func TestOutstandingEndsBeforeSubjectWrite(t *testing.T) {
@@ -404,10 +416,10 @@ func TestOutstandingEndsBeforeSubjectWrite(t *testing.T) {
 			w := heldResponseWriter{ResponseRecorder: httptest.NewRecorder(), entered: make(chan struct{}), release: make(chan struct{})}
 			done := make(chan struct{})
 			go func() { serve(t, h, httptest.NewRequest("GET", targetPath(), nil), w); close(done) }()
-			<-w.entered
+			awaitValue(t, w.entered)
 			closed := s.upClose > s.upOpen
 			close(w.release)
-			<-done
+			awaitValue(t, done)
 			if !closed {
 				t.Fatal("subject writing prolonged outstanding time")
 			}

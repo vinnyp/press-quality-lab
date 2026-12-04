@@ -48,7 +48,12 @@ func startPipe(t *testing.T, config *relaywire.Config) *pipeRun {
 			if err != nil {
 				return
 			}
-			p.frames <- f
+			select {
+			case p.frames <- f:
+			case <-time.After(10 * time.Second):
+				t.Error("frame consumer stalled")
+				return
+			}
 		}
 	}()
 	t.Cleanup(func() {
@@ -184,7 +189,7 @@ func TestSessionPlaybackAndSnakeCase(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if s.dropped != 2 || !(<-ch).Unmatched {
+	if s.dropped != 2 || !awaitValue(t, ch).Unmatched {
 		t.Fatal(s.dropped)
 	}
 	if err := s.Exchange(relay.Exchange{Invocation: "one", Closed: "completed", Own: 23}); err != nil {
@@ -275,7 +280,7 @@ func TestWireBarrierWhileUpstreamHeld(t *testing.T) {
 			return
 		}
 		close(entered)
-		<-release
+		awaitValue(t, release)
 		if _, err := io.WriteString(w, "ok"); err != nil {
 			t.Error(err)
 		}
@@ -288,6 +293,8 @@ func TestWireBarrierWhileUpstreamHeld(t *testing.T) {
 	}
 	identifyPipe(t, p)
 	p.send(t, &relaywire.Open{Invocation: "tool", Segment: "0123456789abcdef", Server: "server", Tool: true})
+	// The next command is read only after Open has been applied.
+	identifyPipe(t, p)
 	fetched := make(chan error, 1)
 	go func() {
 		r, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/0123456789abcdef0123456789abcdef/0123456789abcdef/items", ready.Port))
@@ -297,7 +304,7 @@ func TestWireBarrierWhileUpstreamHeld(t *testing.T) {
 		}
 		fetched <- err
 	}()
-	<-entered
+	awaitValue(t, entered)
 	if _, ok := p.next(t).(*relaywire.ExchangeOpen); !ok {
 		t.Fatal("open")
 	}
@@ -308,7 +315,7 @@ func TestWireBarrierWhileUpstreamHeld(t *testing.T) {
 	case <-time.After(100 * time.Millisecond):
 	}
 	close(release)
-	if err := <-fetched; err != nil {
+	if err := awaitValue(t, fetched); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := p.next(t).(*relaywire.ExchangeClose); !ok {

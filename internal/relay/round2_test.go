@@ -12,7 +12,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -206,7 +205,7 @@ func listenRelay(t *testing.T, h *Handler) string {
 		t.Fatal(err)
 	}
 	h.cfg.Address = l.Addr().String()
-	server := NewServer(Bounds{ReadHeader: time.Second}, h)
+	server := NewServer(Bounds{ReadHeader: 10 * time.Second}, h)
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(h.HeaderListener(l)) }()
 	t.Cleanup(func() {
@@ -216,7 +215,7 @@ func listenRelay(t *testing.T, h *Handler) string {
 		if err := server.Close(); err != nil {
 			t.Error(err)
 		}
-		if err := <-done; !errors.Is(err, http.ErrServerClosed) {
+		if err := awaitValue(t, done); !errors.Is(err, http.ErrServerClosed) {
 			t.Error(err)
 		}
 	})
@@ -257,7 +256,7 @@ func TestRealSocketCloseAndAbandonment(t *testing.T) {
 			entered := make(chan struct{})
 			h, s := roundFixture(t, Config{}, Invocation{}, func(r *http.Request) (*http.Response, error) {
 				close(entered)
-				<-r.Context().Done()
+				awaitValue(t, r.Context().Done())
 				return nil, r.Context().Err()
 			})
 			address := listenRelay(t, h)
@@ -440,7 +439,7 @@ func TestCanaryConcurrentAndFailedFirst(t *testing.T) {
 			h, s := roundFixture(t, Config{Credentials: []Credential{{Env: "KEY", Location: "header", Name: "X-Key", Secret: true, BadValues: []string{"pql-synthetic-bad"}}}}, Invocation{Given: true, Stimulus: "canary_bad_key", Command: "list"}, func(r *http.Request) (*http.Response, error) {
 				if calls.Add(1) == 1 {
 					close(entered)
-					<-release
+					awaitValue(t, release)
 				}
 				if failed {
 					return nil, errors.New("dial refused")
@@ -449,13 +448,15 @@ func TestCanaryConcurrentAndFailedFirst(t *testing.T) {
 				a.StatusCode = 403
 				return a, nil
 			})
+			canaryWaiting := make(chan struct{}, 1)
+			h.canaryWaitHook = func() { canaryWaiting <- struct{}{} }
 			send := func() {
 				r := httptest.NewRequest("POST", targetPath(), strings.NewReader("pql-synthetic-bad"))
 				serve(t, h, r)
 			}
 			done := make(chan struct{}, 2)
 			go func() { send(); done <- struct{}{} }()
-			<-entered
+			awaitValue(t, entered)
 			waiting := make(chan struct{})
 			go func() {
 				r := httptest.NewRequest("POST", targetPath(), strings.NewReader("pql-synthetic-bad"))
@@ -463,8 +464,8 @@ func TestCanaryConcurrentAndFailedFirst(t *testing.T) {
 				serve(t, h, r)
 				done <- struct{}{}
 			}()
-			<-waiting
-			awaitCanaryWait(t)
+			awaitValue(t, waiting)
+			awaitValue(t, canaryWaiting)
 			releaseOnce.Do(func() { close(release) })
 			for range 2 {
 				select {
@@ -539,7 +540,7 @@ func TestCanceledReplayAndCanaryWaitClosure(t *testing.T) {
 				if mode == "replay" {
 					h.playback = playbackFunc(func(ctx context.Context, _ string, _ Request, _ []State) (*Response, error) {
 						close(entered)
-						<-ctx.Done()
+						awaitValue(t, ctx.Done())
 						return nil, ctx.Err()
 					})
 				} else {
@@ -553,7 +554,7 @@ func TestCanceledReplayAndCanaryWaitClosure(t *testing.T) {
 				}
 				done := make(chan bool, 1)
 				go func() { _, aborted := serve(t, h, r); done <- aborted }()
-				<-entered
+				awaitValue(t, entered)
 				want := "bound"
 				if ending == "engine" {
 					want = "cut_by_engine"
@@ -747,7 +748,10 @@ func TestClosedConnectionDeadlineIsBenign(t *testing.T) {
 	r := httptest.NewRequest("GET", targetPath(), nil)
 	r.Host = h.cfg.Address
 	w := closedDeadlineWriter{httptest.NewRecorder()}
-	serve(t, h, r, w)
+	_, aborted := serve(t, h, r, w)
+	if aborted {
+		t.Fatal("closed deadline aborted")
+	}
 	if err := h.Err(); err != nil || len(s.ex) != 1 || len(s.faults) != 0 {
 		t.Fatal(err, s.ex, s.faults)
 	}
@@ -762,7 +766,11 @@ type joinedDeadlineWriter struct {
 func (w *joinedDeadlineWriter) SetWriteDeadline(deadline time.Time) error {
 	if !deadline.IsZero() && time.Until(deadline) <= 0 {
 		w.once.Do(func() { close(w.entered) })
-		<-w.release
+		select {
+		case <-w.release:
+		case <-time.After(10 * time.Second):
+			return errors.New("deadline release timed out")
+		}
 	}
 	return nil
 }
@@ -770,7 +778,7 @@ func TestDeadlineCallbackJoinsBeforeBarrier(t *testing.T) {
 	entered := make(chan struct{})
 	h, _ := roundFixture(t, Config{}, Invocation{}, func(r *http.Request) (*http.Response, error) {
 		close(entered)
-		<-r.Context().Done()
+		awaitValue(t, r.Context().Done())
 		return nil, r.Context().Err()
 	})
 	w := &joinedDeadlineWriter{ResponseRecorder: httptest.NewRecorder(), entered: make(chan struct{}), release: make(chan struct{})}
@@ -819,20 +827,4 @@ func TestDeadlineCallbackJoinsBeforeBarrier(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("handler did not return")
 	}
-}
-
-func awaitCanaryWait(t *testing.T) {
-	t.Helper()
-	until := time.Now().Add(2 * time.Second)
-	for time.Now().Before(until) {
-		stack := make([]byte, 1<<20)
-		n := runtime.Stack(stack, true)
-		for _, g := range bytes.Split(stack[:n], []byte("\n\n")) {
-			if bytes.Contains(g, []byte("[select]:")) && bytes.Contains(g, []byte("/relay.(*Handler).inject(")) {
-				return
-			}
-		}
-		time.Sleep(time.Millisecond)
-	}
-	t.Fatal("second canary never reached pending wait")
 }

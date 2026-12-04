@@ -527,16 +527,16 @@ func TestCloseCancelsOutstandingAndBarrier(t *testing.T) {
 	entered := make(chan struct{})
 	h, s := fixture(t, func(r *http.Request) (*http.Response, error) {
 		close(entered)
-		<-r.Context().Done()
+		awaitValue(t, r.Context().Done())
 		return nil, r.Context().Err()
 	})
 	done := make(chan struct{})
 	go func() { request(h, "/"+testPrefix+"/"+testSegment); close(done) }()
-	<-entered
+	awaitValue(t, entered)
 	if err := h.Close("one", testSegment); err != nil {
 		t.Fatal(err)
 	}
-	<-done
+	awaitValue(t, done)
 	if len(s.ex) != 1 || s.ex[0].Class != "remote-failed" || s.intervals != 2 {
 		t.Fatalf("barrier %#v", s)
 	}

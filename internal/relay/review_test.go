@@ -250,7 +250,7 @@ func TestToolBarrierWhileOutstanding(t *testing.T) {
 	h.segments[testSegment].inv.Tool = true
 	done := make(chan struct{})
 	go func() { request(h, targetPath()); close(done) }()
-	<-entered
+	awaitValue(t, entered)
 	closed := make(chan error, 1)
 	go func() { closed <- h.Close("one", testSegment) }()
 	select {
@@ -273,7 +273,7 @@ func TestToolBarrierWhileOutstanding(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("barrier hung")
 	}
-	<-done
+	awaitValue(t, done)
 	if len(s.ex) != 1 || s.ex[0].Class != "answered" {
 		t.Fatal(s.ex)
 	}
@@ -283,7 +283,7 @@ func TestSubjectAbandonment(t *testing.T) {
 	exited := make(chan struct{})
 	h, s := fixture(t, func(r *http.Request) (*http.Response, error) {
 		close(entered)
-		<-r.Context().Done()
+		awaitValue(t, r.Context().Done())
 		close(exited)
 		return nil, r.Context().Err()
 	})
@@ -291,14 +291,14 @@ func TestSubjectAbandonment(t *testing.T) {
 	r := httptest.NewRequest("GET", targetPath(), nil).WithContext(ctx)
 	done := make(chan bool, 1)
 	go func() { _, aborted := serve(t, h, r); done <- aborted }()
-	<-entered
+	awaitValue(t, entered)
 	cancel()
 	select {
 	case <-exited:
 	case <-time.After(time.Second):
 		t.Fatal("upstream not canceled")
 	}
-	if !<-done || len(s.ex) != 1 || s.ex[0].Closed != "abandoned" || s.ex[0].Class != "remote-failed" || s.ex[0].Response != nil {
+	if !awaitValue(t, done) || len(s.ex) != 1 || s.ex[0].Closed != "abandoned" || s.ex[0].Class != "remote-failed" || s.ex[0].Response != nil {
 		t.Fatal(s.ex)
 	}
 }
@@ -382,7 +382,11 @@ func TestPacingOwnTimeAndNoSerialization(t *testing.T) {
 	}
 	entered := make(chan struct{}, 2)
 	release := make(chan struct{})
-	h.transport = roundTrip(func(r *http.Request) (*http.Response, error) { entered <- struct{}{}; <-release; return answer(r) })
+	h.transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		entered <- struct{}{}
+		awaitValue(t, release)
+		return answer(r)
+	})
 	h.cfg.Pacing = 0
 	done := make(chan struct{}, 2)
 	for range 2 {
@@ -400,7 +404,7 @@ func TestPacingOwnTimeAndNoSerialization(t *testing.T) {
 	// Release before fixture cleanup waits for the in-flight requests.
 	releaseOnce.Do(func() { close(release) })
 	for range 2 {
-		<-done
+		awaitValue(t, done)
 	}
 }
 func TestValidationAndCredentialForms(t *testing.T) {
@@ -451,11 +455,11 @@ func TestIncompleteRefusalKeepsRawTarget(t *testing.T) {
 	r.Body = &incompleteBody{entered: entered, done: h.segments[testSegment].ctx.Done()}
 	finished := make(chan bool, 1)
 	go func() { _, aborted := serve(t, h, r); finished <- aborted }()
-	<-entered
+	awaitValue(t, entered)
 	if err := h.Close("one", testSegment); err != nil {
 		t.Fatal(err)
 	}
-	if !<-finished || len(s.ex) != 0 || len(s.ref) != 1 || !s.ref[0].Incomplete || s.ref[0].Status != 0 || s.ref[0].Rule != "QL34" || s.ref[0].Request.Target != targetPath()+"/items?q=x" {
+	if !awaitValue(t, finished) || len(s.ex) != 0 || len(s.ref) != 1 || !s.ref[0].Incomplete || s.ref[0].Status != 0 || s.ref[0].Rule != "QL34" || s.ref[0].Request.Target != targetPath()+"/items?q=x" {
 		t.Fatal(s.ex, s.ref)
 	}
 }
@@ -467,7 +471,11 @@ type incompleteBody struct {
 
 func (b *incompleteBody) Read([]byte) (int, error) {
 	close(b.entered)
-	<-b.done
+	select {
+	case <-b.done:
+	case <-time.After(10 * time.Second):
+		return 0, errors.New("body cancellation timed out")
+	}
 	return 0, io.ErrUnexpectedEOF
 }
 func (*incompleteBody) Close() error { return nil }
@@ -486,7 +494,7 @@ func TestTimeBoundsAndUpstreamExit(t *testing.T) {
 						return
 					}
 				}
-				<-r.Context().Done()
+				awaitValue(t, r.Context().Done())
 			}))
 			defer upstream.Close()
 			tr, err := NewTransport(Bounds{Dial: time.Second, Idle: 20 * time.Millisecond, ResponseHeader: 20 * time.Millisecond}, nil)
@@ -510,7 +518,7 @@ func TestTimeBoundsAndUpstreamExit(t *testing.T) {
 			}
 			select {
 			case <-ended:
-			case <-time.After(time.Second):
+			case <-time.After(10 * time.Second):
 				t.Fatal("upstream goroutine leaked")
 			}
 			if len(s.ex) != 1 || s.ex[0].Closed != "bound" || s.ex[0].Cause != "exchange_bound" {
@@ -629,7 +637,7 @@ func TestPacingReleasesBeforeSubjectWrite(t *testing.T) {
 		h.ServeHTTP(w, r)
 		close(done)
 	}()
-	<-writing
+	awaitValue(t, writing)
 	var once sync.Once
 	defer once.Do(func() { close(release) })
 	second := make(chan struct{})
@@ -640,7 +648,7 @@ func TestPacingReleasesBeforeSubjectWrite(t *testing.T) {
 		t.Fatal("subject write holds pacing")
 	}
 	once.Do(func() { close(release) })
-	<-done
+	awaitValue(t, done)
 	if len(s.ex) != 2 {
 		t.Fatal(s.ex)
 	}
@@ -652,9 +660,17 @@ type heldWriter struct {
 	release <-chan struct{}
 }
 
-func (w *heldWriter) Header() http.Header         { return w.header }
-func (*heldWriter) WriteHeader(int)               {}
-func (w *heldWriter) Write(b []byte) (int, error) { close(w.writing); <-w.release; return len(b), nil }
+func (w *heldWriter) Header() http.Header { return w.header }
+func (*heldWriter) WriteHeader(int)       {}
+func (w *heldWriter) Write(b []byte) (int, error) {
+	close(w.writing)
+	select {
+	case <-w.release:
+		return len(b), nil
+	case <-time.After(10 * time.Second):
+		return 0, errors.New("writer release timed out")
+	}
+}
 
 type failedExchangeSink struct {
 	observations

@@ -137,6 +137,8 @@ func (c *headerConn) Read(p []byte) (int, error) {
 		c.mu.Unlock()
 		return n, err
 	}
+	// Read individual bytes from our buffered reader to stop exactly at the
+	// header terminator without giving net/http any pipelined body bytes.
 	n := 0
 	for n < len(p) {
 		var one [1]byte
@@ -147,6 +149,9 @@ func (c *headerConn) Read(p []byte) (int, error) {
 		b := one[0]
 		c.mu.Lock()
 		c.header = append(c.header, b)
+		// net/http ignores leading CR and LF between requests. They are not
+		// part of this request's header section or its terminator.
+		c.header = bytes.TrimLeft(c.header, "\r\n")
 		if len(c.header) > 1<<20 {
 			if !c.counted {
 				c.counted = true

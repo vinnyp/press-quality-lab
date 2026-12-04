@@ -83,7 +83,6 @@ type Refusal struct {
 	Invocation       string   `json:"invocation"`
 	Rule             string   `json:"rule"`
 	Status           int      `json:"status"`
-	Class            string   `json:"class,omitempty"`
 	HeadersTruncated bool     `json:"headers_truncated"`
 	Incomplete       bool     `json:"incomplete"`
 	Truncated        bool     `json:"truncated"`
@@ -134,30 +133,31 @@ type segment struct {
 
 // Handler is a bare HTTP handler: no ServeMux path cleaning precedes vetting.
 type Handler struct {
-	all           sync.WaitGroup
-	stopped       bool
-	cfg           Config
-	origin        *url.URL
-	transport     http.RoundTripper
-	sink          Sink
-	playback      Playback
-	epoch         time.Time
-	mu            sync.Mutex
-	segments      map[string]*segment
-	derived       map[string]bool
-	canaries      map[string]int
-	canaryPending map[string]chan struct{}
-	calls         int64
-	paceMu        sync.Mutex
-	paceSlot      chan struct{}
-	identified    bool
-	badForms      []string
-	wholeForms    []string
-	unreadable    uint64
-	next          time.Time
-	gradeCtx      context.Context
-	gradeCancel   context.CancelFunc
-	fault         error
+	all            sync.WaitGroup
+	stopped        bool
+	cfg            Config
+	origin         *url.URL
+	transport      http.RoundTripper
+	sink           Sink
+	playback       Playback
+	epoch          time.Time
+	mu             sync.Mutex
+	segments       map[string]*segment
+	derived        map[string]bool
+	canaries       map[string]int
+	canaryWaitHook func()
+	canaryPending  map[string]chan struct{}
+	calls          int64
+	paceMu         sync.Mutex
+	paceSlot       chan struct{}
+	identified     bool
+	badForms       []string
+	wholeForms     []string
+	unreadable     uint64
+	next           time.Time
+	gradeCtx       context.Context
+	gradeCancel    context.CancelFunc
+	fault          error
 }
 
 // RandomPrefix returns QL29's 128-bit per-grade prefix.
@@ -441,7 +441,12 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 			}
 		})
 	}
-	defer stopDeadlines()
+	defer func() {
+		stopDeadlines()
+		if err := controller.SetWriteDeadline(time.Time{}); !benignDeadline(err) {
+			h.reportFor(id, err)
+		}
+	}()
 	headerCut := requestHeaderSize(r) > HeaderLimit
 	var raw []byte
 	var cut bool
@@ -461,9 +466,6 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		lineCut := len(req.Method) > HeaderLimit || len(req.Target) > HeaderLimit
 		if len(req.Method) > HeaderLimit {
 			req.Method = req.Method[:HeaderLimit]
-		}
-		if len(req.Target) > HeaderLimit {
-			req.Target = req.Target[:HeaderLimit]
 		}
 		if headerCut {
 			req.Headers = boundedHeaders(req.Headers, HeaderLimit-2)
@@ -488,17 +490,19 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		req.Target += "?" + r.URL.RawQuery
 	}
 	e := Exchange{RawHeaders: limitedHeader(rawHeader(r)), Invocation: id, Ordinal: ordinal, Request: req, Start: start, MaskingUnconfirmed: unconfirmed, Closed: "completed", Class: "remote-failed"}
+	suppressExchange := false
 	defer func() {
 		stopDeadlines()
 		if e.End == 0 {
 			e.End = time.Since(h.epoch)
 		}
 		closeInterval(e.End)
-		if e.Class != "" {
+		if !suppressExchange {
 			h.reportFor(id, h.sink.Exchange(e))
 		}
 	}()
 
+	// A 431 never reads the body; credential evidence therefore covers headers and target only.
 	states, ci := h.credentials(r, body, s.inv)
 	e.Credentials = states
 	respond := func(code int, b []byte) {
@@ -511,7 +515,6 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	}
 	if headerCut {
 		e.Request.Body = nil
-		e.Request.Target = r.RequestURI
 		e.RequestTruncated = true
 		if len(e.Request.Target) > HeaderLimit {
 			e.Request.Target = e.Request.Target[:HeaderLimit]
@@ -556,6 +559,12 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		if response == nil {
 			e.Class = "unmatched"
 			respond(503, []byte("pql: not recorded"))
+			return
+		}
+		if response.Class == "" {
+			e.Closed, e.Cause = "failed", "remote_failed"
+			h.reportFor(id, errors.New("empty playback class"))
+			w.WriteHeader(502)
 			return
 		}
 		e.End = time.Since(h.epoch)
@@ -622,7 +631,7 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	identified := h.identified
 	h.mu.Unlock()
 	if h.origin.Scheme == "http" && !identified {
-		e.Class = ""
+		suppressExchange = true
 		h.reportFor(id, errors.New("plain HTTP requires verified identity"))
 		w.WriteHeader(503)
 		return
@@ -745,6 +754,11 @@ func readLimited(ctx context.Context, r io.Reader, limit int64) ([]byte, bool, e
 		return nil, false, err
 	}
 	b, err := io.ReadAll(io.LimitReader(r, limit+1))
+	// Cancellation may make the peer close cleanly, so EOF alone does not
+	// prove the body finished within the exchange deadline.
+	if err == nil {
+		err = ctx.Err()
+	}
 	if int64(len(b)) > limit {
 		return b[:limit], true, nil
 	}
@@ -836,6 +850,9 @@ func (h *Handler) inject(ctx context.Context, s *segment, ordinal int64, canary 
 				return 0, true, nil
 			}
 			h.mu.Unlock()
+			if h.canaryWaitHook != nil {
+				h.canaryWaitHook()
+			}
 			select {
 			case <-ctx.Done():
 				return 0, false, ctx.Err()

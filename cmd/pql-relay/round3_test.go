@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -76,10 +77,17 @@ func TestLargeEncodingOnRefusalAndExchange(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			req.Header.Set("Accept-Encoding", strings.Repeat("<", 700000))
+			req.Header.Set("Accept-Encoding", strings.Repeat("<", 70000))
 			response, err = (&http.Client{Timeout: 3 * time.Second}).Do(req)
 			if err != nil {
 				t.Fatal(err)
+			}
+			body, err := io.ReadAll(response.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if discovery && string(body) != "pql: discovery makes no API call" {
+				t.Fatal(string(body))
 			}
 			if err := response.Body.Close(); err != nil {
 				t.Fatal(err)
@@ -103,6 +111,16 @@ func TestLargeEncodingOnRefusalAndExchange(t *testing.T) {
 					if err := json.Unmarshal(f.Request, &req); err != nil {
 						t.Fatal(err)
 					}
+					var attr struct {
+						RawHeaders []byte `json:"raw_headers"`
+						Cause      string `json:"cause"`
+					}
+					if err := json.Unmarshal(f.Attribution, &attr); err != nil {
+						t.Fatal(err)
+					}
+					if len(attr.RawHeaders) != 65536 || req.Target != "" || req.Headers == nil {
+						t.Fatal("exchange degraded", attr.Cause)
+					}
 					if len(strings.Join(req.OriginalEncoding, "")) > 65536 {
 						t.Fatal("encoding unbounded")
 					}
@@ -115,7 +133,7 @@ func TestLargeEncodingOnRefusalAndExchange(t *testing.T) {
 					if err := json.Unmarshal(f.Record, &r); err != nil {
 						t.Fatal(err)
 					}
-					if r.Rule != "QL44" || len(strings.Join(r.Request.OriginalEncoding, "")) > 65536 {
+					if r.Rule != "QL44" || len(r.RawHeaders) != 65536 || !r.HeadersTruncated || r.Request.Headers == nil || len(strings.Join(r.Request.OriginalEncoding, "")) > 65536 {
 						t.Fatal("refusal encoding unbounded")
 					}
 				case *relaywire.Fault:

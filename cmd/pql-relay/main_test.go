@@ -30,7 +30,7 @@ func TestConfigReadyAndEOF(t *testing.T) {
 		if err := output.Close(); err != nil {
 			t.Error(err)
 		}
-		if err := <-done; err != nil {
+		if err := awaitValue(t, done); err != nil {
 			t.Error(err)
 		}
 		if err := input.Close(); err != nil {
@@ -82,7 +82,12 @@ func TestSegmentFramesAndBarrier(t *testing.T) {
 				readDone <- err
 				return
 			}
-			frames <- f
+			select {
+			case frames <- f:
+			case <-time.After(10 * time.Second):
+				t.Error("frame consumer stalled")
+				return
+			}
 			if _, ok := f.(*relaywire.Final); ok {
 				readDone <- nil
 				return
@@ -97,13 +102,13 @@ func TestSegmentFramesAndBarrier(t *testing.T) {
 		}
 	}
 	send(&relaywire.Config{Mode: "live", Origin: upstream.URL, BasePath: "/v1", Prefix: "0123456789abcdef0123456789abcdef", Bounds: relaywire.Bounds{ExchangeBytes: 1024, ExchangeNanoseconds: int64(time.Second), MaxHeaderBytes: 4096}})
-	ready, ok := (<-frames).(*relaywire.Ready)
+	ready, ok := (awaitValue(t, frames)).(*relaywire.Ready)
 	if !ok {
 		t.Fatal("not ready")
 	}
 	send(&relaywire.EngineRequest{ID: "identity", Request: json.RawMessage(`{"identity":true}`)})
 	for {
-		if f, ok := (<-frames).(*relaywire.EngineResult); ok {
+		if f, ok := (awaitValue(t, frames)).(*relaywire.EngineResult); ok {
 			if !f.Handled {
 				t.Fatal(f)
 			}
@@ -127,7 +132,7 @@ func TestSegmentFramesAndBarrier(t *testing.T) {
 	}
 	send(&relaywire.Close{Invocation: "one", Segment: "0123456789abcdef"})
 	for _, kind := range []string{"open", "close", "exchange", "closed"} {
-		f := <-frames
+		f := awaitValue(t, frames)
 		switch kind {
 		case "open":
 			if _, ok := f.(*relaywire.ExchangeOpen); !ok {
@@ -152,13 +157,13 @@ func TestSegmentFramesAndBarrier(t *testing.T) {
 	if err := parent.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := (<-frames).(*relaywire.Final); !ok {
+	if _, ok := (awaitValue(t, frames)).(*relaywire.Final); !ok {
 		t.Fatal("final missing")
 	}
-	if err := <-readDone; err != nil {
+	if err := awaitValue(t, readDone); err != nil {
 		t.Fatal(err)
 	}
-	if err := <-done; err != nil {
+	if err := awaitValue(t, done); err != nil {
 		t.Fatal(err)
 	}
 	for _, closer := range []io.Closer{input, output, child} {
