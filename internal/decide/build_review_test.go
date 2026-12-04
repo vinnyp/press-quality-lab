@@ -127,3 +127,23 @@ func TestSearchUsesExpectedRecordsWithoutListInvocation(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestPlaceholderOutputBudgetDependency(t *testing.T) {
+	ph := plan.Object{"placeholder": "Supply budget."}
+	ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{"live": plan.Object{"mcp": plan.Object{"output_budget": ph}}}, Preimage: plan.Object{"family": "mcp", "probe": "forced_budget", "invocation": nil, "env": plan.Object{}, "parameters": plan.Object{"output_budget": ph}}}
+	if r := level2(ch, passing(), Evidence{}); r.Reason != "placeholder_unfilled" || r.Cause != "placeholder_unfilled" {
+		t.Fatal(r)
+	}
+	object(object(ch.Subject["live"])["mcp"])["output_budget"] = nil
+	if r := level2(ch, passing(), Evidence{}); r != (Result{}) {
+		t.Fatal(r)
+	}
+}
+func TestToolStepDoesNotUseBarePlaceholderClass(t *testing.T) {
+	ph := plan.Object{"placeholder": "Supply class."}
+	live := plan.Object{"mcp": plan.Object{"tools": plan.Array{plan.Object{"name": "read"}}}, "runbooks": plan.Array{plan.Object{"name": "tools", "steps": plan.Array{plan.Object{"call": plan.Object{"tool": "read", "arguments": plan.Object{}}}}}}}
+	ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{"commands": plan.Array{plan.Object{"words": plan.Array{}, "class": ph}}, "live": live}, Preimage: plan.Object{"family": nil, "runbook": "tools", "invocation": plan.Object{"tool": "read"}}}
+	if r := level2(ch, passing(), Evidence{}); r != (Result{}) {
+		t.Fatal(r)
+	}
+}

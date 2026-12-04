@@ -1,11 +1,11 @@
 package decide
 
 import (
-	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"reflect"
 
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
 // MayServe independently checks the source command before a key is served.

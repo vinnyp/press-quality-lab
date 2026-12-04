@@ -121,6 +121,16 @@ func TestLiveCorpus(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
+			expectedCauses := map[string]string{}
+			for _, v := range arr(obj(meta["live_expect"])["causes"]) {
+				c := obj(v)
+				expectedCauses[text(c["check_id"])] = text(c["cause"])
+			}
+			for id, cause := range plannedCauses(got) {
+				if expectedCauses[id] != cause {
+					t.Errorf("check %s planned cause %s, corpus cause %s", id, cause, expectedCauses[id])
+				}
+			}
 			pres := Object{}
 			required := Object{}
 			for _, ch := range got.Checks {
@@ -546,4 +556,45 @@ func corpusDynamicKey(s Object, p Plan, k Object) bool {
 		return strings.HasPrefix(query, text(flag)+"=")
 	}
 	return obj(search["query"])["positional"] == true
+}
+
+// plannedCauses covers declaration decisions already made by placement, without
+// inferring an outcome from absent run evidence.
+func plannedCauses(p Plan) map[string]string {
+	out := map[string]string{}
+	for _, ch := range p.Checks {
+		if len(ch.Keys) != 0 {
+			continue
+		}
+		f, probe := ch.Preimage["family"], ch.Preimage["probe"]
+		live := obj(ch.Subject["live"])
+		if f == "mcp" && (placeholder(live["mcp"]) || probe == "forced_budget" && placeholder(obj(live["mcp"])["output_budget"])) || f == "sync" && placeholder(live["sync"]) {
+			out[ch.ID] = "placeholder_unfilled"
+		}
+		for _, o := range p.Omitted {
+			if o.Cause == "canary_form_short" && f == o.Family && probe == o.Probe && same(obj(ch.Preimage["invocation"])["words"], o.Target["words"]) {
+				out[ch.ID] = o.Cause
+			}
+		}
+	}
+	return out
+}
+func TestPlannedCausesMatchEachCheck(t *testing.T) {
+	for _, row := range []struct{ fixture, family, probe, cause string }{{"case-489", "error_path", "canary_bad_key", "canary_form_short"}, {"case-184", "mcp", "forced_budget", "placeholder_unfilled"}} {
+		t.Run(row.cause, func(t *testing.T) {
+			in := liveFixture(t, row.fixture)
+			if row.cause == "placeholder_unfilled" {
+				obj(obj(in.Subject["live"])["mcp"])["output_budget"] = Object{"placeholder": "Supply budget."}
+			}
+			p := mustLive(t, in)
+			ch := findLive(t, p, row.family, row.probe, nil)
+			got := plannedCauses(p)
+			if got[ch.ID] != row.cause {
+				t.Fatalf("causes=%v, want %s for %s", got, row.cause, ch.ID)
+			}
+			if _, exists := got["unrelated"]; exists {
+				t.Fatal("unrelated check acquired cause")
+			}
+		})
+	}
 }

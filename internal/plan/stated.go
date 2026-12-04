@@ -301,7 +301,7 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 	sync := obj(live["sync"])
 	if e := obj(sync["enumeration"]); e != nil {
 		for _, ch := range p.Checks {
-			if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" && liveRunnable(liveCommand(s, arr(sync["command"]))) {
+			if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" && p.commandRunnable(liveCommand(s, arr(sync["command"])), false) {
 				enumerations = 2
 				pages = 2 * intValue(e["max_pages"])
 				break

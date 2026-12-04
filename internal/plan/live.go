@@ -117,7 +117,7 @@ type liveBuilder struct {
 	env        Object
 	err        error
 	books      Array
-	onceOwners map[string]string
+	onceOwners map[string]onceOwner
 }
 
 func buildLive(in Input) (Plan, error) {
@@ -186,7 +186,7 @@ func (b *liveBuilder) selectBooks() {
 			if cause == "" && writerBlocked(c) {
 				cause = "remote_unsafe"
 			}
-			if cause == "" && DeclaredCommand(b.in.Subject, w)["class"] == "destructive" && !b.in.includes("destructive-guard") {
+			if cause == "" && call["tool"] == nil && DeclaredCommand(b.in.Subject, w)["class"] == "destructive" && !b.in.includes("destructive-guard") {
 				cause = "scope"
 			}
 		}
@@ -367,14 +367,26 @@ func (b *liveBuilder) generated() {
 			declared = append(declared, obj(v)["words"])
 		}
 	}
-	sort.Slice(declared, func(i, j int) bool {
-		a, ea := jcs.Canonical(declared[i])
-		b, eb := jcs.Canonical(declared[j])
-		if ea != nil || eb != nil {
-			panic("invalid command words")
+	canonical := map[int]string{}
+	for i, words := range declared {
+		encoded, err := jcs.Canonical(words)
+		if err != nil {
+			b.err = err
+			return
 		}
-		return string(a) < string(b)
-	})
+		canonical[i] = string(encoded)
+	}
+	// Sort indices so canonicalization errors propagate before comparison.
+	indices := make([]int, len(declared))
+	for i := range indices {
+		indices[i] = i
+	}
+	sort.Slice(indices, func(i, j int) bool { return canonical[indices[i]] < canonical[indices[j]] })
+	ordered := make(Array, len(declared))
+	for i, index := range indices {
+		ordered[i] = declared[index]
+	}
+	declared = ordered
 	b.add("discovery", nil, "discoverability", nil, nil, Object{"declared_count": b.in.Subject["declared_count"], "commands": declared}, true, false, []Object{ProbeKey("discovery", nil, Array{"--help"}, 1)})
 	bare := DeclaredCommand(b.in.Subject, Array{})
 	budget := any(number(10))
@@ -522,7 +534,7 @@ func (b *liveBuilder) mcp() {
 		}
 		arguments := toolArguments(c, c["arguments"])
 		inv := Object{"tool": c["name"], "arguments": arguments}
-		owned := once(c) && b.onceOwners["tool:"+text(c["name"])] != ""
+		owned := once(c) && b.onceOwners["tool:"+text(c["name"])] != (onceOwner{})
 		if !owned {
 			position++
 		}
@@ -547,7 +559,11 @@ func (b *liveBuilder) mcp() {
 		}
 	}
 	output := obj(m["output_budget"])
-	if output == nil || placeholder(output) {
+	if output == nil {
+		return
+	}
+	if placeholder(output) {
+		b.add("mcp", "forced_budget", "completeness-signaling", nil, nil, Object{"output_budget": output}, true, false, nil)
 		return
 	}
 	c := liveTool(b.in.Subject, output["tool"])
@@ -654,7 +670,7 @@ func (b *liveBuilder) authored() {
 		start := ServerStartKey(r["name"], nil, 1)
 		for si, sv := range arr(r["steps"]) {
 			st := obj(sv)
-			if identity := b.onceIdentity(st); blockedOnce || identity != "" && b.onceOwners[identity] != text(r["name"])+"/"+text(st["name"]) {
+			if identity := b.onceIdentity(st); blockedOnce || identity != "" && b.onceOwners[identity] != (onceOwner{text(r["name"]), text(st["name"])}) {
 				blockedOnce = true
 				b.p.Omitted = append(b.p.Omitted, Omission{Runbook: text(r["name"]), Cause: "run_once", Target: Object{"step": st["name"]}})
 				continue
@@ -768,8 +784,8 @@ func (b *liveBuilder) authored() {
 							}
 							w = arr(c["words"])
 						}
-						decl := liveCommand(b.in.Subject, w)
-						if decl["local_writes"] == true {
+						decl := DeclaredCommand(b.in.Subject, w)
+						if decl["writes"] == true || decl["class"] == "destructive" {
 							identity := fmtWords(arr(decl["words"]))
 							counts[identity]++
 							if counts[identity] >= 2 {
@@ -935,26 +951,29 @@ func (b *liveBuilder) onceIdentity(st Object) string {
 	}
 	return ""
 }
+
+type onceOwner struct {
+	book, step string
+}
+
 func (b *liveBuilder) reserveOnce() {
-	b.onceOwners = map[string]string{}
+	b.onceOwners = map[string]onceOwner{}
 	selected := Array{}
 	for _, rv := range b.books {
 		r := obj(rv)
-		local := map[string]string{}
-		repeated := false
+		local := map[string]onceOwner{}
 		inScope := false
 		for _, sv := range arr(r["steps"]) {
 			st := obj(sv)
 			identity := b.onceIdentity(st)
 			if identity != "" {
-				if b.onceOwners[identity] != "" {
-					repeated = true
+				if b.onceOwners[identity] != (onceOwner{}) {
 					break
 				}
-				if local[identity] != "" {
+				if local[identity] != (onceOwner{}) {
 					break
 				}
-				local[identity] = text(r["name"]) + "/" + text(st["name"])
+				local[identity] = onceOwner{text(r["name"]), text(st["name"])}
 			}
 			for _, cv := range arr(st["checks"]) {
 				if b.in.includes(text(obj(cv)["dimension"])) {
@@ -962,7 +981,8 @@ func (b *liveBuilder) reserveOnce() {
 				}
 			}
 		}
-		if repeated || !inScope {
+		// No retained check needs the prefix, so it cannot reserve a writer.
+		if !inScope {
 			b.p.Omitted = append(b.p.Omitted, Omission{Runbook: text(r["name"]), Cause: "run_once"})
 			continue
 		}

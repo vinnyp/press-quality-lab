@@ -11,6 +11,24 @@ func TestLiveRuleOrderAndBounds(t *testing.T) {
 		name, rule string
 		change     func(File)
 	}{
+		{"lengthEqualsPrefix", "QL20", func(s File) {
+			f := obj(obj(arr(obj(s["live"])["credentials"])[0])["form"])
+			f["prefix"] = "abc"
+			f["length"] = strictjson.Number("3")
+		}},
+		{"lengthBelowPrefix", "QL20", func(s File) {
+			f := obj(obj(arr(obj(s["live"])["credentials"])[0])["form"])
+			f["prefix"] = "abc"
+			f["length"] = strictjson.Number("2")
+		}},
+		{"rangeEqual", "QL20", func(s File) {
+			f := obj(obj(arr(obj(s["live"])["credentials"])[0])["form"])
+			f["length"] = File{"min": strictjson.Number("20"), "max": strictjson.Number("20")}
+		}},
+		{"rangeReversed", "QL20", func(s File) {
+			f := obj(obj(arr(obj(s["live"])["credentials"])[0])["form"])
+			f["length"] = File{"min": strictjson.Number("21"), "max": strictjson.Number("20")}
+		}},
 		{"scalarLength", "QL20", func(s File) {
 			obj(obj(arr(obj(s["live"])["credentials"])[0])["form"])["length"] = strictjson.Number("513")
 		}},
@@ -59,6 +77,9 @@ func TestLiveEnvironmentNameRules(t *testing.T) {
 		{"credentialNeverPassed", "QL11", func(l File) { obj(arr(l["credentials"])[0])["env"] = "DYLD_SYNTHETIC" }},
 		{"environmentReserved", "QL18", func(l File) { obj(l["env"])["PATH"] = "synthetic" }},
 		{"environmentNeverPassed", "QL18", func(l File) { obj(l["env"])["PQL_SYNTHETIC"] = "synthetic" }},
+		{"storeEnvironment", "QL21", func(l File) { l["store_env"] = "SYNTHETIC_STORE"; obj(l["env"])["SYNTHETIC_STORE"] = "synthetic" }},
+		{"storeBase", "QL21", func(l File) { l["store_env"] = obj(l["base_url"])["env"] }},
+		{"credentialEnvironment", "QL11", func(l File) { obj(l["env"])[text(obj(arr(l["credentials"])[0])["env"])] = "synthetic" }},
 		{"baseReserved", "QL21", func(l File) { obj(l["base_url"])["env"] = "LANG" }},
 		{"baseNeverPassed", "QL21", func(l File) { obj(l["base_url"])["env"] = "LD_SYNTHETIC" }},
 		{"storeReserved", "QL21", func(l File) { l["store_env"] = "TZ" }},

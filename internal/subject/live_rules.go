@@ -224,11 +224,11 @@ func liveCredentials(s, live File, bad map[string]bool) {
 			if limits := obj(f["length"]); limits != nil {
 				minimum = liveInteger(limits["min"])
 				if minimum >= liveInteger(limits["max"]) {
-					bad["QL11"] = true
+					bad["QL20"] = true
 				}
 			}
 			if utf8.RuneCountInString(text(f["prefix"])) <= 32 && minimum >= 1 && minimum <= 512 && minimum <= int64(utf8.RuneCountInString(text(f["prefix"]))) {
-				bad["QL11"] = true
+				bad["QL20"] = true
 			}
 		}
 		if c["part_of"] != nil {

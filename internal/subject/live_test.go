@@ -116,7 +116,7 @@ func TestLiveRefusals(t *testing.T) {
 			l["credentials"] = append(arr(l["credentials"]), arr(l["credentials"])[0])
 		}},
 		{"part_of", "QL11", func(s File) { obj(arr(obj(s["live"])["credentials"])[0])["part_of"] = "NO_SUCH_PART" }},
-		{"form_length", "QL11", func(s File) { obj(obj(arr(obj(s["live"])["credentials"])[0])["form"])["length"] = n("1") }},
+		{"form_length", "QL20", func(s File) { obj(obj(arr(obj(s["live"])["credentials"])[0])["form"])["length"] = n("1") }},
 		{"command_unknown", "QL12", func(s File) { obj(arr(obj(s["live"])["commands"])[0])["words"] = A{"undeclared"} }},
 		{"command_repeat", "QL12", func(s File) { l := obj(s["live"]); l["commands"] = append(arr(l["commands"]), arr(l["commands"])[0]) }},
 		{"calls_range", "QL12", func(s File) { obj(arr(obj(s["live"])["commands"])[0])["calls"] = O{"min": n("4"), "max": n("3")} }},

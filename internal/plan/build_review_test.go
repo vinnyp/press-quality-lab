@@ -4,6 +4,9 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/vinnyp/press-quality-lab/internal/rulebook"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
 func reviewCheck(dim string) Object {
@@ -81,14 +84,19 @@ func TestMCPPlaceholdersPlanNoRuns(t *testing.T) {
 			t.Fatal("placeholder starts server")
 		}
 	}
+	doc, _ := statedFixture(t, p)
+	if obj(doc["server_starts"])["count"] != number(0) {
+		t.Fatal(doc["server_starts"])
+	}
 	in = liveFixture(t, "case-184")
 	obj(obj(in.Subject["live"])["mcp"])["output_budget"] = ph
 	p = mustLive(t, in)
-	for _, ch := range p.Checks {
-		if ch.Preimage["probe"] == "forced_budget" {
-			t.Fatal("placeholder placed forced budget")
-		}
+	ch := findLive(t, p, "mcp", "forced_budget", nil)
+	if len(ch.Keys) != 0 || ch.Preimage["invocation"] != nil {
+		t.Fatal(ch)
 	}
+	liveDiff(t, "env", ch.Preimage["env"], Object{})
+	liveDiff(t, "parameters", ch.Preimage["parameters"], Object{"output_budget": ph})
 }
 func TestDiscoveryCommandsUseCanonicalJSONOrder(t *testing.T) {
 	in := liveFixture(t, "case-182")
@@ -118,11 +126,20 @@ func TestOwnStepPinsExchangeReads(t *testing.T) {
 	check["expected"] = Object{"computation": comp}
 	first := reviewStep("first", Object{"words": Array{"list"}}, pin, check)
 	second := reviewStep("second", Object{"words": Array{"list"}}, pin, check)
-	l["runbooks"] = Array{reviewBook("reads", first, second)}
+	unpinned := reviewCheck("response-correctness")
+	comp2 := copyObject(comp)
+	comp2["reads"] = Array{"unpinned"}
+	unpinned["expected"] = Object{"computation": comp2}
+	l["runbooks"] = Array{reviewBook("reads", first, second, reviewStep("unpinned", Object{"words": Array{"list"}}, unpinned))}
 	p := mustLive(t, in)
+	examined := 0
 	for _, ch := range p.Checks {
 		if ch.Preimage["predicate"] != "stdout_json_equals" {
 			continue
+		}
+		examined++
+		if ch.Preimage["step"] == "unpinned" && ch.Required["crediting"] != false {
+			t.Fatal("own unpinned reads credited")
 		}
 		if ch.Preimage["step"] == "first" && ch.Required["crediting"] != true {
 			t.Fatal("own pinned reads lost credit")
@@ -130,6 +147,9 @@ func TestOwnStepPinsExchangeReads(t *testing.T) {
 		if ch.Preimage["step"] == "second" && ch.Required["crediting"] != false {
 			t.Fatal("other step pinned reads credited")
 		}
+	}
+	if examined != 3 {
+		t.Fatalf("examined=%d want 3", examined)
 	}
 }
 func TestAuthoredLiveDeterminismUsesCallWords(t *testing.T) {
@@ -167,13 +187,32 @@ func TestIdempotencyMayCheckStoreFromReader(t *testing.T) {
 	l := obj(in.Subject["live"])
 	writer := obj(arr(l["commands"])[4])
 	writer["remote_safe"] = true
-	writer["local_writes"] = true
+	writer["local_writes"] = false
 	c := reviewCheck("idempotency")
 	c["compares"] = Object{"steps": Array{"one", "two"}}
 	c["expected"] = Object{"computation": Object{"argv": Array{"/bin/echo"}, "budget_seconds": number(1), "declared_files": Array{}, "captures": Array{}, "reads": Array{}}}
 	l["runbooks"] = Array{reviewBook("apply", reviewStep("one", Object{"words": Array{"create"}}, reviewCheck("execution")), reviewStep("two", Object{"words": Array{"create"}}, reviewCheck("execution")), reviewStep("reader", Object{"words": Array{"list"}}, c))}
 	if authoredCheck(t, mustLive(t, in), "reader").Required["crediting"] != true {
 		t.Fatal("store reader must credit repeated writer under credit table section 2")
+	}
+	declared := obj(arr(in.Subject["commands"])[4])
+	declared["writes"] = false
+	writer["local_writes"] = true
+	if authoredCheck(t, mustLive(t, in), "reader").Required["crediting"] != false {
+		t.Fatal("offline reader credited for live local writes")
+	}
+	declared["class"] = "destructive"
+	in.Scopes = []rulebook.Scope{"conformance", "destructive"}
+	if authoredCheck(t, mustLive(t, in), "reader").Required["crediting"] != true {
+		t.Fatal("destructive writer lost credit")
+	}
+	declared["class"] = "safe"
+	declared["writes"] = true
+	book := obj(arr(l["runbooks"])[0])
+	steps := arr(book["steps"])
+	book["steps"] = Array{steps[0], steps[2]}
+	if authoredCheck(t, mustLive(t, in), "reader").Required["crediting"] != false {
+		t.Fatal("single writer credited")
 	}
 }
 func TestRunOnceTrimsRepeatedAuthoredWrites(t *testing.T) {
@@ -184,13 +223,14 @@ func TestRunOnceTrimsRepeatedAuthoredWrites(t *testing.T) {
 	writer["remote_safe"] = "once"
 	call := Object{"words": Array{"sync"}}
 	check := reviewCheck("execution")
-	l["runbooks"] = Array{reviewBook("first", reviewStep("one", call, check), reviewStep("two", call, check)), reviewBook("second", reviewStep("three", call, check), reviewStep("after", Object{"words": Array{"list"}}, check))}
+	l["runbooks"] = Array{reviewBook("first", reviewStep("one", call, check), reviewStep("two", call, check)), reviewBook("second", reviewStep("before", Object{"words": Array{"list"}}, check), reviewStep("three", call, check), reviewStep("after", Object{"words": Array{"list"}}, check))}
 	p := mustLive(t, in)
 	for _, ch := range p.Checks {
 		if ch.Preimage["step"] == "two" || ch.Preimage["step"] == "three" || ch.Preimage["step"] == "after" {
 			t.Fatal("repeated write remains required")
 		}
 	}
+	authoredCheck(t, p, "before")
 	one := authoredCheck(t, p, "one")
 	sync := findLive(t, p, "sync", "run", nil)
 	if !reflect.DeepEqual(sync.Keys, one.Keys) {
@@ -202,8 +242,8 @@ func TestRunOnceTrimsRepeatedAuthoredWrites(t *testing.T) {
 			n++
 		}
 	}
-	if n != 4 {
-		t.Fatalf("omissions=%d want 4 (two retry arms and two steps)", n)
+	if n != 5 {
+		t.Fatalf("omissions=%d want 5 (one retry pair and three steps)", n)
 	}
 	doc, _ := statedFixture(t, p)
 	e := obj(arr(doc["invocations"])[5])
@@ -303,6 +343,20 @@ func TestApprovalComputationDigests(t *testing.T) {
 	c := reviewCheck("response-correctness")
 	c["expected"] = Object{"computation": Object{"argv": Array{"computations/derive"}, "declared_files": Array{"fixtures/data"}, "captures": Array{}, "reads": Array{}, "budget_seconds": number(1)}}
 	obj(in.Subject["live"])["runbooks"] = Array{reviewBook("derive", reviewStep("read", Object{"words": Array{"list"}}, c))}
+
+	pre := reviewCheck("response-correctness")
+	pre["precondition"] = Object{"computation": Object{"argv": Array{"computations/before"}, "declared_files": Array{"fixtures/before"}, "captures": Array{}, "reads": Array{}, "budget_seconds": number(1)}}
+	obj(in.Subject["live"])["runbooks"] = append(arr(obj(in.Subject["live"])["runbooks"]), reviewBook("precondition", reviewStep("before", Object{"words": Array{"list"}}, pre)))
+	off := reviewStep("offline", nil, reviewCheck("execution"))
+	delete(off, "call")
+	off["words"] = Array{"list"}
+	obj(arr(off["checks"])[0])["expected"] = Object{"computation": Object{"argv": Array{"computations/offline"}, "declared_files": Array{"fixtures/offline"}, "captures": Array{}, "budget_seconds": number(1)}}
+	in.Subject["runbooks"] = Array{Object{"name": "offline", "steps": Array{off}}}
+	obj(in.Subject["live"])["modes"] = Array{Object{"runbook": "offline", "modes": Array{"live"}}}
+	in.Files["computations/before"] = []byte("before")
+	in.Files["fixtures/before"] = []byte("before data")
+	in.Files["computations/offline"] = []byte("offline")
+	in.Files["fixtures/offline"] = []byte("offline data")
 	in.Files["computations/derive"] = []byte("program")
 	in.Files["fixtures/data"] = []byte("data")
 	p := mustLive(t, in)
@@ -311,8 +365,8 @@ func TestApprovalComputationDigests(t *testing.T) {
 		t.Fatal(e)
 	}
 	// Independent literal SHA-256 values for the fixture bytes.
-	liveDiff(t, "program digest", obj(doc["digests"])["computations"], Array{"1310ca2c8932dbd118668bd97442558a3e1f546b5e15c69699dfbd6024f548d8"})
-	liveDiff(t, "file digest", obj(doc["digests"])["declared_files"], Array{"3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7"})
+	liveDiff(t, "program digest", obj(doc["digests"])["computations"], Array{"6db7d803e74f1ffa7d8f5adc0bf95b3e15bf4c8373fffadf546227cc6c6742cb", "1310ca2c8932dbd118668bd97442558a3e1f546b5e15c69699dfbd6024f548d8", "8e2c7ac508139a02af859de64a4743c1f3946837279332c35ec8f5ddf20654ae"})
+	liveDiff(t, "file digest", obj(doc["digests"])["declared_files"], Array{"6c15ec05c94f6e7cc1d5d051adda406f4b89a93d57858feb80b4eb538c0a25f4", "3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7", "e1befdeca8cec5495106eee715637153cb12392b95f9c6bd513b040314685c1a"})
 	if obj(doc["digests"])["mcp_executable"] != strings.Repeat("a", 64) {
 		t.Fatal("MCP executable digest omitted")
 	}
@@ -399,7 +453,7 @@ func TestDestructiveCommandOmissionNamesScope(t *testing.T) {
 	}
 }
 func TestBasicBadKeyBudgetUsesFirstRunnableCommand(t *testing.T) {
-	for _, row := range []string{"basic", "unfilledFirst", "bareFirst", "notBasic"} {
+	for _, row := range []string{"basic", "unfilledFirst", "bareFirst", "notBasic", "bearerPart", "wrongHeaderPart"} {
 		t.Run(row, func(t *testing.T) {
 			in := liveFixture(t, "case-182")
 			l := obj(in.Subject["live"])
@@ -410,6 +464,12 @@ func TestBasicBadKeyBudgetUsesFirstRunnableCommand(t *testing.T) {
 			if row == "notBasic" {
 				secret["location"] = Object{"query": "key"}
 				user["location"] = Object{"query": "user"}
+			}
+			if row == "bearerPart" {
+				user["location"] = Object{"header": "Authorization", "scheme": "Bearer"}
+			}
+			if row == "wrongHeaderPart" {
+				user["location"] = Object{"header": "X-User", "scheme": "Basic"}
 			}
 			if row == "unfilledFirst" {
 				obj(arr(in.Subject["commands"])[0])["class"] = Object{"placeholder": "Supply class."}
@@ -429,7 +489,7 @@ func TestBasicBadKeyBudgetUsesFirstRunnableCommand(t *testing.T) {
 				total += intValue(obj(v)["bad_key_calls"])
 			}
 			want := 1
-			if row == "notBasic" {
+			if row == "notBasic" || row == "bearerPart" || row == "wrongHeaderPart" {
 				want = 3
 			}
 			if total != want {
@@ -449,19 +509,22 @@ func TestBasicBadKeyBudgetUsesFirstRunnableCommand(t *testing.T) {
 	}
 }
 func TestSyncPlaceholderZeroesStatedInvocations(t *testing.T) {
-	for _, field := range []string{"class", "writes", "calls"} {
+	for _, field := range []string{"class", "writes", "localWrites"} {
 		t.Run(field, func(t *testing.T) {
 			in := liveFixture(t, "case-182")
 			l := obj(in.Subject["live"])
+			obj(l["sync"])["enumeration"] = Object{"max_pages": number(3)}
+			control, _ := statedFixture(t, mustLive(t, in))
+			liveDiff(t, "runnable enumeration", control["enumerations"], Object{"count": number(2), "max_pages": number(6)})
 			ph := Object{"placeholder": "Supply declaration."}
-			if field == "calls" {
+			if field == "localWrites" {
 				obj(arr(l["commands"])[5])["local_writes"] = ph
 			} else {
 				obj(arr(in.Subject["commands"])[5])[field] = ph
 			}
 			doc, _ := statedFixture(t, mustLive(t, in))
 			entry := obj(arr(doc["invocations"])[5])
-			if entry["invocations"] != number(0) || entry["bad_key_calls"] != number(0) || entry["max_calls"] != number(0) {
+			if entry["invocations"] != number(0) || entry["bad_key_calls"] != number(0) || entry["max_calls"] != number(0) || obj(doc["enumerations"])["count"] != number(0) {
 				t.Fatal(entry)
 			}
 		})
@@ -506,5 +569,31 @@ func TestCorpusDynamicKeyAllowances(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("no canary check")
+	}
+}
+
+func TestDiscoveryCanonicalizationReturnsError(t *testing.T) {
+	in := liveFixture(t, "case-182")
+	obj(arr(in.Subject["commands"])[0])["words"] = Array{strictjson.Number("invalid")}
+	if _, err := Build(in); err == nil {
+		t.Fatal("invalid words accepted")
+	}
+}
+
+func TestRunOnceOwnerKeepsNamesSeparate(t *testing.T) {
+	in := liveFixture(t, "case-182")
+	live := obj(in.Subject["live"])
+	writer := obj(arr(live["commands"])[5])
+	writer["remote_effect"] = "writes"
+	writer["remote_safe"] = "once"
+	call := Object{"words": Array{"sync"}}
+	live["runbooks"] = Array{reviewBook("a/b", reviewStep("c", call, reviewCheck("execution"))), reviewBook("a", reviewStep("before", Object{"words": Array{"list"}}, reviewCheck("execution")), reviewStep("b/c", call, reviewCheck("execution")))}
+	p := mustLive(t, in)
+	authoredCheck(t, p, "c")
+	authoredCheck(t, p, "before")
+	for _, ch := range p.Checks {
+		if ch.Preimage["step"] == "b/c" {
+			t.Fatal("different owner reused writer")
+		}
 	}
 }
