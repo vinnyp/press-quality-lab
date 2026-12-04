@@ -1,0 +1,372 @@
+package plan
+
+import (
+	"math/big"
+	"sort"
+	"strings"
+
+	"github.com/vinnyp/press-quality-lab/internal/jcs"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+)
+
+// StatedInput supplies the immutable copies and approval inputs. It performs no
+// filesystem work, generates no nonce, and never reads a credential value.
+type StatedInput struct {
+	Request, Nonce            string
+	SubjectBytes              []byte
+	BinaryDigest, RelayDigest string
+	MCPDigest                 any
+	RecordTo                  any
+}
+
+func intValue(v any) int {
+	n, ok := v.(strictjson.Number)
+	if !ok {
+		return 0
+	}
+	r, ok := new(big.Rat).SetString(string(n))
+	if !ok || !r.IsInt() || !r.Num().IsInt64() {
+		return 0
+	}
+	return int(r.Num().Int64())
+}
+func decimal(s string) *big.Rat {
+	v, ok := new(big.Rat).SetString(s)
+	if !ok {
+		return new(big.Rat)
+	}
+	return v
+}
+func decimalText(r *big.Rat) string {
+	// Inputs are finite decimal strings and whole-number multipliers, so the
+	// denominator has only factors 2 and 5. Find an exact terminating spelling.
+	d := new(big.Int).Set(r.Denom())
+	two, five := big.NewInt(2), big.NewInt(5)
+	a, c := 0, 0
+	rem := new(big.Int)
+	for {
+		q := new(big.Int)
+		q.QuoRem(d, two, rem)
+		if rem.Sign() != 0 {
+			break
+		}
+		d = q
+		a++
+	}
+	for {
+		q := new(big.Int)
+		q.QuoRem(d, five, rem)
+		if rem.Sign() != 0 {
+			break
+		}
+		d = q
+		c++
+	}
+	if c > a {
+		a = c
+	}
+	s := r.FloatString(a)
+	if strings.Contains(s, ".") {
+		s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
+	}
+	return s
+}
+func costTimes(s string, n int) *big.Rat {
+	return new(big.Rat).Mul(decimal(s), new(big.Rat).SetInt64(int64(n)))
+}
+
+// StatedPlan implements QL26 over declarations and the placed required set.
+// The returned object is the complete canonicalizable approval document.
+func (p Plan) StatedPlan(in StatedInput) (Object, error) {
+	s := p.input.Subject
+	live := obj(s["live"])
+	if !p.input.Mode.IsLive() {
+		return nil, &Fault{"QL26", "stated plan requires live declarations"}
+	}
+	if in.Request != "grade" && in.Request != "anchor" {
+		return nil, &Fault{"QL26", "unknown request"}
+	}
+	for _, v := range []any{s["binary"], live["cost_unit"]} {
+		if placeholder(v) {
+			return nil, &Fault{"QL26", "unpriced declaration"}
+		}
+	}
+	creds := Array{}
+	for _, v := range arr(live["credentials"]) {
+		c := obj(v)
+		if placeholder(c["env"]) {
+			return nil, &Fault{"QL26", "credential name unfilled"}
+		}
+		creds = append(creds, Object{"env": c["env"], "location": c["location"]})
+	}
+	computations, declared, err := p.approvalFiles()
+	if err != nil {
+		return nil, err
+	}
+	var seed any
+	if s["seed"] != nil {
+		if placeholder(s["seed"]) {
+			seed = s["seed"]
+		} else {
+			seed, err = SeedDigest(p.input.Seed)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	entries := Array{}
+	m := obj(live["mcp"])
+	all := append(Array{}, arr(live["commands"])...)
+	all = append(all, arr(m["tools"])...)
+	highest := "0"
+	toolHighest := "0"
+	total := 0
+	cost := new(big.Rat)
+	canaryNotice, writeNotice := false, false
+	canaryRunnable, canaryUnfilled := false, false
+	for _, ch := range p.Checks {
+		if ch.Preimage["family"] == "error_path" && ch.Preimage["probe"] == "canary_bad_key" {
+			canaryNotice = true
+			c := liveCommand(s, arr(obj(ch.Preimage["invocation"])["words"]))
+			if liveRunnable(c) {
+				canaryRunnable = true
+			} else {
+				canaryUnfilled = true
+			}
+		}
+	}
+	if canaryUnfilled && !canaryRunnable {
+		return nil, &Fault{"QL26", "unresolved canary notice for unfilled command"}
+	}
+	basic := false
+	for _, v := range arr(live["credentials"]) {
+		if obj(v)["part_of"] != nil {
+			basic = true
+		}
+	}
+	basicUsed := false
+	for ai, v := range all {
+		c := obj(v)
+		tool := ai >= len(arr(live["commands"]))
+		if placeholder(c["calls"]) || placeholder(c["cost_per_call"]) {
+			return nil, &Fault{"QL26", "unpriced declaration"}
+		}
+		price := text(c["cost_per_call"])
+		if decimal(price).Cmp(decimal(highest)) > 0 {
+			highest = price
+		}
+		if tool && decimal(price).Cmp(decimal(toolHighest)) > 0 {
+			toolHighest = price
+		}
+		target := Object{"words": c["words"]}
+		if tool {
+			target = Object{"tool": c["name"]}
+		}
+		count, bad, retries, forced := 0, 0, 0, 0
+		seen := map[string]bool{}
+		for _, ch := range p.Checks {
+			pre := ch.Preimage
+			inv := obj(pre["invocation"])
+			matches := false
+			if tool {
+				matches = inv["tool"] == c["name"]
+			} else if inv["words"] != nil {
+				matches = same(DeclaredCommand(s, arr(inv["words"]))["words"], c["words"])
+			}
+			f, probe := text(pre["family"]), text(pre["probe"])
+			if f == "sync" && probe == "run" && !tool {
+				matches = same(obj(live["sync"])["command"], c["words"])
+			}
+			if !matches {
+				continue
+			}
+			if f == "error_path" {
+				switch probe {
+				case "canary_bad_key":
+					if canaryPlaced(live) && (!basic || !basicUsed) {
+						bad = 1
+						if basic {
+							basicUsed = true
+						}
+					}
+					continue
+				case "key_unset", "closed_port":
+					continue
+				case "injected_429", "injected_5xx":
+					retries++
+				}
+			}
+			if f == "source_label" && probe == "store" {
+				continue
+			}
+			if f == "mcp" && probe == "bounding" {
+				continue
+			}
+			if f == "mcp" && probe == "forced_budget" {
+				forced = 3 * intValue(obj(c["calls"])["max"])
+				continue
+			}
+			n := 1
+			if f == "determinism" {
+				n = 2
+			}
+			if f == "sync" && probe != "run" {
+				continue
+			}
+			// Shared stream checks and multiple checks of a step count one run.
+			if len(ch.Keys) > 0 {
+				fresh := 0
+				for _, k := range ch.Keys {
+					if k["kind"] == "server_start" {
+						continue
+					}
+					bytes, e := jcs.Canonical(k)
+					if e != nil {
+						return nil, e
+					}
+					id := string(bytes)
+					if !seen[id] {
+						fresh++
+						seen[id] = true
+					}
+				}
+				if f == "mcp" && probe == "recovers" {
+					n = fresh
+				} else if pre["runbook"] != nil || once(c) {
+					n = fresh
+				}
+			}
+			count += n
+		}
+		if !liveRunnable(c) || c["calls"] == nil {
+			count, bad, retries, forced = 0, 0, 0, 0
+		}
+		runs := 0
+		if c["remote_effect"] == "writes" {
+			runs = count
+			if once(c) && runs > 0 {
+				runs = 1
+			}
+			if runs > 0 {
+				writeNotice = true
+			}
+		}
+		maximum := intValue(obj(c["calls"])["max"])
+		calls := count*maximum + bad + forced
+		entryCost := costTimes(price, calls)
+		total += calls
+		cost.Add(cost, entryCost)
+		var perStart any
+		if tool {
+			perStart = m["calls_per_start"]
+			perStart = number(intValue(obj(perStart)["max"]))
+		}
+		entries = append(entries, Object{"target": target, "invocations": number(count), "remote_write_runs": number(runs), "max_calls_per_invocation": number(maximum), "calls_per_start": perStart, "bad_key_calls": number(bad), "forwarded_retries": number(retries), "forced_budget_calls": number(forced), "cost_per_call": price, "max_calls": number(calls), "max_cost": decimalText(entryCost)})
+	}
+	starts := 0
+	if m != nil && !placeholder(m) {
+		starts = 1
+		if output := obj(m["output_budget"]); output != nil && !placeholder(output) {
+			c := liveTool(s, output["tool"])
+			if !writerBlocked(c) && !once(c) {
+				starts += 3
+			}
+		}
+		for _, r := range p.Runbooks {
+			for _, st := range r.Steps {
+				if st.Key["kind"] == "tool_call" {
+					starts++
+					break
+				}
+			}
+		}
+		if m["revision"] == nil {
+			starts *= 2
+		}
+	}
+	serverCalls := starts * intValue(obj(m["calls_per_start"])["max"])
+	total += serverCalls
+	cost.Add(cost, costTimes(toolHighest, serverCalls))
+	enumerations, pages := 0, 0
+	sync := obj(live["sync"])
+	if e := obj(sync["enumeration"]); e != nil {
+		for _, ch := range p.Checks {
+			if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" && liveRunnable(liveCommand(s, arr(sync["command"]))) {
+				enumerations = 2
+				pages = 2 * intValue(e["max_pages"])
+				break
+			}
+		}
+	}
+	total += pages
+	cost.Add(cost, costTimes(text(liveCommand(s, arr(sync["command"]))["cost_per_call"]), pages))
+	notices := Array{"discovery_no_upstream", "stop_other_users"}
+	if canaryNotice {
+		notices = append(notices, "canary_failed_login")
+	}
+	if writeNotice {
+		notices = append(notices, "remote_writes")
+	}
+	scope := Array{"conformance"}
+	if p.input.includes("destructive-guard") {
+		scope = append(scope, "destructive")
+	}
+	return Object{"plan_version": "1", "request": in.Request, "mode": "live", "scope": scope, "origin": live["origin"], "base_path": live["base_path"], "credentials": creds, "digests": Object{"subject_file": hash(in.SubjectBytes), "binary": in.BinaryDigest, "relay": in.RelayDigest, "mcp_executable": in.MCPDigest, "seed": seed, "computations": computations, "declared_files": declared}, "nonce": in.Nonce, "record_to": in.RecordTo, "invocations": entries, "server_starts": Object{"count": number(starts), "max_calls": number(serverCalls)}, "enumerations": Object{"count": number(enumerations), "max_pages": number(pages)}, "totals": Object{"calls": number(total), "cost": decimalText(cost), "unit": live["cost_unit"]}, "worst_case": Object{"calls": number(65536), "cost": decimalText(costTimes(highest, 65536))}, "notices": notices}, nil
+}
+
+// PlanDigest is the approval digest of the whole canonical document, nonce included.
+func PlanDigest(document Object) (string, error) { return jcs.Digest(document) }
+func (p Plan) approvalFiles() (Array, Array, error) {
+	executables, files := map[string]bool{}, map[string]bool{}
+	var visit func(any)
+	visit = func(v any) {
+		switch x := v.(type) {
+		case Object:
+			if argv := arr(x["argv"]); len(argv) > 0 {
+				if name := text(argv[0]); !strings.HasPrefix(name, "/") {
+					executables[name] = true
+				}
+				for _, n := range arr(x["declared_files"]) {
+					files[text(n)] = true
+				}
+			}
+			for _, child := range x {
+				visit(child)
+			}
+		case Array:
+			for _, child := range x {
+				visit(child)
+			}
+		}
+	}
+	visit(p.input.Subject)
+	result := func(paths map[string]bool) (Array, error) {
+		names := []string{}
+		for name := range paths {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		out := Array{}
+		for _, n := range names {
+			d, ok := p.input.FileDigests[n]
+			if !ok {
+				data, found := p.input.Files[n]
+				if !found {
+					return nil, &Fault{"QL26", "missing approval file digest"}
+				}
+				d = hash(data)
+			}
+			out = append(out, d)
+		}
+		return out, nil
+	}
+	comp, e := result(executables)
+	if e != nil {
+		return nil, nil, e
+	}
+	decl, e := result(files)
+	return comp, decl, e
+}
+
+// DecimalProduct exposes no rounding: a decimal cost times a whole count.
+func DecimalProduct(value string, count int) string { return decimalText(costTimes(value, count)) }

@@ -384,3 +384,68 @@ func validStandings(doc object) bool {
 	}
 	return true
 }
+
+// LivePreimageValid validates QL3's preimage envelope for the 1.2 baseline
+// reader. Offline preimages retain preimageShape and its original scheme.
+// Family parameter semantics are fixed by placement, not by this envelope.
+func LivePreimageValid(v object) bool {
+	plain := preimageShape()
+	f := map[string]*shape{}
+	for k, s := range plain.fields {
+		f[k] = s
+	}
+	delete(f, "words")
+	delete(f, "offline_args")
+	f["scheme"] = enum("pql-check-id-live-1")
+	f["family"] = null(enum("discovery bare byte_bound exit_codes store_unchanged determinism source_label error_path mcp sync key_leak"))
+	f["probe"] = null(enum("remote store key_unset canary_bad_key injected_429 injected_5xx closed_port start listing call invalid recovers bounding forced_budget run list search nonsense count completeness enumeration"))
+	arguments := dictionary(&shape{kind: "any"})
+	pair := list(arguments)
+	pair.min = 2
+	pair.max = 2
+	f["invocation"] = null(anyOf(fields(map[string]*shape{"words": list(str()), "args": list(str())}), fields(map[string]*shape{"tool": str(), "arguments": anyOf(arguments, pair)})))
+	f["origin"] = str()
+	f["base_path"] = str()
+	pointer := str()
+	pointer.max = 1024
+	pointer.pattern = regexp.MustCompile(`^(/([^/~]|~[01])*)*$`)
+	pathIndex := integer(0)
+	pathIndex.max = 255
+	query := str()
+	query.min = 1
+	query.max = 256
+	requestPart := anyOf(fields(map[string]*shape{"query": query}), fields(map[string]*shape{"body": pointer}), fields(map[string]*shape{"path": pathIndex}))
+	pattern := str()
+	pattern.max = 256
+	pattern.min = 1
+	outputPart := anyOf(fields(map[string]*shape{"pointer": pointer}), fields(map[string]*shape{"pattern": pattern}))
+	volatile := list(fields(map[string]*shape{"invocation": anyOf(fields(map[string]*shape{"words": list(str())}), fields(map[string]*shape{"tool": str()})), "request": list(requestPart), "response": list(pointer), "output": list(outputPart)}))
+	volatile.max = 1024
+	f["volatile"] = volatile
+	f["parameters"] = dictionary(&shape{kind: "any"})
+	pre := computation(true)
+	pre.fields["reads"] = list(str())
+	source := fields(map[string]*shape{"computation": pre})
+	noReads := list(str())
+	noReads.max = 0
+	f["expected"] = null(anyOf(fields(map[string]*shape{"literal": {kind: "any"}, "precondition": null(source), "reads": noReads}), fields(map[string]*shape{"computation": computation(false), "precondition": {nullable: true}, "reads": list(str())})))
+	if !fields(f).valid(v) || len(obj(v["parameters"])) > 256 {
+		return false
+	}
+	inv := obj(v["invocation"])
+	if args, ok := inv["arguments"].(object); ok && len(args) > 256 {
+		return false
+	}
+	for _, a := range func() array {
+		a, ok := inv["arguments"].(array)
+		if !ok {
+			return nil
+		}
+		return a
+	}() {
+		if len(obj(a)) > 256 {
+			return false
+		}
+	}
+	return true
+}

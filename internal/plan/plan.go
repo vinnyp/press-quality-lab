@@ -38,6 +38,7 @@ type Entry struct {
 
 // Input contains parsed values and caller-supplied file contents or digests.
 type Input struct {
+	Mode             Mode
 	SubjectDirectory string
 	Subject          subject.File
 	Scopes           []rulebook.Scope
@@ -51,7 +52,9 @@ type Input struct {
 // Check holds a required entry, its preimage and subject invocation keys.
 // Keys include subject and computation invocations.
 type Check struct {
-	Mode Mode
+	Behaviour  string
+	Qualifying bool
+	Mode       Mode
 	// Scopes is load-bearing for E-54 in level 2 and MayServe. A check built
 	// without it is treated as outside destructive.
 	Scopes []rulebook.Scope
@@ -77,6 +80,8 @@ type Step struct {
 // Runbook retains the authored step order.
 type Runbook struct{ Steps []Step }
 type Plan struct {
+	input            Input
+	Omitted          []Omission
 	SubjectDirectory string
 	Scopes           []rulebook.Scope
 	Checks           []Check
@@ -211,6 +216,12 @@ func SubjectKey(s subject.File, words Array, home string, runbook, step any) Obj
 
 // Build returns no partial plan on malformed digest input.
 func Build(in Input) (Plan, error) {
+	if in.Mode != "" && in.Mode != OfflineMode && !in.Mode.IsLive() {
+		return Plan{}, &Fault{"QL1", "unknown mode"}
+	}
+	if in.Mode.IsLive() {
+		return buildLive(in)
+	}
 	s := in.Subject
 	var seed any
 	if placeholder(s["seed"]) {
