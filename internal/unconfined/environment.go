@@ -1,0 +1,91 @@
+// Package unconfined collects live and replay process facts without confinement.
+package unconfined
+
+import (
+	"fmt"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+)
+
+// Settings are runtime values, separate from identity and plan preimages.
+type Settings struct {
+	Home                                    string
+	UID                                     int
+	StoreName, StorePath, BaseName, BaseURL string
+	Declared                                map[string]string
+	Credentials                             map[string]string
+	NeedsCredential                         bool
+	AccountHome                             string
+}
+
+func reserved(name string) bool {
+	switch strings.ToUpper(name) {
+	case "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY":
+		return true
+	}
+	if strings.HasPrefix(name, "LD_") || strings.HasPrefix(name, "DYLD_") || strings.HasPrefix(name, "PQL_") {
+		return true
+	}
+	switch name {
+	case "HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "TMPDIR", "PATH", "LANG", "LC_ALL", "TZ", "__CF_USER_TEXT_ENCODING", "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS", "GODEBUG", "GOFLAGS":
+		return true
+	}
+	return false
+}
+
+// Environment builds QL21's table from nothing, rejecting all collisions.
+func Environment(s Settings) ([]string, error) {
+	if !filepath.IsAbs(s.Home) {
+		return nil, fmt.Errorf("home must be absolute")
+	}
+	env := []string{"HOME=" + s.Home, "XDG_CONFIG_HOME=" + filepath.Join(s.Home, ".config"), "XDG_DATA_HOME=" + filepath.Join(s.Home, ".local/share"), "XDG_CACHE_HOME=" + filepath.Join(s.Home, ".cache"), "XDG_STATE_HOME=" + filepath.Join(s.Home, ".local/state"), "TMPDIR=" + filepath.Join(s.Home, ".pql-tmp") + "/", "PATH=/usr/bin:/bin", "LANG=C", "LC_ALL=C", "TZ=UTC"}
+	if runtime.GOOS == "darwin" {
+		env = append(env, fmt.Sprintf("__CF_USER_TEXT_ENCODING=0x%X:0x0:0x0", s.UID))
+	}
+	seen := map[string]bool{}
+	add := func(name, value string) error {
+		if name == "" || strings.ContainsAny(name, "=\x00") || strings.ContainsRune(value, 0) || seen[name] || reserved(name) {
+			return fmt.Errorf("invalid or reserved environment name %q", name)
+		}
+		seen[name] = true
+		env = append(env, name+"="+value)
+		return nil
+	}
+	if s.StoreName != "" {
+		if err := add(s.StoreName, s.StorePath); err != nil {
+			return nil, err
+		}
+	}
+	if s.BaseName != "" {
+		if err := add(s.BaseName, s.BaseURL); err != nil {
+			return nil, err
+		}
+	}
+	names := make([]string, 0, len(s.Declared))
+	for n := range s.Declared {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		if err := add(n, s.Declared[n]); err != nil {
+			return nil, err
+		}
+	}
+	names = names[:0]
+	for n := range s.Credentials {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		// Validate even omitted credentials: collisions reject the declaration.
+		if err := add(n, s.Credentials[n]); err != nil {
+			return nil, err
+		}
+		if !s.NeedsCredential {
+			env = env[:len(env)-1]
+		}
+	}
+	return accountEnvironment(env, s.AccountHome)
+}
