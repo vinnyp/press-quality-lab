@@ -1247,6 +1247,7 @@ Every code unit runs test-first: for each rule test, run it failing, implement t
 - KTD5's request-handling rows: an absolute-form request with a matching `Host`; `%2e%2e`, `%2f` and `%5c` in the raw target; a hop-by-hop header named in `Connection`; a second `X-Api-Key` value or a second query value carrying a foreign credential; a gzip request body carrying the key (masked) and a `br` one (masking unconfirmed); an upstream dial error for a URL with a query credential (reported without the query); and `Location` values that are relative with `..`, protocol-relative, a scheme downgrade, another port, userinfo, and `/v1-admin` against base `/v1`. Each refusal or pass-back has a passing twin.
 - LR9's `http://localhost` is refused where `http://127.0.0.1` is accepted; the identity check made with `HTTP_PROXY` set in `pql`'s environment still reaches the fake API directly.
 - KTD23's rows, each with a passing twin: a missing `pql-relay`, a copy whose digest differs from the plan's, and a relay from another build are each refused before the nonce is consumed; a relay that exits mid-grade, or writes a malformed or oversized frame, ends the grade with exit 70 and no `COMPLETE`, its running invocations' checks relay faults; a relay that misses its 10-second `ready` deadline is refused as `relay_bind`; a relay file or directory writable by others, and a build whose `-tags`, `CGO_ENABLED`, `GOOS` or `GOARCH` differ, are refused before the nonce is consumed; a release `pql-relay` refuses a `config` frame naming a seam; closing the relay's standard input ends it; after a grade ends by a signal, no relay process remains.
+- `unattributed_exchange` (QL29, QL34), which no corpus case can time (`CASES.md`, 2026-12-03): a background request that arrives after its invocation ended, and one on an MCP server's segment between tool calls, each refused with 409, kept as a refusal record, and voiding the checks QL42 step 10 names. A request inside the invocation is attributed and decided.
 
 **Verification:** relay tests pass on Linux. The live corpus cases that rest on classes and attribution pass in U19.
 
@@ -1486,6 +1487,11 @@ Every code unit runs test-first: for each rule test, run it failing, implement t
 - Covers LAE21's outcomes: the list check whose invocation relayed a request is not observed with the not-read-alone cause; with the store-only argument declared, the duplicate is not held.
 - Covers LAE8's outcome: an idempotency check whose two syncs differ outside the volatile parts is not observed with the remote-data-changed cause and the next action to declare the part volatile or record live again.
 - No cause text appears in the judge input document. The test first shows the document has the fields it inspects.
+- Reason-order tests for the steps no corpus case can reach (`CASES.md`, "Not expressible as a case"; 2026-12-03):
+  - a changed private copy (QL42 step 7) beside an earlier step's failure (step 6) and beside a relay fault (step 8);
+  - QL38's ceiling (step 13) beside a bound (step 12) and beside an unmatched replay request (step 14);
+  - `calls_exceeded`: an invocation past its declared maximum calls that reaches the ceiling.
+  Each drives `internal/decide` with a controlled clock and a planted copy digest, and shows the earlier step wins.
 
 **Verification:** decide and record tests pass, and every case's causes match its expected record.
 
