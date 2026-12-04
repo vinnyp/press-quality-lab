@@ -1,0 +1,300 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "add",
+      "path": "/live/runbooks/0",
+      "value": {
+        "name": "authored",
+        "modes": [
+          "live",
+          "replay"
+        ],
+        "steps": [
+          {
+            "name": "sync-again",
+            "call": {
+              "words": [
+                "sync"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "flag-conformance",
+                "predicate": "request_sequence",
+                "path": null,
+                "expected": {
+                  "literal": {
+                    "requests": [
+                      {
+                        "method": "GET",
+                        "path": "widgets",
+                        "query": [],
+                        "body": null
+                      }
+                    ],
+                    "paging": {
+                      "kind": "cursor",
+                      "part": "/cursor",
+                      "param": "cursor",
+                      "step": null,
+                      "limit": null,
+                      "limit_arg": null
+                    }
+                  }
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "form": "sync_wrong_collection",
+  "fixture": "default",
+  "switches": [
+    {
+      "fault_when": [
+        {
+          "match": {
+            "path_suffix": "gadgets",
+            "method": "GET"
+          },
+          "skip": 4,
+          "first_n": 2,
+          "status": 503
+        }
+      ]
+    }
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": []
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 7
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 30
+      },
+      {
+        "class": "remote-failed",
+        "count": 2
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 11
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 70
+    },
+    "exit_codes/list": "held",
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:get": {
+      "held": true,
+      "target_size": 10
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 69
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": {
+      "not_held": "predicate"
+    },
+    "sync/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/search": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/nonsense": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/count": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/completeness": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "authored/sync-again/0": {
+      "not_held": "predicate"
+    },
+    "leak_probe": "held"
+  },
+  "rules": [
+    "QL37",
+    "QL42",
+    "QL43",
+    "QL46",
+    "QL52"
+  ],
+  "covers": [
+    "order:QL46.1>QL46.2",
+    "order:QL52.1>QL52.2"
+  ],
+  "named": "sync/run",
+  "twin": null,
+  "notes": [
+    "sync/run: QL52 step 1, which comes before step 2; the form syncs gadgets, so the request at position 1 is GET gadgets, not the pinned GET widgets. The rule answers the 5th request for gadgets, the sync family's run, with 503: a remote-failed exchange with no retry, at position 1. Step 1 compares positions up to and including the first whose chain holds a covered exchange, here position 1 itself, so the mismatch is found and the check is not_held with predicate. Step 2 (not observed with remote_failed) would have applied to the same exchange and is not reached.",
+    "authored/sync-again/0: QL46 step 1, before step 2; the authored step `sync` carries the same request_sequence. Its request at position 1 is GET gadgets, a mismatch, and the 6th gadgets request, also answered 503, is a covered exchange at position 1, which step 1 compares: not_held with predicate, not the covered exchange's not-observed outcome.",
+    "sync/list, sync/search, sync/nonsense, sync/count, sync/completeness: QL52 and QL42 step 21; the sync exited 1 after the 503, so each is not observed with precondition_unmet and the cause sync_ended. The sample is empty because no recorded response of the sync's run carries a record.",
+    "Every other check stays held: the rule matches only requests whose path ends in gadgets (path_suffix), so widgets requests are never faulted, and skips 4, the gadgets requests that run before the sync family's run (byte bound sync, declared exit codes sync, determinism sync twice; the arms send none upstream that counts), and fires on the next 2. The earlier sync runs sync the single gadgets record unharmed, as in the green wrong-collection runs: output sizes 70 bytes and 69 outside the newline. QL53's determinism compares two equal gadgets runs. No other exchange is covered (QL37)."
+  ]
+}

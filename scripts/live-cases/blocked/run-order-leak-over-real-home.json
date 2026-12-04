@@ -12,7 +12,7 @@
   ],
   "blocked": {
     "kind": "missing input",
-    "need": "The real_home forms need LIVE_SUBJECT_ACCOUNT_HOME to name the directory the account-home seam stands for, and a case has no way to state that run-specific path (the subject file can declare only a literal environment value; QT6 does not say the runner fills the seam's value into the subject's environment). prints_supplied leaks the key but writes no real-home path, so one form cannot do both.",
-    "pairs": "1>2 needs a key leak and a real-home change on the key-leak check; 2>3 needs a real-home change and an unusable replay set"
+    "need": "Pair 1>2 needs one form that both writes the supplied key where the key-leak scan reads (a used home, a stream or a request) and changes a QL22 path under LIVE_SUBJECT_ACCOUNT_HOME (the declared store, its -wal or journal file, or a live.config_paths entry). Forms leak or write the real home, never both: real_home writes the key into HOME (no real-home path), real_home_wal and real_home_config write a fixed non-key file under the account home, prints_supplied writes no file. Only one netform tag builds. {ACCOUNT_HOME} in a seam and a live.env literal is now preserved, so the path itself is no longer the obstacle.",
+    "pair_2_3": "Pair 2>3 needs a replay grade whose set is unusable (QL55, step 3) and whose subject still changes a real-home path (step 2). real_home_wal and real_home_config perform the usual remote read before they write, and an unusable set serves no matching exchange, so the read fails and nothing is written; the sealed sets are all usable for a subject file that declares the same base path, and no sealed set is unusable by content. Also unclear whether replay runs the QL22 guard (the text states it for the first subject process of a grade without naming the mode)."
   }
 }

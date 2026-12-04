@@ -1,0 +1,197 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    }
+  ],
+  "form": "known_good",
+  "fixture": "small",
+  "switches": [],
+  "seams": [
+    {
+      "name": "exchange-bound",
+      "value": "40"
+    }
+  ],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL32",
+    "QL40",
+    "QL42",
+    "QL55",
+    "QL57",
+    "QT6"
+  ],
+  "covers": [
+    "cause:exchange_bound"
+  ],
+  "named": "byte_bound/list",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "not_observed": "harness_fault",
+      "cause": "exchange_bound"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_observed": "harness_fault",
+      "cause": "exchange_bound"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": {
+      "not_observed": "harness_fault",
+      "cause": "exchange_bound"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_observed": "harness_fault",
+      "cause": "exchange_bound"
+    },
+    "source_label/remote:list": {
+      "not_observed": "harness_fault",
+      "cause": "exchange_bound"
+    },
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 5
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 5
+      },
+      {
+        "class": "injected",
+        "count": 3
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list, exit_codes/list, store_unchanged/list, determinism:list and source_label/remote:list: the seam exchange-bound=40 lowers the relay's per-exchange size bound to 40 bytes and the small fixture's one-page response is larger, so the exchange passes the bound; the checks of the invocations that own it are not observed with harness_fault and exchange_bound (QL32, QL42 step 12). Declaring arguments that return less per request would clear it.",
+    "The exchange is recorded with what was read up to the bound and closed bound (QL55); replay serves it as recorded and the same checks are again not observed exchange_bound, which the divergence control never turns into replay_diverged because the outcome is not observed (QL57, live-and-replay replay rules). The replay twin therefore replays the recording the live run wrote and expects the same outcomes.",
+    "Every other check stays held: the error-path arms and the help runs make exchanges well under the bound or none, and the key-leak probe still finds its read proof in the recorded request (QL47)."
+  ]
+}

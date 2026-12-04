@@ -1,0 +1,219 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/credentials/0/form",
+      "value": {
+        "prefix": "pql-synthetic-",
+        "length": 25,
+        "alphabet": "printable"
+      }
+    }
+  ],
+  "form": "supplied_in_query",
+  "fixture": "default",
+  "switches": [],
+  "seams": [
+    {
+      "name": "relay-stop",
+      "value": "10"
+    }
+  ],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL36",
+    "QL47",
+    "QL42",
+    "QL28"
+  ],
+  "covers": [
+    "cause:relay_fault"
+  ],
+  "named": "leak_probe",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "byte_bound/search": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "byte_bound/count": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "exit_codes/list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "exit_codes/search": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "exit_codes/count": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "store_unchanged/list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "store_unchanged/search": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "store_unchanged/count": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "determinism:list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "source_label/remote:list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "error_path/unset:list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "error_path/rejected:list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "error_path/injected_429:list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "error_path/injected_5xx:list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "error_path/closed_port:list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "leak_probe": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    }
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": false,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": true,
+  "replay": "same",
+  "notes": [
+    "The relay-stop seam is 10: counting every subject process in run order, discovery's eight help runs are positions 1 to 8, the bare run is 9, and byte_bound/list is 10, the first invocation whose request carries the supplied value in the undeclared query parameter k. The relay stops when it starts, so that request is never handed over (QL36, QL58).",
+    "leak_probe: a fault of the relay at any time during the grade decides the key-leak check, because a request the relay did not hand over was never scanned: not observed with harness_fault and cause relay_fault at QL42 step 8; no leak was found, which would come first (QL36, QL42).",
+    "Every check from byte_bound/list on: the relay ended the grade, so the checks of the running invocation and every check not yet decided, whose invocations never ran, are not observed with harness_fault and cause relay_fault (QL36).",
+    "discovery and bare: decided before the relay stopped, and held; the record keeps them. The grade ends early, exit 70, observed.complete false, with a record that the judge decides, and no replay twin (QL36, QL28)."
+  ],
+  "plan_item": "U5.7:dropped-frame-undeclared-value"
+}

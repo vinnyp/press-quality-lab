@@ -1,8 +1,0 @@
-{
-  "blocked": "missing input",
-  "plan_item": "U5.7:request-equals-page2-503",
-  "need": "A fault that lands on the runbook step alone. The only switch that answers a cursor-2 page with 503 is fault_when in switches.json, whose first rule has first_n 1 and a per-server counter, so it is spent by the first generated probe that reads page 2 (byte_bound list, which runs before every runbook, QL43), and the authored step then sees no fault. The same holds for server_error and rate_limit (fault_calls 1). Needed: a switch entry with the cursor-2 503 rule and first_n 0 (unlimited), or a fixture that confines the fault to the runbook, so that every list read faults at page 2 and the case can name the request_equals check of an authored list step as the one not-observed check beside the generated probes' own remote_failed ones.",
-  "intended outcome": "request_equals at position 1 matches, page 2 is a remote-failed exchange with no retry, the step exits 1: not observed with precondition_unmet and the cause remote_failed (QL46 step 2, QL40).",
-  "form": "known_good",
-  "profile": "cli"
-}

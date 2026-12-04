@@ -1,5 +1,0 @@
-{
-  "blocked": "err-real-home",
-  "clause": "QL39/QL45 real_home_changed",
-  "need_or_readings": "account-home seam value format unspecified; the form reads LIVE_SUBJECT_ACCOUNT_HOME only via a live.env literal. Need a runner-filled temp path or a stated seam value rule."
-}

@@ -1,5 +1,0 @@
-{
-  "blocked": "err-identity-check",
-  "clause": "QL10 identity_check refusal",
-  "need_or_readings": "every fake-api fixture key begins pql-synthetic-; needs a fixture or origin-map seam to a non-identity listener."
-}

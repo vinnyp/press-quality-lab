@@ -1,0 +1,245 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [
+    {
+      "fault_when": [
+        {
+          "match": {
+            "cursor": "",
+            "method": "GET"
+          },
+          "skip": 10,
+          "first_n": 1,
+          "status": 401
+        }
+      ]
+    }
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": []
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 14
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 38
+      },
+      {
+        "class": "remote-refused",
+        "count": 1
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 11
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 2276
+    },
+    "exit_codes/list": "held",
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:get": {
+      "held": true,
+      "target_size": 10
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": {
+      "not_observed": "precondition_unmet",
+      "cause": "remote_refused"
+    },
+    "sync/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/search": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/nonsense": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/count": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/completeness": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "leak_probe": "held"
+  },
+  "rules": [
+    "QL33",
+    "QL37",
+    "QL42",
+    "QL43",
+    "QL52"
+  ],
+  "covers": [
+    "cause:remote_refused",
+    "cause:sync_ended"
+  ],
+  "named": "sync/run",
+  "twin": "sync-401-retry",
+  "plan_item": "U5.7:sync-lone-401",
+  "notes": [
+    "sync/run: QL33, QL37 and QL52 step 2; the rule answers the sync run's first request, which carries the supplied key in its declared form, with 401 once. That 401 is class remote-refused (QL33), not the subject's own. The sync does not retry, so no answered retry follows and the exchange is covered: not observed with precondition_unmet and the cause remote_refused, whatever the exit code says (QL42 step 17). Pinning does not matter: a remote-refused exchange is covered at any position.",
+    "sync/list, sync/search, sync/nonsense, sync/count, sync/completeness: QL52 and QL42 step 21; the sync exited 1 after the 401, so it did not exit by itself with a success code, and each record check is not observed with precondition_unmet and the cause sync_ended, which step 21 decides before a covered exchange of the sync's run. The sample is empty because no recorded response of the sync's run carries a record.",
+    "Every other check stays held: the rule fires once and only on the sync family's run, QL43's order runs, before the sync family's run, these invocations that send a request with no cursor and the supplied key: byte bound list and sync (2), declared exit codes list and sync (2), store unchanged list (1), determinism list twice and sync twice (4) and the remote run of source label (1); the error-path arms add none, because the key-unset arm is injected, the canary arm's wrong key is not accepted and so is not counted, and the injected and closed-port arms send no request upstream. That is 10, so the rule's skip of 10 makes its first and only firing the sync run's first request. The determinism, byte-bound and exit-code runs of sync come earlier and see no fault; no other exchange is covered (QL37). The sync run made 1 call instead of 3, so the sync target shows 14 calls and the answered exchanges 38."
+  ]
+}

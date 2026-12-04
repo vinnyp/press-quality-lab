@@ -1,0 +1,66 @@
+{
+  "id": "case-448",
+  "rules": [
+    "QL10",
+    "QL59",
+    "QL60"
+  ],
+  "kind": "derivation-only",
+  "expect": {
+    "exit_code": 2,
+    "rule": "QL10",
+    "report": {
+      "report_version": "2",
+      "host": "not_determined",
+      "standing": "not_determined",
+      "baseline_standing": null,
+      "withdrawn": [],
+      "mode": "live",
+      "live": null,
+      "refusal": {
+        "rule": "QL10",
+        "cause": "identity_check"
+      }
+    }
+  },
+  "twin": null,
+  "input": {
+    "subject_file": "subject.json",
+    "request": "grade",
+    "scope": [
+      "conformance"
+    ],
+    "form": "known_good",
+    "baseline": null,
+    "fixtures": [],
+    "verifier": null,
+    "host": null,
+    "mode": "live",
+    "live": {
+      "fixture": "noprefix",
+      "switches": [],
+      "plan": null,
+      "approval": "digest",
+      "recording": null,
+      "replay_twin": null,
+      "seams": [
+        {
+          "name": "origin-map",
+          "value": "http://127.0.0.1:1=127.0.0.1:0"
+        }
+      ]
+    }
+  },
+  "named_check": null,
+  "invocations": [],
+  "covers": [],
+  "live_expect": {
+    "causes": [],
+    "plan_digest_matches": null,
+    "observed_calls": 0,
+    "refusal": {
+      "rule": "QL10",
+      "cause": "identity_check"
+    }
+  }
+}
