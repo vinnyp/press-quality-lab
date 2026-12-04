@@ -155,6 +155,31 @@ class RequiredTests(unittest.TestCase):
         self.assertEqual(authored[1]['preimage']['invocation'], {'words': ['get', 'b'], 'args': []})
         self.assertTrue(authored[0]['required']['crediting'])
 
+    def test_exchange_credit_is_structural(self):
+        # QL45: only declarations decide credit; the computation's result is irrelevant.
+        request = dict(dimension='flag-conformance', predicate='request_sequence',
+                       expected={'literal': {'requests': [], 'paging': None}})
+        comp = dict(argv=['/usr/bin/true'], captures=[], reads=['read'])
+        check = dict(dimension='response-correctness', predicate='stdout_json_equals',
+                     expected={'computation': comp}, precondition=None, exit_codes=None)
+        step = dict(name='read', checks=[request, check])
+        entry = dict(end_marker={'pointer': '/end', 'value': True})
+        def credit():
+            return mirror.authored_credit(check, step, {'steps': [step]}, entry, [(None, entry)])
+        self.assertTrue(credit())
+        step['checks'] = [check]
+        self.assertFalse(credit())
+        step['checks'] = [request, check]
+        self.assertTrue(credit())
+        comp['captures'] = ['read']
+        self.assertFalse(credit())
+        comp['captures'] = []
+        check['dimension'] = 'completeness-signaling'
+        step['checks'] = [check]
+        self.assertTrue(credit())
+        entry['end_marker'] = None
+        self.assertFalse(credit())
+
     def test_plan_derivation_counts(self):
         # common.py exposes QL43 counts through its stated-plan cross-check,
         # rather than a per-family count API. Replace each plan's invocation

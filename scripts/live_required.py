@@ -296,7 +296,11 @@ def authored_credit(check, step, rb, entry, resolved):
         if not entry or sum(e == entry for _, e in resolved) < 2:
             return False
     if any(c.get('reads') for c in comps):
-        raise ValueError('QL45 unresolved: reads names steps, not whether the expected value derives from requests or responses')
+        if dim == 'response-correctness':
+            return all(name == step['name'] for c in comps for name in c.get('reads', [])) and any(
+                c['predicate'] == 'request_sequence' for c in step['checks'])
+        if dim == 'completeness-signaling':
+            return entry is not None and entry.get('end_marker') is not None
     if predicate in ('request_equals', 'request_sequence') and dim == 'flag-conformance':
         return 'tool' not in step.get('call', {})
     return True

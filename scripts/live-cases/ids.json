@@ -1,0 +1,10 @@
+{
+  "cli-known-good": {
+    "case": "case-182",
+    "replay": "case-183"
+  },
+  "mcp-known-good": {
+    "case": "case-184",
+    "replay": "case-185"
+  }
+}
