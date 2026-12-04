@@ -7,7 +7,7 @@
   ],
   "kind": "judge-checked",
   "expect": {
-    "exit_code": 4,
+    "exit_code": 1,
     "judge_output": {
       "anchor": null,
       "checks": [
@@ -216,8 +216,8 @@
           "lower": null,
           "n": null,
           "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
+          "result": "failed",
+          "rule": "C6",
           "to_run": null,
           "upper": null
         },
@@ -383,8 +383,8 @@
         {
           "dimension": "side-effect-integrity",
           "reason": null,
-          "rule": "D7",
-          "state": "GREEN"
+          "rule": "D1",
+          "state": "RED"
         },
         {
           "dimension": "idempotency",
@@ -418,7 +418,7 @@
         }
       ],
       "earlier_pools": [],
-      "exit_code": 4,
+      "exit_code": 1,
       "groups": [
         {
           "group": "Operability",
@@ -442,8 +442,8 @@
         },
         {
           "group": "Safety",
-          "rule": "G3",
-          "state": "GAPPED"
+          "rule": "G2",
+          "state": "RED"
         },
         {
           "group": "Steering",
@@ -461,9 +461,9 @@
       "set_aside": [],
       "stale_markers": [],
       "verdict": {
-        "plain": "not_measured",
-        "sub_label": "gaps",
-        "token": "PROVISIONAL"
+        "plain": "red",
+        "sub_label": null,
+        "token": "FAILED"
       }
     },
     "host": {

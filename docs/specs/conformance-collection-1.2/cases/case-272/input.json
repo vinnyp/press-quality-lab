@@ -498,9 +498,9 @@
     },
     {
       "check_id": "8ca0abfe10b7873fa083b2091f072dce4bbd5a79554b37ecd5eb390fee6389fd",
-      "outcome": "held",
+      "outcome": "not_held",
       "reason": null,
-      "failure_kind": null,
+      "failure_kind": "predicate",
       "target_size": null,
       "precondition_observed": null,
       "tier": "live",

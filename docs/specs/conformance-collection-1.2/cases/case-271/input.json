@@ -263,9 +263,9 @@
   "evidence": [
     {
       "check_id": "08934c4b05a9fb061583ceca87fb48a4588470ce7f6037aebbc1c113b6bcdaf4",
-      "outcome": "held",
+      "outcome": "not_held",
       "reason": null,
-      "failure_kind": null,
+      "failure_kind": "predicate",
       "target_size": null,
       "precondition_observed": null,
       "tier": "replay",

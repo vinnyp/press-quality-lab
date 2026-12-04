@@ -216,8 +216,8 @@
           "lower": null,
           "n": null,
           "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
+          "result": "failed",
+          "rule": "C6",
           "to_run": null,
           "upper": null
         },
@@ -647,8 +647,8 @@
         {
           "dimension": "robustness",
           "reason": null,
-          "rule": "D7",
-          "state": "GREEN"
+          "rule": "D1",
+          "state": "RED"
         },
         {
           "dimension": "response-correctness",
@@ -758,8 +758,8 @@
       "groups": [
         {
           "group": "Operability",
-          "rule": "G3",
-          "state": "GAPPED"
+          "rule": "G2",
+          "state": "RED"
         },
         {
           "group": "Correctness",
@@ -1453,6 +1453,7 @@
     }
   ],
   "covers": [
+    "family:error_path:closed_port",
     "family:source_label:store"
   ],
   "live_expect": {

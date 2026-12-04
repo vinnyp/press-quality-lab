@@ -10,6 +10,16 @@
   },
   "commands": [
     {
+      "words": [],
+      "class": "safe",
+      "writes": false,
+      "exit_codes": [
+        0
+      ],
+      "byte_bound": 65536,
+      "budget_seconds": 30
+    },
+    {
       "words": [
         "list"
       ],
@@ -134,6 +144,28 @@
     "personal_args": [],
     "kept_headers": [],
     "commands": [
+      {
+        "words": [],
+        "remote_effect": "none",
+        "remote_safe": null,
+        "local_writes": false,
+        "calls": null,
+        "cost_per_call": "0",
+        "needs_credential": false,
+        "network_down": "fails",
+        "fallback": [],
+        "per_grade_arg": null,
+        "live_args": [],
+        "store_only_args": [],
+        "prints_source": false,
+        "volatile": {
+          "request": [],
+          "response": [],
+          "output": []
+        },
+        "links": [],
+        "end_marker": null
+      },
       {
         "words": [
           "list"

@@ -11,7 +11,9 @@
     "QA7",
     "QL42",
     "QL1",
-    "QL15"
+    "QL15",
+    "QL12",
+    "QL26"
   ],
   "kind": "judge-checked",
   "expect": {
@@ -387,6 +389,20 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
+          "id": "89143babb669f8aa384fd6c782363ccd47376e2edfe08b76857f3703a6fe7e79",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
           "id": "8a787c2988c35118e2e893356deff211831105e303bf4f044cdb7b57986c97b2",
           "k": null,
           "lower": null,
@@ -429,7 +445,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+          "id": "b55b57d7cd5f49bcd09a96f53836f64d78ac3e3a79d36a7364374714df4a98c1",
           "k": null,
           "lower": null,
           "n": null,
@@ -444,6 +460,20 @@
           "d_lo": null,
           "detail": null,
           "id": "b9a14e595d23d7224e9373a659dbbced290859385026ec143a4306c4e0f43fb9",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "bcbe0e4bdc06e54a97620e9a68862728076c9f2972266f2bccae6847e217aac7",
           "k": null,
           "lower": null,
           "n": null,
@@ -654,6 +684,20 @@
           "d_lo": null,
           "detail": null,
           "id": "f84480b333d74ec0eedd1c8d6c4b197eeafa7d8c1049e55613a4e92924f2e8ad",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "f8b8675d8b40484907ad4c342a56992abcca008064039264dae71242158114a6",
           "k": null,
           "lower": null,
           "n": null,
@@ -918,17 +962,17 @@
             },
             {
               "family": "byte_bound",
-              "judged": 5,
+              "judged": 6,
               "not_measured": 0
             },
             {
               "family": "exit_codes",
-              "judged": 5,
+              "judged": 6,
               "not_measured": 0
             },
             {
               "family": "store_unchanged",
-              "judged": 4,
+              "judged": 5,
               "not_measured": 0
             },
             {
@@ -1091,17 +1135,14 @@
     },
     {
       "kind": "probe",
-      "family": "discovery",
+      "family": "bare",
       "probe": null,
-      "words": [
-        "mcp",
-        "--help"
-      ],
+      "words": [],
       "occurrence": 1
     },
     {
       "kind": "probe",
-      "family": "bare",
+      "family": "byte_bound",
       "probe": null,
       "words": [],
       "occurrence": 1
@@ -1158,6 +1199,13 @@
       "kind": "probe",
       "family": "exit_codes",
       "probe": null,
+      "words": [],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "exit_codes",
+      "probe": null,
       "words": [
         "list"
       ],
@@ -1200,6 +1248,13 @@
       "words": [
         "sync"
       ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "store_unchanged",
+      "probe": null,
+      "words": [],
       "occurrence": 1
     },
     {

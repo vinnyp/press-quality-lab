@@ -20,8 +20,8 @@
           "lower": null,
           "n": null,
           "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
+          "result": "failed",
+          "rule": "C6",
           "to_run": null,
           "upper": null
         },
@@ -383,8 +383,8 @@
         {
           "dimension": "side-effect-integrity",
           "reason": null,
-          "rule": "D7",
-          "state": "GREEN"
+          "rule": "D1",
+          "state": "RED"
         },
         {
           "dimension": "idempotency",

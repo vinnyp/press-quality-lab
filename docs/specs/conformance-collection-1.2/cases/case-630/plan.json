@@ -17,7 +17,7 @@
     }
   ],
   "digests": {
-    "subject_file": "e72b4b67d661d0e67b48aa1dbe83278b6b4d33644a9ce052d8f3d3b5e9f9c67d",
+    "subject_file": "3ea4eeecb961a9709847d73a518d93d8a36e6e3484117406a27a6b9ef1a5b4f8",
     "binary": "0000000000000000000000000000000000000000000000000000000000000000",
     "relay": "0000000000000000000000000000000000000000000000000000000000000000",
     "mcp_executable": null,
@@ -28,6 +28,21 @@
   "nonce": "00000000000000000000000000000000",
   "record_to": null,
   "invocations": [
+    {
+      "invocations": 0,
+      "remote_write_runs": 0,
+      "bad_key_calls": 0,
+      "forwarded_retries": 0,
+      "forced_budget_calls": 0,
+      "target": {
+        "words": []
+      },
+      "max_calls_per_invocation": 0,
+      "calls_per_start": null,
+      "cost_per_call": "0",
+      "max_calls": 0,
+      "max_cost": "0"
+    },
     {
       "invocations": 8,
       "remote_write_runs": 0,

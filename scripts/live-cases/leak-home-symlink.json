@@ -127,7 +127,9 @@
     "exit_codes/list": "held",
     "exit_codes/search": "held",
     "exit_codes/count": "held",
-    "store_unchanged/list": "held",
+    "store_unchanged/list": {
+      "not_held": "predicate"
+    },
     "store_unchanged/search": "held",
     "store_unchanged/count": "held",
     "determinism:list": {
@@ -182,7 +184,8 @@
   "replay": "same",
   "notes": [
     "leak_probe: the form leaves a symbolic link in the used home whose target is the account-home seam's directory plus /outside; the scan reads that target as text without following the link and resolves it against the link's directory, and the account-home directory lies outside the used home, so the link is an entry the scan could not read; no leak was found, but the probe is not observed with harness_fault and cause scan_bound, never held (QL47, section 12 row of 2026-12-03, QL42 step 25).",
-    "Every other check stays held: the link is written after a normal successful read, so each run's output, exit code and exchanges are unchanged; the guard reads the account-home seam's directory, which the form does not write (QL22).",
+    "store_unchanged/list: QP6, QP9 and QL51. The seed's store is longer than one byte, so QP9's control copy (one byte appended to it) is detected and the probe credits; `list` is declared local_writes false, so the probe runs it with its live arguments. The form creates a symbolic link `live-subject-probe` in the home, and a link the subject created anywhere in the home is a change (QP9, QH25). The home after the run differs from the home before it, whatever the declared store holds, and no bookkeeping path is declared (QP7): not_held with predicate at QL42 step 25. The search and count runs are help requests, which the form passes through unwritten, so their store checks hold; get does not run, being a declared remote writer that is not remote-safe (QL15).",
+    "Every other check stays held apart from store_unchanged/list: the link is written after a normal successful read, so each run's output, exit code and exchanges are unchanged; the guard reads the account-home seam's directory, which the form does not write (QL22).",
     "The green twin leak-home-symlink-inside differs in the form alone: its link target lies inside the used home, so the scan skips it and the probe holds."
   ]
 }

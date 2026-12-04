@@ -176,7 +176,7 @@
   "ends_early": false,
   "replay": "same",
   "notes": [
-    "store_unchanged/list: `list` declares local_writes false, and the form saves the list it prints to the store file under the home after every command that is not a help request; the home after the run differs from the home before it by a new regular file, so the check is not held with predicate (QL51, QP6). The home snapshot compares paths and contents only, and the file is not under a bookkeeping path.",
+    "store_unchanged/list: `list` declares local_writes false, and the form saves the list it prints to the store file under the home after every command that is not a help request; the seed's store, a regular file of one byte or more, lets QP9's control credit the probe (QP9), and the form rewrites that file with the six records it prints, so the home after the run differs from the home before it by the bytes of a regular file, and the check is not held with predicate (QL51, QP6). The home snapshot compares paths and contents only, and the file is not under a bookkeeping path.",
     "Every other check stays held: the form re-encodes the same output, so list's size, determinism and source label are those of run-green-list; search and count run help, which the form passes through unwritten, so their store checks are held; discovery and bare run nothing that writes; the error arms end `list` before the write; no covered exchange, refusal or foreign request arises; and the store file holds records, never a supplied key, so the key-leak probe holds (QL47, QL42 steps 1 to 25)."
   ],
   "plan_item": []

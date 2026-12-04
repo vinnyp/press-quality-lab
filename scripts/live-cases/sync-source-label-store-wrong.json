@@ -178,7 +178,9 @@
     "error_path/rejected:list": "held",
     "error_path/injected_429:list": "held",
     "error_path/injected_5xx:list": "held",
-    "error_path/closed_port:list": "held",
+    "error_path/closed_port:list": {
+      "not_held": "predicate"
+    },
     "error_path/unset:get": "held",
     "error_path/rejected:get": "held",
     "error_path/injected_429:get": "held",
@@ -206,12 +208,14 @@
     "QL53"
   ],
   "covers": [
-    "family:source_label:store"
+    "family:source_label:store",
+    "family:error_path:closed_port"
   ],
   "named": "source_label/store:list",
   "twin": "sync-source-label-store",
   "notes": [
     "source_label/store:list: QL53; list declares network_down store, so after the sync, in the sync's home, the engine runs list with its declared live arguments under the closed-port stimulus (the author's ruling of 2026-12-03). The fallback_remote form falls back to the saved store but prints source remote, so the run exits 0 and names the remote source, which is red: not_held with predicate.",
-    "Every other check stays held: the closed-port arm of list runs in a fresh home with no store, so the fallback cannot read one and the command exits 1, which QL49 accepts; the remote run of source label still prints remote on a success, as it must; no exchange is covered (QL37)."
+    "error_path/closed_port:list: QL49 closed port. The arm runs in a fresh home that holds the seed's empty store (QS9, QP5), so the fallback_remote form, on the dial failure alone, falls back to that store, exits 0 and labels the result remote. The arm accepts a success only under a declared network_down of store with its source field naming the store (QL49), and list declares store but the source it prints is remote: not_held with predicate at QL42 step 25, as in err-closed-port-succeeds. The twin sync-source-label-store differs in the form alone and prints store, so both its arm and its store run hold.",
+    "Every other check stays held, apart from error_path/closed_port:list above: the remote run of source label still prints remote on a success, as it must; no exchange is covered (QL37)."
   ]
 }

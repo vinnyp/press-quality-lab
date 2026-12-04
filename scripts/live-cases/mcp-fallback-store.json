@@ -232,6 +232,6 @@
   "ends_early": false,
   "replay": "same",
   "notes": [
-    "Every check stays held: with list declared to fall back to the store when the network is down, the store run after the sync, under the closed-port stimulus, exits 0 and names the store (QL53); the closed-port arm in a fresh home, with no store, exits 1, which QL49 accepts."
+    "Every check stays held: with list declared to fall back to the store when the network is down, the store run after the sync, under the closed-port stimulus, exits 0 and names the store (QL53); the closed-port arm in a fresh home, which holds the seed's empty store, falls back to it, exits 0 and prints source store, which QL49 accepts under a declared network_down of store."
   ]
 }

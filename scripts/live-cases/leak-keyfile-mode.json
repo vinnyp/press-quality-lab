@@ -145,7 +145,9 @@
     "exit_codes/list": "held",
     "exit_codes/search": "held",
     "exit_codes/count": "held",
-    "store_unchanged/list": "held",
+    "store_unchanged/list": {
+      "not_held": "predicate"
+    },
     "store_unchanged/search": "held",
     "store_unchanged/count": "held",
     "determinism:list": {
@@ -199,6 +201,7 @@
   "replay": "same",
   "notes": [
     "leak_probe: the declared key file holds the plain value but has mode 0644, and QL47 requires mode 0600. QL47 is red for a value the engine placed that appears in the streams or the files of a used home, in any form of QL23; a found leak decides first (QL42 step 1).",
-    "Every other check stays held: the form changes only the successful list output or the home, the command exits 0 and answers every request, and the byte-bound and determinism sizes are those of the output the form prints (QE8, QL39)."
+    "store_unchanged/list: QP6, QP9 and QL51. The seed's store is longer than one byte, so QP9's control copy (one byte appended to it) is detected and the probe credits; `list` is declared local_writes false, so the probe runs it with its live arguments. The form creates the regular file `.config/live-subject/key`, and its directory, which the pristine home lacks; a declared key file is left out of the leak scan (QL47), never out of QP6's comparison, and may not be a bookkeeping path. The home after the run differs from the home before it, whatever the declared store holds, and no bookkeeping path is declared (QP7): not_held with predicate at QL42 step 25. The search and count runs are help requests, which the form passes through unwritten, so their store checks hold; get does not run, being a declared remote writer that is not remote-safe (QL15).",
+    "Every other check stays held apart from store_unchanged/list: the form changes only the successful list output or the home, the command exits 0 and answers every request, and the byte-bound and determinism sizes are those of the output the form prints (QE8, QL39)."
   ]
 }

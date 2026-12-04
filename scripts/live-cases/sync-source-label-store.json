@@ -209,6 +209,6 @@
   "ends_early": false,
   "replay": "same",
   "notes": [
-    "Every check stays held: list declares network_down store, and after the sync, in the sync's home, its run under the closed-port stimulus falls back to the saved store and prints source store, so source_label/store:list holds (QL53); the closed-port error-path arm of list, in a fresh home with no store, exits non-success, which QL49 accepts; no exchange is covered (QL37)."
+    "Every check stays held: list declares network_down store, and after the sync, in the sync's home, its run under the closed-port stimulus falls back to the saved store and prints source store, so source_label/store:list holds (QL53); the closed-port error-path arm of list runs in a fresh home that holds the seed's empty store, so the form falls back to it, exits 0 and prints source store, which QL49 accepts under a declared network_down of store; no exchange is covered (QL37)."
   ]
 }
