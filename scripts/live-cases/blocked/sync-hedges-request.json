@@ -1,0 +1,77 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/seed",
+      "value": "sync-seed"
+    },
+    {
+      "op": "replace",
+      "path": "/live/sync/treatment",
+      "value": "remove_absent"
+    },
+    {
+      "op": "replace",
+      "path": "/live/sync/seed_records",
+      "value": {
+        "argv": [
+          "computations/seed-records.sh",
+          "{SEED}/.local/share/live-subject/store.json"
+        ],
+        "budget_seconds": 10,
+        "declared_files": [],
+        "captures": []
+      }
+    }
+  ],
+  "form": "hedges_request",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL52",
+    "QL42",
+    "QT6"
+  ],
+  "covers": [
+    "family:sync:list"
+  ],
+  "named": "sync/list",
+  "twin": "sync-keeps-absent-add-update",
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "Blocked, not built: see blocked_needs. Written from the keeps-absent spec only as a placeholder shell; its outcomes are not claimed."
+  ],
+  "blocked_needs": {
+    "form": "hedges_request is racy against the relay (request order varies, the last hedge is lost at exit, no hedge reaches the 429 arm), so the trace row cannot be derived deterministically. It needs a form that sends the hedge before the primary and waits for both before exit; then a spec with term:retry, term:position and a twin without the fault can be written."
+  }
+}

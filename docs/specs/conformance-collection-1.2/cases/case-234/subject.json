@@ -141,7 +141,10 @@
         "remote_effect": "none",
         "remote_safe": null,
         "local_writes": false,
-        "calls": null,
+        "calls": {
+          "min": 1,
+          "max": 3
+        },
         "cost_per_call": "0",
         "needs_credential": true,
         "network_down": "fails",

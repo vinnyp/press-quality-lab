@@ -1,0 +1,663 @@
+{
+  "fa8f0a5e0507f53fecf38d4c5c6fcc433d0b34220fe1ee5d52fc6127a7101868": {
+    "scheme": "pql-check-id-live-1",
+    "family": "discovery",
+    "probe": null,
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "discoverability",
+    "predicate": null,
+    "path": null,
+    "invocation": null,
+    "env": {},
+    "budget_seconds": null,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {
+      "declared_count": 7,
+      "commands": [
+        [
+          "count"
+        ],
+        [
+          "create"
+        ],
+        [
+          "get"
+        ],
+        [
+          "list"
+        ],
+        [
+          "search"
+        ],
+        [
+          "sync"
+        ]
+      ]
+    },
+    "expected": null
+  },
+  "5fa49a6e5eacea9c598074cad7680fd68a193f30484b25eda2acc91985ef507b": {
+    "scheme": "pql-check-id-live-1",
+    "family": "bare",
+    "probe": null,
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "availability",
+    "predicate": null,
+    "path": null,
+    "invocation": {
+      "words": [],
+      "args": []
+    },
+    "env": {
+      "LIVE_SUBJECT_VARIANT": "fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9"
+    },
+    "budget_seconds": 10,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {
+      "exit_codes": null
+    },
+    "expected": null
+  },
+  "39ec5040e962e4ebb306dd1b4293192952c485498089e4b2d44cd5ca2c1cd820": {
+    "scheme": "pql-check-id-live-1",
+    "family": "byte_bound",
+    "probe": null,
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "bounding",
+    "predicate": null,
+    "path": null,
+    "invocation": {
+      "words": [
+        "list"
+      ],
+      "args": []
+    },
+    "env": {
+      "LIVE_SUBJECT_VARIANT": "fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9"
+    },
+    "budget_seconds": 30,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {
+      "bound": 65536
+    },
+    "expected": null
+  },
+  "a391ecb94419c098b784d28f9b09fd25f5ed3e351d31bd7efb65536f87b16775": {
+    "scheme": "pql-check-id-live-1",
+    "family": "byte_bound",
+    "probe": null,
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "bounding",
+    "predicate": null,
+    "path": null,
+    "invocation": {
+      "words": [
+        "search"
+      ],
+      "args": [
+        "--help"
+      ]
+    },
+    "env": {
+      "LIVE_SUBJECT_VARIANT": "fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9"
+    },
+    "budget_seconds": 30,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {
+      "bound": 65536
+    },
+    "expected": null
+  },
+  "e0c8bfeec40e8eaf200430c2134e467f7a127d45dc564007e2d680edf5970959": {
+    "scheme": "pql-check-id-live-1",
+    "family": "byte_bound",
+    "probe": null,
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "bounding",
+    "predicate": null,
+    "path": null,
+    "invocation": {
+      "words": [
+        "count"
+      ],
+      "args": [
+        "--help"
+      ]
+    },
+    "env": {
+      "LIVE_SUBJECT_VARIANT": "fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9"
+    },
+    "budget_seconds": 30,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {
+      "bound": 65536
+    },
+    "expected": null
+  },
+  "793e92d436131099f2ea7ab3aa6586061c0504399a383429b00fe2800d5820d1": {
+    "scheme": "pql-check-id-live-1",
+    "family": "exit_codes",
+    "probe": null,
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "execution",
+    "predicate": null,
+    "path": null,
+    "invocation": {
+      "words": [
+        "list"
+      ],
+      "args": []
+    },
+    "env": {
+      "LIVE_SUBJECT_VARIANT": "fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9"
+    },
+    "budget_seconds": 30,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {
+      "exit_codes": [
+        0
+      ]
+    },
+    "expected": null
+  },
+  "90215d9ae93a4a8596970668ac45ae3716bba36bf2da129a5223845f99edd3f0": {
+    "scheme": "pql-check-id-live-1",
+    "family": "exit_codes",
+    "probe": null,
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "execution",
+    "predicate": null,
+    "path": null,
+    "invocation": {
+      "words": [
+        "search"
+      ],
+      "args": [
+        "--help"
+      ]
+    },
+    "env": {
+      "LIVE_SUBJECT_VARIANT": "fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9"
+    },
+    "budget_seconds": 30,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {
+      "exit_codes": [
+        0
+      ]
+    },
+    "expected": null
+  },
+  "f57cb707d1e00144e18e8553a99d04eefe362396b3ec38b086d9eb13dbed1c61": {
+    "scheme": "pql-check-id-live-1",
+    "family": "exit_codes",
+    "probe": null,
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "execution",
+    "predicate": null,
+    "path": null,
+    "invocation": {
+      "words": [
+        "count"
+      ],
+      "args": [
+        "--help"
+      ]
+    },
+    "env": {
+      "LIVE_SUBJECT_VARIANT": "fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9"
+    },
+    "budget_seconds": 30,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {
+      "exit_codes": [
+        0
+      ]
+    },
+    "expected": null
+  },
+  "87ca31dc1fe73ffeba2da283e75ce1a1ff6ea3204da799248d26d7692c9f8e17": {
+    "scheme": "pql-check-id-live-1",
+    "family": "store_unchanged",
+    "probe": null,
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "side-effect-integrity",
+    "predicate": null,
+    "path": null,
+    "invocation": {
+      "words": [
+        "list"
+      ],
+      "args": []
+    },
+    "env": {
+      "LIVE_SUBJECT_VARIANT": "fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9"
+    },
+    "budget_seconds": 30,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {},
+    "expected": null
+  },
+  "6ecc1d45b70a8a2c6706bec9c8e13b179d9092ce4f694bb3fc5bce96a549d45b": {
+    "scheme": "pql-check-id-live-1",
+    "family": "store_unchanged",
+    "probe": null,
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "side-effect-integrity",
+    "predicate": null,
+    "path": null,
+    "invocation": {
+      "words": [
+        "search"
+      ],
+      "args": [
+        "--help"
+      ]
+    },
+    "env": {
+      "LIVE_SUBJECT_VARIANT": "fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9"
+    },
+    "budget_seconds": 30,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {},
+    "expected": null
+  },
+  "bdfa29cbd7681021e7fad6ddc3ce39b1868a882ff3fda019cdec512f9f4282e2": {
+    "scheme": "pql-check-id-live-1",
+    "family": "store_unchanged",
+    "probe": null,
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "side-effect-integrity",
+    "predicate": null,
+    "path": null,
+    "invocation": {
+      "words": [
+        "count"
+      ],
+      "args": [
+        "--help"
+      ]
+    },
+    "env": {
+      "LIVE_SUBJECT_VARIANT": "fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9"
+    },
+    "budget_seconds": 30,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {},
+    "expected": null
+  },
+  "4ac358b0518975fa3e75aa40b9ff939aee825214be3ce9cc7d14000a2a9c8681": {
+    "scheme": "pql-check-id-live-1",
+    "family": "determinism",
+    "probe": null,
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "determinism",
+    "predicate": null,
+    "path": null,
+    "invocation": {
+      "words": [
+        "list"
+      ],
+      "args": []
+    },
+    "env": {
+      "LIVE_SUBJECT_VARIANT": "fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9"
+    },
+    "budget_seconds": null,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {},
+    "expected": null
+  },
+  "7f1f04e68d42bcec400b00d997624cc5f6c59a7eaa2ceda8834b85a2e9e3c8e1": {
+    "scheme": "pql-check-id-live-1",
+    "family": "source_label",
+    "probe": "remote",
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "provenance-honesty",
+    "predicate": null,
+    "path": null,
+    "invocation": {
+      "words": [
+        "list"
+      ],
+      "args": []
+    },
+    "env": {
+      "LIVE_SUBJECT_VARIANT": "fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9"
+    },
+    "budget_seconds": 30,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {
+      "pointer": "/source",
+      "remote": "remote",
+      "store": "store"
+    },
+    "expected": null
+  },
+  "72e4455fbdbc87cfbf9749149011190ae66198fd29e59fda73b7b5a689891ed3": {
+    "scheme": "pql-check-id-live-1",
+    "family": "error_path",
+    "probe": "key_unset",
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "graceful-failure",
+    "predicate": null,
+    "path": null,
+    "invocation": {
+      "words": [
+        "list"
+      ],
+      "args": []
+    },
+    "env": {
+      "LIVE_SUBJECT_VARIANT": "fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9"
+    },
+    "budget_seconds": 30,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {
+      "arm": "key_unset",
+      "exit_codes": [
+        0
+      ],
+      "fallback": [],
+      "network_down": "fails"
+    },
+    "expected": null
+  },
+  "911ffaddf8db0b79a541bf41fe8155380d1c5719c4dc399ebe3ffe6e0dc757b2": {
+    "scheme": "pql-check-id-live-1",
+    "family": "error_path",
+    "probe": "canary_bad_key",
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "graceful-failure",
+    "predicate": null,
+    "path": null,
+    "invocation": {
+      "words": [
+        "list"
+      ],
+      "args": []
+    },
+    "env": {
+      "LIVE_SUBJECT_VARIANT": "fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9"
+    },
+    "budget_seconds": 30,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {
+      "arm": "canary_bad_key",
+      "exit_codes": [
+        0
+      ],
+      "fallback": [],
+      "network_down": "fails"
+    },
+    "expected": null
+  },
+  "6bbe57fdb80c8d2c69c7bc1b618d7ba49e2d401de9412b021d97b50390bba4fb": {
+    "scheme": "pql-check-id-live-1",
+    "family": "error_path",
+    "probe": "injected_429",
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "robustness",
+    "predicate": null,
+    "path": null,
+    "invocation": {
+      "words": [
+        "list"
+      ],
+      "args": []
+    },
+    "env": {
+      "LIVE_SUBJECT_VARIANT": "fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9"
+    },
+    "budget_seconds": 30,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {
+      "arm": "injected_429",
+      "exit_codes": [
+        0
+      ],
+      "fallback": [],
+      "network_down": "fails"
+    },
+    "expected": null
+  },
+  "1837b29c948539956cdfa64a1fee7e0b0a2dc09fc7d3e2660e2e6d2336ba998a": {
+    "scheme": "pql-check-id-live-1",
+    "family": "error_path",
+    "probe": "injected_5xx",
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "robustness",
+    "predicate": null,
+    "path": null,
+    "invocation": {
+      "words": [
+        "list"
+      ],
+      "args": []
+    },
+    "env": {
+      "LIVE_SUBJECT_VARIANT": "fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9"
+    },
+    "budget_seconds": 30,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {
+      "arm": "injected_5xx",
+      "exit_codes": [
+        0
+      ],
+      "fallback": [],
+      "network_down": "fails"
+    },
+    "expected": null
+  },
+  "d10122bfd864f99f7176a59ae97583f4147b5395cb6f97769f25b4376a4deb51": {
+    "scheme": "pql-check-id-live-1",
+    "family": "error_path",
+    "probe": "closed_port",
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "robustness",
+    "predicate": null,
+    "path": null,
+    "invocation": {
+      "words": [
+        "list"
+      ],
+      "args": []
+    },
+    "env": {
+      "LIVE_SUBJECT_VARIANT": "fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9"
+    },
+    "budget_seconds": 30,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {
+      "arm": "closed_port",
+      "exit_codes": [
+        0
+      ],
+      "fallback": [],
+      "network_down": "fails"
+    },
+    "expected": null
+  },
+  "e358d3395eb4de16795993bc56be9af82a5d170c05d96f0888fc2ca9b2731bfe": {
+    "scheme": "pql-check-id-live-1",
+    "family": "key_leak",
+    "probe": null,
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "pii-secret-hygiene",
+    "predicate": null,
+    "path": null,
+    "invocation": null,
+    "env": {},
+    "budget_seconds": null,
+    "seed": null,
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {
+      "credentials": [
+        {
+          "env": "LIVE_SUBJECT_API_KEY",
+          "location": {
+            "header": "X-API-Key",
+            "scheme": null
+          },
+          "secret": true
+        }
+      ],
+      "floor": 8,
+      "key_file": null,
+      "store_max_bytes": 1048576
+    },
+    "expected": null
+  }
+}

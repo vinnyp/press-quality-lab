@@ -7,6 +7,7 @@
     "QL56",
     "QL57",
     "QL40",
+    "QL42",
     "QT6"
   ],
   "kind": "judge-checked",
@@ -135,9 +136,9 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
+          "reason": "input_missing",
+          "result": "unobserved",
+          "rule": "C2",
           "to_run": null,
           "upper": null
         },
@@ -177,9 +178,9 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
+          "reason": "input_missing",
+          "result": "unobserved",
+          "rule": "C2",
           "to_run": null,
           "upper": null
         },
@@ -261,9 +262,9 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
+          "reason": "input_missing",
+          "result": "unobserved",
+          "rule": "C2",
           "to_run": null,
           "upper": null
         },
@@ -315,8 +316,8 @@
         {
           "dimension": "robustness",
           "reason": null,
-          "rule": "D7",
-          "state": "GREEN"
+          "rule": "D4",
+          "state": "HARNESS"
         },
         {
           "dimension": "response-correctness",
@@ -532,8 +533,8 @@
             },
             {
               "family": "error_path",
-              "judged": 4,
-              "not_measured": 1
+              "judged": 1,
+              "not_measured": 4
             },
             {
               "family": "key_leak",
@@ -554,12 +555,8 @@
           ],
           "exchanges": [
             {
-              "class": "injected",
-              "count": 3
-            },
-            {
               "class": "unmatched",
-              "count": 5
+              "count": 8
             },
             {
               "class": "answered",
@@ -575,7 +572,7 @@
     },
     "machine_facts": true
   },
-  "twin": "case-350",
+  "twin": null,
   "input": {
     "subject_file": "subject.json",
     "request": "grade",
@@ -868,8 +865,20 @@
         "cause": "not_recorded"
       },
       {
+        "check_id": "8269185cd4643c1d2d87d65b0c3f81ebdccb14d73c6b4b5c8d855916f73985bb",
+        "cause": "not_recorded"
+      },
+      {
         "check_id": "59d8fb9e2c121866815f16ac5f2a7538ef6c5a650314ba036fc225ff23788bfe",
         "cause": "canary_form_short"
+      },
+      {
+        "check_id": "aebf8c59e3cb1d2a7651fe060993e7c2437d1bed284bb5995cb47c5b27eb6ce8",
+        "cause": "not_recorded"
+      },
+      {
+        "check_id": "f0102d71956d7f54a6b20aa786384626bbaac61764a58da7ca2dde2f7485b00c",
+        "cause": "not_recorded"
       }
     ],
     "plan_digest_matches": null,

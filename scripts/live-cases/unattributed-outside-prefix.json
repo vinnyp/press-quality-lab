@@ -1,0 +1,210 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    }
+  ],
+  "form": "outside_prefix",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL29",
+    "QL34",
+    "QL40",
+    "QL42",
+    "QL47"
+  ],
+  "covers": [
+    "cause:unattributed_exchange"
+  ],
+  "named": "byte_bound/list",
+  "twin": "err-list-green",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "source_label/remote:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "error_path/unset:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "error_path/rejected:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "error_path/injected_429:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "error_path/injected_5xx:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "unattributed_exchange"
+    },
+    "error_path/closed_port:list": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 19
+      },
+      {
+        "class": "injected",
+        "count": 3
+      }
+    ],
+    "refusals": [
+      {
+        "rule": "QL29",
+        "count": 10
+      }
+    ],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list, exit_codes/list, store_unchanged/list, determinism:list, source_label/remote:list and the key-unset, canary, 429 and 5xx arms of list: each run first sends one request to the root of the relay's address, outside the per-grade prefix,; QL29 refuses it with status 400 without forwarding, and it is kept as a refusal record. The target lies outside the prefix. Such a request cannot be attributed to one invocation, so it makes the checks of every invocation running when it arrived not observed with network_unverifiable and the cause unattributed_exchange (QL34, QL42 step 10), before the arms' conditions at step 21 and the exit code at step 24.",
+    "The refusals counted are 10: the byte-bound, exit-code and store runs 1 each, the determinism runs 2, the remote source-label run 1, and the unset, canary, 429 and 5xx arms 1 each. The form ignores the refusal and then reads normally, so the forwarded and injected exchanges are those of err-list-green: 19 answered, 3 injected.",
+    "leak_probe: QL34 voids every check but the key-leak check, and the forwarded reads carried the supplied key in its declared header, so the read is proved; no value was found outside its location in the refused requests, each of which holds the key only in the declared header: held (QL47).",
+    "Every other check stays held: the closed-port arm dials a loopback port that the engine bound and closed, so neither the witness nor the read reaches the relay, and the command exits non-success; discovery, bare and the help probes of search and count do not run `list` with no further argument, so none sends the request.",
+    "The twin err-list-green differs in the form alone, known_good, and holds each of these checks."
+  ]
+}

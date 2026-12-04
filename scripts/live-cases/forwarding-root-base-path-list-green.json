@@ -1,0 +1,191 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/base_path",
+      "value": "/"
+    }
+  ],
+  "form": "known_good",
+  "fixture": "slash-base",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL30",
+    "QL31",
+    "QL43",
+    "QL42"
+  ],
+  "covers": [
+    "family:byte_bound:null",
+    "family:exit_codes:null",
+    "family:store_unchanged:null",
+    "family:determinism:null",
+    "family:source_label:remote"
+  ],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 19
+      },
+      {
+        "class": "injected",
+        "count": 3
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "Every check is held: the declared base path is `/` and the fake API serves its resources at the origin root, so the relay builds each upstream request from the origin, the base path and the path below the invocation's segment joined by one `/`: `GET /widgets` and `GET /widgets?cursor=2`, never `//widgets` (QL30). A relay that joined the base path `/` and `/widgets` with two slashes would reach no resource, every list request would fail, and the read checks would not be held.",
+    "Each list run reads its three pages through the end marker, so the checks of `list` judge the same data as run-green-list and the sizes match it (QL43, QL42 step 25). The base path changes no id except through the preimage's `base_path`.",
+    "Only `list` reaches the API: get and sync are declared remote writers that are not remote-safe, so none of their checks is placed (QL15), and search and count probe help only (QP5). No exchange is covered, refused or foreign, and the key-leak probe saw the supplied key go out in a forwarded request and found it nowhere outside its location (QL47, QL42 steps 1 to 25)."
+  ],
+  "plan_item": []
+}

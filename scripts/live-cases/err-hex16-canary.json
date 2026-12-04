@@ -1,0 +1,194 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/credentials/0/form",
+      "value": {
+        "prefix": "zz",
+        "length": 18,
+        "alphabet": "hex-lower"
+      }
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "replay",
+  "approval": "not_needed",
+  "baseline": null,
+  "rules": [
+    "QL47",
+    "QL42",
+    "QL49",
+    "QL56",
+    "QL57"
+  ],
+  "covers": [
+    "cause:not_recorded"
+  ],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 11
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/unset:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/rejected:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/injected_429:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/injected_5xx:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/closed_port:get": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 1
+      },
+      {
+        "class": "unmatched",
+        "count": 7
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "error_path/rejected:get: the declared form is hex-lower with a 16-character random part, 16 characters of 4 bits, exactly 64 bits, so the canary bad-key arm is placed (QL11, QL49: at least 64 bits); its invocation has no recorded exchanges: not_recorded (QL56).",
+    "leak_probe: the canary is 18 bytes, over the floor, and a replayed request matched a recorded request carrying it: held (QL47).",
+    "Every other check is as in err-short-canary: byte_bound/get holds on the matched recorded body (11 bytes); exit_codes/get, store_unchanged/get, determinism:get and the unset, 429 and 5xx arms have no recorded exchanges, so not_recorded at step 14 (QL56); discovery, bare and the store-only probes make no request and the closed-port arm fails."
+  ],
+  "recording": "short-random"
+}

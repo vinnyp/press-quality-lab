@@ -1,0 +1,97 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/personal_args",
+      "value": [
+        "--mine"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/live_args",
+      "value": [
+        "--mine"
+      ]
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL18",
+    "QE16"
+  ],
+  "covers": [],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {},
+  "observed": {
+    "calls": [],
+    "exchanges": [],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "rejected_subject_file": "QL18",
+  "notes": [
+    "`live.personal_args` names `--mine` and the live arguments of `list` hold `--mine` as a whole token. QL18 rejects the file: no generated probe passes a personal argument, and a command's `live_args` that holds one as a whole token rejects it. Exit 2, rule QL18, `live` and `refusal` null, no plan and no twin (R60, QE16).",
+    "Nothing else in the file changes from the cli profile, which is accepted."
+  ],
+  "plan_item": "U5.5:command-rejections"
+}

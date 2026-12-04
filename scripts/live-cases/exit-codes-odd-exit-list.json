@@ -1,0 +1,195 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    }
+  ],
+  "form": "odd_exit",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QO5",
+    "QP4",
+    "QL42",
+    "QL43",
+    "QL53"
+  ],
+  "covers": [
+    "family:exit_codes:null",
+    "family:byte_bound:null",
+    "family:store_unchanged:null",
+    "family:determinism:null",
+    "family:source_label:remote",
+    "cause:runs_not_comparable"
+  ],
+  "named": "exit_codes/list",
+  "twin": "run-green-list",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": "held",
+    "byte_bound/list": {
+      "not_held": "wrong_exit"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_held": "wrong_exit"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": {
+      "not_held": "wrong_exit"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_observed": "precondition_unmet",
+      "cause": "runs_not_comparable"
+    },
+    "source_label/remote:list": {
+      "not_held": "wrong_exit"
+    },
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 19
+      },
+      {
+        "class": "injected",
+        "count": 3
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "exit_codes/list: the form prints the normal list output after reading all three pages, then exits 3; the declared exit codes of `list` are [0], so the exit is not accepted and the check is not held with wrong_exit (QP4, QO5, QL42 step 24). Nothing earlier applies: no covered exchange, no crash, no budget overrun.",
+    "byte_bound/list and store_unchanged/list: each judges its own run of `list`, which also exits 3; a generated check accepts the codes of a successful run of its command, here [0], so each is not held with wrong_exit, whatever its output size and the home's change (QO5, QL43 accepted exit codes, QL42 step 24). A wrong_exit check carries no target size (QE8).",
+    "source_label/remote:list: the run exits 3, a code the check does not accept, so step 24 decides before the family's own rule: wrong_exit (QL42 steps 24 and 25, QL53).",
+    "determinism:list: the check is judged only when both runs exited with a success code; each exited 3, so it is not observed with precondition_unmet and the cause runs_not_comparable, naming that a run failed (QL53, QL42 step 21 before step 24).",
+    "Every other check stays held: discovery, bare and the help probes of search and count make no list run; the key-unset and the injected 429 and 5xx arms end `list` before its output with exit 1, and the closed-port and canary arms fail the same way, which those arms require (QL49); no covered exchange, refusal or foreign request arises; and the key-leak probe saw the supplied key go out and found it nowhere else (QL47)."
+  ],
+  "plan_item": []
+}

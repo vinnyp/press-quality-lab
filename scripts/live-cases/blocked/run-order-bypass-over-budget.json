@@ -9,12 +9,14 @@
     "QL42"
   ],
   "blocked": {
-    "kind": "missing input",
-    "need": "One invocation that both follows a link outside the relay (a redirect to the upstream origin outside the base path, or an invented record key in its output) and ends at step 16: over budget with the unconfined known-fast control over its bound (host_slow), or over budget with a remote-failed exchange (remote_slow). The hang forms (hang_after_call, hang_after_failure) hang before they print or follow anything, and the redirect and unrecorded-record forms (follows_redirect, list_prints_unrecorded_record) never run long; the fake API's delay switch is added to the deadline as outstanding upstream time (QL38), so it does not make a run over budget. Determinism's two runs use one form, so they cannot split the reasons.",
-    "options": [
-      "a live form that follows the redirect (or prints the invented record) and then hangs;",
-      "or a live form that hangs after a successful read and prints an invented key before it hangs, with the known-fast seam over."
+    "kind": "two readings",
+    "clause": "QL35, second signal (output carrying a key found in no recorded response), with QL38's over-budget rules; QL42 steps 15 and 16",
+    "input": "netform_bypass_then_hang: `list` reads normally, prints one line holding a gh-shaped token that no response holds, then sleeps until the engine ends it; with the known-fast seam over the check's invocation is over budget with the control over its bound (host_slow), or the form is run with a fault switch so the invocation also has a remote-failed exchange (remote_slow).",
+    "readings": [
+      "A: a key is a record key, the value at the declared pointer /records/*/id in the output's JSON. The token line is outside every record, so signal 2 does not fire and the check is decided by step 16 alone (host_slow, or remote_slow); 15>16 is not shown, and the shape makes the key-leak probe red at step 1 (QL47).",
+      "B: any invented identifier-like value in the output counts as a key, so step 15 applies as well, and the check is not observed with network_unverifiable and bypass, not harness_fault and host_slow. The text gives no rule for a value outside the records."
     ],
-    "expected": "The checks that read the invocation are not observed with network_unverifiable and bypass (step 15), not harness_fault and host_slow (step 16)."
+    "need": "Either a ruling on reading B, or a form that appends an unrecorded record (id zz-unrecorded) to the list's records and then sleeps (README row bypass_then_hang prints a shaped token instead).",
+    "expected": "Under reading B or the corrected form: the checks that read the invocation are not observed with network_unverifiable and bypass (step 15), not harness_fault and host_slow (step 16)."
   }
 }

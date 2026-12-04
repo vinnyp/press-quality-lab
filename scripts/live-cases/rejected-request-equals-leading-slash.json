@@ -1,0 +1,127 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "add",
+      "path": "/live/runbooks/0",
+      "value": {
+        "name": "authored",
+        "modes": [
+          "live",
+          "replay"
+        ],
+        "steps": [
+          {
+            "name": "get-a",
+            "call": {
+              "words": [
+                "get",
+                "a"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "flag-conformance",
+                "predicate": "request_equals",
+                "path": null,
+                "expected": {
+                  "literal": {
+                    "position": 1,
+                    "method": "GET",
+                    "path": "/widgets/a",
+                    "query": [],
+                    "body": null
+                  }
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL46",
+    "QL16",
+    "QE16"
+  ],
+  "covers": [],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {},
+  "observed": {
+    "calls": [],
+    "exchanges": [],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "rejected_subject_file": "QL46",
+  "notes": [
+    "The authored check asserts `request_equals` with the path `/widgets/a`. A request path is relative to the invocation's segment as the terms define it, so with no leading `/`; a `request_equals` whose `path` begins with `/` is a malformed expected value, and QL46 rejects the subject file with exit 2, the rule QL46, `live` and `refusal` null, no plan and no twin (QL46, QE16, the author, 2026-12-03).",
+    "The only difference from a file that is accepted is the leading `/`: the same assertion with the path `widgets/a` is the held request assertion of sync-request-equals-held."
+  ],
+  "plan_item": "U5.5:command-rejections"
+}

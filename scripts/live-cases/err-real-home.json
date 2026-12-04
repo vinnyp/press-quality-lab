@@ -228,7 +228,7 @@
   "ends_early": false,
   "replay": "same",
   "notes": [
-    "Every check: the subject writes its store under the account database's home, the directory the runner passes as the account-home seam and sets as LIVE_SUBJECT_ACCOUNT_HOME (declared in the live environment); the declared store is absent in that home before the grade and present after it, so the guard finds a change and every check, the key-leak check included, is not observed with precondition_unmet and the cause real_home_changed at QL42 step 2 (QL22). No leak was found, which would come first at step 1.",
+    "Every check: the subject writes its store under the account database's home, the directory the runner passes as the account-home seam, which the engine also hands the subject as LIVE_SUBJECT_ACCOUNT_HOME outside live.env (QL58); the declared store is absent in that home before the grade and present after it, so the guard finds a change and every check, the key-leak check included, is not observed with precondition_unmet and the cause real_home_changed at QL42 step 2 (QL22). No leak was found, which would come first at step 1.",
     "The grade still runs to its end and the relay sees the same traffic as in the green twin, so the observed calls and exchanges are those of err-list-green; err-list-green differs in the form alone and holds every check."
   ],
   "plan_item": "U5.3:green-cause-twins"

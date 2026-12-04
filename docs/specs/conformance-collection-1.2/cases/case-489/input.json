@@ -449,8 +449,8 @@
     },
     {
       "check_id": "8269185cd4643c1d2d87d65b0c3f81ebdccb14d73c6b4b5c8d855916f73985bb",
-      "outcome": "held",
-      "reason": null,
+      "outcome": "not_observed",
+      "reason": "input_missing",
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,
@@ -520,8 +520,8 @@
     },
     {
       "check_id": "aebf8c59e3cb1d2a7651fe060993e7c2437d1bed284bb5995cb47c5b27eb6ce8",
-      "outcome": "held",
-      "reason": null,
+      "outcome": "not_observed",
+      "reason": "input_missing",
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,
@@ -657,8 +657,8 @@
     },
     {
       "check_id": "f0102d71956d7f54a6b20aa786384626bbaac61764a58da7ca2dde2f7485b00c",
-      "outcome": "held",
-      "reason": null,
+      "outcome": "not_observed",
+      "reason": "input_missing",
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,

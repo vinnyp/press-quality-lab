@@ -68,13 +68,14 @@
     "QL56",
     "QL57",
     "QL40",
+    "QL42",
     "QT6"
   ],
   "covers": [
     "cause:not_recorded"
   ],
   "named": "exit_codes/list",
-  "twin": "run-green-list",
+  "twin": null,
   "observations": {
     "help_walk": [
       [
@@ -152,13 +153,22 @@
       "not_observed": "input_missing",
       "cause": "not_recorded"
     },
-    "error_path/unset:list": "held",
+    "error_path/unset:list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
     "error_path/rejected:list": {
       "not_observed": "input_missing",
       "cause": "canary_form_short"
     },
-    "error_path/injected_429:list": "held",
-    "error_path/injected_5xx:list": "held",
+    "error_path/injected_429:list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/injected_5xx:list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
     "error_path/closed_port:list": "held",
     "leak_probe": "held"
   },
@@ -166,12 +176,8 @@
     "calls": [],
     "exchanges": [
       {
-        "class": "injected",
-        "count": 3
-      },
-      {
         "class": "unmatched",
-        "count": 5
+        "count": 8
       },
       {
         "class": "answered",
@@ -187,11 +193,12 @@
   "ends_early": false,
   "replay": "same",
   "notes": [
-    "exit_codes/list, store_unchanged/list, determinism:list and source_label/remote:list: the sealed set known-good-list records one invocation, the byte-bound run of `list`, so each of these runs sends a request with no recorded match under its own key; it gets 503 `pql: not recorded`, classed unmatched, and its check is not observed with input_missing and not_recorded whatever its outcome would have been (QL55, QL56, QL42 step 14).",
-    "error_path/rejected:list: the key form is declared alnum-lower, 25 characters, so its random part holds 11 characters at about 5.17 bits, fewer than 64 bits; the canary arm is not placed and its check is not observed with input_missing and canary_form_short at step 4 (QL11, QL49, QL42 step 4). This keeps the case off the one arm whose request is forwarded live and so needs a recorded answer in replay.",
-    "byte_bound/list: all three pages of its run are recorded under its key, so every request matches and the check is judged and held (QL56, QL42 step 25). The sealed set's outcomes.json holds this check as held, the same as here, and the replayed binary is never the sealed set's recorded one, so the divergence control of step 26 cannot fire (QL57, QL42 step 26).",
-    "Every other check stays held: the key-unset and the injected 429 and 5xx arms are answered by the relay itself and are injected again in replay without a recorded exchange, and `list` exits non-success on each (QL49, QL57); the closed-port arm reaches no relay; discovery, bare and the help probes of search and count make no request; the key-leak probe's proof of a read is the matched byte-bound request that carried the supplied key (QL47, QL56).",
-    "Two replays of this set must agree under QE19, which the case runner checks. No usable green twin from a sealed set exists, since each records only one invocation: run-green-list, whose replay twin matches every request of the same subject apart from the key form, is the green counterpart."
+    "exit_codes/list, store_unchanged/list, determinism:list and source_label/remote:list: the sealed set known-good-list records one invocation, the byte-bound run of `list`, so each of these runs sends a request with no recorded match under its own key; it gets 503 `pql: not recorded`, classed unmatched, and its check is not observed with input_missing and not_recorded at QL42 step 14, whatever its outcome would have been (QL55, QL56). determinism:list runs twice and each run's one request is unmatched.",
+    "error_path/unset:list, error_path/injected_429:list and error_path/injected_5xx:list: replay never makes up an exchange, so the request of each of these invocations is matched against the recorded exchanges first, and the set holds none under their keys; each is unmatched and its check is not observed with input_missing and not_recorded, not held on an injected answer (QL57 Classes, QL56 No match, QL49, QL42 step 14). The unmatched requests counted are 1 + 1 + 2 + 1 for the four probes above and 1 + 1 + 1 for these three arms: 8; no exchange is injected.",
+    "error_path/rejected:list: the key form is declared alnum-lower, 25 characters, so its random part holds 11 characters at about 5.17 bits, fewer than 64 bits; the canary arm is not placed, sends nothing and its check is not observed with input_missing and canary_form_short at step 4, before an unmatched request could decide at step 14 (QL11, QL49, QL42 step 4).",
+    "byte_bound/list: all three pages of its run are recorded under its key, so every request matches, is served as recorded, and the check is judged and held (QL56, QL42 step 25). The sealed set's outcomes.json holds this check as held, the same as here, and the replayed form is a fresh build, never the binary the set names, so step 26's divergence control does not apply (QL57 Divergence).",
+    "Every other check stays held: error_path/closed_port:list reaches no relay, so no request goes unmatched and the command exits non-success within its budget (QL49); discovery, bare and the help probes of search and count make no request; the key-leak probe's proof of a read is a matched, recorded answered exchange whose recorded request carried the supplied key, the byte-bound run's first request (QL47, QL56).",
+    "No twin: a sealed set records one invocation only, so no other case differs from this one in a single input and holds exit_codes/list. run-green-list's replay twin differs in the recording and in the key form both. Two replays of this set must agree under QE19, which the case runner checks."
   ],
   "recording": "known-good-list"
 }

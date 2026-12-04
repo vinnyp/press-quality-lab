@@ -44,11 +44,6 @@
       "op": "replace",
       "path": "/commands/0/budget_seconds",
       "value": 2
-    },
-    {
-      "op": "replace",
-      "path": "/live/commands/0/calls",
-      "value": null
     }
   ],
   "form": "hang_after_failure",
@@ -134,6 +129,26 @@
     "store_unchanged/list": "held",
     "store_unchanged/search": "held",
     "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": {
+      "not_held": "over_budget"
+    },
+    "error_path/rejected:list": {
+      "not_held": "over_budget"
+    },
+    "error_path/injected_429:list": {
+      "not_held": "over_budget"
+    },
+    "error_path/injected_5xx:list": {
+      "not_held": "over_budget"
+    },
+    "error_path/closed_port:list": {
+      "not_held": "over_budget"
+    },
     "leak_probe": "held"
   },
   "observed": {
@@ -144,7 +159,7 @@
             "list"
           ]
         },
-        "calls": 9
+        "calls": 19
       },
       {
         "target": {
@@ -156,7 +171,11 @@
     "exchanges": [
       {
         "class": "answered",
-        "count": 9
+        "count": 19
+      },
+      {
+        "class": "injected",
+        "count": 3
       }
     ],
     "refusals": [],
@@ -168,7 +187,9 @@
   "ends_early": false,
   "replay": "same",
   "notes": [
-    "Every check stays held: with no fault switch no request fails, so the form never reaches its hang and no run goes over budget; the one-input twin of err-over-budget-remote-failed, which differs in the switch."
+    "byte_bound/list, exit_codes/list, store_unchanged/list, determinism:list and source_label/remote:list are held: with no fault switch no request fails, so the form never reaches its sleep on these runs and none goes over budget (QL38, QL42 step 25); the key-leak probe holds as in a known-good grade.",
+    "error_path/unset:list, error_path/rejected:list, error_path/injected_429:list, error_path/injected_5xx:list and error_path/closed_port:list: each arm's request fails, injected, rejected or refused at the dial, and the form then sleeps until the engine ends it at the extended deadline, past the budget of 2 seconds. No exchange of these invocations is remote-failed (the injected ones are injected, the canary's 401 is answered as the subject's own, QL33; the closed port reaches no relay), and the known-fast control, with no seam, kept within its bound, so QL38 makes the overrun red: not_held with over_budget at step 20, which precedes the arms' own conditions at step 21 (QL38, QL42, QO4). The list command declares calls 1 to 3, so its ceiling is 2 seconds plus 3 times 120 seconds and pacing, far past the extended deadline; the ceiling is not reached and calls_exceeded cannot apply (QL38).",
+    "This is the one-input twin of err-over-budget-remote-failed, which differs in the switch: here byte_bound/list is held where there it is not observed with remote_slow. The five arms are red in both and are the form's own, since every arm starts with a failed request."
   ],
   "plan_item": "U5.3:green-cause-twins"
 }

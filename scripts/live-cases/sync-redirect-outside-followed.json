@@ -42,7 +42,9 @@
     "QL42",
     "QL52"
   ],
-  "covers": [],
+  "covers": [
+    "cause:unattributed_exchange"
+  ],
   "named": null,
   "twin": "sync-redirect-followed",
   "observations": {

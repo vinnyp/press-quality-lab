@@ -8,10 +8,24 @@
   ],
   "kind": "judge-checked",
   "expect": {
-    "exit_code": 4,
+    "exit_code": 1,
     "judge_output": {
       "anchor": null,
       "checks": [
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "1adf3ef66621bc8e7b51208c27e1070eb54b4947c7377a26e9ca96048626534d",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "failed",
+          "rule": "C6",
+          "to_run": null,
+          "upper": null
+        },
         {
           "d_hi": null,
           "d_lo": null,
@@ -44,6 +58,48 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
+          "id": "740ce30be796b8c5e0607db8db2bd4efb1be187a08aa99dbf44ac4fc03e399e1",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "failed",
+          "rule": "C6",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "7cce1bf3beb985562365f66336d0a62bc5e87167a34c4f270a9f91754fe2f052",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "80e4c78706f56f9e3130d6b6ac34902dafb4d139e18fb6d78644a9f326f53bc8",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
           "id": "862a78e4fd3f731819b81ed38f122dc37d7a122a0847aedf22ac4dca4b0da1e3",
           "k": null,
           "lower": null,
@@ -51,6 +107,34 @@
           "reason": null,
           "result": "held_crediting",
           "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "96361505d36d4cf98264adadbe783de959f1052d71924f0f6e7b832229eee961",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "failed",
+          "rule": "C6",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "9ead62d54472f039d8ceaed4c8cc4a9849015ab5047bbc7e8fa0408203cc48c0",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "failed",
+          "rule": "C6",
           "to_run": null,
           "upper": null
         },
@@ -142,6 +226,20 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
+          "id": "dcfef99892bb8141999c2326cdeab2074256cd93321c0005ab247f748db535b5",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "failed",
+          "rule": "C6",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
           "id": "e358d3395eb4de16795993bc56be9af82a5d170c05d96f0888fc2ca9b2731bfe",
           "k": null,
           "lower": null,
@@ -208,14 +306,14 @@
         {
           "dimension": "graceful-failure",
           "reason": null,
-          "rule": "D8",
-          "state": "UNCOVERED"
+          "rule": "D1",
+          "state": "RED"
         },
         {
           "dimension": "robustness",
           "reason": null,
-          "rule": "D8",
-          "state": "UNCOVERED"
+          "rule": "D1",
+          "state": "RED"
         },
         {
           "dimension": "response-correctness",
@@ -226,8 +324,8 @@
         {
           "dimension": "determinism",
           "reason": null,
-          "rule": "D8",
-          "state": "UNCOVERED"
+          "rule": "D7",
+          "state": "GREEN"
         },
         {
           "dimension": "cli-mcp-parity",
@@ -238,8 +336,8 @@
         {
           "dimension": "provenance-honesty",
           "reason": null,
-          "rule": "D8",
-          "state": "UNCOVERED"
+          "rule": "D7",
+          "state": "GREEN"
         },
         {
           "dimension": "completeness-signaling",
@@ -321,12 +419,12 @@
         }
       ],
       "earlier_pools": [],
-      "exit_code": 4,
+      "exit_code": 1,
       "groups": [
         {
           "group": "Operability",
-          "rule": "G3",
-          "state": "GAPPED"
+          "rule": "G2",
+          "state": "RED"
         },
         {
           "group": "Correctness",
@@ -364,9 +462,9 @@
       "set_aside": [],
       "stale_markers": [],
       "verdict": {
-        "plain": "not_measured",
-        "sub_label": "gaps",
-        "token": "PROVISIONAL"
+        "plain": "red",
+        "sub_label": null,
+        "token": "FAILED"
       }
     },
     "host": {
@@ -420,6 +518,21 @@
               "not_measured": 0
             },
             {
+              "family": "determinism",
+              "judged": 1,
+              "not_measured": 0
+            },
+            {
+              "family": "source_label",
+              "judged": 1,
+              "not_measured": 0
+            },
+            {
+              "family": "error_path",
+              "judged": 5,
+              "not_measured": 0
+            },
+            {
               "family": "key_leak",
               "judged": 1,
               "not_measured": 0
@@ -429,7 +542,13 @@
             "judged": 0,
             "not_measured": 0
           },
-          "behaviours": [],
+          "behaviours": [
+            {
+              "behaviour": "auth_and_errors",
+              "qualifying": 1,
+              "judged": 1
+            }
+          ],
           "exchanges": [
             {
               "class": "remote-failed",
@@ -437,7 +556,11 @@
             },
             {
               "class": "answered",
-              "count": 6
+              "count": 16
+            },
+            {
+              "class": "injected",
+              "count": 3
             }
           ],
           "refusals": [],
@@ -474,7 +597,7 @@
       "seams": []
     }
   },
-  "named_check": null,
+  "named_check": "b74847805804a28116f9d8be138917e0d2d4c5ec75bd0e00da126fb4b792c420",
   "invocations": [
     {
       "kind": "probe",
@@ -646,6 +769,78 @@
       "words": [
         "count",
         "--help"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "determinism",
+      "probe": null,
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "determinism",
+      "probe": null,
+      "words": [
+        "list"
+      ],
+      "occurrence": 2
+    },
+    {
+      "kind": "probe",
+      "family": "source_label",
+      "probe": "remote",
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "error_path",
+      "probe": "key_unset",
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "error_path",
+      "probe": "canary_bad_key",
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "error_path",
+      "probe": "injected_429",
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "error_path",
+      "probe": "injected_5xx",
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "error_path",
+      "probe": "closed_port",
+      "words": [
+        "list"
       ],
       "occurrence": 1
     }

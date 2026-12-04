@@ -1,0 +1,21 @@
+{
+  "mode": "live",
+  "covers": [
+    "family:byte_bound:null",
+    "family:error_path:key_unset",
+    "family:error_path:canary_bad_key",
+    "family:error_path:closed_port"
+  ],
+  "rules": [
+    "QL12",
+    "QL15",
+    "QL26",
+    "QL43",
+    "QL49"
+  ],
+  "blocked": {
+    "kind": "missing input",
+    "need": "A builder that places a run-once writer's shared run. With `create` declared remote_safe \"once\" (patch /live/commands/4/remote_safe = \"once\", get declared an unsafe writer as in writers-safe-create-runs-unsafe-get-skipped, switch `create`), QL15 runs the write once per grade, in the first generated probe in QL43's order that needs it and whose run is forwarded upstream, which is the byte-bound probe, and judges every generated check that reads only that invocation's streams, exit and home on that one run: byte_bound/create, exit_codes/create and store_unchanged/create. live_required.py places the three checks, and drops only the injected 429 and 5xx arms for a \"once\" writer; build-live-case.py invocation_keys then lists three separate probe keys for them (families byte_bound, exit_codes and store_unchanged), where the engine makes one invocation, keyed {\"kind\": \"probe\", \"family\": \"byte_bound\", \"probe\": null, \"words\": [\"create\", \"--grade={PER_GRADE}\"], \"occurrence\": 1} (QL56). The case's `invocations` would list two keys no run owns. The text does not say which family labels a shared run other than \"the first generated probe\", so the builder cannot be taught it from a spec alone.",
+    "expected": "Every check held. The grade forwards one create POST for the byte-bound run plus the canary arm's one rejected request, so the observed calls of `create` are 2, the plan's remote_write_runs for it is 1, no repeat reaches the fake API's 409, and the checks that would repeat the write (the injected 429 and 5xx arms) are not in the required set and are listed on the scorecard (QL15, QL26, QL49). Its one-input twin is writers-create-repeat-409 with remote_safe true in place of \"once\"."
+  }
+}

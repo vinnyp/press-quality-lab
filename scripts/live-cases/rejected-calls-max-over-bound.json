@@ -1,0 +1,89 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/0/calls/max",
+      "value": 65537
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL20",
+    "QL12",
+    "QE16"
+  ],
+  "covers": [],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ],
+      [
+        "mcp",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {},
+  "observed": {
+    "calls": [],
+    "exchanges": [],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "rejected_subject_file": "QL20",
+  "notes": [
+    "The subject file declares `list` with `calls.max` 65,537. QL20 rejects a `calls.max` above 65,536 before collection, and QL12 bounds it at 65,536, QL32's bound on a grade's exchanges. The file is rejected with exit 2, the rule QL20 and a report whose `live` and `refusal` are null: a rejected subject file is not a row of QL59's table, so there is no plan, no record and no replay twin (QE16, QL20).",
+    "Nothing else in the file changes from the cli profile, which is accepted: the rejection has this one cause."
+  ],
+  "plan_item": "U5.5:command-rejections"
+}

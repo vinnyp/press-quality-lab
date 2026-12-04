@@ -1399,7 +1399,9 @@
       "occurrence": 1
     }
   ],
-  "covers": [],
+  "covers": [
+    "cause:unattributed_exchange"
+  ],
   "live_expect": {
     "causes": [
       {

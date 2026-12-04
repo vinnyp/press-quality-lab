@@ -95,7 +95,7 @@
     "predicate:request_sequence"
   ],
   "named": null,
-  "twin": "cli-known-good",
+  "twin": null,
   "observations": {
     "help_walk": [
       [

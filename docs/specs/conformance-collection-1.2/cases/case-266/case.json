@@ -1,7 +1,9 @@
 {
   "id": "case-266",
   "rules": [
-    "QL47"
+    "QL47",
+    "QL40",
+    "QL42"
   ],
   "kind": "judge-checked",
   "expect": {
@@ -13,7 +15,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "011bf13489331b56558cac379360e60e7b8bd4fc0ff9e09b639e4d1c50d83958",
+          "id": "20693a30aa1a9b836071881127b83c20d137e4968e78d8fc359c3aff2c9bb84f",
           "k": null,
           "lower": null,
           "n": null,
@@ -27,7 +29,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "01b6021a9a5cfe29118f37919bbcac6f5d05d0e395797140996d70c2a75c13fc",
+          "id": "2cc9433df5f56da14de22453b09d22bb2bcdc9bc3d8b974df0e62cffff31daaf",
           "k": null,
           "lower": null,
           "n": null,
@@ -41,7 +43,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "0db8d6b45b80c40ddcf3e815a34ee1ec3266163e53a3cf4055270e280593c1a6",
+          "id": "2eddc1a22d21682c10397ccb30db7fa211d4ad5849a444f29b5fb4f9c95689c0",
           "k": null,
           "lower": null,
           "n": null,
@@ -55,7 +57,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "178e912ccd3bb1dad4f1aec2b9cfc2da842682d0c8768119744c547bb741483a",
+          "id": "4725ef071b682e6a9575579ce08ae590f53a044fffb652f08cb453f62ab9c0bc",
           "k": null,
           "lower": null,
           "n": null,
@@ -69,7 +71,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "36449db5695f31537ca6c9840dbe60ffe9eddbc19aaaa3a29476c0334eb1451a",
+          "id": "59d8fb9e2c121866815f16ac5f2a7538ef6c5a650314ba036fc225ff23788bfe",
           "k": null,
           "lower": null,
           "n": null,
@@ -83,7 +85,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "471ca950b33e223734431fe9a493c0452be41f08da607936dc5e757253135fd4",
+          "id": "68e3325272af6520350c751811829a515978b42b3c89b2d3a0898fcb144284ee",
           "k": null,
           "lower": null,
           "n": null,
@@ -97,7 +99,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "5cecbd4797e4103a3ba0fc6975eca2384e51cadb011b076a50addde8d118a736",
+          "id": "6f334214deb5a502ad9e0a5e2e701b6057b47b1f81f4500d74f4f458266a4ad3",
           "k": null,
           "lower": null,
           "n": null,
@@ -111,7 +113,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "659af4ce95fd5cce8a1c2cfe985b2330c9c91603f07a94539ea4c194d0340c8b",
+          "id": "80e4c78706f56f9e3130d6b6ac34902dafb4d139e18fb6d78644a9f326f53bc8",
           "k": null,
           "lower": null,
           "n": null,
@@ -125,7 +127,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "69fa8b4b661cd9b63bf61f05484f8a3c0ebf9390902e13a7bda09aacc61c4da0",
+          "id": "8269185cd4643c1d2d87d65b0c3f81ebdccb14d73c6b4b5c8d855916f73985bb",
           "k": null,
           "lower": null,
           "n": null,
@@ -139,7 +141,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "71be965ecb05eafb617d953c996f2e05e93d42758f85eef737a56932f7091e53",
+          "id": "862a78e4fd3f731819b81ed38f122dc37d7a122a0847aedf22ac4dca4b0da1e3",
           "k": null,
           "lower": null,
           "n": null,
@@ -153,7 +155,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "9b57a2e25a14e058c77c1630a046f48e7cc14c0f4fab283275b3a1aa2c188ff3",
+          "id": "9ddf8361618d89726bca4cf27dc8fc30554f7a4e58091e216c689b22cc884e61",
           "k": null,
           "lower": null,
           "n": null,
@@ -167,7 +169,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "9e65d3516ef70e22752505dd85f18d233a4c4477749ea3aa57e90d3636a74f74",
+          "id": "aebf8c59e3cb1d2a7651fe060993e7c2437d1bed284bb5995cb47c5b27eb6ce8",
           "k": null,
           "lower": null,
           "n": null,
@@ -181,7 +183,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "9e740caa421c3ce7f35bf37e8ac1edb5770e8f0521070027db154f9db49520c9",
+          "id": "bd0ddf2977562016d57796fc755763d997d04cb87169978539469efe69ee4d82",
           "k": null,
           "lower": null,
           "n": null,
@@ -195,7 +197,35 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "d99944240d9c774222835caa5d7c81c47363bee59a8a7a43e0758bea5d4e7328",
+          "id": "c0f02b617ff5f162b6caadb7e99e63b209110a6f7d7c58fd4f5332c5f64c2156",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "d3a115a7019dcd98b2cb50fafeb6a990ab9f217322b3f7e37f85cfb5c1bc4259",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "dcbf8cc593aae1a22e99aaac7b31d994f3220e67ef5441441c31cb8eb6e79f8e",
           "k": null,
           "lower": null,
           "n": null,
@@ -213,9 +243,9 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
+          "reason": "harness_fault",
+          "result": "unobserved",
+          "rule": "C2",
           "to_run": null,
           "upper": null
         },
@@ -223,21 +253,7 @@
           "d_hi": null,
           "d_lo": null,
           "detail": null,
-          "id": "e8b3ad52994ff4bf1fe6888cb40fc2bae17095ea1ac83b55b400197dfe62442f",
-          "k": null,
-          "lower": null,
-          "n": null,
-          "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
-          "to_run": null,
-          "upper": null
-        },
-        {
-          "d_hi": null,
-          "d_lo": null,
-          "detail": null,
-          "id": "ef33762898073b832c7fc412a80ee57a7f3914ecc7f03a6884ff347122f2a70f",
+          "id": "f0102d71956d7f54a6b20aa786384626bbaac61764a58da7ca2dde2f7485b00c",
           "k": null,
           "lower": null,
           "n": null,
@@ -252,20 +268,6 @@
           "d_lo": null,
           "detail": null,
           "id": "fa8f0a5e0507f53fecf38d4c5c6fcc433d0b34220fe1ee5d52fc6127a7101868",
-          "k": null,
-          "lower": null,
-          "n": null,
-          "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
-          "to_run": null,
-          "upper": null
-        },
-        {
-          "d_hi": null,
-          "d_lo": null,
-          "detail": null,
-          "id": "fdc0324727712a5352870262b9aded4e2784776b0543639f157034aff0208b51",
           "k": null,
           "lower": null,
           "n": null,
@@ -399,8 +401,8 @@
         {
           "dimension": "pii-secret-hygiene",
           "reason": null,
-          "rule": "D7",
-          "state": "GREEN"
+          "rule": "D4",
+          "state": "HARNESS"
         },
         {
           "dimension": "steering",
@@ -536,8 +538,8 @@
             },
             {
               "family": "key_leak",
-              "judged": 1,
-              "not_measured": 0
+              "judged": 0,
+              "not_measured": 1
             }
           ],
           "authored": {
@@ -617,11 +619,15 @@
         {
           "name": "origin-map",
           "value": "http://127.0.0.1:1=127.0.0.1:0"
+        },
+        {
+          "name": "account-home",
+          "value": "{ACCOUNT_HOME}"
         }
       ]
     }
   },
-  "named_check": null,
+  "named_check": "e358d3395eb4de16795993bc56be9af82a5d170c05d96f0888fc2ca9b2731bfe",
   "invocations": [
     {
       "kind": "probe",
@@ -870,10 +876,16 @@
     }
   ],
   "covers": [
+    "cause:scan_bound",
     "family:key_leak:null"
   ],
   "live_expect": {
-    "causes": [],
+    "causes": [
+      {
+        "check_id": "e358d3395eb4de16795993bc56be9af82a5d170c05d96f0888fc2ca9b2731bfe",
+        "cause": "scan_bound"
+      }
+    ],
     "plan_digest_matches": true,
     "observed_calls": 19,
     "refusal": null

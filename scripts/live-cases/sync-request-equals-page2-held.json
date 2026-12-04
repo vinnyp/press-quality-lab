@@ -249,7 +249,7 @@
   ],
   "covers": [],
   "named": null,
-  "twin": "cli-known-good",
+  "twin": null,
   "notes": [
     "authored/read-pages/0: QL46 step 4; the step's request at position 2 is GET widgets?cursor=2, as asserted, no exchange is covered and the exit code is accepted, so it holds.",
     "Every other check stays held: the pages_flag_read form changes only the --pages flag of list, which only the authored step uses; the step adds 2 answered calls to list, and no exchange is covered (QL37)."

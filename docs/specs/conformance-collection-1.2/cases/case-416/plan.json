@@ -17,7 +17,7 @@
     }
   ],
   "digests": {
-    "subject_file": "b1ae24ffc80fe9f9336fdc2cd28cc315c027dceb1054bbba2fcac73d75a3d140",
+    "subject_file": "679d0edd50d79e767e03983898f891da8df9ce5bb05fa359b90a9b1800defab1",
     "binary": "0000000000000000000000000000000000000000000000000000000000000000",
     "relay": "0000000000000000000000000000000000000000000000000000000000000000",
     "mcp_executable": null,
@@ -29,20 +29,20 @@
   "record_to": null,
   "invocations": [
     {
-      "invocations": 0,
+      "invocations": 8,
       "remote_write_runs": 0,
-      "bad_key_calls": 0,
-      "forwarded_retries": 0,
+      "bad_key_calls": 1,
+      "forwarded_retries": 2,
       "forced_budget_calls": 0,
       "target": {
         "words": [
           "list"
         ]
       },
-      "max_calls_per_invocation": 0,
+      "max_calls_per_invocation": 3,
       "calls_per_start": null,
       "cost_per_call": "0",
-      "max_calls": 0,
+      "max_calls": 25,
       "max_cost": "0"
     },
     {
@@ -140,7 +140,7 @@
     "max_pages": 0
   },
   "totals": {
-    "calls": 0,
+    "calls": 25,
     "cost": "0",
     "unit": "synthetic"
   },
@@ -150,6 +150,7 @@
   },
   "notices": [
     "discovery_no_upstream",
-    "stop_other_users"
+    "stop_other_users",
+    "canary_failed_login"
   ]
 }
