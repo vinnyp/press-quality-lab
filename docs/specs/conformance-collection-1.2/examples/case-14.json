@@ -10,11 +10,7 @@
     "rule": "QL11",
     "report": {
       "report_version": "2",
-      "host": {
-        "os_version": null,
-        "os_build": null,
-        "arch": null
-      },
+      "host": "not_determined",
       "standing": "not_determined",
       "baseline_standing": null,
       "withdrawn": [],
