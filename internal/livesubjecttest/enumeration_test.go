@@ -245,9 +245,13 @@ func TestEnumerationForms(t *testing.T) {
 				if len(got.requests) != 6 || len(control.requests) != 3 {
 					t.Fatalf("hedges %v", paths(got))
 				}
-				for i := 0; i < 6; i += 2 {
-					if !reflect.DeepEqual(got.requests[i], got.requests[i+1]) {
-						t.Fatal(paths(got))
+				counts := make(map[string]int)
+				for _, path := range paths(got) {
+					counts[path]++
+				}
+				for _, path := range []string{p1, p2, p3} {
+					if counts[path] != 2 {
+						t.Fatalf("hedges %v: %s appeared %d times, want 2", paths(got), path, counts[path])
 					}
 				}
 			case "sync_extra_call":

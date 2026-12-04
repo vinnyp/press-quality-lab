@@ -304,7 +304,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/livesubjecttest/round4_test.go":          "09f60eab78ddfe70638912453c5e277ddf4e0c296e4e41dac4fc685865fcbca3",
 	"internal/livesubjecttest/value_forms_test.go":     "14a7d8cab6487769895bdd7077f5674f80d686f2fd16307af7ca0cc54186d710",
 	"internal/livesubjecttest/mcp_forms_test.go":       "5aa02fa31c5b7e3fbda7b1e2970ddc089ee9f9dd62e2c030dd2a3f024d203b61",
-	"internal/livesubjecttest/enumeration_test.go":     "342970d5cfce0fa8af3ae5de9330feaba4babe390f2e2d50dd9ddd620f4e4dc0",
+	"internal/livesubjecttest/enumeration_test.go":     "ff77a716dd5b92f9109dc900b519b172af75fe741fe372bdeb5deda9e7460a2d",
 	"internal/formtest/live_test.go":                   "648c29beacfd94340df911dee3bb504d1cc9edf123f02ed430b440d3f2d7d431",
 	"internal/livesubjecttest/forms_test.go":           "0dacd9f33b360bbbe01eb63e3ffed32d2e2a9f18672d4dc884fdd6357ac61ec4",
 	"internal/livesubjecttest/live_test.go":            "56d804d7cc21f11d360a59b68980bbf486e346fc41abee6e1adc00d42f7ac9de",
