@@ -40,8 +40,8 @@
       "switches": [
         "plain"
       ],
-      "plan": "plan.json",
-      "approval": "digest",
+      "plan": null,
+      "approval": "not_needed",
       "recording": null,
       "replay_twin": null,
       "seams": [
