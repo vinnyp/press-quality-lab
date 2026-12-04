@@ -6,6 +6,7 @@ import argparse
 import copy
 from decimal import Decimal
 import importlib.util
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -141,9 +142,149 @@ def outcomes(rows, values):
     return result
 
 
+def refusal_row(refusal):
+    """QL59 rows in table order; plan follows the plan-only rejection point."""
+    rows = [
+        ('QL58', 'unknown_mode', 64, 'not_determined', False, False),
+        ('QL1 QL58', 'mode_usage', 2, 'not_determined', False, False),
+        ('QL9 QL10 QL11 QL26', 'live_declarations_missing', 2, 'not_determined', False, False),
+        ('QL11', 'key_missing credential_form_mismatch', 2, 'not_determined', False, False),
+        ('QL10', 'identity_check', 2, 'not_determined', False, False),
+        ('QL4 QL25', 'baseline_set_gone baseline_other_set', 2, 'not_determined', False, False),
+        ('QL55', 'recording_unreadable', 2, 'none', False, False),
+        ('QL29', 'relay_unusable', 70, 'none', False, False),
+        ('QL27', 'approval_declined approval_missing approval_mismatch nonce_unknown nonce_expired nonce_consumed', 2, 'none', True, False),
+        ('QL21 QL29', 'copy_changed', 70, 'none', True, False),
+        ('QL22', 'real_home_unreadable', 70, 'none', True, False),
+        ('QL24', 'recording_location', 2, 'none', True, False),
+        ('QL27', 'nonce_consumed', 2, 'none', True, False),
+        ('QL29', 'copy_changed', 70, 'none', True, False),
+        ('QL29', 'relay_bind', 70, 'none', True, False),
+        ('QL10', 'identity_check', 2, 'none', True, True),
+        ('QL24 QL55', 'recording_location', 2, 'none', True, True),
+    ]
+    matches = [r[2:] for r in rows if refusal['rule'] in r[0].split() and refusal['cause'] in r[1].split()]
+    if not matches:
+        raise ValueError('unknown refusal row')
+    occurrence = refusal.get('occurrence')
+    if len(matches) > 1:
+        if type(occurrence) is not int or not 1 <= occurrence <= len(matches):
+            raise ValueError('refusal requires an in-range occurrence')
+    elif 'occurrence' in refusal:
+        raise ValueError('occurrence is only allowed for duplicate refusal rows')
+    return matches[(occurrence or 1) - 1]
+
+
+def baseline_standing(entries, named_list):
+    """QR5 overall and QR8 withdrawal order, independent of engine code."""
+    kinds = [v if isinstance(v, str) else v['standing'] for v in entries.values()]
+    overall = ('flagged' if 'flagged' in kinds else 'no_entries' if not kinds else
+               'named' if all(k == 'named' for k in kinds) else
+               'none' if all(k == 'none' for k in kinds) else 'made_under_1_0')
+    active = {r['evidence_sha256'] for r in named_list if r.get('kind') == 'promotion'}
+    active -= {r['evidence_sha256'] for r in named_list if r.get('kind') == 'withdrawal'}
+    withdrawn = []
+    for key in sorted(entries):
+        entry = entries[key]
+        if not isinstance(entry, dict) or entry['standing'] != 'named':
+            continue
+        promotions = [p['evidence_sha256'] for p in entry['promotions']]
+        if not any(p in active for p in promotions):
+            withdrawn.extend(p for p in promotions if p not in withdrawn)
+    return dict(entries=entries, overall=overall, withdrawn=withdrawn)
+
+
+def recording_digest(name):
+    if not name or name == 'twin' or Path(name).name != name:
+        raise ValueError('baseline requires a set under recordings/, never twin')
+    value = (KIT / 'recordings' / name / 'COMPLETE').read_text().strip()
+    if not re.fullmatch('[0-9a-f]{64}', value):
+        raise ValueError('invalid recording digest')
+    return value
+
+
+def measured_baseline(document, output):
+    """Judge §2: only measured plain checks have stored entries."""
+    tiers = {e['check_id']: e['tier'] for e in document['evidence']}
+    dimensions = {r['id']: r['dimension'] for r in document['required']}
+    return dict(entries=[dict(check_id=r['id'], kind='plain', dimension=dimensions[r['id']],
+        result='held' if r['result'] in ('held_crediting', 'held_non_crediting') else 'failed',
+        rulebook_version=output['rulebook_version'], tier=tiers[r['id']], condition=None, k=None, n=None)
+        for r in output['checks'] if r['result'] in ('held_crediting', 'held_non_crediting', 'failed', 'failed_expected')])
+
+
+def make_baseline(spec, subject, rows, document, binary, destination, mapping):
+    pairing = spec.get('baseline')
+    if pairing is None:
+        return None
+    if '_baseline_file' in spec:
+        result = copy.deepcopy(spec['_baseline_file'])
+        validate(result, 'baseline.schema.json')
+        return result
+    kind = pairing['kind']
+    preimages = {}
+    live_preimages = {}
+    if kind == 'offline':
+        # A synthetic previous offline measurement: its id cannot match a live id.
+        pre = dict(scheme='pql-check-id-1', probe='byte_bound', runbook=None, step=None,
+            index=None, earlier=[], dimension='bounding', predicate=None, path=None,
+            words=['list'], offline_args=['--offline'], env={}, budget_seconds=30,
+            seed='0' * 64, store='data.json', bookkeeping=[], parameters=dict(bound=4096), expected=None)
+        key = ids.check_id(pre)
+        preimages[key] = pre
+        baseline = dict(entries=[dict(check_id=key, kind='plain', dimension='bounding', result='held',
+            rulebook_version='1.0', tier='scripted', condition=None, k=None, n=None)])
+        standings = {key: dict(standing='flagged', os_version=None, os_build=None, arch=None, promotions=[])}
+        lane = 'offline'
+    elif kind == 'live':
+        source = Path(pairing['from']).stem
+        if source not in mapping:
+            raise ValueError('unallocated baseline source: ' + source)
+        directory = destination / mapping[source]['case']
+        case = ids.load(directory / 'case.json')
+        if case['kind'] != 'judge-checked' or case['input']['mode'] != 'live':
+            raise ValueError('baseline source must have a live record')
+        subject = ids.load(directory / 'subject.json')
+        source_document = ids.load(directory / 'input.json')
+        baseline = measured_baseline(source_document, case['expect']['judge_output'])
+        live_preimages = ids.load(directory / 'preimages.json')
+        summary = case['expect']['report']['live']
+        standings = {e['check_id']: dict(standing='none', grade_id=summary['grade_id'],
+            recording_digest=summary['summary']['recording_digest']) for e in baseline['entries']}
+        lane = 'live'
+    elif kind in ('replay_same', 'replay_other'):
+        if spec['mode'] != 'replay':
+            raise ValueError('replay baseline requires replay mode')
+        own = recording_digest(spec.get('recording'))
+        digest = own if kind == 'replay_same' else recording_digest(pairing['set'])
+        if kind == 'replay_other' and digest == own:
+            raise ValueError('replay_other requires another set')
+        baseline = measured_baseline(document, judge(binary, document))
+        live_preimages = {r['id']: r['preimage'] for r in rows}
+        standings = {e['check_id']: dict(standing='none', grade_id=None, recording_digest=None)
+                     for e in baseline['entries']}
+        lane = 'replay/' + digest
+    else:
+        raise ValueError('unknown baseline kind')
+    keys = {e['check_id'] for e in baseline['entries']}
+    result = dict(baseline_version='1.2', spec_version='1.2', rulebook_version='1.0',
+        subject_file_digest=hashlib.sha256((json.dumps(subject, indent=2, ensure_ascii=False) + '\n').encode()).hexdigest(), subject_file_path='subject.json', created_at='2026-12-03T00:00:00Z',
+        baseline=baseline, standings=standings, lane=lane,
+        preimages={k: v for k, v in preimages.items() if k in keys},
+        live_preimages={k: v for k, v in live_preimages.items() if k in keys})
+    validate(result, 'baseline.schema.json')
+    return result
+
+
 def check_spec(spec):
-    subject, rows = enumerate_spec(spec)
-    evidence = [] if spec.get('plan_only') else outcomes(rows, spec['outcomes'])
+    if spec['refusal']:
+        subject = patch(ids.load(PROFILES / (spec['profile'] + '.json')), spec.get('patch', []))
+        rows = []
+    else:
+        subject, rows = enumerate_spec(spec)
+    evidence = [] if spec.get('plan_only') or spec['refusal'] else outcomes(rows, spec['outcomes'])
+    if spec['refusal']:
+        refusal_row(spec['refusal'])
     nonheld = {r['selector'] for r, e in zip(rows, evidence) if e['outcome'] != 'held'}
     if spec['named'] is not None and spec['named'] not in nonheld:
         raise ValueError('named must select a non-held check')
@@ -338,28 +479,35 @@ def stated_plan(subject_path, spec, binary):
 
 
 def build_derivation(spec, case_id, binary, directory, subject):
-    plan = stated_plan(directory / 'subject.json', spec, binary)
+    refusal = spec['refusal']
+    code, standing, has_plan, identity_sent = refusal_row(refusal) if refusal else (6, 'none', True, False)
+    has_plan = has_plan and spec['mode'] == 'live'
+    refusal = {k: refusal[k] for k in ('rule', 'cause')} if refusal else None
+    plan = stated_plan(directory / 'subject.json', spec, binary) if has_plan else None
     if plan:
         write(directory / 'plan.json', plan)
     summary = dict(plan=dict(digest='0' * 64, **plan['totals']), recording_digest=None,
         complete=False, families=[], authored=dict(judged=0, not_measured=0), behaviours=[],
         exchanges=[], refusals=[], refusals_not_kept=0, cost_report=None) if plan else None
-    report = dict(report_version='2', host=dict(os_version=None, os_build=None, arch=None), standing='none', baseline_standing=None,
-        withdrawn=[], mode=spec['mode'], live=dict(grade_id=None, summary=summary), refusal=None)
+    if identity_sent and summary:
+        summary['cost_report'] = dict(calls=[dict(target=dict(engine='identity_check'), calls=1, cost='0')],
+            total_calls=1, total_cost='0', overruns=[], bypass_counted=False)
+    report = dict(report_version='2', host='not_determined' if standing == 'not_determined' else dict(os_version=None, os_build=None, arch=None), standing=standing, baseline_standing=None,
+        withdrawn=[], mode=spec['mode'], live=dict(grade_id=None, summary=summary) if plan else None, refusal=refusal)
     live = dict(fixture=spec['fixture'], switches=spec['switches'], plan='plan.json' if plan else None,
         approval=spec['approval'], recording=spec.get('recording') if spec['mode'] == 'replay' else None,
         replay_twin=None, seams=([dict(name='origin-map', value=subject['live']['origin'] + '=127.0.0.1:0')]
-            if spec['mode'] == 'live' else []) + spec['seams'])
+            if spec['mode'] == 'live' and isinstance(subject['live']['origin'], str) else []) + spec['seams'])
     for field in ('plan_only', 'unset'):
         if spec.get(field):
             live[field] = spec[field]
     case = dict(id=case_id, rules=spec['rules'], kind='derivation-only',
-        expect=dict(exit_code=6, rule='QL26', report=report), twin=None,
+        expect=dict(exit_code=code, rule=refusal['rule'] if refusal else 'QL26', report=report), twin=None,
         input=dict(subject_file='subject.json', request=spec['request'], scope=spec['scope'], form=spec['form'],
             baseline=None, fixtures=[], verifier=None, host=None, mode=spec['mode'], live=live),
         named_check=None, invocations=[], covers=spec['covers'],
         live_expect=dict(causes=[], plan_digest_matches=True if plan else None,
-            observed_calls=0, refusal=None))
+            observed_calls=0 if spec['mode'] == 'live' else None, refusal=refusal))
     validate(case, 'case.schema.json')
     validate(report, 'json-report.schema.json')
     write(directory / 'case.json', case)
@@ -367,20 +515,31 @@ def build_derivation(spec, case_id, binary, directory, subject):
     return case
 
 
-def build_one(spec, case_id, twin_id, binary, destination):
+def build_one(spec, case_id, twin_id, binary, destination, mapping):
     subject, rows, evidence = check_spec(spec)
     mode = spec['mode']
     case_dir = destination / case_id
     write(case_dir / 'subject.json', subject)
-    if spec.get('plan_only'):
+    if spec.get('plan_only') or spec['refusal']:
         return build_derivation(spec, case_id, binary, case_dir, subject)
     document = dict(request=spec['request'], scope=spec['scope'], claimed_tier='live', subject_facts=subject['facts'],
         required=sorted([r['required'] for r in rows], key=lambda r: r['id']),
-        evidence=sorted(evidence, key=lambda e: e['check_id']), trials=[], markers=subject['markers'], baseline=spec['baseline'], retired=[], accepted_regressions=[])
+        evidence=sorted(evidence, key=lambda e: e['check_id']), trials=[], markers=subject['markers'], baseline=None, retired=[], accepted_regressions=[])
+    baseline = make_baseline(spec, subject, rows, document, binary, destination, mapping)
+    if baseline:
+        write(case_dir / 'baseline.json', baseline)
+        document['baseline'] = baseline['baseline']
+        if spec['baseline']['kind'] == 'replay_other':
+            refused = copy.deepcopy(spec)
+            refused['refusal'] = dict(rule='QL4', cause='baseline_other_set')
+            case = build_derivation(refused, case_id, binary, case_dir, subject)
+            write(case_dir / 'baseline.json', baseline)
+            case['input']['baseline'] = 'baseline.json'
+            write(case_dir / 'case.json', case)
+            return case
     validate(document, 'judge-input.schema.json')
-    if not spec['refusal']:
-        write(case_dir / 'input.json', document)
-        write(case_dir / 'preimages.json', {r['id']: r['preimage'] for r in rows})
+    write(case_dir / 'input.json', document)
+    write(case_dir / 'preimages.json', {r['id']: r['preimage'] for r in rows})
     plan = None
     if mode == 'live':
         # QT6 replaces these artifact digests and nonce before comparison.
@@ -424,30 +583,30 @@ def build_one(spec, case_id, twin_id, binary, destination):
                 price = Decimal(row['cost']) / row['calls']
                 cost_report['overruns'].append(dict(target=target, calls_over=excess, cost_over=plans.decimal_text(price * excess)))
     summary = dict(plan=dict(digest='0' * 64, **plan['totals']) if plan else None,
-        recording_digest='0' * 64, complete=obs['complete'], families=families, authored=authored,
+        recording_digest=recording_digest(spec['recording']) if mode == 'replay' and spec.get('recording', 'twin') != 'twin' else '0' * 64, complete=obs['complete'], families=families, authored=authored,
         behaviours=behaviour_counts(subject, rows, results, obs['behaviours']), exchanges=obs['exchanges'], refusals=obs['refusals'],
         refusals_not_kept=obs['refusals_not_kept'], cost_report=cost_report)
-    if spec['refusal']:
-        summary.update(recording_digest=None, complete=False, families=[], authored=dict(judged=0, not_measured=0),
-            behaviours=[], exchanges=[], refusals=[], refusals_not_kept=0, cost_report=None)
     host = dict(os_version=None, os_build=None, arch=None)
     report = dict(report_version='2', host=host, standing='none', baseline_standing=None, withdrawn=[], mode=mode,
         live=dict(grade_id='0' * 32 if mode == 'live' and not spec['refusal'] else None, summary=summary), refusal=spec['refusal'])
     expect = dict(exit_code=output['exit_code'], judge_output=output, host=host, standing='none', baseline_standing=None, report=report, machine_facts=True)
+    if baseline:
+        named_list = [json.loads(line) for line in (ROOT / 'named/list.jsonl').read_text().splitlines()][1:]
+        standings = baseline_standing(baseline['standings'], named_list)
+        expect['baseline_standing'] = standings
+        report['baseline_standing'] = standings['overall'] if output['comparison']['result'] != 'none' else None
+        report['withdrawn'] = standings['withdrawn']
     if spec['ends_early']:
         # QT6: the engine exits 70 whatever the verdict; the case runner compares
         # the judge's own exit, which judge_exit_code holds.
         expect['judge_exit_code'] = output['exit_code']
         expect['exit_code'] = 70
     kind = 'judge-checked'
-    if spec['refusal']:
-        kind = 'derivation-only'
-        expect = dict(exit_code=2, rule=spec['refusal']['rule'], report=report)
     causes = [dict(check_id=r['id'], cause=spec['outcomes'][r['selector']]['cause']) for r in rows
         if isinstance(spec['outcomes'][r['selector']], dict) and spec['outcomes'][r['selector']].get('cause')]
     observations = spec.get('observations', ids.load(PROFILES / (spec['profile'] + '.observations.json')))
     case = dict(id=case_id, rules=spec['rules'], kind=kind, expect=expect, twin=spec['twin'],
-        input=dict(subject_file='subject.json', request=spec['request'], scope=spec['scope'], form=spec['form'], baseline=None,
+        input=dict(subject_file='subject.json', request=spec['request'], scope=spec['scope'], form=spec['form'], baseline='baseline.json' if baseline else None,
             fixtures=[], verifier=None, host=None, mode=mode, live=dict(fixture=spec['fixture'], switches=spec['switches'],
                 plan='plan.json' if plan else None, approval=spec['approval'], recording=spec.get('recording', 'twin') if mode == 'replay' else None,
                 replay_twin=twin_id, seams=([dict(name='origin-map', value=subject['live']['origin'] + '=127.0.0.1:0')] if mode == 'live' else []) + spec['seams'])),
@@ -464,6 +623,8 @@ def build_one(spec, case_id, twin_id, binary, destination):
         keep.update(('input.json', 'preimages.json'))
     if plan is not None:
         keep.add('plan.json')
+    if baseline:
+        keep.add('baseline.json')
     prune_case(case_dir, keep)
     return case
 
@@ -489,8 +650,19 @@ def build_specs(paths, *, binary, destination=None, mapping_file=None, cases_md=
                 highest += 1
                 allocation[label] = 'case-' + str(highest).zfill(3)
         specifications.append((name, spec, twin))
+    ordered = []
+    pending = list(specifications)
+    while pending:
+        ready = [item for item in pending if not item[1].get('baseline') or
+                 item[1]['baseline'].get('kind') != 'live' or
+                 Path(item[1]['baseline']['from']).stem in {i[0] for i in ordered}]
+        if not ready:
+            raise ValueError('missing or cyclic live baseline source')
+        for item in ready:
+            ordered.append(item)
+            pending.remove(item)
     result = []
-    for name, spec, twin in specifications:
+    for name, spec, twin in ordered:
         allocation = mapping[name]
         if spec['twin'] is not None:
             target = Path(spec['twin']).stem
@@ -500,14 +672,16 @@ def build_specs(paths, *, binary, destination=None, mapping_file=None, cases_md=
             spec['twin'] = mapping[target]['case']
         if not twin and 'replay' in allocation:
             prune_case(destination / allocation['replay'], set())
-        result.append(build_one(spec, allocation['case'], allocation.get('replay') if twin else None, binary, destination))
+        result.append(build_one(spec, allocation['case'], allocation.get('replay') if twin else None, binary, destination, mapping))
         if twin:
             replay = copy.deepcopy(spec)
             replay.update(mode='replay', approval='not_needed', twin=None, seams=[])
             replay.pop('unset', None)
+            if spec['baseline']:
+                replay['_baseline_file'] = ids.load(destination / allocation['case'] / 'baseline.json')
             if spec['replay'] != 'same':
                 replay['outcomes'] = spec['replay']['outcomes']
-            result.append(build_one(replay, allocation['replay'], None, binary, destination))
+            result.append(build_one(replay, allocation['replay'], None, binary, destination, mapping))
     write(mapping_file, mapping)
     heading = '## Live and replay cases\n'
     text = cases_md.read_text() if cases_md.exists() else ''

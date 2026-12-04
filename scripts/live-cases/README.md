@@ -28,7 +28,35 @@ A specification contains:
   for checks with an own 401/403. Use `{}` when no tag overrides apply;
   placement supplies every other tag and the builder counts qualifying checks
   and their judge results.
-- `refusal`: null or `{rule, cause}`; `ends_early`: whether the relay ends during collection (QL36). Such a case
+- `refusal`: null or `{rule, cause}`. The pair selects QL59's row. When the
+  pair occurs in several rows, add `occurrence`, its 1-based position among
+  those rows in table order; otherwise omit it. Missing, invalid or unnecessary
+  occurrences and unknown rows are refused. A refusal is derivation-only:
+  its expectation contains only the row's exit code, rule and report. Before
+  host facts, host and standing are `not_determined`; after them standing is
+  `none` and host has three null fields for the runner to fill. Before the
+  plan, no `plan.json` is written and report `live` is null. After the plan,
+  the report has QL60's plan summary, including the identity-check cost when
+  that call was sent. Replay refusals have no plan. No refusal has a replay twin.
+- `baseline`: null or one of these pairings:
+  - `{"kind": "offline"}` supplies a synthetic offline measurement, with a
+    scripted tier and flagged standing. Its different id scheme gives Missing.
+  - `{"kind": "live", "from": "<spec name>"}` uses the named spec's built live
+    record. Include that spec in the build; dependencies build before users,
+    and missing sources and cycles are refused. Only measured plain checks
+    become entries; their tiers, results and live identifiers are preserved.
+  - `{"kind": "replay_same"}` supplies replay entries for the set named by
+    `recording`, a set under `recordings/`, never `twin`.
+  - `{"kind": "replay_other", "set": "<name>"}` names a different set under
+    `recordings/` and builds the QL4 `baseline_other_set` refusal, exit 2.
+
+  Each pairing writes schema-validated `baseline.json` and names it in
+  `input.baseline`. Judge-checked cases pass its `baseline` object unchanged
+  to the judge. Expected baseline entries keep the file's standings, with
+  QR5's overall and QR8's withdrawal note; the report shows that overall
+  unless comparison is `none`. A live case's replay twin receives the same
+  baseline file, so its comparison can differ from the live case's.
+- `ends_early`: whether the relay ends during collection (QL36). Such a case
   retains every decided outcome, marks every undecided check `not_observed`
   with `harness_fault` and cause `relay_fault`, and sets `observed.complete`
   to false. Its record is judge-checked, its exit code is 70, and it has no
