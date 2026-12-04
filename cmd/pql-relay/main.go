@@ -4,6 +4,8 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -37,6 +39,9 @@ func main() {
 }
 
 func run(input io.Reader, output io.Writer) (result error) {
+	if err := protectMemory(); err != nil {
+		return err
+	}
 	reader := relaywire.NewReader(input, 0)
 	frame, err := reader.Read()
 	if err != nil {
@@ -46,56 +51,153 @@ func run(input io.Reader, output io.Writer) (result error) {
 	if !ok {
 		return errors.New("relay requires config first")
 	}
-	if len(config.Seams) != 0 {
-		return errors.New("release relay refuses seams")
+	if err := checkSeams(config); err != nil {
+		return err
 	}
 	bounds := relay.Bounds{
-		Dial:           time.Duration(config.Bounds.ExchangeNanoseconds),
-		TLSHandshake:   time.Duration(config.Bounds.ExchangeNanoseconds),
-		ResponseHeader: time.Duration(config.Bounds.ExchangeNanoseconds),
-		ReadHeader:     time.Duration(config.Bounds.ExchangeNanoseconds),
-		Idle:           time.Duration(config.Bounds.ExchangeNanoseconds),
+		Dial:           30 * time.Second,
+		TLSHandshake:   30 * time.Second,
+		ResponseHeader: 30 * time.Second,
+		ReadHeader:     30 * time.Second,
+		Idle:           30 * time.Second,
 		MaxHeaderBytes: config.Bounds.MaxHeaderBytes,
 	}
-	transport, err := relay.NewTransport(bounds, nil)
+	roots, err := seamRoots(config)
+	if err != nil {
+		return err
+	}
+	transport, err := relay.NewTransport(bounds, roots)
 	if err != nil {
 		return err
 	}
 	defer transport.CloseIdleConnections()
+	upstream, err := configureTransport(config, transport)
+	if err != nil {
+		return err
+	}
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return err
 	}
-	server := relay.NewServer(bounds, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusServiceUnavailable)
-	}))
-	// Request handling arrives in U12. Keep the bounded server alive until EOF.
+	writer := relaywire.NewWriter(output, config.Bounds.ExchangeBytes)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	session := &session{writer: writer, waiting: make(map[string]chan *relaywire.Playback), ctx: ctx}
+	prefix := config.Prefix
+	credentials := make([]relay.Credential, 0, len(config.Credentials))
+	for _, c := range config.Credentials {
+		credentials = append(credentials, relay.Credential{Secret: c.Secret, Prefix: c.Prefix, Alphabet: c.Alphabet, Env: c.Env, Location: c.Location, Name: c.Name, Scheme: c.Scheme, Values: c.Values, BadValues: c.BadValues})
+	}
+	handler, err := relay.NewHandler(relay.Config{Origin: config.Origin, BasePath: config.BasePath, Prefix: prefix, Address: listener.Addr().String(), Mode: config.Mode, Credentials: credentials, ResponseHeaders: config.ResponseHeaders, ResponseBodies: config.ResponseBodies, BodyLimit: int64(config.Bounds.ExchangeBytes), Whole: time.Duration(config.Bounds.ExchangeNanoseconds), Pacing: time.Duration(config.PacingNanoseconds)}, upstream, session, session)
+	if err != nil {
+		if closeErr := listener.Close(); closeErr != nil {
+			return errors.Join(err, closeErr)
+		}
+		return err
+	}
+	server := relay.NewServer(bounds, handler)
 	served := make(chan error, 1)
 	go func() { served <- server.Serve(listener) }()
 	defer func() {
-		result = errors.Join(result, server.Close())
+		cancel()
+		result = errors.Join(result, handler.Stop(), server.Close())
 		if err := <-served; !errors.Is(err, http.ErrServerClosed) {
 			result = errors.Join(result, err)
 		}
 	}()
 	reader = relaywire.NewReader(input, config.Bounds.ExchangeBytes)
-	writer := relaywire.NewWriter(output, config.Bounds.ExchangeBytes)
 	address, ok := listener.Addr().(*net.TCPAddr)
 	if !ok {
 		return errors.New("relay listener is not TCP")
 	}
-	if err := writer.Write(&relaywire.Ready{Port: address.Port}); err != nil {
+	handler.Ready()
+	if err := session.send(&relaywire.Ready{Port: address.Port}); err != nil {
 		return err
 	}
-	frame, err = reader.Read()
-	if errors.Is(err, io.EOF) {
-		return nil
+	closing := make(chan error, 1024)
+	pending := 0
+	stopped := false
+	starts := 0
+	for {
+		frame, err = reader.Read()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		if stopped {
+			return errors.New("frame after relay stop")
+		}
+		switch f := frame.(type) {
+		case *relaywire.Open:
+			if f.Server == "" || f.Tool {
+				starts++
+				if seamStop(config, starts) {
+					return errors.New("relay stop seam")
+				}
+			}
+			var stimulus string
+			if len(f.Stimulus) > 0 {
+				if err := json.Unmarshal(f.Stimulus, &stimulus); err != nil {
+					return err
+				}
+			}
+			if err := handler.Open(relay.Invocation{ID: f.Invocation, Segment: f.Segment, Server: f.Server, Stimulus: stimulus, Given: f.Given, NotNeeded: f.NotNeeded, Discovery: f.Discovery, Tool: f.Tool, Command: f.Command}); err != nil {
+				return err
+			}
+		case *relaywire.Close:
+			pending++
+			go func() {
+				err := handler.Close(f.Invocation, f.Segment)
+				if err == nil {
+					err = session.send(&relaywire.Closed{Invocation: f.Invocation, Segment: f.Segment, Window: f.Window})
+				}
+				closing <- err
+			}()
+		case *relaywire.EngineRequest:
+			var request struct {
+				Segment  string        `json:"segment"`
+				Identity bool          `json:"identity"`
+				Request  relay.Request `json:"request"`
+			}
+			if err := json.Unmarshal(f.Request, &request); err != nil {
+				return err
+			}
+			pending++
+			go func() {
+				var err error
+				if request.Identity {
+					err = handler.Identity(ctx, f.ID)
+				} else {
+					err = handler.EngineRequest(ctx, request.Segment, request.Request)
+				}
+				closing <- err
+			}()
+		case *relaywire.Playback:
+			if err := session.playback(f); err != nil {
+				return err
+			}
+		case *relaywire.Stop:
+			stopped = true
+		default:
+			return errors.New("unexpected relay control frame")
+		}
+		if err := handler.Err(); err != nil {
+			return err
+		}
 	}
-	if err != nil {
+	cancel()
+	if err := server.Close(); err != nil {
 		return err
 	}
-	if _, ok := frame.(*relaywire.Stop); ok {
-		return nil
+	if err := handler.Stop(); err != nil {
+		return err
 	}
-	return errors.New("relay request handling is not yet available")
+	for range pending {
+		if err := <-closing; err != nil {
+			return err
+		}
+	}
+	return session.send(&relaywire.Final{})
 }

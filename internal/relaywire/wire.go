@@ -24,9 +24,15 @@ type Bounds struct {
 
 // Credential identifies a credential location and the values to recognise.
 type Credential struct {
-	Location string   `json:"location"`
-	Name     string   `json:"name"`
-	Values   []string `json:"values"`
+	Secret    bool     `json:"secret,omitempty"`
+	Prefix    string   `json:"prefix,omitempty"`
+	Alphabet  string   `json:"alphabet,omitempty"`
+	Env       string   `json:"env"`
+	Scheme    string   `json:"scheme,omitempty"`
+	Location  string   `json:"location"`
+	Name      string   `json:"name"`
+	Values    []string `json:"values"`
+	BadValues []string `json:"bad_values,omitempty"`
 }
 
 // Frame is one typed protocol object.
@@ -40,6 +46,8 @@ type Config struct {
 	Prefix            string          `json:"prefix"`
 	Bounds            Bounds          `json:"bounds"`
 	PacingNanoseconds int64           `json:"pacing_nanoseconds"`
+	ResponseBodies    []string        `json:"response_bodies,omitempty"`
+	ResponseHeaders   []string        `json:"response_headers,omitempty"`
 	Credentials       []Credential    `json:"credentials"`
 	Seams             json.RawMessage `json:"seams,omitempty"`
 }
@@ -50,6 +58,12 @@ func (*Config) wireType() string { return "config" }
 type Open struct {
 	Invocation string          `json:"invocation"`
 	Segment    string          `json:"segment"`
+	Server     string          `json:"server,omitempty"`
+	Given      bool            `json:"given,omitempty"`
+	NotNeeded  bool            `json:"not_needed,omitempty"`
+	Discovery  bool            `json:"discovery,omitempty"`
+	Tool       bool            `json:"tool,omitempty"`
+	Command    string          `json:"command,omitempty"`
 	Window     string          `json:"window,omitempty"`
 	Stimulus   json.RawMessage `json:"stimulus,omitempty"`
 }
@@ -87,6 +101,20 @@ func (*Playback) wireType() string { return "playback" }
 type Stop struct{}
 
 func (*Stop) wireType() string { return "stop" }
+
+// Closed acknowledges the barrier after every observation of the window.
+type Closed struct {
+	Invocation string `json:"invocation"`
+	Segment    string `json:"segment"`
+	Window     string `json:"window,omitempty"`
+}
+
+func (*Closed) wireType() string { return "closed" }
+
+// Final marks the end of the unmasked observation stream.
+type Final struct{}
+
+func (*Final) wireType() string { return "final" }
 
 // Ready is the ready protocol frame.
 type Ready struct {
@@ -207,6 +235,10 @@ func (r *Reader) Read() (Frame, error) {
 		frame = &Playback{}
 	case "stop":
 		frame = &Stop{}
+	case "closed":
+		frame = &Closed{}
+	case "final":
+		frame = &Final{}
 	case "ready":
 		frame = &Ready{}
 	case "exchange_open":

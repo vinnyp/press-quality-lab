@@ -6,7 +6,6 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"time"
@@ -29,7 +28,7 @@ func NewTransport(b Bounds, roots *x509.CertPool) (*http.Transport, error) {
 	}
 	return &http.Transport{
 		Proxy: nil, DisableCompression: true,
-		DialContext:         (&net.Dialer{Timeout: b.Dial}).DialContext,
+		DialContext:         dialWithIdle(b),
 		TLSHandshakeTimeout: b.TLSHandshake, ResponseHeaderTimeout: b.ResponseHeader,
 		ForceAttemptHTTP2: false, TLSNextProto: map[string]func(string, *tls.Conn) http.RoundTripper{},
 		TLSClientConfig: &tls.Config{
