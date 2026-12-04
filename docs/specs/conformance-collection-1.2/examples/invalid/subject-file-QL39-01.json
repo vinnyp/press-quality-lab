@@ -57,6 +57,36 @@
       ],
       "byte_bound": null,
       "budget_seconds": 30
+    },
+    {
+      "words": [
+        "sync"
+      ],
+      "class": "safe",
+      "writes": true,
+      "exit_codes": null,
+      "byte_bound": null,
+      "budget_seconds": 60
+    },
+    {
+      "words": [
+        "search"
+      ],
+      "class": "safe",
+      "writes": false,
+      "exit_codes": null,
+      "byte_bound": null,
+      "budget_seconds": 60
+    },
+    {
+      "words": [
+        "count"
+      ],
+      "class": "safe",
+      "writes": false,
+      "exit_codes": null,
+      "byte_bound": null,
+      "budget_seconds": 60
     }
   ],
   "declared_count": 3,
@@ -114,9 +144,7 @@
                 "literal": 0
               },
               "precondition": null,
-              "exit_codes": [
-                0
-              ]
+              "exit_codes": null
             }
           ]
         },
@@ -418,6 +446,36 @@
         },
         "links": [],
         "end_marker": null
+      },
+      {
+        "words": [
+          "sync"
+        ],
+        "remote_effect": "none",
+        "remote_safe": null,
+        "local_writes": true,
+        "calls": {
+          "min": 1,
+          "max": 5
+        },
+        "cost_per_call": "0.002",
+        "needs_credential": true,
+        "network_down": "fails",
+        "fallback": [],
+        "per_grade_arg": null,
+        "live_args": [
+          "--pages",
+          "5"
+        ],
+        "store_only_args": null,
+        "prints_source": false,
+        "volatile": {
+          "request": [],
+          "response": [],
+          "output": []
+        },
+        "links": [],
+        "end_marker": null
       }
     ],
     "mcp": {
@@ -703,13 +761,25 @@
                     "declared_files": [
                       "expected_list.py"
                     ],
-                    "captures": [
-                      "rows"
-                    ],
+                    "captures": [],
                     "reads": [
                       "list"
                     ]
                   }
+                },
+                "precondition": null,
+                "exit_codes": [
+                  0
+                ],
+                "expects_truncation": false,
+                "compares": null
+              },
+              {
+                "dimension": "response-correctness",
+                "predicate": "row_count",
+                "path": "/errors",
+                "expected": {
+                  "literal": 0
                 },
                 "precondition": {
                   "computation": {
@@ -779,6 +849,7 @@
                 "expects_truncation": false,
                 "compares": {
                   "steps": [
+                    "list",
                     "list"
                   ]
                 }

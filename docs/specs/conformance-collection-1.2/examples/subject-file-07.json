@@ -114,9 +114,7 @@
                 "literal": 0
               },
               "precondition": null,
-              "exit_codes": [
-                0
-              ]
+              "exit_codes": null
             }
           ]
         },

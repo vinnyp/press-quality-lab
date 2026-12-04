@@ -407,9 +407,7 @@
                   "literal": 1
                 },
                 "precondition": null,
-                "exit_codes": [
-                  1
-                ],
+                "exit_codes": null,
                 "expects_truncation": false,
                 "compares": null
               }

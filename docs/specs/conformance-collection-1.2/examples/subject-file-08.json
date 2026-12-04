@@ -57,6 +57,16 @@
       ],
       "byte_bound": null,
       "budget_seconds": 30
+    },
+    {
+      "words": [
+        "sync"
+      ],
+      "class": "safe",
+      "writes": true,
+      "exit_codes": null,
+      "byte_bound": null,
+      "budget_seconds": 60
     }
   ],
   "declared_count": 3,
@@ -114,9 +124,7 @@
                 "literal": 0
               },
               "precondition": null,
-              "exit_codes": [
-                0
-              ]
+              "exit_codes": null
             }
           ]
         },

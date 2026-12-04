@@ -589,7 +589,7 @@
     },
     "expected": null
   },
-  "3d601c4c53e856fb9ba219e8c9d912a9eeacc630ea3831d7a5a3b346c8a4c2ba": {
+  "1f5bc554e172f47e9d50f7b0ded4c5de3c9d86bc158ca7a91d85d20ff99b248d": {
     "scheme": "pql-check-id-live-1",
     "family": null,
     "probe": null,
@@ -615,9 +615,7 @@
     "base_path": "/api",
     "volatile": [],
     "parameters": {
-      "exit_codes": [
-        0
-      ],
+      "exit_codes": null,
       "expects_truncation": false,
       "compares": null
     },
@@ -627,7 +625,7 @@
       "precondition": null
     }
   },
-  "fba82d2b9c24589d8c458847fb0fc127b40bda02dfab1a185472df6a80f54a09": {
+  "09540b30a845c8b391363a934ef249806bd98aa52da39d0919b88066dcd606f5": {
     "scheme": "pql-check-id-live-1",
     "family": null,
     "probe": null,
@@ -635,7 +633,7 @@
     "step": "second",
     "index": 0,
     "earlier": [
-      "3d601c4c53e856fb9ba219e8c9d912a9eeacc630ea3831d7a5a3b346c8a4c2ba"
+      "1f5bc554e172f47e9d50f7b0ded4c5de3c9d86bc158ca7a91d85d20ff99b248d"
     ],
     "dimension": "graceful-failure",
     "predicate": "exit_code",
@@ -655,9 +653,7 @@
     "base_path": "/api",
     "volatile": [],
     "parameters": {
-      "exit_codes": [
-        0
-      ],
+      "exit_codes": null,
       "expects_truncation": false,
       "compares": null
     },

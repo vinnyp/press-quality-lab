@@ -1729,7 +1729,7 @@
     },
     "expected": null
   },
-  "d44ea5e8e0feaaed1d62fc2bfac0db3528c2a04e37259cb78578d08bb8f9617e": {
+  "bff89e5d5cf02bdefd8e988ec71d6cd577500103077abdb35c9540a39d8deae6": {
     "scheme": "pql-check-id-live-1",
     "family": null,
     "probe": null,
@@ -1756,9 +1756,7 @@
     "base_path": "/api",
     "volatile": [],
     "parameters": {
-      "exit_codes": [
-        1
-      ],
+      "exit_codes": null,
       "expects_truncation": false,
       "compares": null
     },

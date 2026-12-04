@@ -150,6 +150,7 @@
   },
   "notices": [
     "discovery_no_upstream",
-    "stop_other_users"
+    "stop_other_users",
+    "canary_failed_login"
   ]
 }

@@ -57,6 +57,26 @@
       ],
       "byte_bound": null,
       "budget_seconds": 30
+    },
+    {
+      "words": [
+        "sync"
+      ],
+      "class": "safe",
+      "writes": true,
+      "exit_codes": null,
+      "byte_bound": null,
+      "budget_seconds": 60
+    },
+    {
+      "words": [
+        "search"
+      ],
+      "class": "safe",
+      "writes": false,
+      "exit_codes": null,
+      "byte_bound": null,
+      "budget_seconds": 60
     }
   ],
   "declared_count": 3,
@@ -114,9 +134,7 @@
                 "literal": 0
               },
               "precondition": null,
-              "exit_codes": [
-                0
-              ]
+              "exit_codes": null
             }
           ]
         },
@@ -333,7 +351,33 @@
         "max": 0
       },
       "start_budget_seconds": 5,
-      "tools": [],
+      "tools": [
+        {
+          "name": "list_widgets",
+          "remote_effect": "none",
+          "remote_safe": null,
+          "local_writes": false,
+          "calls": null,
+          "cost_per_call": "0",
+          "needs_credential": false,
+          "per_grade_arg": null,
+          "budget_seconds": 30,
+          "arguments": {
+            "limit": 5
+          },
+          "invalid_arguments": {
+            "limit": "many"
+          },
+          "result_bound": 65536,
+          "volatile": {
+            "request": [],
+            "response": [],
+            "output": []
+          },
+          "links": [],
+          "end_marker": null
+        }
+      ],
       "output_budget": {
         "setting": {
           "env": "WIDGETS_MAX_ITEMS"

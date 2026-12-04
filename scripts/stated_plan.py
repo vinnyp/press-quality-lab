@@ -163,7 +163,14 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
     def hashes(names):
         return [ids.file_digest(directory / p) for p in sorted(names, key=lambda p: p.encode("utf-8"))]
     notices = ["discovery_no_upstream", "stop_other_users"]
-    if any(c["needs_credential"] and runs(("command", tuple(c["words"]))) for c in commands):
+    # QL26: "when the required set holds a canary arm, placed or not". QL43 and QL49 place the arm
+    # for each command that reaches the API, is declared to need the credential, and QL15 does
+    # not keep from running, whatever placeholders the rest of its entry holds.
+    def canary_arm(c):
+        old = offline.get(tuple(c["words"]), {})
+        return (c["needs_credential"] is True and c["calls"] is not None and c["remote_safe"] is not False
+                and (old.get("class") != "destructive" or "destructive" in scope))
+    if any(canary_arm(c) for c in commands):
         notices.append("canary_failed_login")
     if any(r["remote_write_runs"] for r in invocations):
         notices.append("remote_writes")

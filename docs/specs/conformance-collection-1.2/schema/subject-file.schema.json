@@ -2112,13 +2112,7 @@
         },
         "captures": {
           "type": "array",
-          "maxItems": 64,
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 256,
-            "pattern": "^[^{}:\\u0000-\\u001f]+$"
-          }
+          "maxItems": 0
         },
         "reads": {
           "type": "array",

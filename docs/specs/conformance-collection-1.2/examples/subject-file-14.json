@@ -144,9 +144,7 @@
                 "literal": 0
               },
               "precondition": null,
-              "exit_codes": [
-                0
-              ]
+              "exit_codes": null
             }
           ]
         },
@@ -818,13 +816,25 @@
                     "declared_files": [
                       "expected_list.py"
                     ],
-                    "captures": [
-                      "rows"
-                    ],
+                    "captures": [],
                     "reads": [
                       "list"
                     ]
                   }
+                },
+                "precondition": null,
+                "exit_codes": [
+                  0
+                ],
+                "expects_truncation": false,
+                "compares": null
+              },
+              {
+                "dimension": "response-correctness",
+                "predicate": "row_count",
+                "path": "/errors",
+                "expected": {
+                  "literal": 0
                 },
                 "precondition": {
                   "computation": {

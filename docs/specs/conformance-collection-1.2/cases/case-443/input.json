@@ -377,6 +377,19 @@
       "condition_a": null
     },
     {
+      "id": "bff89e5d5cf02bdefd8e988ec71d6cd577500103077abdb35c9540a39d8deae6",
+      "kind": "plain",
+      "dimension": "graceful-failure",
+      "record": "errors",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null
+    },
+    {
       "id": "c3bc5d498054366e369ac726d016a3531dadcfd336308c5b29dc3525baccc81b",
       "kind": "plain",
       "dimension": "side-effect-integrity",
@@ -420,19 +433,6 @@
       "kind": "plain",
       "dimension": "robustness",
       "record": null,
-      "crediting": true,
-      "empty_satisfiable": false,
-      "asserts_emptiness": false,
-      "precondition": null,
-      "declared_count": null,
-      "condition": null,
-      "condition_a": null
-    },
-    {
-      "id": "d44ea5e8e0feaaed1d62fc2bfac0db3528c2a04e37259cb78578d08bb8f9617e",
-      "kind": "plain",
-      "dimension": "graceful-failure",
-      "record": "errors",
       "crediting": true,
       "empty_satisfiable": false,
       "asserts_emptiness": false,
@@ -1225,6 +1225,28 @@
       }
     },
     {
+      "check_id": "bff89e5d5cf02bdefd8e988ec71d6cd577500103077abdb35c9540a39d8deae6",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null,
+      "target_size": null,
+      "precondition_observed": null,
+      "tier": "replay",
+      "expected": null,
+      "observed": null,
+      "targets": [
+        {
+          "kind": "invocation",
+          "id": "bff89e5d5cf02bdefd8e988ec71d6cd577500103077abdb35c9540a39d8deae6",
+          "tier": "replay"
+        }
+      ],
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      }
+    },
+    {
       "check_id": "c3bc5d498054366e369ac726d016a3531dadcfd336308c5b29dc3525baccc81b",
       "outcome": "held",
       "reason": null,
@@ -1309,28 +1331,6 @@
         {
           "kind": "invocation",
           "id": "d40febdb7ed141c0ac0fa215fb0b9169c7cf3326e17dd1b3b51a1f759292a751",
-          "tier": "replay"
-        }
-      ],
-      "evaluator": {
-        "kind": "deterministic",
-        "model": null
-      }
-    },
-    {
-      "check_id": "d44ea5e8e0feaaed1d62fc2bfac0db3528c2a04e37259cb78578d08bb8f9617e",
-      "outcome": "held",
-      "reason": null,
-      "failure_kind": null,
-      "target_size": null,
-      "precondition_observed": null,
-      "tier": "replay",
-      "expected": null,
-      "observed": null,
-      "targets": [
-        {
-          "kind": "invocation",
-          "id": "d44ea5e8e0feaaed1d62fc2bfac0db3528c2a04e37259cb78578d08bb8f9617e",
           "tier": "replay"
         }
       ],

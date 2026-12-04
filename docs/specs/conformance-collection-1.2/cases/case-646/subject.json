@@ -406,9 +406,7 @@
                   "literal": 0
                 },
                 "precondition": null,
-                "exit_codes": [
-                  0
-                ],
+                "exit_codes": null,
                 "expects_truncation": false,
                 "compares": null
               }
@@ -431,9 +429,7 @@
                   "literal": 0
                 },
                 "precondition": null,
-                "exit_codes": [
-                  0
-                ],
+                "exit_codes": null,
                 "expects_truncation": false,
                 "compares": null
               }

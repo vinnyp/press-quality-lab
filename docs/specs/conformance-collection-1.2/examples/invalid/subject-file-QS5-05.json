@@ -111,9 +111,7 @@
                 "literal": 0
               },
               "precondition": null,
-              "exit_codes": {
-                "placeholder": "Supply the value required to measure this check."
-              }
+              "exit_codes": null
             }
           ]
         },
@@ -133,7 +131,9 @@
                 "literal": "gear"
               },
               "precondition": null,
-              "exit_codes": null
+              "exit_codes": {
+                "placeholder": "Supply the value required to measure this check."
+              }
             },
             {
               "dimension": "completeness-signaling",
