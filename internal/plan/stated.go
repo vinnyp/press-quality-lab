@@ -106,7 +106,7 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 	var seed any
 	if s["seed"] != nil {
 		if placeholder(s["seed"]) {
-			seed = s["seed"]
+			seed = nil
 		} else {
 			seed, err = SeedDigest(p.input.Seed)
 			if err != nil {
@@ -130,9 +130,28 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 		}
 	}
 	basic := false
-	for _, v := range arr(live["credentials"]) {
-		if obj(v)["part_of"] != nil {
-			basic = true
+	for _, av := range arr(live["credentials"]) {
+		a := obj(av)
+		l := obj(a["location"])
+		for _, bv := range arr(live["credentials"]) {
+			b := obj(bv)
+			r := obj(b["location"])
+			if a["secret"] == false && b["secret"] == true && a["part_of"] == b["env"] && strings.EqualFold(text(l["header"]), "Authorization") && strings.EqualFold(text(r["header"]), "Authorization") && l["scheme"] == "Basic" && r["scheme"] == "Basic" {
+				basic = true
+			}
+		}
+	}
+	var basicFirst any
+	if basic {
+		for _, ch := range p.Checks {
+			pre := ch.Preimage
+			if pre["family"] == "error_path" && pre["probe"] == "canary_bad_key" {
+				c := liveCommand(s, arr(obj(pre["invocation"])["words"]))
+				if p.commandRunnable(c, false) && c["calls"] != nil {
+					basicFirst = c["words"]
+					break
+				}
+			}
 		}
 	}
 	basicUsed := false
@@ -174,7 +193,7 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 			if f == "error_path" {
 				switch probe {
 				case "canary_bad_key":
-					if canaryPlaced(live) && (!basic || !basicUsed) {
+					if p.commandRunnable(c, tool) && canaryPlaced(live) && (!basic || !basicUsed && same(c["words"], basicFirst)) {
 						bad = 1
 						if basic {
 							basicUsed = true
@@ -229,7 +248,7 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 			}
 			count += n
 		}
-		if !liveRunnable(c) || c["calls"] == nil {
+		if !p.commandRunnable(c, tool) || c["calls"] == nil {
 			count, bad, retries, forced = 0, 0, 0, 0
 		}
 		runs := 0
@@ -309,28 +328,41 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 func PlanDigest(document Object) (string, error) { return jcs.Digest(document) }
 func (p Plan) approvalFiles() (Array, Array, error) {
 	executables, files := map[string]bool{}, map[string]bool{}
-	var visit func(any)
-	visit = func(v any) {
-		switch x := v.(type) {
-		case Object:
-			if argv := arr(x["argv"]); len(argv) > 0 {
-				if name := text(argv[0]); !strings.HasPrefix(name, "/") {
-					executables[name] = true
-				}
-				for _, n := range arr(x["declared_files"]) {
-					files[text(n)] = true
-				}
+	visit := func(comp Object) {
+		if argv := arr(comp["argv"]); len(argv) > 0 {
+			if name := text(argv[0]); !strings.HasPrefix(name, "/") {
+				executables[name] = true
 			}
-			for _, child := range x {
-				visit(child)
-			}
-		case Array:
-			for _, child := range x {
-				visit(child)
+			for _, n := range arr(comp["declared_files"]) {
+				files[text(n)] = true
 			}
 		}
 	}
-	visit(p.input.Subject)
+	for _, field := range []string{"runbooks", "live"} {
+		if field == "runbooks" {
+			for _, rv := range arr(p.input.Subject[field]) {
+				for _, sv := range arr(obj(rv)["steps"]) {
+					for _, cv := range arr(obj(sv)["checks"]) {
+						ch := obj(cv)
+						visit(obj(obj(ch["expected"])["computation"]))
+						visit(obj(obj(ch["precondition"])["computation"]))
+					}
+				}
+			}
+		} else {
+			l := obj(p.input.Subject["live"])
+			visit(obj(obj(l["sync"])["seed_records"]))
+			for _, rv := range arr(l["runbooks"]) {
+				for _, sv := range arr(obj(rv)["steps"]) {
+					for _, cv := range arr(obj(sv)["checks"]) {
+						ch := obj(cv)
+						visit(obj(obj(ch["expected"])["computation"]))
+						visit(obj(obj(ch["precondition"])["computation"]))
+					}
+				}
+			}
+		}
+	}
 	result := func(paths map[string]bool) (Array, error) {
 		names := []string{}
 		for name := range paths {
@@ -361,3 +393,14 @@ func (p Plan) approvalFiles() (Array, Array, error) {
 
 // DecimalProduct exposes no rounding: a decimal cost times a whole count.
 func DecimalProduct(value string, count int) string { return decimalText(costTimes(value, count)) }
+
+func (p Plan) commandRunnable(c Object, tool bool) bool {
+	if !liveRunnable(c) {
+		return false
+	}
+	if tool {
+		return true
+	}
+	d := DeclaredCommand(p.input.Subject, arr(c["words"]))
+	return d != nil && !placeholder(d["class"]) && !placeholder(d["writes"])
+}

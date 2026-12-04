@@ -35,8 +35,18 @@ func TestLiveKitSubjects(t *testing.T) {
 					want = strings.Split(filepath.Base(path), "-")[2]
 				}
 				if strings.HasPrefix(pattern, "cases/") {
-					cases := map[string]string{"case-570": "QL20", "case-571": "QL18", "case-572": "QL18", "case-573": "QL18", "case-574": "QL46"}
-					want = cases[filepath.Base(filepath.Dir(path))]
+					data, err := os.ReadFile(filepath.Join(filepath.Dir(path), "case.json"))
+					if err != nil {
+						t.Fatal(err)
+					}
+					v, ok := strictjson.Read(data, strictjson.Bounds{Bytes: len(data), Depth: 100, NumberChars: 4096, ExponentDigits: 4}, nil)
+					if !ok {
+						t.Fatal("case JSON")
+					}
+					expect := obj(obj(v)["expect"])
+					if expect["exit_code"] == strictjson.Number("2") && obj(obj(expect["report"])["refusal"]) == nil {
+						want = text(expect["rule"])
+					}
 				}
 				_, refusal := Parse(data)
 				assertRule(t, refusal, want)
@@ -99,7 +109,7 @@ func TestLiveRefusals(t *testing.T) {
 			c := obj(arr(l["credentials"])[0])
 			obj(l["env"])[text(c["env"])] = "synthetic"
 		}},
-		{"reserved", "QL21", func(s File) { obj(obj(s["live"])["env"])["https_proxy"] = "synthetic" }},
+		{"reserved", "QL18", func(s File) { obj(obj(s["live"])["env"])["https_proxy"] = "synthetic" }},
 		{"credential_form", "QL11", func(s File) { obj(arr(obj(s["live"])["credentials"])[0])["form"] = nil }},
 		{"credential_repeat", "QL11", func(s File) {
 			l := obj(s["live"])

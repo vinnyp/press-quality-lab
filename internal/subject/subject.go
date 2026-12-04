@@ -55,9 +55,7 @@ func ParseWithFiles(data []byte, inspect func(File) []string) (File, *Error) {
 		if _, exists := root["live"]; !exists {
 			failures["QL9"] = true
 		}
-		if liveTree := tree.fields["live"]; liveTree != nil && liveTree.valid(root["live"]) {
-			liveSemantic(root, failures)
-		}
+		liveSemantic(root, failures)
 	}
 	semantic(root, failures)
 	if inspect != nil {
@@ -146,6 +144,14 @@ func (s *shape) check(v any, failures map[string]bool) {
 		for _, c := range s.variants {
 			if c.valid(v) {
 				return
+			}
+		}
+		if _, ok := v.(strictjson.Number); ok {
+			for _, c := range s.variants {
+				if c.kind == "integer" {
+					c.check(v, failures)
+					return
+				}
 			}
 		}
 		if o, ok := v.(strictjson.Object); ok {

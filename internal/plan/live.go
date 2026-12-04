@@ -1,10 +1,14 @@
 package plan
 
 import (
-	"github.com/vinnyp/press-quality-lab/internal/rulebook"
-	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"math/big"
 	"sort"
 	"strconv"
+	"unicode/utf8"
+
+	"github.com/vinnyp/press-quality-lab/internal/jcs"
+	"github.com/vinnyp/press-quality-lab/internal/rulebook"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
 // Omission is declaration evidence for a check or runbook outside the mode.
@@ -105,14 +109,15 @@ func LiveStepKey(s Object, runbook, step any, position int, words Array) Object 
 
 // liveBuilder keeps declaration decisions in one path for ids and scheduling.
 type liveBuilder struct {
-	in    Input
-	p     Plan
-	live  Object
-	seed  any
-	book  Array
-	env   Object
-	err   error
-	books Array
+	in         Input
+	p          Plan
+	live       Object
+	seed       any
+	book       Array
+	env        Object
+	err        error
+	books      Array
+	onceOwners map[string]string
 }
 
 func buildLive(in Input) (Plan, error) {
@@ -142,6 +147,7 @@ func buildLive(in Input) (Plan, error) {
 		b.env[n] = hash([]byte(text(v)))
 	}
 	b.selectBooks()
+	b.reserveOnce()
 	b.generated()
 	b.authored()
 	b.add("key_leak", nil, "pii-secret-hygiene", nil, nil, b.leakParameters(), true, false, nil)
@@ -177,15 +183,27 @@ func (b *liveBuilder) selectBooks() {
 			if call["tool"] != nil {
 				c = liveTool(b.in.Subject, call["tool"])
 			}
-			if writerBlocked(c) {
+			if cause == "" && writerBlocked(c) {
 				cause = "remote_unsafe"
 			}
-			if DeclaredCommand(b.in.Subject, w)["class"] == "destructive" && !b.in.includes("destructive-guard") {
+			if cause == "" && DeclaredCommand(b.in.Subject, w)["class"] == "destructive" && !b.in.includes("destructive-guard") {
 				cause = "scope"
 			}
 		}
 		if cause != "" {
 			b.p.Omitted = append(b.p.Omitted, Omission{Runbook: text(r["name"]), Cause: cause})
+			return
+		}
+		inScope := false
+		for _, sv := range arr(r["steps"]) {
+			for _, cv := range arr(obj(sv)["checks"]) {
+				if b.in.includes(text(obj(cv)["dimension"])) {
+					inScope = true
+				}
+			}
+		}
+		if !inScope {
+			b.p.Omitted = append(b.p.Omitted, Omission{Runbook: text(r["name"]), Cause: "scope"})
 			return
 		}
 		b.books = append(b.books, r)
@@ -349,7 +367,14 @@ func (b *liveBuilder) generated() {
 			declared = append(declared, obj(v)["words"])
 		}
 	}
-	sort.Slice(declared, func(i, j int) bool { return fmtWords(arr(declared[i])) < fmtWords(arr(declared[j])) })
+	sort.Slice(declared, func(i, j int) bool {
+		a, ea := jcs.Canonical(declared[i])
+		b, eb := jcs.Canonical(declared[j])
+		if ea != nil || eb != nil {
+			panic("invalid command words")
+		}
+		return string(a) < string(b)
+	})
 	b.add("discovery", nil, "discoverability", nil, nil, Object{"declared_count": b.in.Subject["declared_count"], "commands": declared}, true, false, []Object{ProbeKey("discovery", nil, Array{"--help"}, 1)})
 	bare := DeclaredCommand(b.in.Subject, Array{})
 	budget := any(number(10))
@@ -371,7 +396,7 @@ func (b *liveBuilder) generated() {
 			if cmd["class"] != "safe" && !placeholder(cmd["class"]) || !b.commandAllowed(decl) {
 				continue
 			}
-			qualifies := spec.f == "byte_bound" && cmd["byte_bound"] != nil || spec.f == "exit_codes" && cmd["exit_codes"] != nil || spec.f == "store_unchanged" && (decl["local_writes"] == false || placeholder(decl["local_writes"]) || decl == nil && (cmd["writes"] == false || placeholder(cmd["writes"])))
+			qualifies := spec.f == "byte_bound" && cmd["byte_bound"] != nil || spec.f == "exit_codes" && cmd["exit_codes"] != nil || spec.f == "store_unchanged" && (decl["local_writes"] == false || placeholder(decl["local_writes"]) || decl == nil)
 			if !qualifies {
 				continue
 			}
@@ -394,7 +419,11 @@ func (b *liveBuilder) generated() {
 		cmd := obj(v)
 		decl := liveCommand(b.in.Subject, arr(cmd["words"]))
 		if !b.commandAllowed(decl) {
-			b.omit("command", "", "remote_unsafe", Object{"words": cmd["words"]})
+			cause := "remote_unsafe"
+			if cmd["class"] == "destructive" && !b.in.includes("destructive-guard") {
+				cause = "scope"
+			}
+			b.omit("command", "", cause, Object{"words": cmd["words"]})
 			continue
 		}
 		if decl["remote_effect"] != "none" || obj(decl["calls"]) == nil {
@@ -454,12 +483,9 @@ func canaryPlaced(live Object) bool {
 		if obj(form["length"]) != nil {
 			n = intValue(obj(form["length"])["min"])
 		}
-		n -= len(text(form["prefix"]))
-		bits := 6
-		if form["alphabet"] == "hex" {
-			bits = 4
-		}
-		if n*bits < 64 {
+		n -= utf8.RuneCountInString(text(form["prefix"]))
+		size := map[string]int64{"hex-lower": 16, "hex-upper": 16, "digits": 10, "alnum-lower": 36, "alnum": 62, "base64": 64, "base64url": 64, "printable": 64}[text(form["alphabet"])]
+		if n < 0 || size == 0 || new(big.Int).Exp(big.NewInt(size), big.NewInt(int64(n)), nil).BitLen() < 65 {
 			return false
 		}
 	}
@@ -467,7 +493,7 @@ func canaryPlaced(live Object) bool {
 }
 func (b *liveBuilder) mcp() {
 	m := obj(b.live["mcp"])
-	if m == nil {
+	if m == nil || placeholder(m) {
 		if b.live["mcp"] == "none" {
 			b.omit("mcp", "", "declared_none", nil)
 		}
@@ -496,7 +522,10 @@ func (b *liveBuilder) mcp() {
 		}
 		arguments := toolArguments(c, c["arguments"])
 		inv := Object{"tool": c["name"], "arguments": arguments}
-		position++
+		owned := once(c) && b.onceOwners["tool:"+text(c["name"])] != ""
+		if !owned {
+			position++
+		}
 		valid := ToolCallKey(start, c["name"], arguments, position)
 		params := Object{"calls": c["calls"], "arguments": arguments, "bound": c["result_bound"]}
 		b.add("mcp", "call", "execution", inv, c["budget_seconds"], params, true, false, []Object{valid})
@@ -518,7 +547,7 @@ func (b *liveBuilder) mcp() {
 		}
 	}
 	output := obj(m["output_budget"])
-	if output == nil {
+	if output == nil || placeholder(output) {
 		return
 	}
 	c := liveTool(b.in.Subject, output["tool"])
@@ -621,9 +650,15 @@ func (b *liveBuilder) authored() {
 		earlier := Array{}
 		book := Runbook{}
 		toolPos := 0
+		blockedOnce := false
 		start := ServerStartKey(r["name"], nil, 1)
 		for si, sv := range arr(r["steps"]) {
 			st := obj(sv)
+			if identity := b.onceIdentity(st); blockedOnce || identity != "" && b.onceOwners[identity] != text(r["name"])+"/"+text(st["name"]) {
+				blockedOnce = true
+				b.p.Omitted = append(b.p.Omitted, Omission{Runbook: text(r["name"]), Cause: "run_once", Target: Object{"step": st["name"]}})
+				continue
+			}
 			call := obj(st["call"])
 			var inv Object
 			var k Object
@@ -710,21 +745,38 @@ func (b *liveBuilder) authored() {
 				if call != nil {
 					creditStep["words"] = call["words"]
 				}
-				credit := credits(b.in.Subject, r, creditStep, ch)
+				creditBook := copyObject(r)
+				creditSteps := Array{}
+				for _, sv := range arr(r["steps"]) {
+					other := copyObject(obj(sv))
+					if c := obj(other["call"]); c != nil {
+						other["words"] = c["words"]
+					}
+					creditSteps = append(creditSteps, other)
+				}
+				creditBook["steps"] = creditSteps
+				credit := credits(b.in.Subject, creditBook, creditStep, ch)
 				if dim == "idempotency" && expected["computation"] != nil {
-					count := 0
+					counts := map[string]int{}
+					credit = false
 					for _, sv := range arr(r["steps"]) {
 						other := obj(sv)
 						w := arr(other["words"])
-						if call := obj(other["call"]); call != nil {
-							w = arr(call["words"])
+						if c := obj(other["call"]); c != nil {
+							if c["tool"] != nil {
+								continue
+							}
+							w = arr(c["words"])
 						}
 						decl := liveCommand(b.in.Subject, w)
-						if decl["local_writes"] == true && same(DeclaredCommand(b.in.Subject, w)["words"], DeclaredCommand(b.in.Subject, arr(inv["words"]))["words"]) {
-							count++
+						if decl["local_writes"] == true {
+							identity := fmtWords(arr(decl["words"]))
+							counts[identity]++
+							if counts[identity] >= 2 {
+								credit = true
+							}
 						}
 					}
-					credit = count >= 2
 				}
 				if pred == "request_equals" || pred == "request_sequence" {
 					credit = dim == "flag-conformance" && inv["tool"] == nil
@@ -735,10 +787,14 @@ func (b *liveBuilder) authored() {
 				reads := arr(ex["reads"])
 				if len(reads) > 0 {
 					if dim == "response-correctness" {
-						credit = b.pinsReads(r, reads)
+						credit = b.pinsReads(r, st["name"], reads)
 					}
 					if dim == "completeness-signaling" {
-						credit = liveCommand(b.in.Subject, arr(inv["words"]))["end_marker"] != nil
+						decl := liveCommand(b.in.Subject, arr(inv["words"]))
+						if inv["tool"] != nil {
+							decl = liveTool(b.in.Subject, inv["tool"])
+						}
+						credit = decl["end_marker"] != nil
 					}
 				}
 				empty := pred == "stdout_not_contains" || pred == "stdout_bytes_at_most" || pred == "row_count" && expected["computation"] != nil || ch["compares"] != nil
@@ -753,11 +809,22 @@ func (b *liveBuilder) authored() {
 			earlier = append(earlier, ids...)
 			book.Steps = append(book.Steps, step)
 		}
-		b.p.Runbooks = append(b.p.Runbooks, book)
+		required := false
+		for _, st := range book.Steps {
+			if len(st.Required) > 0 {
+				required = true
+			}
+		}
+		if required {
+			b.p.Runbooks = append(b.p.Runbooks, book)
+		}
 	}
 }
-func (b *liveBuilder) pinsReads(r Object, reads Array) bool {
+func (b *liveBuilder) pinsReads(r Object, own any, reads Array) bool {
 	for _, name := range reads {
+		if name != own {
+			return false
+		}
 		found := false
 		for _, sv := range arr(r["steps"]) {
 			step := obj(sv)
@@ -787,9 +854,14 @@ func (b *liveBuilder) shareOnce() {
 			continue
 		}
 		var chosen Object
-		for _, ch := range b.p.Checks {
-			if ch.Preimage["runbook"] != nil && obj(ch.Preimage["invocation"])["tool"] == c["name"] && len(ch.Keys) > 0 {
-				chosen = ch.Keys[0]
+		for _, r := range b.p.Runbooks {
+			for _, st := range r.Steps {
+				if st.Key["kind"] == "tool_call" && st.Key["tool"] == c["name"] {
+					chosen = st.Key
+					break
+				}
+			}
+			if chosen != nil {
 				break
 			}
 		}
@@ -809,16 +881,21 @@ func (b *liveBuilder) shareOnce() {
 			continue
 		}
 		var chosen Object
-		for _, ch := range b.p.Checks {
-			if ch.Preimage["runbook"] != nil && same(DeclaredCommand(b.in.Subject, arr(obj(ch.Preimage["invocation"])["words"]))["words"], c["words"]) && len(ch.Keys) > 0 {
-				chosen = ch.Keys[0]
+		for _, r := range b.p.Runbooks {
+			for _, st := range r.Steps {
+				if st.Key["kind"] == "step" && same(DeclaredCommand(b.in.Subject, arr(st.Key["words"]))["words"], c["words"]) {
+					chosen = st.Key
+					break
+				}
+			}
+			if chosen != nil {
 				break
 			}
 		}
 		if chosen == nil {
 			for _, ch := range b.p.Checks {
-				if ch.Preimage["family"] == "bare" || ch.Preimage["family"] == "byte_bound" || ch.Preimage["family"] == "exit_codes" || ch.Preimage["family"] == "store_unchanged" {
-					if same(obj(ch.Preimage["invocation"])["words"], c["words"]) && len(ch.Keys) > 0 {
+				if ch.Preimage["family"] == "bare" || ch.Preimage["family"] == "byte_bound" || ch.Preimage["family"] == "exit_codes" || ch.Preimage["family"] == "store_unchanged" || ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" {
+					if (same(obj(ch.Preimage["invocation"])["words"], c["words"]) || ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" && same(obj(b.live["sync"])["command"], c["words"])) && len(ch.Keys) > 0 {
 						chosen = ch.Keys[0]
 						break
 					}
@@ -830,12 +907,69 @@ func (b *liveBuilder) shareOnce() {
 		}
 		for i := range b.p.Checks {
 			ch := &b.p.Checks[i]
-			if same(obj(ch.Preimage["invocation"])["words"], c["words"]) {
+			if same(obj(ch.Preimage["invocation"])["words"], c["words"]) || ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" && same(obj(b.live["sync"])["command"], c["words"]) {
 				switch ch.Preimage["family"] {
-				case "bare", "byte_bound", "exit_codes", "store_unchanged":
+				case "bare", "byte_bound", "exit_codes", "store_unchanged", "sync":
 					ch.Keys = []Object{chosen}
 				}
 			}
 		}
 	}
+}
+
+func (b *liveBuilder) onceIdentity(st Object) string {
+	call := obj(st["call"])
+	if call["tool"] != nil {
+		if once(liveTool(b.in.Subject, call["tool"])) {
+			return "tool:" + text(call["tool"])
+		}
+		return ""
+	}
+	w := arr(st["words"])
+	if call != nil {
+		w = arr(call["words"])
+	}
+	c := liveCommand(b.in.Subject, w)
+	if once(c) {
+		return "command:" + fmtWords(arr(c["words"]))
+	}
+	return ""
+}
+func (b *liveBuilder) reserveOnce() {
+	b.onceOwners = map[string]string{}
+	selected := Array{}
+	for _, rv := range b.books {
+		r := obj(rv)
+		local := map[string]string{}
+		repeated := false
+		inScope := false
+		for _, sv := range arr(r["steps"]) {
+			st := obj(sv)
+			identity := b.onceIdentity(st)
+			if identity != "" {
+				if b.onceOwners[identity] != "" {
+					repeated = true
+					break
+				}
+				if local[identity] != "" {
+					break
+				}
+				local[identity] = text(r["name"]) + "/" + text(st["name"])
+			}
+			for _, cv := range arr(st["checks"]) {
+				if b.in.includes(text(obj(cv)["dimension"])) {
+					inScope = true
+				}
+			}
+		}
+		if repeated || !inScope {
+			b.p.Omitted = append(b.p.Omitted, Omission{Runbook: text(r["name"]), Cause: "run_once"})
+			continue
+		}
+		for identity, owner := range local {
+			b.onceOwners[identity] = owner
+		}
+		selected = append(selected, r)
+	}
+	b.books = selected
 }

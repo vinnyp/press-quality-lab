@@ -23,7 +23,7 @@ func level2(ch plan.Check, _ observe.Controls, _ Evidence) Result {
 	s := ch.Subject
 	blocked := placeholder(s["binary"]) || placeholderRunbook(ch, ch.Preimage["runbook"], ch.Scopes)
 	probe := ch.Preimage["probe"]
-	if probe == "discovery" {
+	if probe == "discovery" || ch.Preimage["family"] == "discovery" {
 		blocked = blocked || placeholder(s["declared_count"])
 	} else {
 		blocked = blocked || placeholder(s["seed"]) || placeholder(s["store"])
@@ -34,6 +34,7 @@ func level2(ch plan.Check, _ observe.Controls, _ Evidence) Result {
 				words = append(words, array(w))
 			}
 		} else if ch.Mode.IsLive() {
+			words = append(words, liveSyncWords(ch)...)
 			if w := object(ch.Preimage["invocation"])["words"]; w != nil {
 				words = append(words, array(w))
 			}

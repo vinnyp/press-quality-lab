@@ -1,6 +1,7 @@
 package decide
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"reflect"
 
 	"github.com/vinnyp/press-quality-lab/internal/plan"
@@ -114,13 +115,25 @@ func placeholderRunbook(ch plan.Check, name any, scopes []rulebook.Scope) bool {
 			return false
 		}
 	}
-	for _, v := range array(ch.Subject["runbooks"]) {
+	books := append(strictjson.Array{}, array(ch.Subject["runbooks"])...)
+	if ch.Mode.IsLive() {
+		books = append(books, array(object(ch.Subject["live"])["runbooks"])...)
+	}
+	for _, v := range books {
 		b := object(v)
 		if b["name"] != name {
 			continue
 		}
 		for _, st := range array(b["steps"]) {
-			if placeholder(servingCommand(ch, array(object(st)["words"]))["class"]) {
+			step := object(st)
+			w := array(step["words"])
+			if call := object(step["call"]); call != nil {
+				if call["tool"] != nil {
+					continue
+				}
+				w = array(call["words"])
+			}
+			if placeholder(servingCommand(ch, w)["class"]) {
 				return true
 			}
 		}

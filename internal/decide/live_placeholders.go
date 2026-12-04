@@ -101,7 +101,11 @@ func liveCheckDependency(ch plan.Check) bool {
 	if ch.Preimage["probe"] == "discovery" || family == "discovery" {
 		return false
 	}
+	wordsToCheck := liveSyncWords(ch)
 	if words := inv["words"]; words != nil {
+		wordsToCheck = append(wordsToCheck, array(words))
+	}
+	for _, words := range wordsToCheck {
 		command := plan.DeclaredCommand(ch.Subject, array(words))
 		found := false
 		for _, v := range array(live["commands"]) {
@@ -113,7 +117,30 @@ func liveCheckDependency(ch plan.Check) bool {
 				}
 			}
 		}
-		return !found
+		if !found {
+			return true
+		}
 	}
 	return false
+}
+
+// liveSyncWords lists the subject commands each sync check would run, in run order.
+func liveSyncWords(ch plan.Check) []strictjson.Array {
+	if ch.Preimage["family"] != "sync" {
+		return nil
+	}
+	s := object(object(ch.Subject["live"])["sync"])
+	if s == nil || s["command"] == nil || placeholder(s) {
+		return nil
+	}
+	words := []strictjson.Array{array(s["command"])}
+	switch ch.Preimage["probe"] {
+	case "list", "completeness", "enumeration":
+		words = append(words, array(object(s["list"])["words"]))
+	case "search", "nonsense":
+		words = append(words, array(object(s["search"])["words"]))
+	case "count":
+		words = append(words, array(object(s["count"])["words"]))
+	}
+	return words
 }

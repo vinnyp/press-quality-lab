@@ -63,7 +63,7 @@ func TestLiveReviewRefusals(t *testing.T) {
 		{"livebasecollision", "QL21", nil, func(s File) { l := obj(s["live"]); obj(l["env"])[text(obj(l["base_url"])["env"])] = "synthetic" }},
 		{"storecredentialcollision", "QL21", nil, func(s File) { l := obj(s["live"]); l["store_env"] = obj(arr(l["credentials"])[0])["env"] }},
 		{"credentialbasecollision", "QL21", nil, func(s File) { l := obj(s["live"]); obj(arr(l["credentials"])[0])["env"] = obj(l["base_url"])["env"] }},
-		{"credentialreserved", "QL21", nil, func(s File) { obj(arr(obj(s["live"])["credentials"])[0])["env"] = "GODEBUG" }},
+		{"credentialreserved", "QL11", nil, func(s File) { obj(arr(obj(s["live"])["credentials"])[0])["env"] = "GODEBUG" }},
 		{"offlinecredential", "QL11", nil, func(s File) {
 			l := obj(s["live"])
 			s["offline"] = A{File{"applies_to": A{A{"get"}}, "args": A{}, "env": File{text(obj(arr(l["credentials"])[0])["env"]): "synthetic"}}}
@@ -177,12 +177,11 @@ func TestLiveWrongTypesRefuse(t *testing.T) {
 				}
 				t.Run(name+prefix+"/"+field, func(t *testing.T) {
 					old := o[field]
+					want := wrongLiveTypeRule(prefix, field, o)
 					o[field] = strictjson.Array{File{}}
 					defer func() { o[field] = old }()
 					_, refusal := Parse(strictjson.Write(s))
-					if refusal == nil {
-						t.Fatal("wrong type accepted")
-					}
+					assertRule(t, refusal, want)
 				})
 				if child := obj(value); child != nil {
 					walk(child, prefix+"/"+field)
@@ -355,7 +354,11 @@ func TestLiveRunbookAndMCPBounds(t *testing.T) {
 					a[i] = "synthetic"
 				}
 			}
-			checkFixture(t, s, "QL20")
+			want := "QL20"
+			if row.name == "runbookScalar" {
+				want = "QS6"
+			}
+			checkFixture(t, s, want)
 		})
 	}
 }
@@ -374,4 +377,85 @@ func TestLiveLiteralCanonicalBound(t *testing.T) {
 	checkFixture(t, s, "")
 	c["expected"] = File{"literal": append(values, strictjson.Number("1e20"))}
 	checkFixture(t, s, "QS11")
+}
+
+// These clause assignments come from QL10–QL18 and the section 5 fields
+// reused by QL16, independently of the parser's shapes.
+func wrongLiveTypeRule(prefix, field string, parent File) string {
+	parts := strings.Split(strings.TrimPrefix(prefix, "/"), "/")
+	top := field
+	if prefix != "" {
+		top = parts[0]
+	}
+	if prefix == "" {
+		return map[string]string{"base_url": "QL10", "origin": "QL10", "base_path": "QL10", "credentials": "QL11", "response_credentials": "QL11", "cost_unit": "QL18", "pacing_ms": "QL14", "store_env": "QL18", "store_max_bytes": "QL18", "config_paths": "QL18", "key_file": "QL18", "source_field": "QL18", "env": "QL18", "personal_args": "QL18", "kept_headers": "QL18", "commands": "QL12", "mcp": "QL13", "sync": "QL17", "modes": "QL16", "runbooks": "QL16"}[field]
+	}
+	switch top {
+	case "base_url":
+		return "QL10"
+	case "credentials", "response_credentials":
+		return "QL11"
+	case "key_file", "source_field", "env":
+		return "QL18"
+	case "modes":
+		return "QL16"
+	case "commands", "mcp":
+		if field == "output_budget" {
+			return "QL48"
+		}
+		if field == "tools" && prefix == "/mcp" {
+			return "QL12"
+		}
+		if strings.Contains(prefix, "/output_budget") {
+			if field == "budget_part" || strings.Contains(prefix, "/budget_part") {
+				return "QL14"
+			}
+			if field == "signal" || strings.Contains(prefix, "/signal") {
+				return "QL52"
+			}
+			return "QL48"
+		}
+		if field == "volatile" || field == "end_marker" || strings.Contains(prefix, "/volatile") || strings.Contains(prefix, "/end_marker") {
+			return "QL14"
+		}
+		if top == "mcp" && !strings.Contains(prefix, "/tools/") {
+			return "QL13"
+		}
+		if field == "words" || field == "live_args" || field == "store_only_args" || strings.Contains(prefix, "/words") || strings.Contains(prefix, "/live_args") || strings.Contains(prefix, "/store_only_args") {
+			return "QL12"
+		}
+		return "QL12"
+	case "sync":
+		if field == "seed_records" || strings.Contains(prefix, "/seed_records") {
+			return "QA4"
+		}
+		if field == "end_marker" || strings.Contains(prefix, "/end_marker") {
+			return "QL14"
+		}
+		if field == "words" || field == "command" || field == "store_only_args" {
+			return "QL52"
+		}
+		return "QL52"
+	case "runbooks":
+		if field == "captures" {
+			if strings.Contains(prefix, "/precondition/") {
+				return "QA9"
+			}
+			return "QL45"
+		}
+		if field == "computation" || strings.Contains(prefix, "/computation") || field == "precondition" {
+			return "QA4"
+		}
+		if field == "words" {
+			return "QS6"
+		}
+		if field == "path" || field == "exit_codes" && parent["predicate"] == "exit_code" || field == "predicate" && parent["precondition"] != nil || field == "expected" && (parent["predicate"] == "stdout_empty" || parent["precondition"] != nil) {
+			return "QA9"
+		}
+		if field == "compares" || strings.Contains(prefix, "/compares") {
+			return "QL39"
+		}
+		return "QL16"
+	}
+	return "QL18"
 }

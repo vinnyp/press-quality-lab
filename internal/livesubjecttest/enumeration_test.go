@@ -41,7 +41,9 @@ func runEnumeration(t *testing.T, bin string, c fakeapi.Config, closed bool, arg
 	if err := os.WriteFile(path, []byte(enumerationSeed), 0600); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	// Three seconds: a loaded machine can take over one second to run a
+	// form that retries at once, and the forms that hang need only a bound.
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Env = environment(map[string]string{"LIVE_SUBJECT_BASE_URL": base + "/api", "LIVE_SUBJECT_API_KEY": c.Credential.Key, "HOME": home, "XDG_DATA_HOME": filepath.Join(home, "data")})

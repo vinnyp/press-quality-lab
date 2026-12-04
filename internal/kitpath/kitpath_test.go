@@ -1,9 +1,13 @@
 package kitpath
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -69,7 +73,7 @@ func TestLegacyReferencesArePinned(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if strings.Contains(string(data), "kitpath."+"Collection11Dir") {
+		if legacyReference(path, data) {
 			relative, err := filepath.Rel(root, path)
 			if err != nil {
 				return err
@@ -82,5 +86,46 @@ func TestLegacyReferencesArePinned(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func legacyReference(path string, data []byte) bool {
+	if filepath.ToSlash(path) == "../../internal/kitpath/kitpath.go" {
+		return false
+	}
+	f, err := parser.ParseFile(token.NewFileSet(), path, data, 0)
+	if err != nil {
+		return true
+	}
+	found := false
+	ast.Inspect(f, func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.SelectorExpr:
+			if x.Sel.Name == "Collection11"+"Dir" {
+				found = true
+			}
+		case *ast.BasicLit:
+			if x.Kind == token.STRING {
+				value, err := strconv.Unquote(x.Value)
+				if err == nil && strings.Contains(value, "conformance-collection-"+"1.1") {
+					found = true
+				}
+			}
+		}
+		return true
+	})
+	return found
+}
+func TestLegacyReferenceSpellings(t *testing.T) {
+	for _, source := range []string{
+		`package sample; import alternate "github.com/vinnyp/press-quality-lab/internal/kitpath"; var _ = alternate.Collection11Dir`,
+		`package sample; var _ = "docs/specs/conformance-collection-` + `1.1/cases"`,
+	} {
+		if !legacyReference("sample.go", []byte(source)) {
+			t.Fatal("legacy reference escaped pin check")
+		}
+	}
+	if legacyReference("sample.go", []byte(`package sample; var _ = "current"`)) {
+		t.Fatal("unrelated source needs a pin")
 	}
 }

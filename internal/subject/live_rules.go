@@ -16,7 +16,7 @@ func liveSemantic(s File, bad map[string]bool) {
 	if live == nil {
 		return
 	}
-	if value, ok := live["origin"].(string); ok && !liveOrigin(value) {
+	if value, ok := live["origin"].(string); ok && utf8.RuneCountInString(value) <= 300 && !liveOrigin(value) {
 		bad["QL10"] = true
 	}
 	if value, ok := live["base_path"].(string); ok {
@@ -197,10 +197,15 @@ func liveReserved(name string) bool {
 }
 func liveCredentials(s, live File, bad map[string]bool) {
 	entries := arr(live["credentials"])
+	seenNames := map[string]bool{}
 	for _, value := range entries {
 		c := obj(value)
 		name := text(c["env"])
-		if !placeholder(c["env"]) {
+		if name != "" && !placeholder(c["env"]) {
+			if liveReserved(name) || seenNames[name] {
+				bad["QL11"] = true
+			}
+			seenNames[name] = true
 			if _, exists := obj(live["env"])[name]; exists {
 				bad["QL11"] = true
 			}
@@ -215,14 +220,14 @@ func liveCredentials(s, live File, bad map[string]bool) {
 		}
 		f := obj(c["form"])
 		if f != nil && !placeholder(f) {
-			minimum, maximum := liveInteger(f["length"]), liveInteger(f["length"])
+			minimum := liveInteger(f["length"])
 			if limits := obj(f["length"]); limits != nil {
-				minimum, maximum = liveInteger(limits["min"]), liveInteger(limits["max"])
-				if minimum >= maximum {
+				minimum = liveInteger(limits["min"])
+				if minimum >= liveInteger(limits["max"]) {
 					bad["QL11"] = true
 				}
 			}
-			if minimum <= int64(utf8.RuneCountInString(text(f["prefix"]))) || maximum > 512 {
+			if utf8.RuneCountInString(text(f["prefix"])) <= 32 && minimum >= 1 && minimum <= 512 && minimum <= int64(utf8.RuneCountInString(text(f["prefix"]))) {
 				bad["QL11"] = true
 			}
 		}
@@ -302,7 +307,10 @@ func liveParts(c File, bad map[string]bool) int {
 	}
 	for _, part := range arr(v["output"]) {
 		if expression, ok := obj(part)["pattern"].(string); ok {
-			if _, err := regexp.Compile(expression); err != nil || len(expression) > 256 {
+			if len(expression) < 1 || len(expression) > 256 {
+				bad["QL20"] = true
+			}
+			if _, err := regexp.Compile(expression); err != nil {
 				bad["QL14"] = true
 			}
 		}
@@ -451,7 +459,29 @@ func liveBooks(s, live File, tools map[string]strictjson.Object, bad map[string]
 			for _, v := range arr(st["checks"]) {
 				total++
 				c := obj(v)
-				checkComputationRules(s, c, previous, computationsByArgs, bad)
+				clean := File{}
+				for k, v := range c {
+					clean[k] = v
+				}
+				for _, field := range []string{"expected", "precondition"} {
+					holder := obj(c[field])
+					if comp := obj(holder["computation"]); comp != nil {
+						h, cp := File{}, File{}
+						for k, v := range holder {
+							h[k] = v
+						}
+						for k, v := range comp {
+							cp[k] = v
+						}
+						if len(arr(cp["captures"])) > 0 {
+							bad["QL45"] = true
+							cp["captures"] = strictjson.Array{}
+						}
+						h["computation"] = cp
+						clean[field] = h
+					}
+				}
+				checkComputationRules(s, clean, previous, computationsByArgs, bad)
 				predicate := text(c["predicate"])
 				if c["expects_truncation"] == true && c["dimension"] != "completeness-signaling" {
 					bad["QL45"] = true
@@ -513,6 +543,9 @@ func liveEnvironment(live File, bad map[string]bool) {
 	add(obj(live["base_url"])["env"])
 	add(live["store_env"])
 	for name := range obj(live["env"]) {
+		if liveReserved(name) {
+			bad["QL18"] = true
+		}
 		add(name)
 	}
 	for _, value := range arr(live["credentials"]) {

@@ -115,7 +115,7 @@ func TestLiveCorpus(t *testing.T) {
 			continue
 		}
 		ids++
-		t.Run(filepath.Base(source), func(t *testing.T) {
+		t.Run(strings.ReplaceAll(filepath.Base(source), "-", ""), func(t *testing.T) {
 			in := liveInput(t, source, meta)
 			got, e := Build(in)
 			if e != nil {
@@ -128,6 +128,7 @@ func TestLiveCorpus(t *testing.T) {
 				required[ch.ID] = ch.Required
 			}
 			expectedKeys := map[string]bool{}
+			placedKeys := map[string]bool{}
 			for _, v := range arr(meta["invocations"]) {
 				expectedKeys[liveCanonical(t, v)] = true
 			}
@@ -136,11 +137,22 @@ func TestLiveCorpus(t *testing.T) {
 					t.Error("preimage envelope refused")
 				}
 				for _, k := range ch.Keys {
+					placedKeys[liveCanonical(t, k)] = true
+					if k["kind"] == "tool_call" {
+						placedKeys[liveCanonical(t, k["start"])] = true
+					}
 					if !expectedKeys[liveCanonical(t, k)] {
 						t.Errorf("unexpected invocation: %s", liveCanonical(t, k))
 					}
 				}
 			}
+			for _, v := range arr(meta["invocations"]) {
+				k := obj(v)
+				if !placedKeys[liveCanonical(t, k)] && !corpusDynamicKey(in.Subject, got, k) {
+					t.Errorf("unplanned corpus invocation: %s", liveCanonical(t, k))
+				}
+			}
+
 			want := liveJSON(t, filepath.Join(source, "preimages.json"))
 			if liveCanonical(t, pres) != liveCanonical(t, want) {
 				for id, pre := range want {
@@ -153,7 +165,7 @@ func TestLiveCorpus(t *testing.T) {
 						t.Errorf("extra %s: %s", id, liveCanonical(t, pre))
 					}
 				}
-				return
+				t.Error("preimages differ")
 			}
 			wantRequired := Object{}
 			for _, v := range arr(liveJSON(t, filepath.Join(source, "input.json"))["required"]) {
@@ -290,7 +302,7 @@ func TestLiveIdentityRules(t *testing.T) {
 	live := obj(in.Subject["live"])
 	live["base_url"] = Object{"env": "DIFFERENT_BASE"}
 	live["pacing_ms"] = number(17)
-	obj(arr(live["credentials"])[0])["form"] = Object{"prefix": "synthetic-", "length": number(30), "alphabet": "hex"}
+	obj(arr(live["credentials"])[0])["form"] = Object{"prefix": "synthetic-", "length": number(30), "alphabet": "hex-lower"}
 	after := mustLive(t, in)
 	for i, ch := range before.Checks {
 		if ch.ID != after.Checks[i].ID {
@@ -487,4 +499,51 @@ func TestLivePreimageEnvelope(t *testing.T) {
 			}
 		})
 	}
+}
+
+// QT6 includes hypothetical targets of unobserved checks. QD2 help walks and
+// QL52 search samples depend on observations, so placement fixes only their
+// family and declaration-based words; the corpus supplies the observed suffix.
+func corpusDynamicKey(s Object, p Plan, k Object) bool {
+	if k["kind"] != "probe" || k["occurrence"] != number(1) {
+		return false
+	}
+	words := arr(k["words"])
+	has := func(f string, probe any) bool {
+		for _, ch := range p.Checks {
+			if ch.Preimage["family"] == f && ch.Preimage["probe"] == probe {
+				return true
+			}
+		}
+		return false
+	}
+	if k["family"] == "discovery" && k["probe"] == nil && len(words) > 0 && words[len(words)-1] == "--help" {
+		return has("discovery", nil)
+	}
+	if k["family"] == "error_path" && k["probe"] == "canary_bad_key" {
+		for _, ch := range p.Checks {
+			if ch.Preimage["family"] == "error_path" && ch.Preimage["probe"] == "canary_bad_key" && len(ch.Keys) == 0 {
+				inv := obj(ch.Preimage["invocation"])
+				expected := append(append(Array{}, arr(inv["words"])...), arr(inv["args"])...)
+				if same(words, expected) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	if k["family"] != "sync" || (k["probe"] != "search" && k["probe"] != "nonsense") || !has("sync", k["probe"]) {
+		return false
+	}
+	search := obj(obj(obj(s["live"])["sync"])["search"])
+	prefix := append(append(Array{}, arr(search["words"])...), arr(search["store_only_args"])...)
+	if len(words) != len(prefix)+1 || !same(words[:len(prefix)], prefix) {
+		return false
+	}
+	query := text(words[len(prefix)])
+	flag := obj(search["query"])["flag"]
+	if flag != nil {
+		return strings.HasPrefix(query, text(flag)+"=")
+	}
+	return obj(search["query"])["positional"] == true
 }

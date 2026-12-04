@@ -80,7 +80,7 @@ func liveShape() *shape {
 	live := object("QL9", map[string]*shape{
 		"base_url": fill(named("QL10", object("QL10", map[string]*shape{"env": env()}))), "origin": fill(named("QL10", str(1, 300))), "base_path": fill(named("QL10", str(1, 1024))),
 		"credentials": named("QL11", array(0, 16, credential)), "response_credentials": named("QL11", array(0, 64, choice("QL11", p, object("QL11", map[string]*shape{"header": patterned(str(1, 128), `^[A-Za-z0-9-]+$`)})))),
-		"cost_unit": fill(named("QL18", patterned(str(1, 16), `^[A-Za-z_]+$`))), "pacing_ms": optional(integer(1, 60000)), "store_env": optional(env()),
+		"cost_unit": fill(named("QL18", patterned(str(1, 16), `^[A-Za-z_]+$`))), "pacing_ms": named("QL14", optional(integer(1, 60000))), "store_env": named("QL18", optional(env())),
 		"store_max_bytes": fill(named("QL18", integer(0, 1073741824))), "config_paths": fill(named("QL18", array(0, 64, named("QL18", relative())))),
 		"key_file":      fill(optional(object("QL18", map[string]*shape{"path": named("QL18", relative()), "form": constant("plain")}))),
 		"source_field":  fill(choice("QL18", constant("none"), object("QL18", map[string]*shape{"pointer": p, "remote": anyValue(), "store": anyValue()}))),
