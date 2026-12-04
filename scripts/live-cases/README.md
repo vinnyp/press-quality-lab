@@ -93,3 +93,26 @@ using `key` or `basic.user` and `basic.secret`, except variables named by `unset
 It never reads their values from its own environment. QT6 requires scanning the
 in-run recording set, stored record and report for supplied and received values
 in every QL23 encoding.
+
+## Blind derivation
+
+Run `scripts/blind-derive.py packets --out <external-directory>` with Python to
+prepare KTD3 inputs for a reader on a different model. Optional `--from 182
+--to 200` bounds the packet set. The destination must be outside the repository;
+existing packets are never overwritten. Give the reader the specification text
+and packets, without the case expectations or author notes.
+
+Packets include resolved fixture switches, check ids and preimages. A missing
+form README row is represented by null; the shared README description is also
+included. Sealed recording files are base64 encoded by relative filename;
+`outcomes.json` is excluded because it contains committed answers. A replay
+twin instead names its live run's recording. Baseline measurements remain inputs.
+
+The reader writes one JSON object per line with `case`, `exit_code`, `refusal`
+(null or `{rule, cause}`), `observed_calls` (integer or null), and `checks`.
+Each check id maps to `{outcome, reason, cause}`, with null reason for held and
+null cause when absent. Outcomes are `held`, `not_held`, or `not_observed`.
+Run `scripts/blind-derive.py compare <answers.jsonl>` with Python to compare all
+new cases. Missing cases are reported as not derived and fail comparison, even
+when packets were bounded. Each differing field prints its committed and
+derived values, with the check's preimage. Exit 0 means complete agreement.
