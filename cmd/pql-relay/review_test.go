@@ -32,6 +32,9 @@ func startPipe(t *testing.T, config *relaywire.Config) *pipeRun {
 	p := &pipeRun{writer: relaywire.NewWriter(parent, config.Bounds.ExchangeBytes), parent: parent, frames: make(chan relaywire.Frame, 10000), done: make(chan error, 1)}
 	go func() {
 		err := run(input, child)
+		if closeErr := input.Close(); closeErr != nil {
+			err = errors.Join(err, closeErr)
+		}
 		p.done <- err
 		if closeErr := child.Close(); closeErr != nil {
 			return
@@ -71,8 +74,18 @@ func startPipe(t *testing.T, config *relaywire.Config) *pipeRun {
 }
 func (p *pipeRun) send(t *testing.T, f relaywire.Frame) {
 	t.Helper()
-	if err := p.writer.Write(f); err != nil {
-		t.Fatal(err)
+	done := make(chan error, 1)
+	go func() { done <- p.writer.Write(f) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(3 * time.Second):
+		if err := p.parent.Close(); err != nil {
+			t.Error(err)
+		}
+		t.Fatal("control write timeout")
 	}
 }
 func (p *pipeRun) next(t *testing.T) relaywire.Frame {
@@ -111,7 +124,7 @@ func TestEngineFramesIdentityAndEnumeration(t *testing.T) {
 	p.send(t, &relaywire.EngineRequest{ID: "identity", Request: json.RawMessage(`{"identity":true}`)})
 	for {
 		if result, ok := p.next(t).(*relaywire.EngineResult); ok {
-			if !result.Passed || result.ID != "identity" {
+			if !result.Handled || result.ID != "identity" {
 				t.Fatal(result)
 			}
 			break
@@ -129,7 +142,7 @@ func TestEngineFramesIdentityAndEnumeration(t *testing.T) {
 			}
 			exchanged = true
 		case *relaywire.EngineResult:
-			if !f.Passed {
+			if !f.Handled {
 				t.Fatal(f)
 			}
 			ended = true
@@ -235,7 +248,7 @@ func TestRejectInvalidExchangeBytes(t *testing.T) {
 func TestOversizeObservationDegrades(t *testing.T) {
 	var b bytes.Buffer
 	s := &session{writer: relaywire.NewWriter(&b, 4)}
-	err := s.Exchange(relay.Exchange{Invocation: "one", Class: "answered", Closed: "completed", Request: relay.Request{Headers: http.Header{"X-Large": {strings.Repeat("\x00", 40000)}}}, Response: &relay.Response{Status: 200, Body: []byte("ok"), BodyBytes: 2}})
+	err := s.Exchange(relay.Exchange{Invocation: "one", Class: "answered", Closed: "completed", Request: relay.Request{Headers: http.Header{"X-Large": {strings.Repeat("\x00", 600000)}}}, Response: &relay.Response{Status: 200, Body: []byte("ok"), BodyBytes: 2}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,6 +268,12 @@ func TestOversizeObservationDegrades(t *testing.T) {
 func TestWireBarrierWhileUpstreamHeld(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/.well-known/pql-fake-api-identity" {
+			if _, err := io.WriteString(w, "pql-fake-api-identity-1"); err != nil {
+				t.Error(err)
+			}
+			return
+		}
 		close(entered)
 		<-release
 		if _, err := io.WriteString(w, "ok"); err != nil {
@@ -267,6 +286,7 @@ func TestWireBarrierWhileUpstreamHeld(t *testing.T) {
 	if !ok {
 		t.Fatal("ready")
 	}
+	identifyPipe(t, p)
 	p.send(t, &relaywire.Open{Invocation: "tool", Segment: "0123456789abcdef", Server: "server", Tool: true})
 	fetched := make(chan error, 1)
 	go func() {
@@ -285,7 +305,7 @@ func TestWireBarrierWhileUpstreamHeld(t *testing.T) {
 	select {
 	case f := <-p.frames:
 		t.Fatalf("frame before upstream released: %T", f)
-	case <-time.After(20 * time.Millisecond):
+	case <-time.After(100 * time.Millisecond):
 	}
 	close(release)
 	if err := <-fetched; err != nil {
@@ -329,7 +349,7 @@ func TestMatchPlaybackWireRoundTrip(t *testing.T) {
 				t.Fatal(f)
 			}
 		case *relaywire.EngineResult:
-			if !f.Passed {
+			if !f.Handled {
 				t.Fatal(f)
 			}
 			ended = true
@@ -346,6 +366,12 @@ func TestMatchPlaybackWireRoundTrip(t *testing.T) {
 
 func TestConfigCredentialAndPacingFrames(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/.well-known/pql-fake-api-identity" {
+			if _, err := io.WriteString(w, "pql-fake-api-identity-1"); err != nil {
+				t.Error(err)
+			}
+			return
+		}
 		w.Header().Set("Session", "pql-synthetic-session")
 		w.WriteHeader(403)
 	}))
@@ -356,6 +382,7 @@ func TestConfigCredentialAndPacingFrames(t *testing.T) {
 	c.Credentials = []relaywire.Credential{{Env: "KEY", Location: "header", Name: "X-Key", Secret: true, Values: []string{"pql-synthetic-key"}, BadValues: []string{"pql-synthetic-bad"}}}
 	p := startPipe(t, c)
 	p.next(t)
+	identifyPipe(t, p)
 	p.send(t, &relaywire.Open{Invocation: "enum", Segment: "0123456789abcdef", Given: true, Engine: true})
 	for i, value := range []string{"pql-synthetic-bad", "pql-synthetic-session"} {
 		data, err := json.Marshal(map[string]any{"segment": "0123456789abcdef", "request": relay.Request{Method: "GET", Target: "items", Headers: http.Header{"X-Key": {value}}}})
@@ -370,7 +397,7 @@ func TestConfigCredentialAndPacingFrames(t *testing.T) {
 			case *relaywire.Exchange:
 				exchange = f
 			case *relaywire.EngineResult:
-				if !f.Passed {
+				if !f.Handled {
 					t.Fatal(f)
 				}
 				finished = true
@@ -398,6 +425,19 @@ func TestConfigCredentialAndPacingFrames(t *testing.T) {
 			if timing.Own < int64(50*time.Millisecond) {
 				t.Fatal(timing)
 			}
+		}
+	}
+}
+
+func identifyPipe(t *testing.T, p *pipeRun) {
+	t.Helper()
+	p.send(t, &relaywire.EngineRequest{ID: "identity", Request: json.RawMessage(`{"identity":true}`)})
+	for {
+		if f, ok := p.next(t).(*relaywire.EngineResult); ok {
+			if !f.Handled {
+				t.Fatal(f)
+			}
+			return
 		}
 	}
 }

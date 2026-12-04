@@ -3,9 +3,11 @@ package relay
 
 import (
 	"compress/gzip"
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"time"
@@ -26,9 +28,7 @@ func NewTransport(b Bounds, roots *x509.CertPool) (*http.Transport, error) {
 			return nil, err
 		}
 	}
-	if b.MaxHeaderBytes <= 0 || b.MaxHeaderBytes > 4096 {
-		b.MaxHeaderBytes = 4096
-	}
+	b.MaxHeaderBytes = HeaderLimit
 	return &http.Transport{
 		MaxResponseHeaderBytes: int64(b.MaxHeaderBytes),
 		Proxy:                  nil, DisableCompression: true,
@@ -52,10 +52,17 @@ func NewTransport(b Bounds, roots *x509.CertPool) (*http.Transport, error) {
 
 // NewServer constructs a listener server with explicit bounds.
 func NewServer(b Bounds, handler http.Handler) *http.Server {
-	if b.MaxHeaderBytes <= 0 || b.MaxHeaderBytes > 4096 {
-		b.MaxHeaderBytes = 4096
-	}
-	return &http.Server{Handler: handler, ReadHeaderTimeout: b.ReadHeader, IdleTimeout: b.Idle, MaxHeaderBytes: b.MaxHeaderBytes}
+	b.MaxHeaderBytes = 1 << 20
+	return &http.Server{ConnContext: func(ctx context.Context, c net.Conn) context.Context {
+		if c, ok := c.(*headerConn); ok {
+			return context.WithValue(ctx, headerKey{}, c)
+		}
+		return ctx
+	}, ConnState: func(c net.Conn, state http.ConnState) {
+		if c, ok := c.(*headerConn); ok && state == http.StateIdle {
+			c.reset()
+		}
+	}, Handler: handler, ReadHeaderTimeout: b.ReadHeader, IdleTimeout: b.Idle, MaxHeaderBytes: b.MaxHeaderBytes}
 }
 
 // GzipReader opens a gzip-coded exchange body.

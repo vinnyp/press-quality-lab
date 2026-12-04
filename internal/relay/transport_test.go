@@ -27,11 +27,11 @@ func TestTransport(t *testing.T) {
 	if !reflect.DeepEqual(c.CipherSuites, want) || !reflect.DeepEqual(c.CurvePreferences, []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.CurveP256}) {
 		t.Fatal("TLS algorithms changed")
 	}
-	if tr.DialContext == nil || tr.TLSHandshakeTimeout != 2*time.Second || tr.ResponseHeaderTimeout != 3*time.Second {
+	if tr.MaxResponseHeaderBytes != 65536 || tr.DialContext == nil || tr.TLSHandshakeTimeout != 2*time.Second || tr.ResponseHeaderTimeout != 3*time.Second {
 		t.Fatal("transport bounds changed")
 	}
 	server := NewServer(b, nil)
-	if server.ReadHeaderTimeout != 4*time.Second || server.IdleTimeout != 5*time.Second || server.MaxHeaderBytes != 4096 {
+	if server.ReadHeaderTimeout != 4*time.Second || server.IdleTimeout != 5*time.Second || server.MaxHeaderBytes != 1<<20 {
 		t.Fatal("server bounds changed")
 	}
 }

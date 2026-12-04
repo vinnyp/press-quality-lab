@@ -13,9 +13,9 @@ import (
 )
 
 // Overhead is the protocol allowance beyond the per-exchange body bound.
-// Headers are capped at 4 KiB on each leg. Allow sixfold JSON escaping,
-// the HTTP server parser's additional 4 KiB, and fixed protocol metadata.
-const Overhead uint32 = 192 * 1024
+// Two 64 KiB header sections plus duplicated encoding and redirect fields
+// require sixfold JSON escaping; leave space for fixed protocol metadata.
+const Overhead uint32 = 3 * 1024 * 1024
 
 // ErrFrameBound identifies an observation that must degrade to exchange_bound.
 var ErrFrameBound = errors.New("relay frame exceeds bound")
@@ -106,9 +106,9 @@ func (*Playback) wireType() string { return "playback" }
 
 // EngineResult acknowledges an engine request before the next control step.
 type EngineResult struct {
-	ID     string `json:"id"`
-	Passed bool   `json:"passed"`
-	Cause  string `json:"cause,omitempty"`
+	ID      string `json:"id"`
+	Handled bool   `json:"handled"`
+	Cause   string `json:"cause,omitempty"`
 }
 
 func (*EngineResult) wireType() string { return "engine_result" }
@@ -128,7 +128,10 @@ type Closed struct {
 func (*Closed) wireType() string { return "closed" }
 
 // Final marks the end of the unmasked observation stream.
-type Final struct{}
+type Final struct {
+	DroppedPlaybacks  uint64 `json:"dropped_playbacks"`
+	UnreadableHeaders uint64 `json:"unreadable_headers"`
+}
 
 func (*Final) wireType() string { return "final" }
 
@@ -139,8 +142,9 @@ type Ready struct {
 
 func (*Ready) wireType() string { return "ready" }
 
-// ExchangeOpen is the exchange_open protocol frame.
+// ExchangeOpen starts an upstream interval, or relay own time when Own is true.
 type ExchangeOpen struct {
+	Own               bool   `json:"own,omitempty"`
 	Invocation        string `json:"invocation"`
 	Position          int64  `json:"position"`
 	OffsetNanoseconds int64  `json:"offset_nanoseconds"`
@@ -148,8 +152,9 @@ type ExchangeOpen struct {
 
 func (*ExchangeOpen) wireType() string { return "exchange_open" }
 
-// ExchangeClose is the exchange_close protocol frame.
+// ExchangeClose ends the matching upstream or relay own interval.
 type ExchangeClose struct {
+	Own               bool   `json:"own,omitempty"`
 	Invocation        string `json:"invocation"`
 	Position          int64  `json:"position"`
 	OffsetNanoseconds int64  `json:"offset_nanoseconds"`

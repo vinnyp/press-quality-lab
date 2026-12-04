@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -54,7 +55,13 @@ func TestConfigReadyAndEOF(t *testing.T) {
 }
 
 func TestSegmentFramesAndBarrier(t *testing.T) {
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/.well-known/pql-fake-api-identity" {
+			if _, err := io.WriteString(w, "pql-fake-api-identity-1"); err != nil {
+				t.Error(err)
+			}
+			return
+		}
 		w.WriteHeader(200)
 		if _, err := w.Write([]byte("ok")); err != nil {
 			t.Error(err)
@@ -93,6 +100,15 @@ func TestSegmentFramesAndBarrier(t *testing.T) {
 	ready, ok := (<-frames).(*relaywire.Ready)
 	if !ok {
 		t.Fatal("not ready")
+	}
+	send(&relaywire.EngineRequest{ID: "identity", Request: json.RawMessage(`{"identity":true}`)})
+	for {
+		if f, ok := (<-frames).(*relaywire.EngineResult); ok {
+			if !f.Handled {
+				t.Fatal(f)
+			}
+			break
+		}
 	}
 	send(&relaywire.Open{Invocation: "one", Segment: "0123456789abcdef"})
 	response, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/0123456789abcdef0123456789abcdef/0123456789abcdef/items", ready.Port))

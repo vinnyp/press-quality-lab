@@ -73,7 +73,7 @@ func (h *Handler) learnResponse(r *Response) {
 func (h *Handler) closeFailure(e *Exchange, ctx, subject, segment context.Context, err error) {
 	e.Closed, e.Cause = "failed", "remote_failed"
 	switch {
-	case errors.Is(ctx.Err(), context.DeadlineExceeded) || isTimeout(err):
+	case errors.Is(ctx.Err(), context.DeadlineExceeded) || isTimeout(err) || strings.Contains(err.Error(), "response headers exceeded"):
 		e.Closed, e.Cause = "bound", "exchange_bound"
 	case segment.Err() != nil:
 		e.Closed = "cut_by_engine"

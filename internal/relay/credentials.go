@@ -38,16 +38,34 @@ func (h *Handler) credentials(r *http.Request, body []byte, v Invocation) ([]Sta
 			values = r.Header.Values(loc.Name)
 			declared[http.CanonicalHeaderKey(loc.Name)] = true
 		case "query":
-			query, err := url.ParseQuery(r.URL.RawQuery)
-			if err != nil || strings.Contains(r.URL.RawQuery, ";") {
-				c.Foreign = true
+			for _, pair := range strings.FieldsFunc(r.URL.RawQuery, func(c rune) bool { return c == '&' || c == ';' }) {
+				name, value, _ := strings.Cut(pair, "=")
+				decodedName, nameErr := url.QueryUnescape(name)
+				if decodedName != loc.Name {
+					continue
+				}
+				decodedValue, valueErr := url.QueryUnescape(value)
+				if nameErr != nil || valueErr != nil {
+					values = append(values, "\x00invalid")
+					continue
+				}
+				values = append(values, decodedValue)
 			}
-			values = query[loc.Name]
 		case "cookie":
 			declared["Cookie"] = true
-			for _, cookie := range r.Cookies() {
-				if cookie.Name == loc.Name {
-					values = append(values, cookie.Value)
+			for _, header := range r.Header.Values("Cookie") {
+				for _, pair := range strings.Split(header, ";") {
+					pair = strings.TrimSpace(pair)
+					name, _, _ := strings.Cut(pair, "=")
+					if strings.TrimSpace(name) != loc.Name {
+						continue
+					}
+					cookies := (&http.Request{Header: http.Header{"Cookie": {pair}}}).Cookies()
+					if len(cookies) != 1 {
+						values = append(values, "\x00invalid")
+					} else {
+						values = append(values, cookies[0].Value)
+					}
 				}
 			}
 		}
@@ -55,7 +73,7 @@ func (h *Handler) credentials(r *http.Request, body []byte, v Invocation) ([]Sta
 		for _, value := range values {
 			rawValue := value
 			if strings.EqualFold(loc.Name, "Authorization") || strings.EqualFold(loc.Name, "Proxy-Authorization") {
-				if value == "" || (loc.Scheme != "" && len(strings.Fields(value)) <= 1) {
+				if value == "" || (loc.Scheme != "" && strings.EqualFold(value, loc.Scheme)) {
 					continue
 				}
 			}
@@ -75,10 +93,14 @@ func (h *Handler) credentials(r *http.Request, body []byte, v Invocation) ([]Sta
 				switch {
 				case contains(paired.BadValues, secret):
 					c.Canary = true
-					state = "canary_bad_key"
+					if state != "other" {
+						state = "canary_bad_key"
+					}
 				case contains(paired.Values, secret) && h.basicUser(paired.Env, user):
 					c.Supplied = true
-					state = "supplied"
+					if state == "absent" {
+						state = "supplied"
+					}
 				default:
 					c.Foreign = true
 					state = "other"
@@ -132,10 +154,12 @@ func (h *Handler) credentials(r *http.Request, body []byte, v Invocation) ([]Sta
 			}
 			if name != "Cookie" {
 				fields := strings.Fields(value)
-				if len(fields) <= 1 {
+				if len(fields) == 0 || (len(fields) == 1 && schemeWord(fields[0])) {
 					continue
 				}
-				value = strings.TrimSpace(strings.TrimPrefix(value, fields[0]))
+				if len(fields) > 1 {
+					value = strings.TrimSpace(strings.TrimPrefix(value, fields[0]))
+				}
 			}
 			if !h.wholeSuppliedForm(value) {
 				c.Foreign = true
@@ -154,9 +178,15 @@ func (h *Handler) credentials(r *http.Request, body []byte, v Invocation) ([]Sta
 	c.Canary = c.Canary || h.suppliedForm(text.String(), true)
 	return result, c
 }
-func (h *Handler) suppliedForm(text string, badOnly bool) bool {
-	text = normalizeCredentialText(text)
-	for _, loc := range h.cfg.Credentials {
+func credentialForms(credentials []Credential, badOnly bool) []string {
+	forms := []string{}
+	add := func(form string) {
+		form = normalizeCredentialText(form)
+		if form != "" && !contains(forms, form) {
+			forms = append(forms, form)
+		}
+	}
+	for _, loc := range credentials {
 		values := loc.BadValues
 		if !badOnly {
 			values = append(append([]string{}, values...), loc.Values...)
@@ -171,30 +201,40 @@ func (h *Handler) suppliedForm(text string, badOnly bool) bool {
 			}
 			for _, candidate := range candidates {
 				for _, form := range valueForms(candidate) {
-					if form != "" && strings.Contains(text, normalizeCredentialText(form)) {
-						return true
-					}
+					add(form)
 				}
 			}
 		}
 	}
-	for _, user := range h.cfg.Credentials {
+	for _, user := range credentials {
 		if user.PartOf == "" {
 			continue
 		}
-		for _, secret := range h.cfg.Credentials {
+		for _, secret := range credentials {
 			if secret.Env != user.PartOf {
 				continue
 			}
 			for _, u := range user.Values {
 				for _, v := range secret.BadValues {
 					for _, form := range valueForms(u + ":" + v) {
-						if strings.Contains(text, normalizeCredentialText(form)) {
-							return true
-						}
+						add(form)
 					}
 				}
 			}
+		}
+	}
+	return forms
+}
+
+func (h *Handler) suppliedForm(text string, badOnly bool) bool {
+	forms := h.badForms
+	if !badOnly {
+		forms = credentialForms(h.cfg.Credentials, false)
+	}
+	text = normalizeCredentialText(text)
+	for _, form := range forms {
+		if strings.Contains(text, form) {
+			return true
 		}
 	}
 	return false
@@ -316,11 +356,14 @@ func partialValues(v, prefix, alphabet string) []string {
 
 // basicSecret identifies both entries at a Basic pair's shared location.
 func (h *Handler) basicSecret(loc Credential) *Credential {
+	if loc.Location != "header" || !strings.EqualFold(loc.Name, "Authorization") || loc.Scheme != "Basic" {
+		return nil
+	}
 	for i := range h.cfg.Credentials {
 		c := &h.cfg.Credentials[i]
-		if c.PartOf != "" && (c.Env == loc.Env || c.PartOf == loc.Env) {
+		if c.PartOf != "" && c.Location == "header" && strings.EqualFold(c.Name, "Authorization") && c.Scheme == "Basic" && (c.Env == loc.Env || c.PartOf == loc.Env) {
 			for j := range h.cfg.Credentials {
-				if h.cfg.Credentials[j].Env == c.PartOf {
+				if h.cfg.Credentials[j].Env == c.PartOf && h.cfg.Credentials[j].Location == "header" && strings.EqualFold(h.cfg.Credentials[j].Name, "Authorization") && h.cfg.Credentials[j].Scheme == "Basic" {
 					return &h.cfg.Credentials[j]
 				}
 			}
@@ -336,9 +379,9 @@ func (h *Handler) basicUser(secret, user string) bool {
 	}
 	return false
 }
-func (h *Handler) wholeSuppliedForm(value string) bool {
-	normalized := normalizeCredentialText(value)
-	for _, c := range h.cfg.Credentials {
+func wholeCredentialForms(credentials []Credential) []string {
+	forms := []string{}
+	for _, c := range credentials {
 		if !c.Secret {
 			continue
 		}
@@ -347,31 +390,39 @@ func (h *Handler) wholeSuppliedForm(value string) bool {
 				continue
 			}
 			for _, form := range valueForms(v) {
-				if normalizeCredentialText(form) == normalized {
-					return true
-				}
+				forms = append(forms, normalizeCredentialText(form))
 			}
 		}
 	}
 	// Composite Basic values include the not-secret user, whose standalone
 	// spelling must never exempt an undeclared header.
-	for _, user := range h.cfg.Credentials {
+	for _, user := range credentials {
 		if user.PartOf == "" {
 			continue
 		}
-		for _, secret := range h.cfg.Credentials {
+		for _, secret := range credentials {
 			if secret.Env != user.PartOf {
 				continue
 			}
 			for _, u := range user.Values {
 				for _, v := range append(append([]string{}, secret.Values...), secret.BadValues...) {
 					for _, form := range valueForms(u + ":" + v) {
-						if normalizeCredentialText(form) == normalized {
-							return true
-						}
+						forms = append(forms, normalizeCredentialText(form))
 					}
 				}
 			}
+		}
+	}
+	return forms
+}
+func (h *Handler) wholeSuppliedForm(value string) bool {
+	return contains(h.wholeForms, normalizeCredentialText(value))
+}
+
+func schemeWord(value string) bool {
+	for _, scheme := range []string{"Basic", "Bearer", "Concealed", "Digest", "DPoP", "GNAP", "HOBA", "Mutual", "Negotiate", "OAuth", "PrivateToken", "SCRAM-SHA-1", "SCRAM-SHA-256", "vapid"} {
+		if strings.EqualFold(value, scheme) {
+			return true
 		}
 	}
 	return false

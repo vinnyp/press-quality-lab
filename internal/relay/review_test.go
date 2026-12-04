@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/x509"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -23,7 +25,7 @@ func serve(t *testing.T, h *Handler, r *http.Request) (w *httptest.ResponseRecor
 	defer func() {
 		if p := recover(); p != nil {
 			if p != http.ErrAbortHandler {
-				panic(p)
+				t.Errorf("unexpected handler panic: %v", p)
 			}
 			aborted = true
 		}
@@ -105,7 +107,7 @@ func TestExactRedirectAndFollowAttribution(t *testing.T) {
 	}
 }
 func TestForeignRawHeadersAndStrictQuery(t *testing.T) {
-	for _, row := range []struct {
+	for index, row := range []struct {
 		name, value string
 		foreign     bool
 	}{
@@ -114,7 +116,7 @@ func TestForeignRawHeadersAndStrictQuery(t *testing.T) {
 		{"Cookie", "pql-synthetic-key", false}, {"Cookie", "bare-foreign-token", true}, {"Cookie", "x=pql-synthetic-key", false},
 		{"Proxy-Authorization", "Basic foreign", true},
 	} {
-		t.Run(row.name+strings.ReplaceAll(row.value, " ", "_"), func(t *testing.T) {
+		t.Run(fmt.Sprintf("header%d", index), func(t *testing.T) {
 			calls := 0
 			h, s := fixture(t, func(r *http.Request) (*http.Response, error) {
 				calls++
@@ -123,6 +125,7 @@ func TestForeignRawHeadersAndStrictQuery(t *testing.T) {
 				return a, nil
 			})
 			h.cfg.Credentials = []Credential{{Env: "KEY", Location: "header", Name: "X-Key", Secret: true, Values: []string{"pql-synthetic-key"}, BadValues: []string{"pql-synthetic-bad"}}, {Env: "USER", Values: []string{"u"}}}
+			h.wholeForms = wholeCredentialForms(h.cfg.Credentials)
 			r := httptest.NewRequest("GET", targetPath(), nil)
 			r.Header.Set(row.name, row.value)
 			serve(t, h, r)
@@ -135,10 +138,11 @@ func TestForeignRawHeadersAndStrictQuery(t *testing.T) {
 			}
 		})
 	}
-	for _, query := range []string{"key=pql-synthetic-key", "key=pql-synthetic-key;key=other", "key=%zz"} {
-		t.Run(query, func(t *testing.T) {
+	for index, query := range []string{"key=pql-synthetic-key", "key=pql-synthetic-key;key=other", "key=%zz"} {
+		t.Run(fmt.Sprintf("query%d", index), func(t *testing.T) {
 			h, s := fixture(t, answer)
 			h.cfg.Credentials = []Credential{{Env: "KEY", Location: "query", Name: "key", Secret: true, Values: []string{"pql-synthetic-key"}}}
+			h.wholeForms = wholeCredentialForms(h.cfg.Credentials)
 			request(h, targetPath()+"?"+query)
 			want := "foreign"
 			if query == "key=pql-synthetic-key" {
@@ -157,6 +161,7 @@ func TestDeclaredCookieHeaderAndDerivedCookie(t *testing.T) {
 		return a, nil
 	})
 	h.cfg.Credentials = []Credential{{Env: "KEY", Location: "cookie", Name: "session", Secret: true, Values: []string{"pql-synthetic-key"}}}
+	h.wholeForms = wholeCredentialForms(h.cfg.Credentials)
 	h.cfg.ResponseHeaders = []string{"Set-Cookie"}
 	request(h, targetPath())
 	r := httptest.NewRequest("GET", targetPath(), nil)
@@ -175,6 +180,8 @@ func TestBasicPairAndCanaryGradeScope(t *testing.T) {
 		return a, nil
 	})
 	h.cfg.Credentials = []Credential{{Env: "USER", PartOf: "KEY", Location: "header", Name: "Authorization", Scheme: "Basic", Values: []string{"pql-synthetic-user"}}, {Env: "KEY", Location: "header", Name: "Authorization", Scheme: "Basic", Secret: true, Values: []string{"pql-synthetic-key"}, BadValues: []string{"pql-synthetic-bad"}}}
+	h.wholeForms = wholeCredentialForms(h.cfg.Credentials)
+	h.badForms = credentialForms(h.cfg.Credentials, true)
 	h.segments[testSegment].inv.Stimulus = "canary_bad_key"
 	h.segments[testSegment].inv.Command = "first"
 	send := func(user, key string) {
@@ -202,6 +209,8 @@ func TestCanaryCommandScopeAndRetryAfterRecord(t *testing.T) {
 		return a, nil
 	})
 	h.cfg.Credentials = []Credential{{Env: "KEY", Location: "header", Name: "X-Key", Secret: true, BadValues: []string{"pql-synthetic-bad"}}}
+	h.wholeForms = wholeCredentialForms(h.cfg.Credentials)
+	h.badForms = credentialForms(h.cfg.Credentials, true)
 	h.segments[testSegment].inv.Stimulus = "canary_bad_key"
 	for _, command := range []string{"a", "a", "b"} {
 		h.segments[testSegment].inv.Command = command
@@ -243,7 +252,7 @@ func TestToolBarrierWhileOutstanding(t *testing.T) {
 	select {
 	case err := <-closed:
 		t.Fatalf("early barrier %v", err)
-	case <-time.After(20 * time.Millisecond):
+	case <-time.After(100 * time.Millisecond):
 	}
 	s.mu.Lock()
 	n := len(s.ex)
@@ -317,6 +326,7 @@ func TestReplayContracts(t *testing.T) {
 	h.cfg.Mode = "replay"
 	h.cfg.ResponseHeaders = []string{"Session"}
 	h.cfg.Credentials = []Credential{{Env: "KEY", Location: "header", Name: "X-Key", Secret: true}}
+	h.wholeForms = wholeCredentialForms(h.cfg.Credentials)
 	n := 0
 	h.playback = playbackFunc(func(_ context.Context, _ string, _ Request, states []State) (*Response, error) {
 		n++
@@ -390,8 +400,8 @@ func TestPacingOwnTimeAndNoSerialization(t *testing.T) {
 	}
 }
 func TestValidationAndCredentialForms(t *testing.T) {
-	for _, origin := range []string{"http://127.0.0.1:1", "http://[::1]:1", "http://127.0.0.2:1", "http://127.0.0.1", "http://localhost:1", "http://example.invalid:1"} {
-		t.Run(origin, func(t *testing.T) {
+	for index, origin := range []string{"http://127.0.0.1:1", "http://[::1]:1", "http://127.0.0.2:1", "http://127.0.0.1", "http://localhost:1", "http://example.invalid:1"} {
+		t.Run(fmt.Sprintf("origin%d", index), func(t *testing.T) {
 			_, err := NewHandler(Config{Origin: origin, Prefix: testPrefix}, roundTrip(answer), &observations{}, nil)
 			valid := origin == "http://127.0.0.1:1" || origin == "http://[::1]:1"
 			if (err == nil) != valid {
@@ -461,7 +471,7 @@ func TestTimeBoundsAndUpstreamExit(t *testing.T) {
 	for _, phase := range []string{"headers", "body"} {
 		t.Run(phase, func(t *testing.T) {
 			ended := make(chan struct{})
-			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				defer close(ended)
 				if phase == "body" {
 					w.WriteHeader(200)
@@ -480,6 +490,8 @@ func TestTimeBoundsAndUpstreamExit(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer tr.CloseIdleConnections()
+			tr.TLSClientConfig.RootCAs = x509.NewCertPool()
+			tr.TLSClientConfig.RootCAs.AddCert(upstream.Certificate())
 			s := &observations{}
 			h, err := NewHandler(Config{Origin: upstream.URL, Prefix: testPrefix, Address: "127.0.0.1:1234", Whole: 80 * time.Millisecond}, tr, s, nil)
 			if err != nil {
@@ -539,7 +551,7 @@ func TestResponseSizeBoundMetadata(t *testing.T) {
 			}
 			want := int64(len(data))
 			if coding == "identity" {
-				want = 129
+				want = 128
 			}
 			if e.Response.BodyBytes != want {
 				t.Fatal(e.Response.BodyBytes, want)
@@ -568,8 +580,8 @@ func TestLateRunningAndConnectAttribution(t *testing.T) {
 	}
 }
 func TestIdentityMismatchBoundAndCallCount(t *testing.T) {
-	for _, body := range []string{"wrong", "pql-fake-api-identity-1"} {
-		t.Run(body, func(t *testing.T) {
+	for index, body := range []string{"wrong", "pql-fake-api-identity-1"} {
+		t.Run(fmt.Sprintf("body%d", index), func(t *testing.T) {
 			h, s := fixture(t, func(r *http.Request) (*http.Response, error) {
 				a := okResponse(r)
 				a.Body = io.NopCloser(strings.NewReader(body))

@@ -25,21 +25,31 @@ func (h *Handler) Identity(ctx context.Context, id string) error {
 		return errors.Join(errors.New("recording_bound"), h.sink.Fault(id, "recording_bound"))
 	}
 	start := time.Since(h.epoch)
-	if err := h.sink.Interval(id, 1, true, start); err != nil {
-		return err
-	}
+	opened := false
 	e := Exchange{Invocation: id, Ordinal: 1, Start: start, Closed: "completed", Class: "remote-failed", Request: Request{Method: "GET", Target: "/.well-known/pql-fake-api-identity", Headers: make(http.Header)}}
 	defer func() {
 		e.End = time.Since(h.epoch)
+		if !opened {
+			h.report(h.sink.Interval(id, 1, true, e.End))
+		}
 		h.report(h.sink.Exchange(e))
 		h.report(h.sink.Interval(id, 1, false, e.End))
 	}()
-	ownStart := time.Now()
-	if err := h.pace(ctx); err != nil {
+	if err := h.paceExchange(ctx, &e); err != nil {
+		h.closeFailure(&e, ctx, ctx, ctx, err)
 		return err
 	}
-	e.Own = time.Since(ownStart)
-	defer h.finishUpstream()
+	if err := h.sink.Interval(id, 1, true, time.Since(h.epoch)); err != nil {
+		h.finishUpstream()
+		return err
+	}
+	opened = true
+	released := false
+	defer func() {
+		if !released {
+			h.finishUpstream()
+		}
+	}()
 	u := *h.origin
 	u.Path = "/.well-known/pql-fake-api-identity"
 	r, err := http.NewRequestWithContext(ctx, "GET", u.String(), nil)
@@ -53,7 +63,13 @@ func (h *Handler) Identity(ctx context.Context, id string) error {
 		return errors.New("fake API identity request failed")
 	}
 	defer func() { h.report(response.Body.Close()) }()
+	if responseHeaderSize(response) > HeaderLimit {
+		e.Closed, e.Cause = "bound", "exchange_bound"
+		return errors.New("fake API identity header bound")
+	}
 	b, cut, err := readLimited(ctx, response.Body, h.cfg.BodyLimit)
+	h.finishUpstream()
+	released = true
 	e.Response = &Response{Status: response.StatusCode, Headers: response.Header.Clone(), Body: b, WireBody: b, BodyBytes: int64(len(b))}
 	e.Class = Classify(ClassInput{Status: response.StatusCode})
 	if cut || err != nil {
@@ -66,6 +82,9 @@ func (h *Handler) Identity(ctx context.Context, id string) error {
 	if response.StatusCode != 200 || !bytes.Equal(b, []byte("pql-fake-api-identity-1")) {
 		return errors.New("fake API identity mismatch")
 	}
+	h.mu.Lock()
+	h.identified = true
+	h.mu.Unlock()
 	return h.Err()
 }
 

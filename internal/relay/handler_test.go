@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/x509"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -54,6 +55,7 @@ func (s *observations) Interval(_ string, _ int64, _ bool, _ time.Duration) erro
 	s.intervals++
 	return nil
 }
+func (s *observations) OwnInterval(_ string, _ int64, _ bool, _ time.Duration) error { return nil }
 func (s *observations) Fault(_, c string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -212,6 +214,7 @@ func TestCredentialLocationsAllValues(t *testing.T) {
 				return a, nil
 			})
 			h.cfg.Credentials = []Credential{{Secret: true, Env: "SYNTHETIC", Location: loc, Name: "X-Api-Key", Values: []string{"pql-synthetic-good"}}}
+			h.wholeForms = wholeCredentialForms(h.cfg.Credentials)
 			for _, foreign := range []bool{false, true} {
 				r := httptest.NewRequest("GET", "/"+testPrefix+"/"+testSegment+"/items", nil)
 				r.Host = h.cfg.Address
@@ -262,6 +265,7 @@ func TestDerivedAndUndeclaredCredentials(t *testing.T) {
 	})
 	h.cfg.ResponseHeaders = []string{"Session"}
 	h.cfg.Credentials = []Credential{{Env: "SESSION", Location: "header", Name: "Authorization", Values: []string{"pql-synthetic-key"}}}
+	h.wholeForms = wholeCredentialForms(h.cfg.Credentials)
 	base := "/" + testPrefix + "/" + testSegment
 	request(h, base)
 	r := httptest.NewRequest("GET", base, nil)
@@ -383,7 +387,7 @@ func TestLoopbackDialGuard(t *testing.T) {
 	}
 }
 func TestTricklingUpstreamWholeBound(t *testing.T) {
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(200)
 		for i := 0; i < 50; i++ {
 			if _, err := w.Write([]byte("x")); err != nil {
@@ -405,6 +409,8 @@ func TestTricklingUpstreamWholeBound(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tr.CloseIdleConnections()
+	tr.TLSClientConfig.RootCAs = x509.NewCertPool()
+	tr.TLSClientConfig.RootCAs.AddCert(upstream.Certificate())
 	s := &observations{}
 	h, err := NewHandler(Config{Origin: upstream.URL, Prefix: testPrefix, Address: "127.0.0.1:1234", Whole: 60 * time.Millisecond}, tr, s, nil)
 	if err != nil {
@@ -460,6 +466,7 @@ func TestInjectedArms(t *testing.T) {
 				return a, nil
 			})
 			h.cfg.Credentials = []Credential{{Env: "SYNTHETIC", Location: "header", Name: "X-Api-Key", BadValues: []string{"pql-synthetic-bad"}}}
+			h.wholeForms = wholeCredentialForms(h.cfg.Credentials)
 			h.segments[testSegment].inv.Stimulus = row.stimulus
 			for i, want := range row.statuses {
 				r := httptest.NewRequest("GET", "/"+testPrefix+"/"+testSegment, nil)
@@ -559,6 +566,7 @@ func TestDerivedResponseBodyPointer(t *testing.T) {
 	h.cfg.ResponseBodies = []string{"/sessions/*/value"}
 	h.learnBody([]byte(`{"sessions":[{"value":"pql-synthetic-session"}]}`))
 	h.cfg.Credentials = []Credential{{Env: "SESSION", Location: "header", Name: "Authorization", Scheme: "Bearer"}}
+	h.wholeForms = wholeCredentialForms(h.cfg.Credentials)
 	r := httptest.NewRequest("GET", "/"+testPrefix+"/"+testSegment, nil)
 	r.Host = h.cfg.Address
 	r.Header.Set("Authorization", "Bearer pql-synthetic-session")
@@ -596,6 +604,8 @@ func TestCanaryAnywhereAndForms(t *testing.T) {
 				return a, nil
 			})
 			h.cfg.Credentials = []Credential{{Env: "SYNTHETIC", Location: "header", Name: "X-Api-Key", BadValues: []string{"pql-synthetic-abcdefghijklmnop"}, Secret: true, Prefix: "pql-synthetic-", Alphabet: "base64url"}}
+			h.wholeForms = wholeCredentialForms(h.cfg.Credentials)
+			h.badForms = credentialForms(h.cfg.Credentials, true)
 			h.segments[testSegment].inv.Stimulus = "canary_bad_key"
 			r := httptest.NewRequest("POST", "/"+testPrefix+"/"+testSegment, strings.NewReader(body))
 			r.Host = h.cfg.Address

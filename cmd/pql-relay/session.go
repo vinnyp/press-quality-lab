@@ -26,7 +26,8 @@ func (s *session) send(f relaywire.Frame) error {
 	defer s.mu.Unlock()
 	return s.writer.Write(f)
 }
-func (s *session) Exchange(e relay.Exchange) error {
+func (s *session) Exchange(e relay.Exchange) error { return s.exchange(e, false) }
+func (s *session) exchange(e relay.Exchange, degraded bool) error {
 	req, err := json.Marshal(e.Request)
 	if err != nil {
 		return err
@@ -48,16 +49,20 @@ func (s *session) Exchange(e relay.Exchange) error {
 		TransportCause     string        `json:"transport_cause"`
 		Closed             string        `json:"closed"`
 		Cause              string        `json:"cause"`
+		RequestTruncated   bool          `json:"request_truncated"`
 		MaskingUnconfirmed bool          `json:"masking_unconfirmed"`
 		OriginalLocation   string        `json:"original_location"`
 		RewrittenLocation  string        `json:"rewritten_location"`
-	}{e.Credentials, e.TransportCause, e.Closed, e.Cause, e.MaskingUnconfirmed, e.OriginalLocation, e.RewrittenLocation})
+	}{e.Credentials, e.TransportCause, e.Closed, e.Cause, e.RequestTruncated, e.MaskingUnconfirmed, e.OriginalLocation, e.RewrittenLocation})
 	if err != nil {
 		return err
 	}
 	err = s.send(&relaywire.Exchange{Invocation: e.Invocation, Position: e.Ordinal, Class: e.Class, Request: req, Response: response, Timing: timing, Attribution: attribution})
-	if errors.Is(err, relaywire.ErrFrameBound) && e.Closed != "bound" {
+	if errors.Is(err, relaywire.ErrFrameBound) && !degraded {
 		e.Closed, e.Cause = "bound", "exchange_bound"
+		e.RequestTruncated = true
+		e.Request = relay.Request{}
+		e.OriginalLocation, e.RewrittenLocation, e.TransportCause = "", "", ""
 		e.Request.Body = nil
 		e.Request.Headers = nil
 		e.Request.Target = ""
@@ -66,7 +71,7 @@ func (s *session) Exchange(e relay.Exchange) error {
 			e.Response.WireBody = nil
 			e.Response.Headers = nil
 		}
-		return s.Exchange(e)
+		return s.exchange(e, true)
 	}
 	return err
 }
@@ -136,4 +141,11 @@ func (s *session) playback(p *relaywire.Playback) error {
 		s.dropped++
 		return nil
 	}
+}
+
+func (s *session) OwnInterval(id string, n int64, open bool, offset time.Duration) error {
+	if open {
+		return s.send(&relaywire.ExchangeOpen{Invocation: id, Position: n, Own: true, OffsetNanoseconds: int64(offset)})
+	}
+	return s.send(&relaywire.ExchangeClose{Invocation: id, Position: n, Own: true, OffsetNanoseconds: int64(offset)})
 }

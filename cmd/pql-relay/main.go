@@ -101,10 +101,12 @@ func run(input io.Reader, output io.Writer) (result error) {
 	}
 	server := relay.NewServer(bounds, handler)
 	served := make(chan error, 1)
-	go func() { served <- server.Serve(listener) }()
+	go func() { served <- server.Serve(handler.HeaderListener(listener)) }()
+	var pending sync.WaitGroup
 	defer func() {
 		cancel()
 		result = errors.Join(result, handler.Stop(), server.Close())
+		pending.Wait()
 		if err := <-served; !errors.Is(err, http.ErrServerClosed) {
 			result = errors.Join(result, err)
 		}
@@ -118,7 +120,6 @@ func run(input io.Reader, output io.Writer) (result error) {
 	if err := session.send(&relaywire.Ready{Port: address.Port}); err != nil {
 		return err
 	}
-	var pending sync.WaitGroup
 	stopped := false
 	starts := 0
 	for {
@@ -187,7 +188,7 @@ func run(input io.Reader, output io.Writer) (result error) {
 				if err != nil {
 					cause = err.Error()
 				}
-				if sendErr := session.send(&relaywire.EngineResult{ID: f.ID, Passed: err == nil, Cause: cause}); sendErr != nil {
+				if sendErr := session.send(&relaywire.EngineResult{ID: f.ID, Handled: err == nil, Cause: cause}); sendErr != nil {
 					cancel()
 				}
 			}()
@@ -206,12 +207,14 @@ func run(input io.Reader, output io.Writer) (result error) {
 		}
 	}
 	cancel()
-	if err := server.Close(); err != nil {
-		return err
-	}
-	if err := handler.Stop(); err != nil {
+	stopErr := handler.Stop()
+	closeErr := server.Close()
+	if err := errors.Join(stopErr, closeErr); err != nil {
 		return err
 	}
 	pending.Wait()
-	return session.send(&relaywire.Final{})
+	session.mu.Lock()
+	dropped := session.dropped
+	session.mu.Unlock()
+	return session.send(&relaywire.Final{DroppedPlaybacks: dropped, UnreadableHeaders: handler.UnreadableHeaders()})
 }
