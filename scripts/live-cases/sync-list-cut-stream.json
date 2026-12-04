@@ -1,0 +1,223 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/calls",
+      "value": null
+    },
+    {
+      "op": "replace",
+      "path": "/commands/5/byte_bound",
+      "value": null
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [
+    {
+      "pad_bytes": 400000
+    }
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL42",
+    "QL52",
+    "QL53",
+    "QL47",
+    "QE10",
+    "QA9"
+  ],
+  "covers": [],
+  "named": "sync/list",
+  "twin": "sync-list-cut-stream-twin",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 109
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 11
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": "held",
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:get": {
+      "held": true,
+      "target_size": 10
+    },
+    "determinism:sync": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": "held",
+    "sync/list": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "sync/search": "held",
+    "sync/nonsense": "held",
+    "sync/count": "held",
+    "sync/completeness": {
+      "not_observed": "harness_fault",
+      "cause": null
+    },
+    "leak_probe": {
+      "not_observed": "harness_fault",
+      "cause": "scan_bound"
+    }
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 13
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 19
+      },
+      {
+        "class": "injected",
+        "count": 6
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "The inline switch pad_bytes 400000 makes the fake API pad every non-empty list page with 400,000 x characters split over its records, 200,000 per record of the default fixture's two-record pages (testdata/fake-api README). The sync reads three pages and saves six records carrying 1,200,000 bytes of padding, so the store, and every output that prints it whole, passes QE10's 1 MiB of kept bytes; one record, about 200 KB, does not. get's responses are not list pages and are not padded.",
+    "sync/list and sync/completeness: the sync exits 0, so QL52's record checks are judged (step 21); the one store-only list run in the sync's home (list --local) prints the whole store, over 1 MiB, and the engine cuts that stream (QE10). QL42 step 25: a generated check that reads the content of a stream the engine cut, QL52's record checks among them, is not observed with harness_fault, as QA9's cut-stream rule makes an authored predicate; that comes first in step 25, before listing truncation, the predicate and the record floor. A not-observed check that step 25's cut decides has no QL40 cause (QL40's note on a check with no cause).",
+    "determinism:sync: both sync runs exit 0 with answered, equal, non-empty exchanges, so step 21 passes; each run prints the six padded records, over 1 MiB, and the cut stream decides at step 25: harness_fault, no cause (QL53, QL42 step 25).",
+    "leak_probe: the scan reads each stream only up to QE10's kept bytes, and the sync runs' and the list run's standard output pass them; the saved store, 1.2 MB, is also over store_max_bytes (1 MiB). Either bound reached makes the probe not observed with harness_fault and scan_bound at step 25 (QL47 Bounds and Order); no leak is found first (step 1).",
+    "sync/search, sync/nonsense and sync/count stay held: each sampled search prints one record, about 200 KB, under the kept bytes; nonsense prints none; count prints a number. sync/run stays held: QL52's order for the run reads the requests and the exit, not the output, and the pinned three-page sequence matched. exit_codes/sync holds on exit 0 whatever the output's size.",
+    "Every other check stays held as in cli-known-good: list declares calls null and live_args --help, so its byte-bound (109 bytes), exit-code and store probes run its help, and it has no determinism, source-label or error-path check (QL43, QL53, QL49); sync declares no byte bound, so no byte-bound check is placed on it (QP3); get's checks and the arms of get and sync see unpadded or failing responses.",
+    "Observed calls: get 6 (byte_bound, exit_codes, store_unchanged, determinism twice, the canary) and sync 13 (exit_codes 3, determinism 6, the sync run 3, the canary 1), all answered; the key-unset, 429 and 5xx arms of get and sync inject 6 (QL28, QL49). One-input twin: sync-list-cut-stream-twin, without the switch."
+  ]
+}

@@ -405,8 +405,8 @@
     },
     {
       "check_id": "557fa92d0b6681ad9bfb16774a524c61bff43a1b97e7df4a9131154476b8140e",
-      "outcome": "held",
-      "reason": null,
+      "outcome": "not_observed",
+      "reason": "placeholder_unfilled",
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,
@@ -515,8 +515,8 @@
     },
     {
       "check_id": "a9acd9a0f33c8be7fa1a89a503574cb1f2394c460370c2f7a07a74149e5bc9dc",
-      "outcome": "held",
-      "reason": null,
+      "outcome": "not_observed",
+      "reason": "placeholder_unfilled",
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,
@@ -630,8 +630,8 @@
     },
     {
       "check_id": "dcfe30b950c888bcb8cc3f6d8f0538d2aaff244c7888f0515370dcaaa041efa0",
-      "outcome": "held",
-      "reason": null,
+      "outcome": "not_observed",
+      "reason": "placeholder_unfilled",
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,

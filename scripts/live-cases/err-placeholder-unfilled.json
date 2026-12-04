@@ -63,7 +63,8 @@
     "QL12",
     "QL40",
     "QL42",
-    "QL47"
+    "QL47",
+    "QS5"
   ],
   "covers": [
     "cause:placeholder_unfilled",
@@ -110,7 +111,10 @@
     ]
   },
   "outcomes": {
-    "discovery": "held",
+    "discovery": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
     "bare": {
       "not_observed": "placeholder_unfilled",
       "cause": "placeholder_unfilled"
@@ -131,8 +135,14 @@
       "not_observed": "placeholder_unfilled",
       "cause": "placeholder_unfilled"
     },
-    "exit_codes/search": "held",
-    "exit_codes/count": "held",
+    "exit_codes/search": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "exit_codes/count": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
     "store_unchanged/list": {
       "not_observed": "placeholder_unfilled",
       "cause": "placeholder_unfilled"
@@ -193,6 +203,7 @@
   "notes": [
     "byte_bound/list, exit_codes/list, store_unchanged/list, determinism:list, source_label/remote:list and the five error-path arms of list: network_down is a placeholder, so the command never runs live except for its help, and every check that would run it is not observed with reason placeholder_unfilled (QL12, QL42 step 4).",
     "leak_probe: nothing ran with the supplied key, so no forwarded request proved a read: input_missing with cause no_read_proof (QL47, QL42 step 25).",
-    "Every other check stays held: discovery asks help only, bare runs no API command, and the byte-bound, exit-code and store probes of search and count never reach the API (QL43, QL44)."
+    "discovery, exit_codes/search and exit_codes/count: each would otherwise be held, and each is on an always-applicable dimension (discoverability, execution: rulebook §6 names no deciding fact for either). live.commands[0].network_down is a placeholder in the file (QL9 adds QL12's placeholders to QS5's list), so QS5's last override makes each not observed with placeholder_unfilled, with no cause (QS5, QL42's closing paragraph, §12 rows of 2026-12-04 on the override's cause and on replay). In replay the override comes before step 26 and outcomes.json holds the overridden result, so the twin gives the same and never replay_diverged.",
+    "Every other check stays as above: byte_bound and store_unchanged on search and count are on bounding and side-effect-integrity, which rulebook §6 can exclude on a subject fact, so they are not always-applicable and stay held; bare, the list checks and the key-leak probe are already not held, which the override leaves alone (QS5)."
   ]
 }

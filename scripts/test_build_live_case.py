@@ -132,6 +132,29 @@ class BuilderTests(unittest.TestCase):
                          and k['family'] not in ('error_path', 'discovery')]
             self.assertEqual([k['family'] for k in forwarded], ['exit_codes'])
 
+    def test_once_writer_evidence_has_own_invocation_ids(self):
+        spec = builder.ids.load(builder.SPECS / 'writers-once-declared-runs-once.json')
+        for mode in ('live', 'replay'):
+            with self.subTest(mode=mode):
+                subject, rows = builder.enumerate_spec(spec, mode)
+                before = copy.deepcopy(rows)
+                evidence = builder.outcomes(rows, spec['outcomes'])
+                shared = [r for r in rows if r['selector'] in
+                          ('byte_bound/create', 'exit_codes/create', 'store_unchanged/create')]
+                self.assertEqual(len(shared), 3)
+                self.assertEqual(len({r['id'] for r in shared}), 3)
+                for row in shared:
+                    actual = next(e for e in evidence if e['check_id'] == row['id'])
+                    self.assertEqual(actual['targets'], [
+                        dict(t, id=row['id']) if t['kind'] == 'invocation' else t
+                        for t in row['targets']])
+                self.assertEqual(rows, before)
+                forwarded = [k for k in builder.invocation_keys(subject, rows, spec['observations'])
+                             if k.get('words', [])[:1] == ['create']
+                             and k['family'] not in ('error_path', 'discovery')]
+                self.assertEqual(forwarded, [dict(kind='probe', family='byte_bound', probe=None,
+                    words=['create', '--grade={PER_GRADE}'], occurrence=1)])
+
     def test_seed_and_computations_from_assets(self):
         spec = builder.ids.load(builder.SPECS / 'sync-seed-before-responses.json')
         subject, rows = builder.enumerate_spec(spec)

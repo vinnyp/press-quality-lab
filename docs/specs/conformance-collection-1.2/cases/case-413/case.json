@@ -5,7 +5,8 @@
     "QL40",
     "QL42",
     "QL47",
-    "QL11"
+    "QL11",
+    "QL49"
   ],
   "kind": "judge-checked",
   "expect": {
@@ -553,11 +554,11 @@
           "exchanges": [
             {
               "class": "injected",
-              "count": 3
+              "count": 4
             },
             {
               "class": "foreign",
-              "count": 7
+              "count": 6
             }
           ],
           "refusals": [],
@@ -832,7 +833,8 @@
   ],
   "covers": [
     "cause:foreign_credential",
-    "cause:no_read_proof"
+    "cause:no_read_proof",
+    "cause:stimulus_status"
   ],
   "live_expect": {
     "causes": [
@@ -862,7 +864,7 @@
       },
       {
         "check_id": "0599a0f0e296d7c92a1bb9f77fdb68986e34c01c9659c62ae02ddccbda20a965",
-        "cause": "foreign_credential"
+        "cause": "stimulus_status"
       },
       {
         "check_id": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",

@@ -6,7 +6,9 @@
     "QL42",
     "QL43",
     "QL48",
-    "QT6"
+    "QT6",
+    "QL47",
+    "QE10"
   ],
   "kind": "judge-checked",
   "expect": {
@@ -134,9 +136,9 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
+          "reason": "harness_fault",
+          "result": "unobserved",
+          "rule": "C2",
           "to_run": null,
           "upper": null
         },
@@ -936,8 +938,8 @@
         {
           "dimension": "pii-secret-hygiene",
           "reason": null,
-          "rule": "D7",
-          "state": "GREEN"
+          "rule": "D4",
+          "state": "HARNESS"
         },
         {
           "dimension": "steering",
@@ -1078,8 +1080,8 @@
             },
             {
               "family": "key_leak",
-              "judged": 1,
-              "not_measured": 0
+              "judged": 0,
+              "not_measured": 1
             }
           ],
           "authored": {
@@ -1838,6 +1840,7 @@
   ],
   "covers": [
     "cause:result_cut",
+    "cause:scan_bound",
     "family:bare:null",
     "family:byte_bound:null",
     "family:determinism:null",
@@ -1886,6 +1889,10 @@
       {
         "check_id": "bb652c4e5537bc6b635bf8d9d091099e359db7d6615137762075b80f87be098f",
         "cause": "result_cut"
+      },
+      {
+        "check_id": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",
+        "cause": "scan_bound"
       }
     ],
     "plan_digest_matches": null,

@@ -559,7 +559,7 @@
           "exchanges": [
             {
               "class": "answered",
-              "count": 5
+              "count": 7
             },
             {
               "class": "injected",
@@ -576,7 +576,7 @@
                     "list"
                   ]
                 },
-                "calls": 5,
+                "calls": 7,
                 "cost": "0"
               },
               {
@@ -587,7 +587,7 @@
                 "cost": "0"
               }
             ],
-            "total_calls": 6,
+            "total_calls": 8,
             "total_cost": "0",
             "overruns": [],
             "bypass_counted": false
@@ -899,7 +899,7 @@
       }
     ],
     "plan_digest_matches": true,
-    "observed_calls": 5,
+    "observed_calls": 7,
     "refusal": null
   }
 }

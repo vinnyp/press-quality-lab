@@ -5,7 +5,8 @@
     "QL42",
     "QL58",
     "QA6",
-    "QT6"
+    "QT6",
+    "QL26"
   ],
   "kind": "judge-checked",
   "expect": {
@@ -1008,7 +1009,7 @@
         },
         {
           "name": "relay-stop",
-          "value": "55"
+          "value": "53"
         }
       ]
     }

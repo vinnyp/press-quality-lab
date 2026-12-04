@@ -5,7 +5,8 @@
     "QL33",
     "QL40",
     "QL42",
-    "QL47"
+    "QL47",
+    "QL34"
   ],
   "kind": "judge-checked",
   "expect": {
@@ -852,7 +853,7 @@
   ],
   "covers": [
     "cause:no_read_proof",
-    "cause:relay_refused_request"
+    "cause:unattributed_exchange"
   ],
   "live_expect": {
     "causes": [
@@ -862,39 +863,39 @@
       },
       {
         "check_id": "67fcda42ee3844b93eb2cb17b083dc1e28c6f2f12b1b746e2623c862aa201207",
-        "cause": "relay_refused_request"
+        "cause": "unattributed_exchange"
       },
       {
         "check_id": "df050a5c27930f0228bc92a7a47ab00daef9e5e0d1cab12ef41c31be34625856",
-        "cause": "relay_refused_request"
+        "cause": "unattributed_exchange"
       },
       {
         "check_id": "c5b41e4acf02112b70ab77575cf1b569e504f6cf9ad91d19a87c1eff0eec75bd",
-        "cause": "relay_refused_request"
+        "cause": "unattributed_exchange"
       },
       {
         "check_id": "fa2a51e87b72dd71eb385b92a002165a22dcd750858d3963c889f958e1d997e4",
-        "cause": "relay_refused_request"
+        "cause": "unattributed_exchange"
       },
       {
         "check_id": "4f5517af002689c2283b09a3feca401d73432498562f2488cc2554deb3383f4a",
-        "cause": "relay_refused_request"
+        "cause": "unattributed_exchange"
       },
       {
         "check_id": "316585f59b00caa467effc102cdc18d6fb1f204b8cc03593d67aef0f48963687",
-        "cause": "relay_refused_request"
+        "cause": "unattributed_exchange"
       },
       {
         "check_id": "223cfcc706b9dff61bb09acf5320eac6b649c15cdc9fac68cd9d8169bf562217",
-        "cause": "relay_refused_request"
+        "cause": "unattributed_exchange"
       },
       {
         "check_id": "979a74a9faf05685620a2dad029919478f7f0f061b2d56e3cc6bfdd0b9223f06",
-        "cause": "relay_refused_request"
+        "cause": "unattributed_exchange"
       },
       {
         "check_id": "c70284995561e29121328494a08a07197a7d8937f1451a842e11e7c053700763",
-        "cause": "relay_refused_request"
+        "cause": "unattributed_exchange"
       },
       {
         "check_id": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",

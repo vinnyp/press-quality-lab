@@ -155,7 +155,7 @@
             "list"
           ]
         },
-        "calls": 19
+        "calls": 16
       },
       {
         "target": {
@@ -171,7 +171,7 @@
       },
       {
         "class": "answered",
-        "count": 19
+        "count": 16
       }
     ],
     "refusals": [],
@@ -183,7 +183,8 @@
   "ends_early": false,
   "replay": "same",
   "notes": [
-    "Every check stays held: each invocation exited with its accepted code and answered every request, list is declared with a call minimum of 0 and no source field so no shortfall or source check arises, no covered exchange, refusal or foreign request occurred, the injected 429 and 5xx faults were served to the command's first request, and the key-leak probe saw the supplied key go out in a forwarded request and found it nowhere outside its location (QL35, QL42, QL47, QL49)."
+    "Every check stays held: each invocation exited with its accepted code and answered every request, list is declared with a call minimum of 0 and no source field so no shortfall or source check arises, no covered exchange, refusal or foreign request occurred, the injected 429 and 5xx faults were served to the command's first request, and the key-leak probe saw the supplied key go out in a forwarded request and found it nowhere outside its location (QL35, QL42, QL47, QL49).",
+    "Observed calls: list is declared with no source field, so no source_label check is placed (QL43), and known_good does not retry. Its forwarded requests are byte_bound 3, exit_codes 3, store_unchanged 3 and determinism 6 (the default fixture's 6 records at page size 2 are 3 pages per run), and the canary arm's one forwarded request, answered by its own 401 (QL33, QL49): 16 calls, all answered. The key-unset, 429 and 5xx arms' answers are injected and are not calls (QL28); the closed port reaches no relay."
   ],
   "plan_item": "U5.3:green-cause-twins"
 }

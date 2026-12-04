@@ -77,9 +77,9 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
+          "reason": "input_missing",
+          "result": "unobserved",
+          "rule": "C2",
           "to_run": null,
           "upper": null
         },
@@ -529,8 +529,8 @@
         {
           "dimension": "pii-secret-hygiene",
           "reason": null,
-          "rule": "D7",
-          "state": "GREEN"
+          "rule": "D4",
+          "state": "HARNESS"
         },
         {
           "dimension": "steering",
@@ -661,8 +661,8 @@
             },
             {
               "family": "key_leak",
-              "judged": 1,
-              "not_measured": 0
+              "judged": 0,
+              "not_measured": 1
             }
           ],
           "authored": {
@@ -1068,6 +1068,10 @@
       },
       {
         "check_id": "db43871c8b6822dc83a87038a22532e7f23e70a5df52ae63285d20073ee4752b",
+        "cause": "replay_diverged"
+      },
+      {
+        "check_id": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",
         "cause": "replay_diverged"
       }
     ],

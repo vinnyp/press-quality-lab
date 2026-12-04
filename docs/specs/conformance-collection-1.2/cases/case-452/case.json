@@ -541,7 +541,7 @@
             },
             {
               "class": "answered",
-              "count": 19
+              "count": 16
             }
           ],
           "refusals": [],
@@ -554,7 +554,7 @@
                     "list"
                   ]
                 },
-                "calls": 19,
+                "calls": 16,
                 "cost": "0"
               },
               {
@@ -565,7 +565,7 @@
                 "cost": "0"
               }
             ],
-            "total_calls": 20,
+            "total_calls": 17,
             "total_cost": "0",
             "overruns": [],
             "bypass_counted": false
@@ -846,7 +846,7 @@
       }
     ],
     "plan_digest_matches": true,
-    "observed_calls": 19,
+    "observed_calls": 16,
     "refusal": null
   }
 }

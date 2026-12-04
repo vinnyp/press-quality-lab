@@ -948,8 +948,8 @@
     },
     {
       "check_id": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",
-      "outcome": "held",
-      "reason": null,
+      "outcome": "not_observed",
+      "reason": "harness_fault",
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,

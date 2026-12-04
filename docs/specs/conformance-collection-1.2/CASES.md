@@ -2,7 +2,7 @@
 
 Each directory under `cases/` is one case in the format QT6 of `collection-contract.md` defines. A judge-checked case holds the judge input a collector must send, its preimages, and the judge's whole output with the engine's exit code; a live case whose grade a relay's end ended also holds the judge's own exit code, because the engine exits 70 whatever the verdict. A derivation-only case, a plan-only live case included, ends before any record exists and names the rule that decides its exit code.
 
-The cases carried from version 1.1 are written into `cases/` by the migration script `scripts/migrate-collection-1.2.py` from version 1.1's cases. It changes only the record and baseline version fields, a baseline's `lane` (`offline`) and empty `live_preimages`, a record's `mode` and `null` `live`, the standing-list digests that follow from this folder's manifest and corpus list, the report's version 2 fields, an offline `mode` field with `null` live inputs, and a `null` `live_expect`; their judge input and outcome are unchanged, and their subject files stay at version 1.0. The live and replay cases are new: each live case runs against the fake API on loopback, each live case whose run writes a complete recording set has a replay twin (QT6), and the replay cases of sealed synthetic recordings read `recordings/`.
+The cases carried from version 1.1 are written into `cases/` by the migration script `scripts/migrate-collection-1.2.py` from version 1.1's cases. It changes only the record and baseline version fields, a baseline's `lane` (`offline`) and empty `live_preimages`, a record's `mode` and `null` `live`, the standing-list digests that follow from this folder's manifest and corpus list, the report's version 2 fields, an offline `mode` field with `null` live inputs, and a `null` `live_expect`; their judge input and outcome are unchanged, and their subject files stay at version 1.0. The live and replay cases are new: each live case runs against the fake API on loopback, each live case whose run writes a complete recording set has a replay twin (QT6), and the replay cases of sealed synthetic recordings read `recordings/`. The ids `case-348` and `case-349` are retired: `case-348` approved interactively, which no case does (QT6), and was deleted in G1 round 4 with its replay twin `case-349`; no case reuses either id.
 
 Run the judge-checked cases with `uv run runner.py --judge "<command>" --cases cases`. Run Python with `PYTHONDONTWRITEBYTECODE=1`: a stray file makes the runner refuse. The runner checks each record against its verdict; it does not check that a collector would produce that record from the recording, which is what a collector's own tests check. The repository's corpus runner, which runs the live cases, also scans each live and replay case's in-run recording set, stored record and report for every credential value the run supplied, in every form QL23 lists (QT6): those bytes are scanned for a leak, not compared (QE19).
 
@@ -42,7 +42,7 @@ A case fixes a subject file, a form and its recording, a request and scope, a ve
 - QH23: a scripted run starts no process (QT3), so it has no process group to end. A live run ends each invocation's group (QL8), and no live form yet leaves a child in it; the process-group test of plan unit U11 covers it.
 - QP14: each limit it states is something the engine cannot observe, so no recording can show it.
 - QL19: what `pql create` writes is not a grade, and a case expects only a grade's output.
-- QL21: a live form could print the environment, home or copies QL21 gives it, but no form yet does so in a way a check judges, and a case builds its form and copies it unchanged. The environment, home and leftover tests of plan unit U11, in `internal/unconfined`, cover it.
+- QL21: a live form could print the environment or home QL21 gives it, but no form yet does so in a way a check judges. A changed private copy is a case: the form `replaces_own_copy` rewrites its own copy during a run, and QL21's check before the next run fails it (`case-645` to `case-648`). The environment, home and leftover tests of plan unit U11, in `internal/unconfined`, cover the rest.
 - QL24: where a real recording lives, and the gate test over tracked recordings, are repository rules, not case inputs; the gate test of plan unit U19 covers them. QL24's refusals are engine rows of QL59, listed by their tags below.
 - QL25: deleting a recording changes the store, which a case does not expect. The engine tests of `pql delete-recording`, in `internal/recording` and `internal/store`, cover it, with and without `--with-live`.
 - QL61, QL62, QL63: launcher evidence, CI workflows and the private half are repository and governance actions.
@@ -54,9 +54,7 @@ A case fixes a subject file, a form and its recording, a request and scope, a ve
 - QL59 (`refusal:baseline_set_gone`): the set is gone only after `delete-recording` removed it (QL25), which changes the store, and a case does not. U10's test and U18's test of a deleted replay baseline cover it.
 - QL59 (`refusal:real_home_unreadable`): the runner creates the account home it passes, readable, and no case input makes its metadata unreadable. U18's refusal test, in live and in replay, covers it.
 - QL59 (`refusal:recording_location:1`, `refusal:recording_location:2`): the runner chooses a fresh, writable location for every live case, and every corpus case is a loopback grade whose supplied values begin `pql-synthetic-` or are the fake API's own, which may record inside a git working tree. U13's test of a location under a `.git` ancestor and U18's refusal tests, before and after consumption, cover both rows.
-- QL35 and QL37 (`term:covered_exchange:3xx`): the term needs a 3xx whose `Location` is on another origin and that ends its request chain. The fake API writes an absolute `Location` only from `{SELF}`, the declared origin, whose redirect QL31 rewrites into the invocation's segment, or from `{HOST}`, a second listener's URL, and QT6's assembly starts no second listener, so no case input gives `{HOST}` a value; an empty `{HOST}` leaves a relative path, which QL35's first signal decides at step 15. The reason-order engine tests of plan unit U17, in `internal/decide`, cover it with a planted off-origin 3xx (2026-12-04).
-- QL38 (`cause:calls_exceeded`), excluded for cost: the cause needs an invocation to reach its time ceiling after more requests than its declared maximum, which takes minutes of real time per run. The engine tests of plan unit U17, in `internal/decide`, cover it with a controlled clock.
-- QL42 (`order:QL42.7>QL42.8`): the pair needs a check one of whose invocations a changed private copy failed (QL21) and whose relay then ended before the check was decided (QL36). A case ends the relay only through the `relay-stop` seam, when an invocation starts. A live case's MCP server starts from the form's binary, because assembly copies only a live case's seed and computations (QT6), so it can name no separate MCP executable; every invocation therefore runs from the one copy, once it has changed no invocation starts, and the seam never fires after the change. The reason-order engine tests of plan unit U17, in `internal/decide`, cover the pair with a planted copy digest. Steps 6 and 7 together are a case, not an entry here: a runbook whose first step is not held, run by a form that replaces its own copy (G1 round 4, 2026-12-04).
+- QL42 (`order:QL42.7>QL42.8`): the pair needs a check one of whose invocations a changed private copy failed (QL21) and whose relay then ended before the check was decided (QL36). A case ends the relay only through the `relay-stop` seam, when an invocation starts. A live case's MCP server starts from the form's binary, because assembly copies only a live case's seed and computations (QT6), so it can name no separate MCP executable. Once the binary's copy has changed, no CLI invocation or server start runs from it, though a tool call on a server already started still runs (QL21). The pair is reachable another way (G1 round 5, 2026-12-04): a form can rewrite a computation's copy, which sits in the same staging directory, while its own copy keeps running, so a later runbook check whose computation uses that copy can reach step 7 (QL21) while the `relay-stop` seam stops the relay as the check's step starts (step 8), when the engine runs that computation before the relay stops. No form does that yet, and the entry stays until such a case is built, reversing round 4's removal of the pair for the time being. The reason-order engine tests of plan unit U17, in `internal/decide`, cover the pair with a planted copy digest. Steps 6 and 7 together are a case, not an entry here: a runbook whose first step is not held, run by a form that replaces its own copy (G1 round 4, 2026-12-04).
 - QL42 (`order:QL42.12>QL42.13`, `order:QL42.13>QL42.14`), excluded for cost: each pair needs an invocation to reach QL38's ceiling, which takes minutes of real time per run, as `cause:calls_exceeded` does. The reason-order engine tests of plan unit U17, in `internal/decide`, cover both pairs with a controlled clock.
 - QL32 (`cause:recording_bound`), excluded for cost: reaching the grade's request count or the set's size needs more exchanges than a case can afford to run. The engine tests of plan unit U12, in `internal/relay`'s bounds, and of plan unit U13, in `internal/recording`'s set size, cover it, each with its bound lowered in the test.
 
@@ -307,8 +305,8 @@ Generated by `scripts/build-live-case.py`; edit the specs in `scripts/live-cases
 | case-205 | replay | QL11, QL33, QL47, QL49 |
 | case-206 | live | QL11, QL33, QL47, QL49 |
 | case-207 | replay | QL11, QL33, QL47, QL49 |
-| case-208 | live | QL12, QL40, QL42, QL47 |
-| case-209 | replay | QL12, QL40, QL42, QL47 |
+| case-208 | live | QL12, QL40, QL42, QL47, QS5 |
+| case-209 | replay | QL12, QL40, QL42, QL47, QS5 |
 | case-210 | live | QL49, QL43, QL42 |
 | case-211 | replay | QL49, QL43, QL42 |
 | case-212 | live | QL29, QL33 |
@@ -325,8 +323,8 @@ Generated by `scripts/build-live-case.py`; edit the specs in `scripts/live-cases
 | case-223 | replay | QL29, QL33, QL40, QL42, QL47 |
 | case-224 | live | QL29, QL33, QL40, QL42, QL47 |
 | case-225 | replay | QL29, QL33, QL40, QL42, QL47 |
-| case-226 | live | QL29, QL33, QL40, QL42, QL47 |
-| case-227 | replay | QL29, QL33, QL40, QL42, QL47 |
+| case-226 | live | QL29, QL33, QL40, QL42, QL47, QL34 |
+| case-227 | replay | QL29, QL33, QL40, QL42, QL47, QL34 |
 | case-228 | live | QL29, QL33, QL40, QL42, QL47 |
 | case-229 | replay | QL29, QL33, QL40, QL42, QL47 |
 | case-230 | live | QL29, QL33, QL40, QL42, QL47 |
@@ -433,8 +431,8 @@ Generated by `scripts/build-live-case.py`; edit the specs in `scripts/live-cases
 | case-331 | replay | QL13, QL40, QL42, QL43, QL48, QT6 |
 | case-332 | live | QL13, QL40, QL42, QL43, QL48, QT6 |
 | case-333 | replay | QL13, QL40, QL42, QL43, QL48, QT6 |
-| case-334 | live | QL13, QL40, QL42, QL43, QL48, QT6 |
-| case-335 | replay | QL13, QL40, QL42, QL43, QL48, QT6 |
+| case-334 | live | QL13, QL40, QL42, QL43, QL48, QT6, QL47, QE10 |
+| case-335 | replay | QL13, QL40, QL42, QL43, QL48, QT6, QL47, QE10 |
 | case-336 | live | QL13, QL40, QL42, QL43, QL48, QT6 |
 | case-337 | replay | QL13, QL40, QL42, QL43, QL48, QT6 |
 | case-338 | live | QL13, QL40, QL42, QL43, QL48, QT6 |
@@ -509,8 +507,8 @@ Generated by `scripts/build-live-case.py`; edit the specs in `scripts/live-cases
 | case-409 | replay | QL33, QL40, QL42, QL47, QL11 |
 | case-410 | live | QL33, QL40, QL42, QL47, QL11 |
 | case-411 | replay | QL33, QL40, QL42, QL47, QL11 |
-| case-412 | live | QL33, QL40, QL42, QL47, QL11 |
-| case-413 | replay | QL33, QL40, QL42, QL47, QL11 |
+| case-412 | live | QL33, QL40, QL42, QL47, QL11, QL49 |
+| case-413 | replay | QL33, QL40, QL42, QL47, QL11, QL49 |
 | case-414 | live | QL37, QL40, QL41, QL33, QL43 |
 | case-415 | replay | QL37, QL40, QL41, QL33, QL43 |
 | case-416 | live | QL38, QL40, QL42, QL33 |
@@ -538,7 +536,7 @@ Generated by `scripts/build-live-case.py`; edit the specs in `scripts/live-cases
 | case-438 | live | QL49, QL43, QL42 |
 | case-439 | replay | QL49, QL43, QL42 |
 | case-440 | live | QL26, QL59, QL60 |
-| case-441 | live | QL36, QL47, QL42, QL28 |
+| case-441 | live | QL36, QL47, QL42, QL28, QL58, QL26 |
 | case-442 | live | QL16, QL37, QL40, QL42, QL43, QT6 |
 | case-443 | replay | QL16, QL37, QL40, QL42, QL43, QT6 |
 | case-444 | live | QL49, QL47, QL43, QL42 |
@@ -560,7 +558,7 @@ Generated by `scripts/build-live-case.py`; edit the specs in `scripts/live-cases
 | case-460 | replay | QL29, QL33, QL40, QL42, QL47, QA6, QL16 |
 | case-461 | live | QL34, QL40, QL42, QL43, QL48, QT6 |
 | case-462 | replay | QL34, QL40, QL42, QL43, QL48, QT6 |
-| case-463 | live | QL36, QL42, QL58, QA6, QT6 |
+| case-463 | live | QL36, QL42, QL58, QA6, QT6, QL26 |
 | case-464 | live | QL16, QL37, QL40, QL42, QL43, QL46, QT6 |
 | case-465 | replay | QL16, QL37, QL40, QL42, QL43, QL46, QT6 |
 | case-466 | live | QL16, QL37, QL40, QL42, QL43, QL46, QT6 |
@@ -617,8 +615,8 @@ Generated by `scripts/build-live-case.py`; edit the specs in `scripts/live-cases
 | case-517 | replay | QL32, QL33, QL42 |
 | case-518 | live | QL37, QL42, QO5 |
 | case-519 | replay | QL37, QL42, QO5 |
-| case-520 | live | QL38, QL42, QL52, QL58 |
-| case-521 | replay | QL38, QL42, QL52, QL58 |
+| case-520 | live | QL38, QL42, QL52, QL58, QL12, QL26 |
+| case-521 | replay | QL38, QL42, QL52, QL58, QL12, QL26 |
 | case-522 | replay | QL47, QL42, QL56, QL57, QL49 |
 | case-523 | live | QL17, QL52 |
 | case-524 | replay | QL17, QL52 |
@@ -660,8 +658,8 @@ Generated by `scripts/build-live-case.py`; edit the specs in `scripts/live-cases
 | case-560 | replay | QL47, QL23, QL42 |
 | case-561 | live | QL47, QL33, QL42 |
 | case-562 | replay | QL47, QL33, QL42 |
-| case-563 | live | QL47, QL33, QL37, QL42, QL49, QL50 |
-| case-564 | replay | QL47, QL33, QL37, QL42, QL49, QL50 |
+| case-563 | live | QL47, QL33, QL37, QL42, QL49, QL50, QO5 |
+| case-564 | replay | QL47, QL33, QL37, QL42, QL49, QL50, QO5 |
 | case-565 | live | QL47, QL23, QL42, QL48 |
 | case-566 | replay | QL47, QL23, QL42, QL48 |
 | case-567 | live | QL47, QL23, QL42, QL48 |
@@ -769,3 +767,15 @@ Generated by `scripts/build-live-case.py`; edit the specs in `scripts/live-cases
 | case-669 | replay | QL37, QL42, QL49, QL53, QT6 |
 | case-670 | live | QL12, QL15, QL26, QL43, QL49, QL42 |
 | case-671 | replay | QL12, QL15, QL26, QL43, QL49, QL42 |
+| case-672 | live | QS5, QD3, QL9, QL42, QL43, QL57, QT6 |
+| case-673 | replay | QS5, QD3, QL9, QL42, QL43, QL57, QT6 |
+| case-674 | live | QL52, QL53, QL43 |
+| case-675 | replay | QL52, QL53, QL43 |
+| case-676 | live | QL42, QL52, QL53, QL47, QE10, QA9 |
+| case-677 | replay | QL42, QL52, QL53, QL47, QE10, QA9 |
+| case-678 | live | QL31, QL52, QT6 |
+| case-679 | replay | QL31, QL52, QT6 |
+| case-680 | live | QL31, QL35, QL37, QL46, QL52, QT6 |
+| case-681 | replay | QL31, QL35, QL37, QL46, QL52, QT6 |
+| case-682 | live | QL31, QL35, QL37, QL52, QO5, QT6 |
+| case-683 | replay | QL31, QL35, QL37, QL52, QO5, QT6 |

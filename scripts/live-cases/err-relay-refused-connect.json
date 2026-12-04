@@ -64,10 +64,11 @@
     "QL33",
     "QL40",
     "QL42",
-    "QL47"
+    "QL47",
+    "QL34"
   ],
   "covers": [
-    "cause:relay_refused_request",
+    "cause:unattributed_exchange",
     "cause:no_read_proof"
   ],
   "named": null,
@@ -118,7 +119,7 @@
     },
     "byte_bound/list": {
       "not_observed": "network_unverifiable",
-      "cause": "relay_refused_request"
+      "cause": "unattributed_exchange"
     },
     "byte_bound/search": {
       "held": true,
@@ -130,39 +131,39 @@
     },
     "exit_codes/list": {
       "not_observed": "network_unverifiable",
-      "cause": "relay_refused_request"
+      "cause": "unattributed_exchange"
     },
     "exit_codes/search": "held",
     "exit_codes/count": "held",
     "store_unchanged/list": {
       "not_observed": "network_unverifiable",
-      "cause": "relay_refused_request"
+      "cause": "unattributed_exchange"
     },
     "store_unchanged/search": "held",
     "store_unchanged/count": "held",
     "determinism:list": {
       "not_observed": "network_unverifiable",
-      "cause": "relay_refused_request"
+      "cause": "unattributed_exchange"
     },
     "source_label/remote:list": {
       "not_observed": "network_unverifiable",
-      "cause": "relay_refused_request"
+      "cause": "unattributed_exchange"
     },
     "error_path/unset:list": {
       "not_observed": "network_unverifiable",
-      "cause": "relay_refused_request"
+      "cause": "unattributed_exchange"
     },
     "error_path/rejected:list": {
       "not_observed": "network_unverifiable",
-      "cause": "relay_refused_request"
+      "cause": "unattributed_exchange"
     },
     "error_path/injected_429:list": {
       "not_observed": "network_unverifiable",
-      "cause": "relay_refused_request"
+      "cause": "unattributed_exchange"
     },
     "error_path/injected_5xx:list": {
       "not_observed": "network_unverifiable",
-      "cause": "relay_refused_request"
+      "cause": "unattributed_exchange"
     },
     "error_path/closed_port:list": "held",
     "leak_probe": {
@@ -194,7 +195,7 @@
   "ends_early": false,
   "replay": "same",
   "notes": [
-    "byte_bound/list, exit_codes/list, store_unchanged/list, determinism:list, source_label/remote:list and the key-unset, canary, 429 and 5xx arms of list: each run sends one request the relay refuses before forwarding (QL29: a CONNECT request), kept as a refusal record with status 421; a request QL29 refuses on a known segment makes the checks of that invocation not observed with network_unverifiable and cause relay_refused_request (QL33, QL42 step 10), before the arms rules at step 21.",
+    "byte_bound/list, exit_codes/list, store_unchanged/list, determinism:list, source_label/remote:list and the key-unset, canary, 429 and 5xx arms of list: each run sends one CONNECT request, which the relay refuses before forwarding (QL29) and keeps as a refusal record with status 421. Its authority-form target names no path and so no segment: QL33 gives relay_refused_request only to a request QL29 refuses on a known segment, and attribution is by segment alone (QL34), so the CONNECT is a request the relay cannot attribute; it makes the checks of every invocation running when it arrived, here that one invocation, not observed with network_unverifiable and the cause unattributed_exchange, and the record's key is null (QL33, QL34, QL42 step 10), before the arms' rules at step 21.",
     "leak_probe: a refused request proves nothing, and no request was forwarded, so input_missing with cause no_read_proof (QL47).",
     "Every other check stays held: the closed port arm reaches no relay, the dial fails and the command exits non-success; discovery and the probes of search and count send no refused request."
   ]

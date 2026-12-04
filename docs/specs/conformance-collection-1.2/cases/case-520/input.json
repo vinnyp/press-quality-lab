@@ -515,7 +515,7 @@
     {
       "check_id": "474416fe80e4a837ddb0ae95eef179eaad3f093ed89561f9c6a998216239f033",
       "outcome": "not_observed",
-      "reason": "harness_fault",
+      "reason": "precondition_unmet",
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,
@@ -537,7 +537,7 @@
     {
       "check_id": "4ac92d74ec3f748b87c621a8a602bf6a4b485f46209259978958bd2cf5b8d4f3",
       "outcome": "not_observed",
-      "reason": "harness_fault",
+      "reason": "precondition_unmet",
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,
@@ -647,7 +647,7 @@
     {
       "check_id": "a7248cdc6bfda3ca1b0ba6003af5c9925c1b3f8b5ebea003fb66700630593117",
       "outcome": "not_observed",
-      "reason": "harness_fault",
+      "reason": "precondition_unmet",
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,

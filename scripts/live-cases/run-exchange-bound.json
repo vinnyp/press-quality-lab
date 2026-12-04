@@ -161,7 +161,7 @@
             "list"
           ]
         },
-        "calls": 5
+        "calls": 7
       },
       {
         "target": {
@@ -173,7 +173,7 @@
     "exchanges": [
       {
         "class": "answered",
-        "count": 5
+        "count": 7
       },
       {
         "class": "injected",
@@ -191,6 +191,7 @@
   "notes": [
     "byte_bound/list, exit_codes/list, store_unchanged/list, determinism:list and source_label/remote:list: the seam exchange-bound=40 lowers the relay's per-exchange size bound to 40 bytes and the small fixture's one-page response is larger, so the exchange passes the bound; the checks of the invocations that own it are not observed with harness_fault and exchange_bound (QL32, QL42 step 12). Declaring arguments that return less per request would clear it.",
     "The exchange is recorded with what was read up to the bound and closed bound (QL55); replay serves it as recorded and the same checks are again not observed exchange_bound, which the divergence control never turns into replay_diverged because the outcome is not observed (QL57, live-and-replay replay rules). The replay twin therefore replays the recording the live run wrote and expects the same outcomes.",
-    "Every other check stays held: the error-path arms and the help runs make exchanges well under the bound or none, and the key-leak probe still finds its read proof in the recorded request (QL47)."
+    "Every other check stays held: the error-path arms and the help runs make exchanges well under the bound or none, and the key-leak probe still finds its read proof in the recorded request (QL47).",
+    "Observed calls: with the small fixture each list run makes one request. The exchange the 40-byte bound cut still carried status 200, so it is classed answered and is a call (QL32, QL28). The runs are byte_bound 1, exit_codes 1, store_unchanged 1, determinism 2 and source_label remote 1, and the canary arm's forwarded request is answered by a 401 with no body, under the bound: 7 calls, all answered. The key-unset, 429 and 5xx arms are injected, and known_good does not retry."
   ]
 }

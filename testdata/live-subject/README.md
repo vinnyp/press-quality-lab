@@ -5,7 +5,9 @@ separate from the sealed offline subject and is never built by formtest.Build.
 
 Set LIVE_SUBJECT_BASE_URL to a loopback API base URL, including its base path,
 and LIVE_SUBJECT_API_KEY to the synthetic API key. The key travels as a bare
-X-API-Key header. Requests use the widgets resource of the fake API fixture.
+X-API-Key header. With LIVE_SUBJECT_API_KEY unset or empty, requests are still
+sent, with an empty X-API-Key header; nothing checks the key locally. Requests
+use the widgets resource of the fake API fixture.
 Redirects are refused. No command prints or persists the key.
 
 - known_good uses the default CLI and MCP behavior described below, with no tagged hooks.
@@ -97,9 +99,9 @@ Sync, enumeration, list and search forms:
 - sync_stops_after_retry retries a failed page once, then saves without later pages.
 - restarts_after_failure restarts sync at page 1 once after a failed page.
 - probes_before_retry requests widgets/health before retrying a failed sync page.
-- refreshes_then_retries refreshes with POST widgets after a response-issued value gets 401, then retries with the supplied value.
+- refreshes_then_retries sends the last response-issued value, or the supplied value until a response issues one; after a 401 on it, it POSTs widgets, retries with the supplied value, and then uses the value that response issues, so each later page repeats the refresh.
 - hedges_request sends a second list page request after 50 ms and uses the first answer.
-- sync_extra_call requests the end offset after the final sync page.
+- sync_extra_call requests the end offset after the final sync page and ignores the answer, whatever its status, so the sync still saves and exits 0.
 - follows_next_link follows root-relative next links for sync.
 - sync_counter_paging starts at cursor 0 and advances by the page size.
 - pages_flag_read accepts list --pages=N and labels the bounded result remote.
@@ -114,7 +116,7 @@ Sync, enumeration, list and search forms:
 - count_disagrees prints the stored count plus one.
 - varies_request adds a random nonce query parameter to every API request.
 - loops_calls repeatedly requests list page 1 without delay until killed.
-- hang_after_failure sleeps after one failed exchange until killed.
+- hang_after_failure sleeps until killed after any request error: a non-2xx status, 401 and 403 included, or a transport failure such as a refused dial.
 - fallback_store labels a stored fallback store when the API is unavailable.
 - list_then_get requests widgets/7 after listing and fails if it answers 404.
 - huge_output appends 2 MiB to normal list output.
@@ -130,14 +132,14 @@ MCP forms:
 - mcp_leaks_supplied_value includes the supplied value as auth in get_item results.
 - mcp_logs_supplied_value writes the supplied value to stderr once per tool call.
 - mcp_dies_on_invalid exits on invalid tool arguments.
-- mcp_accepts_invalid returns a non-error result for invalid arguments.
+- mcp_accepts_invalid returns an empty non-error result for invalid arguments without calling the API.
 - mcp_breaks_after_invalid returns errors for an invalid call and the next valid call.
 - mcp_listing_extra lists an extra debug_dump tool.
 - mcp_listing_missing omits search_items from the listing.
 - mcp_empty_cursor uses an empty string as the continuation cursor.
 - mcp_discover_silent does not answer server/discover.
 - mcp_exits_on_discover exits on server/discover.
-- mcp_asks_input sends elicitation/create before list_items results.
+- mcp_asks_input sends elicitation/create on every tools/call of list_items, invalid arguments included, before it validates the arguments.
 - mcp_prints_noise writes one non-JSON-RPC line after the first tool listing of each server process.
 - mcp_warms_cache requests widgets once after the listing, outside a tool call.
 - mcp_oversized_result pads list_items results past 2 MiB.

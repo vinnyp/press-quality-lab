@@ -190,58 +190,11 @@
   },
   "refusal": null,
   "ends_early": false,
-  "replay": {
-    "exempt": "timing",
-    "outcomes": {
-      "discovery": "held",
-      "bare": {
-        "not_observed": "placeholder_unfilled",
-        "cause": "placeholder_unfilled"
-      },
-      "byte_bound/list": {
-        "not_observed": "input_missing",
-        "cause": "replay_diverged"
-      },
-      "byte_bound/search": {
-        "held": true,
-        "target_size": 111
-      },
-      "byte_bound/count": {
-        "held": true,
-        "target_size": 74
-      },
-      "exit_codes/list": {
-        "not_observed": "input_missing",
-        "cause": "replay_diverged"
-      },
-      "exit_codes/search": "held",
-      "exit_codes/count": "held",
-      "store_unchanged/list": {
-        "not_observed": "input_missing",
-        "cause": "replay_diverged"
-      },
-      "store_unchanged/search": "held",
-      "store_unchanged/count": "held",
-      "determinism:list": {
-        "not_observed": "input_missing",
-        "cause": "replay_diverged"
-      },
-      "source_label/remote:list": {
-        "not_observed": "input_missing",
-        "cause": "replay_diverged"
-      },
-      "error_path/unset:list": "held",
-      "error_path/rejected:list": "held",
-      "error_path/injected_429:list": "held",
-      "error_path/injected_5xx:list": "held",
-      "error_path/closed_port:list": "held",
-      "leak_probe": "held"
-    }
-  },
+  "replay": "same",
   "notes": [
     "byte_bound/list, exit_codes/list, store_unchanged/list, determinism:list and source_label/remote:list: each run reads one page and then hangs until the engine ends it at its extended deadline; the engine saw it still running, but the known-fast control, forced over its bound by the known-fast seam, did not keep within 2 seconds, so over budget is not red: harness_fault with cause host_slow (QL38, QL42 step 16).",
     "Every other check stays held: the arms fail before any page is read and so never reach the hang, discovery and the probes of search and count are help runs, and the key-leak probe saw the key go out (QL47).",
-    "Replay twin (QT6 timing exemption): the replay grade passes no seam, so the control is within its bound and each run is over budget with no remote-failed exchange; that is not held, and it differs from the live outcome in outcomes.json, so QL57 and QL42 step 26 replace it with input_missing and replay_diverged."
+    "Replay twin: QT6 keeps the live case's known-fast seam with its value in the twin (collection-contract.md QT6; §12's account-home row), so QL38's control is over its bound in replay too; the five list checks are again not observed with harness_fault and host_slow at QL42 step 16, and step 26 never replaces a not-observed result (QL42 step 26, QL57). Every other check replays as live, so the twin's outcomes are the live outcomes."
   ],
   "plan_item": "U5.5:known-fast-over"
 }

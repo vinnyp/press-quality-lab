@@ -20,7 +20,7 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": "input_missing",
+          "reason": "harness_fault",
           "result": "unobserved",
           "rule": "C2",
           "to_run": null,
@@ -48,7 +48,7 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": "input_missing",
+          "reason": "harness_fault",
           "result": "unobserved",
           "rule": "C2",
           "to_run": null,
@@ -104,7 +104,7 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": "input_missing",
+          "reason": "harness_fault",
           "result": "unobserved",
           "rule": "C2",
           "to_run": null,
@@ -118,7 +118,7 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": "input_missing",
+          "reason": "harness_fault",
           "result": "unobserved",
           "rule": "C2",
           "to_run": null,
@@ -174,7 +174,7 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": "input_missing",
+          "reason": "harness_fault",
           "result": "unobserved",
           "rule": "C2",
           "to_run": null,
@@ -845,23 +845,23 @@
       },
       {
         "check_id": "474416fe80e4a837ddb0ae95eef179eaad3f093ed89561f9c6a998216239f033",
-        "cause": "replay_diverged"
+        "cause": "host_slow"
       },
       {
         "check_id": "4ac92d74ec3f748b87c621a8a602bf6a4b485f46209259978958bd2cf5b8d4f3",
-        "cause": "replay_diverged"
+        "cause": "host_slow"
       },
       {
         "check_id": "a7248cdc6bfda3ca1b0ba6003af5c9925c1b3f8b5ebea003fb66700630593117",
-        "cause": "replay_diverged"
+        "cause": "host_slow"
       },
       {
         "check_id": "1823c068b6031b84e1ea0f8e2d5f067eb560b4c4fb90d8386e9d9273d9b9ba40",
-        "cause": "replay_diverged"
+        "cause": "host_slow"
       },
       {
         "check_id": "0c115926fcc473db354950cae72e16595aa679c8de41bddbe75db36db7e03cdc",
-        "cause": "replay_diverged"
+        "cause": "host_slow"
       }
     ],
     "plan_digest_matches": null,

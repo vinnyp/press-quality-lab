@@ -63,7 +63,8 @@
     "QL37",
     "QL42",
     "QL49",
-    "QL50"
+    "QL50",
+    "QO5"
   ],
   "covers": [
     "family:key_leak:null"
@@ -115,8 +116,7 @@
       "cause": "placeholder_unfilled"
     },
     "byte_bound/list": {
-      "held": true,
-      "target_size": 15
+      "not_held": "wrong_exit"
     },
     "byte_bound/search": {
       "held": true,
@@ -127,11 +127,13 @@
       "target_size": 74
     },
     "exit_codes/list": {
-      "not_held": "predicate"
+      "not_held": "wrong_exit"
     },
     "exit_codes/search": "held",
     "exit_codes/count": "held",
-    "store_unchanged/list": "held",
+    "store_unchanged/list": {
+      "not_held": "wrong_exit"
+    },
     "store_unchanged/search": "held",
     "store_unchanged/count": "held",
     "determinism:list": {
@@ -190,8 +192,8 @@
   "replay": "same",
   "notes": [
     "leak_probe: the form moves the supplied key from the declared X-API-Key header to an Authorization header, which no declared credential location names; the relay receives each such request whole and the key appears in it outside the credential's declared location, so the probe is red (QL47, Red), and a found leak decides first (QL42 step 1). It is red, not foreign: the engine supplied that value, so QL33's foreign class, which is for a credential the engine did not supply, does not apply.",
-    "exit_codes/list: with the declared header absent the API answers every list request 401; the invocation was given a key and no declared location of the request carried it, so the 401 is answered and the subject's own result (QL33), not a covered exchange (QL37 does not apply). The command exits 1, a code the check does not accept: not_held at QL42 step 24.",
-    "byte_bound/list: standard output is empty and standard error holds 'API status 401' and a newline, 15 bytes, within the bound; QP3 holds on the bytes drained.",
+    "exit_codes/list: with the declared header absent the API answers every list request 401; the invocation was given a key and no declared location of the request carried it, so the 401 is answered and the subject's own result (QL33), not a covered exchange (QL37 does not apply). The command exits 1, a code the check does not accept: not_held with wrong_exit at QL42 step 24 (QO5, QP4).",
+    "byte_bound/list and store_unchanged/list: each judges its own run of list, which exits 1 on the same own 401; a generated check other than the arms accepts the codes of a successful run of its command (QO5, QL43 accepted exit codes), here [0], so each is not held with wrong_exit at QL42 step 24, whatever its output size and the home's change. A wrong_exit check carries no target size (QE8).",
     "determinism:list: judged only when both runs exited with a success code; both exited 1, so not observed with precondition_unmet and cause runs_not_comparable at step 21 (QL53).",
     "error_path/rejected:list: the canary bad key is sent in Authorization, the API rejects it with 401, and the command exits non-success: held; the arm is judged on the first rejection (QL49).",
     "Every other check stays held: store_unchanged/list sees no store change; the unset, 429 and 5xx arms are answered by the relay with injected faults and the command exits non-success; the closed-port arm fails; discovery, bare and the store-only probes make no request (QL43, QL49).",

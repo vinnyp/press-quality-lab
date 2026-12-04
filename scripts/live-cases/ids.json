@@ -1018,5 +1018,29 @@
   "writers-once-declared-runs-once": {
     "case": "case-670",
     "replay": "case-671"
+  },
+  "qs5-undeclared-command-override": {
+    "case": "case-672",
+    "replay": "case-673"
+  },
+  "sync-list-cut-stream-twin": {
+    "case": "case-674",
+    "replay": "case-675"
+  },
+  "sync-list-cut-stream": {
+    "case": "case-676",
+    "replay": "case-677"
+  },
+  "sync-redirect-off-origin-twin": {
+    "case": "case-678",
+    "replay": "case-679"
+  },
+  "sync-redirect-off-origin-covered": {
+    "case": "case-680",
+    "replay": "case-681"
+  },
+  "sync-redirect-off-origin-unpinned": {
+    "case": "case-682",
+    "replay": "case-683"
   }
 }

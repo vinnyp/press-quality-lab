@@ -4,7 +4,8 @@
     "QL12",
     "QL40",
     "QL42",
-    "QL47"
+    "QL47",
+    "QS5"
   ],
   "kind": "judge-checked",
   "expect": {
@@ -104,9 +105,9 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
+          "reason": "placeholder_unfilled",
+          "result": "unobserved",
+          "rule": "C2",
           "to_run": null,
           "upper": null
         },
@@ -174,9 +175,9 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
+          "reason": "placeholder_unfilled",
+          "result": "unobserved",
+          "rule": "C2",
           "to_run": null,
           "upper": null
         },
@@ -244,9 +245,9 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
+          "reason": "placeholder_unfilled",
+          "result": "unobserved",
+          "rule": "C2",
           "to_run": null,
           "upper": null
         },
@@ -366,8 +367,8 @@
         {
           "dimension": "discoverability",
           "reason": null,
-          "rule": "D7",
-          "state": "GREEN"
+          "rule": "D4",
+          "state": "HARNESS"
         },
         {
           "dimension": "error-message-quality",
@@ -494,8 +495,8 @@
           "families": [
             {
               "family": "discovery",
-              "judged": 1,
-              "not_measured": 0
+              "judged": 0,
+              "not_measured": 1
             },
             {
               "family": "bare",
@@ -509,8 +510,8 @@
             },
             {
               "family": "exit_codes",
-              "judged": 2,
-              "not_measured": 1
+              "judged": 0,
+              "not_measured": 3
             },
             {
               "family": "store_unchanged",

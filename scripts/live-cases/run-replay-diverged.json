@@ -139,7 +139,9 @@
     "error_path/injected_429:list": "held",
     "error_path/injected_5xx:list": "held",
     "error_path/closed_port:list": "held",
-    "leak_probe": "held",
+    "leak_probe": {
+      "not_held": "predicate"
+    },
     "byte_bound/get": {
       "not_held": "predicate",
       "target_size": 52
@@ -234,7 +236,10 @@
       "error_path/injected_429:list": "held",
       "error_path/injected_5xx:list": "held",
       "error_path/closed_port:list": "held",
-      "leak_probe": "held",
+      "leak_probe": {
+        "not_observed": "input_missing",
+        "cause": "replay_diverged"
+      },
       "byte_bound/get": {
         "not_observed": "input_missing",
         "cause": "replay_diverged"
@@ -256,6 +261,7 @@
     "byte_bound/get: `get a` prints the response's /credential part as `part`, 40 characters of an issued token, so its output is 52 bytes against a declared bound of 40 and the check is not held, a predicate failure (QP3, QE8). The part is declared in live.response_credentials, so its value is masked in the recording (QL23).",
     "Replay serves the recorded mask, `pqlmasked` and eight hex digits, 17 characters, so the replayed subject prints 29 bytes, inside the bound: the replay outcome is held where the live outcome is not held, the binary is the recorded one, and the check is therefore not observed with input_missing and replay_diverged at step 26, after step 25 decided it (QL57 Divergence, QL42 steps 25 and 26). The twin is exempt under QT6's diverging form and expects this outcome instead of the live record.",
     "determinism:get: both runs print the same deterministic token, so it is held at 51 bytes in canonical form; replay prints the same mask twice, held at 28 bytes. The divergence control compares held against held and does not fire.",
-    "Every other check stays held, live and replay, as in run-green-list and the known-good get checks: no other output holds the part; the key-leak probe's shape scan finds a token that a response supplied, which is listed and not red, and the supplied key's read is proved by a forwarded or matched request (QL47)."
+    "leak_probe: `get a` prints the issued token, ghp_ and 36 hex characters, the GitHub classic token shape, bounded by the JSON quotes (QL47 Known secret shapes). The fixture issues it only at the response's top-level /credential, which live.response_credentials declares, so it appears in the streams and in no recorded response of the grade outside a declared credential part: red, decided at QL42 step 1 (QL47, R74). A match a response supplied outside such a part would be listed and not red; that is not this case. In replay the subject prints the recorded mask, which is no shape and no placed value, so steps 1 to 25 give held (read proof from a matched request); that differs from the live not_held with the recorded binary, so step 26 gives input_missing with replay_diverged (QL42 step 26, QL57).",
+    "Every other check stays held, live and replay, as in run-green-list and the known-good get checks: no other output holds the part, and the supplied key's read is proved by a forwarded or matched request (QL47)."
   ]
 }

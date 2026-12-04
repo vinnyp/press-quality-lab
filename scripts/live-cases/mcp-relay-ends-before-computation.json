@@ -85,7 +85,7 @@
   "seams": [
     {
       "name": "relay-stop",
-      "value": "55"
+      "value": "53"
     }
   ],
   "request": "grade",
@@ -100,7 +100,8 @@
     "QL42",
     "QL58",
     "QA6",
-    "QT6"
+    "QT6",
+    "QL26"
   ],
   "covers": [
     "family:discovery:null",
@@ -299,9 +300,9 @@
   "ends_early": true,
   "replay": "same",
   "notes": [
-    "reads/list-all/1: QL42 step 8 before step 9: the relay-stop seam ends the relay when the 55th invocation of the grade starts, the authored step list-all (QL58 counts every subject process and tool call in run order, discovery's eight help runs, the bare run and every later run included: the step is the 55th). A relay that ends the grade makes every check not yet decided not observed with harness_fault and the cause relay_fault, whether or not its invocations ran (QL36), and that is step 8; the computation that exits 1 (QA6, step 9) is never run for the result.",
+    "reads/list-all/1: QL42 step 8 before step 9: the relay-stop seam ends the relay when the 53rd invocation of the grade starts, the authored step list-all. QL58 counts every subject process in run order (§12 row of 2026-12-03): discovery's seven help runs (1-7; the bare probe does not run, the bare binary having no live.commands entry, QL12, QL26); byte_bound on list, get, search, count and sync (8-12); exit_codes on the same five (13-17); store_unchanged on list, get, search and count (18-21); determinism's two runs each of list, get and sync (22-27); source_label remote on list (28); the five error-path arms each of list, get and sync (29-43); the sync family's sync run, its one list run, five sampled search runs, nonsense and count (44-52; engine enumerations and computations are not counted, and none is declared); then list-all (53). A relay that ends the grade makes every check not yet decided not observed with harness_fault and the cause relay_fault, whether or not its invocations ran (QL36), and that is step 8; the computation that exits 1 (QA6, step 9) is never run for the result.",
     "reads/list-all/0: QL36 and QL42 step 8: undecided when the relay ended, so not observed with harness_fault and the cause relay_fault.",
     "leak_probe: QL36 and QL42 step 8: a relay fault at any time during the grade decides the key-leak check, and the relay ended before the grade finished.",
-    "Every other check stays held: each is decided from invocations 1 to 54, which finished before the relay stopped. The case is ends_early: the engine exits 70 and the recording set has no COMPLETE (QL28)."
+    "Every other check stays held: each is decided from invocations 1 to 52, which finished before the relay stopped. The case is ends_early: the engine exits 70 and the recording set has no COMPLETE (QL28)."
   ]
 }

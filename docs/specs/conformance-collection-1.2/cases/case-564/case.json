@@ -6,7 +6,8 @@
     "QL37",
     "QL42",
     "QL49",
-    "QL50"
+    "QL50",
+    "QO5"
   ],
   "kind": "judge-checked",
   "expect": {
@@ -205,8 +206,8 @@
           "lower": null,
           "n": null,
           "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
+          "result": "failed",
+          "rule": "C6",
           "to_run": null,
           "upper": null
         },
@@ -261,8 +262,8 @@
           "lower": null,
           "n": null,
           "reason": null,
-          "result": "held_crediting",
-          "rule": "C7",
+          "result": "failed",
+          "rule": "C6",
           "to_run": null,
           "upper": null
         }
@@ -348,8 +349,8 @@
         {
           "dimension": "bounding",
           "reason": null,
-          "rule": "D7",
-          "state": "GREEN"
+          "rule": "D1",
+          "state": "RED"
         },
         {
           "dimension": "discoverability",
@@ -372,8 +373,8 @@
         {
           "dimension": "side-effect-integrity",
           "reason": null,
-          "rule": "D7",
-          "state": "GREEN"
+          "rule": "D1",
+          "state": "RED"
         },
         {
           "dimension": "idempotency",
@@ -421,8 +422,8 @@
         },
         {
           "group": "Conformance",
-          "rule": "G3",
-          "state": "GAPPED"
+          "rule": "G2",
+          "state": "RED"
         },
         {
           "group": "Usability",

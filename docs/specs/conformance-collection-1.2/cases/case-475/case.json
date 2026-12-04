@@ -554,7 +554,7 @@
           "exchanges": [
             {
               "class": "answered",
-              "count": 5
+              "count": 7
             },
             {
               "class": "injected",

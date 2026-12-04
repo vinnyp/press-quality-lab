@@ -56,7 +56,7 @@
   "seams": [
     {
       "name": "relay-stop",
-      "value": "10"
+      "value": "8"
     }
   ],
   "request": "grade",
@@ -70,7 +70,9 @@
     "QL36",
     "QL47",
     "QL42",
-    "QL28"
+    "QL28",
+    "QL58",
+    "QL26"
   ],
   "covers": [
     "cause:relay_fault"
@@ -209,7 +211,7 @@
   "ends_early": true,
   "replay": "same",
   "notes": [
-    "The relay-stop seam is 10: counting every subject process in run order, discovery's eight help runs are positions 1 to 8, the bare run is 9, and byte_bound/list is 10, the first invocation whose request carries the supplied value in the undeclared query parameter k. The relay stops when it starts, so that request is never handed over (QL36, QL58).",
+    "The relay-stop seam is 8: counting every subject process in run order (QL58; §12 row of 2026-12-03 on the relay-stop seam), discovery's seven help runs are positions 1 to 7 (QD2: --help and the help of the six listed commands; mcp is hidden and help is not listed), the bare probe does not run because the bare binary has no live.commands entry (QL12, QL26's bare row), and byte_bound/list is 8, the first invocation whose request carries the supplied value in the undeclared query parameter k. The relay stops when it starts, so that request is never handed over (QL36, QL58).",
     "leak_probe: a fault of the relay at any time during the grade decides the key-leak check, because a request the relay did not hand over was never scanned: not observed with harness_fault and cause relay_fault at QL42 step 8; no leak was found, which would come first (QL36, QL42).",
     "Every check from byte_bound/list on: the relay ended the grade, so the checks of the running invocation and every check not yet decided, whose invocations never ran, are not observed with harness_fault and cause relay_fault (QL36).",
     "discovery and bare: decided before the relay stopped, and held; the record keeps them. The grade ends early, exit 70, observed.complete false, with a record that the judge decides, and no replay twin (QL36, QL28)."

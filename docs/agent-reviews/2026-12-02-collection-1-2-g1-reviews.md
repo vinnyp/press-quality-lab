@@ -591,3 +591,88 @@ After the round, the owner ruled on the four findings listed for them (also reco
 **Counts.** Privacy: 8; 7 applied, 1 accepted for code. Security: 11; 6 applied, 5 accepted for code or cases. Claude standards: 16; 13 applied, 1 confirmed with no change, 1 deferred, 1 accepted for cases. Measurement: 14; 6 applied, 4 accepted for cases, 1 partly done by round 3's cases with the rest for code and cases, 2 deferred, 1 rejected. Staff: 13; 11 applied, 2 accepted for cases. Agy standards: 17; 14 applied, 2 accepted for code or cases, and AG4-11 applied in part, its TLS route rejected. No finding needed an owner ruling.
 
 **Verdicts.** R9-1 and R9-2: resolved; no round-4 reviewer reopened either (agy confirmed both). The corpus is marked `Corpus: incomplete` until case round 4 and the code batch close the gaps QT6's completeness rule now names.
+
+### Round 5 (delta), 2026-12-04
+
+**Reviewers and tiers.** Four Claude lenses (security, standards, measurement, staff engineering) read the delta `1903576..9f260c3`: the round 4 text fixes and the cases built since. An agy standards reviewer gave the different-model pass (AG5). A blind derivation of the live and replay cases from the text was compared with the committed cases, and each mismatch was ruled; its text findings are BL5 rows here, and its case findings go to the case author. Ids are the reviewers' own, prefixed: X5 security, ST5 standards, MS5 measurement, SE5 staff, AG5 agy, BL5 the blind derivation's rulings.
+
+**Owner rulings.** None. The orchestrator decided two forks under the owner's standing approval to take recommendations: a `CONNECT` is `unattributed_exchange` (BL5-1), and a canary bad key outside its location is forwarded and judged (BL5-5).
+
+**Author decisions, 2026-12-04.** Each is a row of §12 of `live-and-replay.md`: a check has a cause only when the rule that decides it names one, and a check that depends on a QS5 placeholder and a `live` one has none (T1); QL35's second signal reads only the invocation's own answered responses at QL52's `records` parts, and the seed through `seed_records`, which runs before the first subject process, and is decided at the barrier (T2); a call is defined once, in the Terms, and QL38 counts calls (T5); the window of QL21's per-run check starts when the nonce is consumed, a tool call is not a run, and a computation's changed copy is step 7 (T11); a run-once writer's run is keyed by whatever ran it, and each check keeps its own target id (T10, AG5-B1); QS5's override in live and replay exempts only the offline `secret` (AG5-B2); an invalid seam is `mode_usage` (T8); an `https` origin may be an IPv4 literal (T17); and the rulings of BL5-1 to BL5-6.
+
+**A record corrected.** The R9 trace table above says, for QL35, that a CLI fetching page 2 from a hard-coded host is made not measured by the second signal "if its record keys reach output". Under round 4's text that was false: the signal looked for the key in any response of the grade, the engine's enumerations included, so an enumeration holding page 2 hid the bypass (X5-M1). Under round 5's QL35 the row holds as written. The trace table is a record of what was traced, so it is left as it was and corrected here.
+
+**How the findings were handled.** Each claim was checked against the text and the corpus at 9f260c3 before acting. Dispositions T1 to T18 are text; C1 to C8 are case work for the case author, who changes `cases/`, `scripts/` and `testdata/` alongside this round. One row per finding id; a duplicate names the disposition it shares.
+
+| Id | Lens | Severity | Claim | Verified? | Disposition | Where fixed |
+|---|---|---|---|---|---|---|
+| X5-M1 | security | Medium | QL35's second signal finds keys anywhere in any response of the grade, the engine's enumerations included, so a partial bypass is hidden, and an integer key matches any number | Yes | Applied (T2): the invocation's own answered responses, at `records.part` and `records.key`, and `seed_records`; a case with an enumeration and a partial bypass is C4 | QL35, §11, §12, plan U17; C4 |
+| X5-L1 | security | Low | Declared files and the seed are digested once and not checked again | Yes | Applied as a stated limit (T11), the smaller change: they are checked through the plan's digests before consumption only | QL21, §11 |
+| X5-L2 | security | Low | After a copy change, the enumerations still run and spend calls | Yes | Not taken as a rule; a stated limit (T12) | §11 |
+| X5-L3 | security | Low | QL35's cause must name an output key by digest only | Yes | Applied (T2) | QL35 |
+| X5-L4 | security | Low | The 3xx entry and plan say the 3xx "ends its request chain", against the Terms | Yes | Applied (T13), as ST5-M3 | CASES.md, plan U17 |
+| X5-I1 | security | Info | QL47's narrowing is safe; its stated reason is wrong | Yes | Applied (T6): the reason is the unsent key, and "with a status" | QL47, §12 |
+| X5-I2 | security | Info | QL28's call count is consistent | Yes | Confirmed; the definition moved to the Terms (T5) | Terms |
+| ST5-M1 | standards | Major | QL40's no-cause list misses step 25's cut stream and step 4 under QS5 | Yes | Applied (T1): the rule, then every step | QL40, QE12, §12, plan U17 |
+| ST5-M2 | standards | Major | The plan's known-good criterion is false for a file that does not declare the bare binary | Yes | Applied (T15) | plan LAE12, success criteria, U18, Definition of Done |
+| ST5-M3 | standards | Major | The 3xx entry contradicts the Terms | Yes | Applied (T13): the Terms' condition with a negative control | CASES.md, plan U17 |
+| ST5-m1 | standards | Minor | QL15's sentence is broken; the runbook branch's key is unstated | Yes | Applied (T10) | QL15, §12 |
+| ST5-m2 | standards | Minor | Step 26's trigger does not name QS5's override | Yes | Applied (T3) | QL42, §11, §12 |
+| ST5-m3 | standards | Minor | QT6's observed calls for a refused or plan-only live case | Yes | Applied (T4): `0` | QT6, §12 |
+| ST5-m4 | standards | Minor | "Call" is defined inside QL28 and QL38 counts exchanges | Yes | Applied (T5) | Terms, QL28, QL38, §12 |
+| ST5-m5 | standards | Minor | QL47's "with a response" is undefined | Yes | Applied (T6) | QL47, §12 |
+| ST5-m6 | standards | Minor | QL35: a cut output, a non-JSON body, and keys the CLI makes | Yes | Applied (T2) | QL35, §11 |
+| ST5-m7 | standards | Minor | Step 25's "discovery keeps QD2's bounds" | Yes | Applied (T7) | QL42 |
+| ST5-m8 | standards | Minor | Other `tls-verify-fail` values, and an `http` origin | Yes | Applied (T8) | QL58, QL59, §12 |
+| ST5-m9 | standards | Minor | QL26's bare ruling lives in the plan table and names no next action | Yes | Applied (T9) | QL12, QL26, QL40 |
+| ST5-n1 | standards | Nit | QL21's "after its first run" | Yes | Applied (T11) | QL21 |
+| ST5-n2 | standards | Nit | CASES.md's 7>8 wording | Yes | Applied (T14), as SE5-m3 | CASES.md |
+| ST5-n3 | standards | Nit | QL28's list | Yes | Applied (T5, T18) | Terms, QL28 |
+| ST5-n4 | standards | Nit | QL40's grammar | Yes | Applied (T1, T18) | QL40 |
+| ST5-n5 | standards | Nit | Record the retired ids `case-348` and `case-349` | Yes | Applied (T16) | CASES.md |
+| ST5-o1 | standards | Out of scope | QL10's `https` grammar excludes `https://127.0.0.1:1`, which the TLS cases use | Yes | Applied (T17) | QL10, §12 |
+| MS5-B1 | measurement | Blocker | `case-208` and `case-209` hold three checks QS5's override makes not observed | Yes | The text is right (BL5 ruling on case-208): case fix C7 for the case author; the override's scope is stated, as AG5-B2 | QL9; C7 |
+| MS5-Mj1 | measurement | Major | Step 25's cut stream has no cause, against QE12 | Yes | Applied (T1): QE12 and QL40 | QE12, QL40 |
+| MS5-Mj2 | measurement | Major | No case reads the error-path source field or the record checks under a cut stream | Yes | Accepted for cases (C2) | C2 |
+| MS5-Mj3 | measurement | Major | As ST5-M2, and LAE12 | Yes | Applied (T15) | plan |
+| MS5-Mj4 | measurement | Major | As X5-M1, and `"42"` against `42` | Yes | Applied (T2): not equal, a stated limit | QL35, §11 |
+| MS5-m1 | measurement | Minor | QL21: the tool-call rule | Yes | Applied (T11) | QL21 |
+| MS5-m2 | measurement | Minor | As ST5-M3 | Yes | Applied (T13) | plan U17 |
+| MS5-m3 | measurement | Minor | The override before step 26 hides a live-red, replay-held divergence | Yes | Applied (T3) as a stated limit | §11 |
+| MS5-m4 | measurement | Minor | Record checks over 1 MiB of output are always `harness_fault` | Yes | Applied (T12) as a stated limit | §11 |
+| MS5-n1 | measurement | Nit | As ST5-m3 | Yes | Applied (T4) | QT6 |
+| MS5-n2 | measurement | Nit | As X5-I1 | Yes | Applied (T6) | QL47 |
+| MS5-n3 | measurement | Nit | QL15's noun; `tls-verify-fail` on an `http` origin | Yes | Applied (T10, T8) | QL15, QL58 |
+| MS5-x | measurement | Missing | No case or test for QS5's override in live, or before step 26 | Yes | Accepted: case C1; a U17 test | plan U17; C1 |
+| SE5-Mj1 | staff | Major | As ST5-M1, plus steps 9, 16 and 21; which cause for both placeholder kinds | Yes | Applied (T1): the QS5 one decides, no cause; the corpus has no case with a cause at those steps | QL40, §12 |
+| SE5-Mj2 | staff | Major | QS5's override in live and replay has no case or test; step 26's trigger | Yes | Applied (T3); case C1 | QL42; C1 |
+| SE5-Mj3 | staff | Major | The 3xx entry's premise is false: `{HOST}` comes from the fixture's own `host` field | Yes (`internal/fakeapi/api.go`, the `Host` field and the redirect's replacement) | Applied (T13): the premise is corrected and the entry stays until case C3 is built | CASES.md; C3 |
+| SE5-Mj4 | staff | Major | As ST5-M2 | Yes | Applied (T15) | plan |
+| SE5-m1 | staff | Minor | QL15's runbook branch key; no run-once runbook case | Yes | Applied (T10); case C5 | QL15; C5 |
+| SE5-m2 | staff | Minor | QL35 depends on `seed_records`' timing and success | Yes | Applied (T2) | QL35, §11 |
+| SE5-m3 | staff | Minor | CASES.md's 7>8 premise is weak: a computation's copy can be rewritten; round 4 removed the pair | Yes | Applied (T14): the premise is corrected, and the entry stays until case C6 is built, reversing round 4's removal for now | CASES.md; C6 |
+| SE5-m4 | staff | Minor | QL21 and QL59 wording | Yes | Applied (T11) | QL21, QL59 |
+| SE5-m5 | staff | Minor | The schema should tie observed calls to the mode | Yes | Not taken: the 1.2 schema allows a conditional fragment only where the kit runner's allowlist names it (`common.py`), so the `if`/`then` needs a kit-tooling change with it; QT6's text and the corpus agree today (every replay case `null`, every live case an integer) | — |
+| SE5-m6 | staff | Minor | As ST5-m9 | Yes | Applied (T9) | QL40 |
+| SE5-m7 | staff | Minor | Step 25's error-path arm is read two ways | Yes | Applied (T7); case C2 | QL42 |
+| SE5-n | staff | Nit | QL15, QL40, QL28 | Yes | Applied (T10, T1, T5) | — |
+| SE5-q | staff | Question | Step 7 for an MCP tool call after a copy change; a computation's copy, step 7 or step 9 | Yes | Applied (T11): a tool call is not a run; a computation's copy is step 7, as QH8 says | QL21, §12 |
+| AG5-B1 | agy | Blocker | QL15's shared run gives every check the running probe's target id, against QE8 and the QL48 and QL52 precedent; the `probe` key is wrong for a runbook or tool call | Yes (`case-670` and `case-671` use `byte_bound`'s id for `exit_codes` and `store_unchanged`) | Applied (T10): each check keeps its own id, the key follows what ran; cases 670 and 671 regenerated in C8 | QL15, §12; C8 |
+| AG5-B2 | agy | Blocker | QS5's override on `live` placeholders against `case-208`; the `secret` exemption only in the plan | Yes | Applied: QL9 states the override's scope; the case is MS5-B1's | QL9, QL42, §12; C7 |
+| AG5-Mj1 | agy | Major | QL40's no-cause list against QE12 and step 25 | Yes | Applied (T1) | QL40, QE12 |
+| AG5-Mj2 | agy | Major | QL21's window before the first run; the plan's U18 refuses at the run | Yes | Applied (T11) | QL21, QL59, §12, plan U17, U18 |
+| AG5-Mj3 | agy | Major | QL35: timing, member names, exchange classes | Yes | Applied (T2): at the barrier; values only; `answered` only | QL35 |
+| AG5-m1 | agy | Minor | Step 25's arm static or dynamic; standard error's scope | Yes | Applied (T7) | QL42 |
+| AG5-m2 | agy | Minor | As ST5-M2; QL26's "live" | Yes | Applied (T15, T9) | plan, QL26 |
+| AG5-n1 | agy | Nit | Step 26's wording; CASES.md's QL21 entry is stale | Yes | Applied (T3); the QL21 entry names the copy cases | QL42, CASES.md |
+| BL5-1 | blind | Ruling | `case-226`: a `CONNECT` names no segment | Yes | Decided: `unattributed_exchange`; QL33 says so and QL40's next actions match; the case is the case author's | QL33, QL40, §12 |
+| BL5-2 | blind | Ruling | `case-352`: QD4 does not stop the probes from running | Yes | Applied: QL43 says QL42 never skips an invocation | QL43, §12 |
+| BL5-3 | blind | Ruling | `case-418`: an invalid-arguments call with no call is a shortfall as written | Yes | Applied: QL35's exemption names it | QL35, §12 |
+| BL5-4 | blind | Ruling | `case-487`: §11 says a derived credential's leak is never found, but a known shape is | Yes | Applied | §11 |
+| BL5-5 | blind | Ruling | `case-563`: a canary bad key in an undeclared `Authorization` | Yes | Decided: reading A, forwarded and judged, never foreign | QL33, QL49, §12 |
+| BL5-6 | blind | Ruling | `case-569`: which rule a refusal names | Yes | Applied: each condition of QL59 cites its rule, and QL60 says which one a refusal names | QL59, QL60, §12 |
+| BL5-7 | blind | Ruling | README wording for `mcp_asks_input`, `sync_extra_call`, `hang_after_failure` and other forms | Yes | Not taken here: the live subject's README is under `testdata/`, the case author's | — |
+
+**Counts.** Security: 7; 4 applied, 1 applied as a limit, 1 a limit in place of a rule, 1 confirmed. Standards: 18; all applied. Measurement: 13; 10 applied or applied as limits, 1 accepted for cases, 1 settled as a case fix with its scope stated in QL9, 1 accepted for a case and a test. Staff: 13; 7 applied, 5 applied with cases to follow, 1 not taken. Agy: 8; all applied, two with case fixes to follow. Blind derivation: 7 text rulings; 6 applied or decided, 1 left to the case author. No finding needed an owner ruling.
+
+**Verdicts.** R9-1 and R9-2: resolved; no round-5 reviewer reopened either. The text has no open Blocker or Major. Cases C1 to C8 are open with the case author, and `Corpus: complete` holds only while `scripts/live-coverage.py --strict` passes after them.

@@ -135,12 +135,17 @@ def outcomes(rows, values):
             raise ValueError('QE8 requires target_size: ' + row['selector'])
         if row['required']['asserts_emptiness'] and kind != 'not_observed' and 'precondition_observed' not in value:
             raise ValueError('QE8 requires precondition_observed: ' + row['selector'])
+        # QE8 ids belong to the judging check, even when QL56 shares a recording.
+        targets = copy.deepcopy(row['targets'])
+        invocations = [t for t in targets if t['kind'] == 'invocation']
+        for position, target in enumerate(invocations, 1):
+            target['id'] = row['id'] + ('#' + str(position) if len(invocations) > 1 else '')
         result.append(dict(check_id=row['id'], outcome=kind,
             reason=value[kind] if kind == 'not_observed' else None,
             failure_kind=value[kind] if kind == 'not_held' else None,
             target_size=value.get('target_size'), precondition_observed=value.get('precondition_observed'),
             tier=row['targets'][0]['tier'], expected=None, observed=None,
-            targets=row['targets'], evaluator=dict(kind='deterministic', model=None)))
+            targets=targets, evaluator=dict(kind='deterministic', model=None)))
     return result
 
 
