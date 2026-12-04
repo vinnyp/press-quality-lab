@@ -2519,14 +2519,21 @@
           ]
         },
         "config_paths": {
-          "type": "array",
-          "maxItems": 64,
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 4096,
-            "pattern": "^[^/\\u0000][^\\u0000]*$"
-          }
+          "oneOf": [
+            {
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096,
+                "pattern": "^[^/\\u0000][^\\u0000]*$"
+              }
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
         },
         "key_file": {
           "oneOf": [
@@ -2597,13 +2604,20 @@
           }
         },
         "personal_args": {
-          "type": "array",
-          "maxItems": 256,
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 256
-          }
+          "oneOf": [
+            {
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
         },
         "kept_headers": {
           "type": "array",
