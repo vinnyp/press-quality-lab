@@ -147,11 +147,8 @@ os/signal
 os/user
 github.com/vinnyp/press-quality-lab/internal/grade
 github.com/vinnyp/press-quality-lab/internal/confine
-compress/flate
-hash/crc32
-compress/gzip
-github.com/vinnyp/press-quality-lab/internal/relaywire
 github.com/vinnyp/press-quality-lab/internal/livemask
+github.com/vinnyp/press-quality-lab/internal/relaywire
 github.com/vinnyp/press-quality-lab/internal/livecapture
 github.com/vinnyp/press-quality-lab/internal/mcp
 github.com/vinnyp/press-quality-lab/internal/recording
@@ -159,6 +156,7 @@ github.com/vinnyp/press-quality-lab/internal/kitpath
 embed
 github.com/vinnyp/press-quality-lab/named
 github.com/vinnyp/press-quality-lab/internal/standing
+compress/flate
 hash/adler32
 compress/zlib
 debug/dwarf
