@@ -196,6 +196,9 @@ func frontHookSubject(t *testing.T) (string, string) {
 	// Linux runners set XDG_CONFIG_HOME, which os.UserConfigDir, and so the
 	// store root, prefers over HOME.
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	if err := os.Mkdir(filepath.Join(home, ".config"), 0700); err != nil {
+		t.Fatal(err)
+	}
 	if runtime.GOOS == "darwin" {
 		if err := os.MkdirAll(filepath.Join(home, "Library", "Application Support"), 0700); err != nil {
 			t.Fatal(err)
