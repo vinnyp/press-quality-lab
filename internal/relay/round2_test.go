@@ -776,12 +776,16 @@ func (w *joinedDeadlineWriter) SetWriteDeadline(deadline time.Time) error {
 }
 func TestDeadlineCallbackJoinsBeforeBarrier(t *testing.T) {
 	entered := make(chan struct{})
+	w := &joinedDeadlineWriter{ResponseRecorder: httptest.NewRecorder(), entered: make(chan struct{}), release: make(chan struct{})}
 	h, _ := roundFixture(t, Config{}, Invocation{}, func(r *http.Request) (*http.Response, error) {
 		close(entered)
 		awaitValue(t, r.Context().Done())
+		// The upstream sees the same cancellation as the deadline callback.
+		// Returning first would let the handler stop the callback before it
+		// runs, so hold the upstream until the callback has been entered.
+		awaitValue(t, w.entered)
 		return nil, r.Context().Err()
 	})
-	w := &joinedDeadlineWriter{ResponseRecorder: httptest.NewRecorder(), entered: make(chan struct{}), release: make(chan struct{})}
 	var once sync.Once
 	defer once.Do(func() { close(w.release) })
 	r := httptest.NewRequest("GET", targetPath(), nil)
