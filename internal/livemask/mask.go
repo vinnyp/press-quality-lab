@@ -674,3 +674,64 @@ func (m *Masker) ScanOutsideText(s string, locations []Span) bool {
 	}
 	return false
 }
+
+// ReplaceCollected omits a field from ordinal allocation after the final pass
+// finds that its masked form cannot be kept. Values learned from the original
+// field remain known. The caller repeats Finalize until its kept fields fit;
+// only generated placeholders (or the empty string for omitted fields) belong
+// here. This is the bounded-field fallback of collection 1.2, QL23.
+func (m *Masker) ReplaceCollected(index int, placeholder string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.texts[index] = Text{Raw: placeholder, Placeholder: true}
+	m.final = false
+}
+
+// LearnText discovers shape values without treating this text as kept evidence
+// or allocating ordinals. Raw observations that will be reduced or discarded
+// can still teach the grade a value that earlier kept text must mask.
+func (m *Masker) LearnText(s string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.discover(s)
+	m.final = false
+}
+
+// ScanValuesOutsideText searches only the caller's registered values. Unlike
+// ScanOutsideText it does not discover fresh shapes: QL47's request scan seeks
+// placed secrets, while its shape rule applies to streams and MCP output.
+func (m *Masker) ScanValuesOutsideText(s string, locations []Span) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, c := range m.candidates(s) {
+		inside := false
+		for _, loc := range locations {
+			if c.start >= loc.Start && c.end <= loc.End {
+				inside = true
+				break
+			}
+		}
+		if !inside {
+			return true
+		}
+	}
+	return false
+}
+
+// Learn registers a text's credential locations and shape discoveries without
+// retaining an occurrence. It makes newly received values available to live
+// diagnostics while leaving recording ordinal allocation to the final pass.
+func (m *Masker) Learn(t Text) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if t.Force {
+		m.add(t.Whole)
+	}
+	for _, location := range t.Locations {
+		m.add(location.Value)
+	}
+	if !t.Placeholder {
+		m.discover(t.Raw)
+	}
+	m.final = false
+}

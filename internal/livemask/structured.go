@@ -208,3 +208,10 @@ func (m *Masker) CollectMessage(message Message, p HeaderPolicy, queries, respon
 	}
 	return refs, nil
 }
+
+// LearnHeader applies the same credential and kept-header policy as collection,
+// without adding occurrences. A header that is not kept teaches no value.
+func (m *Masker) LearnHeader(h Header, p HeaderPolicy) {
+	m.Learn(Text{Raw: h.Name})
+	m.Learn(headerText(h, p))
+}

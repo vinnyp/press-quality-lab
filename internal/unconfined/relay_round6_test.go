@@ -40,21 +40,15 @@ func (m blockingFrameMask) Frame(f relaywire.Frame) (relaywire.Frame, error) {
 func TestRelayMaskDoesNotBlockBudgetRound6(t *testing.T) {
 	m := blockingFrameMask{entered: make(chan struct{}), release: make(chan struct{})}
 	c := &RelayClient{masker: m, sink: &relayMemory{}}
-	done := make(chan error, 1)
-	go func() { done <- c.dispatch(refusalFixture(t, "", "GET", "/", nil)) }()
-	<-m.entered
-	snapshot := make(chan error, 1)
-	go func() { _, err := (relayBudget{client: c}).Snapshot(); snapshot <- err }()
-	select {
-	case err := <-snapshot:
-		if err != nil {
-			t.Error(err)
-		}
-	case <-time.After(time.Second):
-		t.Error("masking blocked budget snapshot")
+	if err := c.dispatch(refusalFixture(t, "", "GET", "/", nil)); err != nil {
+		t.Fatal(err)
 	}
-	close(m.release)
-	if err := <-done; err != nil {
+	select {
+	case <-m.entered:
+		t.Fatal("dispatch called recording masker")
+	default:
+	}
+	if _, err := (relayBudget{client: c}).Snapshot(); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -65,50 +59,18 @@ func (nilRefusalMask) Frame(relaywire.Frame) (relaywire.Frame, error) {
 	return (*relaywire.Refusal)(nil), nil
 }
 func TestRelayNilRefusalRound6(t *testing.T) {
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("dispatch panicked: %v", r)
+		}
+	}()
 	s := &relayMemory{}
 	c := &RelayClient{sink: s, masker: nilRefusalMask{}}
-	if err := c.dispatch(refusalFixture(t, "", "GET", "/", nil)); err == nil || err.Error() != "masker returned nil refusal" || len(s.recorded) != 0 {
+	if err := c.dispatch((*relaywire.Refusal)(nil)); err == nil || err.Error() != "nil relay refusal" || len(s.recorded) != 0 {
 		t.Fatalf("%v records %d", err, len(s.recorded))
 	}
 }
 
-type droppedHeaderMask struct {
-	relayTestMask
-	values []string
-	tokens int
-}
-
-func (m *droppedHeaderMask) RecordedHeader(s string) (string, error) {
-	m.values = append(m.values, s)
-	if s == "dropped" {
-		return "", errors.New("dropped value scanned")
-	}
-	return m.relayTestMask.RecordedHeader(s)
-}
-func (m *droppedHeaderMask) Token(s string) string { m.tokens++; return m.relayTestMask.Token(s) }
-func TestRelayDroppedHeaderMaskRound6(t *testing.T) {
-	for _, header := range []string{"Accept: dropped", "Authorization: dropped", "Accept-Encoding: dropped"} {
-		h := make([]string, 256)
-		for i := range h {
-			h[i] = "X-Other: x"
-		}
-		h = append(h, header)
-		m := &droppedHeaderMask{}
-		var got struct{ Request relayRefusalRequest }
-		if err := json.Unmarshal(refusalDispatch(t, refusalFixture(t, "one", "GET", "/prefix/segment/", h), m), &got); err != nil {
-			t.Fatal(err)
-		}
-		if len(got.Request.Headers) != 256 || !got.Request.HeadersTruncated || m.tokens != 0 || len(m.values) != 256 {
-			t.Fatalf("%+v tokens %d values %d", got, m.tokens, len(m.values))
-		}
-	}
-	// Oversized names do not cause their values to be scanned or tokenized.
-	m := &droppedHeaderMask{}
-	refusalDispatch(t, refusalFixture(t, "one", "GET", "/prefix/segment/", []string{strings.Repeat("X", 257) + ": dropped"}), m)
-	if len(m.values) != 1 || m.tokens != 0 {
-		t.Fatal(m)
-	}
-}
 func TestRelayCutEncodingAndTerminatedIncompleteRound6(t *testing.T) {
 	for _, terminated := range []bool{false, true} {
 		raw := "GET /prefix/segment/path HTTP/1.1\r\nAccept: kept\r\nUser-Agent: agent\r\n"
@@ -193,7 +155,7 @@ func TestRelayRefusalTrimMatchesPopRound6(t *testing.T) {
 		request.Headers[i] = [2]string{"Accept", strings.Repeat("\\", 400)}
 	}
 	for {
-		b, err := marshalRelayRecord(want)
+		b, err := json.Marshal(want)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -236,7 +198,7 @@ func TestRelayStartPrefixRound6(t *testing.T) {
 		t.Fatalf("records %d", len(sink.recorded))
 	}
 	var got struct{ Request relayRefusalRequest }
-	if err := json.Unmarshal(relayFrameAs[*relaywire.Refusal](t, sink.recorded[0]).Record, &got); err != nil {
+	if err := json.Unmarshal(finalTestRefusal(sink, 0, relayTestMask{}, "x-api-key").Record, &got); err != nil {
 		t.Fatal(err)
 	}
 	if got.Request.Target == nil || *got.Request.Target != "late" {
@@ -253,14 +215,14 @@ type detachedFailSink struct {
 func (s *detachedFailSink) Observe(f relaywire.Frame) error {
 	fault, ok := f.(*relaywire.Fault)
 	if !ok {
-		return fmt.Errorf("unexpected frame %T", f)
+		return nil
 	}
 	c := <-s.client
 	s.client <- c
 	if fault.Cause == "trigger" {
 		return c.Close(context.Background(), relaywire.Close{Invocation: "one"})
 	}
-	if fault.Cause != "***********" {
+	if fault.Cause != "test-secret" {
 		return fmt.Errorf("unmasked fault %q", fault.Cause)
 	}
 	return s.err

@@ -19,49 +19,25 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
-// RelaySink receives observations serially. Observe is for in-memory predicates
-// only; Record receives the separate masked copy. Callbacks may end the relay;
-// an end requested during dispatch skips waiting for the reader so the callback
-// can return. NotKept receives a typed notice for an observed refusal that
-// the sink must count among QL5 refusal records not kept. Match returns the
-// playback queued by the client.
+// RelaySink consumes raw observations serially, in pipe arrival order. Refusal
+// receives the original frame and the first Open's context for its invocation.
+// Callbacks may end the relay; no callback runs under the client's state lock.
+// Recording masking and encoding belong to the sink's final pass.
 type RelaySink interface {
 	Observe(relaywire.Frame) error
-	Record(relaywire.Frame) error
-	NotKept(*RelayRefusalNotKept) error
+	Refusal(*relaywire.Refusal, RelayRefusalContext) error
 	Match(*relaywire.Match) (*relaywire.Playback, error)
 }
 
-// RelayMasker owns QL23's grade-wide ordinal state. Frame must return a new,
-// masked frame, decoding bodies before masking. Headers handles raw header
-// sections too; null-key reduction is applied by the client before recording.
-// Text masks diagnostics for emission outside a recording set.
-// Masker methods must not call the client.
-type RelayMasker interface {
-	Frame(relaywire.Frame) (relaywire.Frame, error)
-	Headers([]byte) ([]byte, error)
-	Text([]byte) []byte
-	// RecordedHeader masks and scans a recorded header value as a body (QL23).
-	RecordedHeader(string) (string, error)
-	// Token masks a whole header value, including an unknown credential.
-	Token(string) string
-}
+// RelayMasker masks diagnostics emitted during the grade. It never receives
+// recordings: their ordinals can only be assigned after the last exchange.
+// Methods must not call the client.
+type RelayMasker interface{ Text([]byte) []byte }
 
-// RelayFault ends a grade without COMPLETE. Running is captured at the fault,
-// before teardown; completed barriers have already removed their invocations.
-type RelayFault struct {
-	Running []string
-	Err     error
-}
-
-func (e *RelayFault) Error() string { return "relay_fault" }
-func (e *RelayFault) Unwrap() error { return e.Err }
-
-// RelayEnd distinguishes caller cancellation from a relay failure.
-type RelayEnd struct{ Err error }
-
-func (e *RelayEnd) Error() string { return "relay ended by caller" }
-func (e *RelayEnd) Unwrap() error { return e.Err }
+// RelayFault ends the grade; RelayEnd identifies a caller end. These aliases
+// keep the client API stable while allowing capture without a launcher import.
+type RelayFault = relaywire.ClientFault
+type RelayEnd = relaywire.ClientEnd
 
 type relayKey struct {
 	invocation string
@@ -81,7 +57,6 @@ type RelayClient struct {
 	playMu                  sync.Mutex
 	playbackQueue           []*relaywire.Playback
 	playbackWake            chan struct{}
-	credentialHeaders       map[string]bool
 	maskMu                  sync.Mutex
 	mu                      sync.Mutex
 	writeMu                 sync.Mutex
@@ -153,12 +128,6 @@ func startRelay(ctx context.Context, checked *CheckedRelay, config relaywire.Con
 		clock = time.Now()
 	}
 	c := &RelayClient{prefix: config.Prefix, process: proc, checked: checked, input: inW, output: outR, stderr: errR, writer: relaywire.NewWriter(inW, config.Bounds.ExchangeBytes), sink: sink, masker: masker, clock: clock, running: map[string]bool{}, facts: map[string]RelayFacts{}, intervals: map[relayKey]int{}, barriers: map[relayWindow]chan struct{}{}, done: make(chan struct{}), faulted: make(chan struct{}), ended: make(chan struct{}), stderrDone: make(chan struct{})}
-	c.credentialHeaders = map[string]bool{}
-	for _, credential := range config.Credentials {
-		if credential.Location == "header" {
-			c.credentialHeaders[strings.ToLower(credential.Name)] = true
-		}
-	}
 	// The exchange-bound seam must be accompanied by the matching Bounds.ExchangeBytes;
 	// configuration owners supply both so the two frame readers share a limit.
 	go func() {
@@ -302,10 +271,9 @@ func (c *RelayClient) waitEnded(err error) {
 	}
 }
 
-// RelayInvocationFault completes a failed invocation barrier without ending the relay.
-type RelayInvocationFault struct{ Invocation, Cause string }
+// RelayInvocationFault reports a failed invocation without ending the relay.
+type RelayInvocationFault = relaywire.InvocationFault
 
-func (e *RelayInvocationFault) Error() string { return "relay invocation fault: " + e.Cause }
 func (c *RelayClient) barrierError(key relayWindow) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -342,7 +310,8 @@ func (c *RelayClient) Open(frame relaywire.Open, recording RelayRefusalContext) 
 	if c.prefix == "" {
 		return fmt.Errorf("empty refusal target prefix")
 	}
-	recording.targetPrefix = "/" + c.prefix + "/" + frame.Segment
+	recording.Key = append([]byte(nil), recording.Key...)
+	recording.TargetPrefix = "/" + c.prefix + "/" + frame.Segment
 	c.mu.Lock()
 	window := relayWindow{invocation: frame.Invocation, window: frame.Window}
 	if c.running[frame.Invocation] || c.opened[window] {
@@ -447,12 +416,26 @@ func (c *RelayClient) read(reader *relaywire.Reader) {
 func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 	c.dispatching.Store(relayGoroutine())
 	defer c.dispatching.Store(0)
+	if err := c.frameFacts(frame); err != nil {
+		return err
+	}
+	// Budget facts are updated before a callback can block, using a private
+	// timing copy. The sink receives ownership of the unchanged raw frame.
+	if c.sink != nil {
+		if err := c.sink.Observe(frame); err != nil {
+			return err
+		}
+	}
 	switch f := frame.(type) {
-	case *relaywire.ExchangeOpen:
-		return c.interval(f.Invocation, f.Position, f.Own, f.OffsetNanoseconds, true)
-	case *relaywire.ExchangeClose:
-		return c.interval(f.Invocation, f.Position, f.Own, f.OffsetNanoseconds, false)
+	case *relaywire.ExchangeOpen, *relaywire.ExchangeClose:
+		return nil
 	case *relaywire.Closed:
+		cause := f.Error
+		if cause != "" {
+			c.maskMu.Lock()
+			cause = string(c.masker.Text([]byte(cause)))
+			c.maskMu.Unlock()
+		}
 		key := relayWindow{f.Invocation, f.Segment, f.Window}
 		c.mu.Lock()
 		ch := c.barriers[key]
@@ -464,9 +447,6 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 		delete(c.barrierErrors, key)
 		var fault *RelayInvocationFault
 		if f.Error != "" {
-			c.maskMu.Lock()
-			cause := string(c.masker.Text([]byte(f.Error)))
-			c.maskMu.Unlock()
 			if c.barrierErrors == nil {
 				c.barrierErrors = map[relayWindow]error{}
 			}
@@ -481,7 +461,7 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 		close(ch)
 		c.mu.Unlock()
 		if detached && fault != nil {
-			return c.sink.Observe(&relaywire.Fault{Invocation: fault.Invocation, Cause: fault.Cause})
+			return c.sink.Observe(&relaywire.Fault{Invocation: fault.Invocation, Cause: f.Error})
 		}
 		return nil
 	case *relaywire.Match:
@@ -508,12 +488,8 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 		}
 		return nil
 	case *relaywire.Fault:
-		copy := *f
-		c.maskMu.Lock()
-		copy.Cause = string(c.masker.Text([]byte(copy.Cause)))
-		c.maskMu.Unlock()
-		if err := c.sink.Observe(&copy); err != nil {
-			return err
+		if f == nil {
+			return fmt.Errorf("nil relay fault")
 		}
 		return nil
 	case *relaywire.Final:
@@ -525,62 +501,29 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 		c.final = f
 		return nil
 	case *relaywire.Exchange:
-		if err := c.exchangeTiming(f); err != nil {
-			return err
+	case *relaywire.Refusal:
+		if f == nil {
+			return fmt.Errorf("nil relay refusal")
 		}
-		if err := c.exchangeFacts(f); err != nil {
-			return err
+	case *relaywire.EngineResult:
+		if f == nil {
+			return fmt.Errorf("nil engine result")
 		}
-	case *relaywire.Refusal, *relaywire.EngineResult:
 	default:
 		return fmt.Errorf("unexpected relay frame")
 	}
-	if err := c.sink.Observe(frame); err != nil {
-		return err
-	}
-	var facts *relayRefusalFacts
-	var err error
 	if refusal, ok := frame.(*relaywire.Refusal); ok {
-		facts, err = refusalFacts(refusal)
-	}
-	var context RelayRefusalContext
-	if facts != nil {
+		facts, err := refusalFacts(refusal)
+		if err != nil {
+			return err
+		}
 		c.mu.Lock()
-		context = c.refusalContexts[facts.invocation]
+		context := c.refusalContexts[facts.invocation]
+		context.Key = append([]byte(nil), context.Key...)
 		c.mu.Unlock()
+		return c.sink.Refusal(refusal, context)
 	}
-	c.maskMu.Lock()
-	var masked relaywire.Frame
-	if err == nil {
-		masked, err = c.masker.Frame(frame)
-	}
-	if err == nil && fmt.Sprintf("%T", frame) != fmt.Sprintf("%T", masked) {
-		err = fmt.Errorf("masker changed frame type")
-	}
-	if err == nil {
-		if refusal, ok := masked.(*relaywire.Refusal); ok {
-			if refusal == nil {
-				c.maskMu.Unlock()
-				return fmt.Errorf("masker returned nil refusal")
-			}
-			var data []byte
-			if err == nil {
-				data, err = encodeRelayRefusal(refusal, facts, context, c.masker, c.maskedHeader)
-			}
-			masked = &relaywire.Refusal{Record: data}
-		} else {
-			masked, err = c.maskRawHeaders(masked)
-		}
-	}
-	c.maskMu.Unlock()
-	if err != nil {
-		var notKept *RelayRefusalNotKept
-		if errors.As(err, &notKept) {
-			return c.sink.NotKept(notKept)
-		}
-		return err
-	}
-	return c.sink.Record(masked)
+	return nil
 }
 func (c *RelayClient) interval(id string, n int64, own bool, offset int64, open bool) error {
 	if offset < 0 {

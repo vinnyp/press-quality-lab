@@ -40,7 +40,7 @@ func TestRelayRefusalHeadersRound4(t *testing.T) {
 	if err := json.Unmarshal(line, &got); err != nil {
 		t.Fatal(err)
 	}
-	want := [][2]string{{"Host", "pqlheader"}, {"Connection", "pqlheader"}, {"X-Undeclared-Token", "pqlheader"}, {"Accept", "pqlmasked00000001"}, {"Authorization", (relayTestMask{}).Token("Bearer first second")}}
+	want := [][2]string{{"Host", "pqlheader"}, {"Connection", "pqlheader"}, {"X-Undeclared-Token", "pqlheader"}, {"Accept", "pqlmasked00000001"}, {"Authorization", "pqlmasked00000002"}}
 	if fmt.Sprint(got.Request.Headers) != fmt.Sprint(want) {
 		t.Fatalf("%v != %v", got.Request.Headers, want)
 	}
@@ -75,28 +75,6 @@ func TestRelayRefusalHeaderCountRound4(t *testing.T) {
 	}
 }
 
-type controlMask struct{ relayTestMask }
-
-func (m controlMask) Frame(f relaywire.Frame) (relaywire.Frame, error) {
-	f, e := m.relayTestMask.Frame(f)
-	if e != nil {
-		return nil, e
-	}
-	if r, ok := f.(*relaywire.Refusal); ok {
-		var obj map[string]any
-		if err := json.Unmarshal(r.Record, &obj); err != nil {
-			return nil, err
-		}
-		obj["invocation"], obj["rule"], obj["status"] = "", "QL44", 503
-		obj["incomplete"], obj["truncated"], obj["headers_truncated"] = true, true, true
-		var err error
-		r.Record, err = json.Marshal(obj)
-		if err != nil {
-			return nil, err
-		}
-	}
-	return f, nil
-}
 func TestRelayRefusalControlRound4(t *testing.T) {
 	f := refusalFixture(t, "one", "GET", "/prefix/segment/", nil)
 	var obj map[string]any
@@ -105,7 +83,7 @@ func TestRelayRefusalControlRound4(t *testing.T) {
 	}
 	obj["request_truncated"] = true
 	f.Record = round4JSON(t, obj)
-	line := refusalDispatch(t, f, controlMask{})
+	line := refusalDispatch(t, f, relayTestMask{})
 	var got struct {
 		Key        json.RawMessage
 		Rule       string
@@ -121,27 +99,6 @@ func TestRelayRefusalControlRound4(t *testing.T) {
 	}
 }
 
-type notKeptSink struct {
-	relayMemory
-	count  int
-	notice *RelayRefusalNotKept
-}
-
-func (s *notKeptSink) NotKept(n *RelayRefusalNotKept) error { s.count++; s.notice = n; return nil }
-func TestRelayRefusalNotKeptRound4(t *testing.T) {
-	key := json.RawMessage(`{"kind":"probe","family":"bare","probe":null,"words":["` + strings.Repeat("x", 70000) + `"],"occurrence":1}`)
-	if err := validateRelayKey(key); err != nil {
-		t.Fatal(err)
-	}
-	sink := &notKeptSink{}
-	c := &RelayClient{sink: sink, masker: relayTestMask{}, refusalContexts: map[string]RelayRefusalContext{"one": {Key: key, targetPrefix: "/prefix/segment"}}}
-	if err := c.dispatch(refusalFixture(t, "one", "GET", "/prefix/segment/", nil)); err != nil {
-		t.Fatal(err)
-	}
-	if len(sink.raw) != 1 || len(sink.recorded) != 0 || sink.count != 1 || sink.notice == nil || sink.notice.Invocation != "one" || sink.notice.Rule != "QL29" {
-		t.Fatalf("raw %d records %d not-kept %d", len(sink.raw), len(sink.recorded), sink.count)
-	}
-}
 func TestRelayOpenContextRound4(t *testing.T) {
 	var out bytes.Buffer
 	c := &RelayClient{prefix: "prefix", writer: relaywire.NewWriter(&out, 8), running: map[string]bool{}, barriers: map[relayWindow]chan struct{}{}}
@@ -210,30 +167,15 @@ func TestRelayExpiredWaitRound4(t *testing.T) {
 		}
 	}
 }
-func TestRelayExchangeEncodingPreservedRound4(t *testing.T) {
-	c := &RelayClient{masker: relayTestMask{}}
-	raw := json.RawMessage(`{ "target":"<", "accept_encoding":["gzip"] }`)
-	f := &relaywire.Exchange{Attribution: json.RawMessage("{}"), Request: raw}
-	masked, err := c.maskRawHeaders(f)
-	if err != nil {
+
+func TestRelayFoldedHeaderTokenRound4(t *testing.T) {
+	line := refusalDispatch(t, refusalFixture(t, "one", "GET", "/prefix/segment/", []string{"Authorization: Bearer first", " second"}), relayTestMask{})
+	var got struct{ Request relayRefusalRequest }
+	if err := json.Unmarshal(line, &got); err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(relayFrameAs[*relaywire.Exchange](t, masked).Request, raw) {
-		t.Fatal("request unnecessarily reencoded")
-	}
-}
-
-type foldedMask struct {
-	relayTestMask
-	value string
-}
-
-func (m *foldedMask) Token(s string) string { m.value = s; return "pqlmasked00000001" }
-func TestRelayFoldedHeaderTokenRound4(t *testing.T) {
-	m := &foldedMask{}
-	refusalDispatch(t, refusalFixture(t, "one", "GET", "/prefix/segment/", []string{"Authorization: Bearer first", " second"}), m)
-	if m.value != "Bearer first second" {
-		t.Fatalf("token input %q", m.value)
+	if fmt.Sprint(got.Request.Headers) != "[[Authorization pqlmasked00000002]]" {
+		t.Fatal(string(line))
 	}
 }
 func TestRelayStopCallbackRound4(t *testing.T) {
@@ -259,8 +201,12 @@ type stopCallbackSink struct {
 	err error
 }
 
-func (s *stopCallbackSink) Observe(relaywire.Frame) error {
-	_, s.err = s.c.Stop(context.Background())
+func (s *stopCallbackSink) Observe(f relaywire.Frame) error {
+	// Only the directly dispatched refusal invokes Stop. The reader also
+	// delivers Final to this sink during teardown.
+	if _, ok := f.(*relaywire.Refusal); ok {
+		_, s.err = s.c.Stop(context.Background())
+	}
 	return nil
 }
 
@@ -298,8 +244,11 @@ type closeCallbackSink struct {
 }
 
 func (s *closeCallbackSink) Observe(f relaywire.Frame) error {
-	if v, ok := f.(*relaywire.Fault); ok && v.Cause == "***********" {
+	if v, ok := f.(*relaywire.Fault); ok && v.Cause == "test-secret" {
 		return s.relayMemory.Observe(f)
+	}
+	if _, ok := f.(*relaywire.Closed); ok {
+		return nil
 	}
 	return s.c.Close(context.Background(), relaywire.Close{Invocation: "one"})
 }
@@ -318,7 +267,7 @@ func TestRelayCallbackCloseErrorCleanupRound4(t *testing.T) {
 		t.Fatalf("fault not observed: %v", sink.raw)
 	}
 	fault := relayFrameAs[*relaywire.Fault](t, sink.raw[0])
-	if fault.Invocation != "one" || fault.Cause != "***********" {
+	if fault.Invocation != "one" || fault.Cause != "test-secret" {
 		t.Fatalf("%+v", fault)
 	}
 	if len(c.barrierErrors) != 0 || len(c.barrierDetached) != 0 || len(c.barriers) != 0 {

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -89,7 +88,7 @@ func TestRelayLateRefusalRound5(t *testing.T) {
 			if err := c.Open(relaywire.Open{Invocation: "one", Segment: "segment"}, RelayRefusalContext{Key: key}); err != nil {
 				t.Fatal(err)
 			}
-			if got := c.refusalContexts["one"].targetPrefix; got != "/prefix/segment" {
+			if got := c.refusalContexts["one"].TargetPrefix; got != "/prefix/segment" {
 				t.Fatal(got)
 			}
 			k := relayWindow{"one", "segment", ""}
@@ -119,7 +118,7 @@ func TestRelayLateRefusalRound5(t *testing.T) {
 			if len(sink.recorded) != 1 {
 				t.Fatalf("records: %d", len(sink.recorded))
 			}
-			if err := json.Unmarshal(relayFrameAs[*relaywire.Refusal](t, sink.recorded[0]).Record, &got); err != nil {
+			if err := json.Unmarshal(finalTestRefusal(sink, 0, relayTestMask{}, "x-api-key").Record, &got); err != nil {
 				t.Fatal(err)
 			}
 			if !bytes.Equal(got.Key, key) || got.Request.Target == nil || *got.Request.Target != "late" {
@@ -134,63 +133,6 @@ func TestRelayLateRefusalRound5(t *testing.T) {
 	}
 }
 
-type recordedHeaderMask struct {
-	relayTestMask
-	values []string
-	err    error
-}
-
-func (m *recordedHeaderMask) RecordedHeader(s string) (string, error) {
-	m.values = append(m.values, s)
-	if m.err != nil {
-		return "", m.err
-	}
-	if keptRefusalHeader(s) || s == "X-Extra" {
-		return s, nil
-	}
-	return "recorded-" + s, nil
-}
-func TestRelayRecordedHeadersRound5(t *testing.T) {
-	m := &recordedHeaderMask{}
-	f := refusalFixture(t, "one", "GET", "/prefix/segment/", []string{"Accept: a", "Accept-Encoding: gzip", "Content-Encoding: identity", "Content-Length: 0", "Content-Type: text/plain", "User-Agent: agent", "X-Extra: hidden"})
-	var obj map[string]any
-	if err := json.Unmarshal(f.Record, &obj); err != nil {
-		t.Fatal(err)
-	}
-	request, ok := obj["request"].(map[string]any)
-	if !ok {
-		t.Fatal("fixture request is not an object")
-	}
-	request["accept_encoding"] = []string{"wrong"}
-	f.Record = round4JSON(t, obj)
-	var got struct{ Request relayRefusalRequest }
-	if err := json.Unmarshal(refusalDispatch(t, f, m), &got); err != nil {
-		t.Fatal(err)
-	}
-	want := [][2]string{{"Accept", "recorded-a"}, {"Accept-Encoding", "recorded-gzip"}, {"Content-Encoding", "recorded-identity"}, {"Content-Length", "recorded-0"}, {"Content-Type", "recorded-text/plain"}, {"User-Agent", "recorded-agent"}, {"X-Extra", "pqlheader"}}
-	if fmt.Sprint(got.Request.Headers) != fmt.Sprint(want) || len(m.values) != 13 || got.Request.Encoding.Original == nil || *got.Request.Encoding.Original != "recorded-gzip" {
-		t.Fatalf("%+v values %v", got, m.values)
-	}
-	m.err = errors.New("scan failed")
-	sink := &relayMemory{}
-	c := &RelayClient{sink: sink, masker: m, refusalContexts: map[string]RelayRefusalContext{"one": {Key: refusalKey, targetPrefix: "/prefix/segment"}}}
-	if err := c.dispatch(f); !errors.Is(err, m.err) || len(sink.recorded) != 0 {
-		t.Fatalf("%v records %d", err, len(sink.recorded))
-	}
-	// Whole-value credential masking wins over the request keep list.
-	c.masker = relayTestMask{}
-	c.credentialHeaders = map[string]bool{"content-type": true}
-	if err := c.dispatch(f); err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal(relayFrameAs[*relaywire.Refusal](t, sink.recorded[0]).Record, &got); err != nil {
-		t.Fatal(err)
-	}
-	if got.Request.Headers[4] != [2]string{"Content-Type", "pqlmasked00000001"} {
-		t.Fatal(got.Request.Headers)
-	}
-}
-
 type wrongFrameMask struct{ relayTestMask }
 
 func (wrongFrameMask) Frame(relaywire.Frame) (relaywire.Frame, error) {
@@ -199,8 +141,9 @@ func (wrongFrameMask) Frame(relaywire.Frame) (relaywire.Frame, error) {
 func TestRelayMaskFrameTypeRound5(t *testing.T) {
 	sink := &relayMemory{}
 	c := &RelayClient{sink: sink, masker: wrongFrameMask{}}
-	if err := c.dispatch(refusalFixture(t, "", "GET", "/", nil)); err == nil || err.Error() != "masker changed frame type" || len(sink.recorded) != 0 {
-		t.Fatalf("%v recorded %d", err, len(sink.recorded))
+	original := refusalFixture(t, "", "GET", "/", nil)
+	if err := c.dispatch(original); err != nil || len(sink.recorded) != 1 || sink.recorded[0] != original {
+		t.Fatalf("%v raw frames %v", err, sink.recorded)
 	}
 }
 
@@ -259,15 +202,15 @@ func TestRelayEncodingOutsideHeaderBoundRound5(t *testing.T) {
 		}
 	}
 	sink := &relayMemory{}
-	c := &RelayClient{sink: sink, masker: relayTestMask{}, credentialHeaders: map[string]bool{"accept-encoding": true}}
+	c := &RelayClient{sink: sink, masker: relayTestMask{}}
 	if err := c.dispatch(refusalFixture(t, "", "GET", "/", []string{"Accept-Encoding: private"})); err != nil {
 		t.Fatal(err)
 	}
 	var got struct{ Request relayRefusalRequest }
-	if err := json.Unmarshal(relayFrameAs[*relaywire.Refusal](t, sink.recorded[0]).Record, &got); err != nil {
+	if err := json.Unmarshal(finalTestRefusal(sink, 0, relayTestMask{}, "accept-encoding").Record, &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Request.Encoding.Original == nil || *got.Request.Encoding.Original != "pqlheader" || fmt.Sprint(got.Request.Headers) != "[[Accept-Encoding pqlmasked00000001]]" {
+	if got.Request.Encoding.Original == nil || *got.Request.Encoding.Original != "pqlheader" || fmt.Sprint(got.Request.Headers) != "[[Accept-Encoding pqlmasked00000002]]" {
 		t.Fatalf("%+v", got)
 	}
 }

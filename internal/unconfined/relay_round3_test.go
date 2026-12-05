@@ -37,10 +37,10 @@ func refusalFixture(t *testing.T, id, method, target string, headers []string) *
 	}
 	return &relaywire.Refusal{Record: data}
 }
-func refusalDispatch(t *testing.T, f *relaywire.Refusal, mask RelayMasker) []byte {
+func refusalDispatch(t *testing.T, f *relaywire.Refusal, mask legacyRecordingMasker) []byte {
 	t.Helper()
 	sink := &relayMemory{}
-	c := &RelayClient{sink: sink, masker: mask, credentialHeaders: map[string]bool{"x-api-key": true}, refusalContexts: map[string]RelayRefusalContext{"one": {Key: refusalKey, targetPrefix: "/prefix/segment"}}}
+	c := &RelayClient{sink: sink, masker: mask, refusalContexts: map[string]RelayRefusalContext{"one": {Key: refusalKey, TargetPrefix: "/prefix/segment"}}}
 	before := append([]byte(nil), f.Record...)
 	if err := c.dispatch(f); err != nil {
 		t.Fatal(err)
@@ -48,7 +48,7 @@ func refusalDispatch(t *testing.T, f *relaywire.Refusal, mask RelayMasker) []byt
 	if !bytes.Equal(f.Record, before) {
 		t.Fatal("raw frame mutated")
 	}
-	line := relayFrameAs[*relaywire.Refusal](t, sink.recorded[0]).Record
+	line := finalTestRefusal(sink, 0, mask, "x-api-key").Record
 	assertRefusalSchema(t, line)
 	return line
 }
@@ -260,8 +260,12 @@ func TestRelayRefusalSchemaAndReduction(t *testing.T) {
 				t.Fatal("last header not removed first")
 			}
 			if row.name == "unknowncredentials" {
-				for _, h := range got.Request.Headers[:4] {
-					if h[1] != "pqlmasked00000001" {
+				if len(got.Request.Headers) != 5 {
+					t.Fatal(got.Request.Headers)
+				}
+				for i, h := range got.Request.Headers[:4] {
+					want := []string{"pqlmasked00000002", "pqlmasked00000003", "pqlmasked00000004", "pqlmasked00000005"}
+					if h[1] != want[i] {
 						t.Fatal("unknown credential not tokenized")
 					}
 				}
@@ -282,30 +286,9 @@ func TestRelayRefusalSchemaAndReduction(t *testing.T) {
 	}
 }
 
-// A typed masker deliberately discards unknown fields. Facts must not depend
-// on an extra field surviving its round trip.
-type typedRefusalMask struct{ relayTestMask }
-
-func (m typedRefusalMask) Frame(f relaywire.Frame) (relaywire.Frame, error) {
-	refusal, ok := f.(*relaywire.Refusal)
-	if !ok {
-		return m.relayTestMask.Frame(f)
-	}
-	var r relay.Refusal
-	if err := json.Unmarshal(refusal.Record, &r); err != nil {
-		return nil, err
-	}
-	if bytes.Contains(refusal.Record, []byte(`"body_bytes"`)) {
-		return nil, errors.New("facts injected before Frame")
-	}
-	r.Request.Body = []byte("masked-body-with-different-length")
-	r.Request.Target = strings.ReplaceAll(r.Request.Target, "test-secret", "pqlmasked00000001")
-	data, err := json.Marshal(r)
-	return &relaywire.Refusal{Record: data}, err
-}
-func TestRelayRefusalTypedMaskAndTruncation(t *testing.T) {
+func TestRelayRefusalRawFactsAndTruncation(t *testing.T) {
 	f := refusalFixture(t, "one", "GET", "/prefix/segment/test-secret", nil)
-	line := refusalDispatch(t, f, typedRefusalMask{})
+	line := refusalDispatch(t, f, relayTestMask{})
 	var got struct{ Request *relayRefusalRequest }
 	if err := json.Unmarshal(line, &got); err != nil {
 		t.Fatal(err)
@@ -515,30 +498,6 @@ func TestRelayRefusalWithoutStatus(t *testing.T) {
 	}
 }
 
-func TestRelayExchangeOriginalEncodingBound(t *testing.T) {
-	for _, n := range []int{4096, 4097} {
-		request, err := json.Marshal(map[string]any{"accept_encoding": []string{strings.Repeat("e", n)}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		f := &relaywire.Exchange{Request: request, Attribution: json.RawMessage(`{}`)}
-		c := &RelayClient{masker: relayTestMask{}}
-		masked, err := c.maskRawHeaders(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var got struct {
-			Encoding []string `json:"accept_encoding"`
-		}
-		if err := json.Unmarshal(relayFrameAs[*relaywire.Exchange](t, masked).Request, &got); err != nil {
-			t.Fatal(err)
-		}
-		if len(got.Encoding) != 1 || n == 4096 && len(got.Encoding[0]) != 4096 || n == 4097 && got.Encoding[0] != "pqlheader" {
-			t.Fatal("exchange original encoding bound")
-		}
-	}
-}
-
 func TestRelayRefusalBoundsIncludeKey(t *testing.T) {
 	original := refusalFixture(t, "one", "GET", "/prefix/segment/", []string{"Accept: " + strings.Repeat("h", 5000)})
 	masked, err := (relayTestMask{}).Frame(original)
@@ -546,7 +505,7 @@ func TestRelayRefusalBoundsIncludeKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := json.RawMessage(`{"kind":"probe","family":"bare","probe":null,"words":["` + strings.Repeat("k", 63000) + `"],"occurrence":1}`)
-	line, err := encodeOriginalRelayRefusal(original, relayFrameAs[*relaywire.Refusal](t, masked), RelayRefusalContext{Key: key, targetPrefix: "/prefix/segment"}, relayTestMask{}, nil)
+	line, err := encodeOriginalRelayRefusal(original, relayFrameAs[*relaywire.Refusal](t, masked), RelayRefusalContext{Key: key, TargetPrefix: "/prefix/segment"}, relayTestMask{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

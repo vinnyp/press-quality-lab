@@ -216,19 +216,35 @@ func relayClientHelper() {
 }
 
 type relayMemory struct {
-	mu            sync.Mutex
-	raw, recorded []relaywire.Frame
-	observed      chan struct{}
+	mu              sync.Mutex
+	raw, recorded   []relaywire.Frame
+	refusalContexts []RelayRefusalContext
+	observed        chan struct{}
 }
 
 func (s *relayMemory) Observe(f relaywire.Frame) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	switch f.(type) {
+	case *relaywire.ExchangeOpen, *relaywire.ExchangeClose, *relaywire.Closed, *relaywire.Final, *relaywire.Match:
+		return nil
+	}
 	s.raw = append(s.raw, f)
+	switch f.(type) {
+	case *relaywire.Exchange, *relaywire.EngineResult:
+		s.recorded = append(s.recorded, f)
+	}
 	if s.observed != nil {
 		close(s.observed)
 		s.observed = nil
 	}
+	return nil
+}
+func (s *relayMemory) Refusal(f *relaywire.Refusal, context RelayRefusalContext) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.recorded = append(s.recorded, f)
+	s.refusalContexts = append(s.refusalContexts, context)
 	return nil
 }
 func (s *relayMemory) Record(f relaywire.Frame) error {
@@ -393,7 +409,7 @@ func TestRelayClientBarrierClockAndStop(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := c.ReadyTime().Sub(clock)
-	if timing.Start != int64(base)+2 || timing.End != int64(base)+5 || timing.Own != 1 {
+	if timing.Start != 2 || timing.End != 5 || timing.Own != 1 {
 		t.Fatal(timing, base)
 	}
 	facts, err := c.BudgetIntervals("one", clock).Snapshot()
@@ -798,7 +814,11 @@ type abortRelaySink struct {
 
 func (s *abortRelaySink) Observe(f relaywire.Frame) error {
 	if s.c != nil {
-		s.returned <- s.c.Abort()
+		err := s.c.Abort()
+		select {
+		case s.returned <- err:
+		default:
+		}
 	}
 	return nil
 }
@@ -844,7 +864,7 @@ func TestRelayCancelledClose(t *testing.T) {
 	}
 }
 
-func TestRelayDeclaredRawHeaderFromConfig(t *testing.T) {
+func TestRelayDeclaredRawHeaderFinalPass(t *testing.T) {
 	config := relayConfig("good")
 	config.Credentials = []relaywire.Credential{{Location: "header", Name: "X-Api-Key"}}
 	sink := &relayMemory{}
@@ -860,15 +880,13 @@ func TestRelayDeclaredRawHeaderFromConfig(t *testing.T) {
 	if err := c.dispatch(refusalFixture(t, "", "GET", "/private", []string{"X-Api-Key: unknown", "Other: private"})); err != nil {
 		t.Fatal(err)
 	}
-	line := relayFrameAs[*relaywire.Refusal](t, sink.recorded[0]).Record
+	line := finalTestRefusal(sink, 0, relayTestMask{}, "x-api-key").Record
 	assertRefusalSchema(t, line)
 	var got struct{ Request relayRefusalRequest }
 	if err := json.Unmarshal(line, &got); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(got.Request.Headers, [][2]string{{"X-Api-Key", "pqlmasked00000001"}, {"Other", "pqlheader"}}) {
+	if !reflect.DeepEqual(got.Request.Headers, [][2]string{{"X-Api-Key", "pqlmasked00000002"}, {"Other", "pqlheader"}}) {
 		t.Fatal("declared header not masked")
 	}
 }
-
-func (s *relayMemory) NotKept(*RelayRefusalNotKept) error { return nil }

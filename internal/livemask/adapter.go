@@ -13,26 +13,18 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 )
 
-// FinalPassRequired is returned instead of emitting provisional recording
-// masks. The RelayMasker recording methods cannot fulfill their synchronous
-// contract during a grade: a later discovery can change an earlier ordinal.
-// The client must collect unmasked fields in memory and call Finalize before
-// invoking these methods. Text alone is safe for immediate emission.
+// FinalPassRequired prevents provisional recording masks: a late discovery
+// can change an earlier ordinal. Finalize must precede recording methods.
+// Text alone is safe for immediate diagnostics.
 type FinalPassRequired struct{}
 
 func (FinalPassRequired) Error() string { return "live masking requires the final pass" }
 
-// Adapter has the method set of unconfined.RelayMasker without importing the
-// client. It never calls the client. Recording methods are for post-Finalize
-// use only. Token cannot return an error in the existing interface; before the
-// final pass it returns only stars and latches an error for Err and all later
-// recording methods. Such a result must never be recorded as an ordinal mask.
-//
-// The narrow client change is to retain raw frames in its in-memory sink,
-// replace Frame with a collection callback, and mask all retained frames after
-// the grade. Headers, RecordedHeader and Token then run only in that pass.
-// Received header order must be retained as []Header, since a header map
-// cannot recover the order that determines ordinals.
+// Adapter provides the client's diagnostic Text method without importing the
+// launcher package. Its additional recording methods are post-Finalize helpers;
+// livecapture collects ordered fields directly through Masker. Token cannot
+// return an error, so a premature call latches a failure for Err and recording
+// methods. Such a result must never be recorded as an ordinal mask.
 type Adapter struct {
 	ResponseParts     []string
 	Masker            *Masker

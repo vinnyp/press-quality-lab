@@ -364,6 +364,16 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		rule = "QL34"
 	}
 
+	// The schema's request bounds are refusal rules, after discovery/late
+	// attribution and before an ordinal or upstream interval is allocated.
+	if status == 0 {
+		if !recordingMethod(r.Method) {
+			status = 501
+		} else if !recordingHeadersFit(r.Header, rawHeader(r)) {
+			status = 431
+		}
+	}
+
 	running := []string{}
 	for _, v := range h.segments {
 		if v.active {
@@ -681,11 +691,28 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		h.closeFailure(&e, ctx, subjectContext, s.ctx, err)
 		panic(http.ErrAbortHandler)
 	}
-	if responseHeaderSize(response) > HeaderLimit {
+	canaryResponse = &Response{Status: response.StatusCode}
+	sectionBound := responseHeaderSize(response) > HeaderLimit
+	if sectionBound || !recordingHeadersFit(response.Header, nil) || response.StatusCode < 100 || response.StatusCode > 599 {
 		h.reportFor(id, response.Body.Close())
 		h.finishUpstream()
-		e.Class, e.Closed, e.Cause = "remote-failed", "bound", "exchange_bound"
-		panic(http.ErrAbortHandler)
+		e.Closed, e.Cause = "bound", "exchange_bound"
+		if sectionBound {
+			e.Class = "remote-failed"
+			panic(http.ErrAbortHandler)
+		}
+		ci.Status = response.StatusCode
+		if sectionBound || ci.Status < 100 || ci.Status > 599 {
+			ci.Status = 0
+		}
+		e.Class = Classify(ci)
+		if !sectionBound && response.StatusCode >= 100 && response.StatusCode <= 599 {
+			e.Response = &Response{Status: response.StatusCode, Headers: recordingResponseHeaders(response.Header)}
+			writeResponse(w, e.Response)
+		} else {
+			w.WriteHeader(502)
+		}
+		return
 	}
 	canaryResponse = &Response{Status: response.StatusCode}
 	defer func() { h.reportFor(id, response.Body.Close()) }()

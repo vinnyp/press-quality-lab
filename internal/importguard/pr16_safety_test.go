@@ -300,12 +300,11 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"internal/livemask/adapter_test.go":                "cab21a27c23d84c9ca3f4a6a197aa7db2f68cba73a16cb458dc158ea99570baa",
 	"cmd/pql/live_front_test.go":                       "e9177d60a012ad533f4a63817be0eb4a5f788c183f90f28fb9d18ddbb6b139a3",
 	"cmd/pql/live_origin_scripted_test.go":             "d7b329459a336610aa60b67458b2a39b93306d2262232c7f2717871e39f7c882",
 	"cmd/pql/live_front_process_test.go":               "db94cf59f82fec2d74b0b18b051402e652ba8d6c1abd3d0e11e90007248943f1",
 	"cmd/pql/live_adapter_test.go":                     "cb14b2ced0cdf4709fbec4867aa7a637e7facc264fe0ab0cd520237f6c3a576f",
-	"internal/unconfined/relay_client_test.go":         "16b9c570c306bbbf18ee03ab9a29485f3d79fd555718b69436e83d907c143205",
+	"internal/unconfined/relay_client_test.go":         "bf05bb86fe91b47d11baed85d2405ba3d84f3d50e138c798075065196729dfc1",
 	"cmd/pql/privacy_linux_test.go":                    "091895663ad67b829c990c1639b0a91827c2fa514a37cb04537e75467b888743",
 	"internal/unconfined/review_process_test.go":       "b6a1244a19d2ad90beee4ee68c6b6b64c78e381856dbd7158ff865fb5443f1ce",
 	"internal/store/u10_test.go":                       "b60213254d549536b51ad2e5b0821410408efa9eb66035030ba22b698d877990",

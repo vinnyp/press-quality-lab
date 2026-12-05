@@ -1,7 +1,6 @@
 package unconfined
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -10,6 +9,33 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 )
+
+// frameFacts adapts only a private timing copy. It never mutates the frame
+// handed to the raw sink, and applies budget updates before calling the sink.
+func (c *RelayClient) frameFacts(frame relaywire.Frame) error {
+	switch f := frame.(type) {
+	case *relaywire.ExchangeOpen:
+		if f == nil {
+			return fmt.Errorf("nil relay interval")
+		}
+		return c.interval(f.Invocation, f.Position, f.Own, f.OffsetNanoseconds, true)
+	case *relaywire.ExchangeClose:
+		if f == nil {
+			return fmt.Errorf("nil relay interval")
+		}
+		return c.interval(f.Invocation, f.Position, f.Own, f.OffsetNanoseconds, false)
+	case *relaywire.Exchange:
+		if f == nil {
+			return fmt.Errorf("nil relay exchange")
+		}
+		copy := *f
+		if err := c.exchangeTiming(&copy); err != nil {
+			return err
+		}
+		return c.exchangeFacts(&copy)
+	}
+	return nil
+}
 
 func (c *RelayClient) exchangeTiming(f *relaywire.Exchange) error {
 	var timing struct {
@@ -35,83 +61,6 @@ func (c *RelayClient) exchangeTiming(f *relaywire.Exchange) error {
 	}
 	return err
 }
-func alwaysMasked(name string) bool {
-	return strings.EqualFold(name, "Authorization") || strings.EqualFold(name, "Proxy-Authorization") || strings.EqualFold(name, "Cookie")
-}
-
-func validHeaderName(name string) bool {
-	if name == "" {
-		return false
-	}
-	for _, ch := range name {
-		if ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z' || ch >= '0' && ch <= '9' || strings.ContainsRune("!#$%&'*+-.^_`|~", ch) {
-			continue
-		}
-		return false
-	}
-	return true
-}
-func (c *RelayClient) maskedHeader(name string) bool {
-	return alwaysMasked(name) || c.credentialHeaders[strings.ToLower(name)]
-}
-func (c *RelayClient) maskRawHeaders(frame relaywire.Frame) (relaywire.Frame, error) {
-	if f, ok := frame.(*relaywire.Exchange); ok {
-		var attribution map[string]json.RawMessage
-		if err := json.Unmarshal(f.Attribution, &attribution); err != nil {
-			return nil, err
-		}
-		if err := c.rawHeaderField(attribution); err != nil {
-			return nil, err
-		}
-		data, err := json.Marshal(attribution)
-		if err != nil {
-			return nil, err
-		}
-		copy := *f
-		copy.Attribution = data
-		// QL30 bounds an original after masking, in exchanges as well as refusals.
-		var request map[string]json.RawMessage
-		if err := json.Unmarshal(copy.Request, &request); err != nil {
-			return nil, err
-		}
-		if data := request["accept_encoding"]; len(data) > 0 && string(data) != "null" {
-			var values []string
-			if err := json.Unmarshal(data, &values); err != nil {
-				return nil, err
-			}
-			if len(strings.Join(values, ", ")) > 4096 {
-				request["accept_encoding"] = json.RawMessage(`["pqlheader"]`)
-				copy.Request, err = marshalRelayRecord(request)
-				if err != nil {
-					return nil, err
-				}
-			}
-		}
-		return &copy, err
-	}
-	return frame, nil
-}
-func (c *RelayClient) rawHeaderField(object map[string]json.RawMessage) error {
-	data, ok := object["raw_headers"]
-	if !ok {
-		return nil
-	}
-	var raw []byte
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	masked, err := c.masker.Headers(raw)
-	if err != nil {
-		return err
-	}
-	data, err = json.Marshal(masked)
-	if err != nil {
-		return err
-	}
-	object["raw_headers"] = data
-	return nil
-}
-
 func (c *RelayClient) exchangeFacts(f *relaywire.Exchange) error {
 	var response struct {
 		Headers map[string][]string `json:"headers"`
@@ -159,15 +108,4 @@ func (c *RelayClient) exchangeFacts(f *relaywire.Exchange) error {
 	facts.RemoteFailed = facts.RemoteFailed || f.Class == "remote-failed"
 	c.facts[f.Invocation] = facts
 	return nil
-}
-
-// marshalRelayRecord measures exactly the non-HTML-escaped JSON written to disk.
-func marshalRelayRecord(value any) ([]byte, error) {
-	var b bytes.Buffer
-	encoder := json.NewEncoder(&b)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(value); err != nil {
-		return nil, err
-	}
-	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), nil
 }

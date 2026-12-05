@@ -7,10 +7,9 @@ import (
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
-	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 )
 
-var _ unconfined.RelayMasker = (*Adapter)(nil)
+var _ interface{ Text([]byte) []byte } = (*Adapter)(nil)
 
 func TestAdapterFinalPass(t *testing.T) {
 	m := New([]Credential{{Value: "key"}}, nil)

@@ -37,9 +37,7 @@ func TestRelayExchangeRawHeaders(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := "test-secret"
-		if i == 1 {
-			want = "pqlmasked00000001"
-		}
+
 		if string(got.Raw) != "Authorization: "+want+"\r\n" {
 			t.Fatalf("%d %q", i, got.Raw)
 		}
@@ -56,7 +54,7 @@ func TestRelayFaultReportsContinue(t *testing.T) {
 			t.Fatal(c.Err(), sink.raw)
 		}
 		got := relayFrameAs[*relaywire.Fault](t, sink.raw[0])
-		if got.Invocation != "one" || got.Cause != strings.ReplaceAll(cause, "test-secret", "***********") {
+		if got.Invocation != "one" || got.Cause != cause {
 			t.Fatal(got)
 		}
 	}
@@ -247,7 +245,7 @@ func TestRelayDispatchGuards(t *testing.T) {
 	for _, kind := range []string{"final", "closed", "duplicate", "reversed"} {
 		t.Run(kind, func(t *testing.T) {
 			makeClient := func() *RelayClient {
-				return &RelayClient{clock: time.Now(), running: map[string]bool{"one": true}, facts: map[string]RelayFacts{}, intervals: map[relayKey]int{}, barriers: map[relayWindow]chan struct{}{}}
+				return &RelayClient{sink: &relayMemory{}, clock: time.Now(), running: map[string]bool{"one": true}, facts: map[string]RelayFacts{}, intervals: map[relayKey]int{}, barriers: map[relayWindow]chan struct{}{}}
 			}
 			c := makeClient()
 			c.ready = c.clock
@@ -403,7 +401,7 @@ func relayFrameAs[T relaywire.Frame](t *testing.T, frame relaywire.Frame) T {
 
 func TestRelayOwnIntervalDispatch(t *testing.T) {
 	clock := time.Now()
-	c := &RelayClient{clock: clock, ready: clock, facts: map[string]RelayFacts{}, intervals: map[relayKey]int{}}
+	c := &RelayClient{sink: &relayMemory{}, clock: clock, ready: clock, facts: map[string]RelayFacts{}, intervals: map[relayKey]int{}}
 	for _, own := range []bool{false, true} {
 		if err := c.dispatch(&relaywire.ExchangeOpen{Invocation: "one", Position: 1, Own: own, OffsetNanoseconds: 2}); err != nil {
 			t.Fatal(err)
@@ -462,7 +460,11 @@ type blockingRelaySink struct {
 }
 
 func (s *blockingRelaySink) Observe(f relaywire.Frame) error {
-	close(s.entered)
+	select {
+	case <-s.entered:
+	default:
+		close(s.entered)
+	}
 	<-s.release
 	return s.relayMemory.Observe(f)
 }

@@ -240,7 +240,7 @@ func TestRealTransportResponseHeaderBound(t *testing.T) {
 	}
 }
 
-func TestCanaryHeaderCutDefaults401(t *testing.T) {
+func TestCanaryHeaderCutKeepsStatus(t *testing.T) {
 	calls := 0
 	h, s := roundFixture(t, Config{Credentials: []Credential{{Env: "KEY", Location: "header", Name: "X-Key", Secret: true, BadValues: []string{"pql-synthetic-bad"}}}}, Invocation{Stimulus: "canary_bad_key"}, func(r *http.Request) (*http.Response, error) {
 		calls++
@@ -254,8 +254,8 @@ func TestCanaryHeaderCutDefaults401(t *testing.T) {
 		r.Header.Set("X-Key", "pql-synthetic-bad")
 		serve(t, h, r)
 	}
-	if calls != 1 || len(s.ex) != 2 || s.ex[0].Response != nil || s.ex[1].Response.Status != 401 || s.ex[1].Class != "injected" {
-		t.Fatal("canary retained discarded status")
+	if calls != 1 || len(s.ex) != 2 || s.ex[0].Response != nil || s.ex[0].Closed != "bound" || s.ex[1].Response.Status != 403 || s.ex[1].Class != "injected" {
+		t.Fatal("canary lost received status")
 	}
 }
 
