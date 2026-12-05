@@ -18,6 +18,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
+	"github.com/vinnyp/press-quality-lab/internal/recording"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
@@ -185,6 +186,16 @@ func TestLiveSourceRealScenario(t *testing.T) {
 				t.Fatal("unrequested writer")
 			}
 			return
+		}
+		listed := []recording.Started{}
+		if err = recording.VisitStarted(filepath.Dir(w.Path()), func(entry recording.Started) (bool, error) { listed = append(listed, entry); return false, nil }, true); err != nil {
+			t.Fatal(err)
+		}
+		if len(listed) != 1 || listed[0].Directory != recordPath || listed[0].GradeID != s.gradeID {
+			t.Fatal("record-to ownership missing", listed, s.gradeID)
+		}
+		if bound && listed[0].Digest != "" || !bound && listed[0].Digest != liveString(liveObject(live["summary"])["recording_digest"]) {
+			t.Fatal("record-to digest missing", listed, live)
 		}
 		if bound {
 			if _, err = os.Stat(filepath.Join(recordPath, "COMPLETE")); !os.IsNotExist(err) {

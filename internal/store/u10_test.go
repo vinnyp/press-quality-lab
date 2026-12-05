@@ -293,9 +293,9 @@ func TestU10Removal(t *testing.T) {
 			}
 			selection := Removal{Digest: a, WithLive: withLive, DryRun: true}
 			found, e := s.RemoveRecording(selection)
-			want := 2
+			want := 3
 			if withLive {
-				want = 3
+				want = 4
 			}
 			if e != nil || len(found) != want {
 				t.Fatal(found, e)

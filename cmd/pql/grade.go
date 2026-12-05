@@ -6,6 +6,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
+	"github.com/vinnyp/press-quality-lab/internal/recording"
 	"github.com/vinnyp/press-quality-lab/internal/standing"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -155,6 +156,15 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 			}
 			if err := validateLiveFlags(cmd, options, scope, result); err != nil {
 				return err
+			}
+			if options.Mode != "offline" {
+				parent, err := throwaway.RunParent()
+				if err != nil {
+					return err
+				}
+				if err = recording.Recover(parent, cmd.ErrOrStderr()); err != nil {
+					return err
+				}
 			}
 			options.SubjectFile = args[0]
 			options.ApproveSet = cmd.Flags().Changed("approve")

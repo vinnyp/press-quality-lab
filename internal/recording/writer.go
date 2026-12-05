@@ -48,11 +48,13 @@ type keptFile struct {
 // prevents completion. Close leaves incomplete sets in place for recovery.
 // It is used by the grade owner, after synchronizing relay callbacks.
 type Writer struct {
-	root     *os.Root
-	files    map[string]keptFile
-	size     uint64
-	unusable bool
-	complete bool
+	run       string
+	directory string
+	root      *os.Root
+	files     map[string]keptFile
+	size      uint64
+	unusable  bool
+	complete  bool
 	// Tests inject a short write, changed bytes, or a stop before publication.
 	write         func(*os.File, []byte) (int, error)
 	beforeCompare func(*os.Root, string) error
@@ -129,7 +131,7 @@ func Create(path string, loopbackIdentity, syntheticCredentials bool) (w *Writer
 	if err != nil {
 		return nil, err
 	}
-	return &Writer{root: root, files: map[string]keptFile{}, write: (*os.File).Write}, nil
+	return &Writer{directory: path, root: root, files: map[string]keptFile{}, write: (*os.File).Write}, nil
 }
 
 // Write keeps one complete file; callers group exchange lines by canonical-key
@@ -300,6 +302,11 @@ func (w *Writer) Complete() (digest string, err error) {
 	if setLimit <= 65 || w.size >= setLimit-65 {
 		return "", ErrBound
 	}
+	if w.run != "" {
+		if err = RememberDigest(w.run, w.directory, digest); err != nil {
+			return "", err
+		}
+	}
 	if err = w.publish("COMPLETE", []byte(digest+"\n")); err != nil {
 		return "", err
 	}
@@ -333,10 +340,18 @@ func Confirmed(data []byte, confirm func() bool) Scan {
 // read never allocates beyond the expected file length plus one byte, even
 // when another process changes the file after publication.
 func (w *Writer) read(name string, expected int) (data []byte, err error) {
-	f, err := w.root.Open(name)
-	if err != nil {
+	return readFile(w.root, name, int64(expected), false)
+}
+
+// CreateStarted records ownership durably before creating the set.
+func CreateStarted(run, gradeID, path string, loopbackIdentity, syntheticCredentials bool) (*Writer, error) {
+	if err := Track(run, path, gradeID); err != nil {
 		return nil, err
 	}
-	defer func() { err = errors.Join(err, f.Close()) }()
-	return io.ReadAll(io.LimitReader(f, int64(expected)+1))
+	w, err := Create(path, loopbackIdentity, syntheticCredentials)
+	if err != nil {
+		return nil, errors.Join(err, untrack(run, path, gradeID))
+	}
+	w.run = run
+	return w, nil
 }

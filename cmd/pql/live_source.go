@@ -154,7 +154,7 @@ func newLiveCommandSource(o commandOptions, p grade.Planned, w *throwaway.Worksp
 		return s, close, err
 	}
 	if o.RecordTo != "" {
-		s.writer, err = recording.Create(o.RecordTo, strings.HasPrefix(s.config.Origin, "http:"), liveSyntheticEligible(p.Subject, p.LiveBindings))
+		s.writer, err = recording.CreateStarted(w.Path(), s.gradeID, o.RecordTo, strings.HasPrefix(s.config.Origin, "http:"), liveSyntheticEligible(p.Subject, p.LiveBindings))
 		if err != nil {
 			// A location race is a refusal, not a relay end. Stop the relay
 			// before the grade's group cleanup so that cleanup cannot replace

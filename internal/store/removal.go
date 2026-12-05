@@ -155,9 +155,20 @@ func (s *Store) RemoveRecording(selection Removal) ([]string, error) {
 					}
 				}
 			}
+			if lane != "live" {
+				paths = append(paths, dest)
+			}
 			if !selection.DryRun {
 				if e = s.io.sync(dest); e != nil {
 					return nil, e
+				}
+				if lane != "live" {
+					if e = s.io.cleanup(dest); e != nil {
+						return nil, e
+					}
+					if e = s.io.sync(filepath.Dir(dest)); e != nil {
+						return nil, e
+					}
 				}
 			}
 		}
@@ -234,4 +245,18 @@ func readBounded(f *os.File) ([]byte, error) {
 		return nil, errors.New("stored document too large")
 	}
 	return data, nil
+}
+
+// RemoveRecordingAt opens an existing store without creating directories or
+// sweeping approvals. In particular a dry run has no startup side effects.
+func RemoveRecordingAt(root string, selection Removal) ([]string, error) {
+	if !filepath.IsAbs(root) {
+		return nil, ErrRootRequired
+	}
+	if err := readDirectory(root); errors.Is(err, os.ErrNotExist) {
+		return []string{}, nil
+	} else if err != nil {
+		return nil, err
+	}
+	return (&Store{root: root}).RemoveRecording(selection)
 }
