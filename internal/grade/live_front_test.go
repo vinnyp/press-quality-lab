@@ -94,7 +94,7 @@ func TestLiveFrontPlanAndConsumption(t *testing.T) {
 	d.ReadStoreRoot = func() (string, error) { return root, nil }
 	o.PlanOnly, o.Approve = false, approval
 	code, err := Run(o, d, io.Discard)
-	assertFailure(t, code, err, 70, "QE16", "U12a next slice: start relay and collect live evidence")
+	assertFailure(t, code, err, 70, "QE16", "live source hook required")
 	if _, err := os.Stat(pending); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("pending survived %v", err)
 	}
@@ -331,7 +331,7 @@ func TestLiveFrontInteractive(t *testing.T) {
 			d.LiveConfirm = func() (bool, error) { called++; return yes, nil }
 			code, err := Run(o, d, io.Discard)
 			if yes {
-				assertFailure(t, code, err, 70, "QE16", "U12a next slice: start relay and collect live evidence")
+				assertFailure(t, code, err, 70, "QE16", "live source hook required")
 			} else {
 				assertFailure(t, code, err, 2, "QL27", "approval_declined")
 			}

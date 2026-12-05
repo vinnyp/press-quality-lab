@@ -11,6 +11,7 @@ internal/godebug
 encoding/base32
 encoding/base64
 crypto
+hash/crc32
 syscall
 time
 context
@@ -22,6 +23,7 @@ unicode
 reflect
 internal/zstd
 compress/flate
+compress/gzip
 crypto/internal/fips140
 crypto/internal/fips140/sha3
 crypto/internal/fips140/sha256

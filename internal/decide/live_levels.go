@@ -102,7 +102,7 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		return Result{Outcome: "not_held", FailureKind: "crashed", Level: 7}, 20
 	}
 	// TODO U16a: QL42 step 21 family conditions must precede step 24 exit codes.
-	if !acceptedCodeWithEvidence(ch, run.End.Code, e) {
+	if ch.Preimage["family"] != "determinism" && !acceptedCodeWithEvidence(ch, run.End.Code, e) {
 		return Result{Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}, 24
 	}
 	return Result{}, 0

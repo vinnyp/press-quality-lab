@@ -15,6 +15,7 @@ const NotObserved Outcome = "not_observed"
 const NetworkUnverifiable Reason = "network_unverifiable"
 
 type Result struct {
+	Fault                *plan.Fault
 	Cause                string
 	Expected             any
 	TargetSize           *int64
@@ -40,6 +41,11 @@ var levels = [...]level{level1, level2, level3, level4, level5, level6, level7, 
 // Resolve tries every level in specification order until one decides.
 func Resolve(ch plan.Check, controls observe.Controls, facts Evidence) Result {
 	ch = CommonCheck(ch)
+	if ch.Mode.IsLive() {
+		if fault := LiveDecisionFault(ch); fault != nil {
+			return Result{Fault: fault, Level: 8}
+		}
+	}
 	for _, inv := range append(append([]observe.Invocation(nil), facts.Invocations...), facts.Captures...) {
 		if inv.Run.CopyChanged && !reflect.DeepEqual(inv.Run, observe.Run{CopyChanged: true}) {
 			panic(&plan.Fault{Rule: "QH8", Cause: "changed copy carries launch facts"})
@@ -105,7 +111,7 @@ func BeforeInvocationsWithEvidence(ch plan.Check, c observe.Controls, e Evidence
 // replace confinement proof, copy standing and invocation attribution.
 func modeLevels(mode plan.Mode) []level {
 	if mode.IsLive() {
-		return []level{liveLevel1, level2, level3, level4, liveLevel5, level6, liveLevel7, level8}
+		return []level{liveLevel1, level2, level3, level4, liveLevel5, level6, liveLevel7, liveLevel8}
 	}
 	return levels[:]
 }

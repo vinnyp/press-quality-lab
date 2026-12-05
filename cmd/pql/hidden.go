@@ -15,6 +15,13 @@ func hidden(args []string) (int, bool) {
 	if len(args) == 0 || !strings.HasPrefix(args[0], confine.HiddenPrefix) {
 		return 0, false
 	}
+	// The live timing control runs without the offline launcher or protocol.
+	if args[0] == "__pql_live_fast" {
+		if len(args) != 1 {
+			return exitUsage, true
+		}
+		return 0, true
+	}
 	// The release binary exposes its own privacy settings so process tests can
 	// verify the protection applied at entry, before command dispatch.
 	if args[0] == confine.HiddenPrefix+"privacy" {

@@ -17,6 +17,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/vinnyp/press-quality-lab/internal/collect"
+	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/judge"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
@@ -93,13 +94,12 @@ type Dependencies struct {
 	AccountHome       func() (string, error) // Nil uses the system account record, never an environment fallback.
 	IDs               func() (real, effective int)
 	Open              func(string) (io.ReadCloser, error)
-	// TODO U12a: wire LiveSource into the live grade path.
 	// LiveSource is constructed by cmd/pql with its relay dependency. Its closer
 	// owns relay shutdown; grade never imports the launcher or relay packages.
 	LivePreflight func(*throwaway.Workspace) (string, func() (bool, error), error)
 	LiveGuard     func(subject.File) (LiveHomeGuard, error)
 	LiveConfirm   func() (bool, error)
-	LiveSource    func(Planned, *throwaway.Workspace) (observe.LiveSource, func() error, error)
+	LiveSource    func(Planned, *throwaway.Workspace, *record.Masker) (observe.LiveSource, func() error, error)
 	Source        func(Planned, *throwaway.Workspace) (observe.Source, func() error, error)
 	Judge         func([]byte) ([]byte, int)
 	ReadStoreRoot func() (string, error)
@@ -513,9 +513,14 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		rule := stringValue(preOutput["rejected_by"])
 		return precheck(rule, o.BaselineSet || o.Baseline != "" || o.Anchor && len(retired) > 0)
 	}
+	collectionFault := false
 	finish := func(checks []collect.Check, controls observe.Controls) (int, error) {
 		hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
-		result = Result{Mode: "offline", Host: hostValue, Standing: computeStanding(hostValue, controls)}
+		live := result.Live
+		result = Result{Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
+		if o.Mode.IsLive() {
+			result.Standing.Standing = "none"
+		}
 		results := map[string]record.Resolution{}
 		for _, ch := range checks {
 			resolution, resolutionErr := checkResolution(ch, d.Masker)
@@ -528,7 +533,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if !markersOK {
 			return 70, failure(70, "QE16", "parsed subject shape lost")
 		}
-		input, names, err := record.Build(record.Input{Plan: p, Results: results, Request: request, Scope: scopes, SubjectFacts: facts, Markers: markers, Scripted: o.Scripted, Masker: d.Masker})
+		input, names, err := record.Build(record.Input{Mode: o.Mode, Plan: p, Results: results, Request: request, Scope: scopes, SubjectFacts: facts, Markers: markers, Scripted: o.Scripted, Masker: d.Masker})
 		if err != nil {
 			return 70, err
 		}
@@ -538,7 +543,10 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if err != nil {
 			return 70, err
 		}
-		result = Result{Mode: "offline", Host: hostValue, Standing: computeStanding(hostValue, controls)}
+		result = Result{Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
+		if o.Mode.IsLive() {
+			result.Standing.Standing = "none"
+		}
 		result.WithdrawalNote = []string{}
 		if chosen != nil && !o.Anchor && subjectObject(output["comparison"])["result"] != nil && subjectObject(output["comparison"])["result"] != "none" {
 			result.BaselineStanding = baselineStanding(chosen)
@@ -546,13 +554,14 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				result.WithdrawalNote = d.WithdrawalNote(chosen)
 			}
 		}
+		liveJudgeCounts(p, output, result.Live)
 		rejected := output["outcome"] == "rejected"
 		code = judgedCode
-		if rejected {
+		if rejected || collectionFault {
 			code = 70
 		}
 
-		r := store.Record{Host: host, Standing: result.Standing.document(), SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
+		r := store.Record{Mode: result.Mode, Live: result.Live, Host: host, Standing: result.Standing.document(), SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
 		if s["seed"] != nil {
 			digest, digestErr := plan.SeedDigest(in.Seed)
 			if digestErr != nil {
@@ -640,7 +649,50 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		return code, nil
 	}
 	if o.Mode == plan.LiveMode {
-		return liveFront(o, d, out, &result, workspace, in, p, data, bindings)
+		return liveFront(o, d, out, &result, workspace, in, p, data, bindings, func() (int, error) {
+			if d.LiveSource == nil {
+				return 70, failure(70, "QE16", "live source hook required")
+			}
+			source, closer, e := d.LiveSource(planned, workspace, d.Masker)
+			closeSource = closer
+			if e != nil {
+				return 70, e
+			}
+			checks, collectErr := liveCollect(p, source, workspace, d, planned)
+			if closer != nil {
+				e = closeSafely(closer)
+				closeSource = nil
+			}
+			if summary, ok := source.(interface{ LiveSummary() strictjson.Object }); ok {
+				target := subjectObject(result.Live["summary"])
+				for k, v := range summary.LiveSummary() {
+					target[k] = v
+				}
+			}
+			if collectErr != nil {
+				collectionFault = true
+				subjectObject(result.Live["summary"])["complete"] = false
+				// QE16 is an engine fault; preserve completed checks for the scorecard.
+				found := map[string]bool{}
+				for _, ch := range checks {
+					found[ch.Plan.ID] = true
+				}
+				for _, ch := range p.Checks {
+					if !found[ch.ID] {
+						checks = append(checks, collect.Check{Plan: ch, Result: decide.Result{Outcome: decide.NotObserved, Reason: "harness_fault", Level: 8}})
+					}
+				}
+			}
+			controls, controlErr := source.Controls()
+			if controlErr != nil {
+				return 70, errors.Join(collectErr, e, controlErr)
+			}
+			judged, finishErr := finish(checks, controls)
+			if fault := errors.Join(collectErr, e, finishErr); fault != nil {
+				return 70, fault
+			}
+			return judged, nil
+		})
 	}
 	var source observe.Source
 	var closer func() error
@@ -778,6 +830,10 @@ func classify(err error) *Error {
 	if errors.As(err, &fault) {
 		return failure(70, fault.Rule, "record cannot be built")
 	}
+	var pf *plan.Fault
+	if errors.As(err, &pf) && pf.Rule == "QE16" {
+		return failure(70, pf.Rule, pf.Cause)
+	}
 	var sourceFault interface{ RuleID() string }
 	if errors.As(err, &sourceFault) {
 		return failure(70, sourceFault.RuleID(), "engine source fault")
@@ -893,4 +949,11 @@ func (s *controlsSource) BeforeHome() error {
 		return source.BeforeHome()
 	}
 	return nil
+}
+
+func gradeMode(mode plan.Mode) string {
+	if mode == "" {
+		return "offline"
+	}
+	return string(mode)
 }

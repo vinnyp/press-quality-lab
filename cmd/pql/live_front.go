@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"github.com/spf13/cobra"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
+	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
@@ -62,6 +64,10 @@ func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 	if o.Mode != "live" {
 		return
 	}
+	var checkedRelay *unconfined.CheckedRelay
+	d.LiveSource = func(p grade.Planned, w *throwaway.Workspace, masker *record.Masker) (observe.LiveSource, func() error, error) {
+		return newLiveCommandSource(o, p, w, masker, checkedRelay)
+	}
 	if f, ok := o.Input.(*os.File); ok && liveTerminal(f) {
 		d.LiveConfirm = func() (bool, error) {
 			if _, err := io.WriteString(o.Diagnostic, "Approve this plan? Type yes: "); err != nil {
@@ -75,6 +81,7 @@ func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 		if err != nil {
 			return "", nil, livePreflightError(err)
 		}
+		checkedRelay = relay
 		return fmt.Sprintf("%x", relay.Digest()), relay.Changed, nil
 	}
 	d.LiveGuard = func(s subject.File) (grade.LiveHomeGuard, error) {

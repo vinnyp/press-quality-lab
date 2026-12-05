@@ -132,7 +132,8 @@ func TestLiveUnresolvedHomeRefusesBeforeConsumption(t *testing.T) {
 	root := filepath.Join(dir, "store")
 	d := grade.Dependencies{IDs: func() (int, int) { return 1000, 1000 }, ReadStoreRoot: func() (string, error) { return root, nil }, StoreRoot: func() (string, error) { return root, nil }, Workspace: func() (*throwaway.Workspace, error) { return throwaway.BeginAt(filepath.Join(dir, "runs")) }, Stderr: io.Discard}
 	prepareLiveDependencies(commandOptions{Mode: "live"}, &d)
-	// Only preflight is substituted; the command's production guard is retained.
+	// The production guard is retained; transport construction is the boundary.
+	d.LiveSource = nil
 	d.LivePreflight = func(*throwaway.Workspace) (string, func() (bool, error), error) {
 		return strings.Repeat("b", 64), func() (bool, error) { return false, nil }, nil
 	}
@@ -176,7 +177,7 @@ func TestLiveUnresolvedHomeRefusesBeforeConsumption(t *testing.T) {
 	}
 	t.Setenv("HOME", home)
 	code, err = grade.Run(o, d, io.Discard)
-	if code != 70 || !errors.As(err, &refusal) || refusal.Rule != "QE16" || refusal.Cause != "U12a next slice: start relay and collect live evidence" {
+	if code != 70 || !errors.As(err, &refusal) || refusal.Rule != "QE16" || refusal.Cause != "live source hook required" {
 		t.Fatalf("resolvable-home positive control: %d %v", code, err)
 	}
 	if _, err := os.Stat(pending); !errors.Is(err, os.ErrNotExist) {

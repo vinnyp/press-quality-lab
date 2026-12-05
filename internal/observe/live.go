@@ -20,6 +20,10 @@ type LiveTiming struct {
 // a non-empty Refusal; they are never answered or remote-failed exchanges.
 // Position and Ordinal are one-based within the invocation and request chain.
 type Exchange struct {
+	Started, Ended            time.Duration
+	EndKnown                  bool
+	Location                  string
+	Credentials               []byte
 	Position, Ordinal         int
 	Method, Path              string
 	Query                     [][2]string
@@ -31,6 +35,7 @@ type Exchange struct {
 
 // LiveFacts accompanies a completed invocation; it is never confinement proof.
 type LiveFacts struct {
+	BaseURL       string
 	CouldNotStart bool
 	Timing        LiveTiming
 	Exchanges     []Exchange

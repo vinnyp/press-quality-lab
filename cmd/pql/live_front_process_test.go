@@ -171,7 +171,7 @@ func TestLiveFrontProcessCensus(t *testing.T) {
 			cause = "approval_mismatch"
 		}
 		if len(tail) > 0 && tail[1] == approval {
-			cause = "U12a next slice"
+			cause = "identity_check"
 			want = 70
 		}
 		if code != want || !bytes.Contains(diagnostic, []byte(cause)) {
@@ -313,7 +313,7 @@ func TestLiveFrontRealHooks(t *testing.T) {
 			t.Fatal(err)
 		}
 		code, _, diagnostic = frontProcess(t, path, append(args, "--approve", approval)...)
-		if code != 70 || !bytes.Contains(diagnostic, []byte("U12a next slice")) {
+		if code != 70 || !bytes.Contains(diagnostic, []byte("identity_check")) {
 			t.Fatalf("readable twin: %d %s", code, diagnostic)
 		}
 		if _, err := os.Stat(pending); !os.IsNotExist(err) {

@@ -137,19 +137,28 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		}
 		return observe.Invocation{Key: map[string]any(key), Run: run}, nil
 	}
-	finish := func(i int, facts decide.Evidence) {
+	finish := func(i int, facts decide.Evidence) error {
 		ch := p.Checks[i]
 		result := resolve(ch, controls, facts)
+		if result.Fault != nil {
+			return result.Fault
+		}
 		checks[i] = Check{Plan: ch, Result: result, Invocations: facts.Invocations, Captures: facts.Captures}
 		if decide.CommonCheck(ch).Preimage["probe"] == "discovery" {
 			checks[i].Discovery = discovery
 		}
 		earlier[ch.ID] = result
+		return nil
 	}
 	// QP1's probes keep their existing serving procedure and order.
 	for i, ch := range p.Checks {
 		if scheduled[i] {
 			continue
+		}
+		if ch.Mode.IsLive() {
+			if fault := decide.LiveDecisionFault(ch); fault != nil {
+				return checks[:i], fault
+			}
 		}
 		facts := decide.Evidence{Discovery: discovery, Membership: membership, Earlier: earlier}
 		if decide.CommonCheck(ch).Preimage["probe"] == "discovery" && discovery != nil {
@@ -164,7 +173,9 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 				facts.Invocations = append(facts.Invocations, inv)
 			}
 		}
-		finish(i, facts)
+		if err := finish(i, facts); err != nil {
+			return checks[:i], err
+		}
 	}
 	for _, book := range p.Runbooks {
 		var captures []observe.Invocation
@@ -260,7 +271,9 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 						}
 					}
 				}
-				finish(i, own)
+				if err := finish(i, own); err != nil {
+					return checks[:i], err
+				}
 			}
 			if stepRun != nil {
 				captures = append(captures, *stepRun)

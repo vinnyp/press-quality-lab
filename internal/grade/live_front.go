@@ -10,7 +10,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/vinnyp/press-quality-lab/internal/collect"
 	"github.com/vinnyp/press-quality-lab/internal/jcs"
+	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/store"
@@ -153,9 +155,9 @@ func credentialMatches(value string, form strictjson.Object) bool {
 	return true
 }
 
-// liveFront stops at the relay launch boundary until U12a's next slice.
+// liveFront verifies and consumes approval before starting collection.
 // Approval verification precedes copy checks; consumption follows them.
-func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *throwaway.Workspace, in snapshot, p plan.Plan, subjectBytes []byte, bindings []store.Binding) (int, error) {
+func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *throwaway.Workspace, in snapshot, p plan.Plan, subjectBytes []byte, bindings []store.Binding, run func() (int, error)) (int, error) {
 	if d.LivePreflight == nil {
 		return 70, failure(70, "QE16", "live relay preflight hook required")
 	}
@@ -294,7 +296,13 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	if err != nil || changed {
 		return 70, failure(70, "QL29", "copy_changed")
 	}
-	return 70, failure(70, "QE16", "U12a next slice: start relay and collect live evidence")
+	result.Live["approval"] = strictjson.Object{"kind": "digest", "plan_digest": digest, "nonce_sha256": store.NonceDigest(nonce)}
+	if o.Approve == "" {
+		subjectObject(result.Live["approval"])["kind"] = "interactive"
+	}
+	result.Live["causes"] = strictjson.Array{}
+	result.Live["statements"] = strictjson.Array{"This grade ran without filesystem confinement; the home was set by environment only.", "Traffic bypassing the base URL was not observed, except by the declared bypass signals."}
+	return run()
 }
 
 func stageLiveInputs(w *throwaway.Workspace, in snapshot) error {
@@ -374,4 +382,70 @@ func approvalDecimal(s string, point bool) bool {
 		return false
 	}
 	return len(s) == 1 || s[0] != '0' || s[1] == '.'
+}
+
+// liveCollect owns the transport closer before collection can invoke a subject.
+func liveCollect(p plan.Plan, source observe.LiveSource, w *throwaway.Workspace, d Dependencies, planned Planned) ([]collect.Check, error) {
+	return collect.CollectLive(p, source, collect.Options{RunDirectory: w.Path(), CanaryDrawn: d.Masker.AddCanary, SeedDirectory: planned.SeedDirectory, PathCreated: d.PathCreated})
+}
+
+// liveJudgeCounts reads the judge's results, never evidence-side resolutions.
+func liveJudgeCounts(p plan.Plan, output strictjson.Object, live strictjson.Object) {
+	if live == nil {
+		return
+	}
+	byID := map[string]strictjson.Object{}
+	for _, v := range subjectArray(output["checks"]) {
+		c := subjectObject(v)
+		byID[stringValue(c["id"])] = c
+	}
+	type counts struct{ judged, unmeasured, qualifying int }
+	families := map[string]counts{}
+	behaviours := map[string]counts{}
+	authored := counts{}
+	for _, ch := range p.Checks {
+		result := byID[ch.ID]
+		if result == nil {
+			continue
+		}
+		add := func(c counts) counts {
+			if result["result"] == "unobserved" {
+				c.unmeasured++
+			} else {
+				c.judged++
+			}
+			return c
+		}
+		family := stringValue(ch.Preimage["family"])
+		if family == "" {
+			authored = add(authored)
+		} else {
+			families[family] = add(families[family])
+		}
+		if ch.Qualifying {
+			c := behaviours[ch.Behaviour]
+			c.qualifying++
+			c = add(c)
+			behaviours[ch.Behaviour] = c
+		}
+	}
+	n := func(i int) strictjson.Number { return strictjson.Number(fmt.Sprint(i)) }
+	summary := subjectObject(live["summary"])
+	summary["authored"] = strictjson.Object{"judged": n(authored.judged), "not_measured": n(authored.unmeasured)}
+	summary["families"] = strictjson.Array{}
+	for _, family := range []string{"discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism", "source_label", "error_path", "mcp", "sync", "key_leak"} {
+		c := families[family]
+		if c.judged+c.unmeasured == 0 {
+			continue
+		}
+		summary["families"] = append(subjectArray(summary["families"]), strictjson.Object{"family": family, "judged": n(c.judged), "not_measured": n(c.unmeasured)})
+	}
+	summary["behaviours"] = strictjson.Array{}
+	for _, behaviour := range []string{"response_handling", "sync", "mcp", "auth_and_errors"} {
+		c := behaviours[behaviour]
+		if c.qualifying == 0 {
+			continue
+		}
+		summary["behaviours"] = append(subjectArray(summary["behaviours"]), strictjson.Object{"behaviour": behaviour, "qualifying": n(c.qualifying), "judged": n(c.judged)})
+	}
 }
