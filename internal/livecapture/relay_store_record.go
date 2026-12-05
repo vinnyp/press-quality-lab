@@ -14,13 +14,14 @@ import (
 )
 
 type relayStoreAttribution struct {
-	RawHeaders         []byte          `json:"raw_headers"`
-	Credentials        json.RawMessage `json:"credentials"`
-	Closed, Cause      string
-	RequestTruncated   bool   `json:"request_truncated"`
-	MaskingUnconfirmed bool   `json:"masking_unconfirmed"`
-	OriginalLocation   string `json:"original_location"`
-	RewrittenLocation  string `json:"rewritten_location"`
+	RawHeaders                []byte          `json:"raw_headers"`
+	Credentials               json.RawMessage `json:"credentials"`
+	Closed, Cause             string
+	RequestTruncated          bool   `json:"request_truncated"`
+	MaskingUnconfirmed        bool   `json:"masking_unconfirmed"`
+	RequestMaskingUnconfirmed bool   `json:"request_masking_unconfirmed"`
+	OriginalLocation          string `json:"original_location"`
+	RewrittenLocation         string `json:"rewritten_location"`
 }
 type relayStoreMessage struct {
 	Method, Target    string
@@ -769,7 +770,7 @@ func (s *RelayStore) scanRequests() (bool, bool) {
 				continue
 			}
 			raw = a.RawHeaders
-			bound = bound || a.RequestTruncated || a.MaskingUnconfirmed
+			bound = bound || a.RequestTruncated || a.RequestMaskingUnconfirmed
 		case *relaywire.Refusal:
 			var r struct {
 				Invocation         string
@@ -803,10 +804,44 @@ func (s *RelayStore) scanRequests() (bool, bool) {
 			scan(id, "header_name", h.Name)
 			scan(id, "header:"+strings.ToLower(h.Name), h.Value)
 		}
-		// An incomplete last line cannot be a declared credential location.
-		if len(raw) > 0 && raw[len(raw)-1] != '\n' {
-			tail := string(raw[strings.LastIndexByte(string(raw), '\n')+1:])
-			scan(id, "raw_tail", tail)
+		// The parsed header view omits malformed lines and an incomplete tail.
+		// Scan omitted bytes too; only a valid header name grants a location.
+		lines := strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n")
+		previousHeader, endedHeaders := false, false
+		for i, line := range lines {
+			if i == 0 {
+				if method, rest, ok := strings.Cut(line, " "); ok {
+					if _, protocol, ok := strings.Cut(rest, " "); ok && strings.HasPrefix(protocol, "HTTP/") {
+						scan(id, "raw_line", method)
+						scan(id, "raw_line", protocol)
+						continue
+					}
+				}
+			}
+			if line == "" {
+				previousHeader = false
+				endedHeaders = endedHeaders || i > 0
+				continue
+			}
+			if endedHeaders {
+				scan(id, "raw_line", line)
+				continue
+			}
+			if (line[0] == ' ' || line[0] == '\t') && previousHeader {
+				// Complete folded lines are already in requestRelayHeaders.
+				if i == len(lines)-1 && !strings.HasSuffix(string(raw), "\n") {
+					scan(id, "raw_tail", line)
+				}
+				continue
+			}
+			name, value, valid := strings.Cut(line, ":")
+			previousHeader = valid && validHeaderName(name)
+			if !previousHeader {
+				scan(id, "raw_line", line)
+			} else if i == len(lines)-1 && !strings.HasSuffix(string(raw), "\n") {
+				scan(id, "header_name", name)
+				scan(id, "header:"+strings.ToLower(name), strings.Trim(value, " \t"))
+			}
 		}
 		scan(id, "body", string(request.Body))
 	}

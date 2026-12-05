@@ -772,17 +772,4 @@ func (c *RelayClient) inRelayCallback() bool {
 }
 
 // stripRelayQueries removes query strings before any diagnostic is emitted.
-func stripRelayQueries(cause string) string {
-	var b strings.Builder
-	for i := 0; i < len(cause); {
-		if cause[i] == '?' {
-			for i < len(cause) && !strings.ContainsRune(" \t\r\n", rune(cause[i])) {
-				i++
-			}
-			continue
-		}
-		b.WriteByte(cause[i])
-		i++
-	}
-	return b.String()
-}
+func stripRelayQueries(cause string) string { return relaywire.StripQueries(cause) }

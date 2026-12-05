@@ -43,7 +43,7 @@ func TestRelayStoreDiscardConfirmation(t *testing.T) {
 }
 
 func TestRelayStoreRequestScanEvidence(t *testing.T) {
-	for _, name := range []string{"body", "exchange_truncated", "exchange_unconfirmed", "truncated", "request_truncated", "headers_truncated", "masking_unconfirmed", "raw_tail", "planning_failure"} {
+	for _, name := range []string{"body", "exchange_truncated", "exchange_unconfirmed", "response_unconfirmed", "truncated", "request_truncated", "headers_truncated", "masking_unconfirmed", "raw_tail", "planning_failure"} {
 		t.Run(name, func(t *testing.T) {
 			s := storeFixture(t, RelayStoreConfig{LeakMasker: livemask.New([]livemask.Credential{{Value: "pending-secret"}}, nil)})
 			storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
@@ -57,8 +57,10 @@ func TestRelayStoreRequestScanEvidence(t *testing.T) {
 				f.Attribution = []byte(`{"closed":"completed","request_truncated":true}`)
 				wantBound = true
 			case "exchange_unconfirmed":
-				f.Attribution = []byte(`{"closed":"completed","masking_unconfirmed":true}`)
+				f.Attribution = []byte(`{"closed":"completed","masking_unconfirmed":true,"request_masking_unconfirmed":true}`)
 				wantBound = true
+			case "response_unconfirmed":
+				f.Attribution = []byte(`{"closed":"completed","masking_unconfirmed":true,"request_masking_unconfirmed":false}`)
 			case "raw_tail":
 				f.Attribution = round4JSON(t, map[string]any{"closed": "completed", "raw_headers": []byte("GET / HTTP/1.1\r\nUser-Agent: pending-secret")})
 				wantLeak = true
@@ -75,7 +77,7 @@ func TestRelayStoreRequestScanEvidence(t *testing.T) {
 				storeObserve(t, s, &relaywire.Refusal{Record: round4JSON(t, map[string]any{"invocation": "one", name: true, "request": map[string]any{"method": "GET", "target": "items", "body": []byte{}}})})
 				wantBound = true
 			}
-			if name == "body" || name == "exchange_truncated" || name == "exchange_unconfirmed" || name == "raw_tail" {
+			if name == "body" || name == "exchange_truncated" || name == "exchange_unconfirmed" || name == "raw_tail" || name == "response_unconfirmed" {
 				storeObserve(t, s, f)
 			}
 			r := storeFinalize(t, s)
@@ -327,5 +329,46 @@ func TestRelayStoreFaultLateValue(t *testing.T) {
 	r := storeFinalize(t, s)
 	if got := r.Inputs.InvocationFaults["one"]; !reflect.DeepEqual(got, []string{"dial **********"}) {
 		t.Fatalf("late cause %q", got)
+	}
+}
+
+func TestRelayStoreRawScanLines(t *testing.T) {
+	for _, row := range []struct {
+		name, raw string
+		leak      bool
+	}{
+		{"declared tail", "GET / HTTP/1.1\r\nX-Key: pending-secret", false},
+		{"invalid name", "GET / HTTP/1.1\r\nBad Name: pending-secret\r\nAccept: text/plain\r\n\r\n", true},
+		{"after header end", "GET / HTTP/1.1\r\nAccept: text/plain\r\n\r\nX-Key: pending-secret\r\n", true},
+		{"no colon", "GET / HTTP/1.1\r\npending-secret\r\nAccept: text/plain\r\n\r\n", true},
+		{"request remainder", "GET / HTTP/1.1 pending-secret\r\nAccept: text/plain\r\n\r\n", true},
+		{"protocol suffix", "GET / HTTP/pending-secret\r\nAccept: text/plain\r\n\r\n", true},
+		{"raw method", "pending-secret / HTTP/1.1\r\nAccept: text/plain\r\n\r\n", true},
+		{"control", "GET / HTTP/1.1\r\nX-Key: pending-secret\r\n\r\n", false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			s := storeFixture(t, RelayStoreConfig{LeakMasker: livemask.New([]livemask.Credential{{Value: "pending-secret"}}, nil), Locations: func(id, field, text string) []livemask.ValueSpan {
+				if field == "header:x-key" {
+					return []livemask.ValueSpan{{Start: 0, End: len(text), Values: []string{"pending-secret"}}}
+				}
+				return nil
+			}})
+			storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
+			f := storeExchange(t, 1, "items", "", nil)
+			f.Attribution = round4JSON(t, map[string]any{"closed": "completed", "raw_headers": []byte(row.raw)})
+			storeObserve(t, s, f)
+			r := storeFinalize(t, s)
+			if r.RequestLeak != row.leak {
+				t.Fatalf("leak %v want %v", r.RequestLeak, row.leak)
+			}
+		})
+	}
+}
+
+func TestRelayStoreQueryDiagnosticQuotes(t *testing.T) {
+	s := storeFixture(t, RelayStoreConfig{})
+	storeObserve(t, s, &relaywire.Fault{Invocation: "one", Cause: `Get "https://upstream.invalid/items?hidden=value": failed`})
+	if got := s.Inputs().InvocationFaults["one"]; !reflect.DeepEqual(got, []string{`Get "https://upstream.invalid/items": failed`}) {
+		t.Fatalf("causes %q", got)
 	}
 }

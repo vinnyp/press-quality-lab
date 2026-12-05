@@ -46,16 +46,17 @@ func (s *session) exchange(e relay.Exchange, degraded bool) error {
 		return err
 	}
 	attribution, err := json.Marshal(struct {
-		RawHeaders         []byte        `json:"raw_headers,omitempty"`
-		Credentials        []relay.State `json:"credentials"`
-		TransportCause     string        `json:"transport_cause"`
-		Closed             string        `json:"closed"`
-		Cause              string        `json:"cause"`
-		RequestTruncated   bool          `json:"request_truncated"`
-		MaskingUnconfirmed bool          `json:"masking_unconfirmed"`
-		OriginalLocation   string        `json:"original_location"`
-		RewrittenLocation  string        `json:"rewritten_location"`
-	}{e.RawHeaders, e.Credentials, e.TransportCause, e.Closed, e.Cause, e.RequestTruncated, e.MaskingUnconfirmed, e.OriginalLocation, e.RewrittenLocation})
+		RawHeaders                []byte        `json:"raw_headers,omitempty"`
+		Credentials               []relay.State `json:"credentials"`
+		TransportCause            string        `json:"transport_cause"`
+		Closed                    string        `json:"closed"`
+		Cause                     string        `json:"cause"`
+		RequestTruncated          bool          `json:"request_truncated"`
+		MaskingUnconfirmed        bool          `json:"masking_unconfirmed"`
+		RequestMaskingUnconfirmed bool          `json:"request_masking_unconfirmed"`
+		OriginalLocation          string        `json:"original_location"`
+		RewrittenLocation         string        `json:"rewritten_location"`
+	}{e.RawHeaders, e.Credentials, e.TransportCause, e.Closed, e.Cause, e.RequestTruncated, e.MaskingUnconfirmed, e.RequestMaskingUnconfirmed, e.OriginalLocation, e.RewrittenLocation})
 	if err != nil {
 		return err
 	}

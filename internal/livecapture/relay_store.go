@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"sort"
-	"strings"
 	"sync"
 
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
@@ -344,18 +343,7 @@ func cloneRelayFrame(frame relaywire.Frame) (relaywire.Frame, error) {
 func (s *RelayStore) maskedInputs() RelayDecisionInputs {
 	out := cloneRelayInputs(s.inputs)
 	mask := func(cause string) string {
-		var b strings.Builder
-		for i := 0; i < len(cause); {
-			if cause[i] == '?' {
-				for i < len(cause) && !strings.ContainsRune(" \t\r\n", rune(cause[i])) {
-					i++
-				}
-				continue
-			}
-			b.WriteByte(cause[i])
-			i++
-		}
-		return s.config.Masker.Live(b.String())
+		return s.config.Masker.Live(relaywire.StripQueries(cause))
 	}
 	for id, causes := range out.InvocationFaults {
 		for i, cause := range causes {

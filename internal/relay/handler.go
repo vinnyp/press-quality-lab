@@ -57,23 +57,24 @@ type Response struct {
 
 // Exchange is one observation, without a check outcome or verdict.
 type Exchange struct {
-	RawHeaders         []byte        `json:"raw_headers,omitempty"`
-	Invocation         string        `json:"invocation"`
-	Ordinal            int64         `json:"ordinal"`
-	Class              string        `json:"class"`
-	RequestTruncated   bool          `json:"request_truncated"`
-	Request            Request       `json:"request"`
-	Response           *Response     `json:"response"`
-	Credentials        []State       `json:"credentials"`
-	Start              time.Duration `json:"start"`
-	End                time.Duration `json:"end"`
-	Own                time.Duration `json:"own"`
-	Closed             string        `json:"closed"`
-	Cause              string        `json:"cause"`
-	TransportCause     string        `json:"transport_cause"`
-	MaskingUnconfirmed bool          `json:"masking_unconfirmed"`
-	OriginalLocation   string        `json:"original_location"`
-	RewrittenLocation  string        `json:"rewritten_location"`
+	RawHeaders                []byte        `json:"raw_headers,omitempty"`
+	Invocation                string        `json:"invocation"`
+	Ordinal                   int64         `json:"ordinal"`
+	Class                     string        `json:"class"`
+	RequestTruncated          bool          `json:"request_truncated"`
+	Request                   Request       `json:"request"`
+	Response                  *Response     `json:"response"`
+	Credentials               []State       `json:"credentials"`
+	Start                     time.Duration `json:"start"`
+	End                       time.Duration `json:"end"`
+	Own                       time.Duration `json:"own"`
+	Closed                    string        `json:"closed"`
+	Cause                     string        `json:"cause"`
+	TransportCause            string        `json:"transport_cause"`
+	MaskingUnconfirmed        bool          `json:"masking_unconfirmed"`
+	RequestMaskingUnconfirmed bool          `json:"request_masking_unconfirmed"`
+	OriginalLocation          string        `json:"original_location"`
+	RewrittenLocation         string        `json:"rewritten_location"`
 }
 
 // Refusal keeps the whole request in memory for the engine's leak scan.
@@ -500,7 +501,7 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	if r.URL.RawQuery != "" {
 		req.Target += "?" + r.URL.RawQuery
 	}
-	e := Exchange{RawHeaders: limitedHeader(rawHeader(r)), Invocation: id, Ordinal: ordinal, Request: req, Start: start, MaskingUnconfirmed: unconfirmed, Closed: "completed", Class: "remote-failed"}
+	e := Exchange{RawHeaders: limitedHeader(rawHeader(r)), Invocation: id, Ordinal: ordinal, Request: req, Start: start, MaskingUnconfirmed: unconfirmed, RequestMaskingUnconfirmed: unconfirmed, Closed: "completed", Class: "remote-failed"}
 	suppressExchange := false
 	defer func() {
 		stopDeadlines()

@@ -57,6 +57,9 @@ func TestRequestCutScanFacts(t *testing.T) {
 			}
 			e := s.ex[0]
 			if name == "exchange_encoding" {
+				if !bytes.Contains(roundPrivacyJSON(t, e), []byte(`"request_masking_unconfirmed":true`)) {
+					t.Fatal("exchange lost request decode uncertainty")
+				}
 				if !e.MaskingUnconfirmed {
 					t.Fatal("exchange lost decode uncertainty")
 				}

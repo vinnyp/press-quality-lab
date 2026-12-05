@@ -27,3 +27,9 @@ func TestRelayDetachedFaultMasked(t *testing.T) {
 		t.Fatalf("unsafe synthetic cause %q", f.Cause)
 	}
 }
+
+func TestRelayQueryDiagnosticQuotes(t *testing.T) {
+	if got := stripRelayQueries(`Get "https://upstream.invalid/items?hidden=value": failed`); got != `Get "https://upstream.invalid/items": failed` {
+		t.Fatalf("diagnostic %q", got)
+	}
+}

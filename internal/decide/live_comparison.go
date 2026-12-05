@@ -60,11 +60,7 @@ func liveDeterminism(ch plan.Check, e Evidence) Result {
 	var outputs [2][]byte
 	var sizes [2]int64
 	var chains [2][][]observe.Exchange
-	volatile := strictjson.Object{}
-	for _, v := range array(ch.Preimage["volatile"]) {
-		volatile = object(v)
-		break
-	}
+	volatile := liveVolatile(ch)
 	for i, inv := range e.Invocations {
 		r := inv.Run
 		if r.Live == nil || !AcceptedInvocationCode(ch, inv.Key, r.End.Code) || r.End.Signal != 0 || r.End.SignalName != "" || r.End.EngineKilled || r.Live.CouldNotStart {
@@ -288,17 +284,13 @@ func removeComparisonPart(v any, p string) any {
 // have ended. Wire positions are arrival ordinals, not request-chain positions.
 func PositionLiveExchanges(ch plan.Check, xs []observe.Exchange) {
 	sort.SliceStable(xs, func(i, j int) bool { return xs[i].Position < xs[j].Position })
-	var parts strictjson.Array
-	for _, v := range array(ch.Preimage["volatile"]) {
-		parts = array(object(v)["request"])
-		break
-	}
+	parts := array(liveVolatile(ch)["request"])
 	position, ordinal := 0, 0
 	for i := range xs {
 		joined := false
 		if i > 0 {
 			prev, current := xs[i-1], xs[i]
-			if prev.EndKnown && current.Started >= prev.Ended {
+			if prev.EndKnown && current.Started.Milliseconds() >= prev.Ended.Milliseconds() {
 				if prev.Class != "answered" {
 					joined = equalRequests(prev, current, parts)
 				}
@@ -327,4 +319,28 @@ func PositionLiveExchanges(ch plan.Check, xs []observe.Exchange) {
 		}
 		xs[i].Position, xs[i].Ordinal = position, ordinal
 	}
+}
+
+// liveVolatile selects the declaration for this invocation, not its position in
+// the check's list (authored checks may include several invocation selectors).
+func liveVolatile(ch plan.Check) strictjson.Object {
+	inv := object(ch.Preimage["invocation"])
+	var selected strictjson.Object
+	longest := -1
+	for _, v := range array(ch.Preimage["volatile"]) {
+		entry := object(v)
+		selector := object(entry["invocation"])
+		if selector["tool"] != nil || inv["tool"] != nil {
+			if selector["tool"] == inv["tool"] {
+				return entry
+			}
+			continue
+		}
+		words, actual := array(selector["words"]), array(inv["words"])
+		if len(words) > longest && len(words) <= len(actual) && reflect.DeepEqual(words, actual[:len(words)]) {
+			selected = entry
+			longest = len(words)
+		}
+	}
+	return selected
 }

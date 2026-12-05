@@ -83,6 +83,10 @@ func TestLiveRequestChains(t *testing.T) {
 		positions []int
 	}{
 		{"retry", func([]observe.Exchange) {}, []int{1, 1}},
+		{"same floored millisecond", func(xs []observe.Exchange) {
+			xs[0].Ended = 2900 * time.Microsecond
+			xs[1].Started = 2100 * time.Microsecond
+		}, []int{1, 1}},
 		{"hedge", func(xs []observe.Exchange) { xs[1].Started = time.Millisecond }, []int{1, 2}},
 		{"repeat after answer", func(xs []observe.Exchange) { xs[0].Class = "answered"; xs[0].Status = 200 }, []int{1, 2}},
 		{"different request", func(xs []observe.Exchange) { xs[1].Path = "/other" }, []int{1, 2}},
@@ -132,5 +136,27 @@ func TestComparisonSizeAndExactness(t *testing.T) {
 	b, _ := comparisonBody([]byte(`{"n":9007199254740993}`), nil, false)
 	if reflect.DeepEqual(a, b) {
 		t.Fatal("rounded distinct JSON numbers")
+	}
+}
+
+func TestLiveVolatileSelector(t *testing.T) {
+	for _, selector := range []plan.Object{{"words": plan.Array{"list"}}, {"tool": "list"}} {
+		ch := plan.Check{Preimage: plan.Object{"invocation": selector, "volatile": plan.Array{
+			plan.Object{"invocation": plan.Object{"words": plan.Array{"other"}}, "output": plan.Array{plan.Object{"pointer": "/n"}}},
+			plan.Object{"invocation": selector, "response": plan.Array{"/clock"}, "request": plan.Array{plan.Object{"query": "clock"}}},
+		}}}
+		e := Evidence{}
+		for _, body := range []string{`{"n":1,"clock":1}`, `{"n":1,"clock":9}`} {
+			e.Invocations = append(e.Invocations, observe.Invocation{Run: observe.Run{Stdout: []byte(`{"n":1}`), Live: &observe.LiveFacts{Exchanges: []observe.Exchange{{Position: 1, Ordinal: 1, Method: "GET", Path: "/items", Class: "answered", Status: 200, ResponseBody: []byte(body)}}}}})
+		}
+		got := liveDeterminism(ch, e)
+		if got.Outcome != "held" || got.TargetSize == nil || *got.TargetSize != 7 {
+			t.Fatalf("selector %v result %+v", selector, got)
+		}
+		xs := []observe.Exchange{{Position: 1, Method: "GET", Path: "/items", Class: "remote-failed", EndKnown: true, Ended: time.Millisecond, Query: [][2]string{{"clock", "1"}}}, {Position: 2, Method: "GET", Path: "/items", Class: "answered", Started: 2 * time.Millisecond, Query: [][2]string{{"clock", "2"}}}}
+		PositionLiveExchanges(ch, xs)
+		if xs[1].Position != 1 || xs[1].Ordinal != 2 {
+			t.Fatalf("selector %v chain %+v", selector, xs)
+		}
 	}
 }

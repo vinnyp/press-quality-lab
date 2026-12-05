@@ -16,7 +16,7 @@ func liveCredentialCanary(form strictjson.Object, stream *record.Masker) (string
 	prefix := liveString(form["prefix"])
 	length := liveNumber(form["length"])
 	if bounds := liveObject(form["length"]); bounds != nil {
-		length = liveNumber(bounds["min"])
+		length = liveNumber(bounds["max"])
 	}
 	if form == nil {
 		prefix = "pql-synthetic-"
@@ -39,9 +39,7 @@ func liveCredentialCanary(form strictjson.Object, stream *record.Masker) (string
 	case "base64url":
 		alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 	case "printable", "":
-		for c := byte(33); c <= 126; c++ {
-			alphabet += string(c)
-		}
+		alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 	default:
 		return "", fmt.Errorf("invalid credential alphabet")
 	}

@@ -195,8 +195,11 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 	if err := s.store.Observe(frame); err != nil {
 		return err
 	}
-	if f, ok := frame.(*relaywire.EngineResult); ok {
-		s.identity <- f
+	if f, ok := frame.(*relaywire.EngineResult); ok && f.ID == "identity" {
+		select {
+		case s.identity <- f:
+		default:
+		}
 	}
 	f, ok := frame.(*relaywire.Exchange)
 	if !ok || f.Invocation == "identity" {
