@@ -14,14 +14,14 @@ import (
 func validateRecordingSchema(t testing.TB, script, dir string) {
 	t.Helper()
 	if python, err := exec.LookPath("python3"); err == nil {
-		if exec.Command(python, "-I", "-B", "-c", "import jsonschema").Run() == nil {
+		if exec.Command(python, "-I", "-B", "-c", "import jsonschema, referencing").Run() == nil {
 			runRecordingSchema(t, exec.Command(python, "-I", "-B", script, dir))
 			return
 		}
 	}
 	if uv, err := exec.LookPath("uv"); err == nil {
 		args := []string{"run", "--offline", "--with", "jsonschema==4.23.0", "python", "-I", "-B"}
-		probe := exec.Command(uv, append(args, "-c", "import jsonschema")...)
+		probe := exec.Command(uv, append(args, "-c", "import jsonschema, referencing")...)
 		probe.Env = append(probe.Environ(), "PYTHONDONTWRITEBYTECODE=1")
 		if probe.Run() == nil {
 			cmd := exec.Command(uv, append(args, script, dir)...)
