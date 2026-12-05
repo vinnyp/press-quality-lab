@@ -20,9 +20,10 @@ PINNED_EXHAUSTIVE="v0.17.1"
 
 TOOLS_BIN="${GATE_TOOLS_BIN:-$HOME/.gate-tools/go/bin}"
 # The limit catches a hung step; it is not a speed target. On the Linux CI
-# runners the whole gate took 400 to 650 s in December 2026, nearly double between
-# runs, so 1200 s leaves room for phase 5's tests without masking a hang.
-LIMIT="${GATE_TIMEOUT_SECS:-1200}"
+# runners the whole gate took 780 to 1240 s in early December 2026 as phase 5's
+# live tests landed, varying by half between runs, so 2400 s leaves room for the
+# rest of phase 5 without masking a hang.
+LIMIT="${GATE_TIMEOUT_SECS:-2400}"
 if [[ "${1:-}" == "--timeout" ]]; then LIMIT="${2:?--timeout needs seconds}"; shift 2; fi
 [[ "$LIMIT" =~ ^[0-9]+$ ]] || { echo "GATE ERROR: timeout must be whole seconds, got '$LIMIT'" >&2; exit 2; }
 

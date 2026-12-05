@@ -17,7 +17,8 @@ func TestRefusalFloodMemory(t *testing.T) {
 	if err := json.Unmarshal(frame.Record, &record); err != nil {
 		t.Fatal(err)
 	}
-	body := bytes.Repeat([]byte("!"), 1<<20)
+	// 256 KiB bodies: 1,000 retained would hold 256 MiB, twice the limit below.
+	body := bytes.Repeat([]byte("!"), 256<<10)
 	copy(body, "flood-secret")
 	record["request"] = round4JSON(t, map[string]any{"method": "GET", "target": "/prefix/segment/", "headers": map[string][]string{}, "body": body})
 	frame.Record = round4JSON(t, record)
@@ -36,7 +37,7 @@ func TestRefusalFloodMemory(t *testing.T) {
 	runtime.GC()
 	runtime.ReadMemStats(&after)
 	retained := int64(after.HeapAlloc) - int64(before.HeapAlloc)
-	t.Logf("retained heap after 2000 x 1 MiB refusals: %d bytes", retained)
+	t.Logf("retained heap after 2000 x 256 KiB refusals: %d bytes", retained)
 	if retained >= 128<<20 {
 		t.Fatalf("retained %d bytes", retained)
 	}
@@ -60,7 +61,7 @@ func TestRefusalFloodMemory(t *testing.T) {
 	if err := json.Unmarshal(r.Refusals[0], &line); err != nil {
 		t.Fatal(err)
 	}
-	if line.Request.BodyBytes != 1<<20 {
+	if line.Request.BodyBytes != 256<<10 {
 		t.Fatalf("body byte count %d", line.Request.BodyBytes)
 	}
 	if s.observed != nil || s.exchanges != nil || s.refusals != nil {
