@@ -2,6 +2,9 @@ package main
 
 import (
 	"encoding/base64"
+	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"strings"
 	"testing"
 
@@ -204,5 +207,35 @@ func TestLiveBasicClosedCanary(t *testing.T) {
 	encoded := base64.StdEncoding.EncodeToString([]byte(user + ":" + closed))
 	if got := m.Live("witness=" + encoded); got != "witness="+strings.Repeat("*", len(encoded)) {
 		t.Fatalf("closed-port Basic canary leaked: %q", got)
+	}
+}
+
+func TestLiveSummaryCompleteness(t *testing.T) {
+	for _, row := range []struct {
+		name                                  string
+		complete, unusable, unconfirmed, want bool
+	}{
+		{"complete", true, false, false, true},
+		{"missing complete", false, false, false, false},
+		{"unusable", true, true, false, false},
+		{"unconfirmed", true, false, true, false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			final := livecapture.RelayStoreResult{Unusable: row.unusable, MaskingUnconfirmed: row.unconfirmed}
+			final.Inputs.Complete = row.complete
+			if got := liveStoreSummary(final)["complete"]; got != row.want {
+				t.Fatalf("complete = %v want %v", got, row.want)
+			}
+		})
+	}
+}
+
+func TestLiveComputationScaffoldFault(t *testing.T) {
+	// No relay or store is installed: the fault must precede either access.
+	s := &liveCommandSource{}
+	got, err := s.Invoke(observe.Key{"computation": plan.Array{"synthetic"}}, observe.Spec{}, observe.LiveInput{})
+	var fault *plan.Fault
+	if !errors.As(err, &fault) || fault.Rule != "QE16" || fault.Cause != "U16a decision unavailable: live computation" || !reflect.DeepEqual(got, observe.Run{}) {
+		t.Fatalf("computation: %+v %v", got, err)
 	}
 }

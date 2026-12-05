@@ -65,6 +65,70 @@ func TestLiveDeterminism(t *testing.T) {
 		})
 	}
 }
+func TestLiveDeterminismChainPairing(t *testing.T) {
+	for _, row := range []struct {
+		name    string
+		change  func(*plan.Check, *Evidence)
+		outcome Outcome
+		reason  Reason
+		cause   string
+		size    int64
+		failure string
+	}{
+		{"equal", func(*plan.Check, *Evidence) {}, "held", "", "", 7, ""},
+		{"more chains in first", func(_ *plan.Check, e *Evidence) {
+			x := e.Invocations[0].Run.Live.Exchanges[0]
+			x.Position = 2
+			e.Invocations[0].Run.Live.Exchanges = append(e.Invocations[0].Run.Live.Exchanges, x)
+		}, NotObserved, "precondition_unmet", "runs_not_comparable", -1, ""},
+		{"more chains in second", func(_ *plan.Check, e *Evidence) {
+			x := e.Invocations[1].Run.Live.Exchanges[0]
+			x.Position = 2
+			e.Invocations[1].Run.Live.Exchanges = append(e.Invocations[1].Run.Live.Exchanges, x)
+		}, NotObserved, "precondition_unmet", "runs_not_comparable", -1, ""},
+		{"last answered retry", func(_ *plan.Check, e *Evidence) {
+			for i := range e.Invocations {
+				x := e.Invocations[i].Run.Live.Exchanges[0]
+				x.Ordinal = 2
+				if i == 1 {
+					x.ResponseBody = []byte(`{"items":[2]}`)
+				}
+				e.Invocations[i].Run.Live.Exchanges = append(e.Invocations[i].Run.Live.Exchanges, x)
+			}
+		}, NotObserved, "precondition_unmet", "remote_data_changed", -1, ""},
+		{"unanswered chain", func(_ *plan.Check, e *Evidence) {
+			for i := range e.Invocations {
+				x := e.Invocations[i].Run.Live.Exchanges[0]
+				x.Position, x.Class, x.ResponseBody = 2, "remote-failed", nil
+				e.Invocations[i].Run.Live.Exchanges = append(e.Invocations[i].Run.Live.Exchanges, x)
+			}
+		}, NotObserved, "precondition_unmet", "runs_not_comparable", -1, ""},
+		{"ignore refusal", func(_ *plan.Check, e *Evidence) {
+			e.Invocations[1].Run.Live.Exchanges = append(e.Invocations[1].Run.Live.Exchanges, observe.Exchange{Position: 2, Refusal: "QL44"})
+		}, "held", "", "", 7, ""},
+		{"signal", func(_ *plan.Check, e *Evidence) { e.Invocations[1].Run.End.Signal = 9 }, NotObserved, "precondition_unmet", "runs_not_comparable", -1, ""},
+		{"signal name", func(_ *plan.Check, e *Evidence) { e.Invocations[1].Run.End.SignalName = "TERM" }, NotObserved, "precondition_unmet", "runs_not_comparable", -1, ""},
+		{"engine killed", func(_ *plan.Check, e *Evidence) { e.Invocations[1].Run.End.EngineKilled = true }, NotObserved, "precondition_unmet", "runs_not_comparable", -1, ""},
+		{"could not start", func(_ *plan.Check, e *Evidence) { e.Invocations[1].Run.Live.CouldNotStart = true }, NotObserved, "precondition_unmet", "runs_not_comparable", -1, ""},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{}, Preimage: plan.Object{"family": "determinism", "probe": nil, "expected": nil, "earlier": plan.Array{}}}
+			e := Evidence{Discovery: &Discovery{}}
+			for range 2 {
+				e.Invocations = append(e.Invocations, observe.Invocation{Run: observe.Run{Stdout: []byte(`{"n":1}`), Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}, Exchanges: []observe.Exchange{{Position: 1, Ordinal: 1, Method: "GET", Path: "/items", Class: "answered", Status: 200, ResponseBody: []byte(`{"items":[1]}`)}}}}})
+			}
+			row.change(&ch, &e)
+			got := liveDeterminism(ch, e)
+			size := int64(-1)
+			if got.TargetSize != nil {
+				size = *got.TargetSize
+			}
+			if got.Fault != nil || got.Outcome != row.outcome || got.Reason != row.reason || got.Cause != row.cause || got.FailureKind != row.failure || size != row.size {
+				t.Fatalf("got %+v size=%d", got, size)
+			}
+		})
+	}
+}
 func TestComparisonParts(t *testing.T) {
 	parts := strictjson.Array{strictjson.Object{"pattern": "[0-9]{4}-[0-9]{2}"}, strictjson.Object{"pointer": "/rows/*/clock"}}
 	a, n := comparisonBody([]byte(`{"rows":[{"clock":1,"value":2}],"at":"2026-12"}`), parts, true)

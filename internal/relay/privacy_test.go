@@ -102,7 +102,7 @@ func TestSchemaCutResponseOperations(t *testing.T) {
 	if !h.derived["issued-value"] || e.RewrittenLocation == "" || w.Header().Get("X-Hop") != "" || w.Header().Get("Connection") != "" || w.Header().Get("Content-Length") == "99" {
 		t.Fatalf("cut bypassed response processing: headers %v exchange %+v learned %v", w.Header(), e, h.derived)
 	}
-	if s.intervals != 2 || e.End <= e.Start {
+	if s.intervals != 2 || e.End <= e.Start || s.intervalTimes[1] != e.End {
 		t.Fatalf("interval not closed: %d %+v", s.intervals, e)
 	}
 }

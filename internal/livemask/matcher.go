@@ -235,7 +235,7 @@ func (p *patternMatcher) candidates(s string) []candidate {
 				candidate := pattern.candidate
 				candidate.start, candidate.end = originalStart, originalEnd
 				candidate.f, candidate.matched = f, raw
-				candidate.normalized = mode != 0 && (originalEnd-originalStart != len(spelling) || spelling != f.Text)
+				candidate.normalized = mode != 0 && (originalEnd-originalStart != len(spelling))
 				out = append(out, candidate)
 			}
 		}

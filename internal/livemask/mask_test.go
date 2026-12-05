@@ -43,6 +43,7 @@ func TestMaskRules(t *testing.T) {
 		{"partial plus", "a /", "a+%2f", "pqlmasked00000001"},
 		{"json units", "abc", `\u0061\u0062\u0063`, `\u0070\u0071\u006C\u006D\u0061\u0073\u006B\u0065\u0064\u0030\u0030\u0030\u0030\u0030\u0030\u0030\u0031`},
 		{"json slash", "a/b", `a\/b`, "pqlmasked00000001"},
+		{"compacted value beside base64", "a b", "abYWJj", "pqlmasked00000001YWJj"},
 		{"whitespace normalized", "abc", "a \tb\nc", "pqlmasked00000001"},
 		{"ANSI normalized", "abc", "a\x1b[31mb\x1b[0mc", "pqlmasked00000001"},
 		{"ANSI incomplete", "ab", "a\x1b[\nb", "pqlmasked00000001"},

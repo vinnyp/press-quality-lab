@@ -26,8 +26,14 @@ import (
 )
 
 func TestLiveWalkingScorecard(t *testing.T) {
+	for _, form := range []string{"known_good", "echo_base_url"} {
+		t.Run(form, func(t *testing.T) { testLiveWalkingScorecard(t, form) })
+	}
+}
+
+func testLiveWalkingScorecard(t *testing.T, form string) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLive(t, "known_good")
+	binary := formtest.BuildLive(t, form)
 	dir := t.TempDir()
 	if err := os.CopyFS(dir, os.DirFS("../../testdata/live-subject/assets")); err != nil {
 		t.Fatal(err)
@@ -91,6 +97,7 @@ func TestLiveWalkingScorecard(t *testing.T) {
 		t.Fatalf("skeleton IDs=%v", wantIDs)
 	}
 	var first []byte
+	var requestCounts []int
 	for repeat := range 2 {
 		api := fakeapi.Start(t, cfg, false)
 		args := []string{"grade", subjectPath, "--mode", "live", "--json", "--seam", "account-home=" + account, "--seam", "origin-map=http://127.0.0.1:1=" + strings.TrimPrefix(api.URL, "http://")}
@@ -119,7 +126,7 @@ func TestLiveWalkingScorecard(t *testing.T) {
 		}
 		// The typed unbuilt-family scaffold alone preserves completed skeleton
 		// outcomes. Other non-relay ends must publish no judge record.
-		if !bytes.Contains(diagnostic, []byte("U16 decision unavailable")) {
+		if !bytes.Contains(diagnostic, []byte("QE16")) || !bytes.Contains(diagnostic, []byte("decision unavailable")) {
 			t.Fatalf("missing typed fault: %s", diagnostic)
 		}
 		v, ok = strictjson.Read(out, strictjson.Bounds{Bytes: 16 << 20, Depth: 64, NumberChars: 32, ExponentDigits: 4}, nil)
@@ -145,6 +152,12 @@ func TestLiveWalkingScorecard(t *testing.T) {
 		} else if !bytes.Equal(first, out) {
 			t.Fatalf("unequal judge records:\n%s\n%s", first, out)
 		}
+		// The identity probe is engine traffic and is excluded from exchanges.
+		requests := api.API.Requests()
+		if len(requests) < 2 {
+			t.Fatalf("no subject requests: %v", requests)
+		}
+		requestCounts = append(requestCounts, len(requests)-1)
 		api.Close()
 	}
 	found := false
@@ -170,6 +183,31 @@ func TestLiveWalkingScorecard(t *testing.T) {
 			if record["mode"] != "live" || record["exit_code"] != strictjson.Number("70") || liveObject(liveObject(record["live"])["summary"])["complete"] != false {
 				return fmt.Errorf("invalid live record envelope")
 			}
+			summary := liveObject(liveObject(record["live"])["summary"])
+			wantExchanges := strictjson.Array{strictjson.Object{"class": "answered", "count": strictjson.Number(fmt.Sprint(requestCounts[0]))}}
+			if !reflect.DeepEqual(summary["exchanges"], wantExchanges) {
+				return fmt.Errorf("exchange summary %v want %v", summary["exchanges"], wantExchanges)
+			}
+			families := map[string]strictjson.Object{}
+			for _, v := range liveArray(summary["families"]) {
+				f := liveObject(v)
+				families[liveString(f["family"])] = f
+			}
+			for _, family := range []string{"discovery", "bare", "byte_bound", "determinism"} {
+				want := strictjson.Object{"family": family, "judged": strictjson.Number("1"), "not_measured": strictjson.Number("0")}
+				if family == "byte_bound" {
+					want["judged"] = strictjson.Number("5")
+				}
+				if family == "determinism" {
+					want["judged"] = strictjson.Number("3")
+				}
+				if family == "bare" {
+					want["judged"], want["not_measured"] = strictjson.Number("0"), strictjson.Number("1")
+				}
+				if !reflect.DeepEqual(families[family], want) {
+					return fmt.Errorf("family %s summary %v want %v", family, families[family], want)
+				}
+			}
 			judgeInputs = append(judgeInputs, record["judge_input"])
 		}
 		return nil
@@ -179,7 +217,13 @@ func TestLiveWalkingScorecard(t *testing.T) {
 	if !found {
 		t.Fatal("grade record was not stored")
 	}
-	if len(judgeInputs) != 2 || !reflect.DeepEqual(judgeInputs[0], judgeInputs[1]) {
+	if !reflect.DeepEqual(requestCounts, []int{requestCounts[0], requestCounts[0]}) {
+		t.Fatalf("unequal API request counts: %v", requestCounts)
+	}
+	if len(judgeInputs) != 2 {
+		t.Fatalf("stored judge inputs: %d", len(judgeInputs))
+	}
+	if form == "known_good" && !reflect.DeepEqual(judgeInputs[0], judgeInputs[1]) {
 		t.Fatal("two runs did not store equal judge inputs")
 	}
 

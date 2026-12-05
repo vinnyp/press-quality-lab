@@ -192,6 +192,11 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 			facts := decide.Evidence{Discovery: discovery, Membership: membership, Earlier: earlier, Captures: captures}
 			eligible := map[int]bool{}
 			for _, i := range step.Required {
+				if ch := p.Checks[i]; ch.Mode.IsLive() {
+					if fault := decide.LiveDecisionFault(ch); fault != nil {
+						return checks[:i], fault
+					}
+				}
 				eligible[i] = decide.BeforeInvocationsWithEvidence(p.Checks[i], controls, facts).Level == 0
 			}
 			var stepRun *observe.Invocation

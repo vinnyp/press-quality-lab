@@ -21,6 +21,11 @@ func TestLiveCanaryStreamRegistration(t *testing.T) {
 		if len(value) != liveNumber(strictjson.Number(length)) || !strings.HasPrefix(value, "Q") {
 			t.Fatal("canary outside form")
 		}
+		for _, c := range value[1:] {
+			if !strings.ContainsRune("0123456789", c) {
+				t.Fatalf("non-digit canary character: %q", c)
+			}
+		}
 		for _, form := range record.EncodeForms(value) {
 			if got := masker.Mask(form.Text); got != strings.Repeat("*", len(form.Text)) {
 				t.Fatalf("unmasked %s form: %q", form.Name, got)

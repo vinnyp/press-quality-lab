@@ -30,11 +30,12 @@ func TestBuildLoopbackConstant(t *testing.T) {
 }
 
 type observations struct {
-	mu        sync.Mutex
-	ex        []Exchange
-	ref       []Refusal
-	faults    []string
-	intervals int
+	mu            sync.Mutex
+	ex            []Exchange
+	ref           []Refusal
+	faults        []string
+	intervals     int
+	intervalTimes []time.Duration
 }
 
 func (s *observations) Exchange(e Exchange) error {
@@ -49,10 +50,11 @@ func (s *observations) Refusal(r Refusal) error {
 	s.ref = append(s.ref, r)
 	return nil
 }
-func (s *observations) Interval(_ string, _ int64, _ bool, _ time.Duration) error {
+func (s *observations) Interval(_ string, _ int64, _ bool, at time.Duration) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.intervals++
+	s.intervalTimes = append(s.intervalTimes, at)
 	return nil
 }
 func (s *observations) OwnInterval(_ string, _ int64, _ bool, _ time.Duration) error { return nil }

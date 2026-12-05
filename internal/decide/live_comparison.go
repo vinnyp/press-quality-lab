@@ -26,7 +26,7 @@ func (e *LiveScaffoldFault) Unwrap() error { return e.Fault }
 func LiveDecisionFault(ch plan.Check) *LiveScaffoldFault {
 	switch ch.Preimage["family"] {
 	case nil:
-		if ch.Preimage["predicate"] == "request_equals" || ch.Preimage["predicate"] == "request_sequence" || ch.Preimage["compares"] != nil || len(array(object(ch.Preimage["expected"])["reads"])) > 0 || object(ch.Preimage["invocation"])["tool"] != nil {
+		if ch.Preimage["predicate"] == "request_equals" || ch.Preimage["predicate"] == "request_sequence" || object(ch.Preimage["parameters"])["compares"] != nil || len(array(object(ch.Preimage["expected"])["reads"])) > 0 || object(ch.Preimage["invocation"])["tool"] != nil {
 			return &LiveScaffoldFault{&plan.Fault{Rule: "QE16", Cause: "U16a decision unavailable: live authored decision"}}
 		}
 		return nil
