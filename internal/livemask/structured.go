@@ -118,7 +118,7 @@ func (m *Masker) LearnHeader(h Header, p HeaderPolicy) {
 func (m *Masker) learnHeaderValues(h Header, p HeaderPolicy) {
 	if p.Values != nil {
 		for _, value := range p.Values(h.Name, h.Value) {
-			m.AddValue(value)
+			m.learnForeign(value)
 		}
 	}
 }

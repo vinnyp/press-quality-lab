@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"os"
@@ -50,7 +52,7 @@ func TestLiveRecordingLocation(t *testing.T) {
 			}
 			d := grade.Dependencies{}
 			prepareLiveDependencies(commandOptions{Mode: "live", RecordTo: target}, &d)
-			err := d.LiveRecordingLocation(s, nil)
+			err := d.LiveRecordingLocation(target, s, nil)
 			if kind == "control" {
 				if err != nil {
 					t.Fatal(err)
@@ -63,7 +65,7 @@ func TestLiveRecordingLocation(t *testing.T) {
 			}
 			if kind == "git" {
 				liveObject(s["live"])["origin"] = "http://127.0.0.1:1"
-				if err = d.LiveRecordingLocation(s, nil); err != nil {
+				if err = d.LiveRecordingLocation(target, s, nil); err != nil {
 					t.Fatal("synthetic control", err)
 				}
 			}
@@ -72,7 +74,7 @@ func TestLiveRecordingLocation(t *testing.T) {
 }
 
 func TestLiveRecordingPublication(t *testing.T) {
-	for _, fault := range []string{"control", "scan", "write", "incomplete", "final-scan"} {
+	for _, fault := range []string{"control", "scan", "write", "incomplete", "final-scan", "unusable"} {
 		t.Run(fault, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "set")
 			w, err := recording.Create(path, false, false)
@@ -82,10 +84,10 @@ func TestLiveRecordingPublication(t *testing.T) {
 			if err = w.Write("facts.json", []byte(`{"part":"facts"}`), recording.NoTraffic); err != nil {
 				t.Fatal(err)
 			}
-			line := []byte("{\"part\":\"exchange\",\"key\":{\"words\":[\"list\"]},\"body\":\"pqlmasked00000001\"}\n")
+			line := []byte(`{"part":"exchange","key":{"words":["list"],"occurrence":1},"body":"pqlmasked00000001"}` + "\n")
 			refusalLine := []byte("{\"part\":\"refusal\",\"key\":null,\"rule\":\"QL29\",\"request\":null,\"status\":400,\"incomplete\":false}\n")
 			scans := 0
-			s := &liveCommandSource{writer: w, final: livecapture.RelayStoreResult{Exchanges: [][]byte{line}, Refusals: [][]byte{refusalLine}, Scan: func() bool { scans++; return fault == "scan" || fault == "final-scan" && scans > 2 }}}
+			s := &liveCommandSource{writer: w, final: livecapture.RelayStoreResult{Exchanges: [][]byte{line}, Refusals: [][]byte{refusalLine}, Unusable: fault == "unusable", Scan: func() bool { scans++; return fault == "scan" || fault == "final-scan" && scans > 1 }}}
 			if fault == "write" {
 				if err := os.Mkdir(filepath.Join(path, "exchanges"), 0500); err != nil {
 					t.Fatal(err)
@@ -100,6 +102,12 @@ func TestLiveRecordingPublication(t *testing.T) {
 			s.FinishRecording(input, live, fault != "incomplete")
 			marker, err := os.ReadFile(filepath.Join(path, "COMPLETE"))
 			if fault == "control" {
+				if scans != 2 {
+					t.Fatalf("set scans = %d, want 2", scans)
+				}
+				if liveObject(live["summary"])["recording_digest"] != strings.TrimSpace(string(marker)) {
+					t.Fatal("recording digest missing from summary", live)
+				}
 				if err != nil || len(marker) != 65 {
 					t.Fatalf("marker %q %v", marker, err)
 				}
@@ -114,6 +122,9 @@ func TestLiveRecordingPublication(t *testing.T) {
 				entries, err := os.ReadDir(filepath.Join(path, "exchanges"))
 				if err != nil || len(entries) != 1 {
 					t.Fatal(entries, err)
+				}
+				if entries[0].Name() != fmt.Sprintf("%x.jsonl", sha256.Sum256([]byte(`{"occurrence":1,"words":["list"]}`))) {
+					t.Fatal("noncanonical exchange filename", entries[0].Name())
 				}
 				raw, err = os.ReadFile(filepath.Join(path, "exchanges", entries[0].Name()))
 				if err != nil || !bytes.Equal(raw, line) {
@@ -188,5 +199,57 @@ func TestLiveRecordingBoundDecision(t *testing.T) {
 		if got != want {
 			t.Fatalf("relay fault=%v: got %+v want %+v", fault, got, want)
 		}
+	}
+}
+
+func TestFinalizeFailureDoesNotWriteTraffic(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "set")
+	w, err := recording.Create(path, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if err := w.Write("facts.json", []byte("{}"), recording.NoTraffic); err != nil {
+		t.Fatal(err)
+	}
+	m := livemask.New(nil, nil)
+	store, err := livecapture.NewRelayStore(livecapture.RelayStoreConfig{Masker: m})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An exchange without its opening frame is refused during finalization.
+	if err := store.OpenInvocation("one", livecapture.RelayRefusalContext{Key: []byte(`{"words":[]}`)}); err != nil {
+		t.Fatal(err)
+	}
+	f := &relaywire.Exchange{Invocation: "one", Position: 1, Class: "answered", Request: []byte(`{"method":"GET","target":"items","body":null}`), Response: []byte(`{"status":200,"body":null}`), Attribution: []byte(`{"closed":"completed"}`), Timing: []byte(`{"start":1,"end":2}`)}
+	if err := store.Observe(f); err != nil {
+		t.Fatal(err)
+	}
+	s := &liveCommandSource{writer: w, store: store}
+	if err := s.finishStore(nil); err == nil {
+		t.Fatal("finalize unexpectedly succeeded")
+	}
+	entries, err := os.ReadDir(path)
+	if err != nil || len(entries) != 1 || entries[0].Name() != "facts.json" {
+		t.Fatalf("failed finalize wrote traffic: %v %v", entries, err)
+	}
+}
+
+func TestFinishStoreJoinsLearnedEnd(t *testing.T) {
+	m := livemask.New(nil, nil)
+	store, err := livecapture.NewRelayStore(livecapture.RelayStoreConfig{Masker: m})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.LimitLearned(1, 256<<10)
+	m.AddValue("late-learned-value")
+	s := &liveCommandSource{store: store}
+	var bound *livecapture.LearnedBoundEnd
+	if err := s.finishStore(nil); !errors.As(err, &bound) {
+		t.Fatalf("late learned end lost: %v", err)
 	}
 }

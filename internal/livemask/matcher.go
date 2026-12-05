@@ -20,21 +20,36 @@ type searchPattern struct {
 	extension    string
 	ends, stable []int
 }
-type wholeKey struct {
-	length int
-	hash   uint64
-}
+
+// A compressed suffix trie shares both prefixes and terminal lengths. Its
+// node count is bounded by twice the number of whole spellings.
 type wholeGroup struct {
-	lengths  []int
-	patterns map[wholeKey][]searchPattern
+	prefix   string
+	children []*wholeGroup
+	patterns []searchPattern
 }
 
-func spellingHash(s string) uint64 {
-	var h uint64
-	for i := range len(s) {
-		h = h*131 + uint64(s[i]) + 1
+func suffixGroup(patterns []searchPattern, depth int) *wholeGroup {
+	g := &wholeGroup{}
+	end := depth
+	first, last := patterns[0].spelling, patterns[len(patterns)-1].spelling
+	for end < min(len(first), len(last)) && first[end] == last[end] {
+		end++
 	}
-	return h
+	g.prefix = patterns[0].spelling[depth:end]
+	for len(patterns) > 0 && len(patterns[0].spelling) == end {
+		g.patterns = append(g.patterns, patterns[0])
+		patterns = patterns[1:]
+	}
+	for len(patterns) > 0 {
+		n := 1
+		for n < len(patterns) && patterns[n].spelling[end] == patterns[0].spelling[end] {
+			n++
+		}
+		g.children = append(g.children, suffixGroup(patterns[:n], end))
+		patterns = patterns[n:]
+	}
+	return g
 }
 
 type matchNode struct {
@@ -52,6 +67,7 @@ type matchOutput struct {
 	next  int32
 }
 type patternMatcher struct {
+	work     func()
 	compare  func()
 	patterns []searchPattern
 	nodes    []matchNode
@@ -168,9 +184,8 @@ func (m *Masker) buildMatcher() *patternMatcher {
 		add(pair.secret, pair.user, pair.user.text+":"+pair.secret.text, "", 0, false)
 		pair.patterns = append([]searchPattern(nil), p.patterns[before:]...)
 	}
-	// Group whole patterns by their bounded trie seed. A seed hit performs
-	// one constant-time slice hash lookup per length, rather than per value.
-	groups := map[string]*wholeGroup{}
+	// Group bounded seeds, then build compressed tries of their suffixes.
+	groups := map[string][]searchPattern{}
 	var grouped []searchPattern
 	for _, pattern := range p.patterns {
 		if pattern.partial || len(pattern.spelling) <= 64 {
@@ -178,28 +193,19 @@ func (m *Masker) buildMatcher() *patternMatcher {
 			continue
 		}
 		key := string(rune(pattern.mode)) + pattern.text
-		g := groups[key]
-		if g == nil {
-			g = &wholeGroup{patterns: map[wholeKey][]searchPattern{}}
-			groups[key] = g
-			representative := pattern
-			representative.group = g
-			grouped = append(grouped, representative)
+		if len(groups[key]) == 0 {
+			grouped = append(grouped, pattern)
 		}
-		k := wholeKey{len(pattern.spelling), spellingHash(pattern.spelling)}
-		if _, ok := g.patterns[k]; !ok {
-			seen := false
-			for _, length := range g.lengths {
-				if length == k.length {
-					seen = true
-					break
-				}
-			}
-			if !seen {
-				g.lengths = append(g.lengths, k.length)
-			}
+		groups[key] = append(groups[key], pattern)
+	}
+	for i := range grouped {
+		pattern := &grouped[i]
+		if pattern.partial || len(pattern.spelling) <= 64 {
+			continue
 		}
-		g.patterns[k] = append(g.patterns[k], pattern)
+		patterns := groups[string(rune(pattern.mode))+pattern.text]
+		sort.Slice(patterns, func(i, j int) bool { return patterns[i].spelling < patterns[j].spelling })
+		pattern.group = suffixGroup(patterns, 64)
 	}
 	p.patterns = grouped
 	indices := make([]int, len(p.patterns))
@@ -290,9 +296,6 @@ func (p *patternMatcher) candidates(s string) []candidate {
 		if mode != 0 {
 			text, positions = normalized(s, mode)
 		}
-		// Build prefix hashes only if a truncated seed hits and a full
-		// spelling fits. Unrelated text needs no hash buffers.
-		var hashes, powers []uint64
 
 		nodes := p.nodes
 		n := int32(0)
@@ -318,38 +321,51 @@ func (p *patternMatcher) candidates(s string) []candidate {
 				}
 				start := at + 1 - len(pattern.text)
 				if pattern.group != nil {
-					for _, length := range pattern.group.lengths {
-						if length > len(text)-start {
-							continue
-						}
-						if hashes == nil {
-							hashes = make([]uint64, len(text)+1)
-							powers = make([]uint64, len(text)+1)
-							powers[0] = 1
-							for i := range len(text) {
-								hashes[i+1] = hashes[i]*131 + uint64(text[i]) + 1
-								powers[i+1] = powers[i] * 131
+					g := pattern.group
+					end := start + 64
+					for g != nil {
+						matched := true
+						for i := range len(g.prefix) {
+							if p.work != nil {
+								p.work()
+							}
+							if end+i >= len(text) || text[end+i] != g.prefix[i] {
+								matched = false
+								break
 							}
 						}
-						hash := hashes[start+length] - hashes[start]*powers[length]
-						for _, full := range pattern.group.patterns[wholeKey{length, hash}] {
+						if !matched {
+							break
+						}
+						end += len(g.prefix)
+						for _, full := range g.patterns {
 							if p.compare != nil {
 								p.compare()
 							}
-							if text[start:start+length] != full.spelling {
-								continue
-							}
 							c := full.candidate
-							c.start, c.end = start, start+length
+							c.start, c.end = start, end
 							if positions != nil {
-								c.start, c.end = positions[start], positions[start+length-1]+1
+								c.start, c.end = positions[start], positions[end-1]+1
 							}
-							c.normalized = mode != 0 && c.end-c.start != length
+							c.normalized = mode != 0 && c.end-c.start != end-start
 							out = append(out, c)
 						}
+						if end >= len(text) {
+							break
+						}
+						children := g.children
+						i := sort.Search(len(children), func(i int) bool { return children[i].prefix[0] >= text[end] })
+						if p.work != nil {
+							p.work()
+						}
+						if i == len(children) || children[i].prefix[0] != text[end] {
+							break
+						}
+						g = children[i]
 					}
 					continue
 				}
+
 				f := pattern.f
 				raw := pattern.matched
 				spelling := f.Text

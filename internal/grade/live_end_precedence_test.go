@@ -113,3 +113,12 @@ func TestCollectedRelayEndKeepsPreOverrideStanding(t *testing.T) {
 		t.Fatalf("completion: %+v", got)
 	}
 }
+
+func TestRelayEndUnorderedChecks(t *testing.T) {
+	first := plan.Check{ID: "first", Mode: plan.LiveMode, Subject: plan.Object{"binary": plan.Object{"placeholder": "declare"}}, Preimage: plan.Object{"probe": nil, "earlier": plan.Array{}}}
+	next := plan.Check{ID: "next", Mode: plan.LiveMode, Subject: plan.Object{"binary": "synthetic"}, Preimage: plan.Object{"probe": nil, "earlier": plan.Array{"first"}}}
+	got := completeRelayEndChecks(plan.Plan{Checks: []plan.Check{next, first}}, nil, "recording_bound")
+	if got[0].Result.Reason != "earlier_step_failed" {
+		t.Fatalf("unordered earlier standing: %+v", got)
+	}
+}

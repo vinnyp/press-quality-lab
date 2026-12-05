@@ -1,7 +1,10 @@
 package livecapture
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
@@ -126,5 +129,105 @@ func TestCrossingAttributionPreservesNumbers(t *testing.T) {
 	}
 	if string(attr["extension"]) != `{"received":9007199254740993}` || string(attr["closed"]) != `"bound"` || string(attr["cause"]) != `"recording_bound"` {
 		t.Fatalf("crossing attribution: %s", s.exchanges[0].Attribution)
+	}
+}
+
+func TestNoSetGzipSummaryMatchesRecording(t *testing.T) {
+	var compressed bytes.Buffer
+	w := gzip.NewWriter(&compressed)
+	if _, err := w.Write([]byte("response body")); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	results := make([]RelayStoreResult, 2)
+	for i, noSet := range []bool{false, true} {
+		s := storeFixture(t, RelayStoreConfig{DisableSetBound: noSet})
+		storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
+		f := storeExchange(t, 1, "items", compressed.String(), map[string][]string{"Content-Encoding": {"gzip"}})
+		storeObserve(t, s, f)
+		results[i] = storeFinalize(t, s)
+	}
+	a, b := results[0], results[1]
+	if len(a.Exchanges) != 1 || len(b.Exchanges) != 0 || a.Unusable != b.Unusable || a.MaskingUnconfirmed != b.MaskingUnconfirmed || a.RequestLeak != b.RequestLeak || a.Inputs.Complete != b.Inputs.Complete {
+		t.Fatalf("gzip parity: %+v %+v", a, b)
+	}
+}
+
+func TestCrossingFrameLearnsAllHeaders(t *testing.T) {
+	m := livemask.New(nil, nil)
+	s := storeFixture(t, RelayStoreConfig{Masker: m, Request: livemask.HeaderPolicy{Declared: []string{"X-First", "X-Later"}}, Response: livemask.HeaderPolicy{ResponseCredentials: []string{"X-Issued"}}})
+	for i := 0; i < 4095; i++ {
+		m.AddValue(fmt.Sprintf("value-%08d", i))
+	}
+	f := storeExchange(t, 1, "items", "", map[string][]string{"X-Issued": {"response-after-bound"}})
+	f.Request = round4JSON(t, map[string]any{"method": "GET", "target": "items", "headers": map[string][]string{"X-First": {"request-crossing"}, "X-Later": {"request-after-bound"}}})
+	if err := s.Observe(f); err != nil {
+		t.Fatal(err)
+	}
+	err := s.LearnedEnd()
+	var bound *LearnedBoundEnd
+	if !errors.As(err, &bound) {
+		t.Fatalf("bound: %v", err)
+	}
+	count, _ := m.ValueTotals()
+	if count != 4098 {
+		t.Fatalf("header values learned: %d", count)
+	}
+	for _, raw := range []string{"request-crossing", "request-after-bound", "response-after-bound"} {
+		if got := m.Live(raw); got != strings.Repeat("*", len(raw)) {
+			t.Fatalf("header value not masked: %q", got)
+		}
+	}
+}
+
+func TestNoSetConfirmationDetectsCrossingMask(t *testing.T) {
+	for _, noSet := range []bool{false, true} {
+		m := livemask.New([]livemask.Credential{{Value: "abc12345"}, {Value: "pqlmasked00000001x"}}, nil)
+		s := storeFixture(t, RelayStoreConfig{Masker: m, DisableSetBound: noSet})
+		storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
+		storeObserve(t, s, storeExchange(t, 1, "abc12345x", "", nil))
+		result := storeFinalize(t, s)
+		if !result.MaskingUnconfirmed || !result.Unusable {
+			t.Fatalf("no-set=%v: unconfirmed=%v unusable=%v", noSet, result.MaskingUnconfirmed, result.Unusable)
+		}
+	}
+}
+
+func TestNoSetConfirmationSkipsCutBodies(t *testing.T) {
+	for _, noSet := range []bool{false, true} {
+		m := livemask.New([]livemask.Credential{{Value: "abc12345"}, {Value: "pqlmasked00000001x"}}, nil)
+		s := storeFixture(t, RelayStoreConfig{Masker: m, DisableSetBound: noSet})
+		storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
+		f := storeExchange(t, 1, "items", "abc12345x", nil)
+		f.Attribution = []byte(`{"closed":"bound"}`)
+		storeObserve(t, s, f)
+		result := storeFinalize(t, s)
+		if result.MaskingUnconfirmed {
+			t.Fatalf("no-set=%v scanned a cut body", noSet)
+		}
+	}
+}
+
+func TestSingleLearnedLengthBoundary(t *testing.T) {
+	for _, n := range []int{64 << 10, (64 << 10) + 1} {
+		m := livemask.New(nil, nil)
+		s := storeFixture(t, RelayStoreConfig{Masker: m, ResponseParts: []string{"/issued"}})
+		storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
+		value := strings.Repeat("z", n)
+		body := `{"issued":"` + value + `"}`
+		storeObserve(t, s, storeExchange(t, 1, "items", body, nil))
+		bound := n > 64<<10
+		if (s.LearnedEnd() != nil) != bound {
+			t.Fatalf("single length %d learned end: %v", n, s.LearnedEnd())
+		}
+		result := storeFinalize(t, s)
+		if result.Inputs.RecordingBound != bound || result.Unusable != bound {
+			t.Fatalf("single length %d: %+v", n, result.Inputs)
+		}
+		if bound && (len(result.Exchanges) != 1 || !bytes.Contains(result.Exchanges[0], []byte(`"body":null`))) {
+			t.Fatal("crossing body reached recording")
+		}
 	}
 }

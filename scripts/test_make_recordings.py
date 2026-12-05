@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 KIT = ROOT / 'docs/specs/conformance-collection-1.2'
@@ -29,6 +30,25 @@ class MakeRecordingsTest(unittest.TestCase):
 
     def request(self, target='/api/widgets', method='GET', key='pql-synthetic-fixture-key'):
         return dict(method=method, target=target, headers=[['X-API-Key', key]] if key else [])
+
+    def test_prewrite_scan_rejects_unmasked_traffic(self):
+        definition = self.definition('known-good-get')
+        masker = ORACLE['Masker']
+        original = masker.text
+        calls = 0
+
+        def broken(self, text):
+            nonlocal calls
+            calls += 1
+            # Leave the first traffic text raw, then allow the final scan
+            # to detect the actual supplied value in it.
+            if calls == 1:
+                return text
+            return original(self, text)
+
+        with mock.patch.object(masker, 'text', broken):
+            with self.assertRaisesRegex(ValueError, '^unmasked value before write$'):
+                ORACLE['generate'](definition)
 
     def test_reproducible_and_committed(self):
         definitions = sorted((KIT / 'recordings/definitions').glob('*.json'))

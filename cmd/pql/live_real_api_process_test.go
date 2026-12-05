@@ -50,12 +50,9 @@ func TestLiveSourceRealRelay(t *testing.T) {
 				cfg.Resources[0].Switches.DelayMS = 50
 			}
 			api := fakeapi.Start(t, cfg, false)
-			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, binary, "-test.run=^TestLiveSourceRealScenario$", "-test.v")
-			if mode == "scoped" || mode == "recording" || mode == "recording_bound" || mode == "no_recording_bound" || mode == "recording_location" || mode == "stream_bound" {
-				cmd = exec.Command(binary, "-test.run=^TestLiveSourceRealScenario$", "-test.v")
-			}
 			env := map[string]string{"PQL_REAL_SCENARIO": mode, "PQL_REAL_SUBJECT": subject, "PQL_REAL_API_URL": api.URL, "PQL_REAL_CREDENTIAL": cfg.Credential.Key}
 			for _, entry := range os.Environ() {
 				key, _, _ := strings.Cut(entry, "=")

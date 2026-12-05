@@ -3,6 +3,7 @@ package recording
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -161,10 +162,8 @@ func TestWriterFaults(t *testing.T) {
 
 func TestWriterBound(t *testing.T) {
 	// QL32: refusal bytes are separate; COMPLETE's bytes count in the set.
-	old := setLimit
-	setLimit = 100
-	t.Cleanup(func() { setLimit = old })
 	w, path := writerFixture(t)
+	w.limit = 100
 	if err := w.Write("facts.json", bytes.Repeat([]byte{'x'}, 99), NoTraffic); err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +183,7 @@ func TestWriterBound(t *testing.T) {
 }
 
 func TestWriterFinalScan(t *testing.T) {
-	for _, fault := range []string{"control", "scan", "changed", "foreign", "link"} {
+	for _, fault := range []string{"control", "scan", "changed", "changed-outcomes", "foreign", "link"} {
 		t.Run(fault, func(t *testing.T) {
 			w, path := writerFixture(t)
 			hit := false
@@ -201,6 +200,10 @@ func TestWriterFinalScan(t *testing.T) {
 				hit = true
 			case "changed":
 				if err := os.WriteFile(filepath.Join(path, "facts.json"), []byte("changed"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			case "changed-outcomes":
+				if err := os.WriteFile(filepath.Join(path, "outcomes.json"), []byte("Outcomes"), 0600); err != nil {
 					t.Fatal(err)
 				}
 			case "foreign":
@@ -222,7 +225,7 @@ func TestWriterFinalScan(t *testing.T) {
 				}
 				return
 			}
-			want := map[string]string{"scan": "recording masking unconfirmed", "changed": "recording changed before completion", "foreign": "foreign recording entry", "link": "foreign recording entry"}[fault]
+			want := map[string]string{"scan": "recording masking unconfirmed", "changed": "recording changed before completion", "changed-outcomes": "recording changed before completion", "foreign": "foreign recording entry", "link": "foreign recording entry"}[fault]
 			if err == nil || err.Error() != want {
 				t.Fatalf("got %v want %s", err, want)
 			}
@@ -287,4 +290,152 @@ func boolWord(b bool) string {
 		return "yes"
 	}
 	return "no"
+}
+
+func TestWriterCompleteAndRefusalBounds(t *testing.T) {
+	for _, limit := range []uint64{100, 101} {
+		t.Run(fmt.Sprint(limit), func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "set")
+			w, err := Create(path, false, false, Config{SetLimit: limit})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if err := w.Close(); err != nil {
+					t.Error(err)
+				}
+			}()
+			if err := w.Write("facts.json", bytes.Repeat([]byte{'f'}, 34), NoTraffic); err != nil {
+				t.Fatal(err)
+			}
+			if err := w.Write("refusals.jsonl", bytes.Repeat([]byte{'r'}, 100), NoTraffic); err != nil {
+				t.Fatal(err)
+			}
+			if err := w.Write("outcomes.json", []byte("o"), NoTraffic); err != nil {
+				t.Fatal(err)
+			}
+			_, err = w.Complete()
+			if limit == 100 {
+				if !errors.Is(err, ErrBound) {
+					t.Fatalf("COMPLETE bound: %v", err)
+				}
+				assertNoComplete(t, path)
+			} else if err != nil {
+				t.Fatal("limit control", err)
+			}
+		})
+	}
+	w, _ := writerFixture(t)
+	w.limit = 101
+	if err := w.Write("facts.json", bytes.Repeat([]byte{'f'}, 34), NoTraffic); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Write("refusals.jsonl", bytes.Repeat([]byte{'r'}, 100), NoTraffic); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Write("outcomes.json", bytes.Repeat([]byte{'o'}, 66), NoTraffic); err != nil {
+		t.Fatal("refusal bytes entered set bound", err)
+	}
+}
+
+func TestWriterInputGuards(t *testing.T) {
+	for _, kind := range []string{"control", "nil-scan", "name", "duplicate", "first", "last"} {
+		t.Run(kind, func(t *testing.T) {
+			w, path := writerFixture(t)
+			name, data, scan := "facts.json", []byte("facts"), Scan(NoTraffic)
+			want := ""
+			wantFiles := ""
+			switch kind {
+			case "nil-scan":
+				scan = nil
+				want = "recording scan required"
+			case "name":
+				if err := w.Write(name, data, scan); err != nil {
+					t.Fatal(err)
+				}
+				wantFiles = "facts.json"
+				name = "foreign"
+				want = "invalid recording file name"
+			case "first":
+				name = "outcomes.json"
+				want = "recording facts must be first"
+			case "duplicate":
+				wantFiles = "facts.json"
+				if err := w.Write(name, data, scan); err != nil {
+					t.Fatal(err)
+				}
+				want = "recording file already written"
+			case "last":
+				wantFiles = "facts.json,outcomes.json"
+				if err := w.Write(name, data, scan); err != nil {
+					t.Fatal(err)
+				}
+				if err := w.Write("outcomes.json", []byte("outcomes"), scan); err != nil {
+					t.Fatal(err)
+				}
+				name = "refusals.jsonl"
+				want = "recording outcomes must be last"
+			}
+			err := w.Write(name, data, scan)
+			if want == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err == nil || err.Error() != want || !w.Unusable() {
+				t.Fatalf("guard %s: %v unusable=%v", kind, err, w.Unusable())
+			}
+			entries, readErr := os.ReadDir(path)
+			if readErr != nil {
+				t.Fatal(readErr)
+			}
+			var names []string
+			for _, entry := range entries {
+				names = append(names, entry.Name())
+			}
+			if strings.Join(names, ",") != wantFiles {
+				t.Fatalf("guard %s changed files: %v", kind, names)
+			}
+			assertNoComplete(t, path)
+		})
+	}
+}
+
+func TestRecordingLocationPhysicalParent(t *testing.T) {
+	root := t.TempDir()
+	deep := filepath.Join(root, "real", "deep")
+	if err := os.MkdirAll(deep, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(deep, filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+	// Concatenation deliberately preserves link/.. for filesystem resolution.
+	path := root + "/link/../set"
+	got, err := ResolveTarget(path)
+	real, resolveErr := filepath.EvalSymlinks(filepath.Join(root, "real"))
+	if err != nil || resolveErr != nil || got != filepath.Join(real, "set") {
+		t.Fatalf("physical location: %s %v %v", got, err, resolveErr)
+	}
+}
+
+func TestRecordingTargetTrailingSeparator(t *testing.T) {
+	root := t.TempDir()
+	target := root + "/set/"
+	w, err := Create(target, false, false)
+	if err != nil {
+		t.Fatal("creatable target with trailing separator", err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	physical, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := ResolveTarget(target)
+	if err != nil || resolved != filepath.Join(physical, "set") {
+		t.Fatalf("resolved trailing separator: %s %v", resolved, err)
+	}
 }

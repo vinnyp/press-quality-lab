@@ -3,7 +3,9 @@ package recording
 import (
 	"bytes"
 	"crypto/rand"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -14,9 +16,8 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 )
 
-// setLimit is QL32's bound, including COMPLETE and excluding refusals.jsonl.
-// Tests lower it without allocating a gigabyte.
-var setLimit uint64 = 1 << 30
+// Config holds QL32's set bound, excluding refusals.jsonl. Zero uses 1 GiB.
+type Config struct{ SetLimit uint64 }
 
 var ErrBound = errors.New("recording_bound")
 var ErrUnusable = errors.New("recording set unusable")
@@ -40,14 +41,16 @@ func validExchangeName(name string) bool {
 type Scan func([]byte) error
 
 type keptFile struct {
-	data []byte
-	scan Scan
+	digest [32]byte
+	size   int
+	scan   Scan
 }
 
 // Writer publishes a write-once recording set. A failed operation permanently
 // prevents completion. Close leaves incomplete sets in place for recovery.
 // It is used by the grade owner, after synchronizing relay callbacks.
 type Writer struct {
+	limit     uint64
 	run       string
 	directory string
 	root      *os.Root
@@ -89,17 +92,37 @@ func CheckLocation(path string, synthetic bool) (err error) {
 	return errors.Join(writeErr, f.Close(), parent.Remove(probe))
 }
 
+// ResolveTarget resolves the existing parent before cleaning the target.
+// In particular, a link followed by .. follows filesystem traversal.
+func ResolveTarget(path string) (string, error) {
+	if path != "" {
+		path = strings.TrimRight(path, "/")
+		if path == "" {
+			path = "/"
+		}
+	}
+
+	if !filepath.IsAbs(path) {
+		cwd, err := os.Getwd()
+		if err != nil {
+			return "", err
+		}
+		path = cwd + string(os.PathSeparator) + path
+	}
+	at := strings.LastIndexByte(path, byte(os.PathSeparator))
+	parent, err := filepath.EvalSymlinks(path[:at+1])
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(parent, path[at+1:]), nil
+}
+
 func location(path string, synthetic bool) (*os.Root, string, error) {
-	absolute, err := filepath.Abs(path)
+	absolute, err := ResolveTarget(path)
 	if err != nil {
 		return nil, "", err
 	}
-	// Resolve the parent, never the final component: a dangling final symlink
-	// also counts as an existing target.
-	resolved, err := filepath.EvalSymlinks(filepath.Dir(absolute))
-	if err != nil {
-		return nil, "", err
-	}
+	resolved := filepath.Dir(absolute)
 	if !synthetic {
 		for p := resolved; ; p = filepath.Dir(p) {
 			if _, err := os.Lstat(filepath.Join(p, ".git")); err == nil {
@@ -118,7 +141,7 @@ func location(path string, synthetic bool) (*os.Root, string, error) {
 
 // Create exclusively creates the target after identity verification. Neither
 // synthetic fact alone grants the git-working-tree exception.
-func Create(path string, loopbackIdentity, syntheticCredentials bool) (w *Writer, err error) {
+func Create(path string, loopbackIdentity, syntheticCredentials bool, config ...Config) (w *Writer, err error) {
 	parent, name, err := location(path, loopbackIdentity && syntheticCredentials)
 	if err != nil {
 		return nil, err
@@ -131,7 +154,11 @@ func Create(path string, loopbackIdentity, syntheticCredentials bool) (w *Writer
 	if err != nil {
 		return nil, err
 	}
-	return &Writer{directory: path, root: root, files: map[string]keptFile{}, write: (*os.File).Write}, nil
+	limit := uint64(1 << 30)
+	if len(config) > 0 && config[0].SetLimit > 0 {
+		limit = config[0].SetLimit
+	}
+	return &Writer{limit: limit, directory: path, root: root, files: map[string]keptFile{}, write: (*os.File).Write}, nil
 }
 
 // Write keeps one complete file; callers group exchange lines by canonical-key
@@ -163,7 +190,7 @@ func (w *Writer) Write(name string, data []byte, scan Scan) (err error) {
 	}
 	if name != "refusals.jsonl" {
 		// Reaching the limit triggers QL32, as in RelayStore's accounting.
-		if uint64(len(data)) >= setLimit || w.size >= setLimit-uint64(len(data)) {
+		if uint64(len(data)) >= w.limit || w.size >= w.limit-uint64(len(data)) {
 			return ErrBound
 		}
 	}
@@ -178,7 +205,7 @@ func (w *Writer) Write(name string, data []byte, scan Scan) (err error) {
 	if err = w.publish(name, data); err != nil {
 		return err
 	}
-	w.files[name] = keptFile{bytes.Clone(data), scan}
+	w.files[name] = keptFile{sha256.Sum256(data), len(data), scan}
 	if name != "refusals.jsonl" {
 		w.size += uint64(len(data))
 	}
@@ -260,17 +287,17 @@ func (w *Writer) Complete() (digest string, err error) {
 		if !info.Mode().IsRegular() {
 			return "", errors.New("recording file not regular")
 		}
-		data, e := w.read(name, len(kept.data))
+		data, e := w.read(name, kept.size)
 		if e != nil {
 			return "", e
 		}
-		if !bytes.Equal(data, kept.data) {
+		if sha256.Sum256(data) != kept.digest {
 			return "", errors.New("recording changed before completion")
 		}
 		if e = kept.scan(data); e != nil {
 			return "", e
 		}
-		entries = append(entries, plan.Entry{Path: name, Data: data})
+		entries = append(entries, plan.Entry{Path: name, Digest: fmt.Sprintf("%x", kept.digest)})
 		hasExchanges = hasExchanges || validExchangeName(name)
 	}
 	if hasExchanges {
@@ -299,7 +326,7 @@ func (w *Writer) Complete() (digest string, err error) {
 	if err != nil {
 		return "", err
 	}
-	if setLimit <= 65 || w.size >= setLimit-65 {
+	if w.limit <= 65 || w.size >= w.limit-65 {
 		return "", ErrBound
 	}
 	if w.run != "" {
@@ -325,9 +352,9 @@ func NoTraffic([]byte) error { return nil }
 // Confirmed binds a live scan to the exact masked bytes it certified. A caller
 // retains the masked texts and replacement spans in confirm, never raw traffic.
 func Confirmed(data []byte, confirm func() bool) Scan {
-	expected := bytes.Clone(data)
+	expected := sha256.Sum256(data)
 	return func(got []byte) error {
-		if !bytes.Equal(expected, got) {
+		if expected != sha256.Sum256(got) {
 			return errors.New("recording scan bytes changed")
 		}
 		if confirm() {

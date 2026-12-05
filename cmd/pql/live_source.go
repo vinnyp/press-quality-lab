@@ -89,6 +89,15 @@ func liveToken() (string, error) {
 	return hex.EncodeToString(b[:]), err
 }
 
+type liveIdentityRefusal struct {
+	err  *grade.Error
+	sent bool
+}
+
+func (e *liveIdentityRefusal) Error() string          { return e.err.Error() }
+func (e *liveIdentityRefusal) Unwrap() error          { return e.err }
+func (e *liveIdentityRefusal) IdentityCallSent() bool { return e.sent }
+
 func newLiveCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace, masker *record.Masker, checked *unconfined.CheckedRelay) (observe.LiveSource, func() error, error) {
 	if checked == nil {
 		return nil, nil, &plan.Fault{Rule: "QE16", Cause: "live relay preflight copy required"}
@@ -141,7 +150,7 @@ func newLiveCommandSource(o commandOptions, p grade.Planned, w *throwaway.Worksp
 		select {
 		case result := <-s.identity:
 			if !result.Handled {
-				return s, close, &grade.Error{Code: 2, Rule: "QL10", Cause: "identity_check"}
+				return s, close, &liveIdentityRefusal{err: &grade.Error{Code: 2, Rule: "QL10", Cause: "identity_check"}, sent: true}
 			}
 		case <-s.relay.Faulted():
 			return s, close, s.relay.Err()
@@ -159,7 +168,7 @@ func newLiveCommandSource(o commandOptions, p grade.Planned, w *throwaway.Worksp
 			// A location race is a refusal, not a relay end. Stop the relay
 			// before the grade's group cleanup so that cleanup cannot replace
 			// QL24's exit 2 with a transport fault.
-			refusal := &grade.Error{Code: 2, Rule: "QL24", Cause: "recording_location"}
+			refusal := &liveIdentityRefusal{err: &grade.Error{Code: 2, Rule: "QL24", Cause: "recording_location"}, sent: strings.HasPrefix(s.config.Origin, "http:")}
 			if closeErr := s.close(); closeErr != nil {
 				return nil, nil, errors.Join(refusal, closeErr)
 			}
@@ -499,12 +508,18 @@ func (s *liveCommandSource) close() error {
 	ctx, cancel := contextWithRelayBound()
 	defer cancel()
 	_, err := s.relay.Stop(ctx)
+	return s.finishStore(err)
+}
+
+func (s *liveCommandSource) finishStore(err error) error {
 	s.store.End(err)
 	final, e := s.store.Finalize()
 	s.final = final
 	s.summary = liveStoreSummary(final)
-	s.writeRecordingTraffic()
-	return errors.Join(err, e)
+	if e == nil {
+		s.writeRecordingTraffic()
+	}
+	return errors.Join(err, e, s.store.LearnedEnd())
 }
 
 func liveStoreSummary(final livecapture.RelayStoreResult) strictjson.Object {

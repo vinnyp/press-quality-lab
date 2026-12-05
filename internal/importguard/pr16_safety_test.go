@@ -300,14 +300,14 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"cmd/pql/live_real_api_process_test.go":            "fa5e4797113672a24de758708ded21e3ecb2263d00cbeefaf9a10ae9a0011e02",
-	"cmd/pql/live_real_process_test.go":                "6065a08740ed12597902017ed7ee95314e297b5fc8d9562bea60d3d8d125b7f2",
-	"cmd/pql/live_fault_process_test.go":               "d83a424202daf221488f5f9986b6f19da8e5f280427b5fb6f01a6887eb9171c5",
+	"cmd/pql/live_real_api_process_test.go":            "3b62a7eeeead922225c426e49a9e9dadeb5b85262c62266c980237bd4691f829",
+	"cmd/pql/live_real_process_test.go":                "b1026757226a8e0ad85b01409e058614245ee30bb6fe04eed61cf7dcec51167d",
+	"cmd/pql/live_fault_process_test.go":               "b827d01608a3c3255a6a7f4a857d3d6275c85e59f08a14c19e735005a373b58a",
 	"internal/corpusrunner/live_walking_test.go":       "f006d273ee831f1b19c730ecd6304602de3492ad0b3b71024dc61443aa82f0d4",
-	"cmd/pql/live_walking_scripted_test.go":            "2cb5d8affd94c7a2b2bbfcfdf5c422258db80427f4f0cefa96a4fc05bbb66a1a",
-	"cmd/pql/recording_schema_test.go":                 "8a8e6c19ac598cd1870847f24ec0ae094cc05aed5809574437a3f2891b7675c5",
+	"cmd/pql/live_walking_scripted_test.go":            "c3b0a5a64da058a3aca28c25880f991494ade8d0eccea0770e84c64e9200f73f",
+	"cmd/pql/recording_schema_test.go":                 "4a587d0fc741b00c0deb83743a02f2c761aaaf9507f9c9fde514fb7ae4f21c14",
 	"internal/unconfined/relay_round6_test.go":         "17d9e3ef4d105bc4e8536e5d452a961bbb68585b5a0a96891b23c4b2ba29ce0d",
-	"cmd/pql/live_front_test.go":                       "e9177d60a012ad533f4a63817be0eb4a5f788c183f90f28fb9d18ddbb6b139a3",
+	"cmd/pql/live_front_test.go":                       "fb9dfbd57b4045433523d9baafab6a5d2e523a55f14d25ba21116daa8dfbc5ae",
 	"cmd/pql/live_origin_scripted_test.go":             "d7b329459a336610aa60b67458b2a39b93306d2262232c7f2717871e39f7c882",
 	"cmd/pql/live_front_process_test.go":               "41598e99bd55cff36159da33b522f939feaeee2db8ca26335019798bfaea796e",
 	"cmd/pql/live_adapter_test.go":                     "cb14b2ced0cdf4709fbec4867aa7a637e7facc264fe0ab0cd520237f6c3a576f",

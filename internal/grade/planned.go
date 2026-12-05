@@ -29,6 +29,7 @@ type Executable struct{ Path, Digest string }
 // Planned carries resolved inputs across the planning/collection boundary.
 // Empty paths represent absent inputs, including a placeholder binary.
 type Planned struct {
+	RecordTo string
 	// LiveBindings and LiveBinary are validated before approval consumption.
 	SubjectFileDigest string
 	MCPExecutable     *Executable

@@ -1,13 +1,14 @@
 package fakeapi
 
 import (
+	"os"
 	"os/exec"
 	"testing"
 )
 
 // ValidateRecordingSchema runs the repository's recording-set checker on dir
 // when a Python with jsonschema is available, directly or through uv's
-// offline cache, and logs why it skipped otherwise. It adds no Go dependency.
+// offline cache, and skips the test otherwise. It adds no Go dependency.
 func ValidateRecordingSchema(t testing.TB, script, dir string) {
 	t.Helper()
 	if python, err := exec.LookPath("python3"); err == nil {
@@ -27,7 +28,10 @@ func ValidateRecordingSchema(t testing.TB, script, dir string) {
 			return
 		}
 	}
-	t.Log("schema validation skipped: no Python with jsonschema, directly or in uv's offline cache")
+	if os.Getenv("PQL_REQUIRE_RECORDING_SCHEMA") == "1" {
+		t.Fatal("schema validation required: no Python with jsonschema")
+	}
+	t.Skip("schema validation skipped: no Python with jsonschema, directly or in uv's offline cache")
 }
 
 func runRecordingSchema(t testing.TB, cmd *exec.Cmd) {

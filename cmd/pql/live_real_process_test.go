@@ -174,13 +174,23 @@ func TestLiveSourceRealScenario(t *testing.T) {
 		if err = s.close(); err != nil {
 			t.Fatal(err)
 		}
+		if mode == "no_recording_bound" {
+			if len(s.final.Exchanges) != 0 {
+				t.Fatal("no-set source retained recording lines")
+			}
+			for _, frame := range s.final.Observed {
+				if _, ok := frame.(*relaywire.Exchange); ok {
+					t.Fatal("no-set source retained an exchange frame")
+				}
+			}
+		}
 		live := strictjson.Object{"summary": s.LiveSummary(), "statements": strictjson.Array{}}
 		if recordPath != "" {
 			if _, err = os.Stat(filepath.Join(recordPath, "COMPLETE")); !os.IsNotExist(err) {
 				t.Fatal("early COMPLETE", err)
 			}
 		}
-		s.FinishRecording(strictjson.Object{"evidence": strictjson.Array{strictjson.Object{"check_id": "one", "outcome": "held", "reason": nil, "failure_kind": nil}}}, live, !bound)
+		s.FinishRecording(strictjson.Object{"evidence": strictjson.Array{strictjson.Object{"check_id": "one", "outcome": "held", "reason": nil, "failure_kind": nil}}}, live, true)
 		if recordPath == "" {
 			if s.writer != nil {
 				t.Fatal("unrequested writer")
@@ -205,6 +215,10 @@ func TestLiveSourceRealScenario(t *testing.T) {
 				t.Fatal(live)
 			}
 		} else {
+			marker, err := os.ReadFile(filepath.Join(recordPath, "COMPLETE"))
+			if err != nil || s.LiveSummary()["recording_digest"] != strings.TrimSpace(string(marker)) {
+				t.Fatal("summary recording digest", s.LiveSummary(), err)
+			}
 			for _, file := range []string{"facts.json", "outcomes.json", "COMPLETE"} {
 				if _, err = os.Stat(filepath.Join(recordPath, file)); err != nil {
 					t.Fatal(err)

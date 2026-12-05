@@ -20,6 +20,7 @@ func TestLiveModeFlags(t *testing.T) {
 	}{
 		{"default", nil, 0, "offline"},
 		{"offline", []string{"--mode", "offline"}, 0, "offline"},
+		{"offline-record-to", []string{"--mode", "offline", "--record-to", "x"}, 2, ""},
 		{"live", []string{"--mode", "live", "--scope", "conformance+destructive"}, 0, "live"},
 		{"unknown", []string{"--mode", "other"}, 64, ""},
 		{"scope", []string{"--mode", "live", "--scope", "destructive"}, 2, ""},

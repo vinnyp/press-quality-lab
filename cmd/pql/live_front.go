@@ -65,17 +65,18 @@ func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 	if o.Mode != "live" {
 		return
 	}
-	d.LiveRecordingLocation = func(s subject.File, bindings map[string]string) error {
-		if o.RecordTo == "" {
+	d.LiveRecordingLocation = func(target string, s subject.File, bindings map[string]string) error {
+		if target == "" {
 			return nil
 		}
-		if err := recording.CheckLocation(o.RecordTo, liveSyntheticEligible(s, bindings)); err != nil {
+		if err := recording.CheckLocation(target, liveSyntheticEligible(s, bindings)); err != nil {
 			return &grade.Error{Code: 2, Rule: "QL24", Cause: "recording_location"}
 		}
 		return nil
 	}
 	var checkedRelay *unconfined.CheckedRelay
 	d.LiveSource = func(p grade.Planned, w *throwaway.Workspace, masker *record.Masker) (observe.LiveSource, func() error, error) {
+		o.RecordTo = p.RecordTo
 		return newLiveCommandSource(o, p, w, masker, checkedRelay)
 	}
 	if f, ok := o.Input.(*os.File); ok && liveTerminal(f) {

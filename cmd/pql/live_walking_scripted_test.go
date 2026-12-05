@@ -117,9 +117,18 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 			t.Fatal("plan")
 		}
 		doc = liveObject(v)
-		if doc["record_to"] != recordPath {
+		parent, err := filepath.EvalSymlinks(filepath.Dir(recordPath))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if doc["record_to"] != filepath.Join(parent, filepath.Base(recordPath)) {
 			t.Fatal("recording location missing from approved plan")
 		}
+		planPath := filepath.Join(t.TempDir(), "stated-plan.json")
+		if err := os.WriteFile(planPath, out, 0600); err != nil {
+			t.Fatal(err)
+		}
+		fakeapi.ValidateRecordingSchema(t, "../../scripts/validate-engine-stated-plan.py", planPath)
 		digest, err := plan.PlanDigest(doc)
 		if err != nil {
 			t.Fatal(err)

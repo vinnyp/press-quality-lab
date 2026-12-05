@@ -99,7 +99,7 @@ type Dependencies struct {
 	Open              func(string) (io.ReadCloser, error)
 	// LiveSource is constructed by cmd/pql with its relay dependency. Its closer
 	// owns relay shutdown; grade never imports the launcher or relay packages.
-	LiveRecordingLocation func(subject.File, map[string]string) error
+	LiveRecordingLocation func(string, subject.File, map[string]string) error
 	LivePreflight         func(*throwaway.Workspace) (string, func() (bool, error), error)
 	LiveGuard             func(subject.File) (LiveHomeGuard, error)
 	LiveConfirm           func() (bool, error)
@@ -475,7 +475,13 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if launcherErr != nil {
 		return 70, launcherErr
 	}
-	planned := Planned{MCPExecutable: in.MCPExecutable, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Plan: p, Subject: s, Binary: in.Binary, SeedDirectory: in.SeedDirectory, Executables: in.Executables, DeclaredFiles: in.DeclaredFiles, Host: hostValue, Launcher: launcher, Diagnostic: d.Stderr}
+	if o.Mode == plan.LiveMode && o.RecordTo != "" {
+		o.RecordTo, err = resolveRecordingTarget(o.RecordTo)
+		if err != nil {
+			return 2, failure(2, "QL24", "recording_location")
+		}
+	}
+	planned := Planned{RecordTo: o.RecordTo, MCPExecutable: in.MCPExecutable, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Plan: p, Subject: s, Binary: in.Binary, SeedDirectory: in.SeedDirectory, Executables: in.Executables, DeclaredFiles: in.DeclaredFiles, Host: hostValue, Launcher: launcher, Diagnostic: d.Stderr}
 	buildSource := func() (observe.Source, func() error, error) {
 		if d.Source == nil {
 			return nil, nil, failure(70, "QE16", "source hook required")
@@ -726,6 +732,13 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			if e != nil && (source == nil || !errors.As(e, &startupRelay) || !startupRelay.RelayEnded()) {
 				var refusal *Error
 				if errors.As(e, &refusal) {
+					var sent interface{ IdentityCallSent() bool }
+					if errors.As(e, &sent) && sent.IdentityCallSent() {
+						subjectObject(result.Live["summary"])["cost_report"] = strictjson.Object{
+							"calls":       strictjson.Array{strictjson.Object{"target": strictjson.Object{"engine": "identity_check"}, "calls": strictjson.Number("1"), "cost": "0"}},
+							"total_calls": strictjson.Number("1"), "total_cost": "0", "overruns": strictjson.Array{}, "bypass_counted": false,
+						}
+					}
 					return refusal.Code, e
 				}
 				return 70, e
@@ -756,6 +769,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				_, guardErr := applyLiveHomeGuard(checks, guard, result.Live)
 				return 70, errors.Join(endErr, guardErr)
 			}
+			controls, controlErr := source.Controls()
 			if endErr != nil {
 				collectionFault = true
 				subjectObject(result.Live["summary"])["complete"] = false
@@ -768,9 +782,8 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 						cause = named.RelayCause()
 					}
 				}
-				checks = completeRelayEndChecks(p, checks, cause)
+				checks = completeRelayEndChecks(p, checks, cause, controls)
 			}
-			controls, controlErr := source.Controls()
 			if controlErr != nil {
 				return 70, errors.Join(collectErr, e, controlErr)
 			}
@@ -1050,7 +1063,7 @@ func gradeMode(mode plan.Mode) string {
 	return string(mode)
 }
 
-func completeRelayEndChecks(p plan.Plan, checks []collect.Check, cause string) []collect.Check {
+func completeRelayEndChecks(p plan.Plan, checks []collect.Check, cause string, controls ...observe.Controls) []collect.Check {
 	found := map[string]bool{}
 	var observed []observe.Invocation
 	facts := decide.Evidence{Earlier: map[string]decide.Result{}, Membership: map[string]bool{}, Discovery: &decide.Discovery{}}
@@ -1079,10 +1092,31 @@ func completeRelayEndChecks(p plan.Plan, checks []collect.Check, cause string) [
 			facts.Discovery = ch.Discovery
 		}
 	}
+	var control observe.Controls
+	if len(controls) > 0 {
+		control = controls[0]
+	}
+	pending := map[string]plan.Check{}
 	for _, ch := range p.Checks {
-		if found[ch.ID] {
-			continue
+		pending[ch.ID] = ch
+	}
+	resolved := map[string]collect.Check{}
+	visiting := map[string]bool{}
+	var resolve func(plan.Check)
+	resolve = func(ch plan.Check) {
+		if found[ch.ID] || visiting[ch.ID] {
+			return
 		}
+		if _, ok := resolved[ch.ID]; ok {
+			return
+		}
+		visiting[ch.ID] = true
+		for _, v := range subjectArray(ch.Preimage["earlier"]) {
+			if dep, ok := pending[stringValue(v)]; ok {
+				resolve(dep)
+			}
+		}
+
 		own := facts
 		own.Invocations = nil
 		for _, inv := range observed {
@@ -1093,13 +1127,22 @@ func completeRelayEndChecks(p plan.Plan, checks []collect.Check, cause string) [
 				}
 			}
 		}
-		result := decide.BeforeInvocationsWithEvidence(ch, observe.Controls{}, own)
+		result := decide.BeforeInvocationsWithEvidence(ch, control, own)
 		if result.Level == 0 {
 			result = fallback
 		} else {
 			facts.Earlier[ch.ID] = result
 		}
-		checks = append(checks, collect.Check{Plan: ch, Result: result, Discovery: facts.Discovery})
+		resolved[ch.ID] = collect.Check{Plan: ch, Result: result, Discovery: facts.Discovery}
 	}
+	for _, ch := range p.Checks {
+		resolve(ch)
+	}
+	for _, ch := range p.Checks {
+		if !found[ch.ID] {
+			checks = append(checks, resolved[ch.ID])
+		}
+	}
+
 	return checks
 }

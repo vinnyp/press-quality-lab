@@ -174,7 +174,9 @@ func (m *Masker) LearnBody(raw string, locations []Location) {
 	}
 	matches := m.shapeCandidates(raw)
 	for _, location := range locations {
-		matches = append(matches, candidate{start: location.Start, v: &value{text: location.Value}})
+		if len(location.Value) >= 8 || m.learnedLimitCount == 0 || m.byValue[location.Value] != nil {
+			matches = append(matches, candidate{start: location.Start, v: &value{text: location.Value}})
+		}
 	}
 	sort.SliceStable(matches, func(i, j int) bool { return matches[i].start < matches[j].start })
 	for _, c := range matches {
@@ -190,7 +192,24 @@ func (m *Masker) LearnBody(raw string, locations []Location) {
 func (m *Masker) ConfirmText(raw string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	text, spans := m.transform(raw, true)
+	next := m.next
+	ordinals := map[*value]int{}
+	for _, v := range m.values {
+		ordinals[v] = v.ordinal
+	}
+	for _, v := range m.rawValues {
+		ordinals[v] = v.ordinal
+	}
+	for _, v := range m.locationValues {
+		ordinals[v] = v.ordinal
+	}
+	defer func() {
+		m.next = next
+		for v, n := range ordinals {
+			v.ordinal = n
+		}
+	}()
+	text, spans := m.transform(raw, false)
 	for _, c := range m.scanCandidates(text) {
 		covered := false
 		for _, span := range spans {

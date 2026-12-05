@@ -37,6 +37,8 @@ type basicPair struct {
 }
 
 type Masker struct {
+	rawValues                            []*value
+	locationValues                       map[string]*value
 	matcher                              *patternMatcher
 	secondary                            *patternMatcher
 	matcherValues, matcherPairs          int
@@ -70,6 +72,7 @@ type Location struct {
 // is set. Prefix/Suffix preserve syntax around a whole location. Placeholder
 // is reserved for the generated pqlheader marker, which consumes no ordinal.
 type Text struct {
+	Method         bool
 	Placeholder    bool
 	Locations      []Location
 	Raw            string
@@ -145,6 +148,16 @@ func (m *Masker) add(s string) *value {
 	if v := m.byValue[s]; v != nil {
 		return v
 	}
+	if m.learnedLimitCount > 0 && len(s) > 64<<10 {
+		v := &value{text: s}
+		m.byValue[s] = v
+		m.rawValues = append(m.rawValues, v)
+		m.learnedCount++
+		m.learnedBytes += len(s)
+		m.learnedEnd = true
+		m.longest = max(m.longest, len(s))
+		return v
+	}
 	m.measureLongest(s, false)
 	v := &value{text: s}
 	m.byValue[s] = v
@@ -188,15 +201,46 @@ func (m *Masker) AddSecret(s, prefix, alphabet string) {
 	}
 }
 
+// locationValue keeps short foreign values local to their observed location.
+func (m *Masker) locationValue(s string) *value {
+	if m.learnedLimitCount == 0 || len(s) >= 8 || m.byValue[s] != nil {
+		return m.add(s)
+	}
+	if s == "" {
+		return nil
+	}
+	if m.locationValues == nil {
+		m.locationValues = map[string]*value{}
+	}
+	v := m.locationValues[s]
+	if v == nil {
+		v = &value{text: s}
+		m.locationValues[s] = v
+	}
+	return v
+}
+
+func (m *Masker) learnLocation(s string) {
+	if m.learnedLimitCount == 0 || len(s) >= 8 || m.byValue[s] != nil {
+		m.add(s)
+	}
+}
+
+func (m *Masker) learnForeign(s string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.learnLocation(s)
+}
+
 // Collect copies one text and returns its index in Finalize's result.
 func (m *Masker) Collect(t Text) int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if t.Force {
-		m.add(t.Whole)
+		m.locationValue(t.Whole)
 	}
 	for _, loc := range t.Locations {
-		m.add(loc.Value)
+		m.locationValue(loc.Value)
 	}
 	if !t.Placeholder {
 		m.discover(t.Raw)
@@ -359,7 +403,20 @@ func (m *Masker) candidates(s string) []candidate {
 		m.secondary = pending.buildMatcher()
 		m.dirty = false
 	}
-	out := m.matcher.candidates(s)
+	var out []candidate
+	for _, v := range m.rawValues {
+		offset := 0
+		for offset < len(s) {
+			at := strings.Index(s[offset:], v.text)
+			if at < 0 {
+				break
+			}
+			at += offset
+			out = append(out, candidate{v: v, start: at, end: at + len(v.text), matched: v.text, f: Form{Text: v.text}})
+			offset = at + 1
+		}
+	}
+	out = append(out, m.matcher.candidates(s)...)
 	if m.secondary != nil {
 		out = append(out, m.secondary.candidates(s)...)
 	}
@@ -497,7 +554,7 @@ func (m *Masker) transformLocations(s string, stars bool, locations []Location) 
 		if loc.Value == "" {
 			continue
 		}
-		v := m.add(loc.Value)
+		v := m.locationValue(loc.Value)
 		candidates = append(candidates, candidate{start: loc.Start, end: loc.End, v: v, forced: true, json: loc.JSON})
 	}
 	var b strings.Builder
@@ -639,10 +696,13 @@ func (m *Masker) Finalize() Result {
 		m.seedNext = m.next
 	}
 	m.next = m.seedNext
-	for _, v := range m.values {
+	for _, v := range append(append([]*value(nil), m.values...), m.rawValues...) {
 		if v.ordinal >= m.seedNext {
 			v.ordinal = 0
 		}
+	}
+	for _, v := range m.locationValues {
+		v.ordinal = 0
 	}
 	m.finalShapes = map[string]*value{}
 	defer func() { m.finalShapes = nil }()
@@ -665,6 +725,10 @@ func (m *Masker) Finalize() Result {
 			s, spans = m.transformLocations(s, false, t.Locations)
 		}
 
+		if t.Method && s != t.Raw {
+			s = "PQLMASKED"
+			spans = []Span{{0, len(s)}}
+		}
 		out.Texts = append(out.Texts, s)
 		out.Written = append(out.Written, spans)
 	}
@@ -835,10 +899,10 @@ func (m *Masker) Learn(t Text) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if t.Force {
-		m.add(t.Whole)
+		m.learnLocation(t.Whole)
 	}
 	for _, location := range t.Locations {
-		m.add(location.Value)
+		m.learnLocation(location.Value)
 	}
 	if !t.Placeholder {
 		m.discover(t.Raw)

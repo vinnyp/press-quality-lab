@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -57,6 +58,10 @@ func (s *liveCommandSource) writeRecordingTraffic() {
 	if s.writer == nil || s.recordingError != nil {
 		return
 	}
+	if s.final.Scan() {
+		s.recordingError = errors.New("recording masking unconfirmed")
+		return
+	}
 	grouped := map[string][]byte{}
 	for _, line := range s.final.Exchanges {
 		var doc struct {
@@ -79,6 +84,7 @@ func (s *liveCommandSource) writeRecordingTraffic() {
 		name := fmt.Sprintf("exchanges/%x.jsonl", sha256.Sum256(key))
 		grouped[name] = append(grouped[name], line...)
 	}
+	s.final.Exchanges = nil
 	names := make([]string, 0, len(grouped))
 	for name := range grouped {
 		names = append(names, name)
@@ -86,14 +92,14 @@ func (s *liveCommandSource) writeRecordingTraffic() {
 	sort.Strings(names)
 	for _, name := range names {
 		data := grouped[name]
-		if err := s.writer.Write(name, data, recording.Confirmed(data, s.final.Scan)); err != nil {
+		if err := s.writer.Write(name, data, recording.NoTraffic); err != nil {
 			s.recordingError = err
 			return
 		}
 	}
 	if len(s.final.Refusals) > 0 {
 		data := bytes.Join(s.final.Refusals, nil)
-		s.recordingError = s.writer.Write("refusals.jsonl", data, recording.Confirmed(data, s.final.Scan))
+		s.recordingError = s.writer.Write("refusals.jsonl", data, recording.NoTraffic)
 	}
 }
 
@@ -114,7 +120,13 @@ func (s *liveCommandSource) FinishRecording(input, live strictjson.Object, compl
 	}
 	summary := liveObject(live["summary"])
 	if s.recordingError == nil && complete && !s.final.Unusable {
-		digest, err := s.writer.Complete()
+		var digest string
+		var err error
+		if s.final.Scan() {
+			err = errors.New("recording masking unconfirmed")
+		} else {
+			digest, err = s.writer.Complete()
+		}
 		s.recordingError = err
 		if err == nil {
 			summary["recording_digest"] = digest

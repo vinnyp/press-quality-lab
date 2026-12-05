@@ -98,12 +98,9 @@ func TestLiveSourceRelayFaults(t *testing.T) {
 	binary := liveFaultFixture(t)
 	for _, mode := range []string{"control", "end", "scoped", "unscoped", "stop", "hang", "stream"} {
 		t.Run(mode, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, binary, "-test.run=^TestLiveSourceRelayScenario$", "-test.v")
-			if mode == "stream" {
-				cmd = exec.Command(binary, "-test.run=^TestLiveSourceRelayScenario$", "-test.v")
-			}
 			cmd.Env = append([]string{}, os.Environ()...)
 			for i := len(cmd.Env) - 1; i >= 0; i-- {
 				if len(cmd.Env[i]) >= len("PQL_FAULT_SCENARIO=") && cmd.Env[i][:len("PQL_FAULT_SCENARIO=")] == "PQL_FAULT_SCENARIO=" {
@@ -255,7 +252,7 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 				t.Fatalf("scoped inputs: %+v", in)
 			}
 			for _, causes := range in.InvocationFaults {
-				if !slices.Contains(causes, "synthetic_handover") {
+				if !slices.Equal(causes, []string{"synthetic_handover", "synthetic_handover"}) {
 					t.Fatalf("scoped causes: %v", causes)
 				}
 			}

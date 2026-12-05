@@ -12,6 +12,7 @@ import (
 func (s *RelayStore) learn(frame relaywire.Frame) error {
 	m := s.config.Masker
 	request := func(r relayStoreMessage, raw []byte) {
+		m.LearnFrameText(r.Method)
 		m.LearnFrameText(r.Target)
 		m.Learn(livemask.Text{Raw: r.Target, Locations: livemask.QueryLocationSpans(r.Target, s.config.QueryLocations)})
 		for _, h := range requestRelayHeaders(raw, r.Headers) {

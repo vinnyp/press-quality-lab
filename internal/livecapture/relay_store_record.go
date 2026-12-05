@@ -161,7 +161,7 @@ type relayExchangePlan struct {
 	request                                               relayStoreMessage
 	response                                              *relayStoreMessage
 	attr                                                  relayStoreAttribution
-	target, requestBody, responseBody                     relayStoredText
+	method, target, requestBody, responseBody             relayStoredText
 	requestHeaders, responseHeaders                       []relayStoredHeader
 	originalEncoding, originalLocation, rewrittenLocation relayStoredText
 	start, end                                            int64
@@ -201,6 +201,7 @@ func planRelayExchange(f *relaywire.Exchange, context RelayRefusalContext, cfg R
 			rh = nil
 		}
 	}
+	p.method = collectRelayText(m, livemask.Text{Raw: p.request.Method, Method: true})
 	p.target = collectRelayText(m, livemask.Text{Raw: p.request.Target, Locations: livemask.QueryLocationSpans(p.request.Target, cfg.QueryLocations)})
 	p.requestHeaders = collectRelayHeaders(m, requestRelayHeaders(p.attr.RawHeaders, p.request.Headers), cfg.Request)
 	p.requestBody = relayStoredText{ref: -1}
@@ -261,7 +262,7 @@ func (p *relayExchangePlan) line(r livemask.Result) ([]byte, error) {
 	if p.request.ForwardedEncoding != "" {
 		forwarded = p.request.ForwardedEncoding
 	}
-	request := map[string]any{"method": p.request.Method, "target": p.target.text(r), "headers": relayHeaders(p.requestHeaders, r), "body": body, "body_encoding": encoding, "accept_encoding": map[string]any{"original": original, "forwarded": forwarded}}
+	request := map[string]any{"method": p.method.text(r), "target": p.target.text(r), "headers": relayHeaders(p.requestHeaders, r), "body": body, "body_encoding": encoding, "accept_encoding": map[string]any{"original": original, "forwarded": forwarded}}
 	var response any
 	if p.response != nil {
 		b, e := encodedRelayBody(p.responseBody.text(r))
@@ -490,6 +491,7 @@ type relayEncodingPart struct {
 
 type relayRefusalPlan struct {
 	record              relayRefusalRecord
+	method              relayStoredText
 	target              relayStoredText
 	relativeTarget      *relayStoredText
 	relative            bool
@@ -533,6 +535,7 @@ func planRelayRefusal(f relayStoredRefusal, cfg RelayStoreConfig, m *livemask.Ma
 	if wire.Request == nil || facts.Degraded || !relayMethod(wire.Request.Method) {
 		return p, nil
 	}
+	p.method = collectRelayText(m, livemask.Text{Raw: wire.Request.Method, Method: true})
 	p.record.Request = &relayRefusalRequest{Method: wire.Request.Method, BodyBytes: facts.BodyBytes, Truncated: facts.Truncated, HeadersTruncated: facts.HeadersTruncated, Headers: make([][2]string, 0)}
 	p.target = collectRelayText(m, livemask.Text{Raw: wire.Request.Target, Locations: livemask.QueryLocationSpans(wire.Request.Target, cfg.QueryLocations)})
 	p.relative = keyed
@@ -636,6 +639,7 @@ func (p *relayRefusalPlan) line(r livemask.Result) ([]byte, error) {
 	record := p.record
 	if record.Request != nil {
 		request := *record.Request
+		request.Method = p.method.text(r)
 		target := p.target.text(r)
 		request.Digest = fmt.Sprintf("%x", sha256.Sum256([]byte(target)))
 		if p.relative {

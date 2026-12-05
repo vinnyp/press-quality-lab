@@ -235,7 +235,7 @@ func (s *RelayStore) Observe(frame relaywire.Frame) error {
 		}
 		if s.config.DisableSetBound {
 			s.transientUnconfirmed = s.transientUnconfirmed || plan.attr.MaskingUnconfirmed
-			if err := s.confirmTransient(f); err != nil {
+			if err := s.confirmTransient(plan); err != nil {
 				return err
 			}
 			delete(s.starts, relayKey{invocation: f.Invocation, position: f.Position})
@@ -534,20 +534,16 @@ func (s *RelayStore) recordingBound() {
 }
 
 // No recording is requested: confirm each body now, then release its frame.
-func (s *RelayStore) confirmTransient(f *relaywire.Exchange) error {
-	var request relayStoreMessage
-	var response *relayStoreMessage
-	if err := json.Unmarshal(f.Request, &request); err != nil {
-		return err
-	}
-	if err := json.Unmarshal(f.Response, &response); err != nil {
-		return err
-	}
+func (s *RelayStore) confirmTransient(plan *relayExchangePlan) error {
+	request, response := plan.request, plan.response
 	confirm := func(text string) {
 		s.transientUnconfirmed = s.config.Masker.ConfirmText(text) || s.transientUnconfirmed
 	}
+	confirm(request.Method)
 	confirm(request.Target)
-	confirm(string(request.Body))
+	if !plan.cut {
+		confirm(string(request.Body))
+	}
 	for name, values := range request.Headers {
 		confirm(name)
 		for _, value := range values {
@@ -555,7 +551,9 @@ func (s *RelayStore) confirmTransient(f *relaywire.Exchange) error {
 		}
 	}
 	if response != nil {
-		confirm(string(response.Body))
+		if !plan.cut {
+			confirm(string(response.Body))
+		}
 		for name, values := range response.Headers {
 			confirm(name)
 			for _, value := range values {
