@@ -18,7 +18,7 @@
     "headers": [
       [
         "Authorization",
-        "pqlmasked00000001"
+        "pqlmasked00000002"
       ]
     ],
     "body": null,
@@ -32,7 +32,7 @@
   "credentials": [
     {
       "env": "WIDGETS_TOKEN",
-      "state": "supplied"
+      "state": "canary_bad_key"
     }
   ],
   "location": null,

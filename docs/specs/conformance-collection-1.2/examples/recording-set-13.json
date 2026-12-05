@@ -14,7 +14,7 @@
     ]
   },
   "position": 1,
-  "class": "answered",
+  "class": "remote-failed",
   "request": {
     "method": "GET",
     "target": "widgets?page=1",
@@ -38,10 +38,7 @@
       "state": "supplied"
     }
   ],
-  "location": {
-    "original": "http://127.0.0.1:1/v1/widgets?page=2",
-    "rewritten": "http://127.0.0.1:50000/0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f/0123456789abcdef/widgets?page=2"
-  },
+  "location": null,
   "interval": {
     "start_ms": 10,
     "end_ms": 42
