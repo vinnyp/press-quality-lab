@@ -10,6 +10,8 @@ execution: code
 
 # Grade Command - Plan
 
+> **Phase numbers.** This plan predates 2026-12-02, when live and replay grading became phase 5. A phase number from 5 on here uses the old numbering: the steering phases it calls 5 to 7 are now 6 to 8 (see §5 of the [engine plan](2026-11-21-engine-plan.md)).
+
 This plan covers phase 3 of the [engine plan](2026-11-21-engine-plan.md). Its own ids start with G: GR for requirements, GKD for product decisions. A bare R, AE, A or F number is an entry in [the requirements](../requirements.md). Q ids are clauses of the sealed conformance collection specification, `docs/specs/conformance-collection-1.0/`; X, N, E and R ids after "judge rule" are the judge rulebook's.
 
 ## Goal Capsule
