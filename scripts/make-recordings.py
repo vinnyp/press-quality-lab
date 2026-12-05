@@ -196,7 +196,7 @@ class Masker:
                 value = self.text(value)
             else:
                 value = 'pqlheader'
-            result.append([name, value])
+            result.append([lower if response else name, value])
         return result
 
 

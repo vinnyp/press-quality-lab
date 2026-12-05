@@ -81,7 +81,7 @@ class CheckRecordingsTest(unittest.TestCase):
                 if location == 'body':
                     changed['response']['body'] = text
                 elif location == 'header':
-                    changed['response']['headers'].append(['X-Test', text])
+                    changed['response']['headers'].append(['x-test', text])
                 else:
                     changed['response']['body'] = base64.b64encode(b'\xff' + text.encode()).decode()
                     changed['response']['body_encoding'] = 'base64'

@@ -81,7 +81,7 @@ class MakeRecordingsTest(unittest.TestCase):
         rows = self.rows(ORACLE['generate'](self.definition('known-good-sync-503')))
         self.assertEqual([r['response']['status'] for r in rows], [200, 503, 200, 200])
         self.assertEqual([r['class'] for r in rows], ['answered', 'remote-failed', 'answered', 'answered'])
-        self.assertEqual(rows[1]['response']['headers'], [['Retry-After', '2']])
+        self.assertEqual(rows[1]['response']['headers'], [['retry-after', '2']])
         self.assertIsNone(rows[1]['response']['body'])
         self.assertEqual([r['id'] for r in json.loads(rows[2]['response']['body'])['records']], ['c', 'd'])
 
@@ -156,7 +156,7 @@ class MakeRecordingsTest(unittest.TestCase):
         row = self.rows(ORACLE['generate'](definition))[0]
         self.assertEqual(row['request']['headers'], [['X-API-Key', 'pqlmasked00000001']])
         self.assertRegex(json.loads(row['response']['body'])['credential'], r'^pqlmasked[0-9a-f]{8}$')
-        self.assertRegex(dict(row['response']['headers'])['X-Issued'], r'^pqlmasked[0-9a-f]{8}$')
+        self.assertRegex(dict(row['response']['headers'])['x-issued'], r'^pqlmasked[0-9a-f]{8}$')
         self.assertEqual(ORACLE['token']({'shape': 'github', 'seed': 'oracle-test'}),
                          'gh' + 'p_' + hashlib.sha256(b'oracle-test').hexdigest()[:36])
         masker = ORACLE['Masker']([{'value': 'pql-synthetic-fixture-key'}])
@@ -208,7 +208,7 @@ class MakeRecordingsTest(unittest.TestCase):
         self.assertEqual(masker.text('token=' + witness), 'token=pqlmasked00000002')
         masker = ORACLE['Masker']([{'value': 'pql-synthetic-fixture-key'}])
         headers = masker.headers([['Set-Cookie', 'session=issued; HttpOnly'], ['X-Unknown', 'discard']], response=True)
-        self.assertEqual(headers, [['Set-Cookie', 'session=pqlmasked00000002; HttpOnly'], ['X-Unknown', 'pqlheader']])
+        self.assertEqual(headers, [['set-cookie', 'session=pqlmasked00000002; HttpOnly'], ['x-unknown', 'pqlheader']])
         for fixture in ('scheme.json', 'cookie.json'):
             config = json.loads((ROOT / 'testdata/fake-api' / fixture).read_text())
             # The fixture alone specifies its credential name and value.

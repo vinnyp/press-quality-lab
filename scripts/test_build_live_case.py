@@ -536,7 +536,7 @@ class BuilderTests(unittest.TestCase):
         self.spec.update(mode='replay', recording='known-good-list', approval='not_needed', baseline={'kind': 'replay_same'})
         case, = self.build()
         baseline = self.baseline_file(case)
-        self.assertEqual(baseline['lane'], 'replay/e99771e277d197fc92401672724aa5d8967779e9cb94a6c41fc56f93c2f6d36f')
+        self.assertEqual(baseline['lane'], 'replay/8cd60df3b4930270d4e9c0fb021f400ecdc017435dae59e8c750da77f3ad1956')
         self.assertEqual({e['tier'] for e in baseline['baseline']['entries']}, {'replay'})
         self.assertTrue(all(s == {'standing': 'none', 'grade_id': None, 'recording_digest': None}
                             for s in baseline['standings'].values()))
@@ -544,7 +544,7 @@ class BuilderTests(unittest.TestCase):
         self.spec['baseline'] = {'kind': 'replay_other', 'set': 'known-good-get'}
         case, = self.build()
         baseline = self.baseline_file(case)
-        self.assertNotEqual(baseline['lane'], 'replay/e99771e277d197fc92401672724aa5d8967779e9cb94a6c41fc56f93c2f6d36f')
+        self.assertNotEqual(baseline['lane'], 'replay/8cd60df3b4930270d4e9c0fb021f400ecdc017435dae59e8c750da77f3ad1956')
         self.assertEqual(case['kind'], 'derivation-only')
         self.assertEqual(case['expect'], {'exit_code': 2, 'rule': 'QL4', 'report': {
             'report_version': '2', 'host': 'not_determined', 'standing': 'not_determined',
