@@ -36,10 +36,13 @@ type RelaySink interface {
 // masked frame, decoding bodies before masking. Headers handles raw header
 // sections too; null-key reduction is applied by the client before recording.
 // Text masks diagnostics for emission outside a recording set.
+// Masker methods must not call the client.
 type RelayMasker interface {
 	Frame(relaywire.Frame) (relaywire.Frame, error)
 	Headers([]byte) ([]byte, error)
 	Text([]byte) []byte
+	// RecordedHeader masks and scans a recorded header value as a body (QL23).
+	RecordedHeader(string) (string, error)
 	// Token masks a whole header value, including an unknown credential.
 	Token(string) string
 }
@@ -72,6 +75,7 @@ type relayWindow struct{ invocation, segment, window string }
 type RelayClient struct {
 	stopDeadlineSet         func() // Test synchronization after the pipe deadline is installed.
 	dispatching             atomic.Uint64
+	prefix                  string
 	refusalContexts         map[string]RelayRefusalContext
 	playMu                  sync.Mutex
 	playbackQueue           []*relaywire.Playback
@@ -147,7 +151,7 @@ func startRelay(ctx context.Context, checked *CheckedRelay, config relaywire.Con
 	if clock.IsZero() {
 		clock = time.Now()
 	}
-	c := &RelayClient{process: proc, checked: checked, input: inW, output: outR, stderr: errR, writer: relaywire.NewWriter(inW, config.Bounds.ExchangeBytes), sink: sink, masker: masker, clock: clock, running: map[string]bool{}, facts: map[string]RelayFacts{}, intervals: map[relayKey]int{}, barriers: map[relayWindow]chan struct{}{}, done: make(chan struct{}), faulted: make(chan struct{}), ended: make(chan struct{}), stderrDone: make(chan struct{})}
+	c := &RelayClient{prefix: config.Prefix, process: proc, checked: checked, input: inW, output: outR, stderr: errR, writer: relaywire.NewWriter(inW, config.Bounds.ExchangeBytes), sink: sink, masker: masker, clock: clock, running: map[string]bool{}, facts: map[string]RelayFacts{}, intervals: map[relayKey]int{}, barriers: map[relayWindow]chan struct{}{}, done: make(chan struct{}), faulted: make(chan struct{}), ended: make(chan struct{}), stderrDone: make(chan struct{})}
 	c.credentialHeaders = map[string]bool{}
 	for _, credential := range config.Credentials {
 		if credential.Location == "header" {
@@ -334,9 +338,10 @@ func (c *RelayClient) Open(frame relaywire.Open, recording RelayRefusalContext) 
 	if err := validateRelayKey(recording.Key); err != nil {
 		return err
 	}
-	if recording.TargetPrefix == "" {
+	if c.prefix == "" {
 		return fmt.Errorf("empty refusal target prefix")
 	}
+	recording.targetPrefix = "/" + c.prefix + "/" + frame.Segment
 	c.mu.Lock()
 	if c.running[frame.Invocation] {
 		c.mu.Unlock()
@@ -438,25 +443,31 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 	case *relaywire.Closed:
 		key := relayWindow{f.Invocation, f.Segment, f.Window}
 		c.mu.Lock()
-		defer c.mu.Unlock()
 		ch := c.barriers[key]
 		if ch == nil {
+			c.mu.Unlock()
 			return fmt.Errorf("unsolicited closed")
 		}
-		if f.Error != "" && !c.barrierDetached[key] {
+		detached := c.barrierDetached[key]
+		var fault *RelayInvocationFault
+		if f.Error != "" {
 			c.maskMu.Lock()
 			cause := string(c.masker.Text([]byte(f.Error)))
 			c.maskMu.Unlock()
 			if c.barrierErrors == nil {
 				c.barrierErrors = map[relayWindow]error{}
 			}
-			c.barrierErrors[key] = &RelayInvocationFault{Invocation: f.Invocation, Cause: cause}
+			fault = &RelayInvocationFault{Invocation: f.Invocation, Cause: cause}
+			c.barrierErrors[key] = fault
 		}
 		delete(c.running, f.Invocation)
-		delete(c.refusalContexts, f.Invocation)
 		delete(c.barriers, key)
 		delete(c.barrierDetached, key)
 		close(ch)
+		c.mu.Unlock()
+		if detached && fault != nil {
+			return c.sink.Observe(&relaywire.Fault{Invocation: fault.Invocation, Cause: fault.Cause})
+		}
 		return nil
 	case *relaywire.Match:
 		c.mu.Lock()
@@ -522,6 +533,9 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 	var masked relaywire.Frame
 	if err == nil {
 		masked, err = c.masker.Frame(frame)
+	}
+	if err == nil && fmt.Sprintf("%T", frame) != fmt.Sprintf("%T", masked) {
+		err = fmt.Errorf("masker changed frame type")
 	}
 	if err == nil {
 		if refusal, ok := masked.(*relaywire.Refusal); ok {

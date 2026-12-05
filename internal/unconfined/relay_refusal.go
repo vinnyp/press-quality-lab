@@ -9,12 +9,11 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 )
 
-// RelayRefusalContext supplies the invocation's QL56 key and the raw path prefix
-// ending immediately before its segment-relative target. U13 supplies these at Open.
+// RelayRefusalContext supplies the invocation's QL56 key at Open.
+// Open derives the private target prefix from the relay configuration and segment.
 type RelayRefusalContext struct {
 	Key          json.RawMessage
-	TargetPrefix string
-	KeptHeaders  []string
+	targetPrefix string
 }
 
 type relayRefusalFacts struct {
@@ -196,20 +195,13 @@ func encodeRelayRefusal(masked *relaywire.Refusal, facts *relayRefusalFacts, con
 					path = rest[at:]
 				}
 			}
-			if context.TargetPrefix != "" && strings.HasPrefix(path, context.TargetPrefix) {
-				relative := strings.TrimPrefix(path, context.TargetPrefix)
+			if context.targetPrefix != "" && strings.HasPrefix(path, context.targetPrefix) {
+				relative := strings.TrimPrefix(path, context.targetPrefix)
 				if relative == "" || relative[0] == '/' || relative[0] == '?' {
 					relative = strings.TrimPrefix(relative, "/")
 					request.Target = &relative
 				}
 			}
-		}
-		if len(wire.Request.Encoding) > 0 {
-			value := strings.Join(wire.Request.Encoding, ", ")
-			if !keyed || len(value) > 4096 {
-				value = "pqlheader"
-			}
-			request.Encoding.Original = &value
 		}
 		// The raw section is authoritative when the relay headers map disagrees.
 		// Frame may rebuild typed structs or reorder maps.
@@ -230,14 +222,11 @@ func encodeRelayRefusal(masked *relaywire.Refusal, facts *relayRefusalFacts, con
 			}
 			request.HeadersTruncated = true
 		}
+		var encodings []string
 		for i := 1; i < end; i++ {
 			line := strings.TrimSuffix(lines[i], "\r")
 			name, value, ok := strings.Cut(line, ":")
 			if !ok || !validHeaderName(name) {
-				continue
-			}
-			if len(name) > 256 || len(request.Headers) >= 256 {
-				request.HeadersTruncated = true
 				continue
 			}
 			value = strings.TrimSpace(value)
@@ -250,12 +239,30 @@ func encodeRelayRefusal(masked *relaywire.Refusal, facts *relayRefusalFacts, con
 				if !relayToken(value) {
 					return nil, fmt.Errorf("invalid header mask token")
 				}
-			} else if !keyed || !keptRefusalHeader(name, context.KeptHeaders) {
+			} else if !keyed || !keptRefusalHeader(name) {
 				value = "pqlheader"
 			} else {
-				value = string(masker.Text([]byte(value)))
+				var err error
+				value, err = masker.RecordedHeader(value)
+				if err != nil {
+					return nil, err
+				}
+			}
+			if strings.EqualFold(name, "Accept-Encoding") {
+				encodings = append(encodings, value)
+			}
+			if len(name) > 256 || len(request.Headers) >= 256 {
+				request.HeadersTruncated = true
+				continue
 			}
 			request.Headers = append(request.Headers, [2]string{name, value})
+		}
+		if len(encodings) > 0 {
+			value := strings.Join(encodings, ", ")
+			if !keyed || len(value) > 4096 {
+				value = "pqlheader"
+			}
+			request.Encoding.Original = &value
 		}
 		record.Request = request
 	}
@@ -307,13 +314,8 @@ type RelayRefusalNotKept struct{ Invocation, Rule string }
 
 func (*RelayRefusalNotKept) Error() string { return "refusal not kept: line bound" }
 
-func keptRefusalHeader(name string, extra []string) bool {
+func keptRefusalHeader(name string) bool {
 	for _, kept := range []string{"Accept", "Accept-Encoding", "Content-Encoding", "Content-Length", "Content-Type", "User-Agent"} {
-		if strings.EqualFold(name, kept) {
-			return true
-		}
-	}
-	for _, kept := range extra {
 		if strings.EqualFold(name, kept) {
 			return true
 		}

@@ -40,7 +40,7 @@ func refusalFixture(t *testing.T, id, method, target string, headers []string) *
 func refusalDispatch(t *testing.T, f *relaywire.Refusal, mask RelayMasker) []byte {
 	t.Helper()
 	sink := &relayMemory{}
-	c := &RelayClient{sink: sink, masker: mask, credentialHeaders: map[string]bool{"x-api-key": true}, refusalContexts: map[string]RelayRefusalContext{"one": {Key: refusalKey, TargetPrefix: "/prefix/segment", KeptHeaders: []string{"Z", "A"}}}}
+	c := &RelayClient{sink: sink, masker: mask, credentialHeaders: map[string]bool{"x-api-key": true}, refusalContexts: map[string]RelayRefusalContext{"one": {Key: refusalKey, targetPrefix: "/prefix/segment"}}}
 	before := append([]byte(nil), f.Record...)
 	if err := c.dispatch(f); err != nil {
 		t.Fatal(err)
@@ -216,7 +216,7 @@ func TestRelayRefusalSchemaAndReduction(t *testing.T) {
 		{name: "encodingover", id: "one", method: "GET", target: "/prefix/segment/", headers: []string{"Accept-Encoding: " + strings.Repeat("e", 4097)}},
 		{name: "nameover", id: "one", method: "GET", target: "/prefix/segment/", headers: []string{strings.Repeat("N", 257) + ": x", "Keep: y"}, cut: true},
 		{name: "targetover", id: "one", method: "GET", target: "/prefix/segment/" + strings.Repeat("t", 70000)},
-		{name: "headerorder", id: "one", method: "GET", target: "/prefix/segment/" + strings.Repeat("t", 30000), headers: []string{"Z: " + strings.Repeat("a", 20000), "A: " + strings.Repeat("b", 20000)}, cut: true},
+		{name: "headerorder", id: "one", method: "GET", target: "/prefix/segment/" + strings.Repeat("t", 30000), headers: []string{"Accept: " + strings.Repeat("a", 20000), "User-Agent: " + strings.Repeat("b", 20000)}, cut: true},
 	}
 	for _, n := range []int{256, 257} {
 		headers := make([]string, n)
@@ -252,11 +252,11 @@ func TestRelayRefusalSchemaAndReduction(t *testing.T) {
 				t.Fatal("truncation flag")
 			}
 			if row.name == "keyed" {
-				if got.Request.Target == nil || *got.Request.Target != "path?q=x" || !reflect.DeepEqual(got.Request.Headers, [][2]string{{"Z", "first"}, {"A", "second"}, {"Z", "third"}}) {
+				if got.Request.Target == nil || *got.Request.Target != "path?q=x" || !reflect.DeepEqual(got.Request.Headers, [][2]string{{"Z", "pqlheader"}, {"A", "pqlheader"}, {"Z", "pqlheader"}}) {
 					t.Fatal("relative target/header order")
 				}
 			}
-			if row.name == "headerorder" && (len(got.Request.Headers) != 1 || got.Request.Headers[0][0] != "Z") {
+			if row.name == "headerorder" && (len(got.Request.Headers) != 1 || got.Request.Headers[0][0] != "Accept") {
 				t.Fatal("last header not removed first")
 			}
 			if row.name == "unknowncredentials" {
@@ -331,10 +331,7 @@ func TestRelayRefusalTypedMaskAndTruncation(t *testing.T) {
 	if !got.Request.Truncated || !got.Request.HeadersTruncated {
 		t.Fatal("relay flags lost")
 	}
-	raw["request_truncated"] = true
-	delete(raw, "raw_headers")
-	raw["request"] = map[string]any{"method": "GET"}
-	f.Record, err = json.Marshal(raw)
+	f.Record, err = json.Marshal(relay.Refusal{Invocation: "one", Rule: "QL34", Incomplete: true, Truncated: true, HeadersTruncated: true, RequestTruncated: true, Request: relay.Request{Method: "GET"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -549,7 +546,7 @@ func TestRelayRefusalBoundsIncludeKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := json.RawMessage(`{"kind":"probe","family":"bare","probe":null,"words":["` + strings.Repeat("k", 63000) + `"],"occurrence":1}`)
-	line, err := EncodeRelayRefusal(original, relayFrameAs[*relaywire.Refusal](t, masked), RelayRefusalContext{Key: key, TargetPrefix: "/prefix/segment"}, relayTestMask{}, nil)
+	line, err := EncodeRelayRefusal(original, relayFrameAs[*relaywire.Refusal](t, masked), RelayRefusalContext{Key: key, targetPrefix: "/prefix/segment"}, relayTestMask{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -272,6 +272,9 @@ func (relayTestMask) Frame(f relaywire.Frame) (relaywire.Frame, error) {
 func (relayTestMask) Headers(b []byte) ([]byte, error) {
 	return []byte(strings.ReplaceAll(string(b), "test-secret", "pqlmasked00000001")), nil
 }
+func (relayTestMask) RecordedHeader(s string) (string, error) {
+	return strings.ReplaceAll(s, "test-secret", "pqlmasked00000001"), nil
+}
 func (relayTestMask) Text(b []byte) []byte {
 	text := strings.ReplaceAll(string(b), "test- \nsecret", "*************")
 	return []byte(strings.ReplaceAll(text, "test-secret", "***********"))
@@ -290,7 +293,7 @@ func relayStub(t *testing.T) *CheckedRelay {
 	return &CheckedRelay{copy: copy, workspace: w}
 }
 func relayConfig(scenario string) relaywire.Config {
-	return relaywire.Config{Origin: scenario, Bounds: relaywire.Bounds{ExchangeBytes: 8}}
+	return relaywire.Config{Prefix: "prefix", Origin: scenario, Bounds: relaywire.Bounds{ExchangeBytes: 8}}
 }
 func requireGroupGone(t *testing.T, c *RelayClient) {
 	t.Helper()
@@ -333,7 +336,7 @@ func TestRelayClientBarrierClockAndStop(t *testing.T) {
 	if c.Port() != 12345 {
 		t.Fatal(c.Port())
 	}
-	if err = c.Open(relaywire.Open{Invocation: "one", Segment: "segment"}, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"}); err != nil {
+	if err = c.Open(relaywire.Open{Invocation: "one", Segment: "segment"}, RelayRefusalContext{Key: refusalKey}); err != nil {
 		t.Fatal(err)
 	}
 	closed := make(chan error, 1)
@@ -389,7 +392,7 @@ func TestRelayClientFaultRows(t *testing.T) {
 		t.Run(strings.ReplaceAll(scenario, "-", ""), func(t *testing.T) {
 			// The same stub/config succeeds with only the injected fault removed.
 			good, _ := startStub(t, "good")
-			if err := good.Open(relaywire.Open{Invocation: "one", Segment: "s"}, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"}); err != nil {
+			if err := good.Open(relaywire.Open{Invocation: "one", Segment: "s"}, RelayRefusalContext{Key: refusalKey}); err != nil {
 				t.Fatal(err)
 			}
 			if err := good.Close(context.Background(), relaywire.Close{Invocation: "one", Segment: "s"}); err != nil {
@@ -399,7 +402,7 @@ func TestRelayClientFaultRows(t *testing.T) {
 				t.Fatal(err)
 			}
 			c, _ := startStub(t, scenario)
-			if err := c.Open(relaywire.Open{Invocation: "one", Segment: "s"}, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"}); err != nil {
+			if err := c.Open(relaywire.Open{Invocation: "one", Segment: "s"}, RelayRefusalContext{Key: refusalKey}); err != nil {
 				t.Fatal(err)
 			}
 			<-c.done
@@ -782,7 +785,7 @@ func TestRelayAbortFromSink(t *testing.T) {
 		t.Fatal(err)
 	}
 	sink.c = c
-	if err := c.Open(relaywire.Open{Invocation: "one"}, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"}); err != nil {
+	if err := c.Open(relaywire.Open{Invocation: "one"}, RelayRefusalContext{Key: refusalKey}); err != nil {
 		t.Fatal(err)
 	}
 	// The stub emits an interval on Open; Close emits the observed EngineResult.
@@ -805,7 +808,7 @@ func TestRelayAbortFromSink(t *testing.T) {
 
 func TestRelayCancelledClose(t *testing.T) {
 	c, _ := startStub(t, "good")
-	if err := c.Open(relaywire.Open{Invocation: "one"}, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"}); err != nil {
+	if err := c.Open(relaywire.Open{Invocation: "one"}, RelayRefusalContext{Key: refusalKey}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

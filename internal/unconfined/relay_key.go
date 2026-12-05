@@ -101,7 +101,12 @@ func validateRelayKey(data json.RawMessage) error {
 			return bad
 		}
 		f, ok := text("family", false)
-		if !ok || !strings.Contains("|discovery|bare|byte_bound|exit_codes|store_unchanged|determinism|source_label|error_path|mcp|sync|key_leak|", "|"+f+"|") || f == "" {
+		if !ok {
+			return bad
+		}
+		switch f {
+		case "discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism", "source_label", "error_path", "mcp", "sync", "key_leak":
+		default:
 			return bad
 		}
 	case "server_start":

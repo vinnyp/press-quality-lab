@@ -123,7 +123,7 @@ func TestRelayStubbornExit(t *testing.T) {
 					t.Fatal(err)
 				}
 			case "stop", "closetimeout":
-				if err := c.Open(relaywire.Open{Invocation: "one"}, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"}); err != nil {
+				if err := c.Open(relaywire.Open{Invocation: "one"}, RelayRefusalContext{Key: refusalKey}); err != nil {
 					t.Fatal(err)
 				}
 				end, stop := context.WithTimeout(context.Background(), 100*time.Millisecond)
@@ -147,7 +147,7 @@ func TestRelayStubbornExit(t *testing.T) {
 			case "wedged":
 				sent := make(chan error, 1)
 				go func() {
-					sent <- c.Open(relaywire.Open{Invocation: "one", Stimulus: json.RawMessage(`"` + strings.Repeat("x", 1<<20) + `"`)}, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"})
+					sent <- c.Open(relaywire.Open{Invocation: "one", Stimulus: json.RawMessage(`"` + strings.Repeat("x", 1<<20) + `"`)}, RelayRefusalContext{Key: refusalKey})
 				}()
 				// Wait until the sender holds the write lock.
 				deadline := time.Now().Add(time.Second)
@@ -227,7 +227,7 @@ func TestRelayMatchPlayback(t *testing.T) {
 	sink.observed = make(chan struct{})
 	seen := sink.observed
 	sink.mu.Unlock()
-	if err := c.Open(relaywire.Open{Invocation: "one"}, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"}); err != nil {
+	if err := c.Open(relaywire.Open{Invocation: "one"}, RelayRefusalContext{Key: refusalKey}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -383,8 +383,8 @@ func TestRelayStderrPartialCredential(t *testing.T) {
 	}
 }
 func TestRelayFailedSendRollsBack(t *testing.T) {
-	c := &RelayClient{failure: &RelayFault{Err: errors.New("synthetic")}, running: map[string]bool{}, barriers: map[relayWindow]chan struct{}{}}
-	if err := c.Open(relaywire.Open{Invocation: "one"}, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"}); err == nil || len(c.running) != 0 {
+	c := &RelayClient{prefix: "prefix", failure: &RelayFault{Err: errors.New("synthetic")}, running: map[string]bool{}, barriers: map[relayWindow]chan struct{}{}}
+	if err := c.Open(relaywire.Open{Invocation: "one"}, RelayRefusalContext{Key: refusalKey}); !errors.Is(err, c.failure) || len(c.running) != 0 || len(c.refusalContexts) != 0 {
 		t.Fatal(err, c.running)
 	}
 	if err := c.Close(context.Background(), relaywire.Close{Invocation: "one"}); err == nil || len(c.barriers) != 0 {
@@ -446,7 +446,7 @@ func TestRelayPlaybackReaderDrain(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if err := c.Open(relaywire.Open{Invocation: "one"}, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"}); err != nil {
+	if err := c.Open(relaywire.Open{Invocation: "one"}, RelayRefusalContext{Key: refusalKey}); err != nil {
 		t.Fatal(err)
 	}
 	select {
