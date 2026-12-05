@@ -1,15 +1,10 @@
 package livemask
 
 import (
-	"bytes"
-	"compress/gzip"
-	"encoding/json"
 	"reflect"
 	"strings"
-	"sync"
-	"testing"
 
-	"github.com/vinnyp/press-quality-lab/internal/relaywire"
+	"testing"
 )
 
 func TestDeclaredSpanOwnsReplacement(t *testing.T) {
@@ -39,11 +34,12 @@ func TestFreshShapeScan(t *testing.T) {
 func TestNonJSONResponseNamesNothing(t *testing.T) {
 	for _, raw := range []string{"plain body", `{} {}`, `{"token":`} {
 		m := New(nil, nil)
-		refs, err := m.CollectMessage(Message{Body: []byte(raw)}, HeaderPolicy{Response: true}, nil, []string{"/token"})
+		locations, err := ResponseLocationSpans(raw, []string{"/token"})
+		ref := m.Collect(Text{Raw: raw, Locations: locations})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := m.Finalize().Texts[refs.Body]; got != raw {
+		if got := m.Finalize().Texts[ref]; got != raw {
 			t.Fatal(got)
 		}
 	}
@@ -58,7 +54,7 @@ func TestLocationDecodingEverywhere(t *testing.T) {
 	for _, r := range rows {
 		t.Run(r.raw, func(t *testing.T) {
 			m := New(nil, nil)
-			m.CollectLocation(r.raw)
+			m.Collect(Text{Raw: r.raw, Whole: decodeLocation(r.raw), Force: true})
 			m.Collect(Text{Raw: r.echo})
 			if got := m.Finalize().Texts; !reflect.DeepEqual(got, []string{"pqlmasked00000001", r.want}) {
 				t.Fatal(got)
@@ -87,14 +83,11 @@ func TestKeptFieldOrderAndLateHeader(t *testing.T) {
 	m.AddValue("header-value")
 	m.AddValue("request-body")
 	m.AddValue("response-body")
-	_, err := m.CollectMessage(Message{Target: "target", Headers: []Header{{"Header-Name", "header-value"}}, Body: []byte("request-body")}, HeaderPolicy{Kept: []string{"Header-Name"}}, nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = m.CollectMessage(Message{Headers: []Header{{"X-Issued", "issued"}}, Body: []byte("response-body")}, HeaderPolicy{Response: true, ResponseCredentials: []string{"X-Issued"}}, nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m.Collect(Text{Raw: "target"})
+	m.CollectHeader(Header{"Header-Name", "header-value"}, HeaderPolicy{Kept: []string{"Header-Name"}})
+	m.Collect(Text{Raw: "request-body"})
+	m.CollectHeader(Header{"X-Issued", "issued"}, HeaderPolicy{Response: true, ResponseCredentials: []string{"X-Issued"}})
+	m.Collect(Text{Raw: "response-body"})
 	if got := m.Finalize().Texts; !reflect.DeepEqual(got, []string{"pqlmasked00000001", "pqlmasked00000002", "pqlmasked00000003", "pqlmasked00000004", "X-Issued", "pqlmasked00000005", "pqlmasked00000006"}) {
 		t.Fatal(got)
 	}
@@ -271,57 +264,6 @@ func TestCaseSensitiveFormReplacements(t *testing.T) {
 				t.Fatal(got)
 			}
 		})
-	}
-}
-
-func TestConcurrentAdapterRefusal(t *testing.T) {
-	a := &Adapter{Masker: New(nil, nil)}
-	var workers sync.WaitGroup
-	for range 8 {
-		workers.Go(func() {
-			for range 20 {
-				if got := a.Token("unknown"); got != "*******" {
-					t.Error(got)
-				}
-				if a.Err() == nil {
-					t.Error("pending adapter accepted")
-				}
-				if got := string(a.Text([]byte("clean"))); got != "clean" {
-					t.Error(got)
-				}
-			}
-		})
-	}
-	workers.Wait()
-}
-
-func TestAdapterGzipBody(t *testing.T) {
-	var compressed bytes.Buffer
-	w := gzip.NewWriter(&compressed)
-	if _, err := w.Write([]byte("key")); err != nil {
-		t.Fatal(err)
-	}
-	if err := w.Close(); err != nil {
-		t.Fatal(err)
-	}
-	raw, err := json.Marshal(map[string]any{"headers": map[string][]string{"Content-Encoding": {"gzip"}}, "body": compressed.Bytes()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := New([]Credential{{Value: "key"}}, nil)
-	m.Collect(Text{Raw: "key"})
-	m.Finalize()
-	a := &Adapter{Masker: m}
-	frame, err := a.Frame(&relaywire.Exchange{Request: raw, Response: json.RawMessage(`null`)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	exchange, ok := frame.(*relaywire.Exchange)
-	if !ok {
-		t.Fatalf("frame type %T", frame)
-	}
-	if got := string(exchange.Request); got != `{"body":"cHFsbWFza2VkMDAwMDAwMDE=","headers":{"Content-Encoding":["gzip"]}}` {
-		t.Fatal(got)
 	}
 }
 

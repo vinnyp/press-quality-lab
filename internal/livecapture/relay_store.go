@@ -61,18 +61,23 @@ type RelayTimedFault struct {
 // dependencies. U13's recording package owns disk publication.
 // No method starts a relay, writes a file, or decides a verdict.
 type RelayStore struct {
-	mu            sync.Mutex
-	config        RelayStoreConfig
-	observed      []relaywire.Frame
-	exchanges     []*relaywire.Exchange
-	refusals      []relayStoredRefusal
-	contexts      map[string]RelayRefusalContext
-	pending       map[string]bool
-	starts        map[relayKey]int
-	inputs        RelayDecisionInputs
-	receivedBytes uint64
-	refusalCount  uint64
-	finalized     bool
+	arrival, lastRefusalArrival int
+	mu                          sync.Mutex
+	config                      RelayStoreConfig
+	observed                    []relaywire.Frame
+	exchanges                   []*relaywire.Exchange
+	refusals                    []relayStoredRefusal
+	contexts                    map[string]RelayRefusalContext
+	pending                     map[string]bool
+	starts                      map[relayKey]int
+	inputs                      RelayDecisionInputs
+	receivedBytes               uint64
+	refusalCount                uint64
+	lastRefusal                 *relaywire.Refusal
+	exchangeCount               uint64
+	refusalsNotKept             uint64
+	requestLeak, scanBound      bool
+	finalized                   bool
 }
 
 type relayStoredRefusal struct {
@@ -101,11 +106,55 @@ func (s *RelayStore) Observe(frame relaywire.Frame) error {
 	if err := s.learn(copy); err != nil {
 		return err
 	}
-	s.observed = append(s.observed, copy)
+	arrival := s.arrival
+	s.arrival++
+	s.scanFrame(copy)
+	if f, ok := copy.(*relaywire.Refusal); ok {
+		// Refusal records contain only a byte count, never body bytes. Keep that
+		// count separately while dropping the scanned wire body immediately.
+		var record map[string]json.RawMessage
+		if err := json.Unmarshal(f.Record, &record); err != nil {
+			return err
+		}
+		var request map[string]json.RawMessage
+		if data := record["request"]; len(data) > 0 && string(data) != "null" {
+			if err := json.Unmarshal(data, &request); err != nil {
+				return err
+			}
+			var body []byte
+			if data, ok := request["body"]; ok {
+				if err := json.Unmarshal(data, &body); err != nil {
+					return err
+				}
+			} else if _, err := relaywire.ParseRefusalFacts(f); err != nil {
+				return err
+			}
+			record["scanned_body_bytes"], err = json.Marshal(len(body))
+			if err != nil {
+				return err
+			}
+			request["body"] = json.RawMessage(`null`)
+			record["request"], err = json.Marshal(request)
+			if err != nil {
+				return err
+			}
+			f.Record, err = json.Marshal(record)
+			if err != nil {
+				return err
+			}
+		}
+		s.lastRefusal = f
+		s.lastRefusalArrival = arrival
+		if len(s.refusals) < 1000 {
+			s.observed = append(s.observed, copy)
+		}
+	} else if _, ok := copy.(*relaywire.Exchange); !ok {
+		s.observed = append(s.observed, copy)
+	}
 	switch f := copy.(type) {
 	case *relaywire.ExchangeOpen:
 		if !f.Own {
-			s.starts[relayKey{invocation: f.Invocation, position: f.Position}] = len(s.observed) - 1
+			s.starts[relayKey{invocation: f.Invocation, position: f.Position}] = arrival
 		}
 	case *relaywire.Closed:
 		if f.Error != "" {
@@ -123,7 +172,7 @@ func (s *RelayStore) Observe(frame relaywire.Frame) error {
 			s.fault(f.Invocation, f.Cause)
 		}
 	case *relaywire.Exchange:
-		s.exchanges = append(s.exchanges, f)
+		s.exchangeCount++
 		var attr relayStoreAttribution
 		if err := json.Unmarshal(f.Attribution, &attr); err != nil {
 			return err
@@ -148,6 +197,10 @@ func (s *RelayStore) Observe(frame relaywire.Frame) error {
 			return err
 		}
 		s.addBytes(uint64(len(line)))
+		if !s.inputs.RecordingBound {
+			s.exchanges = append(s.exchanges, f)
+			s.observed = append(s.observed, f)
+		}
 	}
 	return nil
 }
@@ -234,22 +287,58 @@ func (s *RelayStore) Refusal(frame *relaywire.Refusal, context RelayRefusalConte
 	if frame == nil {
 		return fmt.Errorf("nil relay refusal")
 	}
-	facts, err := refusalFacts(frame)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	reduced := s.lastRefusal
+	if reduced == nil {
+		return fmt.Errorf("refusal must be observed before recording")
+	}
+	facts, err := relaywire.ParseRefusalFacts(reduced)
 	if err != nil {
 		return err
 	}
 	if err := validateRefusalFacts(facts, context); err != nil {
 		return err
 	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.finalized {
 		return fmt.Errorf("relay store already finalized")
 	}
+	defer func() { s.lastRefusal = nil }()
 	s.refusalCount++
+	if len(s.refusals) >= 1000 {
+		s.refusalsNotKept++
+		return nil
+	}
+	// Observe has scanned and reduced this record; it owns the retained copy.
+	var kept *relaywire.Refusal
+	if len(s.observed) > 0 {
+		if refusal, ok := s.observed[len(s.observed)-1].(*relaywire.Refusal); ok {
+			kept = refusal
+		}
+	}
+	if kept == nil {
+		return fmt.Errorf("refusal must be observed before recording")
+	}
+	// Even a refusal with its request omitted must fit the line limit before
+	// it occupies one of the first 1000 kept slots. Its key is never masked.
+	if facts.Invocation != "" && len(context.Key) > 60000 {
+		minimum := relayRefusalRecord{Part: "refusal", Key: context.Key, Rule: facts.Rule, Incomplete: facts.Incomplete}
+		if !facts.Incomplete && facts.Status != 0 {
+			minimum.Status = &facts.Status
+		}
+		line, err := marshalRelayRecord(minimum)
+		if err != nil {
+			return err
+		}
+		if len(line)+1 > 65536 {
+			s.observed[len(s.observed)-1] = nil
+			s.observed = s.observed[:len(s.observed)-1]
+			s.refusalsNotKept++
+			return nil
+		}
+	}
 	context.Key = bytes.Clone(context.Key)
-	s.refusals = append(s.refusals, relayStoredRefusal{&relaywire.Refusal{Record: bytes.Clone(frame.Record)}, context, len(s.observed) - 1})
+	s.refusals = append(s.refusals, relayStoredRefusal{kept, context, s.lastRefusalArrival})
 	return nil
 }
 func (s *RelayStore) Match(match *relaywire.Match) (*relaywire.Playback, error) {
@@ -287,6 +376,9 @@ func cloneRelayInputs(in RelayDecisionInputs) RelayDecisionInputs {
 }
 
 func cloneRelayFrame(frame relaywire.Frame) (relaywire.Frame, error) {
+	if f, ok := frame.(*relaywire.Refusal); ok && f != nil {
+		return &relaywire.Refusal{Record: bytes.Clone(f.Record)}, nil
+	}
 	var copy relaywire.Frame
 	switch f := frame.(type) {
 	case *relaywire.Exchange:
@@ -360,6 +452,15 @@ func (s *RelayStore) recordingBound() {
 	if !s.inputs.RecordingBound {
 		s.inputs.RecordingBoundInvocations = s.pendingIDs()
 	}
+	s.exchanges = nil
+	kept := s.observed[:0]
+	for _, frame := range s.observed {
+		if _, ok := frame.(*relaywire.Exchange); !ok {
+			kept = append(kept, frame)
+		}
+	}
+	clear(s.observed[len(kept):])
+	s.observed = kept
 	s.inputs.RecordingBound = true
 	s.inputs.Complete = false
 }

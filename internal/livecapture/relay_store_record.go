@@ -333,9 +333,17 @@ func (s *RelayStore) Finalize() (RelayStoreResult, error) {
 		return RelayStoreResult{}, fmt.Errorf("relay store already finalized")
 	}
 	s.finalized = true
-	out := RelayStoreResult{ExchangesCount: uint64(len(s.exchanges)), RefusalsCount: s.refusalCount, ReceivedBytes: s.receivedBytes, FinalExchangeBounds: map[string]bool{}}
+	defer func() {
+		s.observed = nil
+		s.exchanges = nil
+		s.refusals = nil
+		s.lastRefusal = nil
+		s.starts = nil
+		s.config.Masker.ReleaseCollected()
+	}()
+	out := RelayStoreResult{ExchangesCount: s.exchangeCount, RefusalsNotKept: s.refusalsNotKept, RefusalsCount: s.refusalCount, ReceivedBytes: s.receivedBytes, FinalExchangeBounds: map[string]bool{}}
 	out.Observed = s.observed
-	out.RequestLeak, out.ScanBound = s.scanRequests()
+	out.RequestLeak, out.ScanBound = s.requestLeak, s.scanBound
 	m := s.config.Masker
 	// Merge refusals at their observed place among request openings. A full
 	// exchange can arrive much later than both its opening and a refusal.
@@ -487,33 +495,39 @@ type relayRefusalPlan struct {
 }
 
 func planRelayRefusal(f relayStoredRefusal, cfg RelayStoreConfig, m *livemask.Masker) (*relayRefusalPlan, error) {
-	facts, err := refusalFacts(f.frame)
+	facts, err := relaywire.ParseRefusalFacts(f.frame)
 	if err != nil {
 		return nil, err
 	}
-	var wire struct{ Request *relayStoreMessage }
+	var wire struct {
+		Request          *relayStoreMessage
+		ScannedBodyBytes *int `json:"scanned_body_bytes"`
+	}
 	if err := json.Unmarshal(f.frame.Record, &wire); err != nil {
 		return nil, err
 	}
-	p := &relayRefusalPlan{record: relayRefusalRecord{Part: "refusal", Key: json.RawMessage("null"), Rule: facts.rule, Incomplete: facts.incomplete}, target: relayStoredText{ref: -1}, prefix: f.context.TargetPrefix}
-	if facts.rule != "QL29" && facts.rule != "QL34" && facts.rule != "QL44" {
+	if wire.ScannedBodyBytes != nil {
+		facts.BodyBytes = *wire.ScannedBodyBytes
+	}
+	p := &relayRefusalPlan{record: relayRefusalRecord{Part: "refusal", Key: json.RawMessage("null"), Rule: facts.Rule, Incomplete: facts.Incomplete}, target: relayStoredText{ref: -1}, prefix: f.context.TargetPrefix}
+	if facts.Rule != "QL29" && facts.Rule != "QL34" && facts.Rule != "QL44" {
 		return nil, fmt.Errorf("invalid refusal rule")
 	}
-	if !facts.incomplete && facts.status != 0 {
-		v := facts.status
+	if !facts.Incomplete && facts.Status != 0 {
+		v := facts.Status
 		p.record.Status = &v
 	}
-	keyed := facts.invocation != ""
+	keyed := facts.Invocation != ""
 	if keyed {
 		if len(f.context.Key) == 0 {
 			return nil, fmt.Errorf("missing refusal invocation key")
 		}
 		p.record.Key = f.context.Key
 	}
-	if wire.Request == nil || facts.degraded || !relayMethod(wire.Request.Method) {
+	if wire.Request == nil || facts.Degraded || !relayMethod(wire.Request.Method) {
 		return p, nil
 	}
-	p.record.Request = &relayRefusalRequest{Method: wire.Request.Method, BodyBytes: facts.bodyBytes, Truncated: facts.truncated, HeadersTruncated: facts.headersTruncated, Headers: make([][2]string, 0)}
+	p.record.Request = &relayRefusalRequest{Method: wire.Request.Method, BodyBytes: facts.BodyBytes, Truncated: facts.Truncated, HeadersTruncated: facts.HeadersTruncated, Headers: make([][2]string, 0)}
 	p.target = collectRelayText(m, livemask.Text{Raw: wire.Request.Target, Locations: livemask.QueryLocationSpans(wire.Request.Target, cfg.QueryLocations)})
 	p.relative = keyed
 	if keyed {
@@ -522,15 +536,15 @@ func planRelayRefusal(f relayStoredRefusal, cfg RelayStoreConfig, m *livemask.Ma
 			p.relativeTarget = &t
 		}
 	}
-	rawHeaders := requestRelayHeaders(facts.raw, wire.Request.Headers)
+	rawHeaders := requestRelayHeaders(facts.Raw, wire.Request.Headers)
 	policy := cfg.Request
 	// Null-key headers keep only names and always-masked values (QL33).
-	terminated := strings.HasSuffix(string(facts.raw), "\r\n\r\n") || strings.HasSuffix(string(facts.raw), "\n\n")
+	terminated := strings.HasSuffix(string(facts.Raw), "\r\n\r\n") || strings.HasSuffix(string(facts.Raw), "\n\n")
 	if !terminated {
 		p.record.Request.HeadersTruncated = true
 		// The last header can still receive a folded continuation. Keep it
 		// for the raw leak scan, but do not record a partial field.
-		lastLine := string(facts.raw[strings.LastIndexByte(string(facts.raw), '\n')+1:])
+		lastLine := string(facts.Raw[strings.LastIndexByte(string(facts.Raw), '\n')+1:])
 		if len(rawHeaders) > 0 && (lastLine == "" || lastLine[0] == ' ' || lastLine[0] == '\t') {
 			rawHeaders = rawHeaders[:len(rawHeaders)-1]
 		}
@@ -742,8 +756,9 @@ func (p *relayRefusalPlan) fit(m *livemask.Masker, r *livemask.Result, over bool
 	return changed, nil
 }
 
-func (s *RelayStore) scanRequests() (bool, bool) {
-	leak, bound := false, false
+func (s *RelayStore) scanFrame(frame relaywire.Frame) {
+	leak, bound := s.requestLeak, s.scanBound
+	defer func() { s.requestLeak, s.scanBound = leak, bound }()
 	scan := func(id, field, text string) {
 		if s.config.LeakMasker == nil {
 			return
@@ -754,96 +769,93 @@ func (s *RelayStore) scanRequests() (bool, bool) {
 		}
 		leak = s.config.LeakMasker.ScanValuesOutsideText(text, locations) || leak
 	}
-	for _, frame := range s.observed {
-		var id string
-		var request relayStoreMessage
-		var raw []byte
-		switch f := frame.(type) {
-		case *relaywire.Final:
-			bound = bound || f.UnreadableHeaders > 0
-			continue
-		case *relaywire.Exchange:
-			id = f.Invocation
-			var a relayStoreAttribution
-			if json.Unmarshal(f.Attribution, &a) != nil || json.Unmarshal(f.Request, &request) != nil {
-				bound = true
-				continue
-			}
-			raw = a.RawHeaders
-			bound = bound || a.RequestTruncated || a.RequestMaskingUnconfirmed
-		case *relaywire.Refusal:
-			var r struct {
-				Invocation         string
-				Request            relayStoreMessage
-				Raw                []byte `json:"raw_headers"`
-				Truncated          bool
-				RequestTruncated   bool `json:"request_truncated"`
-				HeadersTruncated   bool `json:"headers_truncated"`
-				MaskingUnconfirmed bool `json:"masking_unconfirmed"`
-			}
-			if json.Unmarshal(f.Record, &r) != nil {
-				bound = true
-				continue
-			}
-			id, request, raw = r.Invocation, r.Request, r.Raw
-			bound = bound || r.Truncated || r.RequestTruncated || r.HeadersTruncated || r.MaskingUnconfirmed
-		default:
-			continue
+	var id string
+	var request relayStoreMessage
+	var raw []byte
+	switch f := frame.(type) {
+	case *relaywire.Final:
+		bound = bound || f.UnreadableHeaders > 0
+		return
+	case *relaywire.Exchange:
+		id = f.Invocation
+		var a relayStoreAttribution
+		if json.Unmarshal(f.Attribution, &a) != nil || json.Unmarshal(f.Request, &request) != nil {
+			bound = true
+			return
 		}
-		scan(id, "method", request.Method)
-		target := request.Target
-		if line, _, ok := strings.Cut(string(raw), "\n"); ok {
-			if _, rest, ok := strings.Cut(line, " "); ok {
-				if received, _, ok := strings.Cut(rest, " "); ok {
-					target = received
-				}
-			}
+		raw = a.RawHeaders
+		bound = bound || a.RequestTruncated || a.RequestMaskingUnconfirmed
+	case *relaywire.Refusal:
+		var r struct {
+			Invocation         string
+			Request            relayStoreMessage
+			Raw                []byte `json:"raw_headers"`
+			Truncated          bool
+			RequestTruncated   bool `json:"request_truncated"`
+			HeadersTruncated   bool `json:"headers_truncated"`
+			MaskingUnconfirmed bool `json:"masking_unconfirmed"`
 		}
-		scan(id, "target", target)
-		for _, h := range requestRelayHeaders(raw, request.Headers) {
-			scan(id, "header_name", h.Name)
-			scan(id, "header:"+strings.ToLower(h.Name), h.Value)
+		if json.Unmarshal(f.Record, &r) != nil {
+			bound = true
+			return
 		}
-		// The parsed header view omits malformed lines and an incomplete tail.
-		// Scan omitted bytes too; only a valid header name grants a location.
-		lines := strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n")
-		previousHeader, endedHeaders := false, false
-		for i, line := range lines {
-			if i == 0 {
-				if method, rest, ok := strings.Cut(line, " "); ok {
-					if _, protocol, ok := strings.Cut(rest, " "); ok && strings.HasPrefix(protocol, "HTTP/") {
-						scan(id, "raw_line", method)
-						scan(id, "raw_line", protocol)
-						continue
-					}
-				}
-			}
-			if line == "" {
-				previousHeader = false
-				endedHeaders = endedHeaders || i > 0
-				continue
-			}
-			if endedHeaders {
-				scan(id, "raw_line", line)
-				continue
-			}
-			if (line[0] == ' ' || line[0] == '\t') && previousHeader {
-				// Complete folded lines are already in requestRelayHeaders.
-				if i == len(lines)-1 && !strings.HasSuffix(string(raw), "\n") {
-					scan(id, "raw_tail", line)
-				}
-				continue
-			}
-			name, value, valid := strings.Cut(line, ":")
-			previousHeader = valid && validHeaderName(name)
-			if !previousHeader {
-				scan(id, "raw_line", line)
-			} else if i == len(lines)-1 && !strings.HasSuffix(string(raw), "\n") {
-				scan(id, "header_name", name)
-				scan(id, "header:"+strings.ToLower(name), strings.Trim(value, " \t"))
-			}
-		}
-		scan(id, "body", string(request.Body))
+		id, request, raw = r.Invocation, r.Request, r.Raw
+		bound = bound || r.Truncated || r.RequestTruncated || r.HeadersTruncated || r.MaskingUnconfirmed
+	default:
+		return
 	}
-	return leak, bound
+	scan(id, "method", request.Method)
+	target := request.Target
+	if line, _, ok := strings.Cut(string(raw), "\n"); ok {
+		if _, rest, ok := strings.Cut(line, " "); ok {
+			if received, _, ok := strings.Cut(rest, " "); ok {
+				target = received
+			}
+		}
+	}
+	scan(id, "target", target)
+	for _, h := range requestRelayHeaders(raw, request.Headers) {
+		scan(id, "header_name", h.Name)
+		scan(id, "header:"+strings.ToLower(h.Name), h.Value)
+	}
+	// The parsed header view omits malformed lines and an incomplete tail.
+	// Scan omitted bytes too; only a valid header name grants a location.
+	lines := strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n")
+	previousHeader, endedHeaders := false, false
+	for i, line := range lines {
+		if i == 0 {
+			if method, rest, ok := strings.Cut(line, " "); ok {
+				if _, protocol, ok := strings.Cut(rest, " "); ok && strings.HasPrefix(protocol, "HTTP/") {
+					scan(id, "raw_line", method)
+					scan(id, "raw_line", protocol)
+					continue
+				}
+			}
+		}
+		if line == "" {
+			previousHeader = false
+			endedHeaders = endedHeaders || i > 0
+			continue
+		}
+		if endedHeaders {
+			scan(id, "raw_line", line)
+			continue
+		}
+		if (line[0] == ' ' || line[0] == '\t') && previousHeader {
+			// Complete folded lines are already in requestRelayHeaders.
+			if i == len(lines)-1 && !strings.HasSuffix(string(raw), "\n") {
+				scan(id, "raw_tail", line)
+			}
+			continue
+		}
+		name, value, valid := strings.Cut(line, ":")
+		previousHeader = valid && validHeaderName(name)
+		if !previousHeader {
+			scan(id, "raw_line", line)
+		} else if i == len(lines)-1 && !strings.HasSuffix(string(raw), "\n") {
+			scan(id, "header_name", name)
+			scan(id, "header:"+strings.ToLower(name), strings.Trim(value, " \t"))
+		}
+	}
+	scan(id, "body", string(request.Body))
 }

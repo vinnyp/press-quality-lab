@@ -516,12 +516,12 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 		return fmt.Errorf("unexpected relay frame")
 	}
 	if refusal, ok := frame.(*relaywire.Refusal); ok {
-		facts, err := refusalFacts(refusal)
+		facts, err := relaywire.ParseRefusalFacts(refusal)
 		if err != nil {
 			return err
 		}
 		c.mu.Lock()
-		context := c.refusalContexts[facts.invocation]
+		context := c.refusalContexts[facts.Invocation]
 		context.Key = append([]byte(nil), context.Key...)
 		c.mu.Unlock()
 		return c.sink.Refusal(refusal, context)

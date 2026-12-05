@@ -19,9 +19,10 @@ type Credential struct {
 	Prefix, Alphabet string
 }
 type value struct {
-	text    string
-	ordinal int
-	runs    []string
+	text     string
+	ordinal  int
+	runs     []partialRun
+	patterns []searchPattern
 }
 
 // Masker collects the grade's values and texts, then resolves ordinals in a
@@ -29,16 +30,20 @@ type value struct {
 // request header names and values, request body, response headers, response body.
 // Non-kept evidence can teach values, but must not be collected for ordinals.
 // Methods serialize access; the caller determines the order of concurrent input.
-type basicPair struct{ user, secret *value }
+type basicPair struct {
+	user, secret *value
+	patterns     []searchPattern
+}
 
 type Masker struct {
+	matcher  *patternMatcher
+	dirty    bool
 	pairs    []basicPair
 	mu       sync.Mutex
 	values   []*value
 	texts    []Text
 	next     int
 	seedNext int
-	final    bool
 }
 
 // Location identifies a declared credential interval in its original field.
@@ -108,6 +113,7 @@ func (m *Masker) add(s string) *value {
 	}
 	v := &value{text: s}
 	m.values = append(m.values, v)
+	m.dirty = true
 	return v
 }
 func (m *Masker) number(v *value) {
@@ -126,7 +132,7 @@ func token(v *value) string { return fmt.Sprintf("pqlmasked%08x", v.ordinal) }
 // AddValue learns a foreign or response-issued credential at any length.
 // It remains legal after Finalize for immediate live output, but collected
 // artifacts must be finalized again so earlier texts see the new value.
-func (m *Masker) AddValue(s string) { m.mu.Lock(); defer m.mu.Unlock(); m.add(s); m.final = false }
+func (m *Masker) AddValue(s string) { m.mu.Lock(); defer m.mu.Unlock(); m.add(s) }
 
 // AddSecret learns an additional placed secret and its partial runs.
 func (m *Masker) AddSecret(s, prefix, alphabet string) {
@@ -134,8 +140,9 @@ func (m *Masker) AddSecret(s, prefix, alphabet string) {
 	defer m.mu.Unlock()
 	if v := m.add(s); v != nil {
 		v.runs = append(v.runs, partialRuns(s, prefix, alphabet)...)
+		v.patterns = nil
+		m.dirty = true
 	}
-	m.final = false
 }
 
 // Collect copies one text and returns its index in Finalize's result.
@@ -153,7 +160,6 @@ func (m *Masker) Collect(t Text) int {
 	}
 	t.Locations = append([]Location(nil), t.Locations...)
 	m.texts = append(m.texts, t)
-	m.final = false
 	return len(m.texts) - 1
 }
 
@@ -169,13 +175,18 @@ func (m *Masker) AddBasic(user string, secrets ...string) {
 	}
 	for _, secret := range secrets {
 		if p := m.add(secret); p != nil {
-			m.pairs = append(m.pairs, basicPair{u, p})
+			m.pairs = append(m.pairs, basicPair{user: u, secret: p})
+			m.dirty = true
 		}
 	}
-	m.final = false
 }
 
-func partialRuns(s, prefix, alphabet string) []string {
+type partialRun struct {
+	tail    string
+	minimum int
+}
+
+func partialRuns(s, prefix, alphabet string) []partialRun {
 	r := []rune(s)
 	first := utf8.RuneCountInString(prefix)
 	if first > len(r) {
@@ -201,14 +212,21 @@ func partialRuns(s, prefix, alphabet string) []string {
 			}
 		}
 	}
-	var out []string
+	var out []partialRun
+	if bits == 0 {
+		return nil
+	}
 	for i := 0; i < len(r); i++ {
-		for j := i + 16; j <= len(r); j++ {
-			if float64(max(0, j-max(i, first)))*bits >= 64 && (i != 0 || j != len(r)) {
-				out = append(out, string(r[i:j]))
-			}
+		j := max(i+16, max(i, first)+int(math.Ceil(64/bits)))
+		end := len(r)
+		if i == 0 {
+			end--
+		} // The whole value is a non-partial candidate.
+		if j <= end {
+			out = append(out, partialRun{string(r[i:end]), len(string(r[i:j]))})
 		}
 	}
+
 	return out
 }
 
@@ -223,8 +241,12 @@ type candidate struct {
 }
 
 func normalized(s string, mode int) (string, []int) {
+	if mode == 1 && !strings.ContainsAny(s, " \t\n\r\f\v\x1b") || mode == 2 && !strings.ContainsAny(s, "\n\r") {
+		return s, nil
+	}
 	var b strings.Builder
-	var positions []int
+	b.Grow(len(s))
+	positions := make([]int, 0, len(s))
 	for i := 0; i < len(s); {
 		c := s[i]
 		if mode == 1 && c == 27 && i+1 < len(s) {
@@ -255,81 +277,13 @@ func normalized(s string, mode int) (string, []int) {
 	return b.String(), positions
 }
 func (m *Masker) candidates(s string) []candidate {
-	var out []candidate
-	for mode := 0; mode < 3; mode++ {
-		text := s
-		var pos []int
-		if mode != 0 {
-			text, pos = normalized(s, mode)
-		}
-		for _, v := range m.values {
-			values := append([]string{v.text}, v.runs...)
-			for ri, raw := range values {
-				for _, f := range EncodeForms(raw) {
-					originalForm := f.Text
-					if mode == 1 {
-						f.Text, _ = normalized(f.Text, 1)
-					}
-					if f.Text == "" || mode == 2 && !(f.kind >= 1 && f.kind <= 4) {
-						continue
-					}
-					for at := 0; at <= len(text)-len(f.Text); {
-						i := strings.Index(text[at:], f.Text)
-						if i < 0 {
-							break
-						}
-						i += at
-						end := i + len(f.Text)
-						start := i
-						stop := end
-						norm := false
-						if mode != 0 {
-							start = pos[i]
-							stop = pos[end-1] + 1
-							norm = stop-start != len(f.Text) || f.Text != originalForm
-						}
-						out = append(out, candidate{start: start, end: stop, v: v, f: f, partial: ri != 0, normalized: norm, matched: raw})
-						at = i + 1
-					}
-				}
-			}
-		}
+	if m.matcher == nil || m.dirty {
+		m.matcher = m.buildMatcher()
+		m.dirty = false
 	}
-	for _, pair := range m.pairs {
-		raw := pair.user.text + ":" + pair.secret.text
-		for mode := 0; mode < 3; mode++ {
-			text := s
-			var pos []int
-			if mode != 0 {
-				text, pos = normalized(s, mode)
-			}
-			for _, f := range EncodeForms(raw) {
-				if f.kind < 1 || f.kind > 4 {
-					continue
-				}
-				for at := 0; at <= len(text)-len(f.Text); {
-					n := strings.Index(text[at:], f.Text)
-					if n < 0 {
-						break
-					}
-					n += at
-					e := n + len(f.Text)
-					start, end := n, e
-					norm := false
-					if mode != 0 {
-						start = pos[n]
-						end = pos[e-1] + 1
-						norm = end-start != len(f.Text)
-					}
-					out = append(out, candidate{start: start, end: end, v: pair.secret, user: pair.user, f: f, matched: raw, normalized: norm})
-					at = n + 1
-				}
-			}
-		}
-	}
-
-	return out
+	return m.matcher.candidates(s)
 }
+
 func better(a, b candidate) bool {
 	if a.start != b.start {
 		return a.start < b.start
@@ -369,18 +323,6 @@ func better(a, b candidate) bool {
 		return a.f.offset < b.f.offset
 	}
 	return !a.normalized && b.normalized
-}
-func resolve(c []candidate) []candidate {
-	sort.SliceStable(c, func(i, j int) bool { return better(c[i], c[j]) })
-	var out []candidate
-	end := 0
-	for _, v := range c {
-		if v.start >= end {
-			out = append(out, v)
-			end = v.end
-		}
-	}
-	return out
 }
 
 func alphabet(c byte, kind int) bool {
@@ -476,17 +418,22 @@ func (m *Masker) transformLocations(s string, stars bool, locations []Location) 
 	var b strings.Builder
 	var spans []Span
 	cursor := 0
+	matches := candidates
+	sort.SliceStable(matches, func(i, j int) bool { return better(matches[i], matches[j]) })
 	for {
-		var remaining []candidate
-		for _, c := range candidates {
-			if c.start >= cursor {
-				remaining = append(remaining, c)
-			}
+		for len(matches) > 0 && matches[0].start < cursor {
+			matches = matches[1:]
 		}
-		matches := resolve(remaining)
 		if len(matches) == 0 {
 			break
 		}
+		best := 0
+		for i := 1; i < len(matches) && matches[i].start == matches[0].start; i++ {
+			if better(matches[i], matches[best]) {
+				best = i
+			}
+		}
+		matches[0], matches[best] = matches[best], matches[0]
 		c := matches[0]
 		start, end := c.start, c.end
 		replacement := ""
@@ -505,9 +452,27 @@ func (m *Masker) transformLocations(s string, stars bool, locations []Location) 
 				replacement = token(c.v)
 			} else if c.f.kind >= 1 && c.f.kind <= 4 {
 				rs, re, data, kind, ok := baseRun(s, c)
+				var selected []candidate
+				selectedEnd := cursor
+				for i := 0; i < len(matches) && matches[i].start < re; {
+					best := i
+					j := i + 1
+					for j < len(matches) && matches[j].start == matches[i].start {
+						if better(matches[j], matches[best]) {
+							best = j
+						}
+						j++
+					}
+					d := matches[best]
+					if d.start >= selectedEnd {
+						selected = append(selected, d)
+						selectedEnd = d.end
+					}
+					i = j
+				}
 				// An enclosing base64 run must not swallow a separate selected match.
 				if ok {
-					for _, d := range matches {
+					for _, d := range selected {
 						if d.start >= re || d.end <= rs {
 							continue
 						}
@@ -528,8 +493,8 @@ func (m *Masker) transformLocations(s string, stars bool, locations []Location) 
 					// each replacement would invalidate the remaining original positions.
 					var decoded strings.Builder
 					p := 0
-					for j := 0; j < len(matches) && matches[j].start < re; j++ {
-						d := matches[j]
+					for j := 0; j < len(selected) && selected[j].start < re; j++ {
+						d := selected[j]
 						if d.normalized {
 							continue
 						}
@@ -616,7 +581,6 @@ func (m *Masker) Finalize() Result {
 		out.Texts = append(out.Texts, s)
 		out.Written = append(out.Written, spans)
 	}
-	m.final = true
 	return out
 }
 
@@ -665,7 +629,7 @@ func (m *Masker) ScanText(s string) bool {
 // A scan also recognizes a fresh shape without changing grade discoveries or
 // ordinals. The caller decides QL47's response/seed exceptions and leak scope.
 func (m *Masker) scanCandidates(s string) []candidate {
-	scan := &Masker{values: append([]*value(nil), m.values...), pairs: m.pairs}
+	scan := &Masker{values: append([]*value(nil), m.values...), pairs: m.pairs, matcher: m.matcher, dirty: m.dirty}
 	scan.discover(s)
 	return scan.candidates(s)
 }
@@ -701,7 +665,6 @@ func (m *Masker) ReplaceCollected(index int, placeholder string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.texts[index] = Text{Raw: placeholder, Placeholder: true}
-	m.final = false
 }
 
 // LearnText discovers shape values without treating this text as kept evidence
@@ -711,7 +674,6 @@ func (m *Masker) LearnText(s string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.discover(s)
-	m.final = false
 }
 
 // ValueSpan binds a declared location to the credential value placed there.
@@ -759,5 +721,7 @@ func (m *Masker) Learn(t Text) {
 	if !t.Placeholder {
 		m.discover(t.Raw)
 	}
-	m.final = false
 }
+
+// ReleaseCollected releases raw recording fields after their final scan and encoding.
+func (m *Masker) ReleaseCollected() { m.mu.Lock(); defer m.mu.Unlock(); m.texts = nil }

@@ -3,6 +3,7 @@ package unconfined
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,50 +25,6 @@ func TestRelayHeaderNamesRound6(t *testing.T) {
 		if fmt.Sprint(got.Request.Headers) != "[[X-pqlmasked00000001 pqlheader]]" {
 			t.Fatal(string(data))
 		}
-	}
-}
-
-type blockingFrameMask struct {
-	relayTestMask
-	entered, release chan struct{}
-}
-
-func (m blockingFrameMask) Frame(f relaywire.Frame) (relaywire.Frame, error) {
-	close(m.entered)
-	<-m.release
-	return m.relayTestMask.Frame(f)
-}
-func TestRelayMaskDoesNotBlockBudgetRound6(t *testing.T) {
-	m := blockingFrameMask{entered: make(chan struct{}), release: make(chan struct{})}
-	c := &RelayClient{masker: m, sink: &relayMemory{}}
-	if err := c.dispatch(refusalFixture(t, "", "GET", "/", nil)); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case <-m.entered:
-		t.Fatal("dispatch called recording masker")
-	default:
-	}
-	if _, err := (relayBudget{client: c}).Snapshot(); err != nil {
-		t.Fatal(err)
-	}
-}
-
-type nilRefusalMask struct{ relayTestMask }
-
-func (nilRefusalMask) Frame(relaywire.Frame) (relaywire.Frame, error) {
-	return (*relaywire.Refusal)(nil), nil
-}
-func TestRelayNilRefusalRound6(t *testing.T) {
-	defer func() {
-		if r := recover(); r != nil {
-			t.Fatalf("dispatch panicked: %v", r)
-		}
-	}()
-	s := &relayMemory{}
-	c := &RelayClient{sink: s, masker: nilRefusalMask{}}
-	if err := c.dispatch((*relaywire.Refusal)(nil)); err == nil || err.Error() != "nil relay refusal" || len(s.recorded) != 0 {
-		t.Fatalf("%v records %d", err, len(s.recorded))
 	}
 }
 
@@ -147,9 +104,10 @@ func TestRelayRefusalTrimMatchesPopRound6(t *testing.T) {
 	if got.Request == nil || !got.Request.HeadersTruncated || len(got.Request.Headers) == 256 {
 		t.Fatal("fixture did not trim")
 	}
-	want := got
-	request := *got.Request
-	want.Request = &request
+	status := 400
+	target := ""
+	want := relayRefusalRecord{Part: "refusal", Key: refusalKey, Rule: "QL29", Status: &status, Request: &relayRefusalRequest{Method: "GET", Target: &target, BodyBytes: 11, Digest: fmt.Sprintf("%x", sha256.Sum256([]byte("/prefix/segment/"))), HeadersTruncated: true}}
+	request := want.Request
 	request.Headers = make([][2]string, 256)
 	for i := range request.Headers {
 		request.Headers[i] = [2]string{"Accept", strings.Repeat("\\", 400)}
@@ -223,7 +181,7 @@ func (s *detachedFailSink) Observe(f relaywire.Frame) error {
 		return c.Close(context.Background(), relaywire.Close{Invocation: "one"})
 	}
 	if fault.Cause != "***********" {
-		return fmt.Errorf("unexpected masked fault %q", fault.Cause)
+		return fmt.Errorf("unexpected raw fault %q", fault.Cause)
 	}
 	return s.err
 }

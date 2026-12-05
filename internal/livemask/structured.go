@@ -1,11 +1,6 @@
 package livemask
 
 import (
-	"bytes"
-	"compress/gzip"
-	"encoding/json"
-	"errors"
-	"io"
 	"strings"
 )
 
@@ -87,49 +82,6 @@ func headerText(h Header, p HeaderPolicy) Text {
 	return t
 }
 
-func (m *Masker) CollectLocation(raw string) int {
-	return m.Collect(Text{Raw: raw, Whole: decodeLocation(raw), Force: true})
-}
-
-// CollectResponsePart accepts the exact JSON bytes of one selected part. The
-// caller selects parts with the subject file's JSON-pointer rules; no JSON is
-// re-serialized before the non-string value is registered as a masked value.
-func (m *Masker) CollectResponsePart(raw string) (int, error) {
-	if !json.Valid([]byte(raw)) {
-		return 0, errors.New("invalid response credential JSON")
-	}
-	v := raw
-	if len(raw) > 0 && raw[0] == '"' {
-		if err := json.Unmarshal([]byte(raw), &v); err != nil {
-			return 0, err
-		}
-	}
-	return m.Collect(Text{Raw: raw, Whole: v, Force: true, JSON: true}), nil
-}
-
-// DecodeBody operates on an already bounded body. The caller omits a body cut
-// by the exchange bound instead of calling this function with its kept head.
-// It never opens a file or starts a process.
-func DecodeBody(body []byte, contentEncoding string) ([]byte, error) {
-	switch strings.ToLower(strings.TrimSpace(contentEncoding)) {
-	case "", "identity":
-		return bytes.Clone(body), nil
-	case "gzip":
-		r, err := gzip.NewReader(bytes.NewReader(body))
-		if err != nil {
-			return nil, errors.New("masking unconfirmed: invalid gzip")
-		}
-		data, readErr := io.ReadAll(r)
-		closeErr := r.Close()
-		if readErr != nil || closeErr != nil {
-			return nil, errors.New("masking unconfirmed: invalid gzip")
-		}
-		return data, nil
-	default:
-		return nil, errors.New("masking unconfirmed: unsupported content encoding")
-	}
-}
-
 // QueryLocationSpans retains the target as one text while marking each declared
 // query value for whole-location replacement. A plus is never a space.
 func QueryLocationSpans(target string, names []string) []Location {
@@ -162,51 +114,6 @@ func QueryLocationSpans(target string, names []string) []Location {
 		start = end + 1
 	}
 	return out
-}
-
-// Message holds ordered evidence, not a wire or recording representation.
-// A nil body means no kept body (including an exchange-bound omission).
-type Message struct {
-	Target          string
-	Headers         []Header
-	Body            []byte
-	ContentEncoding string
-}
-
-// MessageRefs identifies its stored fields in the final result.
-type MessageRefs struct {
-	Target  int
-	Headers [][2]int
-	Body    int
-}
-
-// CollectMessage keeps the QL23 field order. ResponseParts are JSON pointers,
-// including '*' selectors, resolved against the original decoded body bytes.
-// Call request then response for each exchange, in arrival order.
-func (m *Masker) CollectMessage(message Message, p HeaderPolicy, queries, responseParts []string) (MessageRefs, error) {
-	decoded, err := DecodeBody(message.Body, message.ContentEncoding)
-	if err != nil {
-		return MessageRefs{}, err
-	}
-	var locations []Location
-	if p.Response && len(responseParts) > 0 && len(decoded) > 0 {
-		locations, err = ResponseLocationSpans(string(decoded), responseParts)
-		if err != nil {
-			return MessageRefs{}, err
-		}
-	}
-	refs := MessageRefs{Target: -1, Body: -1}
-	if !p.Response {
-		refs.Target = m.Collect(Text{Raw: message.Target, Locations: QueryLocationSpans(message.Target, queries)})
-	}
-	for _, h := range message.Headers {
-		n, v := m.CollectHeader(h, p)
-		refs.Headers = append(refs.Headers, [2]int{n, v})
-	}
-	if message.Body != nil {
-		refs.Body = m.Collect(Text{Raw: string(decoded), Locations: locations})
-	}
-	return refs, nil
 }
 
 // LearnHeader applies the same credential and kept-header policy as collection,

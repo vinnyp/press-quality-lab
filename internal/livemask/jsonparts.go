@@ -9,23 +9,32 @@ import (
 	"strings"
 )
 
-type jsonPart struct {
-	start, end  int
-	path        []string
-	stringValue *string
-}
-
 // ResponseLocationSpans selects credential parts without reserializing JSON:
 // non-string values are learned exactly as their original JSON text appears.
 func ResponseLocationSpans(raw string, pointers []string) ([]Location, error) {
-	if !json.Valid([]byte(raw)) {
+	if len(pointers) == 0 || !json.Valid([]byte(raw)) {
 		return nil, nil
 	}
 	d := json.NewDecoder(strings.NewReader(raw))
 	d.UseNumber()
-	var parts []jsonPart
-	var walk func([]string) error
-	walk = func(path []string) error {
+	var selectors [][]string
+	for _, pointer := range pointers {
+		var tokens []string
+		if pointer != "" {
+			if !strings.HasPrefix(pointer, "/") {
+				return nil, errors.New("invalid response credential pointer")
+			}
+			tokens = strings.Split(pointer[1:], "/")
+			for i, token := range tokens {
+				tokens[i] = strings.ReplaceAll(strings.ReplaceAll(token, "~1", "/"), "~0", "~")
+			}
+		}
+		selectors = append(selectors, tokens)
+	}
+	var out []Location
+	var path []string
+	var walk func() error
+	walk = func() error {
 		start := int(d.InputOffset())
 		for start < len(raw) && bytes.ContainsRune([]byte(" \t\r\n:,"), rune(raw[start])) {
 			start++
@@ -51,15 +60,19 @@ func ResponseLocationSpans(raw string, pointers []string) ([]Location, error) {
 					if !ok {
 						return errors.New("invalid JSON member")
 					}
-					if err := walk(append(append([]string{}, path...), name)); err != nil {
+					path = append(path, name)
+					if err := walk(); err != nil {
 						return err
 					}
+					path = path[:len(path)-1]
 				}
 			case '[':
 				for n := 0; d.More(); n++ {
-					if err := walk(append(append([]string{}, path...), strconv.Itoa(n))); err != nil {
+					path = append(path, strconv.Itoa(n))
+					if err := walk(); err != nil {
 						return err
 					}
+					path = path[:len(path)-1]
 				}
 			default:
 				return errors.New("invalid JSON delimiter")
@@ -68,45 +81,34 @@ func ResponseLocationSpans(raw string, pointers []string) ([]Location, error) {
 				return err
 			}
 		}
-		parts = append(parts, jsonPart{start, int(d.InputOffset()), path, sv})
-		return nil
-	}
-	if err := walk(nil); err != nil {
-		return nil, err
-	}
-	if _, err := d.Token(); err != io.EOF {
-		return nil, errors.New("response body is not one JSON value")
-	}
-	var out []Location
-	for _, part := range parts {
-		for _, pointer := range pointers {
-			var tokens []string
-			if pointer != "" {
-				if !strings.HasPrefix(pointer, "/") {
-					return nil, errors.New("invalid response credential pointer")
-				}
-				tokens = strings.Split(pointer[1:], "/")
-			}
-			if len(tokens) != len(part.path) {
+		for _, tokens := range selectors {
+			if len(tokens) != len(path) {
 				continue
 			}
 			matches := true
 			for i, token := range tokens {
-				token = strings.ReplaceAll(strings.ReplaceAll(token, "~1", "/"), "~0", "~")
-				if token != "*" && token != part.path[i] {
+				if token != "*" && token != path[i] {
 					matches = false
 					break
 				}
 			}
 			if matches {
-				value := raw[part.start:part.end]
-				if part.stringValue != nil {
-					value = *part.stringValue
+				end := int(d.InputOffset())
+				value := raw[start:end]
+				if sv != nil {
+					value = *sv
 				}
-				out = append(out, Location{Start: part.start, End: part.end, Value: value, JSON: true})
+				out = append(out, Location{Start: start, End: end, Value: value, JSON: true})
 				break
 			}
 		}
+		return nil
+	}
+	if err := walk(); err != nil {
+		return nil, err
+	}
+	if _, err := d.Token(); err != io.EOF {
+		return nil, errors.New("response body is not one JSON value")
 	}
 	return out, nil
 }

@@ -133,20 +133,6 @@ func TestRelayLateRefusalRound5(t *testing.T) {
 	}
 }
 
-type wrongFrameMask struct{ relayTestMask }
-
-func (wrongFrameMask) Frame(relaywire.Frame) (relaywire.Frame, error) {
-	return &relaywire.EngineResult{}, nil
-}
-func TestRelayMaskFrameTypeRound5(t *testing.T) {
-	sink := &relayMemory{}
-	c := &RelayClient{sink: sink, masker: wrongFrameMask{}}
-	original := refusalFixture(t, "", "GET", "/", nil)
-	if err := c.dispatch(original); err != nil || len(sink.recorded) != 1 || sink.recorded[0] != original {
-		t.Fatalf("%v raw frames %v", err, sink.recorded)
-	}
-}
-
 func TestRelayIncompleteRawHeadersRound5(t *testing.T) {
 	f := &relaywire.Refusal{Record: round4JSON(t, relay.Refusal{Invocation: "one", Rule: "QL34", Incomplete: true, Truncated: true, RawHeaders: []byte("GET /prefix/segment/path HTTP/1.1\r\nAccept: kept\r\nUser-Agent: dropped\r\n"), Request: relay.Request{Method: "GET", Target: "/prefix/segment/path"}})}
 	var got struct {

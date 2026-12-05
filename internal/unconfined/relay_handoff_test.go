@@ -26,7 +26,7 @@ func (s *handoffSink) Refusal(f *relaywire.Refusal, c RelayRefusalContext) error
 func TestRelayRawHandoffAllFrames(t *testing.T) {
 	s := &handoffSink{}
 	clock := time.Now()
-	c := &RelayClient{sink: s, masker: wrongFrameMask{}, clock: clock, ready: clock, stopping: true, facts: map[string]RelayFacts{}, intervals: map[relayKey]int{}, barriers: map[relayWindow]chan struct{}{{invocation: "one"}: make(chan struct{})}, refusalContexts: map[string]RelayRefusalContext{"one": {Key: refusalKey, TargetPrefix: "/prefix/segment"}}}
+	c := &RelayClient{sink: s, masker: relayTestMask{}, clock: clock, ready: clock, stopping: true, facts: map[string]RelayFacts{}, intervals: map[relayKey]int{}, barriers: map[relayWindow]chan struct{}{{invocation: "one"}: make(chan struct{})}, refusalContexts: map[string]RelayRefusalContext{"one": {Key: refusalKey, TargetPrefix: "/prefix/segment"}}}
 	refusal := refusalFixture(t, "one", "GET", "/prefix/segment/test-secret", nil)
 	before := bytes.Clone(refusal.Record)
 	frames := []relaywire.Frame{&relaywire.ExchangeOpen{Invocation: "one", Position: 1}, &relaywire.Fault{Invocation: "one", Cause: "test-secret"}, &relaywire.EngineResult{ID: "engine", Cause: "test-secret"}, refusal, &relaywire.ExchangeClose{Invocation: "one", Position: 1}, &relaywire.Closed{Invocation: "one"}, &relaywire.Final{}}
