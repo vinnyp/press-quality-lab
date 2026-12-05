@@ -26,6 +26,8 @@ func TestRelayACLEntries(t *testing.T) {
 		{"genericwrite", 1, 1 << 23, false},
 		{"genericall", 1, 1 << 21, false},
 		{"permitread", 1, 1 << 1, true},
+		{"unknownright", 1, 1 << 31, false},
+		{"unknownkind", 3, 0, false},
 		{"denywrite", 2, 1 << 2, true},
 		{"permitwrite", 1, 1 << 2, false},
 		{"permitappend", 1, 1 << 5, false},
@@ -43,11 +45,12 @@ func TestRelayACLEntries(t *testing.T) {
 			buf[16] = 1 // owner GUID
 			binary.LittleEndian.PutUint32(buf[48:], 1)
 			buf[56] = 2 // another principal's GUID
-			binary.LittleEndian.PutUint32(buf[72:], row.kind)
+			binary.LittleEndian.PutUint32(buf[72:], 1)
 			// Positive control: the entry grants no write right.
 			if err := parseRelayACL(buf); err != nil {
 				t.Fatal("nonwrite control", err)
 			}
+			binary.LittleEndian.PutUint32(buf[72:], row.kind)
 			binary.LittleEndian.PutUint32(buf[76:], row.rights)
 			if err := parseRelayACL(buf); (err == nil) != row.allowed {
 				t.Fatalf("ACL rights %#x: %v", row.rights, err)
@@ -64,6 +67,7 @@ func TestRelayACLStructure(t *testing.T) {
 		binary.LittleEndian.PutUint32(buf[8:], 68)
 		binary.LittleEndian.PutUint32(buf[12:], 0x012cc16d)
 		binary.LittleEndian.PutUint32(buf[48:], 1)
+		binary.LittleEndian.PutUint32(buf[72:], 1)
 		return buf
 	}
 	for _, row := range []struct {
@@ -96,6 +100,9 @@ func TestRelayACLCountBound(t *testing.T) {
 		binary.LittleEndian.PutUint32(buf[8:], uint32(size-12))
 		binary.LittleEndian.PutUint32(buf[12:], 0x012cc16d)
 		binary.LittleEndian.PutUint32(buf[48:], count)
+		for i := 0; i < int(count); i++ {
+			binary.LittleEndian.PutUint32(buf[72+24*i:], 1)
+		}
 		if err := parseRelayACL(buf); (err == nil) != (count == 128) {
 			t.Fatalf("ACL count bound %d: %v", count, err)
 		}

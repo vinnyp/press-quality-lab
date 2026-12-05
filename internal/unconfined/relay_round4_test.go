@@ -321,11 +321,7 @@ func TestRelayCallbackCloseErrorCleanupRound4(t *testing.T) {
 	if fault.Invocation != "one" || fault.Cause != "***********" {
 		t.Fatalf("%+v", fault)
 	}
-	var invocationFault *RelayInvocationFault
-	if !errors.As(c.barrierErrors[relayWindow{"one", "", ""}], &invocationFault) || invocationFault.Invocation != "one" || invocationFault.Cause != "***********" {
-		t.Fatal("lost close result")
-	}
-	if len(c.barrierErrors) != 1 || len(c.barrierDetached) != 0 || len(c.barriers) != 0 {
+	if len(c.barrierErrors) != 0 || len(c.barrierDetached) != 0 || len(c.barriers) != 0 {
 		t.Fatal("unawaited close retained barrier state")
 	}
 }

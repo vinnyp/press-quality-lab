@@ -15,7 +15,7 @@ import (
 )
 
 func TestRelayCloseFault(t *testing.T) {
-	c, _ := startStub(t, "closefault")
+	c, sink := startStub(t, "closefault")
 	if err := c.Open(relaywire.Open{Invocation: "one"}, RelayRefusalContext{Key: refusalKey}); err != nil {
 		t.Fatal(err)
 	}
@@ -29,6 +29,13 @@ func TestRelayCloseFault(t *testing.T) {
 	if c.Err() != nil {
 		t.Fatalf("invocation fault ended relay: %v", c.Err())
 	}
+	sink.mu.Lock()
+	for _, f := range sink.raw {
+		if _, ok := f.(*relaywire.Fault); ok {
+			t.Error("awaited close also observed fault")
+		}
+	}
+	sink.mu.Unlock()
 	c.mu.Lock()
 	running := c.running["one"]
 	c.mu.Unlock()

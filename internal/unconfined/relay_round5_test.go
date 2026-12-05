@@ -97,6 +97,11 @@ func TestRelayLateRefusalRound5(t *testing.T) {
 			if err := c.dispatch(&relaywire.Closed{Invocation: "one", Segment: "segment", Error: closeError}); err != nil {
 				t.Fatal(err)
 			}
+			for _, raw := range sink.raw {
+				if _, ok := raw.(*relaywire.Fault); ok {
+					t.Fatal("awaited close also observed fault")
+				}
+			}
 			f := refusalFixture(t, "one", "GET", "/prefix/segment/late", nil)
 			var obj map[string]any
 			if err := json.Unmarshal(f.Record, &obj); err != nil {
@@ -110,6 +115,9 @@ func TestRelayLateRefusalRound5(t *testing.T) {
 			var got struct {
 				Key     json.RawMessage
 				Request relayRefusalRequest
+			}
+			if len(sink.recorded) != 1 {
+				t.Fatalf("records: %d", len(sink.recorded))
 			}
 			if err := json.Unmarshal(relayFrameAs[*relaywire.Refusal](t, sink.recorded[0]).Record, &got); err != nil {
 				t.Fatal(err)
@@ -137,6 +145,9 @@ func (m *recordedHeaderMask) RecordedHeader(s string) (string, error) {
 	if m.err != nil {
 		return "", m.err
 	}
+	if keptRefusalHeader(s) || s == "X-Extra" {
+		return s, nil
+	}
 	return "recorded-" + s, nil
 }
 func TestRelayRecordedHeadersRound5(t *testing.T) {
@@ -157,7 +168,7 @@ func TestRelayRecordedHeadersRound5(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := [][2]string{{"Accept", "recorded-a"}, {"Accept-Encoding", "recorded-gzip"}, {"Content-Encoding", "recorded-identity"}, {"Content-Length", "recorded-0"}, {"Content-Type", "recorded-text/plain"}, {"User-Agent", "recorded-agent"}, {"X-Extra", "pqlheader"}}
-	if fmt.Sprint(got.Request.Headers) != fmt.Sprint(want) || len(m.values) != 6 || got.Request.Encoding.Original == nil || *got.Request.Encoding.Original != "recorded-gzip" {
+	if fmt.Sprint(got.Request.Headers) != fmt.Sprint(want) || len(m.values) != 13 || got.Request.Encoding.Original == nil || *got.Request.Encoding.Original != "recorded-gzip" {
 		t.Fatalf("%+v values %v", got, m.values)
 	}
 	m.err = errors.New("scan failed")
@@ -239,7 +250,11 @@ func TestRelayEncodingOutsideHeaderBoundRound5(t *testing.T) {
 		if err := json.Unmarshal(refusalDispatch(t, refusalFixture(t, "one", "GET", "/prefix/segment/", headers), relayTestMask{}), &got); err != nil {
 			t.Fatal(err)
 		}
-		if got.Request.Encoding.Original == nil || *got.Request.Encoding.Original != "pqlmasked00000001" || len(got.Request.Headers) != 256 || got.Request.HeadersTruncated != (n == 256) {
+		want := "pqlmasked00000001"
+		if n == 256 {
+			want = "pqlheader"
+		}
+		if got.Request.Encoding.Original == nil || *got.Request.Encoding.Original != want || len(got.Request.Headers) != 256 || got.Request.HeadersTruncated != (n == 256) {
 			t.Fatalf("n %d: %+v", n, got)
 		}
 	}

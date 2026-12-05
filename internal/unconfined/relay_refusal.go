@@ -117,10 +117,10 @@ func relayToken(value string) bool {
 	return true
 }
 
-// EncodeRelayRefusal returns the exact schema-shaped refusals.jsonl line, including
+// encodeOriginalRelayRefusal returns the exact schema-shaped refusals.jsonl line, including
 // its newline. original is the untouched observation, masked is Frame's copy.
 // U13 writes this output verbatim; no grade outcome is needed to construct it.
-func EncodeRelayRefusal(original, masked *relaywire.Refusal, context RelayRefusalContext, masker RelayMasker, credentialHeaders []string) ([]byte, error) {
+func encodeOriginalRelayRefusal(original, masked *relaywire.Refusal, context RelayRefusalContext, masker RelayMasker, credentialHeaders []string) ([]byte, error) {
 	facts, err := refusalFacts(original)
 	if err != nil {
 		return nil, err
@@ -234,6 +234,25 @@ func encodeRelayRefusal(masked *relaywire.Refusal, facts *relayRefusalFacts, con
 				i++
 				value += " " + strings.TrimSpace(lines[i])
 			}
+			isEncoding := strings.EqualFold(name, "Accept-Encoding")
+			if len(request.Headers) >= 256 {
+				request.HeadersTruncated = true
+				if isEncoding {
+					encodings = append(encodings, "pqlheader")
+				}
+				continue
+			}
+			maskedName, err := masker.RecordedHeader(name)
+			if err != nil {
+				return nil, err
+			}
+			if len(maskedName) > 256 {
+				request.HeadersTruncated = true
+				if isEncoding {
+					encodings = append(encodings, "pqlheader")
+				}
+				continue
+			}
 			if whole(name) {
 				value = masker.Token(value)
 				if !relayToken(value) {
@@ -248,14 +267,13 @@ func encodeRelayRefusal(masked *relaywire.Refusal, facts *relayRefusalFacts, con
 					return nil, err
 				}
 			}
-			if strings.EqualFold(name, "Accept-Encoding") {
+			if isEncoding {
 				encodings = append(encodings, value)
 			}
-			if len(name) > 256 || len(request.Headers) >= 256 {
-				request.HeadersTruncated = true
-				continue
-			}
-			request.Headers = append(request.Headers, [2]string{name, value})
+			request.Headers = append(request.Headers, [2]string{maskedName, value})
+		}
+		if !terminated && len(encodings) == 0 && len(wire.Request.Encoding) > 0 {
+			encodings = append(encodings, "pqlheader")
 		}
 		if len(encodings) > 0 {
 			value := strings.Join(encodings, ", ")
@@ -285,19 +303,36 @@ func encodeRelayRefusal(masked *relaywire.Refusal, facts *relayRefusalFacts, con
 			r.Target = nil
 		}
 		r.Headers = saved
-		for {
+		data, err = encode()
+		if err != nil {
+			return nil, err
+		}
+		if len(data) <= 65536 {
+			return data, nil
+		}
+		// Find the longest prefix that fits, preserving last-first removal.
+		r.HeadersTruncated = r.HeadersTruncated || len(saved) > 0
+		low, high := 0, max(0, len(saved)-1)
+		for low < high {
+			mid := (low + high + 1) / 2
+			r.Headers = saved[:mid]
 			data, err = encode()
 			if err != nil {
 				return nil, err
 			}
 			if len(data) <= 65536 {
-				return data, nil
+				low = mid
+			} else {
+				high = mid - 1
 			}
-			if len(r.Headers) == 0 {
-				break
-			}
-			r.Headers = r.Headers[:len(r.Headers)-1]
-			r.HeadersTruncated = true
+		}
+		r.Headers = saved[:low]
+		data, err = encode()
+		if err != nil {
+			return nil, err
+		}
+		if len(data) <= 65536 {
+			return data, nil
 		}
 		record.Request = nil
 	}

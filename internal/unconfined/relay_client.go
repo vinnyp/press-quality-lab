@@ -77,6 +77,7 @@ type RelayClient struct {
 	dispatching             atomic.Uint64
 	prefix                  string
 	refusalContexts         map[string]RelayRefusalContext
+	opened                  map[relayWindow]bool
 	playMu                  sync.Mutex
 	playbackQueue           []*relaywire.Playback
 	playbackWake            chan struct{}
@@ -343,21 +344,32 @@ func (c *RelayClient) Open(frame relaywire.Open, recording RelayRefusalContext) 
 	}
 	recording.targetPrefix = "/" + c.prefix + "/" + frame.Segment
 	c.mu.Lock()
-	if c.running[frame.Invocation] {
+	window := relayWindow{invocation: frame.Invocation, window: frame.Window}
+	if c.running[frame.Invocation] || c.opened[window] {
 		c.mu.Unlock()
 		return fmt.Errorf("invocation already open")
 	}
 	if c.refusalContexts == nil {
 		c.refusalContexts = map[string]RelayRefusalContext{}
 	}
-	c.refusalContexts[frame.Invocation] = recording
+	_, hadContext := c.refusalContexts[frame.Invocation]
+	if !hadContext {
+		c.refusalContexts[frame.Invocation] = recording
+	}
+	if c.opened == nil {
+		c.opened = map[relayWindow]bool{}
+	}
+	c.opened[window] = true
 	c.running[frame.Invocation] = true
 	c.mu.Unlock()
 	err := c.send(&frame)
 	if err != nil {
 		c.mu.Lock()
 		delete(c.running, frame.Invocation)
-		delete(c.refusalContexts, frame.Invocation)
+		delete(c.opened, window)
+		if !hadContext {
+			delete(c.refusalContexts, frame.Invocation)
+		}
 		c.mu.Unlock()
 	}
 	return err
@@ -449,6 +461,7 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 			return fmt.Errorf("unsolicited closed")
 		}
 		detached := c.barrierDetached[key]
+		delete(c.barrierErrors, key)
 		var fault *RelayInvocationFault
 		if f.Error != "" {
 			c.maskMu.Lock()
@@ -458,7 +471,9 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 				c.barrierErrors = map[relayWindow]error{}
 			}
 			fault = &RelayInvocationFault{Invocation: f.Invocation, Cause: cause}
-			c.barrierErrors[key] = fault
+			if !detached {
+				c.barrierErrors[key] = fault
+			}
 		}
 		delete(c.running, f.Invocation)
 		delete(c.barriers, key)
@@ -523,13 +538,18 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 	if err := c.sink.Observe(frame); err != nil {
 		return err
 	}
-	c.mu.Lock()
-	c.maskMu.Lock()
 	var facts *relayRefusalFacts
 	var err error
 	if refusal, ok := frame.(*relaywire.Refusal); ok {
 		facts, err = refusalFacts(refusal)
 	}
+	var context RelayRefusalContext
+	if facts != nil {
+		c.mu.Lock()
+		context = c.refusalContexts[facts.invocation]
+		c.mu.Unlock()
+	}
+	c.maskMu.Lock()
 	var masked relaywire.Frame
 	if err == nil {
 		masked, err = c.masker.Frame(frame)
@@ -539,7 +559,10 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 	}
 	if err == nil {
 		if refusal, ok := masked.(*relaywire.Refusal); ok {
-			context := c.refusalContexts[facts.invocation]
+			if refusal == nil {
+				c.maskMu.Unlock()
+				return fmt.Errorf("masker returned nil refusal")
+			}
 			var data []byte
 			if err == nil {
 				data, err = encodeRelayRefusal(refusal, facts, context, c.masker, c.maskedHeader)
@@ -550,7 +573,6 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 		}
 	}
 	c.maskMu.Unlock()
-	c.mu.Unlock()
 	if err != nil {
 		var notKept *RelayRefusalNotKept
 		if errors.As(err, &notKept) {

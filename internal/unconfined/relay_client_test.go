@@ -123,6 +123,24 @@ func relayClientHelper() {
 				os.Exit(114)
 			}
 		case *relaywire.Open:
+			if config.Origin == "detach6" {
+				if err = w.Write(&relaywire.Fault{Invocation: v.Invocation, Cause: "trigger"}); err != nil {
+					os.Exit(122)
+				}
+				continue
+			}
+			if config.Origin == "refusal6" {
+				target := "/" + config.Prefix + "/" + v.Segment + "/late"
+				raw := []byte("GET " + target + " HTTP/1.1\r\n\r\n")
+				record, e := json.Marshal(map[string]any{"invocation": v.Invocation, "rule": "QL34", "status": 409, "raw_headers": raw, "request": map[string]any{"method": "GET", "target": target, "body": []byte{}}})
+				if e != nil {
+					os.Exit(119)
+				}
+				if err = w.Write(&relaywire.Refusal{Record: record}); err != nil {
+					os.Exit(120)
+				}
+				continue
+			}
 			if config.Origin == "match" || config.Origin == "matchflood" {
 				if err = w.Write(&relaywire.Match{ID: "m1", Invocation: v.Invocation, Request: json.RawMessage("{}")}); err != nil {
 					os.Exit(113)
@@ -157,7 +175,13 @@ func relayClientHelper() {
 				os.Exit(98)
 			}
 		case *relaywire.Close:
-			if config.Origin == "closefault" {
+			if config.Origin == "refusal6" {
+				if err = w.Write(&relaywire.Closed{Invocation: v.Invocation, Segment: v.Segment, Window: v.Window}); err != nil {
+					os.Exit(121)
+				}
+				continue
+			}
+			if config.Origin == "closefault" || config.Origin == "detach6" {
 				if err = w.Write(&relaywire.Closed{Invocation: v.Invocation, Segment: v.Segment, Window: v.Window, Error: "test-secret"}); err != nil {
 					os.Exit(118)
 				}

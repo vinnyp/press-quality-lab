@@ -449,7 +449,7 @@ func TestRelayRefusalMissingFacts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = EncodeRelayRefusal(&relaywire.Refusal{Record: data}, original, RelayRefusalContext{}, relayTestMask{}, nil)
+			_, err = encodeOriginalRelayRefusal(&relaywire.Refusal{Record: data}, original, RelayRefusalContext{}, relayTestMask{}, nil)
 			if err == nil || err.Error() != "refusal missing target or body" {
 				t.Fatalf("missing facts silently accepted: %v", err)
 			}
@@ -463,7 +463,7 @@ func TestRelayRefusalExactLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	line, err := EncodeRelayRefusal(original, relayFrameAs[*relaywire.Refusal](t, masked), RelayRefusalContext{}, relayTestMask{}, nil)
+	line, err := encodeOriginalRelayRefusal(original, relayFrameAs[*relaywire.Refusal](t, masked), RelayRefusalContext{}, relayTestMask{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -546,7 +546,7 @@ func TestRelayRefusalBoundsIncludeKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := json.RawMessage(`{"kind":"probe","family":"bare","probe":null,"words":["` + strings.Repeat("k", 63000) + `"],"occurrence":1}`)
-	line, err := EncodeRelayRefusal(original, relayFrameAs[*relaywire.Refusal](t, masked), RelayRefusalContext{Key: key, targetPrefix: "/prefix/segment"}, relayTestMask{}, nil)
+	line, err := encodeOriginalRelayRefusal(original, relayFrameAs[*relaywire.Refusal](t, masked), RelayRefusalContext{Key: key, targetPrefix: "/prefix/segment"}, relayTestMask{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
