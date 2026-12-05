@@ -23,6 +23,9 @@ type Invocation struct {
 	Input     *os.File
 	Budget    Budget
 	Relay     Intervals
+	// RelayAt binds relay offsets to the same monotonic origin as Elapsed.
+	// A caller cannot know the launch clock before Observe has prepared pipes.
+	RelayAt func(time.Time) Intervals
 }
 
 // Result is raw evidence; U11a applies the live decision table.
@@ -107,6 +110,9 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 		return result, errors.Join(e, outW.Close(), errW.Close())
 	}
 	start := time.Now()
+	if inv.RelayAt != nil {
+		inv.Relay = inv.RelayAt(start)
+	}
 	proc, e := os.StartProcess(inv.Copy.Path, append([]string{inv.Copy.Path}, inv.Args...), &os.ProcAttr{Dir: inv.Directory, Env: env, Files: []*os.File{input, outW, errW}, Sys: &syscall.SysProcAttr{Setsid: true}})
 	err = errors.Join(outW.Close(), errW.Close())
 	if e != nil {

@@ -300,6 +300,7 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
+	"cmd/pql/live_adapter_test.go":                     "15f2ef157a13a8a1edf3bb3691037d310639bc0f12d957fddff611e5c31ba6d9",
 	"internal/unconfined/relay_client_test.go":         "4ed97f8fc7873a565fca0949122f24d387b5076c343c4e93866840284ce8fb44",
 	"cmd/pql/privacy_linux_test.go":                    "091895663ad67b829c990c1639b0a91827c2fa514a37cb04537e75467b888743",
 	"internal/unconfined/review_process_test.go":       "b6a1244a19d2ad90beee4ee68c6b6b64c78e381856dbd7158ff865fb5443f1ce",
@@ -367,7 +368,7 @@ func processTestDigest(data []byte) (string, bool, error) {
 	}
 	aliases := importAliases(f, "os", "os")
 	syscalls := importAliases(f, "syscall", "syscall")
-	found := len(importAliases(f, "os/exec", "exec")) > 0 || len(importAliases(f, "github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild", "suitebuild")) > 0
+	found := len(importAliases(f, "github.com/vinnyp/press-quality-lab/internal/unconfined", "unconfined")) > 0 || len(importAliases(f, "os/exec", "exec")) > 0 || len(importAliases(f, "github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild", "suitebuild")) > 0
 	ast.Inspect(f, func(n ast.Node) bool {
 		sel, ok := n.(*ast.SelectorExpr)
 		if !ok {
@@ -443,6 +444,7 @@ func TestPR16ProcessInventoryControl(t *testing.T) {
 func TestPR16ProcessForms(t *testing.T) {
 	// KTD19: inventory os/exec imports and the named lower-level process APIs.
 	for _, row := range []struct{ name, body string }{
+		{"LiveSource", `import u "github.com/vinnyp/press-quality-lab/internal/unconfined"; func f(){s := u.Source{}; s.Observe(inv)}`},
 		{"SuiteBuild", `import b "github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"; func f(){b.Build(t,"cmd/pql","",out)}`},
 		{"CmdLiteral", `import "os/exec"; var cmd = &exec.Cmd{}`},
 		{"StartProcess", `import o "os"; func f(){o.StartProcess(path,args,attrs)}`},
