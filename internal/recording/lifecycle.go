@@ -164,43 +164,71 @@ func hexID(s string, length int) bool {
 
 // VisitStarted visits only the retained lists under the engine's run parent.
 // Updating one list uses atomic publication; other runs' lists are independent.
-func VisitStarted(parent string, visit func(Started) (bool, error), dry bool) (err error) {
-	root, err := os.OpenRoot(parent)
+func VisitStarted(parent string, visit func(Started) (bool, error), dry bool, reports ...io.Writer) (err error) {
+	report := io.Writer(os.Stderr)
+	if len(reports) > 0 {
+		report = reports[0]
+	}
+	note := func(path string, cause error) {
+		if _, e := fmt.Fprintf(report, "Cannot inspect recording list %q: %q\n", path, cause.Error()); e != nil {
+			return
+		}
+	}
+	root, err := throwaway.OpenPrivateParent(parent)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
-		return err
+		note(parent, err)
+		return nil
 	}
-	defer func() { err = errors.Join(err, root.Close()) }()
+	defer func() {
+		if e := root.Close(); e != nil {
+			note(parent, e)
+		}
+	}()
 	dir, err := root.Open(".")
 	if err != nil {
-		return err
+		note(parent, err)
+		return nil
 	}
 	names, err := dir.ReadDir(-1)
 	err = errors.Join(err, dir.Close())
 	if err != nil {
-		return err
+		note(parent, err)
+		return nil
 	}
 	sort.Slice(names, func(i, j int) bool { return names[i].Name() < names[j].Name() })
 	for _, name := range names {
 		if !strings.HasPrefix(name.Name(), "pql-run-") || !name.IsDir() {
 			continue
 		}
+		active, e := throwaway.ActiveRun(root, name.Name())
+		if e != nil {
+			note(name.Name(), e)
+			continue
+		}
+		if active {
+			continue
+		}
 		r, e := openDirectory(root, name.Name())
 		if e != nil {
-			return e
+			note(name.Name(), e)
+			continue
 		}
 		entries, e := readStarted(r)
 		if e != nil {
-			return errors.Join(e, r.Close())
+			note(name.Name(), errors.Join(e, r.Close()))
+			continue
 		}
 		kept := []Started{}
 		changed := false
 		for _, entry := range entries {
 			remove, e := visit(entry)
 			if e != nil {
-				return errors.Join(e, r.Close())
+				note(entry.Directory, e)
+				kept = append(kept, entry)
+				continue
 			}
 			if remove {
 				changed = true
@@ -213,7 +241,7 @@ func VisitStarted(parent string, visit func(Started) (bool, error), dry bool) (e
 		}
 		e = errors.Join(e, r.Close())
 		if e != nil {
-			return e
+			note(name.Name(), e)
 		}
 	}
 	return nil
@@ -385,6 +413,12 @@ func Recover(parent string, report io.Writer) error {
 			return false, err
 		}
 		defer func() { err = errors.Join(err, root.Close()) }()
+		if s.Digest != "" {
+			marker, e := readRegular(root, "COMPLETE", 65)
+			if e == nil && string(marker) == s.Digest+"\n" {
+				return false, nil
+			}
+		}
 		var clean func(*os.Root, string) error
 		clean = func(r *os.Root, prefix string) error {
 			dir, e := r.Open(".")
@@ -425,17 +459,26 @@ func Recover(parent string, report io.Writer) error {
 		if err = clean(root, ""); err != nil {
 			return false, err
 		}
+		if s.Digest != "" {
+			return false, reportUnusable(report, s)
+		}
 		if _, err = root.Lstat("COMPLETE"); errors.Is(err, os.ErrNotExist) {
 			return false, reportUnusable(report, s)
 		}
 		return false, err
-	}, true)
+	}, true, report)
 }
 func reportUnusable(w io.Writer, s Started) error {
 	_, err := fmt.Fprintf(w, "Unusable recording set %q (grade %s); remove with pql delete-recording %s\n", s.Directory, s.GradeID, shellWord(s.Directory))
 	return err
 }
-func shellWord(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
+func shellWord(s string) string {
+	if strings.IndexFunc(s, func(r rune) bool { return r < 32 || r == 127 }) >= 0 {
+		quoted := fmt.Sprintf("%q", s)
+		return "$'" + strings.ReplaceAll(quoted[1:len(quoted)-1], "'", "\\'") + "'"
+	}
+	return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'"
+}
 
 // RememberDigest keeps digest selection usable even after the directory is gone.
 func RememberDigest(run, directory, digest string) (err error) {

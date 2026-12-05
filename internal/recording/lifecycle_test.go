@@ -195,6 +195,9 @@ func TestLifecycleDeletionValidation(t *testing.T) {
 
 func TestLifecycleListSelection(t *testing.T) {
 	parent := t.TempDir()
+	if err := os.Chmod(parent, 0700); err != nil {
+		t.Fatal(err)
+	}
 	run := filepath.Join(parent, "pql-run-retained")
 	if err := os.Mkdir(run, 0700); err != nil {
 		t.Fatal(err)
@@ -256,6 +259,9 @@ func TestLifecycleRefusalNotTracked(t *testing.T) {
 	// QL24/QL55: refusing an existing target never registers ownership of it.
 	set, _ := lifecycleSet(t)
 	parent := t.TempDir()
+	if err := os.Chmod(parent, 0700); err != nil {
+		t.Fatal(err)
+	}
 	run := filepath.Join(parent, "pql-run-refused")
 	if err := os.Mkdir(run, 0700); err != nil {
 		t.Fatal(err)

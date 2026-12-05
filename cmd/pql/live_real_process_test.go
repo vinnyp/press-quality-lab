@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
@@ -198,7 +199,13 @@ func TestLiveSourceRealScenario(t *testing.T) {
 			return
 		}
 		listed := []recording.Started{}
-		if err = recording.VisitStarted(filepath.Dir(w.Path()), func(entry recording.Started) (bool, error) { listed = append(listed, entry); return false, nil }, true); err != nil {
+		// The run is still alive, so recovery visitors must skip it. Inspect our
+		// own durable publication directly to check the writer's registration.
+		rawList, listErr := os.ReadFile(filepath.Join(w.Path(), recording.StartedFile))
+		if listErr != nil {
+			t.Fatal(listErr)
+		}
+		if err = json.Unmarshal(rawList, &listed); err != nil {
 			t.Fatal(err)
 		}
 		if len(listed) != 1 || listed[0].Directory != recordPath || listed[0].GradeID != s.gradeID {

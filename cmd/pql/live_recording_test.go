@@ -94,6 +94,18 @@ func TestLiveRecordingPublication(t *testing.T) {
 				}
 			}
 			s.writeRecordingTraffic()
+			if fault == "scan" {
+				entries, e := os.ReadDir(filepath.Join(path, "exchanges"))
+				if e != nil && !os.IsNotExist(e) || len(entries) != 0 {
+					t.Fatalf("scan published exchanges: %v %v", entries, e)
+				}
+				if _, e = os.Lstat(filepath.Join(path, "refusals.jsonl")); !os.IsNotExist(e) {
+					t.Fatalf("scan published refusals: %v", e)
+				}
+				if s.recordingError == nil || s.recordingError.Error() != "recording masking unconfirmed" {
+					t.Fatalf("scan recording error: %v", s.recordingError)
+				}
+			}
 			live := strictjson.Object{"summary": strictjson.Object{"complete": true}, "statements": strictjson.Array{}}
 			input := strictjson.Object{"evidence": strictjson.Array{strictjson.Object{"check_id": "one", "outcome": "held", "reason": nil, "failure_kind": nil}}}
 			if _, err := os.Stat(filepath.Join(path, "COMPLETE")); !os.IsNotExist(err) {

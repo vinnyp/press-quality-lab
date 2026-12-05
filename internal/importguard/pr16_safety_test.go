@@ -301,7 +301,7 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
 	"cmd/pql/live_real_api_process_test.go":            "3b62a7eeeead922225c426e49a9e9dadeb5b85262c62266c980237bd4691f829",
-	"cmd/pql/live_real_process_test.go":                "b1026757226a8e0ad85b01409e058614245ee30bb6fe04eed61cf7dcec51167d",
+	"cmd/pql/live_real_process_test.go":                "9405799a2f28b8b880e411dd0ea68a99988647d7555cda7ec2721fa2ad50e2e2",
 	"cmd/pql/live_fault_process_test.go":               "b827d01608a3c3255a6a7f4a857d3d6275c85e59f08a14c19e735005a373b58a",
 	"internal/corpusrunner/live_walking_test.go":       "f006d273ee831f1b19c730ecd6304602de3492ad0b3b71024dc61443aa82f0d4",
 	"cmd/pql/live_walking_scripted_test.go":            "c3b0a5a64da058a3aca28c25880f991494ade8d0eccea0770e84c64e9200f73f",
