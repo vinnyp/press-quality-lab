@@ -158,10 +158,11 @@ func run(input io.Reader, output io.Writer) (result error) {
 			go func() {
 				defer pending.Done()
 				err := handler.Close(f.Invocation, f.Segment)
-				if err == nil {
-					err = session.send(&relaywire.Closed{Invocation: f.Invocation, Segment: f.Segment, Window: f.Window})
-				}
+				closed := &relaywire.Closed{Invocation: f.Invocation, Segment: f.Segment, Window: f.Window}
 				if err != nil {
+					closed.Error = err.Error()
+				}
+				if err = session.send(closed); err != nil {
 					if sendErr := session.Fault(f.Invocation, err.Error()); sendErr != nil {
 						cancel()
 					}

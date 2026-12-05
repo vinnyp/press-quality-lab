@@ -15,6 +15,8 @@ func hidden(args []string) (int, bool) {
 	if len(args) == 0 || !strings.HasPrefix(args[0], confine.HiddenPrefix) {
 		return 0, false
 	}
+	// The release binary exposes its own privacy settings so process tests can
+	// verify the protection applied at entry, before command dispatch.
 	if args[0] == confine.HiddenPrefix+"privacy" {
 		if len(args) != 1 {
 			return exitUsage, true

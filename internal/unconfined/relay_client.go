@@ -2,13 +2,17 @@ package unconfined
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -17,8 +21,9 @@ import (
 )
 
 // RelaySink receives observations serially. Observe is for in-memory predicates
-// only; Record receives the separate masked copy. Neither callback may block
-// awaiting another relay frame or call Abort, Stop or Close. Match returns the playback queued by the client.
+// only; Record receives the separate masked copy. Callbacks may end the relay;
+// an end requested during dispatch skips waiting for the reader so the callback
+// can return. Match returns the playback queued by the client.
 type RelaySink interface {
 	Observe(relaywire.Frame) error
 	Record(relaywire.Frame) error
@@ -33,6 +38,8 @@ type RelayMasker interface {
 	Frame(relaywire.Frame) (relaywire.Frame, error)
 	Headers([]byte) ([]byte, error)
 	Text([]byte) []byte
+	// Token masks a whole header value, including an unknown credential.
+	Token(string) string
 }
 
 // RelayFault ends a grade without COMPLETE. Running is captured at the fault,
@@ -61,6 +68,9 @@ type relayWindow struct{ invocation, segment, window string }
 // RelayClient owns one relay process. Abort belongs in the grade's exit funnel
 // (including its signal path); context cancellation calls it automatically.
 type RelayClient struct {
+	stopDeadlineSet         func() // Test synchronization after the pipe deadline is installed.
+	dispatching             atomic.Uint64
+	refusalContexts         map[string]RelayRefusalContext
 	playMu                  sync.Mutex
 	playbackQueue           []*relaywire.Playback
 	playbackWake            chan struct{}
@@ -317,11 +327,21 @@ func (c *RelayClient) send(frame relaywire.Frame) error {
 	}
 	return nil
 }
-func (c *RelayClient) Open(frame relaywire.Open) error {
+func (c *RelayClient) Open(frame relaywire.Open, recording ...RelayRefusalContext) error {
 	c.mu.Lock()
 	if c.running[frame.Invocation] {
 		c.mu.Unlock()
 		return fmt.Errorf("invocation already open")
+	}
+	if len(recording) > 1 {
+		c.mu.Unlock()
+		return fmt.Errorf("one recording context required")
+	}
+	if len(recording) == 1 {
+		if c.refusalContexts == nil {
+			c.refusalContexts = map[string]RelayRefusalContext{}
+		}
+		c.refusalContexts[frame.Invocation] = recording[0]
 	}
 	c.running[frame.Invocation] = true
 	c.mu.Unlock()
@@ -339,6 +359,10 @@ func (c *RelayClient) Playback(frame relaywire.Playback) error           { retur
 // Close waits for this exact invocation/segment/window barrier, with every
 // preceding sink callback complete. Cancellation ends and reaps the group.
 func (c *RelayClient) Close(ctx context.Context, frame relaywire.Close) error {
+	if ctx.Err() != nil {
+		c.endByCaller(ctx.Err())
+		return errors.Join(c.Err(), c.Abort())
+	}
 	key := relayWindow{frame.Invocation, frame.Segment, frame.Window}
 	ch := make(chan struct{})
 	c.mu.Lock()
@@ -353,6 +377,9 @@ func (c *RelayClient) Close(ctx context.Context, frame relaywire.Close) error {
 		delete(c.barriers, key)
 		c.mu.Unlock()
 		return err
+	}
+	if c.inRelayCallback() {
+		return nil
 	}
 	select {
 	case <-ch:
@@ -390,6 +417,8 @@ func (c *RelayClient) read(reader *relaywire.Reader) {
 	}
 }
 func (c *RelayClient) dispatch(frame relaywire.Frame) error {
+	c.dispatching.Store(relayGoroutine())
+	defer c.dispatching.Store(0)
 	switch f := frame.(type) {
 	case *relaywire.ExchangeOpen:
 		return c.interval(f.Invocation, f.Position, f.Own, f.OffsetNanoseconds, true)
@@ -402,6 +431,15 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 		ch := c.barriers[key]
 		if ch == nil {
 			return fmt.Errorf("unsolicited closed")
+		}
+		if f.Error != "" {
+			c.maskMu.Lock()
+			cause := string(c.masker.Text([]byte(f.Error)))
+			c.maskMu.Unlock()
+			if c.barrierErrors == nil {
+				c.barrierErrors = map[relayWindow]error{}
+			}
+			c.barrierErrors[key] = &RelayInvocationFault{Invocation: f.Invocation, Cause: cause}
 		}
 		delete(c.running, f.Invocation)
 		delete(c.barriers, key)
@@ -438,19 +476,6 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 		if err := c.sink.Observe(&copy); err != nil {
 			return err
 		}
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		for key, ch := range c.barriers {
-			if key.invocation == f.Invocation {
-				if c.barrierErrors == nil {
-					c.barrierErrors = map[relayWindow]error{}
-				}
-				c.barrierErrors[key] = &RelayInvocationFault{Invocation: f.Invocation, Cause: copy.Cause}
-				delete(c.barriers, key)
-				delete(c.running, f.Invocation)
-				close(ch)
-			}
-		}
 		return nil
 	case *relaywire.Final:
 		c.mu.Lock()
@@ -475,18 +500,32 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 		return err
 	}
 	c.maskMu.Lock()
-	recordFrame := frame
+	var facts *relayRefusalFacts
+	var err error
 	if refusal, ok := frame.(*relaywire.Refusal); ok {
-		var err error
-		recordFrame, err = refusalBodyFacts(refusal)
-		if err != nil {
-			c.maskMu.Unlock()
-			return err
-		}
+		facts, err = refusalFacts(refusal)
 	}
-	masked, err := c.masker.Frame(recordFrame)
+	var masked relaywire.Frame
 	if err == nil {
-		masked, err = c.maskRawHeaders(masked)
+		masked, err = c.masker.Frame(frame)
+	}
+	if err == nil {
+		if refusal, ok := masked.(*relaywire.Refusal); ok {
+			var invocation struct {
+				Invocation string `json:"invocation"`
+			}
+			err = json.Unmarshal(refusal.Record, &invocation)
+			c.mu.Lock()
+			context := c.refusalContexts[invocation.Invocation]
+			c.mu.Unlock()
+			var data []byte
+			if err == nil {
+				data, err = encodeRelayRefusal(refusal, facts, context, c.masker, c.maskedHeader)
+			}
+			masked = &relaywire.Refusal{Record: data}
+		} else {
+			masked, err = c.maskRawHeaders(masked)
+		}
 	}
 	c.maskMu.Unlock()
 	if err != nil {
@@ -585,6 +624,9 @@ func (c *RelayClient) stopInputMode(abort bool) error {
 		deadline = time.Now()
 	}
 	interruptErr := c.input.SetWriteDeadline(deadline)
+	if c.stopDeadlineSet != nil {
+		c.stopDeadlineSet()
+	}
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
 	c.mu.Lock()
@@ -608,6 +650,13 @@ func (c *RelayClient) stopInputMode(abort bool) error {
 // Stop waits for final before ending the relay group. Its context bounds a
 // relay that never supplies final; that path becomes a relay fault.
 func (c *RelayClient) Stop(ctx context.Context) (*relaywire.Final, error) {
+	if ctx.Err() != nil {
+		c.endByCaller(ctx.Err())
+		return nil, errors.Join(c.Err(), c.Abort())
+	}
+	if c.inRelayCallback() {
+		return nil, c.Abort()
+	}
 	err := c.stopInput()
 	if err != nil {
 		c.fail(err)
@@ -625,30 +674,35 @@ func (c *RelayClient) Stop(ctx context.Context) (*relaywire.Final, error) {
 	return final, errors.Join(c.Err(), cleanup)
 }
 
-// Abort is idempotent and synchronous. It waits for the in-flight callback,
-// but never for final. Callbacks must never call Abort, Stop or Close.
+// Abort ends and reaps the group. During dispatch it schedules cleanup without
+// waiting, allowing a callback to return before the reader is joined.
 func (c *RelayClient) Abort() error {
 	c.once.Do(func() {
-		c.mu.Lock()
-		if c.final == nil && c.failure == nil {
-			c.failure = &RelayEnd{Err: context.Canceled}
-		}
-		c.mu.Unlock()
-		stopErr := c.stopInputMode(true)
-		endErr := throwaway.EndGroup(c.process.Pid)
-		_, waitErr := c.process.Wait()
-		closeErr := c.output.Close()
-		<-c.done
-		deadlineErr := c.stderr.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
-		<-c.stderrDone
-		stderrErr := c.stderr.Close()
-		var forgetErr error
-		if endErr == nil && waitErr == nil {
-			forgetErr = c.checked.workspace.ForgetGroup(c.process.Pid)
-		}
-		c.cleanupErr = errors.Join(stopErr, endErr, waitErr, closeErr, deadlineErr, stderrErr, forgetErr)
-		close(c.ended)
+		go func() {
+			c.mu.Lock()
+			if c.final == nil && c.failure == nil {
+				c.failure = &RelayEnd{Err: context.Canceled}
+			}
+			c.mu.Unlock()
+			stopErr := c.stopInputMode(true)
+			endErr := throwaway.EndGroup(c.process.Pid)
+			_, waitErr := c.process.Wait()
+			closeErr := c.output.Close()
+			<-c.done
+			deadlineErr := c.stderr.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
+			<-c.stderrDone
+			stderrErr := c.stderr.Close()
+			var forgetErr error
+			if endErr == nil && waitErr == nil {
+				forgetErr = c.checked.workspace.ForgetGroup(c.process.Pid)
+			}
+			c.cleanupErr = errors.Join(stopErr, endErr, waitErr, closeErr, deadlineErr, stderrErr, forgetErr)
+			close(c.ended)
+		}()
 	})
+	if c.inRelayCallback() {
+		return nil
+	}
 	<-c.ended
 	return c.cleanupErr
 }
@@ -699,4 +753,24 @@ func captureRelayStderr(r io.Reader) ([]byte, error) {
 			return head, err
 		}
 	}
+}
+
+// Go has no callback-local storage. Compare the current goroutine with the
+// dispatch owner so an external Abort still joins an in-flight sink callback.
+func relayGoroutine() uint64 {
+	var buf [64]byte
+	n := runtime.Stack(buf[:], false)
+	fields := strings.Fields(string(buf[:n]))
+	if len(fields) < 2 {
+		return 0
+	}
+	id, err := strconv.ParseUint(fields[1], 10, 64)
+	if err != nil {
+		return 0
+	}
+	return id
+}
+func (c *RelayClient) inRelayCallback() bool {
+	id := c.dispatching.Load()
+	return id != 0 && id == relayGoroutine()
 }

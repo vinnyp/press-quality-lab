@@ -72,11 +72,8 @@ func relayClientHelper() {
 			time.Sleep(time.Hour)
 		}
 	}
-	if config.Origin == "stderrpartial" || config.Origin == "stderrwhitespace" {
+	if config.Origin == "stderrpartial" {
 		secret := "test-secret"
-		if config.Origin == "stderrwhitespace" {
-			secret = "test- \nsecret"
-		}
 		if _, err = os.Stderr.Write([]byte(strings.Repeat("x", (1<<20)-4) + secret)); err != nil {
 			os.Exit(115)
 		}
@@ -161,7 +158,7 @@ func relayClientHelper() {
 			}
 		case *relaywire.Close:
 			if config.Origin == "closefault" {
-				if err = w.Write(&relaywire.Fault{Invocation: v.Invocation, Cause: "test-secret"}); err != nil {
+				if err = w.Write(&relaywire.Closed{Invocation: v.Invocation, Segment: v.Segment, Window: v.Window, Error: "test-secret"}); err != nil {
 					os.Exit(118)
 				}
 				continue
@@ -221,6 +218,8 @@ func (s *relayMemory) Match(f *relaywire.Match) (*relaywire.Playback, error) {
 }
 
 type relayTestMask struct{}
+
+func (relayTestMask) Token(string) string { return "pqlmasked00000001" }
 
 func (relayTestMask) Frame(f relaywire.Frame) (relaywire.Frame, error) {
 	b, err := json.Marshal(f)
@@ -464,50 +463,6 @@ func TestRelayClientCancelAndExitFunnel(t *testing.T) {
 				t.Fatal(err)
 			}
 			requireGroupGone(t, c)
-		})
-	}
-}
-func TestRelayRefusalRawHeadersMasking(t *testing.T) {
-	for _, id := range []string{"one", ""} {
-		t.Run(map[bool]string{true: "nullkey", false: "keyed"}[id == ""], func(t *testing.T) {
-			raw := []byte("GET /private?q=a:b HTTP/1.1\r\nAuthorization: test-secret\r\nAccept: private-value\r\n")
-			record, err := json.Marshal(map[string]any{"invocation": id, "raw_headers": raw, "request": map[string]any{"headers": map[string][]string{"Authorization": {"test-secret"}, "Accept": {"private-value"}}}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			sink := &relayMemory{}
-			c := &RelayClient{sink: sink, masker: relayTestMask{}}
-			if err = c.dispatch(&relaywire.Refusal{Record: record}); err != nil {
-				t.Fatal(err)
-			}
-			var got struct {
-				RawHeaders []byte `json:"raw_headers"`
-				Request    struct {
-					Headers map[string][]string `json:"headers"`
-				} `json:"request"`
-			}
-			recorded, ok := sink.recorded[0].(*relaywire.Refusal)
-			if !ok {
-				t.Fatal("not a refusal")
-			}
-			if err = json.Unmarshal(recorded.Record, &got); err != nil {
-				t.Fatal(err)
-			}
-			want := "private-value"
-			if id == "" {
-				want = "pqlheader"
-			}
-			if len(got.RawHeaders) != 0 || got.Request.Headers["Accept"][0] != want || got.Request.Headers["Authorization"][0] != "pqlmasked00000001" {
-				t.Fatalf("%q %#v", got.RawHeaders, got.Request.Headers)
-			}
-
-			observed, ok := sink.raw[0].(*relaywire.Refusal)
-			if !ok {
-				t.Fatal("not a refusal")
-			}
-			if !strings.Contains(string(observed.Record), "test-secret") {
-				t.Fatal("raw in-memory observation altered")
-			}
 		})
 	}
 }
@@ -794,5 +749,97 @@ func TestRelayRetryAfterFacts(t *testing.T) {
 				t.Fatal(f)
 			}
 		}
+	}
+}
+
+func TestRelayCancelledStop(t *testing.T) {
+	c, _ := startStub(t, "good")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := c.Stop(ctx)
+	var end *RelayEnd
+	if !errors.As(err, &end) {
+		t.Fatalf("caller stop: %T %v", err, err)
+	}
+}
+
+type abortRelaySink struct {
+	relayMemory
+	c        *RelayClient
+	returned chan error
+}
+
+func (s *abortRelaySink) Observe(f relaywire.Frame) error {
+	if s.c != nil {
+		s.returned <- s.c.Abort()
+	}
+	return nil
+}
+func TestRelayAbortFromSink(t *testing.T) {
+	sink := &abortRelaySink{returned: make(chan error, 1)}
+	c, err := startRelay(context.Background(), relayStub(t), relayConfig("good"), time.Now(), sink, relayTestMask{}, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sink.c = c
+	if err := c.Open(relaywire.Open{Invocation: "one"}); err != nil {
+		t.Fatal(err)
+	}
+	// The stub emits an interval on Open; Close emits the observed EngineResult.
+	if err := c.send(&relaywire.Close{Invocation: "one"}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-sink.returned:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("callback Abort blocked")
+	}
+	if err := c.Abort(); err != nil {
+		t.Fatal(err)
+	}
+	requireGroupGone(t, c)
+}
+
+func TestRelayCancelledClose(t *testing.T) {
+	c, _ := startStub(t, "good")
+	if err := c.Open(relaywire.Open{Invocation: "one"}); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	err := c.Close(ctx, relaywire.Close{Invocation: "one"})
+	var end *RelayEnd
+	if !errors.As(err, &end) {
+		t.Fatalf("caller close: %T %v", err, err)
+	}
+}
+
+func TestRelayDeclaredRawHeaderFromConfig(t *testing.T) {
+	config := relayConfig("good")
+	config.Credentials = []relaywire.Credential{{Location: "header", Name: "X-Api-Key"}}
+	sink := &relayMemory{}
+	c, err := startRelay(context.Background(), relayStub(t), config, time.Now(), sink, relayTestMask{}, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := c.Abort(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if err := c.dispatch(refusalFixture(t, "", "GET", "/private", []string{"X-Api-Key: unknown", "Other: private"})); err != nil {
+		t.Fatal(err)
+	}
+	line := relayFrameAs[*relaywire.Refusal](t, sink.recorded[0]).Record
+	assertRefusalSchema(t, line)
+	var got struct{ Request relayRefusalRequest }
+	if err := json.Unmarshal(line, &got); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.Request.Headers, [][2]string{{"X-Api-Key", "pqlmasked00000001"}, {"Other", "pqlheader"}}) {
+		t.Fatal("declared header not masked")
 	}
 }

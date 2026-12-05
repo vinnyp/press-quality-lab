@@ -120,6 +120,7 @@ func (*Stop) wireType() string { return "stop" }
 
 // Closed acknowledges the barrier after every observation of the window.
 type Closed struct {
+	Error      string `json:"error,omitempty"`
 	Invocation string `json:"invocation"`
 	Segment    string `json:"segment"`
 	Window     string `json:"window,omitempty"`

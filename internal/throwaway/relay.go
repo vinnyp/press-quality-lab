@@ -10,6 +10,9 @@ import (
 
 // StageRelay checks and copies the companion beside the resolved engine executable.
 func (w *Workspace) StageRelay(engine string) (c LiveCopy, err error) {
+	return w.stageRelay(engine, nil)
+}
+func (w *Workspace) stageRelay(engine string, beforeOpen func()) (c LiveCopy, err error) {
 	engine, err = filepath.EvalSymlinks(engine)
 	if err != nil {
 		return LiveCopy{}, err
@@ -37,6 +40,9 @@ func (w *Workspace) StageRelay(engine string) (c LiveCopy, err error) {
 	}
 	if !info.Mode().IsRegular() {
 		return LiveCopy{}, fmt.Errorf("relay file type")
+	}
+	if beforeOpen != nil {
+		beforeOpen()
 	}
 	in, err := openRelayAt(directory)
 	if err != nil {

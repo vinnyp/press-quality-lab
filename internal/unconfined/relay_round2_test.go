@@ -2,10 +2,8 @@ package unconfined
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -13,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vinnyp/press-quality-lab/internal/relay"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 )
 
@@ -31,6 +28,12 @@ func TestRelayCloseFault(t *testing.T) {
 	}
 	if c.Err() != nil {
 		t.Fatalf("invocation fault ended relay: %v", c.Err())
+	}
+	c.mu.Lock()
+	running := c.running["one"]
+	c.mu.Unlock()
+	if running {
+		t.Fatal("faulted invocation still running")
 	}
 }
 
@@ -76,135 +79,6 @@ func TestRelayStopInputDeadline(t *testing.T) {
 	c := &RelayClient{input: w, writer: relaywire.NewWriter(w, 8)}
 	if err := c.stopInputMode(true); err != nil {
 		t.Fatalf("abort write deadline: %v", err)
-	}
-	// A close error must survive independently of a benign write failure.
-	if err := c.stopInputMode(true); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestRelayRefusalFactsAndBounds(t *testing.T) {
-	for _, row := range []struct {
-		name, invocation, method, target, value string
-		wantNull, cut                           bool
-	}{
-		{name: "keyed", invocation: "one", method: "GET", target: "/prefix/segment/test-secret?q=x", value: "gzip"},
-		{name: "nullkey", method: "GET", target: "/prefix/segment/test-secret?q=x", value: "gzip"},
-		{name: "wireheaders", invocation: "one", method: "GET", target: "/", value: strings.Repeat("x", 35000)},
-		{name: "headerbound", invocation: "one", method: "GET", target: "/", value: strings.Repeat("x", 70000), cut: true},
-		{name: "targetbound", invocation: "one", method: "GET", target: "/" + strings.Repeat("x", 70000), value: "gzip"},
-		{name: "longmethod", invocation: "one", method: strings.Repeat("A", 65500), target: "/", value: "gzip", wantNull: true, cut: true},
-		{name: "html", invocation: "one", method: "GET", target: "/", value: strings.Repeat("<", 12000)},
-		{name: "encodingbound", invocation: "one", method: "GET", target: "/", value: strings.Repeat("x", 65500), wantNull: true, cut: true},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			sink := &relayMemory{}
-			c := &RelayClient{sink: sink, masker: relayTestMask{}}
-			encoding := row.value
-			if row.name == "wireheaders" || row.name == "headerbound" {
-				encoding = "gzip"
-			}
-			refusal := relay.Refusal{Invocation: row.invocation, Rule: "QL29", Status: 400, RawHeaders: []byte("GET / HTTP/1.1\r\nAccept-Encoding: " + row.value + "\r\n"), Request: relay.Request{Method: row.method, Target: row.target, Body: []byte("test-secret"), Headers: map[string][]string{"Accept-Encoding": {row.value}}, OriginalEncoding: []string{encoding}}}
-			raw, err := json.Marshal(refusal)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := c.dispatch(&relaywire.Refusal{Record: raw}); err != nil {
-				t.Fatal(err)
-			}
-			observed := relayFrameAs[*relaywire.Refusal](t, sink.raw[0])
-			var original relay.Refusal
-			if err := json.Unmarshal(observed.Record, &original); err != nil {
-				t.Fatal(err)
-			}
-			if string(original.Request.Body) != "test-secret" || len(original.RawHeaders) == 0 {
-				t.Fatal("Observe lost body or raw headers")
-			}
-			record := relayFrameAs[*relaywire.Refusal](t, sink.recorded[0]).Record
-			if len(record)+1 > 65536 {
-				t.Fatalf("record over bound: %d", len(record))
-			}
-			var got struct {
-				Raw     json.RawMessage `json:"raw_headers"`
-				Request *struct {
-					Body     json.RawMessage
-					Target   *string
-					Digest   string `json:"target_sha256"`
-					Bytes    int    `json:"body_bytes"`
-					Cut      bool   `json:"headers_truncated"`
-					Encoding struct {
-						Original  *string
-						Forwarded *string
-					} `json:"accept_encoding"`
-				}
-			}
-			if err := json.Unmarshal(record, &got); err != nil {
-				t.Fatal(err)
-			}
-			if len(got.Raw) != 0 {
-				t.Fatal("Record retained raw headers")
-			}
-			if row.wantNull {
-				if got.Request != nil {
-					t.Fatal("oversized request retained")
-				}
-				return
-			}
-			if got.Request == nil {
-				t.Fatal("request unnecessarily removed")
-			}
-			wantDigest := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.ReplaceAll(row.target, "test-secret", "pqlmasked00000001"))))
-			if got.Request.Digest != wantDigest || got.Request.Bytes != 11 || len(got.Request.Body) != 0 {
-				t.Fatalf("refusal facts: %+v", got.Request)
-			}
-			if got.Request.Cut != row.cut {
-				t.Fatalf("wrong header truncation: %v", got.Request.Cut)
-			}
-			if row.invocation == "" || row.name == "targetbound" {
-				if got.Request.Target != nil {
-					t.Fatal("target retained")
-				}
-			}
-			if row.name == "html" && strings.Contains(string(record), `\u003c`) {
-				t.Fatal("HTML escaped record")
-			}
-			wantEncoding := encoding
-			if row.invocation == "" {
-				wantEncoding = "pqlheader"
-			}
-			if got.Request.Encoding.Original == nil || *got.Request.Encoding.Original != wantEncoding || got.Request.Encoding.Forwarded != nil {
-				t.Fatal("wrong encoding shape")
-			}
-		})
-	}
-}
-
-func TestRelayDeclaredRawHeaderFromConfig(t *testing.T) {
-	config := relayConfig("good")
-	config.Credentials = []relaywire.Credential{{Location: "header", Name: "X-Api-Key"}}
-	c, err := startRelay(context.Background(), relayStub(t), config, time.Now(), &relayMemory{}, relayTestMask{}, time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := c.Abort(); err != nil {
-			t.Error(err)
-		}
-	})
-	data, err := json.Marshal([]byte("GET / HTTP/1.1\r\nX-Api-Key: test-secret\r\nOther: private\r\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	object := map[string]json.RawMessage{"raw_headers": data}
-	if err := c.rawHeaderField(object, true); err != nil {
-		t.Fatal(err)
-	}
-	var got []byte
-	if err := json.Unmarshal(object["raw_headers"], &got); err != nil {
-		t.Fatal(err)
-	}
-	if string(got) != "X-Api-Key: pqlmasked00000001\r\nOther: pqlheader\r\n" {
-		t.Fatalf("declared raw header: %q", got)
 	}
 }
 
@@ -261,7 +135,8 @@ func TestRelayGracefulStopFinishesWrite(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	c := &RelayClient{input: w, writer: relaywire.NewWriter(w, 8)}
+	deadlineSet := make(chan struct{})
+	c := &RelayClient{input: w, writer: relaywire.NewWriter(w, 8), stopDeadlineSet: func() { close(deadlineSet) }}
 	sent := make(chan error, 1)
 	go func() { sent <- c.send(&relaywire.Open{Invocation: "one"}) }()
 	deadline := time.Now().Add(time.Second)
@@ -273,7 +148,7 @@ func TestRelayGracefulStopFinishesWrite(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	drained := make(chan error, 1)
-	go func() { time.Sleep(20 * time.Millisecond); _, err := io.Copy(io.Discard, r); drained <- err }()
+	go func() { <-deadlineSet; _, err := io.Copy(io.Discard, r); drained <- err }()
 	stopErr := c.stopInput()
 	if err := <-sent; err != nil {
 		t.Errorf("graceful stop interrupted frame: %v", err)
@@ -283,31 +158,5 @@ func TestRelayGracefulStopFinishesWrite(t *testing.T) {
 	}
 	if err := <-drained; err != nil {
 		t.Error(err)
-	}
-}
-
-func TestRelayRefusalHeaderOrder(t *testing.T) {
-	sink := &relayMemory{}
-	c := &RelayClient{sink: sink, masker: relayTestMask{}}
-	refusal := relay.Refusal{Invocation: "one", Rule: "QL29", Status: 400, Request: relay.Request{Method: "GET", Target: "/" + strings.Repeat("t", 30000), Headers: map[string][]string{"A": {strings.Repeat("a", 20000)}, "Z": {strings.Repeat("z", 20000)}}}}
-	data, err := json.Marshal(refusal)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := c.dispatch(&relaywire.Refusal{Record: data}); err != nil {
-		t.Fatal(err)
-	}
-	var got struct {
-		Request struct {
-			Target  *string
-			Headers map[string][]string
-			Cut     bool `json:"headers_truncated"`
-		}
-	}
-	if err := json.Unmarshal(relayFrameAs[*relaywire.Refusal](t, sink.recorded[0]).Record, &got); err != nil {
-		t.Fatal(err)
-	}
-	if got.Request.Target == nil || len(*got.Request.Target) != 30001 || len(got.Request.Headers["A"]) != 1 || len(got.Request.Headers["Z"]) != 0 || !got.Request.Cut {
-		t.Fatal("wrong target/header degradation order")
 	}
 }

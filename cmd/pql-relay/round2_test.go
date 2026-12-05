@@ -158,8 +158,8 @@ func TestUnknownCloseAndFailedIdentity(t *testing.T) {
 	p := startPipe(t, pipeConfig("http://127.0.0.1:1"))
 	p.next(t)
 	p.send(t, &relaywire.Close{Invocation: "missing", Segment: "0123456789abcdef"})
-	f, ok := p.next(t).(*relaywire.Fault)
-	if !ok || f.Invocation != "missing" || f.Cause != "unknown relay invocation" {
+	f, ok := p.next(t).(*relaywire.Closed)
+	if !ok || f.Invocation != "missing" || f.Error != "unknown relay invocation" {
 		t.Fatalf("fault %#v", f)
 	}
 	p.send(t, &relaywire.EngineRequest{ID: "identity", Request: json.RawMessage(`{"identity":true}`)})
