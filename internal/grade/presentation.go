@@ -26,10 +26,36 @@ func (r Result) Report() strictjson.Object {
 	for _, digest := range r.WithdrawalNote {
 		withdrawn = append(withdrawn, digest)
 	}
-	return strictjson.Object{"report_version": "1", "host": host, "standing": standing, "baseline_standing": baseline, "withdrawn": withdrawn}
+	mode := r.Mode
+	if mode == "" {
+		mode = "not_determined"
+	}
+	var refusal any
+	if r.Refusal != nil {
+		refusal = r.Refusal
+	}
+	if r.Standing.Standing == "none" {
+		standing = "none"
+	}
+	return strictjson.Object{"report_version": "2", "mode": mode, "live": liveReportValue(r.Live), "refusal": refusal, "host": host, "standing": standing, "baseline_standing": baseline, "withdrawn": withdrawn}
+}
+
+// rejectionNotes implements QE23's text before any scorecard is available.
+func (r Result) rejectionNotes() []string {
+	if r.Mode == "live" || r.Mode == "replay" {
+		return []string{}
+	}
+	return r.standingNotes()
 }
 
 func (r Result) standingNotes() []string {
+	if r.Mode == "live" || r.Mode == "replay" {
+		notes := []string{"This grade ran without confinement. The subject and its computations ran with your privileges, in a fresh home set by environment only."}
+		if r.BaselineLane != "" {
+			notes = append(notes, "Baseline lane: "+r.BaselineLane+".")
+		}
+		return notes
+	}
 	if r.Standing.Standing == "" {
 		return []string{beforeGate}
 	}
@@ -118,4 +144,11 @@ func actionContext(result Result, checks []collect.Check, controls observe.Contr
 		context.InvocationCauses[ch.Plan.ID] = cause
 	}
 	return context
+}
+
+func liveReportValue(v strictjson.Object) any {
+	if v == nil {
+		return nil
+	}
+	return v
 }

@@ -94,6 +94,9 @@ func TestSuiteEvidence(t *testing.T) {
 	if err := json.Unmarshal(data, &log); err != nil {
 		t.Fatal(err)
 	}
+	if log["spec_version"] != "1.2" {
+		t.Fatalf("log version: %v", log["spec_version"])
+	}
 	for _, field := range []string{"host", "binaries", "tests", "budget_scale"} {
 		if _, ok := log[field]; !ok {
 			t.Fatal("missing field", field)
@@ -118,6 +121,9 @@ func TestSuiteEvidence(t *testing.T) {
 	var entry map[string]string
 	if err := json.Unmarshal(entryData, &entry); err != nil {
 		t.Fatal(err)
+	}
+	if entry["spec_version"] != "1.2" {
+		t.Fatalf("entry version: %v", entry["spec_version"])
 	}
 	if entry["evidence_sha256"] != fmt.Sprintf("%x", sha256.Sum256(data)) {
 		t.Fatal("wrong evidence digest")

@@ -351,13 +351,13 @@ func TestRootDocsReferencesResolve(t *testing.T) {
 
 func rootFixture() fstest.MapFS {
 	return fstest.MapFS{
-		"docs/specs/conformance-collection-1.1/rules.md": {Data: []byte("- **QH8. text\n")},
-		"docs/specs/judge-1.0/rules.md":                  {Data: []byte("- **E9a. title** text\n- **P3.** text\n- **R1. result**\n- **A1. judge**\n- **F1. judge**\n")},
-		"docs/requirements.md":                           {Data: []byte("- R1. one\n- R2. two\n- R4. four\n- R42. last\n- AE36. last\n- A1. actor\n- A3. actor\n- F1. flow\n- F2. flow\n- F3. flow\n")},
-		"docs/exists.md":                                 {Data: []byte("exists")},
-		"gate.sh":                                        {},
-		"AGENTS.md":                                      {Data: []byte("QH8 E9a R42 AE36 R2 `docs/exists.md`\n")},
-		"CODING_STANDARDS.md":                            {}, "REVIEW.md": {}, "CONCEPTS.md": {},
+		kitpath.Active + "/rules.md":    {Data: []byte("- **QH8. text\n")},
+		"docs/specs/judge-1.0/rules.md": {Data: []byte("- **E9a. title** text\n- **P3.** text\n- **R1. result**\n- **A1. judge**\n- **F1. judge**\n")},
+		"docs/requirements.md":          {Data: []byte("- R1. one\n- R2. two\n- R4. four\n- R42. last\n- AE36. last\n- A1. actor\n- A3. actor\n- F1. flow\n- F2. flow\n- F3. flow\n")},
+		"docs/exists.md":                {Data: []byte("exists")},
+		"gate.sh":                       {},
+		"AGENTS.md":                     {Data: []byte("QH8 E9a R42 AE36 R2 `docs/exists.md`\n")},
+		"CODING_STANDARDS.md":           {}, "REVIEW.md": {}, "CONCEPTS.md": {},
 	}
 }
 
@@ -382,7 +382,7 @@ func TestRootDocFixtures(t *testing.T) {
 			f["docs/specs/judge-1.0/rules.md"].Data = append(f["docs/specs/judge-1.0/rules.md"].Data, []byte("inline **P3.**\n  - **P4. title\nsee - **P4.** here\n")...)
 		}, want: []string{"REVIEW.md:1: P4 is not defined in its specification; correct the cited id"}, counts: rootCounts{1, 2, 3, 1}},
 		{name: "collection_anchor", text: "QH9", change: func(f fstest.MapFS) {
-			f["docs/specs/conformance-collection-1.1/rules.md"].Data = append(f["docs/specs/conformance-collection-1.1/rules.md"].Data, []byte("  - **QH9. text\nsee - **QH9. text\n")...)
+			f[kitpath.Active+"/rules.md"].Data = append(f[kitpath.Active+"/rules.md"].Data, []byte("  - **QH9. text\nsee - **QH9. text\n")...)
 		}, want: []string{"REVIEW.md:1: QH9 is not defined in its specification; correct the cited id"}, counts: rootCounts{2, 1, 3, 1}},
 		{name: "duplicate", change: func(f fstest.MapFS) {
 			f["docs/specs/judge-1.0/second.md"] = &fstest.MapFile{Data: []byte("- **P3.** duplicate")}

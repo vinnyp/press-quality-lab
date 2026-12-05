@@ -406,7 +406,7 @@ def main():
     underived = {}
     for directory in sorted(args.cases.iterdir()):
         case = load(directory / 'case.json')
-        if case['kind'] != 'judge-checked':
+        if case['kind'] != 'judge-checked' or case['input'].get('mode', 'offline') in ('live', 'replay'):
             continue
         checked += 1
         subject = load(directory / case['input']['subject_file'])

@@ -3478,6 +3478,121 @@
         "file": "internal/standing/digests_test.go",
         "function": "TestKitDigests"
       }
+    ],
+    "QL2": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL3": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL5": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL7": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL26": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL28": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL39": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL43": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL44": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL45": [
+      {
+        "kind": "script",
+        "file": "scripts/test_live_required.py",
+        "function": "test_exchange_credit_is_structural"
+      }
+    ],
+    "QL47": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL48": [
+      {
+        "kind": "case",
+        "case": "case-184"
+      }
+    ],
+    "QL49": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL50": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL51": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL52": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL56": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL57": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL60": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
     ]
   }
 }

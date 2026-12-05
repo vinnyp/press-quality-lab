@@ -1,0 +1,224 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/network_down",
+      "value": "store"
+    }
+  ],
+  "form": "fallback_remote",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 16
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 41
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 11
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 2276
+    },
+    "exit_codes/list": "held",
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:get": {
+      "held": true,
+      "target_size": 10
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": {
+      "not_held": "predicate"
+    },
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": {
+      "not_held": "predicate"
+    },
+    "sync/run": "held",
+    "sync/list": "held",
+    "sync/search": "held",
+    "sync/nonsense": "held",
+    "sync/count": "held",
+    "sync/completeness": "held",
+    "source_label/store:list": {
+      "not_held": "predicate"
+    },
+    "leak_probe": "held"
+  },
+  "rules": [
+    "QL42",
+    "QL43",
+    "QL53"
+  ],
+  "covers": [
+    "family:source_label:store",
+    "family:error_path:closed_port"
+  ],
+  "named": "source_label/store:list",
+  "twin": "sync-source-label-store",
+  "notes": [
+    "source_label/store:list: QL53; list declares network_down store, so after the sync, in the sync's home, the engine runs list with its declared live arguments under the closed-port stimulus (the author's ruling of 2026-12-03). The fallback_remote form falls back to the saved store but prints source remote, so the run exits 0 and names the remote source, which is red: not_held with predicate.",
+    "error_path/closed_port:list: QL49 closed port. The arm runs in a fresh home that holds the seed's empty store (QS9, QP5), so the fallback_remote form, on the dial failure alone, falls back to that store, exits 0 and labels the result remote. The arm accepts a success only under a declared network_down of store with its source field naming the store (QL49), and list declares store but the source it prints is remote: not_held with predicate at QL42 step 25, as in err-closed-port-succeeds. The twin sync-source-label-store differs in the form alone and prints store, so both its arm and its store run hold.",
+    "error_path/closed_port:sync: QL49 closed port. The form's fallback is in the shared list path (`list()`), which `sync` also calls, so on the dial failure the sync falls back to the seed's empty store in the arm's fresh home (QS9, QP5), saves it, and exits 0. Sync declares network_down fails, so a success is not an excused one (QL49): not_held with predicate at QL42 step 25, as for error_path/closed_port:list. Before the seed the store was absent and the sync exited 1. The twin sync-source-label-store (fallback_store) falls back for `list` alone: its sync fails on the dial and exits 1, which holds, so the twin stays green on both arms; the other checks of this case are unchanged. The arms of get, and of list and sync under 429, 5xx and a rejected key, end on an API status error, not on 'API unavailable', which the fallback never catches.",
+    "Every other check stays held, apart from error_path/closed_port:list and error_path/closed_port:sync above: the remote run of source label still prints remote on a success, as it must; no exchange is covered (QL37)."
+  ]
+}

@@ -1,0 +1,209 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/network_down",
+      "value": {
+        "placeholder": "what the list command does when the network is down"
+      }
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL12",
+    "QL40",
+    "QL42",
+    "QL47",
+    "QS5"
+  ],
+  "covers": [
+    "cause:placeholder_unfilled",
+    "cause:no_read_proof"
+  ],
+  "named": null,
+  "twin": "err-list-green",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "exit_codes/search": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "exit_codes/count": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "store_unchanged/list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "source_label/remote:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "error_path/unset:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "error_path/rejected:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "error_path/injected_429:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "error_path/injected_5xx:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "error_path/closed_port:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "leak_probe": {
+      "not_observed": "input_missing",
+      "cause": "no_read_proof"
+    }
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list, exit_codes/list, store_unchanged/list, determinism:list, source_label/remote:list and the five error-path arms of list: network_down is a placeholder, so the command never runs live except for its help, and every check that would run it is not observed with reason placeholder_unfilled (QL12, QL42 step 4).",
+    "leak_probe: nothing ran with the supplied key, so no forwarded request proved a read: input_missing with cause no_read_proof (QL47, QL42 step 25).",
+    "discovery, exit_codes/search and exit_codes/count: each would otherwise be held, and each is on an always-applicable dimension (discoverability, execution: rulebook §6 names no deciding fact for either). live.commands[0].network_down is a placeholder in the file (QL9 adds QL12's placeholders to QS5's list), so QS5's last override makes each not observed with placeholder_unfilled, with no cause (QS5, QL42's closing paragraph, §12 rows of 2026-12-04 on the override's cause and on replay). In replay the override comes before step 26 and outcomes.json holds the overridden result, so the twin gives the same and never replay_diverged.",
+    "Every other check stays as above: byte_bound and store_unchanged on search and count are on bounding and side-effect-integrity, which rulebook §6 can exclude on a subject fact, so they are not always-applicable and stay held; bare, the list checks and the key-leak probe are already not held, which the override leaves alone (QS5)."
+  ]
+}

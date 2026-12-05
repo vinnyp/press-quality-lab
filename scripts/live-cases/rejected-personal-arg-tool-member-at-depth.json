@@ -1,0 +1,98 @@
+{
+  "profile": "mcp",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/personal_args",
+      "value": [
+        "--mine"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/mcp/tools/1/arguments",
+      "value": {
+        "id": "a",
+        "filter": {
+          "scope": {
+            "mine": true
+          }
+        }
+      }
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL18",
+    "QE16"
+  ],
+  "covers": [],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {},
+  "observed": {
+    "calls": [],
+    "exchanges": [],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "rejected_subject_file": "QL18",
+  "notes": [
+    "`live.personal_args` names `--mine` and the valid arguments of the tool `get_item` hold a member named `mine` two levels down, inside `filter` and `scope`. QL18 rejects a tool's `arguments` that holds a personal argument as a member name at any depth equal to it with its leading hyphens removed, so the file is rejected with exit 2, the rule QL18, `live` and `refusal` null, no plan and no twin (R60, QE16).",
+    "Nothing else in the file changes from the mcp profile, which is accepted."
+  ],
+  "plan_item": "U5.5:command-rejections"
+}

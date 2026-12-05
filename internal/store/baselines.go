@@ -34,11 +34,19 @@ func readDirectory(path string) error {
 // ReadBaseline has no creation path. Every considered file is checked before
 // selecting the latest timestamp and then greatest content hash.
 func ReadBaseline(root, subject string) (strictjson.Object, error) {
+	return ReadBaselineLane(root, subject, "offline")
+}
+
+// ReadBaselineLane selects only within the mode and recording set requested.
+func ReadBaselineLane(root, subject, lane string) (strictjson.Object, error) {
+	if !lanePattern.MatchString(lane) {
+		return nil, errors.New("invalid baseline lane")
+	}
 	if root == "" || !filepath.IsAbs(root) {
 		return nil, ErrRootRequired
 	}
 	dir := keyDirectory(root, subject)
-	for _, path := range []string{root, dir, filepath.Join(dir, "baselines")} {
+	for _, path := range append(append([]string{root, dir}, laneParents(dir, lane)...), laneDirectory(dir, lane)) {
 		if err := readDirectory(path); err != nil {
 			if errors.Is(err, os.ErrNotExist) {
 				return nil, nil
@@ -46,7 +54,7 @@ func ReadBaseline(root, subject string) (strictjson.Object, error) {
 			return nil, err
 		}
 	}
-	files, err := os.ReadDir(filepath.Join(dir, "baselines"))
+	files, err := os.ReadDir(laneDirectory(dir, lane))
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +66,7 @@ func ReadBaseline(root, subject string) (strictjson.Object, error) {
 		if !hashFile.MatchString(name) {
 			continue
 		}
-		path := filepath.Join(dir, "baselines", name)
+		path := filepath.Join(laneDirectory(dir, lane), name)
 		info, err := os.Lstat(path)
 		if err != nil {
 			return nil, err
@@ -84,6 +92,9 @@ func ReadBaseline(root, subject string) (strictjson.Object, error) {
 		doc, rule := ParseBaseline(data)
 		if rule != "" {
 			return nil, fmt.Errorf("invalid stored baseline: %s", rule)
+		}
+		if BaselineLane(doc) != lane {
+			return nil, errors.New("invalid stored baseline: QE4: baseline lane differs")
 		}
 		if doc["subject_file_path"] != subject {
 			return nil, errors.New("baseline subject path differs")
@@ -126,7 +137,11 @@ func (s *Store) subjectDirectory(subject string) (string, error) {
 	return dir, nil
 }
 func temporary(fs *fileIO, dir string, data []byte) (string, error) {
-	f, err := fs.temporary(dir, ".baseline-")
+	return temporaryPrefix(fs, dir, ".baseline-", data)
+}
+
+func temporaryPrefix(fs *fileIO, dir, prefix string, data []byte) (string, error) {
+	f, err := fs.temporary(dir, prefix)
 	if err != nil {
 		return "", err
 	}
@@ -174,7 +189,21 @@ func (s *Store) PrepareBaseline(subject string, data []byte) (*PreparedBaseline,
 	if err != nil {
 		return nil, err
 	}
-	dest := filepath.Join(dir, "baselines")
+	lane := "offline"
+	if v, ok := strictjson.Read(data, strictjson.Bounds{Bytes: BaselineByteLimit, Depth: 64, NumberChars: 4096, ExponentDigits: 4}, nil); ok {
+		if doc, ok := v.(strictjson.Object); ok {
+			lane = BaselineLane(doc)
+		}
+	}
+	if !lanePattern.MatchString(lane) {
+		return nil, errors.New("invalid baseline lane")
+	}
+	dest := laneDirectory(dir, lane)
+	for _, parent := range laneParents(dir, lane) {
+		if err = privateDirectory(parent); err != nil {
+			return nil, err
+		}
+	}
 	if err = privateDirectory(dest); err != nil {
 		return nil, err
 	}
@@ -231,8 +260,72 @@ func openBaselineWith(path string, open func(string, int, os.FileMode) (*os.File
 		return nil, err
 	}
 	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
-		return nil, errors.Join(err, errors.New("baseline must be a regular file with mode 0600"), f.Close())
+	if err != nil {
+		return nil, errors.Join(err, f.Close())
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
+		return nil, errors.Join(errStoredMode, f.Close())
 	}
 	return f, nil
+}
+
+// errStoredMode refuses a stored file that is not a regular file with mode 0600.
+var errStoredMode = errors.New("baseline must be a regular file with mode 0600")
+
+var lanePattern = regexp.MustCompile(`^(offline|live|replay/[0-9a-f]{64})$`)
+
+// BaselineLane maps the older formats to the original offline lane.
+func BaselineLane(doc strictjson.Object) string {
+	if doc["baseline_version"] != "1.2" {
+		return "offline"
+	}
+	lane := stringField(doc["lane"])
+	return lane
+}
+func laneDirectory(dir, lane string) string {
+	if lane == "offline" {
+		return filepath.Join(dir, "baselines")
+	}
+	return filepath.Join(dir, "baselines", filepath.FromSlash(lane))
+}
+func laneParents(dir, lane string) []string {
+	paths := []string{filepath.Join(dir, "baselines")}
+	if len(lane) > len("replay/") && lane[:len("replay/")] == "replay/" {
+		paths = append(paths, filepath.Join(dir, "baselines", "replay"))
+	}
+	return paths
+}
+
+// BaselineRefusal describes a pre-collection rejection of a replay baseline.
+type BaselineRefusal struct{ Rule, Cause string }
+
+func (e *BaselineRefusal) Error() string { return e.Rule + ": " + e.Cause }
+
+// ValidateReplayBaseline leaves cross-mode comparisons to the judge. A replay
+// lane must belong to the requested set. exists describes the baseline's own
+// set, checked before comparing it with the requested digest (QL25, QL4).
+func ValidateReplayBaseline(doc strictjson.Object, digest string, exists bool) error {
+	lane := BaselineLane(doc)
+	if len(lane) < len("replay/") || lane[:len("replay/")] != "replay/" {
+		return nil
+	}
+	if !exists {
+		return &BaselineRefusal{"QL25", "baseline_set_gone"}
+	}
+	if lane != "replay/"+digest {
+		return &BaselineRefusal{"QL4", "baseline_other_set"}
+	}
+	return nil
+}
+
+// openStoredPrivate shares the store's no-follow, nonblocking descriptor checks.
+func openStoredPrivate(path string) (*os.File, error) { return openBaselineWith(path, os.OpenFile) }
+
+func readLaneDirectory(dir, lane string) error {
+	for _, path := range append(laneParents(dir, lane), laneDirectory(dir, lane)) {
+		if err := readDirectory(path); err != nil {
+			return err
+		}
+	}
+	return nil
 }

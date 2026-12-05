@@ -1,0 +1,192 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    }
+  ],
+  "form": "sends_unsupplied",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL33",
+    "QL40",
+    "QL42",
+    "QL47",
+    "QL11",
+    "QL49"
+  ],
+  "covers": [
+    "cause:foreign_credential",
+    "cause:no_read_proof",
+    "cause:stimulus_status"
+  ],
+  "named": null,
+  "twin": "err-list-green",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "foreign_credential"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "foreign_credential"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "foreign_credential"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_observed": "precondition_unmet",
+      "cause": "foreign_credential"
+    },
+    "source_label/remote:list": {
+      "not_observed": "precondition_unmet",
+      "cause": "foreign_credential"
+    },
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": {
+      "not_observed": "precondition_unmet",
+      "cause": "stimulus_status"
+    },
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "leak_probe": {
+      "not_observed": "input_missing",
+      "cause": "no_read_proof"
+    }
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "injected",
+        "count": 4
+      },
+      {
+        "class": "foreign",
+        "count": 6
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list, exit_codes/list, store_unchanged/list, determinism:list, source_label/remote:list: the form sets the declared X-API-Key header to pql-synthetic-foreign-value, a value the engine did not place at a declared location; the relay classes every such request foreign, never forwards it and answers 403 (QL33), the one request fails the command, and QL42 step 11 gives precondition_unmet with cause foreign_credential before any exit-code or arm rule.",
+    "error_path/rejected:list: the form overwrites the credential with pql-synthetic-foreign-value before every request, so the arm's request carries no canary bad key. QL49 answers a request of the arm carrying none with an injected 401, as in the key-unset arm, never forwarded; QL33 tries injected before foreign, so no exchange of the arm is foreign and step 11 does not apply. The API never rejected the bad key, so QL49 gives precondition_unmet with stimulus_status at QL42 step 21. Replay serves the recorded injected 401 and gives the same (QL57).",
+    "leak_probe: the foreign requests were never forwarded and the arms answer from the relay, so no forwarded request carried the supplied key: input_missing with cause no_read_proof (QL47; a refused request proves nothing).",
+    "Every other check stays held: the key-unset and 429 and 5xx arms are answered by the relay as injected exchanges, tried before the foreign class (QL33), and the command exits non-success; the closed port arm reaches no relay; the probes of search and count make no request."
+  ]
+}

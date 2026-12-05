@@ -1,0 +1,2780 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "subject-file.schema.json",
+  "title": "Conformance collection 1.2 subject file",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "subject_file_version",
+    "binary",
+    "facts",
+    "commands",
+    "declared_count",
+    "seed",
+    "store",
+    "offline",
+    "bookkeeping",
+    "secret",
+    "runbooks",
+    "markers",
+    "prompts"
+  ],
+  "properties": {
+    "subject_file_version": {
+      "enum": [
+        "1.0",
+        "1.1"
+      ]
+    },
+    "binary": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        {
+          "$ref": "#/$defs/placeholder"
+        }
+      ]
+    },
+    "facts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "read_only",
+        "has_destructive_ops",
+        "store_backed",
+        "has_cli",
+        "bounding"
+      ],
+      "properties": {
+        "read_only": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "has_destructive_ops": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "store_backed": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "has_cli": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "bounding": {
+          "oneOf": [
+            {
+              "enum": [
+                "none",
+                "declared"
+              ]
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        }
+      }
+    },
+    "commands": {
+      "type": "array",
+      "maxItems": 512,
+      "items": {
+        "$ref": "#/$defs/command"
+      }
+    },
+    "declared_count": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        {
+          "$ref": "#/$defs/placeholder"
+        }
+      ]
+    },
+    "seed": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/placeholder"
+        }
+      ]
+    },
+    "store": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^[^/\\u0000][^\\u0000]*$"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/placeholder"
+        }
+      ]
+    },
+    "offline": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "$ref": "#/$defs/offline"
+      }
+    },
+    "bookkeeping": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096,
+        "pattern": "^[^/\\u0000][^\\u0000]*$"
+      }
+    },
+    "secret": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/placeholder"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "kind",
+            "reason",
+            "token",
+            "commands"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^[^/\\u0000][^\\u0000]*$"
+            },
+            "kind": {
+              "enum": [
+                "credential",
+                "seeded_state"
+              ]
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "token": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 256
+            },
+            "commands": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "items": {
+                "type": "array",
+                "minItems": 0,
+                "maxItems": 64,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "seeded_state"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "runbooks": {
+      "type": "array",
+      "maxItems": 1024,
+      "items": {
+        "$ref": "#/$defs/runbook"
+      }
+    },
+    "markers": {
+      "type": "array",
+      "maxItems": 1024,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "record",
+          "dimension"
+        ],
+        "properties": {
+          "record": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[^{}:\\u0000-\\u001f]+$"
+          },
+          "dimension": {
+            "$ref": "#/$defs/dimension"
+          }
+        }
+      }
+    },
+    "prompts": {
+      "type": "object",
+      "required": [
+        "version"
+      ],
+      "properties": {
+        "version": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "additionalProperties": false
+    },
+    "live": {
+      "$ref": "#/$defs/live"
+    }
+  },
+  "$defs": {
+    "placeholder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "placeholder"
+      ],
+      "properties": {
+        "placeholder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      }
+    },
+    "dimension": {
+      "enum": [
+        "availability",
+        "execution",
+        "graceful-failure",
+        "robustness",
+        "response-correctness",
+        "determinism",
+        "provenance-honesty",
+        "completeness-signaling",
+        "output-conformance",
+        "flag-conformance",
+        "bounding",
+        "discoverability",
+        "error-message-quality",
+        "token-economy",
+        "side-effect-integrity",
+        "idempotency",
+        "destructive-guard",
+        "pii-secret-hygiene"
+      ]
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "words",
+        "class",
+        "writes",
+        "exit_codes",
+        "byte_bound",
+        "budget_seconds"
+      ],
+      "properties": {
+        "words": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "class": {
+          "oneOf": [
+            {
+              "enum": [
+                "safe",
+                "destructive"
+              ]
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "writes": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "exit_codes": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 256,
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              }
+            }
+          ]
+        },
+        "byte_bound": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 1073741824
+        },
+        "budget_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
+        }
+      }
+    },
+    "offline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "applies_to",
+        "args",
+        "env"
+      ],
+      "properties": {
+        "applies_to": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1024,
+          "items": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        },
+        "args": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        },
+        "env": {
+          "type": "object",
+          "maxProperties": 64,
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        }
+      }
+    },
+    "expected": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "literal"
+          ],
+          "properties": {
+            "literal": true
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "computation"
+          ],
+          "properties": {
+            "computation": {
+              "$ref": "#/$defs/computation"
+            }
+          }
+        }
+      ]
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "words",
+        "budget_seconds",
+        "checks"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^{}:\\u0000-\\u001f]+$"
+        },
+        "words": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "budget_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
+        },
+        "checks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/check"
+          }
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dimension",
+        "predicate",
+        "path",
+        "expected",
+        "precondition",
+        "exit_codes"
+      ],
+      "properties": {
+        "dimension": {
+          "$ref": "#/$defs/dimension"
+        },
+        "predicate": {
+          "enum": [
+            "exit_code",
+            "stdout_equals",
+            "stdout_json_equals",
+            "stdout_contains",
+            "stdout_not_contains",
+            "stderr_contains",
+            "stdout_bytes_at_most",
+            "json_path_equals",
+            "row_count",
+            "stdout_empty"
+          ]
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1024
+        },
+        "expected": {
+          "$ref": "#/$defs/expected"
+        },
+        "precondition": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "computation"
+              ],
+              "properties": {
+                "computation": {
+                  "$ref": "#/$defs/computation"
+                }
+              }
+            }
+          ]
+        },
+        "exit_codes": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 256,
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              }
+            }
+          ]
+        }
+      }
+    },
+    "runbook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "steps"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^{}:\\u0000-\\u001f]+$"
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        }
+      }
+    },
+    "computation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "argv",
+        "budget_seconds",
+        "declared_files",
+        "captures"
+      ],
+      "properties": {
+        "argv": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        },
+        "budget_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        },
+        "declared_files": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        "captures": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[^{}:\\u0000-\\u001f]+$"
+          }
+        }
+      }
+    },
+    "calls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max"
+      ],
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65536
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65536
+        }
+      },
+      "description": "Calls per invocation of a command or tool that reaches the API (QL12)."
+    },
+    "request_part": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "query"
+          ],
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "body"
+          ],
+          "properties": {
+            "body": {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^(/([^/~]|~[01])*)*$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path"
+          ],
+          "properties": {
+            "path": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            }
+          }
+        }
+      ]
+    },
+    "output_part": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pointer"
+          ],
+          "properties": {
+            "pointer": {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^(/([^/~]|~[01])*)*$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pattern"
+          ],
+          "properties": {
+            "pattern": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        }
+      ]
+    },
+    "volatile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "response",
+        "output"
+      ],
+      "properties": {
+        "request": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/request_part"
+          }
+        },
+        "response": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "maxLength": 1024,
+            "pattern": "^(/([^/~]|~[01])*)*$"
+          }
+        },
+        "output": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/output_part"
+          }
+        }
+      }
+    },
+    "end_marker": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pointer",
+            "value"
+          ],
+          "properties": {
+            "pointer": {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^(/([^/~]|~[01])*)*$"
+            },
+            "value": true
+          }
+        }
+      ]
+    },
+    "truncation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "stream",
+            "contains"
+          ],
+          "properties": {
+            "stream": {
+              "enum": [
+                "stdout",
+                "stderr"
+              ]
+            },
+            "contains": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pointer",
+            "value"
+          ],
+          "properties": {
+            "pointer": {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^(/([^/~]|~[01])*)*$"
+            },
+            "value": true
+          }
+        }
+      ]
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "path",
+        "query",
+        "body"
+      ],
+      "properties": {
+        "method": {
+          "type": "string",
+          "pattern": "^[A-Z]{1,16}$"
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096,
+          "pattern": "^(?:[^/].*)?$"
+        },
+        "query": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              {
+                "type": "string",
+                "maxLength": 4096
+              },
+              {
+                "type": "string",
+                "maxLength": 4096
+              }
+            ]
+          }
+        },
+        "body": true
+      }
+    },
+    "paging": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "part",
+        "param",
+        "step",
+        "limit",
+        "limit_arg"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "link",
+            "cursor",
+            "counter"
+          ]
+        },
+        "part": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1024,
+          "pattern": "^(/([^/~]|~[01])*)*$"
+        },
+        "param": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "step": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "limit": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "limit_arg": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "flag"
+              ],
+              "properties": {
+                "flag": {
+                  "type": "string",
+                  "pattern": "^--?[A-Za-z0-9][A-Za-z0-9-]{0,63}$"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "request_sequence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requests",
+        "paging"
+      ],
+      "properties": {
+        "requests": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/request"
+          }
+        },
+        "paging": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/paging"
+            }
+          ]
+        }
+      }
+    },
+    "credential": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "env",
+        "location",
+        "secret",
+        "part_of",
+        "form"
+      ],
+      "properties": {
+        "env": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "location": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "header",
+                "scheme"
+              ],
+              "properties": {
+                "header": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9-]{1,128}$"
+                },
+                "scheme": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[A-Za-z0-9._-]{1,64}$"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "query"
+              ],
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "cookie"
+              ],
+              "properties": {
+                "cookie": {
+                  "type": "string",
+                  "pattern": "^[!#-+\\-.0-9A-Z^-z|~]{1,128}$"
+                }
+              }
+            }
+          ]
+        },
+        "secret": {
+          "type": "boolean"
+        },
+        "part_of": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+        },
+        "form": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "prefix",
+                "length",
+                "alphabet"
+              ],
+              "properties": {
+                "prefix": {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                "length": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 512
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "min",
+                        "max"
+                      ],
+                      "properties": {
+                        "min": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 511
+                        },
+                        "max": {
+                          "type": "integer",
+                          "minimum": 2,
+                          "maximum": 512
+                        }
+                      }
+                    }
+                  ],
+                  "description": "The whole value's length, or a range whose min is below its max (QL11)."
+                },
+                "alphabet": {
+                  "enum": [
+                    "alnum",
+                    "alnum-lower",
+                    "hex-lower",
+                    "hex-upper",
+                    "base64url",
+                    "base64",
+                    "printable",
+                    "digits"
+                  ],
+                  "description": "The alphabet of the value after its prefix (QL11). A printable form's canaries are drawn from base64url; its random bits are 6 a character of that draw for the canary arm, and, for partial runs, 6 a character for the characters after the last '.' in the part of the value after the prefix, or every character after the prefix when that part holds no '.'."
+                }
+              }
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The key's form; null only on a part marked not secret (QL11)."
+        }
+      },
+      "if": {
+        "properties": {
+          "secret": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "form": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "live_command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "words",
+        "remote_effect",
+        "remote_safe",
+        "local_writes",
+        "calls",
+        "cost_per_call",
+        "needs_credential",
+        "network_down",
+        "fallback",
+        "per_grade_arg",
+        "live_args",
+        "store_only_args",
+        "prints_source",
+        "volatile",
+        "links",
+        "end_marker"
+      ],
+      "properties": {
+        "words": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "remote_effect": {
+          "oneOf": [
+            {
+              "enum": [
+                "none",
+                "writes"
+              ]
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "remote_safe": {
+          "oneOf": [
+            {
+              "enum": [
+                true,
+                false,
+                "once",
+                null
+              ]
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "local_writes": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "calls": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/calls"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "cost_per_call": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "needs_credential": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "network_down": {
+          "oneOf": [
+            {
+              "enum": [
+                "fails",
+                "store"
+              ]
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "fallback": {
+          "type": "array",
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "server_error",
+              "rate_limit"
+            ]
+          }
+        },
+        "per_grade_arg": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "flag"
+              ],
+              "properties": {
+                "flag": {
+                  "type": "string",
+                  "pattern": "^--?[A-Za-z0-9][A-Za-z0-9-]{0,63}$"
+                }
+              }
+            }
+          ]
+        },
+        "live_args": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "store_only_args": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "prints_source": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "volatile": {
+          "$ref": "#/$defs/volatile"
+        },
+        "links": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "maxLength": 1024,
+            "pattern": "^(/([^/~]|~[01])*)*$"
+          }
+        },
+        "end_marker": {
+          "$ref": "#/$defs/end_marker"
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "remote_effect",
+        "remote_safe",
+        "local_writes",
+        "calls",
+        "cost_per_call",
+        "needs_credential",
+        "per_grade_arg",
+        "budget_seconds",
+        "arguments",
+        "invalid_arguments",
+        "result_bound",
+        "volatile",
+        "links",
+        "end_marker"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_./-]+$"
+        },
+        "remote_effect": {
+          "oneOf": [
+            {
+              "enum": [
+                "none",
+                "writes"
+              ]
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "remote_safe": {
+          "oneOf": [
+            {
+              "enum": [
+                true,
+                false,
+                "once",
+                null
+              ]
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "local_writes": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "calls": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/calls"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "cost_per_call": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "needs_credential": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "budget_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
+        },
+        "arguments": {
+          "type": "object",
+          "maxProperties": 256,
+          "additionalProperties": true
+        },
+        "invalid_arguments": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "maxProperties": 256,
+              "additionalProperties": true
+            }
+          ]
+        },
+        "result_bound": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 1048576
+        },
+        "volatile": {
+          "$ref": "#/$defs/volatile"
+        },
+        "links": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "maxLength": 1024,
+            "pattern": "^(/([^/~]|~[01])*)*$"
+          }
+        },
+        "end_marker": {
+          "$ref": "#/$defs/end_marker"
+        },
+        "per_grade_arg": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "argument"
+              ],
+              "properties": {
+                "argument": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "output_budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "setting",
+        "unit",
+        "items",
+        "tool",
+        "arguments",
+        "budget_part",
+        "signal"
+      ],
+      "properties": {
+        "setting": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "argument"
+              ],
+              "properties": {
+                "argument": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "env"
+              ],
+              "properties": {
+                "env": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+                }
+              }
+            }
+          ]
+        },
+        "unit": {
+          "enum": [
+            "bytes",
+            "items"
+          ]
+        },
+        "items": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1024,
+          "pattern": "^(/([^/~]|~[01])*)*$"
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "arguments": {
+          "type": "object",
+          "maxProperties": 256,
+          "additionalProperties": true
+        },
+        "budget_part": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/request_part"
+            }
+          ]
+        },
+        "signal": {
+          "$ref": "#/$defs/truncation"
+        }
+      }
+    },
+    "mcp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "executable",
+        "args",
+        "revision",
+        "calls_per_start",
+        "start_budget_seconds",
+        "tools",
+        "output_budget"
+      ],
+      "properties": {
+        "executable": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^[^/\\u0000][^\\u0000]*$"
+        },
+        "args": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "revision": {
+          "enum": [
+            "2026-07-28",
+            "2025-11-25",
+            "2025-06-18",
+            null
+          ]
+        },
+        "calls_per_start": {
+          "$ref": "#/$defs/calls_per_start"
+        },
+        "start_budget_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "tools": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "$ref": "#/$defs/tool"
+          }
+        },
+        "output_budget": {
+          "oneOf": [
+            {
+              "const": "none"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            },
+            {
+              "$ref": "#/$defs/output_budget"
+            }
+          ]
+        }
+      }
+    },
+    "sync": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command",
+        "treatment",
+        "records",
+        "list",
+        "search",
+        "count",
+        "seed_records",
+        "requests",
+        "end_marker",
+        "enumeration"
+      ],
+      "properties": {
+        "command": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "treatment": {
+          "oneOf": [
+            {
+              "enum": [
+                "add_update",
+                "remove_absent"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "deleted",
+                "value"
+              ],
+              "properties": {
+                "deleted": {
+                  "type": "string",
+                  "maxLength": 1024,
+                  "pattern": "^(/([^/~]|~[01])*)*$"
+                },
+                "value": true
+              }
+            }
+          ]
+        },
+        "records": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "part",
+            "key"
+          ],
+          "properties": {
+            "part": {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^(/([^/~]|~[01])*)*$"
+            },
+            "key": {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^(/([^/~]|~[01])*)*$"
+            }
+          }
+        },
+        "list": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "words",
+            "store_only_args",
+            "key",
+            "truncation",
+            "response"
+          ],
+          "properties": {
+            "words": {
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            },
+            "store_only_args": {
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            },
+            "key": {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^(/([^/~]|~[01])*)*$"
+            },
+            "truncation": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/truncation"
+                }
+              ]
+            },
+            "response": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "part",
+                    "key"
+                  ],
+                  "properties": {
+                    "part": {
+                      "type": "string",
+                      "maxLength": 1024,
+                      "pattern": "^(/([^/~]|~[01])*)*$"
+                    },
+                    "key": {
+                      "type": "string",
+                      "maxLength": 1024,
+                      "pattern": "^(/([^/~]|~[01])*)*$"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "search": {
+          "oneOf": [
+            {
+              "const": "absent"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "words",
+                "store_only_args",
+                "query",
+                "field",
+                "key",
+                "truncation",
+                "empty_on_no_match",
+                "response"
+              ],
+              "properties": {
+                "words": {
+                  "type": "array",
+                  "maxItems": 64,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "store_only_args": {
+                  "type": "array",
+                  "maxItems": 64,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "query": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "flag"
+                      ],
+                      "properties": {
+                        "flag": {
+                          "type": "string",
+                          "pattern": "^--?[A-Za-z0-9][A-Za-z0-9-]{0,63}$"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "positional"
+                      ],
+                      "properties": {
+                        "positional": {
+                          "const": true
+                        }
+                      }
+                    }
+                  ]
+                },
+                "field": {
+                  "type": "string",
+                  "maxLength": 1024,
+                  "pattern": "^(/([^/~]|~[01])*)*$"
+                },
+                "key": {
+                  "type": "string",
+                  "maxLength": 1024,
+                  "pattern": "^(/([^/~]|~[01])*)*$"
+                },
+                "truncation": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/truncation"
+                    }
+                  ]
+                },
+                "empty_on_no_match": {
+                  "type": "boolean"
+                },
+                "response": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "part",
+                        "key"
+                      ],
+                      "properties": {
+                        "part": {
+                          "type": "string",
+                          "maxLength": 1024,
+                          "pattern": "^(/([^/~]|~[01])*)*$"
+                        },
+                        "key": {
+                          "type": "string",
+                          "maxLength": 1024,
+                          "pattern": "^(/([^/~]|~[01])*)*$"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "count": {
+          "oneOf": [
+            {
+              "const": "absent"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "words",
+                "store_only_args",
+                "pointer"
+              ],
+              "properties": {
+                "words": {
+                  "type": "array",
+                  "maxItems": 64,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "store_only_args": {
+                  "type": "array",
+                  "maxItems": 64,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "pointer": {
+                  "type": "string",
+                  "maxLength": 1024,
+                  "pattern": "^(/([^/~]|~[01])*)*$"
+                }
+              }
+            }
+          ]
+        },
+        "seed_records": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/computation"
+            }
+          ]
+        },
+        "requests": {
+          "oneOf": [
+            {
+              "const": "not_pinned"
+            },
+            {
+              "$ref": "#/$defs/request_sequence"
+            }
+          ]
+        },
+        "end_marker": {
+          "$ref": "#/$defs/end_marker"
+        },
+        "enumeration": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "request",
+                "paging",
+                "end_marker",
+                "max_pages",
+                "seed_has_no_cursor"
+              ],
+              "properties": {
+                "request": {
+                  "$ref": "#/$defs/get_request"
+                },
+                "paging": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "link"
+                      ],
+                      "properties": {
+                        "link": {
+                          "type": "string",
+                          "maxLength": 1024,
+                          "pattern": "^(/([^/~]|~[01])*)*$"
+                        }
+                      }
+                    },
+                    {
+                      "const": "unpaged"
+                    }
+                  ]
+                },
+                "end_marker": {
+                  "$ref": "#/$defs/end_marker"
+                },
+                "max_pages": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "seed_has_no_cursor": {
+                  "const": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "live_computation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "argv",
+        "budget_seconds",
+        "declared_files",
+        "captures",
+        "reads"
+      ],
+      "properties": {
+        "argv": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        },
+        "budget_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        },
+        "declared_files": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        "captures": {
+          "type": "array",
+          "maxItems": 0
+        },
+        "reads": {
+          "type": "array",
+          "maxItems": 256,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[^{}:\\u0000-\\u001f]+$"
+          }
+        }
+      }
+    },
+    "live_expected": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "literal"
+          ],
+          "properties": {
+            "literal": true
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "computation"
+          ],
+          "properties": {
+            "computation": {
+              "$ref": "#/$defs/live_computation"
+            }
+          }
+        }
+      ]
+    },
+    "live_check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dimension",
+        "predicate",
+        "path",
+        "expected",
+        "precondition",
+        "exit_codes",
+        "expects_truncation",
+        "compares"
+      ],
+      "properties": {
+        "dimension": {
+          "$ref": "#/$defs/dimension"
+        },
+        "predicate": {
+          "enum": [
+            "exit_code",
+            "stdout_equals",
+            "stdout_json_equals",
+            "stdout_contains",
+            "stdout_not_contains",
+            "stderr_contains",
+            "stdout_bytes_at_most",
+            "json_path_equals",
+            "row_count",
+            "stdout_empty",
+            "request_equals",
+            "request_sequence"
+          ]
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1024
+        },
+        "expected": {
+          "$ref": "#/$defs/live_expected"
+        },
+        "precondition": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "computation"
+              ],
+              "properties": {
+                "computation": {
+                  "$ref": "#/$defs/live_computation"
+                }
+              }
+            }
+          ]
+        },
+        "exit_codes": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          }
+        },
+        "expects_truncation": {
+          "type": "boolean"
+        },
+        "compares": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "steps"
+              ],
+              "properties": {
+                "steps": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "pattern": "^[^{}:\\u0000-\\u001f]+$"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "live_step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "call",
+        "budget_seconds",
+        "checks"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^{}:\\u0000-\\u001f]+$"
+        },
+        "call": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "words"
+              ],
+              "properties": {
+                "words": {
+                  "type": "array",
+                  "maxItems": 64,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tool",
+                "arguments"
+              ],
+              "properties": {
+                "tool": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "arguments": {
+                  "type": "object",
+                  "maxProperties": 256,
+                  "additionalProperties": true
+                }
+              }
+            }
+          ]
+        },
+        "budget_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
+        },
+        "checks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/live_check"
+          }
+        }
+      }
+    },
+    "live_runbook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "modes",
+        "steps"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^{}:\\u0000-\\u001f]+$"
+        },
+        "modes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "live",
+              "replay"
+            ]
+          }
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/live_step"
+          }
+        }
+      }
+    },
+    "live": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "base_url",
+        "origin",
+        "base_path",
+        "credentials",
+        "response_credentials",
+        "cost_unit",
+        "pacing_ms",
+        "store_env",
+        "store_max_bytes",
+        "config_paths",
+        "key_file",
+        "source_field",
+        "env",
+        "personal_args",
+        "kept_headers",
+        "commands",
+        "mcp",
+        "sync",
+        "modes",
+        "runbooks"
+      ],
+      "properties": {
+        "base_url": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "env"
+              ],
+              "properties": {
+                "env": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+                }
+              }
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "origin": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 300,
+              "pattern": "^(https://([A-Za-z0-9.-]{1,253}|\\[[0-9A-Fa-f:.]{2,45}\\])(:[0-9]{1,5})?|http://(127\\.0\\.0\\.1|\\[::1\\]):[0-9]{1,5})$"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "base_path": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^(/|(/([^/%.\\u0000][^/%\\u0000]*|\\.[^/%.\\u0000][^/%\\u0000]*|\\.\\.[^/%\\u0000]+))+)$"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "credentials": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/credential"
+          }
+        },
+        "response_credentials": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 1024,
+                "pattern": "^(/([^/~]|~[01])*)*$"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "header"
+                ],
+                "properties": {
+                  "header": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9-]{1,128}$"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "cost_unit": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z_]{1,16}$"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "pacing_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 60000
+        },
+        "store_env": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+        },
+        "store_max_bytes": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1073741824
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "config_paths": {
+          "oneOf": [
+            {
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096,
+                "pattern": "^[^/\\u0000][^\\u0000]*$"
+              }
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "key_file": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "path",
+                "form"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096,
+                  "pattern": "^[^/\\u0000][^\\u0000]*$"
+                },
+                "form": {
+                  "const": "plain"
+                }
+              }
+            }
+          ]
+        },
+        "source_field": {
+          "oneOf": [
+            {
+              "const": "none"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "pointer",
+                "remote",
+                "store"
+              ],
+              "properties": {
+                "pointer": {
+                  "type": "string",
+                  "maxLength": 1024,
+                  "pattern": "^(/([^/~]|~[01])*)*$"
+                },
+                "remote": true,
+                "store": true
+              }
+            }
+          ]
+        },
+        "env": {
+          "type": "object",
+          "maxProperties": 256,
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        },
+        "personal_args": {
+          "oneOf": [
+            {
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "kept_headers": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(?![!#$%&'*+.^_`|~0-9a-z-]*(auth|token|key|secret|session|signature|cookie|csrf))(?!(cache-control|content-encoding|content-length|content-type|etag|last-modified|link|location|retry-after|vary)$)[!#$%&'*+.^_`|~0-9a-z-]{1,256}$"
+          },
+          "description": "Response headers a recording keeps, masked and scanned as a body is (QL18, QL23): lower case, so unique without regard to case, never an always-masked or kept response header, and never a name that suggests a credential."
+        },
+        "commands": {
+          "type": "array",
+          "maxItems": 512,
+          "items": {
+            "$ref": "#/$defs/live_command"
+          }
+        },
+        "mcp": {
+          "oneOf": [
+            {
+              "const": "none"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            },
+            {
+              "$ref": "#/$defs/mcp"
+            }
+          ]
+        },
+        "sync": {
+          "oneOf": [
+            {
+              "const": "none"
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            },
+            {
+              "$ref": "#/$defs/sync"
+            }
+          ]
+        },
+        "modes": {
+          "type": "array",
+          "maxItems": 1024,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "runbook",
+              "modes"
+            ],
+            "properties": {
+              "runbook": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "^[^{}:\\u0000-\\u001f]+$"
+              },
+              "modes": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 2,
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "live",
+                    "replay"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "runbooks": {
+          "type": "array",
+          "maxItems": 1024,
+          "items": {
+            "$ref": "#/$defs/live_runbook"
+          }
+        }
+      }
+    },
+    "calls_per_start": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max"
+      ],
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65536
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65536
+        }
+      },
+      "description": "Calls a server start makes before its tool listing ends (QL13)."
+    },
+    "get_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "path",
+        "query",
+        "body"
+      ],
+      "properties": {
+        "method": {
+          "const": "GET"
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096,
+          "pattern": "^(?:[^/].*)?$"
+        },
+        "query": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              {
+                "type": "string",
+                "maxLength": 4096
+              },
+              {
+                "type": "string",
+                "maxLength": 4096
+              }
+            ]
+          }
+        },
+        "body": {
+          "type": "null"
+        }
+      },
+      "description": "An enumeration's request: a GET with no body (QL52)."
+    }
+  },
+  "if": {
+    "properties": {
+      "subject_file_version": {
+        "const": "1.1"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "live"
+    ]
+  },
+  "else": {
+    "maxProperties": 13
+  }
+}

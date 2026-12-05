@@ -12,14 +12,17 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
 const (
-	SubjectProfileSHA256     = "97a462b627e3a5828bda8cfccb7efd1757af673e84925a49f2993f545cac6e67"
-	ComputationProfileSHA256 = "587f0f0484b769dd00be6538f9b7143158f2e57e58d879bbcf7ebd89315d9396"
-	ManifestSHA256           = "ccf749cff326aa344a62df4a705694dee8bf8eeb81a95002c8ef08de936b6ff1"
+	SubjectProfileSHA256       = "97a462b627e3a5828bda8cfccb7efd1757af673e84925a49f2993f545cac6e67"
+	ComputationProfileSHA256   = "587f0f0484b769dd00be6538f9b7143158f2e57e58d879bbcf7ebd89315d9396"
+	CarryForwardManifestSHA256 = "ccf749cff326aa344a62df4a705694dee8bf8eeb81a95002c8ef08de936b6ff1"
 )
+
+const ActiveManifestSHA256 = "4c45fbdbfb9f79cf86aea99372c163d800e0e2340d2cde907c81ed4c6450ef0d"
 
 // Identity identifies exactly the bytes parsed, including their final LF.
 type Identity struct {
@@ -155,12 +158,16 @@ func Parse(data []byte) (List, error) {
 
 // Match applies QR1 and every predicate of QR2; build and arch do not narrow it.
 func (l List) Match(kind string, version *string) (string, []PromotionRef) {
+	return l.match(kind, version, true)
+}
+
+func (l List) match(kind string, version *string, carryForward bool) (string, []PromotionRef) {
 	refs := []PromotionRef{}
 	if kind != "macos" || version == nil {
 		return "flagged", refs
 	}
 	for _, e := range l.entries {
-		if e.Kind == "promotion" && e.Release == *version && !l.withdrawn[e.EvidenceSHA256] && e.SpecVersion == "1.1" && e.SubjectProfileSHA256 == SubjectProfileSHA256 && e.ComputationProfileSHA256 == ComputationProfileSHA256 && e.ManifestSHA256 == ManifestSHA256 {
+		if e.Kind == "promotion" && e.Release == *version && !l.withdrawn[e.EvidenceSHA256] && matchesVersion(e, carryForward) && e.SubjectProfileSHA256 == SubjectProfileSHA256 && e.ComputationProfileSHA256 == ComputationProfileSHA256 {
 			refs = append(refs, e.PromotionRef)
 		}
 	}
@@ -231,4 +238,12 @@ func (l List) WithdrawalNote(entries map[string]BaselineStanding) []string {
 		}
 	}
 	return note
+}
+
+// matchesVersion applies QR2's version-specific manifest and carry-forward form.
+func matchesVersion(e Entry, carryForward bool) bool {
+	if e.SpecVersion == kitpath.Version {
+		return e.ManifestSHA256 == ActiveManifestSHA256
+	}
+	return carryForward && e.SpecVersion == kitpath.Collection11Version && e.ManifestSHA256 == CarryForwardManifestSHA256
 }

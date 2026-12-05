@@ -1,0 +1,156 @@
+{
+  "plan_version": "1",
+  "request": "grade",
+  "mode": "live",
+  "scope": [
+    "conformance"
+  ],
+  "origin": "http://127.0.0.1:1",
+  "base_path": "/api",
+  "credentials": [
+    {
+      "env": "LIVE_SUBJECT_API_KEY",
+      "location": {
+        "header": "X-API-Key",
+        "scheme": null
+      }
+    }
+  ],
+  "digests": {
+    "subject_file": "e74309e8d52076e640b1577799930612e93de9d09ea6271cf6b4ff91af378beb",
+    "binary": "0000000000000000000000000000000000000000000000000000000000000000",
+    "relay": "0000000000000000000000000000000000000000000000000000000000000000",
+    "mcp_executable": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
+    "computations": [],
+    "declared_files": []
+  },
+  "nonce": "00000000000000000000000000000000",
+  "record_to": null,
+  "invocations": [
+    {
+      "invocations": 7,
+      "remote_write_runs": 0,
+      "bad_key_calls": 1,
+      "forwarded_retries": 2,
+      "forced_budget_calls": 0,
+      "target": {
+        "words": [
+          "list"
+        ]
+      },
+      "max_calls_per_invocation": 3,
+      "calls_per_start": null,
+      "cost_per_call": "0",
+      "max_calls": 22,
+      "max_cost": "0"
+    },
+    {
+      "invocations": 0,
+      "remote_write_runs": 0,
+      "bad_key_calls": 0,
+      "forwarded_retries": 0,
+      "forced_budget_calls": 0,
+      "target": {
+        "words": [
+          "get"
+        ]
+      },
+      "max_calls_per_invocation": 1,
+      "calls_per_start": null,
+      "cost_per_call": "0",
+      "max_calls": 0,
+      "max_cost": "0"
+    },
+    {
+      "invocations": 0,
+      "remote_write_runs": 0,
+      "bad_key_calls": 0,
+      "forwarded_retries": 0,
+      "forced_budget_calls": 0,
+      "target": {
+        "words": [
+          "search"
+        ]
+      },
+      "max_calls_per_invocation": 0,
+      "calls_per_start": null,
+      "cost_per_call": "0",
+      "max_calls": 0,
+      "max_cost": "0"
+    },
+    {
+      "invocations": 0,
+      "remote_write_runs": 0,
+      "bad_key_calls": 0,
+      "forwarded_retries": 0,
+      "forced_budget_calls": 0,
+      "target": {
+        "words": [
+          "count"
+        ]
+      },
+      "max_calls_per_invocation": 0,
+      "calls_per_start": null,
+      "cost_per_call": "0",
+      "max_calls": 0,
+      "max_cost": "0"
+    },
+    {
+      "invocations": 0,
+      "remote_write_runs": 0,
+      "bad_key_calls": 0,
+      "forwarded_retries": 0,
+      "forced_budget_calls": 0,
+      "target": {
+        "words": [
+          "create"
+        ]
+      },
+      "max_calls_per_invocation": 1,
+      "calls_per_start": null,
+      "cost_per_call": "0",
+      "max_calls": 0,
+      "max_cost": "0"
+    },
+    {
+      "invocations": 0,
+      "remote_write_runs": 0,
+      "bad_key_calls": 0,
+      "forwarded_retries": 0,
+      "forced_budget_calls": 0,
+      "target": {
+        "words": [
+          "sync"
+        ]
+      },
+      "max_calls_per_invocation": 3,
+      "calls_per_start": null,
+      "cost_per_call": "0",
+      "max_calls": 0,
+      "max_cost": "0"
+    }
+  ],
+  "server_starts": {
+    "count": 0,
+    "max_calls": 0
+  },
+  "enumerations": {
+    "count": 0,
+    "max_pages": 0
+  },
+  "totals": {
+    "calls": 22,
+    "cost": "0",
+    "unit": "synthetic"
+  },
+  "worst_case": {
+    "calls": 65536,
+    "cost": "0"
+  },
+  "notices": [
+    "discovery_no_upstream",
+    "stop_other_users",
+    "canary_failed_login"
+  ]
+}

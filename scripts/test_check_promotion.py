@@ -15,7 +15,7 @@ from unittest.mock import patch
 import jsonschema
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / 'docs/specs/conformance-collection-1.1'
+KIT = ROOT / 'docs/specs/conformance-collection-1.2'
 FIXTURES = KIT / 'promotions'
 SCRIPT = ROOT / 'scripts/check-promotion.py'
 IDENTITY = ['-c', 'user.name=Synthetic', '-c', 'user.email=synthetic@users.noreply.github.com']
@@ -216,7 +216,7 @@ class PromotionTests(unittest.TestCase):
 
     def test_shared_schema_bytes(self):
         for tree in (FIXTURES / 'trees/base', FIXTURES / 'provenance-tag-order/base'):
-            folder = tree / 'docs/specs/conformance-collection-1.1'
+            folder = tree / 'docs/specs/conformance-collection-1.2'
             for source in (KIT / 'schema').glob('*.json'):
                 self.assertEqual((folder / 'schema' / source.name).read_bytes(), source.read_bytes())
             expected = ''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.relative_to(folder).as_posix() + '\n'
@@ -265,12 +265,12 @@ class PromotionTests(unittest.TestCase):
 
     def test_tag_order_fail_closed(self):
         # QR10 requires the manifest's exact tag order.
-        original_digest = hashlib.sha256((FIXTURES / 'trees/base/docs/specs/conformance-collection-1.1/suite/manifest.json').read_bytes()).hexdigest().encode()
+        original_digest = hashlib.sha256((FIXTURES / 'trees/base/docs/specs/conformance-collection-1.2/suite/manifest.json').read_bytes()).hexdigest().encode()
         for tags, expected in [(['necessity_test', 'macos_evidence'], []),
                                (['macos_evidence', 'necessity_test'], ['QR14:provenance']),
                                (['necessity_test', 'macos_evidence', 'macos_evidence'], ['QR14:provenance'])]:
             def change(commit, files):
-                path = 'docs/specs/conformance-collection-1.1/suite/manifest.json'
+                path = 'docs/specs/conformance-collection-1.2/suite/manifest.json'
                 old_digest = hashlib.sha256(files[path][1]).hexdigest().encode()
                 manifest = json.loads(files[path][1])
                 manifest['roles'][1]['tag_sets'] = [['necessity_test', 'macos_evidence']]
@@ -328,7 +328,7 @@ class PromotionTests(unittest.TestCase):
 
     def test_unknown_schema_keyword(self):
         def change(_, files):
-            path = 'docs/specs/conformance-collection-1.1/schema/named-list.schema.json'
+            path = 'docs/specs/conformance-collection-1.2/schema/named-list.schema.json'
             schema = json.loads(files[path][1])
             schema['oneOf'][0]['unevaluatedProperties'] = False
             files[path] = ('100644', json.dumps(schema).encode())
@@ -461,6 +461,58 @@ class PromotionTests(unittest.TestCase):
         result = run(repo, desc, commits)
         self.assertEqual((result.returncode, result.stdout.splitlines(), result.stderr), (1, ['QR14:file_mode'], ''))
 
+    def test_promotion_after_carried_entry(self):
+        old = (FIXTURES / 'accepted-withdrawal/base-overlay/named/list.jsonl').read_bytes().splitlines()[1]
+        old = old.replace(b'@@TESTED_COMMIT@@', b'0' * 40)
+        old = old.replace(b'"spec_version":"1.2"', b'"spec_version":"1.1"')
+        old = old.replace(b'934864805b96574da4e16b5e63f594deaef4742e406ed4dfa4ebde42dc6bfd68',
+                          b'ccf749cff326aa344a62df4a705694dee8bf8eeb81a95002c8ef08de936b6ff1')
+        def change(commit, files):
+            if commit in ('base', 'head'):
+                mode, raw = files['named/list.jsonl']
+                header, _, rest = raw.partition(b'\n')
+                if old not in rest:
+                    files['named/list.jsonl'] = (mode, header + b'\n' + old + b'\n' + rest)
+        repo = self.repo()
+        desc, commits, files = build(repo, FIXTURES / 'accepted-promotion', change)
+        result = run(repo, desc, commits)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '', ''))
+
+        entries = [json.loads(line) for line in files['named/list.jsonl'][1].splitlines()]
+        self.assertEqual([entry['spec_version'] for entry in entries[1:]], ['1.1', '1.2'])
+        self.assertEqual([entry['kind'] for entry in entries[1:]], ['promotion', 'promotion'])
+
+    def test_withdraw_carried_entry(self):
+        def change(commit, files):
+            if 'named/list.jsonl' in files:
+                mode, raw = files['named/list.jsonl']
+                files['named/list.jsonl'] = (mode, raw.replace(
+                    b'"spec_version":"1.2"', b'"spec_version":"1.1"').replace(
+                    b'934864805b96574da4e16b5e63f594deaef4742e406ed4dfa4ebde42dc6bfd68',
+                    b'ccf749cff326aa344a62df4a705694dee8bf8eeb81a95002c8ef08de936b6ff1'))
+        repo = self.repo()
+        desc, commits, files = build(repo, FIXTURES / 'accepted-withdrawal', change)
+        result = run(repo, desc, commits)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '', ''))
+        entries = [json.loads(line) for line in files['named/list.jsonl'][1].splitlines()]
+        self.assertEqual(entries[1]['spec_version'], '1.1')
+        self.assertEqual(entries[-1]['kind'], 'withdrawal')
+        self.assertEqual(entries[-1]['evidence_sha256'], entries[1]['evidence_sha256'])
+
+    def test_new_legacy_promotion_refused(self):
+        for legacy, expected in ((False, (0, '', '')),
+                                 (True, (1, 'QR14:spec_version\n', ''))):
+            with self.subTest(legacy=legacy):
+                def change(commit, files):
+                    if legacy and commit == 'head':
+                        for path, (mode, raw) in list(files.items()):
+                            if path.startswith('named/'):
+                                files[path] = (mode, raw.replace(b'"spec_version":"1.2"', b'"spec_version":"1.1"'))
+                repo = self.repo()
+                desc, commits, _ = build(repo, FIXTURES / 'accepted-promotion', change)
+                result = run(repo, desc, commits)
+                self.assertEqual((result.returncode, result.stdout, result.stderr), expected)
+
     def test_newest_numeric_version(self):
         def change(commit, files):
             for version in ('1.9', '1.10'):
@@ -470,7 +522,7 @@ class PromotionTests(unittest.TestCase):
             if commit == 'head':
                 for path, (mode, raw) in list(files.items()):
                     if path.startswith('named/'):
-                        files[path] = (mode, raw.replace(b'"spec_version":"1.1"', b'"spec_version":"1.10"'))
+                        files[path] = (mode, raw.replace(b'"spec_version":"1.2"', b'"spec_version":"1.10"'))
         repo = self.repo(); desc, commits, _ = build(repo, FIXTURES / 'accepted-promotion', change)
         result = run(repo, desc, commits)
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '', ''))

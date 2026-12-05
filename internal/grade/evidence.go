@@ -12,6 +12,7 @@ import (
 )
 
 func checkResolution(ch collect.Check, masker *record.Masker) (record.Resolution, error) {
+	ch.Plan = decide.CommonCheck(ch.Plan)
 	var failure any
 	if ch.Result.FailureKind != "" {
 		failure = ch.Result.FailureKind

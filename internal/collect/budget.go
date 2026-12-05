@@ -9,6 +9,13 @@ import (
 // retain the budget of each invocation, as QS6 requires.
 func invocationBudget(ch plan.Check, key plan.Object) any {
 	budget := ch.Preimage["budget_seconds"]
+	if budget == nil && ch.Mode.IsLive() {
+		words, ok := key["words"].(plan.Array)
+		if !ok {
+			return nil
+		}
+		return plan.DeclaredCommand(ch.Subject, words)["budget_seconds"]
+	}
 	if budget != nil || ch.Preimage["probe"] != "planted_secret" {
 		return budget
 	}

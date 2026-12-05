@@ -309,6 +309,9 @@ func corpusRuleConcerns(rule string, probe *string) (bool, bool) {
 		}
 		return false, false
 	}
+	if rule == "QL6" {
+		return true, true
+	}
 	if strings.HasPrefix(rule, "QD") {
 		return probe != nil && (*probe == "discovery" || rule == "QD4"), true
 	}
@@ -368,36 +371,65 @@ func checkCorpus(root string) ([]string, []string) {
 			defined[match[1]] = true
 		}
 	}
+	// Live coverage owns completeness for the extended kit; common citation
+	// checks below still inspect every case, including live and replay.
+	liveCoverage := false
+	if data, err := os.ReadFile(filepath.Join(root, "live-and-replay.md")); err == nil {
+		liveCoverage = true
+		for _, match := range pattern.FindAllStringSubmatch(string(data), -1) {
+			defined[match[1]] = true
+		}
+	} else if !os.IsNotExist(err) {
+		fail("read live-and-replay.md: %v", err)
+	}
 	expected := corpusTags(texts["credit-and-routes.md"], texts["collection-rules.md"], texts["collection-contract.md"])
 	complete := false
 	notExpressible := map[string]bool{}
-	entryPattern := regexp.MustCompile(`^- (Q[A-Z][0-9]+): (.*\S.*)$`)
+	forbiddenTags := map[string]bool{}
+	citationForbidden := map[string]bool{}
+	entryPattern := regexp.MustCompile(`^(Q[A-Z][0-9]+)(, Q[A-Z][0-9]+)*( \([^\n]+\)(, excluded for cost)?)?$`)
+	rulePattern := regexp.MustCompile(`Q[A-Z][0-9]+`)
+	tagPattern := regexp.MustCompile("`([^`]+)`")
 	if data, err := os.ReadFile(filepath.Join(root, "CASES.md")); err == nil {
 		inSection := false
 		for _, line := range strings.Split(string(data), "\n") {
+			if line == "Corpus: complete" {
+				complete = true
+			}
 			if strings.HasPrefix(line, "## ") {
 				inSection = line == "## Not expressible as a case"
 				continue
 			}
-			if inSection && strings.HasPrefix(line, "- ") {
-				match := entryPattern.FindStringSubmatch(line)
-				if match == nil {
-					fail("CASES.md: malformed entry %s", line)
-				} else {
-					rule := match[1]
-					if notExpressible[rule] {
-						fail("CASES.md: %s listed twice", rule)
-					} else {
-						notExpressible[rule] = true
-						logs = append(logs, fmt.Sprintf("%s: not expressible as a case", rule))
-						if !defined[rule] {
-							fail("CASES.md: %s is not a defined rule", rule)
-						}
-					}
-				}
+			if !inSection || !strings.HasPrefix(line, "- ") {
+				continue
 			}
-			if line == "Corpus: complete" {
-				complete = true
+			head, reason, ok := strings.Cut(strings.TrimPrefix(line, "- "), ": ")
+			if !ok || strings.TrimSpace(reason) == "" || !entryPattern.MatchString(head) {
+				fail("CASES.md: malformed entry %s", line)
+				continue
+			}
+			for _, rule := range rulePattern.FindAllString(strings.Split(head, " (")[0], -1) {
+				if !defined[rule] {
+					fail("CASES.md: %s is not a defined rule", rule)
+				}
+				if strings.Contains(head, " (") {
+					for _, tag := range tagPattern.FindAllStringSubmatch(head, -1) {
+						if forbiddenTags[tag[1]] {
+							fail("CASES.md: %s listed twice", tag[1])
+						}
+						forbiddenTags[tag[1]] = true
+					}
+					continue
+				}
+				if notExpressible[rule] {
+					fail("CASES.md: %s listed twice", rule)
+				} else {
+					notExpressible[rule] = true
+					// QL21 explicitly keeps changed-private-copy cases; its
+					// exemption covers only its environment and home controls.
+					citationForbidden[rule] = rule != "QL21"
+					logs = append(logs, fmt.Sprintf("%s: not expressible as a case", rule))
+				}
 			}
 		}
 	} else if !os.IsNotExist(err) {
@@ -434,7 +466,7 @@ func checkCorpus(root string) ([]string, []string) {
 		c := cases[id]
 		path := directories[id]
 		for _, rule := range c.Rules {
-			if notExpressible[rule] && covered[rule] == 0 {
+			if citationForbidden[rule] && covered[rule] == 0 {
 				fail("CASES.md: %s is listed and covered by %s", rule, id)
 			}
 			covered[rule]++
@@ -444,6 +476,15 @@ func checkCorpus(root string) ([]string, []string) {
 			if !defined[rule] {
 				fail("%s: undefined rule %s", id, rule)
 			}
+		}
+		for _, tag := range c.Covers {
+			if forbiddenTags[tag] {
+				fail("CASES.md: %s is listed and covered by %s", tag, id)
+			}
+		}
+		mode := corpusString(c.Input["mode"])
+		if mode == "live" || mode == "replay" {
+			continue
 		}
 		form := corpusString(c.Input["form"])
 		subjectName := corpusString(c.Input["subject_file"])
@@ -536,7 +577,7 @@ func checkCorpus(root string) ([]string, []string) {
 	}
 	for _, id := range sortedCorpusKeys(cases) {
 		c := cases[id]
-		if c.Kind != "judge-checked" {
+		if c.Kind != "judge-checked" || c.Input["mode"] == "live" || c.Input["mode"] == "replay" {
 			continue
 		}
 		var twin *corpusCase
@@ -664,7 +705,7 @@ func checkCorpus(root string) ([]string, []string) {
 	}
 	for _, rule := range sortedCorpusKeys(defined) {
 		logs = append(logs, fmt.Sprintf("%s: %d cases; %d judge-checked", rule, covered[rule], judged[rule]))
-		if covered[rule] == 0 && !notExpressible[rule] {
+		if !liveCoverage && covered[rule] == 0 && !notExpressible[rule] {
 			message := "uncovered rule " + rule
 			if complete {
 				fail("%s", message)
@@ -674,7 +715,7 @@ func checkCorpus(root string) ([]string, []string) {
 		}
 	}
 	for _, tag := range sortedCorpusKeys(expected) {
-		if !tags[tag] {
+		if !liveCoverage && !tags[tag] {
 			message := "uncovered tag " + tag
 			if complete {
 				fail("%s", message)
@@ -863,6 +904,45 @@ func TestCorpusNotExpressible(t *testing.T) {
 			}
 			if !strings.Contains(strings.Join(logs, "\n"), "QH3: not expressible as a case") {
 				t.Fatal(logs)
+			}
+		})
+	}
+}
+
+func TestCorpusExtendedControls(t *testing.T) {
+	for _, test := range []struct {
+		name, entry, mode, rule, tag string
+		want                         []string
+	}{
+		{"live", "", "live", "QP3", "", nil},
+		{"replay", "", "replay", "QP3", "", nil},
+		{"live citation", "", "live", "QL999", "", []string{"case-001: undefined rule QL999"}},
+		{"tag qualifier permits rule", "- QL59 (`refusal:terminal`): Requires terminal", "live", "QL59", "", nil},
+		{"tag qualifier forbids tag", "- QL59 (`refusal:terminal`): Requires terminal", "live", "QL59", "refusal:terminal", []string{"CASES.md: refusal:terminal is listed and covered by case-001"}},
+		{"multiple rules", "- QL58, QL59: Requires host", "live", "QL59", "", []string{"CASES.md: QL59 is listed and covered by case-001"}},
+		{"partial QL21", "- QL21: A changed private copy is a case: environment is not", "live", "QL21", "", nil},
+		{"uncited paragraph", "These rules govern real runs, and the cases do not cite them:\n\n- QP3: Requires host", "live", "QP3", "", []string{"CASES.md: QP3 is listed and covered by case-001"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := scratchCorpus(t)
+			if err := os.WriteFile(filepath.Join(root, "live-and-replay.md"), []byte("**QL21.** Copy\n**QL59.** Refusal\n**QL58.** Engine\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(root, "CASES.md"), []byte("Corpus: complete\n## Not expressible as a case\n"+test.entry+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			mutateCorpus(t, root, "cases/case-001/case.json", func(v map[string]any) {
+				corpusMap(v["input"])["mode"] = test.mode
+				corpusMap(v["input"])["form"] = "synthetic-live-form"
+				v["rules"] = []string{test.rule}
+				v["covers"] = []string{}
+				if test.tag != "" {
+					v["covers"] = []string{test.tag}
+				}
+			})
+			failures, _ := checkCorpus(root)
+			if !slices.Equal(failures, test.want) {
+				t.Fatalf("got %v; want %v", failures, test.want)
 			}
 		})
 	}

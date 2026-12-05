@@ -103,7 +103,11 @@ func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, e
 			return "", &plan.Fault{Rule: "QE2", Cause: "seed copy differs from plan"}
 		}
 	}
-	if err := throwaway.EmptyHome(home); err != nil {
+	if ch.Mode.IsLive() {
+		if err := throwaway.PrepareLiveHome(home); err != nil {
+			return "", err
+		}
+	} else if err := throwaway.EmptyHome(home); err != nil {
 		return "", err
 	}
 	if s.options.PathCreated != nil {
@@ -119,6 +123,13 @@ func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, e
 }
 func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, canary string) (observe.Spec, error) {
 	kind := homeText(key["home"])
+	if ch.Mode.IsLive() {
+		spec.NeedsCredential = false
+		if key["family"] != "discovery" && key["computation"] == nil {
+			spec.NeedsCredential = plan.LiveNeedsCredential(ch.Subject, ch.Preimage)
+		}
+		kind = liveHome(ch, key)
+	}
 	switch kind {
 	case "seed", "empty", "planted", "runbook", "scratch":
 	default:
@@ -263,7 +274,7 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 	if prepared.HomeKind != "runbook" {
 		defer func() { err = errors.Join(err, s.removeHome(prepared.HomePath)) }()
 	}
-	if ch.Preimage["probe"] == "store_unchanged" {
+	if decide.CommonCheck(ch).Preimage["probe"] == "store_unchanged" {
 		prepared.StoreControl, err = s.storeControl(ch)
 		if err != nil {
 			return observe.Run{}, err
@@ -301,7 +312,7 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 		planted.ControlEnd = &observe.InvocationProtocol{End: control.End, Markers: control.Markers}
 		run.Details.Planted = &planted
 	}
-	if key["home"] == "runbook" {
+	if prepared.HomeKind == "runbook" {
 		book := homeText(key["runbook"])
 		s.captures[book] = append(s.captures[book], observe.Invocation{Key: key, Run: run})
 	}

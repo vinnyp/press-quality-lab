@@ -1,0 +1,201 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    }
+  ],
+  "form": "hedges_request_ordered",
+  "fixture": "default",
+  "switches": [
+    {
+      "fault_when": [
+        {
+          "match": {
+            "cursor": "2",
+            "method": "GET"
+          },
+          "skip": 1,
+          "first_n": 1,
+          "status": 503
+        }
+      ]
+    }
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL37",
+    "QL42",
+    "QL49",
+    "QL53",
+    "QT6"
+  ],
+  "covers": [
+    "term:retry",
+    "term:position",
+    "cause:remote_failed"
+  ],
+  "named": "byte_bound/list",
+  "twin": "trace-hedged-without-fault",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "remote_failed"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 47
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "remote-failed",
+        "count": 1
+      },
+      {
+        "class": "answered",
+        "count": 46
+      },
+      {
+        "class": "injected",
+        "count": 5
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list: QL37, QL42 step 19 and the Terms (retry, position). The rule answers the second page-2 request of the grade with 503 once (skip 1). The first page-2 request of the grade is the leading copy in the byte-bound run of list, the second is that run's primary, so the 503 lands on the primary. The form returns the leading copy's answer and goes on to page 3, so the run exits 0. The next request after the 503 is page 3's leading copy, which does not match the failed request, so the 503 has no retry: it is a covered exchange (remote-failed, no answered retry, Terms), and the check is not observed with precondition_unmet and the cause remote_failed (QL37, QL40), though the output is the known-good one. This is the trace row for a hedged request: the failure has no retry, so it is covered and the check is not measured, never red or held.",
+    "Every other check stays held: the rule fires once and no other invocation meets a 5xx, and the form's doubled requests change no output or comparison. Calls and exchanges are those of trace-hedged-without-fault, with one of the 47 forwarded requests the remote-failed 503, so 46 answered. The counts are derived, not checked against a run.",
+    "The named check is the byte-bound probe because the sync run cannot show the row with this form: its pinned sequence compares the doubled copy as position 2 against page 2 (QL46 step 1), so a hedging sync is red whatever fault is set."
+  ]
+}

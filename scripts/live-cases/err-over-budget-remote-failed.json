@@ -1,0 +1,203 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/commands/0/budget_seconds",
+      "value": 2
+    }
+  ],
+  "form": "hang_after_failure",
+  "fixture": "default",
+  "switches": [
+    "server_error"
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL38",
+    "QL40",
+    "QL42",
+    "QL33"
+  ],
+  "covers": [
+    "cause:remote_slow"
+  ],
+  "named": "byte_bound/list",
+  "twin": "err-slow-green",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "remote_slow"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": {
+      "not_held": "over_budget"
+    },
+    "error_path/rejected:list": {
+      "not_held": "over_budget"
+    },
+    "error_path/injected_429:list": {
+      "not_held": "over_budget"
+    },
+    "error_path/injected_5xx:list": {
+      "not_held": "over_budget"
+    },
+    "error_path/closed_port:list": {
+      "not_held": "over_budget"
+    },
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 17
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "remote-failed",
+        "count": 1
+      },
+      {
+        "class": "answered",
+        "count": 16
+      },
+      {
+        "class": "injected",
+        "count": 3
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list: its first request is the first authenticated call of the grade, answered 503 (remote-failed, fault_calls 1), and the form then sleeps until the engine ends it; the invocation went over budget with a remote-failed exchange, so QL38 gives precondition_unmet with cause remote_slow, decided at QL42 step 16, before the covered exchange would give remote_failed at step 19 and before over_budget at step 20.",
+    "error_path/unset:list, error_path/rejected:list, error_path/injected_429:list, error_path/injected_5xx:list and error_path/closed_port:list: each arm's request fails, injected, rejected or refused at the dial, and the form then sleeps until the engine ends it at the extended deadline, past the budget of 2 seconds. No exchange of these invocations is remote-failed (the injected ones are injected, the canary's 401 is answered as the subject's own, QL33; the closed port reaches no relay), and the known-fast control, with no seam, kept within its bound, so QL38 makes the overrun red: not_held with over_budget at step 20, which precedes the arms' own conditions at step 21 (QL38, QL42, QO4). The list command declares calls 1 to 3, so its ceiling is 2 seconds plus 3 times 120 seconds and pacing, far past the extended deadline; the ceiling is not reached and calls_exceeded cannot apply (QL38).",
+    "Every other check stays held: the fault is limited to the first authenticated call, so no later run fails; exit_codes, store_unchanged, determinism and the remote source label read all three pages and print the fixture, and the key-leak probe saw the supplied key go out in forwarded requests and found it nowhere else (QL47). The list calls counted are 1 failed plus 3 + 3 + 6 + 3 pages and the canary's one request; the unset, 429 and 5xx arms add 3 injected exchanges and no forwarded call.",
+    "The twin err-slow-green differs in the switch alone and holds byte_bound/list; it shares the five over-budget arms, so they are not the focal check here."
+  ],
+  "plan_item": "U5.5:over-budget-remote-failed"
+}

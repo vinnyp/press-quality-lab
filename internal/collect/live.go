@@ -1,0 +1,73 @@
+package collect
+
+import (
+	"github.com/vinnyp/press-quality-lab/internal/decide"
+	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
+)
+
+// CollectLive uses the same discovery, probe and runbook sequence as offline
+// collection, with per-invocation inputs and final exchange facts supplied by
+// the live source. Sources retain ownership of process and relay lifetimes.
+func CollectLive(p plan.Plan, source observe.LiveSource, options ...Options) ([]Check, error) {
+	for _, ch := range p.Checks {
+		if !ch.Mode.IsLive() {
+			return nil, &plan.Fault{Rule: "QL7", Cause: "offline check in live collection"}
+		}
+	}
+	return Collect(p, &liveSource{source: source}, options...)
+}
+
+type liveSource struct{ source observe.LiveSource }
+
+func (s *liveSource) Controls() (observe.Controls, error) { return s.source.Controls() }
+func (s *liveSource) BeforeHome() error {
+	if guard, ok := s.source.(interface{ BeforeHome() error }); ok {
+		return guard.BeforeHome()
+	}
+	return nil
+}
+func (s *liveSource) Observe(key observe.Key, spec observe.Spec) (observe.Run, error) {
+	in := observe.LiveInput{Credentials: "none"}
+	if spec.NeedsCredential {
+		in.Credentials = "supplied"
+	}
+	if key["family"] == "discovery" {
+		in.Credentials = "none"
+		in.Stimulus = "refuse"
+	}
+	if key["computation"] != nil {
+		in.Credentials = "none"
+	}
+	run, err := s.source.Invoke(key, spec, in)
+	if err != nil {
+		return observe.Run{}, err
+	}
+	if !run.CopyChanged && run.Live == nil {
+		return observe.Run{}, &plan.Fault{Rule: "QL8", Cause: "live source omitted final facts"}
+	}
+	return run, nil
+}
+
+func liveHome(ch plan.Check, key observe.Key) string {
+	if key["computation"] != nil {
+		return "scratch"
+	}
+	if key["runbook"] != nil {
+		return "runbook"
+	}
+	if ch.Preimage["family"] == "discovery" {
+		return "empty"
+	}
+	return "seed"
+}
+
+// QL43 orders decisions independently of serving. QS5 still leaves placeholder
+// invocations unrun; QD4 and copy changes do not suppress a source observation.
+func mayInvoke(ch plan.Check, c observe.Controls, e decide.Evidence) bool {
+	r := decide.BeforeInvocationsWithEvidence(ch, c, e)
+	if ch.Mode.IsLive() {
+		return r.Level != 2
+	}
+	return r.Level == 0
+}

@@ -1,0 +1,249 @@
+//go:build scripted
+
+package main_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/vinnyp/press-quality-lab/internal/fakeapi"
+	"github.com/vinnyp/press-quality-lab/internal/formtest"
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+)
+
+func TestLiveWalkingScorecard(t *testing.T) {
+	engine := walkingBinary(t)
+	binary := formtest.BuildLive(t, "known_good")
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS("../../testdata/live-subject/assets")); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(binary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(dir, "live-subject"), b, 0700); err != nil {
+		t.Fatal(err)
+	}
+	read := func(name string) strictjson.Object {
+		t.Helper()
+		raw, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, ok := strictjson.Read(raw, strictjson.Bounds{Bytes: 16 << 20, Depth: 100, NumberChars: 1024, ExponentDigits: 6}, nil)
+		if !ok {
+			t.Fatal(name)
+		}
+		return liveObject(v)
+	}
+	caseDir := filepath.Join("../../", kitpath.Active, "cases/case-182")
+	subject := read(filepath.Join(caseDir, "subject.json"))
+	subject["binary"] = "live-subject"
+	subjectPath := filepath.Join(dir, "subject.json")
+	if err = os.WriteFile(subjectPath, strictjson.Write(subject), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := fakeapi.Load("../../testdata/fake-api/default.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("LIVE_SUBJECT_API_KEY", cfg.Credential.Key)
+	storeRoot := t.TempDir()
+	t.Setenv("HOME", storeRoot)
+	t.Setenv("XDG_CONFIG_HOME", storeRoot)
+	// The command's durable store uses XDG_STATE_HOME.
+	t.Setenv("XDG_STATE_HOME", storeRoot)
+	if err = os.MkdirAll(filepath.Join(storeRoot, "Library", "Application Support"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	account := t.TempDir()
+	preimages := read(filepath.Join(caseDir, "preimages.json"))
+	expected := liveObject(read(filepath.Join(caseDir, "case.json"))["expect"])
+	expectedChecks := map[string]strictjson.Object{}
+	for _, v := range liveArray(liveObject(expected["judge_output"])["checks"]) {
+		c := liveObject(v)
+		expectedChecks[liveString(c["id"])] = c
+	}
+	wantIDs := map[string]bool{}
+	for id, v := range preimages {
+		pre := liveObject(v)
+		family := pre["family"]
+		if family == "discovery" || family == "bare" || (family == "byte_bound" || family == "determinism") && reflect.DeepEqual(liveObject(pre["invocation"])["words"], strictjson.Array{"list"}) {
+			wantIDs[id] = true
+		}
+	}
+	if len(wantIDs) != 4 {
+		t.Fatalf("skeleton IDs=%v", wantIDs)
+	}
+	var first []byte
+	for repeat := range 2 {
+		api := fakeapi.Start(t, cfg, false)
+		args := []string{"grade", subjectPath, "--mode", "live", "--json", "--seam", "account-home=" + account, "--seam", "origin-map=http://127.0.0.1:1=" + strings.TrimPrefix(api.URL, "http://")}
+		code, out, diagnostic := walkingProcess(t, engine, append(args, "--plan-only")...)
+		if code != 6 {
+			t.Fatalf("plan %d %s %s", code, out, diagnostic)
+		}
+		var doc strictjson.Object
+		if err = json.Unmarshal(out, &doc); err != nil {
+			t.Fatal(err)
+		}
+		v, ok := strictjson.Read(out, strictjson.Bounds{Bytes: 16 << 20, Depth: 64, NumberChars: 32, ExponentDigits: 4}, nil)
+		if !ok {
+			t.Fatal("plan")
+		}
+		doc = liveObject(v)
+		digest, err := plan.PlanDigest(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		totals := liveObject(doc["totals"])
+		approval := fmt.Sprintf("%s:%v:%v:%s", digest, totals["calls"], totals["cost"], doc["nonce"])
+		code, out, diagnostic = walkingProcess(t, engine, append(args, "--approve", approval)...)
+		if code != 70 {
+			t.Fatalf("grade %d %s %s", code, out, diagnostic)
+		}
+		// The typed unbuilt-family scaffold alone preserves completed skeleton
+		// outcomes. Other non-relay ends must publish no judge record.
+		if !bytes.Contains(diagnostic, []byte("U16 decision unavailable")) {
+			t.Fatalf("missing typed fault: %s", diagnostic)
+		}
+		v, ok = strictjson.Read(out, strictjson.Bounds{Bytes: 16 << 20, Depth: 64, NumberChars: 32, ExponentDigits: 4}, nil)
+		if !ok {
+			t.Fatalf("no scorecard: %s %s", out, diagnostic)
+		}
+		seen := map[string]bool{}
+		for _, v := range liveArray(liveObject(v)["checks"]) {
+			c := liveObject(v)
+			id := liveString(c["id"])
+			if wantIDs[id] {
+				seen[id] = true
+				if !reflect.DeepEqual(c, expectedChecks[id]) {
+					t.Fatalf("check %s got %v want %v", id, c, expectedChecks[id])
+				}
+			}
+		}
+		if !reflect.DeepEqual(seen, wantIDs) {
+			t.Fatalf("skeleton missing: %v", seen)
+		}
+		if repeat == 0 {
+			first = append([]byte(nil), out...)
+		} else if !bytes.Equal(first, out) {
+			t.Fatalf("unequal judge records:\n%s\n%s", first, out)
+		}
+		api.Close()
+	}
+	found := false
+	var judgeInputs []any
+	if err := filepath.WalkDir(storeRoot, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".json") {
+			return nil
+		}
+		raw, e := os.ReadFile(path)
+		if e != nil {
+			return e
+		}
+		if bytes.Contains(raw, []byte("judge_input")) {
+			found = true
+			doc, ok := strictjson.Read(raw, strictjson.Bounds{Bytes: 16 << 20, Depth: 100, NumberChars: 1024, ExponentDigits: 6}, nil)
+			if !ok {
+				return fmt.Errorf("invalid stored record")
+			}
+			record := liveObject(doc)
+			if record["mode"] != "live" || record["exit_code"] != strictjson.Number("70") || liveObject(liveObject(record["live"])["summary"])["complete"] != false {
+				return fmt.Errorf("invalid live record envelope")
+			}
+			judgeInputs = append(judgeInputs, record["judge_input"])
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !found {
+		t.Fatal("grade record was not stored")
+	}
+	if len(judgeInputs) != 2 || !reflect.DeepEqual(judgeInputs[0], judgeInputs[1]) {
+		t.Fatal("two runs did not store equal judge inputs")
+	}
+
+}
+
+func liveObject(v any) strictjson.Object {
+	m, ok := v.(strictjson.Object)
+	if !ok {
+		return nil
+	}
+	return m
+}
+func liveArray(v any) strictjson.Array {
+	a, ok := v.(strictjson.Array)
+	if !ok {
+		return nil
+	}
+	return a
+}
+func liveString(v any) string {
+	s, ok := v.(string)
+	if !ok {
+		return ""
+	}
+	return s
+}
+func walkingBinary(t *testing.T) string {
+	t.Helper()
+	switch runtime.GOOS + "/" + runtime.GOARCH {
+	case "darwin/arm64":
+		t.Setenv("GOOS", "darwin")
+		t.Setenv("GOARCH", "arm64")
+	case "linux/amd64":
+		t.Setenv("GOOS", "linux")
+		t.Setenv("GOARCH", "amd64")
+	default:
+		t.Skip("process rows run on darwin/arm64 and linux/amd64")
+	}
+	t.Setenv("CGO_ENABLED", "0")
+	dir := t.TempDir()
+	path := filepath.Join(dir, "pql")
+	suitebuild.Build(t, "cmd/pql", "scripted", path)
+	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
+	return path
+}
+func walkingProcess(t *testing.T, path string, args ...string) (int, []byte, []byte) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, path, args...)
+	var out, diagnostic bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &diagnostic
+	err := cmd.Run()
+	code := 0
+	if err != nil {
+		if e, ok := err.(*exec.ExitError); ok {
+			code = e.ExitCode()
+		} else {
+			t.Fatal(err)
+		}
+	}
+	if ctx.Err() != nil {
+		t.Fatal(ctx.Err())
+	}
+	return code, out.Bytes(), diagnostic.Bytes()
+}

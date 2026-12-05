@@ -1,0 +1,64 @@
+{
+  "id": "case-483",
+  "rules": [
+    "QL1",
+    "QL58",
+    "QL59",
+    "QL60"
+  ],
+  "kind": "derivation-only",
+  "expect": {
+    "exit_code": 2,
+    "rule": "QL1",
+    "report": {
+      "report_version": "2",
+      "host": "not_determined",
+      "standing": "not_determined",
+      "baseline_standing": null,
+      "withdrawn": [],
+      "mode": "replay",
+      "live": null,
+      "refusal": {
+        "rule": "QL1",
+        "cause": "mode_usage"
+      }
+    }
+  },
+  "twin": null,
+  "input": {
+    "subject_file": "subject.json",
+    "request": "grade",
+    "scope": [
+      "steering"
+    ],
+    "form": "known_good",
+    "baseline": null,
+    "fixtures": [],
+    "verifier": null,
+    "host": null,
+    "mode": "replay",
+    "live": {
+      "fixture": "default",
+      "switches": [],
+      "plan": null,
+      "approval": "not_needed",
+      "recording": "known-good-list",
+      "replay_twin": null,
+      "seams": []
+    }
+  },
+  "named_check": null,
+  "invocations": [],
+  "covers": [
+    "refusal:mode_usage"
+  ],
+  "live_expect": {
+    "causes": [],
+    "plan_digest_matches": null,
+    "observed_calls": null,
+    "refusal": {
+      "rule": "QL1",
+      "cause": "mode_usage"
+    }
+  }
+}

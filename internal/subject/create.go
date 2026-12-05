@@ -6,7 +6,7 @@ import "github.com/vinnyp/press-quality-lab/internal/strictjson"
 func Create(binary string) File {
 	placeholder := func(sentence string) any { return strictjson.Object{"placeholder": sentence} }
 	return File{
-		"subject_file_version": "1.0", "binary": binary,
+		"subject_file_version": "1.1", "binary": binary,
 		"facts": strictjson.Object{
 			"read_only":           placeholder("State whether the subject is read only so applicability can be judged."),
 			"has_destructive_ops": placeholder("State whether destructive operations exist so applicability can be judged."),
@@ -21,5 +21,31 @@ func Create(binary string) File {
 		"commands":       strictjson.Array{}, "runbooks": strictjson.Array{}, "markers": strictjson.Array{},
 		"offline": strictjson.Array{}, "bookkeeping": strictjson.Array{},
 		"prompts": strictjson.Object{"version": ""},
+		"live":    createLive(),
 	}
+}
+
+func createLive() File {
+	live := File{}
+	for field, sentence := range map[string]string{
+		"base_url":        "Name the base URL environment variable so live traffic can pass through the relay.",
+		"origin":          "Supply the upstream origin so the relay knows which API to contact.",
+		"base_path":       "Supply the API base path so requests stay within the approved API.",
+		"cost_unit":       "Name the cost unit so the live plan can state its cost.",
+		"store_max_bytes": "Bound the expected store size so the leak scan can read it completely.",
+		"config_paths":    "List the configuration paths so the real home guard can detect changes.",
+		"key_file":        "Declare the key file or null so the leak scan can distinguish key storage.",
+		"source_field":    "Declare the source field or none so fallback provenance can be measured.",
+		"personal_args":   "List arguments exposing personal data so generated probes avoid them.",
+		"mcp":             "Declare the MCP server or none so its checks can be planned.",
+		"sync":            "Declare sync or none so record completeness can be measured.",
+	} {
+		live[field] = strictjson.Object{"placeholder": sentence}
+	}
+	for _, field := range []string{"credentials", "response_credentials", "kept_headers", "modes", "runbooks", "commands"} {
+		live[field] = strictjson.Array{}
+	}
+	live["env"] = strictjson.Object{}
+	live["pacing_ms"], live["store_env"] = nil, nil
+	return live
 }

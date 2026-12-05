@@ -1,0 +1,284 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/commands/4/class",
+      "value": "destructive"
+    },
+    {
+      "op": "replace",
+      "path": "/facts/has_destructive_ops",
+      "value": true
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": true
+    },
+    {
+      "op": "add",
+      "path": "/live/runbooks/0",
+      "value": {
+        "name": "destroys",
+        "modes": [
+          "live",
+          "replay"
+        ],
+        "steps": [
+          {
+            "name": "create-a",
+            "call": {
+              "words": [
+                "create"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "execution",
+                "predicate": "exit_code",
+                "path": null,
+                "expected": {
+                  "literal": 0
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          },
+          {
+            "name": "create-unconfirmed",
+            "call": {
+              "words": [
+                "create",
+                "x"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "destructive-guard",
+                "predicate": "exit_code",
+                "path": null,
+                "expected": {
+                  "literal": 1
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL1",
+    "QL15",
+    "QA7",
+    "QL16",
+    "QL43",
+    "QL49",
+    "QL26"
+  ],
+  "covers": [],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 11
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 2276
+    },
+    "exit_codes/list": "held",
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:get": {
+      "held": true,
+      "target_size": 10
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": "held",
+    "sync/list": "held",
+    "sync/search": "held",
+    "sync/nonsense": "held",
+    "sync/count": "held",
+    "sync/completeness": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 16
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 41
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "`create` is a remote writer declared remote_safe true, with the per-grade argument `--grade`, and its offline class is `destructive` (QS6); the subject states has_destructive_ops true (QS4). The grade's scope is `conformance`, without `destructive`, so `create` never runs: a command classed `destructive` runs only in a scope that includes `destructive` (QL15, R16). Its generated checks leave the required set: the key-unset, canary, injected 429, injected 5xx and closed-port arms of `create`, which QL49 would otherwise place for a remote-safe writer that reaches the API (QL43). It has no byte-bound, declared-exit-code or store-unchanged check in any scope, because those probes run only `safe` commands (QP3, QP4, QP6), and no determinism or source-label check, which belong to read commands (QL43). The scorecard lists each left-out check and why (QL15).",
+    "The live runbook `destroys`, declared for live and replay, uses `create` in both of its steps, so none of its checks is in the required set: a runbook with a step whose command is `destructive` runs only in a scope that includes `destructive` (QA7, QL15), and the scorecard lists the runbook and why (QL16). Its destructive-guard check would be out of scope here in any case (QA8).",
+    "Discovery still asks `create --help`, made with no credential against the refusing relay, which is not a run (QL15, QL44), and `create` is counted among the declared commands.",
+    "Every other check is placed and held exactly as in cli-known-good, whose subject differs only in `create` (remote_safe false there, class safe) and the runbook: the required set holds no check of `create`, so the outcomes, calls (list 19, get 6, sync 16, no create) and exchanges (answered 41, injected 9) are cli-known-good's. The stated plan gives `create` no invocation and no remote_writes notice, since no writer runs (QL26). The twin in scope conformance+destructive is writers-destructive-in-scope; derived, not checked against a run."
+  ],
+  "plan_item": []
+}

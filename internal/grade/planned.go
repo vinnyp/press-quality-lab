@@ -29,6 +29,9 @@ type Executable struct{ Path, Digest string }
 // Planned carries resolved inputs across the planning/collection boundary.
 // Empty paths represent absent inputs, including a placeholder binary.
 type Planned struct {
+	// LiveBindings and LiveBinary are validated before approval consumption.
+	LiveBindings  map[string]string
+	LiveBinary    throwaway.LiveCopy
 	Plan          plan.Plan
 	Subject       subject.File
 	Binary        Executable

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,6 +18,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/vinnyp/press-quality-lab/internal/collect"
+	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/judge"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
@@ -32,6 +34,10 @@ import (
 const ComputationWarning = "Warning: grading another person's subject file runs their computations on this machine."
 
 type Options struct {
+	Mode                               plan.Mode
+	PlanOnly                           bool
+	Approve                            string
+	ApproveSet                         bool
 	SubjectFile                        string
 	Scope                              []string
 	Baseline, Retired, Accept          string
@@ -49,6 +55,12 @@ type Error struct {
 func (e *Error) RuleID() string                   { return e.Rule }
 func (e *Error) Error() string                    { return "rejected: " + e.Rule + ": " + e.Cause }
 func failure(code int, rule, cause string) *Error { return &Error{code, rule, cause} }
+
+// LiveHomeGuard preserves the pre-run metadata snapshot without coupling the
+// pipeline to the process launcher. The command supplies *unconfined.Guard.
+type LiveHomeGuard interface {
+	Changes() ([]string, error)
+}
 
 // Dependencies exposes effects, including identity before any store resolution.
 // Source is constructed inside the funnel. Its trace closes only after groups
@@ -83,13 +95,19 @@ type Dependencies struct {
 	AccountHome       func() (string, error) // Nil uses the system account record, never an environment fallback.
 	IDs               func() (real, effective int)
 	Open              func(string) (io.ReadCloser, error)
-	Source            func(Planned, *throwaway.Workspace) (observe.Source, func() error, error)
-	Judge             func([]byte) ([]byte, int)
-	ReadStoreRoot     func() (string, error)
-	Now               func() time.Time
-	StoreRoot         func() (string, error)
-	Write             func(store.Record) error
-	Collect           func(plan.Plan, observe.Source) ([]collect.Check, error)
+	// LiveSource is constructed by cmd/pql with its relay dependency. Its closer
+	// owns relay shutdown; grade never imports the launcher or relay packages.
+	LivePreflight func(*throwaway.Workspace) (string, func() (bool, error), error)
+	LiveGuard     func(subject.File) (LiveHomeGuard, error)
+	LiveConfirm   func() (bool, error)
+	LiveSource    func(Planned, *throwaway.Workspace, *record.Masker) (observe.LiveSource, func() error, error)
+	Source        func(Planned, *throwaway.Workspace) (observe.Source, func() error, error)
+	Judge         func([]byte) ([]byte, int)
+	ReadStoreRoot func() (string, error)
+	Now           func() time.Time
+	StoreRoot     func() (string, error)
+	Write         func(store.Record) error
+	Collect       func(plan.Plan, observe.Source) ([]collect.Check, error)
 }
 
 func UserIDs() (int, int) { return os.Getuid(), os.Geteuid() }
@@ -143,7 +161,10 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var postJudgeFaults []string
 	var baselineInUse bool
 	var notes []string
-	var result Result
+	var result = Result{Mode: "offline"}
+	if o.Mode == plan.LiveMode {
+		result.Mode = "live"
+	}
 	var refreshGate func()
 	d = defaults(d)
 	if d.Masker == nil {
@@ -258,6 +279,12 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				code = classified.Code
 			}
 		}
+		if err != nil && o.Mode == plan.LiveMode {
+			var e *Error
+			if errors.As(err, &e) && strings.HasPrefix(e.Rule, "QL") {
+				result.Refusal = strictjson.Object{"rule": e.Rule, "cause": e.Cause}
+			}
+		}
 		if refreshGate != nil {
 			refreshGate()
 		}
@@ -265,7 +292,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			*d.Result = result
 		}
 		if decided == nil && err != nil && !o.JSON {
-			for _, line := range result.standingNotes() {
+			for _, line := range result.rejectionNotes() {
 				if _, e := io.WriteString(d.Stderr, Escape(d.Masker.Mask(line))+"\n"); e != nil {
 					code = 70
 					err = errors.Join(err, e)
@@ -362,6 +389,13 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if inputErr != nil {
 		return 70, inputErr
 	}
+	var bindings []store.Binding
+	if o.Mode == plan.LiveMode {
+		bindings, err = liveDeclarations(o, s, d.Masker)
+		if err != nil {
+			return 2, err
+		}
+	}
 	for _, setting := range subjectArray(s["offline"]) {
 		for _, v := range subjectObject(subjectObject(setting)["env"]) {
 			if value, ok := v.(string); ok {
@@ -371,25 +405,25 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	var chosen strictjson.Object
 	retired, accepted := strictjson.Array{}, strictjson.Array{}
-	if o.BaselineSet || o.Baseline != "" {
+	if !o.PlanOnly && (o.BaselineSet || o.Baseline != "") {
 		chosen, err = namedBaseline(o.Baseline, d)
 		if err != nil {
 			return 2, err
 		}
 	}
-	if o.RetiredSet || o.Retired != "" {
+	if !o.PlanOnly && (o.RetiredSet || o.Retired != "") {
 		retired, err = namedIDs(o.Retired, d)
 		if err != nil {
 			return 2, err
 		}
 	}
-	if o.AcceptSet || o.Accept != "" {
+	if !o.PlanOnly && (o.AcceptSet || o.Accept != "") {
 		accepted, err = namedIDs(o.Accept, d)
 		if err != nil {
 			return 2, err
 		}
 	}
-	if !o.BaselineSet && o.Baseline == "" {
+	if !o.PlanOnly && !o.BaselineSet && o.Baseline == "" {
 		if d.ReadStoreRoot == nil {
 			return 70, failure(70, "QE17", "store read hook required")
 		}
@@ -397,12 +431,17 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if rootErr != nil {
 			return 70, failure(70, "QE17", "store root unreadable")
 		}
-		chosen, err = store.ReadBaseline(root, canonical)
+		lane := "offline"
+		if o.Mode == plan.LiveMode {
+			lane = "live"
+		}
+		chosen, err = store.ReadBaselineLane(root, canonical, lane)
 		if err != nil {
 			return 70, failure(70, "QE17", err.Error())
 		}
 	}
 	fixed := in.Input
+	fixed.Mode = o.Mode
 	fixed.Baseline, fixed.Anchor = false, false
 	p, err := plan.Build(fixed)
 	if err != nil {
@@ -416,7 +455,11 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		hostValue.BinaryCommit = d.BinaryCommit()
 	}
 	host := hostValue.recordFields()
-	result = Result{Host: hostValue, Standing: computeStanding(hostValue, observe.Controls{})}
+	result = Result{Mode: "offline", Host: hostValue, Standing: computeStanding(hostValue, observe.Controls{})}
+	if o.Mode == plan.LiveMode {
+		result.Mode = "live"
+		result.Standing = Standing{Standing: "none"}
+	}
 	notRun := "not_run"
 	result.Standing.Cause = &notRun
 	launcher, launcherErr := os.Executable()
@@ -462,14 +505,253 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if o.Scripted {
 		tier = "scripted"
 	}
-	pre := strictjson.Object{"request": request, "scope": scopes, "claimed_tier": tier, "subject_facts": facts, "markers": s["markers"], "required": required, "evidence": strictjson.Array{}, "baseline": baselineValue(chosen), "retired": retired, "accepted_regressions": accepted, "trials": strictjson.Array{}}
-	preOutput, _, err := callJudge(d.Judge, strictjson.Write(pre))
-	if err != nil {
-		return 70, err
+	if o.Mode != plan.LiveMode {
+		pre := strictjson.Object{"request": request, "scope": scopes, "claimed_tier": tier, "subject_facts": facts, "markers": s["markers"], "required": required, "evidence": strictjson.Array{}, "baseline": baselineValue(chosen), "retired": retired, "accepted_regressions": accepted, "trials": strictjson.Array{}}
+		preOutput, _, err := callJudge(d.Judge, strictjson.Write(pre))
+		if err != nil {
+			return 70, err
+		}
+		if preOutput["outcome"] == "rejected" {
+			rule := stringValue(preOutput["rejected_by"])
+			return precheck(rule, o.BaselineSet || o.Baseline != "" || o.Anchor && len(retired) > 0)
+		}
 	}
-	if preOutput["outcome"] == "rejected" {
-		rule := stringValue(preOutput["rejected_by"])
-		return precheck(rule, o.BaselineSet || o.Baseline != "" || o.Anchor && len(retired) > 0)
+	collectionFault := false
+	liveHomeAction := ""
+	finish := func(checks []collect.Check, controls observe.Controls) (int, error) {
+		if o.Mode == plan.LiveMode {
+			causes := strictjson.Array{}
+			for _, ch := range checks {
+				if ch.Result.Cause != "" {
+					causes = append(causes, strictjson.Object{"check_id": ch.Plan.ID, "cause": ch.Result.Cause, "exchange": nil})
+				}
+			}
+			sort.Slice(causes, func(i, j int) bool {
+				return stringValue(subjectObject(causes[i])["check_id"]) < stringValue(subjectObject(causes[j])["check_id"])
+			})
+			result.Live["causes"] = causes
+		}
+		hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
+		live := result.Live
+		result = Result{Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
+		if o.Mode.IsLive() {
+			result.Standing.Standing = "none"
+		}
+		results := map[string]record.Resolution{}
+		for _, ch := range checks {
+			resolution, resolutionErr := checkResolution(ch, d.Masker)
+			if resolutionErr != nil {
+				return 70, resolutionErr
+			}
+			results[ch.Plan.ID] = resolution
+		}
+		markers, markersOK := s["markers"].(strictjson.Array)
+		if !markersOK {
+			return 70, failure(70, "QE16", "parsed subject shape lost")
+		}
+		input, names, err := record.Build(record.Input{Mode: o.Mode, Plan: p, Results: results, Request: request, Scope: scopes, SubjectFacts: facts, Markers: markers, Scripted: o.Scripted, Masker: d.Masker})
+		if err != nil {
+			return 70, err
+		}
+		input["baseline"], input["retired"], input["accepted_regressions"] = baselineValue(chosen), retired, accepted
+		inputBytes := strictjson.Write(input)
+		output, judgedCode, err := callJudge(d.Judge, inputBytes)
+		if err != nil {
+			return 70, err
+		}
+		result = Result{Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
+		if o.Mode.IsLive() {
+			result.Standing.Standing = "none"
+		}
+		result.WithdrawalNote = []string{}
+		if chosen != nil && !o.Anchor && subjectObject(output["comparison"])["result"] != nil && subjectObject(output["comparison"])["result"] != "none" {
+			result.BaselineStanding = baselineStanding(chosen)
+			if d.WithdrawalNote != nil {
+				result.WithdrawalNote = d.WithdrawalNote(chosen)
+			}
+		}
+		liveJudgeCounts(p, output, result.Live)
+		rejected := output["outcome"] == "rejected"
+		code = judgedCode
+		if rejected || collectionFault {
+			code = 70
+		}
+
+		r := store.Record{Mode: result.Mode, Live: result.Live, Host: host, Standing: result.Standing.document(), SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
+		if s["seed"] != nil {
+			digest, digestErr := plan.SeedDigest(in.Seed)
+			if digestErr != nil {
+				return 70, digestErr
+			}
+			r.SeedDigest = &digest
+		}
+		r.NextActions, r.OfflineSettings, r.BookkeepingExcluded = record.Interim(s, output, d.Masker, actionContext(result, checks, controls))
+		if liveHomeAction != "" {
+			homeChanged := map[string]bool{}
+			for _, ch := range checks {
+				homeChanged[ch.Plan.ID] = ch.Result.Cause == "real_home_changed"
+			}
+			maskedAction := d.Masker.Mask(liveHomeAction)
+			for _, v := range r.NextActions {
+				action := subjectObject(v)
+				if homeChanged[stringValue(action["check_id"])] {
+					action["action"] = maskedAction
+				}
+			}
+		}
+		r.BinaryDigest = in.BinaryDigest
+
+		displayPath := d.Masker.Mask(canonical)
+		r.DisplaySubjectFilePath = &displayPath
+		if !rejected {
+			decided = r.Document()
+			display = names
+		}
+		var prepared *store.PreparedBaseline
+		var preparedDoc strictjson.Object
+		var writeFaults []error
+		fault := func(cause string, e error) {
+			if e != nil {
+				message := cause
+				if cause != "record was not stored" {
+					message += ": " + e.Error()
+				}
+				writeFaults = append(writeFaults, failure(70, "QE17", message))
+				postJudgeFaults = append(postJudgeFaults, d.Masker.Mask(message))
+			}
+		}
+		if !rejected {
+			missing := missingIDs(chosen, p, s)
+			if len(missing) > 0 {
+				ids := strictjson.Array{}
+				for _, m := range missing {
+					ids = append(ids, m.id)
+				}
+				st, e := durableStore(d)
+				var path string
+				if e == nil {
+					path, e = st.WriteMissing(canonical, ids)
+				}
+				fault("missing id list was not stored", e)
+				for _, line := range missingNotes(missing, path) {
+					notes = append(notes, d.Masker.Mask(line))
+				}
+				if o.JSON && path != "" {
+					fault("missing id list diagnostic failed", writeMissingDiagnostic(d.Stderr, path))
+				}
+			}
+			if o.Anchor && subjectObject(output["anchor"])["result"] == "anchored" && len(writeFaults) == 0 {
+				doc, e := buildBaseline(chosen, p, output, canonical, r.SubjectFileDigest, d.Now(), result)
+				if e == nil {
+					var st *store.Store
+					st, e = durableStore(d)
+					if e == nil {
+						prepared, e = st.PrepareBaseline(canonical, strictjson.Write(doc))
+					}
+				}
+				fault("baseline was not prepared", e)
+				if e == nil {
+					preparedDoc = doc
+				}
+			}
+		}
+		storeErr := persist(d, r)
+		fault("record was not stored", storeErr)
+		if storeErr == nil && prepared != nil && len(writeFaults) == 0 {
+			var publishErr error
+			baselineInUse, publishErr = prepared.Publish()
+			fault("baseline publication failed", publishErr)
+			if baselineInUse {
+				result.BaselineStanding = baselineStanding(preparedDoc)
+				if d.WithdrawalNote != nil {
+					result.WithdrawalNote = d.WithdrawalNote(preparedDoc)
+				}
+			}
+		}
+		if len(writeFaults) > 0 {
+			return 70, errors.Join(writeFaults...)
+		}
+		if rejected {
+			rule := stringValue(output["rejected_by"])
+			return 70, failure(70, rule, "judge rejected collected record")
+		}
+		return code, nil
+	}
+	if o.Mode == plan.LiveMode {
+		return liveFront(o, d, out, &result, workspace, in, p, data, bindings, func(guard LiveHomeGuard, copies map[string]throwaway.LiveCopy) (int, error) {
+			planned.LiveBinary = copies[planned.Binary.Path]
+			planned.LiveBindings = map[string]string{}
+			for _, b := range bindings {
+				planned.LiveBindings[b.Env] = b.Value
+			}
+			if d.LiveSource == nil {
+				return 70, failure(70, "QE16", "live source hook required")
+			}
+			source, closer, e := d.LiveSource(planned, workspace, d.Masker)
+			closeSource = closer
+			var startupRelay interface{ RelayEnded() bool }
+			if e != nil && (source == nil || !errors.As(e, &startupRelay) || !startupRelay.RelayEnded()) {
+				return 70, e
+			}
+			var checks []collect.Check
+			collectErr := e
+			e = nil
+			if collectErr == nil {
+				checks, collectErr = liveCollect(p, source, workspace, d, planned)
+			}
+			if closer != nil {
+				e = closeSafely(closer)
+				closeSource = nil
+			}
+			if summary, ok := source.(interface{ LiveSummary() strictjson.Object }); ok {
+				target := subjectObject(result.Live["summary"])
+				for k, v := range summary.LiveSummary() {
+					target[k] = v
+				}
+			}
+			endErr := errors.Join(collectErr, e)
+			var relayEnd interface{ RelayEnded() bool }
+			var scaffoldFault *decide.LiveScaffoldFault
+			relayEnded := errors.As(endErr, &relayEnd) && relayEnd.RelayEnded()
+			scaffold := errors.As(collectErr, &scaffoldFault) && e == nil
+			if endErr != nil && !relayEnded && !scaffold {
+				subjectObject(result.Live["summary"])["complete"] = false
+				_, guardErr := applyLiveHomeGuard(checks, guard, result.Live)
+				return 70, errors.Join(endErr, guardErr)
+			}
+			if endErr != nil {
+				collectionFault = true
+				subjectObject(result.Live["summary"])["complete"] = false
+				// QE16 is an engine fault; preserve completed checks for the scorecard.
+				found := map[string]bool{}
+				for _, ch := range checks {
+					found[ch.Plan.ID] = true
+				}
+				for _, ch := range p.Checks {
+					if !found[ch.ID] {
+						cause := ""
+						if relayEnded {
+							cause = "relay_fault"
+						}
+						checks = append(checks, collect.Check{Plan: ch, Result: decide.Result{Outcome: decide.NotObserved, Reason: "harness_fault", Cause: cause, Level: 8}})
+					}
+				}
+			}
+			controls, controlErr := source.Controls()
+			if controlErr != nil {
+				return 70, errors.Join(collectErr, e, controlErr)
+			}
+			var guardErr error
+			liveHomeAction, guardErr = applyLiveHomeGuard(checks, guard, result.Live)
+			if guardErr != nil {
+				return 70, errors.Join(collectErr, e, guardErr)
+			}
+			judged, finishErr := finish(checks, controls)
+			if fault := errors.Join(collectErr, e, finishErr); fault != nil {
+				return 70, fault
+			}
+			return judged, nil
+		})
 	}
 	var source observe.Source
 	var closer func() error
@@ -494,7 +776,10 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	refreshGate = func() {
 		if controls, known := tracked.snapshot(); known {
 			hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
-			result.Host, result.Standing = hostValue, computeStanding(hostValue, controls)
+			result.Host = hostValue
+			if o.Mode != plan.LiveMode {
+				result.Standing = computeStanding(hostValue, controls)
+			}
 		}
 	}
 	checks, wait, collectErr := gatherSignals(d.Collect, p, tracked, signals, d.CollectorWait)
@@ -508,130 +793,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if controlErr != nil {
 		return 70, controlErr
 	}
-	hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
-	result = Result{Host: hostValue, Standing: computeStanding(hostValue, controls)}
-	results := map[string]record.Resolution{}
-	for _, ch := range checks {
-		resolution, resolutionErr := checkResolution(ch, d.Masker)
-		if resolutionErr != nil {
-			return 70, resolutionErr
-		}
-		results[ch.Plan.ID] = resolution
-	}
-	markers, markersOK := s["markers"].(strictjson.Array)
-	if !markersOK {
-		return 70, failure(70, "QE16", "parsed subject shape lost")
-	}
-	input, names, err := record.Build(record.Input{Plan: p, Results: results, Request: request, Scope: scopes, SubjectFacts: facts, Markers: markers, Scripted: o.Scripted, Masker: d.Masker})
-	if err != nil {
-		return 70, err
-	}
-	input["baseline"], input["retired"], input["accepted_regressions"] = baselineValue(chosen), retired, accepted
-	inputBytes := strictjson.Write(input)
-	output, judgedCode, err := callJudge(d.Judge, inputBytes)
-	if err != nil {
-		return 70, err
-	}
-	result = Result{Host: hostValue, Standing: computeStanding(hostValue, controls)}
-	result.WithdrawalNote = []string{}
-	if chosen != nil && !o.Anchor && subjectObject(output["comparison"])["result"] != nil && subjectObject(output["comparison"])["result"] != "none" {
-		result.BaselineStanding = baselineStanding(chosen)
-		if d.WithdrawalNote != nil {
-			result.WithdrawalNote = d.WithdrawalNote(chosen)
-		}
-	}
-	rejected := output["outcome"] == "rejected"
-	code = judgedCode
-	if rejected {
-		code = 70
-	}
-
-	r := store.Record{Host: host, Standing: result.Standing.document(), SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
-	if s["seed"] != nil {
-		digest, digestErr := plan.SeedDigest(in.Seed)
-		if digestErr != nil {
-			return 70, digestErr
-		}
-		r.SeedDigest = &digest
-	}
-	r.NextActions, r.OfflineSettings, r.BookkeepingExcluded = record.Interim(s, output, d.Masker, actionContext(result, checks, controls))
-	r.BinaryDigest = in.BinaryDigest
-
-	displayPath := d.Masker.Mask(canonical)
-	r.DisplaySubjectFilePath = &displayPath
-	if !rejected {
-		decided = r.Document()
-		display = names
-	}
-	var prepared *store.PreparedBaseline
-	var preparedDoc strictjson.Object
-	var writeFaults []error
-	fault := func(cause string, e error) {
-		if e != nil {
-			message := cause
-			if cause != "record was not stored" {
-				message += ": " + e.Error()
-			}
-			writeFaults = append(writeFaults, failure(70, "QE17", message))
-			postJudgeFaults = append(postJudgeFaults, d.Masker.Mask(message))
-		}
-	}
-	if !rejected {
-		missing := missingIDs(chosen, p, s)
-		if len(missing) > 0 {
-			ids := strictjson.Array{}
-			for _, m := range missing {
-				ids = append(ids, m.id)
-			}
-			st, e := durableStore(d)
-			var path string
-			if e == nil {
-				path, e = st.WriteMissing(canonical, ids)
-			}
-			fault("missing id list was not stored", e)
-			for _, line := range missingNotes(missing, path) {
-				notes = append(notes, d.Masker.Mask(line))
-			}
-			if o.JSON && path != "" {
-				fault("missing id list diagnostic failed", writeMissingDiagnostic(d.Stderr, path))
-			}
-		}
-		if o.Anchor && subjectObject(output["anchor"])["result"] == "anchored" && len(writeFaults) == 0 {
-			doc, e := buildBaseline(chosen, p, output, canonical, r.SubjectFileDigest, d.Now(), result)
-			if e == nil {
-				var st *store.Store
-				st, e = durableStore(d)
-				if e == nil {
-					prepared, e = st.PrepareBaseline(canonical, strictjson.Write(doc))
-				}
-			}
-			fault("baseline was not prepared", e)
-			if e == nil {
-				preparedDoc = doc
-			}
-		}
-	}
-	storeErr := persist(d, r)
-	fault("record was not stored", storeErr)
-	if storeErr == nil && prepared != nil && len(writeFaults) == 0 {
-		var publishErr error
-		baselineInUse, publishErr = prepared.Publish()
-		fault("baseline publication failed", publishErr)
-		if baselineInUse {
-			result.BaselineStanding = baselineStanding(preparedDoc)
-			if d.WithdrawalNote != nil {
-				result.WithdrawalNote = d.WithdrawalNote(preparedDoc)
-			}
-		}
-	}
-	if len(writeFaults) > 0 {
-		return 70, errors.Join(writeFaults...)
-	}
-	if rejected {
-		rule := stringValue(output["rejected_by"])
-		return 70, failure(70, rule, "judge rejected collected record")
-	}
-	return code, nil
+	return finish(checks, controls)
 }
 
 func closeSafely(close func() error) (err error) {
@@ -726,6 +888,10 @@ func classify(err error) *Error {
 	var fault *record.Fault
 	if errors.As(err, &fault) {
 		return failure(70, fault.Rule, "record cannot be built")
+	}
+	var pf *plan.Fault
+	if errors.As(err, &pf) && pf.Rule == "QE16" {
+		return failure(70, pf.Rule, pf.Cause)
 	}
 	var sourceFault interface{ RuleID() string }
 	if errors.As(err, &sourceFault) {
@@ -842,4 +1008,11 @@ func (s *controlsSource) BeforeHome() error {
 		return source.BeforeHome()
 	}
 	return nil
+}
+
+func gradeMode(mode plan.Mode) string {
+	if mode == "" {
+		return "offline"
+	}
+	return string(mode)
 }

@@ -1,0 +1,451 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "add",
+      "path": "/commands/0",
+      "value": {
+        "words": [],
+        "class": "safe",
+        "writes": false,
+        "exit_codes": [
+          0
+        ],
+        "byte_bound": 65536,
+        "budget_seconds": 30
+      }
+    },
+    {
+      "op": "add",
+      "path": "/live/commands/0",
+      "value": {
+        "words": [],
+        "remote_effect": "none",
+        "remote_safe": null,
+        "local_writes": false,
+        "calls": null,
+        "cost_per_call": "0",
+        "needs_credential": false,
+        "network_down": "fails",
+        "fallback": [],
+        "per_grade_arg": null,
+        "live_args": [],
+        "store_only_args": [],
+        "prints_source": false,
+        "volatile": {
+          "request": [],
+          "response": [],
+          "output": []
+        },
+        "links": [],
+        "end_marker": null
+      }
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "add",
+      "path": "/live/runbooks/0",
+      "value": {
+        "name": "authored",
+        "modes": [
+          "live",
+          "replay"
+        ],
+        "steps": [
+          {
+            "name": "get-a",
+            "call": {
+              "words": [
+                "get",
+                "a"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "output-conformance",
+                "predicate": "json_path_equals",
+                "path": "/id",
+                "expected": {
+                  "literal": "a"
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": null
+              },
+              {
+                "dimension": "flag-conformance",
+                "predicate": "request_equals",
+                "path": null,
+                "expected": {
+                  "literal": {
+                    "position": 1,
+                    "method": "GET",
+                    "path": "widgets/a",
+                    "query": [],
+                    "body": null
+                  }
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": null
+              },
+              {
+                "dimension": "token-economy",
+                "predicate": "stdout_bytes_at_most",
+                "path": null,
+                "expected": {
+                  "literal": 64
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          },
+          {
+            "name": "get-absent",
+            "call": {
+              "words": [
+                "get",
+                "zz-absent"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "error-message-quality",
+                "predicate": "stderr_contains",
+                "path": null,
+                "expected": {
+                  "literal": "API status 404"
+                },
+                "precondition": null,
+                "exit_codes": [
+                  1
+                ],
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          },
+          {
+            "name": "sync-one",
+            "call": {
+              "words": [
+                "sync"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "execution",
+                "predicate": "exit_code",
+                "path": null,
+                "expected": {
+                  "literal": 0
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          },
+          {
+            "name": "sync-two",
+            "call": {
+              "words": [
+                "sync"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "idempotency",
+                "predicate": "json_path_equals",
+                "path": "/records/1/id",
+                "expected": {
+                  "computation": {
+                    "argv": [
+                      "/usr/bin/sed",
+                      "-n",
+                      "1s/^.*\\\\\"id\\\\\":\\\\\"\\([^\\\\]*\\)\\\\\".*$/\"\\1\"/p"
+                    ],
+                    "budget_seconds": 5,
+                    "declared_files": [],
+                    "captures": [],
+                    "reads": [
+                      "sync-one"
+                    ]
+                  }
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": {
+                  "steps": [
+                    "sync-one",
+                    "sync-two"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [
+    "strict_ids"
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance",
+    "destructive"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL43",
+    "QL45",
+    "QL46",
+    "QL39",
+    "QL16",
+    "QA3",
+    "QA9",
+    "QA7",
+    "QL42",
+    "QL1",
+    "QL15",
+    "QL12",
+    "QL26"
+  ],
+  "covers": [
+    "predicate:json_path_equals",
+    "predicate:request_equals",
+    "predicate:stdout_bytes_at_most",
+    "predicate:stderr_contains",
+    "route:output-conformance",
+    "route:flag-conformance",
+    "route:token-economy",
+    "route:error-message-quality",
+    "route:idempotency"
+  ],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare:bare": "held",
+    "byte_bound/bare": {
+      "held": true,
+      "target_size": 554
+    },
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 11
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 2276
+    },
+    "exit_codes/bare": "held",
+    "exit_codes/list": "held",
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/bare": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:get": {
+      "held": true,
+      "target_size": 10
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": "held",
+    "sync/list": "held",
+    "sync/search": "held",
+    "sync/nonsense": "held",
+    "sync/count": "held",
+    "sync/completeness": "held",
+    "leak_probe": "held",
+    "authored/get-a/0": "held",
+    "authored/get-a/1": "held",
+    "authored/get-a/2": {
+      "held": true,
+      "target_size": 11
+    },
+    "authored/get-absent/0": "held",
+    "authored/sync-one/0": "held",
+    "authored/sync-two/0": {
+      "held": true,
+      "target_size": 2275
+    }
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 8
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 22
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 49
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "Every generated check is held (QL43, QL42 step 25), as in cli-known-good except for the bare binary, which this case declares, where cli-known-good leaves it undeclared and its probe not observed (QL26); the case adds one live runbook, `authored`, whose checks cover the five dimensions no generated live check feeds, so the judge's verdict is PASSED, exit 0, where cli-known-good's is PROVISIONAL with the sub-label gaps (the plan's known-good criterion; credit-and-routes.md section 2). It differs from cli-known-good in the runbook and the strict_ids switch, which answers a GET of an id absent from the records with 404 and changes no other request.",
+    "Scope conformance+destructive: this subject declares no command of class destructive, so the wider scope adds no run, no check and no call (QL1, QL15, QL26), and destructive-guard is not applicable rather than out of scope, which does not keep PASSED from the verdict (the plan's known-good criterion; the sealed judge). Every outcome is that of cli-known-good-passed, which differs in the scope alone.",
+    "bare:bare: QP2, QS6 and QL12. The file declares the bare binary (`words: []`, success codes [0], bound 65536, budget 30) and gives it a live entry with `calls` null, `remote_effect` none and `local_writes` false, so the probe runs live and QL26's not-observed outcome, which is for an undeclared bare binary, does not apply. The run exits 0, a code the declaration accepts: held. It never reaches the API, so it adds no call and no exchange to the grade.",
+    "byte_bound/bare: QP3 and QE8. The bare run prints the usage text, 554 bytes counting the final line feed, to standard output and nothing to standard error, within the bound of 65536: held, with target_size 554.",
+    "exit_codes/bare: QP4. The bare run exits 0, one of the declared codes [0]: held.",
+    "store_unchanged/bare: QP6, QP9 and QL51. The bare entry declares local_writes false, so the probe runs it; the seed's store is one byte or more, so QP9's control credits the probe, and the usage text writes nothing, so the home after the run equals the home before it: held.",
+    "Why no more checks: the bare entry's `calls` is null, so it never reaches the API and has no determinism, source-label or error-path check (QL43, QL49, QL53); it is not in discovery's count or list (QS6), so `declared_count` stays 6. The verdict stays PASSED with exit 0: every required check is held, and the four added ones feed availability, bounding, execution and side-effect-integrity, which other held checks already credit. The 554 and the verdict are derived from the usage text and the rules, not checked against a run.",
+    "authored/get-a/0 (output-conformance): `get a` prints {\"id\":\"a\"}, whose /id is the string a, equal to the literal; json_path_equals is on the dimension's list of credit predicates. authored/get-a/1 (flag-conformance): a request assertion on a CLI step credits it (QL46); the step's one request is GET widgets/a, with no query and no body, at position 1. authored/get-a/2 (token-economy): the output is 11 bytes, within 64; stdout_bytes_at_most is the credit predicate, and the target size is the 11 bytes evaluated (QE8).",
+    "authored/get-absent/0 (error-message-quality): the strict_ids switch answers the absent id with 404, `get` writes the error `API status 404` to standard error and exits 1, a code the check accepts; stderr_contains is the credit predicate. The check accepts only a non-success code, so it does not expect its step to succeed and the answered 4xx is not a covered exchange (Terms, QL37).",
+    "authored/sync-one/0 and authored/sync-two/0 (idempotency): `sync` is a declared command that writes the store (local writes), and two steps of the runbook run it, as the credit condition needs; sync-two names both steps in `compares` (QL39) and its expected value is a computation reading sync-one's recorded exchanges (QL45): /usr/bin/sed prints the id of the last record of the first response page, b, as a JSON string, and the second run's output holds b at /records/1/id, since the sync stores and prints the six records in page order. The two runs send the same three requests and receive equal answers, so the pairs are comparable and equal and the check is judged; its target size is the size of the output, 2,275 bytes in canonical form, as determinism:sync's (QL39, QE8). The sed program matches the last `\\\"id\\\"` member of the body, which is read from a response string in the exchange line.",
+    "Calls: get adds 2 (the two get steps' one request each), sync adds 6 (two runs of three pages): get 8, sync 22, list 19; all 49 forwarded exchanges are answered, the absent id's 404 included, and 9 are injected as before. The counts, the sizes 11 and 2,275, the sed program's output and the judge's verdict are derived from the text; the verdict is the sealed judge's on the claimed outcomes, not checked against a run."
+  ],
+  "plan_item": []
+}

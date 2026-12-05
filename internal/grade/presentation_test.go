@@ -2,6 +2,7 @@ package grade
 
 import (
 	"bytes"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"reflect"
 	"strings"
@@ -15,7 +16,7 @@ import (
 )
 
 func TestStandingSentenceContract(t *testing.T) {
-	b, err := os.ReadFile("../../docs/specs/conformance-collection-1.1/collection-contract.md")
+	b, err := os.ReadFile("../../" + kitpath.Active + "/collection-contract.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +75,7 @@ func TestStandingSentenceContract(t *testing.T) {
 		}
 	}
 	r := Result{Standing: Standing{Standing: "flagged"}, BaselineStanding: "named", WithdrawalNote: []string{"bbb", "aaa"}}
-	wantS := strings.ReplaceAll(sentences["S"], "<named, flagged, no entries, or made under 1.0, standing not recorded>", "named")
+	wantS := strings.ReplaceAll(sentences["S"], "<named, flagged, no entries, made under 1.0, standing not recorded, or none>", "named")
 	wantW := strings.ReplaceAll(sentences["W"], "<evidence digests>", "bbb, aaa")
 	notes := r.standingNotes()
 	if !reflect.DeepEqual(notes[len(notes)-2:], []string{wantS, wantW}) {

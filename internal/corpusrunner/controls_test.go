@@ -394,12 +394,13 @@ func TestReviewControls(t *testing.T) {
 		assertError(t, checkTrace(c, s, in, p, trace{}), "trace not read")
 	})
 	t.Run("real_pending", func(t *testing.T) {
-		assertError(t, realPending("case-069", nil), "")
-		assertError(t, realPending("case-070", nil), "")
-		assertError(t, realPending("case-143", map[string]bool{"case-143": true}), "real-verifier pending membership differs: case-143")
-		assertError(t, realPending("case-143", nil), "")
-		assertError(t, realPending("case-069", map[string]bool{"case-069": true}), "real-verifier pending membership differs: case-069")
-		assertError(t, realPending("case-070", map[string]bool{"case-070": true}), "real-verifier pending membership differs: case-070")
+		assertError(t, realPending("synthetic-renamed", map[string]bool{"synthetic-renamed": true}, "offline"), "")
+		assertError(t, realPending("case-069", nil, ""), "")
+		assertError(t, realPending("case-070", nil, ""), "")
+		assertError(t, realPending("case-143", map[string]bool{"case-143": true}, ""), "real-verifier pending membership differs: case-143")
+		assertError(t, realPending("case-143", nil, ""), "")
+		assertError(t, realPending("case-069", map[string]bool{"case-069": true}, ""), "real-verifier pending membership differs: case-069")
+		assertError(t, realPending("case-070", map[string]bool{"case-070": true}, ""), "real-verifier pending membership differs: case-070")
 	})
 	t.Run("top_level_extra", func(t *testing.T) {
 		_, want, _, _ := fixture(t, "case-001")
@@ -513,6 +514,9 @@ func TestPlaceholderCorpus(t *testing.T) {
 	cases := 0
 	for _, entry := range entries {
 		c, input, subject, pre := fixture(t, entry.Name())
+		if c.Input.Mode == "live" || c.Input.Mode == "replay" {
+			continue
+		}
 		counts := map[string]int{}
 		for _, value := range list(input["evidence"]) {
 			ev := object(value)

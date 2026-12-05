@@ -2,3 +2,11 @@
 # b2fe47a listed two rule-token strings ending in "_keys" on one line, which the generic-api-key rule reads as a credential; the tree no longer holds that line. 209faed's first version of this file quoted the same strings in a comment. Neither pushed commit can be rewritten without a force-push.
 b2fe47abde677f568f691a8976132ad59680bec1:scripts/predict-ratchet.py:generic-api-key:211
 209faed8f51c8e4698c79933e02b1b46cf31586a:.gitleaksignore:generic-api-key:2
+# 15d9f69 put seven SHA-256 source digests in docs/specs/conformance-collection-1.2/subjects/live-forms.json beside form names that the generic rule reads as credential names; c05f4ee renamed the forms, and the tree no longer holds those lines.
+15d9f69cb8ffe3ca47282e023d5acbc17966e540:docs/specs/conformance-collection-1.2/subjects/live-forms.json:generic-api-key:2
+15d9f69cb8ffe3ca47282e023d5acbc17966e540:docs/specs/conformance-collection-1.2/subjects/live-forms.json:generic-api-key:6
+15d9f69cb8ffe3ca47282e023d5acbc17966e540:docs/specs/conformance-collection-1.2/subjects/live-forms.json:generic-api-key:11
+15d9f69cb8ffe3ca47282e023d5acbc17966e540:docs/specs/conformance-collection-1.2/subjects/live-forms.json:generic-api-key:14
+15d9f69cb8ffe3ca47282e023d5acbc17966e540:docs/specs/conformance-collection-1.2/subjects/live-forms.json:generic-api-key:19
+15d9f69cb8ffe3ca47282e023d5acbc17966e540:docs/specs/conformance-collection-1.2/subjects/live-forms.json:generic-api-key:21
+15d9f69cb8ffe3ca47282e023d5acbc17966e540:docs/specs/conformance-collection-1.2/subjects/live-forms.json:generic-api-key:24

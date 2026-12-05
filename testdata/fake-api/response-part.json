@@ -1,0 +1,62 @@
+{
+  "base_path": "/api",
+  "credential": {
+    "header": "X-API-Key",
+    "key": "pql-synthetic-fixture-key"
+  },
+  "resources": [
+    {
+      "name": "widgets",
+      "page_size": 2,
+      "records": [
+        {
+          "id": "a",
+          "name": "Amber",
+          "description": "Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. "
+        },
+        {
+          "id": "b",
+          "name": "Blue",
+          "description": "Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. "
+        },
+        {
+          "id": "c",
+          "name": "Coral",
+          "description": "Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. "
+        },
+        {
+          "id": "d",
+          "name": "Dune",
+          "description": "Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. "
+        },
+        {
+          "id": "e",
+          "name": "Elm",
+          "description": "Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. "
+        },
+        {
+          "id": "f",
+          "name": "Fern",
+          "description": "Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. Synthetic record for paging, sync, and output budgets. "
+        }
+      ],
+      "switches": {
+        "issued_credential": {
+          "shape": "github",
+          "seed": "response-part"
+        }
+      }
+    },
+    {
+      "name": "gadgets",
+      "page_size": 2,
+      "records": [
+        {
+          "id": "g",
+          "name": "Gadget"
+        }
+      ],
+      "switches": {}
+    }
+  ]
+}

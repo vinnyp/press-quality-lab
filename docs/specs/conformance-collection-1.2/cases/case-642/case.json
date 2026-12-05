@@ -1,0 +1,110 @@
+{
+  "id": "case-642",
+  "rules": [
+    "QL10",
+    "QL59",
+    "QL60"
+  ],
+  "kind": "derivation-only",
+  "expect": {
+    "exit_code": 2,
+    "rule": "QL10",
+    "report": {
+      "report_version": "2",
+      "host": {
+        "os_version": null,
+        "os_build": null,
+        "arch": null
+      },
+      "standing": "none",
+      "baseline_standing": null,
+      "withdrawn": [],
+      "mode": "live",
+      "live": {
+        "grade_id": null,
+        "summary": {
+          "plan": {
+            "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+            "calls": 25,
+            "cost": "0",
+            "unit": "synthetic"
+          },
+          "recording_digest": null,
+          "complete": false,
+          "families": [],
+          "authored": {
+            "judged": 0,
+            "not_measured": 0
+          },
+          "behaviours": [],
+          "exchanges": [],
+          "refusals": [],
+          "refusals_not_kept": 0,
+          "cost_report": {
+            "calls": [
+              {
+                "target": {
+                  "engine": "identity_check"
+                },
+                "calls": 1,
+                "cost": "0"
+              }
+            ],
+            "total_calls": 1,
+            "total_cost": "0",
+            "overruns": [],
+            "bypass_counted": false
+          }
+        }
+      },
+      "refusal": {
+        "rule": "QL10",
+        "cause": "identity_check"
+      }
+    }
+  },
+  "twin": null,
+  "input": {
+    "subject_file": "subject.json",
+    "request": "grade",
+    "scope": [
+      "conformance"
+    ],
+    "form": "known_good",
+    "baseline": null,
+    "fixtures": [],
+    "verifier": null,
+    "host": null,
+    "mode": "live",
+    "live": {
+      "fixture": "default",
+      "switches": [
+        "identity_fail"
+      ],
+      "plan": "plan.json",
+      "approval": "digest",
+      "recording": null,
+      "replay_twin": null,
+      "seams": [
+        {
+          "name": "origin-map",
+          "value": "http://127.0.0.1:1=127.0.0.1:0"
+        }
+      ]
+    }
+  },
+  "named_check": null,
+  "invocations": [],
+  "covers": [
+    "refusal:identity_check:2"
+  ],
+  "live_expect": {
+    "causes": [],
+    "plan_digest_matches": true,
+    "observed_calls": 0,
+    "refusal": {
+      "rule": "QL10",
+      "cause": "identity_check"
+    }
+  }
+}

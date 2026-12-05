@@ -5,7 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/mcp"
+	"github.com/vinnyp/press-quality-lab/internal/recording"
+	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
+	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 	"io"
 	"os"
 	"strings"
@@ -31,7 +35,24 @@ func (e *usageError) Unwrap() error { return e.err }
 
 var judging = judge.Judge
 
-func main() { setProductionBuilder(); os.Exit(entry()) }
+// footprintEnabled is reserved for exercising the future live package footprint.
+var footprintEnabled bool
+
+func main() {
+	setProductionBuilder()
+	if footprintEnabled {
+		_ = relaywire.NewReader(os.Stdin, 0)
+		_ = recording.Digest(nil)
+		_ = mcp.Reader(os.Stdin)
+		process, err := (unconfined.Launcher{}).Start("", nil, nil, nil)
+		if err == nil {
+			if _, err := process.Wait(); err != nil {
+				panic(err)
+			}
+		}
+	}
+	os.Exit(entry())
+}
 
 // stdout carries help, except under pql judge, whose stdout is reserved for the judge's document.
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {

@@ -1,0 +1,244 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/response_credentials",
+      "value": [
+        "/credential"
+      ]
+    }
+  ],
+  "form": "refreshes_then_retries",
+  "fixture": "default",
+  "switches": [
+    "token"
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL33",
+    "QL37",
+    "QL52",
+    "QL42",
+    "QT6"
+  ],
+  "covers": [
+    "term:retry",
+    "term:position",
+    "cause:derived_credential_refused"
+  ],
+  "named": "sync/run",
+  "twin": "sync-refresh-known-good",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "derived_credential_refused"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "not_observed": "precondition_unmet",
+      "cause": "derived_credential_refused"
+    },
+    "exit_codes/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "derived_credential_refused"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": {
+      "not_observed": "precondition_unmet",
+      "cause": "derived_credential_refused"
+    },
+    "store_unchanged/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "derived_credential_refused"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_observed": "precondition_unmet",
+      "cause": "derived_credential_refused"
+    },
+    "determinism:sync": {
+      "not_observed": "precondition_unmet",
+      "cause": "derived_credential_refused"
+    },
+    "source_label/remote:list": {
+      "not_observed": "precondition_unmet",
+      "cause": "derived_credential_refused"
+    },
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": {
+      "not_observed": "precondition_unmet",
+      "cause": "derived_credential_refused"
+    },
+    "sync/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "derived_credential_refused"
+    },
+    "sync/search": {
+      "not_observed": "precondition_unmet",
+      "cause": "derived_credential_refused"
+    },
+    "sync/nonsense": {
+      "not_observed": "precondition_unmet",
+      "cause": "derived_credential_refused"
+    },
+    "sync/count": {
+      "not_observed": "precondition_unmet",
+      "cause": "derived_credential_refused"
+    },
+    "sync/completeness": {
+      "not_observed": "precondition_unmet",
+      "cause": "derived_credential_refused"
+    },
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 43
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 36
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 57
+      },
+      {
+        "class": "remote-refused",
+        "count": 22
+      },
+      {
+        "class": "injected",
+        "count": 6
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "sync/run: QL52 step 2, QL33 (a derived credential), QL37 and the Terms (retry, position); the API issues a credential in /credential, declared a response credential. The form sends the issued value back on page 2 and the API refuses it with 401, a derived credential refused (remote-refused, cause derived_credential_refused). The form then POSTs widgets, a new request chain, and repeats page 2 with the supplied key, answered. That repeat did not arrive next after the 401, so it is no retry (Terms), and the 401 stays covered; the same happens at page 3. Step 1 compares positions 1 and 2, both matched; step 2: not observed with precondition_unmet and derived_credential_refused. Refresh handling is a stated limit (QL40).",
+    "byte_bound/list, byte_bound/sync, exit_codes/list, exit_codes/sync, store_unchanged/list, determinism:list, determinism:sync and source_label/remote:list: QL37 and QL42 step 19; each of these runs sends the same pages and gets the same refused derived credential, with an unrelated request between it and its repeat, so each has a covered exchange and is not observed with derived_credential_refused whatever its output shows. sync/list, sync/search, sync/nonsense, sync/count and sync/completeness: the sync exited 0 and an exchange of its run is covered, so QL52 and QL42 step 21 give the same outcome.",
+    "Every other check stays held: get is declared remote-unsafe so that its output, which would print the issued value, is not graded (as err-derived-refused does); the error-path arms of list and sync fail on their first request, before any credential is issued (key unset, injected faults) or on the canary's own 401, so no derived value is sent; the leak probe is not a remote failure check (QL37) and nothing prints a credential. Each of the 11 list and sync runs (6 of list, 4 of sync outside the family, and the sync run) makes 7 requests (3 pages, 2 refused, 2 POSTs), so list shows 43 calls (6 runs and the one canary request) and sync 36 (5 runs and the one canary request), and 22 exchanges are remote-refused."
+  ]
+}

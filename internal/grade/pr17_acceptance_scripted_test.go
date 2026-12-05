@@ -500,7 +500,7 @@ func TestPR17AnchorFaultOutput(t *testing.T) {
 			var storedRecordPath string
 			d.Write = func(r store.Record) error {
 				wrote = true
-				if r.Document()["record_version"] != "1.1" {
+				if r.Document()["record_version"] != "1.2" {
 					t.Fatal("record version")
 				}
 				if stage == "Record" {

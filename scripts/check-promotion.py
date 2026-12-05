@@ -12,7 +12,7 @@ import re
 import subprocess
 import sys
 
-KIT = 'docs/specs/conformance-collection-1.1/'
+KIT = 'docs/specs/conformance-collection-1.2/'
 LIST = 'named/list.jsonl'
 # This is deliberately a named, closed subset, not a permissive schema reader.
 KEYWORDS = set('$schema $id $ref $defs title description type const enum properties additionalProperties required items oneOf uniqueItems minItems maxItems minLength maxLength minimum maximum pattern'.split())

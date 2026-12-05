@@ -5,6 +5,7 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
 // MayServe independently checks the source command before a key is served.
@@ -21,6 +22,13 @@ func MayServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error {
 	cmd := servingCommand(ch, array(key["words"]))
 	if placeholder(cmd["class"]) || placeholder(cmd["writes"]) {
 		return &plan.Fault{Rule: "QS5", Cause: "placeholder invocation"}
+	}
+	if ch.Mode.IsLive() {
+		serving := ch
+		serving.Preimage = plan.Object{"family": ch.Preimage["family"], "probe": ch.Preimage["probe"], "invocation": plan.Object{"words": key["words"]}}
+		if liveCheckDependency(serving) {
+			return &plan.Fault{Rule: "QS5", Cause: "placeholder live invocation"}
+		}
 	}
 	return nil
 }
@@ -48,14 +56,36 @@ func MayPlanServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error
 	}
 	if key["runbook"] != nil {
 		matches, words := 0, false
-		for _, v := range array(ch.Subject["runbooks"]) {
+		books := append(plan.Array{}, array(ch.Subject["runbooks"])...)
+		if ch.Mode.IsLive() {
+			books = append(books, array(object(ch.Subject["live"])["runbooks"])...)
+		}
+		for _, v := range books {
 			b := object(v)
 			if b["name"] != key["runbook"] {
 				continue
 			}
 			matches++
 			for _, st := range array(b["steps"]) {
-				words = words || reflect.DeepEqual(object(st)["words"], key["words"])
+				w := object(st)["words"]
+				if call := object(object(st)["call"]); call != nil {
+					if ch.Mode.IsLive() && call["tool"] != nil {
+						continue
+					}
+					w = call["words"]
+				}
+				if ch.Mode.IsLive() {
+					command := plan.DeclaredCommand(ch.Subject, array(w))
+					for _, entry := range array(object(ch.Subject["live"])["commands"]) {
+						c := object(entry)
+						if strictjson.EqualJSON(c["words"], command["words"]) {
+							if flag, ok := object(c["per_grade_arg"])["flag"].(string); ok {
+								w = append(append(plan.Array{}, array(w)...), flag+"={PER_GRADE}")
+							}
+						}
+					}
+				}
+				words = words || reflect.DeepEqual(w, key["words"])
 			}
 		}
 		if matches != 1 || !words {
@@ -64,13 +94,24 @@ func MayPlanServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error
 	}
 	destructive := servingCommand(ch, array(key["words"]))["class"] == "destructive"
 	if key["runbook"] != nil {
-		for _, v := range array(ch.Subject["runbooks"]) {
+		books := append(plan.Array{}, array(ch.Subject["runbooks"])...)
+		if ch.Mode.IsLive() {
+			books = append(books, array(object(ch.Subject["live"])["runbooks"])...)
+		}
+		for _, v := range books {
 			book := object(v)
 			if book["name"] != key["runbook"] {
 				continue
 			}
 			for _, step := range array(book["steps"]) {
-				destructive = destructive || servingCommand(ch, array(object(step)["words"]))["class"] == "destructive"
+				w := object(step)["words"]
+				if call := object(object(step)["call"]); call != nil {
+					if ch.Mode.IsLive() && call["tool"] != nil {
+						continue
+					}
+					w = call["words"]
+				}
+				destructive = destructive || servingCommand(ch, array(w))["class"] == "destructive"
 			}
 		}
 	}
@@ -88,7 +129,7 @@ func MayPlanServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error
 }
 
 func exemptKey(ch plan.Check, key plan.Object) bool {
-	return ch.Preimage["probe"] == "discovery" || key["computation"] != nil && key["words"] == nil && key["home"] == "scratch"
+	return ch.Preimage["family"] == "discovery" || ch.Preimage["probe"] == "discovery" || key["computation"] != nil && key["words"] == nil && key["home"] == "scratch"
 }
 
 func servingCommand(ch plan.Check, words plan.Array) plan.Object {
@@ -114,13 +155,25 @@ func placeholderRunbook(ch plan.Check, name any, scopes []rulebook.Scope) bool {
 			return false
 		}
 	}
-	for _, v := range array(ch.Subject["runbooks"]) {
+	books := append(strictjson.Array{}, array(ch.Subject["runbooks"])...)
+	if ch.Mode.IsLive() {
+		books = append(books, array(object(ch.Subject["live"])["runbooks"])...)
+	}
+	for _, v := range books {
 		b := object(v)
 		if b["name"] != name {
 			continue
 		}
 		for _, st := range array(b["steps"]) {
-			if placeholder(servingCommand(ch, array(object(st)["words"]))["class"]) {
+			step := object(st)
+			w := array(step["words"])
+			if call := object(step["call"]); call != nil {
+				if call["tool"] != nil {
+					continue
+				}
+				w = array(call["words"])
+			}
+			if placeholder(servingCommand(ch, w)["class"]) {
 				return true
 			}
 		}

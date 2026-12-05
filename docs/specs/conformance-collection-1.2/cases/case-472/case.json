@@ -1,0 +1,63 @@
+{
+  "id": "case-472",
+  "rules": [
+    "QL4",
+    "QL59",
+    "QT6"
+  ],
+  "kind": "derivation-only",
+  "expect": {
+    "exit_code": 2,
+    "rule": "QL4",
+    "report": {
+      "report_version": "2",
+      "host": "not_determined",
+      "standing": "not_determined",
+      "baseline_standing": null,
+      "withdrawn": [],
+      "mode": "replay",
+      "live": null,
+      "refusal": {
+        "rule": "QL4",
+        "cause": "baseline_other_set"
+      }
+    }
+  },
+  "twin": null,
+  "input": {
+    "subject_file": "subject.json",
+    "request": "grade",
+    "scope": [
+      "conformance"
+    ],
+    "form": "known_good",
+    "baseline": "baseline.json",
+    "fixtures": [],
+    "verifier": null,
+    "host": null,
+    "mode": "replay",
+    "live": {
+      "fixture": "default",
+      "switches": [],
+      "plan": null,
+      "approval": "not_needed",
+      "recording": "known-good-list",
+      "replay_twin": null,
+      "seams": []
+    }
+  },
+  "named_check": null,
+  "invocations": [],
+  "covers": [
+    "refusal:baseline_other_set"
+  ],
+  "live_expect": {
+    "causes": [],
+    "plan_digest_matches": null,
+    "observed_calls": null,
+    "refusal": {
+      "rule": "QL4",
+      "cause": "baseline_other_set"
+    }
+  }
+}

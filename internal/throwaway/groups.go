@@ -5,6 +5,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
+	"strconv"
+	"syscall"
+	"time"
 )
 
 // SweepOptions supplies process effects and the diagnostic destination. End
@@ -90,4 +94,89 @@ func (w *Workspace) EndGroups(report io.Writer) error {
 		report = os.Stderr
 	}
 	return endRecorded(w.groups, ProcessStart, SweepOptions{End: EndGroup, Report: report})
+}
+
+// GroupEnded observes the whole group without reaping its leader. Keeping the
+// leader until cleanup prevents its PID from being reused for another group.
+func GroupEnded(pid int) (bool, error) { live, err := groupLive(pid); return !live, err }
+
+// EndLiveGroup gives the verified invocation group two seconds to handle TERM.
+// Its caller keeps the leader unreaped until this function returns.
+func EndLiveGroup(pid int) (sent bool, err error) {
+	ended, err := GroupEnded(pid)
+	if err != nil || ended {
+		return false, err
+	}
+	err = syscall.Kill(-pid, syscall.SIGTERM)
+	if err != nil && !errors.Is(err, syscall.ESRCH) && !errors.Is(err, syscall.EPERM) {
+		return false, err
+	}
+	sent = err == nil
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		ended, err = GroupEnded(pid)
+		if err != nil || ended {
+			return sent, err
+		}
+		time.Sleep(time.Millisecond)
+	}
+	return sent, EndGroup(pid)
+}
+
+// An executing leader proves the group is live without enumerating /proc.
+func groupLiveAfterLeader(pid int, fields func(int) ([]string, error), scan func(int) (bool, error)) (bool, error) {
+	f, err := fields(pid)
+	if err == nil && f[2] == strconv.Itoa(pid) && f[0] != "Z" && f[0] != "X" {
+		return true, nil
+	}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, err
+	}
+	return scan(pid)
+}
+
+// scanGroupListings requires a stable pair of empty-of-live-member scans.
+// Only the leader's session matters; host churn cannot prevent settling.
+// A live member is sufficient evidence immediately; eight unsettled scans
+// conservatively report live so callers retain control of their deadlines.
+func scanGroupListings(pid int, list func() ([]int, error), fields func(int) ([]string, error)) (bool, error) {
+	var previous []int
+	scanned := false
+	for attempt := 0; attempt < 8; attempt++ {
+		if attempt > 0 {
+			time.Sleep(time.Millisecond)
+		}
+		ids, err := list()
+		if err != nil {
+			return false, err
+		}
+		var sessionIDs []int
+		for _, id := range ids {
+			f, err := fields(id)
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return false, err
+			}
+			if f[3] != strconv.Itoa(pid) {
+				continue
+			}
+			sessionIDs = append(sessionIDs, id)
+			group, err := strconv.Atoi(f[2])
+			if err != nil {
+				return false, err
+			}
+			if group == pid && f[0] != "Z" && f[0] != "X" {
+				return true, nil
+			}
+		}
+		if scanned && slices.Equal(previous, sessionIDs) {
+			return false, nil
+		}
+		previous = append([]int(nil), sessionIDs...)
+		scanned = true
+	}
+	// Unsettled membership is not evidence that the group ended.
+	return true, nil
 }

@@ -98,7 +98,7 @@ func TestWorkedIDs(t *testing.T) {
 	digest(t, parse(t, []byte(`[[".config","directory",null],[".config/widgets","directory",null],[".config/widgets/token","file","b7a2426b2cad538728ed95180a5323b463b166d48bd1d3270ba46e72fd958d7f"],["data.json","file","3a8faa48b8f9b4a4ee9325929bebc6d41692a782586147918ae4b995fba81b8b"]]`)), "c7456dbd3a1fad65c51397e7f49302cba427ae628dd816e9f3b289439c01ff4a")
 }
 func TestCorpusPreimages(t *testing.T) {
-	cases, err := filepath.Glob(filepath.Join(kit, "cases/*/case.json"))
+	cases, err := filepath.Glob(filepath.Join("../../", kitpath.Active, "cases/*/case.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

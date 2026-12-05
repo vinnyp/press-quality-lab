@@ -1,0 +1,24 @@
+{
+  "base_path": "/api",
+  "credential": {
+    "header": "X-API-Key",
+    "issued": {
+      "shape": "synthetic_jwt",
+      "seed": "fixture-jwt"
+    }
+  },
+  "resources": [
+    {
+      "name": "widgets",
+      "page_size": 2,
+      "records": [
+        {
+          "id": "a"
+        }
+      ],
+      "switches": {
+        "links": true
+      }
+    }
+  ]
+}

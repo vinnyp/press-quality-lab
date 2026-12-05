@@ -60,7 +60,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		}
 	}
 	for i, ch := range p.Checks {
-		if ch.Preimage["probe"] == nil && !scheduledAtStart[i] {
+		if ch.Preimage["probe"] == nil && ch.Preimage["family"] == nil && !scheduledAtStart[i] {
 			return nil, &plan.Fault{Rule: "QA7", Cause: "unscheduled authored check"}
 		}
 		for _, key := range ch.Keys {
@@ -76,7 +76,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 	}
 	var discovery *decide.Discovery
 	for i := range p.Checks {
-		if p.Checks[i].Preimage["probe"] == "discovery" {
+		if decide.CommonCheck(p.Checks[i]).Preimage["probe"] == "discovery" {
 			var keys []plan.Object
 			discovery, keys, err = walk(p.Checks[i], controls, source, p.Scopes)
 			if err != nil {
@@ -132,30 +132,39 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		if err != nil {
 			return observe.Invocation{}, err
 		}
-		if err := observe.ValidateCounts(run, ch.Preimage["probe"] == "byte_bound"); err != nil {
+		if err := observe.ValidateCounts(run, decide.CommonCheck(ch).Preimage["probe"] == "byte_bound"); err != nil {
 			return observe.Invocation{}, err
 		}
 		return observe.Invocation{Key: map[string]any(key), Run: run}, nil
 	}
-	finish := func(i int, facts decide.Evidence) {
+	finish := func(i int, facts decide.Evidence) error {
 		ch := p.Checks[i]
 		result := resolve(ch, controls, facts)
+		if result.Fault != nil {
+			return result.Fault
+		}
 		checks[i] = Check{Plan: ch, Result: result, Invocations: facts.Invocations, Captures: facts.Captures}
-		if ch.Preimage["probe"] == "discovery" {
+		if decide.CommonCheck(ch).Preimage["probe"] == "discovery" {
 			checks[i].Discovery = discovery
 		}
 		earlier[ch.ID] = result
+		return nil
 	}
 	// QP1's probes keep their existing serving procedure and order.
 	for i, ch := range p.Checks {
 		if scheduled[i] {
 			continue
 		}
+		if ch.Mode.IsLive() {
+			if fault := decide.LiveDecisionFault(ch); fault != nil {
+				return checks[:i], fault
+			}
+		}
 		facts := decide.Evidence{Discovery: discovery, Membership: membership, Earlier: earlier}
-		if ch.Preimage["probe"] == "discovery" && discovery != nil {
+		if decide.CommonCheck(ch).Preimage["probe"] == "discovery" && discovery != nil {
 			facts.Invocations = discovery.Invocations
 		}
-		if ch.Preimage["probe"] != "discovery" && decide.BeforeInvocationsWithEvidence(ch, controls, facts).Level == 0 {
+		if decide.CommonCheck(ch).Preimage["probe"] != "discovery" && mayInvoke(ch, controls, facts) {
 			for _, key := range ch.Keys {
 				inv, err := serve(key, ch)
 				if err != nil {
@@ -164,7 +173,9 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 				facts.Invocations = append(facts.Invocations, inv)
 			}
 		}
-		finish(i, facts)
+		if err := finish(i, facts); err != nil {
+			return checks[:i], err
+		}
 	}
 	for _, book := range p.Runbooks {
 		var captures []observe.Invocation
@@ -190,7 +201,13 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 				if !bookOK || !stepOK {
 					panic("QA7: invalid step key")
 				}
-				ch := plan.Check{ID: "runbook:" + bookName + ":step:" + stepName, Subject: context.Subject, Seed: context.Seed, Scopes: p.Scopes, Keys: []plan.Object{step.Key}, Preimage: plan.Object{"probe": nil, "runbook": step.Key["runbook"], "step": step.Key["step"], "words": step.Key["words"], "earlier": plan.Array{}, "expected": nil, "budget_seconds": step.BudgetSeconds, "offline_args": step.OfflineArgs, "env": step.Env}}
+				ch := plan.Check{Mode: context.Mode, ID: "runbook:" + bookName + ":step:" + stepName, Subject: context.Subject, Seed: context.Seed, Scopes: p.Scopes, Keys: []plan.Object{step.Key}, Preimage: plan.Object{"probe": nil, "runbook": step.Key["runbook"], "step": step.Key["step"], "words": step.Key["words"], "earlier": plan.Array{}, "expected": nil, "budget_seconds": step.BudgetSeconds, "offline_args": step.OfflineArgs, "env": step.Env}}
+				if context.Mode.IsLive() {
+					ch.Preimage["family"] = nil
+					ch.Preimage["invocation"] = plan.Object{"words": step.Key["words"], "args": plan.Array{}}
+					delete(ch.Preimage, "words")
+					delete(ch.Preimage, "offline_args")
+				}
 				if decide.StepRuns(decide.StepFacts{Stopped: stopped, Controls: controls, Check: &ch}) {
 					inv, err := serve(step.Key, ch)
 					if err != nil {
@@ -254,7 +271,9 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 						}
 					}
 				}
-				finish(i, own)
+				if err := finish(i, own); err != nil {
+					return checks[:i], err
+				}
 			}
 			if stepRun != nil {
 				captures = append(captures, *stepRun)

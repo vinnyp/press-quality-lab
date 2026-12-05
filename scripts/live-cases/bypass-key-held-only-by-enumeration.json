@@ -1,0 +1,265 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/sync/enumeration",
+      "value": {
+        "request": {
+          "method": "GET",
+          "path": "widgets",
+          "query": [],
+          "body": null
+        },
+        "paging": {
+          "link": "/next"
+        },
+        "end_marker": {
+          "pointer": "/end",
+          "value": true
+        },
+        "max_pages": 10,
+        "seed_has_no_cursor": true
+      }
+    }
+  ],
+  "form": "list_prints_unrecorded_record",
+  "fixture": "default",
+  "switches": [
+    {
+      "grow": {
+        "after": 36,
+        "records": [
+          {
+            "id": "zz-unrecorded"
+          }
+        ]
+      }
+    }
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL35",
+    "QL40",
+    "QL42",
+    "QL43",
+    "QL52"
+  ],
+  "covers": [
+    "cause:record_key_unexplained",
+    "family:sync:enumeration"
+  ],
+  "named": "byte_bound/list",
+  "twin": "bypass-key-held-only-by-enumeration-twin",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "record_key_unexplained"
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 11
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 2276
+    },
+    "exit_codes/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "record_key_unexplained"
+    },
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "record_key_unexplained"
+    },
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "record_key_unexplained"
+    },
+    "determinism:get": {
+      "held": true,
+      "target_size": 10
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "record_key_unexplained"
+    },
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": "held",
+    "sync/list": "held",
+    "sync/search": "held",
+    "sync/nonsense": "held",
+    "sync/count": "held",
+    "sync/completeness": "held",
+    "sync/enumeration": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 16
+      },
+      {
+        "target": {
+          "engine": "enumeration"
+        },
+        "calls": 7
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 48
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list: the form appends a record with id zz-unrecorded to every remote list it prints. `list` is the command QL52's list declaration names (live.sync is an object), so QL35's second signal applies to it. The responses it reads are the answered exchanges of the byte-bound run itself: three pages holding a to f at QL52's records declaration (/records/*, key /id). zz-unrecorded is in none of them and seed_records is null, so the key is held by no response, and the checks that read this invocation's exchanges are not observed with network_unverifiable and the cause bypass, at QL42 step 15 (QL35, QL40).",
+    "Why the enumeration does not hide it: the inline grow switch (after 36) leaves the collection at six records for the first 36 counted list requests and appends a record with id zz-unrecorded at the 37th. QL43's order sends 36 accepted collection GETs before the sync family's second enumeration: 10 remote list and sync runs of three pages before the error-path arms (byte bound list and sync, declared exit codes list and sync, store unchanged list, determinism list and sync twice each, the remote source-label run of list), none from the arms (key-unset, 429 and 5xx are injected and the form does not retry, the canary's wrong key is answered 401 before the fake API counts it, the closed port sends nothing), then the first enumeration's three pages and the sync's three pages. The second enumeration, sent immediately after the sync (QL52), is the only exchange of the grade whose body holds zz-unrecorded. QL35 reads only the invocation's own answered responses; the engine's enumerations are not read, so a key only they hold counts as held by no response (the author, 2026-12-04). Under 1.2's text before 2026-12-04, which counted a value anywhere in a recorded response of the grade, the same run was not bypass.",
+    "exit_codes/list, store_unchanged/list and source_label/remote:list: each is a remote list run before the growth, prints zz-unrecorded, and reads only its own three pages, so the same signal decides them at step 15 (QL35, QL42). determinism:list: both runs print the key; the first invocation in the check's order decides (QL42).",
+    "sync/enumeration stays held: the first enumeration returns a to f over three pages, the second a to f and zz-unrecorded over four pages, each ending at the end marker; zz-unrecorded is in only one enumeration, which is drift and ignored, and every key in both is in the store (QL52). The sync's own run reads three pages before the growth, so the expected set is a to f and every other sync check holds as in sync-enumeration-held; `list --local` is a store-only invocation, which QL35 does not read, and the form changes only `list` with no arguments.",
+    "Every other check stays held as in sync-enumeration-held: get, sync and the help probes print no key of a declared list or search command, the arms are outside QL35, and the key-leak probe saw the key go out (QL47).",
+    "Calls: as sync-enumeration-held (list 19, get 6, sync 16), with the second enumeration reading four pages, so the enumerations make 7; answered 48, injected 9. The counts and the growth point are derived from QL43's order and the fake API's grow rule (it counts only accepted collection GETs that no fault answered), not checked against a run. The twin bypass-key-held-only-by-enumeration-twin differs in the form alone, known_good in place of list_prints_unrecorded_record, and holds the five list checks."
+  ],
+  "plan_item": []
+}

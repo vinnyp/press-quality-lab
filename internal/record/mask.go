@@ -1,6 +1,7 @@
 package record
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"io"
 	"sort"
@@ -23,6 +24,7 @@ type replacement struct {
 // Masker can learn invocation canaries while its writers remain installed.
 // It never changes its caller's raw evidence.
 type Masker struct {
+	live       *livemask.Masker
 	mu         sync.RWMutex
 	forms      []replacement
 	index      [256][]replacement
@@ -60,10 +62,26 @@ func (m *Masker) add(value string, canary bool) {
 		m.index[r.from[0]] = append(m.index[r.from[0]], r)
 	}
 }
-func (m *Masker) AddCanary(value string) { m.add(value, true) }
+func (m *Masker) AddCanary(value string) {
+	if m.live != nil {
+		m.live.AddValue(value)
+		return
+	}
+	m.add(value, true)
+}
+
+// AddCredential registers a live credential at any length. AddDeclared keeps
+// the offline declared-environment threshold.
+func (m *Masker) AddCredential(value string) {
+	if m.live != nil {
+		m.live.AddValue(value)
+		return
+	}
+	m.add(value, false)
+}
 func (m *Masker) AddDeclared(value string) {
 	if len(value) >= 8 {
-		m.add(value, false)
+		m.AddCredential(value)
 	}
 }
 
@@ -147,8 +165,17 @@ func coveredText(s string, covered, replacementBytes []byte) string {
 	return out.String()
 }
 
+// SetLive selects QL23 masking for all consumers, including installed writers.
+func (m *Masker) SetLive(live *livemask.Masker) { m.live = live }
+
+// Live returns the grade's shared live masker for relay learning.
+func (m *Masker) Live() *livemask.Masker { return m.live }
+
 // transform masks a complete value or the safe prefix of a recorded head.
 func (m *Masker) transform(s string, final bool) (string, string) {
+	if m != nil && m.live != nil {
+		return m.live.Live(s), ""
+	}
 	end, covered, replacementBytes := m.coverage(s, nil, nil, final)
 	// A cut head has no continuation to inspect. Keep already masked bytes,
 	// even when a partial periodic match starts inside the covered run.
@@ -166,6 +193,7 @@ type MaskingWriter struct {
 	masker           *Masker
 	out              io.Writer
 	pending          string
+	livePending      []byte
 	covered          []byte
 	replacementBytes []byte
 	err              error
@@ -183,6 +211,12 @@ func (w *MaskingWriter) Write(p []byte) (int, error) {
 	if w.err != nil {
 		return 0, w.err
 	}
+	// Live encodings may span arbitrary whitespace and future relay frames may
+	// teach secrets. Hold diagnostics until the grade's exit funnel flushes them.
+	if w.masker.live != nil {
+		w.livePending = append(w.livePending, p...)
+		return len(p), nil
+	}
 	s := w.pending + string(p)
 	end, covered, replacementBytes := w.masker.coverage(s, w.covered, w.replacementBytes, false)
 	text := coveredText(s[:end], covered, replacementBytes)
@@ -199,6 +233,12 @@ func (w *MaskingWriter) Flush() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.err != nil {
+		return w.err
+	}
+	if w.masker.live != nil {
+		w.err = writeAll(w.out, w.masker.Mask(w.pending+string(w.livePending)))
+		w.pending = ""
+		w.livePending = nil
 		return w.err
 	}
 	_, covered, replacementBytes := w.masker.coverage(w.pending, w.covered, w.replacementBytes, true)

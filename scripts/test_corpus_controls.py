@@ -5,6 +5,8 @@ import contextlib
 import io
 import json
 import os
+import shutil
+import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -25,6 +27,57 @@ outcomes = load('outcomes_control', 'check-case-outcomes.py')
 
 
 class CorpusControls(unittest.TestCase):
+    def testOutcomeModes(self):
+        kit = Path(__file__).resolve().parents[1] / 'docs/specs/conformance-collection-1.2'
+        with tempfile.TemporaryDirectory(prefix='pql-outcome-modes-') as temporary:
+            cases = Path(temporary) / 'cases'
+            shutil.copytree(kit / 'cases/case-001', cases / 'synthetic-offline')
+            for mode in ('live', 'replay'):
+                folder = cases / ('synthetic-' + mode)
+                folder.mkdir()
+                # These deliberately have no recording, subject or judge input.
+                (folder / 'case.json').write_text(json.dumps(dict(
+                    id='synthetic-' + mode, kind='judge-checked', input=dict(mode=mode))))
+            for legacy in (False, True):
+                path = cases / 'synthetic-offline/case.json'
+                case = json.loads(path.read_text())
+                if legacy:
+                    del case['input']['mode']
+                path.write_text(json.dumps(case))
+                output = io.StringIO()
+                with patch.object(sys, 'argv', ['check-case-outcomes.py', str(kit), str(cases)]), contextlib.redirect_stdout(output):
+                    self.assertEqual(outcomes.main(), 0)
+                self.assertEqual(output.getvalue(), '1 judge-checked cases: 29 pieces compared; 0 could not derive (none); 0 outcome disagreements\n')
+
+    def testCaseIdsModes(self):
+        kit = Path(__file__).resolve().parents[1] / 'docs/specs/conformance-collection-1.2'
+        with tempfile.TemporaryDirectory(prefix='pql-id-modes-') as temporary:
+            root = Path(temporary)
+            cases = root / 'cases'
+            for name in ('subjects', 'behaviour'):
+                (root / name).symlink_to(kit / name, target_is_directory=True)
+            shutil.copytree(kit / 'cases/case-001', cases / 'synthetic-offline')
+            sample = next(p.parent for p in sorted((kit / 'cases').glob('*/case.json'))
+                          if (lambda c: c['kind'] == 'judge-checked' and c['input'].get('mode') == 'live')(json.loads(p.read_text())))
+            for mode in ('live', 'replay'):
+                folder = cases / ('synthetic-' + mode)
+                shutil.copytree(sample, folder)
+                path = folder / 'case.json'
+                case = json.loads(path.read_text())
+                case['id'] = 'synthetic-' + mode
+                case['input']['mode'] = mode
+                path.write_text(json.dumps(case))
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                case_ids.check(cases)
+            self.assertEqual(output.getvalue(), '3 judge-checked cases cross-checked\n')
+            path = cases / 'synthetic-live/input.json'
+            record = json.loads(path.read_text())
+            record['evidence'].append(record['evidence'][0])
+            path.write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, '^evidence check ids must pair one-to-one with required and exist in preimages$'):
+                case_ids.check(cases)
+
     def testReadCalibration(self):
         # E-38, QO7: a failed calibration prevents the read control from running.
         pre = dict(probe='planted_secret', words=None, earlier=[],

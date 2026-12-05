@@ -189,30 +189,7 @@ func semantic(o File, bad map[string]bool) {
 			for _, v := range arr(step["checks"]) {
 				count++
 				check := obj(v)
-				expected := obj(check["expected"])
-				if literal, exists := expected["literal"]; exists {
-					b, err := jcs.Canonical(literal)
-					if err != nil || len(b) > 64<<10 || literalDepth(literal) > 48 {
-						bad["QS11"] = true
-					}
-				}
-				for _, holder := range []strictjson.Object{expected, obj(check["precondition"])} {
-					if c := obj(holder["computation"]); c != nil {
-						computationRules(c, steps, bad)
-						if o["seed"] == nil {
-							for _, arg := range arr(c["argv"])[min(1, len(arr(c["argv"]))):] {
-								if strings.Contains(text(arg), "{SEED}") {
-									bad["QA4"] = true
-								}
-							}
-						}
-						k := key(c["argv"])
-						if prior, ok := computationsByArgs[k]; ok && !strictjson.EqualJSON(prior, c) {
-							bad["QA4"] = true
-						}
-						computationsByArgs[k] = c
-					}
-				}
+				checkComputationRules(o, check, steps, computationsByArgs, bad)
 				predicateRules(check, bad)
 			}
 			steps[name] = true
@@ -377,7 +354,8 @@ func predicateRules(c strictjson.Object, bad map[string]bool) {
 // and preconditions, never lookalike objects within a literal.
 func Computations(s File) []strictjson.Object {
 	var result []strictjson.Object
-	for _, b := range arr(s["runbooks"]) {
+	books := append(append(strictjson.Array{}, arr(s["runbooks"])...), arr(obj(s["live"])["runbooks"])...)
+	for _, b := range books {
 		for _, step := range arr(obj(b)["steps"]) {
 			for _, check := range arr(obj(step)["checks"]) {
 				c := obj(check)
@@ -389,5 +367,38 @@ func Computations(s File) []strictjson.Object {
 			}
 		}
 	}
+	if comp := obj(obj(s["live"])["sync"]); comp != nil {
+		if seed := obj(comp["seed_records"]); seed != nil {
+			result = append(result, seed)
+		}
+	}
+
 	return result
+}
+
+func checkComputationRules(s, check File, steps map[string]bool, computationsByArgs map[string]strictjson.Object, bad map[string]bool) {
+	expected := obj(check["expected"])
+	if literal, exists := expected["literal"]; exists {
+		b, err := jcs.Canonical(literal)
+		if err != nil || len(b) > 64<<10 || literalDepth(literal) > 48 {
+			bad["QS11"] = true
+		}
+	}
+	for _, holder := range []strictjson.Object{expected, obj(check["precondition"])} {
+		if c := obj(holder["computation"]); c != nil {
+			computationRules(c, steps, bad)
+			if s["seed"] == nil {
+				for _, arg := range arr(c["argv"])[min(1, len(arr(c["argv"]))):] {
+					if strings.Contains(text(arg), "{SEED}") {
+						bad["QA4"] = true
+					}
+				}
+			}
+			k := key(c["argv"])
+			if prior, ok := computationsByArgs[k]; ok && !strictjson.EqualJSON(prior, c) {
+				bad["QA4"] = true
+			}
+			computationsByArgs[k] = c
+		}
+	}
 }

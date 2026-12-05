@@ -14,6 +14,7 @@ type Spec struct {
 	PlantedBefore       FileFacts
 	Before              HomeSnapshot
 	CapturePaths        map[string]string
+	NeedsCredential     bool
 	Control             bool
 	StoreControl        *bool
 	// BudgetSeconds supplies this invocation's budget, including QD2's fixed
