@@ -37,6 +37,9 @@ var liveRelayBound = 130 * time.Second
 
 type liveCommandSource struct {
 	writer           *recording.Writer
+	replay           *recording.Replayer
+	replaySet        *recording.ReplaySet
+	replayValues     map[string]string
 	recordingError   error
 	gradeID          string
 	final            livecapture.RelayStoreResult
@@ -90,11 +93,33 @@ func liveToken() (string, error) {
 }
 
 func newLiveCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace, masker *record.Masker, checked *unconfined.CheckedRelay) (observe.LiveSource, func() error, error) {
+	return newCommandSource(o, p, w, masker, checked, nil)
+}
+
+// newReplayCommandSource shares live launch, relay and observation machinery.
+// The command front end supplies the usable set after its ordered refusals.
+func newReplayCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace, masker *record.Masker, checked *unconfined.CheckedRelay, set *recording.ReplaySet) (observe.LiveSource, func() error, error) {
+	if set == nil {
+		return nil, nil, fmt.Errorf("recording unusable")
+	}
+	return newCommandSource(o, p, w, masker, checked, set)
+}
+
+func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace, masker *record.Masker, checked *unconfined.CheckedRelay, set *recording.ReplaySet) (observe.LiveSource, func() error, error) {
 	if checked == nil {
 		return nil, nil, &plan.Fault{Rule: "QE16", Cause: "live relay preflight copy required"}
 	}
 	s := &liveCommandSource{accountHome: liveAccountHome(o), p: p, process: unconfined.Source{Workspace: w}, exchanges: map[string][]observe.Exchange{}, identity: make(chan *relaywire.EngineResult, 1)}
-	config, storeConfig, err := buildLiveConfig(o, p, masker)
+	var config relaywire.Config
+	var storeConfig livecapture.RelayStoreConfig
+	var err error
+	if set != nil {
+		config, storeConfig, s.replay, err = buildReplayConfig(o, p, masker, set)
+		s.replaySet = set
+		s.replayValues = map[string]string{}
+	} else {
+		config, storeConfig, err = buildLiveConfig(o, p, masker)
+	}
 	if err != nil {
 		return nil, nil, err
 	}
@@ -134,7 +159,7 @@ func newLiveCommandSource(o commandOptions, p grade.Planned, w *throwaway.Worksp
 		return nil, nil, err
 	}
 	close := func() error { return s.close() }
-	if strings.HasPrefix(s.config.Origin, "http:") {
+	if set == nil && strings.HasPrefix(s.config.Origin, "http:") {
 		if err = s.relay.EngineRequest(relaywire.EngineRequest{ID: "identity", Request: json.RawMessage(`{"identity":true}`)}); err != nil {
 			return s, close, err
 		}
@@ -148,6 +173,9 @@ func newLiveCommandSource(o commandOptions, p grade.Planned, w *throwaway.Worksp
 		case <-time.After(liveRelayBound):
 			return s, close, &grade.Error{Code: 70, Rule: "QL29", Cause: "relay_fault"}
 		}
+	}
+	if set != nil {
+		return s, close, nil
 	}
 	s.gradeID, err = liveToken()
 	if err != nil {
@@ -176,6 +204,10 @@ func buildLiveConfig(o commandOptions, p grade.Planned, masker *record.Masker) (
 }
 
 func buildLiveConfigWithCanary(o commandOptions, p grade.Planned, masker *record.Masker, draw func(strictjson.Object, *record.Masker, ...string) (string, error)) (relaywire.Config, livecapture.RelayStoreConfig, error) {
+	return buildLiveConfigPolicy(o, p, masker, draw, false)
+}
+
+func buildLiveConfigPolicy(o commandOptions, p grade.Planned, masker *record.Masker, draw func(strictjson.Object, *record.Masker, ...string) (string, error), replay bool) (relaywire.Config, livecapture.RelayStoreConfig, error) {
 	l := liveObject(p.Subject["live"])
 	prefix, err := liveToken()
 	if err != nil {
@@ -202,16 +234,18 @@ func buildLiveConfigWithCanary(o commandOptions, p grade.Planned, masker *record
 
 		credential := livemask.Credential{Value: value, Secret: wire.Secret, Prefix: wire.Prefix, Alphabet: wire.Alphabet}
 		if wire.Secret {
-			bad, e := uniqueLiveCanary(func() (string, error) { return draw(form, masker, name) }, used)
-			if e != nil {
-				return relaywire.Config{}, livecapture.RelayStoreConfig{}, e
+			if !replay || replayBadKeysPlaced(p) {
+				bad, e := uniqueLiveCanary(func() (string, error) { return draw(form, masker, name) }, used)
+				if e != nil {
+					return relaywire.Config{}, livecapture.RelayStoreConfig{}, e
+				}
+				wire.BadValues = []string{bad}
+				credential.Bad = []string{bad}
 			}
 			closed, e := uniqueLiveCanary(func() (string, error) { return draw(form, masker, name) }, used)
 			if e != nil {
 				return relaywire.Config{}, livecapture.RelayStoreConfig{}, e
 			}
-			wire.BadValues = []string{bad}
-			credential.Bad = []string{bad}
 			credential.Extra = []string{closed}
 		}
 		config.Credentials = append(config.Credentials, wire)
@@ -302,6 +336,7 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 		Body   []byte
 	}
 	var attr struct {
+		Cause             string
 		Credentials       json.RawMessage
 		RewrittenLocation string `json:"rewritten_location"`
 		Ordinal           int
@@ -343,7 +378,7 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 	if ordinal == 0 {
 		ordinal = 1
 	}
-	xs = append(xs, observe.Exchange{Position: position, Ordinal: ordinal, Method: request.Method, Path: u.EscapedPath(), Query: query, RequestBody: request.Body, ResponseBody: response.Body, Status: response.Status, Class: f.Class, Credentials: attr.Credentials, Started: time.Duration(timing.Start), EndKnown: timing.End != nil, Location: attr.RewrittenLocation})
+	xs = append(xs, observe.Exchange{Position: position, Ordinal: ordinal, Method: request.Method, Path: u.EscapedPath(), Query: query, RequestBody: request.Body, ResponseBody: response.Body, Status: response.Status, Class: f.Class, Cause: attr.Cause, Credentials: attr.Credentials, Started: time.Duration(timing.Start), EndKnown: timing.End != nil, Location: attr.RewrittenLocation})
 	if timing.End != nil {
 		xs[len(xs)-1].Ended = time.Duration(*timing.End)
 	}
@@ -390,6 +425,28 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	base := fmt.Sprintf("http://127.0.0.1:%d/%s/%s", s.relay.Port(), s.config.Prefix, segment)
 	context := unconfined.RelayRefusalContext{Key: raw, TargetPrefix: "/" + s.config.Prefix + "/" + segment}
 	placed := livePlaced(s.config, key, spec, in)
+	words := liveArray(key["words"])
+	if s.replay != nil {
+		words, _, err = replayArguments(strictjson.Object(key), spec.Preimage, strictjson.Object(s.p.Subject), s.replaySet, s.replayValues)
+		if err != nil {
+			return observe.Run{}, err
+		}
+	}
+	if s.replay != nil {
+		policy := replayPolicy(strictjson.Object(key), spec.Preimage, strictjson.Object(s.p.Subject), s.replaySet)
+		names := make([]string, 0, len(s.replayValues))
+		for name := range s.replayValues {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			policy.PerGrade = append(policy.PerGrade, s.replayValues[name])
+		}
+		if err = s.replay.Open(id, policy); err != nil {
+			return observe.Run{}, err
+		}
+		defer s.replay.Close(id)
+	}
 	if s.placeCredentials != nil {
 		s.placeCredentials(id, placed)
 	}
@@ -408,7 +465,6 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	if err = s.relay.Open(frame, context); err != nil {
 		return observe.Run{}, err
 	}
-	words := liveArray(key["words"])
 	args := liveStrings(words)
 
 	declared := map[string]string{}
@@ -416,10 +472,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	for n, v := range liveObject(l["env"]) {
 		declared[n] = liveString(v)
 	}
-	creds := map[string]string{}
-	for _, c := range s.config.Credentials {
-		creds[c.Env] = c.Values[0]
-	}
+	creds := liveCredentialValues(s.config, in)
 	settings := unconfined.Settings{Home: spec.HomePath, AccountHome: s.accountHome, Declared: declared, Credentials: creds, NeedsCredential: liveNeedsCredential(key, spec, in), BaseName: liveString(liveObject(l["base_url"])["env"]), BaseURL: base, StoreName: liveString(l["store_env"])}
 	if name := liveString(s.p.Subject["store"]); name != "" {
 		settings.StorePath = filepath.Join(spec.HomePath, name)
@@ -542,6 +595,7 @@ func registerLiveBasic(masker *livemask.Masker, wire []relaywire.Credential, pla
 func (s *liveCommandSource) applyRelayInputs(facts *observe.LiveFacts, id string) {
 	inputs := s.store.Inputs()
 	facts.RecordingBound = inputs.RecordingBound
+	facts.ExchangeBound = inputs.ExchangeBounds[id]
 	facts.RelayFault = len(inputs.InvocationFaults[id]) != 0
 	for _, fault := range inputs.UnscopedFaults {
 		for _, invocation := range fault.Invocations {
@@ -556,16 +610,24 @@ func liveNeedsCredential(key observe.Key, spec observe.Spec, in observe.LiveInpu
 	return in.Credentials == "supplied" && spec.NeedsCredential && key["family"] != "discovery"
 }
 
-func livePlaced(config relaywire.Config, key observe.Key, spec observe.Spec, in observe.LiveInput) map[string]string {
-	placed := map[string]string{}
-	if liveNeedsCredential(key, spec, in) {
-		for _, c := range config.Credentials {
-			if len(c.Values) > 0 {
-				placed[c.Env] = c.Values[0]
-			}
+func liveCredentialValues(config relaywire.Config, in observe.LiveInput) map[string]string {
+	values := map[string]string{}
+	for _, c := range config.Credentials {
+		if len(c.Values) > 0 {
+			values[c.Env] = c.Values[0]
+		}
+		if config.Mode == "replay" && in.Stimulus == "canary_bad_key" && len(c.BadValues) > 0 {
+			values[c.Env] = c.BadValues[0]
 		}
 	}
-	return placed
+	return values
+}
+
+func livePlaced(config relaywire.Config, key observe.Key, spec observe.Spec, in observe.LiveInput) map[string]string {
+	if liveNeedsCredential(key, spec, in) {
+		return liveCredentialValues(config, in)
+	}
+	return map[string]string{}
 }
 
 func (s *liveCommandSource) RecordingBound() bool { return s.store.Inputs().RecordingBound }

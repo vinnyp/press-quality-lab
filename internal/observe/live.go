@@ -30,6 +30,7 @@ type Exchange struct {
 	RequestBody, ResponseBody []byte
 	Status                    int
 	Class                     string
+	Cause                     string
 	Refusal                   string
 }
 
@@ -39,6 +40,7 @@ type LiveFacts struct {
 	CouldNotStart  bool
 	RelayFault     bool
 	RecordingBound bool
+	ExchangeBound  bool
 	Timing         LiveTiming
 	Exchanges      []Exchange
 }
