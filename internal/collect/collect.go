@@ -87,6 +87,15 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		}
 	}
 	checks := make([]Check, len(p.Checks))
+	decided := func() []Check {
+		var done []Check
+		for _, ch := range checks {
+			if ch.Plan.ID != "" {
+				done = append(done, ch)
+			}
+		}
+		return done
+	}
 	membership := map[string]bool{}
 	earlier := map[string]decide.Result{}
 	scheduled := map[int]bool{}
@@ -157,7 +166,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		}
 		if ch.Mode.IsLive() {
 			if fault := decide.LiveDecisionFault(ch); fault != nil {
-				return checks[:i], fault
+				return decided(), fault
 			}
 		}
 		facts := decide.Evidence{Discovery: discovery, Membership: membership, Earlier: earlier}
@@ -168,13 +177,13 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 			for _, key := range ch.Keys {
 				inv, err := serve(key, ch)
 				if err != nil {
-					return nil, err
+					return decided(), err
 				}
 				facts.Invocations = append(facts.Invocations, inv)
 			}
 		}
 		if err := finish(i, facts); err != nil {
-			return checks[:i], err
+			return decided(), err
 		}
 	}
 	for _, book := range p.Runbooks {
@@ -194,7 +203,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 			for _, i := range step.Required {
 				if ch := p.Checks[i]; ch.Mode.IsLive() {
 					if fault := decide.LiveDecisionFault(ch); fault != nil {
-						return checks[:i], fault
+						return decided(), fault
 					}
 				}
 				eligible[i] = decide.BeforeInvocationsWithEvidence(p.Checks[i], controls, facts).Level == 0
@@ -216,7 +225,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 				if decide.StepRuns(decide.StepFacts{Stopped: stopped, Controls: controls, Check: &ch}) {
 					inv, err := serve(step.Key, ch)
 					if err != nil {
-						return nil, err
+						return decided(), err
 					}
 					stepRun = &inv
 				}
@@ -225,7 +234,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 					if eligible[i] {
 						inv, err := serve(step.Key, p.Checks[i])
 						if err != nil {
-							return nil, err
+							return decided(), err
 						}
 						stepRun = &inv
 						break
@@ -260,7 +269,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 							if found == nil {
 								inv, err := serve(key, ch)
 								if err != nil {
-									return nil, err
+									return decided(), err
 								}
 								computations = append(computations, inv)
 								found = &computations[len(computations)-1]
@@ -277,7 +286,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 					}
 				}
 				if err := finish(i, own); err != nil {
-					return checks[:i], err
+					return decided(), err
 				}
 			}
 			if stepRun != nil {
@@ -290,7 +299,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		}
 		if len(book.Steps) > 0 {
 			if err := source.finishBook(homeText(book.Steps[0].Key["runbook"])); err != nil {
-				return nil, err
+				return decided(), err
 			}
 		}
 	}

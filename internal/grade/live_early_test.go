@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/decide"
@@ -51,7 +52,16 @@ func TestLiveEarlyEndPublication(t *testing.T) {
 			}
 			judged, written := 0, 0
 			var saved store.Record
-			d.Judge = func(input []byte) ([]byte, int) { judged++; return judge.Judge(input) }
+			d.Judge = func(input []byte) ([]byte, int) {
+				v, ok := strictjson.Read(input, strictjson.Bounds{Bytes: 16 << 20, Depth: 64}, nil)
+				if !ok {
+					t.Fatal("invalid judge input")
+				}
+				if len(subjectArray(subjectObject(v)["evidence"])) > 0 {
+					judged++
+				}
+				return judge.Judge(input)
+			}
 			d.Write = func(rec store.Record) error { written++; saved = rec; return nil }
 			var out bytes.Buffer
 			code, err := Run(o, d, &out)
@@ -142,5 +152,39 @@ func TestLiveDeclarationQL23Forms(t *testing.T) {
 	}
 	if got := m.Mask("witness=" + key[4:24]); got != "witness=********************" {
 		t.Fatalf("declaration partial leaked: %q", got)
+	}
+}
+
+func TestLivePrecheckPreservesApproval(t *testing.T) {
+	o, d, _ := frontFixture(t)
+	doc, approval := frontPlan(t, o, d)
+	o.PlanOnly, o.Approve = false, approval
+	root, err := d.StoreRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending := filepath.Join(root, "approvals", store.NonceDigest(stringValue(doc["nonce"]))+".pending")
+	before, err := os.ReadFile(pending)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, calls := false, 0
+	d.LiveSource = func(Planned, *throwaway.Workspace, *record.Masker) (observe.LiveSource, func() error, error) {
+		started = true
+		return nil, nil, errors.New("source must not start")
+	}
+	d.Judge = func(input []byte) ([]byte, int) {
+		calls++
+		v, ok := strictjson.Read(input, strictjson.Bounds{Bytes: 16 << 20, Depth: 64}, nil)
+		if !ok || len(subjectArray(subjectObject(v)["evidence"])) != 0 {
+			t.Fatal("expected pre-check")
+		}
+		return []byte(`{"exit_code":2,"outcome":"rejected","rejected_by":"X1"}`), 2
+	}
+	code, err := Run(o, d, &bytes.Buffer{})
+	assertFailure(t, code, err, 2, "QE6", "X1: user caused pre-check rejection")
+	after, readErr := os.ReadFile(pending)
+	if started || calls != 1 || readErr != nil || !bytes.Equal(before, after) {
+		t.Fatalf("pre-check side effects: started=%v calls=%d pending=%v", started, calls, readErr)
 	}
 }

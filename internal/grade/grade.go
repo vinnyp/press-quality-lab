@@ -505,7 +505,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if o.Scripted {
 		tier = "scripted"
 	}
-	if o.Mode != plan.LiveMode {
+	{
 		pre := strictjson.Object{"request": request, "scope": scopes, "claimed_tier": tier, "subject_facts": facts, "markers": s["markers"], "required": required, "evidence": strictjson.Array{}, "baseline": baselineValue(chosen), "retired": retired, "accepted_regressions": accepted, "trials": strictjson.Array{}}
 		preOutput, _, err := callJudge(d.Judge, strictjson.Write(pre))
 		if err != nil {
