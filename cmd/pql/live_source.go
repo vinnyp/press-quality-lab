@@ -464,6 +464,10 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 		run.Live.BaseURL = base
 		run.Live.Exchanges = xs
 	}
+	var scoped *unconfined.RelayInvocationFault
+	if errors.As(closeErr, &scoped) {
+		closeErr = nil
+	}
 	err = errors.Join(runErr, closeErr)
 	if err != nil {
 		return run, fmt.Errorf("live invocation: %w; relay detail: %v; stderr: %s", err, errors.Unwrap(s.relay.Err()), s.relay.Stderr())

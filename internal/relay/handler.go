@@ -125,6 +125,7 @@ type Invocation struct {
 }
 
 type segment struct {
+	fault   error
 	inv     Invocation
 	active  bool
 	ordinal int64
@@ -135,6 +136,7 @@ type segment struct {
 
 // Handler is a bare HTTP handler: no ServeMux path cleaning precedes vetting.
 type Handler struct {
+	sinkFault      error
 	all            sync.WaitGroup
 	stopped        bool
 	cfg            Config
@@ -256,7 +258,9 @@ func (h *Handler) Close(id, seg string) error {
 	}
 	h.mu.Unlock()
 	s.wg.Wait()
-	return h.Err()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return errors.Join(s.fault, h.sinkFault)
 }
 
 // Stop cancels all outstanding work and waits until every report has been delivered.
@@ -278,12 +282,18 @@ func (h *Handler) Stop() error {
 	return h.Err()
 }
 
-// Err returns a sink failure, which is a relay fault rather than a remote failure.
+// Err returns the grade fault history, including reported invocation faults.
 func (h *Handler) Err() error { h.mu.Lock(); defer h.mu.Unlock(); return h.fault }
+
+// FatalErr returns an error delivering fault reports. Reported invocation
+// faults remain in Err for grade completeness, but do not end the relay.
+func (h *Handler) FatalErr() error { h.mu.Lock(); defer h.mu.Unlock(); return h.sinkFault }
+
 func (h *Handler) report(err error) {
 	if err != nil {
 		h.mu.Lock()
 		h.fault = errors.Join(h.fault, err)
+		h.sinkFault = errors.Join(h.sinkFault, err)
 		h.mu.Unlock()
 	}
 }
@@ -291,7 +301,14 @@ func (h *Handler) reportFor(id string, err error) {
 	if err == nil {
 		return
 	}
-	h.report(err)
+	h.mu.Lock()
+	h.fault = errors.Join(h.fault, err)
+	for _, s := range h.segments {
+		if s.inv.ID == id {
+			s.fault = errors.Join(s.fault, err)
+		}
+	}
+	h.mu.Unlock()
 	h.report(h.sink.Fault(id, err.Error()))
 }
 func dotPath(p string) bool {

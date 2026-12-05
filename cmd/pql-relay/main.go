@@ -108,7 +108,10 @@ func run(input io.Reader, output io.Writer) (result error) {
 	var pending sync.WaitGroup
 	defer func() {
 		cancel()
-		result = errors.Join(result, handler.Stop(), server.Close())
+		if err := handler.Stop(); err != nil {
+			result = errors.Join(result, handler.FatalErr())
+		}
+		result = errors.Join(result, server.Close())
 		pending.Wait()
 		if err := <-served; !errors.Is(err, http.ErrServerClosed) {
 			result = errors.Join(result, err)
@@ -206,12 +209,15 @@ func run(input io.Reader, output io.Writer) (result error) {
 		default:
 			return errors.New("unexpected relay control frame")
 		}
-		if err := handler.Err(); err != nil {
+		if err := handler.FatalErr(); err != nil {
 			return err
 		}
 	}
 	cancel()
 	stopErr := handler.Stop()
+	if stopErr != nil {
+		stopErr = handler.FatalErr()
+	}
 	closeErr := server.Close()
 	if err := errors.Join(stopErr, closeErr); err != nil {
 		return err

@@ -25,18 +25,48 @@ func TestMatcherDifferential(t *testing.T) {
 	check := func(name string, credentials []Credential, env, texts []string) {
 		t.Helper()
 		m := New(credentials, env)
+		m.Live("build before learning")
 		var rc []referenceCredential
 		for _, c := range credentials {
 			rc = append(rc, referenceCredential(c))
 		}
 		ref := referenceNew(rc, env)
+		ref.Live("build before learning")
+		m.AddValue("incremental-learned-value")
+		ref.AddValue("incremental-learned-value")
+		texts = append(append([]string(nil), texts...), "incremental-learned-value")
+		learnedForm := base64.StdEncoding.EncodeToString([]byte("incremental-learned-value"))
+		texts = append(texts, "\x1b"+learnedForm[:12]+"\r\n"+learnedForm[12:])
 		if len(credentials) > 1 {
 			m.AddBasic(credentials[1].Value, credentials[0].Value)
 			ref.AddBasic(credentials[1].Value, credentials[0].Value)
+			composite := base64.StdEncoding.EncodeToString([]byte(credentials[1].Value + ":" + credentials[0].Value))
+			texts = append(texts, "\x1b[1"+composite[:12]+"\r\n"+composite[12:])
 		}
 		for _, s := range texts {
 			m.Collect(Text{Raw: s})
 			ref.Collect(referenceText{Raw: s})
+		}
+		// First compare after AddValue and AddBasic, while the secondary trie
+		// is still responsible for the newly registered patterns.
+		for _, text := range texts {
+			if got, want := m.Live(text), ref.Live(text); got != want {
+				t.Fatalf("%s incremental Live(%q): %q != %q", name, text, got, want)
+			}
+			if m.ScanText(text) != ref.ScanText(text) || m.ScanOutsideText(text, nil) != ref.ScanOutsideText(text, nil) || m.ScanValuesOutsideText(text, nil) != ref.ScanValuesOutsideText(text, nil) {
+				t.Fatalf("%s incremental scan(%q)", name, text)
+			}
+		}
+		// Register another placed printable value after the initial build. The
+		// reference port's seed/AddSecret operations implement its registration.
+		const added = "abcdef ghijklmn\topqrst"
+		m.AddCredentials([]Credential{{Value: added, Secret: true, Alphabet: "printable"}})
+		ref.seed(added)
+		ref.AddSecret(added, "", "printable")
+		texts = append(texts, added, strings.ReplaceAll(added, "\t", ""))
+		for _, text := range texts[len(texts)-2:] {
+			m.Collect(Text{Raw: text})
+			ref.Collect(referenceText{Raw: text})
 		}
 		got, want := m.Finalize(), ref.Finalize()
 		a, err := json.Marshal(got)
@@ -61,6 +91,9 @@ func TestMatcherDifferential(t *testing.T) {
 				t.Fatalf("%s ScanText(%q)", name, s)
 			}
 			for _, end := range []int{0, len(s) / 2, len(s)} {
+				if m.ScanOutsideText(s, []Span{{0, end}}) != ref.ScanOutsideText(s, []referenceSpan{{0, end}}) {
+					t.Fatalf("%s ScanOutsideText(%q,%d)", name, s, end)
+				}
 				locations := []ValueSpan{{Start: 0, End: end, Values: []string{credentials[0].Value}}}
 				old := []referenceValueSpan{{Start: 0, End: end, Values: []string{credentials[0].Value}}}
 				if m.ScanValuesOutsideText(s, locations) != ref.ScanValuesOutsideText(s, old) {
@@ -71,6 +104,16 @@ func TestMatcherDifferential(t *testing.T) {
 				}
 			}
 		}
+	}
+	for _, prefix := range []string{"\x1b", "\x1b[1", "\x1b["} {
+		for _, secret := range []bool{false, true} {
+			value := "learned-value-1234"
+			encoded := base64.StdEncoding.EncodeToString([]byte(value))
+			check(fmt.Sprintf("ESC %q secret %v", prefix, secret), []Credential{{Value: value, Secret: secret, Alphabet: "printable"}}, nil, []string{prefix + encoded[:12] + "\r\n" + encoded[12:]})
+		}
+	}
+	for _, value := range []string{"abcdefghijkl mnopqrstuvwxyz1234", "abcdefghijklmno\tpqrstuvwxyz1234"} {
+		check("printable whitespace", []Credential{{Value: value, Secret: true, Alphabet: "printable"}}, nil, []string{value, strings.ReplaceAll(value, " ", ""), strings.ReplaceAll(value, "\t", ""), value[1:]})
 	}
 	check("whitespace suffix path", []Credential{{Value: "XLrSeilRTvkcfKpZ"}}, []string{"LrSeilRTvkcfKp"}, []string{"LrSeilRT\tvkcfKp", "!XLrSeilRTvkcfKp!"})
 	check("overlapping values", []Credential{{Value: "abcdefghijklmnoXYZ"}, {Value: "defghijklmno"}}, nil, []string{"abcdefghijkl mnoXYZ", "defghijklmno"})

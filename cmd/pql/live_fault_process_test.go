@@ -80,7 +80,11 @@ func liveFaultRelayHelper() {
 			}
 		case *relaywire.Close:
 			if c.BasePath != "/hang" {
-				write(&relaywire.Closed{Invocation: f.Invocation, Segment: f.Segment, Window: f.Window})
+				closed := &relaywire.Closed{Invocation: f.Invocation, Segment: f.Segment, Window: f.Window}
+				if c.BasePath == "/scoped" && opens == 1 {
+					closed.Error = "synthetic_handover"
+				}
+				write(closed)
 			}
 		}
 	}
@@ -224,7 +228,7 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 				t.Fatalf("scoped inputs: %+v", in)
 			}
 			for _, causes := range in.InvocationFaults {
-				if len(causes) != 1 || causes[0] != "synthetic_handover" {
+				if len(causes) != 2 || causes[0] != "synthetic_handover" || causes[1] != "synthetic_handover" {
 					t.Fatalf("scoped causes: %v", causes)
 				}
 			}

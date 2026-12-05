@@ -190,3 +190,26 @@ func TestDeadlineEOFIsBound(t *testing.T) {
 		t.Fatal(s.ex)
 	}
 }
+
+func TestScopedFaultDoesNotPoisonNextClose(t *testing.T) {
+	h, err := NewHandler(Config{Origin: "https://upstream.invalid", Prefix: testPrefix, Address: "127.0.0.1:1234"}, roundTrip(answer), &observations{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Open(Invocation{ID: "one", Segment: testSegment}); err != nil {
+		t.Fatal(err)
+	}
+	h.reportFor("one", errors.New("synthetic_handover"))
+	if err := h.Close("one", testSegment); err == nil {
+		t.Fatal("missing scoped close error")
+	}
+	if err := h.Open(Invocation{ID: "two", Segment: "fedcba9876543210"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Close("two", "fedcba9876543210"); err != nil {
+		t.Fatalf("scoped fault poisoned next close: %v", err)
+	}
+	if h.Err() == nil {
+		t.Fatal("grade lost fault history")
+	}
+}

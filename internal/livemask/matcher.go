@@ -77,10 +77,13 @@ func (m *Masker) buildMatcher() *patternMatcher {
 				end := 8*(len(raw)+max(0, f.offset-1))/6 - start
 				seed = seed[:min(len(seed), end)]
 			}
-			for mode := 0; mode < 2; mode++ {
+			for mode := 0; mode < 3; mode++ {
+				if mode == 2 && (f.kind < 1 || f.kind > 4) {
+					continue
+				}
 				text := seed
-				if mode == 1 {
-					text, _ = normalized(text, 1)
+				if mode != 0 {
+					text, _ = normalized(text, mode)
 				}
 				if text == "" {
 					continue
@@ -91,8 +94,8 @@ func (m *Masker) buildMatcher() *patternMatcher {
 					full := specificForm(tail, f)
 					var positions []int
 					pattern.extension = full
-					if mode == 1 {
-						pattern.extension, positions = normalized(full, 1)
+					if mode != 0 {
+						pattern.extension, positions = normalized(full, mode)
 					}
 					count := 0
 					for i, end := range pattern.ends {
@@ -220,7 +223,7 @@ func (m *Masker) buildMatcher() *patternMatcher {
 }
 func (p *patternMatcher) candidates(s string) []candidate {
 	var out []candidate
-	for mode := 0; mode < 2; mode++ {
+	for mode := 0; mode < 3; mode++ {
 		text := s
 		var positions []int
 		if mode != 0 {
@@ -269,8 +272,8 @@ func (p *patternMatcher) candidates(s string) []candidate {
 
 					for j := lo; j >= 0 && ends[j] >= pattern.minimum; j-- {
 						test := specificForm(pattern.tail[:ends[j]], f)
-						if mode == 1 {
-							test, _ = normalized(test, 1)
+						if mode != 0 {
+							test, _ = normalized(test, mode)
 						}
 						if strings.HasPrefix(text[start:], test) {
 							raw = pattern.tail[:ends[j]]
@@ -283,8 +286,8 @@ func (p *patternMatcher) candidates(s string) []candidate {
 					if !found {
 						continue
 					}
-				} else if mode == 1 {
-					spelling, _ = normalized(spelling, 1)
+				} else if mode != 0 {
+					spelling, _ = normalized(spelling, mode)
 				}
 				end := start + len(spelling)
 				originalStart, originalEnd := start, end
