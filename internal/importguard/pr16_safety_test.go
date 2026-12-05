@@ -346,7 +346,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/docrefs/ledger_test.go":                  "7fb3101422d9c5553093935f9c1e5ca5a722204bf1b5daa96ef972b3db534c3b",
 	"internal/formtest/form_test.go":                   "6edc7785aa8bc9e1e0a3d787111bb1a43bbf00d155d42251dc1fbb9b744eb5bd",
 	"internal/importguard/gate_test.go":                "cf3796e2a5283c67da7a29967077d2920569855f97b7d858ca7ac462b8921bf4",
-	"internal/importguard/importguard_test.go":         "346df56dd1479196e23ae447e667bc3dba9b1a2bcdcbfb2668b1544f5ee278a3",
+	"internal/importguard/importguard_test.go":         "55357ced08a92ce01e82f8d55a7550dbf8d9d05df128e0a7b4bc4ff91d79d5be",
 	"internal/judge/review_round3_test.go":             "d797481a7e9cba8096944408c1e67a008026a4bfecbff702caac90d390635e7e",
 	"internal/confine/fix1_darwin_arm64_test.go":       "ac8f1f7174ec8a72ed8a70cf33d79fa6009a0cf804df2cc438e1408ed7e499de",
 	"internal/confine/necessity_build_darwin_test.go":  "b4823e2dbfdc97e6c0c306f80328b13e2a6015e77f7bf108921fd4cb859e503a",

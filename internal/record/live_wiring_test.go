@@ -42,6 +42,9 @@ func TestLiveMaskingSurfaces(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			for _, out := range []*bytes.Buffer{&stdout, &stderr} {
 				w := m.Writer(out)
+				// Live lines use values known when written.
+				lm.Learn(livemask.Text{Raw: "foreign-issued-secret-value", Force: true, Whole: "foreign-issued-secret-value"})
+				lm.LearnHeader(livemask.Header{Name: "X-Issued", Value: "response-issued-value"}, livemask.HeaderPolicy{Response: true, ResponseCredentials: []string{"X-Issued"}})
 				text := "witness=" + value + "\n"
 				if _, err := w.Write([]byte(text[:12])); err != nil {
 					t.Fatal(err)
@@ -49,9 +52,7 @@ func TestLiveMaskingSurfaces(t *testing.T) {
 				if _, err := w.Write([]byte(text[12:])); err != nil {
 					t.Fatal(err)
 				}
-				// Learning may happen after a stream write.
-				lm.Learn(livemask.Text{Raw: "foreign-issued-secret-value", Force: true, Whole: "foreign-issued-secret-value"})
-				lm.LearnHeader(livemask.Header{Name: "X-Issued", Value: "response-issued-value"}, livemask.HeaderPolicy{Response: true, ResponseCredentials: []string{"X-Issued"}})
+
 				if err := w.Flush(); err != nil {
 					t.Fatal(err)
 				}

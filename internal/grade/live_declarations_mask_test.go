@@ -1,6 +1,7 @@
 package grade
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -50,5 +51,30 @@ func TestLiveDeclarationsMasksEnvironmentThreshold(t *testing.T) {
 		if got := masker.Mask("value=" + row.value); got != "value="+row.want {
 			t.Fatalf("masked field: %q", got)
 		}
+	}
+}
+
+func TestLiveDoesNotRegisterOfflineEnvironment(t *testing.T) {
+	o, d, _ := frontFixture(t)
+	d.Masker = record.NewMasker(nil, nil)
+	raw, err := os.ReadFile(o.SubjectFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, e := subject.Parse(raw)
+	if e != nil {
+		t.Fatal(e)
+	}
+	const value = "offline-only-environment-value"
+	s["offline"] = strictjson.Array{strictjson.Object{"applies_to": strictjson.Array{strictjson.Array{}}, "args": strictjson.Array{}, "env": strictjson.Object{"OFFLINE_SETTING": value}}}
+	if err := os.WriteFile(o.SubjectFile, strictjson.Write(s), 0600); err != nil {
+		t.Fatal(err)
+	}
+	frontPlan(t, o, d)
+	if d.Masker.Live() == nil {
+		t.Fatal("live masker missing")
+	}
+	if got := d.Masker.Mask("setting=" + value); got != "setting="+value {
+		t.Fatalf("offline env registered: %q", got)
 	}
 }

@@ -18,3 +18,12 @@ func TestIncrementalCredentialForms(t *testing.T) {
 		t.Fatalf("duplicate registration: %d", got)
 	}
 }
+
+func TestBasicRegistrationIsIdempotent(t *testing.T) {
+	m := New(nil, nil)
+	m.AddBasic("synthetic-user", "synthetic-secret")
+	m.AddBasic("synthetic-user", "synthetic-secret", "canary-secret")
+	if len(m.pairs) != 2 {
+		t.Fatalf("duplicate Basic registrations: %d", len(m.pairs))
+	}
+}

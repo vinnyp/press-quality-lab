@@ -96,6 +96,21 @@ func TestLiveDeterminismChainPairing(t *testing.T) {
 				e.Invocations[i].Run.Live.Exchanges = append(e.Invocations[i].Run.Live.Exchanges, x)
 			}
 		}, NotObserved, "precondition_unmet", "remote_data_changed", -1, ""},
+		{"first answered differs last equal", func(_ *plan.Check, e *Evidence) {
+			for i := range e.Invocations {
+				x := e.Invocations[i].Run.Live.Exchanges[0]
+				x.Ordinal = 2
+				e.Invocations[i].Run.Live.Exchanges = append(e.Invocations[i].Run.Live.Exchanges, x)
+			}
+			e.Invocations[0].Run.Live.Exchanges[0].ResponseBody = []byte(`{"items":[9]}`)
+		}, "held", "", "", 7, ""},
+		{"retry versus single answer", func(_ *plan.Check, e *Evidence) {
+			x := e.Invocations[0].Run.Live.Exchanges[0]
+			x.Ordinal = 2
+			e.Invocations[0].Run.Live.Exchanges[0].Class = "remote-failed"
+			e.Invocations[0].Run.Live.Exchanges[0].Status = 503
+			e.Invocations[0].Run.Live.Exchanges = append(e.Invocations[0].Run.Live.Exchanges, x)
+		}, "held", "", "", 7, ""},
 		{"unanswered chain", func(_ *plan.Check, e *Evidence) {
 			for i := range e.Invocations {
 				x := e.Invocations[i].Run.Live.Exchanges[0]

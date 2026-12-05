@@ -1,6 +1,7 @@
 package livemask
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/credentialtext"
 	"strings"
 )
 
@@ -15,6 +16,7 @@ type HeaderPolicy struct {
 	Response                            bool
 	Declared, ResponseCredentials, Kept []string
 	Supplied                            func(name, value string) string
+	Values                              func(name, value string) []string
 }
 
 func hasName(names []string, name string) bool {
@@ -40,6 +42,7 @@ func keep(name string, p HeaderPolicy) bool {
 // returned indices refer to Result.Texts. Unknown non-kept values never become
 // masked values or consume ordinals. Each line is treated independently.
 func (m *Masker) CollectHeader(h Header, p HeaderPolicy) (int, int) {
+	m.learnHeaderValues(h, p)
 	name := m.Collect(Text{Raw: h.Name})
 	return name, m.Collect(headerText(h, p))
 }
@@ -90,35 +93,32 @@ func QueryLocationSpans(target string, names []string) []Location {
 		return nil
 	}
 	var out []Location
-	for start := q + 1; start <= len(target); {
-		end := len(target)
-		if n := strings.IndexByte(target[start:], '&'); n >= 0 {
-			end = start + n
-		}
-		eq := strings.IndexByte(target[start:end], '=')
-		key := target[start:end]
-		valueStart := end
-		if eq >= 0 {
-			key = target[start : start+eq]
-			valueStart = start + eq + 1
-		}
+	for _, pair := range credentialtext.QueryValues(target[q+1:]) {
 		for _, name := range names {
-			if decodeLocation(key) == name {
-				out = append(out, Location{Start: valueStart, End: end, Value: decodeLocation(target[valueStart:end])})
+			if pair.Name == name {
+				out = append(out, Location{Start: q + 1 + pair.Start, End: q + 1 + pair.End, Value: pair.Value})
 				break
 			}
 		}
-		if end == len(target) {
-			break
-		}
-		start = end + 1
 	}
+
 	return out
 }
 
 // LearnHeader applies the same credential and kept-header policy as collection,
 // without adding occurrences. A header that is not kept teaches no value.
 func (m *Masker) LearnHeader(h Header, p HeaderPolicy) {
+	m.learnHeaderValues(h, p)
 	m.Learn(Text{Raw: h.Name})
 	m.Learn(headerText(h, p))
+}
+
+// Learn every declared location separately even when its enclosing header is
+// replaced whole. Undeclared always-masked headers teach only their whole value.
+func (m *Masker) learnHeaderValues(h Header, p HeaderPolicy) {
+	if p.Values != nil {
+		for _, value := range p.Values(h.Name, h.Value) {
+			m.AddValue(value)
+		}
+	}
 }

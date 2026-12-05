@@ -102,7 +102,7 @@ func dependencyProblems(packages []listedPackage, target string) []string {
 				problems = append(problems, name+": forbidden relay dependency "+dep)
 			}
 			// Test-only imports do not enter the companion executable.
-			if name == module+"/cmd/pql-relay" && p.ImportPath == name && !standard[dep] && dep != module+"/internal/relay" && dep != module+"/internal/relaywire" {
+			if name == module+"/cmd/pql-relay" && p.ImportPath == name && !standard[dep] && dep != module+"/internal/relay" && dep != module+"/internal/relaywire" && dep != module+"/internal/credentialtext" {
 				problems = append(problems, name+": nonstandard relay command dependency "+dep)
 			}
 			if p.ImportPath == name && !strings.HasSuffix(name, ".test") && !strings.HasSuffix(name, "_test") && dep == module+"/internal/fakeapi" {

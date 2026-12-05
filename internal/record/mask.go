@@ -28,6 +28,7 @@ type Masker struct {
 	mu         sync.RWMutex
 	forms      []replacement
 	index      [256][]replacement
+	writers    []*MaskingWriter
 	comparison func()
 }
 
@@ -63,8 +64,8 @@ func (m *Masker) add(value string, canary bool) {
 	}
 }
 func (m *Masker) AddCanary(value string) {
-	if m.live != nil {
-		m.live.AddValue(value)
+	if live := m.Live(); live != nil {
+		live.AddValue(value)
 		return
 	}
 	m.add(value, true)
@@ -73,8 +74,8 @@ func (m *Masker) AddCanary(value string) {
 // AddCredential registers a live credential at any length. AddDeclared keeps
 // the offline declared-environment threshold.
 func (m *Masker) AddCredential(value string) {
-	if m.live != nil {
-		m.live.AddValue(value)
+	if live := m.Live(); live != nil {
+		live.AddValue(value)
 		return
 	}
 	m.add(value, false)
@@ -166,15 +167,29 @@ func coveredText(s string, covered, replacementBytes []byte) string {
 }
 
 // SetLive selects QL23 masking for all consumers, including installed writers.
-func (m *Masker) SetLive(live *livemask.Masker) { m.live = live }
+func (m *Masker) SetLive(live *livemask.Masker) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.live = live
+}
 
 // Live returns the grade's shared live masker for relay learning.
-func (m *Masker) Live() *livemask.Masker { return m.live }
+func (m *Masker) Live() *livemask.Masker {
+	if m == nil {
+		return nil
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.live
+}
 
 // transform masks a complete value or the safe prefix of a recorded head.
 func (m *Masker) transform(s string, final bool) (string, string) {
-	if m != nil && m.live != nil {
-		return m.live.Live(s), ""
+	if live := m.Live(); live != nil {
+		return live.Live(s), ""
 	}
 	end, covered, replacementBytes := m.coverage(s, nil, nil, final)
 	// A cut head has no continuation to inspect. Keep already masked bytes,
@@ -186,7 +201,7 @@ func (m *Masker) transform(s string, final bool) (string, string) {
 }
 func (m *Masker) Mask(s string) string { out, _ := m.transform(s, true); return out }
 
-// MaskingWriter buffers only a possible trailing match, across write boundaries.
+// MaskingWriter retains trailing context across write boundaries.
 // A caller must flush at the process's exit funnel.
 type MaskingWriter struct {
 	mu               sync.Mutex
@@ -203,7 +218,13 @@ func (m *Masker) Writer(out io.Writer) *MaskingWriter {
 	if existing, ok := out.(*MaskingWriter); ok && existing.masker == m {
 		return existing
 	}
-	return &MaskingWriter{masker: m, out: out}
+	w := &MaskingWriter{masker: m, out: out}
+	if m != nil {
+		m.mu.Lock()
+		m.writers = append(m.writers, w)
+		m.mu.Unlock()
+	}
+	return w
 }
 func (w *MaskingWriter) Write(p []byte) (int, error) {
 	w.mu.Lock()
@@ -211,12 +232,19 @@ func (w *MaskingWriter) Write(p []byte) (int, error) {
 	if w.err != nil {
 		return 0, w.err
 	}
-	// Live encodings may span arbitrary whitespace and future relay frames may
-	// teach secrets. Hold diagnostics until the grade's exit funnel flushes them.
-	if w.masker.live != nil {
+	if live := w.masker.Live(); live != nil {
+		if w.pending != "" {
+			w.livePending = append([]byte(w.pending), w.livePending...)
+			w.pending = ""
+		}
 		w.livePending = append(w.livePending, p...)
+		w.err = w.writeLive(live, false)
+		if w.err != nil {
+			return 0, w.err
+		}
 		return len(p), nil
 	}
+
 	s := w.pending + string(p)
 	end, covered, replacementBytes := w.masker.coverage(s, w.covered, w.replacementBytes, false)
 	text := coveredText(s[:end], covered, replacementBytes)
@@ -235,12 +263,11 @@ func (w *MaskingWriter) Flush() error {
 	if w.err != nil {
 		return w.err
 	}
-	if w.masker.live != nil {
-		w.err = writeAll(w.out, w.masker.Mask(w.pending+string(w.livePending)))
-		w.pending = ""
-		w.livePending = nil
+	if live := w.masker.Live(); live != nil {
+		w.err = w.writeLive(live, true)
 		return w.err
 	}
+
 	_, covered, replacementBytes := w.masker.coverage(w.pending, w.covered, w.replacementBytes, true)
 	w.err = writeAll(w.out, coveredText(w.pending, covered, replacementBytes))
 	w.covered = nil
@@ -276,3 +303,55 @@ func RawWriter(w io.Writer) io.Writer {
 type failedWriter struct{ err error }
 
 func (w failedWriter) Write([]byte) (int, error) { return 0, w.err }
+
+// FlushWriters releases pending stream fragments after relay learning.
+func (m *Masker) FlushWriters() error {
+	if m == nil {
+		return nil
+	}
+	m.mu.RLock()
+	writers := append([]*MaskingWriter(nil), m.writers...)
+	m.mu.RUnlock()
+	for _, w := range writers {
+		if err := w.Flush(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (w *MaskingWriter) writeLive(live *livemask.Masker, final bool) error {
+	text := string(w.livePending)
+	spans, longest := live.StreamSpans(text)
+	w.covered = append(w.covered, make([]byte, len(text)-len(w.covered))...)
+	w.replacementBytes = append(w.replacementBytes, make([]byte, len(text)-len(w.replacementBytes))...)
+	for _, span := range spans {
+		for i := span.Start; i < span.End; i++ {
+			w.covered[i] = 1
+			if utf8.RuneStart(text[i]) {
+				w.replacementBytes[i] = '*'
+			}
+		}
+	}
+	end := max(0, len(text)-longest)
+	lineEnd := strings.LastIndexByte(text, '\n') + 1
+	end = max(end, lineEnd)
+	// A normalized match can span arbitrarily many removed bytes. Retain an
+	// unfinished line containing those bytes rather than release a secret prefix.
+	if strings.ContainsAny(text[lineEnd:], " \t\r\f\v\x1b") {
+		end = lineEnd
+	}
+	if final {
+		end = len(text)
+	}
+	for end > 0 && end < len(text) && !utf8.RuneStart(text[end]) {
+		end--
+	}
+	if err := writeAll(w.out, coveredText(text[:end], w.covered[:end], w.replacementBytes[:end])); err != nil {
+		return err
+	}
+	w.livePending = append([]byte(nil), w.livePending[end:]...)
+	w.covered = append([]byte(nil), w.covered[end:]...)
+	w.replacementBytes = append([]byte(nil), w.replacementBytes[end:]...)
+	return nil
+}

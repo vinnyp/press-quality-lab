@@ -2,7 +2,9 @@ package main
 
 import (
 	"encoding/base64"
+	"net/url"
 	"strings"
+	"sync"
 
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
@@ -24,6 +26,25 @@ func liveRequestPolicy(credentials []relaywire.Credential) livemask.HeaderPolicy
 			p.Declared = append(p.Declared, c.Name)
 		}
 	}
+	p.Values = func(name, value string) []string {
+		var values []string
+		for _, c := range credentials {
+			if c.Location == "header" && strings.EqualFold(c.Name, name) {
+				if start, end, ok := liveHeaderBounds(c, value); ok {
+					values = append(values, value[start:end])
+				}
+			}
+			if c.Location == "cookie" && strings.EqualFold(name, "Cookie") {
+				for _, part := range strings.Split(value, ";") {
+					n, v, ok := strings.Cut(strings.TrimSpace(part), "=")
+					if ok && n == c.Name {
+						values = append(values, liveCookieValue(v))
+					}
+				}
+			}
+		}
+		return values
+	}
 	p.Supplied = func(name, value string) string {
 		if strings.EqualFold(name, "Cookie") {
 			// A shared Cookie header uses the first supplied value in received order.
@@ -34,7 +55,7 @@ func liveRequestPolicy(credentials []relaywire.Credential) livemask.HeaderPolicy
 				}
 				for _, c := range credentials {
 					if c.Location == "cookie" && c.Name == n {
-						if supplied := livePlacedValue(c, strings.Trim(v, `"`)); supplied != "" {
+						if supplied := livePlacedValue(c, liveCookieValue(v)); supplied != "" {
 							return supplied
 						}
 					}
@@ -59,6 +80,11 @@ func liveRequestPolicy(credentials []relaywire.Credential) livemask.HeaderPolicy
 				if !ok {
 					continue
 				}
+				for _, bad := range c.BadValues {
+					if secret == bad {
+						return secret
+					}
+				}
 				for _, part := range credentials {
 					if part.PartOf == c.Env && livePlacedValue(part, user) != "" {
 						return livePlacedValue(c, secret)
@@ -73,14 +99,18 @@ func liveRequestPolicy(credentials []relaywire.Credential) livemask.HeaderPolicy
 
 	return p
 }
-func liveRequestLocations(credentials []relaywire.Credential) func(string, string, string) []livemask.ValueSpan {
-	return func(_, field, text string) []livemask.ValueSpan {
+func liveRequestLocations(credentials []relaywire.Credential, given func(string, string) string) func(string, string, string) []livemask.ValueSpan {
+	return func(invocation, field, text string) []livemask.ValueSpan {
 		var spans []livemask.ValueSpan
 		for _, c := range credentials {
-			if !c.Secret {
+			value := ""
+			if given != nil && invocation != "" {
+				value = given(invocation, c.Env)
+			}
+			if value == "" {
 				continue
 			}
-			values := append(append([]string{}, c.Values...), c.BadValues...)
+			values := []string{value}
 			switch {
 			case c.Location == "query" && field == "target":
 				for _, loc := range livemask.QueryLocationSpans(text, []string{c.Name}) {
@@ -99,7 +129,7 @@ func liveRequestLocations(credentials []relaywire.Credential) func(string, strin
 					if ok && n == c.Name {
 						offset := start + strings.Index(part, raw) + len(n) + 1
 						end := offset + len(v)
-						if strings.HasPrefix(v, `"`) && strings.HasSuffix(v, `"`) {
+						if len(v) >= 2 && strings.HasPrefix(v, `"`) && strings.HasSuffix(v, `"`) {
 							offset++
 							end--
 						}
@@ -160,4 +190,39 @@ func liveHasBasicPart(secret relaywire.Credential, credentials []relaywire.Crede
 		}
 	}
 	return false
+}
+
+func liveCookieValue(value string) string {
+	if len(value) >= 2 && strings.HasPrefix(value, `"`) && strings.HasSuffix(value, `"`) {
+		value = value[1 : len(value)-1]
+	}
+	decoded, err := url.PathUnescape(value)
+	if err != nil {
+		return value
+	}
+	return decoded
+}
+
+// Keep placement facts for final scans, including invocations already closed.
+type livePlacements struct {
+	mu     sync.RWMutex
+	values map[string]map[string]string
+}
+
+func (p *livePlacements) set(id string, values map[string]string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.values == nil {
+		p.values = map[string]map[string]string{}
+	}
+	copy := map[string]string{}
+	for env, value := range values {
+		copy[env] = value
+	}
+	p.values[id] = copy
+}
+func (p *livePlacements) get(id, env string) string {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.values[id][env]
 }

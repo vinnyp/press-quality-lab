@@ -338,7 +338,7 @@ func (s *RelayStore) Finalize() (RelayStoreResult, error) {
 		s.observed = nil
 		s.exchanges = nil
 		s.refusals = nil
-		s.lastRefusal = nil
+		s.pendingRefusals = nil
 		s.starts = nil
 		s.config.Masker.ReleaseCollected()
 	}()

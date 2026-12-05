@@ -116,3 +116,16 @@ func TestShapes(t *testing.T) {
 		})
 	}
 }
+
+func TestQueryLocationsSeparatorsAndPercent(t *testing.T) {
+	const target = "/?a=1;key=foreign%2Bvalue&key=literal+plus"
+	got := QueryLocationSpans(target, []string{"key"})
+	if len(got) != 2 {
+		t.Fatalf("locations=%+v", got)
+	}
+	for i, want := range []string{"foreign+value", "literal+plus"} {
+		if got[i].Value != want || target[got[i].Start:got[i].End] != []string{"foreign%2Bvalue", "literal+plus"}[i] {
+			t.Fatalf("location=%+v", got[i])
+		}
+	}
+}

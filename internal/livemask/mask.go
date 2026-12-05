@@ -207,6 +207,16 @@ func (m *Masker) AddBasic(user string, secrets ...string) {
 	}
 	for _, secret := range secrets {
 		if p := m.add(secret); p != nil {
+			duplicate := false
+			for _, pair := range m.pairs {
+				if pair.user == u && pair.secret == p {
+					duplicate = true
+					break
+				}
+			}
+			if duplicate {
+				continue
+			}
 			m.pairs = append(m.pairs, basicPair{user: u, secret: p})
 			m.dirty = true
 		}

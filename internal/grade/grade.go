@@ -396,10 +396,12 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			return 2, err
 		}
 	}
-	for _, setting := range subjectArray(s["offline"]) {
-		for _, v := range subjectObject(subjectObject(setting)["env"]) {
-			if value, ok := v.(string); ok {
-				d.Masker.AddDeclared(value)
+	if o.Mode != plan.LiveMode {
+		for _, setting := range subjectArray(s["offline"]) {
+			for _, v := range subjectObject(subjectObject(setting)["env"]) {
+				if value, ok := v.(string); ok {
+					d.Masker.AddDeclared(value)
+				}
 			}
 		}
 	}

@@ -37,8 +37,8 @@ func (s endingLiveSource) Invoke(observe.Key, observe.Spec, observe.LiveInput) (
 	return observe.Run{}, s.err
 }
 func TestLiveEarlyEndPublication(t *testing.T) {
-	for _, name := range []string{"caller", "relay", "relay_start", "recording_bound", "scaffold"} {
-		relay, scaffold := name == "relay" || name == "relay_start" || name == "recording_bound", name == "scaffold"
+	for _, name := range []string{"caller", "relay", "relay_start", "recording_bound", "scaffold", "scaffold_close"} {
+		relay, scaffold := name == "relay" || name == "relay_start" || name == "recording_bound", name == "scaffold" || name == "scaffold_close"
 		t.Run(name, func(t *testing.T) {
 			o, d, r := frontFixture(t)
 			_, approval := frontPlan(t, o, d)
@@ -57,7 +57,12 @@ func TestLiveEarlyEndPublication(t *testing.T) {
 				if name == "relay_start" {
 					return endingLiveSource{cause}, func() error { return nil }, cause
 				}
-				return endingLiveSource{cause}, func() error { return nil }, nil
+				return endingLiveSource{cause}, func() error {
+					if name == "scaffold_close" {
+						return errors.New("synthetic close failure")
+					}
+					return nil
+				}, nil
 			}
 			judged, written := 0, 0
 			var saved store.Record
@@ -78,7 +83,7 @@ func TestLiveEarlyEndPublication(t *testing.T) {
 				t.Fatalf("end: %d %v", code, err)
 			}
 			want := 0
-			if relay || scaffold {
+			if relay || scaffold && name != "scaffold_close" {
 				want = 1
 			}
 			if judged != want || written != want {

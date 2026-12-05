@@ -26,8 +26,8 @@ func TestRefusalFloodMemory(t *testing.T) {
 	runtime.ReadMemStats(&before)
 	for range 2000 {
 		storeObserve(t, s, frame)
-		if len(s.lastRefusal.Record) > 4096 {
-			t.Fatalf("raw body retained on arrival: %d", len(s.lastRefusal.Record))
+		if len(s.pendingRefusals[frame].frame.Record) > 4096 {
+			t.Fatalf("raw body retained on arrival: %d", len(s.pendingRefusals[frame].frame.Record))
 		}
 		if err := s.Refusal(frame, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"}); err != nil {
 			t.Fatal(err)
@@ -94,7 +94,7 @@ func TestRecordingBoundDropsExchanges(t *testing.T) {
 	if !r.RequestLeak || !r.Unusable || r.ExchangesCount != 2 {
 		t.Fatal("lost scan or count at bound")
 	}
-	if s.observed != nil || s.exchanges != nil || s.refusals != nil || s.lastRefusal != nil {
+	if s.observed != nil || s.exchanges != nil || s.refusals != nil || s.pendingRefusals != nil {
 		t.Fatal("Finalize retained raw state")
 	}
 	if len(m.Finalize().Texts) != 0 {
@@ -115,7 +115,7 @@ func TestRefusalBufferLimit(t *testing.T) {
 		t.Fatalf("buffered refusals/frames %d/%d, dropped %d", len(s.refusals), len(s.observed), s.refusalsNotKept)
 	}
 	storeFinalize(t, s)
-	if s.observed != nil || s.exchanges != nil || s.refusals != nil || s.lastRefusal != nil {
+	if s.observed != nil || s.exchanges != nil || s.refusals != nil || s.pendingRefusals != nil {
 		t.Fatal("Finalize retained raw state")
 	}
 }

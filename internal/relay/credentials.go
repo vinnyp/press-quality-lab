@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/credentialtext"
 	"math"
 	"net/http"
 	"net/url"
@@ -38,19 +39,17 @@ func (h *Handler) credentials(r *http.Request, body []byte, v Invocation) ([]Sta
 			values = r.Header.Values(loc.Name)
 			declared[http.CanonicalHeaderKey(loc.Name)] = true
 		case "query":
-			for _, pair := range strings.FieldsFunc(r.URL.RawQuery, func(c rune) bool { return c == '&' || c == ';' }) {
-				name, value, _ := strings.Cut(pair, "=")
-				decodedName, nameErr := url.QueryUnescape(name)
-				if decodedName != loc.Name {
+			for _, pair := range credentialtext.QueryValues(r.URL.RawQuery) {
+				if pair.Name != loc.Name {
 					continue
 				}
-				decodedValue, valueErr := url.QueryUnescape(value)
-				if nameErr != nil || valueErr != nil {
+				if !pair.Valid {
 					values = append(values, "\x00invalid")
 					continue
 				}
-				values = append(values, decodedValue)
+				values = append(values, pair.Value)
 			}
+
 		case "cookie":
 			declared["Cookie"] = true
 			for _, header := range r.Header.Values("Cookie") {
@@ -64,7 +63,12 @@ func (h *Handler) credentials(r *http.Request, body []byte, v Invocation) ([]Sta
 					if len(cookies) != 1 {
 						values = append(values, "\x00invalid")
 					} else {
-						values = append(values, cookies[0].Value)
+						decoded, err := url.PathUnescape(cookies[0].Value)
+						if err != nil {
+							values = append(values, "\x00invalid")
+						} else {
+							values = append(values, decoded)
+						}
 					}
 				}
 			}

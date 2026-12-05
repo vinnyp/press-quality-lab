@@ -48,6 +48,7 @@ func TestLiveProductionPolicies(t *testing.T) {
 			case "cookie":
 				field, text = "header:cookie", "custom_key="+key+"; other=plain"
 			}
+			policy.PlaceCredentials("invocation", map[string]string{"SYNTH_CONFIG_KEY": key})
 			spans := policy.Locations("invocation", field, text)
 			if len(spans) == 0 || policy.LeakMasker.ScanValuesOutsideText(text, spans) {
 				t.Fatal("declared value leaked")
@@ -70,9 +71,6 @@ func TestLiveProductionPolicies(t *testing.T) {
 				policy.Masker.LearnHeader(livemask.Header{Name: "Cookie", Value: "custom_key=foreign-secret-value"}, policy.Request)
 			}
 			echo := "foreign-secret-value"
-			if kind == "cookie" {
-				echo = "custom_key=foreign-secret-value"
-			}
 			if strings.Contains(policy.Masker.Live(echo), echo) {
 				t.Fatal("foreign credential echo leaked")
 			}
@@ -137,6 +135,7 @@ func TestLiveProductionBasic(t *testing.T) {
 	if policy.LeakMasker.ScanValuesOutsideText(user, nil) {
 		t.Fatal("not-secret user scanned")
 	}
+	policy.PlaceCredentials("invocation", map[string]string{"SYNTH_SECRET": key, "SYNTH_USER": user})
 	spans := policy.Locations("invocation", "header:authorization", "Basic "+encoded)
 	if policy.LeakMasker.ScanValuesOutsideText("Basic "+encoded, spans) {
 		t.Fatal("Basic location not exempted")
@@ -161,6 +160,7 @@ func TestLiveCredentialLocationsBoundToValue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	policy.PlaceCredentials("invocation", map[string]string{"SYNTH_FIRST": first, "SYNTH_SECOND": second})
 	if policy.LeakMasker.ScanValuesOutsideText(first, policy.Locations("invocation", "header:x-first", first)) {
 		t.Fatal("own value not exempted")
 	}
@@ -183,7 +183,7 @@ func TestLiveHeaderSchemeLocations(t *testing.T) {
 		c := relaywire.Credential{Env: "SYNTH_SCHEME", Secret: true, Location: "header", Name: row.name, Scheme: row.declared, Values: []string{key}}
 		scan := livemask.New([]livemask.Credential{{Value: key}}, nil)
 		raw := row.received + key
-		spans := liveRequestLocations([]relaywire.Credential{c})("invocation", "header:"+strings.ToLower(row.name), raw)
+		spans := liveRequestLocations([]relaywire.Credential{c}, func(string, string) string { return key })("invocation", "header:"+strings.ToLower(row.name), raw)
 		want := key
 		if row.leak {
 			want = ""

@@ -26,6 +26,7 @@ type RelayStoreConfig struct {
 	QueryLocations, ResponseParts []string
 	LeakMasker                    *livemask.Masker
 	Locations                     func(invocation, field string, text string) []livemask.ValueSpan
+	PlaceCredentials              func(string, map[string]string)
 	Playback                      func(*relaywire.Match) (*relaywire.Playback, error)
 }
 
@@ -61,7 +62,7 @@ type RelayTimedFault struct {
 // dependencies. U13's recording package owns disk publication.
 // No method starts a relay, writes a file, or decides a verdict.
 type RelayStore struct {
-	arrival, lastRefusalArrival   int
+	arrival                       int
 	classCounts, ruleCounts       map[string]uint64
 	mu                            sync.Mutex
 	config                        RelayStoreConfig
@@ -74,7 +75,7 @@ type RelayStore struct {
 	inputs                        RelayDecisionInputs
 	receivedBytes                 uint64
 	refusalCount                  uint64
-	lastRefusal                   *relaywire.Refusal
+	pendingRefusals               map[*relaywire.Refusal]relayStoredRefusal
 	exchangeCount                 uint64
 	refusalsNotKept               uint64
 	requestLeak, scanBound        bool
@@ -157,8 +158,14 @@ func (s *RelayStore) Observe(frame relaywire.Frame) error {
 				return err
 			}
 		}
-		s.lastRefusal = f
-		s.lastRefusalArrival = arrival
+		if s.pendingRefusals == nil {
+			s.pendingRefusals = map[*relaywire.Refusal]relayStoredRefusal{}
+		}
+		original, ok := frame.(*relaywire.Refusal)
+		if !ok {
+			return fmt.Errorf("refusal clone type mismatch")
+		}
+		s.pendingRefusals[original] = relayStoredRefusal{frame: f, arrival: arrival}
 		if len(s.refusals) < 1000 {
 			s.observed = append(s.observed, copy)
 		}
@@ -304,8 +311,9 @@ func (s *RelayStore) Refusal(frame *relaywire.Refusal, context RelayRefusalConte
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	reduced := s.lastRefusal
-	if reduced == nil {
+	pending, ok := s.pendingRefusals[frame]
+	reduced := pending.frame
+	if !ok || reduced == nil {
 		return fmt.Errorf("refusal must be observed before recording")
 	}
 	facts, err := relaywire.ParseRefusalFacts(reduced)
@@ -318,7 +326,7 @@ func (s *RelayStore) Refusal(frame *relaywire.Refusal, context RelayRefusalConte
 	if s.finalized {
 		return fmt.Errorf("relay store already finalized")
 	}
-	defer func() { s.lastRefusal = nil }()
+	defer delete(s.pendingRefusals, frame)
 	s.refusalCount++
 	s.ruleCounts[facts.Rule]++
 	if len(s.refusals) >= 1000 {
@@ -326,15 +334,7 @@ func (s *RelayStore) Refusal(frame *relaywire.Refusal, context RelayRefusalConte
 		return nil
 	}
 	// Observe has scanned and reduced this record; it owns the retained copy.
-	var kept *relaywire.Refusal
-	if len(s.observed) > 0 {
-		if refusal, ok := s.observed[len(s.observed)-1].(*relaywire.Refusal); ok {
-			kept = refusal
-		}
-	}
-	if kept == nil {
-		return fmt.Errorf("refusal must be observed before recording")
-	}
+	kept := reduced
 	// Even a refusal with its request omitted must fit the line limit before
 	// it occupies one of the first 1000 kept slots. Its key is never masked.
 	if facts.Invocation != "" && len(context.Key) > 60000 {
@@ -347,14 +347,18 @@ func (s *RelayStore) Refusal(frame *relaywire.Refusal, context RelayRefusalConte
 			return err
 		}
 		if len(line)+1 > 65536 {
-			s.observed[len(s.observed)-1] = nil
-			s.observed = s.observed[:len(s.observed)-1]
+			for i, f := range s.observed {
+				if f == kept {
+					s.observed = append(s.observed[:i], s.observed[i+1:]...)
+					break
+				}
+			}
 			s.refusalsNotKept++
 			return nil
 		}
 	}
 	context.Key = bytes.Clone(context.Key)
-	s.refusals = append(s.refusals, relayStoredRefusal{kept, context, s.lastRefusalArrival})
+	s.refusals = append(s.refusals, relayStoredRefusal{kept, context, pending.arrival})
 	return nil
 }
 func (s *RelayStore) Match(match *relaywire.Match) (*relaywire.Playback, error) {
