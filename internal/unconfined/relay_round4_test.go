@@ -18,7 +18,7 @@ func TestRelayRefusalTargetsRound4(t *testing.T) {
 		want   *string
 	}{
 		{"/prefix/segment?q=x", strptr("?q=x")},
-		{"http://user:pass@example.invalid/prefix/segment/path?q=x", strptr("path?q=x")},
+		{"http://user:pass@127.0.0.1:9/prefix/segment/path?q=x", strptr("path?q=x")},
 		{"/prefix/segment", strptr("")}, {"/prefix/segment/", strptr("")}, {"/elsewhere", nil}, {"/prefix/segment-other", nil},
 	} {
 		line := refusalDispatch(t, refusalFixture(t, "one", "GET", row.target, nil), relayTestMask{})
