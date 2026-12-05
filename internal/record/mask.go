@@ -61,6 +61,10 @@ func (m *Masker) add(value string, canary bool) {
 	}
 }
 func (m *Masker) AddCanary(value string) { m.add(value, true) }
+
+// AddCredential registers a live credential at any length. AddDeclared keeps
+// the offline declared-environment threshold.
+func (m *Masker) AddCredential(value string) { m.add(value, false) }
 func (m *Masker) AddDeclared(value string) {
 	if len(value) >= 8 {
 		m.add(value, false)

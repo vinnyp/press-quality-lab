@@ -71,9 +71,10 @@ func liveDeclarations(o Options, s subject.File, masker *record.Masker) ([]store
 		name := stringValue(c["env"])
 		value := os.Getenv(name)
 		bindings = append(bindings, store.Binding{Env: name, Value: value})
-		if value != "" && c["secret"] == true {
-			masker.AddDeclared(value)
-		}
+		masker.AddCredential(value)
+	}
+	for _, value := range subjectObject(l["env"]) {
+		masker.AddDeclared(stringValue(value))
 	}
 	if !o.PlanOnly {
 		for _, b := range bindings {
