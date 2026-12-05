@@ -71,3 +71,10 @@ func mayInvoke(ch plan.Check, c observe.Controls, e decide.Evidence) bool {
 	}
 	return r.Level == 0
 }
+
+func (s *liveSource) RecordingBound() bool {
+	if bound, ok := s.source.(interface{ RecordingBound() bool }); ok {
+		return bound.RecordingBound()
+	}
+	return false
+}

@@ -300,15 +300,16 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"cmd/pql/live_real_api_process_test.go":            "d2c541543ef43b7a48437e5249e93800e9f5cdc108494fc096a9015df40260dc",
-	"cmd/pql/live_real_process_test.go":                "7ccaf08d0b6ae016572849b5dcf6dfad59385635c29eb9ec43f517bd7e8c998e",
+	"cmd/pql/live_real_api_process_test.go":            "af0cb61573867271994494fe8c066602451e260fc2a907404aa6374531aa5491",
+	"cmd/pql/live_real_process_test.go":                "eec49d2ddcb487be682c604ab2f05c6f97467abbb5c5cb120a5d999cce49c638",
 	"cmd/pql/live_fault_process_test.go":               "fc70d48a28cddb4ee675679407adaa7da49db3bb20c128d49e7d7ef2686131bd",
 	"internal/corpusrunner/live_walking_test.go":       "f006d273ee831f1b19c730ecd6304602de3492ad0b3b71024dc61443aa82f0d4",
-	"cmd/pql/live_walking_scripted_test.go":            "19b3a1d3b12066c32a317ec54254b48b85c36e3c23558bbe1846ad33f2497749",
+	"cmd/pql/live_walking_scripted_test.go":            "2cb5d8affd94c7a2b2bbfcfdf5c422258db80427f4f0cefa96a4fc05bbb66a1a",
+	"cmd/pql/recording_schema_test.go":                 "8a8e6c19ac598cd1870847f24ec0ae094cc05aed5809574437a3f2891b7675c5",
 	"internal/unconfined/relay_round6_test.go":         "17d9e3ef4d105bc4e8536e5d452a961bbb68585b5a0a96891b23c4b2ba29ce0d",
 	"cmd/pql/live_front_test.go":                       "e9177d60a012ad533f4a63817be0eb4a5f788c183f90f28fb9d18ddbb6b139a3",
 	"cmd/pql/live_origin_scripted_test.go":             "d7b329459a336610aa60b67458b2a39b93306d2262232c7f2717871e39f7c882",
-	"cmd/pql/live_front_process_test.go":               "4d49a8ae7a88f658c59b808a6e4b5348cc63b4bb67d769faa8186f316c6f21a0",
+	"cmd/pql/live_front_process_test.go":               "41598e99bd55cff36159da33b522f939feaeee2db8ca26335019798bfaea796e",
 	"cmd/pql/live_adapter_test.go":                     "cb14b2ced0cdf4709fbec4867aa7a637e7facc264fe0ab0cd520237f6c3a576f",
 	"internal/unconfined/relay_client_test.go":         "bf05bb86fe91b47d11baed85d2405ba3d84f3d50e138c798075065196729dfc1",
 	"cmd/pql/privacy_linux_test.go":                    "091895663ad67b829c990c1639b0a91827c2fa514a37cb04537e75467b888743",

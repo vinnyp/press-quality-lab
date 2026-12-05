@@ -312,6 +312,8 @@ func rawRelayExchangeLine(f *relaywire.Exchange, context RelayRefusalContext, cf
 // and Refusals are schema-shaped JSONL lines; Observed is raw, in arrival order,
 // and stays in memory for predicates and QL47. These buffers must not be logged.
 type RelayStoreResult struct {
+	// Scan rechecks only the finalized masked traffic texts and replacement spans.
+	Scan                                           func() bool
 	ClassCounts, RuleCounts                        map[string]uint64
 	Exchanges, Refusals                            [][]byte
 	Observed                                       []relaywire.Frame
@@ -432,7 +434,8 @@ func (s *RelayStore) Finalize() (RelayStoreResult, error) {
 		if changed {
 			continue
 		}
-		out.MaskingUnconfirmed = out.MaskingUnconfirmed || m.Scan(r)
+		out.Scan = func() bool { return m.Scan(r) }
+		out.MaskingUnconfirmed = out.MaskingUnconfirmed || out.Scan()
 		out.MaskedBytes = s.receivedBytes
 		for _, p := range plans {
 			line, err := p.line(r)
@@ -467,7 +470,7 @@ func (s *RelayStore) Finalize() (RelayStoreResult, error) {
 		}
 		break
 	}
-	out.Unusable = out.MaskingUnconfirmed || s.inputs.RecordingBound || s.writingSet && out.MaskedBytes > relaySetLimit || !s.inputs.Complete
+	out.Unusable = out.MaskingUnconfirmed || s.inputs.RecordingBound || (s.enforcingSet() && out.MaskedBytes > s.setLimit()) || !s.inputs.Complete
 	if out.Unusable {
 		s.inputs.Complete = false
 	}

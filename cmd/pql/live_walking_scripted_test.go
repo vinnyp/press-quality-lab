@@ -102,7 +102,8 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 	var requestCounts []int
 	for repeat := range 2 {
 		api := fakeapi.Start(t, cfg, false)
-		args := []string{"grade", subjectPath, "--mode", "live", "--json", "--seam", "account-home=" + account, "--seam", "origin-map=http://127.0.0.1:1=" + strings.TrimPrefix(api.URL, "http://")}
+		recordPath := filepath.Join(t.TempDir(), "set")
+		args := []string{"grade", subjectPath, "--record-to", recordPath, "--mode", "live", "--json", "--seam", "account-home=" + account, "--seam", "origin-map=http://127.0.0.1:1=" + strings.TrimPrefix(api.URL, "http://")}
 		code, out, diagnostic := walkingProcess(t, engine, append(args, "--plan-only")...)
 		if code != 6 {
 			t.Fatalf("plan %d %s %s", code, out, diagnostic)
@@ -116,6 +117,9 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 			t.Fatal("plan")
 		}
 		doc = liveObject(v)
+		if doc["record_to"] != recordPath {
+			t.Fatal("recording location missing from approved plan")
+		}
 		digest, err := plan.PlanDigest(doc)
 		if err != nil {
 			t.Fatal(err)
@@ -159,6 +163,19 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 		} else if !bytes.Equal(first, out) {
 			t.Fatalf("unequal judge records:\n%s\n%s", first, out)
 		}
+		for _, file := range []string{"facts.json", "outcomes.json"} {
+			if _, err := os.Stat(filepath.Join(recordPath, file)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		entries, err := os.ReadDir(filepath.Join(recordPath, "exchanges"))
+		if err != nil || len(entries) == 0 {
+			t.Fatal(entries, err)
+		}
+		if _, err := os.Stat(filepath.Join(recordPath, "COMPLETE")); !os.IsNotExist(err) {
+			t.Fatal("scaffold fault kept COMPLETE", err)
+		}
+		fakeapi.ValidateRecordingSchema(t, "../../scripts/check-recordings.py", recordPath)
 		// The identity probe is engine traffic and is excluded from exchanges.
 		requests := api.API.Requests()
 		if len(requests) < 2 {

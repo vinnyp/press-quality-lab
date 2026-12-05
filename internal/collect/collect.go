@@ -150,7 +150,14 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		}
 		return observe.Invocation{Key: map[string]any(key), Run: run}, nil
 	}
+	recordingBound := func() bool {
+		if bound, ok := source.source.(interface{ RecordingBound() bool }); ok {
+			return bound.RecordingBound()
+		}
+		return false
+	}
 	finish := func(i int, facts decide.Evidence) error {
+		facts.RecordingBound = recordingBound()
 		ch := p.Checks[i]
 		result := resolve(ch, controls, facts)
 		if result.Fault != nil {
@@ -168,12 +175,12 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		if scheduled[i] {
 			continue
 		}
-		if ch.Mode.IsLive() {
+		if ch.Mode.IsLive() && !recordingBound() {
 			if fault := decide.LiveDecisionFault(ch); fault != nil {
 				return decided(), fault
 			}
 		}
-		facts := decide.Evidence{Discovery: discovery, Membership: membership, Earlier: earlier}
+		facts := decide.Evidence{Discovery: discovery, Membership: membership, Earlier: earlier, RecordingBound: recordingBound()}
 		if decide.CommonCheck(ch).Preimage["probe"] == "discovery" && discovery != nil {
 			facts.Invocations = discovery.Invocations
 		}
@@ -205,7 +212,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 			facts := decide.Evidence{Discovery: discovery, Membership: membership, Earlier: earlier, Captures: captures}
 			eligible := map[int]bool{}
 			for _, i := range step.Required {
-				if ch := p.Checks[i]; ch.Mode.IsLive() {
+				if ch := p.Checks[i]; ch.Mode.IsLive() && !recordingBound() {
 					if fault := decide.LiveDecisionFault(ch); fault != nil {
 						return decided(), fault
 					}

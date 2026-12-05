@@ -28,11 +28,12 @@ type Result struct {
 
 // Evidence contains only runs actually made for this check, never planned keys.
 type Evidence struct {
-	Captures    []observe.Invocation
-	Earlier     map[string]Result
-	Membership  map[string]bool
-	Invocations []observe.Invocation
-	Discovery   *Discovery
+	RecordingBound bool
+	Captures       []observe.Invocation
+	Earlier        map[string]Result
+	Membership     map[string]bool
+	Invocations    []observe.Invocation
+	Discovery      *Discovery
 }
 type level func(plan.Check, observe.Controls, Evidence) Result
 
@@ -41,7 +42,7 @@ var levels = [...]level{level1, level2, level3, level4, level5, level6, level7, 
 // Resolve tries every level in specification order until one decides.
 func Resolve(ch plan.Check, controls observe.Controls, facts Evidence) Result {
 	ch = CommonCheck(ch)
-	if ch.Mode.IsLive() {
+	if ch.Mode.IsLive() && !facts.RecordingBound {
 		if fault := LiveDecisionFault(ch); fault != nil {
 			return Result{Fault: fault, Level: 8}
 		}

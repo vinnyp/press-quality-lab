@@ -200,7 +200,7 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 		if in.MCPExecutable != nil {
 			mcp = in.MCPExecutable.Digest
 		}
-		doc, err = p.StatedPlan(plan.StatedInput{Request: request, Nonce: nonce, SubjectBytes: subjectBytes, BinaryDigest: in.Binary.Digest, RelayDigest: relayDigest, MCPDigest: mcp})
+		doc, err = p.StatedPlan(plan.StatedInput{Request: request, Nonce: nonce, SubjectBytes: subjectBytes, BinaryDigest: in.Binary.Digest, RelayDigest: relayDigest, MCPDigest: mcp, RecordTo: recordingTarget(o.RecordTo)})
 		if err != nil {
 			return "", err
 		}
@@ -313,6 +313,15 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	guard, err := d.LiveGuard(in.Subject)
 	if err != nil {
 		return 70, err
+	}
+	if d.LiveRecordingLocation != nil {
+		values := map[string]string{}
+		for _, b := range bindings {
+			values[b.Env] = b.Value
+		}
+		if err := d.LiveRecordingLocation(in.Subject, values); err != nil {
+			return 2, err
+		}
 	}
 	if err = st.ConsumeApproval(nonce, approved, digest, d.Now(), bindings); err != nil {
 		return approvalError(err)
@@ -474,4 +483,11 @@ func liveJudgeCounts(p plan.Plan, output strictjson.Object, live strictjson.Obje
 		}
 		summary["behaviours"] = append(subjectArray(summary["behaviours"]), strictjson.Object{"behaviour": behaviour, "qualifying": n(c.qualifying), "judged": n(c.judged)})
 	}
+}
+
+func recordingTarget(path string) any {
+	if path == "" {
+		return nil
+	}
+	return path
 }

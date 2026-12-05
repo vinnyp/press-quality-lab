@@ -14,6 +14,14 @@ func liveLevel5(ch plan.Check, _ observe.Controls, e Evidence) Result {
 }
 
 func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
+	if e.RecordingBound {
+		for _, inv := range e.Invocations {
+			if inv.Run.Live != nil && inv.Run.Live.RelayFault {
+				return Result{Outcome: NotObserved, Reason: "harness_fault", Cause: "relay_fault", Level: 7}
+			}
+		}
+		return Result{Outcome: NotObserved, Reason: "harness_fault", Cause: "recording_bound", Level: 7}
+	}
 	if ch.Preimage["probe"] == "discovery" {
 		if e.Discovery == nil {
 			panic(&plan.Fault{Rule: "QO7", Cause: "discovery check lacks discovery facts"})

@@ -30,17 +30,19 @@ type Executable struct{ Path, Digest string }
 // Empty paths represent absent inputs, including a placeholder binary.
 type Planned struct {
 	// LiveBindings and LiveBinary are validated before approval consumption.
-	LiveBindings  map[string]string
-	LiveBinary    throwaway.LiveCopy
-	Plan          plan.Plan
-	Subject       subject.File
-	Binary        Executable
-	SeedDirectory string
-	Executables   map[string]Executable
-	DeclaredFiles map[string]string
-	Host          Host
-	Launcher      string
-	Diagnostic    io.Writer
+	SubjectFileDigest string
+	MCPExecutable     *Executable
+	LiveBindings      map[string]string
+	LiveBinary        throwaway.LiveCopy
+	Plan              plan.Plan
+	Subject           subject.File
+	Binary            Executable
+	SeedDirectory     string
+	Executables       map[string]Executable
+	DeclaredFiles     map[string]string
+	Host              Host
+	Launcher          string
+	Diagnostic        io.Writer
 }
 
 // Builder is supplied as a value; nil leaves the real verifier unarmed.

@@ -19,6 +19,7 @@ import (
 // commandOptions is the parsed request handed to the pipeline.
 type commandOptions struct {
 	Mode                               string
+	RecordTo                           string
 	PlanOnly                           bool
 	Approve                            string
 	ApproveSet                         bool
@@ -114,7 +115,7 @@ func executeCollection(o commandOptions, anchor bool) error {
 	if d.Stderr == nil {
 		d.Stderr = o.Diagnostic
 	}
-	code, err := grade.Run(grade.Options{Mode: plan.Mode(o.Mode), PlanOnly: o.PlanOnly, Approve: o.Approve, ApproveSet: o.ApproveSet, SubjectFile: o.SubjectFile, BaselineSet: o.BaselineSet, RetiredSet: o.RetiredSet, AcceptSet: o.AcceptSet, Scope: o.Scope, Baseline: o.Baseline, Retired: o.Retired, Accept: o.Accept, Anchor: anchor, JSON: o.JSON, NamedListSet: o.NamedListSet, Scripted: o.Verifier == "scripted"}, d, o.Output)
+	code, err := grade.Run(grade.Options{Mode: plan.Mode(o.Mode), RecordTo: o.RecordTo, PlanOnly: o.PlanOnly, Approve: o.Approve, ApproveSet: o.ApproveSet, SubjectFile: o.SubjectFile, BaselineSet: o.BaselineSet, RetiredSet: o.RetiredSet, AcceptSet: o.AcceptSet, Scope: o.Scope, Baseline: o.Baseline, Retired: o.Retired, Accept: o.Accept, Anchor: anchor, JSON: o.JSON, NamedListSet: o.NamedListSet, Scripted: o.Verifier == "scripted"}, d, o.Output)
 	return &collectionExit{code, err}
 }
 
@@ -181,6 +182,7 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 	command.Flags().StringVar(&options.Mode, "mode", "offline", "Collection mode")
 	command.Flags().BoolVar(&options.PlanOnly, "plan-only", false, "State the live plan without starting processes")
 	command.Flags().StringVar(&options.Approve, "approve", "", "Approve digest:calls:cost:nonce")
+	command.Flags().StringVar(&options.RecordTo, "record-to", "", "Write a live recording set")
 	addLiveSeamFlag(command, &options)
 	command.Flags().StringVar(&options.NamedList, "named-list", "", "Named list override (refused)")
 	command.Flags().StringVar(&scope, "scope", "conformance", "Comma-separated scope tokens")

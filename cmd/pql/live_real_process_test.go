@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -49,13 +50,38 @@ func TestLiveSourceRealScenario(t *testing.T) {
 		t.Fatal(err)
 	}
 	live := strictjson.Object{"origin": "http://127.0.0.1:1", "base_path": "/api", "base_url": strictjson.Object{"env": "LIVE_SUBJECT_BASE_URL"}, "env": strictjson.Object{}, "credentials": strictjson.Array{configCredential("LIVE_SUBJECT_API_KEY", "header", "X-API-Key")}, "commands": strictjson.Array{strictjson.Object{"words": words, "calls": strictjson.Object{"max": strictjson.Number("1")}}}}
-	p := grade.Planned{LiveBinary: copy, LiveBindings: map[string]string{"LIVE_SUBJECT_API_KEY": credential}, Subject: subject.File{"live": live}}
+	p := grade.Planned{SubjectFileDigest: strings.Repeat("a", 64), LiveBinary: copy, LiveBindings: map[string]string{"LIVE_SUBJECT_API_KEY": credential}, Subject: subject.File{"live": live}}
 	p.Binary.Digest = fmt.Sprintf("%x", copy.Sum)
 	checked, err := unconfined.CheckRelay(w)
 	if err != nil {
 		t.Fatal(err)
 	}
-	source, _, err := newLiveCommandSource(commandOptions{Mode: "live", Seams: []string{"origin-map=http://127.0.0.1:1=" + strings.TrimPrefix(apiURL, "http://")}}, p, w, record.NewMasker(nil, nil), checked)
+	recordPath := ""
+	if mode == "recording" || mode == "recording_bound" || mode == "recording_location" {
+		recordPath = filepath.Join(t.TempDir(), "set")
+	}
+	if mode == "recording_bound" || mode == "no_recording_bound" {
+		old := liveRecordingLimit
+		liveRecordingLimit = 1
+		t.Cleanup(func() { liveRecordingLimit = old })
+	}
+	if mode == "recording_location" {
+		if err := os.Mkdir(recordPath, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	source, closer, err := newLiveCommandSource(commandOptions{Mode: "live", RecordTo: recordPath, Seams: []string{"origin-map=http://127.0.0.1:1=" + strings.TrimPrefix(apiURL, "http://")}}, p, w, record.NewMasker(nil, nil), checked)
+	if mode == "recording_location" {
+		var refusal *grade.Error
+		if !errors.As(err, &refusal) || refusal.Code != 2 || refusal.Rule != "QL24" || refusal.Cause != "recording_location" || source != nil || closer != nil {
+			t.Fatalf("location race: source=%T closer=%v err=%v", source, closer != nil, err)
+		}
+		entries, err := os.ReadDir(recordPath)
+		if err != nil || len(entries) != 0 {
+			t.Fatal("refused set changed", entries, err)
+		}
+		return
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,6 +113,62 @@ func TestLiveSourceRealScenario(t *testing.T) {
 		if err != nil || string(later.Stdout) != "observed" {
 			t.Fatalf("later invocation: %q %v", later.Stdout, err)
 		}
+	}
+	if mode == "recording" || mode == "recording_bound" || mode == "no_recording_bound" {
+		bound := mode == "recording_bound"
+		if s.RecordingBound() != bound {
+			t.Fatalf("bound=%v mode=%s", s.RecordingBound(), mode)
+		}
+		ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{"commands": plan.Array{plan.Object{"words": words, "exit_codes": plan.Array{strictjson.Number("0")}}}, "live": plan.Object{"commands": plan.Array{plan.Object{"words": words}}}}, Preimage: plan.Object{"family": "bare", "earlier": plan.Array{}, "expected": nil, "invocation": plan.Object{"words": words}}}
+		if bound {
+			result := decide.Resolve(ch, observe.Controls{}, decide.Evidence{RecordingBound: s.RecordingBound(), Discovery: &decide.Discovery{Ran: true}, Invocations: []observe.Invocation{{Key: key, Run: run}}})
+			if result.Outcome != "not_observed" || result.Reason != "harness_fault" || result.Cause != "recording_bound" {
+				t.Fatalf("bound outcome: %+v", result)
+			}
+		}
+		if err = s.close(); err != nil {
+			t.Fatal(err)
+		}
+		live := strictjson.Object{"summary": s.LiveSummary(), "statements": strictjson.Array{}}
+		if recordPath != "" {
+			if _, err = os.Stat(filepath.Join(recordPath, "COMPLETE")); !os.IsNotExist(err) {
+				t.Fatal("early COMPLETE", err)
+			}
+		}
+		s.FinishRecording(strictjson.Object{"evidence": strictjson.Array{strictjson.Object{"check_id": "one", "outcome": "held", "reason": nil, "failure_kind": nil}}}, live, !bound)
+		if recordPath == "" {
+			if s.writer != nil {
+				t.Fatal("unrequested writer")
+			}
+			return
+		}
+		if bound {
+			if _, err = os.Stat(filepath.Join(recordPath, "COMPLETE")); !os.IsNotExist(err) {
+				t.Fatal("bounded set COMPLETE", err)
+			}
+			if liveObject(live["summary"])["complete"] != false || len(liveArray(live["statements"])) == 0 {
+				t.Fatal(live)
+			}
+		} else {
+			for _, file := range []string{"facts.json", "outcomes.json", "COMPLETE"} {
+				if _, err = os.Stat(filepath.Join(recordPath, file)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			entries, err := os.ReadDir(filepath.Join(recordPath, "exchanges"))
+			if err != nil || len(entries) != 1 {
+				t.Fatal(entries, err)
+			}
+			raw, err := os.ReadFile(filepath.Join(recordPath, "exchanges", entries[0].Name()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(raw), "pqlmasked00000001") {
+				t.Fatalf("missing literal credential mask: %s", raw)
+			}
+			validateRecordingSchema(t, "../../scripts/check-recordings.py", recordPath)
+		}
+		return
 	}
 	ctx, cancel := contextWithRelayBound()
 	defer cancel()

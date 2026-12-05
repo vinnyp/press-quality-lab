@@ -321,3 +321,99 @@ func TestLiveFrontRealHooks(t *testing.T) {
 		}
 	})
 }
+
+func TestRecordingLocationNonce(t *testing.T) {
+	engine := frontBinary(t, "scripted", true)
+	for _, kind := range []string{"empty", "nonempty", "symlink", "git", "missing-parent", "unwritable"} {
+		t.Run(kind, func(t *testing.T) {
+			subjectPath, home := frontHookSubject(t)
+			raw, err := os.ReadFile(subjectPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s, e := subject.Parse(raw)
+			if e != nil {
+				t.Fatal(e)
+			}
+			liveObject(s["live"])["origin"] = "https://api.example"
+			if err = os.WriteFile(subjectPath, strictjson.Write(s), 0600); err != nil {
+				t.Fatal(err)
+			}
+			parent := t.TempDir()
+			target := filepath.Join(parent, "set")
+			args := []string{"grade", subjectPath, "--mode", "live", "--json", "--record-to", target, "--seam", "account-home=" + t.TempDir()}
+			code, out, diag := frontProcess(t, engine, append(args, "--plan-only")...)
+			if code != 6 {
+				t.Fatalf("plan %d %s", code, diag)
+			}
+			v, ok := strictjson.Read(out, strictjson.Bounds{Bytes: 16 << 20, Depth: 100, NumberChars: 1024, ExponentDigits: 6}, nil)
+			if !ok {
+				t.Fatal("plan JSON")
+			}
+			doc := liveObject(v)
+			digest, err := plan.PlanDigest(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			totals := liveObject(doc["totals"])
+			approval := fmt.Sprintf("%s:%v:%v:%s", digest, totals["calls"], totals["cost"], doc["nonce"])
+			var pending string
+			if err = filepath.WalkDir(home, func(path string, d fs.DirEntry, err error) error {
+				if err != nil {
+					return err
+				}
+				if strings.HasSuffix(path, ".pending") {
+					pending = path
+				}
+				return nil
+			}); err != nil || pending == "" {
+				t.Fatal("pending", err)
+			}
+			before, err := os.ReadFile(pending)
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch kind {
+			case "empty", "nonempty":
+				if err = os.Mkdir(target, 0700); err != nil {
+					t.Fatal(err)
+				}
+				if kind == "nonempty" {
+					if err = os.WriteFile(filepath.Join(target, "foreign"), []byte("foreign"), 0600); err != nil {
+						t.Fatal(err)
+					}
+				}
+			case "symlink":
+				if err = os.Symlink("absent", target); err != nil {
+					t.Fatal(err)
+				}
+			case "git":
+				if err = os.WriteFile(filepath.Join(parent, ".git"), []byte("fixture"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			case "missing-parent":
+				if err = os.Remove(parent); err != nil {
+					t.Fatal(err)
+				}
+			case "unwritable":
+				if err = os.Chmod(parent, 0500); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() {
+					if err := os.Chmod(parent, 0700); err != nil {
+						t.Error(err)
+					}
+				})
+			}
+			code, _, diag = frontProcess(t, engine, append(args, "--approve", approval)...)
+			report := frontReport(t, diag)
+			if code != 2 || !reflect.DeepEqual(report["refusal"], strictjson.Object{"rule": "QL24", "cause": "recording_location"}) {
+				t.Fatalf("refusal %d %s", code, diag)
+			}
+			after, err := os.ReadFile(pending)
+			if err != nil || !bytes.Equal(before, after) {
+				t.Fatal("nonce consumed or rewritten", err)
+			}
+		})
+	}
+}

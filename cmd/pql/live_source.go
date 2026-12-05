@@ -25,6 +25,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
+	"github.com/vinnyp/press-quality-lab/internal/recording"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
@@ -35,6 +36,10 @@ import (
 var liveRelayBound = 130 * time.Second
 
 type liveCommandSource struct {
+	writer           *recording.Writer
+	recordingError   error
+	gradeID          string
+	final            livecapture.RelayStoreResult
 	accountHome      string
 	p                grade.Planned
 	process          unconfined.Source
@@ -93,6 +98,8 @@ func newLiveCommandSource(o commandOptions, p grade.Planned, w *throwaway.Worksp
 	if err != nil {
 		return nil, nil, err
 	}
+	storeConfig.DisableSetBound = o.RecordTo == ""
+	storeConfig.SetLimit = liveRecordingLimit
 	s.streamMasker = masker
 	s.config = config
 	s.placeCredentials = storeConfig.PlaceCredentials
@@ -141,6 +148,26 @@ func newLiveCommandSource(o commandOptions, p grade.Planned, w *throwaway.Worksp
 		case <-time.After(liveRelayBound):
 			return s, close, &grade.Error{Code: 70, Rule: "QL29", Cause: "relay_fault"}
 		}
+	}
+	s.gradeID, err = liveToken()
+	if err != nil {
+		return s, close, err
+	}
+	if o.RecordTo != "" {
+		s.writer, err = recording.Create(o.RecordTo, strings.HasPrefix(s.config.Origin, "http:"), liveSyntheticEligible(p.Subject, p.LiveBindings))
+		if err != nil {
+			// A location race is a refusal, not a relay end. Stop the relay
+			// before the grade's group cleanup so that cleanup cannot replace
+			// QL24's exit 2 with a transport fault.
+			refusal := &grade.Error{Code: 2, Rule: "QL24", Cause: "recording_location"}
+			if closeErr := s.close(); closeErr != nil {
+				return nil, nil, errors.Join(refusal, closeErr)
+			}
+			return nil, nil, refusal
+		}
+		facts := s.recordingFacts()
+		s.store.AccountFile(uint64(len(facts)))
+		s.recordingError = s.writer.Write("facts.json", facts, recording.NoTraffic)
 	}
 	return s, close, nil
 }
@@ -480,7 +507,9 @@ func (s *liveCommandSource) close() error {
 	_, err := s.relay.Stop(ctx)
 	s.store.End(err)
 	final, e := s.store.Finalize()
+	s.final = final
 	s.summary = liveStoreSummary(final)
+	s.writeRecordingTraffic()
 	return errors.Join(err, e)
 }
 
@@ -544,3 +573,5 @@ func livePlaced(config relaywire.Config, key observe.Key, spec observe.Spec, in 
 	}
 	return placed
 }
+
+func (s *liveCommandSource) RecordingBound() bool { return s.store.Inputs().RecordingBound }

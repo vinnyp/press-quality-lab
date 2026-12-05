@@ -36,6 +36,7 @@ const ComputationWarning = "Warning: grading another person's subject file runs 
 
 type Options struct {
 	Mode                               plan.Mode
+	RecordTo                           string
 	PlanOnly                           bool
 	Approve                            string
 	ApproveSet                         bool
@@ -98,17 +99,18 @@ type Dependencies struct {
 	Open              func(string) (io.ReadCloser, error)
 	// LiveSource is constructed by cmd/pql with its relay dependency. Its closer
 	// owns relay shutdown; grade never imports the launcher or relay packages.
-	LivePreflight func(*throwaway.Workspace) (string, func() (bool, error), error)
-	LiveGuard     func(subject.File) (LiveHomeGuard, error)
-	LiveConfirm   func() (bool, error)
-	LiveSource    func(Planned, *throwaway.Workspace, *record.Masker) (observe.LiveSource, func() error, error)
-	Source        func(Planned, *throwaway.Workspace) (observe.Source, func() error, error)
-	Judge         func([]byte) ([]byte, int)
-	ReadStoreRoot func() (string, error)
-	Now           func() time.Time
-	StoreRoot     func() (string, error)
-	Write         func(store.Record) error
-	Collect       func(plan.Plan, observe.Source) ([]collect.Check, error)
+	LiveRecordingLocation func(subject.File, map[string]string) error
+	LivePreflight         func(*throwaway.Workspace) (string, func() (bool, error), error)
+	LiveGuard             func(subject.File) (LiveHomeGuard, error)
+	LiveConfirm           func() (bool, error)
+	LiveSource            func(Planned, *throwaway.Workspace, *record.Masker) (observe.LiveSource, func() error, error)
+	Source                func(Planned, *throwaway.Workspace) (observe.Source, func() error, error)
+	Judge                 func([]byte) ([]byte, int)
+	ReadStoreRoot         func() (string, error)
+	Now                   func() time.Time
+	StoreRoot             func() (string, error)
+	Write                 func(store.Record) error
+	Collect               func(plan.Plan, observe.Source) ([]collect.Check, error)
 }
 
 func UserIDs() (int, int) { return os.Getuid(), os.Geteuid() }
@@ -473,7 +475,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if launcherErr != nil {
 		return 70, launcherErr
 	}
-	planned := Planned{Plan: p, Subject: s, Binary: in.Binary, SeedDirectory: in.SeedDirectory, Executables: in.Executables, DeclaredFiles: in.DeclaredFiles, Host: hostValue, Launcher: launcher, Diagnostic: d.Stderr}
+	planned := Planned{MCPExecutable: in.MCPExecutable, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Plan: p, Subject: s, Binary: in.Binary, SeedDirectory: in.SeedDirectory, Executables: in.Executables, DeclaredFiles: in.DeclaredFiles, Host: hostValue, Launcher: launcher, Diagnostic: d.Stderr}
 	buildSource := func() (observe.Source, func() error, error) {
 		if d.Source == nil {
 			return nil, nil, failure(70, "QE16", "source hook required")
@@ -521,6 +523,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	collectionFault := false
 	liveHomeAction := ""
+	var finishRecording func(strictjson.Object, strictjson.Object, bool)
 	finish := func(checks []collect.Check, controls observe.Controls) (int, error) {
 		if o.Mode == plan.LiveMode {
 			causes := strictjson.Array{}
@@ -572,6 +575,16 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			if d.WithdrawalNote != nil {
 				result.WithdrawalNote = d.WithdrawalNote(chosen)
 			}
+		}
+		if finishRecording != nil {
+			complete := subjectObject(result.Live["summary"])["complete"] == true && !collectionFault && output["outcome"] != "rejected"
+			finishRecording(input, result.Live, complete)
+		}
+		if id, ok := result.Live["grade_id"].(string); ok {
+			result.GradeID = &id
+		}
+		if digest, ok := subjectObject(result.Live["summary"])["recording_digest"].(string); ok {
+			result.RecordingDigest = &digest
 		}
 		liveJudgeCounts(p, output, result.Live)
 		rejected := output["outcome"] == "rejected"
@@ -681,7 +694,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		return code, nil
 	}
 	if o.Mode == plan.LiveMode {
-		return liveFront(o, d, out, &result, workspace, in, p, data, bindings, func(guard LiveHomeGuard, copies map[string]throwaway.LiveCopy) (int, error) {
+		return liveFront(o, d, out, &result, workspace, in, p, data, bindings, func(guard LiveHomeGuard, copies map[string]throwaway.LiveCopy) (code int, err error) {
 			planned.LiveBinary = copies[planned.Binary.Path]
 			planned.LiveBindings = map[string]string{}
 			for _, b := range bindings {
@@ -691,9 +704,30 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				return 70, failure(70, "QE16", "live source hook required")
 			}
 			source, closer, e := d.LiveSource(planned, workspace, d.Masker)
+			if recording, ok := source.(interface{ CloseRecording() error }); ok {
+				defer func() {
+					if closeErr := recording.CloseRecording(); closeErr != nil {
+						code = 70
+						err = errors.Join(err, closeErr)
+					}
+				}()
+			}
+			if recorder, ok := source.(interface {
+				FinishRecording(strictjson.Object, strictjson.Object, bool)
+				GradeID() string
+			}); ok {
+				finishRecording = recorder.FinishRecording
+				if id := recorder.GradeID(); id != "" {
+					result.Live["grade_id"] = id
+				}
+			}
 			closeSource = closer
 			var startupRelay interface{ RelayEnded() bool }
 			if e != nil && (source == nil || !errors.As(e, &startupRelay) || !startupRelay.RelayEnded()) {
+				var refusal *Error
+				if errors.As(e, &refusal) {
+					return refusal.Code, e
+				}
 				return 70, e
 			}
 			var checks []collect.Check

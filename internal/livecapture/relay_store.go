@@ -22,7 +22,11 @@ var relaySetLimit uint64 = 1 << 30
 // text (target, header name/value, or body), including shared locations.
 // Playback is only needed by a replay caller.
 type RelayStoreConfig struct {
-	Masker                        *livemask.Masker
+	Masker *livemask.Masker
+	// DisableSetBound is used when no recording was requested.
+	DisableSetBound bool
+	// SetLimit is the caller's recording bound; zero uses QL32.
+	SetLimit                      uint64
 	Request, Response             livemask.HeaderPolicy
 	QueryLocations, ResponseParts []string
 	LeakMasker                    *livemask.Masker
@@ -301,6 +305,18 @@ func (s *RelayStore) End(err error) {
 	}
 }
 
+// setLimit is the caller's recording bound, or QL32's 1 GiB.
+func (s *RelayStore) setLimit() uint64 {
+	if s.config.SetLimit != 0 {
+		return s.config.SetLimit
+	}
+	return relaySetLimit
+}
+
+// enforcingSet reports whether a set is being written: a recording was
+// requested and a set file has been accounted.
+func (s *RelayStore) enforcingSet() bool { return !s.config.DisableSetBound && s.writingSet }
+
 // AccountFile counts facts/outcomes and any other set-file bytes U13 supplies.
 // COMPLETE and refusals.jsonl are excluded; all other files count (QL32).
 // Calling AccountFile starts set-size enforcement; U12 never writes a set.
@@ -311,7 +327,8 @@ func (s *RelayStore) AccountFile(n uint64) {
 	s.addBytes(n)
 }
 func (s *RelayStore) addBytes(n uint64) {
-	if s.writingSet && (n >= relaySetLimit || s.receivedBytes >= relaySetLimit-n) {
+	limit := s.setLimit()
+	if s.enforcingSet() && (n >= limit || s.receivedBytes >= limit-n) {
 		s.recordingBound()
 	}
 	if ^uint64(0)-s.receivedBytes < n {

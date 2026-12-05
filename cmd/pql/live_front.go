@@ -7,6 +7,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/record"
+	"github.com/vinnyp/press-quality-lab/internal/recording"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
@@ -30,7 +31,7 @@ func validateLiveFlags(cmd *cobra.Command, o commandOptions, scope string, resul
 		return refuse(64, "QL1", "unknown_mode")
 	}
 	if o.Mode == "offline" {
-		if cmd.Flags().Changed("plan-only") || cmd.Flags().Changed("approve") || cmd.Flags().Changed("seam") {
+		if cmd.Flags().Changed("plan-only") || cmd.Flags().Changed("approve") || cmd.Flags().Changed("seam") || cmd.Flags().Changed("record-to") {
 			return refuse(2, "QL1", "mode_usage")
 		}
 		return validateLiveSeams(o)
@@ -63,6 +64,15 @@ func validateLiveFlags(cmd *cobra.Command, o commandOptions, scope string, resul
 func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 	if o.Mode != "live" {
 		return
+	}
+	d.LiveRecordingLocation = func(s subject.File, bindings map[string]string) error {
+		if o.RecordTo == "" {
+			return nil
+		}
+		if err := recording.CheckLocation(o.RecordTo, liveSyntheticEligible(s, bindings)); err != nil {
+			return &grade.Error{Code: 2, Rule: "QL24", Cause: "recording_location"}
+		}
+		return nil
 	}
 	var checkedRelay *unconfined.CheckedRelay
 	d.LiveSource = func(p grade.Planned, w *throwaway.Workspace, masker *record.Masker) (observe.LiveSource, func() error, error) {
