@@ -1,12 +1,16 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/livemask"
+	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
@@ -71,7 +75,27 @@ func TestLiveSourceRealScenario(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	source, closer, err := newLiveCommandSource(commandOptions{Mode: "live", RecordTo: recordPath, Seams: []string{"origin-map=http://127.0.0.1:1=" + strings.TrimPrefix(apiURL, "http://")}}, p, w, record.NewMasker(nil, nil), checked)
+	var source observe.LiveSource
+	var closer func() error
+	if mode == "scoped" {
+		// Start the real relay before identity, as a direct lifecycle client can.
+		cfg, policy, e := buildLiveConfig(commandOptions{}, p, record.NewMasker(nil, nil))
+		if e != nil {
+			t.Fatal(e)
+		}
+		store, e := livecapture.NewRelayStore(policy)
+		if e != nil {
+			t.Fatal(e)
+		}
+		direct := &liveCommandSource{p: p, config: cfg, store: store, process: unconfined.Source{Workspace: w}, copy: copy, exchanges: map[string][]observe.Exchange{}, identity: make(chan *relaywire.EngineResult, 1)}
+		direct.relay, e = unconfined.StartRelay(context.Background(), checked, cfg, time.Now(), direct, &livemask.Adapter{Masker: policy.Masker})
+		if e != nil {
+			t.Fatal(e)
+		}
+		source, closer = direct, direct.close
+	} else {
+		source, closer, err = newLiveCommandSource(commandOptions{Mode: "live", RecordTo: recordPath, Seams: []string{"origin-map=http://127.0.0.1:1=" + strings.TrimPrefix(apiURL, "http://")}}, p, w, record.NewMasker(nil, nil), checked)
+	}
 	if mode == "recording_location" {
 		var refusal *grade.Error
 		if !errors.As(err, &refusal) || refusal.Code != 2 || refusal.Rule != "QL24" || refusal.Cause != "recording_location" || source != nil || closer != nil {
@@ -103,7 +127,11 @@ func TestLiveSourceRealScenario(t *testing.T) {
 	if mode == "discovery" {
 		input = observe.LiveInput{Credentials: "none", Stimulus: "refuse"}
 	}
-	run, err := s.Invoke(key, observe.Spec{HomePath: home, Before: before, BudgetSeconds: 1, NeedsCredential: true, Preimage: map[string]any{"invocation": map[string]any{"words": words}}}, input)
+	budget := 1
+	if mode == "scoped" {
+		budget = 120
+	}
+	run, err := s.Invoke(key, observe.Spec{HomePath: home, Before: before, BudgetSeconds: budget, NeedsCredential: true, Preimage: map[string]any{"invocation": map[string]any{"words": words}}}, input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,6 +245,15 @@ func TestLiveSourceRealScenario(t *testing.T) {
 			t.Fatalf("discovery refusal changed later decision: %+v", next)
 		}
 
+	case "scoped":
+		if !run.Live.RelayFault || final.Inputs.RelayFault || len(final.Inputs.InvocationFaults) != 1 || final.Inputs.Complete {
+			t.Fatalf("real scoped fault: run=%+v inputs=%+v", run.Live, final.Inputs)
+		}
+		ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{"commands": plan.Array{plan.Object{"words": words, "exit_codes": plan.Array{strictjson.Number("0")}}}, "live": plan.Object{"commands": plan.Array{plan.Object{"words": words}}}}, Preimage: plan.Object{"family": "bare", "earlier": plan.Array{}, "expected": nil, "invocation": plan.Object{"words": words}}}
+		result := decide.Resolve(ch, observe.Controls{}, decide.Evidence{Discovery: &decide.Discovery{Ran: true}, Invocations: []observe.Invocation{{Key: key, Run: run}}})
+		if result.Reason != "harness_fault" || result.Cause != "relay_fault" {
+			t.Fatalf("decision: %+v", result)
+		}
 	case "credential_control":
 		if final.RequestLeak || final.ExchangesCount == 0 {
 			t.Fatalf("declared-location control: leak=%v exchanges=%d", final.RequestLeak, len(final.Exchanges))

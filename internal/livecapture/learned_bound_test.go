@@ -2,6 +2,7 @@ package livecapture
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -104,6 +105,7 @@ func TestLearnedBoundOutsideFrame(t *testing.T) {
 			if s.LearnedEnd() != nil {
 				t.Fatal("ended before bound")
 			}
+			storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 9})
 			value := "AKIA" + "0000000000004095"
 			switch source {
 			case "stream":
@@ -124,6 +126,18 @@ func TestLearnedBoundOutsideFrame(t *testing.T) {
 			}
 			if len(in.ExchangeBounds) != 0 {
 				t.Fatalf("non-frame end cut an exchange: %+v", in)
+			}
+			count, size := m.ValueTotals()
+			late := storeExchange(t, 9, "items", "late-body-value", map[string][]string{"Authorization": {"late-header-value"}})
+			var end *LearnedBoundEnd
+			if err := s.Observe(late); !errors.As(err, &end) {
+				t.Fatalf("late frame: %v", err)
+			}
+			if n, b := m.ValueTotals(); n != count || b != size {
+				t.Fatalf("late frame learned: %d %d", n, b)
+			}
+			if r := storeFinalize(t, s); len(r.Exchanges) != 0 {
+				t.Fatalf("late frame kept: %s", r.Exchanges)
 			}
 			if got := m.Live(value); got != "********************" {
 				t.Fatalf("crossing value unmasked: %q", got)
@@ -227,5 +241,32 @@ func TestWrappedLearnedEndKeepsDistinctInputs(t *testing.T) {
 	in := s.Inputs()
 	if !in.LearnedBound || !in.RecordingBound || in.RelayFault || in.AnyRelayFault || !reflect.DeepEqual(in.RunningAtEnd, []string{"one"}) {
 		t.Fatalf("learned end became transport fault: %+v", in)
+	}
+}
+
+func TestDeclaredResponsePartsStopAtLearnedBound(t *testing.T) {
+	m := livemask.New(nil, nil)
+	s := storeFixture(t, RelayStoreConfig{Masker: m, ResponseParts: []string{"/*"}})
+	for i := 0; i < 4095; i++ {
+		m.AddValue(fmt.Sprintf("value-%08d", i))
+	}
+	storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
+	storeObserve(t, s, storeExchange(t, 1, "items", `["crossing-value","past-bound-part"]`, nil))
+	if !s.Inputs().LearnedBound || !m.ScanValuesOutsideText("crossing-value", nil) || m.ScanValuesOutsideText("past-bound-part", nil) {
+		t.Fatal("declared response learning crossed bound")
+	}
+	r := storeFinalize(t, s)
+	if len(r.Exchanges) != 1 {
+		t.Fatalf("exchanges: %d", len(r.Exchanges))
+	}
+	var line struct {
+		Closed            string
+		Request, Response struct{ Body any }
+	}
+	if err := json.Unmarshal(r.Exchanges[0], &line); err != nil {
+		t.Fatal(err)
+	}
+	if line.Closed != "bound" || line.Request.Body != nil || line.Response.Body != nil {
+		t.Fatalf("crossing bodies kept: %s", r.Exchanges[0])
 	}
 }

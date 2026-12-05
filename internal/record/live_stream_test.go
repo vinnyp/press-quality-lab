@@ -3,6 +3,7 @@ package record
 import (
 	"bytes"
 	"encoding/base64"
+	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"strings"
 	"testing"
@@ -112,5 +113,30 @@ func TestLiveWriterRetainsRuneBoundary(t *testing.T) {
 	}
 	if out.String() != text {
 		t.Fatal("rune bytes lost across flush")
+	}
+}
+
+func TestLiveWriterFreshShapeAfterLearnedBound(t *testing.T) {
+	lm := livemask.New(nil, nil)
+	lm.LimitLearned(4096, 256<<10)
+	for i := 0; i < 4096; i++ {
+		lm.AddValue(fmt.Sprintf("value-%08d", i))
+	}
+	if !lm.LearnedBound() {
+		t.Fatal("fixture did not reach bound")
+	}
+	m := NewMasker(nil, nil)
+	m.SetLive(lm)
+	var out bytes.Buffer
+	w := m.Writer(&out)
+	shape := fmt.Sprintf("AKIA%016d", 9999)
+	if _, err := w.Write([]byte("error: " + shape + "\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.String(); got != "error: ********************\n" {
+		t.Fatalf("fresh shape leaked: %q", got)
 	}
 }

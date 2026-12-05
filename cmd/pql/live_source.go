@@ -270,20 +270,8 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 	if f, ok := frame.(*relaywire.Exchange); ok && f.Invocation == "identity" {
 		return nil
 	}
-	live := s.streamMasker.Live()
-	beforeValues, beforeBytes := 0, 0
-	if live != nil {
-		beforeValues, beforeBytes = live.ValueTotals()
-	}
 	if err := s.store.Observe(frame); err != nil {
 		return err
-	}
-	// Stream errors stay sticky on the writers and never become relay faults.
-	if live != nil {
-		values, size := live.ValueTotals()
-		if values != beforeValues || size != beforeBytes {
-			s.streamMasker.FlushWriters()
-		}
 	}
 	if f, ok := frame.(*relaywire.EngineResult); ok && f.ID == "identity" {
 		select {
@@ -491,11 +479,17 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	if errors.As(closeErr, &scoped) {
 		closeErr = nil
 	}
-	err = errors.Join(s.store.LearnedEnd(), runErr, closeErr)
+	err = s.invocationEnd(runErr, closeErr)
 	if err != nil {
 		return run, fmt.Errorf("live invocation: %w; relay detail: %v; stderr: %s", err, errors.Unwrap(s.relay.Err()), s.relay.Stderr())
 	}
 	return run, nil
+}
+
+// invocationEnd keeps stream learning independent of a close acknowledgement:
+// the acknowledgement may carry the same end, but need not do so.
+func (s *liveCommandSource) invocationEnd(runErr, closeErr error) error {
+	return errors.Join(s.store.LearnedEnd(), runErr, closeErr)
 }
 func contextWithRelayBound() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.Background(), liveRelayBound)

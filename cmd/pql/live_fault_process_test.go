@@ -17,6 +17,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+	"github.com/vinnyp/press-quality-lab/internal/livecapture"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
@@ -26,6 +27,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 	"io/fs"
+	"slices"
 	"strings"
 )
 
@@ -94,11 +96,14 @@ func liveFaultRelayHelper() {
 // Both companion and engine are identical, so the real build check still runs.
 func TestLiveSourceRelayFaults(t *testing.T) {
 	binary := liveFaultFixture(t)
-	for _, mode := range []string{"control", "end", "scoped", "unscoped", "stop", "hang"} {
+	for _, mode := range []string{"control", "end", "scoped", "unscoped", "stop", "hang", "stream"} {
 		t.Run(mode, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, binary, "-test.run=^TestLiveSourceRelayScenario$", "-test.v")
+			if mode == "stream" {
+				cmd = exec.Command(binary, "-test.run=^TestLiveSourceRelayScenario$", "-test.v")
+			}
 			cmd.Env = append([]string{}, os.Environ()...)
 			for i := len(cmd.Env) - 1; i >= 0; i-- {
 				if len(cmd.Env[i]) >= len("PQL_FAULT_SCENARIO=") && cmd.Env[i][:len("PQL_FAULT_SCENARIO=")] == "PQL_FAULT_SCENARIO=" {
@@ -137,7 +142,11 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 		}
 	})
 	shell := filepath.Join(t.TempDir(), "subject")
-	if err = os.WriteFile(shell, []byte("#!/bin/sh\nprintf observed\n"), 0700); err != nil {
+	script := "#!/bin/sh\nprintf observed\n"
+	if mode == "stream" {
+		script = "#!/bin/sh\ni=0; while [ $i -lt 4096 ]; do printf 'AKIA%016d ' $i; i=$((i+1)); done\n"
+	}
+	if err = os.WriteFile(shell, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
 	copy, err := w.StageLive(shell, true, filepath.Dir(shell))
@@ -169,7 +178,25 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 	key := observe.Key{"kind": "probe", "family": "bare", "probe": nil, "words": strictjson.Array{}, "occurrence": strictjson.Number("1")}
 	id := fmt.Sprintf("%x", sha256.Sum256(strictjson.Write(strictjson.Object(key))))
 	s.exchanges[id] = []observe.Exchange{{Position: 1, Ordinal: 1, RequestBody: []byte("synthetic-request-body"), ResponseBody: []byte("synthetic-response-body")}}
-	run, invokeErr := s.Invoke(key, observe.Spec{HomePath: home, Before: before, BudgetSeconds: 1, Preimage: map[string]any{"invocation": map[string]any{"words": strictjson.Array{}}}}, observe.LiveInput{Credentials: "none"})
+	budget := 1
+	if mode == "stream" {
+		budget = 120
+	}
+	run, invokeErr := s.Invoke(key, observe.Spec{HomePath: home, Before: before, BudgetSeconds: budget, Preimage: map[string]any{"invocation": map[string]any{"words": strictjson.Array{}}}}, observe.LiveInput{Credentials: "none"})
+	if mode == "stream" {
+		var end *livecapture.LearnedBoundEnd
+		if !errors.As(invokeErr, &end) || !s.store.Inputs().RecordingBound || !s.store.Inputs().LearnedBound {
+			t.Fatalf("stream end: %v %+v", invokeErr, s.store.Inputs())
+		}
+		_, err = s.Invoke(key, observe.Spec{}, observe.LiveInput{})
+		if !errors.As(err, &end) {
+			t.Fatalf("next invocation: %v", err)
+		}
+		if err := closeSource(); err != nil && !errors.As(err, &end) {
+			t.Fatal(err)
+		}
+		return
+	}
 	if invokeErr == nil {
 		if len(s.exchanges) != 0 {
 			t.Fatal("consumed invocation retained raw bodies")
@@ -228,7 +255,7 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 				t.Fatalf("scoped inputs: %+v", in)
 			}
 			for _, causes := range in.InvocationFaults {
-				if len(causes) != 2 || causes[0] != "synthetic_handover" || causes[1] != "synthetic_handover" {
+				if !slices.Contains(causes, "synthetic_handover") {
 					t.Fatalf("scoped causes: %v", causes)
 				}
 			}

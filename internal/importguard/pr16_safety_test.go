@@ -300,9 +300,9 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"cmd/pql/live_real_api_process_test.go":            "96866f4a64cd87090c4942e7ae48029c7244033a2b89acc79495c2a469f8f3bd",
-	"cmd/pql/live_real_process_test.go":                "26a4c59a31ee6166021cf8de24967e60966a78ae9e8f6c0585bdc8f3650f48b5",
-	"cmd/pql/live_fault_process_test.go":               "fc70d48a28cddb4ee675679407adaa7da49db3bb20c128d49e7d7ef2686131bd",
+	"cmd/pql/live_real_api_process_test.go":            "fa5e4797113672a24de758708ded21e3ecb2263d00cbeefaf9a10ae9a0011e02",
+	"cmd/pql/live_real_process_test.go":                "849a3db50779bda18d3ff07f9e74f8303c2417596482170fd972c90565f3b00d",
+	"cmd/pql/live_fault_process_test.go":               "d83a424202daf221488f5f9986b6f19da8e5f280427b5fb6f01a6887eb9171c5",
 	"internal/corpusrunner/live_walking_test.go":       "f006d273ee831f1b19c730ecd6304602de3492ad0b3b71024dc61443aa82f0d4",
 	"cmd/pql/live_walking_scripted_test.go":            "2cb5d8affd94c7a2b2bbfcfdf5c422258db80427f4f0cefa96a4fc05bbb66a1a",
 	"cmd/pql/recording_schema_test.go":                 "8a8e6c19ac598cd1870847f24ec0ae094cc05aed5809574437a3f2891b7675c5",

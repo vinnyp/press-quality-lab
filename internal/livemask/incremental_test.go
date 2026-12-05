@@ -55,6 +55,10 @@ func TestSubsetSharesPatterns(t *testing.T) {
 	if !subset.ScanValuesOutsideText("placed-secret-value", nil) {
 		t.Fatal("selected value missed")
 	}
+	const selectedCount = 300
+	if len(subset.matcher.patterns) != selectedCount {
+		t.Fatalf("subset patterns=%d want %d", len(subset.matcher.patterns), selectedCount)
+	}
 	if subset.ScanValuesOutsideText("public-user", nil) {
 		t.Fatal("unselected value scanned")
 	}

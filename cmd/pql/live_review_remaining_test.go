@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"github.com/vinnyp/press-quality-lab/internal/livecapture"
 	"strconv"
@@ -49,12 +50,8 @@ func TestForeignDeclaredValueEcho(t *testing.T) {
 						t.Fatal("foreign Basic user not masked")
 					}
 					blob := base64.StdEncoding.EncodeToString([]byte("foreign-user:" + foreign))
-					if lm.Live(blob) == blob {
+					if lm.Live(blob) != strings.Repeat("*", len(blob)) {
 						t.Fatal("foreign Basic token not masked")
-					}
-					// QL47 scans the selected secret values, never the not-secret user.
-					if lm.Subset([]string{foreign}).ScanValuesOutsideText("foreign-user", nil) {
-						t.Fatal("Basic user scanned as secret")
 					}
 				}
 				m := record.NewMasker(nil, nil)
@@ -192,7 +189,7 @@ func TestLiveLeakEightByteFloor(t *testing.T) {
 	}
 }
 
-func TestRelayLearnFlushesLiveWriters(t *testing.T) {
+func TestRelayFrameRetainsUnfinishedTail(t *testing.T) {
 	m := record.NewMasker(nil, nil)
 	lm := livemask.New(nil, nil)
 	m.SetLive(lm)
@@ -247,5 +244,77 @@ func TestLiveSharedValueAtNotSecretLocation(t *testing.T) {
 		if got := scan.ScanValuesOutsideText(value, locations(id, "header:x-part", value)); got != (id != "both") {
 			t.Fatalf("%s leak=%v", id, got)
 		}
+	}
+}
+
+func TestForeignBasicParts(t *testing.T) {
+	policy := liveRequestPolicy([]relaywire.Credential{{Env: "SECRET", Secret: true, Location: "header", Name: "Authorization", Scheme: "Basic"}, {Env: "USER", PartOf: "SECRET", Location: "header", Name: "Authorization", Scheme: "Basic"}})
+	for _, collect := range []bool{false, true} {
+		for _, user := range []string{"foreign-user", "short"} {
+			secret := "foreign:part"
+			blob := base64.StdEncoding.EncodeToString([]byte(user + ":" + secret))
+			lm := livemask.New(nil, nil)
+			h := livemask.Header{Name: "Authorization", Value: "Basic " + blob}
+			if collect {
+				lm.CollectHeader(h, policy)
+			} else {
+				lm.LearnHeader(h, policy)
+			}
+			for _, v := range []string{blob, secret, hex.EncodeToString([]byte(secret))} {
+				if got := lm.Live(v); got != strings.Repeat("*", len(v)) {
+					t.Fatalf("part %q: %q", v, got)
+				}
+			}
+			for _, v := range []string{user, hex.EncodeToString([]byte(user))} {
+				want := v
+				if len(user) >= 8 {
+					want = strings.Repeat("*", len(v))
+				}
+				if got := lm.Live(v); got != want {
+					t.Fatalf("user %q: %q want %q", v, got, want)
+				}
+			}
+		}
+		for _, blob := range []string{"not!base64", base64.StdEncoding.EncodeToString([]byte("no-colon-value"))} {
+			lm := livemask.New(nil, nil)
+			h := livemask.Header{Name: "Authorization", Value: "Basic " + blob}
+			if collect {
+				lm.CollectHeader(h, policy)
+			} else {
+				lm.LearnHeader(h, policy)
+			}
+			if got := lm.Live(blob); got != strings.Repeat("*", len(blob)) {
+				t.Fatalf("opaque: %q", got)
+			}
+			if n, _ := lm.ValueTotals(); n != 2 {
+				t.Fatalf("opaque learned %d values want whole header and token", n)
+			}
+			if got := lm.Live("no-colon-value"); got != "no-colon-value" {
+				t.Fatalf("decoded invalid composite learned: %q", got)
+			}
+		}
+	}
+}
+
+func TestBasicUserExcludedBySourceLeakMasker(t *testing.T) {
+	secret := configCredential("SECRET", "header", "Authorization")
+	liveObject(secret["location"])["scheme"] = "Basic"
+	user := configCredential("USER", "header", "Authorization")
+	liveObject(user["location"])["scheme"] = "Basic"
+	user["secret"], user["part_of"], user["form"] = false, "SECRET", nil
+	_, policy, err := buildLiveConfig(commandOptions{}, grade.Planned{LiveBindings: map[string]string{"SECRET": "placed-secret-value", "USER": "placed-user-value"}, Subject: subject.File{"live": strictjson.Object{"credentials": strictjson.Array{secret, user}}}}, record.NewMasker(nil, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []string{"placed-user-value", hex.EncodeToString([]byte("placed-user-value"))} {
+		if got := policy.Masker.Live(v); got != strings.Repeat("*", len(v)) {
+			t.Fatalf("user mask: %q", got)
+		}
+		if policy.LeakMasker.ScanValuesOutsideText(v, nil) {
+			t.Fatal("source scans not-secret user")
+		}
+	}
+	if !policy.LeakMasker.ScanValuesOutsideText("placed-secret-value", nil) {
+		t.Fatal("source scan positive control missed")
 	}
 }

@@ -1057,7 +1057,8 @@ func completeRelayEndChecks(p plan.Plan, checks []collect.Check, cause string) [
 	fallback := decide.Result{Outcome: decide.NotObserved, Reason: "harness_fault", Cause: cause, Level: 8}
 	for _, ch := range p.Checks {
 		facts.Membership[ch.ID] = true
-		facts.Earlier[ch.ID] = fallback
+		// Unreached checks have no failed pre-end standing.
+		facts.Earlier[ch.ID] = decide.Result{Outcome: "held"}
 	}
 	for _, book := range p.Runbooks {
 		for _, step := range book.Steps {
@@ -1095,8 +1096,9 @@ func completeRelayEndChecks(p plan.Plan, checks []collect.Check, cause string) [
 		result := decide.BeforeInvocationsWithEvidence(ch, observe.Controls{}, own)
 		if result.Level == 0 {
 			result = fallback
+		} else {
+			facts.Earlier[ch.ID] = result
 		}
-		facts.Earlier[ch.ID] = result
 		checks = append(checks, collect.Check{Plan: ch, Result: result, Discovery: facts.Discovery})
 	}
 	return checks
