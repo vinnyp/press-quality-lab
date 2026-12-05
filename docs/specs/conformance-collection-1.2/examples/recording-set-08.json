@@ -1,11 +1,23 @@
 {
   "part": "refusal",
-  "key": null,
+  "key": {
+    "kind": "step",
+    "runbook": "list over the API",
+    "step": "list",
+    "position": 1,
+    "words": [
+      "list",
+      "--json"
+    ],
+    "env": [
+      "WIDGETS_COLOR"
+    ]
+  },
   "rule": "QL34",
   "status": 409,
   "request": {
     "method": "GET",
-    "target": null,
+    "target": "widgets?page=2",
     "target_sha256": "c164afab11dccc3998c4bb1a2fbbcae1a6d015f32395f63148278429a9919f79",
     "headers": [
       [
@@ -14,14 +26,14 @@
       ],
       [
         "Accept",
-        "pqlheader"
+        "application/json"
       ]
     ],
     "body_bytes": 0,
     "truncated": false,
     "headers_truncated": false,
     "accept_encoding": {
-      "original": "pqlheader",
+      "original": "br",
       "forwarded": null
     }
   },

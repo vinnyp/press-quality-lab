@@ -726,7 +726,7 @@
       {
         "check_id": "381e5314ba0bd5432fe9bdea22600a158f3b325366c262036a201d17e34cd983",
         "cause": "remote_failed",
-        "exchange": "GET, step 2 of the list probe"
+        "exchange": "{\"key\":{\"family\":\"determinism\",\"kind\":\"probe\",\"occurrence\":1,\"probe\":null,\"words\":[\"list\",\"--json\"]},\"method\":\"GET\",\"ordinal\":1,\"position\":2}"
       }
     ],
     "statements": [
