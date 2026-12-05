@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -162,7 +163,17 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := observe.Key{"kind": "probe", "family": "bare", "probe": nil, "words": strictjson.Array{}, "occurrence": strictjson.Number("1")}
+	id := fmt.Sprintf("%x", sha256.Sum256(strictjson.Write(strictjson.Object(key))))
+	s.exchanges[id] = []observe.Exchange{{Position: 1, Ordinal: 1, RequestBody: []byte("synthetic-request-body"), ResponseBody: []byte("synthetic-response-body")}}
 	run, invokeErr := s.Invoke(key, observe.Spec{HomePath: home, Before: before, BudgetSeconds: 1, Preimage: map[string]any{"invocation": map[string]any{"words": strictjson.Array{}}}}, observe.LiveInput{Credentials: "none"})
+	if invokeErr == nil {
+		if len(s.exchanges) != 0 {
+			t.Fatal("consumed invocation retained raw bodies")
+		}
+		if run.Live == nil || len(run.Live.Exchanges) != 1 || string(run.Live.Exchanges[0].ResponseBody) != "synthetic-response-body" {
+			t.Fatal("consumed invocation lost raw decision evidence")
+		}
+	}
 	var next observe.Run
 	if mode == "scoped" || mode == "unscoped" || mode == "stop" {
 		nextKey := observe.Key{"kind": "probe", "family": "bare", "probe": nil, "words": strictjson.Array{}, "occurrence": strictjson.Number("2")}
@@ -171,7 +182,11 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 			t.Fatalf("later invocation: %q %v", next.Stdout, err)
 		}
 	}
+	s.exchanges["close-cleanup"] = []observe.Exchange{{ResponseBody: []byte("raw-close-body")}}
 	closeErr := closeSource()
+	if len(s.exchanges) != 0 {
+		t.Fatal("closed source retained raw bodies")
+	}
 	in := s.store.Inputs()
 	if mode == "stop" && (invokeErr != nil || string(run.Stdout) != "observed") {
 		t.Fatalf("did not pass barrier before Stop: %q %v", run.Stdout, invokeErr)

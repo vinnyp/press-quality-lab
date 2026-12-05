@@ -39,8 +39,14 @@ func TestMatcherDifferential(t *testing.T) {
 			ref.Collect(referenceText{Raw: s})
 		}
 		got, want := m.Finalize(), ref.Finalize()
-		a, _ := json.Marshal(got)
-		b, _ := json.Marshal(want)
+		a, err := json.Marshal(got)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := json.Marshal(want)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if string(a) != string(b) {
 			t.Fatalf("%s Finalize: got %s want %s", name, a, b)
 		}

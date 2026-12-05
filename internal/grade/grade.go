@@ -732,6 +732,10 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 						cause := ""
 						if relayEnded {
 							cause = "relay_fault"
+							var named interface{ RelayCause() string }
+							if errors.As(endErr, &named) {
+								cause = named.RelayCause()
+							}
 						}
 						checks = append(checks, collect.Check{Plan: ch, Result: decide.Result{Outcome: decide.NotObserved, Reason: "harness_fault", Cause: cause, Level: 8}})
 					}

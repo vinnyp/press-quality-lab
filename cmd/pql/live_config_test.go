@@ -239,3 +239,17 @@ func TestLiveComputationScaffoldFault(t *testing.T) {
 		t.Fatalf("computation: %+v %v", got, err)
 	}
 }
+
+func TestLiveLeakScannerSharesGradePatterns(t *testing.T) {
+	const key = "synthetic-placed-value"
+	_, policy, err := buildLiveConfig(commandOptions{}, grade.Planned{LiveBindings: map[string]string{"SYNTH_SHARE": key}, Subject: subject.File{"live": strictjson.Object{"credentials": strictjson.Array{configCredential("SYNTH_SHARE", "header", "X-Key")}}}}, record.NewMasker(nil, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !policy.LeakMasker.ScanValuesOutsideText(key, nil) {
+		t.Fatal("placed secret missed")
+	}
+	if n, _ := policy.LeakMasker.ValueTotals(); n != 0 {
+		t.Fatal("leak scanner owns a duplicate pattern set")
+	}
+}

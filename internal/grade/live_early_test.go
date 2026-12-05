@@ -24,6 +24,12 @@ func (e *testRelayEnd) Error() string    { return "relay_fault" }
 func (e *testRelayEnd) Unwrap() error    { return e.err }
 func (e *testRelayEnd) RelayEnded() bool { return true }
 
+type testRecordingBoundEnd struct{}
+
+func (*testRecordingBoundEnd) Error() string      { return "recording_bound" }
+func (*testRecordingBoundEnd) RelayEnded() bool   { return true }
+func (*testRecordingBoundEnd) RelayCause() string { return "recording_bound" }
+
 type endingLiveSource struct{ err error }
 
 func (s endingLiveSource) Controls() (observe.Controls, error) { return observe.Controls{}, nil }
@@ -31,8 +37,8 @@ func (s endingLiveSource) Invoke(observe.Key, observe.Spec, observe.LiveInput) (
 	return observe.Run{}, s.err
 }
 func TestLiveEarlyEndPublication(t *testing.T) {
-	for _, name := range []string{"caller", "relay", "relay_start", "scaffold"} {
-		relay, scaffold := name == "relay" || name == "relay_start", name == "scaffold"
+	for _, name := range []string{"caller", "relay", "relay_start", "recording_bound", "scaffold"} {
+		relay, scaffold := name == "relay" || name == "relay_start" || name == "recording_bound", name == "scaffold"
 		t.Run(name, func(t *testing.T) {
 			o, d, r := frontFixture(t)
 			_, approval := frontPlan(t, o, d)
@@ -40,6 +46,9 @@ func TestLiveEarlyEndPublication(t *testing.T) {
 			cause := error(errors.New("synthetic engine end"))
 			if relay {
 				cause = &testRelayEnd{err: cause}
+			}
+			if name == "recording_bound" {
+				cause = &testRecordingBoundEnd{}
 			}
 			if scaffold {
 				cause = &decide.LiveScaffoldFault{Fault: &plan.Fault{Rule: "QE16", Cause: "synthetic unbuilt decision"}}
@@ -100,7 +109,11 @@ func TestLiveEarlyEndPublication(t *testing.T) {
 					t.Fatal("relay end lacks causes")
 				}
 				for _, v := range causes {
-					if subjectObject(v)["cause"] != "relay_fault" {
+					wantCause := "relay_fault"
+					if name == "recording_bound" {
+						wantCause = "recording_bound"
+					}
+					if subjectObject(v)["cause"] != wantCause {
 						t.Fatalf("wrong relay cause: %v", v)
 					}
 				}

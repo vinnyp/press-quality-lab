@@ -50,6 +50,7 @@ type Masker struct {
 	texts                       []Text
 	next                        int
 	seedNext                    int
+	valueBytes                  int
 }
 
 // Location identifies a declared credential interval in its original field.
@@ -142,6 +143,7 @@ func (m *Masker) add(s string) *value {
 	v := &value{text: s}
 	m.byValue[s] = v
 	m.values = append(m.values, v)
+	m.valueBytes += len(s)
 	m.dirty = true
 	return v
 }
@@ -799,3 +801,11 @@ func (m *Masker) Learn(t Text) {
 
 // ReleaseCollected releases raw recording fields after their final scan and encoding.
 func (m *Masker) ReleaseCollected() { m.mu.Lock(); defer m.mu.Unlock(); m.texts = nil }
+
+// ValueTotals returns distinct registered values and their UTF-8 byte count.
+// A store snapshots these totals before the relay starts to exclude declarations.
+func (m *Masker) ValueTotals() (int, int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(m.values), m.valueBytes
+}

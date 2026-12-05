@@ -207,36 +207,17 @@ func buildLiveConfig(o commandOptions, p grade.Planned, masker *record.Masker) (
 	}
 	policy := liveRequestPolicy(config.Credentials)
 	registerLiveBasic(lm, config.Credentials, credentials)
-	var secrets []livemask.Credential
+	var scanValues []string
 	for _, c := range credentials {
 		if c.Secret {
-			filtered := livemask.Credential{Secret: true, Prefix: c.Prefix, Alphabet: c.Alphabet}
 			for _, v := range append(append([]string{c.Value}, c.Bad...), c.Extra...) {
 				if len(v) >= 8 {
-					filtered.Extra = append(filtered.Extra, v)
-				}
-			}
-			secrets = append(secrets, filtered)
-		}
-	}
-	leakMasker := livemask.New(secrets, nil)
-	for _, user := range config.Credentials {
-		if user.PartOf != "" {
-			for i, secret := range config.Credentials {
-				if secret.Env == user.PartOf {
-					var values []string
-					all := append(append([]string{}, secret.Values...), secret.BadValues...)
-					all = append(all, credentials[i].Extra...)
-					for _, v := range all {
-						if len(v) >= 8 {
-							values = append(values, v)
-						}
-					}
-					leakMasker.AddBasicSecret(user.Values[0], values...)
+					scanValues = append(scanValues, v)
 				}
 			}
 		}
 	}
+	leakMasker := lm.Subset(scanValues)
 	return config, livecapture.RelayStoreConfig{Masker: lm, Request: policy, QueryLocations: liveQueryLocations(config.Credentials), LeakMasker: leakMasker, Locations: liveRequestLocations(config.Credentials), Response: livemask.HeaderPolicy{Response: true, Kept: liveStrings(liveArray(l["kept_headers"])), ResponseCredentials: config.ResponseHeaders}, ResponseParts: config.ResponseBodies}, nil
 }
 func liveStrings(a strictjson.Array) []string {
@@ -262,8 +243,18 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 		default:
 		}
 	}
+	if s.store.Inputs().RecordingBound {
+		s.mu.Lock()
+		clear(s.exchanges)
+		s.mu.Unlock()
+	}
+	if _, refusal := frame.(*relaywire.Refusal); !refusal {
+		if err := s.store.LearnedEnd(); err != nil {
+			return err
+		}
+	}
 	f, ok := frame.(*relaywire.Exchange)
-	if !ok || f.Invocation == "identity" {
+	if !ok || f.Invocation == "identity" || s.store.Inputs().RecordingBound {
 		return nil
 	}
 	var request struct {
@@ -336,13 +327,18 @@ func (s *liveCommandSource) Refusal(f *relaywire.Refusal, c unconfined.RelayRefu
 		s.exchanges[facts.Invocation] = append(s.exchanges[facts.Invocation], observe.Exchange{Refusal: "QL44"})
 		s.mu.Unlock()
 	}
-	return nil
+	return s.store.LearnedEnd()
 }
 func (s *liveCommandSource) Match(f *relaywire.Match) (*relaywire.Playback, error) {
 	return s.store.Match(f)
 }
 
 func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observe.LiveInput) (observe.Run, error) {
+	if s.store != nil {
+		if err := s.store.LearnedEnd(); err != nil {
+			return observe.Run{}, err
+		}
+	}
 	if key["computation"] != nil {
 		return observe.Run{}, &decide.LiveScaffoldFault{Fault: &plan.Fault{Rule: "QE16", Cause: "U16a decision unavailable: live computation"}}
 	}
@@ -414,6 +410,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	closeErr := s.relay.Close(ctx, relaywire.Close{Invocation: id, Segment: segment})
 	s.mu.Lock()
 	xs := append([]observe.Exchange(nil), s.exchanges[id]...)
+	delete(s.exchanges, id)
 	s.mu.Unlock()
 	// Targets include the relay segment; comparison sees paths relative to it.
 	for i := range xs {
@@ -454,6 +451,7 @@ func contextWithRelayBound() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.Background(), liveRelayBound)
 }
 func (s *liveCommandSource) close() error {
+	defer func() { s.mu.Lock(); clear(s.exchanges); s.mu.Unlock() }()
 	ctx, cancel := contextWithRelayBound()
 	defer cancel()
 	_, err := s.relay.Stop(ctx)

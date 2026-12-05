@@ -61,24 +61,26 @@ type RelayTimedFault struct {
 // dependencies. U13's recording package owns disk publication.
 // No method starts a relay, writes a file, or decides a verdict.
 type RelayStore struct {
-	arrival, lastRefusalArrival int
-	classCounts, ruleCounts     map[string]uint64
-	mu                          sync.Mutex
-	config                      RelayStoreConfig
-	observed                    []relaywire.Frame
-	exchanges                   []*relaywire.Exchange
-	refusals                    []relayStoredRefusal
-	contexts                    map[string]RelayRefusalContext
-	pending                     map[string]bool
-	starts                      map[relayKey]int
-	inputs                      RelayDecisionInputs
-	receivedBytes               uint64
-	refusalCount                uint64
-	lastRefusal                 *relaywire.Refusal
-	exchangeCount               uint64
-	refusalsNotKept             uint64
-	requestLeak, scanBound      bool
-	finalized                   bool
+	arrival, lastRefusalArrival   int
+	classCounts, ruleCounts       map[string]uint64
+	mu                            sync.Mutex
+	config                        RelayStoreConfig
+	observed                      []relaywire.Frame
+	exchanges                     []*relaywire.Exchange
+	refusals                      []relayStoredRefusal
+	contexts                      map[string]RelayRefusalContext
+	pending                       map[string]bool
+	starts                        map[relayKey]int
+	inputs                        RelayDecisionInputs
+	receivedBytes                 uint64
+	refusalCount                  uint64
+	lastRefusal                   *relaywire.Refusal
+	exchangeCount                 uint64
+	refusalsNotKept               uint64
+	requestLeak, scanBound        bool
+	finalized                     bool
+	declaredValues, declaredBytes int
+	learnedBound                  bool
 }
 
 type relayStoredRefusal struct {
@@ -91,7 +93,8 @@ func NewRelayStore(config RelayStoreConfig) (*RelayStore, error) {
 	if config.Masker == nil {
 		return nil, fmt.Errorf("relay store requires a masker")
 	}
-	return &RelayStore{classCounts: map[string]uint64{}, ruleCounts: map[string]uint64{}, config: config, contexts: map[string]RelayRefusalContext{}, pending: map[string]bool{}, starts: map[relayKey]int{}, inputs: RelayDecisionInputs{Complete: true, InvocationFaults: map[string][]string{}, ExchangeBounds: map[string]bool{}}}, nil
+	values, size := config.Masker.ValueTotals()
+	return &RelayStore{declaredValues: values, declaredBytes: size, classCounts: map[string]uint64{}, ruleCounts: map[string]uint64{}, config: config, contexts: map[string]RelayRefusalContext{}, pending: map[string]bool{}, starts: map[relayKey]int{}, inputs: RelayDecisionInputs{Complete: true, InvocationFaults: map[string][]string{}, ExchangeBounds: map[string]bool{}}}, nil
 }
 
 func (s *RelayStore) Observe(frame relaywire.Frame) error {
@@ -106,6 +109,16 @@ func (s *RelayStore) Observe(frame relaywire.Frame) error {
 	}
 	if err := s.learn(copy); err != nil {
 		return err
+	}
+	switch copy.(type) {
+	case *relaywire.Exchange, *relaywire.Refusal:
+		values, size := s.config.Masker.ValueTotals()
+		if values-s.declaredValues >= 4096 || size-s.declaredBytes >= 256<<10 {
+			s.recordingBound()
+			s.learnedBound = true
+			s.inputs.RelayFault, s.inputs.AnyRelayFault = true, true
+			s.inputs.RunningAtEnd = s.pendingIDs()
+		}
 	}
 	arrival := s.arrival
 	s.arrival++

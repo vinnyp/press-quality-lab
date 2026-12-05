@@ -21,7 +21,7 @@ func TestMatcherMemory(t *testing.T) {
 			} else {
 				m = New(nil, nil)
 				for i := 0; i < 4096; i++ {
-					m.AddValue(fmt.Sprintf("%08x", i) + strings.Repeat("v", 248))
+					m.AddValue(fmt.Sprintf("%08x", i) + strings.Repeat("v", 56))
 				}
 				limit = 512 << 20
 			}

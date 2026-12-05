@@ -302,7 +302,7 @@ func TestPR16AliasTagTwins(t *testing.T) {
 var reviewedProcessTests = map[string]string{
 	"cmd/pql/live_real_api_process_test.go":            "d2c541543ef43b7a48437e5249e93800e9f5cdc108494fc096a9015df40260dc",
 	"cmd/pql/live_real_process_test.go":                "7ccaf08d0b6ae016572849b5dcf6dfad59385635c29eb9ec43f517bd7e8c998e",
-	"cmd/pql/live_fault_process_test.go":               "689b432c2ab93de68006f455881b14ee42fb2c3e88fe9c8fe9335d2b9ced683a",
+	"cmd/pql/live_fault_process_test.go":               "adaf983610cf3184a1175546afe6fcca2086c4a2e3727597e2d9791c3de1fac1",
 	"internal/corpusrunner/live_walking_test.go":       "f006d273ee831f1b19c730ecd6304602de3492ad0b3b71024dc61443aa82f0d4",
 	"cmd/pql/live_walking_scripted_test.go":            "06993df04dad5a2ec3d3d5294a5d76a0e2f0462caad98376584be19ba4bde955",
 	"internal/unconfined/relay_round6_test.go":         "17d9e3ef4d105bc4e8536e5d452a961bbb68585b5a0a96891b23c4b2ba29ce0d",
