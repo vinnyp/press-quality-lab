@@ -13,6 +13,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/recording"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
 // buildReplayConfig never consults LiveBindings: every supplied value is a
@@ -22,9 +23,7 @@ func buildReplayConfig(o commandOptions, p grade.Planned, stream *record.Masker,
 		return relaywire.Config{}, livecapture.RelayStoreConfig{}, nil, fmt.Errorf("recording unusable")
 	}
 	l := liveObject(p.Subject["live"])
-	if strings.HasPrefix(liveString(l["origin"]), "http:") && !set.LoopbackIdentity() {
-		return relaywire.Config{}, livecapture.RelayStoreConfig{}, nil, &grade.Error{Code: 2, Rule: "QL10", Cause: "identity_check"}
-	}
+
 	// Reuse the live location, response, stream and leak policies. Draw supplied
 	// values first; all ordinals are fixed before the relay sees traffic.
 	p.LiveBindings = map[string]string{}
@@ -189,4 +188,19 @@ func replayArguments(key, spec, subject strictjson.Object, set *recording.Replay
 		arguments[argument] = value
 	}
 	return words, arguments, nil
+}
+
+func replaySetExists(digest string) (bool, error) {
+	parent, err := throwaway.RunParent()
+	if err != nil {
+		return false, err
+	}
+	exists := false
+	err = recording.VisitStarted(parent, func(s recording.Started) (bool, error) {
+		if s.Digest == digest && digest != "" {
+			exists = true
+		}
+		return false, nil
+	}, true)
+	return exists, err
 }

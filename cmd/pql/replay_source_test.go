@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"strings"
 	"testing"
 
@@ -33,13 +32,7 @@ func TestReplayConfigCanariesAndIdentity(t *testing.T) {
 				set := &recording.ReplaySet{Facts: strictjson.Object{"synthetic": strictjson.Object{"loopback_identity": confirmed, "synthetic_credentials": confirmed}}}
 				stream := record.NewMasker(nil, nil)
 				cfg, store, replay, err := buildReplayConfig(commandOptions{Mode: "replay"}, grade.Planned{Subject: sub, Plan: plan.Plan{Checks: []plan.Check{{Keys: []plan.Object{{"family": "error_path", "probe": "canary_bad_key"}}}}}, LiveBindings: map[string]string{"SYNTH_SECRET": "caller-value", "SYNTH_USER": "caller-user"}}, stream, set)
-				if !confirmed && strings.HasPrefix(origin, "http:") {
-					var refusal *grade.Error
-					if !errors.As(err, &refusal) || refusal.Code != 2 || refusal.Rule != "QL10" || refusal.Cause != "identity_check" {
-						t.Fatalf("identity error=%v", err)
-					}
-					return
-				}
+
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -216,14 +209,13 @@ func TestReplayBoundFacts(t *testing.T) {
 	}
 }
 
-func TestReplayIdentityFacts(t *testing.T) {
+func TestReplayIdentityDeferredToReady(t *testing.T) {
 	for _, facts := range []strictjson.Object{
 		{"loopback_identity": true, "synthetic_credentials": false},
 		{"loopback_identity": false, "synthetic_credentials": true},
 	} {
 		_, _, _, err := buildReplayConfig(commandOptions{Mode: "replay"}, grade.Planned{Subject: replayConfigSubject()}, record.NewMasker(nil, nil), &recording.ReplaySet{Facts: strictjson.Object{"synthetic": facts}})
-		var refusal *grade.Error
-		if !errors.As(err, &refusal) || refusal.Code != 2 || refusal.Rule != "QL10" || refusal.Cause != "identity_check" {
+		if err != nil {
 			t.Fatalf("identity facts=%v error=%v", facts, err)
 		}
 	}

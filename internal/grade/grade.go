@@ -37,6 +37,7 @@ const ComputationWarning = "Warning: grading another person's subject file runs 
 type Options struct {
 	Mode                               plan.Mode
 	RecordTo                           string
+	ReplayFrom                         string
 	PlanOnly                           bool
 	Approve                            string
 	ApproveSet                         bool
@@ -68,6 +69,8 @@ type LiveHomeGuard interface {
 // Source is constructed inside the funnel. Its trace closes only after groups
 // end and the collector stops; otherwise a stuck collector may still hold it.
 type Dependencies struct {
+	ReadReplay      func(string, string, string) (*ReplaySet, error)
+	ReplaySetExists func(string) (bool, error)
 	// Standing prepares the immutable list before subject processing.
 	Standing     func() (func(Host, observe.Controls) Standing, error)
 	BinaryCommit func() string
@@ -165,8 +168,8 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var baselineInUse bool
 	var notes []string
 	var result = Result{Mode: "offline"}
-	if o.Mode == plan.LiveMode {
-		result.Mode = "live"
+	if o.Mode.IsLive() {
+		result.Mode = gradeMode(o.Mode)
 	}
 	var refreshGate func()
 	d = defaults(d)
@@ -282,7 +285,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				code = classified.Code
 			}
 		}
-		if err != nil && o.Mode == plan.LiveMode {
+		if err != nil && o.Mode.IsLive() {
 			var e *Error
 			if errors.As(err, &e) && strings.HasPrefix(e.Rule, "QL") {
 				result.Refusal = strictjson.Object{"rule": e.Rule, "cause": e.Cause}
@@ -393,13 +396,13 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		return 70, inputErr
 	}
 	var bindings []store.Binding
-	if o.Mode == plan.LiveMode {
+	if o.Mode.IsLive() {
 		bindings, err = liveDeclarations(o, s, d.Masker)
 		if err != nil {
 			return 2, err
 		}
 	}
-	if o.Mode != plan.LiveMode {
+	if !o.Mode.IsLive() {
 		for _, setting := range subjectArray(s["offline"]) {
 			for _, v := range subjectObject(subjectObject(setting)["env"]) {
 				if value, ok := v.(string); ok {
@@ -407,6 +410,15 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				}
 			}
 		}
+	}
+	var replaySet *ReplaySet
+	var replayReadErr error
+	if o.Mode == plan.ReplayMode {
+		l := subjectObject(s["live"])
+		if d.ReadReplay == nil {
+			return 70, failure(70, "QE16", "replay reader hook required")
+		}
+		replaySet, replayReadErr = d.ReadReplay(o.ReplayFrom, stringValue(l["origin"]), stringValue(l["base_path"]))
 	}
 	var chosen strictjson.Object
 	retired, accepted := strictjson.Array{}, strictjson.Array{}
@@ -428,7 +440,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			return 2, err
 		}
 	}
-	if !o.PlanOnly && !o.BaselineSet && o.Baseline == "" {
+	if !o.PlanOnly && !o.BaselineSet && o.Baseline == "" && (o.Mode != plan.ReplayMode || replaySet != nil && replaySet.Digest != "") {
 		if d.ReadStoreRoot == nil {
 			return 70, failure(70, "QE17", "store read hook required")
 		}
@@ -437,12 +449,25 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			return 70, failure(70, "QE17", "store root unreadable")
 		}
 		lane := "offline"
-		if o.Mode == plan.LiveMode {
+		if o.Mode.IsLive() {
 			lane = "live"
 		}
-		chosen, err = store.ReadBaselineLane(root, canonical, lane)
+		if o.Mode == plan.ReplayMode {
+			lane = ""
+			if replaySet != nil && replaySet.Digest != "" {
+				lane = "replay/" + replaySet.Digest
+			}
+		}
+		if lane != "" {
+			chosen, err = store.ReadBaselineLane(root, canonical, lane)
+		}
 		if err != nil {
 			return 70, failure(70, "QE17", err.Error())
+		}
+	}
+	if o.Mode == plan.ReplayMode && chosen != nil {
+		if err := replayBaseline(chosen, replaySet, d.ReplaySetExists); err != nil {
+			return 2, err
 		}
 	}
 	fixed := in.Input
@@ -461,9 +486,12 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	host := hostValue.recordFields()
 	result = Result{Mode: "offline", Host: hostValue, Standing: computeStanding(hostValue, observe.Controls{})}
-	if o.Mode == plan.LiveMode {
-		result.Mode = "live"
+	if o.Mode.IsLive() {
+		result.Mode = gradeMode(o.Mode)
 		result.Standing = Standing{Standing: "none"}
+	}
+	if o.Mode == plan.ReplayMode && replayReadErr != nil {
+		return 2, failure(2, "QL55", "recording_unreadable")
 	}
 	notRun := "not_run"
 	result.Standing.Cause = &notRun
@@ -525,7 +553,10 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	liveHomeAction := ""
 	var finishRecording func(strictjson.Object, strictjson.Object, bool)
 	finish := func(checks []collect.Check, controls observe.Controls) (int, error) {
-		if o.Mode == plan.LiveMode {
+		if o.Mode == plan.ReplayMode {
+			replayDivergence(checks, replaySet, in)
+		}
+		if o.Mode.IsLive() {
 			causes := strictjson.Array{}
 			for _, ch := range checks {
 				if ch.Result.Cause != "" {
@@ -656,7 +687,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 					fault("missing id list diagnostic failed", writeMissingDiagnostic(d.Stderr, path))
 				}
 			}
-			if o.Anchor && subjectObject(output["anchor"])["result"] == "anchored" && len(writeFaults) == 0 {
+			if o.Anchor && subjectObject(output["anchor"])["result"] == "anchored" && len(writeFaults) == 0 && (o.Mode != plan.ReplayMode || result.RecordingDigest != nil) {
 				doc, e := buildBaseline(chosen, p, output, canonical, r.SubjectFileDigest, d.Now(), result)
 				if e == nil {
 					var st *store.Store
@@ -693,8 +724,14 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		}
 		return code, nil
 	}
-	if o.Mode == plan.LiveMode {
-		return liveFront(o, d, out, &result, workspace, in, p, data, bindings, func(guard LiveHomeGuard, copies map[string]throwaway.LiveCopy) (code int, err error) {
+	if o.Mode.IsLive() {
+		front := func(run func(LiveHomeGuard, map[string]throwaway.LiveCopy) (int, error)) (int, error) {
+			if o.Mode == plan.ReplayMode {
+				return replayFront(d, &result, workspace, in, replaySet, p, finish, run)
+			}
+			return liveFront(o, d, out, &result, workspace, in, p, data, bindings, run)
+		}
+		return front(func(guard LiveHomeGuard, copies map[string]throwaway.LiveCopy) (code int, err error) {
 			planned.LiveBinary = copies[planned.Binary.Path]
 			planned.LiveBindings = map[string]string{}
 			for _, b := range bindings {
@@ -724,6 +761,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			closeSource = closer
 			var startupRelay interface{ RelayEnded() bool }
 			if e != nil && (source == nil || !errors.As(e, &startupRelay) || !startupRelay.RelayEnded()) {
+				if o.Mode == plan.ReplayMode {
+					result.Live = nil
+				}
 				var refusal *Error
 				if errors.As(e, &refusal) {
 					return refusal.Code, e
@@ -745,6 +785,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				for k, v := range summary.LiveSummary() {
 					target[k] = v
 				}
+			}
+			if o.Mode == plan.ReplayMode {
+				subjectObject(result.Live["summary"])["recording_digest"] = replayDigest(replaySet)
 			}
 			endErr := errors.Join(collectErr, e)
 			var relayEnd interface{ RelayEnded() bool }
@@ -810,7 +853,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if controls, known := tracked.snapshot(); known {
 			hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
 			result.Host = hostValue
-			if o.Mode != plan.LiveMode {
+			if !o.Mode.IsLive() {
 				result.Standing = computeStanding(hostValue, controls)
 			}
 		}

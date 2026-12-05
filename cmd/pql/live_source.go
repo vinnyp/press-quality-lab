@@ -135,7 +135,7 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 	lm := storeConfig.Masker
 	s.copy = p.LiveBinary
 	changed, copyErr := s.copy.Changed()
-	if copyErr != nil || changed || fmt.Sprintf("%x", s.copy.Sum) != p.Binary.Digest {
+	if !(set != nil && p.Binary.Path == "" && p.Binary.Digest == "") && (copyErr != nil || changed || fmt.Sprintf("%x", s.copy.Sum) != p.Binary.Digest) {
 		return nil, nil, &plan.Fault{Rule: "QL21", Cause: "copy_changed"}
 	}
 	engine, err := os.Executable()
@@ -175,6 +175,13 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 		}
 	}
 	if set != nil {
+		if strings.HasPrefix(s.config.Origin, "http:") && !set.LoopbackIdentity() {
+			refusal := &grade.Error{Code: 2, Rule: "QL10", Cause: "identity_check"}
+			if closeErr := s.close(); closeErr != nil {
+				return nil, nil, errors.Join(refusal, closeErr)
+			}
+			return nil, nil, refusal
+		}
 		return s, close, nil
 	}
 	s.gradeID, err = liveToken()
@@ -556,6 +563,9 @@ func (s *liveCommandSource) close() error {
 	final, e := s.store.Finalize()
 	s.final = final
 	s.summary = liveStoreSummary(final)
+	if s.replaySet != nil {
+		s.summary = replayStoreSummary(final, err)
+	}
 	s.writeRecordingTraffic()
 	return errors.Join(err, e)
 }
@@ -575,6 +585,13 @@ func liveStoreSummary(final livecapture.RelayStoreResult) strictjson.Object {
 		}
 	}
 	return strictjson.Object{"exchanges": exchanges, "refusals": refusals, "complete": final.Inputs.Complete && !final.Unusable && !final.MaskingUnconfirmed, "recording_digest": nil, "refusals_not_kept": strictjson.Number(strconv.FormatUint(final.RefusalsNotKept, 10))}
+}
+
+// Replay completeness records an early end, independently of recording usability.
+func replayStoreSummary(final livecapture.RelayStoreResult, err error) strictjson.Object {
+	summary := liveStoreSummary(final)
+	summary["complete"] = err == nil && !final.Inputs.RelayFault && !final.Inputs.CallerEnd && !final.Inputs.LearnedBound
+	return summary
 }
 func (s *liveCommandSource) LiveSummary() strictjson.Object { return s.summary }
 
