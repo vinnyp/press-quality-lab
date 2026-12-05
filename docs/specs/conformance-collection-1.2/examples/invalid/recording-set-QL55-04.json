@@ -35,7 +35,7 @@
     "status": 200,
     "headers": [
       [
-        "Content-Type",
+        "content-type",
         "application/json"
       ]
     ],
