@@ -13,7 +13,6 @@ type searchPattern struct {
 	candidate
 	text         string
 	spelling     string
-	group        *wholeGroup
 	tail         string
 	minimum      int
 	mode         int
@@ -21,50 +20,22 @@ type searchPattern struct {
 	ends, stable []int
 }
 
-// A compressed suffix trie shares both prefixes and terminal lengths. Its
-// node count is bounded by twice the number of whole spellings.
-type wholeGroup struct {
-	prefix   string
-	children []*wholeGroup
-	patterns []searchPattern
-}
-
-func suffixGroup(patterns []searchPattern, depth int) *wholeGroup {
-	g := &wholeGroup{}
-	end := depth
-	first, last := patterns[0].spelling, patterns[len(patterns)-1].spelling
-	for end < min(len(first), len(last)) && first[end] == last[end] {
-		end++
-	}
-	g.prefix = patterns[0].spelling[depth:end]
-	for len(patterns) > 0 && len(patterns[0].spelling) == end {
-		g.patterns = append(g.patterns, patterns[0])
-		patterns = patterns[1:]
-	}
-	for len(patterns) > 0 {
-		n := 1
-		for n < len(patterns) && patterns[n].spelling[end] == patterns[0].spelling[end] {
-			n++
-		}
-		g.children = append(g.children, suffixGroup(patterns[:n], end))
-		patterns = patterns[n:]
-	}
-	return g
-}
-
 type matchNode struct {
 	edgeStart int32
 	fail      int32
 	output    int32
 	edgeCount uint16
+	whole     [3]int32
+	partial   int32
 }
 type matchEdge struct {
 	next int32
 	char byte
 }
 type matchOutput struct {
-	index int
-	next  int32
+	index       int
+	next        int32
+	partialNext int32
 }
 type patternMatcher struct {
 	work     func()
@@ -77,6 +48,9 @@ type patternMatcher struct {
 }
 
 func (p *patternMatcher) edge(node int32, char byte) int32 {
+	if p.work != nil {
+		p.work()
+	}
 	n := p.nodes[node]
 	edges := p.edges[int(n.edgeStart) : int(n.edgeStart)+int(n.edgeCount)]
 	i := sort.Search(len(edges), func(i int) bool { return edges[i].char >= char })
@@ -155,9 +129,12 @@ func (m *Masker) buildMatcher() *patternMatcher {
 					}
 				}
 				pattern.spelling = pattern.text
-				if !partial && len(pattern.text) > 64 {
-					pattern.text = pattern.text[:64]
+				// Reverse bytes, not runes: the matching coordinates are UTF-8 bytes.
+				reversed := []byte(pattern.text)
+				for a, b := 0, len(reversed)-1; a < b; a, b = a+1, b-1 {
+					reversed[a], reversed[b] = reversed[b], reversed[a]
 				}
+				pattern.text = string(reversed)
 				p.patterns = append(p.patterns, pattern)
 			}
 		}
@@ -184,30 +161,6 @@ func (m *Masker) buildMatcher() *patternMatcher {
 		add(pair.secret, pair.user, pair.user.text+":"+pair.secret.text, "", 0, false)
 		pair.patterns = append([]searchPattern(nil), p.patterns[before:]...)
 	}
-	// Group bounded seeds, then build compressed tries of their suffixes.
-	groups := map[string][]searchPattern{}
-	var grouped []searchPattern
-	for _, pattern := range p.patterns {
-		if pattern.partial || len(pattern.spelling) <= 64 {
-			grouped = append(grouped, pattern)
-			continue
-		}
-		key := string(rune(pattern.mode)) + pattern.text
-		if len(groups[key]) == 0 {
-			grouped = append(grouped, pattern)
-		}
-		groups[key] = append(groups[key], pattern)
-	}
-	for i := range grouped {
-		pattern := &grouped[i]
-		if pattern.partial || len(pattern.spelling) <= 64 {
-			continue
-		}
-		patterns := groups[string(rune(pattern.mode))+pattern.text]
-		sort.Slice(patterns, func(i, j int) bool { return patterns[i].spelling < patterns[j].spelling })
-		pattern.group = suffixGroup(patterns, 64)
-	}
-	p.patterns = grouped
 	indices := make([]int, len(p.patterns))
 	for i := range indices {
 		indices[i] = i
@@ -229,8 +182,15 @@ func (m *Masker) buildMatcher() *patternMatcher {
 	var build func(int32, []int, int)
 	build = func(node int32, indexes []int, depth int) {
 		for len(indexes) > 0 && len(p.patterns[indexes[0]].text) == depth {
-			p.outputs = append(p.outputs, matchOutput{indexes[0], p.nodes[node].output})
+			p.outputs = append(p.outputs, matchOutput{index: indexes[0], next: p.nodes[node].output})
 			p.nodes[node].output = int32(len(p.outputs))
+			pattern := p.patterns[indexes[0]]
+			if pattern.partial {
+				p.outputs[len(p.outputs)-1].partialNext = p.nodes[node].partial
+				p.nodes[node].partial = int32(len(p.outputs))
+			} else {
+				p.nodes[node].whole[pattern.mode] = node
+			}
 			indexes = indexes[1:]
 		}
 		var edges []matchEdge
@@ -270,6 +230,22 @@ func (m *Masker) buildMatcher() *patternMatcher {
 			if next := p.edge(failure, c); next != child {
 				p.nodes[child].fail = next
 			}
+
+			failed := p.nodes[p.nodes[child].fail]
+			for mode := range 3 {
+				if p.nodes[child].whole[mode] == 0 {
+					p.nodes[child].whole[mode] = failed.whole[mode]
+				}
+			}
+			if p.nodes[child].partial == 0 {
+				p.nodes[child].partial = failed.partial
+			} else {
+				last := p.nodes[child].partial
+				for p.outputs[last-1].partialNext != 0 {
+					last = p.outputs[last-1].partialNext
+				}
+				p.outputs[last-1].partialNext = failed.partial
+			}
 			inherited := p.nodes[p.nodes[child].fail].output
 			if p.nodes[child].output == 0 {
 				p.nodes[child].output = inherited
@@ -285,145 +261,213 @@ func (m *Masker) buildMatcher() *patternMatcher {
 
 	return p
 }
+
+// Complete whole spellings are indexed, so a near match never causes a
+// second byte walk. Reading backwards makes the failure chain enumerate
+// matches at one start, longest first. Masking needs only the best of these;
+// scans retain the chain because an exemption can depend on value identity.
 func (p *patternMatcher) candidates(s string) []candidate {
-	if len(p.patterns) == 0 {
-		return nil
-	}
+	return p.filteredCandidates(s, nil)
+}
+
+func (p *patternMatcher) filteredCandidates(s string, segments []Span) []candidate {
 	var out []candidate
+	p.visit(s, false, segments, func(c candidate) bool {
+		out = append(out, c)
+		return false
+	})
+	return out
+}
+
+func (p *patternMatcher) visit(s string, all bool, segments []Span, report func(candidate) bool) bool {
+	if len(p.patterns) == 0 {
+		return false
+	}
+	// Keep equal-length identities: earlier replacements can assign ordinals
+	// that change the winning identity later in this very text.
+	best := make(map[[2]int32][]int)
 	for mode := 0; mode < 3; mode++ {
 		text := s
 		var positions []int
 		if mode != 0 {
 			text, positions = normalized(s, mode)
 		}
+		makeCandidate := func(index, start int) (candidate, bool) {
+			pattern := p.patterns[index]
+			f := pattern.f
+			raw := pattern.matched
+			spelling := f.Text
+			if pattern.tail != "" {
+				// Choose the longest actual closed-list form at this start. Shorter
+				// candidates with the same start and precedence can never win.
+				found := false
+				ends := pattern.ends
+				lo, hi := 0, len(ends)
+				for lo+1 < hi {
+					mid := (lo + hi) / 2
+					if strings.HasPrefix(text[start:], pattern.extension[:pattern.stableAt(mid)]) {
+						lo = mid
+					} else {
+						hi = mid
+					}
+				}
 
-		nodes := p.nodes
-		n := int32(0)
-		for at := 0; at < len(text); at++ {
-			c := text[at]
-			// Most evidence bytes do not start any form. A fixed root table avoids
-			// a map lookup (and its race-instrumentation cost) for each such byte.
-			if n == 0 {
-				n = p.roots[c]
-				if n == 0 {
-					continue
+				for j := lo; j >= 0 && ends[j] >= pattern.minimum; j-- {
+					test := specificForm(pattern.tail[:ends[j]], f)
+					if mode != 0 {
+						test, _ = normalized(test, mode)
+					}
+					if strings.HasPrefix(text[start:], test) {
+						raw = pattern.tail[:ends[j]]
+						f.Text = specificForm(raw, f)
+						spelling = test
+						found = true
+						break
+					}
+				}
+				if !found {
+					return candidate{}, false
 				}
 			} else {
-				for n != 0 && p.edge(n, c) == 0 {
-					n = nodes[n].fail
-				}
-				n = p.edge(n, c)
+				spelling = pattern.spelling
 			}
-			for output := nodes[n].output; output != 0; output = p.outputs[output-1].next {
-				pattern := p.patterns[p.outputs[output-1].index]
-				if pattern.mode != mode {
+			end := start + len(spelling)
+			if pattern.partial && !strings.HasPrefix(text[start:], spelling) {
+				return candidate{}, false
+			}
+			c := pattern.candidate
+			c.start, c.end = start, end
+			if positions != nil {
+				c.start, c.end = positions[start], positions[end-1]+1
+			}
+			c.f, c.matched = f, raw
+			c.normalized = mode != 0 && c.end-c.start != len(spelling)
+			return c, true
+		}
+		segment := len(segments) - 1
+		emit := func(c candidate) bool {
+			if segments != nil && (segment < 0 || c.end > segments[segment].End) {
+				return false
+			}
+			if p.compare != nil {
+				p.compare()
+			}
+			return report(c)
+		}
+		n := int32(0)
+		previousSegment := segment
+		for at := len(text) - 1; at >= 0; at-- {
+			// Normalize the whole original text first. Resetting at declared
+			// locations then prevents a match crossing them, even when the
+			// location consists entirely of removed whitespace or ANSI bytes.
+			if segments != nil {
+				original := at
+				if positions != nil {
+					original = positions[at]
+				}
+				for segment >= 0 && original < segments[segment].Start {
+					segment--
+				}
+				if segment < 0 {
+					break
+				}
+				if segment != previousSegment {
+					n = 0
+					previousSegment = segment
+				}
+				if original >= segments[segment].End {
+					n = 0
 					continue
 				}
-				start := at + 1 - len(pattern.text)
-				if pattern.group != nil {
-					g := pattern.group
-					end := start + 64
-					for g != nil {
-						matched := true
-						for i := range len(g.prefix) {
-							if p.work != nil {
-								p.work()
-							}
-							if end+i >= len(text) || text[end+i] != g.prefix[i] {
-								matched = false
-								break
-							}
+			}
+			c := text[at]
+			if n == 0 {
+				if p.work != nil {
+					p.work()
+				}
+				n = p.roots[c]
+			} else {
+				next := p.edge(n, c)
+				for n != 0 && next == 0 {
+					n = p.nodes[n].fail
+					next = p.edge(n, c)
+				}
+				n = next
+			}
+			if n == 0 {
+				continue
+			}
+
+			if all {
+				for output := p.nodes[n].output; output != 0; output = p.outputs[output-1].next {
+					index := p.outputs[output-1].index
+					pattern := p.patterns[index]
+					if pattern.mode != mode || pattern.partial {
+						continue
+					}
+					if p.work != nil {
+						p.work()
+					}
+					candidate, ok := makeCandidate(index, at)
+					if ok && emit(candidate) {
+						return true
+					}
+				}
+			} else if terminal := p.nodes[n].whole[mode]; terminal != 0 {
+				cacheKey := [2]int32{terminal, int32(mode)}
+
+				indices, exists := best[cacheKey]
+				if !exists {
+					length := -1
+					identities := map[[2]*value]int{}
+					for output := p.nodes[terminal].output; output != 0; output = p.outputs[output-1].next {
+						i := p.outputs[output-1].index
+						pattern := p.patterns[i]
+						if pattern.mode != mode || pattern.partial {
+							continue
 						}
-						if !matched {
+						if len(pattern.text) < length {
 							break
 						}
-						end += len(g.prefix)
-						for _, full := range g.patterns {
-							if p.compare != nil {
-								p.compare()
-							}
-							c := full.candidate
-							c.start, c.end = start, end
-							if positions != nil {
-								c.start, c.end = positions[start], positions[end-1]+1
-							}
-							c.normalized = mode != 0 && c.end-c.start != end-start
-							out = append(out, c)
-						}
-						if end >= len(text) {
-							break
-						}
-						children := g.children
-						i := sort.Search(len(children), func(i int) bool { return children[i].prefix[0] >= text[end] })
 						if p.work != nil {
 							p.work()
 						}
-						if i == len(children) || children[i].prefix[0] != text[end] {
-							break
-						}
-						g = children[i]
-					}
-					continue
-				}
-
-				f := pattern.f
-				raw := pattern.matched
-				spelling := f.Text
-				if pattern.tail != "" {
-					// Choose the longest actual closed-list form at this start. Shorter
-					// candidates with the same start and precedence can never win.
-					found := false
-					ends := pattern.ends
-					lo, hi := 0, len(ends)
-					for lo+1 < hi {
-						mid := (lo + hi) / 2
-						if strings.HasPrefix(text[start:], pattern.extension[:pattern.stableAt(mid)]) {
-							lo = mid
+						length = len(pattern.text)
+						identity := [2]*value{pattern.v, pattern.user}
+						if slot, exists := identities[identity]; exists {
+							if better(pattern.candidate, p.patterns[indices[slot]].candidate) {
+								indices[slot] = i
+							}
 						} else {
-							hi = mid
+							identities[identity] = len(indices)
+							indices = append(indices, i)
 						}
 					}
-
-					for j := lo; j >= 0 && ends[j] >= pattern.minimum; j-- {
-						test := specificForm(pattern.tail[:ends[j]], f)
-						if mode != 0 {
-							test, _ = normalized(test, mode)
-						}
-						if strings.HasPrefix(text[start:], test) {
-							raw = pattern.tail[:ends[j]]
-							f.Text = specificForm(raw, f)
-							spelling = test
-							found = true
-							break
-						}
-					}
-					if !found {
-						continue
-					}
-				} else {
-					spelling = pattern.spelling
+					best[cacheKey] = indices
 				}
-				if p.compare != nil {
-					p.compare()
+				for _, index := range indices {
+					candidate, ok := makeCandidate(index, at)
+					if ok && emit(candidate) {
+						return true
+					}
 				}
-				if !strings.HasPrefix(text[start:], spelling) {
+			}
+			for output := p.nodes[n].partial; output != 0; output = p.outputs[output-1].partialNext {
+				index := p.outputs[output-1].index
+				if p.patterns[index].mode != mode {
 					continue
 				}
-				end := start + len(spelling)
-				originalStart, originalEnd := start, end
-				if positions != nil {
-					originalStart = positions[start]
-					originalEnd = positions[end-1] + 1
+				if p.work != nil {
+					p.work()
 				}
-				candidate := pattern.candidate
-				candidate.start, candidate.end = originalStart, originalEnd
-				candidate.f, candidate.matched = f, raw
-				candidate.normalized = mode != 0 && (originalEnd-originalStart != len(spelling))
-				out = append(out, candidate)
+				candidate, ok := makeCandidate(index, at)
+				if ok && emit(candidate) {
+					return true
+				}
 			}
 		}
 	}
-	return out
+	return false
 }
 
 func specificForm(raw string, f Form) string {

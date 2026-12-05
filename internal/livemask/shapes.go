@@ -210,7 +210,7 @@ func (m *Masker) ConfirmText(raw string) bool {
 		}
 	}()
 	text, spans := m.transform(raw, false)
-	for _, c := range m.scanCandidates(text) {
+	return m.visitScanCandidates(text, func(c candidate) bool {
 		covered := false
 		for _, span := range spans {
 			if c.start >= span.Start && c.end <= span.End {
@@ -218,9 +218,6 @@ func (m *Masker) ConfirmText(raw string) bool {
 				break
 			}
 		}
-		if !covered {
-			return true
-		}
-	}
-	return false
+		return !covered
+	})
 }

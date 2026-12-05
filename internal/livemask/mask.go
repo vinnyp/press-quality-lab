@@ -401,6 +401,21 @@ func normalized(s string, mode int) (string, []int) {
 	return b.String(), positions
 }
 func (m *Masker) candidates(s string) []candidate {
+	return m.allowedCandidates(s, nil)
+}
+
+func (m *Masker) allowedCandidates(s string, segments []Span) []candidate {
+	var out []candidate
+	m.visitCandidates(s, false, segments, func(c candidate) bool {
+		out = append(out, c)
+		return false
+	})
+	return out
+}
+
+// Scans visit every identity lazily: an exempt longer value must not hide a
+// shorter value at the same start. They never allocate an occurrence list.
+func (m *Masker) visitCandidates(s string, all bool, segments []Span, report func(candidate) bool) bool {
 	if m.matcher == nil || m.dirty && len(m.values)-m.matcherValues+len(m.pairs)-m.matcherPairs >= max(64, m.matcherValues/4) {
 		m.matcher = m.buildMatcher()
 		m.matcherValues, m.matcherPairs = len(m.values), len(m.pairs)
@@ -411,7 +426,6 @@ func (m *Masker) candidates(s string) []candidate {
 		m.secondary = pending.buildMatcher()
 		m.dirty = false
 	}
-	var out []candidate
 	for _, v := range m.rawValues {
 		offset := 0
 		for offset < len(s) {
@@ -420,15 +434,52 @@ func (m *Masker) candidates(s string) []candidate {
 				break
 			}
 			at += offset
-			out = append(out, candidate{v: v, start: at, end: at + len(v.text), matched: v.text, f: Form{Text: v.text}})
+			c := candidate{v: v, start: at, end: at + len(v.text), matched: v.text, f: Form{Text: v.text}}
+			if insideSegments(c, segments) && report(c) {
+				return true
+			}
 			offset = at + 1
 		}
 	}
-	out = append(out, m.matcher.candidates(s)...)
-	if m.secondary != nil {
-		out = append(out, m.secondary.candidates(s)...)
+	if m.matcher.visit(s, all, segments, report) {
+		return true
 	}
-	return out
+	return m.secondary != nil && m.secondary.visit(s, all, segments, report)
+}
+
+// The complement of declared locations is passed to the matcher as original
+// byte intervals. This avoids enumerating rejected nested matches at a location.
+func locationSegments(size int, locations []Location) []Span {
+	var occupied []Span
+	for _, loc := range locations {
+		if loc.Value != "" {
+			occupied = append(occupied, Span{loc.Start, loc.End})
+		}
+	}
+	if len(occupied) == 0 {
+		return nil
+	}
+	sort.Slice(occupied, func(i, j int) bool { return occupied[i].Start < occupied[j].Start })
+	segments := make([]Span, 0, len(occupied)+1)
+	cursor := 0
+	for _, span := range occupied {
+		if span.Start > cursor {
+			segments = append(segments, Span{cursor, span.Start})
+		}
+		cursor = max(cursor, span.End)
+	}
+	if cursor < size {
+		segments = append(segments, Span{cursor, size})
+	}
+	return segments
+}
+
+func insideSegments(c candidate, segments []Span) bool {
+	if segments == nil {
+		return true
+	}
+	i := sort.Search(len(segments), func(i int) bool { return segments[i].End >= c.end })
+	return i < len(segments) && c.start >= segments[i].Start
 }
 
 func better(a, b candidate) bool {
@@ -538,26 +589,16 @@ func (m *Masker) transform(s string, stars bool) (string, []Span) {
 	return m.transformLocations(s, stars, nil)
 }
 func (m *Masker) transformLocations(s string, stars bool, locations []Location) (string, []Span) {
-	candidates := m.candidates(s)
+
+	segments := locationSegments(len(s), locations)
+	candidates := m.allowedCandidates(s, segments)
 	if m.learnedEnd {
-		candidates = append(candidates, m.shapeCandidates(s)...)
-	}
-	// A declared location is replaced whole even when a value outside it has
-	// a spelling overlapping its bytes. Location replacement owns that span.
-	filtered := candidates[:0]
-	for _, c := range candidates {
-		overlaps := false
-		for _, loc := range locations {
-			if loc.Value != "" && c.start < loc.End && c.end > loc.Start {
-				overlaps = true
-				break
+		for _, c := range m.shapeCandidates(s) {
+			if insideSegments(c, segments) {
+				candidates = append(candidates, c)
 			}
 		}
-		if !overlaps {
-			filtered = append(filtered, c)
-		}
 	}
-	candidates = filtered
 	for _, loc := range locations {
 		if loc.Value == "" {
 			continue
@@ -759,19 +800,17 @@ func (m *Masker) Scan(r Result) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for i, s := range r.Texts {
-		for _, c := range m.scanCandidates(s) {
-			covered := false
+		if m.visitScanCandidates(s, func(c candidate) bool {
 			if i < len(r.Written) {
 				for _, p := range r.Written[i] {
 					if c.start >= p.Start && c.end <= p.End {
-						covered = true
-						break
+						return false
 					}
 				}
 			}
-			if !covered {
-				return true
-			}
+			return true
+		}) {
+			return true
 		}
 	}
 	return false
@@ -782,35 +821,37 @@ func (m *Masker) Scan(r Result) bool {
 func (m *Masker) ScanText(s string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return len(m.scanCandidates(s)) != 0
+	return m.visitScanCandidates(s, func(candidate) bool { return true })
 }
 
-// A scan also recognizes a fresh shape without changing grade discoveries or
-// ordinals. The caller decides QL47's response/seed exceptions and leak scope.
-func (m *Masker) scanCandidates(s string) []candidate {
-	return append(m.candidates(s), m.shapeCandidates(s)...)
-}
-
-// ScanOutsideText reports matches outside every supplied declared location.
-// The caller supplies locations for the scanned values in this invocation,
-// including all locations when several credentials share a value. It owns
-// QL47's secret selection, detection floor, shape exceptions and verdict.
-func (m *Masker) ScanOutsideText(s string, locations []Span) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for _, c := range m.scanCandidates(s) {
-		inside := false
-		for _, loc := range locations {
-			if c.start >= loc.Start && c.end <= loc.End {
-				inside = true
-				break
-			}
-		}
-		if !inside {
+// A scan recognizes fresh shapes without changing discoveries or ordinals.
+func (m *Masker) visitScanCandidates(s string, report func(candidate) bool) bool {
+	// Coverage exemptions depend only on spans. If the longest match at a
+	// start is covered, every shorter one there is covered by that same span.
+	if m.visitCandidates(s, false, nil, report) {
+		return true
+	}
+	for _, c := range m.shapeCandidates(s) {
+		if report(c) {
 			return true
 		}
 	}
 	return false
+}
+
+// ScanOutsideText reports matches outside every supplied declared location.
+// The caller owns QL47's secret selection, detection floor and leak scope.
+func (m *Masker) ScanOutsideText(s string, locations []Span) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.visitScanCandidates(s, func(c candidate) bool {
+		for _, loc := range locations {
+			if c.start >= loc.Start && c.end <= loc.End {
+				return false
+			}
+		}
+		return true
+	})
 }
 
 // ReplaceCollected omits a field from ordinal allocation after the final pass
@@ -858,30 +899,22 @@ func (m *Masker) ScanValuesOutsideText(s string, locations []ValueSpan) bool {
 	}
 	owner.mu.Lock()
 	defer owner.mu.Unlock()
-	var matches []candidate
-	if m.parent != nil {
-		if m.matcher == nil {
-			selected := &Masker{}
-			for _, v := range owner.values {
-				if m.selected[v.text] {
-					selected.values = append(selected.values, v)
-				}
+
+	if m.parent != nil && m.matcher == nil {
+		selected := &Masker{}
+		for _, v := range owner.values {
+			if m.selected[v.text] {
+				selected.values = append(selected.values, v)
 			}
-			for _, pair := range owner.pairs {
-				if m.selected[pair.secret.text] {
-					selected.pairs = append(selected.pairs, pair)
-				}
-			}
-			m.matcher = selected.buildMatcher()
 		}
-		matches = m.matcher.candidates(s)
-	} else {
-		matches = owner.candidates(s)
+		for _, pair := range owner.pairs {
+			if m.selected[pair.secret.text] {
+				selected.pairs = append(selected.pairs, pair)
+			}
+		}
+		m.matcher = selected.buildMatcher()
 	}
-	for _, c := range matches {
-		if m.parent != nil && !m.selected[c.v.text] {
-			continue
-		}
+	report := func(c candidate) bool {
 		inside := false
 		for _, loc := range locations {
 			if c.start >= loc.Start && c.end <= loc.End {
@@ -893,11 +926,12 @@ func (m *Masker) ScanValuesOutsideText(s string, locations []ValueSpan) bool {
 				}
 			}
 		}
-		if !inside {
-			return true
-		}
+		return !inside
 	}
-	return false
+	if m.parent != nil {
+		return m.matcher.visit(s, true, nil, report)
+	}
+	return owner.visitCandidates(s, true, nil, report)
 }
 
 // Learn registers a text's credential locations and shape discoveries without
