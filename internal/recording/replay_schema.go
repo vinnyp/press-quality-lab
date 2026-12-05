@@ -81,7 +81,11 @@ func recordingSchema(root, schema strictjson.Object, value any) bool {
 			}
 		case "enum":
 			found := false
-			for _, candidate := range argument.(strictjson.Array) {
+			candidates, ok := argument.(strictjson.Array)
+			if !ok {
+				return false
+			}
+			for _, candidate := range candidates {
 				found = found || reflect.DeepEqual(candidate, value)
 			}
 			if !found {
@@ -90,7 +94,11 @@ func recordingSchema(root, schema strictjson.Object, value any) bool {
 		case "minimum", "maximum":
 			if number, ok := value.(strictjson.Number); ok {
 				a, aok := new(big.Rat).SetString(string(number))
-				b, bok := new(big.Rat).SetString(string(argument.(strictjson.Number)))
+				bound, ok := argument.(strictjson.Number)
+				if !ok {
+					return false
+				}
+				b, bok := new(big.Rat).SetString(string(bound))
 				if !aok || !bok {
 					return false
 				}
@@ -116,7 +124,14 @@ func recordingSchema(root, schema strictjson.Object, value any) bool {
 				}
 			}
 			if count >= 0 {
-				limit, _ := new(big.Rat).SetString(string(argument.(strictjson.Number)))
+				bound, ok := argument.(strictjson.Number)
+				if !ok {
+					return false
+				}
+				limit, ok := new(big.Rat).SetString(string(bound))
+				if !ok {
+					return false
+				}
 				cmp := new(big.Rat).SetInt64(int64(count)).Cmp(limit)
 				if strings.HasPrefix(keyword, "min") && cmp < 0 || strings.HasPrefix(keyword, "max") && cmp > 0 {
 					return false
@@ -124,7 +139,11 @@ func recordingSchema(root, schema strictjson.Object, value any) bool {
 			}
 		case "pattern":
 			if s, ok := value.(string); ok {
-				expression := strings.ReplaceAll(argument.(string), `\u0000`, `\x{0000}`)
+				pattern, ok := argument.(string)
+				if !ok {
+					return false
+				}
+				expression := strings.ReplaceAll(pattern, `\u0000`, `\x{0000}`)
 				expression = strings.ReplaceAll(expression, `\u001f`, `\x{001f}`)
 				re, err := regexp.Compile(expression)
 				if err != nil || !re.MatchString(s) {
@@ -133,8 +152,16 @@ func recordingSchema(root, schema strictjson.Object, value any) bool {
 			}
 		case "required":
 			if object, ok := value.(strictjson.Object); ok {
-				for _, name := range argument.(strictjson.Array) {
-					if _, exists := object[name.(string)]; !exists {
+				names, ok := argument.(strictjson.Array)
+				if !ok {
+					return false
+				}
+				for _, name := range names {
+					n, ok := name.(string)
+					if !ok {
+						return false
+					}
+					if _, exists := object[n]; !exists {
 						return false
 					}
 				}
@@ -142,7 +169,10 @@ func recordingSchema(root, schema strictjson.Object, value any) bool {
 		case "additionalProperties":
 			if argument == false {
 				if object, ok := value.(strictjson.Object); ok {
-					properties, _ := schema["properties"].(strictjson.Object)
+					var properties strictjson.Object
+					if found, ok := schema["properties"].(strictjson.Object); ok {
+						properties = found
+					}
 					for name := range object {
 						if _, exists := properties[name]; !exists {
 							return false
@@ -152,33 +182,64 @@ func recordingSchema(root, schema strictjson.Object, value any) bool {
 			}
 		case "properties":
 			if object, ok := value.(strictjson.Object); ok {
-				for name, child := range argument.(strictjson.Object) {
-					if v, exists := object[name]; exists && !recordingSchema(root, child.(strictjson.Object), v) {
+				properties, ok := argument.(strictjson.Object)
+				if !ok {
+					return false
+				}
+				for name, child := range properties {
+					sub, ok := child.(strictjson.Object)
+					if !ok {
+						return false
+					}
+					if v, exists := object[name]; exists && !recordingSchema(root, sub, v) {
 						return false
 					}
 				}
 			}
 		case "items":
 			if array, ok := value.(strictjson.Array); ok {
-				prefix, _ := schema["prefixItems"].(strictjson.Array)
+				var prefix strictjson.Array
+				if found, ok := schema["prefixItems"].(strictjson.Array); ok {
+					prefix = found
+				}
+				sub, ok := argument.(strictjson.Object)
+				if !ok {
+					return false
+				}
 				for i := len(prefix); i < len(array); i++ {
-					if !recordingSchema(root, argument.(strictjson.Object), array[i]) {
+					if !recordingSchema(root, sub, array[i]) {
 						return false
 					}
 				}
 			}
 		case "prefixItems":
 			if array, ok := value.(strictjson.Array); ok {
-				for i, child := range argument.(strictjson.Array) {
-					if i < len(array) && !recordingSchema(root, child.(strictjson.Object), array[i]) {
+				children, ok := argument.(strictjson.Array)
+				if !ok {
+					return false
+				}
+				for i, child := range children {
+					sub, ok := child.(strictjson.Object)
+					if !ok {
+						return false
+					}
+					if i < len(array) && !recordingSchema(root, sub, array[i]) {
 						return false
 					}
 				}
 			}
 		case "oneOf":
 			count := 0
-			for _, child := range argument.(strictjson.Array) {
-				if recordingSchema(root, child.(strictjson.Object), value) {
+			children, ok := argument.(strictjson.Array)
+			if !ok {
+				return false
+			}
+			for _, child := range children {
+				sub, ok := child.(strictjson.Object)
+				if !ok {
+					return false
+				}
+				if recordingSchema(root, sub, value) {
 					count++
 				}
 			}
@@ -186,13 +247,25 @@ func recordingSchema(root, schema strictjson.Object, value any) bool {
 				return false
 			}
 		case "allOf":
-			for _, child := range argument.(strictjson.Array) {
-				if !recordingSchema(root, child.(strictjson.Object), value) {
+			children, ok := argument.(strictjson.Array)
+			if !ok {
+				return false
+			}
+			for _, child := range children {
+				sub, ok := child.(strictjson.Object)
+				if !ok {
+					return false
+				}
+				if !recordingSchema(root, sub, value) {
 					return false
 				}
 			}
 		case "if":
-			if recordingSchema(root, argument.(strictjson.Object), value) {
+			condition, ok := argument.(strictjson.Object)
+			if !ok {
+				return false
+			}
+			if recordingSchema(root, condition, value) {
 				if child, ok := schema["then"].(strictjson.Object); ok && !recordingSchema(root, child, value) {
 					return false
 				}

@@ -103,7 +103,9 @@ func completeReplayFixture(t *testing.T, root string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sort.Slice(manifest, func(i, j int) bool { return manifest[i][0].(string) < manifest[j][0].(string) })
+	sort.Slice(manifest, func(i, j int) bool {
+		return replayTestValue[string](t, manifest[i][0]) < replayTestValue[string](t, manifest[j][0])
+	})
 	data, err := json.Marshal(manifest)
 	if err != nil {
 		t.Fatal(err)
@@ -220,7 +222,7 @@ func TestReplayReadUnusable(t *testing.T) {
 			completeReplayFixture(t, r)
 		}},
 		{"outcome-duplicate", "duplicate check outcome", func(t *testing.T, r string) {
-			editReplayJSON(t, r, "outcomes.json", func(d map[string]any) { a := d["outcomes"].([]any); d["outcomes"] = append(a, a[0]) })
+			editReplayJSON(t, r, "outcomes.json", func(d map[string]any) { a := replayTestValue[[]any](t, d["outcomes"]); d["outcomes"] = append(a, a[0]) })
 			completeReplayFixture(t, r)
 		}},
 		{"writer-duplicate", "duplicate writer invocation", func(t *testing.T, r string) {
@@ -231,12 +233,15 @@ func TestReplayReadUnusable(t *testing.T) {
 			completeReplayFixture(t, r)
 		}},
 		{"credential-duplicate", "duplicate credential state", func(t *testing.T, r string) {
-			editReplayJSON(t, r, replayExchangeFile(t, r), func(d map[string]any) { a := d["credentials"].([]any); d["credentials"] = append(a, a[0]) })
+			editReplayJSON(t, r, replayExchangeFile(t, r), func(d map[string]any) {
+				a := replayTestValue[[]any](t, d["credentials"])
+				d["credentials"] = append(a, a[0])
+			})
 			completeReplayFixture(t, r)
 		}},
 		{"key-file", "key digest differs", func(t *testing.T, r string) {
 			name := replayExchangeFile(t, r)
-			editReplayJSON(t, r, name, func(d map[string]any) { d["key"].(map[string]any)["occurrence"] = 2 })
+			editReplayJSON(t, r, name, func(d map[string]any) { replayTestValue[map[string]any](t, d["key"])["occurrence"] = 2 })
 			completeReplayFixture(t, r)
 		}},
 		{"unmatched", "class or body contradicts", func(t *testing.T, r string) {
@@ -252,11 +257,11 @@ func TestReplayReadUnusable(t *testing.T) {
 			completeReplayFixture(t, r)
 		}},
 		{"encoding", "class or body contradicts", func(t *testing.T, r string) {
-			editReplayJSON(t, r, replayExchangeFile(t, r), func(d map[string]any) { d["response"].(map[string]any)["body_encoding"] = nil })
+			editReplayJSON(t, r, replayExchangeFile(t, r), func(d map[string]any) { replayTestValue[map[string]any](t, d["response"])["body_encoding"] = nil })
 			completeReplayFixture(t, r)
 		}},
 		{"interval", "interval contradicts", func(t *testing.T, r string) {
-			editReplayJSON(t, r, replayExchangeFile(t, r), func(d map[string]any) { d["interval"].(map[string]any)["start_ms"] = 2 })
+			editReplayJSON(t, r, replayExchangeFile(t, r), func(d map[string]any) { replayTestValue[map[string]any](t, d["interval"])["start_ms"] = 2 })
 			completeReplayFixture(t, r)
 		}},
 	}
@@ -338,4 +343,13 @@ func TestReplayDivergence(t *testing.T) {
 		return
 	}
 	t.Fatal("fixture holds no judged outcome")
+}
+
+func replayTestValue[T any](t *testing.T, value any) T {
+	t.Helper()
+	result, ok := value.(T)
+	if !ok {
+		t.Fatalf("unexpected fixture type %T", value)
+	}
+	return result
 }

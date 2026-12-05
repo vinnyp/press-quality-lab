@@ -59,7 +59,10 @@ func ReadReplay(path, origin, basePath string) (set *ReplaySet, err error) {
 	if !ok {
 		return nil, errors.New("invalid recording schema")
 	}
-	schema := schemaValue.(strictjson.Object)
+	schema, ok := schemaValue.(strictjson.Object)
+	if !ok {
+		return nil, errors.New("invalid recording schema object")
+	}
 	files := map[string][]byte{}
 	var entries []plan.Entry
 	total := uint64(0)
@@ -157,8 +160,15 @@ func ReadReplay(path, origin, basePath string) (set *ReplaySet, err error) {
 			}
 			set.Facts = object
 			seen := map[string]bool{}
-			for _, v := range object["per_grade"].(strictjson.Array) {
-				row := v.(strictjson.Object)
+			writers, ok := object["per_grade"].(strictjson.Array)
+			if !ok {
+				return reject("invalid writer list")
+			}
+			for _, v := range writers {
+				row, ok := v.(strictjson.Object)
+				if !ok {
+					return reject("invalid writer entry")
+				}
 				key, e := jcs.Canonical(row["invocation"])
 				if e != nil {
 					return reject("invalid writer invocation")
@@ -172,9 +182,19 @@ func ReadReplay(path, origin, basePath string) (set *ReplaySet, err error) {
 			if object["part"] != "outcomes" {
 				return reject("recording outcomes part")
 			}
-			for _, v := range object["outcomes"].(strictjson.Array) {
-				row := v.(strictjson.Object)
-				id := row["check_id"].(string)
+			outcomes, ok := object["outcomes"].(strictjson.Array)
+			if !ok {
+				return reject("invalid outcome list")
+			}
+			for _, v := range outcomes {
+				row, ok := v.(strictjson.Object)
+				if !ok {
+					return reject("invalid outcome entry")
+				}
+				id, ok := row["check_id"].(string)
+				if !ok {
+					return reject("invalid outcome id")
+				}
 				if _, exists := set.Outcomes[id]; exists {
 					return reject("duplicate check outcome")
 				}
@@ -211,7 +231,10 @@ func ReadReplay(path, origin, basePath string) (set *ReplaySet, err error) {
 			if !ok || !recordingSchema(schema, schema, v) {
 				return reject("recording schema: " + name)
 			}
-			row := v.(strictjson.Object)
+			row, ok := v.(strictjson.Object)
+			if !ok {
+				return reject("invalid recording object")
+			}
 			if name == "refusals.jsonl" {
 				if row["part"] != "refusal" {
 					return reject("recording refusal part")
@@ -230,7 +253,10 @@ func ReadReplay(path, origin, basePath string) (set *ReplaySet, err error) {
 				return reject("exchange positions out of order")
 			}
 			lastPosition = position
-			interval := row["interval"].(strictjson.Object)
+			interval, ok := row["interval"].(strictjson.Object)
+			if !ok {
+				return reject("invalid exchange interval")
+			}
 			start, ok := replayInteger(interval["start_ms"])
 			if !ok || start < lastStart {
 				return reject("exchange starts out of order")
@@ -243,8 +269,19 @@ func ReadReplay(path, origin, basePath string) (set *ReplaySet, err error) {
 				}
 			}
 			credentials := map[string]bool{}
-			for _, v := range row["credentials"].(strictjson.Array) {
-				env := v.(strictjson.Object)["env"].(string)
+			states, ok := row["credentials"].(strictjson.Array)
+			if !ok {
+				return reject("invalid credential states")
+			}
+			for _, v := range states {
+				state, ok := v.(strictjson.Object)
+				if !ok {
+					return reject("invalid credential state")
+				}
+				env, ok := state["env"].(string)
+				if !ok {
+					return reject("invalid credential env")
+				}
 				if credentials[env] {
 					return reject("duplicate credential state")
 				}
@@ -290,12 +327,12 @@ func replayBodyConsistent(message strictjson.Object) bool {
 	return err == nil && len(decoded) > 0
 }
 func replayExchangeConsistent(row strictjson.Object) bool {
-	request := row["request"].(strictjson.Object)
-	if !replayBodyConsistent(request) {
+	request, ok := row["request"].(strictjson.Object)
+	if !ok || !replayBodyConsistent(request) {
 		return false
 	}
-	class := row["class"].(string)
-	if class == "unmatched" {
+	class, ok := row["class"].(string)
+	if !ok || class == "unmatched" {
 		return false
 	}
 	response, hasResponse := row["response"].(strictjson.Object)
@@ -331,11 +368,19 @@ func (s *ReplaySet) PerGrade(invocation strictjson.Object) (string, bool) {
 	if e != nil || s.Facts == nil {
 		return "", false
 	}
-	for _, v := range s.Facts["per_grade"].(strictjson.Array) {
-		row := v.(strictjson.Object)
+	writers, ok := s.Facts["per_grade"].(strictjson.Array)
+	if !ok {
+		return "", false
+	}
+	for _, v := range writers {
+		row, ok := v.(strictjson.Object)
+		if !ok {
+			return "", false
+		}
 		key, e := jcs.Canonical(row["invocation"])
 		if e == nil && bytes.Equal(key, target) {
-			return row["value"].(string), true
+			value, ok := row["value"].(string)
+			return value, ok
 		}
 	}
 	return "", false
@@ -346,8 +391,8 @@ func (s *ReplaySet) LoopbackIdentity() bool {
 	if s.Facts == nil {
 		return false
 	}
-	facts := s.Facts["synthetic"].(strictjson.Object)
-	return facts["loopback_identity"] == true && facts["synthetic_credentials"] == true
+	facts, ok := s.Facts["synthetic"].(strictjson.Object)
+	return ok && facts["loopback_identity"] == true && facts["synthetic_credentials"] == true
 }
 
 // SameBinaries includes the absence of an MCP executable in its comparison.
