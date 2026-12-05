@@ -10,6 +10,7 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
+	"github.com/vinnyp/press-quality-lab/internal/livecapture"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
@@ -114,6 +115,21 @@ func TestLiveSourceRealScenario(t *testing.T) {
 			t.Fatalf("later invocation: %q %v", later.Stdout, err)
 		}
 	}
+	if mode == "stream_bound" {
+		var text strings.Builder
+		for i := 0; i < 4096; i++ {
+			fmt.Fprintf(&text, "AKIA%016d ", i)
+		}
+		s.store.LearnText(text.String())
+		var end *livecapture.LearnedBoundEnd
+		if err := s.close(); !errors.As(err, &end) {
+			t.Fatalf("late stream end: %v", err)
+		}
+		if s.LiveSummary()["complete"] != false {
+			t.Fatal("late stream complete")
+		}
+		return
+	}
 	if mode == "recording" || mode == "recording_bound" || mode == "no_recording_bound" {
 		bound := mode == "recording_bound"
 		if s.RecordingBound() != bound {
@@ -202,7 +218,7 @@ func TestLiveSourceRealScenario(t *testing.T) {
 		}
 
 	case "credential_control":
-		if final.RequestLeak || len(final.Exchanges) == 0 {
+		if final.RequestLeak || final.ExchangesCount == 0 {
 			t.Fatalf("declared-location control: leak=%v exchanges=%d", final.RequestLeak, len(final.Exchanges))
 		}
 	case "leak":

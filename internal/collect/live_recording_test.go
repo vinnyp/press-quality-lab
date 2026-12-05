@@ -45,3 +45,25 @@ func TestLiveRecordingBoundKeepsDecidedChecks(t *testing.T) {
 		}
 	}
 }
+
+func TestLiveRecordingBoundWithoutInvocation(t *testing.T) {
+	sub := plan.Object{"binary": "synthetic", "declared_count": strictjson.Number("0"), "commands": plan.Array{}, "runbooks": plan.Array{}, "live": plan.Object{"commands": plan.Array{}}}
+	pre := func(f string) plan.Object {
+		return plan.Object{"family": f, "probe": nil, "earlier": plan.Array{}, "expected": nil, "parameters": plan.Object{}, "invocation": nil}
+	}
+	p := plan.Plan{Checks: []plan.Check{{ID: "discovery", Mode: plan.LiveMode, Subject: sub, Preimage: pre("discovery")}, {ID: "store", Mode: plan.LiveMode, Subject: sub, Preimage: pre("store_unchanged")}}}
+	for _, at := range []int{0, 1} {
+		source := &recordingBoundStub{liveStub: liveStub{t: t}, at: at}
+		checks, err := CollectLive(p, source, Options{RunDirectory: t.TempDir()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := decide.Result{Outcome: decide.NotObserved, Reason: "empty_target", Level: 8}
+		if at == 1 {
+			want = decide.Result{Outcome: decide.NotObserved, Reason: "harness_fault", Cause: "recording_bound", Level: 7}
+		}
+		if len(checks) != 2 || checks[1].Result != want || len(checks[1].Invocations) != 0 {
+			t.Fatalf("at=%d checks=%+v", at, checks)
+		}
+	}
+}

@@ -730,11 +730,8 @@ func TestRelayStoreDroppedHeadersTakeNoOrdinal(t *testing.T) {
 }
 
 func TestNoSetSizeBoundWithoutWriter(t *testing.T) {
-	old := relaySetLimit
-	relaySetLimit = 128
-	t.Cleanup(func() { relaySetLimit = old })
 	for _, writing := range []bool{false, true} {
-		s := storeFixture(t, RelayStoreConfig{})
+		s := storeFixture(t, RelayStoreConfig{SetLimit: 128})
 		if writing {
 			s.AccountFile(0)
 		}

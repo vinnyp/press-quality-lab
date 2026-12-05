@@ -12,8 +12,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 )
 
-// Tests lower the set limit without changing the released bound.
-var relaySetLimit uint64 = 1 << 30
+const relaySetLimit uint64 = 1 << 30
 
 // RelayStoreConfig supplies grade-owned masking and scan policies. Masker must
 // be fresh for this store. LeakMasker contains only placed secret values of at
@@ -89,6 +88,7 @@ type RelayStore struct {
 	requestLeak, scanBound  bool
 	finalized               bool
 	learnedBound            bool
+	transientUnconfirmed    bool
 }
 
 type relayStoredRefusal struct {
@@ -125,11 +125,14 @@ func (s *RelayStore) Observe(frame relaywire.Frame) error {
 	s.syncLearnedBound()
 	if s.learnedBound {
 		if f, ok := copy.(*relaywire.Exchange); ok {
-			var attr map[string]any
+			var attr map[string]json.RawMessage
 			if err := json.Unmarshal(f.Attribution, &attr); err != nil {
 				return err
 			}
-			attr["closed"], attr["cause"] = "bound", "recording_bound"
+			if attr == nil {
+				attr = map[string]json.RawMessage{}
+			}
+			attr["closed"], attr["cause"] = json.RawMessage(`"bound"`), json.RawMessage(`"recording_bound"`)
 			f.Attribution, err = json.Marshal(attr)
 			if err != nil {
 				return err
@@ -220,6 +223,7 @@ func (s *RelayStore) Observe(frame relaywire.Frame) error {
 		if attr.Cause == "recording_bound" && !s.learnedBound {
 			s.recordingBound()
 		}
+
 		// Count the schema representation, not base64 wire envelopes. Refusals
 		// have their own budget and never enter this total (QL32).
 		plan, err := planRelayExchange(f, s.contexts[f.Invocation], s.config, nil)
@@ -228,6 +232,14 @@ func (s *RelayStore) Observe(frame relaywire.Frame) error {
 		}
 		if plan.cut {
 			s.inputs.ExchangeBounds[f.Invocation] = true
+		}
+		if s.config.DisableSetBound {
+			s.transientUnconfirmed = s.transientUnconfirmed || plan.attr.MaskingUnconfirmed
+			if err := s.confirmTransient(f); err != nil {
+				return err
+			}
+			delete(s.starts, relayKey{invocation: f.Invocation, position: f.Position})
+			break
 		}
 		line, err := plan.line(livemask.Result{})
 		if err != nil {
@@ -519,4 +531,37 @@ func (s *RelayStore) recordingBound() {
 	s.observed = kept
 	s.inputs.RecordingBound = true
 	s.inputs.Complete = false
+}
+
+// No recording is requested: confirm each body now, then release its frame.
+func (s *RelayStore) confirmTransient(f *relaywire.Exchange) error {
+	var request relayStoreMessage
+	var response *relayStoreMessage
+	if err := json.Unmarshal(f.Request, &request); err != nil {
+		return err
+	}
+	if err := json.Unmarshal(f.Response, &response); err != nil {
+		return err
+	}
+	confirm := func(text string) {
+		s.transientUnconfirmed = s.config.Masker.ConfirmText(text) || s.transientUnconfirmed
+	}
+	confirm(request.Target)
+	confirm(string(request.Body))
+	for name, values := range request.Headers {
+		confirm(name)
+		for _, value := range values {
+			confirm(value)
+		}
+	}
+	if response != nil {
+		confirm(string(response.Body))
+		for name, values := range response.Headers {
+			confirm(name)
+			for _, value := range values {
+				confirm(value)
+			}
+		}
+	}
+	return nil
 }

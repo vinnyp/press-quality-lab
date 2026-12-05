@@ -115,6 +115,14 @@ func TestMatcherDifferential(t *testing.T) {
 	for _, value := range []string{"abcdefghijkl mnopqrstuvwxyz1234", "abcdefghijklmno\tpqrstuvwxyz1234"} {
 		check("printable whitespace", []Credential{{Value: value, Secret: true, Alphabet: "printable"}}, nil, []string{value, strings.ReplaceAll(value, " ", ""), strings.ReplaceAll(value, "\t", ""), value[1:]})
 	}
+	{
+		value := "ab cd ef gh ij kl mn op qr st uv wx yz"
+		var texts []string
+		for cut := 16; cut <= len(value); cut++ {
+			texts = append(texts, "<"+strings.ReplaceAll(value[:cut], " ", "")+">", "<"+strings.ReplaceAll(value[:cut], " ", "\n ")+">")
+		}
+		check("normalized partial cuts", []Credential{{Value: value, Secret: true, Alphabet: "printable"}}, nil, texts)
+	}
 	check("whitespace suffix path", []Credential{{Value: "XLrSeilRTvkcfKpZ"}}, []string{"LrSeilRTvkcfKp"}, []string{"LrSeilRT\tvkcfKp", "!XLrSeilRTvkcfKp!"})
 	check("overlapping values", []Credential{{Value: "abcdefghijklmnoXYZ"}, {Value: "defghijklmno"}}, nil, []string{"abcdefghijkl mnoXYZ", "defghijklmno"})
 	for _, offset := range []int{1, 2} {

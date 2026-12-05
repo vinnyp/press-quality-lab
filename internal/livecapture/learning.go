@@ -15,6 +15,7 @@ func (s *RelayStore) learn(frame relaywire.Frame) error {
 		m.LearnFrameText(r.Target)
 		m.Learn(livemask.Text{Raw: r.Target, Locations: livemask.QueryLocationSpans(r.Target, s.config.QueryLocations)})
 		for _, h := range requestRelayHeaders(raw, r.Headers) {
+			// Shape discovery also reads headers the recording does not keep.
 			m.LearnHeader(h, s.config.Request)
 			m.LearnFrameText(h.Name)
 			m.LearnFrameText(h.Value)
@@ -45,20 +46,16 @@ func (s *RelayStore) learn(frame relaywire.Frame) error {
 				m.LearnFrameText(h.Name)
 				m.LearnFrameText(h.Value)
 			}
-			if a.Closed != "bound" {
-				locations, err := livemask.ResponseLocationSpans(string(response.Body), s.config.ResponseParts)
-				if err != nil {
-					return err
-				}
-				for _, location := range locations {
-					m.AddValue(location.Value)
-				}
-			}
 		}
 		m.LearnText(string(r.Body))
-		if response != nil && a.Closed != "bound" {
-			m.LearnText(string(response.Body))
+		if response != nil && a.Closed != "bound" && !m.LearnedBound() {
+			locations, err := livemask.ResponseLocationSpans(string(response.Body), s.config.ResponseParts)
+			if err != nil {
+				return err
+			}
+			m.LearnBody(string(response.Body), locations)
 		}
+
 	case *relaywire.Refusal:
 		var r struct {
 			Request relayStoreMessage

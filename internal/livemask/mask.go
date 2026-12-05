@@ -48,6 +48,7 @@ type Masker struct {
 	values                               []*value
 	byValue                              map[string]*value
 	texts                                []Text
+	finalShapes                          map[string]*value
 	next                                 int
 	seedNext                             int
 	valueBytes                           int
@@ -643,6 +644,8 @@ func (m *Masker) Finalize() Result {
 			v.ordinal = 0
 		}
 	}
+	m.finalShapes = map[string]*value{}
+	defer func() { m.finalShapes = nil }()
 	out := Result{}
 	for _, t := range m.texts {
 		s := t.Raw

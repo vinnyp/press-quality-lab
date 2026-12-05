@@ -26,7 +26,7 @@ func TestLiveSourceRealRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
-	for _, mode := range []string{"discovery", "leak", "credential_control", "budget", "recording", "recording_bound", "no_recording_bound", "recording_location"} {
+	for _, mode := range []string{"discovery", "leak", "credential_control", "budget", "recording", "recording_bound", "no_recording_bound", "recording_location", "stream_bound"} {
 		t.Run(mode, func(t *testing.T) {
 			form := "known_good"
 			if mode == "leak" {
@@ -53,7 +53,7 @@ func TestLiveSourceRealRelay(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, binary, "-test.run=^TestLiveSourceRealScenario$", "-test.v")
-			if mode == "recording" || mode == "recording_bound" || mode == "no_recording_bound" || mode == "recording_location" {
+			if mode == "recording" || mode == "recording_bound" || mode == "no_recording_bound" || mode == "recording_location" || mode == "stream_bound" {
 				cmd = exec.Command(binary, "-test.run=^TestLiveSourceRealScenario$", "-test.v")
 			}
 			env := map[string]string{"PQL_REAL_SCENARIO": mode, "PQL_REAL_SUBJECT": subject, "PQL_REAL_API_URL": api.URL, "PQL_REAL_CREDENTIAL": cfg.Credential.Key}

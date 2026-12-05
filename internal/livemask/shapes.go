@@ -45,6 +45,9 @@ func shapes() []compiledShape {
 	return compiledShapes
 }
 func (m *Masker) discover(s string) {
+	if m.learnedEnd {
+		return
+	}
 	if m.learnedLimitCount > 0 {
 		matches := m.shapeCandidates(s)
 		sort.SliceStable(matches, func(i, j int) bool { return matches[i].start < matches[j].start })
@@ -109,6 +112,10 @@ func (p compiledShape) possible(s string) bool {
 // These matches never expand into encoded forms or enter the pattern trie.
 func (m *Masker) shapeCandidates(s string) []candidate {
 	var out []candidate
+	ephemeral := m.finalShapes
+	if ephemeral == nil {
+		ephemeral = map[string]*value{}
+	}
 	for mode := 0; mode < 2; mode++ {
 		text := s
 		var positions []int
@@ -131,7 +138,11 @@ func (m *Masker) shapeCandidates(s string) []candidate {
 				raw := text[a:b]
 				v := m.byValue[raw]
 				if v == nil {
-					v = &value{text: raw}
+					v = ephemeral[raw]
+					if v == nil {
+						v = &value{text: raw}
+						ephemeral[raw] = v
+					}
 				}
 				if positions != nil {
 					a, b = positions[a], positions[b-1]+1
@@ -151,4 +162,46 @@ func (m *Masker) LearnFrameText(text string) {
 	m.discoverRaw(text)
 	normalizedText, _ := normalized(text, 1)
 	m.discoverNormalized(normalizedText)
+}
+
+// LearnBody merges declared parts and shapes in their original body order.
+// The value reaching the bound is learned; subsequent values are not.
+func (m *Masker) LearnBody(raw string, locations []Location) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.learnedEnd {
+		return
+	}
+	matches := m.shapeCandidates(raw)
+	for _, location := range locations {
+		matches = append(matches, candidate{start: location.Start, v: &value{text: location.Value}})
+	}
+	sort.SliceStable(matches, func(i, j int) bool { return matches[i].start < matches[j].start })
+	for _, c := range matches {
+		if m.learnedEnd {
+			break
+		}
+		m.add(c.v.text)
+	}
+}
+
+// ConfirmText masks and scans a transient field without retaining it or
+// assigning recording ordinals. The caller has already learned the frame.
+func (m *Masker) ConfirmText(raw string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	text, spans := m.transform(raw, true)
+	for _, c := range m.scanCandidates(text) {
+		covered := false
+		for _, span := range spans {
+			if c.start >= span.Start && c.end <= span.End {
+				covered = true
+				break
+			}
+		}
+		if !covered {
+			return true
+		}
+	}
+	return false
 }

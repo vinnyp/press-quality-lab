@@ -346,6 +346,7 @@ func (s *RelayStore) Finalize() (RelayStoreResult, error) {
 		s.config.Masker.ReleaseCollected()
 	}()
 	out := RelayStoreResult{ClassCounts: s.classCounts, RuleCounts: s.ruleCounts, ExchangesCount: s.exchangeCount, RefusalsNotKept: s.refusalsNotKept, RefusalsCount: s.refusalCount, ReceivedBytes: s.receivedBytes, FinalExchangeBounds: map[string]bool{}}
+	out.MaskingUnconfirmed = s.transientUnconfirmed
 	out.Observed = s.observed
 	out.RequestLeak, out.ScanBound = s.requestLeak, s.scanBound
 	m := s.config.Masker
