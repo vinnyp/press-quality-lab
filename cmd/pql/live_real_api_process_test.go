@@ -26,7 +26,7 @@ func TestLiveSourceRealRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
-	for _, mode := range []string{"scoped", "discovery", "leak", "credential_control", "budget", "recording", "recording_bound", "no_recording_bound", "recording_location", "stream_bound"} {
+	for _, mode := range []string{"scoped", "discovery", "leak", "credential_control", "budget", "recording", "recording_bound", "no_recording_bound", "recording_location", "recording_location_https", "identity_refusal", "approved_location", "stream_bound"} {
 		t.Run(mode, func(t *testing.T) {
 			form := "known_good"
 			if mode == "leak" {
@@ -45,6 +45,9 @@ func TestLiveSourceRealRelay(t *testing.T) {
 			cfg, err := fakeapi.Load("../../testdata/fake-api/default.json")
 			if err != nil {
 				t.Fatal(err)
+			}
+			if mode == "identity_refusal" {
+				cfg.Resources[0].Switches.IdentityFail = true
 			}
 			if mode == "budget" {
 				cfg.Resources[0].Switches.DelayMS = 50

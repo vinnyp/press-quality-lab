@@ -16,9 +16,6 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 )
 
-// liveRecordingLimit is lowered by source tests, without a large allocation.
-var liveRecordingLimit uint64 = 1 << 30
-
 func liveSyntheticEligible(s subject.File, bindings map[string]string) bool {
 	l := liveObject(s["live"])
 	if !strings.HasPrefix(liveString(l["origin"]), "http:") {

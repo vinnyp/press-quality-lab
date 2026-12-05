@@ -96,7 +96,7 @@ func New(credentials []Credential, environment []string) *Masker {
 	m := &Masker{next: 1}
 	m.AddCredentials(credentials)
 	for _, s := range environment {
-		if len(s) >= 8 {
+		if MeetsForeignValueFloor(s) {
 			m.add(s)
 		}
 	}
@@ -201,9 +201,17 @@ func (m *Masker) AddSecret(s, prefix, alphabet string) {
 	}
 }
 
+// MeetsForeignValueFloor reports whether an unplaced value can be learned globally.
+func MeetsForeignValueFloor(s string) bool { return len(s) >= 8 }
+
+// globalLocation is QL23's single foreign-value floor; placed values remain global.
+func (m *Masker) globalLocation(s string) bool {
+	return m.learnedLimitCount == 0 || MeetsForeignValueFloor(s) || m.byValue[s] != nil
+}
+
 // locationValue keeps short foreign values local to their observed location.
 func (m *Masker) locationValue(s string) *value {
-	if m.learnedLimitCount == 0 || len(s) >= 8 || m.byValue[s] != nil {
+	if m.globalLocation(s) {
 		return m.add(s)
 	}
 	if s == "" {
@@ -221,7 +229,7 @@ func (m *Masker) locationValue(s string) *value {
 }
 
 func (m *Masker) learnLocation(s string) {
-	if m.learnedLimitCount == 0 || len(s) >= 8 || m.byValue[s] != nil {
+	if m.globalLocation(s) {
 		m.add(s)
 	}
 }

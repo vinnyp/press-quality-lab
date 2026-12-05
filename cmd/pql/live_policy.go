@@ -36,7 +36,7 @@ func liveRequestPolicy(credentials []relaywire.Credential) livemask.HeaderPolicy
 					if strings.EqualFold(c.Name, "Authorization") && c.Scheme == "Basic" && liveHasBasicPart(c, credentials) {
 						if decoded, err := base64.StdEncoding.DecodeString(raw); err == nil {
 							if user, secret, ok := strings.Cut(string(decoded), ":"); ok {
-								if len(user) >= 8 {
+								if livemask.MeetsForeignValueFloor(user) {
 									values = append(values, user)
 								}
 								values = append(values, secret)

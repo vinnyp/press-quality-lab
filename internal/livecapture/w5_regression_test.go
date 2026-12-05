@@ -231,3 +231,23 @@ func TestSingleLearnedLengthBoundary(t *testing.T) {
 		}
 	}
 }
+
+func TestTransientConfirmationRequestCut(t *testing.T) {
+	for _, cut := range []bool{false, true} {
+		name := "Whole"
+		if cut {
+			name = "Cut"
+		}
+		t.Run(name, func(t *testing.T) {
+			m := livemask.New([]livemask.Credential{{Value: "abc12345"}, {Value: "pqlmasked00000001x"}}, nil)
+			s := storeFixture(t, RelayStoreConfig{Masker: m, DisableSetBound: true})
+			p := &relayExchangePlan{request: relayStoreMessage{Method: "GET", Target: "items", Body: []byte("abc12345x")}, cut: cut}
+			if err := s.confirmTransient(p); err != nil {
+				t.Fatal(err)
+			}
+			if s.transientUnconfirmed == cut {
+				t.Fatalf("request cut %v confirmation %v", cut, s.transientUnconfirmed)
+			}
+		})
+	}
+}

@@ -74,15 +74,15 @@ func deleteRecordingCommand(jsonReport *bool) *cobra.Command {
 	return cmd
 }
 
-func deleteRecording(storeRoot, runParent, directory string, selection store.Removal, diagnostic io.Writer) ([]string, error) {
-	paths := []string{}
+func deleteRecording(storeRoot, runParent, directory string, selection store.Removal, diagnostic io.Writer) (paths []string, err error) {
+	paths = []string{}
 	var set recording.Deletion
-	var err error
 	if directory != "" {
 		set, err = recording.InspectDeletion(directory)
 		if err != nil {
 			return nil, &rejectionError{2, "QL25", err.Error()}
 		}
+		defer func() { err = errors.Join(err, set.Close()) }()
 		selection.Digest = set.Digest
 		// Only the engine's own list can vouch for an incomplete set's grade id.
 		if set.Digest == "" && selection.WithLive && set.GradeID != "" {
@@ -111,6 +111,29 @@ func deleteRecording(storeRoot, runParent, directory string, selection store.Rem
 			paths = append(paths, set.Directory)
 		}
 	}
+	coveredEntries := map[recording.Started]bool{}
+	err = recording.VisitStarted(runParent, func(s recording.Started) (bool, error) {
+		listedDigest := s.Digest
+		if directory == "" && selection.Digest != "" && listedDigest == "" {
+			d, e := recording.InspectDeletion(s.Directory)
+			if e != nil {
+				if _, noteErr := fmt.Fprintf(diagnostic, "Cannot inspect unrelated recording %q: %q\n", s.Directory, e.Error()); noteErr != nil {
+					return false, noteErr
+				}
+				return false, nil
+			}
+			listedDigest = d.Digest
+			if e := d.Close(); e != nil {
+				return false, e
+			}
+		}
+		covered := directory != "" && s.Directory == set.Directory || directory == "" && selection.GradeID != "" && s.GradeID == selection.GradeID || directory == "" && selection.Digest != "" && listedDigest == selection.Digest
+		coveredEntries[s] = covered
+		return false, nil
+	}, true, diagnostic)
+	if err != nil {
+		return nil, err
+	}
 	if selection.Digest != "" || selection.GradeID != "" {
 		removed, err := store.RemoveRecordingAt(storeRoot, selection)
 		if err != nil {
@@ -123,17 +146,6 @@ func deleteRecording(storeRoot, runParent, directory string, selection store.Rem
 			return paths, err
 		}
 	}
-	err = recording.VisitStarted(runParent, func(s recording.Started) (bool, error) {
-		listedDigest := s.Digest
-		if directory == "" && selection.Digest != "" && listedDigest == "" {
-			d, e := recording.InspectDeletion(s.Directory)
-			if e != nil {
-				return false, e
-			}
-			listedDigest = d.Digest
-		}
-		covered := directory != "" && s.Directory == set.Directory || directory == "" && selection.GradeID != "" && s.GradeID == selection.GradeID || directory == "" && selection.Digest != "" && listedDigest == selection.Digest
-		return covered, nil
-	}, selection.DryRun)
+	err = recording.VisitStarted(runParent, func(s recording.Started) (bool, error) { return coveredEntries[s], nil }, selection.DryRun, diagnostic)
 	return paths, err
 }

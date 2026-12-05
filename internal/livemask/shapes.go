@@ -174,7 +174,7 @@ func (m *Masker) LearnBody(raw string, locations []Location) {
 	}
 	matches := m.shapeCandidates(raw)
 	for _, location := range locations {
-		if len(location.Value) >= 8 || m.learnedLimitCount == 0 || m.byValue[location.Value] != nil {
+		if m.globalLocation(location.Value) {
 			matches = append(matches, candidate{start: location.Start, v: &value{text: location.Value}})
 		}
 	}

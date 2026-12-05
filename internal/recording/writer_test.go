@@ -439,3 +439,75 @@ func TestRecordingTargetTrailingSeparator(t *testing.T) {
 		t.Fatalf("resolved trailing separator: %s %v", resolved, err)
 	}
 }
+
+func TestStartedWriterLimit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "set")
+	w, err := CreateStarted(t.TempDir(), lifecycleGrade, path, false, false, Config{SetLimit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if e := w.Close(); e != nil {
+			t.Error(e)
+		}
+	}()
+	if err := w.Write("facts.json", []byte("{}"), NoTraffic); !errors.Is(err, ErrBound) {
+		t.Fatalf("started bound: %v", err)
+	}
+	assertNoComplete(t, path)
+}
+
+func TestRecordingTargetDanglingParent(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Symlink("absent", filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+	physical, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := ResolveTarget(root + "/link/set")
+	if err != nil || got != physical+"/absent/set" {
+		t.Fatalf("dangling parent: %q %v", got, err)
+	}
+}
+
+func TestCreateApprovedTarget(t *testing.T) {
+	root := t.TempDir()
+	physical, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	approved := filepath.Join(physical, "set")
+	alias := filepath.Join(root, "link")
+	if err = os.Symlink(root, alias); err != nil {
+		t.Fatal(err)
+	}
+	w, err := Create(filepath.Join(alias, "set"), false, false, Config{ApprovedTarget: approved})
+	if err != nil {
+		t.Fatal("control", err)
+	}
+	if err = w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	other := t.TempDir()
+	if err = os.Remove(alias); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Symlink(other, alias); err != nil {
+		t.Fatal(err)
+	}
+	w, err = Create(filepath.Join(alias, "set"), false, false, Config{ApprovedTarget: approved})
+	if err == nil {
+		if e := w.Close(); e != nil {
+			t.Error(e)
+		}
+		t.Fatal("changed approved target accepted")
+	}
+	if err.Error() != "recording_location" {
+		t.Fatal(err)
+	}
+	if _, err = os.Stat(filepath.Join(other, "set")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("created unapproved set", err)
+	}
+}

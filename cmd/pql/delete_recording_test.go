@@ -25,6 +25,10 @@ const deletionGrade = "0123456789abcdef0123456789abcdef"
 func deletionFixture(t *testing.T, complete bool) (string, string, string, string) {
 	t.Helper()
 	base := t.TempDir()
+	base, err := filepath.EvalSymlinks(base)
+	if err != nil {
+		t.Fatal(err)
+	}
 	parent := filepath.Join(base, "runs")
 	run := filepath.Join(parent, "pql-run-fixture")
 	if err := os.MkdirAll(run, 0700); err != nil {
@@ -445,7 +449,11 @@ func TestGradeStartupRecordingRecovery(t *testing.T) {
 	if _, err = os.Lstat(partial); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("startup left partial", err)
 	}
-	for _, text := range []string{"Unusable recording set", deletionGrade, "pql delete-recording '" + set + "'"} {
+	physicalSet, resolveErr := filepath.EvalSymlinks(set)
+	if resolveErr != nil {
+		t.Fatal(resolveErr)
+	}
+	for _, text := range []string{"Unusable recording set", deletionGrade, "pql delete-recording '" + physicalSet + "'"} {
 		if !strings.Contains(diagnostic.String(), text) {
 			t.Fatal("missing recovery notice", text, diagnostic.String())
 		}
@@ -468,5 +476,129 @@ func TestDeleteRecordingJSONList(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(set, "COMPLETE")); err != nil {
 		t.Fatal("dry-run removed set", err)
+	}
+}
+
+func TestDeleteCopiedSetCannotVouch(t *testing.T) {
+	set, _, parent, root := deletionFixture(t, false)
+	records := deletionRecords(t, root, strings.Repeat("a", 64))
+	original := set + "original"
+	if err := os.Rename(set, original); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(set, 0700); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(original, "facts.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(set, "facts.json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	// Move the registry's directory away from the copied target, preserving its id.
+	run := filepath.Join(parent, "pql-run-fixture")
+	if err = os.Remove(filepath.Join(run, recording.StartedFile)); err != nil {
+		t.Fatal(err)
+	}
+	if err = recording.Track(run, original, deletionGrade); err != nil {
+		t.Fatal(err)
+	}
+	var diagnostic bytes.Buffer
+	if _, err = deleteRecording(root, parent, set, store.Removal{WithLive: true}, &diagnostic); err != nil {
+		t.Fatal(err)
+	}
+	assertDeletionRecords(t, records, false, false)
+	if !strings.Contains(diagnostic.String(), "No record removed") {
+		t.Fatal(diagnostic.String())
+	}
+}
+
+func TestDeleteDigestSkipsBrokenEntry(t *testing.T) {
+	set, digest, parent, root := deletionFixture(t, true)
+	broken := filepath.Join(filepath.Dir(set), "broken")
+	if err := os.WriteFile(broken, []byte("unrelated"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := recording.Track(filepath.Join(parent, "pql-run-fixture"), broken, strings.Repeat("e", 32)); err != nil {
+		t.Fatal(err)
+	}
+	records := deletionRecords(t, root, digest)
+	var diagnostic bytes.Buffer
+	if _, err := deleteRecording(root, parent, "", store.Removal{Digest: digest}, &diagnostic); err != nil {
+		t.Fatal(err)
+	}
+	assertDeletionRecords(t, records, true, false)
+	left := listDeletionStarted(t, parent)
+	if len(left) != 1 || left[0].Directory != broken {
+		t.Fatal("digest list not cleared", left)
+	}
+	if !strings.Contains(diagnostic.String(), "Cannot inspect unrelated recording") {
+		t.Fatal("missing broken entry note", diagnostic.String())
+	}
+}
+
+func TestDeletePhysicalParent(t *testing.T) {
+	for _, row := range []string{"Alias", "Relative"} {
+		t.Run(row, func(t *testing.T) {
+			set, _, parent, root := deletionFixture(t, false)
+			records := deletionRecords(t, root, strings.Repeat("a", 64))
+			alias := filepath.Join(t.TempDir(), "alias")
+			if err := os.Symlink(filepath.Dir(set), alias); err != nil {
+				t.Fatal(err)
+			}
+			target := filepath.Join(alias, filepath.Base(set))
+			if row == "Relative" {
+				t.Chdir(alias)
+				target = filepath.Base(set)
+			}
+			if _, err := deleteRecording(root, parent, target, store.Removal{WithLive: true}, io.Discard); err != nil {
+				t.Fatal(err)
+			}
+			assertDeletionRecords(t, records, false, true)
+			if left := listDeletionStarted(t, parent); len(left) != 0 {
+				t.Fatal("physical entry remains", left)
+			}
+		})
+	}
+}
+
+func TestDeleteGradeIDClearsBrokenDirectory(t *testing.T) {
+	for _, row := range []string{"Link", "File", "Unreadable"} {
+		t.Run(row, func(t *testing.T) {
+			set, _, parent, root := deletionFixture(t, false)
+			moved := set + "moved"
+			if err := os.Rename(set, moved); err != nil {
+				t.Fatal(err)
+			}
+			switch row {
+			case "Link":
+				if err := os.Symlink(moved, set); err != nil {
+					t.Fatal(err)
+				}
+			case "File":
+				if err := os.WriteFile(set, []byte("foreign"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			case "Unreadable":
+				if err := os.Mkdir(set, 0000); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() {
+					if err := os.Chmod(set, 0700); err != nil {
+						t.Error(err)
+					}
+				})
+			}
+			if _, err := deleteRecording(root, parent, "", store.Removal{GradeID: deletionGrade, WithLive: true}, io.Discard); err != nil {
+				t.Fatal(err)
+			}
+			if left := listDeletionStarted(t, parent); len(left) != 0 {
+				t.Fatal("broken entry remains", left)
+			}
+			if _, err := os.Lstat(set); err != nil {
+				t.Fatal("foreign target changed", err)
+			}
+		})
 	}
 }

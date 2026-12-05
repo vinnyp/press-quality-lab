@@ -1063,7 +1063,7 @@ func gradeMode(mode plan.Mode) string {
 	return string(mode)
 }
 
-func completeRelayEndChecks(p plan.Plan, checks []collect.Check, cause string, controls ...observe.Controls) []collect.Check {
+func completeRelayEndChecks(p plan.Plan, checks []collect.Check, cause string, control observe.Controls) []collect.Check {
 	found := map[string]bool{}
 	var observed []observe.Invocation
 	facts := decide.Evidence{Earlier: map[string]decide.Result{}, Membership: map[string]bool{}, Discovery: &decide.Discovery{}}
@@ -1091,10 +1091,6 @@ func completeRelayEndChecks(p plan.Plan, checks []collect.Check, cause string, c
 		if ch.Discovery != nil {
 			facts.Discovery = ch.Discovery
 		}
-	}
-	var control observe.Controls
-	if len(controls) > 0 {
-		control = controls[0]
 	}
 	pending := map[string]plan.Check{}
 	for _, ch := range p.Checks {

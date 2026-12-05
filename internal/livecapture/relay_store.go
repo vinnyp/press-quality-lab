@@ -539,6 +539,7 @@ func (s *RelayStore) confirmTransient(plan *relayExchangePlan) error {
 	confirm := func(text string) {
 		s.transientUnconfirmed = s.config.Masker.ConfirmText(text) || s.transientUnconfirmed
 	}
+	// QL23 applies to methods too, including configured capital-letter shapes.
 	confirm(request.Method)
 	confirm(request.Target)
 	if !plan.cut {

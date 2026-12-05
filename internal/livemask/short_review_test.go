@@ -57,3 +57,31 @@ func TestForeignLearningDoesNotRetainShortLocations(t *testing.T) {
 		t.Fatal("unkept short locations were retained")
 	}
 }
+
+func TestForeignFloorPerSite(t *testing.T) {
+	for _, site := range []string{"Collect", "Learn", "LearnBody"} {
+		t.Run(site, func(t *testing.T) {
+			for _, n := range []int{7, 8} {
+				t.Run(fmt.Sprint(n), func(t *testing.T) {
+					supplied := strings.Repeat("z", n)
+					m := New(nil, nil)
+					m.LimitLearned(4096, 256<<10)
+					text := Text{Raw: supplied, Locations: []Location{{Start: 0, End: n, Value: supplied}}}
+					switch site {
+					case "Collect":
+						m.Collect(text)
+					case "Learn":
+						m.Learn(text)
+					case "LearnBody":
+						m.LearnBody(supplied, text.Locations)
+					}
+					elsewhere := m.Collect(Text{Raw: "path/" + supplied})
+					got := m.Finalize().Texts[elsewhere]
+					if (got == "path/"+supplied) != (n == 7) {
+						t.Fatalf("floor %s length %d: %s", site, n, got)
+					}
+				})
+			}
+		})
+	}
+}

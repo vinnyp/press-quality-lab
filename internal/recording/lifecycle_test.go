@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -104,6 +105,10 @@ func TestLifecycleRecovery(t *testing.T) {
 	if got, err := os.ReadFile(decoy); err != nil || string(got) != "untouched" {
 		t.Fatal(string(got), err)
 	}
+	set, err = filepath.EvalSymlinks(set)
+	if err != nil {
+		t.Fatal(err)
+	}
 	expected := "Unusable recording set " + `"` + set + `"` + " (grade " + lifecycleGrade + "); remove with pql delete-recording '" + set + "'\n"
 	if report.String() != expected {
 		t.Fatalf("got %q want %q", report.String(), expected)
@@ -112,7 +117,7 @@ func TestLifecycleRecovery(t *testing.T) {
 
 func TestLifecycleDeletionValidation(t *testing.T) {
 	// QL25: every refusal is a single change to a passing recording.
-	for _, fault := range []string{"control", "link", "non-directory", "foreign", "nested-foreign", "file-link", "partial-link", "forged-complete", "partial"} {
+	for _, fault := range []string{"control", "link", "nondirectory", "foreign", "nestedforeign", "filelink", "partiallink", "forgedcomplete", "partial"} {
 		t.Run(fault, func(t *testing.T) {
 			set, digest := lifecycleSet(t)
 			control, err := InspectDeletion(set)
@@ -127,13 +132,13 @@ func TestLifecycleDeletionValidation(t *testing.T) {
 				if err = os.Symlink(filepath.Base(set), target); err != nil {
 					t.Fatal(err)
 				}
-			case "non-directory":
+			case "nondirectory":
 				target = filepath.Join(set, "facts.json")
 			case "foreign":
 				writeLifecycle(t, filepath.Join(set, "foreign"), "foreign")
-			case "nested-foreign":
+			case "nestedforeign":
 				writeLifecycle(t, filepath.Join(set, "exchanges", "foreign"), "foreign")
-			case "file-link":
+			case "filelink":
 				if err = os.Remove(filepath.Join(set, "outcomes.json")); err != nil {
 					t.Fatal(err)
 				}
@@ -142,19 +147,19 @@ func TestLifecycleDeletionValidation(t *testing.T) {
 				if err = os.Symlink(linkTarget, filepath.Join(set, "outcomes.json")); err != nil {
 					t.Fatal(err)
 				}
-			case "partial-link":
+			case "partiallink":
 				linkTarget = filepath.Join(t.TempDir(), "untouched")
 				writeLifecycle(t, linkTarget, "foreign bytes")
 				if err = os.Symlink(linkTarget, filepath.Join(set, "facts.json.partial")); err != nil {
 					t.Fatal(err)
 				}
-			case "forged-complete":
+			case "forgedcomplete":
 				writeLifecycle(t, filepath.Join(set, "COMPLETE"), strings.Repeat("b", 64)+"\n")
 			case "partial":
 				writeLifecycle(t, filepath.Join(set, "facts.json.partial"), "interrupted")
 			}
 			got, err := InspectDeletion(target)
-			refused := fault == "link" || fault == "non-directory" || fault == "foreign" || fault == "nested-foreign"
+			refused := fault == "link" || fault == "nondirectory" || fault == "foreign" || fault == "nestedforeign"
 			if refused {
 				if err == nil {
 					t.Fatal("accepted", fault)
@@ -167,7 +172,7 @@ func TestLifecycleDeletionValidation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if (fault == "forged-complete" || fault == "partial" || fault == "file-link" || fault == "partial-link") && got.Digest != "" {
+			if (fault == "forgedcomplete" || fault == "partial" || fault == "filelink" || fault == "partiallink") && got.Digest != "" {
 				t.Fatal("unverified digest", got)
 			}
 			if err = got.Remove(); err != nil {
@@ -214,7 +219,11 @@ func TestLifecycleListSelection(t *testing.T) {
 	if err := VisitStarted(parent, func(s Started) (bool, error) { got = append(got, s); return true, nil }, true); err != nil {
 		t.Fatal(err)
 	}
-	want := []Started{{Directory: path, GradeID: lifecycleGrade, Digest: digest}}
+	physical, err := ResolveTarget(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Started{{Directory: physical, GradeID: lifecycleGrade, Digest: digest}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatal(got, want)
 	}
@@ -328,5 +337,169 @@ func TestLifecycleDeleteIsNotRecursive(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(foreign, "kept"))
 	if err != nil || string(data) != "foreign bytes" {
 		t.Fatal(string(data), err)
+	}
+}
+
+func TestDeletionPhysicalParent(t *testing.T) {
+	set, digest := lifecycleSet(t)
+	link := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(filepath.Dir(set), link); err != nil {
+		t.Fatal(err)
+	}
+	physical, err := filepath.EvalSymlinks(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := InspectDeletion(filepath.Join(link, filepath.Base(set)))
+	if err != nil || got.Directory != physical || got.Digest != digest {
+		t.Fatalf("physical deletion: %+v %v want %s", got, err, physical)
+	}
+}
+
+func TestDeletionParentSwap(t *testing.T) {
+	set, _ := lifecycleSet(t)
+	d, err := InspectDeletion(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := filepath.Dir(set)
+	moved := parent + "moved"
+	if err = os.Rename(parent, moved); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Rename(moved, parent); err != nil {
+			t.Error(err)
+		}
+	})
+	if err = os.Mkdir(parent, 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(parent); err != nil {
+			t.Error(err)
+		}
+	})
+	decoy := filepath.Join(parent, filepath.Base(set))
+	if err = os.Mkdir(decoy, 0700); err != nil {
+		t.Fatal(err)
+	}
+	writeLifecycle(t, filepath.Join(decoy, "facts.json"), "untouched")
+	if err = d.Remove(); err != nil {
+		t.Fatal("held deletion:", err)
+	}
+	data, err := os.ReadFile(filepath.Join(decoy, "facts.json"))
+	if err != nil || string(data) != "untouched" {
+		t.Fatal("replacement changed", string(data), err)
+	}
+	if _, err = os.Stat(filepath.Join(moved, filepath.Base(set))); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("inspected set remains", err)
+	}
+}
+
+func TestStartedWriteFailureCleanup(t *testing.T) {
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if e := root.Close(); e != nil {
+			t.Error(e)
+		}
+	}()
+	supplied := errors.New("supplied write failure")
+	err = writeStartedUsing(root, []Started{{Directory: "/synthetic/set", GradeID: lifecycleGrade}}, func(*os.File, []byte) (int, error) { return 0, supplied })
+	if !errors.Is(err, supplied) {
+		t.Fatal(err)
+	}
+	d, err := root.Open(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := d.Readdirnames(-1)
+	if e := d.Close(); e != nil {
+		t.Fatal(e)
+	}
+	if err != nil || len(names) != 0 {
+		t.Fatalf("pending list survived: %v %v", names, err)
+	}
+}
+
+func TestDeletionStreamsFiles(t *testing.T) {
+	set, _ := lifecycleSet(t)
+	f, err := os.OpenFile(filepath.Join(set, "outcomes.json"), os.O_WRONLY, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = f.Truncate(8 << 20); err != nil {
+		t.Fatal(err)
+	}
+	if err = f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	d, err := InspectDeletion(set)
+	runtime.ReadMemStats(&after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := d.Close(); e != nil {
+		t.Fatal(e)
+	}
+	if d.Digest != "" {
+		t.Fatal("tampered set verified")
+	}
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 4<<20 {
+		t.Fatalf("deletion buffered file: %d bytes", allocated)
+	}
+}
+
+func TestDeletionFactsMetadata(t *testing.T) {
+	for _, row := range []struct{ name, data, id string }{
+		{"Control", `{"grade_id":"` + lifecycleGrade + `"}`, lifecycleGrade},
+		{"Whitespace", strings.Repeat(" ", 2<<20) + `{"grade_id":"` + lifecycleGrade + `"}`, lifecycleGrade},
+		{"Deep", `{"grade_id":"` + lifecycleGrade + `","other":` + strings.Repeat("[", 10001) + "0" + strings.Repeat("]", 10001) + "}", ""},
+		{"Nested", `{"other":{"grade_id":"` + lifecycleGrade + `"}}`, ""},
+		{"Trailing", `{"grade_id":"` + lifecycleGrade + `"} null`, ""},
+		{"Malformed", `{"grade_id":"` + lifecycleGrade + `",}`, ""},
+		{"WrongType", `{"grade_id":[],"grade_id":"` + lifecycleGrade + `"}`, ""},
+		{"Large", `{"other":[` + strings.Repeat(`"`+strings.Repeat("x", 1024)+`",`, 2047) + `"last"],"grade_id":"` + lifecycleGrade + `"}`, lifecycleGrade},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			set, _ := lifecycleSet(t)
+			writeLifecycle(t, filepath.Join(set, "facts.json"), row.data)
+			d, err := InspectDeletion(set)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = d.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if d.GradeID != row.id {
+				t.Fatalf("facts provenance %q want %q", d.GradeID, row.id)
+			}
+		})
+	}
+}
+
+func TestDeletionMetadataStreaming(t *testing.T) {
+	set, _ := lifecycleSet(t)
+	writeLifecycle(t, filepath.Join(set, "facts.json"), `{"grade_id":"`+lifecycleGrade+`","other":"`+strings.Repeat("x", 8<<20)+`"}`)
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	d, err := InspectDeletion(set)
+	runtime.ReadMemStats(&after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if d.GradeID != "" {
+		t.Fatal("oversized metadata vouched", d.GradeID)
+	}
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 4<<20 {
+		t.Fatalf("metadata buffered file: %d bytes", allocated)
 	}
 }

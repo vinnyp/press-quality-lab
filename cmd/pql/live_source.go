@@ -108,7 +108,7 @@ func newLiveCommandSource(o commandOptions, p grade.Planned, w *throwaway.Worksp
 		return nil, nil, err
 	}
 	storeConfig.DisableSetBound = o.RecordTo == ""
-	storeConfig.SetLimit = liveRecordingLimit
+	storeConfig.SetLimit = o.RecordingLimit
 	s.streamMasker = masker
 	s.config = config
 	s.placeCredentials = storeConfig.PlaceCredentials
@@ -163,7 +163,7 @@ func newLiveCommandSource(o commandOptions, p grade.Planned, w *throwaway.Worksp
 		return s, close, err
 	}
 	if o.RecordTo != "" {
-		s.writer, err = recording.CreateStarted(w.Path(), s.gradeID, o.RecordTo, strings.HasPrefix(s.config.Origin, "http:"), liveSyntheticEligible(p.Subject, p.LiveBindings))
+		s.writer, err = recording.CreateStarted(w.Path(), s.gradeID, o.RecordTo, strings.HasPrefix(s.config.Origin, "http:"), liveSyntheticEligible(p.Subject, p.LiveBindings), recording.Config{SetLimit: o.RecordingLimit, ApprovedTarget: p.RecordTo})
 		if err != nil {
 			// A location race is a refusal, not a relay end. Stop the relay
 			// before the grade's group cleanup so that cleanup cannot replace
@@ -514,12 +514,16 @@ func (s *liveCommandSource) close() error {
 func (s *liveCommandSource) finishStore(err error) error {
 	s.store.End(err)
 	final, e := s.store.Finalize()
+	s.finishRecording(final, e)
+	return errors.Join(err, e, s.store.LearnedEnd())
+}
+
+func (s *liveCommandSource) finishRecording(final livecapture.RelayStoreResult, e error) {
 	s.final = final
 	s.summary = liveStoreSummary(final)
 	if e == nil {
 		s.writeRecordingTraffic()
 	}
-	return errors.Join(err, e, s.store.LearnedEnd())
 }
 
 func liveStoreSummary(final livecapture.RelayStoreResult) strictjson.Object {

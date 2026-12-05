@@ -20,6 +20,9 @@ func TestRecordingPreflightBeforeConsumption(t *testing.T) {
 	o.RecordTo = "recording-set"
 	doc, approval := frontPlan(t, o, d)
 	cwd, err := os.Getwd()
+	if err == nil {
+		cwd, err = filepath.EvalSymlinks(cwd)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,5 +179,26 @@ func TestRecordingPlanTrailingSeparator(t *testing.T) {
 	}
 	if doc["record_to"] != filepath.Join(physical, "set") {
 		t.Fatalf("trailing target: %v", doc["record_to"])
+	}
+}
+
+type unsentRecordingRefusal struct{ error }
+
+func (e unsentRecordingRefusal) Unwrap() error        { return e.error }
+func (unsentRecordingRefusal) IdentityCallSent() bool { return false }
+
+func TestRecordingRefusalWithoutIdentity(t *testing.T) {
+	o, d, result := frontFixture(t)
+	_, approval := frontPlan(t, o, d)
+	d.LiveSource = func(Planned, *throwaway.Workspace, *record.Masker) (observe.LiveSource, func() error, error) {
+		return nil, nil, unsentRecordingRefusal{failure(2, "QL24", "recording_location")}
+	}
+	o.PlanOnly, o.Approve = false, approval
+	code, err := Run(o, d, io.Discard)
+	assertFailure(t, code, err, 2, "QL24", "recording_location")
+	summary := subjectObject(subjectObject(result.Report()["live"])["summary"])
+	cost, exists := summary["cost_report"]
+	if !exists || cost != nil {
+		t.Fatalf("unsent identity cost: %v exists %v", cost, exists)
 	}
 }

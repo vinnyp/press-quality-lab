@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -22,7 +23,9 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/recording"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
 func TestLiveWalkingScorecard(t *testing.T) {
@@ -72,6 +75,7 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 	}
 	t.Setenv("LIVE_SUBJECT_API_KEY", cfg.Credential.Key)
 	storeRoot := t.TempDir()
+	realHome := os.Getenv("HOME")
 	t.Setenv("HOME", storeRoot)
 	t.Setenv("XDG_CONFIG_HOME", storeRoot)
 	// The command's durable store uses XDG_STATE_HOME.
@@ -100,9 +104,12 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 	}
 	var first []byte
 	var requestCounts []int
+	var setPaths []string
+	recordPaths := map[string]string{}
 	for repeat := range 2 {
 		api := fakeapi.Start(t, cfg, false)
 		recordPath := filepath.Join(t.TempDir(), "set")
+		setPaths = append(setPaths, recordPath)
 		args := []string{"grade", subjectPath, "--record-to", recordPath, "--mode", "live", "--json", "--seam", "account-home=" + account, "--seam", "origin-map=http://127.0.0.1:1=" + strings.TrimPrefix(api.URL, "http://")}
 		code, out, diagnostic := walkingProcess(t, engine, append(args, "--plan-only")...)
 		if code != 6 {
@@ -128,7 +135,6 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 		if err := os.WriteFile(planPath, out, 0600); err != nil {
 			t.Fatal(err)
 		}
-		fakeapi.ValidateRecordingSchema(t, "../../scripts/validate-engine-stated-plan.py", planPath)
 		digest, err := plan.PlanDigest(doc)
 		if err != nil {
 			t.Fatal(err)
@@ -184,7 +190,11 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 		if _, err := os.Stat(filepath.Join(recordPath, "COMPLETE")); !os.IsNotExist(err) {
 			t.Fatal("scaffold fault kept COMPLETE", err)
 		}
-		fakeapi.ValidateRecordingSchema(t, "../../scripts/check-recordings.py", recordPath)
+		t.Run("schemas", func(t *testing.T) {
+			t.Setenv("HOME", realHome)
+			fakeapi.ValidateRecordingSchema(t, "../../scripts/validate-engine-stated-plan.py", planPath)
+			fakeapi.ValidateRecordingSchema(t, "../../scripts/check-recordings.py", recordPath)
+		})
 		// The identity probe is engine traffic and is excluded from exchanges.
 		requests := api.API.Requests()
 		if len(requests) < 2 {
@@ -213,6 +223,7 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 				return fmt.Errorf("invalid stored record")
 			}
 			record := liveObject(doc)
+			recordPaths[liveString(liveObject(record["live"])["grade_id"])] = path
 			if record["mode"] != "live" || record["exit_code"] != strictjson.Number("70") || liveObject(liveObject(record["live"])["summary"])["complete"] != false {
 				return fmt.Errorf("invalid live record envelope")
 			}
@@ -258,6 +269,56 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 	}
 	if form == "known_good" && !reflect.DeepEqual(judgeInputs[0], judgeInputs[1]) {
 		t.Fatal("two runs did not store equal judge inputs")
+	}
+
+	for i, set := range setPaths {
+		row := "Alias"
+		if i == 1 {
+			row = "Relative"
+		}
+		t.Run(row, func(t *testing.T) {
+			facts := read(filepath.Join(set, "facts.json"))
+			id := liveString(facts["grade_id"])
+			recordPath, exists := recordPaths[id]
+			if !exists || id == "" {
+				t.Fatal("grade record not paired", id, recordPaths)
+			}
+			physical, err := filepath.EvalSymlinks(set)
+			if err != nil {
+				t.Fatal(err)
+			}
+			alias := filepath.Join(t.TempDir(), "alias")
+			if err = os.Symlink(filepath.Dir(set), alias); err != nil {
+				t.Fatal(err)
+			}
+			target := filepath.Join(alias, filepath.Base(set))
+			if row == "Relative" {
+				t.Chdir(alias)
+				target = filepath.Base(set)
+			}
+			code, out, diagnostic := walkingProcess(t, engine, "delete-recording", target, "--with-live")
+			if code != 0 {
+				t.Fatalf("physical deletion %d %s %s", code, out, diagnostic)
+			}
+			if _, err = os.Stat(recordPath); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("physical grade record remains", err)
+			}
+			if _, err = os.Lstat(set); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("physical grade set remains", err)
+			}
+			parent, err := throwaway.RunParent()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = recording.VisitStarted(parent, func(s recording.Started) (bool, error) {
+				if s.Directory == physical {
+					t.Error("physical grade registry remains", s)
+				}
+				return false, nil
+			}, true); err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 
 }

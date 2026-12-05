@@ -14,10 +14,15 @@ import (
 	"strings"
 
 	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
 // Config holds QL32's set bound, excluding refusals.jsonl. Zero uses 1 GiB.
-type Config struct{ SetLimit uint64 }
+type Config struct {
+	SetLimit uint64
+	// ApprovedTarget binds creation to the physical path in the stated plan.
+	ApprovedTarget string
+}
 
 var ErrBound = errors.New("recording_bound")
 var ErrUnusable = errors.New("recording set unusable")
@@ -92,30 +97,8 @@ func CheckLocation(path string, synthetic bool) (err error) {
 	return errors.Join(writeErr, f.Close(), parent.Remove(probe))
 }
 
-// ResolveTarget resolves the existing parent before cleaning the target.
-// In particular, a link followed by .. follows filesystem traversal.
-func ResolveTarget(path string) (string, error) {
-	if path != "" {
-		path = strings.TrimRight(path, "/")
-		if path == "" {
-			path = "/"
-		}
-	}
-
-	if !filepath.IsAbs(path) {
-		cwd, err := os.Getwd()
-		if err != nil {
-			return "", err
-		}
-		path = cwd + string(os.PathSeparator) + path
-	}
-	at := strings.LastIndexByte(path, byte(os.PathSeparator))
-	parent, err := filepath.EvalSymlinks(path[:at+1])
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(parent, path[at+1:]), nil
-}
+// ResolveTarget resolves a recording parent physically without following its final name.
+func ResolveTarget(path string) (string, error) { return throwaway.ResolveRecordingTarget(path) }
 
 func location(path string, synthetic bool) (*os.Root, string, error) {
 	absolute, err := ResolveTarget(path)
@@ -147,6 +130,9 @@ func Create(path string, loopbackIdentity, syntheticCredentials bool, config ...
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, parent.Close()) }()
+	if len(config) > 0 && config[0].ApprovedTarget != "" && filepath.Join(parent.Name(), name) != config[0].ApprovedTarget {
+		return nil, errors.New("recording_location")
+	}
 	if err = parent.Mkdir(name, 0700); err != nil {
 		return nil, err
 	}
@@ -371,11 +357,11 @@ func (w *Writer) read(name string, expected int) (data []byte, err error) {
 }
 
 // CreateStarted records ownership durably before creating the set.
-func CreateStarted(run, gradeID, path string, loopbackIdentity, syntheticCredentials bool) (*Writer, error) {
+func CreateStarted(run, gradeID, path string, loopbackIdentity, syntheticCredentials bool, config ...Config) (*Writer, error) {
 	if err := Track(run, path, gradeID); err != nil {
 		return nil, err
 	}
-	w, err := Create(path, loopbackIdentity, syntheticCredentials)
+	w, err := Create(path, loopbackIdentity, syntheticCredentials, config...)
 	if err != nil {
 		return nil, errors.Join(err, untrack(run, path, gradeID))
 	}

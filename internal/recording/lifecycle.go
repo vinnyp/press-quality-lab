@@ -2,6 +2,8 @@ package recording
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -100,7 +102,11 @@ func readStarted(root *os.Root) ([]Started, error) {
 	return entries, nil
 }
 
-func writeStarted(root *os.Root, entries []Started) (err error) {
+func writeStarted(root *os.Root, entries []Started) error {
+	return writeStartedUsing(root, entries, (*os.File).Write)
+}
+
+func writeStartedUsing(root *os.Root, entries []Started, write func(*os.File, []byte) (int, error)) (err error) {
 	if len(entries) == 0 {
 		err := root.Remove(StartedFile)
 		if errors.Is(err, os.ErrNotExist) {
@@ -117,7 +123,15 @@ func writeStarted(root *os.Root, entries []Started) (err error) {
 	if err != nil {
 		return err
 	}
-	_, err = f.Write(data)
+	defer func() {
+		if err != nil {
+			e := root.Remove(pending)
+			if !errors.Is(e, os.ErrNotExist) {
+				err = errors.Join(err, e)
+			}
+		}
+	}()
+	_, err = write(f, data)
 	if err == nil {
 		err = f.Sync()
 	}
@@ -131,7 +145,7 @@ func writeStarted(root *os.Root, entries []Started) (err error) {
 // Track is durable before the first set file is written. The caller creates
 // the set only after tracking, so a killed run cannot leave an unlisted set.
 func Track(run, directory, gradeID string) (err error) {
-	directory, err = filepath.Abs(directory)
+	directory, err = ResolveTarget(directory)
 	if err != nil {
 		return err
 	}
@@ -257,13 +271,15 @@ type Deletion struct {
 	Directory, Digest, GradeID string
 	Exists                     bool
 	Exchanges                  bool
+	parent, root               *os.Root
+	exchange                   *os.Root
 	Files                      []string
 }
 
 // InspectDeletion validates names before any mutation. A malformed or missing
 // COMPLETE never authorizes digest-based deletion of store data.
 func InspectDeletion(directory string) (out Deletion, err error) {
-	out.Directory, err = filepath.Abs(directory)
+	out.Directory, err = ResolveTarget(directory)
 	if err != nil {
 		return out, err
 	}
@@ -274,7 +290,11 @@ func InspectDeletion(directory string) (out Deletion, err error) {
 	if err != nil {
 		return out, err
 	}
-	defer func() { err = errors.Join(err, parent.Close()) }()
+	defer func() {
+		if out.parent == nil {
+			err = errors.Join(err, parent.Close())
+		}
+	}()
 	root, err := openDirectory(parent, filepath.Base(out.Directory))
 	if errors.Is(err, os.ErrNotExist) {
 		return out, nil
@@ -282,7 +302,14 @@ func InspectDeletion(directory string) (out Deletion, err error) {
 	if err != nil {
 		return out, err
 	}
-	defer func() { err = errors.Join(err, root.Close()) }()
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, root.Close())
+			if out.exchange != nil {
+				err = errors.Join(err, out.exchange.Close())
+			}
+		}
+	}()
 	out.Exists = true
 	var entries []plan.Entry
 	var total int64
@@ -309,7 +336,8 @@ func InspectDeletion(directory string) (out Deletion, err error) {
 					return e
 				}
 				entries = append(entries, plan.Entry{Path: name, Directory: true})
-				e = errors.Join(walk(child, "exchanges/"), child.Close())
+				out.exchange = child
+				e = walk(child, "exchanges/")
 				if e != nil {
 					return e
 				}
@@ -328,27 +356,28 @@ func InspectDeletion(directory string) (out Deletion, err error) {
 			if !n.Type().IsRegular() {
 				return errors.New("recording entry is not a file")
 			}
-			data, e := readRegular(r, n.Name(), 1<<30)
+			digest, size, e := deletionHash(r, n.Name(), (1<<30)-65-total)
 			if e != nil {
 				return e
+			}
+			if digest == "" {
+				usable = false
 			}
 			out.Files = append(out.Files, name)
 			hasFacts = hasFacts || name == "facts.json"
 			hasOutcomes = hasOutcomes || name == "outcomes.json"
 			hasPartial = hasPartial || strings.HasSuffix(name, ".partial")
 			if !strings.HasSuffix(name, ".partial") && name != "COMPLETE" {
-				entries = append(entries, plan.Entry{Path: name, Data: data})
+				entries = append(entries, plan.Entry{Path: name, Digest: digest})
 				if name != "refusals.jsonl" {
-					total += int64(len(data))
+					total += size
+					if total+65 >= 1<<30 {
+						usable = false
+					}
 				}
 			}
 			if name == "facts.json" {
-				var f struct {
-					GradeID string `json:"grade_id"`
-				}
-				if json.Unmarshal(data, &f) == nil && hexID(f.GradeID, 32) {
-					out.GradeID = f.GradeID
-				}
+				out.GradeID = deletionGradeID(r, n.Name())
 			}
 		}
 		return nil
@@ -363,32 +392,60 @@ func InspectDeletion(directory string) (out Deletion, err error) {
 			out.Digest = digest
 		}
 	}
+	out.parent, out.root = parent, root
 	return out, nil
 }
 
-func (d Deletion) Remove() (err error) {
+// Close releases the pinned inspection handles without deleting anything.
+func (d *Deletion) Close() error {
+	var err error
+	if d.exchange != nil {
+		err = d.exchange.Close()
+	}
+	if d.root != nil {
+		err = errors.Join(err, d.root.Close())
+	}
+	if d.parent != nil {
+		err = errors.Join(err, d.parent.Close())
+	}
+	d.exchange, d.root, d.parent = nil, nil, nil
+	return err
+}
+
+func (d *Deletion) Remove() (err error) {
 	if !d.Exists {
 		return nil
 	}
-	parent, err := os.OpenRoot(filepath.Dir(d.Directory))
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, parent.Close()) }()
-	root, err := openDirectory(parent, filepath.Base(d.Directory))
-	if err != nil {
-		return err
+	defer func() { err = errors.Join(err, d.Close()) }()
+	parent, root := d.parent, d.root
+	if parent == nil || root == nil {
+		return ErrUnusable
 	}
 	for _, name := range d.Files {
-		if err = root.Remove(name); err != nil {
-			return errors.Join(err, root.Close())
+		r, local := root, name
+		if strings.HasPrefix(name, "exchanges/") {
+			r, local = d.exchange, strings.TrimPrefix(name, "exchanges/")
+		}
+		if r == nil {
+			return ErrUnusable
+		}
+		if err = r.Remove(local); err != nil {
+			return err
 		}
 	}
 	if e := root.Remove("exchanges"); e != nil && !errors.Is(e, os.ErrNotExist) {
-		return errors.Join(e, root.Close())
+		return e
 	}
-	if err = root.Close(); err != nil {
-		return err
+	expected, e := root.Stat(".")
+	if e != nil {
+		return e
+	}
+	actual, e := parent.Lstat(filepath.Base(d.Directory))
+	if e != nil {
+		return e
+	}
+	if !os.SameFile(expected, actual) {
+		return ErrUnusable
 	}
 	return parent.Remove(filepath.Base(d.Directory))
 }
@@ -485,7 +542,7 @@ func RememberDigest(run, directory, digest string) (err error) {
 	if !hexID(digest, 64) {
 		return ErrUnusable
 	}
-	directory, err = filepath.Abs(directory)
+	directory, err = ResolveTarget(directory)
 	if err != nil {
 		return err
 	}
@@ -508,7 +565,7 @@ func RememberDigest(run, directory, digest string) (err error) {
 
 // untrack rolls back pre-registration when exclusive creation was refused.
 func untrack(run, directory, id string) (err error) {
-	directory, err = filepath.Abs(directory)
+	directory, err = ResolveTarget(directory)
 	if err != nil {
 		return err
 	}
@@ -528,4 +585,142 @@ func untrack(run, directory, id string) (err error) {
 		}
 	}
 	return writeStarted(root, kept)
+}
+
+// deletionHash retains only a digest, including for files too large to verify.
+func deletionHash(root *os.Root, name string, limit int64) (digest string, size int64, err error) {
+	f, err := throwaway.OpenChild(root, name, os.O_RDONLY)
+	if err != nil {
+		return "", 0, err
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	info, err := f.Stat()
+	if err != nil {
+		return "", 0, err
+	}
+	if !info.Mode().IsRegular() {
+		return "", 0, ErrUnusable
+	}
+	if name == "refusals.jsonl" {
+		limit = 64 << 20
+	}
+	if limit <= 0 {
+		return "", 0, nil
+	}
+	h := sha256.New()
+	size, err = io.Copy(h, io.LimitReader(f, limit+1))
+	if size > limit {
+		return "", size, nil
+	}
+	return hex.EncodeToString(h.Sum(nil)), size, err
+}
+
+// deletionGradeID reads metadata token by token instead of retaining facts.json.
+// Invalid JSON supplies no provenance, as an unverified COMPLETE supplies none.
+func deletionGradeID(root *os.Root, name string) string {
+	f, err := throwaway.OpenChild(root, name, os.O_RDONLY)
+	if err != nil {
+		return ""
+	}
+	id, valid := gradeIDTokens(io.LimitReader(f, 1<<30))
+	if err := f.Close(); err != nil {
+		return ""
+	}
+	if !valid {
+		return ""
+	}
+	return id
+}
+
+func gradeIDTokens(input io.Reader) (string, bool) {
+	// Every string in a schema-valid facts document fits well below this quota,
+	// including JSON escapes. Count string bytes but not surrounding whitespace:
+	// whitespace and a document made of many small tokens have no smaller bound.
+	bounded := &deletionTokenReader{input: input}
+	d := json.NewDecoder(bounded)
+	next := func() (json.Token, error) { bounded.remaining = 64 << 10; return d.Token() }
+	d.UseNumber()
+	token, err := next()
+	if err != nil || token != json.Delim('{') {
+		return "", false
+	}
+	id := ""
+	valid := true
+	for d.More() {
+		token, err = next()
+		if err != nil {
+			return "", false
+		}
+		name, ok := token.(string)
+		if !ok {
+			return "", false
+		}
+		token, err = next()
+		if err != nil {
+			return "", false
+		}
+		if strings.EqualFold(name, "grade_id") {
+			value, ok := token.(string)
+			if !ok {
+				valid = false
+			} else if hexID(value, 32) {
+				id = value
+			} else {
+				id = ""
+			}
+		}
+		depth := 0
+		if delimiter, ok := token.(json.Delim); ok && (delimiter == '{' || delimiter == '[') {
+			depth = 1
+		}
+		for depth > 0 {
+			token, err = next()
+			if err != nil {
+				return "", false
+			}
+			if delimiter, ok := token.(json.Delim); ok {
+				switch delimiter {
+				case '{', '[':
+					depth++
+				case '}', ']':
+					depth--
+				}
+			}
+		}
+	}
+	if token, err = next(); err != nil || token != json.Delim('}') {
+		return "", false
+	}
+	if _, err = next(); !errors.Is(err, io.EOF) {
+		return "", false
+	}
+	return id, valid
+}
+
+// deletionTokenReader bounds the decoder's token allocation, not document size.
+// The decoder can buffer ahead, so quote state follows the underlying reader.
+type deletionTokenReader struct {
+	input           io.Reader
+	remaining       int
+	quoted, escaped bool
+}
+
+func (r *deletionTokenReader) Read(p []byte) (int, error) {
+	n, err := r.input.Read(p)
+	for i, b := range p[:n] {
+		if r.quoted || b != ' ' && b != '\t' && b != '\r' && b != '\n' {
+			if r.remaining == 0 {
+				return i, ErrUnusable
+			}
+			r.remaining--
+		}
+		if r.escaped {
+			r.escaped = false
+		} else if r.quoted && b == '\\' {
+			r.escaped = true
+		} else if b == '"' {
+			r.quoted = !r.quoted
+		}
+	}
+	return n, err
 }

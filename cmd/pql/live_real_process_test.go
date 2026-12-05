@@ -57,6 +57,9 @@ func TestLiveSourceRealScenario(t *testing.T) {
 		t.Fatal(err)
 	}
 	live := strictjson.Object{"origin": "http://127.0.0.1:1", "base_path": "/api", "base_url": strictjson.Object{"env": "LIVE_SUBJECT_BASE_URL"}, "env": strictjson.Object{}, "credentials": strictjson.Array{configCredential("LIVE_SUBJECT_API_KEY", "header", "X-API-Key")}, "commands": strictjson.Array{strictjson.Object{"words": words, "calls": strictjson.Object{"max": strictjson.Number("1")}}}}
+	if mode == "recording_location_https" {
+		live["origin"] = "https://api.example"
+	}
 	p := grade.Planned{SubjectFileDigest: strings.Repeat("a", 64), LiveBinary: copy, LiveBindings: map[string]string{"LIVE_SUBJECT_API_KEY": credential}, Subject: subject.File{"live": live}}
 	p.Binary.Digest = fmt.Sprintf("%x", copy.Sum)
 	checked, err := unconfined.CheckRelay(w)
@@ -64,15 +67,14 @@ func TestLiveSourceRealScenario(t *testing.T) {
 		t.Fatal(err)
 	}
 	recordPath := ""
-	if mode == "recording" || mode == "recording_bound" || mode == "recording_location" {
+	if mode == "recording" || mode == "recording_bound" || mode == "recording_location" || mode == "recording_location_https" || mode == "approved_location" {
 		recordPath = filepath.Join(t.TempDir(), "set")
 	}
+	var recordingLimit uint64
 	if mode == "recording_bound" || mode == "no_recording_bound" {
-		old := liveRecordingLimit
-		liveRecordingLimit = 1
-		t.Cleanup(func() { liveRecordingLimit = old })
+		recordingLimit = 1
 	}
-	if mode == "recording_location" {
+	if mode == "recording_location" || mode == "recording_location_https" {
 		if err := os.Mkdir(recordPath, 0700); err != nil {
 			t.Fatal(err)
 		}
@@ -96,12 +98,83 @@ func TestLiveSourceRealScenario(t *testing.T) {
 		}
 		source, closer = direct, direct.close
 	} else {
-		source, closer, err = newLiveCommandSource(commandOptions{Mode: "live", RecordTo: recordPath, Seams: []string{"origin-map=http://127.0.0.1:1=" + strings.TrimPrefix(apiURL, "http://")}}, p, w, record.NewMasker(nil, nil), checked)
+		options := commandOptions{Mode: "live", RecordTo: recordPath, RecordingLimit: recordingLimit, Seams: []string{"origin-map=http://127.0.0.1:1=" + strings.TrimPrefix(apiURL, "http://")}}
+		if mode == "recording_location_https" {
+			options.Seams = nil
+		}
+		if mode == "approved_location" {
+			original, e := filepath.EvalSymlinks(filepath.Dir(recordPath))
+			if e != nil {
+				t.Fatal(e)
+			}
+			p.RecordTo = filepath.Join(original, "set")
+			link := filepath.Join(t.TempDir(), "link")
+			if e = os.Symlink(original, link); e != nil {
+				t.Fatal(e)
+			}
+			options.RecordTo = filepath.Join(link, "set")
+			d := grade.Dependencies{}
+			prepareLiveDependencies(options, &d)
+			if e = d.LiveRecordingLocation(p.RecordTo, p.Subject, p.LiveBindings); e != nil {
+				t.Fatal(e)
+			}
+			if e = os.Remove(link); e != nil {
+				t.Fatal(e)
+			}
+			other := t.TempDir()
+			if e = os.Symlink(other, link); e != nil {
+				t.Fatal(e)
+			}
+			if _, _, e = d.LivePreflight(w); e != nil {
+				t.Fatal(e)
+			}
+			source, closer, err = d.LiveSource(p, w, record.NewMasker(nil, nil))
+			if err != nil || source == nil || closer == nil {
+				t.Fatal("approved source unavailable", err)
+			}
+			if e = closer(); e != nil {
+				t.Fatal(e)
+			}
+			if _, e = os.Stat(p.RecordTo); e != nil {
+				t.Fatal("approved set missing", e)
+			}
+			if _, e = os.Stat(filepath.Join(other, "set")); !errors.Is(e, os.ErrNotExist) {
+				t.Fatal("retargeted set created", e)
+			}
+			raw, e := os.ReadFile(filepath.Join(w.Path(), recording.StartedFile))
+			if e != nil {
+				t.Fatal(e)
+			}
+			var started []recording.Started
+			if e = json.Unmarshal(raw, &started); e != nil || len(started) != 1 || started[0].Directory != p.RecordTo {
+				t.Fatalf("approved registry: %s %v", raw, e)
+			}
+			return
+		}
+		source, closer, err = newLiveCommandSource(options, p, w, record.NewMasker(nil, nil), checked)
 	}
-	if mode == "recording_location" {
+	if mode == "identity_refusal" {
+		var refusal *grade.Error
+		var sent interface{ IdentityCallSent() bool }
+		if !errors.As(err, &refusal) || refusal.Rule != "QL10" || refusal.Cause != "identity_check" || !errors.As(err, &sent) || !sent.IdentityCallSent() {
+			t.Fatal("identity refusal", err)
+		}
+		if closer != nil {
+			if e := closer(); e != nil {
+				t.Fatal(e)
+			}
+		}
+		return
+	}
+
+	if mode == "recording_location" || mode == "recording_location_https" {
 		var refusal *grade.Error
 		if !errors.As(err, &refusal) || refusal.Code != 2 || refusal.Rule != "QL24" || refusal.Cause != "recording_location" || source != nil || closer != nil {
 			t.Fatalf("location race: source=%T closer=%v err=%v", source, closer != nil, err)
+		}
+		var sent interface{ IdentityCallSent() bool }
+		if !errors.As(err, &sent) || sent.IdentityCallSent() != (mode == "recording_location") {
+			t.Fatal("identity call not reported", err)
 		}
 		entries, err := os.ReadDir(recordPath)
 		if err != nil || len(entries) != 0 {
@@ -208,7 +281,11 @@ func TestLiveSourceRealScenario(t *testing.T) {
 		if err = json.Unmarshal(rawList, &listed); err != nil {
 			t.Fatal(err)
 		}
-		if len(listed) != 1 || listed[0].Directory != recordPath || listed[0].GradeID != s.gradeID {
+		physicalRecordPath, resolveErr := recording.ResolveTarget(recordPath)
+		if resolveErr != nil {
+			t.Fatal(resolveErr)
+		}
+		if len(listed) != 1 || listed[0].Directory != physicalRecordPath || listed[0].GradeID != s.gradeID {
 			t.Fatal("record-to ownership missing", listed, s.gradeID)
 		}
 		if bound && listed[0].Digest != "" || !bound && listed[0].Digest != liveString(liveObject(live["summary"])["recording_digest"]) {

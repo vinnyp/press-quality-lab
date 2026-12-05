@@ -12,6 +12,7 @@ import (
 func (s *RelayStore) learn(frame relaywire.Frame) error {
 	m := s.config.Masker
 	request := func(r relayStoreMessage, raw []byte) {
+		// Methods are traffic under QL23; configured shapes can match capital letters.
 		m.LearnFrameText(r.Method)
 		m.LearnFrameText(r.Target)
 		m.Learn(livemask.Text{Raw: r.Target, Locations: livemask.QueryLocationSpans(r.Target, s.config.QueryLocations)})

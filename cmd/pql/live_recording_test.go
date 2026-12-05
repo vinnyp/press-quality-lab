@@ -228,23 +228,8 @@ func TestFinalizeFailureDoesNotWriteTraffic(t *testing.T) {
 	if err := w.Write("facts.json", []byte("{}"), recording.NoTraffic); err != nil {
 		t.Fatal(err)
 	}
-	m := livemask.New(nil, nil)
-	store, err := livecapture.NewRelayStore(livecapture.RelayStoreConfig{Masker: m})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// An exchange without its opening frame is refused during finalization.
-	if err := store.OpenInvocation("one", livecapture.RelayRefusalContext{Key: []byte(`{"words":[]}`)}); err != nil {
-		t.Fatal(err)
-	}
-	f := &relaywire.Exchange{Invocation: "one", Position: 1, Class: "answered", Request: []byte(`{"method":"GET","target":"items","body":null}`), Response: []byte(`{"status":200,"body":null}`), Attribution: []byte(`{"closed":"completed"}`), Timing: []byte(`{"start":1,"end":2}`)}
-	if err := store.Observe(f); err != nil {
-		t.Fatal(err)
-	}
-	s := &liveCommandSource{writer: w, store: store}
-	if err := s.finishStore(nil); err == nil {
-		t.Fatal("finalize unexpectedly succeeded")
-	}
+	s := &liveCommandSource{writer: w}
+	s.finishRecording(livecapture.RelayStoreResult{Scan: func() bool { return false }, Exchanges: [][]byte{[]byte(`{"key":{"words":["list"],"occurrence":1}}` + "\n")}}, errors.New("finalize failed"))
 	entries, err := os.ReadDir(path)
 	if err != nil || len(entries) != 1 || entries[0].Name() != "facts.json" {
 		t.Fatalf("failed finalize wrote traffic: %v %v", entries, err)

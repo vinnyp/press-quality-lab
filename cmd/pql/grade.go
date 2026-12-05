@@ -21,6 +21,7 @@ import (
 type commandOptions struct {
 	Mode                               string
 	RecordTo                           string
+	RecordingLimit                     uint64
 	PlanOnly                           bool
 	Approve                            string
 	ApproveSet                         bool
