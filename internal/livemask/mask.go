@@ -37,14 +37,19 @@ type basicPair struct {
 }
 
 type Masker struct {
-	matcher  *patternMatcher
-	dirty    bool
-	pairs    []basicPair
-	mu       sync.Mutex
-	values   []*value
-	texts    []Text
-	next     int
-	seedNext int
+	matcher                     *patternMatcher
+	secondary                   *patternMatcher
+	matcherValues, matcherPairs int
+	parent                      *Masker
+	selected                    map[string]bool
+	dirty                       bool
+	pairs                       []basicPair
+	mu                          sync.Mutex
+	values                      []*value
+	byValue                     map[string]*value
+	texts                       []Text
+	next                        int
+	seedNext                    int
 }
 
 // Location identifies a declared credential interval in its original field.
@@ -114,6 +119,7 @@ func (m *Masker) AddCredentials(credentials []Credential) {
 					v.runForms[form] = true
 					v.runs = append(v.runs, partialRuns(s, c.Prefix, c.Alphabet)...)
 					v.patterns = nil
+					m.matcher = nil
 					m.dirty = true
 				}
 			}
@@ -124,12 +130,17 @@ func (m *Masker) add(s string) *value {
 	if s == "" {
 		return nil
 	}
-	for _, v := range m.values {
-		if v.text == s {
-			return v
+	if m.byValue == nil {
+		m.byValue = make(map[string]*value, len(m.values))
+		for _, v := range m.values {
+			m.byValue[v.text] = v
 		}
 	}
+	if v := m.byValue[s]; v != nil {
+		return v
+	}
 	v := &value{text: s}
+	m.byValue[s] = v
 	m.values = append(m.values, v)
 	m.dirty = true
 	return v
@@ -159,6 +170,7 @@ func (m *Masker) AddSecret(s, prefix, alphabet string) {
 	if v := m.add(s); v != nil {
 		v.runs = append(v.runs, partialRuns(s, prefix, alphabet)...)
 		v.patterns = nil
+		m.matcher = nil
 		m.dirty = true
 	}
 }
@@ -312,11 +324,21 @@ func normalized(s string, mode int) (string, []int) {
 	return b.String(), positions
 }
 func (m *Masker) candidates(s string) []candidate {
-	if m.matcher == nil || m.dirty {
+	if m.matcher == nil || m.dirty && len(m.values)-m.matcherValues+len(m.pairs)-m.matcherPairs >= max(64, m.matcherValues/4) {
 		m.matcher = m.buildMatcher()
+		m.matcherValues, m.matcherPairs = len(m.values), len(m.pairs)
+		m.secondary = nil
+		m.dirty = false
+	} else if m.dirty {
+		pending := &Masker{values: m.values[m.matcherValues:], pairs: m.pairs[m.matcherPairs:]}
+		m.secondary = pending.buildMatcher()
 		m.dirty = false
 	}
-	return m.matcher.candidates(s)
+	out := m.matcher.candidates(s)
+	if m.secondary != nil {
+		out = append(out, m.secondary.candidates(s)...)
+	}
+	return out
 }
 
 func better(a, b candidate) bool {
@@ -664,7 +686,7 @@ func (m *Masker) ScanText(s string) bool {
 // A scan also recognizes a fresh shape without changing grade discoveries or
 // ordinals. The caller decides QL47's response/seed exceptions and leak scope.
 func (m *Masker) scanCandidates(s string) []candidate {
-	scan := &Masker{values: append([]*value(nil), m.values...), pairs: m.pairs, matcher: m.matcher, dirty: m.dirty}
+	scan := &Masker{values: append([]*value(nil), m.values...), pairs: m.pairs, matcher: m.matcher, secondary: m.secondary, matcherValues: m.matcherValues, matcherPairs: m.matcherPairs, dirty: m.dirty}
 	scan.discover(s)
 	return scan.candidates(s)
 }
@@ -717,12 +739,29 @@ type ValueSpan struct {
 	Values     []string
 }
 
+// Subset shares the parent's compiled patterns for a value-only leak scan.
+// The parent must already hold the selected values and Basic pairs.
+func (m *Masker) Subset(values []string) *Masker {
+	selected := make(map[string]bool, len(values))
+	for _, v := range values {
+		selected[v] = true
+	}
+	return &Masker{parent: m, selected: selected}
+}
+
 // ScanValuesOutsideText searches registered values without discovering shapes.
 // A declared location exempts only the value placed there.
 func (m *Masker) ScanValuesOutsideText(s string, locations []ValueSpan) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for _, c := range m.candidates(s) {
+	owner := m
+	if m.parent != nil {
+		owner = m.parent
+	}
+	owner.mu.Lock()
+	defer owner.mu.Unlock()
+	for _, c := range owner.candidates(s) {
+		if m.parent != nil && !m.selected[c.v.text] {
+			continue
+		}
 		inside := false
 		for _, loc := range locations {
 			if c.start >= loc.Start && c.end <= loc.End {
