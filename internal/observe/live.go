@@ -37,6 +37,7 @@ type Exchange struct {
 type LiveFacts struct {
 	BaseURL       string
 	CouldNotStart bool
+	RelayFault    bool
 	Timing        LiveTiming
 	Exchanges     []Exchange
 }

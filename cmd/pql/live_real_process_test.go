@@ -1,0 +1,144 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/vinnyp/press-quality-lab/internal/decide"
+	"github.com/vinnyp/press-quality-lab/internal/grade"
+	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/record"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"github.com/vinnyp/press-quality-lab/internal/subject"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
+	"github.com/vinnyp/press-quality-lab/internal/unconfined"
+)
+
+func TestLiveSourceRealScenario(t *testing.T) {
+	mode := os.Getenv("PQL_REAL_SCENARIO")
+	if mode == "" {
+		t.Skip("subprocess fixture")
+	}
+	apiURL := os.Getenv("PQL_REAL_API_URL")
+	credential := os.Getenv("PQL_REAL_CREDENTIAL")
+	w, err := throwaway.BeginAt(filepath.Join(t.TempDir(), "work"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := w.EndGroups(os.Stderr); err != nil {
+			t.Error(err)
+		}
+		if err := w.Remove(); err != nil {
+			t.Error(err)
+		}
+	})
+	binary := os.Getenv("PQL_REAL_SUBJECT")
+	words := strictjson.Array{"list"}
+	family := "bare"
+	if mode == "discovery" {
+		words = strictjson.Array{"--help"}
+		family = "discovery"
+	}
+	copy, err := w.StageLive(binary, true, filepath.Dir(binary))
+	if err != nil {
+		t.Fatal(err)
+	}
+	live := strictjson.Object{"origin": "http://127.0.0.1:1", "base_path": "/api", "base_url": strictjson.Object{"env": "LIVE_SUBJECT_BASE_URL"}, "env": strictjson.Object{}, "credentials": strictjson.Array{configCredential("LIVE_SUBJECT_API_KEY", "header", "X-API-Key")}, "commands": strictjson.Array{strictjson.Object{"words": words, "calls": strictjson.Object{"max": strictjson.Number("1")}}}}
+	p := grade.Planned{LiveBinary: copy, LiveBindings: map[string]string{"LIVE_SUBJECT_API_KEY": credential}, Subject: subject.File{"live": live}}
+	p.Binary.Digest = fmt.Sprintf("%x", copy.Sum)
+	checked, err := unconfined.CheckRelay(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, _, err := newLiveCommandSource(commandOptions{Mode: "live", Seams: []string{"origin-map=http://127.0.0.1:1=" + strings.TrimPrefix(apiURL, "http://")}}, p, w, record.NewMasker(nil, nil), checked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, ok := source.(*liveCommandSource)
+	if !ok {
+		t.Fatalf("live source is %T", source)
+	}
+	home, err := w.LiveHome("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := throwaway.SnapshotHome(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := observe.Key{"kind": "probe", "family": family, "probe": nil, "words": words, "occurrence": strictjson.Number("1")}
+	input := observe.LiveInput{Credentials: "supplied"}
+	if mode == "discovery" {
+		input = observe.LiveInput{Credentials: "none", Stimulus: "refuse"}
+	}
+	run, err := s.Invoke(key, observe.Spec{HomePath: home, Before: before, BudgetSeconds: 1, NeedsCredential: true, Preimage: map[string]any{"invocation": map[string]any{"words": words}}}, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var later observe.Run
+	if mode == "discovery" {
+		laterKey := observe.Key{"kind": "probe", "family": "bare", "probe": nil, "words": strictjson.Array{"clean"}, "occurrence": strictjson.Number("2")}
+		later, err = s.Invoke(laterKey, observe.Spec{HomePath: home, Before: before, BudgetSeconds: 1, Preimage: map[string]any{"invocation": map[string]any{"words": strictjson.Array{"clean"}}}}, observe.LiveInput{Credentials: "none"})
+		if err != nil || string(later.Stdout) != "observed" {
+			t.Fatalf("later invocation: %q %v", later.Stdout, err)
+		}
+	}
+	ctx, cancel := contextWithRelayBound()
+	defer cancel()
+	_, err = s.relay.Stop(ctx)
+	s.store.End(err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	final, err := s.store.Finalize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	switch mode {
+	case "discovery":
+		if final.RuleCounts["QL44"] != 1 || len(final.Refusals) != 1 {
+			t.Fatalf("refusal not isolated: rules=%v records=%d", final.RuleCounts, len(final.Refusals))
+		}
+		ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{"declared_count": strictjson.Number("0")}, Preimage: plan.Object{"family": "discovery", "probe": "discovery", "earlier": plan.Array{}, "expected": nil}}
+		got := decide.Resolve(ch, observe.Controls{}, decide.Evidence{Discovery: &decide.Discovery{Ran: true, Invocations: []observe.Invocation{{Key: key, Run: run}}}})
+		if got.Outcome != decide.NotObserved || got.Reason != "precondition_unmet" || got.Cause != "discovery_request" {
+			t.Fatalf("discovery decision: %+v", got)
+		}
+		if len(later.Live.Exchanges) != 0 || later.Live.RelayFault {
+			t.Fatalf("discovery refusal affected later invocation: %+v", later.Live)
+		}
+		words := plan.Array{"clean"}
+		bare := plan.Check{Keys: []plan.Object{{"words": words}}, Mode: plan.LiveMode, Subject: plan.Object{"commands": plan.Array{plan.Object{"words": words, "class": "safe", "writes": false, "exit_codes": plan.Array{strictjson.Number("0")}}}, "live": plan.Object{"commands": plan.Array{plan.Object{"words": words}}}}, Preimage: plan.Object{"family": "bare", "earlier": plan.Array{}, "expected": nil, "invocation": plan.Object{"words": words}}}
+		next := decide.Resolve(bare, observe.Controls{}, decide.Evidence{Discovery: &decide.Discovery{Ran: true}, Invocations: []observe.Invocation{{Key: observe.Key{"words": words}, Run: later}}})
+		if next.Outcome != "held" {
+			t.Fatalf("discovery refusal changed later decision: %+v", next)
+		}
+
+	case "credential_control":
+		if final.RequestLeak || len(final.Exchanges) == 0 {
+			t.Fatalf("declared-location control: leak=%v exchanges=%d", final.RequestLeak, len(final.Exchanges))
+		}
+	case "leak":
+		if !final.RequestLeak || final.ScanBound {
+			t.Fatalf("request leak=%v scan bound=%v", final.RequestLeak, final.ScanBound)
+		}
+		fault := decide.LiveDecisionFault(plan.Check{Mode: plan.LiveMode, Preimage: plan.Object{"family": "key_leak"}})
+		if fault == nil || fault.Rule != "QE16" || fault.Cause != "U15 decision unavailable: live key_leak decision" {
+			t.Fatalf("key-leak scaffold: %v", fault)
+		}
+	case "budget":
+		if len(run.Live.Exchanges) != 1 || run.Live.Exchanges[0].Class != "answered" || !run.Live.Timing.OverBudget || !run.End.EngineKilled || !run.Live.Timing.KnownFastWithin {
+			t.Fatalf("budget: timing=%+v end=%+v exchanges=%+v", run.Live.Timing, run.End, run.Live.Exchanges)
+		}
+		ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{"commands": plan.Array{plan.Object{"words": words, "class": "safe", "writes": false, "exit_codes": plan.Array{strictjson.Number("0")}}}, "live": plan.Object{"commands": plan.Array{plan.Object{"words": words}}}}, Preimage: plan.Object{"family": "bare", "earlier": plan.Array{}, "expected": nil, "invocation": plan.Object{"words": words}}}
+		got := decide.Resolve(ch, observe.Controls{}, decide.Evidence{Discovery: &decide.Discovery{Ran: true}, Invocations: []observe.Invocation{{Key: key, Run: run}}})
+		if got.Outcome != "not_held" || got.FailureKind != "over_budget" {
+			t.Fatalf("budget decision: %+v", got)
+		}
+	}
+}

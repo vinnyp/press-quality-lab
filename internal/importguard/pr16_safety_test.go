@@ -300,8 +300,11 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
+	"cmd/pql/live_real_api_process_test.go":            "d2c541543ef43b7a48437e5249e93800e9f5cdc108494fc096a9015df40260dc",
+	"cmd/pql/live_real_process_test.go":                "7ccaf08d0b6ae016572849b5dcf6dfad59385635c29eb9ec43f517bd7e8c998e",
+	"cmd/pql/live_fault_process_test.go":               "689b432c2ab93de68006f455881b14ee42fb2c3e88fe9c8fe9335d2b9ced683a",
 	"internal/corpusrunner/live_walking_test.go":       "f006d273ee831f1b19c730ecd6304602de3492ad0b3b71024dc61443aa82f0d4",
-	"cmd/pql/live_walking_scripted_test.go":            "bbbf6114e33d50887a4daf114316a2076cd5a88a71af4b765392d14b1c11b4c7",
+	"cmd/pql/live_walking_scripted_test.go":            "06993df04dad5a2ec3d3d5294a5d76a0e2f0462caad98376584be19ba4bde955",
 	"internal/unconfined/relay_round6_test.go":         "17d9e3ef4d105bc4e8536e5d452a961bbb68585b5a0a96891b23c4b2ba29ce0d",
 	"cmd/pql/live_front_test.go":                       "e9177d60a012ad533f4a63817be0eb4a5f788c183f90f28fb9d18ddbb6b139a3",
 	"cmd/pql/live_origin_scripted_test.go":             "d7b329459a336610aa60b67458b2a39b93306d2262232c7f2717871e39f7c882",
@@ -322,7 +325,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql-relay/certificates_test.go":               "8cf0b6523bb9a8932e054833a4ddd7accea50542f8230f2020f26a8dffef5767",
 	"internal/formtest/suitebuild/build_test.go":       "b9f8514d99802e7dd4370c81cd09b4499792dbae9eb4d05f3620a6cb93072b4e",
 	"internal/corpusrunner/main_test.go":               "465c4ce60aece6daf21dfda7ae5de2e429c282a6a863e93e285d178ee6aed231",
-	"cmd/pql/main_isolation_test.go":                   "a514996eb286b91b735facfcfa83d23b6d59818db17734a265a5c74cd274b90b",
+	"cmd/pql/main_isolation_test.go":                   "628f3b0fbe02f1ed6996ae8d8c6092214f7dd29c5d5a3a6058e9b8b32a39a636",
 	"cmd/pql-suite/review_test.go":                     "d3263da0948284ed699cd394229b933be83d62d9c7732fad8716e5949dd2ef66",
 	"cmd/pql-suite/checks_test.go":                     "10de10d601b92ea34d74977726febfde424c5eae4de1bf0431fbb4a665a7cb05",
 	"internal/importguard/outcomes_test.go":            "76d61f37e5ad5b849651e8141a48691bcd0568dbdd228946a963e55bfc7196af",

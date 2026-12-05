@@ -31,6 +31,9 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 )
 
+// liveRelayBound is QL42's barrier/identity bound; package tests shorten it.
+var liveRelayBound = 130 * time.Second
+
 type liveCommandSource struct {
 	accountHome string
 	p           grade.Planned
@@ -131,7 +134,7 @@ func newLiveCommandSource(o commandOptions, p grade.Planned, w *throwaway.Worksp
 			}
 		case <-s.relay.Faulted():
 			return s, close, s.relay.Err()
-		case <-time.After(130 * time.Second):
+		case <-time.After(liveRelayBound):
 			return s, close, &grade.Error{Code: 70, Rule: "QL29", Cause: "relay_fault"}
 		}
 	}
@@ -321,7 +324,19 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 	return nil
 }
 func (s *liveCommandSource) Refusal(f *relaywire.Refusal, c unconfined.RelayRefusalContext) error {
-	return s.store.Refusal(f, c)
+	if err := s.store.Refusal(f, c); err != nil {
+		return err
+	}
+	facts, err := relaywire.ParseRefusalFacts(f)
+	if err != nil {
+		return err
+	}
+	if facts.Rule == "QL44" {
+		s.mu.Lock()
+		s.exchanges[facts.Invocation] = append(s.exchanges[facts.Invocation], observe.Exchange{Refusal: "QL44"})
+		s.mu.Unlock()
+	}
+	return nil
 }
 func (s *liveCommandSource) Match(f *relaywire.Match) (*relaywire.Playback, error) {
 	return s.store.Match(f)
@@ -417,6 +432,15 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	}
 	decide.PositionLiveExchanges(plan.Check{Mode: plan.LiveMode, Subject: plan.Object(s.p.Subject), Preimage: spec.Preimage}, xs)
 	if run.Live != nil {
+		inputs := s.store.Inputs()
+		run.Live.RelayFault = len(inputs.InvocationFaults[id]) != 0
+		for _, fault := range inputs.UnscopedFaults {
+			for _, invocation := range fault.Invocations {
+				if invocation == id {
+					run.Live.RelayFault = true
+				}
+			}
+		}
 		run.Live.BaseURL = base
 		run.Live.Exchanges = xs
 	}
@@ -427,7 +451,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	return run, nil
 }
 func contextWithRelayBound() (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.Background(), 130*time.Second)
+	return context.WithTimeout(context.Background(), liveRelayBound)
 }
 func (s *liveCommandSource) close() error {
 	ctx, cancel := contextWithRelayBound()

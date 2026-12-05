@@ -26,9 +26,11 @@ import (
 )
 
 func TestLiveWalkingScorecard(t *testing.T) {
-	for _, form := range []string{"known_good", "echo_base_url"} {
-		t.Run(form, func(t *testing.T) { testLiveWalkingScorecard(t, form) })
-	}
+	testLiveWalkingScorecard(t, "known_good")
+}
+
+func TestLiveWalkingScorecardEchoBaseURL(t *testing.T) {
+	testLiveWalkingScorecard(t, "echo_base_url")
 }
 
 func testLiveWalkingScorecard(t *testing.T, form string) {
@@ -121,6 +123,11 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 		totals := liveObject(doc["totals"])
 		approval := fmt.Sprintf("%s:%v:%v:%s", digest, totals["calls"], totals["cost"], doc["nonce"])
 		code, out, diagnostic = walkingProcess(t, engine, append(args, "--approve", approval)...)
+		for _, stream := range [][]byte{out, diagnostic} {
+			if bytes.Contains(stream, []byte(cfg.Credential.Key)) || bytes.Contains(stream, []byte("pql-synthetic-")) {
+				t.Fatal("raw supplied credential in command stream")
+			}
+		}
 		if code != 70 {
 			t.Fatalf("grade %d %s %s", code, out, diagnostic)
 		}
@@ -290,4 +297,122 @@ func walkingProcess(t *testing.T, path string, args ...string) (int, []byte, []b
 		t.Fatal(ctx.Err())
 	}
 	return code, out.Bytes(), diagnostic.Bytes()
+}
+
+// TestLiveWalkingRelayStop verifies publication after a real transport end;
+// every check whose invocations did not cross a barrier gets the relay-end cause.
+func TestLiveWalkingRelayStop(t *testing.T) {
+	engine := walkingBinary(t)
+	binary := formtest.BuildLive(t, "known_good")
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS("../../testdata/live-subject/assets")); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(binary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(dir, "live-subject"), b, 0700); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join("../../", kitpath.Active, "cases/case-182/subject.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, ok := strictjson.Read(raw, strictjson.Bounds{Bytes: 16 << 20, Depth: 100, NumberChars: 1024, ExponentDigits: 6}, nil)
+	if !ok {
+		t.Fatal("subject JSON")
+	}
+	subject := liveObject(v)
+	subject["binary"] = "live-subject"
+	path := filepath.Join(dir, "subject.json")
+	if err = os.WriteFile(path, strictjson.Write(subject), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := fakeapi.Load("../../testdata/fake-api/default.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := fakeapi.Start(t, cfg, false)
+	defer api.Close()
+	root := t.TempDir()
+	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME"} {
+		t.Setenv(name, root)
+	}
+	if err = os.MkdirAll(filepath.Join(root, "Library", "Application Support"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("LIVE_SUBJECT_API_KEY", cfg.Credential.Key)
+	args := []string{"grade", path, "--mode", "live", "--json", "--seam", "account-home=" + t.TempDir(), "--seam", "origin-map=http://127.0.0.1:1=" + strings.TrimPrefix(api.URL, "http://"), "--seam", "relay-stop=2"}
+	code, out, diagnostic := walkingProcess(t, engine, append(args, "--plan-only")...)
+	if code != 6 {
+		t.Fatalf("plan %d %s %s", code, out, diagnostic)
+	}
+	v, ok = strictjson.Read(out, strictjson.Bounds{Bytes: 16 << 20, Depth: 100, NumberChars: 1024, ExponentDigits: 6}, nil)
+	if !ok {
+		t.Fatal("plan JSON")
+	}
+	doc := liveObject(v)
+	digest, err := plan.PlanDigest(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	totals := liveObject(doc["totals"])
+	approval := fmt.Sprintf("%s:%v:%v:%s", digest, totals["calls"], totals["cost"], doc["nonce"])
+	code, out, diagnostic = walkingProcess(t, engine, append(args, "--approve", approval)...)
+	if code != 70 {
+		t.Fatalf("grade %d %s %s", code, out, diagnostic)
+	}
+	v, ok = strictjson.Read(out, strictjson.Bounds{Bytes: 16 << 20, Depth: 100, NumberChars: 1024, ExponentDigits: 6}, nil)
+	if !ok || len(liveArray(liveObject(v)["checks"])) == 0 {
+		t.Fatalf("missing judge output: %s %s", out, diagnostic)
+	}
+	for _, stream := range [][]byte{out, diagnostic} {
+		if bytes.Contains(stream, []byte(cfg.Credential.Key)) || bytes.Contains(stream, []byte("pql-synthetic-")) {
+			t.Fatal("raw credential in command stream")
+		}
+	}
+	records := 0
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".json") {
+			return nil
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if !bytes.Contains(raw, []byte("judge_input")) {
+			return nil
+		}
+		v, ok := strictjson.Read(raw, strictjson.Bounds{Bytes: 16 << 20, Depth: 100, NumberChars: 1024, ExponentDigits: 6}, nil)
+		if !ok {
+			return fmt.Errorf("record JSON")
+		}
+		record := liveObject(v)
+		records++
+		live := liveObject(record["live"])
+		if record["exit_code"] != strictjson.Number("70") || liveObject(live["summary"])["complete"] != false {
+			return fmt.Errorf("relay end envelope: %v", record)
+		}
+		causes := liveArray(live["causes"])
+		if len(causes) == 0 {
+			return fmt.Errorf("missing relay causes")
+		}
+		for _, value := range causes {
+			c := liveObject(value)
+			if c["cause"] != "relay_fault" {
+				return fmt.Errorf("wrong undecided cause: %v", c)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if records != 1 {
+		t.Fatalf("stored records=%d", records)
+	}
 }
