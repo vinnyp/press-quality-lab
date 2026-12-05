@@ -31,6 +31,7 @@ type Invocation struct {
 // Result is raw evidence; U11a applies the live decision table.
 type Result struct {
 	PID                        int
+	Started                    time.Time
 	Stdout, Stderr             []byte
 	StdoutSeen, StderrSeen     int64
 	ExitCode                   int
@@ -110,6 +111,7 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 		return result, errors.Join(e, outW.Close(), errW.Close())
 	}
 	start := time.Now()
+	result.Started = start
 	if inv.RelayAt != nil {
 		inv.Relay = inv.RelayAt(start)
 	}
@@ -148,10 +150,6 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 				}
 			}
 			result.Timing, e = inv.Budget.Measure(elapsed, facts, s.KnownFastWithin)
-			if exited {
-				result.Timing.OverBudget = false
-				result.Timing.AtCeiling = false
-			}
 			if e != nil || exited || result.Timing.OverBudget || result.Timing.AtCeiling {
 				break
 			}
@@ -160,6 +158,12 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 	}
 	sent, endErr := throwaway.EndLiveGroup(proc.Pid)
 	result.EngineKilled = sent
+	// The group may exit naturally between the last sample and termination.
+	// QL42 reads stop flags only when the engine actually ended the run.
+	if !sent && endErr == nil {
+		result.Timing.OverBudget = false
+		result.Timing.AtCeiling = false
+	}
 	state, waitErr := proc.Wait()
 	// Escaped descendants may keep a pipe open; bound their drain as QL34's limit.
 	outDeadline := outR.SetReadDeadline(time.Now().Add(100 * time.Millisecond))

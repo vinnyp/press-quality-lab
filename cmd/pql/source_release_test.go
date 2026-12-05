@@ -7,7 +7,11 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
 	"path/filepath"
+	"reflect"
+	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -88,6 +92,94 @@ func sourceReleaseSymbol(name string) bool {
 }
 
 func TestCollectionTestAPIBoundary(t *testing.T) {
+	// KTD9's seam inventory is checked in both builds, for a fixed release target.
+	for _, tags := range []string{"", "scripted"} {
+		for _, row := range []struct {
+			pkg, function string
+			seams         []string
+		}{
+			{"cmd/pql", "parseLiveSeams", []string{"account-home", "exchange-bound", "known-fast", "origin-map", "relay-stop", "tls-root", "tls-verify-fail"}},
+			{"cmd/pql-relay", "checkSeams", []string{"exchange-bound", "origin-map", "relay-stop", "tls-root", "tls-verify-fail"}},
+		} {
+			env := liveBoundaryEnvironment()
+			args := []string{"-json"}
+			if tags != "" {
+				args = append(args, "-tags", tags)
+			}
+			args = append(args, "github.com/vinnyp/press-quality-lab/"+row.pkg)
+			data := suitebuild.List(t, "", env, args...)
+			var selected struct {
+				Dir     string
+				GoFiles []string
+			}
+			if err := json.Unmarshal(data, &selected); err != nil {
+				t.Fatal(err)
+			}
+			got := []string{}
+			for _, name := range selected.GoFiles {
+				file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(selected.Dir, name), nil, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, decl := range file.Decls {
+					fn, ok := decl.(*ast.FuncDecl)
+					if !ok || fn.Name.Name != row.function {
+						continue
+					}
+					ast.Inspect(fn.Body, func(node ast.Node) bool {
+						clause, ok := node.(*ast.CaseClause)
+						if !ok {
+							return true
+						}
+						for _, value := range clause.List {
+							literal, ok := value.(*ast.BasicLit)
+							if !ok || literal.Kind != token.STRING {
+								t.Fatal("nonliteral seam case")
+							}
+							name, err := strconv.Unquote(literal.Value)
+							if err != nil {
+								t.Fatal(err)
+							}
+							got = append(got, name)
+						}
+						return true
+					})
+				}
+			}
+			sort.Strings(got)
+			want := []string{}
+			if tags == "scripted" {
+				want = row.seams
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("%s tags=%q: seams %v; want %v", row.pkg, tags, got, want)
+			}
+		}
+		for _, row := range []struct{ pkg, script, release string }{
+			{"internal/unconfined", "seams_scripted.go", "seams_released.go"},
+			{"internal/relay", "scripted.go", "release.go"},
+		} {
+			args := []string{"-json"}
+			if tags != "" {
+				args = append(args, "-tags", tags)
+			}
+			args = append(args, "github.com/vinnyp/press-quality-lab/"+row.pkg)
+			env := liveBoundaryEnvironment()
+			var selected struct{ GoFiles []string }
+			if err := json.Unmarshal(suitebuild.List(t, "", env, args...), &selected); err != nil {
+				t.Fatal(err)
+			}
+			haveScript, haveRelease := false, false
+			for _, file := range selected.GoFiles {
+				haveScript = haveScript || file == row.script
+				haveRelease = haveRelease || file == row.release
+			}
+			if haveScript != (tags == "scripted") || haveRelease != (tags == "") {
+				t.Fatalf("%s tags=%q files=%v", row.pkg, tags, selected.GoFiles)
+			}
+		}
+	}
+
 	// KTD21, KTD20: released and scripted package files expose neither replay nor fixture injection APIs.
 	for _, tags := range []string{"", "scripted"} {
 		args := []string{"list", "-json"}
@@ -95,7 +187,7 @@ func TestCollectionTestAPIBoundary(t *testing.T) {
 			args = append(args, "-tags", tags)
 		}
 		args = append(args, "github.com/vinnyp/press-quality-lab/internal/collect")
-		data := suitebuild.List(t, "", builderEnvironment(), args[1:]...)
+		data := suitebuild.List(t, "", liveBoundaryEnvironment(), args[1:]...)
 		var selected struct {
 			Dir     string
 			GoFiles []string
@@ -147,4 +239,14 @@ func refusingCLI(t *testing.T) observe.Source {
 		t.Fatal(err)
 	}
 	return s
+}
+
+func liveBoundaryEnvironment() []string {
+	var env []string
+	for _, entry := range os.Environ() {
+		if !strings.HasPrefix(entry, "GOOS=") && !strings.HasPrefix(entry, "GOARCH=") && !strings.HasPrefix(entry, "CGO_ENABLED=") && !strings.HasPrefix(entry, "GOFLAGS=") {
+			env = append(env, entry)
+		}
+	}
+	return append(env, "GOOS=darwin", "GOARCH=arm64", "CGO_ENABLED=0", "GOFLAGS=-mod=readonly")
 }

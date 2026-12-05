@@ -35,6 +35,7 @@ type Options struct {
 	Mode                               plan.Mode
 	PlanOnly                           bool
 	Approve                            string
+	ApproveSet                         bool
 	SubjectFile                        string
 	Scope                              []string
 	Baseline, Retired, Accept          string
@@ -52,6 +53,12 @@ type Error struct {
 func (e *Error) RuleID() string                   { return e.Rule }
 func (e *Error) Error() string                    { return "rejected: " + e.Rule + ": " + e.Cause }
 func failure(code int, rule, cause string) *Error { return &Error{code, rule, cause} }
+
+// LiveHomeGuard preserves the pre-run metadata snapshot without coupling the
+// pipeline to the process launcher. The command supplies *unconfined.Guard.
+type LiveHomeGuard interface {
+	Changes() ([]string, error)
+}
 
 // Dependencies exposes effects, including identity before any store resolution.
 // Source is constructed inside the funnel. Its trace closes only after groups
@@ -90,7 +97,7 @@ type Dependencies struct {
 	// LiveSource is constructed by cmd/pql with its relay dependency. Its closer
 	// owns relay shutdown; grade never imports the launcher or relay packages.
 	LivePreflight func(*throwaway.Workspace) (string, func() (bool, error), error)
-	LiveGuard     func(subject.File) error
+	LiveGuard     func(subject.File) (LiveHomeGuard, error)
 	LiveConfirm   func() (bool, error)
 	LiveSource    func(Planned, *throwaway.Workspace) (observe.LiveSource, func() error, error)
 	Source        func(Planned, *throwaway.Workspace) (observe.Source, func() error, error)

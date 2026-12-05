@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"github.com/spf13/cobra"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
@@ -26,14 +27,11 @@ func validateLiveFlags(cmd *cobra.Command, o commandOptions, scope string, resul
 		}
 		return refuse(64, "QL1", "unknown_mode")
 	}
-	if err := validateLiveSeams(o); err != nil {
-		return refuse(2, "QL58", "mode_usage")
-	}
 	if o.Mode == "offline" {
-		if cmd.Flags().Changed("plan-only") || cmd.Flags().Changed("approve") {
+		if cmd.Flags().Changed("plan-only") || cmd.Flags().Changed("approve") || cmd.Flags().Changed("seam") {
 			return refuse(2, "QL1", "mode_usage")
 		}
-		return nil
+		return validateLiveSeams(o)
 	}
 	if scope != "conformance" && scope != "conformance+destructive" {
 		return refuse(2, "QL1", "mode_usage")
@@ -43,16 +41,19 @@ func validateLiveFlags(cmd *cobra.Command, o commandOptions, scope string, resul
 			return refuse(2, "QL1", "mode_usage")
 		}
 	}
-	if o.Mode == "replay" {
-		// U13 adds replay collection. Preserve refusal before subject processing.
-		return refuse(2, "QL1", "mode_usage")
-	}
 	if o.PlanOnly {
 		for _, flag := range []string{"approve", "baseline", "retired", "accept"} {
 			if cmd.Flags().Changed(flag) {
 				return refuse(2, "QL1", "mode_usage")
 			}
 		}
+	}
+	if err := validateLiveSeams(o); err != nil {
+		return refuse(2, "QL58", "mode_usage")
+	}
+	if o.Mode == "replay" {
+		// U13 adds replay collection. Preserve refusal before subject processing.
+		return refuse(2, "QL1", "mode_usage")
 	}
 	return nil
 }
@@ -66,40 +67,20 @@ func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 			if _, err := io.WriteString(o.Diagnostic, "Approve this plan? Type yes: "); err != nil {
 				return false, err
 			}
-			var line strings.Builder
-			for {
-				var b [1]byte
-				n, err := f.Read(b[:])
-				if n > 0 {
-					if b[0] == '\n' {
-						break
-					}
-					line.WriteByte(b[0])
-				}
-				if err == io.EOF {
-					break
-				}
-				if err != nil {
-					return false, err
-				}
-				if line.Len() > 3 {
-					return false, nil
-				}
-			}
-			return line.String() == "yes", nil
+			return liveYes(f)
 		}
 	}
 	d.LivePreflight = func(w *throwaway.Workspace) (string, func() (bool, error), error) {
 		relay, err := unconfined.CheckRelay(w)
 		if err != nil {
-			return "", nil, &grade.Error{Code: 70, Rule: "QL29", Cause: "relay_unusable"}
+			return "", nil, livePreflightError(err)
 		}
 		return fmt.Sprintf("%x", relay.Digest()), relay.Changed, nil
 	}
-	d.LiveGuard = func(s subject.File) error {
+	d.LiveGuard = func(s subject.File) (grade.LiveHomeGuard, error) {
 		l, ok := s["live"].(strictjson.Object)
 		if !ok {
-			return &grade.Error{Code: 70, Rule: "QE16", Cause: "live declarations lost"}
+			return nil, &grade.Error{Code: 70, Rule: "QE16", Cause: "live declarations lost"}
 		}
 		configs := []string{}
 		if a, ok := l["config_paths"].(strictjson.Array); ok {
@@ -109,14 +90,46 @@ func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 				}
 			}
 		}
-		store, ok := s["store"].(string)
-		if !ok && s["store"] != nil {
-			store = ""
+		var store string
+		if value, ok := s["store"].(string); ok {
+			store = value
 		}
-		_, err := unconfined.NewGuard(store, configs, liveAccountHome(o))
+		guard, err := unconfined.NewGuard(store, configs, liveAccountHome(o))
 		if err != nil {
-			return &grade.Error{Code: 70, Rule: "QL22", Cause: "real_home_unreadable"}
+			return nil, errors.Join(&grade.Error{Code: 70, Rule: "QL22", Cause: "real_home_unreadable"}, err)
 		}
-		return nil
+		return guard, nil
 	}
+}
+
+// liveYes accepts the terminal answer verbatim, without trimming whitespace.
+func liveYes(r io.Reader) (bool, error) {
+	var line strings.Builder
+	for {
+		var b [1]byte
+		n, err := r.Read(b[:])
+		if n > 0 {
+			if b[0] == '\n' {
+				return line.String() == "yes", nil
+			}
+			line.WriteByte(b[0])
+		}
+		if err == io.EOF {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if line.Len() > 3 {
+			return false, nil
+		}
+	}
+}
+
+func livePreflightError(err error) error {
+	var refusal *unconfined.RelayRefusal
+	if errors.As(err, &refusal) && refusal.Cause == "relay_unusable" {
+		return errors.Join(&grade.Error{Code: 70, Rule: "QL29", Cause: "relay_unusable"}, err)
+	}
+	return err
 }

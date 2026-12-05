@@ -21,6 +21,7 @@ type commandOptions struct {
 	Mode                               string
 	PlanOnly                           bool
 	Approve                            string
+	ApproveSet                         bool
 	Seams                              []string
 	Input                              io.Reader
 	JSON                               bool
@@ -113,7 +114,7 @@ func executeCollection(o commandOptions, anchor bool) error {
 	if d.Stderr == nil {
 		d.Stderr = o.Diagnostic
 	}
-	code, err := grade.Run(grade.Options{Mode: plan.Mode(o.Mode), PlanOnly: o.PlanOnly, Approve: o.Approve, SubjectFile: o.SubjectFile, BaselineSet: o.BaselineSet, RetiredSet: o.RetiredSet, AcceptSet: o.AcceptSet, Scope: o.Scope, Baseline: o.Baseline, Retired: o.Retired, Accept: o.Accept, Anchor: anchor, JSON: o.JSON, NamedListSet: o.NamedListSet, Scripted: o.Verifier == "scripted"}, d, o.Output)
+	code, err := grade.Run(grade.Options{Mode: plan.Mode(o.Mode), PlanOnly: o.PlanOnly, Approve: o.Approve, ApproveSet: o.ApproveSet, SubjectFile: o.SubjectFile, BaselineSet: o.BaselineSet, RetiredSet: o.RetiredSet, AcceptSet: o.AcceptSet, Scope: o.Scope, Baseline: o.Baseline, Retired: o.Retired, Accept: o.Accept, Anchor: anchor, JSON: o.JSON, NamedListSet: o.NamedListSet, Scripted: o.Verifier == "scripted"}, d, o.Output)
 	return &collectionExit{code, err}
 }
 
@@ -155,6 +156,7 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 				return err
 			}
 			options.SubjectFile = args[0]
+			options.ApproveSet = cmd.Flags().Changed("approve")
 			options.NamedListSet = cmd.Flags().Changed("named-list")
 			options.BaselineSet = cmd.Flags().Changed("baseline")
 			options.RetiredSet = cmd.Flags().Changed("retired")

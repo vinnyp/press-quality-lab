@@ -29,7 +29,7 @@ func TestLiveAdapterFacts(t *testing.T) {
 	got, err := liveRun(r)
 	want := observe.Run{Stdout: []byte("out"), Stderr: []byte("err"), StdoutSeen: 9, StderrSeen: 10,
 		StdoutCut: true, StderrCut: true,
-		End: observe.End{Code: 4, Signal: int(syscall.SIGTERM), EngineKilled: true, BudgetExpired: true, RunningAtBudget: true},
+		End: observe.End{Code: 4, Signal: int(syscall.SIGTERM), SignalName: "SIGTERM", EngineKilled: true, BudgetExpired: true, RunningAtBudget: true},
 		Live: &observe.LiveFacts{CouldNotStart: true, Timing: observe.LiveTiming{
 			Budget: time.Second, Deadline: 2 * time.Second, Ceiling: 3 * time.Second, Elapsed: 4 * time.Second,
 			OverBudget: true, AtCeiling: true, CallsExceeded: true, RemoteFailed: true, KnownFastWithin: true}},
@@ -57,11 +57,16 @@ func TestLiveAdapterFacts(t *testing.T) {
 }
 
 type adapterIntervals struct {
-	facts unconfined.RelayFacts
-	delay time.Duration
+	facts   unconfined.RelayFacts
+	delay   time.Duration
+	release func()
 }
 
 func (i *adapterIntervals) Snapshot() (unconfined.RelayFacts, error) {
+	if i.release != nil {
+		i.release()
+		i.release = nil
+	}
 	if i.delay > 0 {
 		time.Sleep(i.delay)
 		i.delay = 0
@@ -119,14 +124,24 @@ func TestLiveAdapterProcessDecisions(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if row.name == "natural" {
+				fifo := filepath.Join(home, "release")
+				if err := syscall.Mkfifo(fifo, 0600); err != nil {
+					t.Fatal(err)
+				}
+				row.script = "read value < '" + fifo + "'; printf observed"
+			}
 			source := unconfined.Source{Workspace: w, KnownFastWithin: true}
 			called := false
+			var launch time.Time
 			before := time.Now()
-			run, err := observeLive(&source, unconfined.Invocation{
+			inv := unconfined.Invocation{
 				Copy: copy, Args: []string{"-c", row.script}, Settings: unconfined.Settings{Home: home},
 				Budget: unconfined.Budget{Duration: 500 * time.Millisecond},
-			}, adapterRelay{t: t, at: func(start time.Time) unconfined.Intervals {
+			}
+			relay := adapterRelay{t: t, at: func(start time.Time) unconfined.Intervals {
 				called = true
+				launch = start
 				if start.Before(before) || start.After(time.Now()) {
 					t.Error("wrong invocation clock")
 				}
@@ -139,11 +154,40 @@ func TestLiveAdapterProcessDecisions(t *testing.T) {
 				intervals := &adapterIntervals{facts: facts}
 				if row.name == "natural" {
 					intervals.delay = 600 * time.Millisecond
+					intervals.release = func() {
+						// The subject cannot exit until sampling has begun.
+						f, err := os.OpenFile(filepath.Join(home, "release"), os.O_WRONLY, 0)
+						if err != nil {
+							t.Fatal(err)
+						}
+						if _, err := f.WriteString("go\n"); err != nil {
+							t.Error(err)
+						}
+						if err := f.Close(); err != nil {
+							t.Error(err)
+						}
+					}
 				}
 				return intervals
-			}}, "synthetic-invocation")
-			if err != nil {
-				t.Fatal(err)
+			}}
+			var run observe.Run
+			if row.name == "natural" {
+				result, err := observeLiveResult(&source, inv, relay, "synthetic-invocation")
+				if err != nil {
+					t.Fatal(err)
+				}
+				run, err = liveRun(result)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !launch.Equal(result.Started) {
+					t.Fatalf("relay bound to %v; launch was %v", launch, result.Started)
+				}
+			} else {
+				run, err = observeLive(&source, inv, relay, "synthetic-invocation")
+				if err != nil {
+					t.Fatal(err)
+				}
 			}
 			if !called {
 				t.Fatal("relay clock factory was not called")
@@ -173,5 +217,46 @@ func TestLiveAdapterProcessDecisions(t *testing.T) {
 				t.Fatal("budget stop not mapped")
 			}
 		})
+	}
+}
+
+func TestLiveAdapterTimingOneHot(t *testing.T) {
+	fields := []string{"Budget", "Elapsed", "Deadline", "Ceiling", "OverBudget", "AtCeiling", "CallsExceeded", "RemoteFailed", "KnownFastWithin"}
+	if reflect.TypeFor[unconfined.Timing]().NumField() != len(fields) || reflect.TypeFor[observe.LiveTiming]().NumField() != len(fields) {
+		t.Fatal("Timing fields changed: extend the adapter and its independent field inventory")
+	}
+	for _, field := range fields {
+		t.Run(field, func(t *testing.T) {
+			input := unconfined.Result{Timing: unconfined.Timing{Budget: time.Second}}
+			want := observe.LiveTiming{Budget: time.Second}
+			from := reflect.ValueOf(&input.Timing).Elem().FieldByName(field)
+			to := reflect.ValueOf(&want).Elem().FieldByName(field)
+			if from.Kind() == reflect.Bool {
+				from.SetBool(true)
+				to.SetBool(true)
+			} else {
+				from.SetInt(int64(2 * time.Second))
+				to.SetInt(int64(2 * time.Second))
+			}
+			run, err := liveRun(input)
+			if err != nil || run.Live.Timing != want {
+				t.Fatalf("%s: %+v %v; want %+v", field, run.Live, err, want)
+			}
+		})
+	}
+}
+
+func TestLiveAdapterSignalNames(t *testing.T) {
+	for _, row := range []struct {
+		signal syscall.Signal
+		name   string
+	}{
+		{syscall.SIGBUS, "SIGBUS"}, {syscall.SIGUSR1, "SIGUSR1"}, {syscall.SIGUSR2, "SIGUSR2"},
+		{syscall.SIGCHLD, "SIGCHLD"}, {syscall.SIGCONT, "SIGCONT"}, {syscall.SIGSTOP, "SIGSTOP"}, {syscall.SIGSYS, "SIGSYS"},
+	} {
+		run, err := liveRun(unconfined.Result{Signal: row.signal, Timing: unconfined.Timing{Budget: time.Second}})
+		if err != nil || run.End.SignalName != row.name {
+			t.Fatalf("%d: %+v %v", row.signal, run.End, err)
+		}
 	}
 }

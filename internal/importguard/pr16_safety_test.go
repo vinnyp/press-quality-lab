@@ -300,9 +300,10 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
+	"cmd/pql/live_front_test.go":                       "e9177d60a012ad533f4a63817be0eb4a5f788c183f90f28fb9d18ddbb6b139a3",
 	"cmd/pql/live_origin_scripted_test.go":             "d7b329459a336610aa60b67458b2a39b93306d2262232c7f2717871e39f7c882",
-	"cmd/pql/live_front_process_test.go":               "37f3fac9c7cdbd00f1d188600677299fbf7fa2d215a504dfe546af328a0ed533",
-	"cmd/pql/live_adapter_test.go":                     "15f2ef157a13a8a1edf3bb3691037d310639bc0f12d957fddff611e5c31ba6d9",
+	"cmd/pql/live_front_process_test.go":               "d0e19ea466b6dce498e0cfdee230eaca0ab6a249f08fbba0025107cb78513e43",
+	"cmd/pql/live_adapter_test.go":                     "cb14b2ced0cdf4709fbec4867aa7a637e7facc264fe0ab0cd520237f6c3a576f",
 	"internal/unconfined/relay_client_test.go":         "4ed97f8fc7873a565fca0949122f24d387b5076c343c4e93866840284ce8fb44",
 	"cmd/pql/privacy_linux_test.go":                    "091895663ad67b829c990c1639b0a91827c2fa514a37cb04537e75467b888743",
 	"internal/unconfined/review_process_test.go":       "b6a1244a19d2ad90beee4ee68c6b6b64c78e381856dbd7158ff865fb5443f1ce",
@@ -322,7 +323,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql-suite/review_test.go":                     "d3263da0948284ed699cd394229b933be83d62d9c7732fad8716e5949dd2ef66",
 	"cmd/pql-suite/checks_test.go":                     "10de10d601b92ea34d74977726febfde424c5eae4de1bf0431fbb4a665a7cb05",
 	"internal/importguard/outcomes_test.go":            "76d61f37e5ad5b849651e8141a48691bcd0568dbdd228946a963e55bfc7196af",
-	"cmd/pql/source_release_test.go":                   "4ba2305af380530dafdb087f46ea9ec29ecd5c44888cc4d8c2afaeaa7d826c9d",
+	"cmd/pql/source_release_test.go":                   "dee47860025103f979ff17783e9841a0570b110b73b20fc73c5c0ac7571969de",
 	"cmd/pql/initlist_test.go":                         "6fa137d5a4dde8f3684928f4e8511d3698105330d5be7672ff59600d20a86c8b",
 	"internal/collectionkit/gate_test.go":              "94db9e57fa4cd5e034c7bcd1474e72f1a8f378bb050ecf3e7cfae4579e2a99c9",
 	"cmd/pql/create_test.go":                           "edeced283cb91d3391510081484f97ca6bb3ec0be651923ee3e701606bc99041",

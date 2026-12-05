@@ -44,7 +44,7 @@ func parseLiveSeams(o commandOptions) (map[string]string, error) {
 			}
 		case "exchange-bound":
 			n, err := strconv.ParseUint(value, 10, 32)
-			if err != nil || n == 0 || n >= 8<<20 {
+			if err != nil || n == 0 || n > 8<<20 {
 				return nil, fmt.Errorf("invalid bound seam")
 			}
 		case "origin-map":
@@ -57,6 +57,7 @@ func parseLiveSeams(o commandOptions) (map[string]string, error) {
 			if err != nil || !ip.IsLoopback() {
 				return nil, fmt.Errorf("origin must be loopback")
 			}
+			// U12a's corpus runner substitutes the actual listener port; port zero cannot be dialed.
 			target, err := netip.ParseAddrPort(address)
 			if err != nil || !target.Addr().IsLoopback() || target.Port() == 0 {
 				return nil, fmt.Errorf("target must be loopback")

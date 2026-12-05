@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -68,7 +70,11 @@ func TestReleaseLiveSeamFlags(t *testing.T) {
 	for _, seam := range []string{"tls-root=root.pem", "tls-verify-fail=true", "exchange-bound=64", "relay-stop=1", "account-home=home", "known-fast=over", "origin-map=http://127.0.0.1:1=127.0.0.1:1234"} {
 		for _, mode := range []string{"offline", "live", "replay"} {
 			code, _, diagnostic := frontProcess(t, path, "grade", "absent", "--mode", mode, "--seam", seam, "--json")
-			if code != 2 || !bytes.Contains(diagnostic, []byte(`"refusal":{"cause":"mode_usage","rule":"QL58"}`)) {
+			rule := "QL58"
+			if mode == "offline" {
+				rule = "QL1"
+			}
+			if code != 2 || !bytes.Contains(diagnostic, []byte(`"refusal":{"cause":"mode_usage","rule":"`+rule+`"}`)) {
 				t.Fatalf("%s %s: %d %s", mode, seam, code, diagnostic)
 			}
 		}
@@ -156,7 +162,7 @@ func TestLiveFrontProcessCensus(t *testing.T) {
 		t.Fatal("plan totals missing")
 	}
 	approval := fmt.Sprintf("%s:%v:%v:%s", digest, totals["calls"], totals["cost"], doc["nonce"])
-	for _, tail := range [][]string{nil, {"--approve", strings.Repeat("0", 64) + approval[64:]}, {"--approve", approval}} {
+	for _, tail := range [][]string{nil, {"--approve", ""}, {"--approve", strings.Repeat("0", 64) + approval[64:]}, {"--approve", approval}} {
 		args := append([]string{"grade", subjectPath, "--mode", "live", "--json"}, tail...)
 		code, _, diagnostic = frontProcess(t, path, args...)
 		cause := "approval_missing"
@@ -179,4 +185,133 @@ func TestLiveFrontProcessCensus(t *testing.T) {
 			t.Fatalf("subject appeared in process census: %s", after)
 		}
 	}
+}
+
+func frontHookSubject(t *testing.T) (string, string) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
+	if runtime.GOOS == "darwin" {
+		if err := os.MkdirAll(filepath.Join(home, "Library", "Application Support"), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "subject"), []byte("#!/bin/sh\nprintf observed\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-190/subject.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, e := subject.Parse(raw)
+	if e != nil {
+		t.Fatal(e)
+	}
+	s["binary"], s["seed"], s["store"], s["secret"], s["bookkeeping"] = "subject", nil, nil, nil, strictjson.Array{}
+	l, isLive := s["live"].(strictjson.Object)
+	if !isLive {
+		t.Fatal("missing live fixture")
+	}
+	l["credentials"], l["config_paths"], l["commands"], l["mcp"], l["sync"], l["runbooks"] = strictjson.Array{}, strictjson.Array{"config"}, strictjson.Array{}, "none", "none", strictjson.Array{}
+	path := filepath.Join(dir, "subject.json")
+	if err := os.WriteFile(path, strictjson.Write(s), 0600); err != nil {
+		t.Fatal(err)
+	}
+	return path, home
+}
+
+func frontReport(t *testing.T, diagnostic []byte) strictjson.Object {
+	t.Helper()
+	lines := bytes.Split(bytes.TrimSpace(diagnostic), []byte("\n"))
+	v, ok := strictjson.Read(lines[len(lines)-1], strictjson.Bounds{Bytes: 16 << 20, Depth: 64, NumberChars: 32, ExponentDigits: 4}, nil)
+	report, obj := v.(strictjson.Object)
+	if !ok || !obj {
+		t.Fatalf("no report: %s", diagnostic)
+	}
+	return report
+}
+
+func TestLiveFrontRealHooks(t *testing.T) {
+	t.Run("missing-relay", func(t *testing.T) {
+		path := frontBinary(t, "scripted", false)
+		subjectPath, _ := frontHookSubject(t)
+		code, _, diagnostic := frontProcess(t, path, "grade", subjectPath, "--mode", "live", "--json")
+		report := frontReport(t, diagnostic)
+		if code != 70 || !reflect.DeepEqual(report["refusal"], strictjson.Object{"rule": "QL29", "cause": "relay_unusable"}) || report["live"] != nil || report["standing"] != "none" {
+			t.Fatalf("%d %s", code, diagnostic)
+		}
+	})
+	t.Run("unreadable-home", func(t *testing.T) {
+		path := frontBinary(t, "scripted", true)
+		subjectPath, home := frontHookSubject(t)
+		account := t.TempDir()
+		config := filepath.Join(account, "config")
+		if err := os.Mkdir(config, 0700); err != nil {
+			t.Fatal(err)
+		}
+		args := []string{"grade", subjectPath, "--mode", "live", "--json", "--seam", "account-home=" + account}
+		code, out, diagnostic := frontProcess(t, path, append(args, "--plan-only")...)
+		if code != 6 {
+			t.Fatalf("%d %s", code, diagnostic)
+		}
+		v, ok := strictjson.Read(out, strictjson.Bounds{Bytes: 16 << 20, Depth: 64, NumberChars: 32, ExponentDigits: 4}, nil)
+		doc, obj := v.(strictjson.Object)
+		if !ok || !obj {
+			t.Fatal(string(out))
+		}
+		digest, err := plan.PlanDigest(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		totals, hasTotals := doc["totals"].(strictjson.Object)
+		if !hasTotals {
+			t.Fatal("missing plan totals")
+		}
+		approval := fmt.Sprintf("%s:%v:%v:%s", digest, totals["calls"], totals["cost"], doc["nonce"])
+		var pending string
+		err = filepath.WalkDir(home, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if strings.HasSuffix(entry.Name(), ".pending") {
+				if pending != "" {
+					t.Fatal("extra pending approval")
+				}
+				pending = path
+			}
+			return nil
+		})
+		if err != nil || pending == "" {
+			t.Fatalf("pending missing: %q %v", pending, err)
+		}
+		if err := os.Chmod(config, 0000); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := os.Chmod(config, 0700); err != nil {
+				t.Error(err)
+			}
+		})
+		code, _, diagnostic = frontProcess(t, path, append(args, "--approve", approval)...)
+		report := frontReport(t, diagnostic)
+		if code != 70 || !reflect.DeepEqual(report["refusal"], strictjson.Object{"rule": "QL22", "cause": "real_home_unreadable"}) {
+			t.Fatalf("%d %s", code, diagnostic)
+		}
+		if _, err := os.Stat(pending); err != nil {
+			t.Fatal("refusal consumed approval", err)
+		}
+		if err := os.Chmod(config, 0700); err != nil {
+			t.Fatal(err)
+		}
+		code, _, diagnostic = frontProcess(t, path, append(args, "--approve", approval)...)
+		if code != 70 || !bytes.Contains(diagnostic, []byte("U12a next slice")) {
+			t.Fatalf("readable twin: %d %s", code, diagnostic)
+		}
+		if _, err := os.Stat(pending); !os.IsNotExist(err) {
+			t.Fatal("twin did not consume", err)
+		}
+	})
 }

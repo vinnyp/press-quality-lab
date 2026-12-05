@@ -187,6 +187,14 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 		digest, err = plan.PlanDigest(doc)
 		return digest, err
 	}
+	if !o.PlanOnly && o.Approve == "" {
+		if o.ApproveSet {
+			return 2, failure(2, "QL27", "approval_mismatch")
+		}
+		if d.LiveConfirm == nil {
+			return 2, failure(2, "QL27", "approval_missing")
+		}
+	}
 	var nonce, approved string
 	parts := strings.Split(o.Approve, ":")
 	if o.PlanOnly || o.Approve == "" {
@@ -215,7 +223,10 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 			return e
 		}
 		if !json {
-			_, e = fmt.Fprintf(writer, "Plan digest: %s\nNonce: %s\n--approve %s\n", digest, nonce, approval)
+			_, e = fmt.Fprintf(writer, "Plan digest: %s\nNonce: %s\n", digest, nonce)
+			if e == nil && o.PlanOnly {
+				_, e = fmt.Fprintf(writer, "--approve %s\n", approval)
+			}
 		}
 		return e
 	}
@@ -237,6 +248,9 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 			return 70, e
 		}
 		if !yes {
+			if err := st.ConsumeApproval(nonce, digest, digest, d.Now(), bindings); err != nil {
+				return 70, err
+			}
 			return 2, failure(2, "QL27", "approval_declined")
 		}
 		approved = digest
@@ -269,7 +283,7 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	if d.LiveGuard == nil {
 		return 70, failure(70, "QE16", "live home guard hook required")
 	}
-	if err = d.LiveGuard(in.Subject); err != nil {
+	if _, err = d.LiveGuard(in.Subject); err != nil {
 		return 70, err
 	}
 	if err = st.ConsumeApproval(nonce, approved, digest, d.Now(), bindings); err != nil {
@@ -355,5 +369,8 @@ func approvalDecimal(s string, point bool) bool {
 		}
 		return false
 	}
-	return digits > 0
+	if digits == 0 || points > 0 && (s[0] == '.' || s[len(s)-1] == '.' || s[len(s)-1] == '0') {
+		return false
+	}
+	return len(s) == 1 || s[0] != '0' || s[1] == '.'
 }

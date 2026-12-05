@@ -2,11 +2,13 @@ package grade
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -45,7 +47,7 @@ func frontFixture(t *testing.T) (Options, Dependencies, *Result) {
 	d.LivePreflight = func(*throwaway.Workspace) (string, func() (bool, error), error) {
 		return strings.Repeat("b", 64), func() (bool, error) { return false, nil }, nil
 	}
-	d.LiveGuard = func(subject.File) error { return nil }
+	d.LiveGuard = func(subject.File) (LiveHomeGuard, error) { return nil, nil }
 	d.Stderr = io.Discard
 	r := &Result{}
 	d.Result = r
@@ -108,7 +110,7 @@ func TestLiveFrontPlanAndConsumption(t *testing.T) {
 	assertFailure(t, code, err, 2, "QL27", "nonce_consumed")
 }
 func TestLiveFrontGuardOrder(t *testing.T) {
-	for _, fault := range []string{"approval", "copy", "home", "relay-after"} {
+	for _, fault := range []string{"approval", "copy", "home", "relay-before", "relay-after"} {
 		t.Run(fault, func(t *testing.T) {
 			o, d, _ := frontFixture(t)
 			doc, approval := frontPlan(t, o, d)
@@ -119,12 +121,12 @@ func TestLiveFrontGuardOrder(t *testing.T) {
 			}
 			pending := filepath.Join(root, "approvals", store.NonceDigest(stringValue(doc["nonce"]))+".pending")
 			guardCalls, relayChecks := 0, 0
-			d.LiveGuard = func(subject.File) error {
+			d.LiveGuard = func(subject.File) (LiveHomeGuard, error) {
 				guardCalls++
 				if fault == "home" {
-					return failure(70, "QL22", "real_home_unreadable")
+					return nil, failure(70, "QL22", "real_home_unreadable")
 				}
-				return nil
+				return nil, nil
 			}
 			d.LivePreflight = func(*throwaway.Workspace) (string, func() (bool, error), error) {
 				return strings.Repeat("b", 64), func() (bool, error) {
@@ -132,7 +134,7 @@ func TestLiveFrontGuardOrder(t *testing.T) {
 					if _, err := os.Stat(pending); fault == "relay-after" && relayChecks == 2 && !errors.Is(err, os.ErrNotExist) {
 						t.Fatal("relay launch check preceded consumption")
 					}
-					return fault == "relay-after" && relayChecks == 2, nil
+					return fault == "relay-after" && relayChecks == 2 || fault == "relay-before", nil
 				}, nil
 			}
 			if fault == "approval" {
@@ -150,7 +152,7 @@ func TestLiveFrontGuardOrder(t *testing.T) {
 			switch fault {
 			case "approval":
 				assertFailure(t, code, err, 2, "QL27", "approval_mismatch")
-			case "copy":
+			case "copy", "relay-before":
 				assertFailure(t, code, err, 70, "QL21", "copy_changed")
 			case "home":
 				assertFailure(t, code, err, 70, "QL22", "real_home_unreadable")
@@ -165,7 +167,7 @@ func TestLiveFrontGuardOrder(t *testing.T) {
 			} else if err != nil {
 				t.Fatal("guard consumed nonce", err)
 			}
-			if (fault == "copy" || fault == "approval") && guardCalls != 0 {
+			if (fault == "copy" || fault == "approval" || fault == "relay-before") && guardCalls != 0 {
 				t.Fatal("home guard ran before earlier refusal")
 			}
 		})
@@ -180,7 +182,7 @@ func TestLiveFrontApprovalAndForms(t *testing.T) {
 	if r.Refusal["cause"] != "approval_missing" {
 		t.Fatal(r.Report())
 	}
-	for _, tail := range []string{":999:0:", ":0:999:"} {
+	for _, tail := range []string{":999:0:", ":0:999:", ":0.0:0:", ":+0:0:", ":0e0:0:", ":0:1e0:", ":00:0:", ":0:0.0:", ":0:.0:", ":0:0.:", ":0:00:"} {
 		parts := strings.Split(approval, ":")
 		o.Approve = parts[0] + tail + parts[3]
 		code, err = Run(o, d, io.Discard)
@@ -202,7 +204,7 @@ func TestLiveFrontDeclarations(t *testing.T) {
 		{"version", "QL9", "live_declarations_missing"}, {"origin", "QL10", "live_declarations_missing"}, {"form", "QL11", "live_declarations_missing"}, {"price", "QL26", "live_declarations_missing"}, {"key", "QL11", "key_missing"}, {"shape", "QL11", "credential_form_mismatch"}, {"synthetic", "QL10", "identity_check"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			o, d, _ := frontFixture(t)
+			o, d, result := frontFixture(t)
 			o.PlanOnly = false
 			raw, err := os.ReadFile(o.SubjectFile)
 			if err != nil {
@@ -244,6 +246,12 @@ func TestLiveFrontDeclarations(t *testing.T) {
 			}
 			code, err = Run(o, d, io.Discard)
 			assertFailure(t, code, err, 2, row.rule, row.cause)
+			if row.name == "key" {
+				want := strictjson.Object{"report_version": "2", "mode": "live", "live": nil, "refusal": strictjson.Object{"rule": "QL11", "cause": "key_missing"}, "host": "not_determined", "standing": "not_determined", "baseline_standing": nil, "withdrawn": strictjson.Array{}}
+				if !reflect.DeepEqual(result.Report(), want) {
+					t.Fatalf("report=%v; want %v", result.Report(), want)
+				}
+			}
 		})
 	}
 }
@@ -281,10 +289,10 @@ func TestLiveFrontSeedAndBinding(t *testing.T) {
 			doc, approval := frontPlan(t, o, d)
 			o.PlanOnly, o.Approve = false, approval
 			// The same plan first reaches the final guard, before consumption.
-			d.LiveGuard = func(subject.File) error { return failure(70, "QL22", "real_home_unreadable") }
+			d.LiveGuard = func(subject.File) (LiveHomeGuard, error) { return nil, failure(70, "QL22", "real_home_unreadable") }
 			code, err := Run(o, d, io.Discard)
 			assertFailure(t, code, err, 70, "QL22", "real_home_unreadable")
-			d.LiveGuard = func(subject.File) error { return nil }
+			d.LiveGuard = func(subject.File) (LiveHomeGuard, error) { return nil, nil }
 			if kind == "seed" {
 				d.LivePreflight = func(*throwaway.Workspace) (string, func() (bool, error), error) {
 					if err := os.WriteFile(seedFile, []byte("changed after planning"), 0600); err != nil {
@@ -310,4 +318,140 @@ func TestLiveFrontSeedAndBinding(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLiveFrontInteractive(t *testing.T) {
+	for _, yes := range []bool{false, true} {
+		t.Run(fmt.Sprint(yes), func(t *testing.T) {
+			o, d, _ := frontFixture(t)
+			o.PlanOnly = false
+			var diagnostic bytes.Buffer
+			d.Stderr = &diagnostic
+			called := 0
+			d.LiveConfirm = func() (bool, error) { called++; return yes, nil }
+			code, err := Run(o, d, io.Discard)
+			if yes {
+				assertFailure(t, code, err, 70, "QE16", "U12a next slice: start relay and collect live evidence")
+			} else {
+				assertFailure(t, code, err, 2, "QL27", "approval_declined")
+			}
+			if called != 1 || strings.Contains(diagnostic.String(), "--approve") || !strings.Contains(diagnostic.String(), "Nonce: ") {
+				t.Fatal(diagnostic.String(), called)
+			}
+			root, err := d.StoreRoot()
+			if err != nil {
+				t.Fatal(err)
+			}
+			pending, err := filepath.Glob(filepath.Join(root, "approvals", "*.pending"))
+			if err != nil || len(pending) != 0 {
+				t.Fatalf("redeemable approval remains: %v %v", pending, err)
+			}
+			consumed, err := filepath.Glob(filepath.Join(root, "approvals", "*.consumed"))
+			if err != nil || len(consumed) != 1 {
+				t.Fatalf("same-run nonce not consumed: %v %v", consumed, err)
+			}
+		})
+	}
+}
+
+func TestLiveFrontMissingApprovalState(t *testing.T) {
+	o, d, r := frontFixture(t)
+	o.PlanOnly = false
+	d.Host = func() (Host, error) {
+		return HostFromSystem(strictjson.Object{"kind": "other", "os_version": "synthetic", "os_build": "build", "arch": "arch"}), nil
+	}
+	code, err := Run(o, d, io.Discard)
+	assertFailure(t, code, err, 2, "QL27", "approval_missing")
+	want := strictjson.Object{"report_version": "2", "mode": "live", "live": nil, "refusal": strictjson.Object{"rule": "QL27", "cause": "approval_missing"},
+		"host": strictjson.Object{"os_version": "synthetic", "os_build": "build", "arch": "arch"}, "standing": "none", "baseline_standing": nil, "withdrawn": strictjson.Array{}}
+	if !reflect.DeepEqual(r.Report(), want) {
+		t.Fatalf("report=%v; want %v", r.Report(), want)
+	}
+	root, err := d.StoreRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending, err := filepath.Glob(filepath.Join(root, "approvals", "*.pending"))
+	if err != nil || len(pending) != 0 {
+		t.Fatal("missing approval issued a nonce", pending, err)
+	}
+	o.ApproveSet = true
+	code, err = Run(o, d, io.Discard)
+	assertFailure(t, code, err, 2, "QL27", "approval_mismatch")
+}
+
+func TestApprovalDecimalSyntax(t *testing.T) {
+	for _, row := range []struct {
+		s            string
+		point, valid bool
+	}{
+		{"0", false, true}, {"12", false, true}, {"00", false, false}, {"01", false, false},
+		{"0", true, true}, {"0.06", true, true}, {"12.5", true, true},
+		{".5", true, false}, {"1.", true, false}, {"1.0", true, false}, {"1.50", true, false},
+		{"00.1", true, false}, {"+0", true, false}, {"0e0", true, false}, {"", true, false},
+		{"1.2.3", true, false}, {"0.1", false, false},
+	} {
+		if got := approvalDecimal(row.s, row.point); got != row.valid {
+			t.Fatalf("%+v: %v", row, got)
+		}
+	}
+}
+
+func TestLiveFrontTextPlan(t *testing.T) {
+	o, d, _ := frontFixture(t)
+	o.JSON = false
+	var out bytes.Buffer
+	code, err := Run(o, d, &out)
+	if code != 6 || err != nil {
+		t.Fatal(code, err)
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 4 || !strings.HasPrefix(lines[3], "--approve ") || !strings.HasPrefix(lines[1], "Plan digest: ") || !strings.HasPrefix(lines[2], "Nonce: ") {
+		t.Fatalf("text plan: %s", out.String())
+	}
+}
+
+func TestLiveFrontAnchorApproval(t *testing.T) {
+	o, d, _ := frontFixture(t)
+	doc, approval := frontPlan(t, o, d)
+	if doc["request"] != "grade" {
+		t.Fatal(doc)
+	}
+	o.PlanOnly, o.Approve, o.Anchor = false, approval, true
+	code, err := Run(o, d, io.Discard)
+	assertFailure(t, code, err, 2, "QL27", "approval_mismatch")
+	o.PlanOnly, o.Approve = true, ""
+	doc, _ = frontPlan(t, o, d)
+	if doc["request"] != "anchor" {
+		t.Fatal(doc)
+	}
+}
+
+func TestLiveFrontBaselineLane(t *testing.T) {
+	o, d, _ := frontFixture(t)
+	o.PlanOnly = false
+	canonical, err := physicalSubjectPath(o.SubjectFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(t.TempDir(), "store")
+	dir := filepath.Join(root, fmt.Sprintf("%x", sha256.Sum256([]byte(canonical))), "baselines")
+	if err := os.MkdirAll(filepath.Join(dir, "live"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	// A corrupt offline baseline must not affect this live grade.
+	raw := []byte("{}")
+	filename := fmt.Sprintf("%x.json", sha256.Sum256(raw))
+	if err := os.WriteFile(filepath.Join(dir, filename), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	d.ReadStoreRoot = func() (string, error) { return root, nil }
+	code, err := Run(o, d, io.Discard)
+	assertFailure(t, code, err, 2, "QL27", "approval_missing")
+	// The same corruption in live must be read and refused.
+	if err := os.WriteFile(filepath.Join(dir, "live", filename), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	code, err = Run(o, d, io.Discard)
+	assertFailure(t, code, err, 70, "QE17", "invalid stored baseline: QE4")
 }
