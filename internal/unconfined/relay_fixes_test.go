@@ -21,42 +21,44 @@ func TestRelayNullKeyReductionRows(t *testing.T) {
 	for _, raw := range []string{
 		"GET /private?q=a:b HTTP/1.1\r\nAuthorization: test-secret\r\nAccept: private\r\n",
 		"GET /private?q=a:b HTTP/1.1\nAuthorization: test-secret\nAccept: private\n",
+		"\r\nBad Name: private\r\n folded: private\r\nAuthorization: test-secret\r\nAccept: private\r\n",
 	} {
-		sink := &relayMemory{}
-		c := &RelayClient{sink: sink, masker: relayTestMask{}}
-		record, err := json.Marshal(map[string]any{"raw_headers": []byte(raw), "request": map[string]any{"target": "/private", "headers": map[string][]string{"Accept-Encoding": {"gzip"}}}})
+		c := &RelayClient{masker: relayTestMask{}}
+		object := map[string]json.RawMessage{}
+		data, err := json.Marshal([]byte(raw))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := c.dispatch(&relaywire.Refusal{Record: record}); err != nil {
+		object["raw_headers"] = data
+		if err := c.rawHeaderField(object, true); err != nil {
 			t.Fatal(err)
 		}
-		var got struct {
-			Raw     []byte `json:"raw_headers"`
-			Request struct {
-				Target   *string
-				Encoding struct{ Original *string } `json:"accept_encoding"`
-			}
-		}
-		recorded := relayFrameAs[*relaywire.Refusal](t, sink.recorded[0])
-		var fields map[string]json.RawMessage
-		if err := json.Unmarshal(recorded.Record, &fields); err != nil {
+		var got []byte
+		if err := json.Unmarshal(object["raw_headers"], &got); err != nil {
 			t.Fatal(err)
 		}
-		if err := json.Unmarshal(fields["raw_headers"], &got.Raw); err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal(fields["request"], &got.Request); err != nil {
-			t.Fatal(err)
-		}
-		if string(got.Raw) != "Authorization: pqlmasked00000001\r\nAccept: pqlheader\r\n" || got.Request.Target != nil || got.Request.Encoding.Original == nil || *got.Request.Encoding.Original != "pqlheader" {
-			t.Fatalf("%s %q", recorded.Record, got.Raw)
+		if string(got) != "Authorization: pqlmasked00000001\r\nAccept: pqlheader\r\n" {
+			t.Fatalf("reduced headers %q", got)
 		}
 	}
-	for _, record := range []string{`{"request":null}`, `{}`, `{"request":{}}`} {
-		c := &RelayClient{sink: &relayMemory{}, masker: relayTestMask{}}
+	for _, record := range []string{`{"request":null}`, `{}`, `{"request":{}}`, `{"invocation":null,"request":{"target":null,"headers":null,"body":null,"accept_encoding":null}}`} {
+		sink := &relayMemory{}
+		c := &RelayClient{sink: sink, masker: relayTestMask{}}
 		if err := c.dispatch(&relaywire.Refusal{Record: json.RawMessage(record)}); err != nil {
 			t.Fatal(err)
+		}
+		if record == `{"request":{}}` {
+			var got struct {
+				Request struct {
+					Encoding struct{ Original *string } `json:"accept_encoding"`
+				}
+			}
+			if err := json.Unmarshal(relayFrameAs[*relaywire.Refusal](t, sink.recorded[0]).Record, &got); err != nil {
+				t.Fatal(err)
+			}
+			if got.Request.Encoding.Original != nil {
+				t.Fatal("absent encoding is not null")
+			}
 		}
 	}
 }
@@ -89,7 +91,7 @@ func TestRelayExchangeRawHeaders(t *testing.T) {
 	}
 }
 func TestRelayFaultReportsContinue(t *testing.T) {
-	for _, cause := range []string{"recording_bound", "handover_failed"} {
+	for _, cause := range []string{"recording_bound", "handover_failed", "test-secret"} {
 		sink := &relayMemory{}
 		c := &RelayClient{sink: sink, masker: relayTestMask{}}
 		if err := c.dispatch(&relaywire.Fault{Invocation: "one", Cause: cause}); err != nil {
@@ -99,7 +101,7 @@ func TestRelayFaultReportsContinue(t *testing.T) {
 			t.Fatal(c.Err(), sink.raw)
 		}
 		got := relayFrameAs[*relaywire.Fault](t, sink.raw[0])
-		if got.Invocation != "one" || got.Cause != cause {
+		if got.Invocation != "one" || got.Cause != strings.ReplaceAll(cause, "test-secret", "***********") {
 			t.Fatal(got)
 		}
 	}
@@ -129,7 +131,7 @@ func TestRelayBudgetShift(t *testing.T) {
 }
 
 func TestRelayStubbornExit(t *testing.T) {
-	for _, mode := range []string{"cancel", "abort", "stop", "close", "wedged"} {
+	for _, mode := range []string{"cancel", "abort", "stop", "close", "closetimeout", "wedged"} {
 		t.Run(mode, func(t *testing.T) {
 			config := relayConfig("stubborn")
 			config.BasePath = filepath.Join(t.TempDir(), "descendant")
@@ -165,11 +167,21 @@ func TestRelayStubbornExit(t *testing.T) {
 				if err := c.Abort(); err != nil {
 					t.Fatal(err)
 				}
-			case "stop":
+			case "stop", "closetimeout":
+				if err := c.Open(relaywire.Open{Invocation: "one"}); err != nil {
+					t.Fatal(err)
+				}
 				end, stop := context.WithTimeout(context.Background(), 100*time.Millisecond)
 				defer stop()
-				if _, err := c.Stop(end); err == nil {
-					t.Fatal("missing final accepted")
+				var err error
+				if mode == "stop" {
+					_, err = c.Stop(end)
+				} else {
+					err = c.Close(end, relaywire.Close{Invocation: "one"})
+				}
+				var fault *RelayFault
+				if !errors.As(err, &fault) || len(fault.Running) != 1 || fault.Running[0] != "one" {
+					t.Fatalf("missing final/barrier: %T %v", err, err)
 				}
 			case "close":
 				end, stop := context.WithCancel(context.Background())
@@ -432,16 +444,19 @@ func TestRelayCancelHandshake(t *testing.T) {
 }
 
 func TestRelayStderrPartialCredential(t *testing.T) {
-	c, _ := startStub(t, "stderrpartial")
-	if _, err := c.Stop(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	got := c.Stderr()
-	if len(got) != (1<<20)-4 || string(got) != strings.Repeat("x", (1<<20)-4) {
-		t.Fatalf("partial credential retained at stderr cut: %d", len(got))
+	for _, mode := range []string{"stderrpartial", "stderrwhitespace"} {
+		t.Run(mode, func(t *testing.T) {
+			c, _ := startStub(t, mode)
+			if _, err := c.Stop(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			got := c.Stderr()
+			if len(got) != 1<<20 || string(got) != strings.Repeat("x", (1<<20)-4)+"****" {
+				t.Fatalf("partial credential retained at stderr cut: %d", len(got))
+			}
+		})
 	}
 }
-
 func TestRelayDeclaredHeaderMask(t *testing.T) {
 	sink := &relayMemory{}
 	c := &RelayClient{sink: sink, masker: relayTestMask{}, credentialHeaders: map[string]bool{"x-api-key": true}}

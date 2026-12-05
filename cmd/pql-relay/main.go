@@ -216,8 +216,8 @@ func run(input io.Reader, output io.Writer) (result error) {
 		return err
 	}
 	pending.Wait()
-	session.mu.Lock()
+	session.waitingMu.Lock()
 	dropped := session.dropped
-	session.mu.Unlock()
+	session.waitingMu.Unlock()
 	return session.send(&relaywire.Final{DroppedPlaybacks: dropped, UnreadableHeaders: handler.UnreadableHeaders()})
 }

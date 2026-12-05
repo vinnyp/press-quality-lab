@@ -72,8 +72,12 @@ func relayClientHelper() {
 			time.Sleep(time.Hour)
 		}
 	}
-	if config.Origin == "stderrpartial" {
-		if _, err = os.Stderr.Write([]byte(strings.Repeat("x", (1<<20)-4) + "test-secret")); err != nil {
+	if config.Origin == "stderrpartial" || config.Origin == "stderrwhitespace" {
+		secret := "test-secret"
+		if config.Origin == "stderrwhitespace" {
+			secret = "test- \nsecret"
+		}
+		if _, err = os.Stderr.Write([]byte(strings.Repeat("x", (1<<20)-4) + secret)); err != nil {
 			os.Exit(115)
 		}
 	}
@@ -156,6 +160,12 @@ func relayClientHelper() {
 				os.Exit(98)
 			}
 		case *relaywire.Close:
+			if config.Origin == "closefault" {
+				if err = w.Write(&relaywire.Fault{Invocation: v.Invocation, Cause: "test-secret"}); err != nil {
+					os.Exit(118)
+				}
+				continue
+			}
 			if err = w.Write(&relaywire.EngineResult{ID: "close-started", Handled: true}); err != nil {
 				os.Exit(106)
 			}
@@ -207,7 +217,7 @@ func (s *relayMemory) Record(f relaywire.Frame) error {
 	return nil
 }
 func (s *relayMemory) Match(f *relaywire.Match) (*relaywire.Playback, error) {
-	return &relaywire.Playback{ID: f.ID, Unmatched: true}, nil
+	return &relaywire.Playback{ID: "wrong", Unmatched: true}, nil
 }
 
 type relayTestMask struct{}
@@ -221,7 +231,37 @@ func (relayTestMask) Frame(f relaywire.Frame) (relaywire.Frame, error) {
 	switch f.(type) {
 	case *relaywire.Refusal:
 		var out relaywire.Refusal
-		err = json.Unmarshal(b, &out)
+		if err := json.Unmarshal(b, &out); err != nil {
+			return nil, err
+		}
+		var record map[string]json.RawMessage
+		if err := json.Unmarshal(out.Record, &record); err != nil {
+			return nil, err
+		}
+		if data := record["request"]; len(data) > 0 && string(data) != "null" {
+			var request map[string]json.RawMessage
+			if err := json.Unmarshal(data, &request); err != nil {
+				return nil, err
+			}
+			if data := request["body"]; len(data) > 0 {
+				var body []byte
+				if err := json.Unmarshal(data, &body); err != nil {
+					return nil, err
+				}
+				masked, err := json.Marshal([]byte(strings.ReplaceAll(string(body), "test-secret", "pqlmasked00000001")))
+				if err != nil {
+					return nil, err
+				}
+				request["body"] = masked
+			}
+			data, err := json.Marshal(request)
+			if err != nil {
+				return nil, err
+			}
+			record["request"] = data
+		}
+		data, err := json.Marshal(record)
+		out.Record = data
 		return &out, err
 	case *relaywire.Exchange:
 		var out relaywire.Exchange
@@ -234,7 +274,8 @@ func (relayTestMask) Headers(b []byte) ([]byte, error) {
 	return []byte(strings.ReplaceAll(string(b), "test-secret", "pqlmasked00000001")), nil
 }
 func (relayTestMask) Text(b []byte) []byte {
-	return []byte(strings.ReplaceAll(string(b), "test-secret", "***********"))
+	text := strings.ReplaceAll(string(b), "test- \nsecret", "*************")
+	return []byte(strings.ReplaceAll(text, "test-secret", "***********"))
 }
 func relayStub(t *testing.T) *CheckedRelay {
 	t.Helper()
@@ -428,7 +469,7 @@ func TestRelayClientCancelAndExitFunnel(t *testing.T) {
 }
 func TestRelayRefusalRawHeadersMasking(t *testing.T) {
 	for _, id := range []string{"one", ""} {
-		t.Run(id, func(t *testing.T) {
+		t.Run(map[bool]string{true: "nullkey", false: "keyed"}[id == ""], func(t *testing.T) {
 			raw := []byte("GET /private?q=a:b HTTP/1.1\r\nAuthorization: test-secret\r\nAccept: private-value\r\n")
 			record, err := json.Marshal(map[string]any{"invocation": id, "raw_headers": raw, "request": map[string]any{"headers": map[string][]string{"Authorization": {"test-secret"}, "Accept": {"private-value"}}}})
 			if err != nil {
@@ -456,13 +497,10 @@ func TestRelayRefusalRawHeadersMasking(t *testing.T) {
 			if id == "" {
 				want = "pqlheader"
 			}
-			prefix := ""
-			if id != "" {
-				prefix = "GET /private?q=a:b HTTP/1.1\r\n"
-			}
-			if string(got.RawHeaders) != prefix+"Authorization: pqlmasked00000001\r\nAccept: "+want+"\r\n" || got.Request.Headers["Accept"][0] != want || got.Request.Headers["Authorization"][0] != "pqlmasked00000001" {
+			if len(got.RawHeaders) != 0 || got.Request.Headers["Accept"][0] != want || got.Request.Headers["Authorization"][0] != "pqlmasked00000001" {
 				t.Fatalf("%q %#v", got.RawHeaders, got.Request.Headers)
 			}
+
 			observed, ok := sink.raw[0].(*relaywire.Refusal)
 			if !ok {
 				t.Fatal("not a refusal")
@@ -562,7 +600,7 @@ func TestRelayPreflightRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, mode := range []os.FileMode{0720, 0702} {
-		t.Run(fmt.Sprint(mode), func(t *testing.T) {
+		t.Run(map[os.FileMode]string{0720: "group", 0702: "other"}[mode], func(t *testing.T) {
 			if err := os.Chmod(relay, mode); err != nil {
 				t.Fatal(err)
 			}
@@ -757,17 +795,4 @@ func TestRelayRetryAfterFacts(t *testing.T) {
 			}
 		}
 	}
-}
-
-// TextHead models the production masker's safe-prefix contract at a cut.
-func (m relayTestMask) TextHead(head []byte, cut bool) []byte {
-	if cut {
-		for n := len("test-secret") - 1; n > 0; n-- {
-			if strings.HasSuffix(string(head), "test-secret"[:n]) {
-				head = head[:len(head)-n]
-				break
-			}
-		}
-	}
-	return m.Text(head)
 }

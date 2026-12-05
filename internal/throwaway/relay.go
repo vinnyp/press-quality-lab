@@ -38,7 +38,7 @@ func (w *Workspace) StageRelay(engine string) (c LiveCopy, err error) {
 	if !info.Mode().IsRegular() {
 		return LiveCopy{}, fmt.Errorf("relay file type")
 	}
-	in, err := root.OpenFile("pql-relay", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	in, err := openRelayAt(directory)
 	if err != nil {
 		return LiveCopy{}, err
 	}
