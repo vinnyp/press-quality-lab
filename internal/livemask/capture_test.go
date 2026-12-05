@@ -49,7 +49,7 @@ func TestCaptureRequestScanValuesOnly(t *testing.T) {
 	if !m.ScanOutsideText(shape, nil) || m.ScanValuesOutsideText(shape, nil) {
 		t.Fatal("request scan discovered a fresh shape")
 	}
-	if !m.ScanValuesOutsideText("placed-secret", nil) || m.ScanValuesOutsideText("placed-secret", []Span{{Start: 0, End: 13}}) {
+	if !m.ScanValuesOutsideText("placed-secret", nil) || m.ScanValuesOutsideText("placed-secret", []ValueSpan{{Start: 0, End: 13, Values: []string{"placed-secret"}}}) {
 		t.Fatal("placed secret location scan")
 	}
 }

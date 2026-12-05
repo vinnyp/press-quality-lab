@@ -430,7 +430,10 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 	case *relaywire.ExchangeOpen, *relaywire.ExchangeClose:
 		return nil
 	case *relaywire.Closed:
-		cause := f.Error
+		if f == nil {
+			return fmt.Errorf("nil relay closed")
+		}
+		cause := stripRelayQueries(f.Error)
 		if cause != "" {
 			c.maskMu.Lock()
 			cause = string(c.masker.Text([]byte(cause)))
@@ -461,7 +464,7 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 		close(ch)
 		c.mu.Unlock()
 		if detached && fault != nil {
-			return c.sink.Observe(&relaywire.Fault{Invocation: fault.Invocation, Cause: f.Error})
+			return c.sink.Observe(&relaywire.Fault{Invocation: fault.Invocation, Cause: cause})
 		}
 		return nil
 	case *relaywire.Match:
@@ -766,4 +769,20 @@ func relayGoroutine() uint64 {
 func (c *RelayClient) inRelayCallback() bool {
 	id := c.dispatching.Load()
 	return id != 0 && id == relayGoroutine()
+}
+
+// stripRelayQueries removes query strings before any diagnostic is emitted.
+func stripRelayQueries(cause string) string {
+	var b strings.Builder
+	for i := 0; i < len(cause); {
+		if cause[i] == '?' {
+			for i < len(cause) && !strings.ContainsRune(" \t\r\n", rune(cause[i])) {
+				i++
+			}
+			continue
+		}
+		b.WriteByte(cause[i])
+		i++
+	}
+	return b.String()
 }

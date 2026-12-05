@@ -266,6 +266,10 @@ func (m *Masker) candidates(s string) []candidate {
 			values := append([]string{v.text}, v.runs...)
 			for ri, raw := range values {
 				for _, f := range EncodeForms(raw) {
+					originalForm := f.Text
+					if mode == 1 {
+						f.Text, _ = normalized(f.Text, 1)
+					}
 					if f.Text == "" || mode == 2 && !(f.kind >= 1 && f.kind <= 4) {
 						continue
 					}
@@ -282,7 +286,7 @@ func (m *Masker) candidates(s string) []candidate {
 						if mode != 0 {
 							start = pos[i]
 							stop = pos[end-1] + 1
-							norm = stop-start != len(f.Text)
+							norm = stop-start != len(f.Text) || f.Text != originalForm
 						}
 						out = append(out, candidate{start: start, end: stop, v: v, f: f, partial: ri != 0, normalized: norm, matched: raw})
 						at = i + 1
@@ -501,6 +505,19 @@ func (m *Masker) transformLocations(s string, stars bool, locations []Location) 
 				replacement = token(c.v)
 			} else if c.f.kind >= 1 && c.f.kind <= 4 {
 				rs, re, data, kind, ok := baseRun(s, c)
+				// An enclosing base64 run must not swallow a separate selected match.
+				if ok {
+					for _, d := range matches {
+						if d.start >= re || d.end <= rs {
+							continue
+						}
+						ds, de, _, _, valid := baseRun(s, d)
+						if d.f.kind < 1 || d.f.kind > 4 || d.normalized || !valid || ds != rs || de != re {
+							ok = false
+							break
+						}
+					}
+				}
 				if ok && rs == c.start && re == c.end && c.f.offset == 0 && c.user == nil {
 					replacement = encode(token(c.v), c.f.kind)
 				} else if ok && rs >= cursor {
@@ -697,18 +714,27 @@ func (m *Masker) LearnText(s string) {
 	m.final = false
 }
 
-// ScanValuesOutsideText searches only the caller's registered values. Unlike
-// ScanOutsideText it does not discover fresh shapes: QL47's request scan seeks
-// placed secrets, while its shape rule applies to streams and MCP output.
-func (m *Masker) ScanValuesOutsideText(s string, locations []Span) bool {
+// ValueSpan binds a declared location to the credential value placed there.
+type ValueSpan struct {
+	Start, End int
+	Values     []string
+}
+
+// ScanValuesOutsideText searches registered values without discovering shapes.
+// A declared location exempts only the value placed there.
+func (m *Masker) ScanValuesOutsideText(s string, locations []ValueSpan) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, c := range m.candidates(s) {
 		inside := false
 		for _, loc := range locations {
 			if c.start >= loc.Start && c.end <= loc.End {
-				inside = true
-				break
+				for _, value := range loc.Values {
+					if c.v.text == value {
+						inside = true
+						break
+					}
+				}
 			}
 		}
 		if !inside {

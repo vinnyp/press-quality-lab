@@ -1,6 +1,9 @@
 package livemask
 
-import "regexp"
+import (
+	"regexp"
+	"strings"
+)
 
 // Each boundary uses the class of the first or last pattern element, rather
 // than a single word-boundary class for the entire shape.
@@ -20,15 +23,28 @@ func shapePatterns() []struct{ pattern, first, last string } {
 func (m *Masker) discover(s string) {
 	m.discoverRaw(s)
 	normalizedText, _ := normalized(s, 1)
-	if normalizedText != s {
-		m.discoverRaw(normalizedText)
-	}
+	m.discoverNormalized(normalizedText)
 }
 func (m *Masker) discoverRaw(s string) {
 	for _, p := range shapePatterns() {
 		re := regexp.MustCompile(p.pattern)
 		first := regexp.MustCompile(p.first)
 		last := regexp.MustCompile(p.last)
+		for _, loc := range re.FindAllStringIndex(s, -1) {
+			a, b := loc[0], loc[1]
+			if a > 0 && first.MatchString(s[a-1:a]) || b < len(s) && last.MatchString(s[b:b+1]) {
+				continue
+			}
+			m.add(s[a:b])
+		}
+	}
+}
+
+func (m *Masker) discoverNormalized(s string) {
+	for _, p := range shapePatterns() {
+		pattern := strings.ReplaceAll(p.pattern, " ", "")
+		re := regexp.MustCompile(pattern)
+		first, last := regexp.MustCompile(p.first), regexp.MustCompile(p.last)
 		for _, loc := range re.FindAllStringIndex(s, -1) {
 			a, b := loc[0], loc[1]
 			if a > 0 && first.MatchString(s[a-1:a]) || b < len(s) && last.MatchString(s[b:b+1]) {

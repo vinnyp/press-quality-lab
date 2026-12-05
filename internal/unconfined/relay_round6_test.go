@@ -222,8 +222,8 @@ func (s *detachedFailSink) Observe(f relaywire.Frame) error {
 	if fault.Cause == "trigger" {
 		return c.Close(context.Background(), relaywire.Close{Invocation: "one"})
 	}
-	if fault.Cause != "test-secret" {
-		return fmt.Errorf("unmasked fault %q", fault.Cause)
+	if fault.Cause != "***********" {
+		return fmt.Errorf("unexpected masked fault %q", fault.Cause)
 	}
 	return s.err
 }

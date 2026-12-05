@@ -78,17 +78,18 @@ type Exchange struct {
 
 // Refusal keeps the whole request in memory for the engine's leak scan.
 type Refusal struct {
-	RequestTruncated bool     `json:"request_truncated"`
-	RawHeaders       []byte   `json:"raw_headers,omitempty"`
-	Invocation       string   `json:"invocation"`
-	Rule             string   `json:"rule"`
-	Status           int      `json:"status"`
-	HeadersTruncated bool     `json:"headers_truncated"`
-	Incomplete       bool     `json:"incomplete"`
-	Truncated        bool     `json:"truncated"`
-	Request          Request  `json:"request"`
-	Running          []string `json:"running"`
-	Server           string   `json:"server"`
+	MaskingUnconfirmed bool     `json:"masking_unconfirmed"`
+	RequestTruncated   bool     `json:"request_truncated"`
+	RawHeaders         []byte   `json:"raw_headers,omitempty"`
+	Invocation         string   `json:"invocation"`
+	Rule               string   `json:"rule"`
+	Status             int      `json:"status"`
+	HeadersTruncated   bool     `json:"headers_truncated"`
+	Incomplete         bool     `json:"incomplete"`
+	Truncated          bool     `json:"truncated"`
+	Request            Request  `json:"request"`
+	Running            []string `json:"running"`
+	Server             string   `json:"server"`
 }
 
 // Sink consumes unmasked observations. Implementations must serialize their output.
@@ -481,7 +482,7 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 			req.Headers = boundedHeaders(req.Headers, HeaderLimit-2)
 			req.OriginalEncoding = req.Headers.Values("Accept-Encoding")
 		}
-		h.reportFor(id, h.sink.Refusal(Refusal{Invocation: id, Rule: rule, Status: status, Truncated: cut || readErr != nil, Request: req, Running: running, Server: serverOf(s), RequestTruncated: lineCut, RawHeaders: limitedHeader(rawHeader(r)), HeadersTruncated: headerCut}))
+		h.reportFor(id, h.sink.Refusal(Refusal{Invocation: id, Rule: rule, Status: status, Truncated: cut || readErr != nil, Request: req, Running: running, Server: serverOf(s), RequestTruncated: lineCut, RawHeaders: limitedHeader(rawHeader(r)), HeadersTruncated: headerCut || status == 431, MaskingUnconfirmed: unconfirmed}))
 		w.WriteHeader(status)
 		if rule == "QL44" {
 			if _, err := io.WriteString(w, "pql: discovery makes no API call"); err != nil {
@@ -539,6 +540,7 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		return
 	}
 	if cut {
+		e.RequestTruncated = true
 		ci.Injected = true
 		ci.Status = 413
 		e.Class = Classify(ci)
@@ -696,6 +698,8 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	if sectionBound || !recordingHeadersFit(response.Header, nil) || response.StatusCode < 100 || response.StatusCode > 599 {
 		h.reportFor(id, response.Body.Close())
 		h.finishUpstream()
+		e.End = time.Since(h.epoch)
+		closeInterval(e.End)
 		e.Closed, e.Cause = "bound", "exchange_bound"
 		if sectionBound {
 			e.Class = "remote-failed"
@@ -707,7 +711,12 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		}
 		e.Class = Classify(ci)
 		if !sectionBound && response.StatusCode >= 100 && response.StatusCode <= 599 {
-			e.Response = &Response{Status: response.StatusCode, Headers: recordingResponseHeaders(response.Header)}
+			e.Response = &Response{Status: response.StatusCode, Headers: response.Header.Clone()}
+			h.learnResponse(e.Response)
+			h.rewriteResponse(&e, &target, s.inv.Segment)
+			stripHop(e.Response.Headers)
+			e.Response.Headers.Del("Content-Length")
+			e.Response.Headers = recordingResponseHeaders(e.Response.Headers)
 			writeResponse(w, e.Response)
 		} else {
 			w.WriteHeader(502)

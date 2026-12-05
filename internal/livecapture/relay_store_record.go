@@ -334,30 +334,8 @@ func (s *RelayStore) Finalize() (RelayStoreResult, error) {
 	s.finalized = true
 	out := RelayStoreResult{ExchangesCount: uint64(len(s.exchanges)), RefusalsCount: s.refusalCount, ReceivedBytes: s.receivedBytes, FinalExchangeBounds: map[string]bool{}}
 	out.Observed = s.observed
+	out.RequestLeak, out.ScanBound = s.scanRequests()
 	m := s.config.Masker
-	// Exchanges complete out of order. ExchangeOpen gives request arrival order;
-	// Position is the authoritative order within one invocation.
-	exchanges := append([]*relaywire.Exchange(nil), s.exchanges...)
-	startTimes := map[*relaywire.Exchange]int64{}
-	for _, f := range exchanges {
-		var timing struct{ Start int64 }
-		if err := json.Unmarshal(f.Timing, &timing); err != nil {
-			return out, err
-		}
-		startTimes[f] = timing.Start
-	}
-	sort.SliceStable(exchanges, func(i, j int) bool {
-		a, b := exchanges[i], exchanges[j]
-		if a.Invocation == b.Invocation {
-			return a.Position < b.Position
-		}
-		ai, aok := s.starts[relayKey{invocation: a.Invocation, position: a.Position}]
-		bi, bok := s.starts[relayKey{invocation: b.Invocation, position: b.Position}]
-		if aok && bok {
-			return ai < bi
-		}
-		return startTimes[a] < startTimes[b]
-	})
 	// Merge refusals at their observed place among request openings. A full
 	// exchange can arrive much later than both its opening and a refusal.
 	type event struct {
@@ -365,11 +343,11 @@ func (s *RelayStore) Finalize() (RelayStoreResult, error) {
 		exchange *relaywire.Exchange
 		refusal  *relayStoredRefusal
 	}
-	events := make([]event, 0, len(exchanges)+len(s.refusals))
-	for i, f := range exchanges {
+	events := make([]event, 0, len(s.exchanges)+len(s.refusals))
+	for _, f := range s.exchanges {
 		arrival, ok := s.starts[relayKey{invocation: f.Invocation, position: f.Position}]
 		if !ok {
-			arrival = i
+			return out, fmt.Errorf("missing ExchangeOpen for invocation %q position %d", f.Invocation, f.Position)
 		}
 		events = append(events, event{arrival: arrival, exchange: f})
 	}
@@ -478,12 +456,15 @@ func (s *RelayStore) Finalize() (RelayStoreResult, error) {
 		}
 		break
 	}
-	out.RequestLeak, out.ScanBound = s.scanRequests()
 	out.Unusable = out.MaskingUnconfirmed || s.inputs.RecordingBound || out.MaskedBytes > relaySetLimit || !s.inputs.Complete
 	if out.Unusable {
 		s.inputs.Complete = false
 	}
-	out.Inputs = cloneRelayInputs(s.inputs)
+	if out.MaskingUnconfirmed {
+		out.Exchanges = nil
+		out.Refusals = nil
+	}
+	out.Inputs = s.maskedInputs()
 	return out, nil
 }
 
@@ -556,6 +537,9 @@ func planRelayRefusal(f relayStoredRefusal, cfg RelayStoreConfig, m *livemask.Ma
 	placeholder := func() relayStoredText { return collectRelayText(m, livemask.Text{Raw: "pqlheader", Placeholder: true}) }
 	for _, h := range rawHeaders {
 		encoding := strings.EqualFold(h.Name, "Accept-Encoding")
+		if encoding && !keyed {
+			p.encodingPlaceholder = true
+		}
 		if len(h.Name) > 256 || len(p.headers) >= 256 {
 			p.record.Request.HeadersTruncated = true
 			if encoding {
@@ -763,7 +747,7 @@ func (s *RelayStore) scanRequests() (bool, bool) {
 		if s.config.LeakMasker == nil {
 			return
 		}
-		var locations []livemask.Span
+		var locations []livemask.ValueSpan
 		if s.config.Locations != nil {
 			locations = s.config.Locations(id, field, text)
 		}
@@ -785,22 +769,23 @@ func (s *RelayStore) scanRequests() (bool, bool) {
 				continue
 			}
 			raw = a.RawHeaders
-			bound = bound || a.RequestTruncated
+			bound = bound || a.RequestTruncated || a.MaskingUnconfirmed
 		case *relaywire.Refusal:
 			var r struct {
-				Invocation       string
-				Request          relayStoreMessage
-				Raw              []byte `json:"raw_headers"`
-				Truncated        bool
-				RequestTruncated bool `json:"request_truncated"`
-				HeadersTruncated bool `json:"headers_truncated"`
+				Invocation         string
+				Request            relayStoreMessage
+				Raw                []byte `json:"raw_headers"`
+				Truncated          bool
+				RequestTruncated   bool `json:"request_truncated"`
+				HeadersTruncated   bool `json:"headers_truncated"`
+				MaskingUnconfirmed bool `json:"masking_unconfirmed"`
 			}
 			if json.Unmarshal(f.Record, &r) != nil {
 				bound = true
 				continue
 			}
 			id, request, raw = r.Invocation, r.Request, r.Raw
-			bound = bound || r.Truncated || r.RequestTruncated || r.HeadersTruncated
+			bound = bound || r.Truncated || r.RequestTruncated || r.HeadersTruncated || r.MaskingUnconfirmed
 		default:
 			continue
 		}
@@ -817,6 +802,11 @@ func (s *RelayStore) scanRequests() (bool, bool) {
 		for _, h := range requestRelayHeaders(raw, request.Headers) {
 			scan(id, "header_name", h.Name)
 			scan(id, "header:"+strings.ToLower(h.Name), h.Value)
+		}
+		// An incomplete last line cannot be a declared credential location.
+		if len(raw) > 0 && raw[len(raw)-1] != '\n' {
+			tail := string(raw[strings.LastIndexByte(string(raw), '\n')+1:])
+			scan(id, "raw_tail", tail)
 		}
 		scan(id, "body", string(request.Body))
 	}

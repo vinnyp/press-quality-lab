@@ -244,7 +244,7 @@ type closeCallbackSink struct {
 }
 
 func (s *closeCallbackSink) Observe(f relaywire.Frame) error {
-	if v, ok := f.(*relaywire.Fault); ok && v.Cause == "test-secret" {
+	if v, ok := f.(*relaywire.Fault); ok && v.Cause == "***********" {
 		return s.relayMemory.Observe(f)
 	}
 	if _, ok := f.(*relaywire.Closed); ok {
@@ -267,7 +267,7 @@ func TestRelayCallbackCloseErrorCleanupRound4(t *testing.T) {
 		t.Fatalf("fault not observed: %v", sink.raw)
 	}
 	fault := relayFrameAs[*relaywire.Fault](t, sink.raw[0])
-	if fault.Invocation != "one" || fault.Cause != "test-secret" {
+	if fault.Invocation != "one" || fault.Cause != "***********" {
 		t.Fatalf("%+v", fault)
 	}
 	if len(c.barrierErrors) != 0 || len(c.barrierDetached) != 0 || len(c.barriers) != 0 {

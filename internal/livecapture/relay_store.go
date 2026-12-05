@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
@@ -25,7 +26,7 @@ type RelayStoreConfig struct {
 	Request, Response             livemask.HeaderPolicy
 	QueryLocations, ResponseParts []string
 	LeakMasker                    *livemask.Masker
-	Locations                     func(invocation, field string, text string) []livemask.Span
+	Locations                     func(invocation, field string, text string) []livemask.ValueSpan
 	Playback                      func(*relaywire.Match) (*relaywire.Playback, error)
 }
 
@@ -44,8 +45,9 @@ type RelayDecisionInputs struct {
 	// Unscoped faults carry the invocations pending at the instant observed.
 	UnscopedFaults []RelayTimedFault
 	// QL32: reached during collection, without ending the grade.
-	RecordingBound bool
-	ExchangeBounds map[string]bool
+	RecordingBound            bool
+	RecordingBoundInvocations []string
+	ExchangeBounds            map[string]bool
 	// QL54: a non-ending relay fault is still an engine fault.
 	Complete bool
 }
@@ -114,7 +116,7 @@ func (s *RelayStore) Observe(frame relaywire.Frame) error {
 	case *relaywire.Fault:
 		switch f.Cause {
 		case "recording_bound":
-			s.inputs.RecordingBound = true
+			s.recordingBound()
 			s.inputs.Complete = false
 		case "exchange_bound":
 			s.inputs.ExchangeBounds[f.Invocation] = true
@@ -131,7 +133,7 @@ func (s *RelayStore) Observe(frame relaywire.Frame) error {
 			s.inputs.ExchangeBounds[f.Invocation] = true
 		}
 		if attr.Cause == "recording_bound" {
-			s.inputs.RecordingBound = true
+			s.recordingBound()
 		}
 		// Count the schema representation, not base64 wire envelopes. Refusals
 		// have their own budget and never enter this total (QL32).
@@ -218,7 +220,7 @@ func (s *RelayStore) AccountFile(n uint64) {
 }
 func (s *RelayStore) addBytes(n uint64) {
 	if n >= relaySetLimit || s.receivedBytes >= relaySetLimit-n {
-		s.inputs.RecordingBound = true
+		s.recordingBound()
 	}
 	if ^uint64(0)-s.receivedBytes < n {
 		s.receivedBytes = ^uint64(0)
@@ -262,10 +264,11 @@ func (s *RelayStore) Match(match *relaywire.Match) (*relaywire.Playback, error) 
 func (s *RelayStore) Inputs() RelayDecisionInputs {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return cloneRelayInputs(s.inputs)
+	return s.maskedInputs()
 }
 func cloneRelayInputs(in RelayDecisionInputs) RelayDecisionInputs {
 	out := in
+	out.RecordingBoundInvocations = append([]string(nil), in.RecordingBoundInvocations...)
 	out.RunningAtEnd = append([]string(nil), in.RunningAtEnd...)
 	out.InvocationFaults = map[string][]string{}
 	for id, causes := range in.InvocationFaults {
@@ -335,4 +338,40 @@ func cloneRelayFrame(frame relaywire.Frame) (relaywire.Frame, error) {
 	}
 	err = json.Unmarshal(b, copy)
 	return copy, err
+}
+
+// maskedInputs re-masks raw causes after late response values have been learned.
+func (s *RelayStore) maskedInputs() RelayDecisionInputs {
+	out := cloneRelayInputs(s.inputs)
+	mask := func(cause string) string {
+		var b strings.Builder
+		for i := 0; i < len(cause); {
+			if cause[i] == '?' {
+				for i < len(cause) && !strings.ContainsRune(" \t\r\n", rune(cause[i])) {
+					i++
+				}
+				continue
+			}
+			b.WriteByte(cause[i])
+			i++
+		}
+		return s.config.Masker.Live(b.String())
+	}
+	for id, causes := range out.InvocationFaults {
+		for i, cause := range causes {
+			out.InvocationFaults[id][i] = mask(cause)
+		}
+	}
+	for i := range out.UnscopedFaults {
+		out.UnscopedFaults[i].Cause = mask(out.UnscopedFaults[i].Cause)
+	}
+	return out
+}
+
+func (s *RelayStore) recordingBound() {
+	if !s.inputs.RecordingBound {
+		s.inputs.RecordingBoundInvocations = s.pendingIDs()
+	}
+	s.inputs.RecordingBound = true
+	s.inputs.Complete = false
 }

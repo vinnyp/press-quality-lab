@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"encoding/json"
 	"net/http"
 	"sort"
 	"strings"
@@ -61,7 +62,13 @@ func recordingResponseHeaders(headers http.Header) http.Header {
 	for name := range headers {
 		names = append(names, name)
 	}
-	sort.Slice(names, func(i, j int) bool { return strings.ToLower(names[i]) < strings.ToLower(names[j]) })
+	sort.Slice(names, func(i, j int) bool {
+		a, b := strings.ToLower(names[i]), strings.ToLower(names[j])
+		if a == b {
+			return names[i] < names[j]
+		}
+		return a < b
+	})
 	out := make(http.Header)
 	count := 0
 	for _, name := range names {
@@ -77,4 +84,55 @@ func recordingResponseHeaders(headers http.Header) http.Header {
 		}
 	}
 	return out
+}
+
+// MarshalJSON writes recorded response names in lower case. The HTTP headers
+// remain canonical in memory for net/http's lookups and response processing.
+func (r Response) MarshalJSON() ([]byte, error) {
+	type plain Response
+	out := plain(r)
+	names := make([]string, 0, len(r.Headers))
+	for name := range r.Headers {
+		names = append(names, name)
+	}
+	sort.Slice(names, func(i, j int) bool {
+		a, b := strings.ToLower(names[i]), strings.ToLower(names[j])
+		if a == b {
+			return names[i] < names[j]
+		}
+		return a < b
+	})
+	if r.Headers != nil {
+		out.Headers = make(http.Header, len(r.Headers))
+	}
+	for _, name := range names {
+		lower := strings.ToLower(name)
+		out.Headers[lower] = append(out.Headers[lower], r.Headers[name]...)
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalJSON restores HTTP lookup semantics when replay reads recorded names.
+func (r *Response) UnmarshalJSON(data []byte) error {
+	type plain Response
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	names := make([]string, 0, len(decoded.Headers))
+	for name := range decoded.Headers {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	headers := decoded.Headers
+	if headers != nil {
+		decoded.Headers = make(http.Header, len(headers))
+	}
+	for _, name := range names {
+		for _, value := range headers[name] {
+			decoded.Headers.Add(name, value)
+		}
+	}
+	*r = Response(decoded)
+	return nil
 }

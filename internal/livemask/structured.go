@@ -63,7 +63,7 @@ func headerText(h Header, p HeaderPolicy) Text {
 		if h.Value == "" {
 			t = Text{Raw: "pqlheader", Placeholder: true}
 		}
-	case strings.EqualFold(h.Name, "Set-Cookie"):
+	case p.Response && strings.EqualFold(h.Name, "Set-Cookie"):
 		eq := strings.IndexByte(h.Value, '=')
 		if eq < 0 {
 			t.Force = true

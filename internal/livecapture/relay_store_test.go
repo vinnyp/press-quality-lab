@@ -48,12 +48,15 @@ func storeFinalize(t *testing.T, s *RelayStore) RelayStoreResult {
 func TestRelayStoreLateValueAndOrder(t *testing.T) {
 	cfg := RelayStoreConfig{Response: livemask.HeaderPolicy{ResponseCredentials: []string{"X-Issued"}}}
 	s := storeFixture(t, cfg)
+	storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
+	storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 2})
+	storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 5})
 	// Completion/pipe order is deliberately 5, 2, 1. Occurrence order is 1, 2, 5.
 	storeObserve(t, s, storeExchange(t, 5, "five", "", map[string][]string{"X-Issued": {"late-value"}}))
 	storeObserve(t, s, storeExchange(t, 2, "two/late-value", "late-value", nil))
 	storeObserve(t, s, storeExchange(t, 1, "first", "", map[string][]string{"X-Issued": {"first-value"}}))
 	r := storeFinalize(t, s)
-	if len(r.Exchanges) != 3 || r.ExchangesCount != 3 || len(r.Observed) != 3 || r.Unusable {
+	if len(r.Exchanges) != 3 || r.ExchangesCount != 3 || len(r.Observed) != 6 || r.Unusable {
 		t.Fatalf("%+v", r)
 	}
 	for i, want := range []string{`"x-issued","pqlmasked00000001"`, `"target":"two/pqlmasked00000002"`, `"x-issued","pqlmasked00000002"`} {
@@ -64,12 +67,13 @@ func TestRelayStoreLateValueAndOrder(t *testing.T) {
 	if !bytes.Contains(r.Exchanges[1], []byte(`"body":"pqlmasked00000002"`)) {
 		t.Fatal(string(r.Exchanges[1]))
 	}
-	if !bytes.Contains(storeFrame(t, r.Observed[0]).Response, []byte("late-value")) {
+	if !bytes.Contains(storeFrame(t, r.Observed[3]).Response, []byte("late-value")) {
 		t.Fatal("raw evidence lost")
 	}
 }
 func TestRelayStoreHeaderOrderAndBounds(t *testing.T) {
 	s := storeFixture(t, RelayStoreConfig{Response: livemask.HeaderPolicy{ResponseCredentials: []string{"A-Issued", "Z-Issued"}}})
+	storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
 	f := storeExchange(t, 1, "items", "ok", map[string][]string{"Z-Issued": {"z1", "z2"}, "A-Issued": {"first-header-value"}})
 	f.Attribution = round4JSON(t, map[string]any{"closed": "completed", "raw_headers": []byte("GET / HTTP/1.1\r\nUser-Agent: second\r\nAccept: first\r\n\r\n")})
 	storeObserve(t, s, f)
@@ -170,8 +174,11 @@ func TestRelayStoreAllFaultMappings(t *testing.T) {
 			storeObserve(t, s, &relaywire.Fault{Invocation: "one", Cause: "handover"})
 		}, RelayDecisionInputs{AnyRelayFault: true, InvocationFaults: map[string][]string{}, ExchangeBounds: map[string]bool{}}},
 		{"unscoped", func(s *RelayStore) { storeObserve(t, s, &relaywire.Fault{Cause: "handover"}) }, RelayDecisionInputs{AnyRelayFault: true, InvocationFaults: map[string][]string{}, ExchangeBounds: map[string]bool{}, UnscopedFaults: []RelayTimedFault{{Cause: "handover", Invocations: []string{"one"}}}}},
-		{"invocation_end", func(s *RelayStore) { s.End(&RelayInvocationFault{Invocation: "one", Cause: "close"}) }, RelayDecisionInputs{AnyRelayFault: true, InvocationFaults: map[string][]string{"one": {"close"}}, ExchangeBounds: map[string]bool{}}},
-		{"recording_bound", func(s *RelayStore) { storeObserve(t, s, &relaywire.Fault{Invocation: "one", Cause: "recording_bound"}) }, RelayDecisionInputs{RecordingBound: true, InvocationFaults: map[string][]string{}, ExchangeBounds: map[string]bool{}}},
+		{"invocation_end", func(s *RelayStore) {
+			storeObserve(t, s, &relaywire.Closed{Invocation: "one", Error: "close"})
+			s.End(&RelayInvocationFault{Invocation: "one", Cause: "close"})
+		}, RelayDecisionInputs{AnyRelayFault: true, InvocationFaults: map[string][]string{"one": {"close"}}, ExchangeBounds: map[string]bool{}}},
+		{"recording_bound", func(s *RelayStore) { storeObserve(t, s, &relaywire.Fault{Invocation: "one", Cause: "recording_bound"}) }, RelayDecisionInputs{RecordingBound: true, RecordingBoundInvocations: []string{"one"}, InvocationFaults: map[string][]string{}, ExchangeBounds: map[string]bool{}}},
 		{"exchange_bound", func(s *RelayStore) { storeObserve(t, s, &relaywire.Fault{Invocation: "one", Cause: "exchange_bound"}) }, RelayDecisionInputs{Complete: true, InvocationFaults: map[string][]string{}, ExchangeBounds: map[string]bool{"one": true}}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
@@ -188,9 +195,9 @@ func TestRelayStoreObservedLeak(t *testing.T) {
 		t.Run(fmt.Sprint(inside), func(t *testing.T) {
 			cfg := RelayStoreConfig{LeakMasker: livemask.New([]livemask.Credential{{Value: "long-secret"}}, nil)}
 			if inside {
-				cfg.Locations = func(id, field, text string) []livemask.Span {
+				cfg.Locations = func(id, field, text string) []livemask.ValueSpan {
 					if field == "target" {
-						return []livemask.Span{{Start: 0, End: len(text)}}
+						return []livemask.ValueSpan{{Start: 0, End: len(text), Values: []string{"long-secret"}}}
 					}
 					return nil
 				}
@@ -210,11 +217,12 @@ func TestRelayStoreObservedLeak(t *testing.T) {
 }
 func TestRelayStoreRawCopiesAndFinalBarrier(t *testing.T) {
 	s := storeFixture(t, RelayStoreConfig{})
+	storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
 	f := storeExchange(t, 1, "items", "ok", nil)
 	storeObserve(t, s, f)
 	f.Request[0] = '!'
 	r := storeFinalize(t, s)
-	if !json.Valid(storeFrame(t, r.Observed[0]).Request) || len(r.Exchanges) != 1 {
+	if !json.Valid(storeFrame(t, r.Observed[1]).Request) || len(r.Exchanges) != 1 {
 		t.Fatal("raw alias")
 	}
 	if _, err := s.Finalize(); err == nil {
@@ -229,6 +237,7 @@ func TestRelayStoreMaskedFieldFallback(t *testing.T) {
 	m := livemask.New(nil, nil)
 	m.AddValue("q")
 	s := storeFixture(t, RelayStoreConfig{Masker: m, Response: livemask.HeaderPolicy{ResponseCredentials: []string{"Z-Credential"}}})
+	storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
 	name := strings.Repeat("X", 245) + "q"
 	f := storeExchange(t, 1, "items", "", map[string][]string{name: {"unkept"}, "Z-Credential": {"other-value"}})
 	storeObserve(t, s, f)
@@ -261,6 +270,7 @@ func TestRelayStoreNullTargetDigestOrdinal(t *testing.T) {
 }
 func TestRelayStoreResponseCutInput(t *testing.T) {
 	s := storeFixture(t, RelayStoreConfig{})
+	storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
 	headers := map[string][]string{}
 	for i := 0; i < 257; i++ {
 		headers[fmt.Sprintf("X-%03d", i)] = []string{"v"}
@@ -278,6 +288,7 @@ func TestRelayStoreFinalSizeDoesNotChangeDecisions(t *testing.T) {
 	m := livemask.New(nil, nil)
 	m.AddValue("q")
 	s := storeFixture(t, RelayStoreConfig{Masker: m})
+	storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
 	f := storeExchange(t, 1, "q", "", nil)
 	raw, err := rawRelayExchangeLine(f, RelayRefusalContext{Key: refusalKey}, s.config)
 	if err != nil {
@@ -298,6 +309,7 @@ func TestRelayStoreTargetFallbackIsFinalOnly(t *testing.T) {
 	m := livemask.New(nil, nil)
 	m.AddValue("q")
 	s := storeFixture(t, RelayStoreConfig{Masker: m})
+	storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
 	storeObserve(t, s, storeExchange(t, 1, strings.Repeat("x", 65000)+strings.Repeat("q-", 40), "body", nil))
 	if s.Inputs().ExchangeBounds["one"] {
 		t.Fatal("raw target fits")
@@ -415,6 +427,7 @@ func TestRelayStoreRefusalSchemaReduction(t *testing.T) {
 }
 func TestRelayStoreContextOwnedAndFirstWins(t *testing.T) {
 	s := storeFixture(t, RelayStoreConfig{})
+	storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
 	storeObserve(t, s, &relaywire.Closed{Invocation: "one"})
 	replacement := []byte(`{"kind":"enumeration","when":"before","page":1}`)
 	if err := s.OpenInvocation("one", RelayRefusalContext{Key: replacement}); err != nil {
@@ -431,6 +444,8 @@ func TestRelayStoreContextOwnedAndFirstWins(t *testing.T) {
 func TestRelayStoreLearnsBeforeFinalPass(t *testing.T) {
 	m := livemask.New(nil, nil)
 	s := storeFixture(t, RelayStoreConfig{Masker: m, Response: livemask.HeaderPolicy{ResponseCredentials: []string{"X-Issued"}}})
+	storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 2})
+	storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 5})
 	storeObserve(t, s, storeExchange(t, 5, "items", "", map[string][]string{"X-Issued": {"late-value"}}))
 	if got := m.Live("late-value"); got != "**********" {
 		t.Fatalf("diagnostic %q", got)
@@ -447,6 +462,7 @@ func TestRelayStoreExchangeOriginalEncodingBound(t *testing.T) {
 	for _, n := range []int{4096, 4097} {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
 			s := storeFixture(t, RelayStoreConfig{})
+			storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
 			f := storeExchange(t, 1, "items", "ok", nil)
 			f.Request = round4JSON(t, map[string]any{"method": "GET", "target": "items", "headers": map[string][]string{"Accept-Encoding": {strings.Repeat("e", n)}}, "accept_encoding": []string{strings.Repeat("e", n)}})
 			storeObserve(t, s, f)
@@ -497,6 +513,7 @@ func TestRelayStoreRelativeTargetBeforeMaskingPrefix(t *testing.T) {
 }
 func TestRelayStoreScansReceivedTarget(t *testing.T) {
 	s := storeFixture(t, RelayStoreConfig{LeakMasker: livemask.New([]livemask.Credential{{Value: "pql-prefix-key"}}, nil)})
+	storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
 	f := storeExchange(t, 1, "items", "ok", nil)
 	f.Attribution = round4JSON(t, map[string]any{"closed": "completed", "raw_headers": []byte("GET /pql-prefix-key/segment/items HTTP/1.1\r\n\r\n")})
 	storeObserve(t, s, f)
@@ -506,6 +523,7 @@ func TestRelayStoreScansReceivedTarget(t *testing.T) {
 }
 func TestRelayStorePreservesHeaderValueBytes(t *testing.T) {
 	s := storeFixture(t, RelayStoreConfig{})
+	storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
 	f := storeExchange(t, 1, "items", "ok", nil)
 	f.Attribution = round4JSON(t, map[string]any{"closed": "completed", "raw_headers": []byte("GET / HTTP/1.1\r\nUser-Agent: \u00a0kept\u00a0\r\n\r\n")})
 	storeObserve(t, s, f)
