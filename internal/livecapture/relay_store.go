@@ -62,6 +62,7 @@ type RelayTimedFault struct {
 // No method starts a relay, writes a file, or decides a verdict.
 type RelayStore struct {
 	arrival, lastRefusalArrival int
+	classCounts, ruleCounts     map[string]uint64
 	mu                          sync.Mutex
 	config                      RelayStoreConfig
 	observed                    []relaywire.Frame
@@ -90,7 +91,7 @@ func NewRelayStore(config RelayStoreConfig) (*RelayStore, error) {
 	if config.Masker == nil {
 		return nil, fmt.Errorf("relay store requires a masker")
 	}
-	return &RelayStore{config: config, contexts: map[string]RelayRefusalContext{}, pending: map[string]bool{}, starts: map[relayKey]int{}, inputs: RelayDecisionInputs{Complete: true, InvocationFaults: map[string][]string{}, ExchangeBounds: map[string]bool{}}}, nil
+	return &RelayStore{classCounts: map[string]uint64{}, ruleCounts: map[string]uint64{}, config: config, contexts: map[string]RelayRefusalContext{}, pending: map[string]bool{}, starts: map[relayKey]int{}, inputs: RelayDecisionInputs{Complete: true, InvocationFaults: map[string][]string{}, ExchangeBounds: map[string]bool{}}}, nil
 }
 
 func (s *RelayStore) Observe(frame relaywire.Frame) error {
@@ -173,6 +174,7 @@ func (s *RelayStore) Observe(frame relaywire.Frame) error {
 		}
 	case *relaywire.Exchange:
 		s.exchangeCount++
+		s.classCounts[f.Class]++
 		var attr relayStoreAttribution
 		if err := json.Unmarshal(f.Attribution, &attr); err != nil {
 			return err
@@ -305,6 +307,7 @@ func (s *RelayStore) Refusal(frame *relaywire.Refusal, context RelayRefusalConte
 	}
 	defer func() { s.lastRefusal = nil }()
 	s.refusalCount++
+	s.ruleCounts[facts.Rule]++
 	if len(s.refusals) >= 1000 {
 		s.refusalsNotKept++
 		return nil

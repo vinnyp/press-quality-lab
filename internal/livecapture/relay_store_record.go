@@ -312,6 +312,7 @@ func rawRelayExchangeLine(f *relaywire.Exchange, context RelayRefusalContext, cf
 // and Refusals are schema-shaped JSONL lines; Observed is raw, in arrival order,
 // and stays in memory for predicates and QL47. These buffers must not be logged.
 type RelayStoreResult struct {
+	ClassCounts, RuleCounts                        map[string]uint64
 	Exchanges, Refusals                            [][]byte
 	Observed                                       []relaywire.Frame
 	Inputs                                         RelayDecisionInputs
@@ -341,7 +342,7 @@ func (s *RelayStore) Finalize() (RelayStoreResult, error) {
 		s.starts = nil
 		s.config.Masker.ReleaseCollected()
 	}()
-	out := RelayStoreResult{ExchangesCount: s.exchangeCount, RefusalsNotKept: s.refusalsNotKept, RefusalsCount: s.refusalCount, ReceivedBytes: s.receivedBytes, FinalExchangeBounds: map[string]bool{}}
+	out := RelayStoreResult{ClassCounts: s.classCounts, RuleCounts: s.ruleCounts, ExchangesCount: s.exchangeCount, RefusalsNotKept: s.refusalsNotKept, RefusalsCount: s.refusalCount, ReceivedBytes: s.receivedBytes, FinalExchangeBounds: map[string]bool{}}
 	out.Observed = s.observed
 	out.RequestLeak, out.ScanBound = s.requestLeak, s.scanBound
 	m := s.config.Masker

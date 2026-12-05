@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -504,18 +505,32 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if o.Scripted {
 		tier = "scripted"
 	}
-	pre := strictjson.Object{"request": request, "scope": scopes, "claimed_tier": tier, "subject_facts": facts, "markers": s["markers"], "required": required, "evidence": strictjson.Array{}, "baseline": baselineValue(chosen), "retired": retired, "accepted_regressions": accepted, "trials": strictjson.Array{}}
-	preOutput, _, err := callJudge(d.Judge, strictjson.Write(pre))
-	if err != nil {
-		return 70, err
-	}
-	if preOutput["outcome"] == "rejected" {
-		rule := stringValue(preOutput["rejected_by"])
-		return precheck(rule, o.BaselineSet || o.Baseline != "" || o.Anchor && len(retired) > 0)
+	if o.Mode != plan.LiveMode {
+		pre := strictjson.Object{"request": request, "scope": scopes, "claimed_tier": tier, "subject_facts": facts, "markers": s["markers"], "required": required, "evidence": strictjson.Array{}, "baseline": baselineValue(chosen), "retired": retired, "accepted_regressions": accepted, "trials": strictjson.Array{}}
+		preOutput, _, err := callJudge(d.Judge, strictjson.Write(pre))
+		if err != nil {
+			return 70, err
+		}
+		if preOutput["outcome"] == "rejected" {
+			rule := stringValue(preOutput["rejected_by"])
+			return precheck(rule, o.BaselineSet || o.Baseline != "" || o.Anchor && len(retired) > 0)
+		}
 	}
 	collectionFault := false
 	liveHomeAction := ""
 	finish := func(checks []collect.Check, controls observe.Controls) (int, error) {
+		if o.Mode == plan.LiveMode {
+			causes := strictjson.Array{}
+			for _, ch := range checks {
+				if ch.Result.Cause != "" {
+					causes = append(causes, strictjson.Object{"check_id": ch.Plan.ID, "cause": ch.Result.Cause, "exchange": nil})
+				}
+			}
+			sort.Slice(causes, func(i, j int) bool {
+				return stringValue(subjectObject(causes[i])["check_id"]) < stringValue(subjectObject(causes[j])["check_id"])
+			})
+			result.Live["causes"] = causes
+		}
 		hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
 		live := result.Live
 		result = Result{Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
@@ -663,16 +678,27 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		return code, nil
 	}
 	if o.Mode == plan.LiveMode {
-		return liveFront(o, d, out, &result, workspace, in, p, data, bindings, func(guard LiveHomeGuard) (int, error) {
+		return liveFront(o, d, out, &result, workspace, in, p, data, bindings, func(guard LiveHomeGuard, copies map[string]throwaway.LiveCopy) (int, error) {
+			planned.LiveBinary = copies[planned.Binary.Path]
+			planned.LiveBindings = map[string]string{}
+			for _, b := range bindings {
+				planned.LiveBindings[b.Env] = b.Value
+			}
 			if d.LiveSource == nil {
 				return 70, failure(70, "QE16", "live source hook required")
 			}
 			source, closer, e := d.LiveSource(planned, workspace, d.Masker)
 			closeSource = closer
-			if e != nil {
+			var startupRelay interface{ RelayEnded() bool }
+			if e != nil && (source == nil || !errors.As(e, &startupRelay) || !startupRelay.RelayEnded()) {
 				return 70, e
 			}
-			checks, collectErr := liveCollect(p, source, workspace, d, planned)
+			var checks []collect.Check
+			collectErr := e
+			e = nil
+			if collectErr == nil {
+				checks, collectErr = liveCollect(p, source, workspace, d, planned)
+			}
 			if closer != nil {
 				e = closeSafely(closer)
 				closeSource = nil
@@ -683,7 +709,17 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 					target[k] = v
 				}
 			}
-			if collectErr != nil {
+			endErr := errors.Join(collectErr, e)
+			var relayEnd interface{ RelayEnded() bool }
+			var scaffoldFault *decide.LiveScaffoldFault
+			relayEnded := errors.As(endErr, &relayEnd) && relayEnd.RelayEnded()
+			scaffold := errors.As(collectErr, &scaffoldFault) && e == nil
+			if endErr != nil && !relayEnded && !scaffold {
+				subjectObject(result.Live["summary"])["complete"] = false
+				_, guardErr := applyLiveHomeGuard(checks, guard, result.Live)
+				return 70, errors.Join(endErr, guardErr)
+			}
+			if endErr != nil {
 				collectionFault = true
 				subjectObject(result.Live["summary"])["complete"] = false
 				// QE16 is an engine fault; preserve completed checks for the scorecard.
@@ -693,7 +729,11 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				}
 				for _, ch := range p.Checks {
 					if !found[ch.ID] {
-						checks = append(checks, collect.Check{Plan: ch, Result: decide.Result{Outcome: decide.NotObserved, Reason: "harness_fault", Level: 8}})
+						cause := ""
+						if relayEnded {
+							cause = "relay_fault"
+						}
+						checks = append(checks, collect.Check{Plan: ch, Result: decide.Result{Outcome: decide.NotObserved, Reason: "harness_fault", Cause: cause, Level: 8}})
 					}
 				}
 			}

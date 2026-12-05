@@ -4,8 +4,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"github.com/vinnyp/press-quality-lab/internal/subject"
 )
 
 func TestLiveCanaryStreamRegistration(t *testing.T) {
@@ -62,5 +64,41 @@ func TestLiveCanaryForms(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestLiveCanaryNullAndSecretOnly(t *testing.T) {
+	t.Setenv("SYNTH_CONFIG_KEY", "syntheticPlacedCredentialValue123")
+	c := configCredential("SYNTH_CONFIG_KEY", "header", "X-Key")
+	c["secret"], c["form"], c["part_of"] = false, nil, "SYNTH_OTHER"
+	cfg, _, err := buildLiveConfig(commandOptions{}, grade.Planned{LiveBindings: map[string]string{"SYNTH_CONFIG_KEY": "syntheticPlacedCredentialValue123"}, Subject: subject.File{"live": strictjson.Object{"credentials": strictjson.Array{c}}}}, record.NewMasker(nil, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Credentials[0].BadValues) != 0 {
+		t.Fatal("not-secret part received bad canary")
+	}
+}
+
+func TestLiveNullCanary(t *testing.T) {
+	got, err := liveCredentialCanary(nil, record.NewMasker(nil, nil), "SYNTH_USER")
+	if err != nil || got != "pql-synthetic-synth_user" {
+		t.Fatalf("null canary: %q %v", got, err)
+	}
+}
+func TestLiveCanariesDistinct(t *testing.T) {
+	used := map[string]bool{"supplied": true}
+	draws := []string{"supplied", "bad", "bad", "closed"}
+	draw := func() (string, error) { v := draws[0]; draws = draws[1:]; return v, nil }
+	bad, err := uniqueLiveCanary(draw, used)
+	if err != nil {
+		t.Fatal(err)
+	}
+	closed, err := uniqueLiveCanary(draw, used)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bad != "bad" || closed != "closed" || len(draws) != 0 {
+		t.Fatalf("collisions accepted: %q %q", bad, closed)
 	}
 }

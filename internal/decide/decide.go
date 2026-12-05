@@ -15,7 +15,7 @@ const NotObserved Outcome = "not_observed"
 const NetworkUnverifiable Reason = "network_unverifiable"
 
 type Result struct {
-	Fault                *plan.Fault
+	Fault                error
 	Cause                string
 	Expected             any
 	TargetSize           *int64

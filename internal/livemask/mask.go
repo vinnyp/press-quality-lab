@@ -22,6 +22,7 @@ type value struct {
 	text     string
 	ordinal  int
 	runs     []partialRun
+	runForms map[[2]string]bool
 	patterns []searchPattern
 }
 
@@ -79,6 +80,20 @@ type Span struct{ Start, End int }
 
 func New(credentials []Credential, environment []string) *Masker {
 	m := &Masker{next: 1}
+	m.AddCredentials(credentials)
+	for _, s := range environment {
+		if len(s) >= 8 {
+			m.add(s)
+		}
+	}
+	return m
+}
+
+// AddCredentials registers placed values on the existing grade masker. It
+// preserves supplied/bad-key ordinal order while adding newly drawn canaries.
+func (m *Masker) AddCredentials(credentials []Credential) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	for _, c := range credentials {
 		m.seed(c.Value)
 	}
@@ -91,16 +106,19 @@ func New(credentials []Credential, environment []string) *Masker {
 		for _, s := range append(append([]string{c.Value}, c.Bad...), c.Extra...) {
 			v := m.add(s)
 			if c.Secret && v != nil {
-				v.runs = append(v.runs, partialRuns(s, c.Prefix, c.Alphabet)...)
+				form := [2]string{c.Prefix, c.Alphabet}
+				if !v.runForms[form] {
+					if v.runForms == nil {
+						v.runForms = map[[2]string]bool{}
+					}
+					v.runForms[form] = true
+					v.runs = append(v.runs, partialRuns(s, c.Prefix, c.Alphabet)...)
+					v.patterns = nil
+					m.dirty = true
+				}
 			}
 		}
 	}
-	for _, s := range environment {
-		if len(s) >= 8 {
-			m.add(s)
-		}
-	}
-	return m
 }
 func (m *Masker) add(s string) *value {
 	if s == "" {
@@ -173,6 +191,23 @@ func (m *Masker) AddBasic(user string, secrets ...string) {
 	if u == nil {
 		return
 	}
+	for _, secret := range secrets {
+		if p := m.add(secret); p != nil {
+			m.pairs = append(m.pairs, basicPair{user: u, secret: p})
+			m.dirty = true
+		}
+	}
+}
+
+// AddBasicSecret registers composite scan forms without scanning the not-secret
+// user separately. Use AddBasic for QL23, which masks both parts.
+func (m *Masker) AddBasicSecret(user string, secrets ...string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if user == "" {
+		return
+	}
+	u := &value{text: user}
 	for _, secret := range secrets {
 		if p := m.add(secret); p != nil {
 			m.pairs = append(m.pairs, basicPair{user: u, secret: p})

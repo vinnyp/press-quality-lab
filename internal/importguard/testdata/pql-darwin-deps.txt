@@ -94,6 +94,7 @@ math/rand
 math/big
 crypto/rand
 crypto/sha256
+encoding/base64
 encoding/hex
 encoding
 encoding/json/internal
@@ -103,7 +104,6 @@ unicode/utf16
 encoding/json/internal/jsonwire
 encoding/json/jsontext
 encoding/base32
-encoding/base64
 encoding/binary
 encoding/json/v2
 encoding/json
@@ -140,6 +140,7 @@ github.com/vinnyp/press-quality-lab/internal/throwaway
 github.com/vinnyp/press-quality-lab/internal/collect
 runtime/debug
 github.com/vinnyp/press-quality-lab/internal/judge
+github.com/vinnyp/press-quality-lab/internal/livemask
 github.com/vinnyp/press-quality-lab/internal/record
 github.com/vinnyp/press-quality-lab/internal/scorecard
 github.com/vinnyp/press-quality-lab/internal/store
@@ -147,7 +148,6 @@ os/signal
 os/user
 github.com/vinnyp/press-quality-lab/internal/grade
 github.com/vinnyp/press-quality-lab/internal/confine
-github.com/vinnyp/press-quality-lab/internal/livemask
 github.com/vinnyp/press-quality-lab/internal/relaywire
 github.com/vinnyp/press-quality-lab/internal/livecapture
 github.com/vinnyp/press-quality-lab/internal/mcp

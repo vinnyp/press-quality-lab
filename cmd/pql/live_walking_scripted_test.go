@@ -117,8 +117,8 @@ func TestLiveWalkingScorecard(t *testing.T) {
 		if code != 70 {
 			t.Fatalf("grade %d %s %s", code, out, diagnostic)
 		}
-		// Later families fault with QE16. The completed skeleton still reaches
-		// the judge and scorecard, preserving its independently authored outcomes.
+		// The typed unbuilt-family scaffold alone preserves completed skeleton
+		// outcomes. Other non-relay ends must publish no judge record.
 		if !bytes.Contains(diagnostic, []byte("U16 decision unavailable")) {
 			t.Fatalf("missing typed fault: %s", diagnostic)
 		}

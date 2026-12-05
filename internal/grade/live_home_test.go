@@ -149,5 +149,5 @@ type failedLiveSource struct{}
 
 func (failedLiveSource) Controls() (observe.Controls, error) { return observe.Controls{}, nil }
 func (failedLiveSource) Invoke(observe.Key, observe.Spec, observe.LiveInput) (observe.Run, error) {
-	return observe.Run{}, errors.New("synthetic collection fault")
+	return observe.Run{}, &testRelayEnd{err: errors.New("synthetic relay fault")}
 }

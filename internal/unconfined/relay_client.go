@@ -281,6 +281,10 @@ func (c *RelayClient) barrierError(key relayWindow) error {
 	delete(c.barrierErrors, key)
 	return err
 }
+
+// Faulted closes when a relay or caller end is classified. Err is then set.
+func (c *RelayClient) Faulted() <-chan struct{} { return c.faulted }
+
 func (c *RelayClient) Err() error { c.mu.Lock(); defer c.mu.Unlock(); return c.failure }
 func (c *RelayClient) send(frame relaywire.Frame) error {
 	c.writeMu.Lock()

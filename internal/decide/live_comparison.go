@@ -16,12 +16,18 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
+// LiveScaffoldFault marks the temporary walking-skeleton boundary. It alone
+// permits completed checks to be published before later units are implemented.
+type LiveScaffoldFault struct{ *plan.Fault }
+
+func (e *LiveScaffoldFault) Unwrap() error { return e.Fault }
+
 // LiveDecisionFault prevents unfinished families from entering offline predicates.
-func LiveDecisionFault(ch plan.Check) *plan.Fault {
+func LiveDecisionFault(ch plan.Check) *LiveScaffoldFault {
 	switch ch.Preimage["family"] {
 	case nil:
 		if ch.Preimage["predicate"] == "request_equals" || ch.Preimage["predicate"] == "request_sequence" || ch.Preimage["compares"] != nil || len(array(object(ch.Preimage["expected"])["reads"])) > 0 || object(ch.Preimage["invocation"])["tool"] != nil {
-			return &plan.Fault{Rule: "QE16", Cause: "U16a decision unavailable: live authored decision"}
+			return &LiveScaffoldFault{&plan.Fault{Rule: "QE16", Cause: "U16a decision unavailable: live authored decision"}}
 		}
 		return nil
 	case "discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism":
@@ -36,7 +42,7 @@ func LiveDecisionFault(ch plan.Check) *plan.Fault {
 	case "key_leak":
 		unit = "U15"
 	}
-	return &plan.Fault{Rule: "QE16", Cause: fmt.Sprintf("%s decision unavailable: live %v decision", unit, ch.Preimage["family"])}
+	return &LiveScaffoldFault{&plan.Fault{Rule: "QE16", Cause: fmt.Sprintf("%s decision unavailable: live %v decision", unit, ch.Preimage["family"])}}
 }
 
 func liveLevel8(ch plan.Check, c observe.Controls, e Evidence) Result {

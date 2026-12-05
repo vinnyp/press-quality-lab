@@ -328,7 +328,13 @@ func TestLiveFrontInteractive(t *testing.T) {
 			var diagnostic bytes.Buffer
 			d.Stderr = &diagnostic
 			called := 0
-			d.LiveConfirm = func() (bool, error) { called++; return yes, nil }
+			d.LiveConfirm = func() (bool, error) {
+				if !strings.Contains(diagnostic.String(), "Nonce: ") {
+					t.Fatal("plan buffered while awaiting approval")
+				}
+				called++
+				return yes, nil
+			}
 			code, err := Run(o, d, io.Discard)
 			if yes {
 				assertFailure(t, code, err, 70, "QE16", "live source hook required")

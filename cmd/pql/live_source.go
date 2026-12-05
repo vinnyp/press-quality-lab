@@ -84,62 +84,19 @@ func newLiveCommandSource(o commandOptions, p grade.Planned, w *throwaway.Worksp
 		return nil, nil, &plan.Fault{Rule: "QE16", Cause: "live relay preflight copy required"}
 	}
 	s := &liveCommandSource{accountHome: liveAccountHome(o), p: p, process: unconfined.Source{Workspace: w}, exchanges: map[string][]observe.Exchange{}, identity: make(chan *relaywire.EngineResult, 1)}
-	l := liveObject(p.Subject["live"])
-	prefix, err := liveToken()
+	config, storeConfig, err := buildLiveConfig(o, p, masker)
 	if err != nil {
 		return nil, nil, err
 	}
-	s.config = relaywire.Config{Mode: "live", Origin: liveString(l["origin"]), BasePath: liveString(l["base_path"]), Prefix: prefix, Bounds: relaywire.Bounds{ExchangeBytes: 8 << 20, ExchangeNanoseconds: int64(120 * time.Second), MaxHeaderBytes: 64 << 10}, PacingNanoseconds: int64(liveNumber(l["pacing_ms"])) * int64(time.Millisecond)}
-	var credentials []livemask.Credential
-	for _, v := range liveArray(l["credentials"]) {
-		c := liveObject(v)
-		loc := liveObject(c["location"])
-		form := liveObject(c["form"])
-		name := liveString(c["env"])
-		value := os.Getenv(name)
-		wire := relaywire.Credential{Env: name, Secret: c["secret"] == true, PartOf: liveString(c["part_of"]), Prefix: liveString(form["prefix"]), Alphabet: liveString(form["alphabet"]), Values: []string{value}, Scheme: liveString(loc["scheme"])}
-		for _, kind := range []string{"header", "query", "body"} {
-			if n, ok := loc[kind].(string); ok {
-				wire.Location, wire.Name = kind, n
-			}
-		}
-		bad, e := liveCredentialCanary(form, masker)
-		if e != nil {
-			return nil, nil, e
-		}
-		closed, e := liveCredentialCanary(form, masker)
-		if e != nil {
-			return nil, nil, e
-		}
-		wire.BadValues = []string{bad}
-		s.config.Credentials = append(s.config.Credentials, wire)
-		credentials = append(credentials, livemask.Credential{Value: value, Bad: []string{bad}, Extra: []string{closed}, Secret: wire.Secret, Prefix: wire.Prefix, Alphabet: wire.Alphabet})
-
-	}
-	var environment []string
-	for _, v := range liveObject(l["env"]) {
-		environment = append(environment, liveString(v))
-	}
-	for _, v := range liveArray(l["response_credentials"]) {
-		if p, ok := v.(string); ok {
-			s.config.ResponseBodies = append(s.config.ResponseBodies, p)
-		} else if h := liveString(liveObject(v)["header"]); h != "" {
-			s.config.ResponseHeaders = append(s.config.ResponseHeaders, h)
-		}
-	}
-	if err = configureLiveSeams(o, &s.config); err != nil {
-		return nil, nil, err
-	}
-	lm := livemask.New(credentials, environment)
-	s.store, err = livecapture.NewRelayStore(livecapture.RelayStoreConfig{Masker: lm, Request: livemask.HeaderPolicy{Kept: liveStrings(liveArray(l["kept_headers"]))}, Response: livemask.HeaderPolicy{Response: true, Kept: liveStrings(liveArray(l["kept_headers"])), ResponseCredentials: s.config.ResponseHeaders}, ResponseParts: s.config.ResponseBodies})
+	s.config = config
+	s.store, err = livecapture.NewRelayStore(storeConfig)
 	if err != nil {
 		return nil, nil, err
 	}
-	s.copy, err = w.StageLive(p.Binary.Path, true, p.Plan.SubjectDirectory)
-	if err != nil {
-		return nil, nil, err
-	}
-	if fmt.Sprintf("%x", s.copy.Sum) != p.Binary.Digest {
+	lm := storeConfig.Masker
+	s.copy = p.LiveBinary
+	changed, copyErr := s.copy.Changed()
+	if copyErr != nil || changed || fmt.Sprintf("%x", s.copy.Sum) != p.Binary.Digest {
 		return nil, nil, &plan.Fault{Rule: "QL21", Cause: "copy_changed"}
 	}
 	engine, err := os.Executable()
@@ -172,11 +129,112 @@ func newLiveCommandSource(o commandOptions, p grade.Planned, w *throwaway.Worksp
 			if !result.Handled {
 				return s, close, &grade.Error{Code: 2, Rule: "QL10", Cause: "identity_check"}
 			}
+		case <-s.relay.Faulted():
+			return s, close, s.relay.Err()
 		case <-time.After(130 * time.Second):
 			return s, close, &grade.Error{Code: 70, Rule: "QL29", Cause: "relay_fault"}
 		}
 	}
 	return s, close, nil
+}
+func buildLiveConfig(o commandOptions, p grade.Planned, masker *record.Masker) (relaywire.Config, livecapture.RelayStoreConfig, error) {
+	l := liveObject(p.Subject["live"])
+	prefix, err := liveToken()
+	if err != nil {
+		return relaywire.Config{}, livecapture.RelayStoreConfig{}, err
+	}
+	config := relaywire.Config{Mode: "live", Origin: liveString(l["origin"]), BasePath: liveString(l["base_path"]), Prefix: prefix, Bounds: relaywire.Bounds{ExchangeBytes: 8 << 20, ExchangeNanoseconds: int64(120 * time.Second), MaxHeaderBytes: 64 << 10}, PacingNanoseconds: int64(liveNumber(l["pacing_ms"])) * int64(time.Millisecond)}
+	var credentials []livemask.Credential
+	used := map[string]bool{}
+	for _, v := range liveArray(l["credentials"]) {
+		used[p.LiveBindings[liveString(liveObject(v)["env"])]] = true
+	}
+	for _, v := range liveArray(l["credentials"]) {
+		c := liveObject(v)
+		loc := liveObject(c["location"])
+		form := liveObject(c["form"])
+		name := liveString(c["env"])
+		value := p.LiveBindings[name]
+		wire := relaywire.Credential{Env: name, Secret: c["secret"] == true, PartOf: liveString(c["part_of"]), Prefix: liveString(form["prefix"]), Alphabet: liveString(form["alphabet"]), Values: []string{value}, Scheme: liveString(loc["scheme"])}
+		for _, kind := range []string{"header", "query", "cookie"} {
+			if n, ok := loc[kind].(string); ok {
+				wire.Location, wire.Name = kind, n
+			}
+		}
+
+		credential := livemask.Credential{Value: value, Secret: wire.Secret, Prefix: wire.Prefix, Alphabet: wire.Alphabet}
+		if wire.Secret {
+			bad, e := uniqueLiveCanary(func() (string, error) { return liveCredentialCanary(form, masker, name) }, used)
+			if e != nil {
+				return relaywire.Config{}, livecapture.RelayStoreConfig{}, e
+			}
+			closed, e := uniqueLiveCanary(func() (string, error) { return liveCredentialCanary(form, masker, name) }, used)
+			if e != nil {
+				return relaywire.Config{}, livecapture.RelayStoreConfig{}, e
+			}
+			wire.BadValues = []string{bad}
+			credential.Bad = []string{bad}
+			credential.Extra = []string{closed}
+		}
+		config.Credentials = append(config.Credentials, wire)
+		credentials = append(credentials, credential)
+
+	}
+	var environment []string
+	for _, v := range liveObject(l["env"]) {
+		environment = append(environment, liveString(v))
+	}
+	for _, v := range liveArray(l["response_credentials"]) {
+		if p, ok := v.(string); ok {
+			config.ResponseBodies = append(config.ResponseBodies, p)
+		} else if h := liveString(liveObject(v)["header"]); h != "" {
+			config.ResponseHeaders = append(config.ResponseHeaders, h)
+		}
+	}
+	if err = configureLiveSeams(o, &config); err != nil {
+		return relaywire.Config{}, livecapture.RelayStoreConfig{}, err
+	}
+
+	lm := masker.Live()
+	if lm == nil {
+		lm = livemask.New(credentials, environment)
+		masker.SetLive(lm)
+	} else {
+		lm.AddCredentials(credentials)
+	}
+	policy := liveRequestPolicy(config.Credentials)
+	registerLiveBasic(lm, config.Credentials, credentials)
+	var secrets []livemask.Credential
+	for _, c := range credentials {
+		if c.Secret {
+			filtered := livemask.Credential{Secret: true, Prefix: c.Prefix, Alphabet: c.Alphabet}
+			for _, v := range append(append([]string{c.Value}, c.Bad...), c.Extra...) {
+				if len(v) >= 8 {
+					filtered.Extra = append(filtered.Extra, v)
+				}
+			}
+			secrets = append(secrets, filtered)
+		}
+	}
+	leakMasker := livemask.New(secrets, nil)
+	for _, user := range config.Credentials {
+		if user.PartOf != "" {
+			for i, secret := range config.Credentials {
+				if secret.Env == user.PartOf {
+					var values []string
+					all := append(append([]string{}, secret.Values...), secret.BadValues...)
+					all = append(all, credentials[i].Extra...)
+					for _, v := range all {
+						if len(v) >= 8 {
+							values = append(values, v)
+						}
+					}
+					leakMasker.AddBasicSecret(user.Values[0], values...)
+				}
+			}
+		}
+	}
+	return config, livecapture.RelayStoreConfig{Masker: lm, Request: policy, QueryLocations: liveQueryLocations(config.Credentials), LeakMasker: leakMasker, Locations: liveRequestLocations(config.Credentials), Response: livemask.HeaderPolicy{Response: true, Kept: liveStrings(liveArray(l["kept_headers"])), ResponseCredentials: config.ResponseHeaders}, ResponseParts: config.ResponseBodies}, nil
 }
 func liveStrings(a strictjson.Array) []string {
 	out := []string{}
@@ -271,7 +329,7 @@ func (s *liveCommandSource) Match(f *relaywire.Match) (*relaywire.Playback, erro
 
 func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observe.LiveInput) (observe.Run, error) {
 	if key["computation"] != nil {
-		return observe.Run{}, &plan.Fault{Rule: "QE16", Cause: "U16a decision unavailable: live computation"}
+		return observe.Run{}, &decide.LiveScaffoldFault{Fault: &plan.Fault{Rule: "QE16", Cause: "U16a decision unavailable: live computation"}}
 	}
 	raw := strictjson.Write(strictjson.Object(key))
 	var err error
@@ -377,34 +435,38 @@ func (s *liveCommandSource) close() error {
 	_, err := s.relay.Stop(ctx)
 	s.store.End(err)
 	final, e := s.store.Finalize()
-	exchanges, refusals := strictjson.Array{}, strictjson.Array{}
-	counts := map[string]int{}
-	for _, raw := range final.Exchanges {
-		v, ok := strictjson.Read(raw, strictjson.Bounds{Bytes: 16 << 20, Depth: 100, NumberChars: 1024, ExponentDigits: 6}, nil)
-		if !ok {
-			return errors.Join(err, e, fmt.Errorf("invalid finalized exchange"))
-		}
-		counts[liveString(liveObject(v)["class"])]++
-	}
-	for _, class := range []string{"injected", "unmatched", "foreign", "remote-failed", "remote-refused", "answered"} {
-		if n := counts[class]; n > 0 {
-			exchanges = append(exchanges, strictjson.Object{"class": class, "count": strictjson.Number(strconv.Itoa(n))})
-		}
-	}
-	counts = map[string]int{}
-	for _, raw := range final.Refusals {
-		v, ok := strictjson.Read(raw, strictjson.Bounds{Bytes: 16 << 20, Depth: 100, NumberChars: 1024, ExponentDigits: 6}, nil)
-		if !ok {
-			return errors.Join(err, e, fmt.Errorf("invalid finalized refusal"))
-		}
-		counts[liveString(liveObject(v)["rule"])]++
-	}
-	for _, rule := range []string{"QL29", "QL34", "QL44"} {
-		if n := counts[rule]; n > 0 {
-			refusals = append(refusals, strictjson.Object{"rule": rule, "count": strictjson.Number(strconv.Itoa(n))})
-		}
-	}
-	s.summary = strictjson.Object{"exchanges": exchanges, "refusals": refusals, "complete": final.Inputs.Complete && !final.Unusable && !final.MaskingUnconfirmed, "recording_digest": nil, "refusals_not_kept": strictjson.Number(strconv.FormatUint(final.RefusalsNotKept, 10))}
+	s.summary = liveStoreSummary(final)
 	return errors.Join(err, e)
 }
+
+func liveStoreSummary(final livecapture.RelayStoreResult) strictjson.Object {
+	exchanges, refusals := strictjson.Array{}, strictjson.Array{}
+	counts := final.ClassCounts
+	for _, class := range []string{"injected", "unmatched", "foreign", "remote-failed", "remote-refused", "answered"} {
+		if n := counts[class]; n > 0 {
+			exchanges = append(exchanges, strictjson.Object{"class": class, "count": strictjson.Number(strconv.FormatUint(n, 10))})
+		}
+	}
+	counts = final.RuleCounts
+	for _, rule := range []string{"QL29", "QL34", "QL44"} {
+		if n := counts[rule]; n > 0 {
+			refusals = append(refusals, strictjson.Object{"rule": rule, "count": strictjson.Number(strconv.FormatUint(n, 10))})
+		}
+	}
+	return strictjson.Object{"exchanges": exchanges, "refusals": refusals, "complete": final.Inputs.Complete && !final.Unusable && !final.MaskingUnconfirmed, "recording_digest": nil, "refusals_not_kept": strictjson.Number(strconv.FormatUint(final.RefusalsNotKept, 10))}
+}
 func (s *liveCommandSource) LiveSummary() strictjson.Object { return s.summary }
+
+func registerLiveBasic(masker *livemask.Masker, wire []relaywire.Credential, placed []livemask.Credential) {
+	for _, user := range wire {
+		if user.PartOf != "" {
+			for i, secret := range wire {
+				if secret.Env == user.PartOf {
+					values := append(append([]string{}, secret.Values...), secret.BadValues...)
+					values = append(values, placed[i].Extra...)
+					masker.AddBasic(user.Values[0], values...)
+				}
+			}
+		}
+	}
+}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/collect"
 	"github.com/vinnyp/press-quality-lab/internal/jcs"
+	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
@@ -68,16 +69,32 @@ func liveDeclarations(o Options, s subject.File, masker *record.Masker) ([]store
 		}
 	}
 	bindings := []store.Binding{}
+	var maskedCredentials []livemask.Credential
+	var environment []string
 	for _, v := range credentials {
 		c := subjectObject(v)
 		name := stringValue(c["env"])
 		value := os.Getenv(name)
 		bindings = append(bindings, store.Binding{Env: name, Value: value})
-		masker.AddCredential(value)
+		form := subjectObject(c["form"])
+		maskedCredentials = append(maskedCredentials, livemask.Credential{Value: value, Secret: c["secret"] == true, Prefix: stringValue(form["prefix"]), Alphabet: stringValue(form["alphabet"])})
 	}
 	for _, value := range subjectObject(l["env"]) {
-		masker.AddDeclared(stringValue(value))
+		environment = append(environment, stringValue(value))
 	}
+	masker.SetLive(livemask.New(maskedCredentials, environment))
+	for i, v := range credentials {
+		c := subjectObject(v)
+		part := stringValue(c["part_of"])
+		if part != "" {
+			for j, b := range bindings {
+				if b.Env == part {
+					masker.Live().AddBasic(bindings[i].Value, bindings[j].Value)
+				}
+			}
+		}
+	}
+
 	if !o.PlanOnly {
 		for _, b := range bindings {
 			if b.Value == "" {
@@ -157,7 +174,7 @@ func credentialMatches(value string, form strictjson.Object) bool {
 
 // liveFront verifies and consumes approval before starting collection.
 // Approval verification precedes copy checks; consumption follows them.
-func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *throwaway.Workspace, in snapshot, p plan.Plan, subjectBytes []byte, bindings []store.Binding, run func(LiveHomeGuard) (int, error)) (int, error) {
+func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *throwaway.Workspace, in snapshot, p plan.Plan, subjectBytes []byte, bindings []store.Binding, run func(LiveHomeGuard, map[string]throwaway.LiveCopy) (int, error)) (int, error) {
 	if d.LivePreflight == nil {
 		return 70, failure(70, "QE16", "live relay preflight hook required")
 	}
@@ -243,6 +260,12 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 		if err := show(d.Stderr, false); err != nil {
 			return 70, err
 		}
+		// No relay has started yet; publish the masked plan before asking for input.
+		if flusher, ok := d.Stderr.(interface{ Flush() error }); ok {
+			if err := flusher.Flush(); err != nil {
+				return 70, err
+			}
+		}
 		if d.LiveConfirm == nil {
 			return 2, failure(2, "QL27", "approval_missing")
 		}
@@ -276,7 +299,8 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	if err = st.VerifyApproval(nonce, approved, digest, d.Now(), bindings); err != nil {
 		return approvalError(err)
 	}
-	if err = stageLiveInputs(w, in); err != nil {
+	copies := map[string]throwaway.LiveCopy{}
+	if err = stageLiveInputs(w, in, copies); err != nil {
 		return 70, err
 	}
 	changed, err := relayChanged()
@@ -303,15 +327,16 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	}
 	result.Live["causes"] = strictjson.Array{}
 	result.Live["statements"] = strictjson.Array{"This grade ran without filesystem confinement; the home was set by environment only.", "Traffic bypassing the base URL was not observed, except by the declared bypass signals."}
-	return run(guard)
+	return run(guard, copies)
 }
 
-func stageLiveInputs(w *throwaway.Workspace, in snapshot) error {
+func stageLiveInputs(w *throwaway.Workspace, in snapshot, copies map[string]throwaway.LiveCopy) error {
 	stage := func(path, digest string, executable bool) error {
 		c, err := w.StageLive(path, executable, in.SubjectDirectory)
 		if err != nil || fmt.Sprintf("%x", c.Sum) != digest {
 			return failure(70, "QL21", "copy_changed")
 		}
+		copies[path] = c
 		changed, err := c.Changed()
 		if err != nil || changed {
 			return failure(70, "QL21", "copy_changed")

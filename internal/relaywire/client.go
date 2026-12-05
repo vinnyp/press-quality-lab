@@ -19,6 +19,9 @@ type ClientFault struct {
 func (e *ClientFault) Error() string { return "relay_fault" }
 func (e *ClientFault) Unwrap() error { return e.Err }
 
+// RelayEnded identifies a transport/process end without importing wire types.
+func (e *ClientFault) RelayEnded() bool { return true }
+
 // ClientEnd distinguishes caller cancellation from a relay failure.
 type ClientEnd struct{ Err error }
 
