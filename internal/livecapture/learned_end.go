@@ -12,8 +12,26 @@ func (*LearnedBoundEnd) RelayCause() string { return "recording_bound" }
 func (s *RelayStore) LearnedEnd() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.syncLearnedBound()
 	if s.learnedBound {
 		return &LearnedBoundEnd{}
 	}
 	return nil
+}
+
+// Called under the store lock. The masker also learns from streams, so a
+// frame is neither necessary nor sufficient to identify the crossing source.
+func (s *RelayStore) syncLearnedBound() {
+	if !s.learnedBound && s.config.Masker.LearnedBound() {
+		s.learnedBound = true
+		s.inputs.RecordingBound = true
+		s.inputs.Complete = false
+		s.inputs.RunningAtEnd = s.pendingIDs()
+		s.inputs.LearnedBound = true
+	}
+}
+
+// LearnText accounts for non-frame observations such as a subject's streams.
+func (s *RelayStore) LearnText(text string) {
+	s.config.Masker.LearnText(text)
 }

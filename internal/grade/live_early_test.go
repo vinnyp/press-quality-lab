@@ -118,6 +118,11 @@ func TestLiveEarlyEndPublication(t *testing.T) {
 					if name == "recording_bound" {
 						wantCause = "recording_bound"
 					}
+					switch subjectObject(v)["check_id"] {
+					case "512bb1325ac9b0e34e7414d28ce828e24d2af8b322640a9cfacb8e2965ef550c", "5324289ae30ff7450e9ff3b9863392e1012c5ee6007f1531de5fec7b04b38c94", "78188bf845b9d679797c012cc36d81a15f29b65ebb5eea936f4ed85de3325a68", "ce75d8db4ef89c4d2d7d6b1fea92a440466591c2c64fc900741cadfbb0208486":
+						// These fixture checks have no declared live command (QL12, step 4).
+						wantCause = "placeholder_unfilled"
+					}
 					if subjectObject(v)["cause"] != wantCause {
 						t.Fatalf("wrong relay cause: %v", v)
 					}

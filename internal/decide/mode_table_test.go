@@ -313,3 +313,13 @@ func TestLiveDiscoveryChangedCopyIsNotInvocationEnd(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestRelayFaultDecisionStep(t *testing.T) {
+	ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{}, Preimage: plan.Object{"probe": "bare"}}
+	run := observe.Run{Live: &observe.LiveFacts{RelayFault: true, RecordingBound: true, Timing: observe.LiveTiming{Budget: time.Second}}}
+	got, step := liveInvocationDecision(ch, run, Evidence{})
+	want := Result{Outcome: NotObserved, Reason: "harness_fault", Cause: "relay_fault", Level: 7}
+	if got != want || step != 8 {
+		t.Fatalf("result=%+v step=%d", got, step)
+	}
+}

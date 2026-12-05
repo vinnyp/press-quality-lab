@@ -2,6 +2,7 @@ package livemask
 
 import (
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 )
@@ -44,6 +45,17 @@ func shapes() []compiledShape {
 	return compiledShapes
 }
 func (m *Masker) discover(s string) {
+	if m.learnedLimitCount > 0 {
+		matches := m.shapeCandidates(s)
+		sort.SliceStable(matches, func(i, j int) bool { return matches[i].start < matches[j].start })
+		for _, c := range matches {
+			if m.learnedEnd {
+				break
+			}
+			m.add(c.v.text)
+		}
+		return
+	}
 	m.discoverRaw(s)
 	normalizedText, _ := normalized(s, 1)
 	m.discoverNormalized(normalizedText)
@@ -91,4 +103,52 @@ func (p compiledShape) possible(s string) bool {
 		}
 	}
 	return false
+}
+
+// Fresh shape spellings remain masked after the learning budget is exhausted.
+// These matches never expand into encoded forms or enter the pattern trie.
+func (m *Masker) shapeCandidates(s string) []candidate {
+	var out []candidate
+	for mode := 0; mode < 2; mode++ {
+		text := s
+		var positions []int
+		if mode != 0 {
+			text, positions = normalized(s, mode)
+		}
+		for _, p := range shapes() {
+			if !p.possible(text) {
+				continue
+			}
+			re := p.re
+			if mode != 0 {
+				re = p.normalized
+			}
+			for _, loc := range re.FindAllStringIndex(text, -1) {
+				a, b := loc[0], loc[1]
+				if a > 0 && p.first.MatchString(text[a-1:a]) || b < len(text) && p.last.MatchString(text[b:b+1]) {
+					continue
+				}
+				raw := text[a:b]
+				v := m.byValue[raw]
+				if v == nil {
+					v = &value{text: raw}
+				}
+				if positions != nil {
+					a, b = positions[a], positions[b-1]+1
+				}
+				out = append(out, candidate{v: v, start: a, end: b, matched: raw, normalized: mode != 0, f: Form{Text: raw}})
+			}
+		}
+	}
+	return out
+}
+
+// LearnFrameText learns shape values from a crossing frame's request line and
+// header sections whole. Only body shape discovery stops at the learned bound.
+func (m *Masker) LearnFrameText(text string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.discoverRaw(text)
+	normalizedText, _ := normalized(text, 1)
+	m.discoverNormalized(normalizedText)
 }

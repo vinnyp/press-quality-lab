@@ -35,11 +35,12 @@ type Exchange struct {
 
 // LiveFacts accompanies a completed invocation; it is never confinement proof.
 type LiveFacts struct {
-	BaseURL       string
-	CouldNotStart bool
-	RelayFault    bool
-	Timing        LiveTiming
-	Exchanges     []Exchange
+	BaseURL        string
+	CouldNotStart  bool
+	RelayFault     bool
+	RecordingBound bool
+	Timing         LiveTiming
+	Exchanges      []Exchange
 }
 
 // LiveInput contains invocation-specific inputs unavailable to offline sources.

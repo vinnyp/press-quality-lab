@@ -12,13 +12,18 @@ import (
 
 type reviewEndingSource struct {
 	calls int
+	help  string
 	end   error
 }
 
 func (s *reviewEndingSource) Controls() (observe.Controls, error) { return observe.Controls{}, nil }
 func (s *reviewEndingSource) Invoke(k observe.Key, _ observe.Spec, _ observe.LiveInput) (observe.Run, error) {
 	if k["family"] == "discovery" {
-		return observe.Run{Stdout: []byte("Usage: synthetic\n"), StdoutSeen: 17, Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: 1000000000, KnownFastWithin: true}}}, nil
+		help := "Usage: synthetic\n"
+		if s.help != "" && len(arrayForReview(k["words"])) == 1 {
+			help = s.help
+		}
+		return observe.Run{Stdout: []byte(help), StdoutSeen: int64(len(help)), Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: 1000000000, KnownFastWithin: true}}}, nil
 	}
 	s.calls++
 	if s.calls == 2 {
@@ -62,4 +67,30 @@ func TestLiveStepGuardReturnsOnlyDecided(t *testing.T) {
 	if !errors.As(err, &fault) || fault.Rule != "QE16" || fault.Cause != "U16a decision unavailable: live authored decision" || len(got) != 2 || got[0].Plan.ID != "discovery" || got[1].Plan.ID != "bare" || got[1].Result.Outcome != "held" {
 		t.Fatalf("guard returned unfinished checks: %+v %v", got, err)
 	}
+}
+
+func TestLiveEarlyEndAppliesOverrides(t *testing.T) {
+	for _, kind := range []string{"QS5", "QD3"} {
+		t.Run(kind, func(t *testing.T) {
+			first := reviewLiveCheck("first")
+			source := &reviewEndingSource{end: errors.New("synthetic end")}
+			if kind == "QS5" {
+				first.Subject["facts"] = plan.Object{"unrelated": plan.Object{"placeholder": "Declare fact"}}
+			} else {
+				source.help = "Commands:\n  ghost  Synthetic command\n"
+			}
+			got, err := CollectLive(plan.Plan{Checks: []plan.Check{reviewDiscovery(), first, reviewLiveCheck("second")}}, source, Options{RunDirectory: t.TempDir()})
+			if err == nil || len(got) != 2 || got[1].Result.Outcome != decide.NotObserved || got[1].Result.Reason != "placeholder_unfilled" {
+				t.Fatalf("%s override lost: %+v %v", kind, got, err)
+			}
+		})
+	}
+}
+
+func arrayForReview(v any) plan.Array {
+	a, ok := v.(plan.Array)
+	if !ok {
+		return nil
+	}
+	return a
 }

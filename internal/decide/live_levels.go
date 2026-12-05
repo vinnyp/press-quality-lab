@@ -54,6 +54,9 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	if run.Live.RelayFault {
 		return unobserved("harness_fault", "relay_fault"), 8
 	}
+	if run.Live.RecordingBound {
+		return unobserved("harness_fault", "recording_bound"), 12
+	}
 	// QL42 steps 13 and 16 precede crashes and accepted exit codes.
 	if t.AtCeiling && t.Deadline > t.Budget && t.Ceiling > 0 && t.Elapsed >= t.Ceiling {
 		cause := "remote_slow"

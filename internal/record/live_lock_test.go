@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/record"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -39,6 +40,13 @@ func TestLiveMaskerConcurrentSelection(t *testing.T) {
 		}
 	})
 	wg.Wait()
+	if got, want := out.String(), strings.Repeat("plain\n", 100); got != want {
+		t.Fatalf("concurrent writer output: %q", got)
+	}
+	if m.Live() != lm || m.Mask("canary-value credential-value") != "************ ****************" {
+		t.Fatal("live selection or registered values lost")
+	}
+
 }
 func TestNilMaskerWriter(t *testing.T) {
 	var m *record.Masker

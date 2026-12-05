@@ -300,7 +300,7 @@ func walkingProcess(t *testing.T, path string, args ...string) (int, []byte, []b
 }
 
 // TestLiveWalkingRelayStop verifies publication after a real transport end;
-// every check whose invocations did not cross a barrier gets the relay-end cause.
+// every check left undecided by QL42's earlier steps gets the relay-end cause.
 func TestLiveWalkingRelayStop(t *testing.T) {
 	engine := walkingBinary(t)
 	binary := formtest.BuildLive(t, "known_good")
@@ -403,7 +403,12 @@ func TestLiveWalkingRelayStop(t *testing.T) {
 		}
 		for _, value := range causes {
 			c := liveObject(value)
-			if c["cause"] != "relay_fault" {
+			want := "relay_fault"
+			// This check has no live command entry, so QL12 decides at step 4.
+			if c["check_id"] == "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64" {
+				want = "placeholder_unfilled"
+			}
+			if c["cause"] != want {
 				return fmt.Errorf("wrong undecided cause: %v", c)
 			}
 		}

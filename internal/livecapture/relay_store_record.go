@@ -333,6 +333,7 @@ func (s *RelayStore) Finalize() (RelayStoreResult, error) {
 	if s.finalized {
 		return RelayStoreResult{}, fmt.Errorf("relay store already finalized")
 	}
+	s.syncLearnedBound()
 	s.finalized = true
 	defer func() {
 		s.observed = nil
@@ -466,7 +467,7 @@ func (s *RelayStore) Finalize() (RelayStoreResult, error) {
 		}
 		break
 	}
-	out.Unusable = out.MaskingUnconfirmed || s.inputs.RecordingBound || out.MaskedBytes > relaySetLimit || !s.inputs.Complete
+	out.Unusable = out.MaskingUnconfirmed || s.inputs.RecordingBound || s.writingSet && out.MaskedBytes > relaySetLimit || !s.inputs.Complete
 	if out.Unusable {
 		s.inputs.Complete = false
 	}

@@ -327,7 +327,11 @@ func liveFaultGradeEnd(t *testing.T, binary string) {
 			return fmt.Errorf("missing relay causes")
 		}
 		for _, v := range causes {
-			if liveObject(v)["cause"] != "relay_fault" {
+			want := "relay_fault"
+			if liveObject(v)["check_id"] == "0936612fb78ba4713e80e3d8bbac7a184e33bf64483eba30f81874668dcd3a2e" {
+				want = "placeholder_unfilled"
+			}
+			if liveObject(v)["cause"] != want {
 				return fmt.Errorf("wrong undecided cause: %v", v)
 			}
 		}

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -725,23 +726,15 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				collectionFault = true
 				subjectObject(result.Live["summary"])["complete"] = false
 				// QE16 is an engine fault; preserve completed checks for the scorecard.
-				found := map[string]bool{}
-				for _, ch := range checks {
-					found[ch.Plan.ID] = true
-				}
-				for _, ch := range p.Checks {
-					if !found[ch.ID] {
-						cause := ""
-						if relayEnded {
-							cause = "relay_fault"
-							var named interface{ RelayCause() string }
-							if errors.As(endErr, &named) {
-								cause = named.RelayCause()
-							}
-						}
-						checks = append(checks, collect.Check{Plan: ch, Result: decide.Result{Outcome: decide.NotObserved, Reason: "harness_fault", Cause: cause, Level: 8}})
+				cause := ""
+				if relayEnded {
+					cause = "relay_fault"
+					var named interface{ RelayCause() string }
+					if errors.As(endErr, &named) {
+						cause = named.RelayCause()
 					}
 				}
+				checks = completeRelayEndChecks(p, checks, cause)
 			}
 			controls, controlErr := source.Controls()
 			if controlErr != nil {
@@ -1021,4 +1014,56 @@ func gradeMode(mode plan.Mode) string {
 		return "offline"
 	}
 	return string(mode)
+}
+
+func completeRelayEndChecks(p plan.Plan, checks []collect.Check, cause string) []collect.Check {
+	found := map[string]bool{}
+	var observed []observe.Invocation
+	facts := decide.Evidence{Earlier: map[string]decide.Result{}, Membership: map[string]bool{}, Discovery: &decide.Discovery{}}
+	fallback := decide.Result{Outcome: decide.NotObserved, Reason: "harness_fault", Cause: cause, Level: 8}
+	for _, ch := range p.Checks {
+		facts.Membership[ch.ID] = true
+		facts.Earlier[ch.ID] = fallback
+	}
+	for _, book := range p.Runbooks {
+		for _, step := range book.Steps {
+			for _, id := range step.Outside {
+				facts.Membership[id] = false
+			}
+		}
+	}
+	for _, ch := range checks {
+		found[ch.Plan.ID] = true
+		observed = append(observed, ch.Invocations...)
+		facts.Captures = append(facts.Captures, ch.Captures...)
+		facts.Earlier[ch.Plan.ID] = ch.Result
+		if ch.BeforeOverride.Level != 0 {
+			facts.Earlier[ch.Plan.ID] = ch.BeforeOverride
+		}
+		if ch.Discovery != nil {
+			facts.Discovery = ch.Discovery
+		}
+	}
+	for _, ch := range p.Checks {
+		if found[ch.ID] {
+			continue
+		}
+		own := facts
+		own.Invocations = nil
+		for _, inv := range observed {
+			for _, key := range ch.Keys {
+				if reflect.DeepEqual(inv.Key, observe.Key(key)) {
+					own.Invocations = append(own.Invocations, inv)
+					break
+				}
+			}
+		}
+		result := decide.BeforeInvocationsWithEvidence(ch, observe.Controls{}, own)
+		if result.Level == 0 {
+			result = fallback
+		}
+		facts.Earlier[ch.ID] = result
+		checks = append(checks, collect.Check{Plan: ch, Result: result, Discovery: facts.Discovery})
+	}
+	return checks
 }

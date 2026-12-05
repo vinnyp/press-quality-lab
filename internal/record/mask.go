@@ -264,6 +264,10 @@ func (w *MaskingWriter) Flush() error {
 		return w.err
 	}
 	if live := w.masker.Live(); live != nil {
+		if w.pending != "" {
+			w.livePending = append([]byte(w.pending), w.livePending...)
+			w.pending = ""
+		}
 		w.err = w.writeLive(live, true)
 		return w.err
 	}
@@ -304,23 +308,30 @@ type failedWriter struct{ err error }
 
 func (w failedWriter) Write([]byte) (int, error) { return 0, w.err }
 
-// FlushWriters releases pending stream fragments after relay learning.
-func (m *Masker) FlushWriters() error {
+// FlushWriters refreshes safe stream prefixes after relay learning. Errors
+// remain on each writer for its next Write or final Flush, outside the relay.
+func (m *Masker) FlushWriters() {
 	if m == nil {
-		return nil
+		return
 	}
 	m.mu.RLock()
 	writers := append([]*MaskingWriter(nil), m.writers...)
 	m.mu.RUnlock()
 	for _, w := range writers {
-		if err := w.Flush(); err != nil {
-			return err
+		w.mu.Lock()
+		if w.err == nil {
+			if live := w.masker.Live(); live != nil {
+				w.err = w.writeLive(live, false)
+			}
 		}
+		w.mu.Unlock()
 	}
-	return nil
 }
 
 func (w *MaskingWriter) writeLive(live *livemask.Masker, final bool) error {
+	if len(w.livePending) == 0 {
+		return nil
+	}
 	text := string(w.livePending)
 	spans, longest := live.StreamSpans(text)
 	w.covered = append(w.covered, make([]byte, len(text)-len(w.covered))...)

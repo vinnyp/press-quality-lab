@@ -31,7 +31,15 @@ func liveRequestPolicy(credentials []relaywire.Credential) livemask.HeaderPolicy
 		for _, c := range credentials {
 			if c.Location == "header" && strings.EqualFold(c.Name, name) {
 				if start, end, ok := liveHeaderBounds(c, value); ok {
-					values = append(values, value[start:end])
+					raw := value[start:end]
+					values = append(values, raw)
+					if strings.EqualFold(c.Name, "Authorization") && c.Scheme == "Basic" && liveHasBasicPart(c, credentials) {
+						if decoded, err := base64.StdEncoding.DecodeString(raw); err == nil {
+							if user, secret, ok := strings.Cut(string(decoded), ":"); ok {
+								values = append(values, user, secret)
+							}
+						}
+					}
 				}
 			}
 			if c.Location == "cookie" && strings.EqualFold(name, "Cookie") {

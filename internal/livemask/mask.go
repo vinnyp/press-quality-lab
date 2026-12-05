@@ -37,20 +37,24 @@ type basicPair struct {
 }
 
 type Masker struct {
-	matcher                     *patternMatcher
-	secondary                   *patternMatcher
-	matcherValues, matcherPairs int
-	parent                      *Masker
-	selected                    map[string]bool
-	dirty                       bool
-	pairs                       []basicPair
-	mu                          sync.Mutex
-	values                      []*value
-	byValue                     map[string]*value
-	texts                       []Text
-	next                        int
-	seedNext                    int
-	valueBytes                  int
+	matcher                              *patternMatcher
+	secondary                            *patternMatcher
+	matcherValues, matcherPairs          int
+	parent                               *Masker
+	selected                             map[string]bool
+	dirty                                bool
+	pairs                                []basicPair
+	mu                                   sync.Mutex
+	values                               []*value
+	byValue                              map[string]*value
+	texts                                []Text
+	next                                 int
+	seedNext                             int
+	valueBytes                           int
+	longest                              int
+	learnedCount, learnedBytes           int
+	learnedLimitCount, learnedLimitBytes int
+	learnedEnd                           bool
 }
 
 // Location identifies a declared credential interval in its original field.
@@ -140,10 +144,16 @@ func (m *Masker) add(s string) *value {
 	if v := m.byValue[s]; v != nil {
 		return v
 	}
+	m.measureLongest(s, false)
 	v := &value{text: s}
 	m.byValue[s] = v
 	m.values = append(m.values, v)
 	m.valueBytes += len(s)
+	if m.learnedLimitCount > 0 {
+		m.learnedCount++
+		m.learnedBytes += len(s)
+		m.learnedEnd = m.learnedEnd || m.learnedCount >= m.learnedLimitCount || m.learnedBytes >= m.learnedLimitBytes
+	}
 	m.dirty = true
 	return v
 }
@@ -217,6 +227,7 @@ func (m *Masker) AddBasic(user string, secrets ...string) {
 			if duplicate {
 				continue
 			}
+			m.measureLongest(user+":"+secret, true)
 			m.pairs = append(m.pairs, basicPair{user: u, secret: p})
 			m.dirty = true
 		}
@@ -234,6 +245,7 @@ func (m *Masker) AddBasicSecret(user string, secrets ...string) {
 	u := &value{text: user}
 	for _, secret := range secrets {
 		if p := m.add(secret); p != nil {
+			m.measureLongest(user+":"+secret, true)
 			m.pairs = append(m.pairs, basicPair{user: u, secret: p})
 			m.dirty = true
 		}
@@ -461,6 +473,9 @@ func (m *Masker) transform(s string, stars bool) (string, []Span) {
 }
 func (m *Masker) transformLocations(s string, stars bool, locations []Location) (string, []Span) {
 	candidates := m.candidates(s)
+	if m.learnedEnd {
+		candidates = append(candidates, m.shapeCandidates(s)...)
+	}
 	// A declared location is replaced whole even when a value outside it has
 	// a spelling overlapping its bytes. Location replacement owns that span.
 	filtered := candidates[:0]
@@ -698,9 +713,7 @@ func (m *Masker) ScanText(s string) bool {
 // A scan also recognizes a fresh shape without changing grade discoveries or
 // ordinals. The caller decides QL47's response/seed exceptions and leak scope.
 func (m *Masker) scanCandidates(s string) []candidate {
-	scan := &Masker{values: append([]*value(nil), m.values...), pairs: m.pairs, matcher: m.matcher, secondary: m.secondary, matcherValues: m.matcherValues, matcherPairs: m.matcherPairs, dirty: m.dirty}
-	scan.discover(s)
-	return scan.candidates(s)
+	return append(m.candidates(s), m.shapeCandidates(s)...)
 }
 
 // ScanOutsideText reports matches outside every supplied declared location.
@@ -770,7 +783,27 @@ func (m *Masker) ScanValuesOutsideText(s string, locations []ValueSpan) bool {
 	}
 	owner.mu.Lock()
 	defer owner.mu.Unlock()
-	for _, c := range owner.candidates(s) {
+	var matches []candidate
+	if m.parent != nil {
+		if m.matcher == nil {
+			selected := &Masker{}
+			for _, v := range owner.values {
+				if m.selected[v.text] {
+					selected.values = append(selected.values, v)
+				}
+			}
+			for _, pair := range owner.pairs {
+				if m.selected[pair.secret.text] {
+					selected.pairs = append(selected.pairs, pair)
+				}
+			}
+			m.matcher = selected.buildMatcher()
+		}
+		matches = m.matcher.candidates(s)
+	} else {
+		matches = owner.candidates(s)
+	}
+	for _, c := range matches {
 		if m.parent != nil && !m.selected[c.v.text] {
 			continue
 		}
@@ -818,4 +851,30 @@ func (m *Masker) ValueTotals() (int, int) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return len(m.values), m.valueBytes
+}
+
+// LimitLearned starts grade-wide accounting after declarations have been registered.
+// Structured credential locations are learned whole even in a crossing frame;
+// shape discovery stops at the crossing value.
+func (m *Masker) LimitLearned(count, size int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.learnedLimitCount, m.learnedLimitBytes = count, size
+}
+
+// LearnedBound reports the sticky learned-value end without discovering text.
+func (m *Masker) LearnedBound() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.learnedEnd
+}
+
+func (m *Masker) measureLongest(raw string, composite bool) {
+	if composite {
+		m.longest = max(m.longest, 4*((len(raw)+2)/3))
+		return
+	}
+	// Whole percent and JSON-unit forms dominate every other spelling.
+	// Measure them without materializing potentially large encoded values.
+	m.longest = max(m.longest, 3*len(raw), formLength(raw, 13))
 }

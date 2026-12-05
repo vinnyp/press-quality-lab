@@ -12,11 +12,13 @@ import (
 func (s *RelayStore) learn(frame relaywire.Frame) error {
 	m := s.config.Masker
 	request := func(r relayStoreMessage, raw []byte) {
+		m.LearnFrameText(r.Target)
 		m.Learn(livemask.Text{Raw: r.Target, Locations: livemask.QueryLocationSpans(r.Target, s.config.QueryLocations)})
 		for _, h := range requestRelayHeaders(raw, r.Headers) {
 			m.LearnHeader(h, s.config.Request)
+			m.LearnFrameText(h.Name)
+			m.LearnFrameText(h.Value)
 		}
-		m.LearnText(string(r.Body))
 	}
 	switch f := frame.(type) {
 	case *relaywire.Exchange:
@@ -33,21 +35,29 @@ func (s *RelayStore) learn(frame relaywire.Frame) error {
 			return err
 		}
 		request(r, a.RawHeaders)
-		m.LearnText(a.OriginalLocation)
-		m.LearnText(a.RewrittenLocation)
+		m.LearnFrameText(a.OriginalLocation)
+		m.LearnFrameText(a.RewrittenLocation)
 		if response != nil {
 			policy := s.config.Response
 			policy.Response = true
 			for _, h := range responseRelayHeaders(response.Headers, true) {
 				m.LearnHeader(h, policy)
+				m.LearnFrameText(h.Name)
+				m.LearnFrameText(h.Value)
 			}
 			if a.Closed != "bound" {
 				locations, err := livemask.ResponseLocationSpans(string(response.Body), s.config.ResponseParts)
 				if err != nil {
 					return err
 				}
-				m.Learn(livemask.Text{Raw: string(response.Body), Locations: locations})
+				for _, location := range locations {
+					m.AddValue(location.Value)
+				}
 			}
+		}
+		m.LearnText(string(r.Body))
+		if response != nil && a.Closed != "bound" {
+			m.LearnText(string(response.Body))
 		}
 	case *relaywire.Refusal:
 		var r struct {
@@ -58,6 +68,7 @@ func (s *RelayStore) learn(frame relaywire.Frame) error {
 			return err
 		}
 		request(r.Request, r.Raw)
+		m.LearnText(string(r.Request.Body))
 	case *relaywire.Fault:
 		m.LearnText(f.Cause)
 	case *relaywire.EngineResult:

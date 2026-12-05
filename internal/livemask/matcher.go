@@ -118,6 +118,9 @@ func (m *Masker) buildMatcher() *patternMatcher {
 						}
 					}
 				}
+				if !partial && len(pattern.text) > 64 {
+					pattern.text = pattern.text[:64]
+				}
 				p.patterns = append(p.patterns, pattern)
 			}
 		}
@@ -288,6 +291,9 @@ func (p *patternMatcher) candidates(s string) []candidate {
 					}
 				} else if mode != 0 {
 					spelling, _ = normalized(spelling, mode)
+				}
+				if !strings.HasPrefix(text[start:], spelling) {
+					continue
 				}
 				end := start + len(spelling)
 				originalStart, originalEnd := start, end

@@ -12,7 +12,8 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 )
 
-const relaySetLimit uint64 = 1 << 30
+// Tests lower the set limit without changing the released bound.
+var relaySetLimit uint64 = 1 << 30
 
 // RelayStoreConfig supplies grade-owned masking and scan policies. Masker must
 // be fresh for this store. LeakMasker contains only placed secret values of at
@@ -33,6 +34,8 @@ type RelayStoreConfig struct {
 // RelayDecisionInputs are facts, not check outcomes. Collect/decide applies
 // QL42's precedence and requiredness; the judge alone decides verdicts.
 type RelayDecisionInputs struct {
+	// The learned-value end has its own cause, even through ClientFault.
+	LearnedBound bool
 	// QL36: a transport/process end affects running and all undecided checks.
 	RelayFault   bool
 	RunningAtEnd []string
@@ -62,26 +65,26 @@ type RelayTimedFault struct {
 // dependencies. U13's recording package owns disk publication.
 // No method starts a relay, writes a file, or decides a verdict.
 type RelayStore struct {
-	arrival                       int
-	classCounts, ruleCounts       map[string]uint64
-	mu                            sync.Mutex
-	config                        RelayStoreConfig
-	observed                      []relaywire.Frame
-	exchanges                     []*relaywire.Exchange
-	refusals                      []relayStoredRefusal
-	contexts                      map[string]RelayRefusalContext
-	pending                       map[string]bool
-	starts                        map[relayKey]int
-	inputs                        RelayDecisionInputs
-	receivedBytes                 uint64
-	refusalCount                  uint64
-	pendingRefusals               map[*relaywire.Refusal]relayStoredRefusal
-	exchangeCount                 uint64
-	refusalsNotKept               uint64
-	requestLeak, scanBound        bool
-	finalized                     bool
-	declaredValues, declaredBytes int
-	learnedBound                  bool
+	arrival                 int
+	classCounts, ruleCounts map[string]uint64
+	mu                      sync.Mutex
+	config                  RelayStoreConfig
+	observed                []relaywire.Frame
+	exchanges               []*relaywire.Exchange
+	refusals                []relayStoredRefusal
+	contexts                map[string]RelayRefusalContext
+	pending                 map[string]bool
+	starts                  map[relayKey]int
+	inputs                  RelayDecisionInputs
+	writingSet              bool
+	receivedBytes           uint64
+	refusalCount            uint64
+	pendingRefusals         map[*relaywire.Refusal]relayStoredRefusal
+	exchangeCount           uint64
+	refusalsNotKept         uint64
+	requestLeak, scanBound  bool
+	finalized               bool
+	learnedBound            bool
 }
 
 type relayStoredRefusal struct {
@@ -94,8 +97,8 @@ func NewRelayStore(config RelayStoreConfig) (*RelayStore, error) {
 	if config.Masker == nil {
 		return nil, fmt.Errorf("relay store requires a masker")
 	}
-	values, size := config.Masker.ValueTotals()
-	return &RelayStore{declaredValues: values, declaredBytes: size, classCounts: map[string]uint64{}, ruleCounts: map[string]uint64{}, config: config, contexts: map[string]RelayRefusalContext{}, pending: map[string]bool{}, starts: map[relayKey]int{}, inputs: RelayDecisionInputs{Complete: true, InvocationFaults: map[string][]string{}, ExchangeBounds: map[string]bool{}}}, nil
+	config.Masker.LimitLearned(4096, 256<<10)
+	return &RelayStore{classCounts: map[string]uint64{}, ruleCounts: map[string]uint64{}, config: config, contexts: map[string]RelayRefusalContext{}, pending: map[string]bool{}, starts: map[relayKey]int{}, inputs: RelayDecisionInputs{Complete: true, InvocationFaults: map[string][]string{}, ExchangeBounds: map[string]bool{}}}, nil
 }
 
 func (s *RelayStore) Observe(frame relaywire.Frame) error {
@@ -108,17 +111,25 @@ func (s *RelayStore) Observe(frame relaywire.Frame) error {
 	if s.finalized {
 		return fmt.Errorf("relay store already finalized")
 	}
+	s.syncLearnedBound()
+	if s.learnedBound {
+		return &LearnedBoundEnd{}
+	}
 	if err := s.learn(copy); err != nil {
 		return err
 	}
-	switch copy.(type) {
-	case *relaywire.Exchange, *relaywire.Refusal:
-		values, size := s.config.Masker.ValueTotals()
-		if values-s.declaredValues >= 4096 || size-s.declaredBytes >= 256<<10 {
-			s.recordingBound()
-			s.learnedBound = true
-			s.inputs.RelayFault, s.inputs.AnyRelayFault = true, true
-			s.inputs.RunningAtEnd = s.pendingIDs()
+	s.syncLearnedBound()
+	if s.learnedBound {
+		if f, ok := copy.(*relaywire.Exchange); ok {
+			var attr map[string]any
+			if err := json.Unmarshal(f.Attribution, &attr); err != nil {
+				return err
+			}
+			attr["closed"], attr["cause"] = "bound", "recording_bound"
+			f.Attribution, err = json.Marshal(attr)
+			if err != nil {
+				return err
+			}
 		}
 	}
 	arrival := s.arrival
@@ -202,7 +213,7 @@ func (s *RelayStore) Observe(frame relaywire.Frame) error {
 		if attr.Closed == "bound" || attr.Cause == "exchange_bound" {
 			s.inputs.ExchangeBounds[f.Invocation] = true
 		}
-		if attr.Cause == "recording_bound" {
+		if attr.Cause == "recording_bound" && !s.learnedBound {
 			s.recordingBound()
 		}
 		// Count the schema representation, not base64 wire envelopes. Refusals
@@ -219,7 +230,7 @@ func (s *RelayStore) Observe(frame relaywire.Frame) error {
 			return err
 		}
 		s.addBytes(uint64(len(line)))
-		if !s.inputs.RecordingBound {
+		if !s.inputs.RecordingBound || s.learnedBound {
 			s.exchanges = append(s.exchanges, f)
 			s.observed = append(s.observed, f)
 		}
@@ -272,7 +283,12 @@ func (s *RelayStore) End(err error) {
 	var fault *RelayFault
 	var end *RelayEnd
 	var invocation *RelayInvocationFault
+	var learned *LearnedBoundEnd
 	switch {
+	case errors.As(err, &learned):
+		s.syncLearnedBound()
+		s.learnedBound = true
+		s.inputs.LearnedBound, s.inputs.RecordingBound, s.inputs.Complete = true, true, false
 	case errors.As(err, &fault):
 		s.inputs.RelayFault, s.inputs.AnyRelayFault, s.inputs.Complete = true, true, false
 		s.inputs.RunningAtEnd = append([]string(nil), fault.Running...)
@@ -287,13 +303,15 @@ func (s *RelayStore) End(err error) {
 
 // AccountFile counts facts/outcomes and any other set-file bytes U13 supplies.
 // COMPLETE and refusals.jsonl are excluded; all other files count (QL32).
+// Calling AccountFile starts set-size enforcement; U12 never writes a set.
 func (s *RelayStore) AccountFile(n uint64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.writingSet = true
 	s.addBytes(n)
 }
 func (s *RelayStore) addBytes(n uint64) {
-	if n >= relaySetLimit || s.receivedBytes >= relaySetLimit-n {
+	if s.writingSet && (n >= relaySetLimit || s.receivedBytes >= relaySetLimit-n) {
 		s.recordingBound()
 	}
 	if ^uint64(0)-s.receivedBytes < n {
@@ -372,6 +390,7 @@ func (s *RelayStore) Match(match *relaywire.Match) (*relaywire.Playback, error) 
 func (s *RelayStore) Inputs() RelayDecisionInputs {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.syncLearnedBound()
 	return s.maskedInputs()
 }
 func cloneRelayInputs(in RelayDecisionInputs) RelayDecisionInputs {

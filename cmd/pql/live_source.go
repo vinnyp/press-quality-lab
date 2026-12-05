@@ -243,11 +243,20 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 	if f, ok := frame.(*relaywire.Exchange); ok && f.Invocation == "identity" {
 		return nil
 	}
+	live := s.streamMasker.Live()
+	beforeValues, beforeBytes := 0, 0
+	if live != nil {
+		beforeValues, beforeBytes = live.ValueTotals()
+	}
 	if err := s.store.Observe(frame); err != nil {
 		return err
 	}
-	if err := s.streamMasker.FlushWriters(); err != nil {
-		return err
+	// Stream errors stay sticky on the writers and never become relay faults.
+	if live != nil {
+		values, size := live.ValueTotals()
+		if values != beforeValues || size != beforeBytes {
+			s.streamMasker.FlushWriters()
+		}
 	}
 	if f, ok := frame.(*relaywire.EngineResult); ok && f.ID == "identity" {
 		select {
@@ -365,14 +374,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	segment = segment[:16]
 	base := fmt.Sprintf("http://127.0.0.1:%d/%s/%s", s.relay.Port(), s.config.Prefix, segment)
 	context := unconfined.RelayRefusalContext{Key: raw, TargetPrefix: "/" + s.config.Prefix + "/" + segment}
-	placed := map[string]string{}
-	if in.Credentials == "supplied" && spec.NeedsCredential && key["family"] != "discovery" {
-		for _, c := range s.config.Credentials {
-			if len(c.Values) > 0 {
-				placed[c.Env] = c.Values[0]
-			}
-		}
-	}
+	placed := livePlaced(s.config, key, spec, in)
 	if s.placeCredentials != nil {
 		s.placeCredentials(id, placed)
 	}
@@ -403,7 +405,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	for _, c := range s.config.Credentials {
 		creds[c.Env] = c.Values[0]
 	}
-	settings := unconfined.Settings{Home: spec.HomePath, AccountHome: s.accountHome, Declared: declared, Credentials: creds, NeedsCredential: in.Credentials == "supplied", BaseName: liveString(liveObject(l["base_url"])["env"]), BaseURL: base, StoreName: liveString(l["store_env"])}
+	settings := unconfined.Settings{Home: spec.HomePath, AccountHome: s.accountHome, Declared: declared, Credentials: creds, NeedsCredential: liveNeedsCredential(key, spec, in), BaseName: liveString(liveObject(l["base_url"])["env"]), BaseURL: base, StoreName: liveString(l["store_env"])}
 	if name := liveString(s.p.Subject["store"]); name != "" {
 		settings.StorePath = filepath.Join(spec.HomePath, name)
 	}
@@ -415,6 +417,8 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 		}
 	}
 	run, runErr := observeLive(&s.process, unconfined.Invocation{Copy: s.copy, Args: args, Settings: settings, Budget: unconfined.Budget{Duration: time.Duration(spec.BudgetSeconds) * time.Second, MaxCalls: maximum, Pacing: time.Duration(s.config.PacingNanoseconds)}}, s.relay, id)
+	s.store.LearnText(string(run.Stdout))
+	s.store.LearnText(string(run.Stderr))
 	after, snapshotErr := throwaway.SnapshotHome(spec.HomePath)
 	changes, unreadable := throwaway.CompareHomes(spec.Before, after)
 	run.Details.Home.Unreadable = unreadable
@@ -452,15 +456,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	}
 	decide.PositionLiveExchanges(plan.Check{Mode: plan.LiveMode, Subject: plan.Object(s.p.Subject), Preimage: spec.Preimage}, xs)
 	if run.Live != nil {
-		inputs := s.store.Inputs()
-		run.Live.RelayFault = len(inputs.InvocationFaults[id]) != 0
-		for _, fault := range inputs.UnscopedFaults {
-			for _, invocation := range fault.Invocations {
-				if invocation == id {
-					run.Live.RelayFault = true
-				}
-			}
-		}
+		s.applyRelayInputs(run.Live, id)
 		run.Live.BaseURL = base
 		run.Live.Exchanges = xs
 	}
@@ -468,7 +464,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	if errors.As(closeErr, &scoped) {
 		closeErr = nil
 	}
-	err = errors.Join(runErr, closeErr)
+	err = errors.Join(s.store.LearnedEnd(), runErr, closeErr)
 	if err != nil {
 		return run, fmt.Errorf("live invocation: %w; relay detail: %v; stderr: %s", err, errors.Unwrap(s.relay.Err()), s.relay.Stderr())
 	}
@@ -518,4 +514,33 @@ func registerLiveBasic(masker *livemask.Masker, wire []relaywire.Credential, pla
 			}
 		}
 	}
+}
+
+func (s *liveCommandSource) applyRelayInputs(facts *observe.LiveFacts, id string) {
+	inputs := s.store.Inputs()
+	facts.RecordingBound = inputs.RecordingBound
+	facts.RelayFault = len(inputs.InvocationFaults[id]) != 0
+	for _, fault := range inputs.UnscopedFaults {
+		for _, invocation := range fault.Invocations {
+			if invocation == id {
+				facts.RelayFault = true
+			}
+		}
+	}
+}
+
+func liveNeedsCredential(key observe.Key, spec observe.Spec, in observe.LiveInput) bool {
+	return in.Credentials == "supplied" && spec.NeedsCredential && key["family"] != "discovery"
+}
+
+func livePlaced(config relaywire.Config, key observe.Key, spec observe.Spec, in observe.LiveInput) map[string]string {
+	placed := map[string]string{}
+	if liveNeedsCredential(key, spec, in) {
+		for _, c := range config.Credentials {
+			if len(c.Values) > 0 {
+				placed[c.Env] = c.Values[0]
+			}
+		}
+	}
+	return placed
 }

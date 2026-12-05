@@ -728,3 +728,24 @@ func TestRelayStoreDroppedHeadersTakeNoOrdinal(t *testing.T) {
 		})
 	}
 }
+
+func TestNoSetSizeBoundWithoutWriter(t *testing.T) {
+	old := relaySetLimit
+	relaySetLimit = 128
+	t.Cleanup(func() { relaySetLimit = old })
+	for _, writing := range []bool{false, true} {
+		s := storeFixture(t, RelayStoreConfig{})
+		if writing {
+			s.AccountFile(0)
+		}
+		storeObserve(t, s, &relaywire.ExchangeOpen{Invocation: "one", Position: 1})
+		storeObserve(t, s, storeExchange(t, 1, "items", strings.Repeat("v", 256), nil))
+		if s.Inputs().RecordingBound != writing {
+			t.Fatalf("writing=%v inputs=%+v", writing, s.Inputs())
+		}
+		r := storeFinalize(t, s)
+		if r.Unusable != writing {
+			t.Fatalf("writing=%v unusable=%v", writing, r.Unusable)
+		}
+	}
+}

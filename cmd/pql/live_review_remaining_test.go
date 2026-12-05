@@ -21,7 +21,7 @@ func TestForeignDeclaredValueEcho(t *testing.T) {
 	const foreign = "foreign+credential-value"
 	for _, row := range []struct{ name, scheme, header, echo string }{
 		{"Authorization", "Bearer", "Bearer " + foreign, foreign},
-		{"Authorization", "Basic", "Basic " + base64.StdEncoding.EncodeToString([]byte("foreign-user:"+foreign)), base64.StdEncoding.EncodeToString([]byte("foreign-user:" + foreign))},
+		{"Authorization", "Basic", "Basic " + base64.StdEncoding.EncodeToString([]byte("foreign-user:"+foreign)), foreign},
 		{"X-Key", "Custom", "Custom " + foreign, foreign},
 		{"Cookie", "", `session="foreign%2Bcredential-value"; second=another-foreign-value`, foreign},
 	} {
@@ -29,6 +29,11 @@ func TestForeignDeclaredValueEcho(t *testing.T) {
 			credentials := []relaywire.Credential{{Location: "header", Name: row.name, Scheme: row.scheme}}
 			if row.name == "Cookie" {
 				credentials = []relaywire.Credential{{Location: "cookie", Name: "session"}, {Location: "cookie", Name: "second"}}
+			}
+			if row.scheme == "Basic" {
+				credentials[0].Env = "SYNTH_BASIC"
+				credentials[0].Secret = true
+				credentials = append(credentials, relaywire.Credential{Env: "SYNTH_USER", PartOf: "SYNTH_BASIC", Location: "header", Name: "Authorization", Scheme: "Basic"})
 			}
 			policy := liveRequestPolicy(credentials)
 			for _, collect := range []bool{false, true} {
@@ -38,6 +43,19 @@ func TestForeignDeclaredValueEcho(t *testing.T) {
 					lm.CollectHeader(h, policy)
 				} else {
 					lm.LearnHeader(h, policy)
+				}
+				if row.scheme == "Basic" {
+					if lm.Live("foreign-user") != "************" {
+						t.Fatal("foreign Basic user not masked")
+					}
+					blob := base64.StdEncoding.EncodeToString([]byte("foreign-user:" + foreign))
+					if lm.Live(blob) == blob {
+						t.Fatal("foreign Basic token not masked")
+					}
+					// QL47 scans the selected secret values, never the not-secret user.
+					if lm.Subset([]string{foreign}).ScanValuesOutsideText("foreign-user", nil) {
+						t.Fatal("Basic user scanned as secret")
+					}
 				}
 				m := record.NewMasker(nil, nil)
 				m.SetLive(lm)
@@ -203,7 +221,13 @@ func TestRelayLearnFlushesLiveWriters(t *testing.T) {
 	if err := s.Observe(frame); err != nil {
 		t.Fatal(err)
 	}
-	if out.String() != "w=*********************" {
+	if out.Len() != 0 {
+		t.Fatalf("learn released unfinished tail: %q", out.String())
+	}
+	if _, err := w.Write([]byte("\n")); err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != "w=*********************\n" {
 		t.Fatalf("learn flush=%q", out.String())
 	}
 }

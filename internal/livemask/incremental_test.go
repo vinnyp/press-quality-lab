@@ -2,6 +2,7 @@ package livemask
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -60,10 +61,45 @@ func TestSubsetSharesPatterns(t *testing.T) {
 	if !subset.ScanValuesOutsideText("cHVibGljLXVzZXI6cGxhY2VkLXNlY3JldC12YWx1ZQ==", nil) {
 		t.Fatal("Basic pair missed")
 	}
-	if subset.matcher != nil || len(subset.values) != 0 || subset.parent != m {
-		t.Fatal("subset copied the parent's patterns")
+	if m.matcher != nil || len(subset.values) != 0 || subset.parent != m {
+		t.Fatal("subset compiled the parent's unselected values")
 	}
 	if subset.ScanValuesOutsideText("placed-secret-value", []ValueSpan{{0, 19, []string{"placed-secret-value"}}}) {
 		t.Fatal("declared location ignored")
+	}
+}
+
+func TestAddSecretInvalidatesBuiltPatterns(t *testing.T) {
+	const value = "abcdefghijklmnopQRSTUVWX"
+	m := New(nil, nil)
+	m.AddValue(value)
+	if got := m.Live(value[:16]); got != value[:16] {
+		t.Fatal("whole value unexpectedly masked a partial run")
+	}
+	m.AddSecret(value, "", "alnum")
+	if got := m.Live(value[:16]); got != "****************" {
+		t.Fatal("new partial runs did not invalidate built patterns")
+	}
+}
+
+func TestStreamSpansUsesCachedLength(t *testing.T) {
+	m := New(nil, nil)
+	for i := 0; i < 128; i++ {
+		m.AddValue(fmt.Sprintf("value-%08d", i))
+	}
+	if spans, longest := m.StreamSpans(""); len(spans) != 0 || longest != 84 {
+		t.Fatalf("empty stream: spans=%v longest=%d", spans, longest)
+	}
+	allocations := testing.AllocsPerRun(3, func() { m.StreamSpans("") })
+	if allocations > 10 {
+		t.Fatalf("empty stream recalculated forms: %.0f allocations", allocations)
+	}
+}
+
+func TestStreamSpansLongBasicComposite(t *testing.T) {
+	m := New(nil, nil)
+	m.AddBasicSecret(strings.Repeat("u", 1024), "basic-value")
+	if _, longest := m.StreamSpans(""); longest != 1384 {
+		t.Fatalf("long Basic composite holdback=%d want 1384", longest)
 	}
 }

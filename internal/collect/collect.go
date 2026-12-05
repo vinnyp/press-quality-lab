@@ -14,11 +14,13 @@ import (
 
 // Check pairs a planned check with its resolution.
 type Check struct {
-	Plan        plan.Check
-	Result      decide.Result
-	Invocations []observe.Invocation
-	Captures    []observe.Invocation
-	Discovery   *decide.Discovery
+	Plan   plan.Check
+	Result decide.Result
+	// BeforeOverride preserves QA7 standing when an early end applies QS5/QD3.
+	BeforeOverride decide.Result
+	Invocations    []observe.Invocation
+	Captures       []observe.Invocation
+	Discovery      *decide.Discovery
 }
 
 // Collect resolves every check.
@@ -91,6 +93,8 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		var done []Check
 		for _, ch := range checks {
 			if ch.Plan.ID != "" {
+				ch.Result = decide.FinalOverride(ch.Plan, ch.Result)
+				ch.Result = decide.DiscoveryOverride(ch.Plan, ch.Result, discovery)
 				done = append(done, ch)
 			}
 		}
@@ -152,7 +156,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		if result.Fault != nil {
 			return result.Fault
 		}
-		checks[i] = Check{Plan: ch, Result: result, Invocations: facts.Invocations, Captures: facts.Captures}
+		checks[i] = Check{Plan: ch, Result: result, BeforeOverride: result, Invocations: facts.Invocations, Captures: facts.Captures}
 		if decide.CommonCheck(ch).Preimage["probe"] == "discovery" {
 			checks[i].Discovery = discovery
 		}

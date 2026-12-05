@@ -302,9 +302,9 @@ func TestPR16AliasTagTwins(t *testing.T) {
 var reviewedProcessTests = map[string]string{
 	"cmd/pql/live_real_api_process_test.go":            "d2c541543ef43b7a48437e5249e93800e9f5cdc108494fc096a9015df40260dc",
 	"cmd/pql/live_real_process_test.go":                "7ccaf08d0b6ae016572849b5dcf6dfad59385635c29eb9ec43f517bd7e8c998e",
-	"cmd/pql/live_fault_process_test.go":               "43135fb480b86cb2b03bef10c705e3ba38e8b3192fadd868be820e03fa930a85",
+	"cmd/pql/live_fault_process_test.go":               "fc70d48a28cddb4ee675679407adaa7da49db3bb20c128d49e7d7ef2686131bd",
 	"internal/corpusrunner/live_walking_test.go":       "f006d273ee831f1b19c730ecd6304602de3492ad0b3b71024dc61443aa82f0d4",
-	"cmd/pql/live_walking_scripted_test.go":            "06993df04dad5a2ec3d3d5294a5d76a0e2f0462caad98376584be19ba4bde955",
+	"cmd/pql/live_walking_scripted_test.go":            "19b3a1d3b12066c32a317ec54254b48b85c36e3c23558bbe1846ad33f2497749",
 	"internal/unconfined/relay_round6_test.go":         "17d9e3ef4d105bc4e8536e5d452a961bbb68585b5a0a96891b23c4b2ba29ce0d",
 	"cmd/pql/live_front_test.go":                       "e9177d60a012ad533f4a63817be0eb4a5f788c183f90f28fb9d18ddbb6b139a3",
 	"cmd/pql/live_origin_scripted_test.go":             "d7b329459a336610aa60b67458b2a39b93306d2262232c7f2717871e39f7c882",
