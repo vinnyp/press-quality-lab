@@ -33,7 +33,7 @@ func parseRelayACL(buf []byte) error {
 	if count > 128 || int(count)*24+44 != len(sec) {
 		return bad
 	}
-	const writeRights = 1<<2 | 1<<4 | 1<<5 | 1<<6 | 1<<12 | 1<<13 | 1<<23 | 1<<21
+	const writeRights = 1<<2 | 1<<4 | 1<<5 | 1<<6 | 1<<12 | 1<<13 | 1<<23 | 1<<21 | 1<<8 | 1<<10
 	for i := 0; i < int(count); i++ {
 		ace := sec[44+i*24 : 44+(i+1)*24]
 		flags := binary.LittleEndian.Uint32(ace[16:20])

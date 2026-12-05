@@ -482,7 +482,7 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	}
 	if readErr != nil {
 		stopDeadlines()
-		h.reportFor(id, h.sink.Refusal(Refusal{Invocation: id, Rule: "QL34", Incomplete: true, Truncated: true, Request: req}))
+		h.reportFor(id, h.sink.Refusal(Refusal{Invocation: id, Rule: "QL34", Incomplete: true, Truncated: true, RawHeaders: limitedHeader(rawHeader(r)), Request: req}))
 		panic(http.ErrAbortHandler)
 	}
 	req.Target = relative

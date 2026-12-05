@@ -14,16 +14,29 @@ import (
 type RelayRefusalContext struct {
 	Key          json.RawMessage
 	TargetPrefix string
+	KeptHeaders  []string
 }
 
 type relayRefusalFacts struct {
-	bodyBytes int
-	raw       []byte
-	degraded  bool
+	invocation       string
+	rule             string
+	status           int
+	incomplete       bool
+	truncated        bool
+	headersTruncated bool
+	bodyBytes        int
+	raw              []byte
+	degraded         bool
 }
 
 func refusalFacts(frame *relaywire.Refusal) (*relayRefusalFacts, error) {
 	var record struct {
+		Invocation       string
+		Rule             string
+		Status           int
+		Incomplete       bool
+		Truncated        bool
+		HeadersTruncated bool                       `json:"headers_truncated"`
 		Raw              []byte                     `json:"raw_headers"`
 		RequestTruncated bool                       `json:"request_truncated"`
 		Request          map[string]json.RawMessage `json:"request"`
@@ -31,14 +44,14 @@ func refusalFacts(frame *relaywire.Refusal) (*relayRefusalFacts, error) {
 	if err := json.Unmarshal(frame.Record, &record); err != nil {
 		return nil, err
 	}
-	facts := &relayRefusalFacts{raw: record.Raw}
+	facts := &relayRefusalFacts{raw: record.Raw, invocation: record.Invocation, rule: record.Rule, status: record.Status, incomplete: record.Incomplete, truncated: record.Truncated, headersTruncated: record.HeadersTruncated}
 	if record.Request == nil {
 		facts.degraded = true
 		return facts, nil
 	}
 	_, target := record.Request["target"]
 	_, body := record.Request["body"]
-	facts.degraded = record.RequestTruncated && len(record.Raw) == 0
+	facts.degraded = record.RequestTruncated && record.Truncated && record.HeadersTruncated && len(record.Raw) == 0
 	if facts.degraded {
 		return facts, nil
 	}
@@ -141,6 +154,8 @@ func encodeRelayRefusal(masked *relaywire.Refusal, facts *relayRefusalFacts, con
 	if err := json.Unmarshal(masked.Record, &wire); err != nil {
 		return nil, err
 	}
+	wire.Invocation, wire.Rule, wire.Status, wire.Incomplete = facts.invocation, facts.rule, facts.status, facts.incomplete
+	wire.Truncated, wire.HeadersTruncated = facts.truncated, facts.headersTruncated
 	record := relayRefusalRecord{Part: "refusal", Key: json.RawMessage("null"), Rule: wire.Rule, Incomplete: wire.Incomplete}
 	if wire.Rule != "QL29" && wire.Rule != "QL34" && wire.Rule != "QL44" {
 		return nil, fmt.Errorf("invalid refusal rule")
@@ -167,17 +182,27 @@ func encodeRelayRefusal(masked *relaywire.Refusal, facts *relayRefusalFacts, con
 			return nil, fmt.Errorf("masked refusal missing target")
 		}
 		target := *wire.Request.Target
-		request := &relayRefusalRequest{Method: wire.Request.Method, Headers: make([][2]string, 0), BodyBytes: facts.bodyBytes, Truncated: wire.Truncated || wire.RequestTruncated, HeadersTruncated: wire.HeadersTruncated}
+		request := &relayRefusalRequest{Method: wire.Request.Method, Headers: make([][2]string, 0), BodyBytes: facts.bodyBytes, Truncated: wire.Truncated, HeadersTruncated: wire.HeadersTruncated}
 		request.Digest = fmt.Sprintf("%x", sha256.Sum256([]byte(target)))
 		if keyed {
-			if context.TargetPrefix != "" && !strings.HasPrefix(target, context.TargetPrefix) {
-				return nil, fmt.Errorf("refusal target outside segment")
+			path := target
+			if _, rest, ok := strings.Cut(path, "://"); ok && !strings.HasPrefix(path, "/") {
+				at := strings.IndexAny(rest, "/?")
+				if at < 0 {
+					path = "/"
+				} else if rest[at] == '?' {
+					path = "/" + rest[at:]
+				} else {
+					path = rest[at:]
+				}
 			}
-			relative := strings.TrimPrefix(target, context.TargetPrefix)
-			if relative == "" || relative[0] == '?' {
-				relative = "/" + relative
+			if context.TargetPrefix != "" && strings.HasPrefix(path, context.TargetPrefix) {
+				relative := strings.TrimPrefix(path, context.TargetPrefix)
+				if relative == "" || relative[0] == '/' || relative[0] == '?' {
+					relative = strings.TrimPrefix(relative, "/")
+					request.Target = &relative
+				}
 			}
-			request.Target = &relative
 		}
 		if len(wire.Request.Encoding) > 0 {
 			value := strings.Join(wire.Request.Encoding, ", ")
@@ -186,44 +211,49 @@ func encodeRelayRefusal(masked *relaywire.Refusal, facts *relayRefusalFacts, con
 			}
 			request.Encoding.Original = &value
 		}
-		// Use the original raw section: Frame may rebuild typed structs or reorder maps.
+		// The raw section is authoritative when the relay headers map disagrees.
+		// Frame may rebuild typed structs or reorder maps.
 		lines := strings.Split(string(facts.raw), "\n")
-		count := 0
-		for i, line := range lines {
-			if i == 0 {
-				continue
-			}
-			line = strings.TrimSuffix(line, "\r")
-			if line == "" {
+		terminated := false
+		end := len(lines)
+		for i := 1; i < len(lines); i++ {
+			if strings.TrimSuffix(lines[i], "\r") == "" && i < len(lines)-1 {
+				end = i
+				terminated = true
 				break
 			}
+		}
+		if !terminated {
+			end = max(1, len(lines)-1)
+			if end > 1 && lines[end] == "" {
+				end--
+			}
+			request.HeadersTruncated = true
+		}
+		for i := 1; i < end; i++ {
+			line := strings.TrimSuffix(lines[i], "\r")
 			name, value, ok := strings.Cut(line, ":")
 			if !ok || !validHeaderName(name) {
 				continue
 			}
-			count++
-			if len(name) > 256 || count > 256 {
+			if len(name) > 256 || len(request.Headers) >= 256 {
 				request.HeadersTruncated = true
 				continue
 			}
 			value = strings.TrimSpace(value)
+			for i+1 < end && (strings.HasPrefix(lines[i+1], " ") || strings.HasPrefix(lines[i+1], "\t")) {
+				i++
+				value += " " + strings.TrimSpace(lines[i])
+			}
 			if whole(name) {
 				value = masker.Token(value)
 				if !relayToken(value) {
 					return nil, fmt.Errorf("invalid header mask token")
 				}
-			} else if !keyed {
+			} else if !keyed || !keptRefusalHeader(name, context.KeptHeaders) {
 				value = "pqlheader"
 			} else {
-				section, err := masker.Headers([]byte(name + ": " + value + "\r\n"))
-				if err != nil {
-					return nil, err
-				}
-				_, maskedValue, ok := strings.Cut(string(section), ":")
-				if !ok {
-					return nil, fmt.Errorf("masked header missing name")
-				}
-				value = strings.TrimSpace(maskedValue)
+				value = string(masker.Text([]byte(value)))
 			}
 			request.Headers = append(request.Headers, [2]string{name, value})
 		}
@@ -266,7 +296,27 @@ func encodeRelayRefusal(masked *relaywire.Refusal, facts *relayRefusalFacts, con
 	}
 	data, err = encode()
 	if err == nil && len(data) > 65536 {
-		err = fmt.Errorf("refusal key exceeds line bound")
+		return nil, &RelayRefusalNotKept{Invocation: facts.invocation, Rule: facts.rule}
 	}
 	return data, err
+}
+
+// RelayRefusalNotKept marks an observed refusal whose line cannot fit even
+// with request null. The sink counts it among QL5's refusals not kept.
+type RelayRefusalNotKept struct{ Invocation, Rule string }
+
+func (*RelayRefusalNotKept) Error() string { return "refusal not kept: line bound" }
+
+func keptRefusalHeader(name string, extra []string) bool {
+	for _, kept := range []string{"Accept", "Accept-Encoding", "Content-Encoding", "Content-Length", "Content-Type", "User-Agent"} {
+		if strings.EqualFold(name, kept) {
+			return true
+		}
+	}
+	for _, kept := range extra {
+		if strings.EqualFold(name, kept) {
+			return true
+		}
+	}
+	return false
 }

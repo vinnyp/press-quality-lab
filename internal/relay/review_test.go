@@ -452,6 +452,8 @@ func TestIncompleteRefusalKeepsRawTarget(t *testing.T) {
 	entered := make(chan struct{})
 	h, s := fixture(t, answer)
 	r := httptest.NewRequest("POST", targetPath()+"/items?q=x", nil)
+	r.Header.Set("Accept", "application/json")
+	r = r.WithContext(context.WithValue(r.Context(), headerKey{}, &headerConn{header: []byte("POST " + targetPath() + "/items?q=x HTTP/1.1\r\nAccept: application/json\r\n\r\n")}))
 	r.Body = &incompleteBody{entered: entered, done: h.segments[testSegment].ctx.Done()}
 	finished := make(chan bool, 1)
 	go func() { _, aborted := serve(t, h, r); finished <- aborted }()
@@ -459,7 +461,7 @@ func TestIncompleteRefusalKeepsRawTarget(t *testing.T) {
 	if err := h.Close("one", testSegment); err != nil {
 		t.Fatal(err)
 	}
-	if !awaitValue(t, finished) || len(s.ex) != 0 || len(s.ref) != 1 || !s.ref[0].Incomplete || s.ref[0].Status != 0 || s.ref[0].Rule != "QL34" || s.ref[0].Request.Target != targetPath()+"/items?q=x" {
+	if !awaitValue(t, finished) || len(s.ex) != 0 || len(s.ref) != 1 || !s.ref[0].Incomplete || s.ref[0].Status != 0 || s.ref[0].Rule != "QL34" || s.ref[0].Request.Target != targetPath()+"/items?q=x" || !strings.Contains(string(s.ref[0].RawHeaders), "Accept: application/json") {
 		t.Fatal(s.ex, s.ref)
 	}
 }

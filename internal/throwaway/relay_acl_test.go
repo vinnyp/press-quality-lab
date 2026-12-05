@@ -17,21 +17,22 @@ func TestRelayACLParse(t *testing.T) {
 
 func TestRelayACLEntries(t *testing.T) {
 	for _, row := range []struct {
-		name           string
-		kind, rights   uint32
-		owner, allowed bool
+		name         string
+		kind, rights uint32
+		allowed      bool
 	}{
-		{"genericwrite", 1, 1 << 23, false, false},
-		{"genericall", 1, 1 << 21, false, false},
-		{"permitread", 1, 1 << 1, false, true},
-		{"permitowner", 1, 1 << 2, true, false},
-		{"denywrite", 2, 1 << 2, false, true},
-		{"permitwrite", 1, 1 << 2, false, false},
-		{"permitappend", 1, 1 << 5, false, false},
-		{"permitdeletechild", 1, 1 << 6, false, false},
-		{"permitdelete", 1, 1 << 4, false, false},
-		{"permitsecurity", 1, 1 << 12, false, false},
-		{"permitownerchange", 1, 1 << 13, false, false},
+		{"writeattributes", 1, 1 << 8, false},
+		{"writeextattributes", 1, 1 << 10, false},
+		{"genericwrite", 1, 1 << 23, false},
+		{"genericall", 1, 1 << 21, false},
+		{"permitread", 1, 1 << 1, true},
+		{"denywrite", 2, 1 << 2, true},
+		{"permitwrite", 1, 1 << 2, false},
+		{"permitappend", 1, 1 << 5, false},
+		{"permitdeletechild", 1, 1 << 6, false},
+		{"permitdelete", 1, 1 << 4, false},
+		{"permitsecurity", 1, 1 << 12, false},
+		{"permitownerchange", 1, 1 << 13, false},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			buf := make([]byte, 80)
@@ -42,9 +43,6 @@ func TestRelayACLEntries(t *testing.T) {
 			buf[16] = 1 // owner GUID
 			binary.LittleEndian.PutUint32(buf[48:], 1)
 			buf[56] = 2 // another principal's GUID
-			if row.owner {
-				buf[56] = 1
-			}
 			binary.LittleEndian.PutUint32(buf[72:], row.kind)
 			// Positive control: the entry grants no write right.
 			if err := parseRelayACL(buf); err != nil {

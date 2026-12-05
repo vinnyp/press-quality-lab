@@ -2,7 +2,6 @@ package unconfined
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -23,10 +22,13 @@ import (
 // RelaySink receives observations serially. Observe is for in-memory predicates
 // only; Record receives the separate masked copy. Callbacks may end the relay;
 // an end requested during dispatch skips waiting for the reader so the callback
-// can return. Match returns the playback queued by the client.
+// can return. NotKept receives a typed notice for an observed refusal that
+// the sink must count among QL5 refusal records not kept. Match returns the
+// playback queued by the client.
 type RelaySink interface {
 	Observe(relaywire.Frame) error
 	Record(relaywire.Frame) error
+	NotKept(*RelayRefusalNotKept) error
 	Match(*relaywire.Match) (*relaywire.Playback, error)
 }
 
@@ -91,6 +93,7 @@ type RelayClient struct {
 	intervals               map[relayKey]int
 	barriers                map[relayWindow]chan struct{}
 	barrierErrors           map[relayWindow]error
+	barrierDetached         map[relayWindow]bool
 	done, ended, stderrDone chan struct{}
 	faulted                 chan struct{}
 	final                   *relaywire.Final
@@ -327,28 +330,29 @@ func (c *RelayClient) send(frame relaywire.Frame) error {
 	}
 	return nil
 }
-func (c *RelayClient) Open(frame relaywire.Open, recording ...RelayRefusalContext) error {
+func (c *RelayClient) Open(frame relaywire.Open, recording RelayRefusalContext) error {
+	if err := validateRelayKey(recording.Key); err != nil {
+		return err
+	}
+	if recording.TargetPrefix == "" {
+		return fmt.Errorf("empty refusal target prefix")
+	}
 	c.mu.Lock()
 	if c.running[frame.Invocation] {
 		c.mu.Unlock()
 		return fmt.Errorf("invocation already open")
 	}
-	if len(recording) > 1 {
-		c.mu.Unlock()
-		return fmt.Errorf("one recording context required")
+	if c.refusalContexts == nil {
+		c.refusalContexts = map[string]RelayRefusalContext{}
 	}
-	if len(recording) == 1 {
-		if c.refusalContexts == nil {
-			c.refusalContexts = map[string]RelayRefusalContext{}
-		}
-		c.refusalContexts[frame.Invocation] = recording[0]
-	}
+	c.refusalContexts[frame.Invocation] = recording
 	c.running[frame.Invocation] = true
 	c.mu.Unlock()
 	err := c.send(&frame)
 	if err != nil {
 		c.mu.Lock()
 		delete(c.running, frame.Invocation)
+		delete(c.refusalContexts, frame.Invocation)
 		c.mu.Unlock()
 	}
 	return err
@@ -360,7 +364,7 @@ func (c *RelayClient) Playback(frame relaywire.Playback) error           { retur
 // preceding sink callback complete. Cancellation ends and reaps the group.
 func (c *RelayClient) Close(ctx context.Context, frame relaywire.Close) error {
 	if ctx.Err() != nil {
-		c.endByCaller(ctx.Err())
+		c.waitEnded(ctx.Err())
 		return errors.Join(c.Err(), c.Abort())
 	}
 	key := relayWindow{frame.Invocation, frame.Segment, frame.Window}
@@ -371,10 +375,17 @@ func (c *RelayClient) Close(ctx context.Context, frame relaywire.Close) error {
 		return fmt.Errorf("close already pending")
 	}
 	c.barriers[key] = ch
+	if c.inRelayCallback() {
+		if c.barrierDetached == nil {
+			c.barrierDetached = map[relayWindow]bool{}
+		}
+		c.barrierDetached[key] = true
+	}
 	c.mu.Unlock()
 	if err := c.send(&frame); err != nil {
 		c.mu.Lock()
 		delete(c.barriers, key)
+		delete(c.barrierDetached, key)
 		c.mu.Unlock()
 		return err
 	}
@@ -432,7 +443,7 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 		if ch == nil {
 			return fmt.Errorf("unsolicited closed")
 		}
-		if f.Error != "" {
+		if f.Error != "" && !c.barrierDetached[key] {
 			c.maskMu.Lock()
 			cause := string(c.masker.Text([]byte(f.Error)))
 			c.maskMu.Unlock()
@@ -442,7 +453,9 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 			c.barrierErrors[key] = &RelayInvocationFault{Invocation: f.Invocation, Cause: cause}
 		}
 		delete(c.running, f.Invocation)
+		delete(c.refusalContexts, f.Invocation)
 		delete(c.barriers, key)
+		delete(c.barrierDetached, key)
 		close(ch)
 		return nil
 	case *relaywire.Match:
@@ -499,6 +512,7 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 	if err := c.sink.Observe(frame); err != nil {
 		return err
 	}
+	c.mu.Lock()
 	c.maskMu.Lock()
 	var facts *relayRefusalFacts
 	var err error
@@ -511,13 +525,7 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 	}
 	if err == nil {
 		if refusal, ok := masked.(*relaywire.Refusal); ok {
-			var invocation struct {
-				Invocation string `json:"invocation"`
-			}
-			err = json.Unmarshal(refusal.Record, &invocation)
-			c.mu.Lock()
-			context := c.refusalContexts[invocation.Invocation]
-			c.mu.Unlock()
+			context := c.refusalContexts[facts.invocation]
 			var data []byte
 			if err == nil {
 				data, err = encodeRelayRefusal(refusal, facts, context, c.masker, c.maskedHeader)
@@ -528,7 +536,12 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 		}
 	}
 	c.maskMu.Unlock()
+	c.mu.Unlock()
 	if err != nil {
+		var notKept *RelayRefusalNotKept
+		if errors.As(err, &notKept) {
+			return c.sink.NotKept(notKept)
+		}
 		return err
 	}
 	return c.sink.Record(masked)
@@ -651,11 +664,12 @@ func (c *RelayClient) stopInputMode(abort bool) error {
 // relay that never supplies final; that path becomes a relay fault.
 func (c *RelayClient) Stop(ctx context.Context) (*relaywire.Final, error) {
 	if ctx.Err() != nil {
-		c.endByCaller(ctx.Err())
+		c.waitEnded(ctx.Err())
 		return nil, errors.Join(c.Err(), c.Abort())
 	}
 	if c.inRelayCallback() {
-		return nil, c.Abort()
+		c.endByCaller(context.Canceled)
+		return nil, errors.Join(c.Err(), c.Abort())
 	}
 	err := c.stopInput()
 	if err != nil {

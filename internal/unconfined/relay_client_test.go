@@ -333,7 +333,7 @@ func TestRelayClientBarrierClockAndStop(t *testing.T) {
 	if c.Port() != 12345 {
 		t.Fatal(c.Port())
 	}
-	if err = c.Open(relaywire.Open{Invocation: "one", Segment: "segment"}); err != nil {
+	if err = c.Open(relaywire.Open{Invocation: "one", Segment: "segment"}, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"}); err != nil {
 		t.Fatal(err)
 	}
 	closed := make(chan error, 1)
@@ -389,7 +389,7 @@ func TestRelayClientFaultRows(t *testing.T) {
 		t.Run(strings.ReplaceAll(scenario, "-", ""), func(t *testing.T) {
 			// The same stub/config succeeds with only the injected fault removed.
 			good, _ := startStub(t, "good")
-			if err := good.Open(relaywire.Open{Invocation: "one", Segment: "s"}); err != nil {
+			if err := good.Open(relaywire.Open{Invocation: "one", Segment: "s"}, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"}); err != nil {
 				t.Fatal(err)
 			}
 			if err := good.Close(context.Background(), relaywire.Close{Invocation: "one", Segment: "s"}); err != nil {
@@ -399,7 +399,7 @@ func TestRelayClientFaultRows(t *testing.T) {
 				t.Fatal(err)
 			}
 			c, _ := startStub(t, scenario)
-			if err := c.Open(relaywire.Open{Invocation: "one", Segment: "s"}); err != nil {
+			if err := c.Open(relaywire.Open{Invocation: "one", Segment: "s"}, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"}); err != nil {
 				t.Fatal(err)
 			}
 			<-c.done
@@ -782,7 +782,7 @@ func TestRelayAbortFromSink(t *testing.T) {
 		t.Fatal(err)
 	}
 	sink.c = c
-	if err := c.Open(relaywire.Open{Invocation: "one"}); err != nil {
+	if err := c.Open(relaywire.Open{Invocation: "one"}, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"}); err != nil {
 		t.Fatal(err)
 	}
 	// The stub emits an interval on Open; Close emits the observed EngineResult.
@@ -805,7 +805,7 @@ func TestRelayAbortFromSink(t *testing.T) {
 
 func TestRelayCancelledClose(t *testing.T) {
 	c, _ := startStub(t, "good")
-	if err := c.Open(relaywire.Open{Invocation: "one"}); err != nil {
+	if err := c.Open(relaywire.Open{Invocation: "one"}, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -843,3 +843,5 @@ func TestRelayDeclaredRawHeaderFromConfig(t *testing.T) {
 		t.Fatal("declared header not masked")
 	}
 }
+
+func (s *relayMemory) NotKept(*RelayRefusalNotKept) error { return nil }

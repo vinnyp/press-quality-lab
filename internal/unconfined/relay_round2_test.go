@@ -16,7 +16,7 @@ import (
 
 func TestRelayCloseFault(t *testing.T) {
 	c, _ := startStub(t, "closefault")
-	if err := c.Open(relaywire.Open{Invocation: "one"}); err != nil {
+	if err := c.Open(relaywire.Open{Invocation: "one"}, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -39,7 +39,7 @@ func TestRelayCloseFault(t *testing.T) {
 
 func TestRelayFaultWatcher(t *testing.T) {
 	c, _ := startStub(t, "good")
-	err := c.Open(relaywire.Open{Invocation: "one", Stimulus: json.RawMessage(`"` + strings.Repeat("x", int(relaywire.FrameLimit(8))) + `"`)})
+	err := c.Open(relaywire.Open{Invocation: "one", Stimulus: json.RawMessage(`"` + strings.Repeat("x", int(relaywire.FrameLimit(8))) + `"`)}, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"})
 	var fault *RelayFault
 	if !errors.As(err, &fault) || len(fault.Running) != 1 || fault.Running[0] != "one" {
 		t.Fatalf("oversized open: %T %v", err, err)

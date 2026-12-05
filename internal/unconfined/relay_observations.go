@@ -81,9 +81,12 @@ func (c *RelayClient) maskRawHeaders(frame relaywire.Frame) (relaywire.Frame, er
 			}
 			if len(strings.Join(values, ", ")) > 4096 {
 				request["accept_encoding"] = json.RawMessage(`["pqlheader"]`)
+				copy.Request, err = marshalRelayRecord(request)
+				if err != nil {
+					return nil, err
+				}
 			}
 		}
-		copy.Request, err = json.Marshal(request)
 		return &copy, err
 	}
 	return frame, nil

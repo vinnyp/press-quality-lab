@@ -40,7 +40,7 @@ func refusalFixture(t *testing.T, id, method, target string, headers []string) *
 func refusalDispatch(t *testing.T, f *relaywire.Refusal, mask RelayMasker) []byte {
 	t.Helper()
 	sink := &relayMemory{}
-	c := &RelayClient{sink: sink, masker: mask, credentialHeaders: map[string]bool{"x-api-key": true}, refusalContexts: map[string]RelayRefusalContext{"one": {Key: refusalKey, TargetPrefix: "/prefix/segment"}}}
+	c := &RelayClient{sink: sink, masker: mask, credentialHeaders: map[string]bool{"x-api-key": true}, refusalContexts: map[string]RelayRefusalContext{"one": {Key: refusalKey, TargetPrefix: "/prefix/segment", KeptHeaders: []string{"Z", "A"}}}}
 	before := append([]byte(nil), f.Record...)
 	if err := c.dispatch(f); err != nil {
 		t.Fatal(err)
@@ -252,7 +252,7 @@ func TestRelayRefusalSchemaAndReduction(t *testing.T) {
 				t.Fatal("truncation flag")
 			}
 			if row.name == "keyed" {
-				if got.Request.Target == nil || *got.Request.Target != "/path?q=x" || !reflect.DeepEqual(got.Request.Headers, [][2]string{{"Z", "first"}, {"A", "second"}, {"Z", "third"}}) {
+				if got.Request.Target == nil || *got.Request.Target != "path?q=x" || !reflect.DeepEqual(got.Request.Headers, [][2]string{{"Z", "first"}, {"A", "second"}, {"Z", "third"}}) {
 					t.Fatal("relative target/header order")
 				}
 			}
