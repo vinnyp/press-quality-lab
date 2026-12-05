@@ -61,6 +61,30 @@ class MakeRecordingsTest(unittest.TestCase):
                 files = ORACLE['generate'](definition)
                 self.assertEqual(json.loads(files['outcomes.json']), {'part': 'outcomes', 'outcomes': expected})
 
+    def test_declared_words_equal_credential(self):
+        definition = self.definition('known-good-get')
+        words = ['pql-synthetic-fixture-key']
+        key = {'kind': 'probe', 'family': 'byte_bound', 'probe': None,
+               'words': words, 'occurrence': 1}
+        definition['invocations'][0]['argv'] = words
+        definition['facts']['per_grade'] = [{'invocation': {'words': words}, 'value': 'pql-' + 'a' * 32}]
+        request = definition['invocations'][0]['requests'][0]
+        request['target'] += '?echo=pql-synthetic-fixture-key'
+        request['headers'].append(['Accept-Encoding', 'pql-synthetic-fixture-key'])
+        files = ORACLE['generate'](definition)
+        self.assertEqual(json.loads(files['facts.json'])['per_grade'],
+                         [{'invocation': {'words': ['pql-synthetic-fixture-key']}, 'value': 'pql-' + 'a' * 32}])
+        row = self.rows(files)[0]
+        self.assertEqual(row['key'], key)
+        self.assertEqual(row['request']['headers'], [['X-API-Key', 'pqlmasked00000001'],
+                                                   ['Accept-Encoding', 'pqlmasked00000001']])
+        self.assertEqual(row['request']['target'], 'widgets/a?echo=pqlmasked00000001')
+        self.assertEqual(row['request']['accept_encoding'],
+                         {'original': 'pqlmasked00000001', 'forwarded': 'gzip, identity'})
+        expected_name = 'exchanges/' + hashlib.sha256(
+            b'{"family":"byte_bound","kind":"probe","occurrence":1,"probe":null,"words":["pql-synthetic-fixture-key"]}').hexdigest() + '.jsonl'
+        self.assertIn(expected_name, files)
+
     def test_page_computation(self):
         rows = self.rows(ORACLE['generate'](self.definition()))
         self.assertEqual(len(rows), 3)

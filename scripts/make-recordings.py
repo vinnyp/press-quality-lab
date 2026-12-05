@@ -415,9 +415,11 @@ def generate(definition):
     facts = dict(definition['facts'], part='facts', recording_version='1', spec_version='1.2',
                  origin=origin, base_path=config.get('base_path', '/api'),
                  synthetic={'loopback_identity': True, 'synthetic_credentials': True})
-    files = {'facts.json': (canonical(masker.tree(facts)) + '\n').encode()}
+    # QL55: declared and computed fields are neither masked nor scanned.
+    files = {'facts.json': (canonical(facts) + '\n').encode()}
     schema = Draft202012Validator(json.loads((KIT / 'schema/recording-set.schema.json').read_text()))
     occurrences = {}
+    traffic_texts = []
     for invocation in definition['invocations']:
         words = invocation['argv']
         family, probe = invocation.get('family', 'sync'), invocation.get('probe', 'run')
@@ -456,8 +458,8 @@ def generate(definition):
                         if isinstance(item, dict) and any(token(item['issued']) == v for _, v in headers):
                             masker.add(token(item['issued']))
             accept = next((v for k, v in request['headers'] if k.lower() == 'accept-encoding'), None)
-            req = dict(method=request['method'], target=request['target'][len(api.base) + 1:] if request['target'].startswith(api.base + '/') else request['target'],
-                       headers=request_headers, accept_encoding={'original': accept, 'forwarded': 'gzip, identity'},
+            req = dict(method=request['method'], target=masker.text(request['target'][len(api.base) + 1:] if request['target'].startswith(api.base + '/') else request['target']),
+                       headers=request_headers, accept_encoding={'original': masker.text(accept) if accept is not None else None, 'forwarded': 'gzip, identity'},
                        **body_fields(request.get('body', '').encode(), masker))
             response = None if status is None else dict(status=status,
                 headers=masker.headers(headers, response=True, kept=definition.get('kept_headers', []) +
@@ -470,17 +472,31 @@ def generate(definition):
                        request=req, response=response,
                        credentials=[{'env': c['env'], 'state': 'supplied' if accepted else 'other' if value else 'absent'} for c in credentials],
                        location=None, interval=request['interval'], closed='failed' if status is None else 'completed')
-            row = masker.tree(row)
+            # Only traffic texts participate in the pre-publication scan. The
+            # key's words, ordinals, classes and other engine fields are declared
+            # or computed, even when they happen to equal a credential.
+            for message in (req, response):
+                if message is None:
+                    continue
+                texts = [text for header in message['headers'] for text in header]
+                if message is req:
+                    texts.extend([req['target'], req['accept_encoding']['original']])
+                body = message['body']
+                if body is not None and message['body_encoding'] == 'base64':
+                    body = base64.b64decode(body).decode('latin-1')
+                texts.append(body)
+                traffic_texts.extend(text for text in texts if text is not None)
             schema.validate(row)
             rows.append(canonical(row) + '\n')
         files['exchanges/' + sha(canonical(key).encode()) + '.jsonl'] = ''.join(rows).encode()
     outcomes = {'part': 'outcomes', 'outcomes': definition.get('outcomes', [])}
     schema.validate(facts)
     schema.validate(outcomes)
-    files['outcomes.json'] = (canonical(masker.tree(outcomes)) + '\n').encode()
-    for data in files.values():
-        if masker.text(data.decode()) != data.decode():
-            raise ValueError('unmasked value before write')
+    files['outcomes.json'] = (canonical(outcomes) + '\n').encode()
+    # Scan after all responses have taught the masker their values, including
+    # against text retained from an earlier exchange.
+    if any(masker.text(text) != text for text in traffic_texts):
+        raise ValueError('unmasked value before write')
     files['COMPLETE'] = (content_digest(files) + '\n').encode()
     return files
 
