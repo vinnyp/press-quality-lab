@@ -157,7 +157,7 @@ func credentialMatches(value string, form strictjson.Object) bool {
 
 // liveFront verifies and consumes approval before starting collection.
 // Approval verification precedes copy checks; consumption follows them.
-func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *throwaway.Workspace, in snapshot, p plan.Plan, subjectBytes []byte, bindings []store.Binding, run func() (int, error)) (int, error) {
+func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *throwaway.Workspace, in snapshot, p plan.Plan, subjectBytes []byte, bindings []store.Binding, run func(LiveHomeGuard) (int, error)) (int, error) {
 	if d.LivePreflight == nil {
 		return 70, failure(70, "QE16", "live relay preflight hook required")
 	}
@@ -286,7 +286,8 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	if d.LiveGuard == nil {
 		return 70, failure(70, "QE16", "live home guard hook required")
 	}
-	if _, err = d.LiveGuard(in.Subject); err != nil {
+	guard, err := d.LiveGuard(in.Subject)
+	if err != nil {
 		return 70, err
 	}
 	if err = st.ConsumeApproval(nonce, approved, digest, d.Now(), bindings); err != nil {
@@ -302,7 +303,7 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	}
 	result.Live["causes"] = strictjson.Array{}
 	result.Live["statements"] = strictjson.Array{"This grade ran without filesystem confinement; the home was set by environment only.", "Traffic bypassing the base URL was not observed, except by the declared bypass signals."}
-	return run()
+	return run(guard)
 }
 
 func stageLiveInputs(w *throwaway.Workspace, in snapshot) error {

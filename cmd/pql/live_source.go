@@ -32,16 +32,17 @@ import (
 )
 
 type liveCommandSource struct {
-	p         grade.Planned
-	process   unconfined.Source
-	copy      throwaway.LiveCopy
-	relay     *unconfined.RelayClient
-	store     *livecapture.RelayStore
-	config    relaywire.Config
-	mu        sync.Mutex
-	exchanges map[string][]observe.Exchange
-	identity  chan *relaywire.EngineResult
-	summary   strictjson.Object
+	accountHome string
+	p           grade.Planned
+	process     unconfined.Source
+	copy        throwaway.LiveCopy
+	relay       *unconfined.RelayClient
+	store       *livecapture.RelayStore
+	config      relaywire.Config
+	mu          sync.Mutex
+	exchanges   map[string][]observe.Exchange
+	identity    chan *relaywire.EngineResult
+	summary     strictjson.Object
 }
 
 func liveObject(v any) strictjson.Object {
@@ -82,7 +83,7 @@ func newLiveCommandSource(o commandOptions, p grade.Planned, w *throwaway.Worksp
 	if checked == nil {
 		return nil, nil, &plan.Fault{Rule: "QE16", Cause: "live relay preflight copy required"}
 	}
-	s := &liveCommandSource{p: p, process: unconfined.Source{Workspace: w}, exchanges: map[string][]observe.Exchange{}, identity: make(chan *relaywire.EngineResult, 1)}
+	s := &liveCommandSource{accountHome: liveAccountHome(o), p: p, process: unconfined.Source{Workspace: w}, exchanges: map[string][]observe.Exchange{}, identity: make(chan *relaywire.EngineResult, 1)}
 	l := liveObject(p.Subject["live"])
 	prefix, err := liveToken()
 	if err != nil {
@@ -307,7 +308,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	for _, c := range s.config.Credentials {
 		creds[c.Env] = c.Values[0]
 	}
-	settings := unconfined.Settings{Home: spec.HomePath, Declared: declared, Credentials: creds, NeedsCredential: in.Credentials == "supplied", BaseName: liveString(liveObject(l["base_url"])["env"]), BaseURL: base, StoreName: liveString(l["store_env"])}
+	settings := unconfined.Settings{Home: spec.HomePath, AccountHome: s.accountHome, Declared: declared, Credentials: creds, NeedsCredential: in.Credentials == "supplied", BaseName: liveString(liveObject(l["base_url"])["env"]), BaseURL: base, StoreName: liveString(l["store_env"])}
 	if name := liveString(s.p.Subject["store"]); name != "" {
 		settings.StorePath = filepath.Join(spec.HomePath, name)
 	}

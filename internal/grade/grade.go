@@ -514,6 +514,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		return precheck(rule, o.BaselineSet || o.Baseline != "" || o.Anchor && len(retired) > 0)
 	}
 	collectionFault := false
+	liveHomeAction := ""
 	finish := func(checks []collect.Check, controls observe.Controls) (int, error) {
 		hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
 		live := result.Live
@@ -570,6 +571,19 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			r.SeedDigest = &digest
 		}
 		r.NextActions, r.OfflineSettings, r.BookkeepingExcluded = record.Interim(s, output, d.Masker, actionContext(result, checks, controls))
+		if liveHomeAction != "" {
+			homeChanged := map[string]bool{}
+			for _, ch := range checks {
+				homeChanged[ch.Plan.ID] = ch.Result.Cause == "real_home_changed"
+			}
+			maskedAction := d.Masker.Mask(liveHomeAction)
+			for _, v := range r.NextActions {
+				action := subjectObject(v)
+				if homeChanged[stringValue(action["check_id"])] {
+					action["action"] = maskedAction
+				}
+			}
+		}
 		r.BinaryDigest = in.BinaryDigest
 
 		displayPath := d.Masker.Mask(canonical)
@@ -649,7 +663,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		return code, nil
 	}
 	if o.Mode == plan.LiveMode {
-		return liveFront(o, d, out, &result, workspace, in, p, data, bindings, func() (int, error) {
+		return liveFront(o, d, out, &result, workspace, in, p, data, bindings, func(guard LiveHomeGuard) (int, error) {
 			if d.LiveSource == nil {
 				return 70, failure(70, "QE16", "live source hook required")
 			}
@@ -686,6 +700,11 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			controls, controlErr := source.Controls()
 			if controlErr != nil {
 				return 70, errors.Join(collectErr, e, controlErr)
+			}
+			var guardErr error
+			liveHomeAction, guardErr = applyLiveHomeGuard(checks, guard, result.Live)
+			if guardErr != nil {
+				return 70, errors.Join(collectErr, e, guardErr)
 			}
 			judged, finishErr := finish(checks, controls)
 			if fault := errors.Join(collectErr, e, finishErr); fault != nil {
