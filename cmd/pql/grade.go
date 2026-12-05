@@ -4,6 +4,7 @@ import (
 	"errors"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/standing"
 	"github.com/vinnyp/press-quality-lab/internal/store"
@@ -17,6 +18,11 @@ import (
 
 // commandOptions is the parsed request handed to the pipeline.
 type commandOptions struct {
+	Mode                               string
+	PlanOnly                           bool
+	Approve                            string
+	Seams                              []string
+	Input                              io.Reader
 	JSON                               bool
 	Result                             *grade.Result
 	Masker                             *record.Masker
@@ -71,6 +77,7 @@ var collectionDependencies = func(o commandOptions) grade.Dependencies {
 		return standingDecision(list), nil
 	}
 	prepareGradeDependencies(o, &d)
+	prepareLiveDependencies(o, &d)
 	return d
 }
 
@@ -106,7 +113,7 @@ func executeCollection(o commandOptions, anchor bool) error {
 	if d.Stderr == nil {
 		d.Stderr = o.Diagnostic
 	}
-	code, err := grade.Run(grade.Options{SubjectFile: o.SubjectFile, BaselineSet: o.BaselineSet, RetiredSet: o.RetiredSet, AcceptSet: o.AcceptSet, Scope: o.Scope, Baseline: o.Baseline, Retired: o.Retired, Accept: o.Accept, Anchor: anchor, JSON: o.JSON, NamedListSet: o.NamedListSet, Scripted: o.Verifier == "scripted"}, d, o.Output)
+	code, err := grade.Run(grade.Options{Mode: plan.Mode(o.Mode), PlanOnly: o.PlanOnly, Approve: o.Approve, SubjectFile: o.SubjectFile, BaselineSet: o.BaselineSet, RetiredSet: o.RetiredSet, AcceptSet: o.AcceptSet, Scope: o.Scope, Baseline: o.Baseline, Retired: o.Retired, Accept: o.Accept, Anchor: anchor, JSON: o.JSON, NamedListSet: o.NamedListSet, Scripted: o.Verifier == "scripted"}, d, o.Output)
 	return &collectionExit{code, err}
 }
 
@@ -139,16 +146,20 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if result != nil {
-				result.Mode = "offline"
+				result.Mode = options.Mode
 			}
 			if jsonDecision != nil {
 				options.JSON = *jsonDecision
+			}
+			if err := validateLiveFlags(cmd, options, scope, result); err != nil {
+				return err
 			}
 			options.SubjectFile = args[0]
 			options.NamedListSet = cmd.Flags().Changed("named-list")
 			options.BaselineSet = cmd.Flags().Changed("baseline")
 			options.RetiredSet = cmd.Flags().Changed("retired")
 			options.AcceptSet = cmd.Flags().Changed("accept")
+			options.Input = cmd.InOrStdin()
 			options.Output = cmd.OutOrStdout()
 			options.Diagnostic = cmd.ErrOrStderr()
 			if options.Verifier != "real" && options.Verifier != "scripted" {
@@ -156,12 +167,19 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 			}
 			options.ValidateEntry = func() error { return validateTestEntry(cmd, options) }
 			options.Scope = strings.Split(scope, ",")
+			if options.Mode == "live" {
+				options.Scope = strings.Split(scope, "+")
+			}
 			if name == "grade" {
 				return runGrade(options)
 			}
 			return runAnchor(options)
 		},
 	}
+	command.Flags().StringVar(&options.Mode, "mode", "offline", "Collection mode")
+	command.Flags().BoolVar(&options.PlanOnly, "plan-only", false, "State the live plan without starting processes")
+	command.Flags().StringVar(&options.Approve, "approve", "", "Approve digest:calls:cost:nonce")
+	addLiveSeamFlag(command, &options)
 	command.Flags().StringVar(&options.NamedList, "named-list", "", "Named list override (refused)")
 	command.Flags().StringVar(&scope, "scope", "conformance", "Comma-separated scope tokens")
 	if name == "grade" {

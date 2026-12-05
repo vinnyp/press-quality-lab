@@ -37,7 +37,7 @@ func (r Result) Report() strictjson.Object {
 	if r.Standing.Standing == "none" {
 		standing = "none"
 	}
-	return strictjson.Object{"report_version": "2", "mode": mode, "live": nil, "refusal": refusal, "host": host, "standing": standing, "baseline_standing": baseline, "withdrawn": withdrawn}
+	return strictjson.Object{"report_version": "2", "mode": mode, "live": liveReportValue(r.Live), "refusal": refusal, "host": host, "standing": standing, "baseline_standing": baseline, "withdrawn": withdrawn}
 }
 
 // rejectionNotes implements QE23's text before any scorecard is available.
@@ -144,4 +144,11 @@ func actionContext(result Result, checks []collect.Check, controls observe.Contr
 		context.InvocationCauses[ch.Plan.ID] = cause
 	}
 	return context
+}
+
+func liveReportValue(v strictjson.Object) any {
+	if v == nil {
+		return nil
+	}
+	return v
 }

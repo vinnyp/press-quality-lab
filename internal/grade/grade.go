@@ -32,6 +32,9 @@ import (
 const ComputationWarning = "Warning: grading another person's subject file runs their computations on this machine."
 
 type Options struct {
+	Mode                               plan.Mode
+	PlanOnly                           bool
+	Approve                            string
 	SubjectFile                        string
 	Scope                              []string
 	Baseline, Retired, Accept          string
@@ -86,6 +89,9 @@ type Dependencies struct {
 	// TODO U12a: wire LiveSource into the live grade path.
 	// LiveSource is constructed by cmd/pql with its relay dependency. Its closer
 	// owns relay shutdown; grade never imports the launcher or relay packages.
+	LivePreflight func(*throwaway.Workspace) (string, func() (bool, error), error)
+	LiveGuard     func(subject.File) error
+	LiveConfirm   func() (bool, error)
 	LiveSource    func(Planned, *throwaway.Workspace) (observe.LiveSource, func() error, error)
 	Source        func(Planned, *throwaway.Workspace) (observe.Source, func() error, error)
 	Judge         func([]byte) ([]byte, int)
@@ -148,6 +154,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var baselineInUse bool
 	var notes []string
 	var result = Result{Mode: "offline"}
+	if o.Mode == plan.LiveMode {
+		result.Mode = "live"
+	}
 	var refreshGate func()
 	d = defaults(d)
 	if d.Masker == nil {
@@ -262,6 +271,12 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				code = classified.Code
 			}
 		}
+		if err != nil && o.Mode == plan.LiveMode {
+			var e *Error
+			if errors.As(err, &e) && strings.HasPrefix(e.Rule, "QL") {
+				result.Refusal = strictjson.Object{"rule": e.Rule, "cause": e.Cause}
+			}
+		}
 		if refreshGate != nil {
 			refreshGate()
 		}
@@ -366,6 +381,13 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if inputErr != nil {
 		return 70, inputErr
 	}
+	var bindings []store.Binding
+	if o.Mode == plan.LiveMode {
+		bindings, err = liveDeclarations(o, s, d.Masker)
+		if err != nil {
+			return 2, err
+		}
+	}
 	for _, setting := range subjectArray(s["offline"]) {
 		for _, v := range subjectObject(subjectObject(setting)["env"]) {
 			if value, ok := v.(string); ok {
@@ -375,25 +397,25 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	var chosen strictjson.Object
 	retired, accepted := strictjson.Array{}, strictjson.Array{}
-	if o.BaselineSet || o.Baseline != "" {
+	if !o.PlanOnly && (o.BaselineSet || o.Baseline != "") {
 		chosen, err = namedBaseline(o.Baseline, d)
 		if err != nil {
 			return 2, err
 		}
 	}
-	if o.RetiredSet || o.Retired != "" {
+	if !o.PlanOnly && (o.RetiredSet || o.Retired != "") {
 		retired, err = namedIDs(o.Retired, d)
 		if err != nil {
 			return 2, err
 		}
 	}
-	if o.AcceptSet || o.Accept != "" {
+	if !o.PlanOnly && (o.AcceptSet || o.Accept != "") {
 		accepted, err = namedIDs(o.Accept, d)
 		if err != nil {
 			return 2, err
 		}
 	}
-	if !o.BaselineSet && o.Baseline == "" {
+	if !o.PlanOnly && !o.BaselineSet && o.Baseline == "" {
 		if d.ReadStoreRoot == nil {
 			return 70, failure(70, "QE17", "store read hook required")
 		}
@@ -401,12 +423,17 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if rootErr != nil {
 			return 70, failure(70, "QE17", "store root unreadable")
 		}
-		chosen, err = store.ReadBaseline(root, canonical)
+		lane := "offline"
+		if o.Mode == plan.LiveMode {
+			lane = "live"
+		}
+		chosen, err = store.ReadBaselineLane(root, canonical, lane)
 		if err != nil {
 			return 70, failure(70, "QE17", err.Error())
 		}
 	}
 	fixed := in.Input
+	fixed.Mode = o.Mode
 	fixed.Baseline, fixed.Anchor = false, false
 	p, err := plan.Build(fixed)
 	if err != nil {
@@ -421,6 +448,10 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	host := hostValue.recordFields()
 	result = Result{Mode: "offline", Host: hostValue, Standing: computeStanding(hostValue, observe.Controls{})}
+	if o.Mode == plan.LiveMode {
+		result.Mode = "live"
+		result.Standing = Standing{Standing: "none"}
+	}
 	notRun := "not_run"
 	result.Standing.Cause = &notRun
 	launcher, launcherErr := os.Executable()
@@ -474,6 +505,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if preOutput["outcome"] == "rejected" {
 		rule := stringValue(preOutput["rejected_by"])
 		return precheck(rule, o.BaselineSet || o.Baseline != "" || o.Anchor && len(retired) > 0)
+	}
+	if o.Mode == plan.LiveMode {
+		return liveFront(o, d, out, &result, workspace, in, p, data, bindings)
 	}
 	var source observe.Source
 	var closer func() error
