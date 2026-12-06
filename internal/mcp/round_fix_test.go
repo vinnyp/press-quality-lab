@@ -76,7 +76,7 @@ func TestReplyWriteBound(t *testing.T) {
 	if e := <-done; e != nil {
 		t.Error(e)
 	}
-	if err != nil || !a.Faulted || !a.InputRequired || !c.ended {
+	if err != nil || !a.Faulted || !a.InputRequired || !c.ended || !a.EndReason.WriteBound || a.EndReason.Teardown {
 		t.Fatalf("reply bound fault %v input %v ended %v err %v", a.Faulted, a.InputRequired, c.ended, err)
 	}
 }
@@ -138,7 +138,7 @@ func TestListingTotalBound(t *testing.T) {
 	c := wire(t, "2026-07-28", steps[:17])
 	c.startClock = time.Now()
 	tools, a, err := c.List()
-	if err != nil || !a.Cut || !c.ended || len(tools) != 16 {
+	if err != nil || !a.Cut || !c.ended || len(tools) != 16 || !a.EndReason.ListingCut || a.EndReason.Teardown {
 		t.Fatalf("total bound cut %v ended %v tools %d err %v", a.Cut, c.ended, len(tools), err)
 	}
 }
