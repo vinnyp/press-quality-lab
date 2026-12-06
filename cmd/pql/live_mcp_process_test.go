@@ -10,6 +10,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/recording"
+	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
@@ -134,6 +135,13 @@ func TestLiveMCPScenario(t *testing.T) {
 		if i != 1 && len(r.Live.Exchanges) == 0 {
 			t.Fatal("tool API exchange lost")
 		}
+	}
+	if os.Getenv("PQL_MCP_FORM") == "Good" {
+		liveSource, ok := source.(*liveCommandSource)
+		if !ok {
+			t.Fatal("source type")
+		}
+		u15UnattributedStarts(t, liveSource, spec, in, w)
 	}
 	if os.Getenv("PQL_MCP_FORM") == "Oversize" {
 		key := plan.ToolCallKey(start, "list_items", plan.Object{}, 4)
@@ -352,5 +360,46 @@ func u15gScenario(t *testing.T, source observe.LiveSource, home string) {
 				t.Fatalf("%+v", got)
 			}
 		}
+	}
+}
+
+// Exercise refusal propagation through later real tool calls, including a clean
+// start that was not named by either attribution field.
+func u15UnattributedStarts(t *testing.T, source *liveCommandSource, spec observe.Spec, in observe.LiveInput, w *throwaway.Workspace) {
+	t.Helper()
+	for index, rule := range []string{"QL29", "QL34"} {
+		t.Run("Unattributed"+rule, func(t *testing.T) {
+			starts := []plan.Object{plan.ServerStartKey(nil, "mcp", 10+index*3), plan.ServerStartKey(nil, "mcp", 11+index*3), plan.ServerStartKey(nil, "mcp", 12+index*3)}
+			for _, start := range starts {
+				home, err := w.LiveHome("")
+				if err != nil {
+					t.Fatal(err)
+				}
+				spec.HomePath = home
+				run, err := source.Invoke(start, spec, in)
+				if err != nil || run.Live == nil || run.Live.MCP == nil || run.Live.MCP.Kind != "result" {
+					t.Fatalf("start: %+v %v", run, err)
+				}
+			}
+			frame := &relaywire.Refusal{Record: learnedJSON(t, map[string]any{"rule": rule, "status": 400, "incomplete": false, "Server": mcpID(starts[0]), "Running": []string{mcpID(starts[1])}, "request": map[string]any{"method": "GET", "target": "/outside", "headers": map[string][]string{}, "body": []byte{}}})}
+			if err := source.Observe(frame); err != nil {
+				t.Fatal(err)
+			}
+			if err := source.Refusal(frame, unconfined.RelayRefusalContext{}); err != nil {
+				t.Fatal(err)
+			}
+			for i, start := range starts {
+				for occurrence := 1; occurrence <= 2; occurrence++ {
+					key := plan.ToolCallKey(start, "get_item", plan.Object{"id": "a"}, occurrence)
+					run, err := source.Invoke(key, spec, in)
+					if err != nil || run.Live == nil || run.Live.MCP == nil || run.Live.MCP.Kind != "result" {
+						t.Fatalf("call: %+v %v", run, err)
+					}
+					if run.Live.Unattributed != (i < 2) {
+						t.Fatalf("start %d call %d: Unattributed=%v", i, occurrence, run.Live.Unattributed)
+					}
+				}
+			}
+		})
 	}
 }

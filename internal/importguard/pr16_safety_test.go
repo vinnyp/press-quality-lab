@@ -306,7 +306,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/mcp/start_fix_test.go":                   "05bf97d1b2e4c4819d81c3a07bd085a9e155add20371db7e8a6552fb79cc3ee9",
 	"cmd/pql/forced_budget_test.go":                    "d6165271306bdd70fed0bbf3d5516941ed53b943435fe12d9f5bdd0ede22bf94",
 	"internal/mcp/ping_test.go":                        "35bb94ebfc0a94fa403dfba17d78459916f47e7bc638233aed1fcb9ec271ed1c",
-	"cmd/pql/live_mcp_process_test.go":                 "7ccda97db2ae7a6c88f040e8d3648f1ac20c4d80b9984369325616597b8c5050",
+	"cmd/pql/live_mcp_process_test.go":                 "492c7022b154ec73061e592c1f7b4eb5d3f202e8751171099d55a1e9365e017c",
 	"cmd/pql/live_mcp_api_process_test.go":             "d5c1caa3cd709db4073383b3bebf8cbaf2d016950fafb88c33756bf80dee99c0",
 	"internal/mcp/client_test.go":                      "713f550fbcc404950c950667fe031eff00a0b6fe9b4f344479c3326bb02d236f",
 	"internal/mcp/wire_test.go":                        "f00392ee5c022b440d96d4b19e457cb09b1788286aa5775bc2eb2b8b5d2f26ab",
