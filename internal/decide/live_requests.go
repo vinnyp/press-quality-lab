@@ -124,9 +124,6 @@ func requestAssertion(ch plan.Check, run observe.Run, e Evidence, through int) R
 			break
 		}
 		if ended && !equals {
-			if through > 0 {
-				return red()
-			}
 			return red()
 		}
 		if !equals && paging != nil && i > 0 && (previous.Class != "answered" || previous.Status < 200 || previous.Status >= 300) {

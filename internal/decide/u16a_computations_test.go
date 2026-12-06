@@ -113,6 +113,9 @@ func TestU16aAuthoredEndPredicate(t *testing.T) {
 		{"UnpinnedLaterPage", []int{200, 200}, []string{`{"done":true}`, `{"done":false}`}, "not_held", ""},
 		{"PinnedEarlyMarker", []int{200, 200}, []string{`{"done":true}`, `{"done":false}`}, "not_held", ""},
 		{"PinnedAfterMarker", []int{200, 200}, []string{`{"done":true}`, `{"done":false}`}, "held", ""},
+		{"PinnedCursorAbsent", []int{200, 200}, []string{`{"done":false}`, `{"done":true}`}, "not_held", ""},
+		{"PinnedCursorLimit", []int{200, 200}, []string{`{"done":false,"next":"two"}`, `{"done":true}`}, "not_held", ""},
+		{"PinnedFailure", []int{500, 200}, []string{`{}`, `{"done":true}`}, "not_held", ""},
 		{"Fits", []int{200}, []string{`{"done":true}`}, NotObserved, "data_fit_in_read"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
@@ -133,12 +136,19 @@ func TestU16aAuthoredEndPredicate(t *testing.T) {
 			if row.name == "CommandPrefix" {
 				ch.Preimage["invocation"] = plan.Object{"words": plan.Array{"sync", "extra"}}
 			}
-			if row.name == "PinnedEarlyMarker" || row.name == "PinnedAfterMarker" {
+			if row.name == "PinnedEarlyMarker" || row.name == "PinnedAfterMarker" || row.name == "PinnedCursorAbsent" || row.name == "PinnedCursorLimit" || row.name == "PinnedFailure" {
 				listed := plan.Array{plan.Object{}}
 				if row.name == "PinnedEarlyMarker" {
 					listed = append(listed, plan.Object{})
 				}
 				pin := plan.Object{"predicate": "request_sequence", "expected": plan.Object{"literal": plan.Object{"requests": listed, "paging": plan.Object{"kind": "counter"}}}}
+				if row.name == "PinnedCursorAbsent" || row.name == "PinnedCursorLimit" {
+					paging := object(object(object(pin["expected"])["literal"])["paging"])
+					paging["kind"], paging["part"] = "cursor", "/next"
+					if row.name == "PinnedCursorLimit" {
+						paging["limit"] = strictjson.Number("1")
+					}
+				}
 				object(ch.Subject["live"])["runbooks"] = plan.Array{plan.Object{"name": "book", "steps": plan.Array{plan.Object{"name": "own", "checks": plan.Array{pin}}}}}
 			}
 
@@ -147,7 +157,11 @@ func TestU16aAuthoredEndPredicate(t *testing.T) {
 			run.StdoutSeen = 2
 			run.Live.Exchanges = nil
 			for i, status := range row.statuses {
-				run.Live.Exchanges = append(run.Live.Exchanges, observe.Exchange{Position: i + 1, Ordinal: 1, Class: "answered", Status: status, ResponseBody: []byte(row.bodies[i])})
+				class := "answered"
+				if row.name == "PinnedFailure" && status == 500 {
+					class = "remote-failed"
+				}
+				run.Live.Exchanges = append(run.Live.Exchanges, observe.Exchange{Position: i + 1, Ordinal: 1, Class: class, Status: status, ResponseBody: []byte(row.bodies[i])})
 			}
 			var value any = "ok"
 			if row.name == "PreconditionOnly" {
