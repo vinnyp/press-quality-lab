@@ -123,10 +123,15 @@ func declaredMaximum(ch plan.Check) (int, bool) {
 		pre["invocation"] = plan.Object{"words": pre["words"]}
 		ch.Preimage = pre
 	}
-	calls := object(requestDeclaration(ch)["calls"])
+	declaration := requestDeclaration(ch)
+	value, present := declaration["calls"]
 	if ch.Preimage["family"] == "mcp" && (ch.Preimage["probe"] == "start" || ch.Preimage["probe"] == "listing") {
-		calls = object(object(object(ch.Subject["live"])["mcp"])["calls_per_start"])
+		value, present = object(object(ch.Subject["live"])["mcp"])["calls_per_start"]
 	}
+	if present && value == nil {
+		return 0, true
+	}
+	calls := object(value)
 	n, err := strconv.Atoi(fmt.Sprint(calls["max"]))
 	return n, err == nil && n >= 0
 }

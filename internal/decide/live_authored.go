@@ -136,6 +136,22 @@ func liveAuthoredPredicate(ch plan.Check, c observe.Controls, e Evidence) Result
 	}
 	size := comparison.TargetSize
 	r := level8(ch, c, e)
+	if marker := liveAuthoredMarker(ch, e); marker.Level != 0 {
+		return marker
+	}
+	if size != nil {
+		r.TargetSize = size
+		if r.Outcome == "held" && *size == 0 {
+			r.Outcome = NotObserved
+			r.Reason = "empty_target"
+			r.Cause = "empty_comparison"
+		}
+	}
+	return r
+}
+
+// liveAuthoredMarker is step 22, before a minimum-call shortfall.
+func liveAuthoredMarker(ch plan.Check, e Evidence) Result {
 	if marker := object(requestDeclaration(ch)["end_marker"]); marker != nil && ch.Preimage["dimension"] == "completeness-signaling" {
 		reads := array(object(ch.Preimage["expected"])["reads"])
 		ownRead := false
@@ -186,25 +202,15 @@ func liveAuthoredPredicate(ch plan.Check, c observe.Controls, e Evidence) Result
 			}
 			marked := last != nil && syncPartMatches(last.ResponseBody, marker)
 			if last == nil {
-				r.Outcome = "not_held"
-				r.FailureKind = "predicate"
+				return Result{Outcome: "not_held", FailureKind: "predicate", Level: 7}
 			} else if object(ch.Preimage["parameters"])["expects_truncation"] == true {
 				if marked {
 					return comparisonFault("data_fit_in_read")
 				}
 			} else if !marked {
-				r.Outcome = "not_held"
-				r.FailureKind = "predicate"
+				return Result{Outcome: "not_held", FailureKind: "predicate", Level: 7}
 			}
 		}
 	}
-	if size != nil {
-		r.TargetSize = size
-		if r.Outcome == "held" && *size == 0 {
-			r.Outcome = NotObserved
-			r.Reason = "empty_target"
-			r.Cause = "empty_comparison"
-		}
-	}
-	return r
+	return Result{}
 }

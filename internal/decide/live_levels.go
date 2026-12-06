@@ -66,6 +66,14 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 			}
 			own.Preimage["words"] = inv.Key["words"]
 		}
+		if ch.Preimage["family"] == "mcp" && inv.Key["kind"] == "tool_call" {
+			pre := plan.Object{}
+			for k, v := range own.Preimage {
+				pre[k] = v
+			}
+			pre["invocation"] = plan.Object{"tool": inv.Key["tool"], "arguments": inv.Key["arguments"]}
+			own.Preimage = pre
+		}
 		start := ch.Preimage["family"] == nil && inv.Key["kind"] == "server_start"
 		if start {
 			own.Preimage = plan.Object{}
@@ -114,6 +122,12 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "completeness" && priority >= 22 {
 		if result := syncCompletenessMarker(ch, e); result.Level != 0 {
 			return result
+		}
+	}
+	if priority == 23 {
+		// The families decide their step 21 conditions before shortfall.
+		if condition := liveShortfallCondition(ch, c, e); condition.Level != 0 {
+			return condition
 		}
 	}
 	return best
@@ -304,6 +318,16 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		if m.Faulted {
 			return Result{Outcome: "not_held", FailureKind: "predicate", Level: 7}, 21
 		}
+	}
+	if ch.Preimage["family"] == nil {
+		if marker := liveAuthoredMarker(ch, e); marker.Level != 0 {
+			return marker, 22
+		}
+	}
+	if shortfall := liveShortfall(ch, run); shortfall.Level != 0 {
+		return shortfall, 23
+	}
+	if m := run.Live.MCP; m != nil && ch.Preimage["family"] == nil {
 		code := 0
 		if m.Kind == "rpc_error" || m.Kind == "error_result" {
 			code = 1

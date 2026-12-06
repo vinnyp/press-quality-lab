@@ -47,35 +47,6 @@ func mcpResult(ch plan.Check, e Evidence) Result {
 			return Result{Outcome: NotObserved, Reason: "harness_fault", Cause: "result_cut", Level: 8}
 		}
 	}
-	if ch.Preimage["probe"] != "forced_budget" {
-		for _, inv := range e.Invocations {
-			m := inv.Run.Live.MCP
-			if m.Kind != "result" {
-				continue
-			}
-			var calls strictjson.Object
-			if inv.Key["kind"] == "server_start" {
-				calls = object(object(object(ch.Subject["live"])["mcp"])["calls_per_start"])
-			} else {
-				tool := plan.MCPTool(ch.Subject, inv.Key["tool"])
-				if tool["invalid_arguments"] != nil && strictjson.EqualJSON(tool["invalid_arguments"], inv.Key["arguments"]) {
-					continue
-				}
-				calls = object(tool["calls"])
-			}
-			minimum, err := strconv.Atoi(fmt.Sprint(calls["min"]))
-			if err != nil || minimum == 0 {
-				continue
-			}
-			answered := true
-			for _, x := range inv.Run.Live.Exchanges {
-				answered = answered && x.Class == "answered"
-			}
-			if answered && len(inv.Run.Live.Exchanges) < minimum {
-				return Result{Outcome: NotObserved, Reason: "network_unverifiable", Cause: "bypass", Level: 8}
-			}
-		}
-	}
 
 	for _, inv := range e.Invocations {
 		if inv.Run.Live.MCP.Faulted {
