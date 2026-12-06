@@ -30,6 +30,11 @@ func wire(t *testing.T, revision string, steps []wireStep) *Client {
 	done := make(chan error, 1)
 	c := &Client{options: Options{Revision: revision, Budget: budget(unconfined.Budget{Duration: 30 * time.Second}, nil)}, input: reqW, output: outR, reader: bufio.NewReader(outR), revision: revision}
 	go func() {
+		defer func() {
+			if err := outW.Close(); err != nil {
+				t.Error(err)
+			}
+		}()
 		dec := json.NewDecoder(reqR)
 		for i, step := range steps {
 			var req struct {
@@ -90,9 +95,6 @@ func wire(t *testing.T, revision string, steps []wireStep) *Client {
 			t.Error(err)
 		}
 		if err := reqR.Close(); err != nil {
-			t.Error(err)
-		}
-		if err := outW.Close(); err != nil {
 			t.Error(err)
 		}
 	})

@@ -24,14 +24,20 @@ type Source struct {
 // Start is the dependency-footprint stub; Observe owns live invocation setup.
 // It starts path with an explicit environment and file descriptors.
 // The caller owns waiting for the process and tracking its process group.
-func (Launcher) Start(path string, args, env []string, files []*os.File) (*os.Process, error) {
+func (l Launcher) Start(path string, args, env []string, files []*os.File) (*os.Process, error) {
+	return l.StartInDirectory(path, "", args, env, files)
+}
+
+// StartInDirectory starts the approved process in the invocation's directory.
+// The caller validates that directory against its workspace before launching.
+func (Launcher) StartInDirectory(path, directory string, args, env []string, files []*os.File) (*os.Process, error) {
 	if err := refuseRoot(os.Geteuid()); err != nil {
 		return nil, err
 	}
 	if err := closeInherited(); err != nil {
 		return nil, err
 	}
-	return os.StartProcess(path, args, &os.ProcAttr{Env: env, Files: files, Sys: &syscall.SysProcAttr{Setsid: true}})
+	return os.StartProcess(path, args, &os.ProcAttr{Dir: directory, Env: env, Files: files, Sys: &syscall.SysProcAttr{Setsid: true}})
 }
 
 // closeInherited also covers descriptors inherited without FD_CLOEXEC. Go's

@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,7 +31,7 @@ type Window interface {
 // U11's Launcher implements this boundary; environment construction and budget
 // measurements likewise stay with U11 and are supplied by the caller.
 type Launcher interface {
-	Start(string, []string, []string, []*os.File) (*os.Process, error)
+	StartInDirectory(string, string, []string, []string, []*os.File) (*os.Process, error)
 }
 
 // Timing holds QL38 observations supplied by the unconfined budget adapter.
@@ -46,13 +48,20 @@ type Budget func(time.Duration) (Timing, error)
 // Options identifies an approved private copy, U11's launcher, its explicitly
 // constructed environment and its start budget. A nil environment is refused.
 type Options struct {
-	Workspace   *throwaway.Workspace
+	Workspace *throwaway.Workspace
+	// Directory is the invocation directory inside Workspace. If empty, HOME is used.
+	Directory   string
 	Copy        throwaway.LiveCopy
 	Args        []string
 	Launcher    Launcher
 	Environment []string
 	Revision    string
 	Budget      Budget
+}
+
+// EndReason keeps simultaneous end observations without choosing between them.
+type EndReason struct {
+	Crash, Timeout, Ceiling, Teardown bool
 }
 
 // Answer contains observations, never a check verdict. Class is one of result,
@@ -63,6 +72,8 @@ type Answer struct {
 	Message, Result json.RawMessage
 	Faulted, Cut    bool
 	Timing          Timing
+	// EndReason records why this invocation ended the server start, independently of Class.
+	EndReason EndReason
 }
 
 // inputPipe allows the ordering test to observe the actual write boundary.
@@ -85,6 +96,8 @@ type Client struct {
 	starts         int
 	id             int
 	ended          bool
+	startClock     time.Time
+	endReason      EndReason
 	// Stderr and StderrCut may be read after Close.
 	Stderr       []byte
 	StderrCut    bool
@@ -115,7 +128,11 @@ func Start(o Options) (*Client, Answer, error) {
 
 func (c *Client) open() (Answer, error) {
 	o := c.options
-	start := time.Now()
+	start := c.startClock
+	if start.IsZero() {
+		start = time.Now()
+		c.startClock = start
+	}
 	if o.Revision == "" || o.Revision == "2026-07-28" {
 		c.revision = "2026-07-28"
 		a, err := c.exchange("server/discover", map[string]any{}, start, o.Budget)
@@ -134,6 +151,9 @@ func (c *Client) open() (Answer, error) {
 			}
 			return a, nil
 		}
+		if a.Class == "timeout" {
+			c.startClock = time.Now()
+		}
 		if a.Class == "crashed" {
 			if err := c.stop(); err != nil {
 				return a, err
@@ -147,7 +167,7 @@ func (c *Client) open() (Answer, error) {
 	if c.revision == "" {
 		c.revision = "2025-11-25"
 	}
-	a, err := c.exchange("initialize", map[string]any{"protocolVersion": c.revision, "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "pql", "version": "1"}}, time.Now(), o.Budget)
+	a, err := c.exchange("initialize", map[string]any{"protocolVersion": c.revision, "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "pql", "version": "1"}}, c.startClock, o.Budget)
 	if err != nil || a.Class != "result" {
 		return a, err
 	}
@@ -193,7 +213,7 @@ func (c *Client) List() ([]json.RawMessage, Answer, error) {
 	defer c.mu.Unlock()
 	params := map[string]any{}
 	var tools []json.RawMessage
-	start := time.Now()
+	start := c.startClock
 	for {
 		a, err := c.exchange("tools/list", params, start, c.options.Budget)
 		if err != nil || a.Class != "result" {
@@ -220,7 +240,7 @@ func (c *Client) Call(name string, arguments json.RawMessage, budget Budget, win
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.ended {
-		return Answer{Class: "server_ended"}, nil
+		return Answer{Class: "server_ended", EndReason: c.endReason}, nil
 	}
 	if !json.Valid(arguments) {
 		return a, fmt.Errorf("invalid tool arguments")
@@ -271,8 +291,13 @@ func (c *Client) write(v any) error {
 }
 
 func (c *Client) exchange(method string, params map[string]any, start time.Time, budget Budget) (a Answer, err error) {
+	defer func() {
+		if c.ended {
+			a.EndReason = c.endReason
+		}
+	}()
 	if c.ended {
-		return Answer{Class: "server_ended"}, nil
+		return Answer{Class: "server_ended", EndReason: c.endReason}, nil
 	}
 	c.activeStart = start
 	c.activeBudget = budget
@@ -288,7 +313,7 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 			if method == "server/discover" && c.options.Revision == "" {
 				return a, err
 			}
-			return a, errors.Join(err, c.stop())
+			return a, errors.Join(err, c.end(timingEnd(a.Timing)))
 		}
 		exited, e := throwaway.ProcessExited(c.proc.Pid)
 		if e != nil {
@@ -296,7 +321,7 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 		}
 		if exited {
 			a.Class = "crashed"
-			return a, c.stop()
+			return a, c.end(EndReason{Crash: true})
 		}
 		return a, err
 	}
@@ -310,11 +335,12 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 		}
 		if a.Timing.OverBudget || a.Timing.AtCeiling {
 			a.Class = "timeout"
-			// Discovery may be silent yet accept initialize on this same process.
-			if method == "server/discover" && c.options.Revision == "" {
+			// Only clean discovery silence may continue with initialize. A faulted
+			// or cut discovery cannot fall back, so its timeout ends the start.
+			if method == "server/discover" && c.options.Revision == "" && !a.Faulted && !a.Cut {
 				return a, nil
 			}
-			return a, c.stop()
+			return a, c.end(timingEnd(a.Timing))
 		}
 		if err = c.output.SetReadDeadline(time.Now().Add(5 * time.Millisecond)); err != nil {
 			return a, err
@@ -343,7 +369,7 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 				if exited {
 					a.Class = "crashed"
 					a.Message = line
-					return a, c.stop()
+					return a, c.end(EndReason{Crash: true})
 				}
 			}
 			if readErr == bufio.ErrBufferFull || errors.Is(readErr, os.ErrDeadlineExceeded) {
@@ -352,7 +378,7 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 			if readErr != nil {
 				a.Class = "crashed"
 				a.Message = line
-				return a, c.stop()
+				return a, c.end(EndReason{Crash: true})
 			}
 			continue
 		}
@@ -434,6 +460,26 @@ func (c *Client) launch() (err error) {
 	if changed {
 		return fmt.Errorf("MCP executable copy changed")
 	}
+	directory := o.Directory
+	if directory == "" {
+		for _, entry := range o.Environment {
+			if strings.HasPrefix(entry, "HOME=") {
+				directory = strings.TrimPrefix(entry, "HOME=")
+			}
+		}
+	}
+	directory, err = filepath.EvalSymlinks(directory)
+	if err != nil {
+		return err
+	}
+	workspace, err := filepath.EvalSymlinks(o.Workspace.Path())
+	if err != nil {
+		return err
+	}
+	relative, err := filepath.Rel(workspace, directory)
+	if err != nil || !filepath.IsLocal(relative) || relative == "." {
+		return fmt.Errorf("MCP directory must be inside workspace")
+	}
 	env := append([]string{}, o.Environment...)
 	inR, inW, err := os.Pipe()
 	if err != nil {
@@ -450,7 +496,8 @@ func (c *Client) launch() (err error) {
 		return errors.Join(err, inW.Close(), outR.Close())
 	}
 	defer func() { err = errors.Join(err, errW.Close()) }()
-	p, err := o.Launcher.Start(o.Copy.Path, append([]string{o.Copy.Path}, o.Args...), env, []*os.File{inR, outW, errW})
+	c.startClock = time.Now()
+	p, err := o.Launcher.StartInDirectory(o.Copy.Path, directory, append([]string{o.Copy.Path}, o.Args...), env, []*os.File{inR, outW, errW})
 	if err != nil {
 		return errors.Join(err, inW.Close(), outR.Close(), errR.Close())
 	}
@@ -461,6 +508,7 @@ func (c *Client) launch() (err error) {
 	c.reader = bufio.NewReader(outR)
 	c.starts++
 	c.ended = false
+	c.endReason = EndReason{}
 	c.errDone = make(chan error, 1)
 	go func() {
 		b, e := io.ReadAll(io.LimitReader(errR, MessageBound+1))
@@ -487,9 +535,23 @@ func (c *Client) launch() (err error) {
 
 // Close follows QL48 teardown through U11's group handler and reaps the leader.
 func (c *Client) Close() error { c.mu.Lock(); defer c.mu.Unlock(); return c.stop() }
+func timingEnd(t Timing) EndReason {
+	return EndReason{Timeout: t.OverBudget, Ceiling: t.AtCeiling}
+}
+
+func (c *Client) end(reason EndReason) error {
+	if !c.ended {
+		c.endReason = reason
+	}
+	return c.stop()
+}
+
 func (c *Client) stop() error {
 	if c.proc == nil || c.ended {
 		return nil
+	}
+	if c.endReason == (EndReason{}) {
+		c.endReason = EndReason{Teardown: true}
 	}
 	c.ended = true
 	inputErr := c.input.Close()
