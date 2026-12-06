@@ -846,7 +846,7 @@
             "cost": "0",
             "unit": "synthetic"
           },
-          "recording_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "recording_digest": null,
           "complete": false,
           "families": [
             {
@@ -923,12 +923,12 @@
           ],
           "exchanges": [
             {
-              "class": "answered",
-              "count": 41
-            },
-            {
               "class": "injected",
               "count": 9
+            },
+            {
+              "class": "answered",
+              "count": 41
             }
           ],
           "refusals": [],

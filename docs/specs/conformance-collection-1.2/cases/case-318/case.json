@@ -1111,12 +1111,12 @@
           ],
           "exchanges": [
             {
-              "class": "answered",
-              "count": 51
-            },
-            {
               "class": "injected",
               "count": 9
+            },
+            {
+              "class": "answered",
+              "count": 51
             }
           ],
           "refusals": [],
@@ -1155,20 +1155,6 @@
                   "tool": "list_items"
                 },
                 "calls": 10,
-                "cost": "0"
-              },
-              {
-                "target": {
-                  "tool": "get_item"
-                },
-                "calls": 0,
-                "cost": "0"
-              },
-              {
-                "target": {
-                  "tool": "search_items"
-                },
-                "calls": 0,
                 "cost": "0"
               },
               {

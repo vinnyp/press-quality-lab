@@ -585,12 +585,12 @@
           ],
           "exchanges": [
             {
-              "class": "answered",
-              "count": 25
-            },
-            {
               "class": "injected",
               "count": 3
+            },
+            {
+              "class": "answered",
+              "count": 25
             }
           ],
           "refusals": [],

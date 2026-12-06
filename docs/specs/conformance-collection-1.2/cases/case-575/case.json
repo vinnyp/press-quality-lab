@@ -555,12 +555,12 @@
           ],
           "exchanges": [
             {
-              "class": "answered",
-              "count": 3
-            },
-            {
               "class": "unmatched",
               "count": 8
+            },
+            {
+              "class": "answered",
+              "count": 3
             }
           ],
           "refusals": [],

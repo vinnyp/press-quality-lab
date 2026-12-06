@@ -889,16 +889,16 @@
           ],
           "exchanges": [
             {
-              "class": "answered",
-              "count": 42
+              "class": "injected",
+              "count": 11
             },
             {
               "class": "remote-failed",
               "count": 1
             },
             {
-              "class": "injected",
-              "count": 11
+              "class": "answered",
+              "count": 42
             }
           ],
           "refusals": [],

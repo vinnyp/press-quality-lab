@@ -663,12 +663,18 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
     families.sort(key=lambda b: order.index(b['family']))
     costs = []
     if mode == 'live':
-        entries = subject['live']['commands']
+        targets = [(r['target'], r['cost_per_call']) for r in plan['invocations']]
         mcp = subject['live']['mcp']
-        entries = [({'words': c['words']}, c['cost_per_call']) for c in entries] + ([({'tool': t['name']}, t['cost_per_call']) for t in mcp['tools']] if isinstance(mcp, dict) else [])
-        for row in obs['calls']:
-            price = '0' if row['target'].get('engine') else next(p for t, p in entries if t == row['target'])
-            costs.append(dict(target=row['target'], calls=row['calls'], cost=plans.decimal_text(Decimal(price) * row['calls'])))
+        start_price = max((Decimal(t['cost_per_call']) for t in mcp['tools']), default=Decimal(0)) if isinstance(mcp, dict) else Decimal(0)
+        sync = subject['live']['sync']
+        enumeration_price = next((r['cost_per_call'] for r in plan['invocations']
+            if isinstance(sync, dict) and r['target'] == dict(words=sync['command'])), '0')
+        targets += [(dict(engine='server_start'), start_price),
+                    (dict(engine='enumeration'), enumeration_price), (dict(engine='identity_check'), '0')]
+        for target, price in targets:
+            for row in obs['calls']:
+                if row['target'] == target and row['calls']:
+                    costs.append(dict(target=target, calls=row['calls'], cost=plans.decimal_text(Decimal(price) * row['calls'])))
     cost_report = dict(calls=costs, total_calls=sum(r['calls'] for r in costs),
         total_cost=plans.decimal_text(sum((Decimal(r['cost']) for r in costs), Decimal(0))), overruns=[], bypass_counted=False) if mode == 'live' else None
     if cost_report is not None:
@@ -677,14 +683,16 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
             if target.get('engine') == 'identity_check':
                 continue
             maximum = next((r['max_calls'] for r in plan['invocations'] if r['target'] == target),
-                plan['enumerations']['max_pages'] if target.get('engine') == 'enumeration' else 0)
+                plan['enumerations']['max_pages'] if target.get('engine') == 'enumeration' else
+                plan['server_starts']['max_calls'] if target.get('engine') == 'server_start' else 0)
             excess = max(0, row['calls'] - maximum)
             if excess:
                 price = Decimal(row['cost']) / row['calls']
                 cost_report['overruns'].append(dict(target=target, calls_over=excess, cost_over=plans.decimal_text(price * excess)))
     summary = dict(plan=dict(digest='0' * 64, **plan['totals']) if plan else None,
-        recording_digest=recording_digest(spec['recording']) if mode == 'replay' and spec.get('recording', 'twin') != 'twin' else '0' * 64, complete=obs['complete'], families=families, authored=authored,
-        behaviours=behaviour_counts(subject, rows, results, obs['behaviours']), exchanges=obs['exchanges'], refusals=obs['refusals'],
+        recording_digest=recording_digest(spec['recording']) if mode == 'replay' and spec.get('recording', 'twin') != 'twin' else ('0' * 64 if mode == 'replay' or twin_id else None), complete=obs['complete'], families=families, authored=authored,
+        behaviours=behaviour_counts(subject, rows, results, obs['behaviours']), exchanges=sorted(obs['exchanges'], key=lambda r: ['injected', 'unmatched', 'foreign', 'remote-failed', 'remote-refused', 'answered'].index(r['class'])),
+        refusals=sorted(obs['refusals'], key=lambda r: ['QL29', 'QL34', 'QL44'].index(r['rule'])),
         refusals_not_kept=obs['refusals_not_kept'], cost_report=cost_report)
     host = dict(os_version=None, os_build=None, arch=None)
     report = dict(report_version='2', host=host, standing='none', baseline_standing=None, withdrawn=[], mode=mode,
