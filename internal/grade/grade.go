@@ -497,6 +497,11 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if err != nil {
 		return 70, err
 	}
+	if o.Mode.IsLive() {
+		for _, note := range omissionNotes(p) {
+			notes = append(notes, d.Masker.Mask(note))
+		}
+	}
 	hostValue, hostErr := d.Host()
 	if hostErr != nil {
 		return 70, hostErr
@@ -634,7 +639,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if digest, ok := subjectObject(result.Live["summary"])["recording_digest"].(string); ok {
 			result.RecordingDigest = &digest
 		}
-		liveJudgeCounts(p, output, result.Live)
+		liveJudgeCounts(p, output, result.Live, checks)
 		rejected := output["outcome"] == "rejected"
 		code = judgedCode
 		if rejected || collectionFault {

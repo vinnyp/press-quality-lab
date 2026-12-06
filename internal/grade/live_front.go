@@ -467,9 +467,25 @@ func liveCollect(p plan.Plan, source observe.LiveSource, w *throwaway.Workspace,
 }
 
 // liveJudgeCounts reads the judge's results, never evidence-side resolutions.
-func liveJudgeCounts(p plan.Plan, output strictjson.Object, live strictjson.Object) {
+func liveJudgeCounts(p plan.Plan, output strictjson.Object, live strictjson.Object, collected ...[]collect.Check) {
 	if live == nil {
 		return
+	}
+	auth := map[string]bool{}
+	for _, checks := range collected {
+		for _, check := range checks {
+			// QL50 reads only this check's invocations, never captures of earlier steps.
+			for _, invocation := range check.Invocations {
+				if invocation.Run.Live == nil {
+					continue
+				}
+				for _, exchange := range invocation.Run.Live.Exchanges {
+					if exchange.Class == "answered" && (exchange.Status == 401 || exchange.Status == 403) {
+						auth[check.Plan.ID] = true
+					}
+				}
+			}
+		}
 	}
 	byID := map[string]strictjson.Object{}
 	for _, v := range subjectArray(output["checks"]) {
@@ -499,11 +515,15 @@ func liveJudgeCounts(p plan.Plan, output strictjson.Object, live strictjson.Obje
 		} else {
 			families[family] = add(families[family])
 		}
-		if ch.Qualifying {
-			c := behaviours[ch.Behaviour]
+		behaviour, qualifying := ch.Behaviour, ch.Qualifying
+		if auth[ch.ID] && ch.Required["crediting"] == true {
+			behaviour, qualifying = "auth_and_errors", true
+		}
+		if qualifying {
+			c := behaviours[behaviour]
 			c.qualifying++
 			c = add(c)
-			behaviours[ch.Behaviour] = c
+			behaviours[behaviour] = c
 		}
 	}
 	n := func(i int) strictjson.Number { return strictjson.Number(fmt.Sprint(i)) }

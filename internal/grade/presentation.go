@@ -113,6 +113,13 @@ func (r Result) standingNotes() []string {
 
 func actionContext(result Result, checks []collect.Check, controls observe.Controls) record.ActionContext {
 	context := record.ActionContext{Flagged: result.Standing.Standing == "flagged", InvocationCauses: map[string]record.Cause{}}
+	if result.Mode == "live" || result.Mode == "replay" {
+		context.LiveResults = map[string]record.Resolution{}
+		for _, check := range checks {
+			context.LiveResults[check.Plan.ID] = record.Resolution{Result: check.Result}
+		}
+		return context
+	}
 	if result.Standing.Cause != nil {
 		context.GateCause = record.Cause(*result.Standing.Cause)
 		return context

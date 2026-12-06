@@ -3,6 +3,7 @@ package grade
 import (
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/vinnyp/press-quality-lab/internal/collect"
@@ -135,6 +136,9 @@ func replayFront(d Dependencies, result *Result, w *throwaway.Workspace, in snap
 	}
 
 	if set.Unusable != "" {
+		if _, err := io.WriteString(d.Stderr, Escape("Recording set unusable: "+set.Unusable+".")+"\n"); err != nil {
+			return 70, err
+		}
 		result.Live = replayLive(set)
 		checks := make([]collect.Check, 0, len(p.Checks))
 		for _, ch := range p.Checks {

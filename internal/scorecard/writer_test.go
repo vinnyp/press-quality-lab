@@ -16,7 +16,7 @@ func writerPolicy(source []byte) error {
 	}
 	// All calls in this small renderer are enumerated. A new writer path or
 	// alias must be reviewed explicitly, and cannot silently bypass line.
-	allowed := map[string]bool{"io.WriteString": true, "strictjson.AppendValue": true, "strings.TrimSuffix": true, "fmt.Sprintf": true, "p.escape": true, "p.line": true, "obj": true, "arr": true, "text": true, "reason": true, "label": true, "len": true, "string": true, "action": true, "listed": true, "showCheck": true}
+	allowed := map[string]bool{"io.WriteString": true, "strictjson.AppendValue": true, "strings.TrimSuffix": true, "fmt.Sprintf": true, "p.escape": true, "p.line": true, "obj": true, "arr": true, "text": true, "reason": true, "label": true, "len": true, "string": true, "action": true, "listed": true, "showCheck": true, "renderLiveSummary": true}
 	var problem error
 	for _, decl := range f.Decls {
 		fn, ok := decl.(*ast.FuncDecl)

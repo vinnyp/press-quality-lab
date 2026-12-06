@@ -80,6 +80,7 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 	if doc["mode"] == "live" || doc["mode"] == "replay" {
 		live := obj(doc["live"])
 		p.line("mode: " + text(doc["mode"]) + "; standing: none")
+		renderLiveSummary(p, obj(live["summary"]))
 		if live["grade_id"] != nil {
 			p.line("grade id: " + text(live["grade_id"]))
 		}
@@ -135,6 +136,15 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 		id := text(c["id"])
 		p.line("  check " + id + ": " + text(c["result"]) + reason(c))
 		action(c["id"], nil)
+		for _, value := range arr(obj(doc["live"])["causes"]) {
+			cause := obj(value)
+			if text(cause["check_id"]) == id {
+				p.line("  cause: " + text(cause["cause"]))
+				if cause["exchange"] != nil {
+					p.line("  exchange: " + text(cause["exchange"]))
+				}
+			}
+		}
 		observed := evidence[id]
 		if observed["unasserted_4xx"] == true {
 			p.line("  next action: An answered 4xx ended a request this step sent, and no request assertion of the step compares that request or one before it, so the check was judged. If the API's data differs from what the check expects, add a request assertion that pins that request (QL46), or, for the sync's run, pin its `requests` (QL52); for any other generated probe, check its declared live arguments.")
@@ -287,4 +297,31 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 		p.line("comparison: missing")
 	}
 	return p.err
+}
+
+// renderLiveSummary displays the stored counts in their specified list order.
+// The judge and relay own these measurements; presentation never tallies them.
+func renderLiveSummary(p *printer, summary object) {
+	if summary == nil {
+		return
+	}
+	authored := obj(summary["authored"])
+	p.line("authored checks: judged=" + text(authored["judged"]) + " not_measured=" + text(authored["not_measured"]))
+	for _, value := range arr(summary["families"]) {
+		row := obj(value)
+		p.line("family " + text(row["family"]) + ": judged=" + text(row["judged"]) + " not_measured=" + text(row["not_measured"]))
+	}
+	for _, value := range arr(summary["behaviours"]) {
+		row := obj(value)
+		p.line("behaviour " + text(row["behaviour"]) + ": qualifying=" + text(row["qualifying"]) + " judged=" + text(row["judged"]))
+	}
+	for _, value := range arr(summary["exchanges"]) {
+		row := obj(value)
+		p.line("exchanges " + text(row["class"]) + ": count=" + text(row["count"]))
+	}
+	for _, value := range arr(summary["refusals"]) {
+		row := obj(value)
+		p.line("refusals " + text(row["rule"]) + ": count=" + text(row["count"]))
+	}
+	p.line("refusals not kept: " + text(summary["refusals_not_kept"]))
 }
