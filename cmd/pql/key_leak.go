@@ -58,6 +58,9 @@ func (c *keyLeakCollector) text(place string, b []byte, cut, shape bool) {
 		b = b[:bound]
 	}
 	c.facts.ScanBound = c.facts.ScanBound || cut
+	if cut {
+		c.facts.ScanDetails = append(c.facts.ScanDetails, place+": kept stream or result byte bound reached")
+	}
 	c.value(place, b)
 	if shape {
 		for _, v := range livemask.ShapeValues(string(b)) {
@@ -118,6 +121,10 @@ func (c *keyLeakCollector) home(home string, l strictjson.Object, store string, 
 		}
 	}})
 	c.facts.ScanBound = c.facts.ScanBound || e != nil || result.BoundReached || result.Unreadable
+	c.facts.ScanDetails = append(c.facts.ScanDetails, result.LiveDetails...)
+	if e != nil {
+		c.facts.ScanDetails = append(c.facts.ScanDetails, "home scan could not finish")
+	}
 }
 func (c *keyLeakCollector) exchange(f *relaywire.Exchange, config relaywire.Config) {
 	if f.Invocation == "identity" {
@@ -132,6 +139,7 @@ func (c *keyLeakCollector) exchange(f *relaywire.Exchange, config relaywire.Conf
 	if json.Unmarshal(f.Response, &response) != nil || json.Unmarshal(f.Attribution, &attribution) != nil {
 		c.mu.Lock()
 		c.facts.ScanBound = true
+		c.facts.ScanDetails = append(c.facts.ScanDetails, "request or response frame could not be read")
 		c.mu.Unlock()
 		return
 	}
@@ -173,6 +181,7 @@ func (c *keyLeakCollector) result() observe.KeyLeakFacts {
 	defer c.mu.Unlock()
 	out := c.facts
 	out.Leaks = append([]observe.Leak(nil), out.Leaks...)
+	out.ScanDetails = append([]string(nil), out.ScanDetails...)
 	seen := map[shapePlace]bool{}
 	for _, s := range c.shapes {
 		if seen[s] {
@@ -203,6 +212,9 @@ func (s *liveCommandSource) KeyLeakEvidence() (observe.KeyLeakFacts, error) {
 		out.Leaks = append(out.Leaks, observe.Leak{Place: "request", Encoding: "QL23"})
 	}
 	out.ScanBound = out.ScanBound || s.final.ScanBound
+	if s.final.ScanBound {
+		out.ScanDetails = append(out.ScanDetails, "subject request could not be read in full")
+	}
 	out.RelayFault = s.final.Inputs.AnyRelayFault || s.final.Inputs.RelayFault
 	out.RecordingBound = s.final.Inputs.RecordingBound || s.final.Inputs.LearnedBound
 	if err != nil && !s.final.Inputs.LearnedBound {

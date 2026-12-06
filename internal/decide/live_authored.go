@@ -65,7 +65,7 @@ func liveAuthoredComparison(ch plan.Check, e Evidence) Result {
 	var size *int64
 	if object(ch.Preimage["parameters"])["compares"] != nil {
 		if len(compared) != 2 {
-			return comparisonFault("runs_not_comparable")
+			return incomparable("two compared steps were not available")
 		}
 		var sizes [2]int64
 		var chains [2][][]observe.Exchange
@@ -73,7 +73,7 @@ func liveAuthoredComparison(ch plan.Check, e Evidence) Result {
 			own := invocationCheck(ch, inv)
 			parts := liveVolatile(own)
 			if inv.Run.Live == nil {
-				return comparisonFault("runs_not_comparable")
+				return incomparable("a compared step had no live exchange facts")
 			}
 			chains[i] = requestChains(inv.Run.Live.Exchanges)
 			if strings.HasPrefix(stringValue(ch.Preimage["predicate"]), "stdout_") || ch.Preimage["predicate"] == "json_path_equals" || ch.Preimage["predicate"] == "row_count" {
@@ -88,7 +88,7 @@ func liveAuthoredComparison(ch plan.Check, e Evidence) Result {
 			}
 		}
 		if len(chains[0]) != len(chains[1]) {
-			return comparisonFault("runs_not_comparable")
+			return incomparable("requests differed: different numbers of request chains")
 		}
 		for i, a := range chains[0] {
 			b := chains[1][i]
@@ -96,7 +96,7 @@ func liveAuthoredComparison(ch plan.Check, e Evidence) Result {
 			left, right := invocationCheck(ch, compared[0]), invocationCheck(ch, compared[1])
 			ar, br := a[0], b[0]
 			if !equalRequestParts(ar, br, assertionParts(left), assertionParts(right)) {
-				return comparisonFault("runs_not_comparable")
+				return incomparable("requests differed: paired first requests did not match")
 			}
 			last := func(xs []observe.Exchange) *observe.Exchange {
 				for j := len(xs) - 1; j >= 0; j-- {
@@ -108,7 +108,7 @@ func liveAuthoredComparison(ch plan.Check, e Evidence) Result {
 			}
 			x, y := last(a), last(b)
 			if x == nil || y == nil {
-				return comparisonFault("runs_not_comparable")
+				return incomparable("a request chain has no answered exchange")
 			}
 			xb, _ := comparisonBody(x.ResponseBody, array(liveVolatile(left)["response"]), false)
 			yb, _ := comparisonBody(y.ResponseBody, array(liveVolatile(right)["response"]), false)

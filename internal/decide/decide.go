@@ -17,7 +17,9 @@ const NetworkUnverifiable Reason = "network_unverifiable"
 type Result struct {
 	Unasserted4xx bool
 	// MissingRead lists credential names for QL47 scorecard detail only.
-	MissingRead          string
+	MissingRead string
+	// ComparisonDetail explains an already resolved comparison on the scorecard only.
+	ComparisonDetail     string
 	Fault                error
 	CauseExchange        string
 	Cause                string

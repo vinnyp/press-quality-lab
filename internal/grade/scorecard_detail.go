@@ -19,6 +19,12 @@ func addScorecardDetails(display record.EvidenceCopy, checks []collect.Check, ma
 		}
 		detail := []string{}
 		switch ch.Result.Cause {
+		case "scan_bound":
+			if ch.KeyLeak != nil {
+				for _, line := range ch.KeyLeak.ScanDetails {
+					detail = append(detail, "leak scan: "+line)
+				}
+			}
 		case "remote_failed":
 			for _, inv := range ch.Invocations {
 				if inv.Run.Live == nil {
@@ -27,6 +33,9 @@ func addScorecardDetails(display record.EvidenceCopy, checks []collect.Check, ma
 				for _, x := range inv.Run.Live.Exchanges {
 					if x.Class == "remote-failed" && x.Status == 0 && x.Closed == "failed" {
 						detail = append(detail, directNetworkAction)
+						if x.TransportCause != "" {
+							detail = append(detail, "transport: "+x.TransportCause)
+						}
 						break
 					}
 				}
@@ -43,6 +52,9 @@ func addScorecardDetails(display record.EvidenceCopy, checks []collect.Check, ma
 				}
 			}
 		case "runs_not_comparable":
+			if ch.Result.ComparisonDetail != "" {
+				detail = append(detail, ch.Result.ComparisonDetail)
+			}
 			for i, inv := range ch.Invocations {
 				detail = append(detail, fmt.Sprintf("run %d: %s", i+1, scorecardRunEnd(inv.Run)))
 				answered := 0

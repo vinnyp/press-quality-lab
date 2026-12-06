@@ -16,6 +16,8 @@ type KeyRead struct {
 // ExemptShapes lists places where a response or the pristine seed supplied a
 // shape. Values themselves never enter the evidence document.
 type KeyLeakFacts struct {
+	// ScanDetails stays outside the evidence document, for the scorecard only.
+	ScanDetails                                  []string
 	Found, ScanBound, RelayFault, RecordingBound bool
 	Short                                        []string
 	SecretEnvs                                   []string

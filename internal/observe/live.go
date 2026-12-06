@@ -24,6 +24,8 @@ type LiveTiming struct {
 // a non-empty Refusal; they are never answered or remote-failed exchanges.
 // Position and Ordinal are one-based within the invocation and request chain.
 type Exchange struct {
+	// TransportCause is an unwrapped diagnostic, used only on the scorecard.
+	TransportCause            string
 	Canary                    bool
 	Started, Ended            time.Duration
 	EndKnown                  bool

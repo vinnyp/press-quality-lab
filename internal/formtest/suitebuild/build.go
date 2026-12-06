@@ -77,6 +77,36 @@ func build(pkgDir, tags, out string) error {
 	if err != nil {
 		return err
 	}
+	return buildAt(root, pkgDir, tags, out, nil)
+}
+
+// BuildAt builds and records provenance from an explicitly prepared repository.
+// Release tests use a clean, committed snapshot to exercise VCS release checks.
+func BuildAt(t testing.TB, root, pkgDir, tags, out string, env []string) {
+	t.Helper()
+	if !filepath.IsAbs(root) {
+		t.Fatal("build repository must be absolute")
+	}
+	if err := buildAt(root, pkgDir, tags, out, env); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Env reads a Go setting through the same command boundary as builds.
+func Env(t testing.TB, name string) string {
+	t.Helper()
+	root, err := repository()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := runGo(root, nil, "env", name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSpace(string(data))
+}
+
+func buildAt(root, pkgDir, tags, out string, env []string) error {
 	pkg, err := packagePath(root, pkgDir)
 	if err != nil {
 		return err
@@ -85,7 +115,7 @@ func build(pkgDir, tags, out string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := runGo(root, nil, "build", "-tags", tags, "-o", out, pkg); err != nil {
+	if _, err := runGo(root, env, "build", "-tags", tags, "-o", out, pkg); err != nil {
 		return err
 	}
 	dir := os.Getenv("PQL_SUITE_PROVENANCE_DIR")

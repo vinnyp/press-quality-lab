@@ -78,9 +78,15 @@ func comparisonFault(cause string) Result {
 	return Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: cause, Level: 8}
 }
 
+func incomparable(detail string) Result {
+	r := comparisonFault("runs_not_comparable")
+	r.ComparisonDetail = detail
+	return r
+}
+
 func liveDeterminism(ch plan.Check, e Evidence) Result {
 	if len(e.Invocations) != 2 {
-		return comparisonFault("runs_not_comparable")
+		return incomparable("two runs were not available")
 	}
 	var outputs [2][]byte
 	var sizes [2]int64
@@ -89,7 +95,7 @@ func liveDeterminism(ch plan.Check, e Evidence) Result {
 	for i, inv := range e.Invocations {
 		r := inv.Run
 		if r.Live == nil || !AcceptedInvocationCode(ch, inv.Key, r.End.Code) || r.End.Signal != 0 || r.End.SignalName != "" || r.End.EngineKilled || r.Live.CouldNotStart {
-			return comparisonFault("runs_not_comparable")
+			return incomparable("a run failed")
 		}
 		nonempty := false
 		for _, x := range r.Live.Exchanges {
@@ -104,7 +110,7 @@ func liveDeterminism(ch plan.Check, e Evidence) Result {
 			nonempty = nonempty || x.Class == "answered" && size > 0
 		}
 		if !nonempty {
-			return comparisonFault("runs_not_comparable")
+			return incomparable("a run had no answered exchange with a non-empty body outside volatile response parts")
 		}
 		raw := r.Stdout
 		if r.Live.BaseURL != "" {
@@ -120,13 +126,13 @@ func liveDeterminism(ch plan.Check, e Evidence) Result {
 		outputs[i], sizes[i] = comparisonBody(raw, array(volatile["output"]), true)
 	}
 	if len(chains[0]) != len(chains[1]) {
-		return comparisonFault("runs_not_comparable")
+		return incomparable("requests differed: different numbers of request chains")
 	}
 	changed := false
 	for i, a := range chains[0] {
 		b := chains[1][i]
 		if !equalRequests(a[0], b[0], array(volatile["request"])) {
-			return comparisonFault("runs_not_comparable")
+			return incomparable("requests differed: paired first requests did not match")
 		}
 		last := func(xs []observe.Exchange) *observe.Exchange {
 			for j := len(xs) - 1; j >= 0; j-- {
@@ -138,7 +144,7 @@ func liveDeterminism(ch plan.Check, e Evidence) Result {
 		}
 		x, y := last(a), last(b)
 		if x == nil || y == nil {
-			return comparisonFault("runs_not_comparable")
+			return incomparable("a request chain has no answered exchange")
 		}
 		xb, _ := comparisonBody(x.ResponseBody, array(volatile["response"]), false)
 		yb, _ := comparisonBody(y.ResponseBody, array(volatile["response"]), false)

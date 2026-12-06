@@ -300,8 +300,8 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"cmd/pql/u18_release_fixture_test.go":              "0b3ed88c4b9b6272a51e73df24cd6828fb113d1c1cc2420a140dfa10e04140b0",
-	"cmd/pql/u18_release_pipeline_test.go":             "0b56abe316cb5492cfc603342b310458115e9f95b8634161044b8226603c0226",
+	"cmd/pql/u18_release_fixture_test.go":              "54e8c71ac467240dc3f6ffbe93b16b6a1378a694b219a670fc350187fb2608eb",
+	"cmd/pql/u18_release_pipeline_test.go":             "4a14e6cbeb42aee6ed3e43e55b043f101f2804e011934071bb886f44dac956fe",
 	"internal/unconfined/u16a_fix4_test.go":            "8c394d04464e3758d8d8c35672a679d5b3cb308625bab2e118fc7dd324b8b4ca",
 	"cmd/pql/u16a_fix4_process_test.go":                "ca302141d2962a35204775a5b6ebe33b6b920567997cfecb51e392ae9acba4ad",
 	"internal/corpusrunner/u16a_mixed_test.go":         "a55caca9ef8fbfa2b1351e67f7d7d7d304850f88d336311f357c4d228398be28",
@@ -328,7 +328,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/live_front_test.go":                       "fb9dfbd57b4045433523d9baafab6a5d2e523a55f14d25ba21116daa8dfbc5ae",
 	"cmd/pql/live_origin_scripted_test.go":             "d7b329459a336610aa60b67458b2a39b93306d2262232c7f2717871e39f7c882",
 	"cmd/pql/replay_placeholder_process_test.go":       "b12e9f6a135860a90be225a3efad27557ae229295343ea7aa6d3f80024d14a85",
-	"cmd/pql/live_front_process_test.go":               "fd36adfde1b490b4279eca48efdef9896f22dc081b0b895ea9676b6fbe0a3ace",
+	"cmd/pql/live_front_process_test.go":               "75c70d19552e9bcb5fb641b5a51158bf049e89d6d191bac9f9fc4fbfb6f6e9bb",
 	"cmd/pql/live_adapter_test.go":                     "cb14b2ced0cdf4709fbec4867aa7a637e7facc264fe0ab0cd520237f6c3a576f",
 	"internal/unconfined/relay_client_test.go":         "ba862fa3fe8fd6b3b5a9edf230ebc7f1a0e173c1b6af4d460d970945e358772b",
 	"cmd/pql/privacy_linux_test.go":                    "091895663ad67b829c990c1639b0a91827c2fa514a37cb04537e75467b888743",
@@ -343,7 +343,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/livesubjecttest/forms_test.go":           "0dacd9f33b360bbbe01eb63e3ffed32d2e2a9f18672d4dc884fdd6357ac61ec4",
 	"internal/livesubjecttest/live_test.go":            "56d804d7cc21f11d360a59b68980bbf486e346fc41abee6e1adc00d42f7ac9de",
 	"cmd/pql-relay/certificates_test.go":               "8cf0b6523bb9a8932e054833a4ddd7accea50542f8230f2020f26a8dffef5767",
-	"internal/formtest/suitebuild/build_test.go":       "b9f8514d99802e7dd4370c81cd09b4499792dbae9eb4d05f3620a6cb93072b4e",
+	"internal/formtest/suitebuild/build_test.go":       "3f0ff557eaaf0bc4e75b1d9bb384a9401698343bc3176dfd4f4cc0e0c29cadc0",
 	"internal/corpusrunner/main_test.go":               "465c4ce60aece6daf21dfda7ae5de2e429c282a6a863e93e285d178ee6aed231",
 	"cmd/pql/main_isolation_test.go":                   "628f3b0fbe02f1ed6996ae8d8c6092214f7dd29c5d5a3a6058e9b8b32a39a636",
 	"cmd/pql-suite/review_test.go":                     "d3263da0948284ed699cd394229b933be83d62d9c7732fad8716e5949dd2ef66",

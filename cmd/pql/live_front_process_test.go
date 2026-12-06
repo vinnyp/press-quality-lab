@@ -162,6 +162,29 @@ func TestLiveFrontProcessCensus(t *testing.T) {
 		t.Fatal("plan totals missing")
 	}
 	approval := fmt.Sprintf("%s:%v:%v:%s", digest, totals["calls"], totals["cost"], doc["nonce"])
+	// QL27: anchors use the same pre-process approval barrier as grades.
+	anchorCode, _, anchorDiagnostic := frontProcess(t, path, "anchor", subjectPath, "--mode", "live", "--plan-only", "--json")
+	if anchorCode != 6 {
+		t.Fatalf("anchor plan %d %s", anchorCode, anchorDiagnostic)
+	}
+	for _, tail := range [][]string{nil, {"--approve", approval}} {
+		args := append([]string{"anchor", subjectPath, "--mode", "live", "--json"}, tail...)
+		anchorCode, _, anchorDiagnostic = frontProcess(t, path, args...)
+		cause := "approval_missing"
+		if len(tail) > 0 {
+			cause = "approval_mismatch"
+		}
+		report := frontReport(t, anchorDiagnostic)
+		if anchorCode != 2 || !reflect.DeepEqual(report["refusal"], strictjson.Object{"rule": "QL27", "cause": cause}) {
+			t.Fatalf("anchor refusal %d %s", anchorCode, anchorDiagnostic)
+		}
+		if _, err := os.Stat(marker); !os.IsNotExist(err) {
+			t.Fatalf("anchor started subject: %v", err)
+		}
+		if strings.Contains(census(), binary) && !strings.Contains(before, binary) {
+			t.Fatal("anchor subject appeared in census")
+		}
+	}
 	parts := strings.Split(approval, ":")
 	for i, tail := range [][]string{nil, {"--approve", ""}, {"--approve", strings.Repeat("0", 64) + approval[64:]},
 		{"--approve", parts[0] + ":999:" + parts[2] + ":" + parts[3]},

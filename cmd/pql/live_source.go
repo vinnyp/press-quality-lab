@@ -151,6 +151,10 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 	if p.SeedDirectory != "" {
 		scan, scanErr := throwaway.ScanLiveHome(p.SeedDirectory, throwaway.LiveScanOptions{StoreMax: int64(liveNumber(liveObject(p.Subject["live"])["store_max_bytes"])), Visit: func(_ string, b []byte, _ uint32) { s.keyLeaks.response(string(b)) }})
 		s.keyLeaks.facts.ScanBound = scanErr != nil || scan.Unreadable || scan.BoundReached
+		s.keyLeaks.facts.ScanDetails = append(s.keyLeaks.facts.ScanDetails, scan.LiveDetails...)
+		if scanErr != nil {
+			s.keyLeaks.facts.ScanDetails = append(s.keyLeaks.facts.ScanDetails, "seed scan could not finish")
+		}
 	}
 	if set == nil {
 		s.cliValues = map[string]string{}
@@ -423,6 +427,7 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 		Body   []byte
 	}
 	var attr struct {
+		TransportCause    string `json:"transport_cause"`
 		Closed            string
 		Cause             string
 		Credentials       json.RawMessage
@@ -459,7 +464,7 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 	if ordinal == 0 {
 		ordinal = 1
 	}
-	xs = append(xs, observe.Exchange{Canary: f.Canary, Position: position, Ordinal: ordinal, Method: request.Method, Path: u.EscapedPath(), Query: query, RequestBody: request.Body, ResponseBody: response.Body, Status: response.Status, Class: f.Class, Closed: attr.Closed, Cause: attr.Cause, Credentials: attr.Credentials, Started: time.Duration(timing.Start), EndKnown: timing.End != nil, Location: attr.RewrittenLocation, OriginalLocation: attr.OriginalLocation})
+	xs = append(xs, observe.Exchange{TransportCause: attr.TransportCause, Canary: f.Canary, Position: position, Ordinal: ordinal, Method: request.Method, Path: u.EscapedPath(), Query: query, RequestBody: request.Body, ResponseBody: response.Body, Status: response.Status, Class: f.Class, Closed: attr.Closed, Cause: attr.Cause, Credentials: attr.Credentials, Started: time.Duration(timing.Start), EndKnown: timing.End != nil, Location: attr.RewrittenLocation, OriginalLocation: attr.OriginalLocation})
 	if timing.End != nil {
 		xs[len(xs)-1].Ended = time.Duration(*timing.End)
 	}

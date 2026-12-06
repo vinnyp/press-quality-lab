@@ -14,6 +14,8 @@ type ScanForm struct{ Name, Text string }
 
 type ScanLeak struct{ Place, Encoding string }
 type ScanResult struct {
+	// LiveDetails describes only a live home scan; offline projection is unchanged.
+	LiveDetails              []string
 	Leaks                    []ScanLeak
 	BoundReached, Unreadable bool
 }

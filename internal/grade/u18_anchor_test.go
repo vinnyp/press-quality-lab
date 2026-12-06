@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
@@ -41,4 +42,33 @@ func TestU18DeletedReplayBaselineReport(t *testing.T) {
 	if report["report_version"] != "2" || report["mode"] != "replay" || report["standing"] != "not_determined" || !reflect.DeepEqual(report["refusal"], strictjson.Object{"rule": "QL25", "cause": "baseline_set_gone"}) {
 		t.Fatal(report)
 	}
+}
+
+func TestU18OfflineNamedReplayBaseline(t *testing.T) {
+	o, d, saved := fixture(t)
+	canonical, err := physicalSubjectPath(o.SubjectFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("../../docs/specs/conformance-collection-1.2/cases/case-472/baseline.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseline, rule := store.ParseBaseline(raw)
+	if rule != "" {
+		t.Fatal(rule)
+	}
+	baseline["subject_file_path"] = canonical
+	baseline["lane"] = "replay/" + strings.Repeat("b", 64)
+	o.Baseline = filepath.Join(t.TempDir(), "baseline.json")
+	if err = os.WriteFile(o.Baseline, strictjson.Write(baseline), 0600); err != nil {
+		t.Fatal(err)
+	}
+	d.ReplaySetExists = func(string) (bool, error) { t.Fatal("offline grade consulted replay registrations"); return false, nil }
+	var out strings.Builder
+	code, err := Run(o, d, &out)
+	if err != nil || code == 2 || code == 70 || saved.Mode != "offline" || saved.JudgeOutput == nil {
+		t.Fatal(code, err, out.String())
+	}
+	t.Logf("offline comparison: %s", strictjson.Write(subjectObject(saved.JudgeOutput)["comparison"]))
 }

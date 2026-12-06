@@ -172,11 +172,11 @@ func mcpForcedBudget(ch plan.Check, e Evidence) Result {
 		}
 	}
 	if len(first) != len(last) {
-		return comparisonFault("runs_not_comparable")
+		return incomparable("requests differed: different numbers of unbudgeted request chains")
 	}
 	for i, x := range first {
 		if !equalRequests(x, last[i], array(liveVolatile(ch)["request"])) {
-			return comparisonFault("runs_not_comparable")
+			return incomparable("requests differed: paired unbudgeted first requests did not match")
 		}
 	}
 	// Compare each chain's last answered response, after pairing first requests.
@@ -196,7 +196,7 @@ func mcpForcedBudget(ch plan.Check, e Evidence) Result {
 	}
 	x, y := responses(e.Invocations[0]), responses(e.Invocations[2])
 	if len(x) != len(first) || len(y) != len(last) {
-		return comparisonFault("runs_not_comparable")
+		return incomparable("an unbudgeted request chain has no answered exchange")
 	}
 	for i := range x {
 		a, _ := comparisonBody(x[i].ResponseBody, array(liveVolatile(ch)["response"]), false)

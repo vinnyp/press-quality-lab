@@ -1,13 +1,18 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -99,7 +104,101 @@ func U18ReleaseHeldChecks(t *testing.T, raw []byte) strictjson.Object {
 	return doc
 }
 
-func U18ReleaseBinary(t *testing.T, tags string) string { return frontBinary(t, tags, true) }
+func U18ReleaseBinary(t *testing.T, tags string) string {
+	t.Helper()
+	switch runtime.GOOS + "/" + runtime.GOARCH {
+	case "darwin/arm64":
+		t.Setenv("GOOS", "darwin")
+		t.Setenv("GOARCH", "arm64")
+	case "linux/amd64":
+		t.Setenv("GOOS", "linux")
+		t.Setenv("GOARCH", "amd64")
+	default:
+		t.Skip("release process rows run on darwin/arm64 and linux/amd64")
+	}
+	t.Setenv("CGO_ENABLED", "0")
+	// Preserve the dependency cache before a subject fixture replaces HOME.
+	if os.Getenv("GOMODCACHE") == "" {
+		t.Setenv("GOMODCACHE", suitebuild.Env(t, "GOMODCACHE"))
+	}
+	cmd := exec.Command("sh", "-c", `set -eu
+ task_dir=$(mktemp -d "${TMPDIR:-/tmp}/pql-u18-release.XXXXXX")
+ test -n "$task_dir"
+ git archive HEAD | tar -x -C "$task_dir"
+ printf '%s' "$task_dir"`)
+	cmd.Dir = "../.."
+	b, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := string(b)
+	if !filepath.IsAbs(dir) {
+		t.Fatal("scratch repository is not absolute")
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Error(err)
+		}
+	})
+	// Archive supplies the tracked file set; overlay the current task's edits.
+	diff := exec.Command("git", "diff", "--binary", "HEAD")
+	diff.Dir = "../.."
+	patch, err := diff.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(patch) > 0 {
+		apply := exec.Command("git", "apply", "-")
+		apply.Dir = dir
+		apply.Stdin = bytes.NewReader(patch)
+		if out, err := apply.CombinedOutput(); err != nil {
+			t.Fatalf("overlay: %v %s", err, out)
+		}
+	}
+	for _, args := range [][]string{{"-C", dir, "init", "-q"}, {"-C", dir, "add", "-A"}, {"-C", dir, "-c", "user.name=Synthetic Builder", "-c", "user.email=builder@users.noreply.github.com", "-c", "maintenance.auto=false", "-c", "gc.auto=0", "commit", "-qm", "test: release fixture"}} {
+		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			t.Fatalf("scratch git: %v %s", err, out)
+		}
+	}
+	outDir := t.TempDir()
+	for _, name := range []string{"pql", "pql-relay"} {
+		env := []string{}
+		for _, entry := range os.Environ() {
+			if !strings.HasPrefix(entry, "SSL_CERT_FILE=") && !strings.HasPrefix(entry, "SSL_CERT_DIR=") && !strings.HasPrefix(entry, "GODEBUG=") {
+				env = append(env, entry)
+			}
+		}
+		suitebuild.BuildAt(t, dir, "cmd/"+name, tags, filepath.Join(outDir, name), env)
+	}
+	return filepath.Join(outDir, "pql")
+}
 func U18ReleaseProcess(t *testing.T, path string, args ...string) (int, []byte, []byte) {
 	return frontProcess(t, path, args...)
+}
+
+// U18ReleaseAnchorSubject fills the dimensions the generated families do not cover.
+func U18ReleaseAnchorSubject(t *testing.T, origin string) string {
+	t.Helper()
+	path := U18ReleaseSubject(t, origin)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, e := subject.Parse(raw)
+	if e != nil {
+		t.Fatal(e)
+	}
+	fixture, err := os.ReadFile("../../docs/specs/conformance-collection-1.2/cases/case-630/subject.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	authored, e := subject.Parse(fixture)
+	if e != nil {
+		t.Fatal(e)
+	}
+	liveObject(s["live"])["runbooks"] = liveObject(authored["live"])["runbooks"]
+	if err = os.WriteFile(path, strictjson.Write(s), 0600); err != nil {
+		t.Fatal(err)
+	}
+	return path
 }
