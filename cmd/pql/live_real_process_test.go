@@ -710,12 +710,16 @@ func testSyncEngineWire(t *testing.T, scenario string, source *liveCommandSource
 						t.Fatalf("pages %d complete %v", pages, complete)
 					}
 				}
-				if scenario == "sync_wire_redirect" {
+				if scenario == "sync_wire_redirect" || scenario == "sync_wire_redirect_inside" {
 					pre["probe"] = "run"
 					request["query"] = plan.Array{}
 					ch := plan.Check{Mode: mode, Subject: plan.Object(p.Subject), Preimage: pre}
 					got := decide.Resolve(ch, observe.Controls{}, decide.Evidence{Discovery: &decide.Discovery{}, Invocations: []observe.Invocation{{Key: observe.Key(key), Run: run}}})
-					if got.Outcome != decide.NotObserved || got.Reason != "network_unverifiable" || got.Cause != "bypass" {
+					if scenario == "sync_wire_redirect_inside" {
+						if x.Location == "" || x.OriginalLocation == "" || got.Fault != nil || got.Outcome != "not_held" || got.FailureKind != "predicate" || got.Cause != "" {
+							t.Fatalf("inside redirect %+v exchange %+v", got, x)
+						}
+					} else if x.Location != "" || x.OriginalLocation == "" || got.Outcome != decide.NotObserved || got.Reason != "network_unverifiable" || got.Cause != "bypass" {
 						t.Fatalf("redirect %+v exchange %+v", got, x)
 					}
 				}
