@@ -16,6 +16,8 @@ type rpcRequest struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      json.RawMessage `json:"id"`
 	Method  string          `json:"method"`
+	Result  json.RawMessage `json:"result"`
+	Error   json.RawMessage `json:"error"`
 	Params  struct {
 		ProtocolVersion string `json:"protocolVersion"`
 		Meta            struct {
@@ -135,7 +137,12 @@ func serveMCP(args []string, in io.Reader, out io.Writer) error {
 	for scanner.Scan() {
 		var req rpcRequest
 		response := map[string]any{"jsonrpc": "2.0", "id": nil}
-		if err := json.Unmarshal(scanner.Bytes(), &req); err != nil || req.JSONRPC != "2.0" || req.Method == "" {
+		decodeErr := json.Unmarshal(scanner.Bytes(), &req)
+		// A peer that requested input accepts the client's response to it.
+		if decodeErr == nil && req.JSONRPC == "2.0" && req.Method == "" && (len(req.Result) > 0 || len(req.Error) > 0) {
+			continue
+		}
+		if decodeErr != nil || req.JSONRPC != "2.0" || req.Method == "" {
 			response["error"] = rpcError(-32700, "parse error")
 		} else {
 			if len(req.ID) > 0 {

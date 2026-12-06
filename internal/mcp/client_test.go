@@ -59,7 +59,7 @@ func start(t *testing.T, o Options) *Client {
 			}
 		})
 	}
-	if err != nil || a.Class != "result" {
+	if err != nil || a.Kind != "result" {
 		t.Fatalf("opening %+v %v", a, err)
 	}
 	return c
@@ -67,7 +67,7 @@ func start(t *testing.T, o Options) *Client {
 func names(t *testing.T, c *Client) []string {
 	t.Helper()
 	tools, a, err := c.List()
-	if err != nil || a.Class != "result" {
+	if err != nil || a.Kind != "result" {
 		t.Fatalf("listing %+v %v", a, err)
 	}
 	var got []string
@@ -136,10 +136,10 @@ func TestStdoutLog(t *testing.T) {
 	c := start(t, options(t, "mcp_prints_noise"))
 	requireNames(t, c)
 	a := call(t, c, "get_item", `{"id":"a"}`)
-	if a.Class != "protocol_fault" || !a.Faulted || string(a.Message) != "seeded non-RPC output" {
+	if !a.Faulted || string(a.FaultLine) != "seeded non-RPC output" {
 		t.Fatalf("%+v", a)
 	}
-	if next := call(t, c, "get_item", `{"id":"b"}`); next.Class != "result" || next.Faulted {
+	if next := call(t, c, "get_item", `{"id":"b"}`); next.Kind != "result" || next.Faulted {
 		t.Fatalf("next invocation %+v", next)
 	}
 }
@@ -147,10 +147,10 @@ func TestOversizedMessage(t *testing.T) {
 	c := start(t, options(t, "mcp_oversized_result"))
 	requireNames(t, c)
 	a := call(t, c, "list_items", `{}`)
-	if a.Class != "result_cut" || !a.Cut || len(a.Message) != 1048576 {
-		t.Fatalf("class %s cut %v bytes %d", a.Class, a.Cut, len(a.Message))
+	if !a.Cut || len(a.Message) != 1048576 {
+		t.Fatalf("class %s cut %v bytes %d", a.Kind, a.Cut, len(a.Message))
 	}
-	if next := call(t, c, "get_item", `{"id":7}`); next.Class != "error_result" || next.Cut {
+	if next := call(t, c, "get_item", `{"id":7}`); next.Kind != "error_result" || next.Cut {
 		t.Fatalf("next invocation %+v", next)
 	}
 }
@@ -171,34 +171,42 @@ func TestMidCallDeath(t *testing.T) {
 	c := start(t, o)
 	requireNames(t, c)
 	a := call(t, c, "get_item", `{"id":7}`)
-	if a.Class != "crashed" {
+	if !a.Crashed {
 		t.Fatalf("%+v", a)
 	}
 	if ended, err := throwaway.GroupEnded(c.proc.Pid); err != nil || !ended {
 		t.Fatalf("group alive %v %v", ended, err)
 	}
-	if a = call(t, c, "get_item", `{"id":"a"}`); a.Class != "server_ended" {
-		t.Fatal(a.Class)
+	if a = call(t, c, "get_item", `{"id":"a"}`); !a.ServerEnded {
+		t.Fatal(a.Kind)
 	}
 }
 func TestAnswers(t *testing.T) {
 	c := start(t, options(t, "known_good"))
 	requireNames(t, c)
-	if a := call(t, c, "get_item", `{"id":"a"}`); a.Class != "result" {
-		t.Fatal(a.Class)
+	if a := call(t, c, "get_item", `{"id":"a"}`); a.Kind != "result" {
+		t.Fatal(a.Kind)
 	}
-	if a := call(t, c, "get_item", `{"id":7}`); a.Class != "error_result" {
-		t.Fatal(a.Class)
+	if a := call(t, c, "get_item", `{"id":7}`); a.Kind != "error_result" {
+		t.Fatal(a.Kind)
 	}
-	if a := call(t, c, "get_item", `{"id":"b"}`); a.Class != "result" {
-		t.Fatal(a.Class)
+	if a := call(t, c, "get_item", `{"id":"b"}`); a.Kind != "result" {
+		t.Fatal(a.Kind)
 	}
 }
 func TestInputRequired(t *testing.T) {
 	c := start(t, options(t, "mcp_asks_input"))
 	requireNames(t, c)
-	if a := call(t, c, "list_items", `{}`); a.Class != "input_required" {
-		t.Fatal(a.Class)
+	if a := call(t, c, "list_items", `{}`); !a.InputRequired {
+		t.Fatal(a.Kind)
+	}
+
+	// Responses with either body member have no method and need no reply.
+	if err := c.write(map[string]any{"jsonrpc": "2.0", "id": "supplied", "result": map[string]any{}}); err != nil {
+		t.Fatal(err)
+	}
+	if a := call(t, c, "get_item", `{"id":"b"}`); a.Kind != "result" || a.Faulted || a.InputRequired || a.Timeout || a.Crashed {
+		t.Fatalf("call after input request: %+v", a)
 	}
 }
 
@@ -236,7 +244,7 @@ func TestCallWindow(t *testing.T) {
 	c.input = observedInput{inputPipe: c.input, window: w}
 	c.reader = bufio.NewReader(observedOutput{Reader: c.reader, window: w})
 	a, err := c.Call("get_item", json.RawMessage(`{"id":"a"}`), budget(unconfined.Budget{Duration: 30 * time.Second}, nil), w)
-	if err != nil || a.Class != "result" {
+	if err != nil || a.Kind != "result" {
 		t.Fatalf("%+v %v", a, err)
 	}
 	// Multiple pipe reads or writes are allowed; their boundaries must all lie
@@ -311,8 +319,8 @@ func TestSerialCalls(t *testing.T) {
 	for range 8 {
 		workers.Go(func() {
 			a, err := c.Call("get_item", json.RawMessage(`{"id":"a"}`), budget(unconfined.Budget{Duration: 30 * time.Second}, nil), w)
-			if err != nil || a.Class != "result" {
-				t.Errorf("%s %v", a.Class, err)
+			if err != nil || a.Kind != "result" {
+				t.Errorf("%s %v", a.Kind, err)
 			}
 		})
 	}
@@ -331,7 +339,7 @@ func TestRelayBudget(t *testing.T) {
 	c := start(t, options(t, "known_good"))
 	requireNames(t, c)
 	a, err := c.Call("get_item", json.RawMessage(`{"id":"a"}`), budget(unconfined.Budget{Duration: time.Nanosecond, MaxCalls: 1}, extendingRelay{}), nil)
-	if err != nil || a.Class != "result" || !a.Timing.RemoteFailed || a.Timing.OverBudget || a.Timing.Deadline <= a.Timing.Budget || !a.Timing.KnownFastWithin {
+	if err != nil || a.Kind != "result" || !a.Timing.RemoteFailed || a.Timing.OverBudget || a.Timing.Deadline <= a.Timing.Budget || !a.Timing.KnownFastWithin {
 		t.Fatalf("%+v %v", a, err)
 	}
 }
@@ -377,7 +385,7 @@ func TestSilentDiscoveryFallback(t *testing.T) {
 		}
 	})
 	a, err := c.open()
-	if err != nil || a.Class != "result" || c.Revision() != "2025-11-25" || c.Starts() != 1 {
+	if err != nil || a.Kind != "result" || c.Revision() != "2025-11-25" || c.Starts() != 1 {
 		t.Fatalf("%+v %v", a, err)
 	}
 	requireNames(t, c)
