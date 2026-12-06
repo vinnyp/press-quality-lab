@@ -78,17 +78,6 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		return nil, err
 	}
 	var discovery *decide.Discovery
-	for i := range p.Checks {
-		if decide.CommonCheck(p.Checks[i]).Preimage["probe"] == "discovery" {
-			var keys []plan.Object
-			discovery, keys, err = walk(p.Checks[i], controls, source, p.Scopes)
-			if err != nil {
-				return nil, err
-			}
-			p.Checks[i].Keys = keys
-			break
-		}
-	}
 	checks := make([]Check, len(p.Checks))
 	decided := func() []Check {
 		var done []Check
@@ -157,12 +146,48 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		}
 		return false
 	}
+	var syncRuns syncCollection
+	// QL35: seed_records precedes the first subject process and is shared by
+	// every record check, in both live and replay collection.
+	for _, ch := range p.Checks {
+		if !ch.Mode.IsLive() || ch.Preimage["family"] != "sync" {
+			continue
+		}
+		for _, comp := range decide.Computations(ch) {
+			key := plan.Object{"words": nil, "computation": comp["argv"], "home": "scratch", "runbook": nil, "step": nil}
+			inv, e := serve(key, ch)
+			if e != nil {
+				return nil, e
+			}
+			syncRuns.seed = &inv
+		}
+		if syncRuns.seed != nil {
+			break
+		}
+	}
+	for i := range p.Checks {
+		if decide.CommonCheck(p.Checks[i]).Preimage["probe"] == "discovery" {
+			var keys []plan.Object
+			discovery, keys, err = walk(p.Checks[i], controls, source, p.Scopes)
+			if err != nil {
+				return nil, err
+			}
+			p.Checks[i].Keys = keys
+			break
+		}
+	}
 	finish := func(i int, facts decide.Evidence) error {
 		facts.RecordingBound = recordingBound()
 		ch := p.Checks[i]
 		result := resolve(ch, controls, facts)
 		if result.Fault != nil {
 			return result.Fault
+		}
+		if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && (ch.Preimage["probe"] == "search" || ch.Preimage["probe"] == "enumeration" || ch.Preimage["probe"] == "nonsense") {
+			ch.Keys = nil
+			for _, inv := range facts.Invocations {
+				ch.Keys = append(ch.Keys, plan.Object(inv.Key))
+			}
 		}
 		checks[i] = Check{Plan: ch, Result: result, BeforeOverride: result, Invocations: facts.Invocations, Captures: facts.Captures}
 		if decide.CommonCheck(ch).Preimage["probe"] == "discovery" {
@@ -183,7 +208,6 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		}
 		return nil
 	}
-	var syncRuns syncCollection
 	// QP1's probes keep their existing serving procedure and order.
 	for i, ch := range p.Checks {
 		if scheduled[i] || ch.Mode.IsLive() && ch.Preimage["family"] == "key_leak" {
@@ -217,16 +241,6 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && ch.Preimage["probe"] != "run" {
 			if syncRuns.run != nil {
 				facts.Captures = append(facts.Captures, *syncRuns.run)
-			}
-			if syncRuns.seed == nil && mayInvoke(ch, controls, facts) {
-				for _, comp := range decide.Computations(ch) {
-					key := plan.Object{"words": nil, "computation": comp["argv"], "home": "scratch", "runbook": nil, "step": nil}
-					inv, e := serve(key, ch)
-					if e != nil {
-						return decided(), e
-					}
-					syncRuns.seed = &inv
-				}
 			}
 			if syncRuns.seed != nil {
 				facts.Captures = append(facts.Captures, *syncRuns.seed)

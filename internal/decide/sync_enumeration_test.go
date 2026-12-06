@@ -21,6 +21,7 @@ func TestSyncEnumeration(t *testing.T) {
 				cause                      string
 			}{
 				{"complete", `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}]}`, "1", "held", ""},
+				{"invalid_store_json_number", `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"extra":111111111111111111111111111111111}`, "1", "not_held", ""},
 				{"drift_ignored", `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"},{"id":"d"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}]}`, "1", "held", ""},
 				{"missing_in_both", `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"}]}`, "1", "not_held", ""},
 				{"truncated", `{"records":[{"id":"a"}],"next":"/api/widgets?page=2"}`, `{"records":[{"id":"a"}],"end":true}`, `{"records":[{"id":"a"}]}`, "1", NotObserved, "listing_truncated"},

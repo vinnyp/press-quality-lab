@@ -13,6 +13,14 @@ func liveLevel1(ch plan.Check, _ observe.Controls, e Evidence) Result {
 }
 
 func liveLevel5(ch plan.Check, _ observe.Controls, e Evidence) Result {
+	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] != "run" && ch.Preimage["probe"] != "enumeration" {
+		for _, inv := range e.Captures {
+			if inv.Key["computation"] != nil && inv.Run.CopyChanged {
+				return Result{Outcome: NotObserved, Reason: "harness_fault", Level: 5}
+			}
+		}
+	}
+
 	// QL21: each copy use supplies its own approved-digest check. No grade-wide
 	// confinement/private-copy control decides an invocation that did not run.
 	return level5(ch, observe.Controls{PrivateCopyUnchanged: true}, e)

@@ -92,11 +92,7 @@ func syncRecordKeys(raw []byte, records, treatment plan.Object) map[string]bool 
 		if len(values) != 1 {
 			continue
 		}
-		switch values[0].(type) {
-		case string:
-		case strictjson.Number:
-		default:
-			// Only JSON strings and numbers are record keys.
+		if !syncKeyType(values[0]) {
 			continue
 		}
 		deleted := false
@@ -112,6 +108,9 @@ func syncRecordKeys(raw []byte, records, treatment plan.Object) map[string]bool 
 }
 
 func syncEnumerationResult(ch plan.Check, e Evidence) Result {
+	if r := syncRecordCut(ch, e); r.Level != 0 {
+		return r
+	}
 	params := object(ch.Preimage["parameters"])
 	before, after := map[string]bool{}, map[string]bool{}
 	completed := map[string]bool{}
@@ -155,7 +154,7 @@ func syncEnumerationResult(ch plan.Check, e Evidence) Result {
 		return Result{Outcome: "not_held", FailureKind: "predicate", Level: 8}
 	}
 	keys := map[string]bool{}
-	for _, key := range syncParts(store.Stdout, pointer) {
+	for _, key := range syncOutputParts(store.Stdout, pointer) {
 		if key != nil {
 			keys[string(syncCanonical(key))] = true
 		}
@@ -188,7 +187,16 @@ func syncTruncated(run observe.Run, v any) bool {
 		}
 		return bytes.Contains(stream, []byte(text))
 	}
-	return syncPartMatches(run.Stdout, d)
+	pointer, ok := d["pointer"].(string)
+	if !ok {
+		return false
+	}
+	for _, v := range syncOutputParts(run.Stdout, pointer) {
+		if bytes.Equal(syncCanonical(v), syncCanonical(d["value"])) {
+			return true
+		}
+	}
+	return false
 }
 
 func syncExpectedKeys(ch plan.Check, seed []byte, xs []observe.Exchange) map[string]bool {
@@ -199,7 +207,7 @@ func syncExpectedKeys(ch plan.Check, seed []byte, xs []observe.Exchange) map[str
 			values := syncParts(syncCanonical(record), "/key")
 			if len(values) == 1 {
 				switch values[0].(type) {
-				case string, strictjson.Number:
+				case string, syncRawString, strictjson.Number:
 					keys[string(syncCanonical(values[0]))] = true
 				}
 			}
@@ -250,4 +258,12 @@ func syncEnumerationPrecondition(ch plan.Check, e Evidence) Result {
 		}
 	}
 	return Result{}
+}
+
+func syncKeyType(v any) bool {
+	switch v.(type) {
+	case string, syncRawString, strictjson.Number:
+		return true
+	}
+	return false
 }

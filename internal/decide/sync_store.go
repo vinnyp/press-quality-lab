@@ -27,7 +27,7 @@ func syncSeed(ch plan.Check, e Evidence) ([]byte, bool) {
 			continue
 		}
 		r := inv.Run
-		if r.End.Code != 0 || r.End.Signal != 0 || r.End.SignalName != "" || r.End.EngineKilled || r.Markers.CouldNotStart || r.Live != nil && r.Live.CouldNotStart || r.Details.Printed == nil {
+		if r.CopyChanged || r.StdoutCut || r.OutputCutAfterExit || r.End.Code != 0 || r.End.Signal != 0 || r.End.SignalName != "" || r.End.EngineKilled || r.Markers.CouldNotStart || r.Live != nil && r.Live.CouldNotStart || r.Details.Printed == nil {
 			return nil, false
 		}
 		a, ok := r.Details.Printed.Value.(strictjson.Array)
@@ -161,7 +161,7 @@ func syncExpectedExchanges(ch plan.Check, xs []observe.Exchange) []observe.Excha
 }
 func syncOutputKeys(run observe.Run, pointer string) map[string]int {
 	keys := map[string]int{}
-	for _, v := range syncParts(run.Stdout, pointer) {
+	for _, v := range syncOutputParts(run.Stdout, pointer) {
 		if v != nil {
 			keys[string(syncCanonical(v))]++
 		}
@@ -169,6 +169,9 @@ func syncOutputKeys(run observe.Run, pointer string) map[string]int {
 	return keys
 }
 func syncStoreResult(ch plan.Check, e Evidence) Result {
+	if r := syncRecordCut(ch, e); r.Level != 0 {
+		return r
+	}
 	p := object(ch.Preimage["parameters"])
 	seed, ok := syncSeed(ch, e)
 	if !ok {
@@ -197,7 +200,7 @@ func syncStoreResult(ch plan.Check, e Evidence) Result {
 				found = found || syncDigest([]byte(k)) == sample[i].KeyDigest
 			}
 			missing = missing || !found
-			truncated = truncated || !found && syncTruncated(inv.Run, object(p["search"])["truncation"])
+			truncated = truncated || syncTruncated(inv.Run, object(p["search"])["truncation"])
 		}
 		if truncated {
 			return unobserved("listing_truncated")
@@ -234,7 +237,7 @@ func syncStoreResult(ch plan.Check, e Evidence) Result {
 			if probe == "completeness" && object(p["end_marker"]) != nil {
 				var last *observe.Exchange
 				for _, x := range syncExpectedExchanges(ch, syncExchanges(e)) {
-					if x.Status >= 200 && x.Status < 300 && len(syncParts(x.ResponseBody, syncString(object(p["records"])["part"]))) > 0 {
+					if x.Status >= 200 && x.Status < 300 && syncHoldsRecords(x.ResponseBody, syncString(object(p["records"])["part"])) {
 						copy := x
 						last = &copy
 					}
@@ -248,7 +251,7 @@ func syncStoreResult(ch plan.Check, e Evidence) Result {
 				return red()
 			}
 		case "count":
-			values := syncParts(run.Stdout, syncString(object(p["count"])["pointer"]))
+			values := syncOutputParts(run.Stdout, syncString(object(p["count"])["pointer"]))
 			if len(values) == 0 || !bytes.Equal(syncCanonical(values[0]), []byte(strconv.Itoa(len(expected)))) {
 				return red()
 			}
@@ -260,4 +263,38 @@ func syncStoreResult(ch plan.Check, e Evidence) Result {
 		return Result{Outcome: NotObserved, Reason: "empty_target", Cause: "record_floor", Level: 8}
 	}
 	return Result{Outcome: "held", Level: 8}
+}
+
+// Standard output is read under QA9, with the judge contract's bounds.
+func syncOutputParts(raw []byte, pointer string) []any {
+	return syncReadParts(raw, pointer, true)
+}
+
+func syncHoldsRecords(raw []byte, pointer string) bool {
+	pointer = strings.TrimSuffix(pointer, "/*")
+	for _, v := range syncParts(raw, pointer) {
+		switch v.(type) {
+		case syncObject, strictjson.Object, strictjson.Array:
+			return true
+		}
+	}
+	return false
+}
+
+func syncRecordCut(ch plan.Check, e Evidence) Result {
+	p := object(ch.Preimage["parameters"])
+	declaration := object(p["list"])
+	if ch.Preimage["probe"] == "search" || ch.Preimage["probe"] == "nonsense" {
+		declaration = object(p["search"])
+	}
+	needsStderr := ch.Preimage["probe"] != "count" && object(declaration["truncation"])["stream"] == "stderr"
+	for _, inv := range e.Invocations {
+		if inv.Key["kind"] == "enumeration" || inv.Key["computation"] != nil {
+			continue
+		}
+		if inv.Run.StdoutCut || needsStderr && inv.Run.StderrCut {
+			return Result{Outcome: NotObserved, Reason: "harness_fault", Level: 8}
+		}
+	}
+	return Result{}
 }

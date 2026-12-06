@@ -2,7 +2,6 @@ package decide
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"math/big"
 	"net/url"
@@ -288,122 +287,6 @@ func syncJSONBounds() strictjson.Bounds {
 	return strictjson.Bounds{Bytes: 8 << 20, Depth: 512, NumberChars: 1024, ExponentDigits: 6}
 }
 
-// Ordered objects preserve QL14 wildcard traversal order. Strict validation
-// happens before token traversal, so duplicate members and extra input fail.
-type syncMember struct {
-	name  string
-	value any
-}
-type syncObject []syncMember
-
-func syncParts(raw []byte, pointer string) []any {
-	if _, ok := strictjson.Read(raw, syncJSONBounds(), nil); !ok {
-		return nil
-	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.UseNumber()
-	var read func() (any, error)
-	read = func() (any, error) {
-		token, err := decoder.Token()
-		if err != nil {
-			return nil, err
-		}
-		switch v := token.(type) {
-		case json.Delim:
-			if v == '{' {
-				o := syncObject{}
-				for decoder.More() {
-					key, err := decoder.Token()
-					if err != nil {
-						return nil, err
-					}
-					name, ok := key.(string)
-					if !ok {
-						return nil, fmt.Errorf("object member")
-					}
-					value, err := read()
-					if err != nil {
-						return nil, err
-					}
-					o = append(o, syncMember{name, value})
-				}
-				_, err = decoder.Token()
-				return o, err
-			}
-			if v == '[' {
-				a := strictjson.Array{}
-				for decoder.More() {
-					value, err := read()
-					if err != nil {
-						return nil, err
-					}
-					a = append(a, value)
-				}
-				_, err = decoder.Token()
-				return a, err
-			}
-			return nil, fmt.Errorf("unexpected delimiter")
-		case json.Number:
-			return strictjson.Number(v), nil
-		default:
-			return token, nil
-		}
-	}
-	root, err := read()
-	if err != nil {
-		return nil
-	}
-	values := []any{root}
-	if pointer != "" {
-		if !strings.HasPrefix(pointer, "/") {
-			return nil
-		}
-		for _, part := range strings.Split(pointer[1:], "/") {
-			part = strings.ReplaceAll(strings.ReplaceAll(part, "~1", "/"), "~0", "~")
-			next := []any{}
-			for _, value := range values {
-				switch v := value.(type) {
-				case syncObject:
-					for _, member := range v {
-						if part == "*" || part == member.name {
-							next = append(next, member.value)
-						}
-					}
-				case strictjson.Array:
-					for i, member := range v {
-						if part == "*" || part == strconv.Itoa(i) {
-							next = append(next, member)
-						}
-					}
-				}
-			}
-			values = next
-		}
-	}
-	var plain func(any) any
-	plain = func(value any) any {
-		switch v := value.(type) {
-		case syncObject:
-			o := strictjson.Object{}
-			for _, m := range v {
-				o[m.name] = plain(m.value)
-			}
-			return o
-		case strictjson.Array:
-			a := strictjson.Array{}
-			for _, m := range v {
-				a = append(a, plain(m))
-			}
-			return a
-		default:
-			return value
-		}
-	}
-	for i, v := range values {
-		values[i] = plain(v)
-	}
-	return values
-}
 func syncPartMatches(raw []byte, marker plan.Object) bool {
 	pointer, ok := marker["pointer"].(string)
 	if !ok {
@@ -438,6 +321,25 @@ func syncPagingValue(raw []byte, part any) (string, bool) {
 // exact text while every other part of its containing value stays canonical.
 func syncCanonical(value any) []byte {
 	switch v := value.(type) {
+	case syncRawString:
+		return []byte(v)
+	case syncObject:
+		members := append(syncObject{}, v...)
+		sort.SliceStable(members, func(i, j int) bool { return members[i].order < members[j].order })
+		out := []byte{'{'}
+		for i, m := range members {
+			if i > 0 {
+				out = append(out, ',')
+			}
+			if m.rawName != "" {
+				out = append(out, m.rawName...)
+			} else {
+				out = append(out, strictjson.AppendValue(nil, m.name)...)
+			}
+			out = append(out, ':')
+			out = append(out, syncCanonical(m.value)...)
+		}
+		return append(out, '}')
 	case strictjson.Object:
 		keys := make([]string, 0, len(v))
 		for k := range v {

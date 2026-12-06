@@ -39,7 +39,7 @@ func LiveDecisionFault(ch plan.Check) *LiveScaffoldFault {
 	// The remaining U15 boundary belongs to the MCP family unit.
 	unit := "U15"
 	switch ch.Preimage["family"] {
-	case "source_label", "sync":
+	case "source_label":
 		unit = "U16"
 	case "mcp":
 		unit = "U15"

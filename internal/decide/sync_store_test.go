@@ -57,9 +57,6 @@ func TestSyncCompletenessMarker(t *testing.T) {
 		{"no_page", "", false, "not_held"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			if row.name == "empty_last_page" {
-				t.Skip("Specification question: whether an empty wildcard records part makes this the last record page")
-			}
 			ch, e := syncRunFixture(plan.LiveMode)
 			p := object(ch.Preimage["parameters"])
 			p["requests"] = "not_pinned"
