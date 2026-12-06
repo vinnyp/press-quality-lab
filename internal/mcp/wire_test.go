@@ -36,11 +36,8 @@ func wirePeer(t *testing.T, revision string, steps []wireStep, rejected bool) *C
 	done := make(chan error, 1)
 	c := &Client{options: Options{Revision: revision, Budget: budget(unconfined.Budget{Duration: 30 * time.Second}, nil)}, input: reqW, output: outR, reader: bufio.NewReader(outR), revision: revision}
 	go func() {
-		defer func() {
-			if err := outW.Close(); err != nil {
-				t.Error(err)
-			}
-		}()
+		var peerErr error
+		defer func() { finishWirePeer(done, peerErr, outW) }()
 		dec := json.NewDecoder(reqR)
 		for i, step := range steps {
 			var req struct {
@@ -56,39 +53,39 @@ func wirePeer(t *testing.T, revision string, steps []wireStep, rejected bool) *C
 				} `json:"params"`
 			}
 			if err := dec.Decode(&req); err != nil {
-				done <- err
+				peerErr = err
 				return
 			}
 			if req.Version != "2.0" || req.Method != step.method {
-				done <- fmt.Errorf("step %d envelope %+v", i, req)
+				peerErr = fmt.Errorf("step %d envelope %+v", i, req)
 				return
 			}
 			if step.method == "notifications/initialized" {
 				if req.ID != nil {
-					done <- fmt.Errorf("notification has id")
+					peerErr = fmt.Errorf("notification has id")
 					return
 				}
 			} else if req.ID == nil || *req.ID != i+1 {
-				done <- fmt.Errorf("step %d id %+v", i, req.ID)
+				peerErr = fmt.Errorf("step %d id %+v", i, req.ID)
 				return
 			}
 			if step.revision == "2026-07-28" {
 				if req.Params.Meta.Version != step.revision || req.Params.Meta.Capabilities == nil {
-					done <- fmt.Errorf("stateless metadata absent")
+					peerErr = fmt.Errorf("stateless metadata absent")
 					return
 				}
 			} else if req.Params.Version != step.revision || req.Params.Meta.Version != "" {
-				done <- fmt.Errorf("wrong revision %+v", req.Params)
+				peerErr = fmt.Errorf("wrong revision %+v", req.Params)
 				return
 			}
 			if step.reply != "" {
 				if _, err := io.WriteString(outW, step.reply+"\n"); err != nil {
-					done <- err
+					peerErr = err
 					return
 				}
 			}
 		}
-		done <- nil
+		peerErr = nil
 	}()
 	t.Cleanup(func() {
 		if err := reqW.Close(); err != nil {
@@ -239,5 +236,40 @@ func TestInputReply(t *testing.T) {
 	}
 	if err := outW.Close(); err != nil {
 		t.Error(err)
+	}
+}
+
+// finishWirePeer publishes completion only after all peer-owned resources close.
+func finishWirePeer(done chan<- error, peerErr error, output io.Closer) {
+	done <- errors.Join(peerErr, closePipe(output))
+}
+
+type heldWireClose struct{ entered, release chan struct{} }
+
+func (c heldWireClose) Close() error { close(c.entered); <-c.release; return nil }
+func TestWireCompletionOrder(t *testing.T) {
+	done := make(chan error, 1)
+	returned := make(chan struct{})
+	closer := heldWireClose{make(chan struct{}), make(chan struct{})}
+	go func() { finishWirePeer(done, nil, closer); close(returned) }()
+	<-closer.entered
+	early := false
+	select {
+	case e := <-done:
+		if e != nil {
+			t.Error(e)
+		}
+		early = true
+	default:
+	}
+	close(closer.release)
+	if !early {
+		if e := <-done; e != nil {
+			t.Error(e)
+		}
+	}
+	<-returned
+	if early {
+		t.Fatal("wire completion preceded stdout close")
 	}
 }

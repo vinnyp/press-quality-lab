@@ -229,6 +229,12 @@ func TestStartRefusals(t *testing.T) {
 					t.Error(closeErr)
 				}
 			}
+			if name == "ChangedCopy" {
+				if err != nil || !a.CopyChanged || a.Kind != "" {
+					t.Fatalf("copy change observation %+v %v", a, err)
+				}
+				return
+			}
 			if err == nil || err.Error() != want || c != nil || a.Kind != "" {
 				t.Fatalf("answer %+v client %v err %v want %s", a, c != nil, err, want)
 			}
@@ -259,7 +265,7 @@ func TestOpeningLateDiscover(t *testing.T) {
 	if !c.activeStart.After(initial) || c.activeStart != c.startClock {
 		t.Fatal("silent discover fallback did not begin a fresh clock")
 	}
-	if err != nil || a.Kind != "result" || !a.Faulted || c.revision != "2025-11-25" {
+	if err != nil || a.Kind != "result" || a.Faulted || c.revision != "2025-11-25" {
 		t.Fatalf("answer %+v revision %s err %v", a, c.revision, err)
 	}
 }
