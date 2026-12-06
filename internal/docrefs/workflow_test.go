@@ -224,6 +224,11 @@ func ciWorkflowProblems(text string) []string {
 		}
 		value = strings.TrimSpace(value)
 		if indent == 0 {
+			switch key {
+			case "name", "on", "concurrency", "permissions", "jobs":
+			default:
+				problems = append(problems, "top-level key "+key)
+			}
 			section, event, job = key, "", ""
 			fields[key] = append(fields[key], value)
 			continue
@@ -275,7 +280,7 @@ func ciWorkflowProblems(text string) []string {
 	}
 	// Exact spellings are required on purpose.
 	for _, job := range fields["job"] {
-		for _, key := range []string{"if", "concurrency", "continue-on-error"} {
+		for _, key := range []string{"if", "concurrency", "continue-on-error", "defaults"} {
 			if !equal("job." + job + "." + key) {
 				problems = append(problems, "job "+key+" "+job)
 			}
@@ -327,6 +332,7 @@ func TestCIWorkflowControls(t *testing.T) {
 		}
 		body := text[start:end]
 		for _, tc := range []struct{ name, old, replacement, problem string }{
+			{"job defaults", "    steps:", "    defaults: {run: {shell: \"true {0}\"}}\n    steps:", "job defaults "},
 			{"job if", "    steps:", "    if: false\n    steps:", "job if "},
 			{"job concurrency", "    steps:", "    concurrency: ci\n    steps:", "job concurrency "},
 			{"job continue-on-error", "    steps:", "    continue-on-error: true\n    steps:", "job continue-on-error "},
@@ -349,6 +355,8 @@ func TestCIWorkflowControls(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ name, old, replacement, problem string }{
+		{"workflow defaults", "name: ci\n", "name: ci\ndefaults: {run: {shell: \"true {0}\"}}\n", "top-level key defaults"},
+		{"unknown top-level key", "name: ci\n", "name: ci\nunknown: true\n", "top-level key unknown"},
 		{"extra event", "on:\n", "on:\n  pull_request_target:\n", "events"},
 		{"missing push", "  push:\n    branches: [main]\n", "", "events"},
 		{"other branch", "branches: [main]", "branches: [other]", "main branch"},
