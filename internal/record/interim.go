@@ -11,6 +11,10 @@ func Interim(subject, output Object, masker *Masker, contexts ...ActionContext) 
 	if len(contexts) > 0 {
 		context = contexts[0]
 	}
+	var liveTable map[string]LiveAction
+	if context.LiveResults != nil {
+		liveTable = LiveActions()
+	}
 	for _, v := range array(output["checks"]) {
 		ch := object(v)
 		reason, ok := ch["reason"].(string)
@@ -37,7 +41,7 @@ func Interim(subject, output Object, masker *Masker, contexts ...ActionContext) 
 			}
 			if context.LiveResults != nil {
 				id := actionCheckID(ch["id"])
-				if cell, exists := LiveActions()[context.LiveResults[id].Result.Cause]; exists {
+				if cell, exists := liveTable[context.LiveResults[id].Result.Cause]; exists {
 					action = cell.Action
 				}
 			}

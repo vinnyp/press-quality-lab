@@ -25,7 +25,7 @@ func TestU17DPagedRedirect(t *testing.T) {
 				e.Invocations[0].Run.Stdout = []byte("wrong")
 			}
 			x := &e.Invocations[0].Run.Live.Exchanges[0]
-			x.Status, x.Location, x.OriginalLocation = 302, "https://elsewhere.invalid/items", "https://elsewhere.invalid/items"
+			x.Status, x.Location, x.OriginalLocation = 302, "", "https://elsewhere.invalid/items"
 			// A step 20 crash must lose to the covered exchange at step 19.
 			if paged && red {
 				e.Invocations[0].Run.End.SignalName = "SIGTERM"
@@ -138,7 +138,7 @@ func TestU17DPagedRedirectRead(t *testing.T) {
 			f := *before.Run.Live
 			f.Exchanges = append([]observe.Exchange{}, f.Exchanges...)
 			f.Exchanges[0].Status = 302
-			f.Exchanges[0].Location = "https://elsewhere.invalid/items"
+			f.Exchanges[0].OriginalLocation = "https://elsewhere.invalid/items"
 			if name == "Injected" {
 				f.Exchanges[0].Class = "injected"
 			}

@@ -1,7 +1,6 @@
 package decide
 
 import (
-	"net/url"
 	"strconv"
 
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
@@ -162,11 +161,8 @@ func requestAssertion(ch plan.Check, run observe.Run, e Evidence, through int) R
 				return syncCovered(ch, e, last, "remote_state_differs")
 			}
 		}
-		if !equals && paging != nil && last.Class == "answered" && last.Status >= 300 && last.Status < 400 && last.Location != "" {
-			u, err := url.Parse(last.Location)
-			if err == nil && u.IsAbs() && u.Scheme+"://"+u.Host != object(ch.Subject["live"])["origin"] {
-				return syncCovered(ch, e, last, "bypass")
-			}
+		if !equals && paging != nil && offOriginRedirect(ch, last) {
+			return syncCovered(ch, e, last, "bypass")
 		}
 		if equals {
 			ended = matched
@@ -408,17 +404,18 @@ func unasserted4xx(ch plan.Check, e Evidence) bool {
 
 // Terms: only the last exchange of a position under a paged assertion is
 // covered by an off-origin redirect. This also applies to sibling checks.
-func pagedRedirectCovered(ch plan.Check, x observe.Exchange) bool {
-	if x.Class != "answered" || x.Status < 300 || x.Status >= 400 || x.Location == "" {
-		return false
-	}
-	u, err := url.Parse(x.Location)
-	if err != nil || !u.IsAbs() || u.Scheme+"://"+u.Host == object(ch.Subject["live"])["origin"] {
+func pagedRedirectCovered(ch plan.Check, run observe.Run, e Evidence, x observe.Exchange) bool {
+	if !offOriginRedirect(ch, x) {
 		return false
 	}
 	for _, pin := range stepRequestAssertions(ch) {
 		if pin.Preimage["predicate"] == "request_sequence" && object(object(pin.Preimage["expected"])["literal"])["paging"] != nil {
-			return true
+			// The assertion reads only through this position, including its
+			// request match and any earlier sequence end.
+			r := requestAssertion(pin, run, e, x.Position)
+			if r.Cause == "bypass" && r.CauseExchange == syncCovered(pin, e, x, "bypass").CauseExchange {
+				return true
+			}
 		}
 	}
 	return false
