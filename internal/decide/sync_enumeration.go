@@ -39,7 +39,8 @@ func SyncEnumerationNext(ch plan.Check, page int, run observe.Run) (plan.Object,
 	return syncLinkRequest(ch, x, link), false
 }
 
-func syncLinkRequest(ch plan.Check, x observe.Exchange, link string) plan.Object {
+// syncLinkTarget resolves against the upstream request URL, retaining its query.
+func syncLinkTarget(ch plan.Check, x observe.Exchange, link string) *url.URL {
 	live := object(ch.Subject["live"])
 	origin, ok := live["origin"].(string)
 	if !ok {
@@ -63,10 +64,34 @@ func syncLinkRequest(ch plan.Check, x observe.Exchange, link string) plan.Object
 		return nil
 	}
 	target := base.ResolveReference(ref)
+	return target
+}
+
+func syncLinkOutside(ch plan.Check, x observe.Exchange, link string) bool {
+	target := syncLinkTarget(ch, x, link)
+	if target == nil {
+		return false
+	}
+	live := object(ch.Subject["live"])
+	basePath, ok := live["base_path"].(string)
+	if !ok {
+		return false
+	}
 	prefix := strings.TrimSuffix(basePath, "/") + "/"
-	if target.Scheme+"://"+target.Host != origin || !strings.HasPrefix(target.EscapedPath(), prefix) {
+	return target.Scheme+"://"+target.Host != live["origin"] || !strings.HasPrefix(target.EscapedPath(), prefix)
+}
+
+func syncLinkRequest(ch plan.Check, x observe.Exchange, link string) plan.Object {
+	target := syncLinkTarget(ch, x, link)
+	if target == nil || syncLinkOutside(ch, x, link) {
 		return nil
 	}
+	live := object(ch.Subject["live"])
+	basePath, ok := live["base_path"].(string)
+	if !ok {
+		return nil
+	}
+	prefix := strings.TrimSuffix(basePath, "/") + "/"
 	query, ok := syncURLQuery(target.RawQuery)
 	if !ok {
 		return nil

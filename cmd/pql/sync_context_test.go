@@ -3,10 +3,29 @@ package main
 import (
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 )
+
+func TestSyncEnumerationBound(t *testing.T) {
+	for _, row := range []struct {
+		name         string
+		pacing, want time.Duration
+	}{
+		{"unpaced", 0, 130 * time.Second},
+		{"paced", time.Minute, 190 * time.Second},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			s := &liveCommandSource{config: relaywire.Config{Bounds: relaywire.Bounds{ExchangeNanoseconds: int64(120 * time.Second)}, PacingNanoseconds: int64(row.pacing)}}
+			if got := s.enumerationBound(); got != row.want {
+				t.Fatalf("wait %s want %s", got, row.want)
+			}
+		})
+	}
+}
 
 func TestSyncCommandContext(t *testing.T) {
 	sub := plan.Object{"commands": plan.Array{plan.Object{"words": plan.Array{"sync"}}, plan.Object{"words": plan.Array{"list"}}}}

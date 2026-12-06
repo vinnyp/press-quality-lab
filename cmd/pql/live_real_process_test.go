@@ -68,6 +68,27 @@ func TestLiveSourceRealScenario(t *testing.T) {
 		liveObject(liveArray(live["commands"])[0])["needs_credential"] = true
 		liveObject(liveArray(live["commands"])[0])["calls"] = strictjson.Object{"min": strictjson.Number("1"), "max": strictjson.Number("4")}
 	}
+	if strings.HasPrefix(mode, "sync_wire_") {
+		c := liveObject(liveArray(live["credentials"])[0])
+		loc := strictjson.Object{"header": "x-supplied", "scheme": nil}
+		if mode == "sync_wire_redirect" {
+			loc["header"] = "X-Supplied"
+		}
+		switch mode {
+		case "sync_wire_mixed":
+			loc["header"] = "x-SuPpLiEd"
+		case "sync_wire_query":
+			loc = strictjson.Object{"query": "supplied"}
+		case "sync_wire_cookie":
+			loc = strictjson.Object{"cookie": "supplied"}
+		case "sync_wire_basic":
+			loc = strictjson.Object{"header": "aUtHoRiZaTiOn", "scheme": "Basic"}
+			part := configCredential("LIVE_SUBJECT_USER", "header", "unused")
+			part["part_of"], part["secret"], part["location"] = "LIVE_SUBJECT_API_KEY", false, loc
+			live["credentials"] = append(liveArray(live["credentials"]), part)
+		}
+		c["location"] = loc
+	}
 	if mode == "key_seven" || mode == "key_eight" {
 		live["origin"] = "https://127.0.0.1:1"
 		n := 7
@@ -82,6 +103,9 @@ func TestLiveSourceRealScenario(t *testing.T) {
 		live["origin"] = "https://api.example"
 	}
 	p := grade.Planned{SubjectFileDigest: strings.Repeat("a", 64), LiveBinary: copy, LiveBindings: map[string]string{"LIVE_SUBJECT_API_KEY": credential}, Subject: subject.File{"live": live}}
+	if mode == "sync_wire_basic" {
+		p.LiveBindings["LIVE_SUBJECT_USER"] = "pql-synthetic-user"
+	}
 	p.Binary.Digest = fmt.Sprintf("%x", copy.Sum)
 	if strings.HasPrefix(mode, "error_path") || strings.HasPrefix(mode, "key_") {
 		if strings.HasPrefix(mode, "error_path_fallback_") {
@@ -227,6 +251,10 @@ func TestLiveSourceRealScenario(t *testing.T) {
 	s, ok := source.(*liveCommandSource)
 	if !ok {
 		t.Fatalf("live source is %T", source)
+	}
+	if strings.HasPrefix(mode, "sync_wire_") {
+		testSyncEngineWire(t, mode, s, w, checked, p, recordPath)
+		return
 	}
 	if strings.HasPrefix(mode, "sync_") {
 		testSyncSources(t, mode, s, w, checked, p, recordPath)
@@ -599,6 +627,86 @@ func testKeyLeakSources(t *testing.T, scenario string, source *liveCommandSource
 			source, ok = next.(*liveCommandSource)
 			if !ok {
 				t.Fatal("source type")
+			}
+		}
+	}
+}
+
+func testSyncEngineWire(t *testing.T, scenario string, source *liveCommandSource, w *throwaway.Workspace, checked *unconfined.CheckedRelay, p grade.Planned, path string) {
+	t.Helper()
+	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
+		for _, when := range []string{"before", "after"} {
+			t.Run(string(mode)+"_"+when, func(t *testing.T) {
+				home, err := w.LiveHome("")
+				if err != nil {
+					t.Fatal(err)
+				}
+				before, err := throwaway.SnapshotHome(home)
+				if err != nil {
+					t.Fatal(err)
+				}
+				query := plan.Array{}
+				if scenario == "sync_wire_query" {
+					query = plan.Array{plan.Array{"supplied", "old"}}
+				}
+				request := plan.Object{"method": "GET", "path": "widgets", "query": query, "body": nil}
+				params := plan.Object{"command": plan.Array{"sync"}, "requests": plan.Object{"requests": plan.Array{request}, "paging": plan.Object{"kind": "link", "part": "/next"}}}
+				pre := plan.Object{"family": "sync", "probe": "enumeration", "parameters": params, "engine_request": request, "earlier": plan.Array{}, "expected": nil}
+				key := plan.EnumerationKey(when, 1)
+				run, err := source.Invoke(observe.Key(key), observe.Spec{HomePath: home, Before: before, NeedsCredential: true, Preimage: pre}, observe.LiveInput{Credentials: "supplied"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if run.Live == nil || len(run.Live.Exchanges) != 1 {
+					t.Fatalf("exchanges %+v", run.Live)
+				}
+				x := run.Live.Exchanges[0]
+				if x.Class != "answered" {
+					t.Fatalf("class %s credentials %s", x.Class, x.Credentials)
+				}
+				var states []struct{ State string }
+				if err := json.Unmarshal(x.Credentials, &states); err != nil {
+					t.Fatal(err)
+				}
+				if len(states) == 0 {
+					t.Fatal("no credential observation")
+				}
+				for _, state := range states {
+					if state.State != "supplied" {
+						t.Fatalf("credential state %s", state.State)
+					}
+				}
+				if scenario == "sync_wire_redirect" {
+					pre["probe"] = "run"
+					request["query"] = plan.Array{}
+					ch := plan.Check{Mode: mode, Subject: plan.Object(p.Subject), Preimage: pre}
+					got := decide.Resolve(ch, observe.Controls{}, decide.Evidence{Discovery: &decide.Discovery{}, Invocations: []observe.Invocation{{Key: observe.Key(key), Run: run}}})
+					if got.Outcome != decide.NotObserved || got.Reason != "network_unverifiable" || got.Cause != "bypass" {
+						t.Fatalf("redirect %+v exchange %+v", got, x)
+					}
+				}
+			})
+		}
+		if err := source.close(); err != nil {
+			t.Fatal(err)
+		}
+		if t.Failed() {
+			return
+		}
+		if mode == plan.LiveMode {
+			source.FinishRecording(strictjson.Object{"evidence": strictjson.Array{}}, strictjson.Object{"summary": source.summary}, true)
+			set, err := recording.ReadReplay(path, "http://127.0.0.1:1", "/api")
+			if err != nil || set == nil || set.Unusable != "" {
+				t.Fatalf("recording %v %+v", err, set)
+			}
+			next, _, err := newReplayCommandSource(commandOptions{Mode: "replay"}, p, w, record.NewMasker(nil, nil), checked, set)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var ok bool
+			source, ok = next.(*liveCommandSource)
+			if !ok {
+				t.Fatal("replay source")
 			}
 		}
 	}

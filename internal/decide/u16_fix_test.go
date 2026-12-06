@@ -46,7 +46,7 @@ func TestU16RecordRunGate(t *testing.T) {
 							object(object(c.Preimage["parameters"])["requests"])["paging"] = plan.Object{"kind": "counter", "param": "page", "step": strictjson.Number("1")}
 							x := &e.Captures[0].Run.Live.Exchanges[0]
 							x.Status = 302
-							x.Location = "https://elsewhere.invalid/items"
+							x.OriginalLocation = "https://elsewhere.invalid/items"
 						}},
 						{"mismatch_then_state", "", func(_ *plan.Check, e *Evidence) {
 							x := &e.Captures[0].Run.Live.Exchanges[0]
@@ -58,7 +58,7 @@ func TestU16RecordRunGate(t *testing.T) {
 							x := &e.Captures[0].Run.Live.Exchanges[0]
 							x.Path = "wrong"
 							x.Status = 302
-							x.Location = "https://elsewhere.invalid/items"
+							x.OriginalLocation = "https://elsewhere.invalid/items"
 						}},
 					} {
 						t.Run(row.name, func(t *testing.T) {

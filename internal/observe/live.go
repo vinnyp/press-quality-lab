@@ -24,6 +24,7 @@ type Exchange struct {
 	Started, Ended            time.Duration
 	EndKnown                  bool
 	Location                  string
+	OriginalLocation          string
 	Credentials               []byte
 	Position, Ordinal         int
 	Method, Path              string

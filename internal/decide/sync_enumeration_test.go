@@ -146,6 +146,35 @@ func TestSyncEnumerationEdges(t *testing.T) {
 	}
 }
 
+func TestSyncLinkClientsAgree(t *testing.T) {
+	for _, row := range []struct {
+		name, link string
+		want       plan.Object
+	}{
+		{"empty", "", plan.Object{"method": "GET", "path": "items", "query": plan.Array{plan.Array{"page", "2"}}, "body": nil}},
+		{"fragment", "#part", plan.Object{"method": "GET", "path": "items", "query": plan.Array{plan.Array{"page", "2"}}, "body": nil}},
+		{"query", "?page=3", plan.Object{"method": "GET", "path": "items", "query": plan.Array{plan.Array{"page", "3"}}, "body": nil}},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			ch, _ := syncRunFixture(plan.LiveMode)
+			x := observe.Exchange{Path: "/items", Query: [][2]string{{"page", "2"}}, ResponseBody: strictjson.Write(plan.Object{"next": row.link})}
+			enumeration := syncLinkRequest(ch, x, row.link)
+			if !strictjson.EqualJSON(enumeration, row.want) {
+				t.Fatalf("enumeration %v want %v", enumeration, row.want)
+			}
+			// An empty part is no successor under QL46; the resolver itself
+			// still retains the base query for an empty reference.
+			if row.link == "" {
+				return
+			}
+			next := syncNextRequest(ch, plan.Object{}, plan.Object{"kind": "link", "part": "/next"}, x, 1)
+			if !strictjson.EqualJSON(next, row.want) {
+				t.Fatalf("sync %v want %v", next, row.want)
+			}
+		})
+	}
+}
+
 func TestSyncEnumerationSyncEnded(t *testing.T) {
 	ch, e := syncRunFixture(plan.LiveMode)
 	ch.Preimage["probe"] = "enumeration"

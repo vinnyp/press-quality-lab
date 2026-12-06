@@ -81,9 +81,9 @@ func syncSequence(ch plan.Check, run observe.Run, e Evidence, coverageOnly bool)
 		if matched && last.Class == "answered" && last.Status >= 400 && last.Status < 500 && last.Status != 401 && last.Status != 403 {
 			return syncCovered(ch, e, last, "remote_state_differs")
 		}
-		if paging != nil && last.Class == "answered" && last.Status >= 300 && last.Status < 400 && last.Location != "" {
-			location, err := url.Parse(last.Location)
-			if err == nil && location.IsAbs() && location.Scheme+"://"+location.Host != object(ch.Subject["live"])["origin"] {
+		if paging != nil && last.Class == "answered" && last.Status >= 300 && last.Status < 400 && last.OriginalLocation != "" {
+			location := syncLinkTarget(ch, last, last.OriginalLocation)
+			if location != nil && location.Scheme+"://"+location.Host != object(ch.Subject["live"])["origin"] {
 				return syncCovered(ch, e, last, "bypass")
 			}
 		}
@@ -110,7 +110,10 @@ func syncSequence(ch plan.Check, run observe.Run, e Evidence, coverageOnly bool)
 			}
 		}
 		if paging["kind"] == "link" || paging["kind"] == "cursor" {
-			_, found := syncPagingValue(last.ResponseBody, paging["part"])
+			value, found := syncPagingValue(last.ResponseBody, paging["part"])
+			if found && paging["kind"] == "link" && syncLinkOutside(ch, last, value) {
+				return syncCovered(ch, e, last, "bypass")
+			}
 			ended = !found
 		}
 	}
@@ -201,32 +204,7 @@ func syncNextRequest(ch plan.Check, last, paging plan.Object, previous observe.E
 		if !ok {
 			return nil
 		}
-		live := object(ch.Subject["live"])
-		origin, ok := live["origin"].(string)
-		if !ok {
-			return nil
-		}
-		basePath, ok := live["base_path"].(string)
-		if !ok {
-			return nil
-		}
-		base, err := url.Parse(origin + strings.TrimSuffix(basePath, "/") + "/" + strings.TrimPrefix(previous.Path, "/"))
-		if err != nil {
-			return nil
-		}
-		ref, err := url.Parse(value)
-		if err != nil {
-			return nil
-		}
-		target := base.ResolveReference(ref)
-		if target.Scheme+"://"+target.Host != origin || !strings.HasPrefix(target.EscapedPath(), strings.TrimSuffix(basePath, "/")+"/") {
-			return nil
-		}
-		query, ok := syncURLQuery(target.RawQuery)
-		if !ok {
-			return nil
-		}
-		return plan.Object{"method": "GET", "path": strings.TrimPrefix(target.EscapedPath(), strings.TrimSuffix(basePath, "/")+"/"), "query": query, "body": nil}
+		return syncLinkRequest(ch, previous, value)
 	}
 	param, ok := paging["param"].(string)
 	if !ok {

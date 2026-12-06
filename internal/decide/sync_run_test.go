@@ -156,7 +156,9 @@ func TestSyncRunPaging(t *testing.T) {
 				{"counter", "counter", []string{`{}`, `{}`, `{"done":true}`}, []string{"5", "8"}, nil, "held", ""},
 				{"counter_incomplete", "counter", []string{`{}`}, nil, nil, "not_held", ""},
 				{"link", "link", []string{`{"next":"?page=two"}`, `{"done":true}`}, []string{"two"}, nil, "held", ""},
-				{"link_outside", "link", []string{`{"next":"https://elsewhere.invalid/items"}`, `{"done":true}`}, []string{"two"}, nil, "not_held", ""},
+				{"link_outside", "link", []string{`{"next":"https://elsewhere.invalid/items"}`, `{"done":true}`}, []string{"two"}, nil, NotObserved, "bypass"},
+				{"link_outside_stopped", "link", []string{`{"next":"https://elsewhere.invalid/items"}`}, nil, nil, NotObserved, "bypass"},
+				{"link_outside_base", "link", []string{`{"next":"/other/items"}`}, nil, nil, NotObserved, "bypass"},
 				{"marker_any", "cursor", []string{`{"done":[false,true],"next":"two"}`}, nil, func(p plan.Object, _ *Evidence) { p["end_marker"] = plan.Object{"pointer": "/done/*", "value": true} }, "held", ""},
 				{"wildcard_array_first", "cursor", []string{`{"next":["two","three"]}`, `{"done":true}`}, []string{"two"}, func(p plan.Object, _ *Evidence) { object(object(p["requests"])["paging"])["part"] = "/next/*" }, "held", ""},
 				{"wildcard_object_first", "cursor", []string{`{"next":{"z":"two","a":"three"}}`, `{"done":true}`}, []string{"two"}, func(p plan.Object, _ *Evidence) { object(object(p["requests"])["paging"])["part"] = "/next/*" }, "held", ""},
@@ -244,12 +246,12 @@ func TestSyncRunSequenceEdges(t *testing.T) {
 			object(p["requests"])["paging"] = plan.Object{"kind": "link", "part": "/next"}
 			x := &e.Invocations[0].Run.Live.Exchanges[0]
 			x.Status = 302
-			x.Location = "https://elsewhere.invalid/items"
+			x.OriginalLocation = "https://elsewhere.invalid/items"
 		}, NotObserved, "network_unverifiable", "bypass", ""},
 		{"unpaged_off_origin", func(_ plan.Object, _ *plan.Check, e *Evidence) {
 			x := &e.Invocations[0].Run.Live.Exchanges[0]
 			x.Status = 302
-			x.Location = "https://elsewhere.invalid/items"
+			x.OriginalLocation = "https://elsewhere.invalid/items"
 		}, "not_held", "", "", "predicate"},
 		{"budget_before_wrong_exit", func(_ plan.Object, _ *plan.Check, e *Evidence) {
 			r := &e.Invocations[0].Run

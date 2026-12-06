@@ -413,6 +413,7 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 		Cause             string
 		Credentials       json.RawMessage
 		RewrittenLocation string `json:"rewritten_location"`
+		OriginalLocation  string `json:"original_location"`
 		Ordinal           int
 	}
 	if err := json.Unmarshal(f.Request, &request); err != nil {
@@ -447,7 +448,7 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 	if ordinal == 0 {
 		ordinal = 1
 	}
-	xs = append(xs, observe.Exchange{Canary: f.Canary, Position: position, Ordinal: ordinal, Method: request.Method, Path: u.EscapedPath(), Query: query, RequestBody: request.Body, ResponseBody: response.Body, Status: response.Status, Class: f.Class, Cause: attr.Cause, Credentials: attr.Credentials, Started: time.Duration(timing.Start), EndKnown: timing.End != nil, Location: attr.RewrittenLocation})
+	xs = append(xs, observe.Exchange{Canary: f.Canary, Position: position, Ordinal: ordinal, Method: request.Method, Path: u.EscapedPath(), Query: query, RequestBody: request.Body, ResponseBody: response.Body, Status: response.Status, Class: f.Class, Cause: attr.Cause, Credentials: attr.Credentials, Started: time.Duration(timing.Start), EndKnown: timing.End != nil, Location: attr.RewrittenLocation, OriginalLocation: attr.OriginalLocation})
 	if timing.End != nil {
 		xs[len(xs)-1].Ended = time.Duration(*timing.End)
 	}
@@ -833,6 +834,11 @@ func closedPortBase(basePath, segment string) (string, error) {
 	return "http://" + address + strings.TrimRight(basePath, "/") + "/" + segment, nil
 }
 
+// enumerationBound allows the exchange bound, declared pacing and relay delivery.
+func (s *liveCommandSource) enumerationBound() time.Duration {
+	return time.Duration(s.config.Bounds.ExchangeNanoseconds) + time.Duration(s.config.PacingNanoseconds) + 10*time.Second
+}
+
 // invokeEnumeration sends one engine page, without retries or redirects.
 func (s *liveCommandSource) invokeEnumeration(id, segment string, spec observe.Spec, in observe.LiveInput) (observe.Run, error) {
 	request := liveObject(spec.Preimage["engine_request"])
@@ -867,6 +873,15 @@ func (s *liveCommandSource) invokeEnumeration(id, segment string, spec observe.S
 			case "header":
 				headers[c.Name] = []string{value}
 			case "query":
+				kept := pairs[:0]
+				for _, pair := range pairs {
+					name, _, _ := strings.Cut(pair, "=")
+					decoded, err := url.QueryUnescape(name)
+					if err != nil || decoded != c.Name {
+						kept = append(kept, pair)
+					}
+				}
+				pairs = kept
 				pairs = append(pairs, url.QueryEscape(c.Name)+"="+url.QueryEscape(value))
 			case "cookie":
 				headers["Cookie"] = append(headers["Cookie"], c.Name+"="+value)
@@ -891,7 +906,7 @@ func (s *liveCommandSource) invokeEnumeration(id, segment string, spec observe.S
 	if err := s.relay.EngineRequest(relaywire.EngineRequest{ID: id, Request: raw}); err != nil {
 		return observe.Run{}, err
 	}
-	ctx, cancel := contextWithRelayBound()
+	ctx, cancel := context.WithTimeout(context.Background(), s.enumerationBound())
 	defer cancel()
 	select {
 	case <-ready:

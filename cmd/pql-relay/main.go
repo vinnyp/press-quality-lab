@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sort"
 	"sync"
 	"time"
 
@@ -185,6 +186,18 @@ func run(input io.Reader, output io.Writer) (result error) {
 			if err := json.Unmarshal(f.Request, &request); err != nil {
 				return err
 			}
+			headers := make(http.Header)
+			names := make([]string, 0, len(request.Request.Headers))
+			for name := range request.Request.Headers {
+				names = append(names, name)
+			}
+			sort.Strings(names)
+			for _, name := range names {
+				for _, value := range request.Request.Headers[name] {
+					headers.Add(name, value)
+				}
+			}
+			request.Request.Headers = headers
 			pending.Add(1)
 			started := make(chan struct{})
 			go func() {

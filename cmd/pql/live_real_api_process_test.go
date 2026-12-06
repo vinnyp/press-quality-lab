@@ -2,6 +2,9 @@ package main_test
 
 import (
 	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,7 +29,7 @@ func TestLiveSourceRealRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
-	for _, mode := range []string{"sync_enumeration", "sync_enumeration_missing", "sync_enumeration_truncated", "sync_cursor", "sync_link", "sync_counter", "sync_short", "sync_retry", "sync_no_retry", "sync_omitted", "key_echo", "key_shape", "key_invented", "key_file", "key_unreadable", "key_inside", "key_control", "key_request", "key_seven", "key_eight", "key_outside", "error_path", "error_path_success", "error_path_fallback_store", "error_path_fallback_remote", "error_path_fallback_missing", "scoped", "discovery", "leak", "credential_control", "budget", "recording", "recording_bound", "no_recording_bound", "recording_location", "recording_location_https", "identity_refusal", "approved_location", "stream_bound"} {
+	for _, mode := range []string{"sync_wire_lower", "sync_wire_mixed", "sync_wire_query", "sync_wire_cookie", "sync_wire_basic", "sync_wire_redirect", "sync_enumeration", "sync_enumeration_missing", "sync_enumeration_truncated", "sync_cursor", "sync_link", "sync_counter", "sync_short", "sync_retry", "sync_no_retry", "sync_omitted", "key_echo", "key_shape", "key_invented", "key_file", "key_unreadable", "key_inside", "key_control", "key_request", "key_seven", "key_eight", "key_outside", "error_path", "error_path_success", "error_path_fallback_store", "error_path_fallback_remote", "error_path_fallback_missing", "scoped", "discovery", "leak", "credential_control", "budget", "recording", "recording_bound", "no_recording_bound", "recording_location", "recording_location_https", "identity_refusal", "approved_location", "stream_bound"} {
 		t.Run(mode, func(t *testing.T) {
 			form := "known_good"
 			switch mode {
@@ -97,6 +100,51 @@ func TestLiveSourceRealRelay(t *testing.T) {
 			}
 			useTLS := mode == "key_seven" || mode == "key_eight"
 			api := fakeapi.Start(t, cfg, useTLS)
+			if strings.HasPrefix(mode, "sync_wire_") {
+				wireAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if r.URL.Path == "/.well-known/pql-fake-api-identity" {
+						if _, e := io.WriteString(w, "pql-fake-api-identity-1"); e != nil {
+							t.Error(e)
+						}
+						return
+					}
+					if mode == "sync_wire_redirect" {
+						w.Header().Set("Location", "http://127.0.0.2:1/other")
+						w.WriteHeader(302)
+						return
+					}
+					value := r.Header.Get("X-Supplied")
+					switch mode {
+					case "sync_wire_query":
+						values := r.URL.Query()["supplied"]
+						if len(values) != 1 {
+							t.Errorf("query values %v", values)
+						}
+						value = r.URL.Query().Get("supplied")
+					case "sync_wire_cookie":
+						c, e := r.Cookie("supplied")
+						if e != nil {
+							t.Error(e)
+						} else {
+							value = c.Value
+						}
+					case "sync_wire_basic":
+						user, pass, ok := r.BasicAuth()
+						if !ok || user != "pql-synthetic-user" {
+							t.Errorf("Basic part %q %v", user, ok)
+						}
+						value = pass
+					}
+					if value != cfg.Credential.Key {
+						t.Error("credential was not placed")
+					}
+					if _, e := io.WriteString(w, "{}"); e != nil {
+						t.Error(e)
+					}
+				}))
+				defer wireAPI.Close()
+				api.URL = wireAPI.URL
+			}
 			rootPath := ""
 			if useTLS {
 				rootPath = filepath.Join(t.TempDir(), "root.pem")
