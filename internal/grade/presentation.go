@@ -150,5 +150,5 @@ func liveReportValue(v strictjson.Object) any {
 	if v == nil {
 		return nil
 	}
-	return v
+	return strictjson.Object{"grade_id": v["grade_id"], "summary": v["summary"]}
 }

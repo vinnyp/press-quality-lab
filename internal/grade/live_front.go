@@ -189,9 +189,6 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	if err != nil {
 		return 70, err
 	}
-	if err := st.SweepApprovals(d.Now()); err != nil {
-		return 70, err
-	}
 	var doc strictjson.Object
 	var digest string
 	build := func(nonce string) (string, error) {
@@ -210,26 +207,24 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 		digest, err = plan.PlanDigest(doc)
 		return digest, err
 	}
-	if !o.PlanOnly && o.Approve == "" {
-		if o.ApproveSet {
-			return 2, failure(2, "QL27", "approval_mismatch")
-		}
-		if d.LiveConfirm == nil {
-			return 2, failure(2, "QL27", "approval_missing")
-		}
-	}
 	var nonce, approved string
 	parts := strings.Split(o.Approve, ":")
-	if o.PlanOnly || o.Approve == "" {
+	interactive := o.Approve == "" && !o.ApproveSet && d.LiveConfirm != nil
+	if o.PlanOnly || interactive {
 		nonce, err = st.IssueApproval(d.Now(), bindings, build)
 		if err != nil {
 			return 70, err
 		}
 	} else {
-		if len(parts) != 4 {
-			return 2, failure(2, "QL27", "approval_mismatch")
+		// Even a missing or malformed approval carries the rebuilt plan in
+		// the QL60 report. No redeemable nonce is issued for such a refusal.
+		nonce = strings.Repeat("0", 32)
+		if len(parts) == 4 {
+			approved = parts[0]
+			if approvalHex(parts[3], 32) {
+				nonce = parts[3]
+			}
 		}
-		nonce, approved = parts[3], parts[0]
 		if _, err = build(nonce); err != nil {
 			return 70, err
 		}
@@ -238,6 +233,9 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	approval := fmt.Sprintf("%s:%v:%v:%s", digest, totals["calls"], totals["cost"], nonce)
 	result.Live = strictjson.Object{"grade_id": nil, "summary": strictjson.Object{"plan": strictjson.Object{"digest": digest, "calls": totals["calls"], "cost": totals["cost"], "unit": totals["unit"]}, "recording_digest": nil, "complete": false, "families": strictjson.Array{}, "behaviours": strictjson.Array{}, "exchanges": strictjson.Array{}, "refusals": strictjson.Array{}, "authored": strictjson.Object{"judged": strictjson.Number("0"), "not_measured": strictjson.Number("0")}, "refusals_not_kept": strictjson.Number("0"), "cost_report": nil}}
 	show := func(writer io.Writer, json bool) error {
+		// QL26 contains declarations and computed fields, never credential
+		// values. Stream masking must not change its numbers or approval bytes.
+		writer = record.RawWriter(writer)
 		b, e := jcs.Canonical(doc)
 		if e != nil {
 			return e
@@ -252,6 +250,41 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 			}
 		}
 		return e
+	}
+	// Check the named nonce before sweeping: an expired pending nonce
+	// must report nonce_expired on this run, then become unknown.
+	var approvalErr error
+	if !o.PlanOnly && !interactive {
+		switch {
+		case o.Approve == "" && !o.ApproveSet:
+			approvalErr = failure(2, "QL27", "approval_missing")
+		case len(parts) != 4:
+			approvalErr = failure(2, "QL27", "approval_mismatch")
+		default:
+			calls, ok := new(big.Rat).SetString(parts[1])
+			plannedCalls, _ := new(big.Rat).SetString(fmt.Sprint(totals["calls"]))
+			cost, cok := new(big.Rat).SetString(parts[2])
+			plannedCost, _ := new(big.Rat).SetString(stringValue(totals["cost"]))
+			if !approvalHex(parts[0], 64) || !approvalHex(parts[3], 32) || !ok || !cok || !approvalDecimal(parts[1], false) || !approvalDecimal(parts[2], true) || calls.Cmp(plannedCalls) != 0 || cost.Cmp(plannedCost) != 0 {
+				approvalErr = failure(2, "QL27", "approval_mismatch")
+			} else {
+				approvalErr = st.VerifyApproval(nonce, approved, digest, d.Now(), bindings)
+			}
+		}
+	}
+	if err := st.SweepApprovals(d.Now()); err != nil {
+		return 70, err
+	}
+	if approvalErr != nil {
+		var e *store.ApprovalError
+		if errors.As(approvalErr, &e) {
+			return 2, failure(2, "QL27", e.Cause)
+		}
+		var gradeErr *Error
+		if errors.As(approvalErr, &gradeErr) {
+			return gradeErr.Code, approvalErr
+		}
+		return 70, approvalErr
 	}
 	if o.PlanOnly {
 		if err := show(out, o.JSON); err != nil {
@@ -283,14 +316,6 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 			return 2, failure(2, "QL27", "approval_declined")
 		}
 		approved = digest
-	} else {
-		calls, ok := new(big.Rat).SetString(parts[1])
-		plannedCalls, _ := new(big.Rat).SetString(fmt.Sprint(totals["calls"]))
-		cost, cok := new(big.Rat).SetString(parts[2])
-		plannedCost, _ := new(big.Rat).SetString(stringValue(totals["cost"]))
-		if !ok || !cok || !approvalDecimal(parts[1], false) || !approvalDecimal(parts[2], true) || calls.Cmp(plannedCalls) != 0 || cost.Cmp(plannedCost) != 0 {
-			return 2, failure(2, "QL27", "approval_mismatch")
-		}
 	}
 	approvalError := func(err error) (int, error) {
 		var e *store.ApprovalError
@@ -398,6 +423,18 @@ func stageLiveInputs(w *throwaway.Workspace, in snapshot, copies map[string]thro
 		}
 	}
 	return nil
+}
+
+func approvalHex(s string, length int) bool {
+	if len(s) != length {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 func approvalDecimal(s string, point bool) bool {

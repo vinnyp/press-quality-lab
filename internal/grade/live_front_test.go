@@ -368,10 +368,13 @@ func TestLiveFrontMissingApprovalState(t *testing.T) {
 	}
 	code, err := Run(o, d, io.Discard)
 	assertFailure(t, code, err, 2, "QL27", "approval_missing")
-	want := strictjson.Object{"report_version": "2", "mode": "live", "live": nil, "refusal": strictjson.Object{"rule": "QL27", "cause": "approval_missing"},
+	want := strictjson.Object{"report_version": "2", "mode": "live", "refusal": strictjson.Object{"rule": "QL27", "cause": "approval_missing"},
 		"host": strictjson.Object{"os_version": "synthetic", "os_build": "build", "arch": "arch"}, "standing": "none", "baseline_standing": nil, "withdrawn": strictjson.Array{}}
-	if !reflect.DeepEqual(r.Report(), want) {
-		t.Fatalf("report=%v; want %v", r.Report(), want)
+	report := r.Report()
+	// TestU18ApprovalRefusalPlan checks the stated plan carried here.
+	delete(report, "live")
+	if !reflect.DeepEqual(report, want) {
+		t.Fatalf("report=%v; want %v", report, want)
 	}
 	root, err := d.StoreRoot()
 	if err != nil {

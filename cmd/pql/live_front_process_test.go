@@ -162,7 +162,11 @@ func TestLiveFrontProcessCensus(t *testing.T) {
 		t.Fatal("plan totals missing")
 	}
 	approval := fmt.Sprintf("%s:%v:%v:%s", digest, totals["calls"], totals["cost"], doc["nonce"])
-	for _, tail := range [][]string{nil, {"--approve", ""}, {"--approve", strings.Repeat("0", 64) + approval[64:]}, {"--approve", approval}} {
+	parts := strings.Split(approval, ":")
+	for i, tail := range [][]string{nil, {"--approve", ""}, {"--approve", strings.Repeat("0", 64) + approval[64:]},
+		{"--approve", parts[0] + ":999:" + parts[2] + ":" + parts[3]},
+		{"--approve", parts[0] + ":" + parts[1] + ":999:" + parts[3]},
+		{"--approve", approval}, {"--approve", approval}} {
 		args := append([]string{"grade", subjectPath, "--mode", "live", "--json"}, tail...)
 		code, _, diagnostic = frontProcess(t, path, args...)
 		cause := "approval_missing"
@@ -170,11 +174,19 @@ func TestLiveFrontProcessCensus(t *testing.T) {
 		if len(tail) > 0 {
 			cause = "approval_mismatch"
 		}
-		if len(tail) > 0 && tail[1] == approval {
+		if i == 5 {
 			cause = "identity_check"
-			want = 70
+			want = 2
 		}
-		if code != want || !bytes.Contains(diagnostic, []byte(cause)) {
+		if i == 6 {
+			cause = "nonce_consumed"
+		}
+		rule := "QL27"
+		if i == 5 {
+			rule = "QL10"
+		}
+		report := frontReport(t, diagnostic)
+		if code != want || !reflect.DeepEqual(report["refusal"], strictjson.Object{"rule": rule, "cause": cause}) {
 			t.Fatalf("grade %d %s", code, diagnostic)
 		}
 		if _, err := os.Stat(marker); !os.IsNotExist(err) {
@@ -313,7 +325,7 @@ func TestLiveFrontRealHooks(t *testing.T) {
 			t.Fatal(err)
 		}
 		code, _, diagnostic = frontProcess(t, path, append(args, "--approve", approval)...)
-		if code != 70 || !bytes.Contains(diagnostic, []byte("identity_check")) {
+		if code != 2 || !bytes.Contains(diagnostic, []byte("identity_check")) {
 			t.Fatalf("readable twin: %d %s", code, diagnostic)
 		}
 		if _, err := os.Stat(pending); !os.IsNotExist(err) {

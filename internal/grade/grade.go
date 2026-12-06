@@ -158,6 +158,7 @@ func defaults(d Dependencies) Dependencies {
 func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	code = 70
 	var closeSource func() error
+	var stopStartupSource bool
 	var waitCollector func() error
 	groupsEnded := true
 	var workspace *throwaway.Workspace
@@ -227,6 +228,12 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 					add("QE16", fmt.Errorf("interrupted by %s", sig))
 				}
 			}
+		}
+		// A startup refusal has started no subject. Stop its relay gracefully
+		// before ending groups, so cleanup does not manufacture a relay fault.
+		if stopStartupSource && closeSource != nil {
+			add("QE16", step(closeSource))
+			closeSource = nil
 		}
 		if workspace != nil {
 			if endErr := step(func() error { return d.EndGroups(workspace, d.Stderr) }); endErr != nil {
@@ -761,6 +768,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			closeSource = closer
 			var startupRelay interface{ RelayEnded() bool }
 			if e != nil && (source == nil || !errors.As(e, &startupRelay) || !startupRelay.RelayEnded()) {
+				stopStartupSource = true
 				if o.Mode == plan.ReplayMode {
 					result.Live = nil
 				}

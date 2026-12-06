@@ -106,7 +106,7 @@ func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 		}
 		return newLiveCommandSource(o, p, w, masker, checkedRelay)
 	}
-	if f, ok := o.Input.(*os.File); ok && liveTerminal(f) {
+	if f, ok := o.Input.(*os.File); ok && liveApprovalTerminal(f) {
 		d.LiveConfirm = func() (bool, error) {
 			if _, err := io.WriteString(record.RawWriter(o.Diagnostic), "Approve this plan? Type yes: "); err != nil {
 				return false, err

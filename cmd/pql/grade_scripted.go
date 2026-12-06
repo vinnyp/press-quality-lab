@@ -15,6 +15,11 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/scripted"
 )
 
+// The scripted build can exercise terminal approval without a real terminal.
+var liveTerminalCheck = liveTerminal
+
+func liveApprovalTerminal(f *os.File) bool { return liveTerminalCheck(f) }
+
 func addTestEntryFlags(command *cobra.Command, options *commandOptions) {
 	command.Flags().StringVar(&options.Verifier, "verifier", "real", "Network verifier")
 	command.Flags().StringVar(&options.Host, "host", "", "Scripted host file")
