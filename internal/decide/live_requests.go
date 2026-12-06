@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -130,6 +131,9 @@ func requestAssertion(ch plan.Check, run observe.Run, e Evidence, through int) R
 			}
 			return red()
 		}
+		if !equals && paging != nil && i > 0 && (previous.Class != "answered" || previous.Status < 200 || previous.Status >= 300) {
+			return red()
+		}
 		var expected plan.Object
 		compare := !equals || first.Position == position
 		if compare {
@@ -143,7 +147,7 @@ func requestAssertion(ch plan.Check, run observe.Run, e Evidence, through int) R
 				}
 				expected = syncNextRequest(ch, object(listed[len(listed)-1]), paging, previous, i-len(listed)+1)
 			}
-			if expected == nil || !syncRequestMatches(ch, first, expected) {
+			if expected == nil || !assertionRequestMatches(ch, first, expected, run.Live) {
 				return red()
 			}
 			matched = true
@@ -151,7 +155,7 @@ func requestAssertion(ch plan.Check, run observe.Run, e Evidence, through int) R
 		if x, cause := exchangeFailure(chain); cause != "" {
 			return syncCovered(ch, e, x, cause)
 		}
-		if last.Class == "answered" && last.Status >= 400 && last.Status < 500 && last.Status != 401 && last.Status != 403 {
+		if last.Class == "answered" && last.Status >= 400 && last.Status < 500 && last.Status != 401 && last.Status != 403 && (through > 0 || expectsSuccessfulStep(ch, e)) {
 			if through > 0 && matched {
 				return Result{Outcome: "held", Level: 7}
 			}
@@ -326,4 +330,97 @@ func expectsSuccessfulStep(ch plan.Check, e Evidence) bool {
 		}
 	}
 	return len(accepted) > 0
+}
+
+// assertionRequestMatches prepares both sides as matching does, retaining raw
+// path bytes and interpreting a non-JSON body as its literal text for QA9.
+func assertionRequestMatches(ch plan.Check, actual observe.Exchange, expected plan.Object, facts *observe.LiveFacts) bool {
+	replace := func(text string) string {
+		if facts.RequestMasker != nil {
+			text = facts.RequestMasker.ReplayText(text)
+		}
+		return livemask.ReplacePerGrade(text, facts.PerGrade)
+	}
+	var pointers []string
+	for _, v := range assertionParts(ch) {
+		if p, ok := object(v)["body"].(string); ok {
+			pointers = append(pointers, p)
+		}
+	}
+	prepare := func(raw []byte) []byte {
+		raw = livemask.PrepareMatchingBody(raw, replace, pointers)
+		if len(raw) == 0 {
+			return []byte("null")
+		}
+		if _, ok := strictjson.Read(raw, syncJSONBounds(), nil); !ok {
+			return strictjson.Write(string(raw))
+		}
+		return raw
+	}
+	actual.Path = replace(actual.Path)
+	actual.Query = append([][2]string{}, actual.Query...)
+	for i, p := range actual.Query {
+		actual.Query[i] = [2]string{replace(p[0]), replace(p[1])}
+	}
+	actual.RequestBody = prepare(actual.RequestBody)
+	r := plan.Object{}
+	for k, v := range expected {
+		r[k] = v
+	}
+	r["path"] = replace(stringValue(r["path"]))
+	query := plan.Array{}
+	for _, v := range array(r["query"]) {
+		p := array(v)
+		query = append(query, plan.Array{replace(stringValue(p[0])), replace(stringValue(p[1]))})
+	}
+	r["query"] = query
+	body, ok := strictjson.Read(prepare(strictjson.Write(r["body"])), syncJSONBounds(), nil)
+	if !ok {
+		panic("prepared assertion body is not JSON")
+	}
+	r["body"] = body
+	// Bodies have already had volatile parts removed exactly once. Removing
+	// an indexed array part twice would erase a different second element.
+	ch = assertionCheck(ch)
+	kept := plan.Array{}
+	for _, v := range assertionParts(ch) {
+		if _, body := object(v)["body"]; !body {
+			kept = append(kept, v)
+		}
+	}
+	object(array(ch.Preimage["volatile"])[0])["request"] = kept
+	return syncRequestMatches(ch, actual, r)
+}
+
+func unasserted4xx(ch plan.Check, e Evidence) bool {
+	if ch.Preimage["family"] == "sync" && object(object(ch.Preimage["parameters"])["requests"]) != nil {
+		return false
+	}
+	if !expectsSuccessfulStep(ch, e) {
+		return false
+	}
+	for _, inv := range e.Invocations {
+		if inv.Key["computation"] != nil || inv.Key["kind"] == "server_start" || inv.Run.Live == nil {
+			continue
+		}
+		for _, chain := range requestChains(inv.Run.Live.Exchanges) {
+			x := chain[len(chain)-1]
+			if x.Class != "answered" || x.Status < 400 || x.Status >= 500 || x.Status == 401 || x.Status == 403 {
+				continue
+			}
+			compares := false
+			for _, pin := range stepRequestAssertions(ch) {
+				if pin.Preimage["predicate"] == "request_sequence" {
+					compares = true
+					continue
+				}
+				n, err := strconv.Atoi(stringNumber(object(object(pin.Preimage["expected"])["literal"])["position"]))
+				compares = compares || err == nil && n <= x.Position
+			}
+			if !compares {
+				return true
+			}
+		}
+	}
+	return false
 }

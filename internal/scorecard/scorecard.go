@@ -129,13 +129,16 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 		}
 	}
 	listed := func(c object) bool {
-		return c["result"] == "unobserved" || c["result"] == "failed" || c["result"] == "failed_expected"
+		return evidence[text(c["id"])]["unasserted_4xx"] == true || c["result"] == "unobserved" || c["result"] == "failed" || c["result"] == "failed_expected"
 	}
 	showCheck := func(c object) {
 		id := text(c["id"])
 		p.line("  check " + id + ": " + text(c["result"]) + reason(c))
 		action(c["id"], nil)
 		observed := evidence[id]
+		if observed["unasserted_4xx"] == true {
+			p.line("  next action: An answered 4xx ended a request this step sent, and no request assertion of the step compares that request or one before it, so the check was judged. If the API's data differs from what the check expects, add a request assertion that pins that request (QL46), or, for the sync's run, pin its `requests` (QL52); for any other generated probe, check its declared live arguments.")
+		}
 		invocations := arr(observed["invocations"])
 		if len(invocations) == 0 && observed["discovery"] == nil {
 			p.line("    probe: " + text(observed["probe"]))

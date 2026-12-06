@@ -49,8 +49,11 @@ func TestLiveSourceRealScenario(t *testing.T) {
 	binary := os.Getenv("PQL_REAL_SUBJECT")
 	words := strictjson.Array{"list"}
 	family := "bare"
-	if strings.HasPrefix(mode, "sync_") {
+	if strings.HasPrefix(mode, "sync_") || strings.HasPrefix(mode, "authored_") {
 		words = strictjson.Array{"sync"}
+	}
+	if strings.HasPrefix(mode, "authored_key") || mode == "authored_cli_key" || mode == "authored_note" {
+		words = strictjson.Array{"list"}
 	}
 	if mode == "key_shape" {
 		words = strictjson.Array{"get", "a"}
@@ -64,7 +67,7 @@ func TestLiveSourceRealScenario(t *testing.T) {
 		t.Fatal(err)
 	}
 	live := strictjson.Object{"origin": "http://127.0.0.1:1", "base_path": "/api", "base_url": strictjson.Object{"env": "LIVE_SUBJECT_BASE_URL"}, "env": strictjson.Object{}, "credentials": strictjson.Array{configCredential("LIVE_SUBJECT_API_KEY", "header", "X-API-Key")}, "commands": strictjson.Array{strictjson.Object{"words": words, "calls": strictjson.Object{"max": strictjson.Number("1")}}}}
-	if strings.HasPrefix(mode, "sync_") {
+	if strings.HasPrefix(mode, "sync_") || strings.HasPrefix(mode, "authored_") {
 		liveObject(liveArray(live["commands"])[0])["needs_credential"] = true
 		liveObject(liveArray(live["commands"])[0])["calls"] = strictjson.Object{"min": strictjson.Number("1"), "max": strictjson.Number("4")}
 	}
@@ -100,7 +103,7 @@ func TestLiveSourceRealScenario(t *testing.T) {
 		t.Fatal(err)
 	}
 	recordPath := ""
-	if strings.HasPrefix(mode, "sync_") || strings.HasPrefix(mode, "key_") || strings.HasPrefix(mode, "error_path") || mode == "recording" || mode == "recording_bound" || mode == "recording_location" || mode == "recording_location_https" || mode == "approved_location" {
+	if strings.HasPrefix(mode, "authored_") || strings.HasPrefix(mode, "sync_") || strings.HasPrefix(mode, "key_") || strings.HasPrefix(mode, "error_path") || mode == "recording" || mode == "recording_bound" || mode == "recording_location" || mode == "recording_location_https" || mode == "approved_location" {
 		recordPath = filepath.Join(t.TempDir(), "set")
 	}
 	var recordingLimit uint64
@@ -227,6 +230,10 @@ func TestLiveSourceRealScenario(t *testing.T) {
 	s, ok := source.(*liveCommandSource)
 	if !ok {
 		t.Fatalf("live source is %T", source)
+	}
+	if strings.HasPrefix(mode, "authored_") {
+		testAuthoredSources(t, mode, s, w, checked, p, recordPath)
+		return
 	}
 	if strings.HasPrefix(mode, "sync_") {
 		testSyncSources(t, mode, s, w, checked, p, recordPath)
@@ -743,6 +750,124 @@ func testSyncSources(t *testing.T, scenario string, source *liveCommandSource, w
 			source, ok = next.(*liveCommandSource)
 			if !ok {
 				t.Fatal("replay source type")
+			}
+		}
+	}
+}
+
+func testAuthoredSources(t *testing.T, scenario string, source *liveCommandSource, w *throwaway.Workspace, checked *unconfined.CheckedRelay, p grade.Planned, path string) {
+	t.Helper()
+	words := plan.Array{"sync"}
+	keyCheck := strings.Contains(scenario, "key")
+	if keyCheck || scenario == "authored_note" {
+		words = plan.Array{"list"}
+	}
+	live := liveObject(p.Subject["live"])
+	decl := liveObject(liveArray(live["commands"])[0])
+	decl["end_marker"] = plan.Object{"pointer": "/end", "value": true}
+	p.Subject["commands"] = plan.Array{plan.Object{"words": words, "class": "safe", "writes": false, "exit_codes": plan.Array{strictjson.Number("0")}}}
+	p.Subject["declared_count"] = strictjson.Number("0")
+	query := plan.Array{}
+	paging := plan.Object{"kind": "cursor", "part": "/cursor", "param": "cursor"}
+	if scenario == "authored_link" {
+		paging = plan.Object{"kind": "link", "part": "/next"}
+	}
+	if scenario == "authored_counter" {
+		paging = plan.Object{"kind": "counter", "param": "cursor", "step": strictjson.Number("2")}
+		query = plan.Array{plan.Array{"cursor", "0"}}
+	}
+	if keyCheck {
+		live["sync"] = plan.Object{"records": plan.Object{"part": "/records/*", "key": "/id"}, "list": plan.Object{"words": words, "key": "/records/*/id", "response": nil}, "seed_records": nil}
+	}
+	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
+		t.Run(string(mode), func(t *testing.T) {
+			pre := plan.Object{"family": nil, "probe": nil, "runbook": "authored", "step": "own", "predicate": "request_sequence", "dimension": "flag-conformance", "expected": plan.Object{"literal": plan.Object{"requests": plan.Array{plan.Object{"method": "GET", "path": "widgets", "query": query, "body": nil}}, "paging": paging}}, "invocation": plan.Object{"words": words}, "earlier": plan.Array{}}
+			if keyCheck || scenario == "authored_note" {
+				pre["predicate"] = "stdout_bytes_at_most"
+				pre["expected"] = plan.Object{"literal": strictjson.Number("1048576")}
+			}
+			key := plan.LiveStepKey(plan.Object(p.Subject), "authored", "own", 1, words)
+			if scenario == "authored_cli_key" {
+				pre["family"], pre["probe"], pre["runbook"], pre["step"] = "bare", "bare", nil, nil
+				pre["words"] = words
+				key = plan.ProbeKey("bare", nil, words, 1)
+			}
+			home := filepath.Join(w.Path(), "authored_"+string(mode))
+			if err := throwaway.PrepareLiveHome(home); err != nil {
+				t.Fatal(err)
+			}
+			spec := observe.Spec{HomePath: home, BudgetSeconds: 10, NeedsCredential: true, Preimage: pre}
+			firstKey, firstSpec := key, spec
+			if scenario == "authored_key_earlier" {
+				firstKey = plan.LiveStepKey(plan.Object(p.Subject), "authored", "before", 1, plan.Array{"sync"})
+				firstSpec.Preimage = plan.Object{"family": nil, "probe": nil, "invocation": plan.Object{"words": plan.Array{"sync"}}}
+			}
+			run, err := source.Invoke(observe.Key(firstKey), firstSpec, observe.LiveInput{Credentials: "supplied"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if run.Live == nil || len(run.Live.Exchanges) == 0 {
+				t.Fatalf("no relay facts %+v", run)
+			}
+			evidence := decide.Evidence{Discovery: &decide.Discovery{}, Invocations: []observe.Invocation{{Key: observe.Key(key), Run: run}}}
+			if scenario == "authored_key_earlier" {
+				before := run
+				facts := *run.Live
+				before.Live = &facts
+				evidence.Captures = []observe.Invocation{{Key: observe.Key{"runbook": "authored", "step": "before"}, Run: before}}
+				// A second real invocation shares the runbook home and prints the seed store.
+				key = plan.LiveStepKey(plan.Object(p.Subject), "authored", "own", 2, append(words, "--local"))
+				evidence.Invocations[0].Key = observe.Key(key)
+				evidence.Invocations[0].Run, err = source.Invoke(observe.Key(key), spec, observe.LiveInput{Credentials: "supplied"})
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			ch := plan.Check{Mode: mode, Subject: plan.Object(p.Subject), Preimage: pre}
+			got := decide.Resolve(ch, observe.Controls{}, evidence)
+			want := decide.Outcome("held")
+			cause, failure := "", ""
+			if scenario == "authored_short" {
+				want = "not_held"
+				failure = "predicate"
+			}
+			if scenario == "authored_note" {
+				want = "not_held"
+				failure = "wrong_exit"
+			}
+			if scenario == "authored_key" || scenario == "authored_cli_key" {
+				want = decide.NotObserved
+				cause = "record_key_unexplained"
+			}
+			if got.Fault != nil || got.Outcome != want || got.Cause != cause || got.FailureKind != failure || got.Unasserted4xx != (scenario == "authored_note") {
+				t.Fatalf("got %+v facts %+v stderr %s", got, evidence.Invocations[0].Run.Live.Exchanges, evidence.Invocations[0].Run.Stderr)
+			}
+			if scenario == "authored_cursor" || scenario == "authored_link" || scenario == "authored_counter" {
+				if len(run.Live.Exchanges) != 3 {
+					t.Fatalf("pages %d", len(run.Live.Exchanges))
+				}
+			}
+			if err := source.close(); err != nil {
+				t.Fatal(err)
+			}
+		})
+		if t.Failed() {
+			return
+		}
+		if mode == plan.LiveMode {
+			source.FinishRecording(strictjson.Object{"evidence": strictjson.Array{}}, strictjson.Object{"summary": source.summary}, true)
+			set, err := recording.ReadReplay(path, "http://127.0.0.1:1", "/api")
+			if err != nil || set.Unusable != "" {
+				t.Fatalf("set %v %+v", err, set)
+			}
+			next, _, err := newReplayCommandSource(commandOptions{Mode: "replay"}, p, w, record.NewMasker(nil, nil), checked, set)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var ok bool
+			source, ok = next.(*liveCommandSource)
+			if !ok {
+				t.Fatal("source type")
 			}
 		}
 	}

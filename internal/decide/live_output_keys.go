@@ -11,7 +11,7 @@ import (
 // its shared runbook home. Enumeration and unrelated grade evidence never count.
 func outputKeySignal(ch plan.Check, run observe.Run, e Evidence) Result {
 	family := ch.Preimage["family"]
-	if family == "discovery" || family == "error_path" || family == "key_leak" || family == "sync" && ch.Preimage["probe"] != "run" && ch.Preimage["probe"] != "enumeration" || family == "source_label" && ch.Preimage["probe"] == "store" {
+	if family == "discovery" || family == "error_path" || family == "key_leak" || family == "sync" && ch.Preimage["probe"] != "run" || family == "source_label" && ch.Preimage["probe"] == "store" {
 		return Result{}
 	}
 	if run.StdoutCut || run.OutputCutAfterExit {
@@ -40,6 +40,18 @@ func outputKeySignal(ch plan.Check, run observe.Run, e Evidence) Result {
 	if words == nil {
 		words = array(ch.Preimage["words"])
 	}
+	// A step's words also hold its arguments; select the declared command
+	// with the longest word prefix before consulting the sync key declarations.
+	longest := -1
+	command := words
+	for _, v := range array(ch.Subject["commands"]) {
+		prefix := array(object(v)["words"])
+		if len(prefix) <= len(words) && len(prefix) > longest && reflect.DeepEqual(prefix, words[:len(prefix)]) {
+			command = prefix
+			longest = len(prefix)
+		}
+	}
+	words = command
 	for _, name := range []string{"list", "search"} {
 		decl := object(sync[name])
 		if decl == nil || !reflect.DeepEqual(array(decl["words"]), words) {

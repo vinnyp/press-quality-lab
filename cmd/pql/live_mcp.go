@@ -153,6 +153,7 @@ func (s *liveCommandSource) endMCPWindow(key observe.Key, spec observe.Spec, id,
 	decide.PositionLiveExchanges(plan.Check{Mode: plan.LiveMode, Subject: plan.Object(s.p.Subject), Preimage: spec.Preimage}, xs)
 	if r.Live != nil {
 		r.Live.Exchanges = xs
+		s.requestPolicy(r.Live)
 		r.Live.BaseURL = base
 		s.applyRelayInputs(r.Live, id)
 	}

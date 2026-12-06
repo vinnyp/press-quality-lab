@@ -45,6 +45,9 @@ func checkResolution(ch collect.Check, masker *record.Masker) (record.Resolution
 		}
 	}
 	observed := strictjson.Object{"probe": ch.Plan.Preimage["probe"]}
+	if ch.Plan.Mode.IsLive() && ch.Result.Unasserted4xx {
+		observed["unasserted_4xx"] = true
+	}
 	if ch.Plan.Mode.IsLive() && ch.Plan.Preimage["family"] == "sync" {
 		observed["sync"] = decide.SyncReport(ch.Plan, decide.Evidence{Invocations: ch.Invocations, Captures: ch.Captures})
 	}

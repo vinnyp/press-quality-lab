@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -644,6 +645,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	decide.PositionLiveExchanges(plan.Check{Mode: plan.LiveMode, Subject: plan.Object(s.p.Subject), Preimage: spec.Preimage}, xs)
 	if run.Live != nil {
 		s.applyRelayInputs(run.Live, id)
+		s.requestPolicy(run.Live)
 		run.Live.BaseURL = base
 		run.Live.Exchanges = xs
 		if in.Stimulus == "canary_bad_key" {
@@ -921,3 +923,24 @@ func liveInvocationWords(subject plan.Object, key observe.Key, spec observe.Spec
 }
 
 func liveInvocationSubject(key observe.Key) bool { return key["kind"] != "enumeration" }
+
+// requestPolicy carries grade-owned normalization inputs with the raw facts.
+func (s *liveCommandSource) requestPolicy(f *observe.LiveFacts) {
+	for _, v := range s.mcpValues {
+		f.PerGrade = append(f.PerGrade, v)
+	}
+	for _, v := range s.replayValues {
+		f.PerGrade = append(f.PerGrade, v)
+	}
+	if s.replaySet != nil {
+		for _, v := range liveArray(s.replaySet.Facts["per_grade"]) {
+			if value := liveString(liveObject(v)["value"]); value != "" {
+				f.PerGrade = append(f.PerGrade, value)
+			}
+		}
+	}
+	if s.replay != nil {
+		f.RequestMasker = s.replay.RequestTextPolicy()
+	}
+	sort.Strings(f.PerGrade)
+}
