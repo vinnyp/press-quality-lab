@@ -65,7 +65,7 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 			own.Preimage["words"] = inv.Key["words"]
 		}
 		r, step := liveInvocationDecision(own, inv.Run, e)
-		if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] != "run" && inv.Key["family"] == "sync" && inv.Key["computation"] == nil && inv.Key["kind"] != "enumeration" && inv.Run.Live != nil && len(inv.Run.Live.Exchanges) > 0 && (step == 0 || step > 10) {
+		if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] != "run" && inv.Key["family"] == "sync" && inv.Key["computation"] == nil && inv.Key["kind"] != "enumeration" && inv.Run.Live != nil && hasStoreExchange(inv.Run.Live.Exchanges) && (step == 0 || step > 10) {
 			r = Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "store_not_read_alone", Level: 7}
 			step = 10
 		}
@@ -264,4 +264,13 @@ func validateLiveFacts(f *observe.LiveFacts) {
 			panic(&plan.Fault{Rule: "QL8", Cause: "refusal record carries an exchange class"})
 		}
 	}
+}
+
+func hasStoreExchange(xs []observe.Exchange) bool {
+	for _, x := range xs {
+		if x.Refusal == "" {
+			return true
+		}
+	}
+	return false
 }

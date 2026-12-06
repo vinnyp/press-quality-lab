@@ -20,6 +20,8 @@ func TestSyncOutputReading(t *testing.T) {
 		{"deep_output", strings.Repeat("[", 65) + `1` + strings.Repeat("]", 65), 0},
 		{"long_number", `[` + strings.Repeat("1", 33) + `]`, 0},
 		{"long_exponent", `[1e10000]`, 0},
+		{"surrogate_value", `[1,2,"\ud800"]`, 0},
+		{"surrogate_member", `{"good":[1,2],"\ud800":0}`, 0},
 		{"null_ignored", `[null,1,1]`, 1},
 	} {
 		t.Run(row.name, func(t *testing.T) {
@@ -55,6 +57,22 @@ func TestSyncSearchTruncationOrder(t *testing.T) {
 	got := syncStoreResult(ch, e)
 	if got.Outcome != NotObserved || got.Cause != "listing_truncated" {
 		t.Fatalf("got %+v", got)
+	}
+	for i := range sample {
+		for _, supplied := range []string{"1", "2", "3"} {
+			if syncDigest([]byte(supplied)) == sample[i].KeyDigest {
+				e.Invocations[i].Run.Stdout = []byte(`{"keys":[` + supplied + `],"cut":true}`)
+			}
+		}
+	}
+	got = syncStoreResult(ch, e)
+	if got.Outcome != "held" {
+		t.Fatal(got)
+	}
+	e.Invocations[0].Run.Stdout = []byte(`{"keys":[],"cut":false}`)
+	got = syncStoreResult(ch, e)
+	if got.Outcome != "not_held" || got.FailureKind != "predicate" {
+		t.Fatal(got)
 	}
 }
 
@@ -138,7 +156,7 @@ func TestSyncRecordKeyEdges(t *testing.T) {
 				{"number_string_differ", `{"items":[{"id":1},{"id":2},{"id":3}]}`, "/id", `["1",2,3]`, "not_held"},
 				{"inexact_equal", `{"items":[{"id":9007199254740993},{"id":2},{"id":3}]}`, "/id", `[9007199254740993,2,3]`, "held"},
 				{"inexact_differ", `{"items":[{"id":9007199254740993},{"id":2},{"id":3}]}`, "/id", `[9007199254740992,2,3]`, "not_held"},
-				{"surrogate_equal", `{"items":[{"id":"\ud800"},{"id":2},{"id":3}]}`, "/id", `["\ud800",2,3]`, "held"},
+				{"surrogate_equal", `{"items":[{"id":"\ud800"},{"id":2},{"id":3}]}`, "/id", `["\ud800",2,3]`, "not_held"},
 				{"surrogate_spelling_differs", `{"items":[{"id":"\ud800"},{"id":2},{"id":3}]}`, "/id", `["\uD800",2,3]`, "not_held"},
 				{"duplicate_output_occurrence", `{"items":[{"id":1},{"id":2},{"id":3}]}`, "/id", `[1,1,2,3]`, "not_held"},
 			} {
@@ -189,6 +207,7 @@ func TestSyncReportQueryBindings(t *testing.T) {
 		words plan.Array
 	}{
 		{"flag", plan.Array{"search", "--query=--supplied=value"}},
+		{"short_flag", plan.Array{"search", "-q=--supplied=value"}},
 		{"positional", plan.Array{"search", "--", "--supplied=value"}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
@@ -197,6 +216,9 @@ func TestSyncReportQueryBindings(t *testing.T) {
 			words := array(reported["words"])
 			digest := "d1d0e9f8fd1a3b223eafc7cdd1b7c63685bb522824c0df9cc3139e165aa51987"
 			prefix := "sha256:"
+			if row.name == "short_flag" {
+				prefix = "-q=sha256:"
+			}
 			if row.name == "flag" {
 				prefix = "--query=sha256:"
 			}

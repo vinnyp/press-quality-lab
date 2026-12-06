@@ -85,7 +85,7 @@ func SyncReportKey(key observe.Key) observe.Key {
 	if len(words) > 0 {
 		last := syncString(words[len(words)-1])
 		prefix, value := "", last
-		if strings.HasPrefix(last, "--") && (len(words) < 2 || words[len(words)-2] != "--") {
+		if strings.HasPrefix(last, "-") && (len(words) < 2 || words[len(words)-2] != "--") {
 			if i := strings.IndexByte(last, '='); i >= 0 {
 				prefix, value = last[:i+1], last[i+1:]
 			}

@@ -33,8 +33,10 @@ func (s *syncSeedStub) Invoke(k observe.Key, spec observe.Spec, in observe.LiveI
 func TestSyncSeedSequence(t *testing.T) {
 	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
 		t.Run(string(mode), func(t *testing.T) {
-			for _, failed := range []bool{false, true} {
-				name := "success"
+			for _, state := range []string{"success", "failure", "placeholder"} {
+				failed := state == "failure"
+				blocked := state == "placeholder"
+				name := state
 				if failed {
 					name = "failure"
 				}
@@ -61,6 +63,9 @@ func TestSyncSeedSequence(t *testing.T) {
 						}
 						checks = append(checks, ch)
 					}
+					if blocked {
+						objectForSeed(sub)["base_url"] = plan.Object{"placeholder": "base"}
+					}
 					source := &syncSeedStub{failed: failed, liveStub: liveStub{t: t, change: func(k observe.Key, r observe.Run) observe.Run {
 						switch k["probe"] {
 						case "run":
@@ -78,6 +83,19 @@ func TestSyncSeedSequence(t *testing.T) {
 					got, err := CollectLive(plan.Plan{Checks: checks}, source, Options{RunDirectory: t.TempDir()})
 					if err != nil {
 						t.Fatal(err)
+					}
+					if blocked {
+						for _, k := range source.keys {
+							if k["computation"] != nil {
+								t.Fatal("placeholder ran seed")
+							}
+						}
+						for _, ch := range got {
+							if ch.Result.Reason != "placeholder_unfilled" {
+								t.Fatal(ch.Plan.ID, ch.Result)
+							}
+						}
+						return
 					}
 					if source.keys[0]["computation"] == nil {
 						t.Fatal("seed did not precede first subject process", source.keys)
@@ -114,4 +132,11 @@ func TestSyncSeedSequence(t *testing.T) {
 			}
 		})
 	}
+}
+
+func objectForSeed(sub plan.Object) plan.Object {
+	if live, ok := sub["live"].(plan.Object); ok {
+		return live
+	}
+	return nil
 }

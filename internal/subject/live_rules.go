@@ -36,6 +36,9 @@ func liveSemantic(s File, bad map[string]bool) {
 			bad["QL18"] = true
 		}
 	}
+	if source := obj(live["source_field"]); source != nil && !placeholder(source) && strictjson.EqualJSON(source["remote"], source["store"]) {
+		bad["QL18"] = true
+	}
 	liveCredentials(s, live, bad)
 	liveEnvironment(live, bad)
 	for _, v := range arr(s["offline"]) {

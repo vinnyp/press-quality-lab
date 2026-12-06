@@ -24,7 +24,7 @@ func TestU16Determinism(t *testing.T) {
 		{"literal_bytes", `first`, `second`, "", "not_held", 5},
 		{"comma_member", `{"a,b":9007199254740993,"vary":1}`, `{"a,b":9007199254740993,"vary":2}`, "/vary", "held", 24},
 		{"noncanonical_volatile", `{"keep":9007199254740993,"vary":1}`, `{"keep":9007199254740993,"vary":2}`, "/vary", "held", 25},
-		{"surrogate_volatile", `{"keep":"\ud800","vary":1}`, `{"keep":"\ud800","vary":2}`, "/vary", "held", 17},
+		{"surrogate_volatile", `{"keep":"\ud800","vary":1}`, `{"keep":"\ud800","vary":2}`, "/vary", "not_held", 26},
 		{"noncanonical_whitespace", ` 9007199254740993 `, `9007199254740993`, "", "not_held", 16},
 	} {
 		t.Run(row.name, func(t *testing.T) {

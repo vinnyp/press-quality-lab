@@ -155,6 +155,9 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		}
 		for _, comp := range decide.Computations(ch) {
 			key := plan.Object{"words": nil, "computation": comp["argv"], "home": "scratch", "runbook": nil, "step": nil}
+			if decide.MayServe(ch, key, p.Scopes) != nil {
+				continue
+			}
 			inv, e := serve(key, ch)
 			if e != nil {
 				return nil, e

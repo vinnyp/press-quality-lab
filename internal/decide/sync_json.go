@@ -71,6 +71,9 @@ func syncReadParts(raw []byte, pointer string, output bool) []any {
 					rawName := ""
 					identity := syncStringUnits(rawKey)
 					if _, valid := strictjson.Read(rawKey, bounds, nil); !valid {
+						if output {
+							return nil, fmt.Errorf("invalid member string")
+						}
 						rawName = string(rawKey)
 					}
 					if seen[identity] {
@@ -110,6 +113,9 @@ func syncReadParts(raw []byte, pointer string, output bool) []any {
 		case string:
 			tokenRaw := bytes.TrimLeft(raw[start:decoder.InputOffset()], " :,\t\r\n")
 			if _, valid := strictjson.Read(tokenRaw, bounds, nil); !valid {
+				if output {
+					return nil, fmt.Errorf("invalid output string")
+				}
 				return syncRawString(string(tokenRaw)), nil
 			}
 			return v, nil

@@ -3,6 +3,7 @@ package decide
 import (
 	"reflect"
 
+	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -15,6 +16,9 @@ func MayServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error {
 	}
 	if placeholderRunbook(ch, key["runbook"], scopes) {
 		return &plan.Fault{Rule: "QS5", Cause: "placeholder runbook"}
+	}
+	if ch.Mode.IsLive() && key["computation"] != nil && (level2(ch, observe.Controls{}, Evidence{}).Level != 0 || liveCheckDependency(ch)) {
+		return &plan.Fault{Rule: "QS5", Cause: "placeholder live computation"}
 	}
 	if exemptKey(ch, key) {
 		return nil
