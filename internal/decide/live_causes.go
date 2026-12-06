@@ -104,10 +104,10 @@ func redirectBypass(ch plan.Check, x observe.Exchange) bool {
 	if x.OriginalLocation == "" || x.Status < 300 || x.Status >= 400 {
 		return false
 	}
-	u, err := url.Parse(x.OriginalLocation)
+	u := syncLinkTarget(ch, x, x.OriginalLocation)
 	live := object(ch.Subject["live"])
 	base, ok := live["base_path"].(string)
-	return err == nil && ok && u.Scheme+"://"+u.Host == live["origin"] && u.Path != base && !strings.HasPrefix(u.Path, strings.TrimSuffix(base, "/")+"/")
+	return u != nil && ok && sameLiveOrigin(ch, u) && u.Path != base && !strings.HasPrefix(u.Path, strings.TrimSuffix(base, "/")+"/")
 }
 
 func isCall(x observe.Exchange) bool {
@@ -134,4 +134,31 @@ func declaredMaximum(ch plan.Check) (int, bool) {
 	calls := object(value)
 	n, err := strconv.Atoi(fmt.Sprint(calls["max"]))
 	return n, err == nil && n >= 0
+}
+
+// sameLiveOrigin uses the relay's host comparison: host case and an explicit
+// default port do not change an origin.
+func sameLiveOrigin(ch plan.Check, target *url.URL) bool {
+	origin, err := url.Parse(stringValue(object(ch.Subject["live"])["origin"]))
+	if err != nil {
+		return false
+	}
+	port := func(u *url.URL) string {
+		if u.Port() != "" {
+			return u.Port()
+		}
+		if u.Scheme == "https" {
+			return "443"
+		}
+		return "80"
+	}
+	return target.Scheme == origin.Scheme && strings.EqualFold(target.Hostname(), origin.Hostname()) && port(target) == port(origin)
+}
+
+func offOriginRedirect(ch plan.Check, x observe.Exchange) bool {
+	if x.Class != "answered" || x.Status < 300 || x.Status >= 400 || x.OriginalLocation == "" {
+		return false
+	}
+	target := syncLinkTarget(ch, x, x.OriginalLocation)
+	return target != nil && !sameLiveOrigin(ch, target)
 }

@@ -125,8 +125,10 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 			return result
 		}
 	}
-	if priority == 23 {
-		// The families decide their step 21 conditions before shortfall.
+	if priority == 23 && ch.Preimage["family"] != nil {
+		// Generated families decide their step 21 conditions before shortfall.
+		// Authored conditions were decided above and in liveInvocationDecision;
+		// their predicate requires a step run that start-only evidence lacks.
 		if condition := liveShortfallCondition(ch, c, e); condition.Level != 0 {
 			return condition
 		}
@@ -255,7 +257,7 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	// request chain. A separate request at another position does not.
 	for i, x := range run.Live.Exchanges {
 		last := i+1 == len(run.Live.Exchanges) || run.Live.Exchanges[i+1].Position != x.Position
-		if last && pagedRedirectCovered(ch, x) {
+		if last && pagedRedirectCovered(ch, run, e, x) {
 			return syncCovered(ch, e, x, "bypass"), 19
 		}
 		if x.Class == "answered" && x.Status >= 400 && x.Status < 500 && x.Status != 401 && x.Status != 403 && asserted4xx(ch, run, e, x) {
@@ -394,27 +396,29 @@ func hasStoreExchange(xs []observe.Exchange) bool {
 	return false
 }
 
-// RunbookServerMayCall applies the first tool step's ordered prerequisites to
-// its server start before the collector sends that step's tool call.
-func RunbookServerMayCall(ch plan.Check, c observe.Controls, e Evidence) bool {
-	// Only prerequisites and the start's own observations can prevent the
-	// first call. The call's assertions, reads and comparisons are not ready.
-	pre := plan.Object{}
-	for k, v := range ch.Preimage {
-		pre[k] = v
+// RunbookServerMayCall asks only whether the server can take its first call.
+// QL43 still sends it when the start's exchanges already decide its checks.
+func RunbookServerMayCall(_ plan.Check, _ observe.Controls, e Evidence) bool {
+	for _, inv := range e.Invocations {
+		if inv.Key["kind"] != "server_start" {
+			continue
+		}
+		if inv.Run.CopyChanged {
+			return false
+		}
+		f := inv.Run.Live
+		if f == nil || f.CouldNotStart || f.MCP == nil {
+			return false
+		}
+		m := f.MCP
+		if m.Start != nil {
+			m = m.Start
+		}
+		if m.Kind != "result" || m.Faulted || m.Cut || m.InputRequired || m.ServerEnded || f.MCP.ServerEnded {
+			return false
+		}
 	}
-	pre["predicate"], pre["expected"] = nil, nil
-	parameters := plan.Object{}
-	for k, v := range object(pre["parameters"]) {
-		parameters[k] = v
-	}
-	parameters["compares"] = nil
-	pre["parameters"] = parameters
-	ch.Preimage = pre
-	if BeforeComputations(ch, c, e).Level != 0 {
-		return false
-	}
-	return liveLevel7(ch, c, e).Level == 0
+	return true
 }
 
 // Relay faults are step 8, before any step 9 computation failure.
