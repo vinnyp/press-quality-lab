@@ -213,22 +213,13 @@ func syncExpectedKeys(ch plan.Check, seed []byte, xs []observe.Exchange) map[str
 			}
 		}
 	}
-	sequence := object(params["requests"])
-	lastListed := len(array(sequence["requests"]))
-	ended := false
-	for _, x := range xs {
-		if ended || x.Class != "answered" {
-			continue
-		}
+	for _, x := range syncExpectedExchanges(ch, xs) {
 		for key, present := range syncRecordKeys(x.ResponseBody, object(params["records"]), object(params["treatment"])) {
 			if present {
 				keys[key] = true
 			} else {
 				delete(keys, key)
 			}
-		}
-		if sequence != nil && x.Position >= lastListed && object(params["end_marker"]) != nil && syncPartMatches(x.ResponseBody, object(params["end_marker"])) {
-			ended = true
 		}
 	}
 	return keys
@@ -247,17 +238,14 @@ func syncEnumerationPrecondition(ch plan.Check, e Evidence) Result {
 		own.Preimage["probe"] = "run"
 		own = CommonCheck(own)
 		run := inv.Run
-		if run.Live == nil || run.CopyChanged || run.End.EngineKilled || run.End.Signal != 0 || run.End.SignalName != "" || run.Live.CouldNotStart || !acceptedCode(own, run.End.Code) {
+		if run.Live == nil || run.CopyChanged || run.End.EngineKilled || run.End.Signal != 0 || run.End.SignalName != "" || run.Live.CouldNotStart || !acceptedCode(own, run.End.Code) || run.Live.Timing.OverBudget || run.Live.Timing.AtCeiling {
 			return Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "sync_ended", Level: 7}
 		}
 		ownEvidence := e
 		ownEvidence.Invocations = []observe.Invocation{inv}
-		result := syncRunSequence(own, run, ownEvidence)
-		if result.Outcome == NotObserved {
-			return result
-		}
+		return syncSequence(own, run, ownEvidence, true)
 	}
-	return Result{}
+	return Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "sync_ended", Level: 7}
 }
 
 func syncKeyType(v any) bool {

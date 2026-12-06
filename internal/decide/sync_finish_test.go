@@ -51,7 +51,7 @@ func TestSyncSearchTruncationOrder(t *testing.T) {
 	for range sample {
 		e.Invocations = append(e.Invocations, observe.Invocation{Run: observe.Run{Stdout: []byte(`{"keys":[],"cut":false}`)}})
 	}
-	e.Invocations[1].Run.Stdout = []byte(`{"keys":[1,2,3],"cut":true}`)
+	e.Invocations[1].Run.Stdout = []byte(`{"keys":[],"cut":true}`)
 	got := syncStoreResult(ch, e)
 	if got.Outcome != NotObserved || got.Cause != "listing_truncated" {
 		t.Fatalf("got %+v", got)

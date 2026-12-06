@@ -162,7 +162,10 @@ func liveSemantic(s File, bad map[string]bool) {
 		}
 		cmd := liveCommand(live, arr(sync["command"]))
 		words := append(append(strictjson.Array{}, arr(sync["command"])...), arr(cmd["live_args"])...)
-		pagingRules(obj(sync["requests"]), words, cmd, sync["end_marker"], "QL52", bad)
+		if sync["end_marker"] != nil && cmd["end_marker"] != nil && !strictjson.EqualJSON(sync["end_marker"], cmd["end_marker"]) {
+			bad["QL52"] = true
+		}
+		pagingRules(obj(sync["requests"]), words, cmd, EffectiveSyncMarker(live, sync), "QL52", bad)
 	}
 	liveBooks(s, live, tools, bad)
 }
@@ -378,7 +381,7 @@ func pagingRules(sequence File, words strictjson.Array, command File, marker any
 			bad[rule] = true
 		}
 	case "counter":
-		if g["part"] != nil || g["param"] == nil || g["step"] == nil || g["limit"] == nil && marker == nil {
+		if g["part"] != nil || g["param"] == nil || g["step"] == nil || g["limit"] == nil && obj(marker) == nil {
 			bad[rule] = true
 		}
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/jcs"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"github.com/vinnyp/press-quality-lab/internal/subject"
 )
 
 // Omission is declaration evidence for a check or runbook outside the mode.
@@ -651,8 +652,11 @@ func (b *liveBuilder) sync() {
 			continue
 		}
 		credit := s["requests"] != "not_pinned"
-		if sp.d == "completeness-signaling" {
-			credit = s["end_marker"] != nil || s["enumeration"] != nil
+		if sp.p == "completeness" {
+			credit = subject.EffectiveSyncMarker(b.live, s) != nil
+		}
+		if sp.p == "enumeration" {
+			credit = s["enumeration"] != nil
 		}
 		keys := []Object{lk}
 		if sp.p == "count" {

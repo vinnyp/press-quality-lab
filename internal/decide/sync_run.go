@@ -13,28 +13,29 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"github.com/vinnyp/press-quality-lab/internal/subject"
 )
 
 // syncRunSequence implements QL52's first three decisions, after QL42's
 // general causes and before crash, budget and exit decisions.
 func syncRunSequence(ch plan.Check, run observe.Run, e Evidence) Result {
+	return syncSequence(ch, run, e, false)
+}
+
+// The record checks read step 2 only: a mismatch does not hide an uncleared
+// failure or paged off-origin redirect, but disqualifies an answered 4xx.
+func syncSequence(ch plan.Check, run observe.Run, e Evidence, coverageOnly bool) Result {
 	params := object(ch.Preimage["parameters"])
 	sequence := object(params["requests"])
 	if sequence == nil {
+		if coverageOnly {
+			return syncUncleared(ch, e, run.Live.Exchanges)
+		}
 		return Result{}
 	}
 	listed := array(sequence["requests"])
 	paging := object(sequence["paging"])
-	marker := object(params["end_marker"])
-	if marker == nil {
-		for _, v := range array(object(ch.Subject["live"])["commands"]) {
-			cmd := object(v)
-			if strictjson.EqualJSON(cmd["words"], params["command"]) {
-				marker = object(cmd["end_marker"])
-				break
-			}
-		}
-	}
+	marker := subject.EffectiveSyncMarker(object(ch.Subject["live"]), params)
 	var chains [][]observe.Exchange
 	for _, x := range run.Live.Exchanges {
 		if x.Refusal != "" {
@@ -45,7 +46,13 @@ func syncRunSequence(ch plan.Check, run observe.Run, e Evidence) Result {
 		}
 		chains[len(chains)-1] = append(chains[len(chains)-1], x)
 	}
-	red := func() Result { return Result{Outcome: "not_held", FailureKind: "predicate", Level: 7} }
+	red := func() Result {
+		if coverageOnly {
+			return Result{}
+		}
+		return Result{Outcome: "not_held", FailureKind: "predicate", Level: 7}
+	}
+	matched := true
 	ended := false
 	var previous observe.Exchange
 	for i, chain := range chains {
@@ -58,30 +65,20 @@ func syncRunSequence(ch plan.Check, run observe.Run, e Evidence) Result {
 		} else if paging != nil && len(listed) > 0 {
 			expected = syncNextRequest(ch, object(listed[len(listed)-1]), paging, previous, i-len(listed)+1)
 		}
-		if expected == nil || !syncRequestMatches(ch, chain[0], expected) {
+		if expected == nil {
 			return red()
 		}
-		last := chain[len(chain)-1]
-		for j, x := range chain {
-			if x.Class != "remote-failed" && x.Class != "remote-refused" {
-				continue
-			}
-			cleared := false
-			for _, next := range chain[j+1:] {
-				cleared = cleared || next.Class == "answered"
-			}
-			if !cleared {
-				cause := "remote_failed"
-				if x.Class == "remote-refused" {
-					cause = "remote_refused"
-					if x.Cause == "derived_credential_refused" {
-						cause = x.Cause
-					}
-				}
-				return syncCovered(ch, e, x, cause)
+		if !syncRequestMatches(ch, chain[0], expected) {
+			matched = false
+			if !coverageOnly {
+				return red()
 			}
 		}
-		if last.Class == "answered" && last.Status >= 400 && last.Status < 500 && last.Status != 401 && last.Status != 403 {
+		last := chain[len(chain)-1]
+		if result := syncUncleared(ch, e, chain); result.Level != 0 {
+			return result
+		}
+		if matched && last.Class == "answered" && last.Status >= 400 && last.Status < 500 && last.Status != 401 && last.Status != 403 {
 			return syncCovered(ch, e, last, "remote_state_differs")
 		}
 		if paging != nil && last.Class == "answered" && last.Status >= 300 && last.Status < 400 && last.Location != "" {
@@ -91,10 +88,10 @@ func syncRunSequence(ch plan.Check, run observe.Run, e Evidence) Result {
 			}
 		}
 		previous = last
-		if i+1 < len(listed) {
-			continue
-		}
 		if last.Class != "answered" || last.Status < 200 || last.Status >= 300 {
+			return red()
+		}
+		if i+1 < len(listed) {
 			continue
 		}
 		if paging == nil {
@@ -119,6 +116,33 @@ func syncRunSequence(ch plan.Check, run observe.Run, e Evidence) Result {
 	}
 	if !ended {
 		return red()
+	}
+	return Result{}
+}
+
+func syncUncleared(ch plan.Check, e Evidence, xs []observe.Exchange) Result {
+	for i, x := range xs {
+		if x.Refusal != "" || x.Class != "remote-failed" && x.Class != "remote-refused" {
+			continue
+		}
+		cleared := false
+		for _, next := range xs[i+1:] {
+			if next.Position == x.Position && next.Class == "answered" {
+				cleared = true
+				break
+			}
+		}
+		if cleared {
+			continue
+		}
+		cause := "remote_failed"
+		if x.Class == "remote-refused" {
+			cause = "remote_refused"
+			if x.Cause == "derived_credential_refused" {
+				cause = x.Cause
+			}
+		}
+		return syncCovered(ch, e, x, cause)
 	}
 	return Result{}
 }

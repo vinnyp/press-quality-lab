@@ -11,6 +11,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"github.com/vinnyp/press-quality-lab/internal/subject"
 )
 
 // SyncSample is an in-memory invocation input. Only its digests are reportable.
@@ -147,13 +148,14 @@ func syncExpectedExchanges(ch plan.Check, xs []observe.Exchange) []observe.Excha
 	p := object(ch.Preimage["parameters"])
 	seq := object(p["requests"])
 	last := len(array(seq["requests"]))
+	marker := subject.EffectiveSyncMarker(object(ch.Subject["live"]), p)
 	var result []observe.Exchange
 	for _, x := range xs {
 		if x.Refusal != "" || x.Class != "answered" {
 			continue
 		}
 		result = append(result, x)
-		if seq != nil && x.Position >= last && object(p["end_marker"]) != nil && syncPartMatches(x.ResponseBody, object(p["end_marker"])) {
+		if seq != nil && x.Position >= last && marker != nil && syncPartMatches(x.ResponseBody, marker) {
 			break
 		}
 	}
@@ -169,6 +171,11 @@ func syncOutputKeys(run observe.Run, pointer string) map[string]int {
 	return keys
 }
 func syncStoreResult(ch plan.Check, e Evidence) Result {
+	if ch.Preimage["probe"] == "completeness" {
+		if r := syncCompletenessMarker(ch, e); r.Level != 0 {
+			return r
+		}
+	}
 	if r := syncRecordCut(ch, e); r.Level != 0 {
 		return r
 	}
@@ -200,7 +207,7 @@ func syncStoreResult(ch plan.Check, e Evidence) Result {
 				found = found || syncDigest([]byte(k)) == sample[i].KeyDigest
 			}
 			missing = missing || !found
-			truncated = truncated || syncTruncated(inv.Run, object(p["search"])["truncation"])
+			truncated = truncated || !found && syncTruncated(inv.Run, object(p["search"])["truncation"])
 		}
 		if truncated {
 			return unobserved("listing_truncated")
@@ -233,18 +240,6 @@ func syncStoreResult(ch plan.Check, e Evidence) Result {
 			}
 			if !whole || probe == "list" && !exact {
 				return red()
-			}
-			if probe == "completeness" && object(p["end_marker"]) != nil {
-				var last *observe.Exchange
-				for _, x := range syncExpectedExchanges(ch, syncExchanges(e)) {
-					if x.Status >= 200 && x.Status < 300 && syncHoldsRecords(x.ResponseBody, syncString(object(p["records"])["part"])) {
-						copy := x
-						last = &copy
-					}
-				}
-				if last == nil || !syncPartMatches(last.ResponseBody, object(p["end_marker"])) {
-					return red()
-				}
 			}
 		case "nonsense":
 			if len(syncOutputKeys(run, syncString(object(p["search"])["key"]))) != 0 {
@@ -295,6 +290,26 @@ func syncRecordCut(ch plan.Check, e Evidence) Result {
 		if inv.Run.StdoutCut || needsStderr && inv.Run.StderrCut {
 			return Result{Outcome: NotObserved, Reason: "harness_fault", Level: 8}
 		}
+	}
+	return Result{}
+}
+
+// QL45's marker predicate is QL42 step 22, before list exits and cut streams.
+func syncCompletenessMarker(ch plan.Check, e Evidence) Result {
+	p := object(ch.Preimage["parameters"])
+	marker := subject.EffectiveSyncMarker(object(ch.Subject["live"]), p)
+	if marker == nil {
+		return Result{}
+	}
+	var last *observe.Exchange
+	for _, x := range syncExpectedExchanges(ch, syncExchanges(e)) {
+		if x.Status >= 200 && x.Status < 300 && syncHoldsRecords(x.ResponseBody, syncString(object(p["records"])["part"])) {
+			copy := x
+			last = &copy
+		}
+	}
+	if last == nil || !syncPartMatches(last.ResponseBody, marker) {
+		return Result{Outcome: "not_held", FailureKind: "predicate", Level: 7}
 	}
 	return Result{}
 }

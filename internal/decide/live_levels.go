@@ -78,6 +78,11 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 			return result
 		}
 	}
+	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "completeness" && priority >= 22 {
+		if result := syncCompletenessMarker(ch, e); result.Level != 0 {
+			return result
+		}
+	}
 	return best
 }
 
