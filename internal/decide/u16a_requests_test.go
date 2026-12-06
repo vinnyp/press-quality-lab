@@ -137,7 +137,13 @@ func TestU16aPinnedLinkOutsideBase(t *testing.T) {
 		{"OtherOrigin", "https://elsewhere.invalid/api/items", true},
 		{"OutsideBase", "/outside/items", true},
 		{"RelativeOutsideBase", "../outside/items", true},
-		{"InsideBase", "/api/items%2Fmore", false},
+		{"InsideBase", "/api/items%41more", false},
+		{"BaseBoundary", "/api", false},
+		{"EncodedSlash", "/api/items%2Fmore", true},
+		{"EncodedDot", "/api/items%2Emore", true},
+		{"EncodedBackslash", "/api/items%5Cmore", true},
+		{"DotSegment", "/api/./items", true},
+		{"UserInformation", "https://supplied" + "@" + "upstream.invalid/api/items", true},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			ch, e := authoredRequestFixture()
@@ -145,12 +151,15 @@ func TestU16aPinnedLinkOutsideBase(t *testing.T) {
 			e.Invocations[0].Run.Live.Exchanges[0].ResponseBody = strictjson.Write(plan.Object{"next": row.target})
 			if !row.bypass {
 				next := e.Invocations[0].Run.Live.Exchanges[0]
-				next.Position, next.Path, next.ResponseBody = 2, "items%2Fmore", []byte(`{}`)
+				next.Position, next.Path, next.ResponseBody = 2, "items%41more", []byte(`{}`)
+				if row.name == "BaseBoundary" {
+					next.Path = ""
+				}
 				e.Invocations[0].Run.Live.Exchanges = append(e.Invocations[0].Run.Live.Exchanges, next)
 			}
 			got := Resolve(ch, observe.Controls{}, e)
 			if row.bypass {
-				if got.Outcome != NotObserved || got.Cause != "bypass" {
+				if got.Outcome != NotObserved || got.Reason != "network_unverifiable" || got.Cause != "bypass" {
 					t.Fatalf("got %+v", got)
 				}
 			} else if got.Outcome != "held" || got.Cause != "" {

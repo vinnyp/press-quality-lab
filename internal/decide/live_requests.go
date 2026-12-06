@@ -3,7 +3,6 @@ package decide
 import (
 	"net/url"
 	"strconv"
-	"strings"
 
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
@@ -259,25 +258,7 @@ func offOriginLink(ch plan.Check, previous observe.Exchange, paging plan.Object)
 	if !ok {
 		return false
 	}
-	live := object(ch.Subject["live"])
-	origin, ok := live["origin"].(string)
-	if !ok {
-		return false
-	}
-	basePath, ok := live["base_path"].(string)
-	if !ok {
-		return false
-	}
-	base, err := url.Parse(origin + strings.TrimSuffix(basePath, "/") + "/" + strings.TrimPrefix(previous.Path, "/"))
-	if err != nil {
-		return false
-	}
-	ref, err := url.Parse(value)
-	if err != nil {
-		return false
-	}
-	u := base.ResolveReference(ref)
-	return u.Scheme+"://"+u.Host != origin || !strings.HasPrefix(u.EscapedPath(), strings.TrimSuffix(basePath, "/")+"/")
+	return syncLinkOutside(ch, previous, value)
 }
 
 func expectsSuccessfulStep(ch plan.Check, e Evidence) bool {

@@ -178,8 +178,8 @@ func TestU16aPagingKinds(t *testing.T) {
 					e.Invocations[0].Run.Live.PerGrade = []string{"pql-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
 					if kind == "link" {
 						paging["param"] = nil
-						first.ResponseBody = []byte(`{"next":"/api/items%2fmore?grade=pql-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`)
-						next.Path = "items%2fmore"
+						first.ResponseBody = []byte(`{"next":"/api/items%41more?grade=pql-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`)
+						next.Path = "items%41more"
 						next.Query = [][2]string{{"grade", "{PER_GRADE}"}}
 					}
 					if kind == "counter" {
@@ -191,7 +191,7 @@ func TestU16aPagingKinds(t *testing.T) {
 					}
 					if row == "Wrong" {
 						if kind == "link" {
-							next.Path = "items/more"
+							next.Path = "itemsAmore"
 						} else {
 							next.Query = [][2]string{{"page", "wrong"}}
 						}
