@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/livecapture"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/mcp"
@@ -27,6 +28,17 @@ func TestU16aAuthoredMCPStreams(t *testing.T) {
 			authoredMCPStreams(&run)
 			if string(run.Stdout) != row.output || run.StdoutSeen != int64(len(row.output)) || len(run.Stderr) != 0 || run.StderrSeen != 0 || run.End.Code != row.code {
 				t.Fatalf("streams: %+v", run)
+			}
+			expected := "supplied"
+			want := decide.Outcome("not_held")
+			if row.kind == "error_result" {
+				want = "held"
+			}
+			ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{}, Preimage: plan.Object{"probe": nil, "earlier": plan.Array{}, "family": nil, "predicate": "stderr_contains", "expected": plan.Object{"literal": expected}, "parameters": plan.Object{"exit_codes": plan.Array{strictjson.Number("0"), strictjson.Number("1")}}}}
+			run.Live.Timing.Budget = time.Second
+			got := decide.Resolve(ch, observe.Controls{}, decide.Evidence{Invocations: []observe.Invocation{{Run: run}}})
+			if got.Fault != nil || got.Outcome != want {
+				t.Fatalf("stderr predicate %+v want %s", got, want)
 			}
 			if len(run.Live.LeakTexts) == 0 || string(run.Live.LeakTexts[0].Bytes) != "wire" {
 				t.Fatal("wire leak evidence lost")

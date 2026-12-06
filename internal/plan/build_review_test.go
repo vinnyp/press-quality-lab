@@ -121,6 +121,7 @@ func TestOwnStepPinsExchangeReads(t *testing.T) {
 	l := obj(in.Subject["live"])
 	pin := reviewCheck("flag-conformance")
 	pin["predicate"] = "request_sequence"
+	pin["expected"] = Object{"literal": Object{"requests": Array{Object{"method": "GET", "path": "items", "query": Array{}, "body": nil}}, "paging": Object{"kind": "cursor", "part": "/next", "param": "page", "step": nil, "limit": nil, "limit_arg": nil}}}
 	comp := Object{"argv": Array{"/bin/echo"}, "budget_seconds": number(1), "declared_files": Array{}, "captures": Array{}, "reads": Array{"first"}}
 	check := reviewCheck("response-correctness")
 	check["expected"] = Object{"computation": comp}

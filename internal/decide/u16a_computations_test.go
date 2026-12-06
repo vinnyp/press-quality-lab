@@ -116,6 +116,8 @@ func TestU16aAuthoredEndPredicate(t *testing.T) {
 		{"PinnedCursorAbsent", []int{200, 200}, []string{`{"done":false}`, `{"done":true}`}, "not_held", ""},
 		{"PinnedCursorLimit", []int{200, 200}, []string{`{"done":false,"next":"two"}`, `{"done":true}`}, "not_held", ""},
 		{"PinnedFailure", []int{500, 200}, []string{`{}`, `{"done":true}`}, "not_held", ""},
+		{"FitsWrongExit", []int{200}, []string{`{"done":true}`}, NotObserved, "data_fit_in_read"},
+		{"UnmarkedWrongExit", []int{200}, []string{`{"done":false}`}, "not_held", ""},
 		{"Fits", []int{200}, []string{`{"done":true}`}, NotObserved, "data_fit_in_read"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
@@ -129,7 +131,7 @@ func TestU16aAuthoredEndPredicate(t *testing.T) {
 				ch.Preimage["expected"] = plan.Object{"literal": "ok", "precondition": plan.Object{"computation": comp}}
 			}
 
-			if row.name == "Fits" || row.name == "NoPageTruncation" {
+			if row.name == "FitsWrongExit" || row.name == "Fits" || row.name == "NoPageTruncation" {
 				ch.Preimage["parameters"] = plan.Object{"expects_truncation": true}
 			}
 			requestDeclaration(ch)["end_marker"] = plan.Object{"pointer": "/done", "value": true}
@@ -153,6 +155,13 @@ func TestU16aAuthoredEndPredicate(t *testing.T) {
 			}
 
 			run := &e.Invocations[0].Run
+			if row.name == "FitsWrongExit" || row.name == "UnmarkedWrongExit" {
+				run.End.Code = 3
+				if ch.Preimage["parameters"] == nil {
+					ch.Preimage["parameters"] = plan.Object{}
+				}
+				object(ch.Preimage["parameters"])["exit_codes"] = plan.Array{strictjson.Number("0")}
+			}
 			run.Stdout = []byte("ok")
 			run.StdoutSeen = 2
 			run.Live.Exchanges = nil
@@ -167,9 +176,12 @@ func TestU16aAuthoredEndPredicate(t *testing.T) {
 			if row.name == "PreconditionOnly" {
 				value = true
 			}
-			e.Invocations = append(e.Invocations, observe.Invocation{Key: observe.Key{"runbook": "book", "step": "own", "computation": comp["argv"]}, Run: observe.Run{Details: observe.RunDetails{Printed: &observe.PrintedValue{Value: value}}}})
+			e.Invocations = append(e.Invocations, observe.Invocation{Key: observe.Key{"runbook": "book", "step": "own", "computation": comp["argv"]}, Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}}, Details: observe.RunDetails{Printed: &observe.PrintedValue{Value: value}}}})
 			got := liveLevel8(ch, observe.Controls{}, e)
-			if got.Fault != nil || got.Outcome != row.outcome || got.Cause != row.cause {
+			if row.name == "FitsWrongExit" || row.name == "UnmarkedWrongExit" {
+				got = Resolve(ch, observe.Controls{}, e)
+			}
+			if got.Fault != nil || got.Outcome != row.outcome || got.Cause != row.cause || row.name == "UnmarkedWrongExit" && got.FailureKind != "predicate" {
 				t.Fatalf("got %+v", got)
 			}
 		})

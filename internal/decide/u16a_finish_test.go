@@ -250,6 +250,8 @@ func TestU16aRequestExpected4xx(t *testing.T) {
 			ch, e := authoredRequestFixture()
 			ch.Preimage["predicate"] = "request_equals"
 			ch.Preimage["expected"] = plan.Object{"literal": plan.Object{"position": strictjson.Number("1"), "method": "GET", "path": "items", "query": plan.Array{}, "body": nil}}
+			pin := plan.Object{"predicate": ch.Preimage["predicate"], "expected": ch.Preimage["expected"]}
+			object(ch.Subject["live"])["runbooks"] = plan.Array{plan.Object{"name": "book", "steps": plan.Array{plan.Object{"name": "own", "checks": plan.Array{pin}}}}}
 			e.Invocations[0].Run.Live.Exchanges[0].Status = 404
 			if row == "ExpectedFailure" {
 				ch.Preimage["parameters"] = plan.Object{"exit_codes": plan.Array{strictjson.Number("1")}}

@@ -150,11 +150,11 @@ func requestAssertion(ch plan.Check, run observe.Run, e Evidence, through int) R
 		if x, cause := exchangeFailure(chain); cause != "" {
 			return syncCovered(ch, e, x, cause)
 		}
-		if last.Class == "answered" && last.Status >= 400 && last.Status < 500 && last.Status != 401 && last.Status != 403 && (through > 0 || expectsSuccessfulStep(ch, e)) {
+		if last.Class == "answered" && last.Status >= 400 && last.Status < 500 && last.Status != 401 && last.Status != 403 {
 			if through > 0 && matched {
 				return Result{Outcome: "held", Level: 7}
 			}
-			if compare || !equals || position <= first.Position {
+			if through == 0 && (!equals || first.Position <= position) && asserted4xx(ch, run, e, last) {
 				return syncCovered(ch, e, last, "remote_state_differs")
 			}
 		}

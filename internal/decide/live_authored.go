@@ -136,6 +136,23 @@ func liveAuthoredPredicate(ch plan.Check, c observe.Controls, e Evidence) Result
 	}
 	size := comparison.TargetSize
 	r := level8(ch, c, e)
+	if marker := liveAuthoredEndPredicate(ch, e); marker.Level != 0 {
+		return marker
+	}
+
+	if size != nil {
+		r.TargetSize = size
+		if r.Outcome == "held" && *size == 0 {
+			r.Outcome = NotObserved
+			r.Reason = "empty_target"
+			r.Cause = "empty_comparison"
+		}
+	}
+	return r
+}
+
+func liveAuthoredEndPredicate(ch plan.Check, e Evidence) Result {
+	r := Result{Level: 7}
 	if marker := object(requestDeclaration(ch)["end_marker"]); marker != nil && ch.Preimage["dimension"] == "completeness-signaling" {
 		reads := array(object(ch.Preimage["expected"])["reads"])
 		ownRead := false
@@ -198,13 +215,8 @@ func liveAuthoredPredicate(ch plan.Check, c observe.Controls, e Evidence) Result
 			}
 		}
 	}
-	if size != nil {
-		r.TargetSize = size
-		if r.Outcome == "held" && *size == 0 {
-			r.Outcome = NotObserved
-			r.Reason = "empty_target"
-			r.Cause = "empty_comparison"
-		}
+	if r.Outcome != "" {
+		return r
 	}
-	return r
+	return Result{}
 }

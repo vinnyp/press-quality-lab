@@ -3,6 +3,8 @@ package decide
 import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"strconv"
 )
 
 func liveLevel1(ch plan.Check, _ observe.Controls, e Evidence) Result {
@@ -75,6 +77,14 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 			// step's request assertion or its computed accepted exit code.
 			own.Preimage["predicate"], own.Preimage["expected"] = nil, nil
 		}
+		if ch.Preimage["family"] == "mcp" && ch.Preimage["probe"] == "forced_budget" {
+			pre := plan.Object{}
+			for k, v := range own.Preimage {
+				pre[k] = v
+			}
+			pre["budgeted_call"] = object(inv.Key["start"])["occurrence"] == strictjson.Number(strconv.Itoa(plan.MCPBudgetedStartOccurrence))
+			own.Preimage = pre
+		}
 		r, step := liveInvocationDecision(own, inv.Run, e)
 		if start && (step == 0 || step > 21) {
 			result := mcpResult(own, Evidence{Invocations: []observe.Invocation{inv}})
@@ -109,6 +119,18 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "completeness" && priority >= 22 {
 		if result := syncCompletenessMarker(ch, e); result.Level != 0 {
 			return result
+		}
+	}
+	if ch.Preimage["family"] == nil {
+		if result := liveAuthoredEndPredicate(ch, e); result.Level != 0 {
+			step := 22
+			if result.Cause == "data_fit_in_read" {
+				step = 21
+			}
+			if step < priority {
+				result.Level = 7
+				return result
+			}
 		}
 	}
 	return best
@@ -179,7 +201,7 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		first := e.Invocations[0].Run.Live
 		recovering = first != nil && first.MCP != nil && !first.MCP.ServerEnded
 	}
-	if m := run.Live.MCP; m != nil && (m.ServerEnded && !recovering) {
+	if m := run.Live.MCP; m != nil && (m.ServerEnded && !recovering || m.Crashed && ch.Preimage["budgeted_call"] == true) {
 		return unobserved("precondition_unmet", "mcp_server_ended"), 16
 	}
 	if run.Live.CouldNotStart {
