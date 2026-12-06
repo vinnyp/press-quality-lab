@@ -46,6 +46,9 @@ func TestLiveMCPScenario(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if strings.HasPrefix(os.Getenv("PQL_MCP_FORM"), "U15G") {
+		binary = u15gServerScript(t, os.Getenv("PQL_MCP_FORM"))
+	}
 	copy, err := w.StageLive(binary, true, filepath.Dir(binary))
 	if err != nil {
 		t.Fatal(err)
@@ -59,7 +62,7 @@ func TestLiveMCPScenario(t *testing.T) {
 		tools = append(tools, strictjson.Object{"name": name, "needs_credential": true, "budget_seconds": strictjson.Number("30"), "calls": strictjson.Object{"min": strictjson.Number("1"), "max": strictjson.Number("20")}})
 	}
 	live := strictjson.Object{"origin": "http://127.0.0.1:1", "base_path": "/api", "base_url": strictjson.Object{"env": "LIVE_SUBJECT_BASE_URL"}, "env": strictjson.Object{}, "credentials": strictjson.Array{configCredential("LIVE_SUBJECT_API_KEY", "header", "X-API-Key")}, "mcp": strictjson.Object{"args": strictjson.Array{"mcp"}, "revision": "2026-07-28", "start_budget_seconds": strictjson.Number("30"), "calls_per_start": strictjson.Object{"max": strictjson.Number("2")}, "tools": tools}}
-	if os.Getenv("PQL_MCP_FORM") == "Relaunch" {
+	if os.Getenv("PQL_MCP_FORM") == "Relaunch" || os.Getenv("PQL_MCP_FORM") == "U15GCopyRelaunch" || os.Getenv("PQL_MCP_FORM") == "U15GExecRelaunch" {
 		liveObject(live["mcp"])["revision"] = nil
 	}
 	if strings.HasPrefix(os.Getenv("PQL_MCP_FORM"), "Leak") {
@@ -85,6 +88,10 @@ func TestLiveMCPScenario(t *testing.T) {
 			t.Error(e)
 		}
 	})
+	if strings.HasPrefix(os.Getenv("PQL_MCP_FORM"), "U15G") {
+		u15gScenario(t, source, home)
+		return
+	}
 	if strings.HasPrefix(os.Getenv("PQL_MCP_FORM"), "Leak") {
 		u15LeakScenario(t, source, close, p, w, checked, recordPath, home)
 		return
@@ -262,5 +269,88 @@ func TestForcedBudgetEnvironmentServer(t *testing.T) {
 	}
 	if err = scanner.Err(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func u15gServerScript(t *testing.T, variant string) string {
+	t.Helper()
+	script := "#!/bin/sh\n"
+	switch variant {
+	case "U15GExecFail":
+		script = "#!/missing_synthetic_interpreter\n"
+	case "U15GExecRelaunch":
+		interpreter := filepath.Join(t.TempDir(), "interpreter")
+		if err := os.Symlink("/bin/sh", interpreter); err != nil {
+			t.Fatal(err)
+		}
+		script = "#!" + interpreter + "\nread opening\nrm -- '" + interpreter + "'\nexit 0\n"
+	case "U15GCopyRelaunch":
+		script += "read opening\nchmod u+w \"$0\"\nprintf '#changed\\n' >> \"$0\"\nexit 0\n"
+	default:
+		tool := `{"name":"y","Name":"x"}`
+		if variant == "U15GMissingName" {
+			tool = `{"Name":"x"}`
+		}
+		if variant == "U15GNonstringName" {
+			tool = `{"name":7}`
+		}
+		revision := "2026-07-28"
+		if variant == "U15GForcedHandshake" {
+			revision = "unsupported"
+		}
+		script += "read opening\nprintf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"" + revision + "\"}}'\nread listing\nprintf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"tools\":[" + tool + "]}}'\nread teardown\n"
+	}
+	path := filepath.Join(t.TempDir(), "server")
+	if err := os.WriteFile(path, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func u15gScenario(t *testing.T, source observe.LiveSource, home string) {
+	t.Helper()
+	variant := os.Getenv("PQL_MCP_FORM")
+	start := plan.ServerStartKey(nil, "mcp", 1)
+	spec := observe.Spec{HomePath: home, BudgetSeconds: 30, Preimage: plan.Object{"family": "mcp", "probe": "listing"}}
+	if variant == "U15GForcedHandshake" {
+		spec.Preimage["probe"] = "forced_budget"
+	}
+	for _, key := range []observe.Key{start, plan.ToolCallKey(start, "get_item", plan.Object{}, 1)} {
+		if variant == "U15GNames" || variant == "U15GMissingName" || variant == "U15GNonstringName" {
+			if key["kind"] != "server_start" {
+				continue
+			}
+		}
+		run, err := source.Invoke(key, spec, observe.LiveInput{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch variant {
+		case "U15GExecFail", "U15GExecRelaunch":
+			if run.Live == nil || !run.Live.CouldNotStart {
+				t.Fatalf("could not start lost: %+v", run)
+			}
+		case "U15GCopyRelaunch":
+			if !run.CopyChanged || run.Live != nil {
+				t.Fatalf("copy change lost: %+v", run)
+			}
+		case "U15GNames":
+			if run.Live == nil || len(run.Live.MCP.Names) != 1 || run.Live.MCP.Names[0] != "y" {
+				t.Fatalf("exact name lost: %+v", run.Live)
+			}
+		case "U15GMissingName", "U15GNonstringName":
+			if run.Live == nil || !run.Live.MCP.Faulted {
+				t.Fatalf("missing protocol fault: %+v", run.Live)
+			}
+		case "U15GForcedHandshake":
+			if key["kind"] == "server_start" {
+				continue
+			}
+			ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{}, Preimage: plan.Object{"family": "mcp", "probe": "forced_budget", "expected": nil, "earlier": plan.Array{}}}
+			got := decide.Resolve(ch, observe.Controls{}, decide.Evidence{Discovery: &decide.Discovery{}, Invocations: []observe.Invocation{{Key: key, Run: run}}})
+			if got.Outcome != decide.NotObserved || got.Reason != "precondition_unmet" || got.Cause != "mcp_server_ended" {
+				t.Fatalf("%+v", got)
+			}
+		}
 	}
 }

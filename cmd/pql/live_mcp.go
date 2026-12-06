@@ -35,10 +35,14 @@ func mcpID(key observe.Key) string {
 }
 
 func mcpObserved(a mcp.Answer) observe.Run {
+	if a.CopyChanged {
+		return observe.Run{CopyChanged: true}
+	}
 	t := a.Timing
 	r := observe.Run{Stdout: a.Stdout, StdoutSeen: int64(len(a.Stdout)), StdoutCut: a.StdoutCut, Live: &observe.LiveFacts{
-		Timing: observe.LiveTiming{Budget: t.Budget, Elapsed: t.Elapsed, Deadline: t.Deadline, Ceiling: t.Ceiling, OverBudget: t.OverBudget, AtCeiling: t.AtCeiling, CallsExceeded: t.CallsExceeded, RemoteFailed: t.RemoteFailed, KnownFastWithin: t.KnownFastWithin},
-		MCP:    &observe.MCPFacts{Kind: a.Kind, ErrorMessage: a.ErrorMessage, InputRequired: a.InputRequired, Faulted: a.Faulted, Cut: a.Cut, Crashed: a.Crashed, ServerEnded: a.ServerEnded}}}
+		CouldNotStart: a.CouldNotStart,
+		Timing:        observe.LiveTiming{Budget: t.Budget, Elapsed: t.Elapsed, Deadline: t.Deadline, Ceiling: t.Ceiling, OverBudget: t.OverBudget, AtCeiling: t.AtCeiling, CallsExceeded: t.CallsExceeded, RemoteFailed: t.RemoteFailed, KnownFastWithin: t.KnownFastWithin},
+		MCP:           &observe.MCPFacts{Kind: a.Kind, ErrorMessage: a.ErrorMessage, InputRequired: a.InputRequired, Faulted: a.Faulted, Cut: a.Cut, Crashed: a.Crashed, ServerEnded: a.ServerEnded}}}
 	r.Live.LeakTexts = []observe.LeakText{{Place: "mcp_raw", Bytes: append([]byte(nil), a.Stdout...), Cut: a.StdoutCut}}
 	for _, result := range a.Results {
 		r.Live.LeakTexts = append(r.Live.LeakTexts, observe.LeakText{Place: "mcp_result", Bytes: append([]byte(nil), result.Bytes...), Cut: result.Cut})
@@ -52,13 +56,21 @@ func mcpObserved(a mcp.Answer) observe.Run {
 		r.End.BudgetExpired = true
 		r.End.RunningAtBudget = true
 	}
-	v, ok := strictjson.Read(a.Result, strictjson.Bounds{Bytes: 1 << 20, Depth: 64, NumberChars: 1024, ExponentDigits: 6}, nil)
+	v, ok := strictjson.Read(a.Result, strictjson.Bounds{Bytes: 1 << 20, Depth: 512, NumberChars: 1 << 20, ExponentDigits: 1 << 20}, nil)
 	if ok {
 		obj := liveObject(v)
 		if structured, present := obj["structuredContent"]; present {
 			content, err := jcs.Canonical(structured)
 			if err == nil {
 				r.Live.MCP.Content = content
+			} else {
+				// Strict parsing above validated the message. RawMessage keeps
+				// the member's original bytes when RFC 8785 has no form.
+				var members map[string]json.RawMessage
+				if err := json.Unmarshal(a.Result, &members); err != nil {
+					panic(err)
+				}
+				r.Live.MCP.Content = append([]byte(nil), members["structuredContent"]...)
 			}
 		} else {
 			for _, item := range liveArray(obj["content"]) {
@@ -237,6 +249,15 @@ func (s *liveCommandSource) startMCP(key observe.Key, spec observe.Spec, in obse
 	if err != nil {
 		return nil, err
 	}
+	if a.CopyChanged || a.CouldNotStart {
+		run := mcpObserved(a)
+		if run.Live != nil {
+			run.Live.Timing.Budget = time.Duration(seconds) * time.Second
+		}
+		session.run, err = s.endMCPWindow(key, spec, id, session.segment, session.base, run)
+		session.lastFacts = run.Live
+		return session, err
+	}
 	start := mcpObserved(a).Live.MCP
 	var tools []json.RawMessage
 	if a.Kind == "result" && !a.Faulted && !a.Cut {
@@ -257,14 +278,13 @@ func (s *liveCommandSource) startMCP(key observe.Key, spec observe.Spec, in obse
 		run.Live.Timing.Budget = time.Duration(seconds) * time.Second
 	}
 	for _, raw := range tools {
-		var tool struct {
-			Name string `json:"name"`
-		}
-		if e := json.Unmarshal(raw, &tool); e != nil {
+		value, valid := strictjson.Read(raw, strictjson.Bounds{Bytes: 1 << 20, Depth: 512, NumberChars: 1 << 20, ExponentDigits: 1 << 20}, nil)
+		name, named := liveObject(value)["name"].(string)
+		if !valid || !named {
 			run.Live.MCP.Faulted = true
 			continue
 		}
-		run.Live.MCP.Names = append(run.Live.MCP.Names, tool.Name)
+		run.Live.MCP.Names = append(run.Live.MCP.Names, name)
 	}
 	session.lastFacts = run.Live
 	if c != nil {
@@ -289,10 +309,11 @@ func (s *liveCommandSource) invokeMCP(key observe.Key, spec observe.Spec, in obs
 	if session.run.CopyChanged {
 		return observe.Run{CopyChanged: true}, nil
 	}
-	if spec.Preimage["probe"] == "forced_budget" && session.run.Live != nil && session.run.Live.MCP != nil && session.run.Live.MCP.ServerEnded && session.run.Live.MCP.Start != nil {
+	if session.run.Live != nil && session.run.Live.CouldNotStart {
 		run := session.run
 		facts := *run.Live
-		facts.MCP = facts.MCP.Start
+		tool := plan.MCPTool(plan.Object(s.p.Subject), key["tool"])
+		facts.Timing.Budget = time.Duration(liveNumber(tool["budget_seconds"])) * time.Second
 		run.Live = &facts
 		return run, nil
 	}

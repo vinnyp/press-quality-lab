@@ -156,7 +156,7 @@ func mcpForcedBudget(ch plan.Check, e Evidence) Result {
 	}
 	size := func(m *observe.MCPFacts) int64 {
 		if output["unit"] == "items" {
-			v, ok := strictjson.Read(m.Content, strictjson.Bounds{Bytes: 1 << 20, Depth: 64, NumberChars: 1024, ExponentDigits: 6}, nil)
+			v, ok := strictjson.Read(m.Content, strictjson.Bounds{Bytes: 1 << 20, Depth: 512, NumberChars: 1 << 20, ExponentDigits: 1 << 20}, nil)
 			if !ok {
 				return 0
 			}
@@ -250,7 +250,7 @@ func mcpSignal(m *observe.MCPFacts, signal strictjson.Object) bool {
 		return bytes.Contains(m.Content, []byte(text))
 	}
 	if pointer, ok := signal["pointer"].(string); ok {
-		v, valid := strictjson.Read(m.Content, strictjson.Bounds{Bytes: 1 << 20, Depth: 64, NumberChars: 1024, ExponentDigits: 6}, nil)
+		v, valid := strictjson.Read(m.Content, strictjson.Bounds{Bytes: 1 << 20, Depth: 512, NumberChars: 1 << 20, ExponentDigits: 1 << 20}, nil)
 		if !valid {
 			return false
 		}

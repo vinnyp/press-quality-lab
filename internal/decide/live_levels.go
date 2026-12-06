@@ -108,7 +108,12 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 			return unobserved("input_missing", "not_recorded"), 14
 		}
 	}
-	if m := run.Live.MCP; m != nil && m.ServerEnded && ch.Preimage["probe"] != "recovers" {
+	recovering := false
+	if ch.Preimage["probe"] == "recovers" && len(e.Invocations) > 0 {
+		first := e.Invocations[0].Run.Live
+		recovering = first != nil && first.MCP != nil && !first.MCP.ServerEnded
+	}
+	if m := run.Live.MCP; m != nil && (m.ServerEnded && !recovering || ch.Preimage["probe"] == "forced_budget" && m.Crashed) {
 		return unobserved("precondition_unmet", "mcp_server_ended"), 16
 	}
 	if run.Live.CouldNotStart {
@@ -153,7 +158,7 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	if observe.LiveEngineEnded(run.End, t) {
 		return unobserved("harness_fault", ""), 20
 	}
-	if m := run.Live.MCP; m != nil && (m.Crashed || m.ServerEnded && ch.Preimage["probe"] == "recovers") {
+	if m := run.Live.MCP; m != nil && (m.Crashed || m.ServerEnded && recovering) {
 		return Result{Outcome: "not_held", FailureKind: "crashed", Level: 7}, 20
 	}
 	if run.End.Signal != 0 || run.End.SignalName != "" {
