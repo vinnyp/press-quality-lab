@@ -157,7 +157,7 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 	}
 	subjectPath := filepath.Join(caseDir, stringField(input["subject_file"]))
 	u19Copy(t, filepath.Join(source, stringField(input["subject_file"])), subjectPath)
-	u19Copy(t, binary, filepath.Join(root, "bin", "live-subject"))
+	u19Copy(t, binary, filepath.Join(caseDir, "bin", "subject"))
 	// Copy declared assets from the fixture without rewriting subject bytes.
 	files, err := os.ReadDir(source)
 	if err != nil {
