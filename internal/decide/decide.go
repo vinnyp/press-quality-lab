@@ -16,6 +16,7 @@ const NetworkUnverifiable Reason = "network_unverifiable"
 
 type Result struct {
 	Fault                error
+	CauseExchange        string
 	Cause                string
 	Expected             any
 	TargetSize           *int64

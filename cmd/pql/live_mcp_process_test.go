@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bufio"
+	"encoding/json"
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
@@ -12,6 +14,9 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
+	"io"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -35,6 +40,12 @@ func TestLiveMCPScenario(t *testing.T) {
 		}
 	})
 	binary := os.Getenv("PQL_MCP_SUBJECT")
+	if os.Getenv("PQL_MCP_FORM") == "ForcedEnv" {
+		binary, err = os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	copy, err := w.StageLive(binary, true, filepath.Dir(binary))
 	if err != nil {
 		t.Fatal(err)
@@ -50,6 +61,9 @@ func TestLiveMCPScenario(t *testing.T) {
 	live := strictjson.Object{"origin": "http://127.0.0.1:1", "base_path": "/api", "base_url": strictjson.Object{"env": "LIVE_SUBJECT_BASE_URL"}, "env": strictjson.Object{}, "credentials": strictjson.Array{configCredential("LIVE_SUBJECT_API_KEY", "header", "X-API-Key")}, "mcp": strictjson.Object{"args": strictjson.Array{"mcp"}, "revision": "2026-07-28", "start_budget_seconds": strictjson.Number("30"), "calls_per_start": strictjson.Object{"max": strictjson.Number("2")}, "tools": tools}}
 	if os.Getenv("PQL_MCP_FORM") == "Relaunch" {
 		liveObject(live["mcp"])["revision"] = nil
+	}
+	if os.Getenv("PQL_MCP_FORM") == "ForcedEnv" {
+		liveObject(live["mcp"])["args"] = strictjson.Array{"-test.run=^TestForcedBudgetEnvironmentServer$"}
 	}
 	p := grade.Planned{SubjectFileDigest: strings.Repeat("a", 64), LiveBinary: copy, LiveBindings: map[string]string{"LIVE_SUBJECT_API_KEY": os.Getenv("PQL_MCP_VALUE")}, Subject: subject.File{"live": live}}
 	p.Binary.Digest = fmt.Sprintf("%x", copy.Sum)
@@ -67,6 +81,11 @@ func TestLiveMCPScenario(t *testing.T) {
 			t.Error(e)
 		}
 	})
+	if strings.HasPrefix(os.Getenv("PQL_MCP_FORM"), "Forced") {
+		forcedBudgetScenario(t, source, close, p, w, checked, recordPath)
+		close = func() error { return nil }
+		return
+	}
 	start := plan.ServerStartKey(nil, "mcp", 1)
 	spec := observe.Spec{HomePath: home, BudgetSeconds: 30, NeedsCredential: true, Preimage: plan.Object{"family": "mcp", "probe": "call"}}
 	in := observe.LiveInput{Credentials: "supplied"}
@@ -159,4 +178,81 @@ func TestLiveMCPScenario(t *testing.T) {
 		}
 	}
 
+}
+
+// TestForcedBudgetEnvironmentServer is a test-only MCP server. The parent owns
+// its home and process lifetime; no helper cleanup is needed after termination.
+func TestForcedBudgetEnvironmentServer(t *testing.T) {
+	if os.Getenv("LIVE_SUBJECT_BASE_URL") == "" {
+		t.Skip("subprocess fixture")
+	}
+	marker, err := os.OpenFile("started", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = marker.Close(); err != nil {
+		t.Fatal(err)
+	}
+	scanner := bufio.NewScanner(os.Stdin)
+	encoder := json.NewEncoder(os.Stdout)
+	for scanner.Scan() {
+		var req struct {
+			ID     any    `json:"id"`
+			Method string `json:"method"`
+		}
+		if err = json.Unmarshal(scanner.Bytes(), &req); err != nil {
+			t.Fatal(err)
+		}
+		var result any
+		switch req.Method {
+		case "server/discover":
+			result = map[string]any{"supportedVersions": []string{"2026-07-28"}}
+		case "tools/list":
+			result = map[string]any{"tools": []any{map[string]any{"name": "list_items"}}}
+		case "tools/call":
+			target, e := url.Parse(os.Getenv("LIVE_SUBJECT_BASE_URL") + "/widgets")
+			if e != nil {
+				t.Fatal(e)
+			}
+			connection, e := net.Dial("tcp", target.Host)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if _, e = fmt.Fprintf(connection, "GET %s HTTP/1.1\r\nHost: %s\r\nX-API-Key: %s\r\nConnection: close\r\n\r\n", target.RequestURI(), target.Host, os.Getenv("LIVE_SUBJECT_API_KEY")); e != nil {
+				t.Fatal(e)
+			}
+			reader := bufio.NewReader(connection)
+			status, e := reader.ReadString('\n')
+			if e != nil {
+				t.Fatal(e)
+			}
+			if _, e = io.Copy(io.Discard, reader); e != nil {
+				t.Fatal(e)
+			}
+			if e = connection.Close(); e != nil {
+				t.Fatal(e)
+			}
+			if !strings.HasPrefix(status, "HTTP/1.1 200 ") {
+				t.Fatal(status)
+			}
+			data := map[string]any{"records": []int{1, 2, 3}, "truncated": false}
+			switch os.Getenv("OUTPUT_LIMIT") {
+			case "":
+			case "2":
+				data["records"] = []int{1}
+				data["truncated"] = true
+			default:
+				t.Fatal("budget was not decimal digits")
+			}
+			result = map[string]any{"structuredContent": data, "content": []any{}}
+		default:
+			continue
+		}
+		if err = encoder.Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = scanner.Err(); err != nil {
+		t.Fatal(err)
+	}
 }

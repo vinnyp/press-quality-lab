@@ -186,12 +186,17 @@ func mcpForcedBudget(ch plan.Check, e Evidence) Result {
 	if part := output["budget_part"]; part != nil {
 		parts = append(parts, part)
 	}
+	diverged := func(x observe.Exchange) Result {
+		r := comparisonFault("budget_diverged")
+		r.CauseExchange = strings.TrimSpace(string(strictjson.Write(strictjson.Object{"method": x.Method, "invocation": strictjson.Object(e.Invocations[1].Key), "position": strictjson.Number(strconv.Itoa(x.Position)), "ordinal": strictjson.Number(strconv.Itoa(x.Ordinal))})))
+		return r
+	}
 	if len(small) > len(first) {
-		return comparisonFault("budget_diverged")
+		return diverged(small[len(first)])
 	}
 	for i, x := range small {
 		if !equalRequests(x, first[i], parts) {
-			return comparisonFault("budget_diverged")
+			return diverged(x)
 		}
 	}
 	if len(first) != len(last) {

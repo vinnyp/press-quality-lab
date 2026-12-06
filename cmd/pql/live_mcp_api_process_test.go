@@ -26,7 +26,7 @@ func TestLiveMCPRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
-	for _, variant := range []string{"Good", "Remote503", "Relaunch", "Oversize"} {
+	for _, variant := range []string{"Good", "Remote503", "Relaunch", "Oversize", "ForcedPrefix", "ForcedExtra", "ForcedFits", "ForcedIgnored", "ForcedSignal", "ForcedEnv"} {
 		t.Run(variant, func(t *testing.T) {
 			form := "known_good"
 			if variant == "Relaunch" {
@@ -35,12 +35,24 @@ func TestLiveMCPRelay(t *testing.T) {
 			if variant == "Oversize" {
 				form = "mcp_oversized_result"
 			}
+			if variant == "ForcedExtra" {
+				form = "mcp_budget_extra_requests"
+			}
+			if variant == "ForcedIgnored" {
+				form = "mcp_ignores_budget"
+			}
+			if variant == "ForcedSignal" {
+				form = "mcp_budget_drops_signal"
+			}
 			cfg, err := fakeapi.Load("../../testdata/fake-api/default.json")
 			if err != nil {
 				t.Fatal(err)
 			}
 			if variant == "Remote503" {
 				cfg.Resources[0].Switches.Status = 503
+			}
+			if variant == "ForcedFits" {
+				cfg.Resources[0].Records = cfg.Resources[0].Records[:2]
 			}
 			api := fakeapi.Start(t, cfg, false)
 			ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)

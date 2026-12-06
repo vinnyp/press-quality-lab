@@ -145,7 +145,7 @@ func liveDeterminism(ch plan.Check, e Evidence) Result {
 func equalRequests(a, b observe.Exchange, parts strictjson.Array) bool {
 	normalize := func(x observe.Exchange) any {
 		path := strings.Split(strings.TrimPrefix(x.Path, "/"), "/")
-		query := append([][2]string(nil), x.Query...)
+		query := append([][2]string{}, x.Query...)
 		bodyParts := strictjson.Array{}
 		for _, v := range parts {
 			p := object(v)
