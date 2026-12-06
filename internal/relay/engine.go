@@ -50,6 +50,9 @@ func (h *Handler) Identity(ctx context.Context, id string) error {
 	if err != nil {
 		return errors.New("cannot build identity request")
 	}
+	if sink, ok := h.sink.(interface{ Call(string) error }); ok {
+		h.report(sink.Call(id))
+	}
 	response, err := h.transport.RoundTrip(r)
 	if err != nil {
 		e.TransportCause = transportCause(err)

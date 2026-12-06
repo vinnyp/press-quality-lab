@@ -13,6 +13,7 @@ type Standing struct {
 
 // Result retains the immutable grade-time facts and compared baseline metadata.
 type Result struct {
+	statedPlan       strictjson.Object
 	Live             strictjson.Object
 	Mode             string
 	Refusal          strictjson.Object

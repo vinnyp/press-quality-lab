@@ -55,7 +55,10 @@ func CostReport(doc strictjson.Object, syncPrice string, observed []CallCount) s
 		total += n
 		cost.Add(cost, amount)
 		calls = append(calls, strictjson.Object{"target": target, "calls": strictjson.Number(strconv.FormatUint(n, 10)), "cost": costDecimal(amount)})
-		max, _ := strconv.ParseUint(fmt.Sprint(row["max_calls"]), 10, 64)
+		max, err := strconv.ParseUint(fmt.Sprint(row["max_calls"]), 10, 64)
+		if err != nil {
+			max = 0
+		}
 		if target["engine"] != "identity_check" && n > max {
 			over := n - max
 			overruns = append(overruns, strictjson.Object{"target": target, "calls_over": strictjson.Number(strconv.FormatUint(over, 10)), "cost_over": costDecimal(new(big.Rat).Mul(price, new(big.Rat).SetInt(new(big.Int).SetUint64(over))))})

@@ -229,6 +229,7 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 			return 70, err
 		}
 	}
+	result.statedPlan = doc
 	totals := subjectObject(doc["totals"])
 	approval := fmt.Sprintf("%s:%v:%v:%s", digest, totals["calls"], totals["cost"], nonce)
 	result.Live = strictjson.Object{"grade_id": nil, "summary": strictjson.Object{"plan": strictjson.Object{"digest": digest, "calls": totals["calls"], "cost": totals["cost"], "unit": totals["unit"]}, "recording_digest": nil, "complete": false, "families": strictjson.Array{}, "behaviours": strictjson.Array{}, "exchanges": strictjson.Array{}, "refusals": strictjson.Array{}, "authored": strictjson.Object{"judged": strictjson.Number("0"), "not_measured": strictjson.Number("0")}, "refusals_not_kept": strictjson.Number("0"), "cost_report": nil}}

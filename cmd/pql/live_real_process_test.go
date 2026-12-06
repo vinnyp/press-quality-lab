@@ -110,6 +110,10 @@ func TestLiveSourceRealScenario(t *testing.T) {
 		p.LiveBindings["LIVE_SUBJECT_USER"] = "pql-synthetic-user"
 	}
 	p.Binary.Digest = fmt.Sprintf("%x", copy.Sum)
+	if mode == "recording" {
+		p.StatedPlan = strictjson.Object{"invocations": strictjson.Array{strictjson.Object{"target": strictjson.Object{"words": strictjson.Array{"list"}}, "max_calls": strictjson.Number("1"), "cost_per_call": "0.25"}}}
+	}
+
 	if strings.HasPrefix(mode, "error_path") || strings.HasPrefix(mode, "key_") {
 		if strings.HasPrefix(mode, "error_path_fallback_") {
 			live["source_field"] = strictjson.Object{"pointer": "/source", "remote": "remote", "store": "store"}
@@ -235,8 +239,23 @@ func TestLiveSourceRealScenario(t *testing.T) {
 
 	if mode == "recording_location" || mode == "recording_location_https" {
 		var refusal *grade.Error
-		if !errors.As(err, &refusal) || refusal.Code != 2 || refusal.Rule != "QL24" || refusal.Cause != "recording_location" || source != nil || closer != nil {
+		if !errors.As(err, &refusal) || refusal.Code != 2 || refusal.Rule != "QL24" || refusal.Cause != "recording_location" || source == nil || closer == nil {
 			t.Fatalf("location race: source=%T closer=%v err=%v", source, closer != nil, err)
+		}
+		retained, ok := source.(*liveCommandSource)
+		if !ok || retained.GradeID() == "" {
+			t.Fatal("issued grade id lost")
+		}
+		if err := closer(); err != nil {
+			t.Fatal(err)
+		}
+		costs := liveObject(retained.LiveSummary()["cost_report"])
+		wantCalls := strictjson.Number("0")
+		if mode == "recording_location" {
+			wantCalls = strictjson.Number("1")
+		}
+		if costs["total_calls"] != wantCalls {
+			t.Fatalf("startup snapshot: %v", costs)
 		}
 		var sent interface{ IdentityCallSent() bool }
 		if !errors.As(err, &sent) || sent.IdentityCallSent() != (mode == "recording_location") {
@@ -345,6 +364,13 @@ func TestLiveSourceRealScenario(t *testing.T) {
 			}
 		}
 		live := strictjson.Object{"summary": s.LiveSummary(), "statements": strictjson.Array{}}
+		if mode == "recording" {
+			want := `{"bypass_counted":false,"calls":[{"calls":3,"cost":"0.75","target":{"words":["list"]}},{"calls":1,"cost":"0","target":{"engine":"identity_check"}}],"overruns":[{"calls_over":2,"cost_over":"0.5","target":{"words":["list"]}}],"total_calls":4,"total_cost":"0.75"}`
+			if got := strings.TrimSpace(string(strictjson.Write(liveObject(live["summary"])["cost_report"]))); got != want {
+				t.Fatalf("relay cost snapshot: %s", got)
+			}
+		}
+
 		if recordPath != "" {
 			if _, err = os.Stat(filepath.Join(recordPath, "COMPLETE")); !os.IsNotExist(err) {
 				t.Fatal("early COMPLETE", err)

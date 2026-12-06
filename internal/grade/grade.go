@@ -754,6 +754,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			return liveFront(o, d, out, &result, workspace, in, p, data, bindings, run)
 		}
 		return front(func(guard LiveHomeGuard, copies map[string]throwaway.LiveCopy) (code int, err error) {
+			planned.StatedPlan = result.statedPlan
 			planned.LiveCopies = copies
 			planned.LiveBinary = copies[planned.Binary.Path]
 			if planned.MCPExecutable != nil {
@@ -789,9 +790,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			closeSource = closer
 			var startupRelay interface{ RelayEnded() bool }
 			if e != nil && (source == nil || !errors.As(e, &startupRelay) || !startupRelay.RelayEnded()) {
-				refreshLiveSummary = nil
 				stopStartupSource = true
 				if o.Mode == plan.ReplayMode {
+					refreshLiveSummary = nil
 					result.Live = nil
 				}
 				var refusal *Error

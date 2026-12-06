@@ -244,9 +244,9 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 			// QL24's exit 2 with a transport fault.
 			refusal := &liveIdentityRefusal{err: &grade.Error{Code: 2, Rule: "QL24", Cause: "recording_location"}, sent: strings.HasPrefix(s.config.Origin, "http:")}
 			if closeErr := s.close(); closeErr != nil {
-				return nil, nil, errors.Join(refusal, closeErr)
+				return s, close, errors.Join(refusal, closeErr)
 			}
-			return nil, nil, refusal
+			return s, close, refusal
 		}
 		facts := s.recordingFacts()
 		s.store.AccountFile(uint64(len(facts)))
@@ -742,7 +742,66 @@ func replayStoreSummary(final livecapture.RelayStoreResult, err error) strictjso
 	summary["complete"] = err == nil && !final.Inputs.RelayFault && !final.Inputs.CallerEnd && !final.Inputs.LearnedBound
 	return summary
 }
-func (s *liveCommandSource) LiveSummary() strictjson.Object { return s.summary }
+func (s *liveCommandSource) LiveSummary() strictjson.Object {
+	if s.summary == nil {
+		s.summary = strictjson.Object{}
+	}
+	summary := s.summary
+	summary["cost_report"] = nil
+	if s.relay != nil && s.replaySet == nil {
+		observations := []grade.CallCount{}
+		for id, n := range s.relay.CallSnapshot() {
+			target := strictjson.Object{"engine": "identity_check"}
+			if id != "identity" {
+				window, context := s.relay.CallWindow(id)
+				key := liveCostKey(context.Key)
+				target = liveCostTarget(window, key, plan.Object(s.p.Subject))
+			}
+			observations = append(observations, grade.CallCount{Target: target, Calls: n})
+		}
+		price := "0"
+		live := liveObject(s.p.Subject["live"])
+		for _, v := range liveArray(live["commands"]) {
+			command := liveObject(v)
+			if reflect.DeepEqual(command["words"], liveObject(live["sync"])["command"]) {
+				price = liveString(command["cost_per_call"])
+			}
+		}
+		summary["cost_report"] = grade.CostReport(s.p.StatedPlan, price, observations)
+	}
+	return summary
+}
+
+func liveCostKey(data []byte) strictjson.Object {
+	// Open already validated this key. Decode only the attribution field;
+	// deeply nested tool arguments do not limit whether a call is counted.
+	var key struct {
+		Tool string `json:"tool"`
+	}
+	if err := json.Unmarshal(data, &key); err != nil {
+		panic("invalid validated relay key")
+	}
+	return strictjson.Object{"tool": key.Tool}
+}
+
+// liveCostTarget names the declaration that owns a window, independently of
+// the actual arguments passed to an authored invocation.
+func liveCostTarget(window relaywire.Open, key strictjson.Object, subject plan.Object) strictjson.Object {
+	switch {
+	case window.Engine:
+		return strictjson.Object{"engine": "enumeration"}
+	case window.Tool:
+		return strictjson.Object{"tool": key["tool"]}
+	case window.Server != "":
+		return strictjson.Object{"engine": "server_start"}
+	default:
+		words, _ := strictjson.Read([]byte(window.Command), strictjson.Bounds{Bytes: 1 << 20, Depth: 64}, nil)
+		if command := plan.DeclaredCommand(plan.Object{"commands": liveObject(subject["live"])["commands"]}, liveArray(words)); command != nil {
+			words = command["words"]
+		}
+		return strictjson.Object{"words": words}
+	}
+}
 
 func registerLiveBasic(masker *livemask.Masker, wire []relaywire.Credential, placed []livemask.Credential) {
 	for _, user := range wire {
@@ -941,7 +1000,11 @@ func liveInvocationWords(subject plan.Object, key observe.Key, spec observe.Spec
 		}
 		return liveArray(plan.DeclaredCommand(subject, words)["words"])
 	}
-	return liveArray(liveObject(spec.Preimage["invocation"])["words"])
+	invocation := liveObject(spec.Preimage["invocation"])
+	if native, ok := spec.Preimage["invocation"].(map[string]any); ok {
+		invocation = strictjson.Object(native)
+	}
+	return liveArray(invocation["words"])
 }
 
 func liveInvocationSubject(key observe.Key) bool { return key["kind"] != "enumeration" }

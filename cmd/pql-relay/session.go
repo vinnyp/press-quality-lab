@@ -158,3 +158,5 @@ func (s *session) OwnInterval(id string, n int64, open bool, offset time.Duratio
 	}
 	return s.send(&relaywire.ExchangeClose{Invocation: id, Position: n, Own: true, OffsetNanoseconds: int64(offset)})
 }
+
+func (s *session) Call(id string) error { return s.send(&relaywire.Call{Invocation: id}) }

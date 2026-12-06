@@ -313,6 +313,9 @@ func TestWireBarrierWhileUpstreamHeld(t *testing.T) {
 	if _, ok := p.next(t).(*relaywire.ExchangeOpen); !ok {
 		t.Fatal("open")
 	}
+	if call, ok := p.next(t).(*relaywire.Call); !ok || call.Invocation != "tool" {
+		t.Fatal("inflight call missing")
+	}
 	p.send(t, &relaywire.Close{Invocation: "tool", Segment: "0123456789abcdef"})
 	select {
 	case f := <-p.frames:

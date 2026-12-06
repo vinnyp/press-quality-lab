@@ -716,6 +716,9 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	// QL32 imposes no concurrency bound. Each outstanding exchange buffers up to
 	// its size bound; aggregate memory from concurrent exchanges is a stated limit.
 	attempted = true
+	if sink, ok := h.sink.(interface{ Call(string) error }); ok {
+		h.report(sink.Call(e.Invocation))
+	}
 	response, err := h.transport.RoundTrip(upstream)
 	if err != nil {
 		h.finishUpstream()

@@ -3,6 +3,7 @@ package grade
 import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"io"
@@ -29,7 +30,8 @@ type Executable struct{ Path, Digest string }
 // Planned carries resolved inputs across the planning/collection boundary.
 // Empty paths represent absent inputs, including a placeholder binary.
 type Planned struct {
-	RecordTo string
+	StatedPlan strictjson.Object
+	RecordTo   string
 	// LiveBindings and LiveBinary are validated before approval consumption.
 	SubjectFileDigest string
 	MCPExecutable     *Executable

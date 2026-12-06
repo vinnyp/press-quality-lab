@@ -7,7 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
+	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/record"
+	"github.com/vinnyp/press-quality-lab/internal/scorecard"
+	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
@@ -18,7 +24,24 @@ func TestU18ReportUsesLearnedMasker(t *testing.T) {
 	const supplied = "derivedSyntheticValue"
 	runGrade = func(o commandOptions) error {
 		o.Masker.SetLive(livemask.NewSupplied(nil, nil))
-		o.Masker.Live().AddValue(supplied)
+		o.Masker.Live().LearnHeader(livemask.Header{Name: "X-Issued", Value: supplied}, livemask.HeaderPolicy{Response: true, ResponseCredentials: []string{"X-Issued"}})
+		// Feed the subject's printed value through the production evidence and
+		// stored-record encoders, then render the same evidence on the card.
+		witness := "witness=" + supplied
+		input, display, err := record.Build(record.Input{Mode: plan.LiveMode, Plan: plan.Plan{Checks: []plan.Check{{ID: "check", Required: plan.Object{}, Preimage: plan.Object{}}}}, Results: map[string]record.Resolution{"check": {Result: decide.Result{Outcome: "held"}, Expected: witness, Observed: strictjson.Object{"probe": witness, "streams": strictjson.Array{strictjson.Object{"stdout": record.Stream([]byte(witness), int64(len(witness)), false, observe.StreamDetails{}, o.Masker)}}}}}, Masker: o.Masker})
+		if err != nil {
+			t.Fatal(err)
+		}
+		stored := store.Record{Mode: "live", JudgeInput: input, JudgeOutput: strictjson.Object{"checks": strictjson.Array{strictjson.Object{"id": "check", "result": "failed"}}}}
+		var card bytes.Buffer
+		if err := scorecard.Render(&card, stored.Document(), display, func(s string) string { return s }, nil); err != nil {
+			t.Fatal(err)
+		}
+		for surface, text := range map[string]string{"record": string(strictjson.Write(stored.Document())), "scorecard": card.String()} {
+			if !strings.Contains(text, "witness=") || !strings.Contains(text, strings.Repeat("*", len(supplied))) || strings.Contains(text, supplied) {
+				t.Fatalf("%s leaked or lost printed evidence: %s", surface, text)
+			}
+		}
 		o.Result.Mode = "live"
 		o.Result.Live = strictjson.Object{"grade_id": supplied, "summary": strictjson.Object{"complete": false}}
 		if _, err := io.WriteString(o.Diagnostic, "tail="+supplied); err != nil {

@@ -324,4 +324,16 @@ func renderLiveSummary(p *printer, summary object) {
 		p.line("refusals " + text(row["rule"]) + ": count=" + text(row["count"]))
 	}
 	p.line("refusals not kept: " + text(summary["refusals_not_kept"]))
+	if cost := obj(summary["cost_report"]); cost != nil {
+		for _, v := range arr(cost["calls"]) {
+			row := obj(v)
+			p.line("calls " + text(row["target"]) + ": calls=" + text(row["calls"]) + " cost=" + text(row["cost"]))
+		}
+		for _, v := range arr(cost["overruns"]) {
+			row := obj(v)
+			p.line("overrun " + text(row["target"]) + ": calls=" + text(row["calls_over"]) + " cost=" + text(row["cost_over"]))
+		}
+		p.line("total calls: " + text(cost["total_calls"]) + "; total cost: " + text(cost["total_cost"]))
+		p.line("Calls bypassing the base URL were not counted.")
+	}
 }

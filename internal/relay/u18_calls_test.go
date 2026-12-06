@@ -45,8 +45,12 @@ func TestU18AttemptCount(t *testing.T) {
 				}
 				request(h, "/"+testPrefix+"/"+testSegment+"/items")
 			}
-			if len(sink.calls) != 1 {
-				t.Fatalf("attempts %v", sink.calls)
+			want := "invocation"
+			if identity {
+				want = "identity"
+			}
+			if len(sink.calls) != 1 || sink.calls[0] != want {
+				t.Fatalf("attempt attribution %v; want %s", sink.calls, want)
 			}
 		})
 	}

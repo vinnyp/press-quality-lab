@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"reflect"
 	"regexp"
@@ -393,20 +394,19 @@ func TestRelayGracefulStopDeadline(t *testing.T) {
 	c := &RelayClient{input: w, writer: relaywire.NewWriter(w, 1<<20), faulted: make(chan struct{}), running: map[string]bool{}}
 	sent := make(chan error, 1)
 	go func() { sent <- c.send(&relaywire.Open{Invocation: strings.Repeat("x", 1<<20)}) }()
-	deadline := time.Now().Add(time.Second)
-	for c.writeMu.TryLock() {
-		c.writeMu.Unlock()
-		if time.Now().After(deadline) {
-			t.Fatal("write did not begin")
-		}
-		time.Sleep(time.Millisecond)
+	// Holding writeMu can still mean the frame is being encoded. Read the
+	// frame header and one body byte so the large pipe write has really begun,
+	// then leave the rest unread until stop interrupts it.
+	var progress [5]byte
+	if _, err := io.ReadFull(r, progress[:]); err != nil {
+		t.Fatal(err)
 	}
 	err = c.stopInput()
 	if !errors.Is(err, os.ErrDeadlineExceeded) {
 		t.Fatalf("graceful deadline lost: %v", err)
 	}
-	if err := <-sent; err == nil {
-		t.Fatal("blocked write succeeded")
+	if err := <-sent; !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("blocked write: %v", err)
 	}
 }
 

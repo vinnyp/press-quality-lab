@@ -135,12 +135,16 @@ func TestSegmentFramesAndBarrier(t *testing.T) {
 		t.Fatalf("response %d %q", response.StatusCode, body)
 	}
 	send(&relaywire.Close{Invocation: "one", Segment: "0123456789abcdef"})
-	for _, kind := range []string{"open", "close", "exchange", "closed"} {
+	for _, kind := range []string{"open", "call", "close", "exchange", "closed"} {
 		f := awaitValue(t, frames)
 		switch kind {
 		case "open":
 			if _, ok := f.(*relaywire.ExchangeOpen); !ok {
 				t.Fatalf("open %T", f)
+			}
+		case "call":
+			if f, ok := f.(*relaywire.Call); !ok || f.Invocation != "one" {
+				t.Fatalf("call %#v", f)
 			}
 		case "exchange":
 			e, ok := f.(*relaywire.Exchange)

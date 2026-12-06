@@ -49,6 +49,9 @@ type relayWindow struct{ invocation, segment, window string }
 // RelayClient owns one relay process. Abort belongs in the grade's exit funnel
 // (including its signal path); context cancellation calls it automatically.
 type RelayClient struct {
+	callCounts  map[string]uint64
+	callWindows map[string]relaywire.Open
+
 	stopDeadlineSet         func() // Test synchronization after the pipe deadline is installed.
 	dispatching             atomic.Uint64
 	prefix                  string
@@ -332,6 +335,10 @@ func (c *RelayClient) Open(frame relaywire.Open, recording RelayRefusalContext) 
 	if c.opened == nil {
 		c.opened = map[relayWindow]bool{}
 	}
+	if c.callWindows == nil {
+		c.callWindows = map[string]relaywire.Open{}
+	}
+	c.callWindows[frame.Invocation] = frame
 	c.opened[window] = true
 	c.running[frame.Invocation] = true
 	c.mu.Unlock()
@@ -418,6 +425,18 @@ func (c *RelayClient) read(reader *relaywire.Reader) {
 	}
 }
 func (c *RelayClient) dispatch(frame relaywire.Frame) error {
+	if f, ok := frame.(*relaywire.Call); ok {
+		if f == nil {
+			return fmt.Errorf("nil relay call")
+		}
+		c.mu.Lock()
+		if c.callCounts == nil {
+			c.callCounts = map[string]uint64{}
+		}
+		c.callCounts[f.Invocation]++
+		c.mu.Unlock()
+		return nil
+	}
 	c.dispatching.Store(relayGoroutine())
 	defer c.dispatching.Store(0)
 	if err := c.frameFacts(frame); err != nil {
@@ -777,3 +796,23 @@ func (c *RelayClient) inRelayCallback() bool {
 
 // stripRelayQueries removes query strings before any diagnostic is emitted.
 func stripRelayQueries(cause string) string { return relaywire.StripQueries(cause) }
+
+// CallSnapshot returns an atomic, detached count of attempted upstream requests.
+func (c *RelayClient) CallSnapshot() map[string]uint64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := make(map[string]uint64, len(c.callCounts))
+	for id, n := range c.callCounts {
+		out[id] = n
+	}
+	return out
+}
+
+// CallWindow returns the immutable attribution registered before an invocation starts.
+func (c *RelayClient) CallWindow(id string) (relaywire.Open, RelayRefusalContext) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	context := c.refusalContexts[id]
+	context.Key = append([]byte(nil), context.Key...)
+	return c.callWindows[id], context
+}

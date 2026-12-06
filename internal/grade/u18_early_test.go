@@ -70,3 +70,22 @@ func TestU18SignalEndsLiveCollection(t *testing.T) {
 		t.Fatalf("early snapshot: %v", r.Report())
 	}
 }
+
+func TestU18StartupRetainsIssuedFacts(t *testing.T) {
+	o, d, r := frontFixture(t)
+	_, approval := frontPlan(t, o, d)
+	o.PlanOnly, o.Approve = false, approval
+	source := &u18InterruptedSource{}
+	d.LiveSource = func(p Planned, _ *throwaway.Workspace, _ *record.Masker) (observe.LiveSource, func() error, error) {
+		if p.StatedPlan == nil {
+			t.Fatal("source lost the approved plan")
+		}
+		return source, func() error { source.closed = true; return nil }, failure(2, "QL24", "recording_location")
+	}
+	code, err := Run(o, d, io.Discard)
+	assertFailure(t, code, err, 2, "QL24", "recording_location")
+	summary := subjectObject(r.Live["summary"])
+	if r.Live["grade_id"] != "synthetic_grade" || subjectObject(summary["cost_report"])["total_calls"] != strictjson.Number("7") || summary["complete"] != false {
+		t.Fatalf("issued facts missing: %v", r.Report())
+	}
+}

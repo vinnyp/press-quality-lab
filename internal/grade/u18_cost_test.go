@@ -78,3 +78,14 @@ func TestU18CostRules(t *testing.T) {
 		t.Fatalf("got %s\nwant %s", got, want)
 	}
 }
+
+func TestU18ServerStartHighestPrice(t *testing.T) {
+	doc := strictjson.Object{"invocations": strictjson.Array{
+		strictjson.Object{"target": strictjson.Object{"tool": "lower"}, "max_calls": strictjson.Number("0"), "cost_per_call": "1.2"},
+		strictjson.Object{"target": strictjson.Object{"tool": "higher"}, "max_calls": strictjson.Number("0"), "cost_per_call": "9.125"},
+	}, "server_starts": strictjson.Object{"max_calls": strictjson.Number("1")}}
+	want := `{"bypass_counted":false,"calls":[{"calls":2,"cost":"18.25","target":{"engine":"server_start"}}],"overruns":[{"calls_over":1,"cost_over":"9.125","target":{"engine":"server_start"}}],"total_calls":2,"total_cost":"18.25"}`
+	if got := string(strictjson.Write(CostReport(doc, "0", []CallCount{{Target: strictjson.Object{"engine": "server_start"}, Calls: 2}}))); got != want+"\n" {
+		t.Fatalf("server price: %s", got)
+	}
+}

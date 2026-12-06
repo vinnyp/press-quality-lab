@@ -146,6 +146,13 @@ type Ready struct {
 
 func (*Ready) wireType() string { return "ready" }
 
+// Call reports an upstream request at its start, before its response exists.
+type Call struct {
+	Invocation string `json:"invocation"`
+}
+
+func (*Call) wireType() string { return "call" }
+
 // ExchangeOpen starts an upstream interval, or relay own time when Own is true.
 type ExchangeOpen struct {
 	Own               bool   `json:"own,omitempty"`
@@ -270,6 +277,8 @@ func (r *Reader) Read() (Frame, error) {
 		frame = &Final{}
 	case "ready":
 		frame = &Ready{}
+	case "call":
+		frame = &Call{}
 	case "exchange_open":
 		frame = &ExchangeOpen{}
 	case "exchange_close":
