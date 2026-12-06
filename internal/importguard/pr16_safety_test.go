@@ -300,6 +300,8 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
+	"cmd/pql/u18_release_fixture_test.go":              "0b3ed88c4b9b6272a51e73df24cd6828fb113d1c1cc2420a140dfa10e04140b0",
+	"cmd/pql/u18_release_pipeline_test.go":             "0b56abe316cb5492cfc603342b310458115e9f95b8634161044b8226603c0226",
 	"internal/corpusrunner/u16a_mixed_test.go":         "a55caca9ef8fbfa2b1351e67f7d7d7d304850f88d336311f357c4d228398be28",
 	"cmd/pql/u16a_computation_test.go":                 "13c217077ebeacd5d1e29e54e8d1040187b06547686e6021f0d4159c4913ce5b",
 	"cmd/pql/u16a_observation_test.go":                 "8fbddda5732303aa60c8ba4b8e00ff38bb6633e2d6cb452ab07704a5d147a2e8",
@@ -345,7 +347,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql-suite/review_test.go":                     "d3263da0948284ed699cd394229b933be83d62d9c7732fad8716e5949dd2ef66",
 	"cmd/pql-suite/checks_test.go":                     "10de10d601b92ea34d74977726febfde424c5eae4de1bf0431fbb4a665a7cb05",
 	"internal/importguard/outcomes_test.go":            "76d61f37e5ad5b849651e8141a48691bcd0568dbdd228946a963e55bfc7196af",
-	"cmd/pql/source_release_test.go":                   "dee47860025103f979ff17783e9841a0570b110b73b20fc73c5c0ac7571969de",
+	"cmd/pql/source_release_test.go":                   "01b09add08979859f0960d3bc7d7c240597c2391c562e288dab2a8fb1356f303",
 	"cmd/pql/initlist_test.go":                         "6fa137d5a4dde8f3684928f4e8511d3698105330d5be7672ff59600d20a86c8b",
 	"internal/collectionkit/gate_test.go":              "94db9e57fa4cd5e034c7bcd1474e72f1a8f378bb050ecf3e7cfae4579e2a99c9",
 	"cmd/pql/create_test.go":                           "edeced283cb91d3391510081484f97ca6bb3ec0be651923ee3e701606bc99041",
@@ -433,7 +435,7 @@ func TestPR16BuiltCommandSafetyInventory(t *testing.T) {
 			return err
 		}
 		name := filepath.ToSlash(strings.TrimPrefix(path, "../../"))
-		if name == "internal/corpusrunner/u16a_mixed_test.go" || strings.HasPrefix(name, "internal/formtest/suitebuild/") || name == "internal/unconfined/relay_round6_test.go" || name == "cmd/pql/replay_placeholder_process_test.go" {
+		if name == "cmd/pql/u18_release_fixture_test.go" || name == "cmd/pql/u18_release_pipeline_test.go" || name == "internal/corpusrunner/u16a_mixed_test.go" || strings.HasPrefix(name, "internal/formtest/suitebuild/") || name == "internal/unconfined/relay_round6_test.go" || name == "cmd/pql/replay_placeholder_process_test.go" {
 			found = true
 		}
 		if found {

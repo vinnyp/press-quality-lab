@@ -612,6 +612,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if err != nil {
 			return 70, err
 		}
+		addScorecardDetails(names, checks, d.Masker)
 		input["baseline"], input["retired"], input["accepted_regressions"] = baselineValue(chosen), retired, accepted
 		inputBytes := strictjson.Write(input)
 		output, judgedCode, err := callJudge(d.Judge, inputBytes)

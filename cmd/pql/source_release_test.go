@@ -28,7 +28,7 @@ func TestDarwinSourceReleaseBoundary(t *testing.T) {
 	if !errors.As(err, &refused) || refused.Code != 70 || refused.Rule != "QO1" || refused.Cause != "real source must never observe without verified confinement" {
 		t.Fatalf("released refusal %v", err)
 	}
-	for _, name := range []string{"example/internal/confine.NewSourceForTest", "example/internal/confine.SourceControlsForTest", "example/internal/collect.Serve", "example/internal/collect.CollectWithOptions"} {
+	for _, name := range []string{"example/internal/confine.NewSourceForTest", "example/internal/confine.SourceControlsForTest", "example/internal/collect.Serve", "example/internal/collect.CollectWithOptions", "example/internal/relay.NewHandlerForTest", "example/internal/unconfined.NewSourceForTest"} {
 		if !sourceReleaseSymbol(name) {
 			t.Fatalf("planted source symbol allowed: %s", name)
 		}
@@ -88,7 +88,7 @@ func inspectSourceRelease(t *testing.T, path string) {
 }
 
 func sourceReleaseSymbol(name string) bool {
-	return strings.Contains(name, "confine.NewSourceForTest") || strings.Contains(name, "confine.SourceControlsForTest") || strings.Contains(name, "collect.Serve") || strings.Contains(name, "collect.CollectWithOptions")
+	return ((strings.Contains(name, "/relay.") || strings.Contains(name, "/unconfined.")) && strings.Contains(name, "ForTest")) || strings.Contains(name, "confine.NewSourceForTest") || strings.Contains(name, "confine.SourceControlsForTest") || strings.Contains(name, "collect.Serve") || strings.Contains(name, "collect.CollectWithOptions")
 }
 
 func TestCollectionTestAPIBoundary(t *testing.T) {
@@ -186,48 +186,50 @@ func TestCollectionTestAPIBoundary(t *testing.T) {
 		if tags != "" {
 			args = append(args, "-tags", tags)
 		}
-		args = append(args, "github.com/vinnyp/press-quality-lab/internal/collect")
-		data := suitebuild.List(t, "", liveBoundaryEnvironment(), args[1:]...)
-		var selected struct {
-			Dir     string
-			GoFiles []string
-		}
-		if err := json.Unmarshal(data, &selected); err != nil {
-			t.Fatal(err)
-		}
-		foundOptions := false
-		foundSeedDirectory := false
-		for _, name := range selected.GoFiles {
-			file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(selected.Dir, name), nil, 0)
-			if err != nil {
+		for _, pkg := range []string{"collect", "relay", "unconfined"} {
+			argsForPackage := append(append([]string{}, args...), "github.com/vinnyp/press-quality-lab/internal/"+pkg)
+			data := suitebuild.List(t, "", liveBoundaryEnvironment(), argsForPackage[1:]...)
+			var selected struct {
+				Dir     string
+				GoFiles []string
+			}
+			if err := json.Unmarshal(data, &selected); err != nil {
 				t.Fatal(err)
 			}
-			ast.Inspect(file, func(node ast.Node) bool {
-				switch n := node.(type) {
-				case *ast.FuncDecl:
-					if n.Name.Name == "Serve" || n.Name.Name == "CollectWithOptions" {
-						t.Errorf("test API included: %s", n.Name.Name)
-					}
-				case *ast.TypeSpec:
-					foundOptions = foundOptions || n.Name.Name == "Options"
-				case *ast.Field:
-					for _, field := range n.Names {
-						if field.Name == "SeedDirectory" {
-							foundSeedDirectory = true
-						}
-						if field.Name == "HomeFiles" || field.Name == "AfterObserve" {
-							t.Error("fixture option included")
-						}
-					}
+			foundOptions := false
+			foundSeedDirectory := false
+			for _, name := range selected.GoFiles {
+				file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(selected.Dir, name), nil, 0)
+				if err != nil {
+					t.Fatal(err)
 				}
-				return true
-			})
-		}
-		if !foundSeedDirectory {
-			t.Fatal("planned seed directory option missing")
-		}
-		if !foundOptions {
-			t.Fatal("Options was not inspected")
+				ast.Inspect(file, func(node ast.Node) bool {
+					switch n := node.(type) {
+					case *ast.FuncDecl:
+						if (pkg == "collect" && (n.Name.Name == "Serve" || n.Name.Name == "CollectWithOptions")) || strings.Contains(n.Name.Name, "ForTest") {
+							t.Errorf("test API included: %s", n.Name.Name)
+						}
+					case *ast.TypeSpec:
+						foundOptions = foundOptions || n.Name.Name == "Options"
+					case *ast.Field:
+						for _, field := range n.Names {
+							if field.Name == "SeedDirectory" {
+								foundSeedDirectory = true
+							}
+							if field.Name == "HomeFiles" || field.Name == "AfterObserve" {
+								t.Error("fixture option included")
+							}
+						}
+					}
+					return true
+				})
+			}
+			if pkg == "collect" && !foundSeedDirectory {
+				t.Fatal("planned seed directory option missing")
+			}
+			if pkg == "collect" && !foundOptions {
+				t.Fatal("Options was not inspected")
+			}
 		}
 	}
 }

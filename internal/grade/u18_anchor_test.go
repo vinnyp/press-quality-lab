@@ -1,0 +1,44 @@
+package grade
+
+import (
+	"io"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+)
+
+func TestU18DeletedReplayBaselineReport(t *testing.T) {
+	o, d, r, set := wiringReplay(t)
+	canonical, err := physicalSubjectPath(o.SubjectFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseline := replayWiringBaseline(t, canonical, "replay/"+set.Digest)
+	o.Baseline = filepath.Join(t.TempDir(), "baseline.json")
+	if err = os.WriteFile(o.Baseline, strictjson.Write(baseline), 0600); err != nil {
+		t.Fatal(err)
+	}
+	exists := true
+	d.ReplaySetExists = func(string) (bool, error) { return exists, nil }
+	code, err := Run(o, d, io.Discard)
+	if err != nil || code == 2 || code == 70 || r.Refusal != nil {
+		t.Fatal("present set control", code, err, r.Report())
+	}
+	baseline["lane"] = "replay/" + strings.Repeat("b", 64)
+	if err = os.WriteFile(o.Baseline, strictjson.Write(baseline), 0600); err != nil {
+		t.Fatal(err)
+	}
+	code, err = Run(o, d, io.Discard)
+	assertFailure(t, code, err, 2, "QL4", "baseline_other_set")
+	exists = false
+	code, err = Run(o, d, io.Discard)
+	assertFailure(t, code, err, 2, "QL25", "baseline_set_gone")
+	report := r.Report()
+	if report["report_version"] != "2" || report["mode"] != "replay" || report["standing"] != "not_determined" || !reflect.DeepEqual(report["refusal"], strictjson.Object{"rule": "QL25", "cause": "baseline_set_gone"}) {
+		t.Fatal(report)
+	}
+}

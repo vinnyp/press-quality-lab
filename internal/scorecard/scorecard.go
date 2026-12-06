@@ -136,6 +136,9 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 		id := text(c["id"])
 		p.line("  check " + id + ": " + text(c["result"]) + reason(c))
 		action(c["id"], nil)
+		for _, detail := range display[id].Scorecard {
+			p.line("  " + detail)
+		}
 		for _, value := range arr(obj(doc["live"])["causes"]) {
 			cause := obj(value)
 			if text(cause["check_id"]) == id {

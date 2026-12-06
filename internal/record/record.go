@@ -39,7 +39,11 @@ type Input struct {
 }
 
 // EvidenceValues contains display values only; verdict facts stay in the document.
-type EvidenceValues struct{ Expected, Observed any }
+type EvidenceValues struct {
+	Expected, Observed any
+	// Scorecard holds masked explanation retained only for terminal presentation.
+	Scorecard []string
+}
 type EvidenceCopy map[string]EvidenceValues
 
 // Build returns a fresh judge document and masked display values before QE10.
@@ -155,7 +159,7 @@ func Build(in Input) (docResult Object, display EvidenceCopy, buildErr error) {
 	for i, v := range evidence {
 		e := object(v)
 		id := checks[i].ID
-		display[id] = EvidenceValues{cloneValue(e["expected"]), cloneValue(e["observed"])}
+		display[id] = EvidenceValues{Expected: cloneValue(e["expected"]), Observed: cloneValue(e["observed"])}
 	}
 	if err := bound(doc, evidence); err != nil {
 		return nil, nil, err
