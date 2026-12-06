@@ -30,7 +30,7 @@ func LiveDecisionFault(ch plan.Check) *LiveScaffoldFault {
 	}
 	switch ch.Preimage["family"] {
 	case nil:
-		if ch.Preimage["predicate"] == "request_equals" || ch.Preimage["predicate"] == "request_sequence" || object(ch.Preimage["parameters"])["compares"] != nil || len(array(object(ch.Preimage["expected"])["reads"])) > 0 {
+		if object(ch.Preimage["parameters"])["compares"] != nil || len(array(object(ch.Preimage["expected"])["reads"])) > 0 {
 			return &LiveScaffoldFault{&plan.Fault{Rule: "QE16", Cause: "U16a decision unavailable: live authored decision"}}
 		}
 		return nil
@@ -67,6 +67,9 @@ func liveLevel8(ch plan.Check, c observe.Controls, e Evidence) Result {
 	}
 	if ch.Preimage["family"] == "sync" {
 		return syncStoreResult(ch, e)
+	}
+	if requestPredicate(ch) {
+		return Result{Outcome: "held", Level: 8}
 	}
 	return level8(ch, c, e)
 }

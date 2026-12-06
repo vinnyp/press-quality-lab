@@ -311,6 +311,9 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 	for _, book := range p.Runbooks {
 		serverStarted := false
 		var captures []observe.Invocation
+		if syncRuns.seed != nil {
+			captures = append(captures, *syncRuns.seed)
+		}
 		var previous []string
 		var context plan.Check
 		for _, step := range book.Steps {

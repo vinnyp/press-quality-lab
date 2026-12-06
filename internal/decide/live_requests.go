@@ -1,0 +1,241 @@
+package decide
+
+import (
+	"net/url"
+	"strconv"
+	"strings"
+
+	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+)
+
+func requestPredicate(ch plan.Check) bool {
+	return ch.Preimage["predicate"] == "request_equals" || ch.Preimage["predicate"] == "request_sequence"
+}
+
+func requestChains(xs []observe.Exchange) [][]observe.Exchange {
+	var chains [][]observe.Exchange
+	for _, x := range xs {
+		if x.Refusal != "" {
+			continue
+		}
+		if len(chains) == 0 || chains[len(chains)-1][0].Position != x.Position {
+			chains = append(chains, nil)
+		}
+		chains[len(chains)-1] = append(chains[len(chains)-1], x)
+	}
+	return chains
+}
+func exchangeFailure(chain []observe.Exchange) (observe.Exchange, string) {
+	for i, x := range chain {
+		if x.Class != "remote-failed" && x.Class != "remote-refused" {
+			continue
+		}
+		cleared := false
+		for _, next := range chain[i+1:] {
+			cleared = cleared || next.Class == "answered"
+		}
+		if !cleared {
+			cause := "remote_failed"
+			if x.Class == "remote-refused" {
+				cause = "remote_refused"
+				if x.Cause == "derived_credential_refused" {
+					cause = x.Cause
+				}
+			}
+			return x, cause
+		}
+	}
+	return observe.Exchange{}, ""
+}
+func requestDeclaration(ch plan.Check) plan.Object {
+	inv := object(ch.Preimage["invocation"])
+	live := object(ch.Subject["live"])
+	if tool := inv["tool"]; tool != nil {
+		for _, v := range array(object(live["mcp"])["tools"]) {
+			c := object(v)
+			if c["name"] == tool {
+				return c
+			}
+		}
+	}
+	for _, v := range array(live["commands"]) {
+		c := object(v)
+		if strictjson.EqualJSON(c["words"], inv["words"]) {
+			return c
+		}
+	}
+	return nil
+}
+func assertionParts(ch plan.Check) strictjson.Array {
+	parts := append(strictjson.Array{}, array(liveVolatile(ch)["request"])...)
+	for _, v := range array(object(ch.Subject["live"])["credentials"]) {
+		c := object(v)
+		loc := object(c["request"])
+		if loc == nil {
+			loc = object(c["location"])
+		}
+		if loc["query"] != nil {
+			parts = append(parts, plan.Object{"query": loc["query"]})
+		}
+	}
+	return parts
+}
+func assertionCheck(ch plan.Check) plan.Check {
+	pre := plan.Object{}
+	for k, v := range ch.Preimage {
+		pre[k] = v
+	}
+	pre["volatile"] = plan.Array{plan.Object{"invocation": pre["invocation"], "request": assertionParts(ch)}}
+	ch.Preimage = pre
+	return ch
+}
+
+// requestAssertion applies QL46's order. A positive through value asks only
+// whether this assertion pins the prefix through an answered 4xx position.
+func requestAssertion(ch plan.Check, run observe.Run, e Evidence, through int) Result {
+	ch = assertionCheck(ch)
+	literal := object(object(ch.Preimage["expected"])["literal"])
+	listed := array(literal["requests"])
+	paging := object(literal["paging"])
+	equals := ch.Preimage["predicate"] == "request_equals"
+	position := 0
+	if equals {
+		position, _ = strconv.Atoi(stringNumber(literal["position"]))
+		listed = plan.Array{literal}
+	}
+	red := func() Result { return Result{Outcome: "not_held", FailureKind: "predicate", Level: 7} }
+	marker := object(requestDeclaration(ch)["end_marker"])
+	ended, matched := false, false
+	var previous observe.Exchange
+	chains := requestChains(run.Live.Exchanges)
+	for i, chain := range chains {
+		first, last := chain[0], chain[len(chain)-1]
+		if through > 0 && first.Position > through {
+			break
+		}
+		if ended && !equals {
+			if through > 0 {
+				return red()
+			}
+			return red()
+		}
+		var expected plan.Object
+		compare := !equals || first.Position == position
+		if compare {
+			if equals {
+				expected = literal
+			} else if i < len(listed) {
+				expected = object(listed[i])
+			} else if paging != nil && len(listed) > 0 && previous.Class == "answered" && previous.Status >= 200 && previous.Status < 300 {
+				if offOriginLink(ch, previous, paging) {
+					return syncCovered(ch, e, previous, "bypass")
+				}
+				expected = syncNextRequest(ch, object(listed[len(listed)-1]), paging, previous, i-len(listed)+1)
+			}
+			if expected == nil || !syncRequestMatches(ch, first, expected) {
+				return red()
+			}
+			matched = true
+		}
+		if x, cause := exchangeFailure(chain); cause != "" {
+			return syncCovered(ch, e, x, cause)
+		}
+		if last.Class == "answered" && last.Status >= 400 && last.Status < 500 && last.Status != 401 && last.Status != 403 {
+			if through > 0 && matched {
+				return Result{Outcome: "held", Level: 7}
+			}
+			if compare || !equals || position <= first.Position {
+				return syncCovered(ch, e, last, "remote_state_differs")
+			}
+		}
+		if !equals && paging != nil && last.Class == "answered" && last.Status >= 300 && last.Status < 400 && last.Location != "" {
+			u, err := url.Parse(last.Location)
+			if err == nil && u.IsAbs() && u.Scheme+"://"+u.Host != object(ch.Subject["live"])["origin"] {
+				return syncCovered(ch, e, last, "bypass")
+			}
+		}
+		if equals {
+			ended = matched
+		} else if i+1 >= len(listed) && last.Class == "answered" && last.Status >= 200 && last.Status < 300 {
+			ended = paging == nil || marker != nil && syncPartMatches(last.ResponseBody, marker)
+			if paging != nil {
+				if n, ok := paging["limit"].(strictjson.Number); ok {
+					limit, _ := strconv.Atoi(string(n))
+					ended = ended || i+1 >= limit
+				}
+				if paging["kind"] == "cursor" || paging["kind"] == "link" {
+					_, found := syncPagingValue(last.ResponseBody, paging["part"])
+					ended = ended || !found
+				}
+			}
+		}
+		previous = last
+	}
+	if through > 0 {
+		if matched && (equals && position <= through || !equals) {
+			return Result{Outcome: "held", Level: 7}
+		}
+		return red()
+	}
+	if !ended {
+		return red()
+	}
+	return Result{}
+}
+
+func stepRequestAssertions(ch plan.Check) []plan.Check {
+	var result []plan.Check
+	for _, books := range []strictjson.Array{array(ch.Subject["runbooks"]), array(object(ch.Subject["live"])["runbooks"])} {
+		for _, v := range books {
+			book := object(v)
+			if book["name"] != ch.Preimage["runbook"] {
+				continue
+			}
+			for _, v := range array(book["steps"]) {
+				step := object(v)
+				if step["name"] != ch.Preimage["step"] {
+					continue
+				}
+				for _, v := range array(step["checks"]) {
+					c := object(v)
+					own := ch
+					pre := plan.Object{}
+					for k, v := range ch.Preimage {
+						pre[k] = v
+					}
+					pre["predicate"], pre["expected"] = c["predicate"], c["expected"]
+					own.Preimage = pre
+					if requestPredicate(own) {
+						result = append(result, own)
+					}
+				}
+			}
+		}
+	}
+	return result
+}
+func asserted4xx(ch plan.Check, run observe.Run, e Evidence, x observe.Exchange) bool {
+	if !acceptedCodeWithEvidence(ch, 0, e) {
+		return false
+	}
+	for _, pin := range stepRequestAssertions(ch) {
+		if requestAssertion(pin, run, e, x.Position).Outcome == "held" {
+			return true
+		}
+	}
+	return false
+}
+
+func offOriginLink(ch plan.Check, previous observe.Exchange, paging plan.Object) bool {
+	if paging["kind"] != "link" {
+		return false
+	}
+	value, ok := syncPagingValue(previous.ResponseBody, paging["part"])
+	if !ok {
+		return false
+	}
+	u, err := url.Parse(value)
+	return err == nil && u.IsAbs() && strings.TrimSuffix(u.Scheme+"://"+u.Host, "/") != object(ch.Subject["live"])["origin"]
+}

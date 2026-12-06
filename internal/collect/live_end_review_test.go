@@ -58,7 +58,7 @@ func TestLiveStepGuardReturnsOnlyDecided(t *testing.T) {
 		ch.Preimage["family"], ch.Preimage["runbook"], ch.Preimage["step"], ch.Preimage["predicate"] = nil, "book", "step", "stdout_equals"
 		ch.Preimage["expected"] = plan.Object{"literal": "ok"}
 	}
-	second.Preimage["predicate"] = "request_equals"
+	second.Preimage["expected"] = plan.Object{"literal": "ok", "reads": plan.Array{"step"}}
 	key := plan.LiveStepKey(first.Subject, "book", "step", 1, plan.Array{})
 	first.Keys, second.Keys = []plan.Object{key}, []plan.Object{key}
 	p := plan.Plan{Checks: []plan.Check{first, second, reviewDiscovery(), bare}, Runbooks: []plan.Runbook{{Steps: []plan.Step{{Key: key, Required: []int{0, 1}, BudgetSeconds: strictjson.Number("1")}}}}}

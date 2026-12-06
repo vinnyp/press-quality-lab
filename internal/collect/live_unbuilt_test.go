@@ -36,8 +36,6 @@ func TestLiveAuthoredDecisionFaults(t *testing.T) {
 		name   string
 		change func(plan.Object)
 	}{
-		{"request_equals", func(p plan.Object) { p["predicate"] = "request_equals" }},
-		{"request_sequence", func(p plan.Object) { p["predicate"] = "request_sequence" }},
 		{"compares", func(p plan.Object) {
 			p["parameters"] = plan.Object{"compares": plan.Object{"steps": plan.Array{"first", "second"}}}
 		}},

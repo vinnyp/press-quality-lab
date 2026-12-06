@@ -163,6 +163,7 @@ func liveSemantic(s File, bad map[string]bool) {
 		cmd := liveCommand(live, arr(sync["command"]))
 		words := append(append(strictjson.Array{}, arr(sync["command"])...), arr(cmd["live_args"])...)
 		pagingRules(obj(sync["requests"]), words, cmd, sync["end_marker"], "QL52", bad)
+		credentialPaging(obj(sync["requests"]), live, "QL52", bad)
 	}
 	liveBooks(s, live, tools, bad)
 }
@@ -382,6 +383,25 @@ func pagingRules(sequence File, words strictjson.Array, command File, marker any
 			bad[rule] = true
 		}
 	}
+	listed := arr(sequence["requests"])
+	if g["limit"] != nil && int64(len(listed)) > liveInteger(g["limit"]) {
+		bad[rule] = true
+	}
+	if (g["kind"] == "cursor" || g["kind"] == "counter") && len(listed) > 0 {
+		count := 0
+		for _, value := range arr(obj(listed[len(listed)-1])["query"]) {
+			pair := arr(value)
+			if len(pair) == 2 && pair[0] == g["param"] {
+				count++
+				if g["kind"] == "counter" && !regexp.MustCompile(`^(0|[1-9][0-9]*)$`).MatchString(text(pair[1])) {
+					bad[rule] = true
+				}
+			}
+		}
+		if count != 1 {
+			bad[rule] = true
+		}
+	}
 	if (g["limit"] == nil) != (g["limit_arg"] == nil) {
 		bad[rule] = true
 	}
@@ -548,6 +568,7 @@ func liveBooks(s, live File, tools map[string]strictjson.Object, bad map[string]
 					}
 					if predicate == "request_sequence" {
 						pagingRules(obj(literal), words, command, command["end_marker"], "QL46", bad)
+						credentialPaging(obj(literal), live, "QL46", bad)
 					}
 					if c["path"] != nil || c["precondition"] != nil {
 						bad["QA9"] = true
@@ -586,5 +607,17 @@ func liveEnvironment(live File, bad map[string]bool) {
 	}
 	for _, value := range arr(live["credentials"]) {
 		add(obj(value)["env"])
+	}
+}
+
+func credentialPaging(sequence, live File, rule string, bad map[string]bool) {
+	param := obj(sequence["paging"])["param"]
+	if param == nil {
+		return
+	}
+	for _, v := range arr(live["credentials"]) {
+		if obj(obj(v)["location"])["query"] == param {
+			bad[rule] = true
+		}
 	}
 }

@@ -157,6 +157,9 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 			return unobserved("input_missing", "not_recorded"), 14
 		}
 	}
+	if r := outputKeySignal(ch, run, e); r.Level != 0 {
+		return r, 15
+	}
 	recovering := false
 	if ch.Preimage["probe"] == "recovers" && len(e.Invocations) > 0 {
 		first := e.Invocations[0].Run.Live
@@ -188,9 +191,20 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 			run.Live = &copyFacts
 		}
 	}
+	if requestPredicate(ch) {
+		if r := requestAssertion(ch, run, e, 0); r.Level != 0 {
+			return r, 18
+		}
+		copyFacts := *run.Live
+		copyFacts.Exchanges = nil
+		run.Live = &copyFacts
+	}
 	// QL37, QL42 step 19: an answered retry clears the failure in its
 	// request chain. A separate request at another position does not.
 	for i, x := range run.Live.Exchanges {
+		if x.Class == "answered" && x.Status >= 400 && x.Status < 500 && x.Status != 401 && x.Status != 403 && asserted4xx(ch, run, e, x) {
+			return syncCovered(ch, e, x, "remote_state_differs"), 19
+		}
 		if x.Class != "remote-failed" && x.Class != "remote-refused" {
 			continue
 		}
