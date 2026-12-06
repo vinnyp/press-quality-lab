@@ -586,7 +586,7 @@
       "check_id": "9f515966d31505fe9538dfbdc479c455749bd03eaddb2e41e9dbad4b49690ab1",
       "dimension": null,
       "reason": "input_missing",
-      "action": "For the planted secret: name the file the subject reads its secret from, its token, and a command that reads it, and check that the command reads it."
+      "action": "No invocation sent the supplied key, so no read was proved. Declare a command that needs the credential and reaches the API."
     },
     {
       "check_id": null,
@@ -724,9 +724,9 @@
     },
     "causes": [
       {
-        "check_id": "381e5314ba0bd5432fe9bdea22600a158f3b325366c262036a201d17e34cd983",
-        "cause": "remote_failed",
-        "exchange": "{\"key\":{\"family\":\"determinism\",\"kind\":\"probe\",\"occurrence\":1,\"probe\":null,\"words\":[\"list\",\"--json\"]},\"method\":\"GET\",\"ordinal\":1,\"position\":2}"
+        "check_id": "9f515966d31505fe9538dfbdc479c455749bd03eaddb2e41e9dbad4b49690ab1",
+        "cause": "no_read_proof",
+        "exchange": null
       }
     ],
     "statements": [
