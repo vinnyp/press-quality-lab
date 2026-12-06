@@ -259,7 +259,7 @@ func (c *Client) List() ([]json.RawMessage, Answer, error) {
 	start := c.startClock
 	for {
 		a, err := c.exchange("tools/list", params, start, c.options.Budget)
-		prependOutput(&a, output)
+		prependEvidence(&a, output)
 		output = a
 		if err != nil || a.Kind != "result" {
 			if a.Kind == "rpc_error" {
@@ -393,7 +393,7 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 		}
 		var part []byte
 		var readErr error
-		if exited {
+		if exited || len(c.drainPending) > 0 {
 			part, readErr = c.readExited()
 		} else {
 			part, readErr = c.reader.ReadSlice('\n')
@@ -743,6 +743,21 @@ func prependOutput(a *Answer, earlier Answer) {
 	a.Stdout = append([]byte{}, earlier.Stdout...)
 	a.StdoutCut = earlier.StdoutCut || cut
 	keepOutput(a, later)
+}
+
+// prependEvidence carries observations across the handshake and listing pages;
+// the final page still supplies its own answer kind, body and timing.
+func prependEvidence(a *Answer, earlier Answer) {
+	prependOutput(a, earlier)
+	a.InputRequired = a.InputRequired || earlier.InputRequired
+	a.Faulted = a.Faulted || earlier.Faulted
+	if earlier.FaultLine != nil {
+		a.FaultLine = append([]byte{}, earlier.FaultLine...)
+	}
+	a.Cut = a.Cut || earlier.Cut
+	a.Timeout = a.Timeout || earlier.Timeout
+	a.Crashed = a.Crashed || earlier.Crashed
+	a.ServerEnded = a.ServerEnded || earlier.ServerEnded
 }
 
 // writeFailure records observations and always ends the start before returning.

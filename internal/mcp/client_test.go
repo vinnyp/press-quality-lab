@@ -200,6 +200,14 @@ func TestInputRequired(t *testing.T) {
 	if a := call(t, c, "list_items", `{}`); !a.InputRequired {
 		t.Fatal(a.Kind)
 	}
+
+	// Responses with either body member have no method and need no reply.
+	if err := c.write(map[string]any{"jsonrpc": "2.0", "id": "supplied", "result": map[string]any{}}); err != nil {
+		t.Fatal(err)
+	}
+	if a := call(t, c, "get_item", `{"id":"b"}`); a.Kind != "result" || a.Faulted || a.InputRequired || a.Timeout || a.Crashed {
+		t.Fatalf("call after input request: %+v", a)
+	}
 }
 
 type window struct{ events []string }
