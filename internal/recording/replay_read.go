@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
+	"strings"
 
 	"github.com/vinnyp/press-quality-lab/internal/jcs"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
@@ -297,15 +299,23 @@ func ReadReplay(path, origin, basePath string) (set *ReplaySet, err error) {
 }
 
 func replayJSON(data []byte) (any, bool) {
-	return strictjson.Read(data, strictjson.Bounds{Bytes: len(data), Depth: len(data), NumberChars: len(data), ExponentDigits: len(data)}, nil)
+	return strictjson.Read(data, strictjson.Bounds{Bytes: len(data), Depth: 512, NumberChars: len(data), ExponentDigits: len(data)}, nil)
 }
 func replayInteger(v any) (int64, bool) {
 	n, ok := v.(strictjson.Number)
 	if !ok {
 		return 0, false
 	}
-	var value int64
-	_, err := fmt.Sscan(string(n), &value)
+	normalized := strictjson.Normalize(n)
+	if normalized == "0" {
+		return 0, true
+	}
+	digits, exponent, _ := strings.Cut(normalized, "e")
+	power, err := strconv.Atoi(exponent)
+	if err != nil || power < 0 || power > 19 || len(strings.TrimPrefix(digits, "-"))+power > 19 {
+		return 0, false
+	}
+	value, err := strconv.ParseInt(digits+strings.Repeat("0", power), 10, 64)
 	return value, err == nil
 }
 func replayBodyConsistent(message strictjson.Object) bool {

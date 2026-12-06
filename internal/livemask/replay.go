@@ -10,7 +10,11 @@ import (
 func Replay(credentials []Credential) *Masker {
 	m := &Masker{next: 1}
 	for _, c := range credentials {
-		m.seed(c.Value)
+		if c.Value == "" {
+			m.next++
+		} else {
+			m.seed(c.Value)
+		}
 	}
 	for _, c := range credentials {
 		if !c.Secret {
@@ -24,7 +28,7 @@ func Replay(credentials []Credential) *Masker {
 			}
 		}
 	}
-	m.AddCredentials(credentials)
+	m.addCredentials(credentials, false)
 	return m
 }
 

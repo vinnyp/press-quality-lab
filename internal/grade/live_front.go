@@ -85,7 +85,7 @@ func liveDeclarations(o Options, s subject.File, masker *record.Masker) ([]store
 	for _, value := range subjectObject(l["env"]) {
 		environment = append(environment, stringValue(value))
 	}
-	masker.SetLive(livemask.New(maskedCredentials, environment))
+	masker.SetLive(livemask.NewSupplied(maskedCredentials, environment))
 	for i, v := range credentials {
 		c := subjectObject(v)
 		part := stringValue(c["part_of"])

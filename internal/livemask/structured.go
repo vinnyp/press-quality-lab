@@ -30,7 +30,9 @@ func hasName(names []string, name string) bool {
 func always(name string, p HeaderPolicy) bool {
 	return hasName([]string{"Authorization", "Proxy-Authorization", "Cookie"}, name) || hasName(p.Declared, name)
 }
-func keep(name string, p HeaderPolicy) bool {
+
+// KeptHeader reports the shared QL23 retained-header policy.
+func KeptHeader(name string, p HeaderPolicy) bool {
 	names := []string{"Accept", "Accept-Encoding", "Content-Encoding", "Content-Length", "Content-Type", "User-Agent"}
 	if p.Response {
 		names = []string{"Cache-Control", "Content-Encoding", "Content-Length", "Content-Type", "ETag", "Last-Modified", "Link", "Location", "Retry-After", "Vary"}
@@ -79,7 +81,7 @@ func headerText(h Header, p HeaderPolicy) Text {
 	case hasName(p.ResponseCredentials, h.Name):
 		t.Force = true
 		t.Whole = h.Value
-	case !keep(h.Name, p):
+	case !KeptHeader(h.Name, p):
 		t = Text{Raw: "pqlheader", Placeholder: true}
 	}
 	return t

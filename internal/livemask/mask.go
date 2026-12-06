@@ -105,12 +105,24 @@ func New(credentials []Credential, environment []string) *Masker {
 func (m *Masker) AddCredentials(credentials []Credential) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for _, c := range credentials {
-		m.seed(c.Value)
-	}
-	for _, c := range credentials {
-		for _, v := range c.Bad {
-			m.seed(v)
+	m.addCredentials(credentials, true)
+}
+func (m *Masker) addCredentials(credentials []Credential, place bool) {
+	if place {
+		for _, c := range credentials {
+			if c.Value == "" {
+				m.next++
+			} else {
+				m.seed(c.Value)
+			}
+		}
+		for _, c := range credentials {
+			if c.Secret && len(c.Bad) == 0 {
+				m.next++
+			}
+			for _, v := range c.Bad {
+				m.seed(v)
+			}
 		}
 	}
 	for _, c := range credentials {
@@ -880,4 +892,20 @@ func (m *Masker) measureLongest(raw string, composite bool) {
 	// Whole percent and JSON-unit forms dominate every other spelling.
 	// Measure them without materializing potentially large encoded values.
 	m.longest = max(m.longest, 3*len(raw), formLength(raw, 13))
+}
+
+// NewSupplied registers supplied values before the grade places its canary
+// arms. AddCredentials completes placement after those arms are drawn.
+func NewSupplied(credentials []Credential, environment []string) *Masker {
+	m := &Masker{next: 1}
+	for _, c := range credentials {
+		m.seed(c.Value)
+	}
+	m.addCredentials(credentials, false)
+	for _, s := range environment {
+		if len(s) >= 8 {
+			m.add(s)
+		}
+	}
+	return m
 }

@@ -19,6 +19,9 @@ func Classify(c ClassInput) string {
 	case c.Status == 0 || c.Status >= 500 || c.Status == 429 || c.Status == 408:
 		return "remote-failed"
 	case c.Status == 401 || c.Status == 403:
+		if c.Derived {
+			return "remote-refused"
+		}
 		if c.Canary || (c.Given && !c.Supplied && !c.Derived && !c.NotNeeded) {
 			return "answered"
 		}

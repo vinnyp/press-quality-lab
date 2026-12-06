@@ -78,13 +78,22 @@ func replayDivergence(checks []collect.Check, set *ReplaySet, in snapshot) {
 func replayLive(set *ReplaySet) strictjson.Object {
 	statements := strictjson.Array{
 		"This grade ran without filesystem confinement; the home was set by environment only.",
-		"Traffic bypassing the base URL was not observed, except by the declared bypass signals.",
+		"Requests bypassing the base URL were neither prevented nor observed.",
+		"The engine supplied only canaries.",
 		"Replay cannot prove the API's current behaviour, authentication with the real key, real rate limits, the remote effect of writes, bypass traffic, timing, or the effect of request headers, which matching does not compare.",
 		"Playback serves response headers without Content-Encoding and with a recomputed Content-Length; headers outside the kept and always-masked lists have the value pqlheader.",
 		"Replay cannot see requests holding masked values other than values the engine placed. A recording's digest proves integrity, not origin; synthetic facts guard against accident, not intent.",
 	}
 	if set.Facts != nil {
-		statements = append(statements, fmt.Sprintf("Recording date: %v; digest: %v; binary digest: %v; MCP executable digest: %v.", set.Facts["date"], replayDigest(set), set.Facts["binary_digest"], set.Facts["mcp_executable_digest"]))
+		mcp := set.Facts["mcp_executable_digest"]
+		if mcp == nil {
+			mcp = "none"
+		}
+		digest := replayDigest(set)
+		if digest == nil {
+			digest = "none"
+		}
+		statements = append(statements, fmt.Sprintf("Recording date: %v; digest: %v; binary digest: %v; MCP executable digest: %v.", set.Facts["date"], digest, set.Facts["binary_digest"], mcp))
 	}
 	if set.Unusable != "" {
 		statements = append(statements, "Recording set unusable: "+set.Unusable+".")
@@ -109,14 +118,6 @@ func replayFront(d Dependencies, result *Result, w *throwaway.Workspace, in snap
 	if err != nil {
 		return 70, err
 	}
-	if set.Unusable != "" {
-		result.Live = replayLive(set)
-		checks := make([]collect.Check, 0, len(p.Checks))
-		for _, ch := range p.Checks {
-			checks = append(checks, collect.Check{Plan: ch, Result: decide.Result{Outcome: decide.NotObserved, Reason: "input_missing", Cause: "recording_unusable", Level: 3}})
-		}
-		return finish(checks, observe.Controls{})
-	}
 	copies := map[string]throwaway.LiveCopy{}
 	if err := stageLiveInputs(w, in, copies); err != nil {
 		return 70, err
@@ -131,6 +132,15 @@ func replayFront(d Dependencies, result *Result, w *throwaway.Workspace, in snap
 	different, err := changed()
 	if err != nil || different {
 		return 70, failure(70, "QL29", "copy_changed")
+	}
+
+	if set.Unusable != "" {
+		result.Live = replayLive(set)
+		checks := make([]collect.Check, 0, len(p.Checks))
+		for _, ch := range p.Checks {
+			checks = append(checks, collect.Check{Plan: ch, Result: decide.Result{Outcome: decide.NotObserved, Reason: "input_missing", Cause: "recording_unusable", Level: 3}})
+		}
+		return finish(checks, observe.Controls{})
 	}
 
 	result.Live = replayLive(set)

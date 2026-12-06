@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"regexp"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -59,8 +60,12 @@ func recordingSchema(root, schema strictjson.Object, value any) bool {
 					if !ok {
 						return false
 					}
-					r, ok := new(big.Rat).SetString(string(n))
-					return ok && r.IsInt()
+					normalized := strictjson.Normalize(n)
+					if normalized == "0" {
+						return true
+					}
+					_, exponent, _ := strings.Cut(normalized, "e")
+					return !strings.HasPrefix(exponent, "-")
 				}
 				return false
 			}
@@ -93,16 +98,11 @@ func recordingSchema(root, schema strictjson.Object, value any) bool {
 			}
 		case "minimum", "maximum":
 			if number, ok := value.(strictjson.Number); ok {
-				a, aok := new(big.Rat).SetString(string(number))
 				bound, ok := argument.(strictjson.Number)
 				if !ok {
 					return false
 				}
-				b, bok := new(big.Rat).SetString(string(bound))
-				if !aok || !bok {
-					return false
-				}
-				c := a.Cmp(b)
+				c := compareRecordingNumbers(number, bound)
 				if keyword == "minimum" && c < 0 || keyword == "maximum" && c > 0 {
 					return false
 				}
@@ -145,7 +145,7 @@ func recordingSchema(root, schema strictjson.Object, value any) bool {
 				}
 				expression := strings.ReplaceAll(pattern, `\u0000`, `\x{0000}`)
 				expression = strings.ReplaceAll(expression, `\u001f`, `\x{001f}`)
-				re, err := regexp.Compile(expression)
+				re, err := recordingRegexp(expression)
 				if err != nil || !re.MatchString(s) {
 					return false
 				}
@@ -276,4 +276,61 @@ func recordingSchema(root, schema strictjson.Object, value any) bool {
 		}
 	}
 	return true
+}
+
+var recordingRegexps sync.Map
+
+func recordingRegexp(expression string) (*regexp.Regexp, error) {
+	if cached, ok := recordingRegexps.Load(expression); ok {
+		re, ok := cached.(*regexp.Regexp)
+		if !ok {
+			return nil, fmt.Errorf("invalid cached schema pattern")
+		}
+		return re, nil
+	}
+	re, err := regexp.Compile(expression)
+	if err != nil {
+		return nil, err
+	}
+	recordingRegexps.Store(expression, re)
+	return re, nil
+}
+
+// compareRecordingNumbers compares normalized decimal coefficients and powers
+// without expanding exponents into a potentially enormous rational integer.
+func compareRecordingNumbers(a, b strictjson.Number) int {
+	left, right := strictjson.Normalize(a), strictjson.Normalize(b)
+	if left == right {
+		return 0
+	}
+	sign := func(s string) int {
+		if s == "0" {
+			return 0
+		}
+		if strings.HasPrefix(s, "-") {
+			return -1
+		}
+		return 1
+	}
+	ls, rs := sign(left), sign(right)
+	if ls < rs {
+		return -1
+	}
+	if ls > rs {
+		return 1
+	}
+	ld, le, _ := strings.Cut(strings.TrimPrefix(left, "-"), "e")
+	rd, re, _ := strings.Cut(strings.TrimPrefix(right, "-"), "e")
+	lp, lok := new(big.Int).SetString(le, 10)
+	rp, rok := new(big.Int).SetString(re, 10)
+	if !lok || !rok {
+		panic("invalid normalized recording number")
+	}
+	lp.Add(lp, big.NewInt(int64(len(ld))))
+	rp.Add(rp, big.NewInt(int64(len(rd))))
+	if cmp := lp.Cmp(rp); cmp != 0 {
+		return ls * cmp
+	}
+	width := max(len(ld), len(rd))
+	return ls * strings.Compare(ld+strings.Repeat("0", width-len(ld)), rd+strings.Repeat("0", width-len(rd)))
 }

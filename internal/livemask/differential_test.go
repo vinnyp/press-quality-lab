@@ -62,6 +62,7 @@ func TestMatcherDifferential(t *testing.T) {
 		const added = "abcdef ghijklmn\topqrst"
 		m.AddCredentials([]Credential{{Value: added, Secret: true, Alphabet: "printable"}})
 		ref.seed(added)
+		ref.next++ // The added secret has no placed bad-key arm.
 		ref.AddSecret(added, "", "printable")
 		texts = append(texts, added, strings.ReplaceAll(added, "\t", ""))
 		for _, text := range texts[len(texts)-2:] {

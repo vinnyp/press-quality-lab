@@ -27,13 +27,15 @@ func buildReplayConfig(o commandOptions, p grade.Planned, stream *record.Masker,
 	// Reuse the live location, response, stream and leak policies. Draw supplied
 	// values first; all ordinals are fixed before the relay sees traffic.
 	p.LiveBindings = map[string]string{}
+	used := map[string]bool{}
 	for _, v := range liveArray(l["credentials"]) {
 		c := liveObject(v)
 		name := liveString(c["env"])
 		if name == "" {
 			continue
 		}
-		value, err := liveCredentialCanary(liveObject(c["form"]), stream, name)
+		form := liveObject(c["form"])
+		value, err := drawLiveCanary(form, func() (string, error) { return liveCredentialCanary(form, stream, name) }, used)
 		if err != nil {
 			return relaywire.Config{}, livecapture.RelayStoreConfig{}, nil, err
 		}
@@ -52,13 +54,24 @@ func buildReplayConfig(o commandOptions, p grade.Planned, stream *record.Masker,
 	}
 	cfg.Mode = "replay"
 	credentials := make([]recording.ReplayCredential, 0, len(cfg.Credentials))
-	for _, c := range cfg.Credentials {
-		credentials = append(credentials, recording.ReplayCredential{Env: c.Env, Query: func() string {
-			if c.Location == "query" {
-				return c.Name
+	for _, v := range liveArray(l["credentials"]) {
+		declaration := liveObject(v)
+		name := liveString(declaration["env"])
+		if name == "" {
+			credentials = append(credentials, recording.ReplayCredential{Placed: livemask.Credential{Secret: declaration["secret"] == true}})
+			continue
+		}
+		for _, c := range cfg.Credentials {
+			if c.Env != name {
+				continue
 			}
-			return ""
-		}(), Placed: livemask.Credential{Value: c.Values[0], Bad: c.BadValues, Secret: c.Secret, Prefix: c.Prefix, Alphabet: c.Alphabet}})
+			credentials = append(credentials, recording.ReplayCredential{Env: c.Env, Query: func() string {
+				if c.Location == "query" {
+					return c.Name
+				}
+				return ""
+			}(), Placed: livemask.Credential{Value: c.Values[0], Bad: c.BadValues, Secret: c.Secret, Prefix: c.Prefix, Alphabet: c.Alphabet}})
+		}
 	}
 	for _, c := range cfg.Credentials {
 		if c.Location == "header" {

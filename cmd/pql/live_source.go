@@ -231,6 +231,10 @@ func buildLiveConfigPolicy(o commandOptions, p grade.Planned, masker *record.Mas
 		loc := liveObject(c["location"])
 		form := liveObject(c["form"])
 		name := liveString(c["env"])
+		if replay && name == "" {
+			credentials = append(credentials, livemask.Credential{Secret: c["secret"] == true})
+			continue
+		}
 		value := p.LiveBindings[name]
 		wire := relaywire.Credential{Env: name, Secret: c["secret"] == true, PartOf: liveString(c["part_of"]), Prefix: liveString(form["prefix"]), Alphabet: liveString(form["alphabet"]), Values: []string{value}, Scheme: liveString(loc["scheme"])}
 		for _, kind := range []string{"header", "query", "cookie"} {
@@ -241,15 +245,15 @@ func buildLiveConfigPolicy(o commandOptions, p grade.Planned, masker *record.Mas
 
 		credential := livemask.Credential{Value: value, Secret: wire.Secret, Prefix: wire.Prefix, Alphabet: wire.Alphabet}
 		if wire.Secret {
-			if !replay || replayBadKeysPlaced(p) {
-				bad, e := uniqueLiveCanary(func() (string, error) { return draw(form, masker, name) }, used)
+			if replayBadKeysPlaced(p) {
+				bad, e := drawLiveCanary(form, func() (string, error) { return draw(form, masker, name) }, used)
 				if e != nil {
 					return relaywire.Config{}, livecapture.RelayStoreConfig{}, e
 				}
 				wire.BadValues = []string{bad}
 				credential.Bad = []string{bad}
 			}
-			closed, e := uniqueLiveCanary(func() (string, error) { return draw(form, masker, name) }, used)
+			closed, e := drawLiveCanary(form, func() (string, error) { return draw(form, masker, name) }, used)
 			if e != nil {
 				return relaywire.Config{}, livecapture.RelayStoreConfig{}, e
 			}
@@ -361,12 +365,7 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 	if err != nil {
 		return err
 	}
-	query := [][2]string{}
-	for n, vs := range u.Query() {
-		for _, v := range vs {
-			query = append(query, [2]string{n, v})
-		}
-	}
+	query := recording.QueryPairs(u.RawQuery)
 	sort.Slice(query, func(i, j int) bool {
 		return query[i][0] < query[j][0] || query[i][0] == query[j][0] && query[i][1] < query[j][1]
 	})
@@ -434,21 +433,14 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	placed := livePlaced(s.config, key, spec, in)
 	words := liveArray(key["words"])
 	if s.replay != nil {
+		// TODO(U15): pass replayArguments tool arguments to MCP invocations.
 		words, _, err = replayArguments(strictjson.Object(key), spec.Preimage, strictjson.Object(s.p.Subject), s.replaySet, s.replayValues)
 		if err != nil {
 			return observe.Run{}, err
 		}
 	}
 	if s.replay != nil {
-		policy := replayPolicy(strictjson.Object(key), spec.Preimage, strictjson.Object(s.p.Subject), s.replaySet)
-		names := make([]string, 0, len(s.replayValues))
-		for name := range s.replayValues {
-			names = append(names, name)
-		}
-		sort.Strings(names)
-		for _, name := range names {
-			policy.PerGrade = append(policy.PerGrade, s.replayValues[name])
-		}
+		policy := s.replayInvocationPolicy(strictjson.Object(key), spec.Preimage)
 		if err = s.replay.Open(id, policy); err != nil {
 			return observe.Run{}, err
 		}
@@ -598,10 +590,15 @@ func (s *liveCommandSource) LiveSummary() strictjson.Object { return s.summary }
 func registerLiveBasic(masker *livemask.Masker, wire []relaywire.Credential, placed []livemask.Credential) {
 	for _, user := range wire {
 		if user.PartOf != "" {
-			for i, secret := range wire {
+			for _, secret := range wire {
 				if secret.Env == user.PartOf {
 					values := append(append([]string{}, secret.Values...), secret.BadValues...)
-					values = append(values, placed[i].Extra...)
+					for _, c := range placed {
+						if c.Value == secret.Values[0] {
+							values = append(values, c.Extra...)
+							break
+						}
+					}
 					masker.AddBasic(user.Values[0], values...)
 				}
 			}
@@ -648,3 +645,7 @@ func livePlaced(config relaywire.Config, key observe.Key, spec observe.Spec, in 
 }
 
 func (s *liveCommandSource) RecordingBound() bool { return s.store.Inputs().RecordingBound }
+
+func (s *liveCommandSource) replayInvocationPolicy(key, preimage strictjson.Object) recording.ReplayInvocation {
+	return replayPolicy(key, preimage, strictjson.Object(s.p.Subject), s.replaySet)
+}

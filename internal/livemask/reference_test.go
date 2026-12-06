@@ -84,9 +84,16 @@ type referenceSpan struct{ Start, End int }
 func referenceNew(credentials []referenceCredential, environment []string) *referenceMasker {
 	m := &referenceMasker{next: 1}
 	for _, c := range credentials {
-		m.seed(c.Value)
+		if c.Value == "" {
+			m.next++
+		} else {
+			m.seed(c.Value)
+		}
 	}
 	for _, c := range credentials {
+		if c.Secret && len(c.Bad) == 0 {
+			m.next++
+		}
 		for _, v := range c.Bad {
 			m.seed(v)
 		}

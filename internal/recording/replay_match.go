@@ -211,17 +211,9 @@ func (r *Replayer) normalize(request replayRequest, states []replayState, policy
 		}
 	}
 	query := [][2]string{}
-	if rawQuery != "" {
-		for _, parameter := range strings.Split(rawQuery, "&") {
-			name, value, _ := strings.Cut(parameter, "=")
-			decodedName, nameErr := url.PathUnescape(name)
-			decodedValue, valueErr := url.PathUnescape(value)
-			if nameErr == nil && valueErr == nil {
-				name, value = decodedName, decodedValue
-			}
-			if !ignored[name] {
-				query = append(query, [2]string{name, value})
-			}
+	for _, pair := range QueryPairs(rawQuery) {
+		if !ignored[pair[0]] {
+			query = append(query, pair)
 		}
 	}
 	sort.Slice(query, func(i, j int) bool {
@@ -350,14 +342,33 @@ func replayResponse(row strictjson.Object, policies ...livemask.HeaderPolicy) ([
 }
 
 func replayKeptHeader(name string, policy livemask.HeaderPolicy) bool {
-	names := []string{"Cache-Control", "Content-Encoding", "Content-Length", "Content-Type", "ETag", "Last-Modified", "Link", "Location", "Retry-After", "Vary", "Authorization", "Proxy-Authorization", "Cookie", "Set-Cookie"}
-	names = append(names, policy.Kept...)
-	names = append(names, policy.Declared...)
-	names = append(names, policy.ResponseCredentials...)
+	if livemask.KeptHeader(name, livemask.HeaderPolicy{Response: true, Kept: policy.Kept, ResponseCredentials: policy.ResponseCredentials}) {
+		return true
+	}
+	names := append([]string{"Authorization", "Proxy-Authorization", "Cookie", "Set-Cookie"}, policy.Declared...)
 	for _, n := range names {
 		if strings.EqualFold(n, name) {
 			return true
 		}
 	}
 	return false
+}
+
+// QueryPairs decodes QL46 and QL56 query parameters once with RFC 3986
+// semantics. A malformed parameter retains both received byte strings.
+func QueryPairs(raw string) [][2]string {
+	out := [][2]string{}
+	if raw == "" {
+		return out
+	}
+	for _, parameter := range strings.Split(raw, "&") {
+		name, value, _ := strings.Cut(parameter, "=")
+		dn, ne := url.PathUnescape(name)
+		dv, ve := url.PathUnescape(value)
+		if ne == nil && ve == nil {
+			name, value = dn, dv
+		}
+		out = append(out, [2]string{name, value})
+	}
+	return out
 }
