@@ -489,7 +489,7 @@ func TestReplayReadsWriterSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	set := assertReplayUsable(t, path)
-	if digest != "58543b78b88164827ae0141b5c8125f49dcf4c98abcc1c3974ae5728d977970c" || set.Digest != digest || len(set.Exchanges) != 1 || len(set.Outcomes) == 0 {
+	if digest != "c5611871f7dba0dce0732c04a4e36a518fafc2a8742ac09dd12a54a83f6f6f63" || set.Digest != digest || len(set.Exchanges) != 1 || len(set.Outcomes) == 0 {
 		t.Fatal(set, digest)
 	}
 }

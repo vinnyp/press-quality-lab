@@ -42,10 +42,10 @@ func StepRuns(f StepFacts) bool {
 	if placeholderRunbook(*f.Check, f.Check.Preimage["runbook"], f.Check.Scopes) {
 		return false
 	}
-	if BeforeInvocationsWithEvidence(*f.Check, f.Controls, Evidence{}).Level != 0 {
+	if BeforeRunbookInvocation(*f.Check, f.Controls, Evidence{}).Level != 0 {
 		return false
 	}
-	return !f.Stopped
+	return f.Check.Mode.IsLive() || !f.Stopped
 }
 
 func level4(ch plan.Check, _ observe.Controls, e Evidence) Result {

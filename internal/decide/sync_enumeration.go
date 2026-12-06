@@ -75,8 +75,8 @@ func syncAllowedLink(ch plan.Check, x observe.Exchange, link string) *url.URL {
 		return nil
 	}
 	rawPath := ref.EscapedPath()
-	lower := strings.ToLower(rawPath)
-	if ref.User != nil || strings.Contains(lower, "%2e") || strings.Contains(lower, "%2f") || strings.Contains(lower, "%5c") {
+	lower := strings.ToLower(rawPath + " " + ref.Path)
+	if ref.User != nil || strings.Contains(ref.Path, `\`) || strings.Contains(lower, "%2e") || strings.Contains(lower, "%2f") || strings.Contains(lower, "%5c") {
 		return nil
 	}
 	for _, segment := range strings.Split(rawPath, "/") {

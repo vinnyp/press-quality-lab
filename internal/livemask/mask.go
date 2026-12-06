@@ -106,6 +106,7 @@ func New(credentials []Credential, environment []string) *Masker {
 // AddCredentials registers placed values on the existing grade masker. It
 // preserves supplied/bad-key ordinal order while adding newly drawn canaries.
 func (m *Masker) AddCredentials(credentials []Credential) {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.addCredentials(credentials, true)
@@ -199,10 +200,16 @@ func token(v *value) string { return fmt.Sprintf("pqlmasked%08x", v.ordinal) }
 // AddValue learns a foreign or response-issued credential at any length.
 // It remains legal after Finalize for immediate live output, but collected
 // artifacts must be finalized again so earlier texts see the new value.
-func (m *Masker) AddValue(s string) { m.mu.Lock(); defer m.mu.Unlock(); m.add(s) }
+func (m *Masker) AddValue(s string) {
+	m.requireOwner()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.add(s)
+}
 
 // AddSecret learns an additional placed secret and its partial runs.
 func (m *Masker) AddSecret(s, prefix, alphabet string) {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if v := m.add(s); v != nil {
@@ -254,6 +261,7 @@ func (m *Masker) learnForeign(s string) {
 
 // Collect copies one text and returns its index in Finalize's result.
 func (m *Masker) Collect(t Text) int {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if t.Force {
@@ -274,6 +282,7 @@ func (m *Masker) Collect(t Text) int {
 // including supplied, bad-key, replay and closed-port canaries. Partial runs
 // are deliberately excluded from the pairing.
 func (m *Masker) AddBasic(user string, secrets ...string) {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	u := m.add(user)
@@ -302,6 +311,7 @@ func (m *Masker) AddBasic(user string, secrets ...string) {
 // AddBasicSecret registers composite scan forms without scanning the not-secret
 // user separately. Use AddBasic for QL23, which masks both parts.
 func (m *Masker) AddBasicSecret(user string, secrets ...string) {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if user == "" {
@@ -751,8 +761,13 @@ func (m *Masker) transformLocations(s string, stars bool, locations []Location) 
 // Finalize recomputes non-placed ordinals from the full collected text sequence.
 // Calling it again after learning a new value re-masks all earlier evidence.
 func (m *Masker) Finalize() Result {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.finalize()
+}
+
+func (m *Masker) finalize() Result {
 	if m.seedNext == 0 {
 		m.seedNext = m.next
 	}
@@ -799,6 +814,7 @@ func (m *Masker) Finalize() Result {
 // Live masks one immediate output using only values currently known. It never
 // assigns recording ordinals or retains the output as a kept text.
 func (m *Masker) Live(s string) string {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.discover(s)
@@ -809,6 +825,7 @@ func (m *Masker) Live(s string) string {
 // Scan checks only stored fields, never their JSON envelope or computed ids.
 // Generated masks are ignored only when the entire match lies inside one.
 func (m *Masker) Scan(r Result) bool {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for i, s := range r.Texts {
@@ -831,6 +848,7 @@ func (m *Masker) Scan(r Result) bool {
 // ScanText is the raw QL47 form scan. Callers own the detection floor, declared
 // location exclusions, read proofs and verdicts; this component decides none.
 func (m *Masker) ScanText(s string) bool {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.visitScanCandidates(s, func(candidate) bool { return true })
@@ -854,6 +872,7 @@ func (m *Masker) visitScanCandidates(s string, report func(candidate) bool) bool
 // ScanOutsideText reports matches outside every supplied declared location.
 // The caller owns QL47's secret selection, detection floor and leak scope.
 func (m *Masker) ScanOutsideText(s string, locations []Span) bool {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.visitScanCandidates(s, func(c candidate) bool {
@@ -872,6 +891,7 @@ func (m *Masker) ScanOutsideText(s string, locations []Span) bool {
 // only generated placeholders (or the empty string for omitted fields) belong
 // here. This is the bounded-field fallback of collection 1.2, QL23.
 func (m *Masker) ReplaceCollected(index int, placeholder string) {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.texts[index] = Text{Raw: placeholder, Placeholder: true}
@@ -881,6 +901,7 @@ func (m *Masker) ReplaceCollected(index int, placeholder string) {
 // or allocating ordinals. Raw observations that will be reduced or discarded
 // can still teach the grade a value that earlier kept text must mask.
 func (m *Masker) LearnText(s string) {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.discover(s)
@@ -892,9 +913,12 @@ type ValueSpan struct {
 	Values     []string
 }
 
-// Subset shares the parent's compiled patterns for a value-only leak scan.
+// Subset is a read-only selection over the parent's compiled patterns.
+// ScanValuesOutsideText scans the selection; ValueTotals reports no owned values.
+// Other operations refuse the subset before changing any state.
 // The parent must already hold the selected values and Basic pairs.
 func (m *Masker) Subset(values []string) *Masker {
+	m.requireOwner()
 	selected := make(map[string]bool, len(values))
 	for _, v := range values {
 		selected[v] = true
@@ -912,21 +936,10 @@ func (m *Masker) ScanValuesOutsideText(s string, locations []ValueSpan) bool {
 	owner.mu.Lock()
 	defer owner.mu.Unlock()
 
-	if m.parent != nil && m.matcher == nil {
-		selected := &Masker{}
-		for _, v := range owner.values {
-			if m.selected[v.text] {
-				selected.values = append(selected.values, v)
-			}
-		}
-		for _, pair := range owner.pairs {
-			if m.selected[pair.secret.text] {
-				selected.pairs = append(selected.pairs, pair)
-			}
-		}
-		m.matcher = selected.buildMatcher()
-	}
 	report := func(c candidate) bool {
+		if m.parent != nil && !m.selected[c.v.text] {
+			return false
+		}
 		inside := false
 		for _, loc := range locations {
 			if c.start >= loc.Start && c.end <= loc.End {
@@ -940,9 +953,6 @@ func (m *Masker) ScanValuesOutsideText(s string, locations []ValueSpan) bool {
 		}
 		return !inside
 	}
-	if m.parent != nil {
-		return m.matcher.visit(s, true, nil, report)
-	}
 	return owner.visitCandidates(s, true, nil, report)
 }
 
@@ -950,6 +960,7 @@ func (m *Masker) ScanValuesOutsideText(s string, locations []ValueSpan) bool {
 // retaining an occurrence. It makes newly received values available to live
 // diagnostics while leaving recording ordinal allocation to the final pass.
 func (m *Masker) Learn(t Text) {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if t.Force {
@@ -964,7 +975,12 @@ func (m *Masker) Learn(t Text) {
 }
 
 // ReleaseCollected releases raw recording fields after their final scan and encoding.
-func (m *Masker) ReleaseCollected() { m.mu.Lock(); defer m.mu.Unlock(); m.texts = nil }
+func (m *Masker) ReleaseCollected() {
+	m.requireOwner()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.texts = nil
+}
 
 // ValueTotals returns distinct registered values and their UTF-8 byte count.
 // A store snapshots these totals before the relay starts to exclude declarations.
@@ -978,6 +994,7 @@ func (m *Masker) ValueTotals() (int, int) {
 // Structured credential locations are learned whole even in a crossing frame;
 // shape discovery stops at the crossing value.
 func (m *Masker) LimitLearned(count, size int) {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.learnedLimitCount, m.learnedLimitBytes = count, size
@@ -985,6 +1002,7 @@ func (m *Masker) LimitLearned(count, size int) {
 
 // LearnedBound reports the sticky learned-value end without discovering text.
 func (m *Masker) LearnedBound() bool {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.learnedEnd
@@ -1014,4 +1032,21 @@ func NewSupplied(credentials []Credential, environment []string) *Masker {
 		}
 	}
 	return m
+}
+
+// RecordingText uses the grade's current recording ordinals without retaining
+// a computation's feed as another exchange. Call Finalize first so collected
+// fields receive ordinals before the feed.
+func (m *Masker) RecordingText(s string) string {
+	m.requireOwner()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out, _ := m.transform(s, false)
+	return out
+}
+
+func (m *Masker) requireOwner() {
+	if m.parent != nil {
+		panic("masker subset supports only value scans")
+	}
 }

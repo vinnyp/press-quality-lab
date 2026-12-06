@@ -10,8 +10,7 @@ import (
 // outputKeySignal reads only the current invocation and earlier invocations in
 // its shared runbook home. Enumeration and unrelated grade evidence never count.
 func outputKeySignal(ch plan.Check, run observe.Run, e Evidence) Result {
-	family := ch.Preimage["family"]
-	if family == "discovery" || family == "error_path" || family == "key_leak" || family == "sync" && ch.Preimage["probe"] != "run" || family == "source_label" && ch.Preimage["probe"] == "store" {
+	if bypassExempt(ch) {
 		return Result{}
 	}
 	if run.StdoutCut || run.OutputCutAfterExit {
@@ -97,4 +96,10 @@ func outputKeySignal(ch plan.Check, run observe.Run, e Evidence) Result {
 		}
 	}
 	return Result{}
+}
+
+// bypassExempt applies QL35's family exemptions to both step 15 signals.
+func bypassExempt(ch plan.Check) bool {
+	family := ch.Preimage["family"]
+	return family == "discovery" || family == "error_path" || family == "key_leak" || family == "sync" && ch.Preimage["probe"] != "run" || family == "source_label" && ch.Preimage["probe"] == "store"
 }

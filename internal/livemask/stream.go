@@ -5,6 +5,7 @@ import "sort"
 // StreamSpans reports complete matches in raw byte coordinates and the longest
 // enumerated form. Normalized matches can span arbitrarily many removed bytes.
 func (m *Masker) StreamSpans(text string) ([]Span, int) {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.discover(text)

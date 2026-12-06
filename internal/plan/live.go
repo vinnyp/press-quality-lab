@@ -863,7 +863,17 @@ func (b *liveBuilder) pinsReads(r Object, own any, reads Array) bool {
 			for _, cv := range arr(step["checks"]) {
 				c := obj(cv)
 				if c["predicate"] == "request_sequence" {
-					found = true
+					call := obj(step["call"])
+					words := arr(step["words"])
+					if call != nil {
+						words = arr(call["words"])
+					}
+					decl := liveCommand(b.in.Subject, words)
+					if call["tool"] != nil {
+						decl = liveTool(b.in.Subject, call["tool"])
+					}
+					literal := obj(obj(c["expected"])["literal"])
+					found = found || literal["paging"] != nil || len(arr(decl["links"])) == 0 && decl["end_marker"] == nil
 				}
 			}
 		}

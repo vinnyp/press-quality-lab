@@ -302,22 +302,24 @@ func TestPR16AliasTagTwins(t *testing.T) {
 var reviewedProcessTests = map[string]string{
 	"cmd/pql/u18_release_fixture_test.go":              "0b3ed88c4b9b6272a51e73df24cd6828fb113d1c1cc2420a140dfa10e04140b0",
 	"cmd/pql/u18_release_pipeline_test.go":             "0b56abe316cb5492cfc603342b310458115e9f95b8634161044b8226603c0226",
+	"internal/unconfined/u16a_fix4_test.go":            "8c394d04464e3758d8d8c35672a679d5b3cb308625bab2e118fc7dd324b8b4ca",
+	"cmd/pql/u16a_fix4_process_test.go":                "ca302141d2962a35204775a5b6ebe33b6b920567997cfecb51e392ae9acba4ad",
 	"internal/corpusrunner/u16a_mixed_test.go":         "a55caca9ef8fbfa2b1351e67f7d7d7d304850f88d336311f357c4d228398be28",
-	"cmd/pql/u16a_computation_test.go":                 "13c217077ebeacd5d1e29e54e8d1040187b06547686e6021f0d4159c4913ce5b",
-	"cmd/pql/u16a_observation_test.go":                 "8fbddda5732303aa60c8ba4b8e00ff38bb6633e2d6cb452ab07704a5d147a2e8",
+	"cmd/pql/u16a_computation_test.go":                 "49a31ad52cf66a4755a35b7cfd22327f21aff92cb3b7d2f7276fb0b9ad623359",
+	"cmd/pql/u16a_observation_test.go":                 "30a63478e3e0126559b0e2de659c2d6295be96d589936ff03a7f69b510e1fba9",
 	"cmd/pql/u15_leak_process_test.go":                 "20b3656ac125c270b4c45eabf9cc7710443eddea9dbe4d3c9b95a01eddb0e1fb",
 	"internal/mcp/second_fix_test.go":                  "dbe6fabe2a0c4b29fe589409d048f1757edc4e481979355da8ba9d194c897601",
 	"internal/mcp/round_fix_test.go":                   "48ec9402dc11b05aec8ffc4dbeadd1a920b237568911f2a4586b57a682041f57",
 	"internal/mcp/start_fix_test.go":                   "05bf97d1b2e4c4819d81c3a07bd085a9e155add20371db7e8a6552fb79cc3ee9",
 	"cmd/pql/forced_budget_test.go":                    "d6165271306bdd70fed0bbf3d5516941ed53b943435fe12d9f5bdd0ede22bf94",
 	"internal/mcp/ping_test.go":                        "35bb94ebfc0a94fa403dfba17d78459916f47e7bc638233aed1fcb9ec271ed1c",
-	"cmd/pql/live_mcp_process_test.go":                 "fc8d61911e46deb2e801e3ec4c8be776703e1cb7d98076b813679493d961ee28",
-	"cmd/pql/live_mcp_api_process_test.go":             "f79e65be372e0b6c51d535abd7ec59f9c9fe514480a89e6f5a180f65206fcee0",
+	"cmd/pql/live_mcp_process_test.go":                 "e280a486970d41d29773790c00997e659cb6335310d4d48b390b237ba090a625",
+	"cmd/pql/live_mcp_api_process_test.go":             "a2bfebb887f2ccef36f2ed425d16e455fa1124573add52059093d2c0fa7b9793",
 	"internal/mcp/client_test.go":                      "713f550fbcc404950c950667fe031eff00a0b6fe9b4f344479c3326bb02d236f",
 	"internal/mcp/wire_test.go":                        "f00392ee5c022b440d96d4b19e457cb09b1788286aa5775bc2eb2b8b5d2f26ab",
-	"cmd/pql/replay_grade_test.go":                     "77d799fc2f5a84e06e797ce7a4384c46c07cd675fc77e86c445cd5a2397364f4",
-	"cmd/pql/live_real_api_process_test.go":            "2d1f6915769dfc6c8a440c66e466a68f0781c2490319853eebc35dc8af97e92b",
-	"cmd/pql/live_real_process_test.go":                "8fc306475c5d9f2264a59d36b7b358880572d0458845aa4fda1007b6127af45e",
+	"cmd/pql/replay_grade_test.go":                     "7f2a523f02c17b82808fbf92a90b06c8822a992432911482632b118ed03888c4",
+	"cmd/pql/live_real_api_process_test.go":            "78ed085e318f9f75ab093e23bd4de62f7a52e16f6ba6a8ac9a106814a55e805b",
+	"cmd/pql/live_real_process_test.go":                "5a28864ad9ba877aa4a9fc317f0164e14b50959d6d2ad2d42e7c0bc8348b553a",
 	"cmd/pql/live_fault_process_test.go":               "e3e9a5e69463824cfe10931098203c872f76dc5ece3e463f810d448094f22487",
 	"internal/corpusrunner/live_walking_test.go":       "bedb3fbb99924923f57a34cda6a8dd48a21a8efc4176a094808cf4721cde0fca",
 	"cmd/pql/live_walking_scripted_test.go":            "6170cfdfcc6fd915b56c2e839607725299d1a9945895b222e07abec84d83a348",
@@ -435,7 +437,7 @@ func TestPR16BuiltCommandSafetyInventory(t *testing.T) {
 			return err
 		}
 		name := filepath.ToSlash(strings.TrimPrefix(path, "../../"))
-		if name == "cmd/pql/u18_release_fixture_test.go" || name == "cmd/pql/u18_release_pipeline_test.go" || name == "internal/corpusrunner/u16a_mixed_test.go" || strings.HasPrefix(name, "internal/formtest/suitebuild/") || name == "internal/unconfined/relay_round6_test.go" || name == "cmd/pql/replay_placeholder_process_test.go" {
+		if name == "cmd/pql/u18_release_fixture_test.go" || name == "cmd/pql/u18_release_pipeline_test.go" || name == "internal/unconfined/u16a_fix4_test.go" || name == "internal/corpusrunner/u16a_mixed_test.go" || strings.HasPrefix(name, "internal/formtest/suitebuild/") || name == "internal/unconfined/relay_round6_test.go" || name == "cmd/pql/replay_placeholder_process_test.go" {
 			found = true
 		}
 		if found {

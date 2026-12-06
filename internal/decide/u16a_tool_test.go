@@ -18,11 +18,14 @@ func TestU16aServerStartIgnoresToolPredicate(t *testing.T) {
 		{"Compares", "stdout_equals", plan.Object{"literal": "value"}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{"live": plan.Object{"mcp": plan.Object{"tools": plan.Array{plan.Object{"name": "read"}}}}}, Preimage: plan.Object{"family": nil, "probe": nil, "earlier": plan.Array{}, "runbook": "book", "step": "tool", "predicate": row.predicate, "expected": row.expected, "invocation": plan.Object{"tool": "read"}, "parameters": plan.Object{"exit_codes": nil}}}
+			ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{"live": plan.Object{"mcp": plan.Object{"calls_per_start": plan.Object{"min": strictjson.Number("1"), "max": strictjson.Number("3")}, "tools": plan.Array{plan.Object{"name": "read"}}}}}, Preimage: plan.Object{"family": nil, "probe": nil, "earlier": plan.Array{}, "runbook": "book", "step": "tool", "predicate": row.predicate, "expected": row.expected, "invocation": plan.Object{"tool": "read"}, "parameters": plan.Object{"exit_codes": nil}}}
 			if row.name == "Compares" {
 				object(ch.Preimage["parameters"])["compares"] = plan.Object{"steps": plan.Array{"before", "tool"}}
 			}
 			start := observe.Invocation{Key: observe.Key{"kind": "server_start", "runbook": "book"}, Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}, MCP: &observe.MCPFacts{Kind: "result"}}}}
+			if got := liveLevel7(ch, observe.Controls{}, Evidence{Invocations: []observe.Invocation{start}}); row.name != "Compares" && (got.Cause != "bypass" || got.Reason != "network_unverifiable") {
+				t.Fatalf("start shortfall: %+v", got)
+			}
 			if !RunbookServerMayCall(ch, observe.Controls{}, Evidence{Invocations: []observe.Invocation{start}}) {
 				t.Fatalf("successful server start prevented the tool call: before %+v after %+v", BeforeComputations(ch, observe.Controls{}, Evidence{Invocations: []observe.Invocation{start}}), liveLevel7(ch, observe.Controls{}, Evidence{Invocations: []observe.Invocation{start}}))
 			}
@@ -63,19 +66,27 @@ func TestU16aToolOutcomes(t *testing.T) {
 
 func TestU16aServerDeath(t *testing.T) {
 	for _, probe := range []string{"call", "forced_budget"} {
-		t.Run(probe, func(t *testing.T) {
-			ch := plan.Check{Mode: plan.LiveMode, Preimage: plan.Object{"family": "mcp", "probe": probe}}
-			run := observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}, MCP: &observe.MCPFacts{Crashed: true}}}
-			got, step := liveInvocationDecision(ch, run, Evidence{})
-			if got.Outcome != "not_held" || got.FailureKind != "crashed" || step != 20 {
-				t.Fatalf("first death %+v step %d", got, step)
-			}
-			run.Live.MCP = &observe.MCPFacts{ServerEnded: true}
-			got, step = liveInvocationDecision(ch, run, Evidence{})
-			if got.Outcome != NotObserved || got.Cause != "mcp_server_ended" || step != 16 {
-				t.Fatalf("later death %+v step %d", got, step)
-			}
-		})
+		for _, occurrence := range []string{"2", "3", "4"} {
+			t.Run(probe+"_"+occurrence, func(t *testing.T) {
+				ch := plan.Check{Mode: plan.LiveMode, Preimage: plan.Object{"family": "mcp", "probe": probe}}
+				run := observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}, MCP: &observe.MCPFacts{Crashed: true}}}
+				key := observe.Key{"kind": "tool_call", "start": plan.Object{"occurrence": strictjson.Number(occurrence)}}
+				e := Evidence{Invocations: []observe.Invocation{{Key: key, Run: run}}}
+				got := liveLevel7(ch, observe.Controls{}, e)
+				if probe == "forced_budget" && occurrence == "3" {
+					if got.Outcome != NotObserved || got.Reason != "precondition_unmet" || got.Cause != "mcp_server_ended" {
+						t.Fatalf("budgeted death %+v", got)
+					}
+				} else if got.Outcome != "not_held" || got.FailureKind != "crashed" {
+					t.Fatalf("first death %+v", got)
+				}
+				run.Live.MCP = &observe.MCPFacts{ServerEnded: true}
+				got, step := liveInvocationDecision(ch, run, Evidence{})
+				if got.Outcome != NotObserved || got.Cause != "mcp_server_ended" || step != 16 {
+					t.Fatalf("later death %+v step %d", got, step)
+				}
+			})
+		}
 	}
 }
 

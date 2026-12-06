@@ -150,7 +150,8 @@ func liveAuthoredPredicate(ch plan.Check, c observe.Controls, e Evidence) Result
 	return r
 }
 
-// liveAuthoredMarker is step 22, before a minimum-call shortfall.
+// liveAuthoredMarker supplies QL45's truncation condition (step 21) and
+// end-of-data predicate (step 22), before a minimum-call shortfall.
 func liveAuthoredMarker(ch plan.Check, e Evidence) Result {
 	if marker := object(requestDeclaration(ch)["end_marker"]); marker != nil && ch.Preimage["dimension"] == "completeness-signaling" {
 		reads := array(object(ch.Preimage["expected"])["reads"])

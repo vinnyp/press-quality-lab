@@ -57,7 +57,7 @@ func level6(ch plan.Check, _ observe.Controls, e Evidence) Result {
 		return Result{}
 	}
 	if ch.Mode.IsLive() {
-		for _, inv := range append(computationReads(ch, e), comparedInvocations(ch, e)...) {
+		for _, inv := range computationReads(ch, e) {
 			if r, _ := readExchangeDecision(ch, inv, e); r.Level != 0 {
 				return Result{}
 			}

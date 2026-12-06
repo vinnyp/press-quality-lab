@@ -1,7 +1,6 @@
 package decide
 
 import (
-	"net/url"
 	"strconv"
 
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
@@ -125,12 +124,9 @@ func requestAssertion(ch plan.Check, run observe.Run, e Evidence, through int) R
 			break
 		}
 		if ended && !equals {
-			if through > 0 {
-				return red()
-			}
 			return red()
 		}
-		if !equals && paging != nil && i > 0 && (previous.Class != "answered" || previous.Status < 200 || previous.Status >= 300) {
+		if !equals && paging != nil && i >= len(listed) && i > 0 && (previous.Class != "answered" || previous.Status < 200 || previous.Status >= 300) {
 			return red()
 		}
 		var expected plan.Object
@@ -154,20 +150,18 @@ func requestAssertion(ch plan.Check, run observe.Run, e Evidence, through int) R
 		if x, cause := exchangeFailure(chain); cause != "" {
 			return syncCovered(ch, e, x, cause)
 		}
-		if last.Class == "answered" && last.Status >= 400 && last.Status < 500 && last.Status != 401 && last.Status != 403 && (through > 0 || expectsSuccessfulStep(ch, e)) {
+		if last.Class == "answered" && last.Status >= 400 && last.Status < 500 && last.Status != 401 && last.Status != 403 {
 			if through > 0 && matched {
 				return Result{Outcome: "held", Level: 7}
 			}
-			if compare || !equals || position <= first.Position {
+			if through == 0 && (!equals || first.Position <= position) && asserted4xx(ch, run, e, last) {
 				return syncCovered(ch, e, last, "remote_state_differs")
 			}
 		}
-		if !equals && paging != nil && last.Class == "answered" && last.Status >= 300 && last.Status < 400 && last.Location != "" {
-			u, err := url.Parse(last.Location)
-			if err == nil && u.IsAbs() && u.Scheme+"://"+u.Host != object(ch.Subject["live"])["origin"] {
-				return syncCovered(ch, e, last, "bypass")
-			}
+		if !equals && paging != nil && offOriginRedirect(ch, last) {
+			return syncCovered(ch, e, last, "bypass")
 		}
+
 		if equals {
 			ended = matched
 		} else if i+1 >= len(listed) && last.Class == "answered" && last.Status >= 200 && last.Status < 300 {
@@ -408,17 +402,18 @@ func unasserted4xx(ch plan.Check, e Evidence) bool {
 
 // Terms: only the last exchange of a position under a paged assertion is
 // covered by an off-origin redirect. This also applies to sibling checks.
-func pagedRedirectCovered(ch plan.Check, x observe.Exchange) bool {
-	if x.Class != "answered" || x.Status < 300 || x.Status >= 400 || x.Location == "" {
-		return false
-	}
-	u, err := url.Parse(x.Location)
-	if err != nil || !u.IsAbs() || u.Scheme+"://"+u.Host == object(ch.Subject["live"])["origin"] {
+func pagedRedirectCovered(ch plan.Check, run observe.Run, e Evidence, x observe.Exchange) bool {
+	if !offOriginRedirect(ch, x) {
 		return false
 	}
 	for _, pin := range stepRequestAssertions(ch) {
 		if pin.Preimage["predicate"] == "request_sequence" && object(object(pin.Preimage["expected"])["literal"])["paging"] != nil {
-			return true
+			// The assertion reads only through this position, including its
+			// request match and any earlier sequence end.
+			r := requestAssertion(pin, run, e, x.Position)
+			if r.Cause == "bypass" && r.CauseExchange == syncCovered(pin, e, x, "bypass").CauseExchange {
+				return true
+			}
 		}
 	}
 	return false

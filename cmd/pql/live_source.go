@@ -44,6 +44,7 @@ type liveCommandSource struct {
 	closeError       error
 	mcpReady         map[string]chan struct{}
 	mcpValues        map[string]string
+	cliValues        map[string]string
 	mcpUnattributed  map[string]bool
 	mcpSessions      map[string]*liveMCPSession
 	mcpCopy          throwaway.LiveCopy
@@ -152,6 +153,17 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 		s.keyLeaks.facts.ScanBound = scanErr != nil || scan.Unreadable || scan.BoundReached
 	}
 	if set == nil {
+		s.cliValues = map[string]string{}
+		for _, v := range liveArray(liveObject(p.Subject["live"])["commands"]) {
+			command := liveObject(v)
+			if liveObject(command["per_grade_arg"])["flag"] != nil {
+				value, e := liveToken()
+				if e != nil {
+					return nil, nil, e
+				}
+				s.cliValues[string(strictjson.Write(command["words"]))] = "pql-" + value
+			}
+		}
 		s.mcpValues = map[string]string{}
 		for _, v := range liveArray(liveObject(liveObject(p.Subject["live"])["mcp"])["tools"]) {
 			tool := liveObject(v)
@@ -540,7 +552,18 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	}
 	context := unconfined.RelayRefusalContext{Key: raw, TargetPrefix: "/" + s.config.Prefix + "/" + segment}
 	placed := livePlaced(s.config, key, spec, in)
-	words := liveArray(key["words"])
+	words := append(strictjson.Array{}, liveArray(key["words"])...)
+	if s.replay == nil {
+		declaration := replayDeclaration(strictjson.Object(key), spec.Preimage, strictjson.Object(s.p.Subject))
+		flag := liveString(liveObject(declaration["per_grade_arg"])["flag"])
+		if value := s.cliValues[string(strictjson.Write(declaration["words"]))]; flag != "" && value != "" {
+			for i, word := range words {
+				if word == flag+"={PER_GRADE}" {
+					words[i] = flag + "=" + value
+				}
+			}
+		}
+	}
 	if s.replay != nil {
 		words, _, err = replayArguments(strictjson.Object(key), spec.Preimage, strictjson.Object(s.p.Subject), s.replaySet, s.replayValues)
 		if err != nil {
@@ -1012,6 +1035,9 @@ func liveInvocationSubject(key observe.Key) bool { return key["kind"] != "enumer
 // requestPolicy carries grade-owned normalization inputs with the raw facts.
 func (s *liveCommandSource) requestPolicy(f *observe.LiveFacts) {
 	for _, v := range s.mcpValues {
+		f.PerGrade = append(f.PerGrade, v)
+	}
+	for _, v := range s.cliValues {
 		f.PerGrade = append(f.PerGrade, v)
 	}
 	for _, v := range s.replayValues {

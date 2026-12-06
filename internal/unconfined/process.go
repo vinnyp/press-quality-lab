@@ -15,7 +15,7 @@ import (
 )
 
 // Invocation runs an already staged CLI or computation copy, without a shell.
-// Input is nil for CLI invocations and computations; server entry belongs to U13.
+// A nil Input selects the null device.
 type Invocation struct {
 	Copy throwaway.LiveCopy
 	// SystemExecutable is QA4's absolute system computation, run in place.
@@ -25,8 +25,10 @@ type Invocation struct {
 	Settings         Settings
 	Directory        string
 	Input            *os.File
-	Budget           Budget
-	Relay            Intervals
+	// CloseInputAfterStart transfers ownership of Input for the launch attempt.
+	CloseInputAfterStart bool
+	Budget               Budget
+	Relay                Intervals
 	// RelayAt binds relay offsets to the same monotonic origin as Elapsed.
 	// A caller cannot know the launch clock before Observe has prepared pipes.
 	RelayAt func(time.Time) Intervals
@@ -129,6 +131,9 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 	}
 	proc, e := os.StartProcess(executable, append([]string{executable}, inv.Args...), &os.ProcAttr{Dir: inv.Directory, Env: env, Files: []*os.File{input, outW, errW}, Sys: &syscall.SysProcAttr{Setsid: true}})
 	err = errors.Join(outW.Close(), errW.Close())
+	if inv.CloseInputAfterStart {
+		err = errors.Join(err, input.Close())
+	}
 	if e != nil {
 		result.CouldNotStart = true
 		return result, err

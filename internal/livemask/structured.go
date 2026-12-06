@@ -44,6 +44,7 @@ func KeptHeader(name string, p HeaderPolicy) bool {
 // returned indices refer to Result.Texts. Unknown non-kept values never become
 // masked values or consume ordinals. Each line is treated independently.
 func (m *Masker) CollectHeader(h Header, p HeaderPolicy) (int, int) {
+	m.requireOwner()
 	m.learnHeaderValues(h, p)
 	name := m.Collect(Text{Raw: h.Name})
 	return name, m.Collect(headerText(h, p))
@@ -110,6 +111,7 @@ func QueryLocationSpans(target string, names []string) []Location {
 // LearnHeader applies the same credential and kept-header policy as collection,
 // without adding occurrences. A header that is not kept teaches no value.
 func (m *Masker) LearnHeader(h Header, p HeaderPolicy) {
+	m.requireOwner()
 	m.learnHeaderValues(h, p)
 	m.Learn(Text{Raw: h.Name})
 	m.Learn(headerText(h, p))

@@ -5,9 +5,11 @@ package corpusrunner
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -95,6 +97,11 @@ func assertWalkingRecordingParity(t *testing.T, recorded string) {
 		delete(facts, field)
 		delete(wantFacts, field)
 	}
+	if err := walkingPerGradeParity(walkingArray(facts["per_grade"]), walkingArray(wantFacts["per_grade"])); err != nil {
+		t.Fatal(err)
+	}
+	delete(facts, "per_grade")
+	delete(wantFacts, "per_grade")
 	if !reflect.DeepEqual(facts, wantFacts) {
 		t.Fatalf("recording facts: %v want %v", facts, wantFacts)
 	}
@@ -143,7 +150,7 @@ func assertWalkingReplay(t *testing.T, engine, subjectPath, account string) {
 		t.Fatal(err)
 	}
 	summary := object(object(report["live"])["summary"])
-	if report["mode"] != "replay" || report["standing"] != "none" || report["refusal"] != nil || summary["complete"] != true || summary["cost_report"] != nil || summary["plan"] != nil || summary["recording_digest"] != "58543b78b88164827ae0141b5c8125f49dcf4c98abcc1c3974ae5728d977970c" {
+	if report["mode"] != "replay" || report["standing"] != "none" || report["refusal"] != nil || summary["complete"] != true || summary["cost_report"] != nil || summary["plan"] != nil || summary["recording_digest"] != "c5611871f7dba0dce0732c04a4e36a518fafc2a8742ac09dd12a54a83f6f6f63" {
 		t.Fatalf("replay report: %v", report)
 	}
 	wantExchanges := []any{map[string]any{"class": "unmatched", "count": float64(27)}, map[string]any{"class": "answered", "count": float64(1)}}
@@ -166,5 +173,71 @@ func assertWalkingReplay(t *testing.T, engine, subjectPath, account string) {
 	}
 	if !found {
 		t.Fatal("replayed byte-bound check missing")
+	}
+}
+
+// QL12 and QL55: compare writer identities exactly, and fresh values by form.
+func walkingPerGradeParity(got, want strictjson.Array) error {
+	if len(got) != len(want) {
+		return fmt.Errorf("per_grade count: %d want %d", len(got), len(want))
+	}
+	seen := map[string]bool{}
+	identities := map[string]int{}
+	for _, entry := range want {
+		identities[string(strictjson.Write(walkingObject(entry)["invocation"]))]++
+	}
+	for _, entry := range got {
+		row := walkingObject(entry)
+		identity := string(strictjson.Write(row["invocation"]))
+		value := walkingString(row["value"])
+		if identities[identity] == 0 {
+			return fmt.Errorf("per_grade unexpected writer: %s", identity)
+		}
+		identities[identity]--
+		if !regexp.MustCompile(`^pql-[0-9a-f]{32}$`).MatchString(value) {
+			return fmt.Errorf("per_grade invalid value: %q", value)
+		}
+		if seen[value] {
+			return fmt.Errorf("per_grade repeated value: %q", value)
+		}
+		seen[value] = true
+	}
+	return nil
+}
+
+func TestWalkingPerGradeParity(t *testing.T) {
+	entry := func(writer, value string) any {
+		return strictjson.Object{"invocation": strictjson.Object{"words": strictjson.Array{writer}}, "value": value}
+	}
+	first := "pql-0123456789abcdef0123456789abcdef"
+	second := "pql-fedcba9876543210fedcba9876543210"
+	want := strictjson.Array{entry("create", first), entry("update", second)}
+	for _, row := range []struct {
+		name    string
+		got     strictjson.Array
+		problem string
+	}{
+		{"fresh", strictjson.Array{entry("update", first), entry("create", second)}, ""},
+		{"missing", want[:1], "count"},
+		{"extra", append(append(strictjson.Array{}, want...), entry("other", first)), "count"},
+		{"writer", strictjson.Array{entry("other", first), entry("update", second)}, "unexpected writer"},
+		{"duplicate_writer", strictjson.Array{entry("create", first), entry("create", second)}, "unexpected writer"},
+		{"prefix", strictjson.Array{entry("create", "bad-"+first[4:]), entry("update", second)}, "invalid value"},
+		{"length", strictjson.Array{entry("create", first+"0"), entry("update", second)}, "invalid value"},
+		{"uppercase", strictjson.Array{entry("create", "pql-"+strings.ToUpper(first[4:])), entry("update", second)}, "invalid value"},
+		{"duplicate_value", strictjson.Array{entry("create", first), entry("update", first)}, "repeated value"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			err := walkingPerGradeParity(row.got, want)
+			if row.problem == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), row.problem) {
+				t.Fatalf("error %v want %s", err, row.problem)
+			}
+		})
 	}
 }

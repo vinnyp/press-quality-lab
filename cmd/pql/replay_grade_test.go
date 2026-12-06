@@ -106,7 +106,7 @@ func TestReplayGradeSealedSet(t *testing.T) {
 	if report["mode"] != "replay" || report["standing"] != "none" || report["refusal"] != nil || summary["plan"] != nil || summary["cost_report"] != nil || summary["complete"] != true {
 		t.Fatal(report)
 	}
-	if summary["recording_digest"] != "58543b78b88164827ae0141b5c8125f49dcf4c98abcc1c3974ae5728d977970c" {
+	if summary["recording_digest"] != "c5611871f7dba0dce0732c04a4e36a518fafc2a8742ac09dd12a54a83f6f6f63" {
 		t.Fatal(summary)
 	}
 	if !bytes.Contains(strictjson.Write(summary["exchanges"]), []byte(`"class":"answered","count":1`)) {

@@ -336,7 +336,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 						return decided(), fault
 					}
 				}
-				eligible[i] = decide.BeforeInvocationsWithEvidence(p.Checks[i], controls, facts).Level == 0
+				eligible[i] = decide.BeforeRunbookInvocation(p.Checks[i], controls, facts).Level == 0
 			}
 			var stepRun *observe.Invocation
 			var serverStart *observe.Invocation
