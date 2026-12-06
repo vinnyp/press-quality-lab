@@ -214,14 +214,50 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 				}
 			}
 		}
+		if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && ch.Preimage["probe"] != "run" {
+			if syncRuns.run != nil {
+				facts.Captures = append(facts.Captures, *syncRuns.run)
+			}
+			if syncRuns.seed == nil && mayInvoke(ch, controls, facts) {
+				for _, comp := range decide.Computations(ch) {
+					key := plan.Object{"words": nil, "computation": comp["argv"], "home": "scratch", "runbook": nil, "step": nil}
+					inv, e := serve(key, ch)
+					if e != nil {
+						return decided(), e
+					}
+					syncRuns.seed = &inv
+				}
+			}
+			if syncRuns.seed != nil {
+				facts.Captures = append(facts.Captures, *syncRuns.seed)
+			}
+		}
 		if decide.CommonCheck(ch).Preimage["probe"] != "discovery" && mayInvoke(ch, controls, facts) {
-			if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "enumeration" {
-				facts.Invocations = append(facts.Invocations, syncRuns.enumerations...)
+			if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "search" {
+				sample, ok := decide.SyncSearchSample(ch, facts)
+				if ok {
+					for i, row := range sample {
+						inv, e := serve(decide.SyncSearchKey(ch, row.Value, i+1, false), ch)
+						if e != nil {
+							return decided(), e
+						}
+						facts.Invocations = append(facts.Invocations, inv)
+					}
+				}
+			} else if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "nonsense" {
+				inv, e := serve(decide.SyncSearchKey(ch, "zq-pql-no-such-record-7b3e", 1, true), ch)
+				if e != nil {
+					return decided(), e
+				}
+				facts.Invocations = append(facts.Invocations, inv)
+			} else if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "completeness" {
 				if syncRuns.list != nil {
 					facts.Invocations = append(facts.Invocations, *syncRuns.list)
 				}
-				if syncRuns.run != nil {
-					facts.Captures = []observe.Invocation{*syncRuns.run}
+			} else if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "enumeration" {
+				facts.Invocations = append(facts.Invocations, syncRuns.enumerations...)
+				if syncRuns.list != nil {
+					facts.Invocations = append(facts.Invocations, *syncRuns.list)
 				}
 			} else {
 				for _, key := range ch.Keys {
@@ -234,6 +270,9 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 			}
 		}
 		if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" {
+			if ch.Preimage["probe"] == "list" && len(facts.Invocations) > 0 {
+				syncRuns.list = &facts.Invocations[0]
+			}
 			if ch.Preimage["probe"] == "run" && len(facts.Invocations) > 0 {
 				syncRuns.run = &facts.Invocations[0]
 				if enumerate && discoveryObject(ch.Preimage["parameters"])["enumeration"] != nil {
@@ -242,15 +281,6 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 						return decided(), e
 					}
 					syncRuns.enumerations = append(syncRuns.enumerations, after...)
-					params := discoveryObject(ch.Preimage["parameters"])
-					list := discoveryObject(params["list"])
-					words := append(plan.Array{}, discoveryArray(list["words"])...)
-					words = append(words, discoveryArray(list["store_only_args"])...)
-					inv, e := serve(plan.ProbeKey("sync", "list", words, 1), ch)
-					if e != nil {
-						return decided(), e
-					}
-					syncRuns.list = &inv
 				}
 			}
 		}

@@ -48,8 +48,16 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 		if inv.Key["computation"] != nil {
 			continue
 		}
-		r, step := liveInvocationDecision(ch, inv.Run, e)
-		if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "enumeration" && inv.Key["family"] == "sync" && inv.Key["probe"] == "list" && inv.Run.Live != nil && len(inv.Run.Live.Exchanges) > 0 && (step == 0 || step > 10) {
+		own := ch
+		if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] != "run" {
+			own.Preimage = plan.Object{}
+			for k, v := range ch.Preimage {
+				own.Preimage[k] = v
+			}
+			own.Preimage["words"] = inv.Key["words"]
+		}
+		r, step := liveInvocationDecision(own, inv.Run, e)
+		if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] != "run" && inv.Key["family"] == "sync" && inv.Key["computation"] == nil && inv.Key["kind"] != "enumeration" && inv.Run.Live != nil && len(inv.Run.Live.Exchanges) > 0 && (step == 0 || step > 10) {
 			r = Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "store_not_read_alone", Level: 7}
 			step = 10
 		}
@@ -57,7 +65,7 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 			best, priority = r, step
 		}
 	}
-	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "enumeration" && priority >= 21 {
+	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] != "run" && priority >= 21 {
 		if result := syncEnumerationPrecondition(ch, e); result.Level != 0 {
 			return result
 		}

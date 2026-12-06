@@ -10,6 +10,7 @@ type syncCollection struct {
 	run          *observe.Invocation
 	enumerations []observe.Invocation
 	list         *observe.Invocation
+	seed         *observe.Invocation
 }
 
 func collectEnumeration(ch plan.Check, when string, serve func(plan.Object, plan.Check) (observe.Invocation, error)) ([]observe.Invocation, error) {

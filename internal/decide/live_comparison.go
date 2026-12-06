@@ -24,7 +24,7 @@ func (e *LiveScaffoldFault) Unwrap() error { return e.Fault }
 
 // LiveDecisionFault prevents unfinished families from entering offline predicates.
 func LiveDecisionFault(ch plan.Check) *LiveScaffoldFault {
-	if ch.Preimage["family"] == "sync" && (ch.Preimage["probe"] == "run" || ch.Preimage["probe"] == "enumeration") {
+	if ch.Preimage["family"] == "sync" {
 		return nil
 	}
 	switch ch.Preimage["family"] {
@@ -68,6 +68,9 @@ func liveLevel8(ch plan.Check, c observe.Controls, e Evidence) Result {
 	}
 	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "enumeration" {
 		return syncEnumerationResult(ch, e)
+	}
+	if ch.Preimage["family"] == "sync" {
+		return syncStoreResult(ch, e)
 	}
 	return level8(ch, c, e)
 }

@@ -10,6 +10,12 @@ import (
 
 // Computations returns precondition then expected-value computations.
 func Computations(ch plan.Check) []plan.Object {
+	if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" {
+		if c := object(object(ch.Preimage["parameters"])["seed_records"]); c != nil {
+			return []plan.Object{c}
+		}
+		return nil
+	}
 	ex := object(ch.Preimage["expected"])
 	var result []plan.Object
 	for _, v := range []any{object(ex["precondition"])["computation"], ex["computation"]} {
@@ -41,6 +47,14 @@ func capturedRun(ch plan.Check, name any, e Evidence) observe.Run {
 func level6(ch plan.Check, _ observe.Controls, e Evidence) Result {
 	if _, known := ch.Preimage["expected"]; !known {
 		panic("QA2: missing expected context")
+	}
+	if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" {
+		if ch.Preimage["probe"] != "run" && ch.Preimage["probe"] != "enumeration" {
+			if _, ok := syncSeed(ch, e); !ok {
+				return Result{Outcome: NotObserved, Reason: "computation_failed", Level: 6}
+			}
+		}
+		return Result{}
 	}
 	comps := Computations(ch)
 	if r := cutCaptures(ch, e); r.Level != 0 {
