@@ -115,58 +115,97 @@ func TestReplayGradeSealedSet(t *testing.T) {
 }
 
 func TestReplayGradeIdentityRefusal(t *testing.T) {
-	t.Setenv("TMPDIR", t.TempDir())
-	path := replayGradeBinary(t)
-	subjectPath, home := frontHookSubject(t)
-	set := filepath.Join(t.TempDir(), "set")
-	if err := os.CopyFS(set, os.DirFS("../../docs/specs/conformance-collection-1.2/recordings/known-good-get")); err != nil {
-		t.Fatal(err)
-	}
-	factsPath := filepath.Join(set, "facts.json")
-	facts, err := os.ReadFile(factsPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	facts = bytes.Replace(facts, []byte(`"loopback_identity":true`), []byte(`"loopback_identity":false`), 1)
-	if err := os.WriteFile(factsPath, facts, 0600); err != nil {
-		t.Fatal(err)
-	}
-	var entries []plan.Entry
-	err = filepath.WalkDir(set, func(path string, entry os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if path == set || entry.Name() == "COMPLETE" {
-			return nil
-		}
-		name, err := filepath.Rel(set, path)
-		if err != nil {
-			return err
-		}
-		item := plan.Entry{Path: filepath.ToSlash(name), Directory: entry.IsDir()}
-		if !entry.IsDir() {
-			item.Data, err = os.ReadFile(path)
-			if err != nil {
-				return err
+
+	for _, row := range []struct {
+		name                       string
+		loopback, synthetic, https bool
+	}{
+		{"loopbackFact", false, true, false}, {"credentialFact", true, false, false}, {"https", false, false, true},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			t.Setenv("TMPDIR", t.TempDir())
+			path := replayGradeBinary(t)
+			subjectPath, home := frontHookSubject(t)
+			set := filepath.Join(t.TempDir(), "set")
+			if err := os.CopyFS(set, os.DirFS("../../docs/specs/conformance-collection-1.2/recordings/known-good-get")); err != nil {
+				t.Fatal(err)
 			}
-		}
-		entries = append(entries, item)
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	digest, err := plan.SeedDigest(entries)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(set, "COMPLETE"), []byte(digest+"\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	code, out, diag := frontProcess(t, path, "grade", subjectPath, "--mode", "replay", "--replay-from", set, "--seam", "account-home="+home, "--json")
-	report := frontReport(t, diag)
-	if code != 2 || len(out) != 0 || report["standing"] != "none" || report["live"] != nil || !bytes.Equal(bytes.TrimSpace(strictjson.Write(report["refusal"])), []byte(`{"cause":"identity_check","rule":"QL10"}`)) {
-		t.Fatalf("%d %s %s", code, out, diag)
+			factsPath := filepath.Join(set, "facts.json")
+			facts, err := os.ReadFile(factsPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if !row.loopback {
+				facts = bytes.Replace(facts, []byte(`"loopback_identity":true`), []byte(`"loopback_identity":false`), 1)
+			}
+			if !row.synthetic {
+				facts = bytes.Replace(facts, []byte(`"synthetic_credentials":true`), []byte(`"synthetic_credentials":false`), 1)
+			}
+			if row.https {
+				facts = bytes.ReplaceAll(facts, []byte("http://127.0.0.1:1"), []byte("https://upstream.invalid"))
+				raw, err := os.ReadFile(subjectPath)
+				if err != nil {
+					t.Fatal(err)
+				}
+				s, e := subject.Parse(raw)
+				if e != nil {
+					t.Fatal(e)
+				}
+				liveObject(s["live"])["origin"] = "https://upstream.invalid"
+				if err = os.WriteFile(subjectPath, strictjson.Write(s), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.WriteFile(factsPath, facts, 0600); err != nil {
+				t.Fatal(err)
+			}
+			var entries []plan.Entry
+			err = filepath.WalkDir(set, func(path string, entry os.DirEntry, err error) error {
+				if err != nil {
+					return err
+				}
+				if path == set || entry.Name() == "COMPLETE" {
+					return nil
+				}
+				name, err := filepath.Rel(set, path)
+				if err != nil {
+					return err
+				}
+				item := plan.Entry{Path: filepath.ToSlash(name), Directory: entry.IsDir()}
+				if !entry.IsDir() {
+					item.Data, err = os.ReadFile(path)
+					if err != nil {
+						return err
+					}
+				}
+				entries = append(entries, item)
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			digest, err := plan.SeedDigest(entries)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(set, "COMPLETE"), []byte(digest+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			code, out, diag := frontProcess(t, path, "grade", subjectPath, "--mode", "replay", "--replay-from", set, "--seam", "account-home="+home, "--json")
+			report := frontReport(t, diag)
+
+			if row.https {
+				if report["refusal"] != nil || report["live"] == nil {
+					t.Fatalf("https refusal: %d %s %s", code, out, diag)
+				}
+				return
+			}
+			if code != 2 || len(out) != 0 || report["standing"] != "none" || report["live"] != nil || !bytes.Equal(bytes.TrimSpace(strictjson.Write(report["refusal"])), []byte(`{"cause":"identity_check","rule":"QL10"}`)) {
+				t.Fatalf("%d %s %s", code, out, diag)
+			}
+
+		})
 	}
 }
 

@@ -169,12 +169,8 @@ func TestReplayReadUnusable(t *testing.T) {
 			editReplayJSON(t, r, "facts.json", func(d map[string]any) { d["spec_version"] = "1.1" })
 			completeReplayFixture(t, r)
 		}},
-		{"no-complete", "missing or malformed COMPLETE", func(t *testing.T, r string) {
-			if err := os.Remove(filepath.Join(r, "COMPLETE")); err != nil {
-				t.Fatal(err)
-			}
-		}},
-		{"unconfirmed-masking", "missing or malformed COMPLETE", func(t *testing.T, r string) {
+		// Without COMPLETE, masking is unconfirmed as well as the digest.
+		{"noComplete", "missing or malformed COMPLETE", func(t *testing.T, r string) {
 			if err := os.Remove(filepath.Join(r, "COMPLETE")); err != nil {
 				t.Fatal(err)
 			}
@@ -319,32 +315,6 @@ func TestReplaySchemaSource(t *testing.T) {
 	}
 }
 
-func TestReplayDivergence(t *testing.T) {
-	set := assertReplayUsable(t, replayFixture)
-	for id, live := range set.Outcomes {
-		if live["outcome"] != "held" {
-			continue
-		}
-		if !set.Diverged(id, "not_held", true) {
-			t.Fatal("judged mismatch was not found")
-		}
-		for _, row := range []struct {
-			id, outcome string
-			same        bool
-		}{{id, "held", true}, {id, "not_observed", true}, {id, "not_held", false}, {"new-check", "not_held", true}} {
-			if set.Diverged(row.id, row.outcome, row.same) {
-				t.Fatal("control changed a non-diverged result", row)
-			}
-		}
-		live["outcome"] = "not_observed"
-		if set.Diverged(id, "held", true) {
-			t.Fatal("unjudged live outcome diverged")
-		}
-		return
-	}
-	t.Fatal("fixture holds no judged outcome")
-}
-
 func replayTestValue[T any](t *testing.T, value any) T {
 	t.Helper()
 	result, ok := value.(T)
@@ -352,4 +322,174 @@ func replayTestValue[T any](t *testing.T, value any) T {
 		t.Fatalf("unexpected fixture type %T", value)
 	}
 	return result
+}
+
+func TestReplayReadClassAndOrdering(t *testing.T) {
+	for _, row := range []struct {
+		name, class string
+		status      int
+		bound       bool
+		want        string
+	}{
+		{"answered503", "answered", 503, false, "class or body contradicts"},
+		{"answered429", "answered", 429, false, "class or body contradicts"},
+		{"refused200", "remote-refused", 200, false, "class or body contradicts"},
+		{"foreign200", "foreign", 200, false, "class or body contradicts"},
+		{"boundBody", "answered", 200, true, "recording schema:"},
+		{"failed503", "remote-failed", 503, false, ""},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			root := copyReplayFixture(t)
+			editReplayJSON(t, root, replayExchangeFile(t, root), func(d map[string]any) {
+				d["class"] = row.class
+				replayTestValue[map[string]any](t, d["response"])["status"] = row.status
+				if row.bound {
+					d["closed"] = "bound"
+				}
+			})
+			completeReplayFixture(t, root)
+			set, err := ReadReplay(root, replayOrigin, "/api")
+			if err != nil || set == nil {
+				t.Fatal(set, err)
+			}
+			if row.want == "" {
+				if set.Unusable != "" {
+					t.Fatal(set.Unusable)
+				}
+			} else if !strings.Contains(set.Unusable, row.want) {
+				t.Fatal(set.Unusable)
+			}
+		})
+	}
+	for _, name := range []string{"positions", "starts", "ordered"} {
+		t.Run(name, func(t *testing.T) {
+			root := copyReplayFixture(t)
+			file := replayExchangeFile(t, root)
+			editReplayJSON(t, root, file, func(d map[string]any) {
+				i := replayTestValue[map[string]any](t, d["interval"])
+				i["start_ms"] = 10
+				i["end_ms"] = 20
+			})
+			first, err := os.ReadFile(filepath.Join(root, file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			editReplayJSON(t, root, file, func(d map[string]any) {
+				d["position"] = 2
+				if name == "positions" {
+					d["position"] = 1
+				}
+				if name == "starts" {
+					replayTestValue[map[string]any](t, d["interval"])["start_ms"] = 9
+				}
+			})
+			second, err := os.ReadFile(filepath.Join(root, file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = os.WriteFile(filepath.Join(root, file), append(first, second...), 0600); err != nil {
+				t.Fatal(err)
+			}
+			completeReplayFixture(t, root)
+			set, err := ReadReplay(root, replayOrigin, "/api")
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]string{"positions": "positions out of order", "starts": "starts out of order", "ordered": ""}[name]
+			if want == "" {
+				if set.Unusable != "" {
+					t.Fatal(set.Unusable)
+				}
+			} else if !strings.Contains(set.Unusable, want) {
+				t.Fatal(set.Unusable)
+			}
+		})
+	}
+}
+
+func TestReplayReadRefusalLineBound(t *testing.T) {
+	var data []byte
+	// Find a refusal by its content, rather than assuming which example holds it.
+	paths, err := filepath.Glob("../../docs/specs/conformance-collection-1.2/examples/recording-set-*.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, path := range paths {
+		data, err = os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var d map[string]any
+		if err = json.Unmarshal(data, &d); err != nil {
+			t.Fatal(err)
+		}
+		if d["part"] == "refusal" {
+			data, err = json.Marshal(d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatal("no refusal example")
+	}
+	for _, count := range []int{1000, 1001} {
+		t.Run(map[int]string{1000: "limit", 1001: "over"}[count], func(t *testing.T) {
+			root := copyReplayFixture(t)
+			if err := os.WriteFile(filepath.Join(root, "refusals.jsonl"), []byte(strings.Repeat(string(data)+"\n", count)), 0600); err != nil {
+				t.Fatal(err)
+			}
+			completeReplayFixture(t, root)
+			set, err := ReadReplay(root, replayOrigin, "/api")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if count == 1000 {
+				if set.Unusable != "" {
+					t.Fatal(set.Unusable)
+				}
+			} else if set.Unusable != "refusal bound" {
+				t.Fatal(set.Unusable)
+			}
+		})
+	}
+}
+
+func TestReplayWriterRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "set")
+	writer, err := Create(path, true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := writer.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+
+	names := []string{"facts.json", replayExchangeFile(t, replayFixture), "outcomes.json"}
+	for _, name := range names {
+		data, err := os.ReadFile(filepath.Join(replayFixture, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		scan := NoTraffic
+		if strings.HasPrefix(name, "exchanges/") {
+			scan = Confirmed(data, func() bool { return false })
+		}
+		if err = writer.Write(name, data, scan); err != nil {
+			t.Fatal(err)
+		}
+	}
+	digest, err := writer.Complete()
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := assertReplayUsable(t, path)
+	if digest != "58543b78b88164827ae0141b5c8125f49dcf4c98abcc1c3974ae5728d977970c" || set.Digest != digest || len(set.Exchanges) != 1 || len(set.Outcomes) == 0 {
+		t.Fatal(set, digest)
+	}
 }

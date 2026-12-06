@@ -264,3 +264,12 @@ func TestReplayDeclarationRefusalCells(t *testing.T) {
 		})
 	}
 }
+
+func TestReplayNoDigestStatement(t *testing.T) {
+	live := replayLive(&ReplaySet{})
+	if !strings.Contains(string(strictjson.Write(live["statements"])), "no verified digest; no baseline is selected automatically and nothing is anchored") {
+		t.Fatal(live)
+	}
+	err := replayBaseline(strictjson.Object{"baseline_version": "1.2", "lane": "replay/" + strings.Repeat("a", 64)}, &ReplaySet{}, func(string) (bool, error) { return true, nil })
+	assertFailure(t, 2, err, 2, "QL4", "baseline_other_set")
+}

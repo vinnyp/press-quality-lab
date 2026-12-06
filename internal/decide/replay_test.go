@@ -7,6 +7,7 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
 func TestReplayExchangeDecisions(t *testing.T) {
@@ -36,7 +37,7 @@ func TestReplayExchangeDecisions(t *testing.T) {
 			for _, class := range row.classes {
 				facts.Exchanges = append(facts.Exchanges, observe.Exchange{Class: class})
 			}
-			got, step := liveInvocationDecision(plan.Check{}, observe.Run{End: observe.End{Code: 9}, Live: facts}, Evidence{})
+			got, step := liveInvocationDecision(plan.Check{Mode: plan.LiveMode}, observe.Run{End: observe.End{Code: 9}, Live: facts}, Evidence{})
 			want := Result{Outcome: "not_observed", Reason: row.reason, Cause: row.cause, Level: 7}
 			if !reflect.DeepEqual(got, want) || step != row.step {
 				t.Fatalf("got %+v step=%d want %+v step=%d", got, step, want, row.step)
@@ -51,5 +52,19 @@ func TestReplayDerivedRefusal(t *testing.T) {
 	want := Result{Outcome: "not_observed", Reason: "precondition_unmet", Cause: "derived_credential_refused", Level: 7}
 	if !reflect.DeepEqual(got, want) || step != 19 {
 		t.Fatalf("got %+v step=%d", got, step)
+	}
+}
+
+func TestReplayCallsPlaceholder(t *testing.T) {
+	words := plan.Array{"get"}
+	entry := plan.Object{"words": words, "calls": nil}
+	ch := plan.Check{Mode: plan.ReplayMode, Subject: plan.Object{"commands": plan.Array{plan.Object{"words": words}}, "live": plan.Object{"commands": plan.Array{entry}}}, Preimage: plan.Object{"family": nil, "earlier": plan.Array{}, "probe": nil, "invocation": plan.Object{"words": words}, "parameters": plan.Object{}}, Keys: []plan.Object{{"words": words}}}
+	if got := BeforeInvocationsWithEvidence(ch, observe.Controls{}, Evidence{}); got.Level != 0 {
+		t.Fatalf("filled control: %+v", got)
+	}
+	entry["calls"] = strictjson.Object{"placeholder": "Supply calls."}
+	want := Result{Outcome: NotObserved, Reason: "placeholder_unfilled", Cause: "placeholder_unfilled", Level: 2}
+	if got := BeforeInvocationsWithEvidence(ch, observe.Controls{}, Evidence{}); got != want {
+		t.Fatalf("got %+v want %+v", got, want)
 	}
 }

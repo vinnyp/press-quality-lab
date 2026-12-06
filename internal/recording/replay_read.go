@@ -404,16 +404,3 @@ func (s *ReplaySet) LoopbackIdentity() bool {
 	facts, ok := s.Facts["synthetic"].(strictjson.Object)
 	return ok && facts["loopback_identity"] == true && facts["synthetic_credentials"] == true
 }
-
-// SameBinaries includes the absence of an MCP executable in its comparison.
-func (s *ReplaySet) SameBinaries(binary string, mcp any) bool {
-	return s.Facts != nil && s.Facts["binary_digest"] == binary && s.Facts["mcp_executable_digest"] == mcp
-}
-
-// Diverged is QL57's comparison control, restricted to judged outcomes on both
-// sides. It never creates a held or failed outcome.
-func (s *ReplaySet) Diverged(id, outcome string, sameBinaries bool) bool {
-	judged := func(v any) bool { return v == "held" || v == "not_held" }
-	live, ok := s.Outcomes[id]
-	return sameBinaries && ok && judged(outcome) && judged(live["outcome"]) && live["outcome"] != outcome
-}

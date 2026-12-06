@@ -132,8 +132,8 @@ func TestReplayCredentialStatesAndCanaries(t *testing.T) {
 	}
 }
 func TestReplayVolatileAndPerGrade(t *testing.T) {
-	policy := ReplayInvocation{Volatile: strictjson.Array{strictjson.Object{"path": strictjson.Number("1")}, strictjson.Object{"query": "clock"}, strictjson.Object{"body": "/rows/*/clock"}}, PerGrade: []string{"pql-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
-	r := matcherFixture(t, `{"method":"POST","target":"items/old/pql-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?clock=1&clock=2&q=ok","body":"{\"rows\":[{\"clock\":1,\"n\":2}]}","body_encoding":"utf8"}`, `[]`, nil, policy)
+	policy := ReplayInvocation{Volatile: strictjson.Array{strictjson.Object{"path": strictjson.Number("1")}, strictjson.Object{"query": "clock"}, strictjson.Object{"body": "/rows/*/clock"}}, PerGrade: []string{"pql-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "pql-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}
+	r := matcherFixture(t, `{"method":"POST","target":"items/old/pql-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb?clock=1&clock=2&q=ok","body":"{\"rows\":[{\"clock\":1,\"n\":2}]}","body_encoding":"utf8"}`, `[]`, nil, policy)
 	if askReplay(t, r, "run", "POST", "items/new/pql-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?clock=9&q=ok", `{"rows":[{"n":2,"clock":9}]}`, nil).Unmatched {
 		t.Fatal("volatile mismatch")
 	}
@@ -252,7 +252,7 @@ func TestReplayOpaqueAndMalformedQuery(t *testing.T) {
 }
 func TestReplayBodyCanaryAndPerGradeOrder(t *testing.T) {
 	credentials := []ReplayCredential{{Env: "SYNTH", Placed: livemask.Credential{Value: "CanaryValue"}}}
-	policy := ReplayInvocation{PerGrade: []string{"pql-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
+	policy := ReplayInvocation{PerGrade: []string{"pql-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "pql-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}
 	request := `{"method":"POST","target":"items","body":"{\"credential\":\"pqlmasked00000001\",\"grade\":\"pql-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}","body_encoding":"utf8"}`
 	r := matcherFixture(t, request, `[]`, credentials, policy)
 	if askReplay(t, r, "run", "POST", "items", `{ "grade":"pql-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "credential":"CanaryValue" }`, nil).Unmatched {
@@ -272,5 +272,12 @@ func TestReplayDeclaredResponseHeaders(t *testing.T) {
 	want := map[string][]string{"x-kept": {"kept-value"}, "x-issued": {"pqlmasked00000003"}, "x-location": {"pqlmasked00000004"}, "x-other": {"pqlheader"}, "content-length": {"0"}}
 	if !reflect.DeepEqual(got.Headers, want) {
 		t.Fatalf("headers=%v", got.Headers)
+	}
+}
+
+func TestReplayMaskedMethod(t *testing.T) {
+	r := matcherFixture(t, `{"method":"PQLMASKED","target":"items","body":null}`, `[]`, nil, ReplayInvocation{})
+	if !askReplay(t, r, "run", "PQLMASKED", "items", "", nil).Unmatched {
+		t.Fatal("masked method matched")
 	}
 }

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/jcs"
 	"strings"
 	"testing"
 
@@ -23,36 +25,31 @@ func replayConfigSubject() subject.File {
 		strictjson.Object{"env": "SYNTH_USER", "secret": false, "part_of": "SYNTH_SECRET", "location": strictjson.Object{"header": "Authorization", "scheme": "Basic"}, "form": nil},
 	}}}
 }
-func TestReplayConfigCanariesAndIdentity(t *testing.T) {
-	for _, origin := range []string{"http://127.0.0.1:1", "https://upstream.invalid"} {
-		for _, confirmed := range []bool{false, true} {
-			t.Run(origin+"/"+map[bool]string{false: "unconfirmed", true: "confirmed"}[confirmed], func(t *testing.T) {
-				sub := replayConfigSubject()
-				liveObject(sub["live"])["origin"] = origin
-				set := &recording.ReplaySet{Facts: strictjson.Object{"synthetic": strictjson.Object{"loopback_identity": confirmed, "synthetic_credentials": confirmed}}}
-				stream := record.NewMasker(nil, nil)
-				cfg, store, replay, err := buildReplayConfig(commandOptions{Mode: "replay"}, grade.Planned{Subject: sub, Plan: plan.Plan{Checks: []plan.Check{{Keys: []plan.Object{{"family": "error_path", "probe": "canary_bad_key"}}}}}, LiveBindings: map[string]string{"SYNTH_SECRET": "caller-value", "SYNTH_USER": "caller-user"}}, stream, set)
+func TestReplayConfigCanaries(t *testing.T) {
+	sub := replayConfigSubject()
+	liveObject(sub["live"])["origin"] = "http://127.0.0.1:1"
+	set := &recording.ReplaySet{Facts: strictjson.Object{"synthetic": strictjson.Object{"loopback_identity": true, "synthetic_credentials": true}}}
+	stream := record.NewMasker(nil, nil)
+	cfg, store, replay, err := buildReplayConfig(commandOptions{Mode: "replay"}, grade.Planned{Subject: sub, Plan: plan.Plan{Checks: []plan.Check{{Keys: []plan.Object{{"family": "error_path", "probe": "canary_bad_key"}}}}}, LiveBindings: map[string]string{"SYNTH_SECRET": "caller-value", "SYNTH_USER": "caller-user"}}, stream, set)
 
-				if err != nil {
-					t.Fatal(err)
-				}
-				if cfg.Mode != "replay" || replay == nil || store.Playback == nil || !store.DisableSetBound {
-					t.Fatal("replay configuration")
-				}
-				secret, user := cfg.Credentials[0], cfg.Credentials[1]
-				if len(secret.Values) != 1 || len(secret.Values[0]) != 20 || strings.Trim(secret.Values[0], "0123456789abcdef") != "" || len(secret.BadValues) != 1 || secret.Values[0] == secret.BadValues[0] || secret.BadValues[0] == user.Values[0] {
-					t.Fatalf("canary forms=%+v", cfg.Credentials)
-				}
-				if user.Values[0] != "pql-synthetic-synth_user" {
-					t.Fatalf("user canary=%s", user.Values[0])
-				}
-				if stream.Mask(secret.Values[0]) == secret.Values[0] || stream.Mask(secret.BadValues[0]) == secret.BadValues[0] {
-					t.Fatal("canary not masked")
-				}
-			})
-		}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Mode != "replay" || replay == nil || store.Playback == nil || !store.DisableSetBound {
+		t.Fatal("replay configuration")
+	}
+	secret, user := cfg.Credentials[0], cfg.Credentials[1]
+	if len(secret.Values) != 1 || len(secret.Values[0]) != 20 || strings.Trim(secret.Values[0], "0123456789abcdef") != "" || len(secret.BadValues) != 1 || secret.Values[0] == secret.BadValues[0] || secret.BadValues[0] == user.Values[0] {
+		t.Fatalf("canary forms=%+v", cfg.Credentials)
+	}
+	if user.Values[0] != "pql-synthetic-synth_user" {
+		t.Fatalf("user canary=%s", user.Values[0])
+	}
+	if stream.Mask(secret.Values[0]) == secret.Values[0] || stream.Mask(secret.BadValues[0]) == secret.BadValues[0] {
+		t.Fatal("canary not masked")
 	}
 }
+
 func TestReplayShortFormReservesBadOrdinal(t *testing.T) {
 	sub := replayConfigSubject()
 	form := liveObject(liveObject(liveArray(liveObject(sub["live"])["credentials"])[0])["form"])
@@ -218,5 +215,61 @@ func TestReplayIdentityDeferredToReady(t *testing.T) {
 		if err != nil {
 			t.Fatalf("identity facts=%v error=%v", facts, err)
 		}
+	}
+}
+
+func TestReplayBadKeysPlacement(t *testing.T) {
+	for _, row := range []struct {
+		name, family, probe string
+		want                bool
+	}{
+		{"placed", "error_path", "canary_bad_key", true}, {"otherProbe", "error_path", "closed_port", false}, {"otherFamily", "byte_bound", "canary_bad_key", false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			p := grade.Planned{Plan: plan.Plan{Checks: []plan.Check{{Keys: []plan.Object{{"family": row.family, "probe": row.probe}}}}}}
+			if got := replayBadKeysPlaced(p); got != row.want {
+				t.Fatal(got)
+			}
+			cfg, store, _, err := buildReplayConfig(commandOptions{Mode: "replay"}, func() grade.Planned { p.Subject = replayConfigSubject(); return p }(), record.NewMasker(nil, nil), &recording.ReplaySet{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (len(cfg.Credentials[0].BadValues) > 0) != row.want {
+				t.Fatal(cfg.Credentials)
+			}
+			if len(store.Response.Declared) != 2 || store.Response.Declared[0] != "Authorization" || store.Response.Declared[1] != "Authorization" {
+				t.Fatal(store.Response.Declared)
+			}
+		})
+	}
+}
+
+func TestReplayConfigBasicMatching(t *testing.T) {
+	key := strictjson.Object{"kind": "probe", "family": "byte_bound", "probe": nil, "words": strictjson.Array{"list"}, "occurrence": strictjson.Number("1")}
+	digest, err := jcs.Digest(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := &recording.ReplaySet{Exchanges: map[string][]strictjson.Object{digest: {{"request": strictjson.Object{"method": "GET", "target": "items/cHFsbWFza2VkMDAwMDAwMDI6cHFsbWFza2VkMDAwMDAwMDE=", "body": nil}, "credentials": strictjson.Array{}, "response": strictjson.Object{"status": strictjson.Number("200"), "headers": strictjson.Array{}, "body": nil}, "class": "answered", "closed": "completed"}}}}
+	sub := replayConfigSubject()
+	// Short parts have no base64 offset forms, so only the composite
+	// registration can replace this spelling.
+	liveObject(liveArray(liveObject(sub["live"])["credentials"])[0])["form"] = strictjson.Object{"prefix": "s", "length": strictjson.Number("2"), "alphabet": "digits"}
+	liveObject(liveArray(liveObject(sub["live"])["credentials"])[1])["form"] = strictjson.Object{"prefix": "", "length": strictjson.Number("1"), "alphabet": "digits"}
+	cfg, store, replay, err := buildReplayConfig(commandOptions{Mode: "replay"}, grade.Planned{Subject: sub}, record.NewMasker(nil, nil), set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = replay.Open("one", recording.ReplayInvocation{Key: key}); err != nil {
+		t.Fatal(err)
+	}
+	target := "items/" + base64.StdEncoding.EncodeToString([]byte(cfg.Credentials[1].Values[0]+":"+cfg.Credentials[0].Values[0]))
+	payload, err := json.Marshal(map[string]any{"request": map[string]any{"method": "GET", "target": target, "body": nil}, "credentials": []any{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.Playback(&relaywire.Match{ID: "m", Invocation: "one", Request: payload})
+	if err != nil || got.Unmatched {
+		t.Fatal(got, err)
 	}
 }
