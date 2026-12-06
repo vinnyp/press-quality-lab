@@ -157,6 +157,7 @@ func (m *Masker) shapeCandidates(s string) []candidate {
 // LearnFrameText learns shape values from a crossing frame's request line and
 // header sections whole. Only body shape discovery stops at the learned bound.
 func (m *Masker) LearnFrameText(text string) {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.discoverRaw(text)
@@ -167,6 +168,7 @@ func (m *Masker) LearnFrameText(text string) {
 // LearnBody merges declared parts and shapes in their original body order.
 // The value reaching the bound is learned; subsequent values are not.
 func (m *Masker) LearnBody(raw string, locations []Location) {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.learnedEnd {
@@ -190,6 +192,7 @@ func (m *Masker) LearnBody(raw string, locations []Location) {
 // ConfirmText masks and scans a transient field without retaining it or
 // assigning recording ordinals. The caller has already learned the frame.
 func (m *Masker) ConfirmText(raw string) bool {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	next := m.next

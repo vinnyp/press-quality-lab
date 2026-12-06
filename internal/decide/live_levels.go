@@ -216,6 +216,16 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	// QL37, QL42 step 19: an answered retry clears the failure in its
 	// request chain. A separate request at another position does not.
 	for i, x := range run.Live.Exchanges {
+		last := true
+		for _, next := range run.Live.Exchanges[i+1:] {
+			if next.Position == x.Position && next.Refusal == "" {
+				last = false
+				break
+			}
+		}
+		if last && assertedRedirect(ch, x) {
+			return syncCovered(ch, e, x, "bypass"), 19
+		}
 		if x.Class == "answered" && x.Status >= 400 && x.Status < 500 && x.Status != 401 && x.Status != 403 && asserted4xx(ch, run, e, x) {
 			return syncCovered(ch, e, x, "remote_state_differs"), 19
 		}

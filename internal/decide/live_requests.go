@@ -1,7 +1,6 @@
 package decide
 
 import (
-	"net/url"
 	"strconv"
 
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
@@ -162,12 +161,10 @@ func requestAssertion(ch plan.Check, run observe.Run, e Evidence, through int) R
 				return syncCovered(ch, e, last, "remote_state_differs")
 			}
 		}
-		if !equals && paging != nil && last.Class == "answered" && last.Status >= 300 && last.Status < 400 && last.Location != "" {
-			u, err := url.Parse(last.Location)
-			if err == nil && u.IsAbs() && u.Scheme+"://"+u.Host != object(ch.Subject["live"])["origin"] {
-				return syncCovered(ch, e, last, "bypass")
-			}
+		if !equals && paging != nil && offOriginRedirect(ch, last) {
+			return syncCovered(ch, e, last, "bypass")
 		}
+
 		if equals {
 			ended = matched
 		} else if i+1 >= len(listed) && last.Class == "answered" && last.Status >= 200 && last.Status < 300 {
@@ -401,6 +398,26 @@ func unasserted4xx(ch plan.Check, e Evidence) bool {
 			if !compares {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+func offOriginRedirect(ch plan.Check, x observe.Exchange) bool {
+	if x.Class != "answered" || x.Status < 300 || x.Status >= 400 || x.OriginalLocation == "" {
+		return false
+	}
+	location := syncLinkTarget(ch, x, x.OriginalLocation)
+	return location != nil && location.Scheme+"://"+location.Host != object(ch.Subject["live"])["origin"]
+}
+
+func assertedRedirect(ch plan.Check, x observe.Exchange) bool {
+	if !offOriginRedirect(ch, x) {
+		return false
+	}
+	for _, pin := range stepRequestAssertions(ch) {
+		if pin.Preimage["predicate"] == "request_sequence" && object(object(object(pin.Preimage["expected"])["literal"])["paging"]) != nil {
+			return true
 		}
 	}
 	return false

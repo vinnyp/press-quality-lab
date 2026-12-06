@@ -301,7 +301,7 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
 	"internal/corpusrunner/u16a_mixed_test.go":         "a55caca9ef8fbfa2b1351e67f7d7d7d304850f88d336311f357c4d228398be28",
-	"cmd/pql/u16a_computation_test.go":                 "13c217077ebeacd5d1e29e54e8d1040187b06547686e6021f0d4159c4913ce5b",
+	"cmd/pql/u16a_computation_test.go":                 "49a31ad52cf66a4755a35b7cfd22327f21aff92cb3b7d2f7276fb0b9ad623359",
 	"cmd/pql/u16a_observation_test.go":                 "8fbddda5732303aa60c8ba4b8e00ff38bb6633e2d6cb452ab07704a5d147a2e8",
 	"cmd/pql/u15_leak_process_test.go":                 "20b3656ac125c270b4c45eabf9cc7710443eddea9dbe4d3c9b95a01eddb0e1fb",
 	"internal/mcp/second_fix_test.go":                  "dbe6fabe2a0c4b29fe589409d048f1757edc4e481979355da8ba9d194c897601",
@@ -314,8 +314,8 @@ var reviewedProcessTests = map[string]string{
 	"internal/mcp/client_test.go":                      "713f550fbcc404950c950667fe031eff00a0b6fe9b4f344479c3326bb02d236f",
 	"internal/mcp/wire_test.go":                        "f00392ee5c022b440d96d4b19e457cb09b1788286aa5775bc2eb2b8b5d2f26ab",
 	"cmd/pql/replay_grade_test.go":                     "77d799fc2f5a84e06e797ce7a4384c46c07cd675fc77e86c445cd5a2397364f4",
-	"cmd/pql/live_real_api_process_test.go":            "2d1f6915769dfc6c8a440c66e466a68f0781c2490319853eebc35dc8af97e92b",
-	"cmd/pql/live_real_process_test.go":                "b0bbd5b79366eb42df674a3a3535b88835a3dc96095162cbcc8523ae8e65072c",
+	"cmd/pql/live_real_api_process_test.go":            "dec37b105476e405fcb62b6f34e96be1a572ccfa3041b668cae0810a8eb231dc",
+	"cmd/pql/live_real_process_test.go":                "c612c1857d5e1acc4441a25b28b493239ae33597d9fb9319d495a3ad6cf0376d",
 	"cmd/pql/live_fault_process_test.go":               "e3e9a5e69463824cfe10931098203c872f76dc5ece3e463f810d448094f22487",
 	"internal/corpusrunner/live_walking_test.go":       "bedb3fbb99924923f57a34cda6a8dd48a21a8efc4176a094808cf4721cde0fca",
 	"cmd/pql/live_walking_scripted_test.go":            "6170cfdfcc6fd915b56c2e839607725299d1a9945895b222e07abec84d83a348",
