@@ -2,6 +2,7 @@ package importguard
 
 import (
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"go/ast"
 	"go/build"
 	"go/parser"
@@ -182,7 +183,7 @@ func suiteGoProblems(data []byte) ([]string, error) {
 // QR10: this test checks the clause's behavior.
 func TestSuiteBuildBoundary(t *testing.T) {
 	root := moduleRoot(t)
-	data, err := os.ReadFile(filepath.Join(root, "docs/specs/conformance-collection-1.1/suite/manifest.json"))
+	data, err := os.ReadFile(filepath.Join(root, kitpath.Active+"/suite/manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +286,7 @@ func TestSuiteBuildExemptionsOutsideManifest(t *testing.T) {
 		t.Fatalf("exemptions=%v want=%v", suiteBuildExemptions, expected)
 	}
 
-	data, err := os.ReadFile("../../docs/specs/conformance-collection-1.1/suite/manifest.json")
+	data, err := os.ReadFile("../../" + kitpath.Active + "/suite/manifest.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -354,6 +355,7 @@ func manifestRoleTagSets(data []byte) ([][]string, error) {
 	}
 	return tagSets, nil
 }
+
 // QR9: this test checks the clause's behavior.
 func TestManifestRoleTagSets(t *testing.T) {
 	got, err := manifestRoleTagSets([]byte(`{"roles":[{"tag_sets":[[],["custom_tag"]]},{"tag_sets":[["other_tag","necessity_test"]]}]}`))

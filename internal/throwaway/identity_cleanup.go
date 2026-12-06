@@ -25,6 +25,22 @@ func removeEntry(parent *os.Root, name string, b *budget) (err error) {
 	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) && !errors.Is(readErr, errNotRegular) {
 		return readErr
 	}
+	// QL55's durable list is the sole exception to disposable run cleanup.
+	if info, e := root.Lstat("started-sets.json"); e == nil && info.Mode().IsRegular() {
+		entries, e := dir.ReadDir(-1)
+		if e != nil {
+			return e
+		}
+		for _, entry := range entries {
+			if entry.Name() == "started-sets.json" || entry.Name() == "process.json" {
+				continue
+			}
+			if e = removeWalkEntry(root, entry.Name(), b); e != nil {
+				return e
+			}
+		}
+		return nil
+	}
 	err = removeWalkEntry(parent, name, b)
 	if err != nil && len(data) > 0 {
 		fd, restoreErr := openAt(int(dir.Fd()), ".process-pending", syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0600)

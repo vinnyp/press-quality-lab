@@ -1,0 +1,325 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/calls",
+      "value": {
+        "min": 2,
+        "max": 3
+      }
+    },
+    {
+      "op": "add",
+      "path": "/live/runbooks/-",
+      "value": {
+        "name": "reads",
+        "modes": [
+          "live",
+          "replay"
+        ],
+        "steps": [
+          {
+            "name": "list-all",
+            "call": {
+              "words": [
+                "list"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "execution",
+                "predicate": "exit_code",
+                "path": null,
+                "expected": {
+                  "literal": 0
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          },
+          {
+            "name": "list-short",
+            "call": {
+              "words": [
+                "list",
+                "--pages=1"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "completeness-signaling",
+                "predicate": "exit_code",
+                "path": null,
+                "expected": {
+                  "computation": {
+                    "argv": [
+                      "/usr/bin/printf",
+                      "0"
+                    ],
+                    "budget_seconds": 5,
+                    "declared_files": [],
+                    "captures": [],
+                    "reads": [
+                      "list-short"
+                    ]
+                  }
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": {
+                  "steps": [
+                    "list-all",
+                    "list-short"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "form": "pages_flag_read",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL16",
+    "QL35",
+    "QL39",
+    "QL40",
+    "QL42",
+    "QL43",
+    "QL45",
+    "QT6"
+  ],
+  "covers": [
+    "family:discovery:null",
+    "family:bare:null",
+    "family:byte_bound:null",
+    "family:exit_codes:null",
+    "family:store_unchanged:null",
+    "family:determinism:null",
+    "family:source_label:remote",
+    "family:error_path:key_unset",
+    "family:error_path:canary_bad_key",
+    "family:error_path:injected_429",
+    "family:error_path:injected_5xx",
+    "family:error_path:closed_port",
+    "family:sync:run",
+    "family:sync:list",
+    "family:sync:search",
+    "family:sync:nonsense",
+    "family:sync:count",
+    "family:sync:completeness",
+    "family:key_leak:null",
+    "order:QL42.21>QL42.22",
+    "cause:runs_not_comparable",
+    "route:completeness-signaling"
+  ],
+  "named": "reads/list-short/0",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 11
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 2276
+    },
+    "exit_codes/list": "held",
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:get": {
+      "held": true,
+      "target_size": 10
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": "held",
+    "sync/list": "held",
+    "sync/search": "held",
+    "sync/nonsense": "held",
+    "sync/count": "held",
+    "sync/completeness": "held",
+    "leak_probe": "held",
+    "reads/list-all/0": "held",
+    "reads/list-short/0": {
+      "not_observed": "precondition_unmet",
+      "cause": "runs_not_comparable"
+    }
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 23
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 16
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 45
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "reads/list-short/0: QL42 step 21 before step 22: the check names compares [list-all, list-short]; the first step made three request chains and the second one, so the chains cannot be paired and the check is not observed with precondition_unmet and the cause runs_not_comparable (QL39). Its computation read the step list-short, whose last exchange is page 1 and lacks the declared end-of-data marker, so R72's marker predicate (step 22) would have made it not_held with predicate, and the step's one call below the declared minimum 2 with every exchange answered would have made it a shortfall (step 23); the comparison condition decides first.",
+    "reads/list-all/0: held; the step is a plain read of all three pages, which meets the declared minimum 2 (QL35), exits 0 and carries no request or comparison assertion.",
+    "Every other check stays held: the generated probes of list read all three pages, which meets the declared minimum 2, so no generated probe is a shortfall."
+  ]
+}

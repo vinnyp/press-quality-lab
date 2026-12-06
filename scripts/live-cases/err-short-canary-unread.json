@@ -1,0 +1,205 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/store_only_args",
+      "value": null
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/credentials/0/form",
+      "value": {
+        "prefix": "zz",
+        "length": 6,
+        "alphabet": "alnum"
+      }
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/live_args",
+      "value": [
+        "b"
+      ]
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "replay",
+  "approval": "not_needed",
+  "baseline": null,
+  "rules": [
+    "QL47",
+    "QL42",
+    "QL56",
+    "QL57",
+    "QL49"
+  ],
+  "covers": [
+    "order:QL47.key_short>QL47.no_read_proof"
+  ],
+  "named": "leak_probe",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/unset:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/rejected:get": {
+      "not_observed": "input_missing",
+      "cause": "canary_form_short"
+    },
+    "error_path/injected_429:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/injected_5xx:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/closed_port:get": "held",
+    "leak_probe": {
+      "not_observed": "input_missing",
+      "cause": "key_short"
+    }
+  },
+  "observed": {
+    "calls": [],
+    "exchanges": [
+      {
+        "class": "unmatched",
+        "count": 8
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "leak_probe: both conditions of QL47 apply: the canary is shorter than 8 bytes (declared form of 6 characters) and no replayed request matched a recorded request (get b was never recorded), so no read is proved; the order of QL47 at step 25 tries a short key first: input_missing with cause key_short, not no_read_proof.",
+    "error_path/rejected:get: form too short for the canary arm: input_missing with cause canary_form_short at step 4 (QL49).",
+    "byte_bound/get, exit_codes/get, store_unchanged/get, determinism:get, error_path/unset:get, error_path/injected_429:get, error_path/injected_5xx:get: the recording holds only get a, so the requests for get b have no match, class unmatched, and the checks are not observed with input_missing and cause not_recorded at step 14 (QL56).",
+    "Every other check stays held: discovery, bare and the store-only probes make no request, and the closed-port arm fails (QL42, QL49)."
+  ],
+  "recording": "short-random"
+}

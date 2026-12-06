@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import sys
 
 scripts = Path(__file__).resolve().parent
 source = Path(__file__).resolve().parents[1] / "docs/specs/conformance-collection-1.0"
@@ -15,7 +16,7 @@ sealed_checks = sealed_checks[sealed_checks.index("(\n") + 2:sealed_checks.rinde
 sealed_checks = sealed_checks.replace(' cd "$COLLECTION_KIT"\n', "", 1)
 
 # The active draft is checked only through a disposable, digested copy.
-active = scripts.parent / (scripts / "kitpath.txt").read_text().strip()
+active = scripts.parent / (sys.argv[1] if len(sys.argv) > 1 else (scripts / "kitpath.txt").read_text().strip())
 with tempfile.TemporaryDirectory(prefix="pql-active-controls-") as temporary:
     root = Path(temporary) / "kit"
     shutil.copytree(active, root, symlinks=True)

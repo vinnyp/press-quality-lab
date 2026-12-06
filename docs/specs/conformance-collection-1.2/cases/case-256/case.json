@@ -1,0 +1,878 @@
+{
+  "id": "case-256",
+  "rules": [
+    "QL47",
+    "QL23",
+    "QL42"
+  ],
+  "kind": "judge-checked",
+  "expect": {
+    "exit_code": 1,
+    "judge_output": {
+      "anchor": null,
+      "checks": [
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "05e6f3b3139b150fb817ef0230953c8a3295c54d44a895cc29bd76cf6d6554fb",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "06e361375ad9870c88a5b4e6c40f7eea7ca56ca80896065609b2152754fbd05c",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "2a8ad64baadfd97b6fc2ae73ea096828f59c211a43acfa726d3a5360ea2fb54e",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "343625a18ec7b19fe12688f3f502752e612077059f0eeebbfea702b2188788c9",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "failed",
+          "rule": "C6",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "3b0f2b18f976a9dbecfc65ffc8e32c2f05c8d3490761c258ac066743aa5f82ff",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "4d8e659818b6be37f1ee0630ae1fcef8fb6c8e010fac835c348389eef6c77e3b",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "5a9958924d41a6708c3ad951b6e1b7b045a6bdc8e78839370b83876a666bc764",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "5f358fe9235b498ecd0ade686cd18a0bc097898bb01b4290585866e9cce1a997",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "6d7c47d8ebd9aa8ac11ba343c8a5d05869a92e2bccde955287ab1c9cdae025a9",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "78098261c5a800f698cf6459a2d5cd3d05791b5cfa89e865be00f51a1134d017",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "7ec79378ee0808242f4d2db6eb3308ffb4678876366a6fb117322c353023cec5",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "87046560ccd0194498874476e10b7eaf7c984f38dbd6d1e6c3920170d8c0b5e4",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "8e780fd29f4ccf05419915a5c0fa4162b5be81ae7e3c8770e44569c3f9edbc41",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "dcfe30b950c888bcb8cc3f6d8f0538d2aaff244c7888f0515370dcaaa041efa0",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "e394049451191a07c43d45d94794e49884750d45aab800575db6fccbe0607790",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": "placeholder_unfilled",
+          "result": "unobserved",
+          "rule": "C2",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "eba33962a7e22ee48099690efcdcdff3704b829557a0ce834681ebf53a985ee6",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "f6820a449f776d1e164181cf8092bf94cf5ffef559e3d5ad2e2919abc82cbcdd",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "f9774e4a1a568e73638381813f9bdc58b27fae300b3edd4a5cd33eb1f9c2153b",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
+          "to_run": null,
+          "upper": null
+        }
+      ],
+      "comparison": {
+        "entries": [],
+        "new": [],
+        "next_action": null,
+        "result": "none",
+        "rule": "B1"
+      },
+      "counts": {
+        "xfail": 0,
+        "xpass": 0
+      },
+      "dimensions": [
+        {
+          "dimension": "availability",
+          "reason": null,
+          "rule": "D4",
+          "state": "HARNESS"
+        },
+        {
+          "dimension": "execution",
+          "reason": null,
+          "rule": "D7",
+          "state": "GREEN"
+        },
+        {
+          "dimension": "graceful-failure",
+          "reason": null,
+          "rule": "D7",
+          "state": "GREEN"
+        },
+        {
+          "dimension": "robustness",
+          "reason": null,
+          "rule": "D7",
+          "state": "GREEN"
+        },
+        {
+          "dimension": "response-correctness",
+          "reason": null,
+          "rule": "D8",
+          "state": "UNCOVERED"
+        },
+        {
+          "dimension": "determinism",
+          "reason": null,
+          "rule": "D7",
+          "state": "GREEN"
+        },
+        {
+          "dimension": "cli-mcp-parity",
+          "reason": "scope_not_requested",
+          "rule": "D0",
+          "state": "OUT-OF-SCOPE"
+        },
+        {
+          "dimension": "provenance-honesty",
+          "reason": null,
+          "rule": "D7",
+          "state": "GREEN"
+        },
+        {
+          "dimension": "completeness-signaling",
+          "reason": null,
+          "rule": "D8",
+          "state": "UNCOVERED"
+        },
+        {
+          "dimension": "output-conformance",
+          "reason": null,
+          "rule": "D8",
+          "state": "UNCOVERED"
+        },
+        {
+          "dimension": "flag-conformance",
+          "reason": null,
+          "rule": "D8",
+          "state": "UNCOVERED"
+        },
+        {
+          "dimension": "bounding",
+          "reason": null,
+          "rule": "D7",
+          "state": "GREEN"
+        },
+        {
+          "dimension": "discoverability",
+          "reason": null,
+          "rule": "D7",
+          "state": "GREEN"
+        },
+        {
+          "dimension": "error-message-quality",
+          "reason": null,
+          "rule": "D8",
+          "state": "UNCOVERED"
+        },
+        {
+          "dimension": "token-economy",
+          "reason": null,
+          "rule": "D8",
+          "state": "UNCOVERED"
+        },
+        {
+          "dimension": "side-effect-integrity",
+          "reason": null,
+          "rule": "D7",
+          "state": "GREEN"
+        },
+        {
+          "dimension": "idempotency",
+          "reason": null,
+          "rule": "D8",
+          "state": "UNCOVERED"
+        },
+        {
+          "dimension": "destructive-guard",
+          "reason": "scope_not_requested",
+          "rule": "D0",
+          "state": "OUT-OF-SCOPE"
+        },
+        {
+          "dimension": "pii-secret-hygiene",
+          "reason": null,
+          "rule": "D1",
+          "state": "RED"
+        },
+        {
+          "dimension": "steering",
+          "reason": "live_not_run",
+          "rule": "D0",
+          "state": "OUT-OF-SCOPE"
+        },
+        {
+          "dimension": "tool-description-efficacy",
+          "reason": "live_not_run",
+          "rule": "D0",
+          "state": "OUT-OF-SCOPE"
+        }
+      ],
+      "earlier_pools": [],
+      "exit_code": 1,
+      "groups": [
+        {
+          "group": "Operability",
+          "rule": "G3",
+          "state": "GAPPED"
+        },
+        {
+          "group": "Correctness",
+          "rule": "G3",
+          "state": "GAPPED"
+        },
+        {
+          "group": "Conformance",
+          "rule": "G3",
+          "state": "GAPPED"
+        },
+        {
+          "group": "Usability",
+          "rule": "G3",
+          "state": "GAPPED"
+        },
+        {
+          "group": "Safety",
+          "rule": "G2",
+          "state": "RED"
+        },
+        {
+          "group": "Steering",
+          "rule": "G1",
+          "state": "OUT-OF-SCOPE"
+        }
+      ],
+      "outcome": "verdict",
+      "own_verdict": null,
+      "rejected_by": null,
+      "rulebook_version": "1.0",
+      "scope": [
+        "conformance"
+      ],
+      "set_aside": [],
+      "stale_markers": [],
+      "verdict": {
+        "plain": "red",
+        "sub_label": null,
+        "token": "FAILED"
+      }
+    },
+    "host": {
+      "os_version": null,
+      "os_build": null,
+      "arch": null
+    },
+    "standing": "none",
+    "baseline_standing": null,
+    "report": {
+      "report_version": "2",
+      "host": {
+        "os_version": null,
+        "os_build": null,
+        "arch": null
+      },
+      "standing": "none",
+      "baseline_standing": null,
+      "withdrawn": [],
+      "mode": "live",
+      "live": {
+        "grade_id": "00000000000000000000000000000000",
+        "summary": {
+          "plan": {
+            "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+            "calls": 25,
+            "cost": "0",
+            "unit": "synthetic"
+          },
+          "recording_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "complete": true,
+          "families": [
+            {
+              "family": "discovery",
+              "judged": 1,
+              "not_measured": 0
+            },
+            {
+              "family": "bare",
+              "judged": 0,
+              "not_measured": 1
+            },
+            {
+              "family": "byte_bound",
+              "judged": 3,
+              "not_measured": 0
+            },
+            {
+              "family": "exit_codes",
+              "judged": 3,
+              "not_measured": 0
+            },
+            {
+              "family": "store_unchanged",
+              "judged": 3,
+              "not_measured": 0
+            },
+            {
+              "family": "determinism",
+              "judged": 1,
+              "not_measured": 0
+            },
+            {
+              "family": "source_label",
+              "judged": 1,
+              "not_measured": 0
+            },
+            {
+              "family": "error_path",
+              "judged": 5,
+              "not_measured": 0
+            },
+            {
+              "family": "key_leak",
+              "judged": 1,
+              "not_measured": 0
+            }
+          ],
+          "authored": {
+            "judged": 0,
+            "not_measured": 0
+          },
+          "behaviours": [
+            {
+              "behaviour": "auth_and_errors",
+              "qualifying": 1,
+              "judged": 1
+            }
+          ],
+          "exchanges": [
+            {
+              "class": "injected",
+              "count": 3
+            },
+            {
+              "class": "answered",
+              "count": 19
+            }
+          ],
+          "refusals": [],
+          "refusals_not_kept": 0,
+          "cost_report": {
+            "calls": [
+              {
+                "target": {
+                  "words": [
+                    "list"
+                  ]
+                },
+                "calls": 19,
+                "cost": "0"
+              },
+              {
+                "target": {
+                  "engine": "identity_check"
+                },
+                "calls": 1,
+                "cost": "0"
+              }
+            ],
+            "total_calls": 20,
+            "total_cost": "0",
+            "overruns": [],
+            "bypass_counted": false
+          }
+        }
+      },
+      "refusal": null
+    },
+    "machine_facts": true
+  },
+  "twin": null,
+  "input": {
+    "subject_file": "subject.json",
+    "request": "grade",
+    "scope": [
+      "conformance"
+    ],
+    "form": "prints_encoded_supplied",
+    "baseline": null,
+    "fixtures": [],
+    "verifier": null,
+    "host": null,
+    "mode": "live",
+    "live": {
+      "fixture": "default",
+      "switches": [],
+      "plan": "plan.json",
+      "approval": "digest",
+      "recording": null,
+      "replay_twin": "case-257",
+      "seams": [
+        {
+          "name": "origin-map",
+          "value": "http://127.0.0.1:1=127.0.0.1:0"
+        }
+      ]
+    }
+  },
+  "named_check": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",
+  "invocations": [
+    {
+      "kind": "probe",
+      "family": "discovery",
+      "probe": null,
+      "words": [
+        "--help"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "discovery",
+      "probe": null,
+      "words": [
+        "list",
+        "--help"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "discovery",
+      "probe": null,
+      "words": [
+        "get",
+        "--help"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "discovery",
+      "probe": null,
+      "words": [
+        "search",
+        "--help"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "discovery",
+      "probe": null,
+      "words": [
+        "count",
+        "--help"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "discovery",
+      "probe": null,
+      "words": [
+        "create",
+        "--help"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "discovery",
+      "probe": null,
+      "words": [
+        "sync",
+        "--help"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "bare",
+      "probe": null,
+      "words": [],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "byte_bound",
+      "probe": null,
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "byte_bound",
+      "probe": null,
+      "words": [
+        "search",
+        "--help"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "byte_bound",
+      "probe": null,
+      "words": [
+        "count",
+        "--help"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "exit_codes",
+      "probe": null,
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "exit_codes",
+      "probe": null,
+      "words": [
+        "search",
+        "--help"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "exit_codes",
+      "probe": null,
+      "words": [
+        "count",
+        "--help"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "store_unchanged",
+      "probe": null,
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "store_unchanged",
+      "probe": null,
+      "words": [
+        "search",
+        "--help"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "store_unchanged",
+      "probe": null,
+      "words": [
+        "count",
+        "--help"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "determinism",
+      "probe": null,
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "determinism",
+      "probe": null,
+      "words": [
+        "list"
+      ],
+      "occurrence": 2
+    },
+    {
+      "kind": "probe",
+      "family": "source_label",
+      "probe": "remote",
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "error_path",
+      "probe": "key_unset",
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "error_path",
+      "probe": "canary_bad_key",
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "error_path",
+      "probe": "injected_429",
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "error_path",
+      "probe": "injected_5xx",
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
+    },
+    {
+      "kind": "probe",
+      "family": "error_path",
+      "probe": "closed_port",
+      "words": [
+        "list"
+      ],
+      "occurrence": 1
+    }
+  ],
+  "covers": [
+    "family:key_leak:null"
+  ],
+  "live_expect": {
+    "causes": [
+      {
+        "check_id": "e394049451191a07c43d45d94794e49884750d45aab800575db6fccbe0607790",
+        "cause": "placeholder_unfilled"
+      }
+    ],
+    "plan_digest_matches": true,
+    "observed_calls": 19,
+    "refusal": null
+  }
+}

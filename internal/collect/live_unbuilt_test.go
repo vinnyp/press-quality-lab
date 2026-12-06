@@ -1,0 +1,85 @@
+package collect
+
+import (
+	"testing"
+
+	"github.com/vinnyp/press-quality-lab/internal/decide"
+	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+)
+
+func TestLiveDeterminismFreshHomes(t *testing.T) {
+	ch := plan.Check{ID: "determinism", Mode: plan.LiveMode, Subject: plan.Object{"live": plan.Object{"commands": plan.Array{plan.Object{"words": plan.Array{"read"}, "needs_credential": true}}}}, Preimage: plan.Object{"family": "determinism", "invocation": plan.Object{"words": plan.Array{"read"}, "args": plan.Array{}}}}
+	source := newHomeSource(plan.Plan{Checks: []plan.Check{ch}}, nil, Options{RunDirectory: t.TempDir()})
+	defer func() {
+		if err := source.close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	first, err := source.prepare(ch, plan.ProbeKey("determinism", nil, plan.Array{"read"}, 1), observe.Spec{}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := source.prepare(ch, plan.ProbeKey("determinism", nil, plan.Array{"read"}, 2), observe.Spec{}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.HomePath == "" || second.HomePath == "" || first.HomePath == second.HomePath || first.HomeKind != "seed" || second.HomeKind != "seed" {
+		t.Fatalf("homes %+v %+v", first, second)
+	}
+}
+
+func TestLiveAuthoredReadsAndComparisons(t *testing.T) {
+	for _, row := range []struct {
+		name   string
+		change func(plan.Object)
+	}{
+		{"compares", func(p plan.Object) {
+			p["parameters"] = plan.Object{"compares": plan.Object{"steps": plan.Array{"first", "second"}}}
+		}},
+		{"reads", func(p plan.Object) {
+			p["expected"] = plan.Object{"literal": "ok", "reads": plan.Array{"first"}}
+		}},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			sub := plan.Object{"binary": "bin/synthetic", "declared_count": strictjson.Number("0"), "live": plan.Object{"commands": plan.Array{plan.Object{"words": plan.Array{}, "needs_credential": false}}}, "commands": plan.Array{plan.Object{"words": plan.Array{}, "class": "safe", "writes": false, "exit_codes": plan.Array{strictjson.Number("0")}}}, "runbooks": plan.Array{plan.Object{"name": "book", "steps": plan.Array{plan.Object{"name": "first", "words": plan.Array{}}}}}}
+			base := func() plan.Check {
+				return plan.Check{ID: "authored", Mode: plan.LiveMode, Subject: sub, Preimage: plan.Object{"family": nil, "probe": nil, "earlier": plan.Array{}, "predicate": "stdout_equals", "expected": plan.Object{"literal": "ok"}, "invocation": plan.Object{"words": plan.Array{}, "args": plan.Array{}}, "runbook": "book", "step": "first", "budget_seconds": strictjson.Number("1")}}
+			}
+			// The unchanged authored check reaches the ordinary predicate.
+			if got := decide.Resolve(base(), observe.Controls{}, decide.Evidence{Invocations: []observe.Invocation{{Run: observe.Run{Stdout: []byte("ok"), StdoutSeen: 2, Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: 1000000000}}}}}}); got.Fault != nil {
+				t.Fatalf("control: %+v", got)
+			}
+			controlSource := &liveStub{t: t}
+			controlPlan := plan.Plan{Checks: []plan.Check{base()}, Runbooks: []plan.Runbook{{Steps: []plan.Step{{Key: plan.LiveStepKey(sub, "book", "first", 1, plan.Array{}), Required: []int{0}}}}}}
+			control, controlErr := CollectLive(controlPlan, controlSource, Options{RunDirectory: t.TempDir()})
+			if controlErr != nil || len(control) != 1 || control[0].Result.Outcome != "held" || len(controlSource.keys) != 1 {
+				t.Fatalf("collection control: %v %+v keys=%v", controlErr, control, controlSource.keys)
+			}
+			ch := base()
+			row.change(ch.Preimage)
+			got := decide.Resolve(ch, observe.Controls{}, decide.Evidence{Invocations: []observe.Invocation{{Run: observe.Run{Stdout: []byte("ok"), StdoutSeen: 2, Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: 1000000000}}}}}})
+			if got.Fault != nil {
+				t.Fatal(got.Fault)
+			}
+			discovery := base()
+			discovery.ID, discovery.Preimage["family"] = "discovery", "discovery"
+			bare := base()
+			bare.ID = "bare"
+			bare.Preimage["family"] = "bare"
+			bare.Keys = []plan.Object{plan.ProbeKey("bare", nil, plan.Array{}, 1)}
+			source := &liveStub{t: t}
+			checks, err := CollectLive(plan.Plan{Checks: []plan.Check{discovery, bare, ch}, Runbooks: []plan.Runbook{{Steps: []plan.Step{{Key: plan.LiveStepKey(sub, "book", "first", 1, plan.Array{}), Required: []int{2}}}}}}, source, Options{RunDirectory: t.TempDir()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(source.keys) != 3 || source.keys[0]["family"] != "discovery" || source.keys[1]["family"] != "bare" {
+				t.Fatalf("authored check source sequence: %v", source.keys)
+			}
+			if len(checks) != 3 || checks[1].Plan.ID != "bare" || checks[1].Result.Outcome != "held" {
+				t.Fatalf("completed check lost: %+v", checks)
+			}
+		})
+	}
+}

@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$PWD"
+BASELINE_SCHEMA_KIT=docs/specs/conformance-collection-1.2
 STEP=preflight
 # Never call fail() inside a subshell.
 fail() { if [[ -n "${collection_tmp:-}" ]]; then rm -rf "$collection_tmp"; fi; trap - EXIT; echo "CHECK FAILED at step: $STEP ($1)" >&2; exit 1; }
@@ -59,6 +60,8 @@ PYTHONDONTWRITEBYTECODE=1 uv run runner.py --judge "'$JUDGE/bin/pql' judge" --ca
 # Preserve the sealed predecessor independently of the active kit.
 step collection-legacy-kit 'verify sealed collection 1.0 digest'
 (cd docs/specs/conformance-collection-1.0 && shasum -a 256 -c --quiet KIT.sha256)
+step collection-legacy-kit 'verify sealed collection 1.1 digest'
+(cd docs/specs/conformance-collection-1.1 && shasum -a 256 -c --quiet KIT.sha256)
 collection_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pql-active-kit.XXXXXX")
 [[ -n "$collection_tmp" ]] || fail 'empty temporary path'
 trap 'status=$?; rm -rf "$collection_tmp"; if (( status != 0 )); then echo "CHECK FAILED at step: $STEP (exit $status)" >&2; fi' EXIT
@@ -103,6 +106,12 @@ if 'Corpus: complete' not in Path('CASES.md').read_text().splitlines():
 PYCODE
  fi
 )
+step live-coverage 'report live corpus coverage and enforce complete marker'
+coverage_flag=
+if PYTHONDONTWRITEBYTECODE=1 python3 -I -B -c 'from pathlib import Path; import sys; sys.exit("Corpus: complete" not in Path("docs/specs/conformance-collection-1.2/CASES.md").read_text().splitlines())'; then
+ coverage_flag=--strict
+fi
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/live-coverage.py ${coverage_flag:+"$coverage_flag"}
 step collection-schemas 'validate sealed collection schemas and examples'
 (
  cd "$COLLECTION_KIT"
@@ -117,15 +126,24 @@ PYCODE
 )
 step collection-controls 'verify sealed collection and scratch runner controls'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py docs/specs/conformance-collection-1.1
 step promotion-tests 'test promotion validation and conformance fixtures'
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_promotion.py
 step migration-tests 'test collection migration and gate controls'
 PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_migrate_collection.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
+step recording-tests 'test synthetic recording generator and checker'
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_make_recordings.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_recordings.py
+step engine-recording-schemas 'validate engine-written recording sets and plans'
+PQL_REQUIRE_RECORDING_SCHEMA=1 GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test -tags scripted ./cmd/pql -run '^(TestLiveWalkingScorecard|TestLiveWalkingScorecardEchoBaseURL|TestLiveSourceRealRelay)$' -count=1 -timeout=30m
 step jcs-vectors 'verify generated JCS vectors'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_generate_jcs_vectors.py
 step ids-tests 'test canonical JSON and collection check ids'
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_ids.py
+PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_collection_ids.py
+PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_live_required.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_build_live_case.py
+PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_stated_plan.py
 step ratchet-prediction 'test the ratchet-set prediction script'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_predict_ratchet.py
 step ratchet-prediction-file 'verify committed ratchet prediction'
@@ -156,7 +174,7 @@ step engine-baselines 'export and independently validate engine baselines'
  baseline_copies=$(mktemp -d "${TMPDIR:-/tmp}/pql-engine-baselines.XXXXXX")
  trap 'rm -rf "$baseline_copies"' EXIT
  PQL_BASELINE_EXPORTS="$baseline_copies" go test -tags scripted ./internal/grade -run '^(TestPR17Anchor|TestPR17AE19|TestPR17AE31|TestPR17AE33Lifecycle|TestPR17OutsideScopeList|TestPR17AnchorFaultOutput)$' -count=1
- PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/validate-engine-baselines.py --kit "$COLLECTION_KIT" --copies "$baseline_copies"
+ PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/validate-engine-baselines.py --kit "$ROOT/$BASELINE_SCHEMA_KIT" --copies "$baseline_copies"
 )
 step corpus-schema-controls 'exercise schema validation with sealed examples'
 PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_corpus_schema.py

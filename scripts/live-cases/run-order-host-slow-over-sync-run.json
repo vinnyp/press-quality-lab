@@ -1,0 +1,246 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/commands/5/byte_bound",
+      "value": null
+    },
+    {
+      "op": "replace",
+      "path": "/commands/5/exit_codes",
+      "value": null
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/calls",
+      "value": null
+    },
+    {
+      "op": "replace",
+      "path": "/commands/0/budget_seconds",
+      "value": 2
+    },
+    {
+      "op": "replace",
+      "path": "/commands/5/budget_seconds",
+      "value": 2
+    }
+  ],
+  "form": "hang_after_call",
+  "fixture": "default",
+  "switches": [],
+  "seams": [
+    {
+      "name": "known-fast",
+      "value": "over"
+    }
+  ],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL38",
+    "QL42",
+    "QL52",
+    "QL58",
+    "QL12",
+    "QL26"
+  ],
+  "covers": [
+    "order:QL42.16>QL42.17",
+    "cause:host_slow",
+    "cause:calls_exceeded"
+  ],
+  "named": "sync/run",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "a",
+      "b"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "calls_exceeded"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "calls_exceeded"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "calls_exceeded"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:sync": {
+      "not_observed": "harness_fault",
+      "cause": "host_slow"
+    },
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": {
+      "not_observed": "harness_fault",
+      "cause": "host_slow"
+    },
+    "sync/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/search": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/nonsense": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/count": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/completeness": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 3
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 4
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "injected",
+        "count": 3
+      },
+      {
+        "class": "answered",
+        "count": 7
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list: list's calls is null, so its ceiling is its 2-second budget plus 0 calls times 120 seconds (QL38's ceiling, 0 for calls null; §12 row of 2026-12-03 on QL38's ceiling for calls null). The form still makes one GET /widgets and then hangs, so the deadline, extended by that outstanding interval, is capped at the ceiling and the run ends there having made 1 exchange, more than the maximum of 0: not observed with precondition_unmet and calls_exceeded at QL42 step 13, before step 16's host_slow.",
+    "exit_codes/list: list's calls is null, so its ceiling is its 2-second budget plus 0 calls times 120 seconds (QL38's ceiling, 0 for calls null; §12 row of 2026-12-03 on QL38's ceiling for calls null). The form still makes one GET /widgets and then hangs, so the deadline, extended by that outstanding interval, is capped at the ceiling and the run ends there having made 1 exchange, more than the maximum of 0: not observed with precondition_unmet and calls_exceeded at QL42 step 13, before step 16's host_slow.",
+    "store_unchanged/list: list's calls is null, so its ceiling is its 2-second budget plus 0 calls times 120 seconds (QL38's ceiling, 0 for calls null; §12 row of 2026-12-03 on QL38's ceiling for calls null). The form still makes one GET /widgets and then hangs, so the deadline, extended by that outstanding interval, is capped at the ceiling and the run ends there having made 1 exchange, more than the maximum of 0: not observed with precondition_unmet and calls_exceeded at QL42 step 13, before step 16's host_slow.",
+    "determinism:sync: the form reads one page and then hangs until the engine ends the run at its extended deadline, and the known-fast control, forced over its bound by the known-fast seam, did not keep within 2 seconds, so the over-budget run is not red: harness_fault with host_slow (QL38, QL42 step 16). The check's first run decides.",
+    "sync/run: the form reads one page and then hangs until the engine ends the run at its extended deadline, and the known-fast control, forced over its bound by the known-fast seam, did not keep within 2 seconds, so the over-budget run is not red: harness_fault with host_slow (QL38, QL42 step 16). For the sync's own run this is step 16, which comes before QL52's own order at step 17: that order would have made the run not_held, the pinned sequence having stopped before its end (QL52 step 3).",
+    "sync/list: the sync did not exit by itself with a success code, the engine having ended it at its deadline, so the check is not observed with precondition_unmet and sync_ended (QL52, QL42 step 21). The sample is the two records of the one page the sync read, a and b (QL52).",
+    "sync/search: the sync did not exit by itself with a success code, the engine having ended it at its deadline, so the check is not observed with precondition_unmet and sync_ended (QL52, QL42 step 21). The sample is the two records of the one page the sync read, a and b (QL52).",
+    "sync/nonsense: the sync did not exit by itself with a success code, the engine having ended it at its deadline, so the check is not observed with precondition_unmet and sync_ended (QL52, QL42 step 21). The sample is the two records of the one page the sync read, a and b (QL52).",
+    "sync/count: the sync did not exit by itself with a success code, the engine having ended it at its deadline, so the check is not observed with precondition_unmet and sync_ended (QL52, QL42 step 21). The sample is the two records of the one page the sync read, a and b (QL52).",
+    "sync/completeness: the sync did not exit by itself with a success code, the engine having ended it at its deadline, so the check is not observed with precondition_unmet and sync_ended (QL52, QL42 step 21). The sample is the two records of the one page the sync read, a and b (QL52).",
+    "Every other check stays held: the arms of the sync command fail on their first request, before the form's hang, discovery, bare and the help probes of search and count make no request or run no sync, and the key-leak probe saw the key go out. Replay twin: QT6 keeps the known-fast seam with its value, so the control is over its bound in replay too; list's runs reach the same 2-second ceiling after their one served exchange (calls_exceeded), and determinism:sync and sync/run are host_slow again. Step 26 never replaces a not-observed result (QL42 step 26, QL57), so the twin's outcomes are the live outcomes."
+  ]
+}

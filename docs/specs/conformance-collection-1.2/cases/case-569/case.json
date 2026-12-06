@@ -1,0 +1,68 @@
+{
+  "id": "case-569",
+  "rules": [
+    "QL55",
+    "QL59",
+    "QL60",
+    "QT6"
+  ],
+  "kind": "derivation-only",
+  "expect": {
+    "exit_code": 2,
+    "rule": "QL55",
+    "report": {
+      "report_version": "2",
+      "host": {
+        "os_version": null,
+        "os_build": null,
+        "arch": null
+      },
+      "standing": "none",
+      "baseline_standing": null,
+      "withdrawn": [],
+      "mode": "replay",
+      "live": null,
+      "refusal": {
+        "rule": "QL55",
+        "cause": "recording_unreadable"
+      }
+    }
+  },
+  "twin": null,
+  "input": {
+    "subject_file": "subject.json",
+    "request": "grade",
+    "scope": [
+      "conformance"
+    ],
+    "form": "known_good",
+    "baseline": null,
+    "fixtures": [],
+    "verifier": null,
+    "host": null,
+    "mode": "replay",
+    "live": {
+      "fixture": "default",
+      "switches": [],
+      "plan": null,
+      "approval": "not_needed",
+      "recording": "missing-set",
+      "replay_twin": null,
+      "seams": []
+    }
+  },
+  "named_check": null,
+  "invocations": [],
+  "covers": [
+    "refusal:recording_unreadable"
+  ],
+  "live_expect": {
+    "causes": [],
+    "plan_digest_matches": null,
+    "observed_calls": null,
+    "refusal": {
+      "rule": "QL55",
+      "cause": "recording_unreadable"
+    }
+  }
+}

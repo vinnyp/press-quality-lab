@@ -1,0 +1,211 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [
+    {
+      "name": "relay-stop",
+      "value": "1"
+    }
+  ],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL28",
+    "QL36",
+    "QL42",
+    "QL58",
+    "QT6"
+  ],
+  "covers": [
+    "cause:relay_fault"
+  ],
+  "named": "discovery",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "byte_bound/search": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "byte_bound/count": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "exit_codes/list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "exit_codes/search": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "exit_codes/count": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "store_unchanged/list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "store_unchanged/search": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "store_unchanged/count": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "determinism:list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "source_label/remote:list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "error_path/unset:list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "error_path/rejected:list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "error_path/injected_429:list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "error_path/injected_5xx:list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "error_path/closed_port:list": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    },
+    "leak_probe": {
+      "not_observed": "harness_fault",
+      "cause": "relay_fault"
+    }
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": false,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": true,
+  "replay": "same",
+  "notes": [
+    "Every check: the seam relay-stop=1 stops the relay when the first invocation of the grade starts, counting every subject process in run order (QL58), and that is discovery's first help run. A relay that ends makes the checks of every invocation then running not observed with harness_fault and relay_fault, no later invocation runs, and every other check not yet decided, one whose invocations never ran or with no invocation (the key-leak probe) included, is not observed with harness_fault and relay_fault too (QL36, QL42 step 8). The key-leak probe also takes this cause because a fault at any time during the grade decides it (QL36, QL42 step 8).",
+    "The record is written with the whole required set and the judge decides it; the engine exits 70 whatever the judge's verdict, so expect.judge_exit_code holds the judge's own exit and expect.exit_code is 70, with observed.complete false and no recording set (QL28, QL36, QT6).",
+    "Only the identity check of the loopback origin was sent, before the first invocation (QL10, QL29); the discovery help run makes no request (QL44). There is no replay twin: the set has no COMPLETE (QT6)."
+  ]
+}

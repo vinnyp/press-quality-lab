@@ -15,6 +15,12 @@ const NotObserved Outcome = "not_observed"
 const NetworkUnverifiable Reason = "network_unverifiable"
 
 type Result struct {
+	Unasserted4xx bool
+	// MissingRead lists credential names for QL47 scorecard detail only.
+	MissingRead          string
+	Fault                error
+	CauseExchange        string
+	Cause                string
 	Expected             any
 	TargetSize           *int64
 	PreconditionObserved *bool
@@ -26,11 +32,13 @@ type Result struct {
 
 // Evidence contains only runs actually made for this check, never planned keys.
 type Evidence struct {
-	Captures    []observe.Invocation
-	Earlier     map[string]Result
-	Membership  map[string]bool
-	Invocations []observe.Invocation
-	Discovery   *Discovery
+	KeyLeak        *observe.KeyLeakFacts
+	RecordingBound bool
+	Captures       []observe.Invocation
+	Earlier        map[string]Result
+	Membership     map[string]bool
+	Invocations    []observe.Invocation
+	Discovery      *Discovery
 }
 type level func(plan.Check, observe.Controls, Evidence) Result
 
@@ -38,14 +46,23 @@ var levels = [...]level{level1, level2, level3, level4, level5, level6, level7, 
 
 // Resolve tries every level in specification order until one decides.
 func Resolve(ch plan.Check, controls observe.Controls, facts Evidence) Result {
+	ch = CommonCheck(ch)
+	if ch.Mode.IsLive() && !facts.RecordingBound {
+		if fault := LiveDecisionFault(ch); fault != nil {
+			return Result{Fault: fault, Level: 8}
+		}
+	}
 	for _, inv := range append(append([]observe.Invocation(nil), facts.Invocations...), facts.Captures...) {
 		if inv.Run.CopyChanged && !reflect.DeepEqual(inv.Run, observe.Run{CopyChanged: true}) {
 			panic(&plan.Fault{Rule: "QH8", Cause: "changed copy carries launch facts"})
 		}
 	}
-	for _, step := range levels {
+	for _, step := range modeLevels(ch.Mode) {
 		r := step(ch, controls, facts)
 		if r.Level != 0 {
+			if ch.Mode.IsLive() && (r.Outcome == "held" || r.Outcome == "not_held") {
+				r.Unasserted4xx = unasserted4xx(ch, facts)
+			}
 			return authoredFields(ch, facts, r)
 		}
 	}
@@ -60,9 +77,12 @@ func object(v any) strictjson.Object {
 }
 
 // dependency inspects only the positions QS5 permits, excluding literal data.
-func dependency(v any) bool {
+func dependency(v any, mode plan.Mode) bool {
 	s := object(v)
 	for _, key := range []string{"binary", "declared_count", "seed", "store", "secret"} {
+		if key == "secret" && mode.IsLive() {
+			continue
+		}
 		if placeholder(s[key]) {
 			return true
 		}
@@ -78,15 +98,29 @@ func dependency(v any) bool {
 			return true
 		}
 	}
+	if mode.IsLive() && liveDependency(object(s["live"])) {
+		return true
+	}
 	return false
 }
 
 // BeforeInvocationsWithEvidence includes the already completed discovery walk.
 func BeforeInvocationsWithEvidence(ch plan.Check, c observe.Controls, e Evidence) Result {
-	for _, step := range levels[:5] {
+	ch = CommonCheck(ch)
+	table := modeLevels(ch.Mode)
+	for _, step := range table[:5] {
 		if r := step(ch, c, e); r.Level != 0 {
 			return r
 		}
 	}
 	return Result{}
+}
+
+// modeLevels preserves the offline precedence table verbatim. Live readings
+// replace confinement proof, copy standing and invocation attribution.
+func modeLevels(mode plan.Mode) []level {
+	if mode.IsLive() {
+		return []level{liveLevel1, level2, level3, level4, liveLevel5, level6, liveLevel7, liveLevel8}
+	}
+	return levels[:]
 }

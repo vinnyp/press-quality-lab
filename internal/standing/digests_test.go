@@ -18,7 +18,7 @@ func TestKitDigests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := fmt.Sprintf("%x", sha256.Sum256(data)); got != standing.ManifestSHA256 {
+	if got := fmt.Sprintf("%x", sha256.Sum256(data)); got != standing.ActiveManifestSHA256 {
 		t.Fatalf("manifest %s", got)
 	}
 	// Render exactly one instance of each variable grant, then restore QR18's placeholders.

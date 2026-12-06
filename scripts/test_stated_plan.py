@@ -1,0 +1,125 @@
+"""QL26 examples, independent digest oracle, and LR20 field coverage."""
+import copy
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+import jsonschema
+
+SPEC = importlib.util.spec_from_file_location("stated_plan", Path(__file__).with_name("stated_plan.py"))
+plan = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(plan)
+EXAMPLES = Path(__file__).resolve().parents[1] / "docs/specs/conformance-collection-1.2/examples"
+
+
+def oracle(document):
+    return hashlib.sha256(json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
+
+
+class StatedPlan(unittest.TestCase):
+    def example(self):
+        return json.loads((EXAMPLES / "stated-plan-03.json").read_text())
+
+    def test_example_digests(self):
+        def restricted(node):
+            self.assertNotIsInstance(node, float)
+            if isinstance(node, str):
+                self.assertTrue(node.isascii())
+            elif isinstance(node, dict):
+                for k, v in node.items():
+                    restricted(k)
+                    restricted(v)
+            elif isinstance(node, list):
+                for v in node:
+                    restricted(v)
+        paths = sorted(EXAMPLES.glob("stated-plan-*.json"))
+        self.assertEqual(len(paths), 3)
+        for path in paths:
+            with self.subTest(example=path.name):
+                document = json.loads(path.read_text())
+                restricted(document)
+                self.assertEqual(plan.digest(document), oracle(document))
+
+    def test_lr20_fields(self):
+        base = self.example()
+        # Each row changes one schema-valid field from a passing plan.
+        changes = {
+            "request": "grade", "scope": ["conformance"], "origin": "https://other.widgets.example",
+            "base_path": "/v2", "nonce": "1" * 32, "record_to": "/srv/recordings/other",
+            "credentials.0.env": "OTHER_TOKEN", "credentials.0.location": {"cookie": "other_session"},
+            "digests.subject_file": "1" * 64, "digests.binary": "2" * 64,
+            "digests.mcp_executable": "3" * 64, "digests.relay": "4" * 64,
+            "digests.seed": "5" * 64, "digests.computations": ["6" * 64],
+            "digests.declared_files": ["7" * 64],
+            "invocations.0.target.words": ["other"], "invocations.0.invocations": 12,
+            "invocations.1.remote_write_runs": 2, "invocations.0.max_calls_per_invocation": 4,
+            "invocations.0.cost_per_call": "0.003", "invocations.0.max_calls": 35,
+            "invocations.0.max_cost": "0.07", "invocations.6.target.tool": "other_tool",
+            "invocations.6.calls_per_start": 2, "invocations.6.invocations": 5,
+            "invocations.6.max_calls_per_invocation": 3, "invocations.6.cost_per_call": "0.003",
+            "invocations.0.bad_key_calls": 0, "invocations.0.forwarded_retries": 3,
+            "invocations.6.forced_budget_calls": 7, "server_starts.count": 6,
+            "server_starts.max_calls": 6, "enumerations.count": 3, "enumerations.max_pages": 101,
+            "totals.calls": 183, "totals.cost": "0.365", "totals.unit": "calls",
+            "worst_case.cost": "132", "notices": ["discovery_no_upstream", "stop_other_users"],
+        }
+        plan.validate(base)
+        for field, value in changes.items():
+            with self.subTest(field=field):
+                changed = copy.deepcopy(base)
+                keys = field.split(".")
+                parent = changed
+                for key in keys[:-1]:
+                    parent = parent[int(key)] if isinstance(parent, list) else parent[key]
+                parent[keys[-1]] = value
+                self.assertNotEqual(plan.digest(changed), plan.digest(base))
+        # mode is fixed by the schema: a change is refused, never silently hashed.
+        changed = copy.deepcopy(base)
+        changed["mode"] = "replay"
+        with self.assertRaises(jsonschema.ValidationError):
+            plan.digest(changed)
+
+    def test_invalid_refused(self):
+        document = self.example()
+        plan.digest(document)
+        document["nonce"] = "invalid"
+        with self.assertRaises(jsonschema.ValidationError) as raised:
+            plan.digest(document)
+        self.assertEqual(list(raised.exception.path), ["nonce"])
+
+    def test_builder_examples(self):
+        for number, subject_number in [(1, 11), (2, 13), (3, 14)]:
+            with self.subTest(example=number), tempfile.TemporaryDirectory() as temporary:
+                directory = Path(temporary)
+                subject = directory / "subject.json"
+                subject.write_bytes((EXAMPLES / f"subject-file-{subject_number:02}.json").read_bytes())
+                (directory / "seed").mkdir()
+                for filename in ["oracle/count.py", "oracle/has-rows.py", "oracle/has-rows", "python3", "seed_records.py", "expected_list.py", "has_rows.py"]:
+                    artifact = directory / filename
+                    artifact.parent.mkdir(exist_ok=True)
+                    artifact.write_bytes(filename.encode())
+                binary = directory / "binary"
+                binary.write_bytes(b"synthetic binary")
+                relay = directory / "relay"
+                relay.write_bytes(b"synthetic relay")
+                expected = json.loads((EXAMPLES / f"stated-plan-{number:02}.json").read_text())
+                actual = plan.build(subject, request=expected["request"], scope=expected["scope"], nonce=expected["nonce"], binary=binary, relay=relay, record_to=expected["record_to"])
+                # Examples specify synthetic artifact digests, not artifact bytes.
+                # Everything else must reproduce the text's complete example.
+                for field in expected:
+                    if field != "digests":
+                        self.assertEqual(actual[field], expected[field], field)
+                self.assertEqual(actual["digests"]["subject_file"], hashlib.sha256(subject.read_bytes()).hexdigest())
+                self.assertEqual(actual["digests"]["binary"], hashlib.sha256(b"synthetic binary").hexdigest())
+                self.assertEqual(actual["digests"]["relay"], hashlib.sha256(b"synthetic relay").hexdigest())
+                self.assertEqual(actual["digests"]["seed"], hashlib.sha256(b"[]").hexdigest())
+                names = ["oracle/count.py", "oracle/has-rows.py"] if number < 3 else ["expected_list.py", "has_rows.py", "oracle/count.py", "oracle/has-rows.py", "seed_records.py"]
+                self.assertEqual(actual["digests"]["declared_files"], [hashlib.sha256(n.encode()).hexdigest() for n in names])
+                self.assertEqual(actual["digests"]["computations"], [] if number == 1 else [hashlib.sha256(b"python3" if number == 3 else b"oracle/has-rows").hexdigest()])
+
+
+if __name__ == "__main__":
+    unittest.main()

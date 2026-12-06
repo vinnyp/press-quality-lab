@@ -1,0 +1,96 @@
+{
+  "subject_file_version": "1.0",
+  "binary": "../../bin/live-subject",
+  "facts": {
+    "read_only": false,
+    "has_destructive_ops": false,
+    "store_backed": true,
+    "has_cli": true,
+    "bounding": "declared"
+  },
+  "commands": [
+    {
+      "words": [
+        "list"
+      ],
+      "class": "safe",
+      "writes": false,
+      "exit_codes": [
+        0
+      ],
+      "byte_bound": 65536,
+      "budget_seconds": 30
+    },
+    {
+      "words": [
+        "get"
+      ],
+      "class": "safe",
+      "writes": false,
+      "exit_codes": [
+        0
+      ],
+      "byte_bound": 65536,
+      "budget_seconds": 30
+    },
+    {
+      "words": [
+        "search"
+      ],
+      "class": "safe",
+      "writes": false,
+      "exit_codes": [
+        0
+      ],
+      "byte_bound": 65536,
+      "budget_seconds": 30
+    },
+    {
+      "words": [
+        "count"
+      ],
+      "class": "safe",
+      "writes": false,
+      "exit_codes": [
+        0
+      ],
+      "byte_bound": 65536,
+      "budget_seconds": 30
+    },
+    {
+      "words": [
+        "create"
+      ],
+      "class": "safe",
+      "writes": true,
+      "exit_codes": [
+        0
+      ],
+      "byte_bound": 65536,
+      "budget_seconds": 30
+    },
+    {
+      "words": [
+        "sync"
+      ],
+      "class": "safe",
+      "writes": true,
+      "exit_codes": [
+        0
+      ],
+      "byte_bound": 65536,
+      "budget_seconds": 30
+    }
+  ],
+  "declared_count": 6,
+  "seed": "empty-store",
+  "store": ".local/share/live-subject/store.json",
+  "offline": [],
+  "bookkeeping": [],
+  "secret": null,
+  "runbooks": [],
+  "markers": [],
+  "prompts": {
+    "version": "1"
+  }
+}

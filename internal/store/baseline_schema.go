@@ -211,6 +211,7 @@ func obj(v any) object {
 
 var baselineShape = newBaselineShape()
 var baseline11Shape = newBaseline11Shape()
+var baseline12Shape = newBaseline12Shape()
 
 func newBaseline11Shape() *shape {
 	s := newBaselineShape()
@@ -257,6 +258,9 @@ func ParseBaseline(data []byte) (strictjson.Object, string) {
 	if o["baseline_version"] == "1.1" {
 		schema = baseline11Shape
 	}
+	if o["baseline_version"] == "1.2" {
+		schema = baseline12Shape
+	}
 	if !schema.valid(o) {
 		if schema.invalidPlaceholder(o) {
 			return nil, "QS5"
@@ -270,7 +274,10 @@ func ParseBaseline(data []byte) (strictjson.Object, string) {
 		}
 		return nil, "QE4"
 	}
-	if o["baseline_version"] == "1.1" && !validStandings(o) {
+	if (o["baseline_version"] == "1.1" || o["baseline_version"] == "1.2") && !validStandings(o) {
+		return nil, "QE4"
+	}
+	if o["baseline_version"] == "1.2" && !validLane(o) {
 		return nil, "QE4"
 	}
 	for _, v := range obj(o["preimages"]) {
@@ -374,11 +381,139 @@ func validStandings(doc object) bool {
 			continue
 		}
 		e := obj(v)
+		if e["standing"] == "none" {
+			continue
+		}
 		promotions, ok := e["promotions"].(array)
 		if !ok {
 			return false
 		}
 		if e["standing"] == "named" && len(promotions) == 0 || e["standing"] == "flagged" && len(promotions) != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// LivePreimageValid validates QL3's preimage envelope for the 1.2 baseline
+// reader. Offline preimages retain preimageShape and its original scheme.
+// Family parameter semantics are fixed by placement, not by this envelope.
+func LivePreimageValid(v object) bool {
+	plain := preimageShape()
+	f := map[string]*shape{}
+	for k, s := range plain.fields {
+		f[k] = s
+	}
+	delete(f, "words")
+	delete(f, "offline_args")
+	f["scheme"] = enum("pql-check-id-live-1")
+	f["family"] = null(enum("discovery bare byte_bound exit_codes store_unchanged determinism source_label error_path mcp sync key_leak"))
+	f["probe"] = null(enum("remote store key_unset canary_bad_key injected_429 injected_5xx closed_port start listing call invalid recovers bounding forced_budget run list search nonsense count completeness enumeration"))
+	arguments := dictionary(&shape{kind: "any"})
+	pair := list(arguments)
+	pair.min = 2
+	pair.max = 2
+	f["invocation"] = null(anyOf(fields(map[string]*shape{"words": list(str()), "args": list(str())}), fields(map[string]*shape{"tool": str(), "arguments": anyOf(arguments, pair)})))
+	f["origin"] = str()
+	f["base_path"] = str()
+	pointer := str()
+	pointer.max = 1024
+	pointer.pattern = regexp.MustCompile(`^(/([^/~]|~[01])*)*$`)
+	pathIndex := integer(0)
+	pathIndex.max = 255
+	query := str()
+	query.min = 1
+	query.max = 256
+	requestPart := anyOf(fields(map[string]*shape{"query": query}), fields(map[string]*shape{"body": pointer}), fields(map[string]*shape{"path": pathIndex}))
+	pattern := str()
+	pattern.max = 256
+	pattern.min = 1
+	outputPart := anyOf(fields(map[string]*shape{"pointer": pointer}), fields(map[string]*shape{"pattern": pattern}))
+	volatile := list(fields(map[string]*shape{"invocation": anyOf(fields(map[string]*shape{"words": list(str())}), fields(map[string]*shape{"tool": str()})), "request": list(requestPart), "response": list(pointer), "output": list(outputPart)}))
+	volatile.max = 1024
+	f["volatile"] = volatile
+	f["parameters"] = dictionary(&shape{kind: "any"})
+	pre := computation(true)
+	pre.fields["reads"] = list(str())
+	source := fields(map[string]*shape{"computation": pre})
+	noReads := list(str())
+	noReads.max = 0
+	f["expected"] = null(anyOf(fields(map[string]*shape{"literal": {kind: "any"}, "precondition": null(source), "reads": noReads}), fields(map[string]*shape{"computation": computation(false), "precondition": {nullable: true}, "reads": list(str())})))
+	if !fields(f).valid(v) || len(obj(v["parameters"])) > 256 {
+		return false
+	}
+	inv := obj(v["invocation"])
+	if args, ok := inv["arguments"].(object); ok && len(args) > 256 {
+		return false
+	}
+	for _, a := range func() array {
+		a, ok := inv["arguments"].(array)
+		if !ok {
+			return nil
+		}
+		return a
+	}() {
+		if len(obj(a)) > 256 {
+			return false
+		}
+	}
+	return true
+}
+
+func newBaseline12Shape() *shape {
+	s := newBaseline11Shape()
+	s.fields["baseline_version"], s.fields["spec_version"] = enum("1.2"), enum("1.2")
+	lane := str()
+	lane.pattern = regexp.MustCompile(`^(offline|live|replay/[0-9a-f]{64})$`)
+	s.fields["lane"] = lane
+	s.fields["live_preimages"] = dictionary(&shape{kind: "any"})
+	none := fields(map[string]*shape{"standing": enum("none"), "grade_id": null(str()), "recording_digest": null(hash())})
+	none.fields["grade_id"].pattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	standings := s.fields["standings"]
+	standings.item = anyOf(standings.item, none)
+	return s
+}
+
+func validLane(doc object) bool {
+	lane := stringField(doc["lane"])
+	live := obj(doc["live_preimages"])
+	for id, v := range live {
+		if !hashPattern.MatchString(id) || !LivePreimageValid(obj(v)) {
+			return false
+		}
+	}
+	if lane == "offline" {
+		if len(live) != 0 {
+			return false
+		}
+		for _, v := range obj(doc["standings"]) {
+			if obj(v)["standing"] == "none" {
+				return false
+			}
+		}
+		return true
+	}
+	if len(obj(doc["preimages"])) != 0 {
+		return false
+	}
+	tier := "live"
+	if strings.HasPrefix(lane, "replay/") {
+		tier = "replay"
+	}
+	entries, ok := obj(doc["baseline"])["entries"].(array)
+	if !ok {
+		return false
+	}
+	for _, v := range entries {
+		e := obj(v)
+		standing := obj(obj(doc["standings"])[stringField(e["check_id"])])
+		if e["kind"] != "plain" || e["tier"] != tier || standing["standing"] != "none" {
+			return false
+		}
+		if tier == "replay" && (standing["grade_id"] != nil || standing["recording_digest"] != nil) {
+			return false
+		}
+		if tier == "live" && standing["grade_id"] == nil {
 			return false
 		}
 	}

@@ -1,0 +1,205 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/store_only_args",
+      "value": null
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/credentials/0/form",
+      "value": {
+        "prefix": "zz",
+        "length": 6,
+        "alphabet": "alnum"
+      }
+    }
+  ],
+  "form": "big_home_file",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "replay",
+  "approval": "not_needed",
+  "baseline": null,
+  "rules": [
+    "QL47",
+    "QL42",
+    "QL56",
+    "QL57",
+    "QL49"
+  ],
+  "covers": [
+    "order:QL47.scan_bound>QL47.key_short",
+    "cause:scan_bound"
+  ],
+  "named": "leak_probe",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 11
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/unset:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/rejected:get": {
+      "not_observed": "input_missing",
+      "cause": "canary_form_short"
+    },
+    "error_path/injected_429:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/injected_5xx:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/closed_port:get": "held",
+    "leak_probe": {
+      "not_observed": "harness_fault",
+      "cause": "scan_bound"
+    }
+  },
+  "observed": {
+    "calls": [],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 1
+      },
+      {
+        "class": "unmatched",
+        "count": 7
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "leak_probe: the form leaves a 300 MiB sparse file in the used home after the replayed get matched its recorded exchange, past the scan bound of the larger of 16 MiB and store_max_bytes for one file; and the declared key form is 6 characters long, so the canary replay supplies is shorter than the 8-byte detection floor. QL47's order at step 25 tries a bound reached before a short key, so the probe is not observed with harness_fault and scan_bound, not input_missing and key_short (QL47, QL42 step 25). Replay runs the subject again, so the form's file is written in replay as it is live; the set is the sealed short-random set, as in err-short-canary.",
+    "error_path/rejected:get: the random part of the form holds 4 characters, under 64 bits, so the canary bad-key arm is not placed: input_missing with cause canary_form_short at step 4 (QL49).",
+    "byte_bound/get: the recording holds the get a probe of byte_bound, whose request matches the replayed one; the recorded body {\"id\":\"a\"} makes the output 11 bytes, within the bound, so the check holds (QL56, QL57). The set's outcomes.json is empty and the replayed binary is not the recorded one, so the divergence control of step 26 has no live outcome to differ from.",
+    "exit_codes/get, store_unchanged/get, determinism:get, error_path/unset:get, error_path/injected_429:get, error_path/injected_5xx:get: each invocation's key has no recorded exchanges, so its request has no match and is answered 503, class unmatched; not observed with input_missing and cause not_recorded at step 14 (QL56).",
+    "Every other check stays held: discovery, bare and the store-only search and count probes make no request, and the closed-port arm sends nothing to the replay relay and fails (QL42, QL49). No twin holds every check, since a sealed set holds one invocation; err-long-canary differs in the form alone and holds the key-leak probe.",
+    "The form re-encodes the get document unchanged and writes its file after the successful read, so every other outcome is that of err-short-canary; err-short-canary differs in the form alone and shows the key_short reason on its own."
+  ],
+  "recording": "short-random"
+}

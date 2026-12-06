@@ -11,6 +11,8 @@ deepened: 2026-11-22
 
 # Conformance Collection Specification - Plan
 
+> **Phase numbers.** This plan predates 2026-12-02, when live and replay grading became phase 5. A phase number from 5 on here uses the old numbering: the steering phases it calls 5 to 7 are now 6 to 8 (see §5 of the [engine plan](2026-11-21-engine-plan.md)).
+
 This plan covers phase 2 of the [engine plan](2026-11-21-engine-plan.md).
 Its own ids start with C: CR for requirements, CF for flows, CAE for acceptance examples.
 A bare R, AE, A or F number is an entry in [the requirements](../requirements.md).

@@ -261,3 +261,47 @@ func sweepReport(report io.Writer, action, path string, cause error) {
 		return
 	}
 }
+
+// OpenPrivateParent opens the same trust anchor used by Sweep, checking both
+// the pathname and the held directory so replacement cannot grant provenance.
+func OpenPrivateParent(parent string) (root *os.Root, err error) {
+	if err = privateParent(parent); err != nil {
+		return nil, err
+	}
+	info, err := os.Lstat(parent)
+	if err != nil {
+		return nil, err
+	}
+	root, err = os.OpenRoot(parent)
+	if err != nil {
+		return nil, err
+	}
+	actual, err := root.Stat(".")
+	owner, ok := actualOwner(actual)
+	if err != nil || !os.SameFile(info, actual) || !ok || owner.Uid != uint32(os.Getuid()) || actual.Mode().Perm() != 0700 {
+		return nil, errors.Join(err, root.Close(), errors.New("workspace parent changed"))
+	}
+	return root, nil
+}
+
+func actualOwner(info os.FileInfo) (*syscall.Stat_t, bool) {
+	if info == nil {
+		return nil, false
+	}
+	owner, ok := info.Sys().(*syscall.Stat_t)
+	return owner, ok
+}
+
+// ActiveRun uses Sweep's published identity and PID reuse protection. An
+// uncertain kernel lookup protects the run just as it does during sweeping.
+func ActiveRun(parent *os.Root, name string) (bool, error) {
+	process, _, found, err := published(parent, name)
+	if err != nil || !found {
+		return false, err
+	}
+	start, err := ProcessStart(process.PID)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return true, err
+	}
+	return err == nil && start == process.StartTime, nil
+}

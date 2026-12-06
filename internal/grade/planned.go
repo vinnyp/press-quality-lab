@@ -29,15 +29,24 @@ type Executable struct{ Path, Digest string }
 // Planned carries resolved inputs across the planning/collection boundary.
 // Empty paths represent absent inputs, including a placeholder binary.
 type Planned struct {
-	Plan          plan.Plan
-	Subject       subject.File
-	Binary        Executable
-	SeedDirectory string
-	Executables   map[string]Executable
-	DeclaredFiles map[string]string
-	Host          Host
-	Launcher      string
-	Diagnostic    io.Writer
+	RecordTo string
+	// LiveBindings and LiveBinary are validated before approval consumption.
+	SubjectFileDigest string
+	MCPExecutable     *Executable
+	LiveBindings      map[string]string
+	LiveCopies        map[string]throwaway.LiveCopy
+	LiveBinary        throwaway.LiveCopy
+	LiveMCP           throwaway.LiveCopy
+	Plan              plan.Plan
+	Subject           subject.File
+	Binary            Executable
+	SeedDirectory     string
+	SubjectDirectory  string
+	Executables       map[string]Executable
+	DeclaredFiles     map[string]string
+	Host              Host
+	Launcher          string
+	Diagnostic        io.Writer
 }
 
 // Builder is supplied as a value; nil leaves the real verifier unarmed.

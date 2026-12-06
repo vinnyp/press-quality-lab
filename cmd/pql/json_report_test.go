@@ -26,6 +26,7 @@ func TestRejectedJSONReport(t *testing.T) {
 		report bool
 	}{
 		{"UnknownFlag", []string{"grade", "--json", "--unknown"}, 64, true},
+		{"UnknownVerifier", []string{"grade", "--json", "--verifier", "unknown", "missing"}, 64, true},
 		{"NamedList", []string{"grade", "--json", "--named-list", "x", "missing"}, 2, true},
 		{"MissingValue", []string{"grade", "--json", "--named-list"}, 64, true},
 		{"JSONTrue", []string{"grade", "--json=true", "missing"}, 64, false},
@@ -55,11 +56,18 @@ func TestRejectedJSONReport(t *testing.T) {
 				t.Fatal(err, diagnostic.String())
 			}
 			reportSchema(t, report)
+			wantMode := "not_determined"
+			if row.name == "NamedList" || row.name == "UnknownVerifier" {
+				wantMode = "offline"
+			}
+			if report["mode"] != wantMode {
+				t.Fatal("mode", report)
+			}
 			withdrawn, ok := report["withdrawn"].([]any)
 			if !ok {
 				t.Fatal("withdrawn is not an array", report)
 			}
-			if len(report) != 5 || report["report_version"] != "1" || report["host"] != "not_determined" || report["standing"] != "not_determined" || report["baseline_standing"] != nil || len(withdrawn) != 0 {
+			if len(report) != 8 || report["report_version"] != "2" || report["host"] != "not_determined" || report["standing"] != "not_determined" || report["baseline_standing"] != nil || len(withdrawn) != 0 {
 				t.Fatal(report)
 			}
 			if out.Len() != 0 {
@@ -100,9 +108,10 @@ func TestReportWriteFailure(t *testing.T) {
 		t.Fatal(code, diagnostic.String())
 	}
 }
+
 // QE23: this test checks the clause's behavior.
 func TestDiagnosticsBeforeReport(t *testing.T) {
-	good := `{"baseline_standing":null,"host":"not_determined","report_version":"1","standing":"not_determined","withdrawn":[]}` + "\n"
+	good := `{"baseline_standing":null,"host":"not_determined","report_version":"2","mode":"not_determined","live":null,"refusal":null,"standing":"not_determined","withdrawn":[]}` + "\n"
 	if got := diagnosticsBeforeReport("diagnostic\n" + good); got != "diagnostic\n" {
 		t.Fatal(got)
 	}
@@ -110,5 +119,17 @@ func TestDiagnosticsBeforeReport(t *testing.T) {
 		if got := diagnosticsBeforeReport(bad); got != bad {
 			t.Fatal(got)
 		}
+	}
+}
+
+func TestU10NilCommandResult(t *testing.T) {
+	// QE23: optional report capture cannot panic after successful flag parsing.
+	command := collectionCommand("grade", nil)
+	var diagnostic bytes.Buffer
+	command.SetOut(io.Discard)
+	command.SetErr(&diagnostic)
+	command.SetArgs([]string{"--named-list", "x", "missing"})
+	if e := command.Execute(); e == nil || !strings.Contains(e.Error(), "QR6: named list override refused") {
+		t.Fatal(e)
 	}
 }

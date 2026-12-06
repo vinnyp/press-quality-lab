@@ -14,6 +14,54 @@ KIT = Path(__file__).resolve().parents[1] / "docs/specs/conformance-collection-1
 
 
 class CollectionIDs(unittest.TestCase):
+    def live_preimage(self):
+        return dict(scheme="pql-check-id-live-1", family="byte_bound", probe=None,
+                    runbook=None, step=None, index=None, earlier=[], dimension="bounding",
+                    predicate=None, path=None, invocation={"words": ["list"], "args": []},
+                    env={}, budget_seconds=30, seed=None, store="data.json", bookkeeping=[],
+                    origin="https://api.widgets.example", base_path="/v1", volatile=[],
+                    parameters={"bound": 65536}, expected=None)
+
+    def test_live_and_offline_differ(self):
+        live = self.live_preimage()
+        offline = {k: v for k, v in live.items() if k not in ("family", "invocation", "origin", "base_path", "volatile")}
+        offline.update(scheme="pql-check-id-1", words=["list"], offline_args=[])
+        self.assertNotEqual(ids.live_id(live), ids.check_id(offline))
+        import hashlib
+        expected = hashlib.sha256(json.dumps(live, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        self.assertEqual(ids.live_id(live), expected)
+
+    def test_live_stable_and_placeholder(self):
+        import subprocess
+        import sys
+        value = self.live_preimage()
+        value["parameters"] = {"bound": {"placeholder": "Supply bound"}}
+        import hashlib
+        expected = hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        self.assertEqual(ids.live_id(value), expected)
+        self.assertEqual(expected, ids.live_id(dict(reversed(list(value.items())))))
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "preimage.json"
+            path.write_text(json.dumps(value))
+            for _ in range(2):
+                result = subprocess.run([sys.executable, "-I", "-B", str(Path(__file__).with_name("collection_ids.py")), "live-id", str(path)], capture_output=True, text=True, check=True)
+                self.assertEqual(result.stdout, expected + "\n")
+        self.assertEqual(json.loads(ids.canon(value))["parameters"]["bound"], {"placeholder": "Supply bound"})
+
+    def test_live_refuses_credentials_and_canaries(self):
+        import hashlib
+        value = self.live_preimage()
+        options = dict(credentials=[{"env": "WIDGETS_TOKEN"}], environment={"WIDGETS_TOKEN": "synthetic-private-key"}, canaries=["synthetic-canary"])
+        self.assertEqual(len(ids.live_id(value, **options)), 64)
+        for secret in ["synthetic-private-key", "synthetic-canary"]:
+            for spelling in [secret, hashlib.sha256(secret.encode()).hexdigest()]:
+                with self.subTest(secret=secret, spelling=spelling):
+                    value["invocation"]["args"] = ["--token=" + spelling]
+                    with self.assertRaisesRegex(ValueError, "credential value or canary"):
+                        ids.live_id(value, **options)
+        value["invocation"]["args"] = []
+        self.assertEqual(len(ids.live_id(value, **options)), 64)
+
     def test_literals_and_lossless_numbers(self):
         self.assertEqual(ids.canon([True, False, None]), "[true,false,null]")
         with tempfile.TemporaryDirectory() as temporary:

@@ -4,6 +4,7 @@ from decimal import Decimal
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import stat
 import sys
@@ -85,6 +86,42 @@ def check_id(value):
     return hashlib.sha256(canon(value).encode("utf-8")).hexdigest()
 
 
+LIVE_KEYS = set("scheme family probe runbook step index earlier dimension predicate path invocation env budget_seconds seed store bookkeeping origin base_path volatile parameters expected".split())
+
+
+def live_id(value, *, credentials=(), environment=None, canaries=()):
+    """Hash a complete QL3 preimage after checking known forbidden values.
+
+    Credential declarations supply environment names, never values. Callers
+    supplying generated canaries must pass them here too. Replay uses this same
+    function; its recording-set identity never enters the check id.
+    """
+    if set(value) != LIVE_KEYS or value["scheme"] != "pql-check-id-live-1":
+        raise ValueError("invalid live preimage keys or scheme")
+    environment = os.environ if environment is None else environment
+    secrets = list(canaries)
+    for credential in credentials:
+        name = credential["env"]
+        if isinstance(name, str) and environment.get(name):
+            secrets.append(environment[name])
+    forbidden = {part for secret in secrets if secret for part in
+                 (secret, hashlib.sha256(secret.encode("utf-8")).hexdigest())}
+
+    def inspect(node):
+        if isinstance(node, str):
+            if any(secret in node for secret in forbidden):
+                raise ValueError("credential value or canary in live preimage")
+        elif isinstance(node, dict):
+            for key, child in node.items():
+                inspect(key)
+                inspect(child)
+        elif isinstance(node, list):
+            for child in node:
+                inspect(child)
+    inspect(value)
+    return check_id(value)
+
+
 def file_digest(path):
     with Path(path).open("rb") as stream:
         digest = hashlib.sha256()
@@ -119,14 +156,19 @@ def seed(directory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("canon", "id", "seed", "file"))
+    parser.add_argument("command", choices=("canon", "id", "live-id", "seed", "file"))
     parser.add_argument("path", type=Path)
+    parser.add_argument("--subject", type=Path, help="credential declarations for live-id")
+    parser.add_argument("--canary-env", action="append", default=[], help="environment name holding a generated canary")
     args = parser.parse_args()
     try:
         if args.command == "canon":
             print(canon(load(args.path)))
         elif args.command == "id":
             print(check_id(load(args.path)))
+        elif args.command == "live-id":
+            credentials = load(args.subject)["live"]["credentials"] if args.subject else []
+            print(live_id(load(args.path), credentials=credentials, canaries=[os.environ[name] for name in args.canary_env]))
         elif args.command == "seed":
             print(seed(args.path))
         else:

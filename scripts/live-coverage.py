@@ -1,0 +1,93 @@
+"""Report collection 1.2 live coverage; informational unless --strict."""
+import argparse
+import json
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+KIT = ROOT / 'docs/specs/conformance-collection-1.2'
+# U5 approach steps 3, 5 and 7, plan lines 911, 913-918 and 920-925:
+# docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md
+PLAN_ITEMS = (
+    'U5.3:green-cause-twins', 'U5.3:known-good-variants',
+    'U5.5:named-baseline-pairings', 'U5.5:known-fast-over', 'U5.5:over-budget-remote-failed',
+    'U5.5:redirect-outside-followed', 'U5.5:answered-shortfall', 'U5.5:all-volatile',
+    'U5.5:plan-only', 'U5.5:command-rejections',
+    'U5.7:request-equals-page2-503', 'U5.7:sync-past-end-404',
+    'U5.7:sync-in-base-308', 'U5.7:dropped-frame-undeclared-value',
+    'U5.7:error-exit1-404', 'U5.7:sync-lone-401', 'U5.7:sync-401-retry',
+)
+
+
+def entries(text):
+    """Only whole tags, or tagless entries' head rules, grant exemptions."""
+    for section in ('Not expressible as a case', 'Live and replay limits'):
+        heading = '## ' + section + '\n'
+        if heading not in text:
+            continue
+        body = text.split(heading, 1)[1].split('\n## ', 1)[0]
+        for entry in re.split(r'(?m)^- ', body)[1:]:
+            head = entry.split(':', 1)[0]
+            rules = re.findall(r'\bQ[A-Z][0-9]+\b', head)
+            tags = [t for t in re.findall(r'`([^`]+)`', entry)
+                    if re.fullmatch(r'(?:route|credit|encoding|help|predicate|order|cause|family|refusal|term):[^\s`]+', t)]
+            yield ([] if tags else rules), tags
+
+
+def uncovered(kit=KIT, specs=ROOT / 'scripts/live-cases'):
+    schema = json.loads((kit / 'schema/case.schema.json').read_text())
+    pattern = schema['properties']['covers']['items']['pattern']
+    tokens = {s.replace('\\.', '.') for s in pattern.removeprefix('^(?:').removesuffix(')$').split('|')}
+    cases = [json.loads(p.read_text()) for p in (kit / 'cases').glob('*/case.json')]
+    covered = {t for c in cases for t in c['covers']}
+    live = (kit / 'live-and-replay.md').read_text()
+    rules = set(re.findall(r'\*\*(QL[0-9]+)\.', live))
+    exemptions = list(entries((kit / 'CASES.md').read_text()))
+    exempt = {rule for heads, _ in exemptions for rule in heads}
+    covered.update(t for _, listed in exemptions for t in listed if t in tokens)
+    cited = {r for c in cases for r in c['rules']}
+    # QT6 includes every specification file, not only the live extension.
+    for path in kit.glob('*.md'):
+        if path.name != 'CASES.md':
+            rules.update(re.findall(r'\*\*(Q[A-Z][0-9]+)\.', path.read_text()))
+    tags = set()
+    for path in specs.glob('*.json'):
+        if path.name == 'ids.json':
+            continue
+        source = json.loads(path.read_text())
+        tag = source.get('plan_item', [])
+        tags.update([tag] if isinstance(tag, str) else tag)
+    missing = tokens - covered
+    return {'covers': sorted(missing), 'rules': sorted(rules - cited - exempt, key=lambda r: (r[:2], int(r[2:]))),
+            'refusals': sorted(t for t in missing if t.startswith('refusal:')),
+            'terms': sorted(t for t in missing if t.startswith('term:')),
+            'plan_items': [item for item in PLAN_ITEMS if item not in tags]}
+
+
+def term_information(kit=KIT):
+    pattern = json.loads((kit / 'schema/case.schema.json').read_text())['properties']['covers']['items']['pattern']
+    if 'term:' not in pattern:
+        return 'Terms coverage unavailable: the case schema covers pattern has no term: tokens.'
+    return None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--strict', action='store_true')
+    parser.add_argument('--kit', type=Path, default=KIT)
+    parser.add_argument('--specs', type=Path, default=ROOT / 'scripts/live-cases')
+    args = parser.parse_args()
+    missing = uncovered(args.kit, args.specs)
+    info = term_information(args.kit)
+    if info:
+        print(info)
+    for category, values in missing.items():
+        print(category + ':')
+        for value in values:
+            print('  ' + value)
+    return int(args.strict and any(missing.values()))
+
+
+if __name__ == '__main__':
+    sys.exit(main())

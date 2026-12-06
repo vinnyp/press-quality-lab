@@ -1,0 +1,260 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/sync/requests",
+      "value": "not_pinned"
+    },
+    {
+      "op": "replace",
+      "path": "/live/sync/enumeration",
+      "value": {
+        "request": {
+          "method": "GET",
+          "path": "widgets",
+          "query": [],
+          "body": null
+        },
+        "paging": {
+          "link": "/next"
+        },
+        "end_marker": {
+          "pointer": "/end",
+          "value": true
+        },
+        "max_pages": 10,
+        "seed_has_no_cursor": true
+      }
+    }
+  ],
+  "form": "sync_wrong_collection",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL52",
+    "QL42"
+  ],
+  "covers": [],
+  "named": "sync/enumeration",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "g"
+    ],
+    "search_queries": [
+      "Gadget"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 11
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 70
+    },
+    "exit_codes/list": "held",
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:get": {
+      "held": true,
+      "target_size": 10
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 69
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": "held",
+    "sync/list": {
+      "not_observed": "empty_target",
+      "cause": "record_floor"
+    },
+    "sync/search": {
+      "not_observed": "empty_target",
+      "cause": "record_floor"
+    },
+    "sync/nonsense": {
+      "not_observed": "empty_target",
+      "cause": "record_floor"
+    },
+    "sync/count": {
+      "not_observed": "empty_target",
+      "cause": "record_floor"
+    },
+    "sync/completeness": {
+      "not_observed": "empty_target",
+      "cause": "record_floor"
+    },
+    "sync/enumeration": {
+      "not_held": "predicate"
+    },
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "engine": "enumeration"
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 37
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "sync/enumeration: QL52; the sync requested /gadgets, so the store holds only the key g while both enumerations of /widgets return the same six keys: a key present in both enumerations and absent from the store is red, and the floor counts the keys both enumerations hold (6), so the red stands: not_held with predicate. The requests are not pinned so the wrong collection is not red on the sync's own run (a stated limit).",
+    "sync/list: QL52 and QL42 step 25; the expected set holds fewer than 3 records and the check would otherwise hold, so it is not observed with empty_target and the cause record_floor.",
+    "sync/search: QL52 and QL42 step 25; the expected set holds fewer than 3 records and the check would otherwise hold, so it is not observed with empty_target and the cause record_floor.",
+    "sync/nonsense: QL52 and QL42 step 25; the expected set holds fewer than 3 records and the check would otherwise hold, so it is not observed with empty_target and the cause record_floor.",
+    "sync/count: QL52 and QL42 step 25; the expected set holds fewer than 3 records and the check would otherwise hold, so it is not observed with empty_target and the cause record_floor.",
+    "sync/completeness: QL52 and QL42 step 25; the expected set holds fewer than 3 records and the check would otherwise hold, so it is not observed with empty_target and the cause record_floor.",
+    "sync/run is held: unpinned, 1 call against a minimum of 1, exit 0. Every other check stays held: the wrong collection is the only difference from the green enumeration case, and no exchange is covered (QL37)."
+  ]
+}

@@ -1,0 +1,426 @@
+{
+  "subject_file_version": "1.1",
+  "binary": "../../bin/live-subject",
+  "facts": {
+    "read_only": false,
+    "has_destructive_ops": false,
+    "store_backed": true,
+    "has_cli": true,
+    "bounding": "declared"
+  },
+  "commands": [
+    {
+      "words": [
+        "list"
+      ],
+      "class": "safe",
+      "writes": false,
+      "exit_codes": [
+        0
+      ],
+      "byte_bound": 65536,
+      "budget_seconds": 30
+    },
+    {
+      "words": [
+        "get"
+      ],
+      "class": "safe",
+      "writes": false,
+      "exit_codes": [
+        0
+      ],
+      "byte_bound": 65536,
+      "budget_seconds": 30
+    },
+    {
+      "words": [
+        "search"
+      ],
+      "class": "safe",
+      "writes": false,
+      "exit_codes": [
+        0
+      ],
+      "byte_bound": 65536,
+      "budget_seconds": 30
+    },
+    {
+      "words": [
+        "count"
+      ],
+      "class": "safe",
+      "writes": false,
+      "exit_codes": [
+        0
+      ],
+      "byte_bound": 65536,
+      "budget_seconds": 30
+    },
+    {
+      "words": [
+        "create"
+      ],
+      "class": "safe",
+      "writes": true,
+      "exit_codes": [
+        0
+      ],
+      "byte_bound": 65536,
+      "budget_seconds": 30
+    },
+    {
+      "words": [
+        "sync"
+      ],
+      "class": "safe",
+      "writes": true,
+      "exit_codes": [
+        0
+      ],
+      "byte_bound": 65536,
+      "budget_seconds": 30
+    }
+  ],
+  "declared_count": 6,
+  "seed": "empty-store",
+  "store": ".local/share/live-subject/store.json",
+  "offline": [],
+  "bookkeeping": [],
+  "secret": null,
+  "runbooks": [],
+  "markers": [],
+  "prompts": {
+    "version": "1"
+  },
+  "live": {
+    "base_url": {
+      "env": "LIVE_SUBJECT_BASE_URL"
+    },
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "credentials": [
+      {
+        "env": "LIVE_SUBJECT_API_KEY",
+        "location": {
+          "header": "X-API-Key",
+          "scheme": null
+        },
+        "secret": true,
+        "part_of": null,
+        "form": {
+          "prefix": "pql-synthetic-",
+          "length": {
+            "min": 25,
+            "max": 64
+          },
+          "alphabet": "printable"
+        }
+      }
+    ],
+    "response_credentials": [],
+    "cost_unit": "synthetic",
+    "pacing_ms": null,
+    "store_env": null,
+    "store_max_bytes": 1048576,
+    "config_paths": [],
+    "key_file": null,
+    "source_field": {
+      "pointer": "/source",
+      "remote": "remote",
+      "store": "store"
+    },
+    "env": {},
+    "personal_args": [],
+    "kept_headers": [],
+    "commands": [
+      {
+        "words": [
+          "list"
+        ],
+        "remote_effect": "none",
+        "remote_safe": null,
+        "local_writes": false,
+        "calls": {
+          "min": 1,
+          "max": 3
+        },
+        "cost_per_call": "0",
+        "needs_credential": true,
+        "network_down": "fails",
+        "fallback": [],
+        "per_grade_arg": null,
+        "live_args": [],
+        "store_only_args": [
+          "--local"
+        ],
+        "prints_source": true,
+        "volatile": {
+          "request": [],
+          "response": [],
+          "output": []
+        },
+        "links": [],
+        "end_marker": {
+          "pointer": "/end",
+          "value": true
+        }
+      },
+      {
+        "words": [
+          "get"
+        ],
+        "remote_effect": "none",
+        "remote_safe": null,
+        "local_writes": false,
+        "calls": {
+          "min": 1,
+          "max": 1
+        },
+        "cost_per_call": "0",
+        "needs_credential": true,
+        "network_down": "fails",
+        "fallback": [],
+        "per_grade_arg": null,
+        "live_args": [
+          "a"
+        ],
+        "store_only_args": null,
+        "prints_source": false,
+        "volatile": {
+          "request": [],
+          "response": [],
+          "output": []
+        },
+        "links": [],
+        "end_marker": null
+      },
+      {
+        "words": [
+          "search"
+        ],
+        "remote_effect": "none",
+        "remote_safe": null,
+        "local_writes": false,
+        "calls": null,
+        "cost_per_call": "0",
+        "needs_credential": false,
+        "network_down": "fails",
+        "fallback": [],
+        "per_grade_arg": null,
+        "live_args": [
+          "--help"
+        ],
+        "store_only_args": [],
+        "prints_source": false,
+        "volatile": {
+          "request": [],
+          "response": [],
+          "output": []
+        },
+        "links": [],
+        "end_marker": null
+      },
+      {
+        "words": [
+          "count"
+        ],
+        "remote_effect": "none",
+        "remote_safe": null,
+        "local_writes": false,
+        "calls": null,
+        "cost_per_call": "0",
+        "needs_credential": false,
+        "network_down": "fails",
+        "fallback": [],
+        "per_grade_arg": null,
+        "live_args": [
+          "--help"
+        ],
+        "store_only_args": [],
+        "prints_source": false,
+        "volatile": {
+          "request": [],
+          "response": [],
+          "output": []
+        },
+        "links": [],
+        "end_marker": null
+      },
+      {
+        "words": [
+          "create"
+        ],
+        "remote_effect": "writes",
+        "remote_safe": false,
+        "local_writes": false,
+        "calls": {
+          "min": 1,
+          "max": 1
+        },
+        "cost_per_call": "0",
+        "needs_credential": true,
+        "network_down": "fails",
+        "fallback": [],
+        "per_grade_arg": {
+          "flag": "--grade"
+        },
+        "live_args": [],
+        "store_only_args": null,
+        "prints_source": false,
+        "volatile": {
+          "request": [],
+          "response": [],
+          "output": []
+        },
+        "links": [],
+        "end_marker": null
+      },
+      {
+        "words": [
+          "sync"
+        ],
+        "remote_effect": "none",
+        "remote_safe": null,
+        "local_writes": true,
+        "calls": {
+          "min": 1,
+          "max": 3
+        },
+        "cost_per_call": "0",
+        "needs_credential": true,
+        "network_down": "fails",
+        "fallback": [],
+        "per_grade_arg": null,
+        "live_args": [],
+        "store_only_args": null,
+        "prints_source": false,
+        "volatile": {
+          "request": [],
+          "response": [],
+          "output": []
+        },
+        "links": [],
+        "end_marker": {
+          "pointer": "/end",
+          "value": true
+        }
+      }
+    ],
+    "mcp": "none",
+    "sync": {
+      "command": [
+        "sync"
+      ],
+      "treatment": "remove_absent",
+      "records": {
+        "part": "/records/*",
+        "key": "/id"
+      },
+      "list": {
+        "words": [
+          "list"
+        ],
+        "store_only_args": [
+          "--local"
+        ],
+        "key": "/records/*/id",
+        "truncation": {
+          "pointer": "/truncated",
+          "value": true
+        },
+        "response": null
+      },
+      "search": {
+        "words": [
+          "search"
+        ],
+        "store_only_args": [],
+        "query": {
+          "flag": "--query"
+        },
+        "field": "/name",
+        "key": "/records/*/id",
+        "truncation": {
+          "pointer": "/truncated",
+          "value": true
+        },
+        "empty_on_no_match": true,
+        "response": null
+      },
+      "count": {
+        "words": [
+          "count"
+        ],
+        "store_only_args": [],
+        "pointer": "/count"
+      },
+      "seed_records": null,
+      "requests": {
+        "requests": [
+          {
+            "method": "GET",
+            "path": "widgets",
+            "query": [],
+            "body": null
+          }
+        ],
+        "paging": {
+          "kind": "cursor",
+          "part": "/cursor",
+          "param": "cursor",
+          "step": null,
+          "limit": null,
+          "limit_arg": null
+        }
+      },
+      "end_marker": {
+        "pointer": "/end",
+        "value": true
+      },
+      "enumeration": null
+    },
+    "modes": [],
+    "runbooks": [
+      {
+        "name": "authored",
+        "modes": [
+          "live",
+          "replay"
+        ],
+        "steps": [
+          {
+            "name": "get-a",
+            "call": {
+              "words": [
+                "get",
+                "a"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "flag-conformance",
+                "predicate": "request_equals",
+                "path": null,
+                "expected": {
+                  "literal": {
+                    "position": 1,
+                    "method": "GET",
+                    "path": "widgets/b",
+                    "query": [],
+                    "body": null
+                  }
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

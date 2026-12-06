@@ -1,0 +1,197 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/commands/0/budget_seconds",
+      "value": 2
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [
+    {
+      "fault_when": [
+        {
+          "match": {
+            "cursor": "",
+            "method": "GET"
+          },
+          "first_n": 1,
+          "delay_ms": 3000
+        }
+      ]
+    }
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL38",
+    "QL43",
+    "QL42",
+    "QT6"
+  ],
+  "covers": [
+    "term:outstanding"
+  ],
+  "named": null,
+  "twin": "slow-first-request-then-hang",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 19
+      },
+      {
+        "class": "injected",
+        "count": 3
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "Every check is held. list's budget is patched to 2 seconds, and the rule delays the first collection request of the grade, which is the first request of the byte-bound run of list, by 3,000 ms. That run takes about 3 seconds, past its budget, but QL38 extends its deadline by the union of the intervals in which an upstream request of the invocation was outstanding, and the Terms' outstanding runs from the relay's acceptance to the end of its read of the response body, so the 3-second delayed request extends the deadline to about 5 seconds. The run ends by itself within the extended deadline, exits 0 and is not over budget, so byte_bound/list holds with its usual size (QL38, QP3, QL42 step 25). Without that definition the run would be over budget: red (QL38 Over budget, the known-fast control kept within its bound).",
+    "The rule fires once (first_n 1), so every other run of list is fast and held; the delay changes no byte of any output, no request count and no exchange class, so calls and exchanges are run-green-list's. The budget patch changes the id of every list check (the preimage carries budget_seconds, QL3). The counts are derived, not checked against a run. The twin slow-first-request-then-hang differs in the form alone."
+  ]
+}

@@ -42,6 +42,9 @@ func InvocationOutcome(ch plan.Check, c observe.Controls, run observe.Run) Resul
 }
 
 func invocationOutcome(ch plan.Check, c observe.Controls, run observe.Run, e Evidence) Result {
+	if ch.Mode.IsLive() {
+		return liveInvocationOutcome(ch, run, e)
+	}
 	a, err := observe.Attribute(run)
 	if err != nil {
 		panic(err)
@@ -95,6 +98,8 @@ func acceptedCodeWithEvidence(ch plan.Check, code int, e Evidence) bool {
 	case p["predicate"] == "exit_code":
 		codes = strictjson.Array{Expected(ch, e)}
 	case p["probe"] == "bare" || p["probe"] == "exit_codes":
+		codes = array(object(p["parameters"])["exit_codes"])
+	case ch.Mode.IsLive() && p["family"] == nil && object(p["invocation"])["tool"] != nil:
 		codes = array(object(p["parameters"])["exit_codes"])
 	case p["probe"] == nil && object(p["parameters"])["exit_codes"] != nil:
 		codes = array(object(p["parameters"])["exit_codes"])

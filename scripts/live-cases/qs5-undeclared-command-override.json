@@ -1,0 +1,268 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "remove",
+      "path": "/live/commands/1"
+    },
+    {
+      "op": "remove",
+      "path": "/commands/1"
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QS5",
+    "QD3",
+    "QL9",
+    "QL42",
+    "QL43",
+    "QL57",
+    "QT6"
+  ],
+  "covers": [],
+  "named": "discovery",
+  "twin": "cli-known-good",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 2276
+    },
+    "exit_codes/list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "exit_codes/search": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "exit_codes/count": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "exit_codes/sync": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "store_unchanged/list": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "determinism:sync": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "source_label/remote:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "error_path/unset:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "error_path/rejected:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "error_path/injected_429:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "error_path/injected_5xx:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "error_path/closed_port:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "error_path/unset:sync": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "error_path/rejected:sync": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "error_path/injected_429:sync": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "error_path/injected_5xx:sync": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "error_path/closed_port:sync": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "sync/run": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "sync/list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "sync/search": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "sync/nonsense": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "sync/count": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "sync/completeness": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "leak_probe": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    }
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 16
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 35
+      },
+      {
+        "class": "injected",
+        "count": 6
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "The subject file omits the get command, from commands and from live.commands, while declared_count stays 6. The form's help still lists get, so discovery's seven help runs find list, get, search, count, create and sync: every declared command is found and the count found, 6, equals declared_count (QD2, QD3). get is a discovered command the file does not declare; QD3 says it has no safety class, so QS5 applies, and no generated check is placed on it (QS5 places checks only for declared commands, as the 1.1 offline corpus does for case-022's undeclared command).",
+    "discovery, exit_codes on list, search, count and sync, determinism on list and sync, source_label/remote:list, the five error-path arms of list and of sync, the six sync checks and the key-leak probe: each would otherwise be held, as in cli-known-good, and each is on an always-applicable dimension (discoverability, execution, determinism, provenance-honesty, graceful-failure, robustness, response-correctness, completeness-signaling, pii-secret-hygiene: rulebook §6 names a deciding fact for none of them). QS5's override, which a discovered command the file does not declare triggers when every declared command was found (QS5, QD3), makes each not observed with placeholder_unfilled and no cause (QL42's closing paragraph; QL40's note on a not-observed check with no cause; §12 row of 2026-12-04 on the override's cause). The run exits 4.",
+    "byte_bound and store_unchanged on list, search, count and sync stay held: bounding and side-effect-integrity have deciding facts in rulebook §6 (bounding, store_backed), so they are not always-applicable and the override leaves them. bare is already not observed with placeholder_unfilled and its QL12 cause, because the bare binary has no live.commands entry (QL12, QL26), and a check that is not held stays as it is (QS5).",
+    "Replay twin: QS5's override is applied before step 26 in replay, and outcomes.json holds the live outcomes after the override, so steps 1 to 25 give held for the overridden checks, the override makes them placeholder_unfilled again, and step 26 sees a not-observed result, which it never replaces: no replay_diverged (QL42's closing paragraph, §12 row of 2026-12-04 on the override beside step 26).",
+    "Observed calls: get never runs, so the calls are cli-known-good's less get's 6: list 19, sync 16, all answered (35), and the key-unset, 429 and 5xx arms of list and sync inject 6 (QL28, QL49). One-input twin: cli-known-good, which declares get."
+  ]
+}

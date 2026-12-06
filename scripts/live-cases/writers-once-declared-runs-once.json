@@ -1,0 +1,228 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": "once"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [
+    "create"
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL12",
+    "QL15",
+    "QL26",
+    "QL43",
+    "QL49",
+    "QL42"
+  ],
+  "covers": [
+    "family:byte_bound:null",
+    "family:error_path:key_unset",
+    "family:error_path:canary_bad_key",
+    "family:error_path:closed_port"
+  ],
+  "named": null,
+  "twin": "writers-create-repeat-409",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/create": {
+      "held": true,
+      "target_size": 17
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 2276
+    },
+    "exit_codes/list": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/create": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "store_unchanged/create": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:create": "held",
+    "error_path/rejected:create": "held",
+    "error_path/closed_port:create": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": "held",
+    "sync/list": "held",
+    "sync/search": "held",
+    "sync/nonsense": "held",
+    "sync/count": "held",
+    "sync/completeness": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "create"
+          ]
+        },
+        "calls": 2
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 16
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 37
+      },
+      {
+        "class": "injected",
+        "count": 7
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "Every check is held. `create` is declared remote_safe once, so the grade runs the write once (QL15): in the first generated probe in QL43's order that needs it and whose run is forwarded upstream, the byte-bound probe, and that one run is the invocation of every generated check that reads only its streams, exit and home. byte_bound/create is held with a target size of 17 (the response `{\"created\":true}` and its line feed, QP3, QE8). exit_codes/create and store_unchanged/create are judged on that same run, the first POST for the grade value, answered 201, exit 0, nothing written under the home (QP4, QL51), so they hold where writers-create-repeat-409 makes them red: no second POST reaches the fake API's 409.",
+    "The injected 429 and 5xx arms of `create` forward the requests after the fault, so they repeat the write; they leave the required set and are listed on the scorecard, so the case has no outcome for them (QL15). The key-unset and closed-port arms forward nothing and the canary arm forwards one request with a rejected key, answered 401 before the repeat rule applies, so those three arms are placed and held (QL49).",
+    "Calls: list 19 and sync 16 as in writers-safe-create-runs-unsafe-get-skipped, and create 2, the one forwarded write and the canary arm's request (QL26, QL15), so 37 answered exchanges. Injected exchanges are 7: the key-unset, 429 and 5xx arms of list and sync, and create's key-unset arm. The counts are derived, not checked against a run. The twin writers-create-repeat-409 differs in remote_safe, true in place of once."
+  ],
+  "plan_item": []
+}

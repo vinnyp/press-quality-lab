@@ -3,6 +3,7 @@ package importguard
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"go/ast"
 	"go/build"
 	"go/parser"
@@ -108,10 +109,11 @@ func budgetCallProblems(data []byte, budgets []manifestBudget) ([]string, error)
 	sort.Strings(problems)
 	return problems, nil
 }
+
 // QR9: this test checks the clause's behavior.
 func TestManifestBudgetCalls(t *testing.T) {
 	root := moduleRoot(t)
-	data, err := os.ReadFile(filepath.Join(root, "docs/specs/conformance-collection-1.1/suite/manifest.json"))
+	data, err := os.ReadFile(filepath.Join(root, kitpath.Active+"/suite/manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,6 +191,7 @@ func TestManifestBudgetCalls(t *testing.T) {
 		t.Fatalf("fixed budgets: clean=%t timeout=%t", cleanFound, timeoutFound)
 	}
 }
+
 // QR9: this test checks the clause's behavior.
 func TestManifestBudgetCallControls(t *testing.T) {
 	budgets := []manifestBudget{{"wait", "scaled", 5}, {"bound", "fixed", 2}}
@@ -240,6 +243,7 @@ func provenanceReadProblems(data []byte) ([]string, error) {
 	})
 	return problems, nil
 }
+
 // QR10: this test checks the clause's behavior.
 func TestSuiteProvenanceReadBoundary(t *testing.T) {
 	root := moduleRoot(t)
@@ -292,7 +296,7 @@ func TestSuiteProvenanceReadBoundary(t *testing.T) {
 
 func TestManifestTestPackages(t *testing.T) {
 	root := moduleRoot(t)
-	data, err := os.ReadFile(filepath.Join(root, "docs/specs/conformance-collection-1.1/suite/manifest.json"))
+	data, err := os.ReadFile(filepath.Join(root, kitpath.Active+"/suite/manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,13 @@
+{
+  "report_version": "2",
+  "mode": "live",
+  "host": "not_determined",
+  "standing": "not_determined",
+  "baseline_standing": null,
+  "withdrawn": [],
+  "live": null,
+  "refusal": {
+    "rule": "QL11",
+    "cause": "key_missing"
+  }
+}

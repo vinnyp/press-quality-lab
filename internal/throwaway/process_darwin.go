@@ -29,15 +29,9 @@ func ProcessStart(pid int) (string, error) {
 func EndGroup(pid int) error {
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		procs, err := unix.SysctlKinfoProcSlice("kern.proc.pgrp", pid)
+		live, err := groupLive(pid)
 		if err != nil {
 			return err
-		}
-		live := false
-		for _, p := range procs {
-			if p.Proc.P_stat != 5 {
-				live = true
-			}
 		}
 		if !live {
 			return nil
@@ -60,3 +54,17 @@ func openAt(dir int, name string, flags int, mode uint32) (int, error) {
 func renameAt(fd int, from, to string) error { return unix.Renameat(fd, from, fd, to) }
 
 func unlinkAt(fd int, name string) error { return unix.Unlinkat(fd, name, 0) }
+
+func groupLive(pid int) (bool, error) {
+	procs, err := unix.SysctlKinfoProcSlice("kern.proc.pgrp", pid)
+	if err != nil {
+		return false, err
+	}
+	live := false
+	for _, p := range procs {
+		if p.Proc.P_stat != 5 {
+			live = true
+		}
+	}
+	return live, nil
+}

@@ -53,12 +53,12 @@ func TestCorpusCopy(t *testing.T) {
 			withdrawals++
 		}
 	}
-	for release, n := range map[string]int{"X-test.1": 3, "V-test.1": 1, "Z-test.subject": 1, "Z-test.computation": 1, "W-test.1": 1, "Y-test.1": 1} {
+	for release, n := range map[string]int{"C-test.1": 1, "X-test.1": 3, "V-test.1": 1, "Z-test.subject": 1, "Z-test.computation": 1, "W-test.1": 1, "Y-test.1": 1} {
 		if counts[release] != n {
 			t.Fatalf("%s: %d want %d", release, counts[release], n)
 		}
 	}
-	if len(counts) != 6 || withdrawals != 2 {
+	if len(counts) != 7 || withdrawals != 2 {
 		t.Fatalf("unexpected corpus entries: %v %d", counts, withdrawals)
 	}
 }

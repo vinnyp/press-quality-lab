@@ -39,30 +39,9 @@ func ProcessStart(pid int) (string, error) {
 func EndGroup(pid int) error {
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		entries, err := os.ReadDir("/proc")
+		live, err := groupLive(pid)
 		if err != nil {
 			return err
-		}
-		live := false
-		for _, e := range entries {
-			id, err := strconv.Atoi(e.Name())
-			if err != nil {
-				continue
-			}
-			f, err := processFields(id)
-			if errors.Is(err, os.ErrNotExist) {
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			group, err := strconv.Atoi(f[2])
-			if err != nil {
-				return err
-			}
-			if group == pid && f[0] != "Z" && f[0] != "X" {
-				live = true
-			}
 		}
 		if !live {
 			return nil
@@ -85,3 +64,24 @@ func openAt(dir int, name string, flags int, mode uint32) (int, error) {
 func renameAt(fd int, from, to string) error { return syscall.Renameat(fd, from, fd, to) }
 
 func unlinkAt(fd int, name string) error { return syscall.Unlinkat(fd, name) }
+
+func groupLive(pid int) (bool, error) {
+	return groupLiveAfterLeader(pid, processFields, scanGroup)
+}
+
+func scanGroup(pid int) (bool, error) {
+	return scanGroupListings(pid, func() ([]int, error) {
+		entries, err := os.ReadDir("/proc")
+		if err != nil {
+			return nil, err
+		}
+		var ids []int
+		for _, entry := range entries {
+			id, err := strconv.Atoi(entry.Name())
+			if err == nil {
+				ids = append(ids, id)
+			}
+		}
+		return ids, nil
+	}, processFields)
+}

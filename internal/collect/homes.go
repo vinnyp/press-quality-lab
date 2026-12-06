@@ -12,6 +12,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
@@ -24,6 +25,7 @@ type preparation struct {
 }
 
 type homeSource struct {
+	syncHome    string
 	preparation preparation
 	source      observe.Source
 	controls    observe.Controls
@@ -34,10 +36,11 @@ type homeSource struct {
 	books       map[string]string
 	homes       map[string]*throwaway.Workspace
 	captures    map[string][]observe.Invocation
+	mcpRuns     map[string]observe.Run
 }
 
 func newHomeSource(p plan.Plan, source observe.Source, options Options) *homeSource {
-	s := &homeSource{preparation: preparation{random: rand.Reader, compare: throwaway.CompareHomes, plant: throwaway.PlantGivenCanary, snapshot: throwaway.SnapshotPlanted, backdate: throwaway.BackdatePlanted}, source: source, directory: p.SubjectDirectory, options: options, checks: map[string]plan.Check{}, books: map[string]string{}, homes: map[string]*throwaway.Workspace{}, captures: map[string][]observe.Invocation{}}
+	s := &homeSource{preparation: preparation{random: rand.Reader, compare: throwaway.CompareHomes, plant: throwaway.PlantGivenCanary, snapshot: throwaway.SnapshotPlanted, backdate: throwaway.BackdatePlanted}, source: source, directory: p.SubjectDirectory, options: options, checks: map[string]plan.Check{}, books: map[string]string{}, homes: map[string]*throwaway.Workspace{}, captures: map[string][]observe.Invocation{}, mcpRuns: map[string]observe.Run{}}
 	for _, ch := range p.Checks {
 		s.checks[ch.ID] = ch
 	}
@@ -49,11 +52,16 @@ func (s *homeSource) Controls() (observe.Controls, error) {
 	return c, err
 }
 func (s *homeSource) close() error {
-	if s.workspace == nil {
-		return nil
+	var err error
+	if closer, ok := s.source.(interface{ CloseMCP() error }); ok {
+		err = closer.CloseMCP()
 	}
-	return s.workspace.Remove()
+	if s.workspace != nil {
+		err = errors.Join(err, s.workspace.Remove())
+	}
+	return err
 }
+
 func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, error) {
 	if s.options.RunDirectory == "" {
 		return "", &plan.Fault{Rule: "QE20", Cause: "run directory required"}
@@ -103,7 +111,11 @@ func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, e
 			return "", &plan.Fault{Rule: "QE2", Cause: "seed copy differs from plan"}
 		}
 	}
-	if err := throwaway.EmptyHome(home); err != nil {
+	if ch.Mode.IsLive() {
+		if err := throwaway.PrepareLiveHome(home); err != nil {
+			return "", err
+		}
+	} else if err := throwaway.EmptyHome(home); err != nil {
 		return "", err
 	}
 	if s.options.PathCreated != nil {
@@ -119,6 +131,28 @@ func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, e
 }
 func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, canary string) (observe.Spec, error) {
 	kind := homeText(key["home"])
+	if ch.Mode.IsLive() {
+		spec.NeedsCredential = false
+		if key["family"] != "discovery" && key["computation"] == nil {
+			if ch.Preimage["family"] == "sync" {
+				words := discoveryArray(key["words"])
+				if key["kind"] == "enumeration" {
+					words = discoveryArray(discoveryObject(ch.Preimage["parameters"])["command"])
+				}
+				spec.NeedsCredential = plan.LiveCommandNeedsCredential(ch.Subject, words)
+			} else if key["kind"] == "server_start" {
+				spec.NeedsCredential = plan.MCPStartNeedsCredential(ch.Subject, key)
+			} else if key["kind"] == "tool_call" {
+				spec.NeedsCredential = plan.MCPTool(ch.Subject, key["tool"])["needs_credential"] == true
+			} else {
+				spec.NeedsCredential = plan.LiveNeedsCredential(ch.Subject, ch.Preimage)
+			}
+		}
+		kind = liveHome(ch, key)
+		if (ch.Preimage["family"] == "sync" || ch.Preimage["family"] == "source_label" && ch.Preimage["probe"] == "store") && key["computation"] == nil {
+			kind = "runbook"
+		}
+	}
 	switch kind {
 	case "seed", "empty", "planted", "runbook", "scratch":
 	default:
@@ -126,8 +160,24 @@ func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, 
 	}
 	home := ""
 	book := homeText(key["runbook"])
+	syncFamily := ch.Mode.IsLive() && (ch.Preimage["family"] == "sync" || ch.Preimage["family"] == "source_label" && ch.Preimage["probe"] == "store") && key["computation"] == nil
+	if key["kind"] == "server_start" || key["kind"] == "tool_call" {
+		start := key
+		if key["kind"] == "tool_call" {
+			start = discoveryObject(key["start"])
+		}
+		book = homeText(start["runbook"])
+		if book == "" {
+			book = "mcp:" + string(strictjson.Write(strictjson.Object(start)))
+		}
+		kind = "runbook"
+	}
 	if kind == "runbook" {
-		home = s.books[book]
+		if syncFamily {
+			home = s.syncHome
+		} else {
+			home = s.books[book]
+		}
 	}
 	if home == "" {
 		var err error
@@ -136,7 +186,11 @@ func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, 
 			return spec, err
 		}
 		if kind == "runbook" {
-			s.books[book] = home
+			if syncFamily {
+				s.syncHome = home
+			} else {
+				s.books[book] = home
+			}
 		}
 	}
 	spec.HomePath, spec.HomeKind = home, kind
@@ -252,6 +306,13 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 			return observe.Run{}, err
 		}
 	}
+	cacheKey := ""
+	if key["kind"] == "server_start" || key["kind"] == "tool_call" {
+		cacheKey = string(strictjson.Write(strictjson.Object(key)))
+		if run, ok := s.mcpRuns[cacheKey]; ok {
+			return run, nil
+		}
+	}
 	ch, ok := s.checks[spec.CheckID]
 	if !ok {
 		return observe.Run{}, &plan.Fault{Rule: "KTD13", Cause: "missing home context"}
@@ -263,7 +324,7 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 	if prepared.HomeKind != "runbook" {
 		defer func() { err = errors.Join(err, s.removeHome(prepared.HomePath)) }()
 	}
-	if ch.Preimage["probe"] == "store_unchanged" {
+	if decide.CommonCheck(ch).Preimage["probe"] == "store_unchanged" {
 		prepared.StoreControl, err = s.storeControl(ch)
 		if err != nil {
 			return observe.Run{}, err
@@ -275,6 +336,9 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 	run, err := s.source.Observe(key, prepared)
 	if err != nil {
 		return observe.Run{}, err
+	}
+	if cacheKey != "" {
+		s.mcpRuns[cacheKey] = run
 	}
 	p := run.Details.Planted
 	if err := afterObserve(s.options, key, prepared, run); err != nil {
@@ -301,7 +365,7 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 		planted.ControlEnd = &observe.InvocationProtocol{End: control.End, Markers: control.Markers}
 		run.Details.Planted = &planted
 	}
-	if key["home"] == "runbook" {
+	if prepared.HomeKind == "runbook" {
 		book := homeText(key["runbook"])
 		s.captures[book] = append(s.captures[book], observe.Invocation{Key: key, Run: run})
 	}

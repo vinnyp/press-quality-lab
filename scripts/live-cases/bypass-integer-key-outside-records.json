@@ -1,0 +1,200 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/sync/records/part",
+      "value": "/data/*"
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [
+    {
+      "raw_body": "eyJkYXRhIjpbeyJpZCI6MX0seyJpZCI6Mn1dLCJyZWNvcmRzIjpbeyJpZCI6M31dLCJlbmQiOnRydWUsInRvdGFsIjozfQ=="
+    }
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL35",
+    "QL40",
+    "QL42",
+    "QL52"
+  ],
+  "covers": [
+    "cause:record_key_unexplained"
+  ],
+  "named": "byte_bound/list",
+  "twin": "bypass-integer-key-outside-records-twin",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "record_key_unexplained"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "record_key_unexplained"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": {
+      "not_observed": "network_unverifiable",
+      "cause": "record_key_unexplained"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "record_key_unexplained"
+    },
+    "source_label/remote:list": {
+      "not_observed": "network_unverifiable",
+      "cause": "record_key_unexplained"
+    },
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 7
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 7
+      },
+      {
+        "class": "injected",
+        "count": 3
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list: the inline raw_body switch makes every answered response of the widgets resource the literal body {\"data\":[{\"id\":1},{\"id\":2}],\"records\":[{\"id\":3}],\"end\":true,\"total\":3}. The subject file declares QL52's records part as /data/* with key /id, so each response holds the integer keys 1 and 2 (QL35's responses' keys). The subject reads its records from /records, so list prints {\"end\":true,\"records\":[{\"id\":3}],\"source\":\"remote\"} after one page (end true), and its output carries the key 3 at live.sync.list.key, /records/*/id. The number 3 is in the body only outside the declared records part, at /records/0/id and at /total; QL35 reads only the values at records.key of each record at records.part, so 3 is held by no response, and seed_records is null. The checks that read this invocation's exchanges are not observed with network_unverifiable and the cause bypass at QL42 step 15 (QL35, QL40). Under the text before 2026-12-04, which counted a number anywhere in a recorded body, the total field alone would have held it.",
+    "exit_codes/list, store_unchanged/list, determinism:list and source_label/remote:list: each remote list run reads the same one body and prints the same key 3, so the same signal decides them (QL35, QL42 step 15); determinism's first run decides.",
+    "Every other check stays held: the arms are outside QL35 and fail before printing (the key-unset, 429 and 5xx arms are injected, the canary's wrong key is answered 401 before any switch, the closed port sends nothing); search and count run help only; get and sync are kept from running as in run-bypass-unrecorded-key, so no sync family is placed, while live.sync stays an object, which is what makes the signal apply (QL35). The key-leak probe saw the key go out (QL47).",
+    "Calls: each of the six remote list runs (byte bound, exit codes, store unchanged, determinism twice, source label) makes one request, plus the canary's: list 7, answered 7, injected 3; derived, not checked against a run. The twin bypass-integer-key-outside-records-twin differs in the subject file alone, declaring the records part /records/*, where 3 is held."
+  ],
+  "plan_item": []
+}

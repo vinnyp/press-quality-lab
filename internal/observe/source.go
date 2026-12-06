@@ -14,8 +14,11 @@ type Spec struct {
 	PlantedBefore       FileFacts
 	Before              HomeSnapshot
 	CapturePaths        map[string]string
-	Control             bool
-	StoreControl        *bool
+	// ExchangeReads contains only the named steps for a live computation.
+	ExchangeReads   []Invocation
+	NeedsCredential bool
+	Control         bool
+	StoreControl    *bool
 	// BudgetSeconds supplies this invocation's budget, including QD2's fixed
 	// discovery budget and QA6's computation budget; zero uses planned context.
 	BudgetSeconds int

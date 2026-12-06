@@ -27,6 +27,7 @@ type Resolution struct {
 	Keys                                                              []Object
 }
 type Input struct {
+	Mode         plan.Mode
 	Plan         plan.Plan
 	Results      map[string]Resolution
 	Request      string
@@ -112,10 +113,13 @@ func Build(in Input) (docResult Object, display EvidenceCopy, buildErr error) {
 			if n > 1 {
 				id = fmt.Sprintf("%s#%d", id, i+1)
 			}
+			if in.Mode.IsLive() {
+				t = string(in.Mode)
+			}
 			targets = append(targets, Object{"kind": "invocation", "id": id, "tier": t})
 		}
 		artifact := any(nil)
-		if ch.Preimage["probe"] == "store_unchanged" && len(keys) > 0 {
+		if (ch.Preimage["probe"] == "store_unchanged" || ch.Preimage["family"] == "store_unchanged") && len(keys) > 0 {
 			artifact = ch.Preimage["store"]
 		}
 		if ch.Preimage["probe"] == "planted_secret" {
@@ -124,6 +128,9 @@ func Build(in Input) (docResult Object, display EvidenceCopy, buildErr error) {
 		}
 		if in.Scripted {
 			tier = "scripted"
+		}
+		if in.Mode.IsLive() {
+			tier = string(in.Mode)
 		}
 		if path, ok := artifact.(string); ok {
 			targets = append(targets, Object{"kind": "artifact", "id": path, "tier": tier})
@@ -135,7 +142,7 @@ func Build(in Input) (docResult Object, display EvidenceCopy, buildErr error) {
 		evidence = append(evidence, Object{"check_id": ch.ID, "outcome": string(r.Result.Outcome), "reason": reason, "failure_kind": r.FailureKind, "target_size": r.TargetSize, "precondition_observed": r.PreconditionObserved, "expected": r.Expected, "observed": r.Observed, "targets": targets, "tier": tier, "evaluator": Object{"kind": "deterministic", "model": nil}})
 	}
 	tier := "live"
-	if in.Scripted {
+	if in.Scripted && !in.Mode.IsLive() {
 		tier = "scripted"
 	}
 	markers := in.Markers

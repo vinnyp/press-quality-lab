@@ -25,7 +25,7 @@ func TestCreate(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got["binary"] != "bin/subject" || got["subject_file_version"] != "1.0" {
+	if got["binary"] != "bin/subject" || got["subject_file_version"] != "1.1" {
 		t.Fatal(got)
 	}
 	for _, key := range []string{"declared_count", "seed", "store", "secret"} {
@@ -46,7 +46,7 @@ func TestCreate(t *testing.T) {
 			t.Fatalf("%s: %#v", key, got[key])
 		}
 	}
-	if !reflect.DeepEqual(got["prompts"], map[string]any{"version": ""}) || len(got) != 13 {
+	if !reflect.DeepEqual(got["prompts"], map[string]any{"version": ""}) || len(got) != 14 {
 		t.Fatal(got)
 	}
 }
