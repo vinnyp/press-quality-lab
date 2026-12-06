@@ -977,6 +977,28 @@ func testAuthoredSources(t *testing.T, scenario string, source *liveCommandSourc
 				want = decide.NotObserved
 				cause = "record_key_unexplained"
 			}
+			if scenario == "authored_key_earlier" {
+				// QL35's shortfall applies to store-only runbook steps too.
+				want, cause = decide.NotObserved, "bypass"
+				// With no minimum, the earlier response explains the output keys.
+				calls := liveObject(decl["calls"])
+				calls["min"] = strictjson.Number("0")
+				t.Run("earlier_response_explains", func(t *testing.T) {
+					control := decide.Resolve(ch, observe.Controls{}, evidence)
+					if control.Fault != nil || control.Outcome != decide.Outcome("held") || control.Cause != "" {
+						t.Fatalf("earlier response control %+v", control)
+					}
+				})
+				t.Run("missing_earlier_response", func(t *testing.T) {
+					missing := evidence
+					missing.Captures = nil
+					control := decide.Resolve(ch, observe.Controls{}, missing)
+					if control.Fault != nil || control.Outcome != decide.NotObserved || control.Cause != "record_key_unexplained" {
+						t.Fatalf("missing earlier response control %+v", control)
+					}
+				})
+				calls["min"] = strictjson.Number("1")
+			}
 			if got.Fault != nil || got.Outcome != want || got.Cause != cause || got.FailureKind != failure || got.Unasserted4xx != (scenario == "authored_note") {
 				t.Fatalf("got %+v facts %+v stderr %s", got, evidence.Invocations[0].Run.Live.Exchanges, evidence.Invocations[0].Run.Stderr)
 			}
