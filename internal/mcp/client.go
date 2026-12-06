@@ -69,7 +69,9 @@ type Options struct {
 	Launcher    Launcher
 	Environment []string
 	Revision    string
-	Budget      Budget
+	// Relaunch supplies a new server segment environment after discovery ended a launch.
+	Relaunch func() ([]string, error)
+	Budget   Budget
 }
 
 // EndReason keeps simultaneous end observations without choosing between them.
@@ -477,8 +479,14 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 				continue
 			}
 			if hasID {
-				a.InputRequired = true
-				if err = c.write(map[string]any{"jsonrpc": "2.0", "id": members["id"], "error": map[string]any{"code": -32601, "message": "method not found"}}); err != nil {
+				reply := map[string]any{"jsonrpc": "2.0", "id": members["id"]}
+				if methodName == "ping" {
+					reply["result"] = map[string]any{}
+				} else {
+					a.InputRequired = true
+					reply["error"] = map[string]any{"code": -32601, "message": "method not found"}
+				}
+				if err = c.write(reply); err != nil {
 					return c.writeFailure(a, err)
 				}
 			}
@@ -583,6 +591,14 @@ func prefixMethod(line []byte) bool {
 
 func (c *Client) launch() (err error) {
 	o := c.options
+	if c.starts > 0 && o.Relaunch != nil {
+		environment, err := o.Relaunch()
+		if err != nil {
+			return err
+		}
+		o.Environment = environment
+		c.options.Environment = environment
+	}
 	if o.Workspace == nil {
 		return fmt.Errorf("MCP workspace required")
 	}

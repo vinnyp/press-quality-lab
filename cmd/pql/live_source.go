@@ -36,6 +36,11 @@ import (
 var liveRelayBound = 130 * time.Second
 
 type liveCommandSource struct {
+	mcpReady         map[string]chan struct{}
+	mcpValues        map[string]string
+	mcpUnattributed  map[string]bool
+	mcpSessions      map[string]*liveMCPSession
+	mcpCopy          throwaway.LiveCopy
 	writer           *recording.Writer
 	replay           *recording.Replayer
 	replaySet        *recording.ReplaySet
@@ -134,6 +139,19 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 	}
 	storeConfig.DisableSetBound = o.RecordTo == ""
 	storeConfig.SetLimit = o.RecordingLimit
+	if set == nil {
+		s.mcpValues = map[string]string{}
+		for _, v := range liveArray(liveObject(liveObject(p.Subject["live"])["mcp"])["tools"]) {
+			tool := liveObject(v)
+			if liveObject(tool["per_grade_arg"])["argument"] != nil {
+				value, e := liveToken()
+				if e != nil {
+					return nil, nil, e
+				}
+				s.mcpValues[liveString(tool["name"])] = "pql-" + value
+			}
+		}
+	}
 	s.streamMasker = masker
 	s.config = config
 	s.placeCredentials = storeConfig.PlaceCredentials
@@ -143,6 +161,15 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 	}
 	lm := storeConfig.Masker
 	s.copy = p.LiveBinary
+	s.mcpCopy = s.copy
+	if p.MCPExecutable != nil {
+		s.mcpCopy = p.LiveMCP
+		changed, e := s.mcpCopy.Changed()
+		if e != nil || changed || fmt.Sprintf("%x", s.mcpCopy.Sum) != p.MCPExecutable.Digest {
+			return nil, nil, &plan.Fault{Rule: "QL21", Cause: "copy_changed"}
+		}
+	}
+
 	changed, copyErr := s.copy.Changed()
 	if !(set != nil && p.Binary.Path == "" && p.Binary.Digest == "") && (copyErr != nil || changed || fmt.Sprintf("%x", s.copy.Sum) != p.Binary.Digest) {
 		return nil, nil, &plan.Fault{Rule: "QL21", Cause: "copy_changed"}
@@ -321,6 +348,18 @@ func (s *liveCommandSource) Controls() (observe.Controls, error) {
 	return observe.Controls{KnownFastWithin: s.process.KnownFastWithin, PrivateCopyUnchanged: true}, nil
 }
 func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
+	if f, ok := frame.(*relaywire.EngineResult); ok {
+		s.mu.Lock()
+		ready := s.mcpReady[f.ID]
+		if ready != nil {
+			delete(s.mcpReady, f.ID)
+			close(ready)
+		}
+		s.mu.Unlock()
+		if ready != nil {
+			return nil
+		}
+	}
 	if f, ok := frame.(*relaywire.Exchange); ok && f.Invocation == "identity" {
 		return nil
 	}
@@ -408,6 +447,31 @@ func (s *liveCommandSource) Refusal(f *relaywire.Refusal, c unconfined.RelayRefu
 	if err != nil {
 		return err
 	}
+	if !facts.Incomplete && (facts.Rule == "QL29" || facts.Rule == "QL34") {
+		var detail struct {
+			Server     string
+			Running    []string
+			Invocation string
+		}
+		if err := json.Unmarshal(f.Record, &detail); err != nil {
+			return err
+		}
+		s.mu.Lock()
+		if s.mcpUnattributed == nil {
+			s.mcpUnattributed = map[string]bool{}
+		}
+		if detail.Server != "" {
+			s.mcpUnattributed[detail.Server] = true
+		}
+		for _, id := range detail.Running {
+			s.mcpUnattributed[id] = true
+		}
+		if detail.Invocation != "" {
+			s.mcpUnattributed[detail.Invocation] = true
+		}
+		s.mu.Unlock()
+	}
+
 	if facts.Rule == "QL44" {
 		s.mu.Lock()
 		s.exchanges[facts.Invocation] = append(s.exchanges[facts.Invocation], observe.Exchange{Refusal: "QL44"})
@@ -424,6 +488,9 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 		if err := s.store.LearnedEnd(); err != nil {
 			return observe.Run{}, err
 		}
+	}
+	if key["kind"] == "server_start" || key["kind"] == "tool_call" {
+		return s.invokeMCP(key, spec, in)
 	}
 	if key["computation"] != nil {
 		return observe.Run{}, &decide.LiveScaffoldFault{Fault: &plan.Fault{Rule: "QE16", Cause: "U16a decision unavailable: live computation"}}
@@ -556,11 +623,12 @@ func contextWithRelayBound() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.Background(), liveRelayBound)
 }
 func (s *liveCommandSource) close() error {
+	mcpErr := s.CloseMCP()
 	defer func() { s.mu.Lock(); clear(s.exchanges); s.mu.Unlock() }()
 	ctx, cancel := contextWithRelayBound()
 	defer cancel()
 	_, err := s.relay.Stop(ctx)
-	return s.finishStore(err)
+	return errors.Join(mcpErr, s.finishStore(err))
 }
 
 func (s *liveCommandSource) finishStore(err error) error {

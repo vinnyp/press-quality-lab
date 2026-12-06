@@ -1008,10 +1008,9 @@ func (b *liveBuilder) reserveOnce() {
 func LiveNeedsCredential(subject, preimage Object) bool {
 	inv := obj(preimage["invocation"])
 	if inv == nil {
-		// TODO U13: server starts select credentials from the tools of the
-		// MCP family, or from the tools called by this runbook (QL21).
+		// Server starts select the union of their tools' credential needs (QL21).
 		if preimage["family"] == "mcp" {
-			panic(&Fault{Rule: "QL8", Cause: "MCP server credential selection requires U13"})
+			return MCPStartNeedsCredential(subject, ServerStartKey(nil, "mcp", 1))
 		}
 		// TODO U15: sync selects credentials for each actual command it runs,
 		// not from the family's null invocation (QL21).

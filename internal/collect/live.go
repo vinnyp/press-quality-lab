@@ -78,3 +78,10 @@ func (s *liveSource) RecordingBound() bool {
 	}
 	return false
 }
+
+func (s *liveSource) CloseMCP() error {
+	if c, ok := s.source.(interface{ CloseMCP() error }); ok {
+		return c.CloseMCP()
+	}
+	return nil
+}

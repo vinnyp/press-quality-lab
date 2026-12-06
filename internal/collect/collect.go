@@ -170,10 +170,29 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		earlier[ch.ID] = result
 		return nil
 	}
+	// QL43: a generated MCP server ends before the next family or runbook.
+	mcpRunning := false
+	closeMCP := func() error {
+		if !mcpRunning {
+			return nil
+		}
+		mcpRunning = false
+		if c, ok := source.source.(interface{ CloseMCP() error }); ok {
+			return c.CloseMCP()
+		}
+		return nil
+	}
 	// QP1's probes keep their existing serving procedure and order.
 	for i, ch := range p.Checks {
 		if scheduled[i] {
 			continue
+		}
+		if ch.Mode.IsLive() {
+			if ch.Preimage["family"] == "mcp" {
+				mcpRunning = true
+			} else if err := closeMCP(); err != nil {
+				return decided(), err
+			}
 		}
 		if ch.Mode.IsLive() && !recordingBound() {
 			if fault := decide.LiveDecisionFault(ch); fault != nil {
@@ -196,6 +215,9 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		if err := finish(i, facts); err != nil {
 			return decided(), err
 		}
+	}
+	if err := closeMCP(); err != nil {
+		return decided(), err
 	}
 	for _, book := range p.Runbooks {
 		var captures []observe.Invocation

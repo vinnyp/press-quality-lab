@@ -30,7 +30,7 @@ func LiveDecisionFault(ch plan.Check) *LiveScaffoldFault {
 			return &LiveScaffoldFault{&plan.Fault{Rule: "QE16", Cause: "U16a decision unavailable: live authored decision"}}
 		}
 		return nil
-	case "discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism":
+	case "discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism", "mcp":
 		return nil
 	}
 	unit := "U15"
@@ -48,6 +48,9 @@ func LiveDecisionFault(ch plan.Check) *LiveScaffoldFault {
 func liveLevel8(ch plan.Check, c observe.Controls, e Evidence) Result {
 	if fault := LiveDecisionFault(ch); fault != nil {
 		return Result{Fault: fault, Level: 8}
+	}
+	if ch.Preimage["family"] == "mcp" {
+		return mcpResult(ch, e)
 	}
 	if ch.Preimage["family"] == "determinism" {
 		return liveDeterminism(ch, e)

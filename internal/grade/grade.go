@@ -739,6 +739,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		}
 		return front(func(guard LiveHomeGuard, copies map[string]throwaway.LiveCopy) (code int, err error) {
 			planned.LiveBinary = copies[planned.Binary.Path]
+			if planned.MCPExecutable != nil {
+				planned.LiveMCP = copies[planned.MCPExecutable.Path]
+			}
 			planned.LiveBindings = map[string]string{}
 			for _, b := range bindings {
 				planned.LiveBindings[b.Env] = b.Value

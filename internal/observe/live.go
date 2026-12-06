@@ -36,6 +36,8 @@ type Exchange struct {
 
 // LiveFacts accompanies a completed invocation; it is never confinement proof.
 type LiveFacts struct {
+	Unattributed   bool
+	MCP            *MCPFacts
 	BaseURL        string
 	CouldNotStart  bool
 	RelayFault     bool

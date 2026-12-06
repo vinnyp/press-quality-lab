@@ -35,6 +35,7 @@ type Planned struct {
 	MCPExecutable     *Executable
 	LiveBindings      map[string]string
 	LiveBinary        throwaway.LiveCopy
+	LiveMCP           throwaway.LiveCopy
 	Plan              plan.Plan
 	Subject           subject.File
 	Binary            Executable

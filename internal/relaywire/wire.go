@@ -62,17 +62,19 @@ func (*Config) wireType() string { return "config" }
 
 // Open is the open protocol frame.
 type Open struct {
-	Engine     bool            `json:"engine,omitempty"`
-	Invocation string          `json:"invocation"`
-	Segment    string          `json:"segment"`
-	Server     string          `json:"server,omitempty"`
-	Given      bool            `json:"given,omitempty"`
-	NotNeeded  bool            `json:"not_needed,omitempty"`
-	Discovery  bool            `json:"discovery,omitempty"`
-	Tool       bool            `json:"tool,omitempty"`
-	Command    string          `json:"command,omitempty"`
-	Window     string          `json:"window,omitempty"`
-	Stimulus   json.RawMessage `json:"stimulus,omitempty"`
+	// Acknowledge requests an engine-only readiness response after the window opens.
+	Acknowledge string          `json:"acknowledge,omitempty"`
+	Engine      bool            `json:"engine,omitempty"`
+	Invocation  string          `json:"invocation"`
+	Segment     string          `json:"segment"`
+	Server      string          `json:"server,omitempty"`
+	Given       bool            `json:"given,omitempty"`
+	NotNeeded   bool            `json:"not_needed,omitempty"`
+	Discovery   bool            `json:"discovery,omitempty"`
+	Tool        bool            `json:"tool,omitempty"`
+	Command     string          `json:"command,omitempty"`
+	Window      string          `json:"window,omitempty"`
+	Stimulus    json.RawMessage `json:"stimulus,omitempty"`
 }
 
 func (*Open) wireType() string { return "open" }

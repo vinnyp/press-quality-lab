@@ -51,6 +51,11 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	if run.Live == nil {
 		panic(&plan.Fault{Rule: "QL8", Cause: "live invocation lacks final facts"})
 	}
+	if ch.Preimage["family"] == "mcp" && ch.Preimage["probe"] == "start" && run.Live.MCP != nil && run.Live.MCP.Start != nil {
+		facts := *run.Live
+		facts.MCP = facts.MCP.Start
+		run.Live = &facts
+	}
 	validateLiveFacts(run.Live)
 	t := run.Live.Timing
 	for _, x := range run.Live.Exchanges {
@@ -61,6 +66,9 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	}
 	if run.Live.RelayFault {
 		return unobserved("harness_fault", "relay_fault"), 8
+	}
+	if run.Live.Unattributed {
+		return unobserved("network_unverifiable", "unattributed_exchange"), 10
 	}
 	for _, x := range run.Live.Exchanges {
 		if x.Class == "foreign" {
@@ -85,6 +93,9 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		if x.Class == "unmatched" {
 			return unobserved("input_missing", "not_recorded"), 14
 		}
+	}
+	if m := run.Live.MCP; m != nil && m.ServerEnded && ch.Preimage["probe"] != "recovers" {
+		return unobserved("precondition_unmet", "mcp_server_ended"), 16
 	}
 	if run.Live.CouldNotStart {
 		return unobserved("could_not_start", ""), 16
@@ -128,11 +139,14 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	if observe.LiveEngineEnded(run.End, t) {
 		return unobserved("harness_fault", ""), 20
 	}
+	if m := run.Live.MCP; m != nil && (m.Crashed || m.ServerEnded && ch.Preimage["probe"] == "recovers") {
+		return Result{Outcome: "not_held", FailureKind: "crashed", Level: 7}, 20
+	}
 	if run.End.Signal != 0 || run.End.SignalName != "" {
 		return Result{Outcome: "not_held", FailureKind: "crashed", Level: 7}, 20
 	}
 	// TODO U16a: QL42 step 21 family conditions must precede step 24 exit codes.
-	if ch.Preimage["family"] != "determinism" && !acceptedCodeWithEvidence(ch, run.End.Code, e) {
+	if run.Live.MCP == nil && ch.Preimage["family"] != "determinism" && !acceptedCodeWithEvidence(ch, run.End.Code, e) {
 		return Result{Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}, 24
 	}
 	return Result{}, 0
