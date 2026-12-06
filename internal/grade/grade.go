@@ -826,6 +826,11 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 					}
 				}
 				checks = completeRelayEndChecks(p, checks, cause, controls)
+				if relayEnded {
+					if err := resolveEndedKeyLeak(checks, source, controls); err != nil {
+						return 70, errors.Join(endErr, err)
+					}
+				}
 			}
 			if controlErr != nil {
 				return 70, errors.Join(collectErr, e, controlErr)

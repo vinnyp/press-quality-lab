@@ -37,6 +37,7 @@ type Exchange struct {
 
 // LiveFacts accompanies a completed invocation; it is never confinement proof.
 type LiveFacts struct {
+	LeakTexts []LeakText
 	// CanaryFirst is the first forwarded Basic canary exchange of the grade.
 	// Later Basic canary arms are served from that exchange, without forwarding.
 	CanaryFirst    *Exchange

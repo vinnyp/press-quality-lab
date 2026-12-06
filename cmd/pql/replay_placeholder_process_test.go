@@ -59,8 +59,8 @@ func TestReplayPlaceholderProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, out, diagnostic := frontProcess(t, path, "grade", subjectPath, "--mode", "replay", "--replay-from", set, "--json", "--seam", "account-home="+home)
-	// The CLI reaches the remaining key-leak scaffold after the built families.
-	if code != 70 || !strings.Contains(string(diagnostic), "U15 decision unavailable: live key_leak decision") {
+	// Placeholders leave the checks unobserved after collection completes.
+	if code != 4 || strings.Contains(string(diagnostic), "decision unavailable") {
 		t.Fatalf("code %d %s", code, diagnostic)
 	}
 	if !strings.Contains(string(out), "placeholder_unfilled") {

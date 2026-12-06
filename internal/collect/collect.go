@@ -14,8 +14,9 @@ import (
 
 // Check pairs a planned check with its resolution.
 type Check struct {
-	Plan   plan.Check
-	Result decide.Result
+	KeyLeak *observe.KeyLeakFacts
+	Plan    plan.Check
+	Result  decide.Result
 	// BeforeOverride preserves QA7 standing when an early end applies QS5/QD3.
 	BeforeOverride decide.Result
 	Invocations    []observe.Invocation
@@ -172,7 +173,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 	}
 	// QP1's probes keep their existing serving procedure and order.
 	for i, ch := range p.Checks {
-		if scheduled[i] {
+		if scheduled[i] || ch.Mode.IsLive() && ch.Preimage["family"] == "key_leak" {
 			continue
 		}
 		if ch.Mode.IsLive() && !recordingBound() {
@@ -313,6 +314,26 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 				return decided(), err
 			}
 		}
+	}
+	for i, ch := range p.Checks {
+		if !ch.Mode.IsLive() || ch.Preimage["family"] != "key_leak" {
+			continue
+		}
+		var scan observe.KeyLeakFacts
+		if scanner, ok := source.source.(interface {
+			KeyLeakEvidence() (observe.KeyLeakFacts, error)
+		}); ok {
+			var err error
+			scan, err = scanner.KeyLeakEvidence()
+			if err != nil {
+				return decided(), err
+			}
+		}
+		facts := decide.Evidence{Discovery: discovery, Membership: membership, Earlier: earlier, KeyLeak: &scan}
+		if err := finish(i, facts); err != nil {
+			return decided(), err
+		}
+		checks[i].KeyLeak = &scan
 	}
 	for i := range checks {
 		checks[i].Result = decide.FinalOverride(checks[i].Plan, checks[i].Result)

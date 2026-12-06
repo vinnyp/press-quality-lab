@@ -37,6 +37,9 @@ import (
 var liveRelayBound = 130 * time.Second
 
 type liveCommandSource struct {
+	keyLeaks         *keyLeakCollector
+	closeOnce        sync.Once
+	closeError       error
 	writer           *recording.Writer
 	replay           *recording.Replayer
 	replaySet        *recording.ReplaySet
@@ -136,6 +139,11 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 	}
 	storeConfig.DisableSetBound = o.RecordTo == ""
 	storeConfig.SetLimit = o.RecordingLimit
+	s.keyLeaks = newKeyLeakCollector(config, storeConfig.LeakMasker)
+	if p.SeedDirectory != "" {
+		scan, scanErr := throwaway.ScanLiveHome(p.SeedDirectory, throwaway.LiveScanOptions{StoreMax: int64(liveNumber(liveObject(p.Subject["live"])["store_max_bytes"])), Visit: func(_ string, b []byte, _ uint32) { s.keyLeaks.response(string(b)) }})
+		s.keyLeaks.facts.ScanBound = scanErr != nil || scan.Unreadable || scan.BoundReached
+	}
 	s.streamMasker = masker
 	s.config = config
 	s.placeCredentials = storeConfig.PlaceCredentials
@@ -327,6 +335,9 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 	if f, ok := frame.(*relaywire.Exchange); ok && f.Invocation == "identity" {
 		return nil
 	}
+	if f, ok := frame.(*relaywire.Exchange); ok && s.keyLeaks != nil {
+		s.keyLeaks.exchange(f, s.config)
+	}
 	if err := s.store.Observe(frame); err != nil {
 		return err
 	}
@@ -464,6 +475,9 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 		}
 		defer s.replay.Close(id)
 	}
+	if s.keyLeaks != nil {
+		s.keyLeaks.subject(id)
+	}
 	if s.placeCredentials != nil {
 		s.placeCredentials(id, placed)
 	}
@@ -502,6 +516,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 		}
 	}
 	run, runErr := observeLive(&s.process, unconfined.Invocation{Copy: s.copy, Args: args, Settings: settings, Budget: unconfined.Budget{Duration: time.Duration(spec.BudgetSeconds) * time.Second, MaxCalls: maximum, Pacing: time.Duration(s.config.PacingNanoseconds)}}, s.relay, id)
+	s.CaptureKeyLeakInvocation(key, spec, in, run)
 	s.store.LearnText(string(run.Stdout))
 	s.store.LearnText(string(run.Stderr))
 	after, snapshotErr := throwaway.SnapshotHome(spec.HomePath)
@@ -583,6 +598,10 @@ func contextWithRelayBound() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.Background(), liveRelayBound)
 }
 func (s *liveCommandSource) close() error {
+	s.closeOnce.Do(func() { s.closeError = s.closeRelay() })
+	return s.closeError
+}
+func (s *liveCommandSource) closeRelay() error {
 	defer func() { s.mu.Lock(); clear(s.exchanges); s.mu.Unlock() }()
 	ctx, cancel := contextWithRelayBound()
 	defer cancel()
