@@ -128,3 +128,34 @@ func TestU16aOutputKeyTwins(t *testing.T) {
 		})
 	}
 }
+
+func TestU16aPinnedLinkOutsideBase(t *testing.T) {
+	for _, row := range []struct {
+		name, target string
+		bypass       bool
+	}{
+		{"OtherOrigin", "https://elsewhere.invalid/api/items", true},
+		{"OutsideBase", "/outside/items", true},
+		{"RelativeOutsideBase", "../outside/items", true},
+		{"InsideBase", "/api/items%2Fmore", false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			ch, e := authoredRequestFixture()
+			object(object(ch.Preimage["expected"])["literal"])["paging"] = plan.Object{"kind": "link", "part": "/next"}
+			e.Invocations[0].Run.Live.Exchanges[0].ResponseBody = strictjson.Write(plan.Object{"next": row.target})
+			if !row.bypass {
+				next := e.Invocations[0].Run.Live.Exchanges[0]
+				next.Position, next.Path, next.ResponseBody = 2, "items%2Fmore", []byte(`{}`)
+				e.Invocations[0].Run.Live.Exchanges = append(e.Invocations[0].Run.Live.Exchanges, next)
+			}
+			got := Resolve(ch, observe.Controls{}, e)
+			if row.bypass {
+				if got.Outcome != NotObserved || got.Cause != "bypass" {
+					t.Fatalf("got %+v", got)
+				}
+			} else if got.Outcome != "held" || got.Cause != "" {
+				t.Fatalf("got %+v", got)
+			}
+		})
+	}
+}

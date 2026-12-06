@@ -464,3 +464,35 @@ func wrongLiveTypeRule(prefix, field string, parent File) string {
 	}
 	return "QL18"
 }
+
+func TestPagingParameterMultiplicity(t *testing.T) {
+	for _, row := range []struct {
+		name, kind string
+		count      int
+		refuse     bool
+	}{
+		{"CursorAbsent", "cursor", 0, false},
+		{"CursorOnce", "cursor", 1, false},
+		{"CursorRepeated", "cursor", 2, true},
+		{"CounterAbsent", "counter", 0, true},
+		{"CounterOnce", "counter", 1, false},
+		{"CounterRepeated", "counter", 2, true},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			query := strictjson.Array{}
+			for range row.count {
+				query = append(query, strictjson.Array{"page", "0"})
+			}
+			g := File{"kind": row.kind, "part": "/next", "param": "page", "step": nil, "limit": nil, "limit_arg": nil}
+			if row.kind == "counter" {
+				g["part"], g["step"] = nil, strictjson.Number("1")
+			}
+			sequence := File{"requests": strictjson.Array{File{"query": query}}, "paging": g}
+			bad := map[string]bool{}
+			pagingRules(sequence, nil, nil, File{"pointer": "/done", "value": true}, "QL46", bad)
+			if bad["QL46"] != row.refuse {
+				t.Fatalf("refused = %v, want %v", bad["QL46"], row.refuse)
+			}
+		})
+	}
+}

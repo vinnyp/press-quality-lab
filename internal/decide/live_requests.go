@@ -102,7 +102,11 @@ func requestAssertion(ch plan.Check, run observe.Run, e Evidence, through int) R
 	equals := ch.Preimage["predicate"] == "request_equals"
 	position := 0
 	if equals {
-		position, _ = strconv.Atoi(stringNumber(literal["position"]))
+		var err error
+		position, err = strconv.Atoi(stringNumber(literal["position"]))
+		if err != nil {
+			panic(err)
+		}
 		listed = plan.Array{literal}
 	}
 	red := func() Result { return Result{Outcome: "not_held", FailureKind: "predicate", Level: 7} }
@@ -159,10 +163,16 @@ func requestAssertion(ch plan.Check, run observe.Run, e Evidence, through int) R
 		if equals {
 			ended = matched
 		} else if i+1 >= len(listed) && last.Class == "answered" && last.Status >= 200 && last.Status < 300 {
+			if offOriginLink(ch, last, paging) {
+				return syncCovered(ch, e, last, "bypass")
+			}
 			ended = paging == nil || marker != nil && syncPartMatches(last.ResponseBody, marker)
 			if paging != nil {
 				if n, ok := paging["limit"].(strictjson.Number); ok {
-					limit, _ := strconv.Atoi(string(n))
+					limit, err := strconv.Atoi(string(n))
+					if err != nil {
+						panic(err)
+					}
 					ended = ended || i+1 >= limit
 				}
 				if paging["kind"] == "cursor" || paging["kind"] == "link" {
@@ -236,6 +246,23 @@ func offOriginLink(ch plan.Check, previous observe.Exchange, paging plan.Object)
 	if !ok {
 		return false
 	}
-	u, err := url.Parse(value)
-	return err == nil && u.IsAbs() && strings.TrimSuffix(u.Scheme+"://"+u.Host, "/") != object(ch.Subject["live"])["origin"]
+	live := object(ch.Subject["live"])
+	origin, ok := live["origin"].(string)
+	if !ok {
+		return false
+	}
+	basePath, ok := live["base_path"].(string)
+	if !ok {
+		return false
+	}
+	base, err := url.Parse(origin + strings.TrimSuffix(basePath, "/") + "/" + strings.TrimPrefix(previous.Path, "/"))
+	if err != nil {
+		return false
+	}
+	ref, err := url.Parse(value)
+	if err != nil {
+		return false
+	}
+	u := base.ResolveReference(ref)
+	return u.Scheme+"://"+u.Host != origin || !strings.HasPrefix(u.EscapedPath(), strings.TrimSuffix(basePath, "/")+"/")
 }

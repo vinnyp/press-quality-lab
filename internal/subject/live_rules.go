@@ -398,7 +398,7 @@ func pagingRules(sequence File, words strictjson.Array, command File, marker any
 				}
 			}
 		}
-		if count != 1 {
+		if count > 1 || g["kind"] == "counter" && count != 1 {
 			bad[rule] = true
 		}
 	}
