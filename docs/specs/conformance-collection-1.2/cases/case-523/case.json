@@ -844,12 +844,12 @@
           ],
           "exchanges": [
             {
-              "class": "answered",
-              "count": 35
-            },
-            {
               "class": "injected",
               "count": 9
+            },
+            {
+              "class": "answered",
+              "count": 35
             }
           ],
           "refusals": [],

@@ -433,12 +433,12 @@
           "behaviours": [],
           "exchanges": [
             {
-              "class": "answered",
-              "count": 3
-            },
-            {
               "class": "unmatched",
               "count": 2
+            },
+            {
+              "class": "answered",
+              "count": 3
             }
           ],
           "refusals": [],

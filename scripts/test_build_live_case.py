@@ -612,6 +612,7 @@ class BuilderTests(unittest.TestCase):
 
     def test_ends_early_has_record_and_no_twin(self):
         live, twin = self.build()
+        self.assertEqual(live['expect']['report']['live']['summary']['recording_digest'], '0' * 64)
         # Keep the first decision, then interrupt before every remaining check.
         self.spec['ends_early'] = True
         self.spec['observed']['complete'] = False
@@ -646,9 +647,10 @@ class BuilderTests(unittest.TestCase):
                          [{'check_id': r['id'], 'cause': 'relay_fault'} for r in rows if r['id'] != first])
         summary = case['expect']['report']['live']['summary']
         self.assertFalse(summary['complete'])
+        self.assertIsNone(summary['recording_digest'])
         self.assertEqual(summary['cost_report']['total_calls'],
                          sum(r['calls'] for r in self.spec['observed']['calls']))
-        self.assertEqual(summary['exchanges'], self.spec['observed']['exchanges'])
+        self.assertEqual(summary['exchanges'], [{'class': 'injected', 'count': 9}, {'class': 'answered', 'count': 41}])
 
     def test_judge_exit_code_only_when_ended_early(self):
         for case in self.build():
@@ -683,6 +685,49 @@ class BuilderTests(unittest.TestCase):
                          3)
         self.assertEqual(live['expect']['report']['live']['summary']['cost_report']['total_calls'],
                          sum(r['calls'] for r in self.spec['observed']['calls']))
+
+    def test_summary_list_order(self):
+        self.spec['observed']['exchanges'] = [dict(class_=name, count=i + 1)
+            for i, name in enumerate(['answered', 'remote-refused', 'remote-failed', 'foreign', 'unmatched', 'injected'])]
+        for row in self.spec['observed']['exchanges']:
+            row['class'] = row.pop('class_')
+        self.spec['observed']['refusals'] = [dict(rule=rule, count=1) for rule in ['QL44', 'QL34', 'QL29']]
+        for case in self.build():
+            summary = case['expect']['report']['live']['summary']
+            self.assertEqual([r['class'] for r in summary['exchanges']],
+                ['injected', 'unmatched', 'foreign', 'remote-failed', 'remote-refused', 'answered'])
+            self.assertEqual([r['rule'] for r in summary['refusals']], ['QL29', 'QL34', 'QL44'])
+
+    def test_cost_order_and_nonzero_rows(self):
+        self.spec = builder.ids.load(builder.SPECS / 'mcp-known-good.json')
+        self.spec['patch'].extend([
+            dict(op='replace', path='/live/mcp/calls_per_start/max', value=2),
+            dict(op='replace', path='/live/mcp/tools/0/cost_per_call', value='0.5'),
+            dict(op='replace', path='/live/commands/0/cost_per_call', value='0.25')])
+        subject, _ = builder.enumerate_spec(self.spec)
+        path = self.root / 'subject.json'
+        builder.write(path, subject)
+        plan = builder.stated_plan(path, self.spec, self.binary)
+        targets = [r['target'] for r in plan['invocations']]
+        observed = [dict(target=r['target'], calls=r['max_calls'] + 1) for r in plan['invocations']]
+        observed += [dict(target=dict(engine='server_start'), calls=plan['server_starts']['max_calls'] + 1),
+                     dict(target=dict(engine='enumeration'), calls=plan['enumerations']['max_pages'] + 1),
+                     dict(target=dict(engine='identity_check'), calls=1)]
+        self.spec['observed']['calls'] = list(reversed(observed))
+        live, _ = self.build()
+        report = live['expect']['report']['live']['summary']['cost_report']
+        expected = targets + [dict(engine=e) for e in ['server_start', 'enumeration', 'identity_check']]
+        self.assertEqual([r['target'] for r in report['calls']], expected)
+        self.assertEqual([r['target'] for r in report['overruns']], expected[:-1])
+        self.assertTrue(all(r['calls_over'] == 1 for r in report['overruns']))
+        start = next(r for r in report['calls'] if r['target'] == dict(engine='server_start'))
+        self.assertEqual(start['cost'], str(start['calls'] / 2).removesuffix('.0'))
+        self.assertEqual(next(r['cost_over'] for r in report['overruns']
+            if r['target'] == dict(engine='server_start')), '0.5')
+        self.spec['observed']['calls'] = [dict(target=t, calls=0) for t in expected]
+        live, _ = self.build()
+        self.assertEqual(live['expect']['report']['live']['summary']['cost_report'],
+            dict(calls=[], total_calls=0, total_cost='0', overruns=[], bypass_counted=False))
 
     def test_summary_reads_judge_results(self):
         self.spec['outcomes']['byte_bound/list']['target_size'] = 0

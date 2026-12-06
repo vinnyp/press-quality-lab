@@ -925,12 +925,12 @@
           ],
           "exchanges": [
             {
-              "class": "answered",
-              "count": 45
-            },
-            {
               "class": "injected",
               "count": 9
+            },
+            {
+              "class": "answered",
+              "count": 45
             }
           ],
           "refusals": [],

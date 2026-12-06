@@ -67,7 +67,7 @@ The tests check that every R and AE number cited under `docs/` resolves to exact
 Only noreply@anthropic.com and addresses at `users.noreply.github.com` are allowed emails.
 The `ci` workflow runs three jobs on Linux: `gate`, `cases` and `scan`.
 The `promotion` workflow runs the required check of the same name on `pull_request_target`, from the base revision's own definition, for every pull request; it passes at once when the named list and its logs are untouched.
-The confinement spike's suite and its recorder were removed after the conformance collection specification was sealed. Its record is `docs/spikes/2026-11-28-confinement.md`, and its code stays in the history: commit 490d650 is the last commit on `main` that holds it. Until phase 3's verifier exists, no form of the synthetic subject can be recorded again; the sealed recordings are the ones the corpus uses.
+The confinement spike's suite and its recorder were removed after the conformance collection specification was sealed. Its record is `docs/spikes/2026-11-28-confinement.md`, and its code stays in the history: commit 490d650 is the last commit on `main` that holds it. Until phase 3's verifier exists, no offline form of the synthetic subject can be recorded again; the sealed offline recordings are the ones the corpus uses. Live cases record in-run sets for their replay twins, as collection specification 1.2 allows.
 
 Install the pinned tools once, then run `go mod download`:
 

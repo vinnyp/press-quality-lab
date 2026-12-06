@@ -554,12 +554,12 @@
           ],
           "exchanges": [
             {
-              "class": "answered",
-              "count": 19
-            },
-            {
               "class": "injected",
               "count": 3
+            },
+            {
+              "class": "answered",
+              "count": 19
             }
           ],
           "refusals": [],
