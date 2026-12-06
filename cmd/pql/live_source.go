@@ -14,7 +14,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -410,6 +409,7 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 		Body   []byte
 	}
 	var attr struct {
+		Closed            string
 		Cause             string
 		Credentials       json.RawMessage
 		RewrittenLocation string `json:"rewritten_location"`
@@ -429,9 +429,6 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 		return err
 	}
 	query := recording.QueryPairs(u.RawQuery)
-	sort.Slice(query, func(i, j int) bool {
-		return query[i][0] < query[j][0] || query[i][0] == query[j][0] && query[i][1] < query[j][1]
-	})
 	var timing struct {
 		Start int64
 		End   *int64
@@ -447,7 +444,7 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 	if ordinal == 0 {
 		ordinal = 1
 	}
-	xs = append(xs, observe.Exchange{Canary: f.Canary, Position: position, Ordinal: ordinal, Method: request.Method, Path: u.EscapedPath(), Query: query, RequestBody: request.Body, ResponseBody: response.Body, Status: response.Status, Class: f.Class, Cause: attr.Cause, Credentials: attr.Credentials, Started: time.Duration(timing.Start), EndKnown: timing.End != nil, Location: attr.RewrittenLocation})
+	xs = append(xs, observe.Exchange{Canary: f.Canary, Position: position, Ordinal: ordinal, Method: request.Method, Path: u.EscapedPath(), Query: query, RequestBody: request.Body, ResponseBody: response.Body, Status: response.Status, Class: f.Class, Closed: attr.Closed, Cause: attr.Cause, Credentials: attr.Credentials, Started: time.Duration(timing.Start), EndKnown: timing.End != nil, Location: attr.RewrittenLocation})
 	if timing.End != nil {
 		xs[len(xs)-1].Ended = time.Duration(*timing.End)
 	}
@@ -520,7 +517,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 		return s.invokeMCP(key, spec, in)
 	}
 	if key["computation"] != nil {
-		return observe.Run{}, &decide.LiveScaffoldFault{Fault: &plan.Fault{Rule: "QE16", Cause: "U16a decision unavailable: live computation"}}
+		return s.invokeComputation(key, spec, in)
 	}
 	raw := strictjson.Write(strictjson.Object(key))
 	var err error

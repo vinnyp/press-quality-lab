@@ -104,6 +104,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 			}
 		}
 	}
+	var exchangeReads []observe.Invocation
 	serve := func(key plan.Object, ch plan.Check) (observe.Invocation, error) {
 		if err := decide.MayServe(ch, key, p.Scopes); err != nil {
 			return observe.Invocation{}, err
@@ -131,7 +132,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 			}
 		}
 		source.checks[ch.ID] = ch
-		run, err := source.Observe(map[string]any(key), observe.Spec{BudgetSeconds: seconds, CheckID: ch.ID, Preimage: map[string]any(ch.Preimage)})
+		run, err := source.Observe(map[string]any(key), observe.Spec{BudgetSeconds: seconds, CheckID: ch.ID, Preimage: map[string]any(ch.Preimage), ExchangeReads: exchangeReads})
 		if err != nil {
 			return observe.Invocation{}, err
 		}
@@ -422,7 +423,9 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 								}
 							}
 							if found == nil {
+								exchangeReads = decide.ComputationExchanges(ch, map[string]any(key), own)
 								inv, err := serve(key, ch)
+								exchangeReads = nil
 								if err != nil {
 									return decided(), err
 								}

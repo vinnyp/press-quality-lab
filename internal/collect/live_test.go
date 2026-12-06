@@ -17,6 +17,7 @@ type liveStub struct {
 	keys   []observe.Key
 	homes  []string
 	inputs []observe.LiveInput
+	specs  []observe.Spec
 	change func(observe.Key, observe.Run) observe.Run
 }
 
@@ -25,6 +26,7 @@ func (s *liveStub) Invoke(k observe.Key, spec observe.Spec, in observe.LiveInput
 	s.keys = append(s.keys, k)
 	s.homes = append(s.homes, spec.HomePath)
 	s.inputs = append(s.inputs, in)
+	s.specs = append(s.specs, spec)
 	if spec.HomePath == "" {
 		s.t.Fatal("invocation has no fresh home")
 	}
@@ -66,7 +68,7 @@ func TestLiveCommonSequence(t *testing.T) {
 			bare.Preimage["invocation"] = plan.Object{"words": plan.Array{}, "args": plan.Array{}}
 			authored := plan.Check{ID: "authored", Mode: mode, Subject: sub, Preimage: pre(nil)}
 			authored.Preimage["runbook"], authored.Preimage["step"], authored.Preimage["predicate"] = "book", "first", "stdout_equals"
-			authored.Preimage["expected"] = plan.Object{"computation": plan.Object{"argv": plan.Array{"/bin/synthetic"}, "budget_seconds": strictjson.Number("1"), "captures": plan.Array{}}}
+			authored.Preimage["expected"] = plan.Object{"computation": plan.Object{"argv": plan.Array{"/bin/synthetic"}, "budget_seconds": strictjson.Number("1"), "captures": plan.Array{}, "reads": plan.Array{"setup", "first"}}, "reads": plan.Array{"setup", "first"}}
 			authored.Preimage["invocation"] = plan.Object{"words": plan.Array{}, "args": plan.Array{}}
 			step := plan.LiveStepKey(sub, "book", "first", 2, plan.Array{})
 			authored.Keys = []plan.Object{step, {"computation": plan.Array{"/bin/synthetic"}, "runbook": "book", "step": "first", "words": nil, "home": "scratch"}}
@@ -84,6 +86,10 @@ func TestLiveCommonSequence(t *testing.T) {
 				if source.inputs[i].Credentials != "supplied" {
 					t.Fatalf("invocation %d credential %s", i, source.inputs[i].Credentials)
 				}
+			}
+			reads := source.specs[4].ExchangeReads
+			if len(reads) != 2 || reads[0].Key["step"] != "setup" || reads[1].Key["step"] != "first" {
+				t.Fatalf("computation reads %+v", reads)
 			}
 			if len(checks) != 3 || len(source.keys) != 5 {
 				t.Fatalf("checks %d invocations %d", len(checks), len(source.keys))

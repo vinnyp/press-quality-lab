@@ -30,9 +30,6 @@ func LiveDecisionFault(ch plan.Check) *LiveScaffoldFault {
 	}
 	switch ch.Preimage["family"] {
 	case nil:
-		if object(ch.Preimage["parameters"])["compares"] != nil || len(array(object(ch.Preimage["expected"])["reads"])) > 0 {
-			return &LiveScaffoldFault{&plan.Fault{Rule: "QE16", Cause: "U16a decision unavailable: live authored decision"}}
-		}
 		return nil
 	case "discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism", "error_path", "key_leak", "mcp", "source_label":
 		return nil
@@ -70,6 +67,9 @@ func liveLevel8(ch plan.Check, c observe.Controls, e Evidence) Result {
 	}
 	if requestPredicate(ch) {
 		return Result{Outcome: "held", Level: 8}
+	}
+	if ch.Preimage["family"] == nil {
+		return liveAuthoredPredicate(ch, c, e)
 	}
 	return level8(ch, c, e)
 }
@@ -166,7 +166,11 @@ func liveDeterminism(ch plan.Check, e Evidence) Result {
 }
 
 func equalRequests(a, b observe.Exchange, parts strictjson.Array) bool {
-	normalize := func(x observe.Exchange) any {
+	return equalRequestParts(a, b, parts, parts)
+}
+
+func equalRequestParts(a, b observe.Exchange, left, right strictjson.Array) bool {
+	normalize := func(x observe.Exchange, parts strictjson.Array) any {
 		path := strings.Split(strings.TrimPrefix(x.Path, "/"), "/")
 		query := append([][2]string{}, x.Query...)
 		bodyParts := strictjson.Array{}
@@ -197,7 +201,7 @@ func equalRequests(a, b observe.Exchange, parts strictjson.Array) bool {
 		body, _ := comparisonBody(x.RequestBody, bodyParts, false)
 		return []any{x.Method, path, query, string(body), string(x.Credentials)}
 	}
-	return reflect.DeepEqual(normalize(a), normalize(b))
+	return reflect.DeepEqual(normalize(a, left), normalize(b, right))
 }
 
 // comparisonBody applies patterns before parsing, then removes pointer values.

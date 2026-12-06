@@ -60,13 +60,18 @@ func requestDeclaration(ch plan.Check) plan.Object {
 			}
 		}
 	}
+	var selected plan.Object
+	words := array(inv["words"])
+	longest := -1
 	for _, v := range array(live["commands"]) {
 		c := object(v)
-		if strictjson.EqualJSON(c["words"], inv["words"]) {
-			return c
+		prefix := array(c["words"])
+		if len(prefix) <= len(words) && len(prefix) > longest && strictjson.EqualJSON(prefix, words[:len(prefix)]) {
+			selected = c
+			longest = len(prefix)
 		}
 	}
-	return nil
+	return selected
 }
 func assertionParts(ch plan.Check) strictjson.Array {
 	parts := append(strictjson.Array{}, array(liveVolatile(ch)["request"])...)
@@ -227,7 +232,11 @@ func stepRequestAssertions(ch plan.Check) []plan.Check {
 	return result
 }
 func asserted4xx(ch plan.Check, run observe.Run, e Evidence, x observe.Exchange) bool {
-	if !acceptedCodeWithEvidence(ch, 0, e) {
+	successful, known := ch.Preimage["coverage_expects_success"].(bool)
+	if !known {
+		successful = expectsSuccessfulStep(ch, e)
+	}
+	if !successful {
 		return false
 	}
 	for _, pin := range stepRequestAssertions(ch) {
@@ -265,4 +274,44 @@ func offOriginLink(ch plan.Check, previous observe.Exchange, paging plan.Object)
 	}
 	u := base.ResolveReference(ref)
 	return u.Scheme+"://"+u.Host != origin || !strings.HasPrefix(u.EscapedPath(), strings.TrimSuffix(basePath, "/")+"/")
+}
+
+func expectsSuccessfulStep(ch plan.Check, e Evidence) bool {
+	inv := object(ch.Preimage["invocation"])
+	success := plan.Array{strictjson.Number("0")}
+	if inv["tool"] == nil {
+		words := array(inv["words"])
+		longest := -1
+		for _, v := range array(ch.Subject["commands"]) {
+			c := object(v)
+			prefix := array(c["words"])
+			if len(prefix) <= len(words) && len(prefix) > longest && strictjson.EqualJSON(prefix, words[:len(prefix)]) {
+				longest = len(prefix)
+				if c["exit_codes"] != nil {
+					success = array(c["exit_codes"])
+				}
+			}
+		}
+	}
+	accepted := array(object(ch.Preimage["parameters"])["exit_codes"])
+	if ch.Preimage["predicate"] == "exit_code" {
+		accepted = plan.Array{Expected(ch, e)}
+	}
+	if accepted == nil {
+		if inv["tool"] != nil {
+			accepted = plan.Array{strictjson.Number("0")}
+		} else {
+			accepted = success
+		}
+	}
+	for _, code := range accepted {
+		found := false
+		for _, allowed := range success {
+			found = found || strictjson.EqualJSON(code, allowed)
+		}
+		if !found {
+			return false
+		}
+	}
+	return len(accepted) > 0
 }

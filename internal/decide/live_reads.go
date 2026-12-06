@@ -68,9 +68,36 @@ func computationReads(ch plan.Check, e Evidence) []observe.Invocation {
 // Only exchange-level reasons propagate from steps read by a computation.
 // Their crashes and exits belong to those steps' own checks (QA7).
 func readExchangeDecision(ch plan.Check, inv observe.Invocation, e Evidence) (Result, int) {
-	r, step := liveInvocationDecision(ch, inv.Run, e)
+	own := invocationCheck(ch, inv)
+	own.Preimage["coverage_expects_success"] = expectsSuccessfulStep(ch, e)
+	r, step := liveInvocationDecision(own, inv.Run, e)
 	if step == 8 || step >= 10 && step <= 14 || step == 19 {
 		return r, step
 	}
 	return Result{}, 0
+}
+
+// LiveInvocationStep returns the authored runbook and step for a CLI or tool key.
+func LiveInvocationStep(ch plan.Check, key observe.Key) (any, any) {
+	return authoredInvocationStep(ch, key)
+}
+
+// ComputationExchanges selects only this computation's declared reads.
+func ComputationExchanges(ch plan.Check, key observe.Key, e Evidence) []observe.Invocation {
+	ex := object(ch.Preimage["expected"])
+	names := array(ex["reads"])
+	if !reflect.DeepEqual(object(ex["computation"])["argv"], key["computation"]) {
+		names = array(object(object(ex["precondition"])["computation"])["reads"])
+	}
+	var result []observe.Invocation
+	for _, inv := range computationReads(ch, e) {
+		_, step := authoredInvocationStep(ch, inv.Key)
+		for _, name := range names {
+			if step == name {
+				result = append(result, inv)
+				break
+			}
+		}
+	}
+	return result
 }

@@ -1,7 +1,6 @@
 package collect
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/decide"
@@ -31,7 +30,7 @@ func TestLiveDeterminismFreshHomes(t *testing.T) {
 	}
 }
 
-func TestLiveAuthoredDecisionFaults(t *testing.T) {
+func TestLiveAuthoredReadsAndComparisons(t *testing.T) {
 	for _, row := range []struct {
 		name   string
 		change func(plan.Object)
@@ -40,7 +39,7 @@ func TestLiveAuthoredDecisionFaults(t *testing.T) {
 			p["parameters"] = plan.Object{"compares": plan.Object{"steps": plan.Array{"first", "second"}}}
 		}},
 		{"reads", func(p plan.Object) {
-			p["expected"] = plan.Object{"reads": plan.Array{"first"}}
+			p["expected"] = plan.Object{"literal": "ok", "reads": plan.Array{"first"}}
 		}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
@@ -61,7 +60,9 @@ func TestLiveAuthoredDecisionFaults(t *testing.T) {
 			ch := base()
 			row.change(ch.Preimage)
 			got := decide.Resolve(ch, observe.Controls{}, decide.Evidence{Invocations: []observe.Invocation{{Run: observe.Run{Stdout: []byte("ok"), StdoutSeen: 2, Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: 1000000000}}}}}})
-			assertAuthoredFault(t, got.Fault)
+			if got.Fault != nil {
+				t.Fatal(got.Fault)
+			}
 			discovery := base()
 			discovery.ID, discovery.Preimage["family"] = "discovery", "discovery"
 			bare := base()
@@ -70,21 +71,15 @@ func TestLiveAuthoredDecisionFaults(t *testing.T) {
 			bare.Keys = []plan.Object{plan.ProbeKey("bare", nil, plan.Array{}, 1)}
 			source := &liveStub{t: t}
 			checks, err := CollectLive(plan.Plan{Checks: []plan.Check{discovery, bare, ch}, Runbooks: []plan.Runbook{{Steps: []plan.Step{{Key: plan.LiveStepKey(sub, "book", "first", 1, plan.Array{}), Required: []int{2}}}}}}, source, Options{RunDirectory: t.TempDir()})
-			assertAuthoredFault(t, err)
-			if len(source.keys) != 2 || source.keys[0]["family"] != "discovery" || source.keys[1]["family"] != "bare" {
-				t.Fatalf("unfinished authored check invoked source: %v", source.keys)
+			if err != nil {
+				t.Fatal(err)
 			}
-			if len(checks) != 2 || checks[1].Plan.ID != "bare" || checks[1].Result.Outcome != "held" {
+			if len(source.keys) != 3 || source.keys[0]["family"] != "discovery" || source.keys[1]["family"] != "bare" {
+				t.Fatalf("authored check source sequence: %v", source.keys)
+			}
+			if len(checks) != 3 || checks[1].Plan.ID != "bare" || checks[1].Result.Outcome != "held" {
 				t.Fatalf("completed check lost: %+v", checks)
 			}
 		})
-	}
-}
-
-func assertAuthoredFault(t *testing.T, err error) {
-	t.Helper()
-	var fault *plan.Fault
-	if !errors.As(err, &fault) || fault.Rule != "QE16" || fault.Cause != "U16a decision unavailable: live authored decision" {
-		t.Fatalf("authored fault: %v", err)
 	}
 }

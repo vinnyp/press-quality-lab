@@ -137,3 +137,15 @@ func removeComparisonJSON(raw []byte, pointer string) []byte {
 	out = append(out, value...)
 	return append(out, raw[int(d.InputOffset()):]...)
 }
+
+// RemoveLiveCredentialParts removes credential locations without canonicalizing
+// retained text, preserving raw spelling for the computation feed.
+func RemoveLiveCredentialParts(raw []byte, pointers []string) []byte {
+	if len(syncReadParts(raw, "", false)) != 1 {
+		return raw
+	}
+	for _, p := range pointers {
+		raw = removeComparisonJSON(raw, p)
+	}
+	return raw
+}

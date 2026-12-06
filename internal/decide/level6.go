@@ -57,7 +57,7 @@ func level6(ch plan.Check, _ observe.Controls, e Evidence) Result {
 		return Result{}
 	}
 	if ch.Mode.IsLive() {
-		for _, inv := range computationReads(ch, e) {
+		for _, inv := range append(computationReads(ch, e), comparedInvocations(ch, e)...) {
 			if r, _ := readExchangeDecision(ch, inv, e); r.Level != 0 {
 				return Result{}
 			}
@@ -106,6 +106,9 @@ func level6(ch plan.Check, _ observe.Controls, e Evidence) Result {
 		v := Expected(ch, e)
 		switch ch.Preimage["predicate"] {
 		case "exit_code", "stdout_bytes_at_most", "row_count":
+			if ch.Mode.IsLive() && ch.Preimage["predicate"] == "exit_code" && object(ch.Preimage["invocation"])["tool"] != nil && !strictjson.EqualJSON(v, strictjson.Number("0")) && !strictjson.EqualJSON(v, strictjson.Number("1")) {
+				return failed()
+			}
 			if !whole(v) {
 				return failed()
 			}

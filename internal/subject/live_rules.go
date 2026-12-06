@@ -539,6 +539,14 @@ func liveBooks(s, live File, tools map[string]strictjson.Object, bad map[string]
 				if c["expects_truncation"] == true && c["dimension"] != "completeness-signaling" {
 					bad["QL45"] = true
 				}
+				compared := arr(obj(c["compares"])["steps"])
+				includesOwn := false
+				for _, comparedName := range compared {
+					includesOwn = includesOwn || comparedName == st["name"]
+				}
+				if len(compared) > 0 && !includesOwn && !idempotencyStoreComparison(live, b, st, c, tools) {
+					bad["QL39"] = true
+				}
 				for _, name := range arr(obj(c["compares"])["steps"]) {
 					if !available[text(name)] {
 						bad["QL39"] = true
@@ -620,4 +628,33 @@ func credentialPaging(sequence, live File, rule string, bad map[string]bool) {
 			bad[rule] = true
 		}
 	}
+}
+
+// The store route compares two applications of one local writer, then reads
+// their result through a later subject command.
+func idempotencyStoreComparison(live, book, step, check File, tools map[string]File) bool {
+	if check["dimension"] != "idempotency" {
+		return false
+	}
+	names := arr(obj(check["compares"])["steps"])
+	if len(names) != 2 {
+		return false
+	}
+	var calls []File
+	for _, name := range names {
+		for _, v := range arr(book["steps"]) {
+			st := obj(v)
+			if st["name"] == name {
+				calls = append(calls, obj(st["call"]))
+			}
+		}
+	}
+	if len(calls) != 2 || !strictjson.EqualJSON(calls[0], calls[1]) {
+		return false
+	}
+	declaration := liveCommand(live, arr(calls[0]["words"]))
+	if calls[0]["tool"] != nil {
+		declaration = tools[text(calls[0]["tool"])]
+	}
+	return declaration["local_writes"] == true
 }

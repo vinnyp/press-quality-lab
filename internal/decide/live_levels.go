@@ -87,9 +87,15 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 			best, priority = r, step
 		}
 	}
-	for _, inv := range computationReads(ch, e) {
+	for _, inv := range append(computationReads(ch, e), comparedInvocations(ch, e)...) {
 		if r, step := readExchangeDecision(ch, inv, e); r.Level != 0 && step < priority {
 			best, priority = r, step
+		}
+	}
+	if priority > 21 && ch.Preimage["family"] == nil && object(ch.Preimage["parameters"])["compares"] != nil {
+		if r := liveAuthoredComparison(ch, e); r.Level != 0 {
+			r.Level = 7
+			return r
 		}
 	}
 	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] != "run" && priority >= 21 {

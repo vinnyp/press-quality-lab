@@ -30,6 +30,7 @@ type Exchange struct {
 	Query                     [][2]string
 	RequestBody, ResponseBody []byte
 	Status                    int
+	Closed                    string
 	Class                     string
 	Cause                     string
 	Refusal                   string

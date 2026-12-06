@@ -51,7 +51,7 @@ func TestLiveServeEndKeepsDecided(t *testing.T) {
 		t.Fatalf("decided checks lost: %+v %v", got, err)
 	}
 }
-func TestLiveStepGuardReturnsOnlyDecided(t *testing.T) {
+func TestLiveStepSourceEndReturnsOnlyDecided(t *testing.T) {
 	first, second, bare := reviewLiveCheck("step-first"), reviewLiveCheck("step-second"), reviewLiveCheck("bare")
 	for _, ch := range []*plan.Check{&first, &second} {
 		ch.Subject["runbooks"] = plan.Array{plan.Object{"name": "book", "steps": plan.Array{plan.Object{"name": "step", "words": plan.Array{}}}}}
@@ -62,9 +62,9 @@ func TestLiveStepGuardReturnsOnlyDecided(t *testing.T) {
 	key := plan.LiveStepKey(first.Subject, "book", "step", 1, plan.Array{})
 	first.Keys, second.Keys = []plan.Object{key}, []plan.Object{key}
 	p := plan.Plan{Checks: []plan.Check{first, second, reviewDiscovery(), bare}, Runbooks: []plan.Runbook{{Steps: []plan.Step{{Key: key, Required: []int{0, 1}, BudgetSeconds: strictjson.Number("1")}}}}}
-	got, err := CollectLive(p, &reviewEndingSource{}, Options{RunDirectory: t.TempDir()})
-	var fault *decide.LiveScaffoldFault
-	if !errors.As(err, &fault) || fault.Rule != "QE16" || fault.Cause != "U16a decision unavailable: live authored decision" || len(got) != 2 || got[0].Plan.ID != "discovery" || got[1].Plan.ID != "bare" || got[1].Result.Outcome != "held" {
+	end := errors.New("synthetic authored end")
+	got, err := CollectLive(p, &reviewEndingSource{end: end}, Options{RunDirectory: t.TempDir()})
+	if !errors.Is(err, end) || len(got) != 2 || got[0].Plan.ID != "discovery" || got[1].Plan.ID != "bare" || got[1].Result.Outcome != "held" {
 		t.Fatalf("guard returned unfinished checks: %+v %v", got, err)
 	}
 }

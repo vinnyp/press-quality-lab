@@ -508,7 +508,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			return 2, failure(2, "QL24", "recording_location")
 		}
 	}
-	planned := Planned{RecordTo: o.RecordTo, MCPExecutable: in.MCPExecutable, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Plan: p, Subject: s, Binary: in.Binary, SeedDirectory: in.SeedDirectory, Executables: in.Executables, DeclaredFiles: in.DeclaredFiles, Host: hostValue, Launcher: launcher, Diagnostic: d.Stderr}
+	planned := Planned{RecordTo: o.RecordTo, MCPExecutable: in.MCPExecutable, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Plan: p, Subject: s, Binary: in.Binary, SeedDirectory: in.SeedDirectory, SubjectDirectory: in.SubjectDirectory, Executables: in.Executables, DeclaredFiles: in.DeclaredFiles, Host: hostValue, Launcher: launcher, Diagnostic: d.Stderr}
 	buildSource := func() (observe.Source, func() error, error) {
 		if d.Source == nil {
 			return nil, nil, failure(70, "QE16", "source hook required")
@@ -728,6 +728,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			return liveFront(o, d, out, &result, workspace, in, p, data, bindings, run)
 		}
 		return front(func(guard LiveHomeGuard, copies map[string]throwaway.LiveCopy) (code int, err error) {
+			planned.LiveCopies = copies
 			planned.LiveBinary = copies[planned.Binary.Path]
 			if planned.MCPExecutable != nil {
 				planned.LiveMCP = copies[planned.MCPExecutable.Path]
