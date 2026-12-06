@@ -462,7 +462,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	placed := livePlaced(s.config, key, spec, in)
 	words := liveArray(key["words"])
 	if s.replay != nil {
-		// TODO(U15): pass replayArguments tool arguments to MCP invocations.
+		// TODO(MCP family): pass replayArguments tool arguments to MCP invocations.
 		words, _, err = replayArguments(strictjson.Object(key), spec.Preimage, strictjson.Object(s.p.Subject), s.replaySet, s.replayValues)
 		if err != nil {
 			return observe.Run{}, err
