@@ -810,12 +810,13 @@ type abortRelaySink struct {
 	relayMemory
 	c        *RelayClient
 	returned chan error
+	// resultOnly makes the sink abort only on an EngineResult frame.
+	resultOnly bool
 }
 
 func (s *abortRelaySink) Observe(f relaywire.Frame) error {
-	// Abort only on the EngineResult that Close produces: the interval the stub
-	// emits on Open can arrive first, and aborting then would race the Close.
-	if _, result := f.(*relaywire.EngineResult); s.c != nil && result {
+	_, result := f.(*relaywire.EngineResult)
+	if s.c != nil && (result || !s.resultOnly) {
 		err := s.c.Abort()
 		select {
 		case s.returned <- err:
@@ -825,7 +826,9 @@ func (s *abortRelaySink) Observe(f relaywire.Frame) error {
 	return nil
 }
 func TestRelayAbortFromSink(t *testing.T) {
-	sink := &abortRelaySink{returned: make(chan error, 1)}
+	// Abort on the EngineResult that Close produces: the interval the stub
+	// emits on Open can arrive first, and aborting then would race the Close.
+	sink := &abortRelaySink{returned: make(chan error, 1), resultOnly: true}
 	c, err := startRelay(context.Background(), relayStub(t), relayConfig("good"), time.Now(), sink, relayTestMask{}, time.Second)
 	if err != nil {
 		t.Fatal(err)
