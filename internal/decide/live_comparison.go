@@ -24,6 +24,9 @@ func (e *LiveScaffoldFault) Unwrap() error { return e.Fault }
 
 // LiveDecisionFault prevents unfinished families from entering offline predicates.
 func LiveDecisionFault(ch plan.Check) *LiveScaffoldFault {
+	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" {
+		return nil
+	}
 	switch ch.Preimage["family"] {
 	case nil:
 		if ch.Preimage["predicate"] == "request_equals" || ch.Preimage["predicate"] == "request_sequence" || object(ch.Preimage["parameters"])["compares"] != nil || len(array(object(ch.Preimage["expected"])["reads"])) > 0 || object(ch.Preimage["invocation"])["tool"] != nil {
@@ -59,6 +62,9 @@ func liveLevel8(ch plan.Check, c observe.Controls, e Evidence) Result {
 	}
 	if ch.Preimage["family"] == "error_path" {
 		return liveErrorPath(ch, e)
+	}
+	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" {
+		return syncRunResult(ch, e)
 	}
 	return level8(ch, c, e)
 }
@@ -339,6 +345,9 @@ func PositionLiveExchanges(ch plan.Check, xs []observe.Exchange) {
 // the check's list (authored checks may include several invocation selectors).
 func liveVolatile(ch plan.Check) strictjson.Object {
 	inv := object(ch.Preimage["invocation"])
+	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" {
+		inv = plan.Object{"words": object(ch.Preimage["parameters"])["command"]}
+	}
 	var selected strictjson.Object
 	longest := -1
 	for _, v := range array(ch.Preimage["volatile"]) {

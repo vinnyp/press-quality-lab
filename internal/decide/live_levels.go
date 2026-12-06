@@ -123,6 +123,17 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		}
 		// A red budget outcome is step 20, after covered exchanges.
 	}
+	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" {
+		if r := syncRunSequence(ch, run, e); r.Level != 0 {
+			return r, 17
+		}
+		// A completed pinned sequence already decided coverage in its own order.
+		if object(object(ch.Preimage["parameters"])["requests"]) != nil {
+			copyFacts := *run.Live
+			copyFacts.Exchanges = nil
+			run.Live = &copyFacts
+		}
+	}
 	// QL37, QL42 step 19: an answered retry clears the failure in its
 	// request chain. A separate request at another position does not.
 	for i, x := range run.Live.Exchanges {
@@ -190,6 +201,9 @@ func CommonCheck(ch plan.Check) plan.Check {
 	switch pre["family"] {
 	case "discovery", "bare", "byte_bound", "exit_codes", "store_unchanged":
 		pre["probe"] = pre["family"]
+	}
+	if pre["family"] == "sync" && pre["probe"] == "run" {
+		pre["words"] = object(pre["parameters"])["command"]
 	}
 	if inv := object(pre["invocation"]); inv != nil {
 		pre["words"] = inv["words"]
