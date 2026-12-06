@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/decide"
@@ -27,6 +26,8 @@ type liveMCPSession struct {
 	run               observe.Run
 	lastFacts         *observe.LiveFacts
 	remainders        int
+	homeScan          func()
+	homeScanned       bool
 }
 
 func mcpID(key observe.Key) string {
@@ -146,9 +147,8 @@ func (s *liveCommandSource) endMCPWindow(key observe.Key, spec observe.Spec, id,
 		r.Live.Unattributed = s.mcpUnattributed[id] || s.mcpUnattributed[server]
 	}
 	s.mu.Unlock()
-	prefix := "/" + s.config.Prefix + "/" + segment
 	for i := range xs {
-		xs[i].Path = strings.TrimPrefix(xs[i].Path, prefix)
+		xs[i].Path = s.store.InvocationPath(id, xs[i].Path)
 	}
 	decide.PositionLiveExchanges(plan.Check{Mode: plan.LiveMode, Subject: plan.Object(s.p.Subject), Preimage: spec.Preimage}, xs)
 	if r.Live != nil {
@@ -227,7 +227,8 @@ func (s *liveCommandSource) startMCP(key observe.Key, spec observe.Spec, in obse
 	c, a, err := mcp.Start(mcp.Options{Workspace: s.process.Workspace, Directory: spec.HomePath, Copy: s.mcpCopy, Args: liveStrings(liveArray(m["args"])), Launcher: unconfined.Launcher{}, Environment: env, Revision: liveString(m["revision"]), Relaunch: func() ([]string, error) {
 		ctx, cancel := contextWithRelayBound()
 		defer cancel()
-		if err := s.relay.Close(ctx, relaywire.Close{Invocation: id, Segment: session.segment, Window: session.window}); err != nil {
+		var scoped *unconfined.RelayInvocationFault
+		if err := s.relay.Close(ctx, relaywire.Close{Invocation: id, Segment: session.segment, Window: session.window}); err != nil && !errors.As(err, &scoped) {
 			return nil, err
 		}
 		seg, err := liveToken()
@@ -240,6 +241,9 @@ func (s *liveCommandSource) startMCP(key observe.Key, spec observe.Spec, in obse
 		settings.BaseURL = session.base
 		raw := strictjson.Write(strictjson.Object(key))
 		context := unconfined.RelayRefusalContext{Key: raw, TargetPrefix: "/" + s.config.Prefix + "/" + session.segment}
+		if err := s.store.OpenInvocation(id, context); err != nil {
+			return nil, err
+		}
 		if err := s.openMCPReady(relaywire.Open{Invocation: id, Segment: session.segment, Window: session.window, Server: id, Given: in.Credentials == "supplied", NotNeeded: !spec.NeedsCredential}, context); err != nil {
 			return nil, err
 		}
@@ -373,8 +377,16 @@ func (s *liveCommandSource) CloseMCP() error {
 			errs = append(errs, s.closeMCPSession(session))
 			session.client = nil
 		}
+		s.scanMCPHome(session)
 	}
 	return errors.Join(errs...)
+}
+
+func (s *liveCommandSource) scanMCPHome(session *liveMCPSession) {
+	if !session.homeScanned && session.homeScan != nil {
+		session.homeScanned = true
+		session.homeScan()
+	}
 }
 
 func (s *liveCommandSource) mcpWindow(id string) string {
@@ -434,5 +446,6 @@ func (s *liveCommandSource) closeMCPSession(session *liveMCPSession) error {
 		}
 		s.store.LearnText(string(text.Bytes))
 	}
+	s.scanMCPHome(session)
 	return err
 }

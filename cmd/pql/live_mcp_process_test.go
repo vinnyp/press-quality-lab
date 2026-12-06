@@ -62,7 +62,7 @@ func TestLiveMCPScenario(t *testing.T) {
 		tools = append(tools, strictjson.Object{"name": name, "needs_credential": true, "budget_seconds": strictjson.Number("30"), "calls": strictjson.Object{"min": strictjson.Number("1"), "max": strictjson.Number("20")}})
 	}
 	live := strictjson.Object{"origin": "http://127.0.0.1:1", "base_path": "/api", "base_url": strictjson.Object{"env": "LIVE_SUBJECT_BASE_URL"}, "env": strictjson.Object{}, "credentials": strictjson.Array{configCredential("LIVE_SUBJECT_API_KEY", "header", "X-API-Key")}, "mcp": strictjson.Object{"args": strictjson.Array{"mcp"}, "revision": "2026-07-28", "start_budget_seconds": strictjson.Number("30"), "calls_per_start": strictjson.Object{"max": strictjson.Number("2")}, "tools": tools}}
-	if os.Getenv("PQL_MCP_FORM") == "Relaunch" || os.Getenv("PQL_MCP_FORM") == "U15GCopyRelaunch" || os.Getenv("PQL_MCP_FORM") == "U15GExecRelaunch" {
+	if os.Getenv("PQL_MCP_FORM") == "LeakRelaunch" || os.Getenv("PQL_MCP_FORM") == "Relaunch" || os.Getenv("PQL_MCP_FORM") == "U15GCopyRelaunch" || os.Getenv("PQL_MCP_FORM") == "U15GExecRelaunch" {
 		liveObject(live["mcp"])["revision"] = nil
 	}
 	if strings.HasPrefix(os.Getenv("PQL_MCP_FORM"), "Leak") {

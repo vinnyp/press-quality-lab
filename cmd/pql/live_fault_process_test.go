@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -68,6 +69,13 @@ func liveFaultRelayHelper() {
 			write(&relaywire.EngineResult{ID: f.ID, Handled: true})
 		case *relaywire.Open:
 			opens++
+			if c.BasePath == "/mcp_relaunch" {
+				write(&relaywire.Exchange{Invocation: f.Invocation, Position: int64(opens), Class: "answered", Request: json.RawMessage(fmt.Sprintf(`{"method":"GET","target":"/%s/%s/widgets","headers":{},"body":""}`, c.Prefix, f.Segment)), Response: json.RawMessage(`{"status":200,"headers":{},"body":""}`), Attribution: json.RawMessage(`{"closed":"completed","credentials":[]}`), Timing: json.RawMessage(`{"start":0,"end":0}`)})
+				if opens == 1 {
+					write(&relaywire.Fault{Invocation: f.Invocation, Cause: "synthetic_handover"})
+				}
+				write(&relaywire.EngineResult{ID: f.Acknowledge, Handled: true})
+			}
 			switch c.BasePath {
 			case "/end":
 				os.Exit(96)
@@ -83,7 +91,7 @@ func liveFaultRelayHelper() {
 		case *relaywire.Close:
 			if c.BasePath != "/hang" {
 				closed := &relaywire.Closed{Invocation: f.Invocation, Segment: f.Segment, Window: f.Window}
-				if c.BasePath == "/scoped" && opens == 1 {
+				if (c.BasePath == "/scoped" || c.BasePath == "/mcp_relaunch") && opens == 1 {
 					closed.Error = "synthetic_handover"
 				}
 				write(closed)
@@ -96,7 +104,7 @@ func liveFaultRelayHelper() {
 // Both companion and engine are identical, so the real build check still runs.
 func TestLiveSourceRelayFaults(t *testing.T) {
 	binary := liveFaultFixture(t)
-	for _, mode := range []string{"control", "end", "scoped", "unscoped", "stop", "hang", "stream"} {
+	for _, mode := range []string{"mcp_relaunch", "control", "end", "scoped", "unscoped", "stop", "hang", "stream"} {
 		t.Run(mode, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 			defer cancel()
@@ -146,11 +154,20 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 	if err = os.WriteFile(shell, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
+	if mode == "mcp_relaunch" {
+		script = "#!/bin/sh\nread opening\nif [ ! -e launched ]; then touch launched; exit 0; fi\nprintf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"protocolVersion\":\"2025-11-25\"}}'\nread notification\nread listing\nprintf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"tools\":[]}}'\nread teardown\n"
+		if err = os.WriteFile(shell, []byte(script), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
 	copy, err := w.StageLive(shell, true, filepath.Dir(shell))
 	if err != nil {
 		t.Fatal(err)
 	}
 	p := grade.Planned{LiveBinary: copy, LiveBindings: map[string]string{}, Subject: subject.File{"live": strictjson.Object{"origin": "http://127.0.0.1:1", "base_path": "/" + mode, "env": strictjson.Object{}, "credentials": strictjson.Array{}, "commands": strictjson.Array{}}}}
+	if mode == "mcp_relaunch" {
+		liveObject(p.Subject["live"])["mcp"] = strictjson.Object{"args": strictjson.Array{}, "revision": nil, "start_budget_seconds": strictjson.Number("30"), "calls_per_start": strictjson.Object{"max": strictjson.Number("5")}, "tools": strictjson.Array{}}
+	}
 	p.Binary.Digest = fmt.Sprintf("%x", copy.Sum)
 	checked, err := unconfined.CheckRelay(w)
 	if err != nil {
@@ -167,6 +184,28 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 	home, err := w.LiveHome("")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if mode == "mcp_relaunch" {
+		key := plan.ServerStartKey(nil, "mcp", 1)
+		run, invokeErr := s.Invoke(key, observe.Spec{HomePath: home, Preimage: plan.Object{"family": "mcp", "probe": "call"}}, observe.LiveInput{})
+		if invokeErr != nil {
+			t.Fatal(invokeErr)
+		}
+		if run.Live == nil || run.Live.MCP.Faulted || len(run.Live.Exchanges) != 2 {
+			t.Fatalf("run %+v", run.Live)
+		}
+		for _, exchange := range run.Live.Exchanges {
+			if exchange.Path != "/widgets" {
+				t.Fatalf("segment retained: %q", exchange.Path)
+			}
+		}
+		if !s.store.Inputs().AnyRelayFault {
+			t.Fatal("scoped fault lost")
+		}
+		if err = closeSource(); err != nil {
+			t.Fatal(err)
+		}
+		return
 	}
 	before, err := throwaway.SnapshotHome(home)
 	if err != nil {

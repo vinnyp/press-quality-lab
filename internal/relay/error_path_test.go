@@ -77,3 +77,68 @@ func TestErrorPathCanaryOutsideLocation(t *testing.T) {
 		t.Fatal("canary outside location was not reported")
 	}
 }
+
+func TestReplayInjectedForeign(t *testing.T) {
+	observed := &observations{}
+	h, err := NewHandler(Config{Mode: "replay", Origin: "https://upstream.invalid", BasePath: "/api", Prefix: testPrefix, Address: "127.0.0.1:1234"}, roundTrip(func(*http.Request) (*http.Response, error) { t.Fatal("replay forwarded"); return nil, nil }), observed, playbackFunc(func(context.Context, string, Request, []State) (*Response, error) {
+		return &Response{Class: "injected", Status: 401, Headers: http.Header{}, Body: []byte("pql: injected error")}, nil
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if e := h.Stop(); e != nil {
+			t.Error(e)
+		}
+	}()
+	if err = h.Open(Invocation{ID: "one", Segment: testSegment}); err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest("GET", targetPath(), nil)
+	w, _ := serve(t, h, r)
+	if w.Code != 401 || len(observed.ex) != 1 || observed.ex[0].Class != "injected" {
+		t.Fatalf("control code %d exchanges %+v", w.Code, observed.ex)
+	}
+	r.Header.Set("Authorization", "Bearer foreign")
+	w, _ = serve(t, h, r)
+	if w.Code != 403 || len(observed.ex) != 2 || observed.ex[1].Class != "foreign" || observed.ex[1].Cause != "foreign_credential" {
+		t.Fatalf("code %d exchanges %+v", w.Code, observed.ex)
+	}
+}
+func TestDeclaredEmptyHeader(t *testing.T) {
+	h, _ := roundFixture(t, Config{Credentials: []Credential{{Env: "SUPPLIED", Location: "header", Name: "X-Supplied", Values: []string{"supplied"}}}}, Invocation{}, nil)
+	r := httptest.NewRequest("GET", targetPath(), nil)
+	r.Header.Set("X-Supplied", "supplied")
+	states, facts := h.credentials(r, nil, Invocation{})
+	if facts.Foreign || len(states) != 1 || states[0].State != "supplied" {
+		t.Fatalf("control states %+v facts %+v", states, facts)
+	}
+	r.Header.Set("X-Supplied", "")
+	states, facts = h.credentials(r, nil, Invocation{})
+	if facts.Foreign || len(states) != 1 || states[0].State != "absent" {
+		t.Fatalf("states %+v facts %+v", states, facts)
+	}
+}
+
+func TestRelaunchExchangeOrdinals(t *testing.T) {
+	h, observed := roundFixture(t, Config{}, Invocation{}, func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: http.NoBody}, nil
+	})
+	r := httptest.NewRequest("GET", targetPath(), nil)
+	w, _ := serve(t, h, r)
+	if w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	if err := h.Close("one", testSegment); err != nil {
+		t.Fatal(err)
+	}
+	second := strings.Repeat("b", 16)
+	if err := h.Open(Invocation{ID: "one", Segment: second}); err != nil {
+		t.Fatal(err)
+	}
+	r = httptest.NewRequest("GET", "/"+testPrefix+"/"+second, nil)
+	w, _ = serve(t, h, r)
+	if w.Code != 200 || len(observed.ex) != 2 || observed.ex[0].Ordinal != 1 || observed.ex[1].Ordinal != 2 {
+		t.Fatalf("code %d exchanges %+v", w.Code, observed.ex)
+	}
+}

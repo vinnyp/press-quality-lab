@@ -75,6 +75,9 @@ func (h *Handler) credentials(r *http.Request, body []byte, v Invocation) ([]Sta
 		}
 		state := "absent"
 		for _, value := range values {
+			if loc.Location == "header" && value == "" {
+				continue
+			}
 			rawValue := value
 			auth := loc.Location == "header" && (strings.EqualFold(loc.Name, "Authorization") || strings.EqualFold(loc.Name, "Proxy-Authorization"))
 			if auth {

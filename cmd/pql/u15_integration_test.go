@@ -2,11 +2,16 @@ package main
 
 import (
 	"bytes"
+	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/livecapture"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/mcp"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
+	"github.com/vinnyp/press-quality-lab/internal/subject"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -65,5 +70,48 @@ func TestMCPLeakStarts(t *testing.T) {
 	}
 	if len(facts.LeakTexts) != 3 {
 		t.Fatal("start scanned twice")
+	}
+}
+
+func TestMCPHomeAfterTeardown(t *testing.T) {
+	home := t.TempDir()
+	supplied := "pql-synthetic-supplied-value"
+	cfg := relaywire.Config{Credentials: []relaywire.Credential{{Env: "SUPPLIED", Secret: true, Values: []string{supplied}}}}
+	collector := newKeyLeakCollector(cfg, livemask.New([]livemask.Credential{{Value: supplied, Secret: true}}, nil).Subset([]string{supplied}))
+	store, err := livecapture.NewRelayStore(livecapture.RelayStoreConfig{Masker: livemask.New(nil, nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := plan.ServerStartKey(nil, "mcp", 1)
+	session := &liveMCPSession{client: &mcp.Client{}}
+	source := &liveCommandSource{config: cfg, store: store, keyLeaks: collector, p: grade.Planned{Subject: subject.File{"live": plan.Object{}}}, mcpSessions: map[string]*liveMCPSession{mcpID(start): session}}
+	spec := observe.Spec{HomePath: home}
+	if err = os.WriteFile(filepath.Join(home, "transient"), []byte(supplied), 0600); err != nil {
+		t.Fatal(err)
+	}
+	source.CaptureKeyLeakInvocation(start, spec, observe.LiveInput{}, observe.Run{})
+	call := plan.ToolCallKey(start, "list_items", plan.Object{}, 1)
+	source.CaptureKeyLeakInvocation(call, spec, observe.LiveInput{}, observe.Run{})
+	if collector.result().Found {
+		t.Fatal("home scanned while server runs")
+	}
+	if err = os.WriteFile(filepath.Join(home, "transient"), []byte("clean"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(home, "shutdown"), []byte(supplied), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err = source.CloseMCP(); err != nil {
+		t.Fatal(err)
+	}
+	facts := collector.result()
+	if !facts.Found || len(facts.Leaks) != 1 || facts.Leaks[0].Place != "home/shutdown" {
+		t.Fatalf("facts %+v", facts)
+	}
+	if err = source.CloseMCP(); err != nil {
+		t.Fatal(err)
+	}
+	if len(collector.result().Leaks) != 1 {
+		t.Fatal("home scanned twice")
 	}
 }

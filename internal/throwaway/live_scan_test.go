@@ -2,9 +2,11 @@ package throwaway
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"syscall"
 	"testing"
 )
@@ -102,6 +104,65 @@ func TestLiveHomeByteBounds(t *testing.T) {
 			r, e := scanLiveHome(h, LiveScanOptions{Visit: func(_ string, b []byte, _ uint32) { got = append(got, string(b)) }}, row.file, row.total)
 			if e != nil || r.BoundReached != row.bound || r.Unreadable || !reflect.DeepEqual(got, row.want) {
 				t.Fatalf("scan %+v contents %v %v", r, got, e)
+			}
+		})
+	}
+}
+
+func TestLiveHomeGrowth(t *testing.T) {
+	for _, row := range []struct {
+		name  string
+		size  int
+		store int64
+		limit int64
+		bound bool
+	}{
+		{"stable", 1, 100, 10, false}, {"changed", 3, 100, 10, true}, {"file", 12, 100, 10, true}, {"store", 8, 5, 10, true},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			h := t.TempDir()
+			name := filepath.Join(h, "store")
+			if e := os.WriteFile(name, []byte("a"), 0600); e != nil {
+				t.Fatal(e)
+			}
+			var got []byte
+			result, e := scanLiveHome(h, LiveScanOptions{Store: "store", StoreMax: row.store, Entry: func(_ string, _ os.FileInfo) {
+				if e := os.WriteFile(name, make([]byte, row.size), 0600); e != nil {
+					t.Fatal(e)
+				}
+			}, Visit: func(_ string, b []byte, _ uint32) { got = append([]byte(nil), b...) }}, row.limit, 100)
+			if e != nil || result.BoundReached != row.bound || int64(len(got)) > row.limit || len(got) == 0 {
+				t.Fatalf("result %+v bytes %d err %v", result, len(got), e)
+			}
+		})
+	}
+}
+
+type liveGrowthFile struct {
+	homeFile
+	reader io.Reader
+}
+
+func (f liveGrowthFile) Read(b []byte) (int, error) { return f.reader.Read(b) }
+func TestLiveHomeReadSentinel(t *testing.T) {
+	for _, row := range []struct {
+		name, extra string
+		bound       bool
+	}{{"stable", "", false}, {"grown", "x", true}} {
+		t.Run(row.name, func(t *testing.T) {
+			home := t.TempDir()
+			liveScanPut(t, home, "data", 0600)
+			hooks := defaultHomeHooks(func(root *os.Root, name string) (homeFile, error) {
+				f, e := openHomeFile(root, name)
+				if e != nil {
+					return nil, e
+				}
+				return liveGrowthFile{homeFile: f, reader: io.MultiReader(f, strings.NewReader(row.extra))}, nil
+			})
+			var got []byte
+			result, e := scanLiveHomeWith(home, LiveScanOptions{Visit: func(_ string, b []byte, _ uint32) { got = append([]byte(nil), b...) }}, 7, 7, hooks)
+			if e != nil || result.BoundReached != row.bound || string(got) != "payload" {
+				t.Fatalf("result %+v bytes %q err %v", result, got, e)
 			}
 		})
 	}

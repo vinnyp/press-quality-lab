@@ -126,13 +126,12 @@ type Invocation struct {
 }
 
 type segment struct {
-	fault   error
-	inv     Invocation
-	active  bool
-	ordinal int64
-	ctx     context.Context
-	cancel  context.CancelFunc
-	wg      sync.WaitGroup
+	fault  error
+	inv    Invocation
+	active bool
+	ctx    context.Context
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
 }
 
 // Handler is a bare HTTP handler: no ServeMux path cleaning precedes vetting.
@@ -148,6 +147,7 @@ type Handler struct {
 	epoch          time.Time
 	mu             sync.Mutex
 	segments       map[string]*segment
+	ordinals       map[string]int64
 	derived        map[string]bool
 	canaries       map[string]int
 	canaryWaitHook func()
@@ -238,6 +238,9 @@ func (h *Handler) Open(v Invocation) error {
 	defer h.mu.Unlock()
 	if old := h.segments[v.Segment]; old != nil && (old.active || old.inv.Server == "" || old.inv.Server != v.Server) {
 		return errors.New("relay segment already used")
+	}
+	if h.ordinals == nil {
+		h.ordinals = map[string]int64{}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	h.segments[v.Segment] = &segment{inv: v, active: true, ctx: ctx, cancel: cancel}
@@ -413,8 +416,8 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	var ordinal int64
 	var openErr error
 	if status == 0 {
-		s.ordinal++
-		ordinal = s.ordinal
+		h.ordinals[id]++
+		ordinal = h.ordinals[id]
 		openErr = h.sink.Interval(id, ordinal, true, start)
 	}
 	h.mu.Unlock()
@@ -601,9 +604,7 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 			w.WriteHeader(502)
 			return
 		}
-		// A recorded stimulus retains its class even when the key-unset
-		// request carries an empty declared header. Matching already succeeded.
-		if ci.Foreign && response.Class != "injected" {
+		if ci.Foreign {
 			e.Class, e.Cause = "foreign", "foreign_credential"
 			respond(403, []byte("pql: credential not supplied by the engine"))
 			return

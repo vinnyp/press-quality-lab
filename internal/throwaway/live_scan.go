@@ -22,13 +22,15 @@ func ScanLiveHome(home string, o LiveScanOptions) (ScanResult, error) {
 	return scanLiveHome(home, o, max(FileScanLimit, o.StoreMax), TotalScanLimit+o.StoreMax)
 }
 func scanLiveHome(home string, o LiveScanOptions, fileLimit, totalLimit int64) (out ScanResult, err error) {
+	return scanLiveHomeWith(home, o, fileLimit, totalLimit, defaultHomeHooks(openHomeFile))
+}
+func scanLiveHomeWith(home string, o LiveScanOptions, fileLimit, totalLimit int64, hooks homeHooks) (out ScanResult, err error) {
 	root, e := os.OpenRoot(home)
 	if e != nil {
 		out.Unreadable = true
 		return out, nil
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	hooks := defaultHomeHooks(openHomeFile)
 	entries, e := homeNamesWith(root, false, hooks)
 	if e != nil {
 		out.BoundReached = homeBound(e)
@@ -69,20 +71,13 @@ func scanLiveHome(home string, o LiveScanOptions, fileLimit, totalLimit int64) (
 		if entry.Size > limit {
 			out.BoundReached = true
 		}
-		if entry.Path == o.Store || strings.HasPrefix(entry.Path, o.Store+"/") {
-			if entry.Size > o.StoreMax-storeBytes {
-				out.BoundReached = true
-			} else {
-				storeBytes += entry.Size
-			}
-		}
 		// Test readability as found, before any home snapshot can repair its mode.
 		if entry.Info.Mode().Perm()&0400 == 0 {
 			out.Unreadable = true
 			continue
 		}
 		readErr := withParent(root, entry.Path, func(parent *os.Root, name string) error {
-			f, e := openHomeFile(parent, name)
+			f, e := hooks.open(parent, name)
 			if e != nil {
 				return e
 			}
@@ -90,10 +85,27 @@ func scanLiveHome(home string, o LiveScanOptions, fileLimit, totalLimit int64) (
 			if e != nil || !info.Mode().IsRegular() || !os.SameFile(entry.Info, info) {
 				return errors.Join(errHomeUnreadable, e, f.Close())
 			}
-			b, e := io.ReadAll(io.LimitReader(deadlineReader{r: f, deadline: deadline, now: hooks.now}, limit))
+			if info.Size() > limit || info.Size() != entry.Size {
+				out.BoundReached = true
+			}
+			if entry.Path == o.Store || strings.HasPrefix(entry.Path, o.Store+"/") {
+				if info.Size() > o.StoreMax-storeBytes {
+					out.BoundReached = true
+				} else {
+					storeBytes += info.Size()
+				}
+			}
+			b, e := io.ReadAll(io.LimitReader(deadlineReader{r: f, deadline: deadline, now: hooks.now}, limit+1))
+			if int64(len(b)) > limit {
+				out.BoundReached = true
+				b = b[:limit]
+			}
 			after, statErr := f.Stat()
 			if statErr != nil || after.Size() != info.Size() || !after.ModTime().Equal(info.ModTime()) {
 				out.Unreadable = true
+			}
+			if statErr == nil && (after.Size() > limit || after.Size() != entry.Size) {
+				out.BoundReached = true
 			}
 			e = errors.Join(e, statErr, f.Close())
 			remaining -= int64(len(b))

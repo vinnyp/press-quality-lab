@@ -746,3 +746,43 @@ func TestNoSetSizeBoundWithoutWriter(t *testing.T) {
 		}
 	}
 }
+
+func TestRelayStoreRelaunchContext(t *testing.T) {
+	s := storeFixture(t, RelayStoreConfig{})
+	if err := s.OpenInvocation("one", RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/second"}); err != nil {
+		t.Fatal(err)
+	}
+	if s.InvocationPath("one", "/prefix/segment/widgets") != "/widgets" || s.InvocationPath("one", "/prefix/second/widgets") != "/widgets" || s.InvocationPath("one", "/prefix/second_suffix/widgets") != "/prefix/second_suffix/widgets" || s.InvocationPath("other", "/prefix/second/widgets") != "/prefix/second/widgets" {
+		t.Fatal("segment resolution")
+	}
+	if s.contexts["one"].TargetPrefix != "/prefix/second" {
+		t.Fatal("relaunch retained old prefix")
+	}
+}
+
+func TestRelayStoreRelaunchRefusals(t *testing.T) {
+	s := storeFixture(t, RelayStoreConfig{})
+	if err := s.OpenInvocation("one", RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/second"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, prefix := range []string{"/prefix/segment", "/prefix/second"} {
+		f := refusalFixture(t, "one", "GET", prefix+"/late", nil)
+		storeObserve(t, s, f)
+		if err := s.Refusal(f, RelayRefusalContext{Key: refusalKey, TargetPrefix: "/prefix/segment"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result := storeFinalize(t, s)
+	if len(result.Refusals) != 2 {
+		t.Fatal(len(result.Refusals))
+	}
+	for _, line := range result.Refusals {
+		var row struct{ Request struct{ Target *string } }
+		if err := json.Unmarshal(line, &row); err != nil {
+			t.Fatal(err)
+		}
+		if row.Request.Target == nil || *row.Request.Target != "late" {
+			t.Fatalf("record %s", line)
+		}
+	}
+}

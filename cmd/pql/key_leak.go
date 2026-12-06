@@ -220,7 +220,8 @@ func (c *keyLeakCollector) subject(id string) {
 // CaptureKeyLeakInvocation is shared by CLI and MCP sources. CLI calls it
 // before snapshotting can repair permissions; the collection adapter calls it
 // for any invocation returned by a surface-specific source. Repeated calls for
-// the same key do not rescan a home after its mode snapshot.
+// the same key do not rescan a home after its mode snapshot. MCP homes wait
+// for session teardown, including the tool calls that share the home.
 func (s *liveCommandSource) CaptureKeyLeakInvocation(key observe.Key, spec observe.Spec, in observe.LiveInput, run observe.Run) {
 	if s.keyLeaks == nil || run.CopyChanged {
 		return
@@ -240,5 +241,23 @@ func (s *liveCommandSource) CaptureKeyLeakInvocation(key observe.Key, spec obser
 			s.keyLeaks.text(text.Place, text.Bytes, text.Cut, true)
 		}
 	}
-	s.keyLeaks.home(spec.HomePath, liveObject(s.p.Subject["live"]), liveString(s.p.Subject["store"]), livePlaced(s.config, key, spec, in), s.config)
+	scan := func() {
+		s.keyLeaks.home(spec.HomePath, liveObject(s.p.Subject["live"]), liveString(s.p.Subject["store"]), livePlaced(s.config, key, spec, in), s.config)
+	}
+	if key["kind"] == "server_start" || key["kind"] == "tool_call" {
+		start := key
+		if key["kind"] == "tool_call" {
+			start = liveObject(key["start"])
+		}
+		if session := s.mcpSessions[mcpID(start)]; session != nil {
+			if session.homeScan == nil {
+				session.homeScan = scan
+			}
+			if session.client == nil {
+				s.scanMCPHome(session)
+			}
+			return
+		}
+	}
+	scan()
 }

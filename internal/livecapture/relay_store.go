@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
@@ -76,6 +78,7 @@ type RelayStore struct {
 	exchanges               []*relaywire.Exchange
 	refusals                []relayStoredRefusal
 	contexts                map[string]RelayRefusalContext
+	targetPrefixes          map[string][]string
 	pending                 map[string]bool
 	starts                  map[relayKey]int
 	inputs                  RelayDecisionInputs
@@ -264,11 +267,32 @@ func (s *RelayStore) OpenInvocation(id string, context RelayRefusalContext) erro
 		return fmt.Errorf("relay store already finalized")
 	}
 	context.Key = bytes.Clone(context.Key)
-	if _, exists := s.contexts[id]; !exists {
-		s.contexts[id] = context
+	if previous, exists := s.contexts[id]; exists {
+		context.Key = previous.Key
+	}
+	s.contexts[id] = context
+	if s.targetPrefixes == nil {
+		s.targetPrefixes = map[string][]string{}
+	}
+	prefixes := s.targetPrefixes[id]
+	if context.TargetPrefix != "" && !slices.Contains(prefixes, context.TargetPrefix) {
+		s.targetPrefixes[id] = append(prefixes, context.TargetPrefix)
 	}
 	s.pending[id] = true
 	return nil
+}
+
+// InvocationPath removes only a segment registered for this invocation. Earlier
+// launches stay registered after a relaunch so their late traffic stays relative.
+func (s *RelayStore) InvocationPath(id, path string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, prefix := range s.targetPrefixes[id] {
+		if path == prefix || strings.HasPrefix(path, prefix+"/") {
+			return strings.TrimPrefix(path, prefix)
+		}
+	}
+	return path
 }
 
 func (s *RelayStore) fault(id, cause string) {
@@ -366,6 +390,18 @@ func (s *RelayStore) Refusal(frame *relaywire.Refusal, context RelayRefusalConte
 	facts, err := relaywire.ParseRefusalFacts(reduced)
 	if err != nil {
 		return err
+	}
+	var wire struct{ Request *struct{ Target string } }
+	if err := json.Unmarshal(reduced.Record, &wire); err != nil {
+		return err
+	}
+	if wire.Request != nil {
+		for _, prefix := range s.targetPrefixes[facts.Invocation] {
+			if relayRelativeTarget(wire.Request.Target, prefix) != nil {
+				context.TargetPrefix = prefix
+				break
+			}
+		}
 	}
 	if err := validateRefusalFacts(facts, context); err != nil {
 		return err
