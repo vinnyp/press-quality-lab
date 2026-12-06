@@ -203,12 +203,21 @@ func ciWorkflowProblems(text string) []string {
 	var problems []string
 	fields := map[string][]string{}
 	section, event, job := "", "", ""
+	step := 0
 	for _, line := range strings.Split(text, "\n") {
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
 		indent := len(line) - len(strings.TrimLeft(line, " "))
+		if section == "jobs" && indent >= 6 {
+			if indent == 6 && strings.HasPrefix(trimmed, "- ") {
+				step++
+			}
+			if step == 1 {
+				fields["job."+job+".first step"] = append(fields["job."+job+".first step"], line)
+			}
+		}
 		key, value, found := strings.Cut(trimmed, ":")
 		if !found {
 			continue
@@ -233,9 +242,10 @@ func ciWorkflowProblems(text string) []string {
 		case "jobs":
 			if indent == 2 {
 				job = key
+				step = 0
 				fields["job"] = append(fields["job"], job)
-			} else if indent == 4 && key == "if" {
-				fields["job."+job+".if"] = append(fields["job."+job+".if"], value)
+			} else if indent == 4 {
+				fields["job."+job+"."+key] = append(fields["job."+job+"."+key], value)
 			}
 		}
 	}
@@ -263,9 +273,20 @@ func ciWorkflowProblems(text string) []string {
 	if !equal("jobs", "") || !equal("job", "gate", "cases", "scan") {
 		problems = append(problems, "jobs")
 	}
+	// Exact spellings are required on purpose.
 	for _, job := range fields["job"] {
-		if !equal("job."+job+".if", "github.event_name != 'pull_request' || github.event.pull_request.draft == false") {
-			problems = append(problems, "draft guard "+job)
+		for _, key := range []string{"if", "concurrency", "continue-on-error"} {
+			if !equal("job." + job + "." + key) {
+				problems = append(problems, "job "+key+" "+job)
+			}
+		}
+		if !equal("job."+job+".first step",
+			"      - name: Refuse a draft pull request",
+			"        if: github.event_name == 'pull_request' && github.event.pull_request.draft",
+			"        run: |",
+			"          echo \"draft: not evaluated; mark the pull request ready for review to run CI\"",
+			"          exit 1") {
+			problems = append(problems, "draft refusal "+job)
 		}
 	}
 	if !equal("concurrency", "") ||
@@ -298,6 +319,35 @@ func TestCIWorkflowControls(t *testing.T) {
 	if got := ciWorkflowProblems(text); len(got) != 0 {
 		t.Fatal(got)
 	}
+	for _, job := range []string{"gate", "cases", "scan"} {
+		start := strings.Index(text, "  "+job+":\n")
+		end := len(text)
+		if next := regexp.MustCompile("\n  [^ ]").FindStringIndex(text[start+1:]); next != nil {
+			end = start + 1 + next[0]
+		}
+		body := text[start:end]
+		for _, tc := range []struct{ name, old, replacement, problem string }{
+			{"job if", "    steps:", "    if: false\n    steps:", "job if "},
+			{"job concurrency", "    steps:", "    concurrency: ci\n    steps:", "job concurrency "},
+			{"job continue-on-error", "    steps:", "    continue-on-error: true\n    steps:", "job continue-on-error "},
+			{"first step", "    steps:\n", "    steps:\n      - run: echo before refusal\n", "draft refusal "},
+			{"name", "Refuse a draft pull request", "Allow a draft pull request", "draft refusal "},
+			{"condition", "github.event_name == 'pull_request' && github.event.pull_request.draft", "github.event.pull_request.draft", "draft refusal "},
+			{"run", "github.event.pull_request.draft\n        run: |", "github.event.pull_request.draft\n        shell: |", "draft refusal "},
+			{"message", "draft: not evaluated;", "draft: evaluated;", "draft refusal "},
+			{"exit", "          exit 1", "          exit 0", "draft refusal "},
+		} {
+			t.Run(job+"/"+tc.name, func(t *testing.T) {
+				if strings.Count(body, tc.old) != 1 {
+					t.Fatalf("mutation anchor occurs %d times", strings.Count(body, tc.old))
+				}
+				mutated := text[:start] + strings.Replace(body, tc.old, tc.replacement, 1) + text[end:]
+				if got := ciWorkflowProblems(mutated); !reflect.DeepEqual(got, []string{tc.problem + job}) {
+					t.Fatalf("got %v, want %v", got, []string{tc.problem + job})
+				}
+			})
+		}
+	}
 	for _, tc := range []struct{ name, old, replacement, problem string }{
 		{"extra event", "on:\n", "on:\n  pull_request_target:\n", "events"},
 		{"missing push", "  push:\n    branches: [main]\n", "", "events"},
@@ -305,9 +355,6 @@ func TestCIWorkflowControls(t *testing.T) {
 		{"ready absent", ", ready_for_review]", "]", "activities"},
 		{"synchronize absent", "opened, synchronize,", "opened,", "activities"},
 		{"filter", "  push:\n", "  push:\n    paths: [docs/**]\n", "event filters"},
-		{"gate guard", "  gate:\n    if:", "  gate:\n    name:", "draft guard gate"},
-		{"cases guard", "  cases:\n    if:", "  cases:\n    name:", "draft guard cases"},
-		{"scan guard", "  scan:\n    if:", "  scan:\n    name:", "draft guard scan"},
 		{"group per commit", "github.event.pull_request.number || github.sha", "github.sha", "concurrency group"},
 		{"cancel push", "cancel-in-progress: ${{ github.event_name == 'pull_request' }}", "cancel-in-progress: true", "cancellation"},
 		{"cancel wrong event", "cancel-in-progress: ${{ github.event_name == 'pull_request' }}", "cancel-in-progress: ${{ github.event_name == 'push' }}", "cancellation"},
