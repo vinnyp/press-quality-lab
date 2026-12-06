@@ -2,6 +2,7 @@ package decide
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"reflect"
@@ -33,18 +34,10 @@ func LiveDecisionFault(ch plan.Check) *LiveScaffoldFault {
 			return &LiveScaffoldFault{&plan.Fault{Rule: "QE16", Cause: "U16a decision unavailable: live authored decision"}}
 		}
 		return nil
-	case "discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism", "error_path", "key_leak", "mcp":
+	case "discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism", "error_path", "key_leak", "mcp", "source_label":
 		return nil
 	}
-	// The remaining U15 boundary belongs to the MCP family unit.
-	unit := "U15"
-	switch ch.Preimage["family"] {
-	case "source_label":
-		unit = "U16"
-	case "mcp":
-		unit = "U15"
-	}
-	return &LiveScaffoldFault{&plan.Fault{Rule: "QE16", Cause: fmt.Sprintf("%s decision unavailable: live %v decision", unit, ch.Preimage["family"])}}
+	return &LiveScaffoldFault{&plan.Fault{Rule: "QE16", Cause: fmt.Sprintf("decision unavailable: unknown live family %v", ch.Preimage["family"])}}
 }
 
 func liveLevel8(ch plan.Check, c observe.Controls, e Evidence) Result {
@@ -59,6 +52,9 @@ func liveLevel8(ch plan.Check, c observe.Controls, e Evidence) Result {
 	}
 	if ch.Preimage["family"] == "determinism" {
 		return liveDeterminism(ch, e)
+	}
+	if ch.Preimage["family"] == "source_label" {
+		return liveSourceLabel(ch, e)
 	}
 	if ch.Preimage["family"] == "error_path" {
 		return liveErrorPath(ch, e)
@@ -110,6 +106,13 @@ func liveDeterminism(ch plan.Check, e Evidence) Result {
 		raw := r.Stdout
 		if r.Live.BaseURL != "" {
 			raw = bytes.ReplaceAll(raw, []byte(r.Live.BaseURL), []byte("{BASE_URL}"))
+			encoded, err := json.Marshal(r.Live.BaseURL)
+			if err != nil {
+				panic(err)
+			}
+			raw = bytes.ReplaceAll(raw, encoded[1:len(encoded)-1], []byte("{BASE_URL}"))
+			escaped := strings.ReplaceAll(string(encoded[1:len(encoded)-1]), "/", `\/`)
+			raw = bytes.ReplaceAll(raw, []byte(escaped), []byte("{BASE_URL}"))
 		}
 		outputs[i], sizes[i] = comparisonBody(raw, array(volatile["output"]), true)
 	}
@@ -220,20 +223,25 @@ func comparisonBody(raw []byte, parts strictjson.Array, output bool) ([]byte, in
 			}
 		}
 	}
-	value, ok := strictjson.Read(raw, strictjson.Bounds{Bytes: 8 << 20, Depth: 64, NumberChars: 1024, ExponentDigits: 6}, nil)
-	if ok {
+	roots := syncReadParts(raw, "", output)
+	if len(roots) == 1 {
 		for _, p := range parts {
 			pointer, valid := p.(string)
 			if output {
 				pointer, valid = object(p)["pointer"].(string)
 			}
 			if valid {
-				value = removeComparisonPart(value, pointer)
+				raw = removeComparisonJSON(raw, pointer)
 			}
 		}
+		roots = syncReadParts(raw, "", output)
+		if len(roots) != 1 {
+			panic("comparison removal produced invalid JSON")
+		}
+		value := comparisonValue(roots[0])
 		encoded, err := jcs.Canonical(value)
 		if err != nil {
-			encoded = strictjson.Write(value)
+			encoded = raw
 		}
 		if !comparisonLeaf(value) {
 			return encoded, 0
@@ -250,6 +258,14 @@ func comparisonBody(raw []byte, parts strictjson.Array, output bool) ([]byte, in
 }
 func comparisonLeaf(v any) bool {
 	switch x := v.(type) {
+	case syncRawString:
+		return true
+	case syncObject:
+		for _, m := range x {
+			if comparisonLeaf(m.value) {
+				return true
+			}
+		}
 	case strictjson.Object:
 		for _, w := range x {
 			if comparisonLeaf(w) {
@@ -268,42 +284,6 @@ func comparisonLeaf(v any) bool {
 		return true
 	}
 	return false
-}
-func removeComparisonPart(v any, p string) any {
-	if p == "" {
-		return nil
-	}
-	tokens := strings.Split(strings.TrimPrefix(p, "/"), "/")
-	var remove func(any, []string) any
-	remove = func(v any, t []string) any {
-		token := strings.ReplaceAll(strings.ReplaceAll(t[0], "~1", "/"), "~0", "~")
-		switch x := v.(type) {
-		case strictjson.Object:
-			for k, w := range x {
-				if token == "*" || token == k {
-					if len(t) == 1 {
-						delete(x, k)
-					} else {
-						x[k] = remove(w, t[1:])
-					}
-				}
-			}
-		case strictjson.Array:
-			out := strictjson.Array{}
-			for i, w := range x {
-				if token == "*" || token == strconv.Itoa(i) {
-					if len(t) == 1 {
-						continue
-					}
-					w = remove(w, t[1:])
-				}
-				out = append(out, w)
-			}
-			return out
-		}
-		return v
-	}
-	return remove(v, tokens)
 }
 
 // PositionLiveExchanges applies the request-chain definition after all requests
@@ -372,4 +352,43 @@ func liveVolatile(ch plan.Check) strictjson.Object {
 		}
 	}
 	return selected
+}
+
+func liveSourceLabel(ch plan.Check, e Evidence) Result {
+	if len(e.Invocations) != 1 {
+		return comparisonFault("fallback_not_taken")
+	}
+	run := e.Invocations[0].Run
+	if run.StdoutCut {
+		return Result{Outcome: NotObserved, Reason: "harness_fault", Level: 8}
+	}
+	field := object(ch.Preimage["parameters"])
+	values := syncOutputParts(run.Stdout, syncString(field["pointer"]))
+	held := len(values) > 0
+	for _, v := range values {
+		held = held && bytes.Equal(syncCanonical(v), syncCanonical(field[syncString(ch.Preimage["probe"])]))
+	}
+	r := Result{Outcome: "held", Level: 8}
+	if !held {
+		r.Outcome = "not_held"
+		r.FailureKind = "predicate"
+	}
+	return r
+}
+
+func sourceLabelSyncCondition(ch plan.Check, e Evidence) Result {
+	sync := object(object(ch.Subject["live"])["sync"])
+	own := ch
+	own.Preimage = plan.Object{"family": "sync", "probe": "run", "parameters": sync, "words": sync["command"]}
+	for _, inv := range e.Captures {
+		if inv.Key["family"] != "sync" || inv.Key["probe"] != "run" {
+			continue
+		}
+		run := inv.Run
+		if run.Live == nil || run.CopyChanged || run.End.EngineKilled || run.End.Signal != 0 || run.End.SignalName != "" || run.Live.CouldNotStart || !acceptedCode(own, run.End.Code) || run.Live.Timing.OverBudget || run.Live.Timing.AtCeiling {
+			return Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "sync_ended", Level: 7}
+		}
+		return Result{}
+	}
+	return Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "sync_ended", Level: 7}
 }

@@ -149,7 +149,7 @@ func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, 
 			}
 		}
 		kind = liveHome(ch, key)
-		if ch.Preimage["family"] == "sync" && key["computation"] == nil {
+		if (ch.Preimage["family"] == "sync" || ch.Preimage["family"] == "source_label" && ch.Preimage["probe"] == "store") && key["computation"] == nil {
 			kind = "runbook"
 		}
 	}
@@ -160,7 +160,7 @@ func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, 
 	}
 	home := ""
 	book := homeText(key["runbook"])
-	syncFamily := ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && key["computation"] == nil
+	syncFamily := ch.Mode.IsLive() && (ch.Preimage["family"] == "sync" || ch.Preimage["family"] == "source_label" && ch.Preimage["probe"] == "store") && key["computation"] == nil
 	if key["kind"] == "server_start" || key["kind"] == "tool_call" {
 		start := key
 		if key["kind"] == "tool_call" {

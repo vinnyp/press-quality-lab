@@ -122,13 +122,11 @@ func liveWalkingCorpus(t *testing.T, form string) {
 		totals := walkingObject(doc["totals"])
 		approval := fmt.Sprintf("%s:%v:%v:%s", digest, totals["calls"], totals["cost"], doc["nonce"])
 		code, out, diagnostic = corpusLiveProcess(t, engine, append(args, "--approve", approval)...)
-		if code != 70 {
+		if code != 4 {
 			t.Fatalf("grade %d %s %s", code, out, diagnostic)
 		}
-		// Later families fault with QE16. The completed skeleton still reaches
-		// the judge and scorecard, preserving its independently authored outcomes.
-		if !bytes.Contains(diagnostic, []byte("U16 decision unavailable")) {
-			t.Fatalf("missing typed fault: %s", diagnostic)
+		if bytes.Contains(diagnostic, []byte("decision unavailable")) {
+			t.Fatalf("generated family still stopped: %s", diagnostic)
 		}
 		v, ok = strictjson.Read(out, strictjson.Bounds{Bytes: 16 << 20, Depth: 64, NumberChars: 32, ExponentDigits: 4}, nil)
 		if !ok {
@@ -188,7 +186,7 @@ func liveWalkingCorpus(t *testing.T, form string) {
 			if record["mode"] == "replay" {
 				return nil
 			}
-			if record["mode"] != "live" || record["exit_code"] != strictjson.Number("70") || walkingObject(walkingObject(record["live"])["summary"])["complete"] != false {
+			if record["mode"] != "live" || record["exit_code"] != strictjson.Number("4") || walkingObject(walkingObject(record["live"])["summary"])["complete"] != true {
 				return fmt.Errorf("invalid live record envelope")
 			}
 			if form == "real_home" {

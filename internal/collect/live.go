@@ -47,6 +47,12 @@ func (s *liveSource) Observe(key observe.Key, spec observe.Spec) (observe.Run, e
 			}
 		}
 	}
+	if key["family"] == "source_label" && key["probe"] == "store" {
+		in.Stimulus = "closed_port"
+		if spec.NeedsCredential {
+			in.Credentials = "canary"
+		}
+	}
 	if key["family"] == "discovery" {
 		in.Credentials = "none"
 		in.Stimulus = "refuse"

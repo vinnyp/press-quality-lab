@@ -92,7 +92,7 @@ func liveCheckDependency(ch plan.Check) bool {
 	if family == "sync" && placeholder(live["sync"]) {
 		return true
 	}
-	if family == "source_label" && placeholder(live["source_field"]) {
+	if family == "source_label" && (placeholder(live["source_field"]) || ch.Preimage["probe"] == "store" && placeholder(live["sync"])) {
 		return true
 	}
 	if family == "key_leak" {

@@ -206,7 +206,15 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		}
 		return Result{}, 0
 	}
-	// TODO U16a: QL42 step 21 family conditions must precede step 24 exit codes.
+	if ch.Preimage["family"] == "source_label" && ch.Preimage["probe"] == "store" {
+		if result := sourceLabelSyncCondition(ch, e); result.Level != 0 {
+			return result, 21
+		}
+		if !acceptedCode(ch, run.End.Code) {
+			return unobserved("precondition_unmet", "fallback_not_taken"), 21
+		}
+	}
+	// TODO U16a: other authored family conditions precede step 24 exit codes.
 	if run.Live.MCP == nil && ch.Preimage["family"] != "determinism" && !acceptedCodeWithEvidence(ch, run.End.Code, e) {
 		return Result{Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}, 24
 	}

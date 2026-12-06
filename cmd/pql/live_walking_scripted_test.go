@@ -147,13 +147,11 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 				t.Fatal("raw supplied credential in command stream")
 			}
 		}
-		if code != 70 {
+		if code != 4 {
 			t.Fatalf("grade %d %s %s", code, out, diagnostic)
 		}
-		// The typed unbuilt-family scaffold alone preserves completed skeleton
-		// outcomes. Other non-relay ends must publish no judge record.
-		if !bytes.Contains(diagnostic, []byte("QE16")) || !bytes.Contains(diagnostic, []byte("decision unavailable")) {
-			t.Fatalf("missing typed fault: %s", diagnostic)
+		if bytes.Contains(diagnostic, []byte("decision unavailable")) {
+			t.Fatalf("generated family still stopped: %s", diagnostic)
 		}
 		v, ok = strictjson.Read(out, strictjson.Bounds{Bytes: 16 << 20, Depth: 64, NumberChars: 32, ExponentDigits: 4}, nil)
 		if !ok {
@@ -187,8 +185,8 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 		if err != nil || len(entries) == 0 {
 			t.Fatal(entries, err)
 		}
-		if _, err := os.Stat(filepath.Join(recordPath, "COMPLETE")); !os.IsNotExist(err) {
-			t.Fatal("scaffold fault kept COMPLETE", err)
+		if _, err := os.Stat(filepath.Join(recordPath, "COMPLETE")); err != nil {
+			t.Fatal("completed grade missing COMPLETE", err)
 		}
 		t.Run("schemas", func(t *testing.T) {
 			t.Setenv("HOME", realHome)
@@ -224,11 +222,11 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 			}
 			record := liveObject(doc)
 			recordPaths[liveString(liveObject(record["live"])["grade_id"])] = path
-			if record["mode"] != "live" || record["exit_code"] != strictjson.Number("70") || liveObject(liveObject(record["live"])["summary"])["complete"] != false {
+			if record["mode"] != "live" || record["exit_code"] != strictjson.Number("4") || liveObject(liveObject(record["live"])["summary"])["complete"] != true {
 				return fmt.Errorf("invalid live record envelope")
 			}
 			summary := liveObject(liveObject(record["live"])["summary"])
-			wantExchanges := strictjson.Array{strictjson.Object{"class": "answered", "count": strictjson.Number(fmt.Sprint(requestCounts[0]))}}
+			wantExchanges := strictjson.Array{strictjson.Object{"class": "injected", "count": strictjson.Number("9")}, strictjson.Object{"class": "answered", "count": strictjson.Number(fmt.Sprint(requestCounts[0]))}}
 			if !reflect.DeepEqual(summary["exchanges"], wantExchanges) {
 				return fmt.Errorf("exchange summary %v want %v", summary["exchanges"], wantExchanges)
 			}

@@ -246,6 +246,9 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 				facts.Captures = append(facts.Captures, *syncRuns.seed)
 			}
 		}
+		if ch.Mode.IsLive() && ch.Preimage["family"] == "source_label" && ch.Preimage["probe"] == "store" && syncRuns.run != nil {
+			facts.Captures = append(facts.Captures, *syncRuns.run)
+		}
 		if decide.CommonCheck(ch).Preimage["probe"] != "discovery" && mayInvoke(ch, controls, facts) {
 			if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "search" {
 				sample, ok := decide.SyncSearchSample(ch, facts)
