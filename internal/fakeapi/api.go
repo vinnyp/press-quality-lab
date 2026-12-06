@@ -108,13 +108,14 @@ type Request struct {
 	Credential  string // absent, supplied, or other; never a value.
 }
 type API struct {
-	config  Config
-	mu      sync.Mutex
-	log     []Request
-	calls   map[string]int
-	creates map[string]bool
-	matches map[string]map[int]int
-	lists   map[string]int
+	config   Config
+	mu       sync.Mutex
+	log      []Request
+	received []string
+	calls    map[string]int
+	creates  map[string]bool
+	matches  map[string]map[int]int
+	lists    map[string]int
 }
 
 // Load reads the same declarative input used by recording generators.
@@ -218,6 +219,7 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer a.mu.Unlock()
 	c := a.config.Credential
 	key, accepted := presented(r, c)
+	a.rememberReceived(r, c)
 	if c.Query != "" {
 		key = r.URL.Query().Get(c.Query)
 	}
