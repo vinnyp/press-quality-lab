@@ -758,16 +758,16 @@
           ],
           "exchanges": [
             {
-              "class": "answered",
-              "count": 57
+              "class": "injected",
+              "count": 6
             },
             {
               "class": "remote-refused",
               "count": 22
             },
             {
-              "class": "injected",
-              "count": 6
+              "class": "answered",
+              "count": 57
             }
           ],
           "refusals": [],

@@ -533,12 +533,12 @@
           ],
           "exchanges": [
             {
-              "class": "answered",
-              "count": 1
-            },
-            {
               "class": "unmatched",
               "count": 7
+            },
+            {
+              "class": "answered",
+              "count": 1
             }
           ],
           "refusals": [],

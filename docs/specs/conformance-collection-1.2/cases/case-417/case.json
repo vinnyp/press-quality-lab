@@ -551,16 +551,16 @@
           ],
           "exchanges": [
             {
+              "class": "injected",
+              "count": 3
+            },
+            {
               "class": "remote-failed",
               "count": 1
             },
             {
               "class": "answered",
               "count": 16
-            },
-            {
-              "class": "injected",
-              "count": 3
             }
           ],
           "refusals": [],
