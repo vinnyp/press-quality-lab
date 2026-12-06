@@ -3,6 +3,7 @@ package mcp
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -18,6 +19,11 @@ type wireStep struct{ method, revision, reply string }
 // Pipes let the tests assert literal protocol envelopes without starting a
 // second server implementation. Process behaviour uses the synthetic forms.
 func wire(t *testing.T, revision string, steps []wireStep) *Client {
+	t.Helper()
+	return wirePeer(t, revision, steps, false)
+}
+
+func wirePeer(t *testing.T, revision string, steps []wireStep, rejected bool) *Client {
 	t.Helper()
 	reqR, reqW, err := os.Pipe()
 	if err != nil {
@@ -91,7 +97,11 @@ func wire(t *testing.T, revision string, steps []wireStep) *Client {
 		if err := outR.Close(); err != nil {
 			t.Error(err)
 		}
-		if err := <-done; err != nil {
+		peerErr := <-done
+		if (peerErr != nil) != rejected {
+			t.Errorf("peer rejection %v: %v", rejected, peerErr)
+		}
+		if err := outW.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
 			t.Error(err)
 		}
 		if err := reqR.Close(); err != nil {

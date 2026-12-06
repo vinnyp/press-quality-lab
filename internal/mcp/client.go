@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -19,6 +22,15 @@ import (
 
 // MessageBound is QL48's bound on a JSON-RPC message, including its envelope.
 const MessageBound = 1 << 20
+
+// listingBound is an engine-internal bound on cumulative listing message bytes.
+const listingBound = 16 * MessageBound
+
+type writeBoundError string
+
+func (e writeBoundError) Error() string { return string(e) }
+
+const errWriteBound writeBoundError = "outgoing MCP message exceeds bound"
 
 // Window lets the relay attribute requests without coupling the client to it.
 // Close ends attribution of new requests; it must not cancel exchanges already
@@ -96,11 +108,15 @@ type inputPipe interface {
 // Client serializes all exchanges and owns one server process group at a time.
 type Client struct {
 	mu             sync.Mutex
+	interruptMu    sync.Mutex
+	interrupt      func() error
+	closing        atomic.Bool
 	options        Options
 	proc           *os.Process
 	input          inputPipe
 	output, stderr *os.File
 	reader         *bufio.Reader
+	drainPending   []byte
 	errDone        chan error
 	revision       string
 	starts         int
@@ -195,7 +211,10 @@ func (c *Client) open() (Answer, error) {
 	}
 	c.revision = result.Version
 	err = c.write(map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"})
-	return a, err
+	if err != nil {
+		return c.writeFailure(a, err)
+	}
+	return a, nil
 }
 
 func openingFault(a Answer) Answer {
@@ -236,13 +255,22 @@ func (c *Client) List() ([]json.RawMessage, Answer, error) {
 	params := map[string]any{}
 	output := c.startOutput
 	var tools []json.RawMessage
+	total := 0
 	start := c.startClock
 	for {
 		a, err := c.exchange("tools/list", params, start, c.options.Budget)
 		prependOutput(&a, output)
 		output = a
 		if err != nil || a.Kind != "result" {
+			if a.Kind == "rpc_error" {
+				a = openingFault(a)
+			}
 			return tools, a, err
+		}
+		total += len(a.Message)
+		if total > listingBound {
+			a.Cut = true
+			return tools, a, c.end(EndReason{})
 		}
 		var page struct {
 			Tools  []json.RawMessage `json:"tools"`
@@ -292,7 +320,7 @@ func (c *Client) write(v any) error {
 		return err
 	}
 	if len(b) > MessageBound {
-		return fmt.Errorf("outgoing MCP message exceeds bound")
+		return errWriteBound
 	}
 	b = append(b, '\n')
 	for len(b) > 0 {
@@ -332,27 +360,12 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 		params["_meta"] = map[string]any{"protocolVersion": c.revision, "capabilities": map[string]any{}}
 	}
 	if err = c.write(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params}); err != nil {
-		if errors.Is(err, os.ErrDeadlineExceeded) {
-			a.Timing, err = c.measure()
-			a.Timeout = true
-			if method == "server/discover" && c.options.Revision == "" {
-				return a, err
-			}
-			return a, errors.Join(err, c.end(timingEnd(a.Timing)))
-		}
-		exited, e := throwaway.ProcessExited(c.proc.Pid)
-		if e != nil {
-			return a, errors.Join(err, e)
-		}
-		if exited {
-			a.Crashed = true
-			return a, c.end(EndReason{Crash: true})
-		}
-		return a, err
+		return c.writeFailure(a, err)
 	}
 
 	var line []byte
 	lineCut := false
+	exited := false
 	for {
 		a.Timing, err = c.measure()
 		if err != nil {
@@ -368,10 +381,23 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 			}
 			return a, c.end(timingEnd(a.Timing))
 		}
-		if err = c.output.SetReadDeadline(time.Now().Add(5 * time.Millisecond)); err != nil {
+		readDeadline := time.Now().Add(5 * time.Millisecond)
+		if exited {
+			readDeadline = time.Time{}
+		}
+		if err = c.output.SetReadDeadline(readDeadline); err != nil {
+			if c.closing.Load() {
+				return a, c.end(EndReason{Teardown: true})
+			}
 			return a, err
 		}
-		part, readErr := c.reader.ReadSlice('\n')
+		var part []byte
+		var readErr error
+		if exited {
+			part, readErr = c.readExited()
+		} else {
+			part, readErr = c.reader.ReadSlice('\n')
+		}
 		keepOutput(&a, part)
 		terminated := len(part) > 0 && part[len(part)-1] == '\n'
 		if terminated {
@@ -393,23 +419,35 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 		}
 		if !terminated {
 			if errors.Is(readErr, os.ErrDeadlineExceeded) && c.proc != nil {
-				exited, e := throwaway.ProcessExited(c.proc.Pid)
+				var e error
+				exited, e = throwaway.ProcessExited(c.proc.Pid)
 				if e != nil {
 					return a, e
 				}
-				if exited {
-					a.Crashed = true
-					a.Message = line
-					return a, c.end(EndReason{Crash: true})
-				}
+				// An observed exit switches subsequent reads to a nonblocking drain.
 			}
 			if readErr == bufio.ErrBufferFull || errors.Is(readErr, os.ErrDeadlineExceeded) {
 				continue
 			}
 			if readErr != nil {
-				a.Crashed = true
-				a.Message = line
-				return a, c.end(EndReason{Crash: true})
+				if c.closing.Load() {
+					return a, c.end(EndReason{Teardown: true})
+				}
+				if !exited && c.proc != nil {
+					var e error
+					exited, e = throwaway.ProcessExited(c.proc.Pid)
+					if e != nil {
+						return a, e
+					}
+				}
+				if exited || c.proc == nil {
+					a.Crashed = true
+					a.Message = line
+					return a, c.end(EndReason{Crash: true})
+				}
+				// EOF is not proof of process death: a live peer may close stdout.
+				// Continue sampling its lifetime and the invocation budget without spinning.
+				time.Sleep(5 * time.Millisecond)
 			}
 			continue
 		}
@@ -441,7 +479,7 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 			if hasID {
 				a.InputRequired = true
 				if err = c.write(map[string]any{"jsonrpc": "2.0", "id": members["id"], "error": map[string]any{"code": -32601, "message": "method not found"}}); err != nil {
-					return a, err
+					return c.writeFailure(a, err)
 				}
 			}
 			line = nil
@@ -576,31 +614,51 @@ func (c *Client) launch() (err error) {
 		return fmt.Errorf("MCP directory must be inside workspace")
 	}
 	env := append([]string{}, o.Environment...)
+	childClosed := false
 	inR, inW, err := os.Pipe()
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, inR.Close()) }()
+	defer func() {
+		if !childClosed {
+			err = errors.Join(err, inR.Close())
+		}
+	}()
 	outR, outW, err := os.Pipe()
 	if err != nil {
 		return errors.Join(err, inW.Close())
 	}
-	defer func() { err = errors.Join(err, outW.Close()) }()
+	defer func() {
+		if !childClosed {
+			err = errors.Join(err, outW.Close())
+		}
+	}()
 	errR, errW, err := os.Pipe()
 	if err != nil {
 		return errors.Join(err, inW.Close(), outR.Close())
 	}
-	defer func() { err = errors.Join(err, errW.Close()) }()
+	defer func() {
+		if !childClosed {
+			err = errors.Join(err, errW.Close())
+		}
+	}()
 	c.startClock = time.Now()
 	p, err := o.Launcher.StartInDirectory(o.Copy.Path, directory, append([]string{o.Copy.Path}, o.Args...), env, []*os.File{inR, outW, errW})
+	childErr := errors.Join(inR.Close(), outW.Close(), errW.Close())
+	childClosed = true
 	if err != nil {
-		return errors.Join(err, inW.Close(), outR.Close(), errR.Close())
+		return errors.Join(err, childErr, inW.Close(), outR.Close(), errR.Close())
 	}
 	c.proc = p
 	c.input = inW
 	c.output = outR
 	c.stderr = errR
 	c.reader = bufio.NewReader(outR)
+	c.drainPending = nil
+	c.closing.Store(false)
+	c.interruptMu.Lock()
+	c.interrupt = func() error { return errors.Join(closePipe(inW), closePipe(outR)) }
+	c.interruptMu.Unlock()
 	c.starts++
 	c.ended = false
 	c.endReason = EndReason{}
@@ -621,6 +679,7 @@ func (c *Client) launch() (err error) {
 		c.errDone <- e
 	}()
 	identity, err := throwaway.ProcessStart(p.Pid)
+	err = errors.Join(err, childErr)
 	if err == nil {
 		err = o.Workspace.RecordGroup(throwaway.Process{PID: p.Pid, StartTime: identity})
 	}
@@ -631,7 +690,18 @@ func (c *Client) launch() (err error) {
 }
 
 // Close follows QL48 teardown through U11's group handler and reaps the leader.
-func (c *Client) Close() error { c.mu.Lock(); defer c.mu.Unlock(); return c.stop() }
+func (c *Client) Close() error {
+	c.interruptMu.Lock()
+	c.closing.Store(true)
+	var interruptErr error
+	if c.interrupt != nil {
+		interruptErr = c.interrupt()
+	}
+	c.interruptMu.Unlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return errors.Join(interruptErr, c.stop())
+}
 func timingEnd(t Timing) EndReason {
 	return EndReason{Timeout: t.OverBudget, Ceiling: t.AtCeiling}
 }
@@ -644,20 +714,23 @@ func (c *Client) end(reason EndReason) error {
 }
 
 func (c *Client) stop() error {
-	if c.proc == nil || c.ended {
+	if c.ended {
 		return nil
 	}
 	if c.endReason == (EndReason{}) {
 		c.endReason = EndReason{Teardown: true}
 	}
 	c.ended = true
-	inputErr := c.input.Close()
+	if c.proc == nil {
+		return nil
+	}
+	inputErr := closePipe(c.input)
 	_, endErr := throwaway.EndLiveGroup(c.proc.Pid)
 	_, waitErr := c.proc.Wait()
 	deadlineErr := c.stderr.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
 	drainErr := <-c.errDone
 	c.StderrStarts = append(c.StderrStarts, Stream{Bytes: c.Stderr, Cut: c.StderrCut})
-	closeErr := errors.Join(c.output.Close(), c.stderr.Close())
+	closeErr := errors.Join(closePipe(c.output), closePipe(c.stderr))
 	var forgetErr error
 	if endErr == nil && waitErr == nil {
 		forgetErr = c.options.Workspace.ForgetGroup(c.proc.Pid)
@@ -670,4 +743,75 @@ func prependOutput(a *Answer, earlier Answer) {
 	a.Stdout = append([]byte{}, earlier.Stdout...)
 	a.StdoutCut = earlier.StdoutCut || cut
 	keepOutput(a, later)
+}
+
+// writeFailure records observations and always ends the start before returning.
+func (c *Client) writeFailure(a Answer, failure error) (Answer, error) {
+	var err error
+	switch {
+	case c.closing.Load():
+		err = c.end(EndReason{Teardown: true})
+	case errors.Is(failure, errWriteBound):
+		a = openingFault(a)
+		err = c.end(EndReason{})
+	case errors.Is(failure, os.ErrDeadlineExceeded):
+		a.Timeout = true
+		a.Timing, err = c.measure()
+		err = errors.Join(err, c.end(timingEnd(a.Timing)))
+	default:
+		a.Crashed = true
+		err = c.end(EndReason{Crash: true})
+	}
+	a.EndReason = c.endReason
+	return a, err
+}
+
+func closePipe(p io.Closer) error {
+	err := p.Close()
+	if errors.Is(err, os.ErrClosed) {
+		return nil
+	}
+	return err
+}
+
+// readExited drains buffered and kernel pipe bytes without waiting for an
+// inherited writer. RawConn keeps the descriptor alive during the nonblocking read.
+func (c *Client) readExited() ([]byte, error) {
+	if len(c.drainPending) == 0 && c.reader.Buffered() > 0 {
+		b, err := c.reader.Peek(c.reader.Buffered())
+		if err != nil {
+			return nil, err
+		}
+		c.drainPending = append([]byte{}, b...)
+		if _, err := c.reader.Discard(len(b)); err != nil {
+			return nil, err
+		}
+	}
+	if len(c.drainPending) == 0 {
+		raw, err := c.output.SyscallConn()
+		if err != nil {
+			return nil, err
+		}
+		var b [4096]byte
+		var n int
+		var readErr error
+		err = raw.Read(func(fd uintptr) bool { n, readErr = syscall.Read(int(fd), b[:]); return true })
+		if err != nil {
+			return nil, err
+		}
+		if readErr == syscall.EAGAIN || n == 0 {
+			return nil, io.EOF
+		}
+		if readErr != nil {
+			return nil, readErr
+		}
+		c.drainPending = append([]byte{}, b[:n]...)
+	}
+	b := c.drainPending
+	if i := bytes.IndexByte(b, '\n'); i >= 0 {
+		c.drainPending = b[i+1:]
+		return b[:i+1], nil
+	}
+	c.drainPending = nil
+	return b, bufio.ErrBufferFull
 }
