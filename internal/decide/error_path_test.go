@@ -68,6 +68,14 @@ func TestErrorPath(t *testing.T) {
 					r.Live.Exchanges[0].Class = "injected"
 					r.Live.Exchanges[0].Credentials = []byte(`[{"state":"absent"}]`)
 				}, "held", "", "", ""},
+				{"basic_first_success", "canary_bad_key", 1, func(_ *plan.Check, r *observe.Run) {
+					r.Live.CanaryFirst = &observe.Exchange{Class: "answered", Status: 200}
+					r.Live.Exchanges[0].Class = "injected"
+				}, NotObserved, "precondition_unmet", "stimulus_status", ""},
+				{"basic_first_remote_failed", "canary_bad_key", 1, func(_ *plan.Check, r *observe.Run) {
+					r.Live.CanaryFirst = &observe.Exchange{Class: "remote-failed", Status: 503}
+					r.Live.Exchanges[0].Class = "injected"
+				}, NotObserved, "precondition_unmet", "stimulus_status", ""},
 				{"basic_reused", "canary_bad_key", 1, func(_ *plan.Check, r *observe.Run) {
 					r.Live.CanaryFirst = &observe.Exchange{Class: "answered", Status: 401}
 					r.Live.Exchanges[0].Class = "injected"
