@@ -410,9 +410,11 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	}
 	start := time.Since(h.epoch)
 	var ordinal int64
+	var openErr error
 	if status == 0 {
 		s.ordinal++
 		ordinal = s.ordinal
+		openErr = h.sink.Interval(id, ordinal, true, start)
 	}
 	h.mu.Unlock()
 	if started != nil {
@@ -424,7 +426,7 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	}
 	setHeaderBody(r)
 	if status == 0 {
-		h.reportFor(id, h.sink.Interval(id, ordinal, true, start))
+		h.reportFor(id, openErr)
 	}
 	intervalClosed := false
 	closeInterval := func(at time.Duration) {
@@ -595,6 +597,12 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 			e.Closed, e.Cause = "failed", "remote_failed"
 			h.reportFor(id, errors.New("empty playback class"))
 			w.WriteHeader(502)
+			return
+		}
+		// Matching precedes foreign classification and every stimulus in replay.
+		if ci.Foreign {
+			e.Class, e.Cause = "foreign", "foreign_credential"
+			respond(403, []byte("pql: credential not supplied by the engine"))
 			return
 		}
 		e.End = time.Since(h.epoch)

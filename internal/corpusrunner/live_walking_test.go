@@ -32,6 +32,7 @@ func TestLiveWalkingCorpus(t *testing.T) {
 }
 
 func liveWalkingCorpus(t *testing.T, form string) {
+	t.Setenv("TMPDIR", t.TempDir())
 	engine := corpusLiveBinary(t)
 	binary := formtest.BuildLive(t, form)
 	dir := t.TempDir()
@@ -99,7 +100,8 @@ func liveWalkingCorpus(t *testing.T, form string) {
 	var first []byte
 	for repeat := range 2 {
 		api := fakeapi.Start(t, cfg, false)
-		args := []string{"grade", subjectPath, "--mode", "live", "--json", "--seam", "account-home=" + account, "--seam", "origin-map=http://127.0.0.1:1=" + strings.TrimPrefix(api.URL, "http://")}
+		recordPath := filepath.Join(t.TempDir(), "set")
+		args := []string{"grade", subjectPath, "--mode", "live", "--record-to", recordPath, "--json", "--seam", "account-home=" + account, "--seam", "origin-map=http://127.0.0.1:1=" + strings.TrimPrefix(api.URL, "http://")}
 		code, out, diagnostic := corpusLiveProcess(t, engine, append(args, "--plan-only")...)
 		if code != 6 {
 			t.Fatalf("plan %d %s %s", code, out, diagnostic)
@@ -156,6 +158,12 @@ func liveWalkingCorpus(t *testing.T, form string) {
 			t.Fatalf("unequal judge records:\n%s\n%s", first, out)
 		}
 		api.Close()
+		if form == "known_good" {
+			assertWalkingRecordingParity(t, recordPath)
+			if repeat == 0 {
+				t.Run("replay", func(t *testing.T) { assertWalkingReplay(t, engine, subjectPath, account) })
+			}
+		}
 	}
 	found := false
 	var judgeInputs []any
@@ -177,6 +185,9 @@ func liveWalkingCorpus(t *testing.T, form string) {
 				return fmt.Errorf("invalid stored record")
 			}
 			record := walkingObject(doc)
+			if record["mode"] == "replay" {
+				return nil
+			}
 			if record["mode"] != "live" || record["exit_code"] != strictjson.Number("70") || walkingObject(walkingObject(record["live"])["summary"])["complete"] != false {
 				return fmt.Errorf("invalid live record envelope")
 			}

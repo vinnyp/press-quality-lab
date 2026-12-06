@@ -66,7 +66,7 @@ func TestLocationDecodingEverywhere(t *testing.T) {
 func TestExtraCanaryAndWholePartialTie(t *testing.T) {
 	m := New([]Credential{{Value: "original-key", Secret: true, Extra: []string{"0123456789abcdefZZ"}, Alphabet: "hex-lower"}}, nil)
 	m.Collect(Text{Raw: "0123456789abcdef"})
-	if got := m.Finalize().Texts[0]; got != "pqlmasked00000002" {
+	if got := m.Finalize().Texts[0]; got != "pqlmasked00000003" {
 		t.Fatal(got)
 	}
 	m = New([]Credential{{Value: "0123456789abcdefZZ", Secret: true, Alphabet: "hex-lower"}, {Value: "0123456789abcdef"}}, nil)

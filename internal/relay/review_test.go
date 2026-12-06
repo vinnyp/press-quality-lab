@@ -376,8 +376,11 @@ func TestPacingOwnTimeAndNoSerialization(t *testing.T) {
 	h, s := fixture(t, answer)
 	h.cfg.Pacing = 25 * time.Millisecond
 	request(h, targetPath())
+	deadline := h.next
 	request(h, targetPath())
-	if s.ex[1].Own < 20*time.Millisecond || s.ex[1].End-s.ex[1].Start < 25*time.Millisecond {
+	// Pacing ends at the previous response's deadline, not one full pacing
+	// interval after the next request starts.
+	if h.epoch.Add(s.ex[1].End).Before(deadline) || s.ex[1].Own <= 0 || s.ex[1].End-s.ex[1].Start < s.ex[1].Own {
 		t.Fatal(s.ex)
 	}
 	entered := make(chan struct{}, 2)

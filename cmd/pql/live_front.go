@@ -31,7 +31,7 @@ func validateLiveFlags(cmd *cobra.Command, o commandOptions, scope string, resul
 		return refuse(64, "QL1", "unknown_mode")
 	}
 	if o.Mode == "offline" {
-		if cmd.Flags().Changed("plan-only") || cmd.Flags().Changed("approve") || cmd.Flags().Changed("seam") || cmd.Flags().Changed("record-to") {
+		if cmd.Flags().Changed("plan-only") || cmd.Flags().Changed("approve") || cmd.Flags().Changed("seam") || cmd.Flags().Changed("record-to") || cmd.Flags().Changed("replay-from") {
 			return refuse(2, "QL1", "mode_usage")
 		}
 		return validateLiveSeams(o)
@@ -44,6 +44,16 @@ func validateLiveFlags(cmd *cobra.Command, o commandOptions, scope string, resul
 			return refuse(2, "QL1", "mode_usage")
 		}
 	}
+	if o.Mode == "live" && cmd.Flags().Changed("replay-from") {
+		return refuse(2, "QL1", "mode_usage")
+	}
+	if o.Mode == "replay" {
+		for _, flag := range []string{"plan-only", "approve", "record-to"} {
+			if cmd.Flags().Changed(flag) {
+				return refuse(2, "QL1", "mode_usage")
+			}
+		}
+	}
 	if o.PlanOnly {
 		for _, flag := range []string{"approve", "baseline", "retired", "accept"} {
 			if cmd.Flags().Changed(flag) {
@@ -54,15 +64,14 @@ func validateLiveFlags(cmd *cobra.Command, o commandOptions, scope string, resul
 	if err := validateLiveSeams(o); err != nil {
 		return refuse(2, "QL58", "mode_usage")
 	}
-	if o.Mode == "replay" {
-		// U13 adds replay collection. Preserve refusal before subject processing.
+	if o.Mode == "replay" && o.ReplayFrom == "" {
 		return refuse(2, "QL1", "mode_usage")
 	}
 	return nil
 }
 
 func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
-	if o.Mode != "live" {
+	if o.Mode != "live" && o.Mode != "replay" {
 		return
 	}
 	d.LiveRecordingLocation = func(target string, s subject.File, bindings map[string]string) error {
@@ -74,9 +83,27 @@ func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 		}
 		return nil
 	}
+	var replaySet *recording.ReplaySet
+	d.ReadReplay = func(path, origin, base string) (*grade.ReplaySet, error) {
+		set, err := recording.ReadReplay(path, origin, base)
+		if err != nil {
+			return nil, err
+		}
+		replaySet = set
+		return &grade.ReplaySet{Digest: set.Digest, Unusable: set.Unusable, Facts: set.Facts, Outcomes: set.Outcomes}, nil
+	}
+	d.ReplaySetExists = replaySetExists
 	var checkedRelay *unconfined.CheckedRelay
 	d.LiveSource = func(p grade.Planned, w *throwaway.Workspace, masker *record.Masker) (observe.LiveSource, func() error, error) {
 		o.RecordTo = p.RecordTo
+		if o.Mode == "replay" {
+			source, close, err := newReplayCommandSource(o, p, w, masker, checkedRelay, replaySet)
+			var refusal *unconfined.RelayRefusal
+			if errors.As(err, &refusal) {
+				err = errors.Join(&grade.Error{Code: 70, Rule: "QL29", Cause: refusal.Cause}, err)
+			}
+			return source, close, err
+		}
 		return newLiveCommandSource(o, p, w, masker, checkedRelay)
 	}
 	if f, ok := o.Input.(*os.File); ok && liveTerminal(f) {

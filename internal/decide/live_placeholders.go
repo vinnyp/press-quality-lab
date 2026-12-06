@@ -47,13 +47,13 @@ func liveCheckDependency(ch plan.Check) bool {
 	live := object(ch.Subject["live"])
 	// Global declarations control safe generation and the real-home/key scans.
 	for _, field := range []string{"base_url", "origin", "base_path", "cost_unit", "config_paths"} {
-		if placeholder(live[field]) {
+		if placeholder(live[field]) && !(ch.Mode == plan.ReplayMode && field == "cost_unit") {
 			return true
 		}
 	}
 	for _, v := range array(live["credentials"]) {
 		c := object(v)
-		if placeholder(c["env"]) || placeholder(c["form"]) {
+		if placeholder(c["form"]) || placeholder(c["env"]) && (ch.Mode != plan.ReplayMode || replayNeedsPlaceholderCredential(ch)) {
 			return true
 		}
 	}
@@ -74,7 +74,7 @@ func liveCheckDependency(ch plan.Check) bool {
 			for _, v := range array(m["tools"]) {
 				c := object(v)
 				if c["name"] == name {
-					return liveEntryDependency(c)
+					return checkEntryDependency(ch, c)
 				}
 			}
 			return true
@@ -84,7 +84,7 @@ func liveCheckDependency(ch plan.Check) bool {
 		for _, v := range array(object(live["mcp"])["tools"]) {
 			c := object(v)
 			if strictjson.EqualJSON(c["name"], inv["tool"]) {
-				return liveEntryDependency(c)
+				return checkEntryDependency(ch, c)
 			}
 		}
 		return true
@@ -112,7 +112,7 @@ func liveCheckDependency(ch plan.Check) bool {
 			c := object(v)
 			if strictjson.EqualJSON(c["words"], command["words"]) {
 				found = true
-				if liveEntryDependency(c) {
+				if checkEntryDependency(ch, c) {
 					return true
 				}
 			}
@@ -148,3 +148,45 @@ func liveSyncWords(ch plan.Check) []strictjson.Array {
 // LiveDependency reports live declarations that leave this invocation unrun.
 // It excludes QS5 dependencies such as declared_count, which QO7 handles.
 func LiveDependency(ch plan.Check) bool { return liveCheckDependency(ch) }
+
+func replayNeedsPlaceholderCredential(ch plan.Check) bool {
+	if ch.Preimage["family"] == "discovery" {
+		return false
+	}
+	if object(ch.Preimage["invocation"]) != nil {
+		return plan.LiveNeedsCredential(ch.Subject, ch.Preimage)
+	}
+	live := object(ch.Subject["live"])
+	if ch.Preimage["family"] == "key_leak" {
+		return true
+	}
+	for _, words := range liveSyncWords(ch) {
+		command := plan.DeclaredCommand(ch.Subject, words)
+		for _, v := range array(live["commands"]) {
+			c := object(v)
+			if strictjson.EqualJSON(c["words"], command["words"]) && c["needs_credential"] == true {
+				return true
+			}
+		}
+	}
+	if ch.Preimage["family"] == "mcp" {
+		for _, v := range array(object(live["mcp"])["tools"]) {
+			if object(v)["needs_credential"] == true {
+				return true
+			}
+		}
+	}
+	return false
+}
+func checkEntryDependency(ch plan.Check, c strictjson.Object) bool {
+	if ch.Mode != plan.ReplayMode {
+		return liveEntryDependency(c)
+	}
+	copy := strictjson.Object{}
+	for k, v := range c {
+		if k != "cost_per_call" {
+			copy[k] = v
+		}
+	}
+	return liveEntryDependency(copy)
+}

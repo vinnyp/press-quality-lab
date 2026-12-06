@@ -32,7 +32,7 @@
     }
   },
   "response": {
-    "status": 200,
+    "status": 302,
     "headers": [
       [
         "content-type",

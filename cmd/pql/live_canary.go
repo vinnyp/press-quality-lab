@@ -78,3 +78,21 @@ func uniqueLiveCanary(draw func() (string, error), used map[string]bool) (string
 	}
 	return "", fmt.Errorf("credential canary values exhausted")
 }
+
+// drawLiveCanary applies distinctness only to forms with at least 64 random bits.
+func drawLiveCanary(form strictjson.Object, draw func() (string, error), used map[string]bool) (string, error) {
+	length := liveNumber(form["length"])
+	if bounds := liveObject(form["length"]); bounds != nil {
+		length = liveNumber(bounds["max"])
+	}
+	n := length - utf8.RuneCountInString(liveString(form["prefix"]))
+	size := map[string]int64{"hex-lower": 16, "hex-upper": 16, "digits": 10, "alnum-lower": 36, "alnum": 62, "base64": 64, "base64url": 64, "printable": 64}[liveString(form["alphabet"])]
+	if form == nil || n < 0 || size == 0 || new(big.Int).Exp(big.NewInt(size), big.NewInt(int64(n)), nil).BitLen() < 65 {
+		value, err := draw()
+		if err == nil {
+			used[value] = true
+		}
+		return value, err
+	}
+	return uniqueLiveCanary(draw, used)
+}

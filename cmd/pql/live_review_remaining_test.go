@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"github.com/vinnyp/press-quality-lab/internal/livecapture"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"strconv"
 	"strings"
 	"testing"
@@ -158,7 +159,7 @@ func TestAlreadyLiveCanaryPartialRuns(t *testing.T) {
 		m.AddCredential(value)
 		return value, nil
 	}
-	cfg, _, err := buildLiveConfigWithCanary(commandOptions{}, grade.Planned{LiveBindings: map[string]string{"KEY": supplied}, Subject: subject.File{"live": strictjson.Object{"credentials": strictjson.Array{configCredential("KEY", "header", "X-Key")}}}}, m, draw)
+	cfg, _, err := buildLiveConfigWithCanary(commandOptions{}, grade.Planned{Plan: plan.Plan{Checks: []plan.Check{{Keys: []plan.Object{{"family": "error_path", "probe": "canary_bad_key"}}}}}, LiveBindings: map[string]string{"KEY": supplied}, Subject: subject.File{"live": strictjson.Object{"credentials": strictjson.Array{configCredential("KEY", "header", "X-Key")}}}}, m, draw)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -62,6 +62,14 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	if run.Live.RelayFault {
 		return unobserved("harness_fault", "relay_fault"), 8
 	}
+	for _, x := range run.Live.Exchanges {
+		if x.Class == "foreign" {
+			return unobserved("precondition_unmet", "foreign_credential"), 11
+		}
+	}
+	if run.Live.ExchangeBound {
+		return unobserved("harness_fault", "exchange_bound"), 12
+	}
 	if run.Live.RecordingBound {
 		return unobserved("harness_fault", "recording_bound"), 12
 	}
@@ -72,6 +80,11 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 			cause = "calls_exceeded"
 		}
 		return unobserved("precondition_unmet", cause), 13
+	}
+	for _, x := range run.Live.Exchanges {
+		if x.Class == "unmatched" {
+			return unobserved("input_missing", "not_recorded"), 14
+		}
 	}
 	if run.Live.CouldNotStart {
 		return unobserved("could_not_start", ""), 16
@@ -102,6 +115,9 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 			cause := "remote_failed"
 			if x.Class == "remote-refused" {
 				cause = "remote_refused"
+				if x.Cause == "derived_credential_refused" {
+					cause = x.Cause
+				}
 			}
 			return unobserved("precondition_unmet", cause), 19
 		}

@@ -229,7 +229,7 @@ func TestFinalizeFailureDoesNotWriteTraffic(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := &liveCommandSource{writer: w}
-	s.finishRecording(livecapture.RelayStoreResult{Scan: func() bool { return false }, Exchanges: [][]byte{[]byte(`{"key":{"words":["list"],"occurrence":1}}` + "\n")}}, errors.New("finalize failed"))
+	s.finishRecording(livecapture.RelayStoreResult{Scan: func() bool { return false }, Exchanges: [][]byte{[]byte(`{"key":{"words":["list"],"occurrence":1}}` + "\n")}}, errors.New("finalize failed"), nil)
 	entries, err := os.ReadDir(path)
 	if err != nil || len(entries) != 1 || entries[0].Name() != "facts.json" {
 		t.Fatalf("failed finalize wrote traffic: %v %v", entries, err)

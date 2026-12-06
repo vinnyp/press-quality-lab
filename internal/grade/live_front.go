@@ -47,6 +47,9 @@ func liveDeclarations(o Options, s subject.File, masker *record.Masker) ([]store
 			return refuse("QL11", "live_declarations_missing")
 		}
 	}
+	if o.Mode == plan.ReplayMode {
+		return nil, nil
+	}
 	if unfilled(s["binary"]) || unfilled(l["cost_unit"]) {
 		return refuse("QL26", "live_declarations_missing")
 	}
@@ -82,7 +85,7 @@ func liveDeclarations(o Options, s subject.File, masker *record.Masker) ([]store
 	for _, value := range subjectObject(l["env"]) {
 		environment = append(environment, stringValue(value))
 	}
-	masker.SetLive(livemask.New(maskedCredentials, environment))
+	masker.SetLive(livemask.NewSupplied(maskedCredentials, environment))
 	for i, v := range credentials {
 		c := subjectObject(v)
 		part := stringValue(c["part_of"])
@@ -352,8 +355,10 @@ func stageLiveInputs(w *throwaway.Workspace, in snapshot, copies map[string]thro
 		}
 		return nil
 	}
-	if err := stage(in.Binary.Path, in.Binary.Digest, true); err != nil {
-		return err
+	if in.Binary.Path != "" {
+		if err := stage(in.Binary.Path, in.Binary.Digest, true); err != nil {
+			return err
+		}
 	}
 	if in.MCPExecutable != nil {
 		if err := stage(in.MCPExecutable.Path, in.MCPExecutable.Digest, true); err != nil {
