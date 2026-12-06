@@ -31,15 +31,18 @@ func TestLiveSourceRealRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
-	for _, mode := range []string{"sync_wire_target_control", "sync_wire_target_scheme", "sync_wire_target_host", "sync_wire_target_port", "sync_wire_target_userinfo", "sync_wire_target_dot", "sync_wire_target_dotdot", "sync_wire_target_backslash", "sync_wire_target_encoded_dot", "sync_wire_target_encoded_slash", "sync_wire_target_encoded_backslash", "sync_wire_target_outside", "sync_wire_target_boundary", "sync_wire_lower", "sync_wire_mixed", "sync_wire_query", "sync_wire_cookie", "sync_wire_basic", "sync_wire_redirect", "sync_enumeration", "sync_enumeration_missing", "sync_enumeration_truncated", "sync_cursor", "sync_link", "sync_counter", "sync_short", "sync_retry", "sync_no_retry", "sync_omitted", "key_echo", "key_shape", "key_invented", "key_file", "key_unreadable", "key_inside", "key_control", "key_request", "key_seven", "key_eight", "key_outside", "error_path", "error_path_success", "error_path_fallback_store", "error_path_fallback_remote", "error_path_fallback_missing", "scoped", "discovery", "leak", "credential_control", "budget", "recording", "recording_bound", "no_recording_bound", "recording_location", "recording_location_https", "identity_refusal", "approved_location", "stream_bound"} {
+	for _, mode := range []string{"authored_cursor", "authored_link", "authored_counter", "authored_short", "authored_note", "authored_key", "authored_key_held", "authored_key_earlier", "authored_cli_key", "sync_wire_target_control", "sync_wire_target_scheme", "sync_wire_target_host", "sync_wire_target_port", "sync_wire_target_userinfo", "sync_wire_target_dot", "sync_wire_target_dotdot", "sync_wire_target_backslash", "sync_wire_target_encoded_dot", "sync_wire_target_encoded_slash", "sync_wire_target_encoded_backslash", "sync_wire_target_outside", "sync_wire_target_boundary", "sync_wire_lower", "sync_wire_mixed", "sync_wire_query", "sync_wire_cookie", "sync_wire_basic", "sync_wire_redirect", "sync_enumeration", "sync_enumeration_missing", "sync_enumeration_truncated", "sync_cursor", "sync_link", "sync_counter", "sync_short", "sync_retry", "sync_no_retry", "sync_omitted", "key_echo", "key_shape", "key_invented", "key_file", "key_unreadable", "key_inside", "key_control", "key_request", "key_seven", "key_eight", "key_outside", "error_path", "error_path_success", "error_path_fallback_store", "error_path_fallback_remote", "error_path_fallback_missing", "scoped", "discovery", "leak", "credential_control", "budget", "recording", "recording_bound", "no_recording_bound", "recording_location", "recording_location_https", "identity_refusal", "approved_location", "stream_bound"} {
 		t.Run(mode, func(t *testing.T) {
 			form := "known_good"
+			if mode == "authored_key" || mode == "authored_cli_key" {
+				form = "list_prints_unrecorded_record"
+			}
 			switch mode {
 			case "sync_enumeration_missing":
 				form = "sync_drops_record"
-			case "sync_short":
+			case "authored_short", "sync_short":
 				form = "sync_first_page_only"
-			case "sync_counter":
+			case "authored_counter", "sync_counter":
 				form = "sync_counter_paging"
 			case "sync_link":
 				form = "known_good"
@@ -93,6 +96,9 @@ func TestLiveSourceRealRelay(t *testing.T) {
 			}
 			if mode == "key_shape" {
 				cfg.Resources[0].Switches.IssuedCredential = &fakeapi.Token{Shape: "github", Seed: "response"}
+			}
+			if mode == "authored_note" {
+				cfg.Resources[0].Switches.Status = 404
 			}
 			if mode == "identity_refusal" {
 				cfg.Resources[0].Switches.IdentityFail = true

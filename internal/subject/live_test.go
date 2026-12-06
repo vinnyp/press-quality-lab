@@ -48,6 +48,12 @@ func TestLiveKitSubjects(t *testing.T) {
 						want = text(expect["rule"])
 					}
 				}
+				// These sealed examples enable an offline capture computation for live.
+				// QL16's 2026-12-05 clarification rejects that declaration.
+				switch filepath.ToSlash(strings.TrimPrefix(path, root+"/")) {
+				case "examples/subject-file-06.json", "examples/subject-file-14.json", "examples/invalid/subject-file-QL18-02.json", "examples/invalid/subject-file-QL18-03.json", "examples/invalid/subject-file-QL39-01.json", "examples/invalid/subject-file-QL52-01.json", "examples/invalid/subject-file-QL52-02.json", "examples/invalid/subject-file-QL52-03.json", "examples/invalid/subject-file-QL52-04.json", "examples/invalid/subject-file-QL52-05.json":
+					want = "QL16"
+				}
 				_, refusal := Parse(data)
 				assertRule(t, refusal, want)
 			})

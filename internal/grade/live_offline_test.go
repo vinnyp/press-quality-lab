@@ -79,7 +79,7 @@ func TestOfflineSubjectVersionsAgree(t *testing.T) {
 }
 
 func TestMalformedLiveFieldsExitTwo(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("../..", kitpath.Active, "examples/subject-file-06.json"))
+	data, err := os.ReadFile(filepath.Join("..", "subject", "testdata", "u16a-mcp.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

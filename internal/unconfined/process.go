@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -16,13 +17,16 @@ import (
 // Invocation runs an already staged CLI or computation copy, without a shell.
 // Input is nil for CLI invocations and computations; server entry belongs to U13.
 type Invocation struct {
-	Copy      throwaway.LiveCopy
-	Args      []string
-	Settings  Settings
-	Directory string
-	Input     *os.File
-	Budget    Budget
-	Relay     Intervals
+	Copy throwaway.LiveCopy
+	// SystemExecutable is QA4's absolute system computation, run in place.
+	// It is never inspected or checked against a digest before launch.
+	SystemExecutable string
+	Args             []string
+	Settings         Settings
+	Directory        string
+	Input            *os.File
+	Budget           Budget
+	Relay            Intervals
 	// RelayAt binds relay offsets to the same monotonic origin as Elapsed.
 	// A caller cannot know the launch clock before Observe has prepared pipes.
 	RelayAt func(time.Time) Intervals
@@ -65,10 +69,18 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 	if result.Timing, err = inv.Budget.Measure(0, RelayFacts{}, s.KnownFastWithin); err != nil {
 		return result, err
 	}
-	changed, e := inv.Copy.Changed()
-	if changed || e != nil {
-		result.CopyChanged = true
-		return result, nil
+	executable := inv.SystemExecutable
+	if executable != "" {
+		if !filepath.IsAbs(executable) || filepath.Clean(executable) != executable || !(strings.HasPrefix(executable, "/bin/") || strings.HasPrefix(executable, "/usr/bin/")) {
+			return result, fmt.Errorf("system executable outside allowed directories")
+		}
+	} else {
+		executable = inv.Copy.Path
+		changed, e := inv.Copy.Changed()
+		if changed || e != nil {
+			result.CopyChanged = true
+			return result, nil
+		}
 	}
 	home, e := filepath.EvalSymlinks(inv.Settings.Home)
 	if e != nil {
@@ -115,7 +127,7 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 	if inv.RelayAt != nil {
 		inv.Relay = inv.RelayAt(start)
 	}
-	proc, e := os.StartProcess(inv.Copy.Path, append([]string{inv.Copy.Path}, inv.Args...), &os.ProcAttr{Dir: inv.Directory, Env: env, Files: []*os.File{input, outW, errW}, Sys: &syscall.SysProcAttr{Setsid: true}})
+	proc, e := os.StartProcess(executable, append([]string{executable}, inv.Args...), &os.ProcAttr{Dir: inv.Directory, Env: env, Files: []*os.File{input, outW, errW}, Sys: &syscall.SysProcAttr{Setsid: true}})
 	err = errors.Join(outW.Close(), errW.Close())
 	if e != nil {
 		result.CouldNotStart = true

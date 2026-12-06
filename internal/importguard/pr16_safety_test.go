@@ -300,21 +300,24 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
+	"internal/corpusrunner/u16a_mixed_test.go":         "a55caca9ef8fbfa2b1351e67f7d7d7d304850f88d336311f357c4d228398be28",
+	"cmd/pql/u16a_computation_test.go":                 "13c217077ebeacd5d1e29e54e8d1040187b06547686e6021f0d4159c4913ce5b",
+	"cmd/pql/u16a_observation_test.go":                 "8fbddda5732303aa60c8ba4b8e00ff38bb6633e2d6cb452ab07704a5d147a2e8",
 	"cmd/pql/u15_leak_process_test.go":                 "20b3656ac125c270b4c45eabf9cc7710443eddea9dbe4d3c9b95a01eddb0e1fb",
 	"internal/mcp/second_fix_test.go":                  "dbe6fabe2a0c4b29fe589409d048f1757edc4e481979355da8ba9d194c897601",
 	"internal/mcp/round_fix_test.go":                   "48ec9402dc11b05aec8ffc4dbeadd1a920b237568911f2a4586b57a682041f57",
 	"internal/mcp/start_fix_test.go":                   "05bf97d1b2e4c4819d81c3a07bd085a9e155add20371db7e8a6552fb79cc3ee9",
 	"cmd/pql/forced_budget_test.go":                    "d6165271306bdd70fed0bbf3d5516941ed53b943435fe12d9f5bdd0ede22bf94",
 	"internal/mcp/ping_test.go":                        "35bb94ebfc0a94fa403dfba17d78459916f47e7bc638233aed1fcb9ec271ed1c",
-	"cmd/pql/live_mcp_process_test.go":                 "492c7022b154ec73061e592c1f7b4eb5d3f202e8751171099d55a1e9365e017c",
-	"cmd/pql/live_mcp_api_process_test.go":             "d5c1caa3cd709db4073383b3bebf8cbaf2d016950fafb88c33756bf80dee99c0",
+	"cmd/pql/live_mcp_process_test.go":                 "fc8d61911e46deb2e801e3ec4c8be776703e1cb7d98076b813679493d961ee28",
+	"cmd/pql/live_mcp_api_process_test.go":             "f79e65be372e0b6c51d535abd7ec59f9c9fe514480a89e6f5a180f65206fcee0",
 	"internal/mcp/client_test.go":                      "713f550fbcc404950c950667fe031eff00a0b6fe9b4f344479c3326bb02d236f",
 	"internal/mcp/wire_test.go":                        "f00392ee5c022b440d96d4b19e457cb09b1788286aa5775bc2eb2b8b5d2f26ab",
 	"cmd/pql/replay_grade_test.go":                     "77d799fc2f5a84e06e797ce7a4384c46c07cd675fc77e86c445cd5a2397364f4",
-	"cmd/pql/live_real_api_process_test.go":            "71a7fa20f004657d78c66c7c1bcbb3b94a6fc06857313bc17175a7e7ffc5526c",
-	"cmd/pql/live_real_process_test.go":                "499324e42dcad239cebec94c792bd4fc47a4708c861b66900ebb489fe7f1a721",
+	"cmd/pql/live_real_api_process_test.go":            "2d1f6915769dfc6c8a440c66e466a68f0781c2490319853eebc35dc8af97e92b",
+	"cmd/pql/live_real_process_test.go":                "b0bbd5b79366eb42df674a3a3535b88835a3dc96095162cbcc8523ae8e65072c",
 	"cmd/pql/live_fault_process_test.go":               "e3e9a5e69463824cfe10931098203c872f76dc5ece3e463f810d448094f22487",
-	"internal/corpusrunner/live_walking_test.go":       "03fff7e9207cd54b3e35c0ac80b41276e6c736b933c502f48957fcb27cec0f69",
+	"internal/corpusrunner/live_walking_test.go":       "bedb3fbb99924923f57a34cda6a8dd48a21a8efc4176a094808cf4721cde0fca",
 	"cmd/pql/live_walking_scripted_test.go":            "6170cfdfcc6fd915b56c2e839607725299d1a9945895b222e07abec84d83a348",
 	"cmd/pql/recording_schema_test.go":                 "9eec8298e683177f8197d1088430eb0206991064df2b5f5fa0291ff6b4a607f5",
 	"internal/unconfined/relay_round6_test.go":         "17d9e3ef4d105bc4e8536e5d452a961bbb68585b5a0a96891b23c4b2ba29ce0d",
@@ -430,7 +433,7 @@ func TestPR16BuiltCommandSafetyInventory(t *testing.T) {
 			return err
 		}
 		name := filepath.ToSlash(strings.TrimPrefix(path, "../../"))
-		if strings.HasPrefix(name, "internal/formtest/suitebuild/") || name == "internal/unconfined/relay_round6_test.go" || name == "cmd/pql/replay_placeholder_process_test.go" {
+		if name == "internal/corpusrunner/u16a_mixed_test.go" || strings.HasPrefix(name, "internal/formtest/suitebuild/") || name == "internal/unconfined/relay_round6_test.go" || name == "cmd/pql/replay_placeholder_process_test.go" {
 			found = true
 		}
 		if found {

@@ -34,12 +34,14 @@ type Planned struct {
 	SubjectFileDigest string
 	MCPExecutable     *Executable
 	LiveBindings      map[string]string
+	LiveCopies        map[string]throwaway.LiveCopy
 	LiveBinary        throwaway.LiveCopy
 	LiveMCP           throwaway.LiveCopy
 	Plan              plan.Plan
 	Subject           subject.File
 	Binary            Executable
 	SeedDirectory     string
+	SubjectDirectory  string
 	Executables       map[string]Executable
 	DeclaredFiles     map[string]string
 	Host              Host

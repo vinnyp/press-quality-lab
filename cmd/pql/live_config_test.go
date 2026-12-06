@@ -230,12 +230,12 @@ func TestLiveSummaryCompleteness(t *testing.T) {
 	}
 }
 
-func TestLiveComputationScaffoldFault(t *testing.T) {
-	// No relay or store is installed: the fault must precede either access.
+func TestLiveComputationRequiresStagedCopy(t *testing.T) {
+	// A computation never falls back to an unstaged executable.
 	s := &liveCommandSource{}
 	got, err := s.Invoke(observe.Key{"computation": plan.Array{"synthetic"}}, observe.Spec{}, observe.LiveInput{})
 	var fault *plan.Fault
-	if !errors.As(err, &fault) || fault.Rule != "QE16" || fault.Cause != "U16a decision unavailable: live computation" || !reflect.DeepEqual(got, observe.Run{}) {
+	if !errors.As(err, &fault) || fault.Rule != "KTD8" || fault.Cause != "missing staged computation" || !reflect.DeepEqual(got, observe.Run{}) {
 		t.Fatalf("computation: %+v %v", got, err)
 	}
 }

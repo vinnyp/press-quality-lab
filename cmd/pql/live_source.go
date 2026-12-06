@@ -411,6 +411,7 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 		Body   []byte
 	}
 	var attr struct {
+		Closed            string
 		Cause             string
 		Credentials       json.RawMessage
 		RewrittenLocation string `json:"rewritten_location"`
@@ -431,9 +432,6 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 		return err
 	}
 	query := recording.QueryPairs(u.RawQuery)
-	sort.Slice(query, func(i, j int) bool {
-		return query[i][0] < query[j][0] || query[i][0] == query[j][0] && query[i][1] < query[j][1]
-	})
 	var timing struct {
 		Start int64
 		End   *int64
@@ -449,7 +447,7 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 	if ordinal == 0 {
 		ordinal = 1
 	}
-	xs = append(xs, observe.Exchange{Canary: f.Canary, Position: position, Ordinal: ordinal, Method: request.Method, Path: u.EscapedPath(), Query: query, RequestBody: request.Body, ResponseBody: response.Body, Status: response.Status, Class: f.Class, Cause: attr.Cause, Credentials: attr.Credentials, Started: time.Duration(timing.Start), EndKnown: timing.End != nil, Location: attr.RewrittenLocation, OriginalLocation: attr.OriginalLocation})
+	xs = append(xs, observe.Exchange{Canary: f.Canary, Position: position, Ordinal: ordinal, Method: request.Method, Path: u.EscapedPath(), Query: query, RequestBody: request.Body, ResponseBody: response.Body, Status: response.Status, Class: f.Class, Closed: attr.Closed, Cause: attr.Cause, Credentials: attr.Credentials, Started: time.Duration(timing.Start), EndKnown: timing.End != nil, Location: attr.RewrittenLocation, OriginalLocation: attr.OriginalLocation})
 	if timing.End != nil {
 		xs[len(xs)-1].Ended = time.Duration(*timing.End)
 	}
@@ -476,6 +474,15 @@ func (s *liveCommandSource) Refusal(f *relaywire.Refusal, c unconfined.RelayRefu
 		s.mu.Lock()
 		if s.mcpUnattributed == nil {
 			s.mcpUnattributed = map[string]bool{}
+		}
+		attributed := false
+		for _, id := range detail.Running {
+			attributed = attributed || id == detail.Invocation && id != ""
+		}
+		if facts.Rule == "QL29" && attributed {
+			s.exchanges[detail.Invocation] = append(s.exchanges[detail.Invocation], observe.Exchange{Refusal: "QL29"})
+			s.mu.Unlock()
+			return s.store.LearnedEnd()
 		}
 		if detail.Server != "" {
 			s.mcpUnattributed[detail.Server] = true
@@ -513,7 +520,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 		return s.invokeMCP(key, spec, in)
 	}
 	if key["computation"] != nil {
-		return observe.Run{}, &decide.LiveScaffoldFault{Fault: &plan.Fault{Rule: "QE16", Cause: "U16a decision unavailable: live computation"}}
+		return s.invokeComputation(key, spec, in)
 	}
 	raw := strictjson.Write(strictjson.Object(key))
 	var err error
@@ -640,6 +647,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	decide.PositionLiveExchanges(plan.Check{Mode: plan.LiveMode, Subject: plan.Object(s.p.Subject), Preimage: spec.Preimage}, xs)
 	if run.Live != nil {
 		s.applyRelayInputs(run.Live, id)
+		s.requestPolicy(run.Live)
 		run.Live.BaseURL = base
 		run.Live.Exchanges = xs
 		if in.Stimulus == "canary_bad_key" {
@@ -937,3 +945,24 @@ func liveInvocationWords(subject plan.Object, key observe.Key, spec observe.Spec
 }
 
 func liveInvocationSubject(key observe.Key) bool { return key["kind"] != "enumeration" }
+
+// requestPolicy carries grade-owned normalization inputs with the raw facts.
+func (s *liveCommandSource) requestPolicy(f *observe.LiveFacts) {
+	for _, v := range s.mcpValues {
+		f.PerGrade = append(f.PerGrade, v)
+	}
+	for _, v := range s.replayValues {
+		f.PerGrade = append(f.PerGrade, v)
+	}
+	if s.replaySet != nil {
+		for _, v := range liveArray(s.replaySet.Facts["per_grade"]) {
+			if value := liveString(liveObject(v)["value"]); value != "" {
+				f.PerGrade = append(f.PerGrade, value)
+			}
+		}
+	}
+	if s.replay != nil {
+		f.RequestMasker = s.replay.RequestTextPolicy()
+	}
+	sort.Strings(f.PerGrade)
+}

@@ -64,13 +64,41 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 			}
 			own.Preimage["words"] = inv.Key["words"]
 		}
+		start := ch.Preimage["family"] == nil && inv.Key["kind"] == "server_start"
+		if start {
+			own.Preimage = plan.Object{}
+			for k, v := range ch.Preimage {
+				own.Preimage[k] = v
+			}
+			own.Preimage["family"], own.Preimage["probe"] = "mcp", "start"
+			// The start carries handshake and exchange facts, not the tool
+			// step's request assertion or its computed accepted exit code.
+			own.Preimage["predicate"], own.Preimage["expected"] = nil, nil
+		}
 		r, step := liveInvocationDecision(own, inv.Run, e)
+		if start && (step == 0 || step > 21) {
+			result := mcpResult(own, Evidence{Invocations: []observe.Invocation{inv}})
+			if result.Outcome != "held" {
+				r, step = result, 21
+			}
+		}
 		if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] != "run" && inv.Key["family"] == "sync" && inv.Key["computation"] == nil && inv.Key["kind"] != "enumeration" && inv.Run.Live != nil && hasStoreExchange(inv.Run.Live.Exchanges) && (step == 0 || step > 10) {
 			r = Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "store_not_read_alone", Level: 7}
 			step = 10
 		}
 		if r.Level != 0 && step < priority {
 			best, priority = r, step
+		}
+	}
+	for _, inv := range append(computationReads(ch, e), comparedInvocations(ch, e)...) {
+		if r, step := readExchangeDecision(ch, inv, e); r.Level != 0 && step < priority {
+			best, priority = r, step
+		}
+	}
+	if priority > 21 && ch.Preimage["family"] == nil && object(ch.Preimage["parameters"])["compares"] != nil {
+		if r := liveAuthoredComparison(ch, e); r.Level != 0 {
+			r.Level = 7
+			return r
 		}
 	}
 	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] != "run" && priority >= 21 {
@@ -115,6 +143,11 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		return unobserved("network_unverifiable", "unattributed_exchange"), 10
 	}
 	for _, x := range run.Live.Exchanges {
+		if x.Refusal == "QL29" {
+			return unobserved("network_unverifiable", "relay_refused_request"), 10
+		}
+	}
+	for _, x := range run.Live.Exchanges {
 		if x.Class == "foreign" {
 			return unobserved("precondition_unmet", "foreign_credential"), 11
 		}
@@ -138,12 +171,15 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 			return unobserved("input_missing", "not_recorded"), 14
 		}
 	}
+	if r := outputKeySignal(ch, run, e); r.Level != 0 {
+		return r, 15
+	}
 	recovering := false
 	if ch.Preimage["probe"] == "recovers" && len(e.Invocations) > 0 {
 		first := e.Invocations[0].Run.Live
 		recovering = first != nil && first.MCP != nil && !first.MCP.ServerEnded
 	}
-	if m := run.Live.MCP; m != nil && (m.ServerEnded && !recovering || ch.Preimage["probe"] == "forced_budget" && m.Crashed) {
+	if m := run.Live.MCP; m != nil && (m.ServerEnded && !recovering) {
 		return unobserved("precondition_unmet", "mcp_server_ended"), 16
 	}
 	if run.Live.CouldNotStart {
@@ -169,9 +205,20 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 			run.Live = &copyFacts
 		}
 	}
+	if requestPredicate(ch) {
+		if r := requestAssertion(ch, run, e, 0); r.Level != 0 {
+			return r, 18
+		}
+		copyFacts := *run.Live
+		copyFacts.Exchanges = nil
+		run.Live = &copyFacts
+	}
 	// QL37, QL42 step 19: an answered retry clears the failure in its
 	// request chain. A separate request at another position does not.
 	for i, x := range run.Live.Exchanges {
+		if x.Class == "answered" && x.Status >= 400 && x.Status < 500 && x.Status != 401 && x.Status != 403 && asserted4xx(ch, run, e, x) {
+			return syncCovered(ch, e, x, "remote_state_differs"), 19
+		}
 		if x.Class != "remote-failed" && x.Class != "remote-refused" {
 			continue
 		}
@@ -192,6 +239,9 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 			}
 			return unobserved("precondition_unmet", cause), 19
 		}
+	}
+	if ch.Preimage["read_exchanges_only"] == true {
+		return Result{}, 0
 	}
 	if (t.OverBudget || t.AtCeiling) && t.Deadline > 0 && t.Elapsed >= t.Deadline {
 		return Result{Outcome: "not_held", FailureKind: "over_budget", Level: 7}, 20
@@ -224,7 +274,24 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 			return unobserved("precondition_unmet", "fallback_not_taken"), 21
 		}
 	}
-	// TODO U16a: other authored family conditions precede step 24 exit codes.
+	if m := run.Live.MCP; m != nil && ch.Preimage["family"] == nil {
+		if m.InputRequired {
+			return unobserved("precondition_unmet", "mcp_input_required"), 21
+		}
+		if m.Cut {
+			return unobserved("harness_fault", "result_cut"), 21
+		}
+		if m.Faulted {
+			return Result{Outcome: "not_held", FailureKind: "predicate", Level: 7}, 21
+		}
+		code := 0
+		if m.Kind == "rpc_error" || m.Kind == "error_result" {
+			code = 1
+		}
+		if !acceptedCodeWithEvidence(ch, code, e) {
+			return Result{Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}, 24
+		}
+	}
 	if run.Live.MCP == nil && ch.Preimage["family"] != "determinism" && !acceptedCodeWithEvidence(ch, run.End.Code, e) {
 		return Result{Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}, 24
 	}
@@ -273,4 +340,27 @@ func hasStoreExchange(xs []observe.Exchange) bool {
 		}
 	}
 	return false
+}
+
+// RunbookServerMayCall applies the first tool step's ordered prerequisites to
+// its server start before the collector sends that step's tool call.
+func RunbookServerMayCall(ch plan.Check, c observe.Controls, e Evidence) bool {
+	// Only prerequisites and the start's own observations can prevent the
+	// first call. The call's assertions, reads and comparisons are not ready.
+	pre := plan.Object{}
+	for k, v := range ch.Preimage {
+		pre[k] = v
+	}
+	pre["predicate"], pre["expected"] = nil, nil
+	parameters := plan.Object{}
+	for k, v := range object(pre["parameters"]) {
+		parameters[k] = v
+	}
+	parameters["compares"] = nil
+	pre["parameters"] = parameters
+	ch.Preimage = pre
+	if BeforeComputations(ch, c, e).Level != 0 {
+		return false
+	}
+	return liveLevel7(ch, c, e).Level == 0
 }

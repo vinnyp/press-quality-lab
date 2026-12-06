@@ -1,6 +1,10 @@
 package observe
 
-import "time"
+import (
+	"time"
+
+	"github.com/vinnyp/press-quality-lab/internal/livemask"
+)
 
 // LiveTiming is the final measurement after an invocation's group has ended.
 // Decisions require a budget/ceiling stop and compare elapsed time with the
@@ -31,6 +35,7 @@ type Exchange struct {
 	Query                     [][2]string
 	RequestBody, ResponseBody []byte
 	Status                    int
+	Closed                    string
 	Class                     string
 	Cause                     string
 	Refusal                   string
@@ -38,7 +43,10 @@ type Exchange struct {
 
 // LiveFacts accompanies a completed invocation; it is never confinement proof.
 type LiveFacts struct {
-	LeakTexts []LeakText
+	// RequestMasker is replay matching's placed-canary policy; nil in live.
+	RequestMasker *livemask.Masker
+	PerGrade      []string
+	LeakTexts     []LeakText
 	// CanaryFirst is the first forwarded Basic canary exchange of the grade.
 	// Later Basic canary arms are served from that exchange, without forwarding.
 	CanaryFirst    *Exchange

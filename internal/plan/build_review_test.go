@@ -187,21 +187,22 @@ func TestIdempotencyMayCheckStoreFromReader(t *testing.T) {
 	l := obj(in.Subject["live"])
 	writer := obj(arr(l["commands"])[4])
 	writer["remote_safe"] = true
-	writer["local_writes"] = false
+	writer["local_writes"] = true
 	c := reviewCheck("idempotency")
 	c["compares"] = Object{"steps": Array{"one", "two"}}
-	c["expected"] = Object{"computation": Object{"argv": Array{"/bin/echo"}, "budget_seconds": number(1), "declared_files": Array{}, "captures": Array{}, "reads": Array{}}}
+	c["expected"] = Object{"computation": Object{"argv": Array{"/bin/echo"}, "budget_seconds": number(1), "declared_files": Array{}, "captures": Array{}, "reads": Array{"one"}}}
 	l["runbooks"] = Array{reviewBook("apply", reviewStep("one", Object{"words": Array{"create"}}, reviewCheck("execution")), reviewStep("two", Object{"words": Array{"create"}}, reviewCheck("execution")), reviewStep("reader", Object{"words": Array{"list"}}, c))}
 	if authoredCheck(t, mustLive(t, in), "reader").Required["crediting"] != true {
 		t.Fatal("store reader must credit repeated writer under credit table section 2")
 	}
 	declared := obj(arr(in.Subject["commands"])[4])
 	declared["writes"] = false
-	writer["local_writes"] = true
+	writer["local_writes"] = false
 	if authoredCheck(t, mustLive(t, in), "reader").Required["crediting"] != false {
-		t.Fatal("offline reader credited for live local writes")
+		t.Fatal("offline writes credited without live local writes")
 	}
 	declared["class"] = "destructive"
+	writer["local_writes"] = true
 	in.Scopes = []rulebook.Scope{"conformance", "destructive"}
 	if authoredCheck(t, mustLive(t, in), "reader").Required["crediting"] != true {
 		t.Fatal("destructive writer lost credit")

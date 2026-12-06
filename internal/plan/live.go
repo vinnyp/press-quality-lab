@@ -340,7 +340,7 @@ func placementBehaviour(ch Check) (string, bool) {
 	if f == "sync" || f == "" && p["dimension"] == "idempotency" {
 		return "sync", credit && (f == "" || probe != "run")
 	}
-	if f == "mcp" || obj(p["invocation"])["tool"] != nil {
+	if f == "mcp" || obj(p["invocation"])["tool"] != nil && !(credit && (p["dimension"] == "response-correctness" || p["dimension"] == "completeness-signaling")) {
 		return "mcp", credit && f == "mcp" && probe == "call" && intValue(obj(obj(p["parameters"])["calls"])["min"]) >= 1
 	}
 	if credit {
@@ -799,27 +799,11 @@ func (b *liveBuilder) authored() {
 				}
 				creditBook["steps"] = creditSteps
 				credit := credits(b.in.Subject, creditBook, creditStep, ch)
-				if dim == "idempotency" && expected["computation"] != nil {
-					counts := map[string]int{}
-					credit = false
-					for _, sv := range arr(r["steps"]) {
-						other := obj(sv)
-						w := arr(other["words"])
-						if c := obj(other["call"]); c != nil {
-							if c["tool"] != nil {
-								continue
-							}
-							w = arr(c["words"])
-						}
-						decl := DeclaredCommand(b.in.Subject, w)
-						if decl["writes"] == true || decl["class"] == "destructive" {
-							identity := fmtWords(arr(decl["words"]))
-							counts[identity]++
-							if counts[identity] >= 2 {
-								credit = true
-							}
-						}
-					}
+				if dim == "idempotency" {
+					credit = liveIdempotencyCredit(b.in.Subject, r, ch)
+				}
+				if dim == "determinism" {
+					credit = liveDeterminismCredit(b.in.Subject, r, st, ch)
 				}
 				if pred == "request_equals" || pred == "request_sequence" {
 					credit = dim == "flag-conformance" && inv["tool"] == nil
@@ -827,17 +811,19 @@ func (b *liveBuilder) authored() {
 				if (dim == "determinism" || dim == "idempotency") && ch["compares"] == nil {
 					credit = false
 				}
-				reads := arr(ex["reads"])
-				if len(reads) > 0 {
+				for _, reads := range []Array{arr(ex["reads"]), arr(obj(obj(ex["precondition"])["computation"])["reads"])} {
+					if len(reads) == 0 {
+						continue
+					}
 					if dim == "response-correctness" {
-						credit = b.pinsReads(r, st["name"], reads)
+						credit = credit && b.pinsReads(r, st["name"], reads)
 					}
 					if dim == "completeness-signaling" {
 						decl := liveCommand(b.in.Subject, arr(inv["words"]))
 						if inv["tool"] != nil {
 							decl = liveTool(b.in.Subject, inv["tool"])
 						}
-						credit = decl["end_marker"] != nil
+						credit = credit && decl["end_marker"] != nil && containsName(reads, st["name"])
 					}
 				}
 				empty := pred == "stdout_not_contains" || pred == "stdout_bytes_at_most" || pred == "row_count" && expected["computation"] != nil || ch["compares"] != nil

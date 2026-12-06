@@ -15,6 +15,7 @@ const NotObserved Outcome = "not_observed"
 const NetworkUnverifiable Reason = "network_unverifiable"
 
 type Result struct {
+	Unasserted4xx bool
 	// MissingRead lists credential names for QL47 scorecard detail only.
 	MissingRead          string
 	Fault                error
@@ -59,6 +60,9 @@ func Resolve(ch plan.Check, controls observe.Controls, facts Evidence) Result {
 	for _, step := range modeLevels(ch.Mode) {
 		r := step(ch, controls, facts)
 		if r.Level != 0 {
+			if ch.Mode.IsLive() && (r.Outcome == "held" || r.Outcome == "not_held") {
+				r.Unasserted4xx = unasserted4xx(ch, facts)
+			}
 			return authoredFields(ch, facts, r)
 		}
 	}

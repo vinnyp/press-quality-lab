@@ -42,8 +42,8 @@ func capturedRun(ch plan.Check, name any, e Evidence) observe.Run {
 	panic("QA4: missing captured run")
 }
 
-// TODO U16a: QL42 step 9 does not apply when a covered exchange that step 19
-// decides is among the exchanges the computation reads.
+// QL42 defers computation failures to covered exchanges and exchange-level
+// reasons among the steps read by the computation.
 func level6(ch plan.Check, _ observe.Controls, e Evidence) Result {
 	if _, known := ch.Preimage["expected"]; !known {
 		panic("QA2: missing expected context")
@@ -55,6 +55,13 @@ func level6(ch plan.Check, _ observe.Controls, e Evidence) Result {
 			}
 		}
 		return Result{}
+	}
+	if ch.Mode.IsLive() {
+		for _, inv := range append(computationReads(ch, e), comparedInvocations(ch, e)...) {
+			if r, _ := readExchangeDecision(ch, inv, e); r.Level != 0 {
+				return Result{}
+			}
+		}
 	}
 	comps := Computations(ch)
 	if r := cutCaptures(ch, e); r.Level != 0 {
@@ -99,6 +106,9 @@ func level6(ch plan.Check, _ observe.Controls, e Evidence) Result {
 		v := Expected(ch, e)
 		switch ch.Preimage["predicate"] {
 		case "exit_code", "stdout_bytes_at_most", "row_count":
+			if ch.Mode.IsLive() && ch.Preimage["predicate"] == "exit_code" && object(ch.Preimage["invocation"])["tool"] != nil && !strictjson.EqualJSON(v, strictjson.Number("0")) && !strictjson.EqualJSON(v, strictjson.Number("1")) {
+				return failed()
+			}
 			if !whole(v) {
 				return failed()
 			}

@@ -130,6 +130,8 @@ text/template
 github.com/spf13/cobra
 github.com/vinnyp/press-quality-lab/internal/strictjson
 github.com/vinnyp/press-quality-lab/internal/jcs
+github.com/vinnyp/press-quality-lab/internal/credentialtext
+github.com/vinnyp/press-quality-lab/internal/livemask
 github.com/vinnyp/press-quality-lab/internal/observe
 github.com/vinnyp/press-quality-lab/internal/rulebook
 github.com/vinnyp/press-quality-lab/internal/subject
@@ -140,8 +142,6 @@ github.com/vinnyp/press-quality-lab/internal/throwaway
 github.com/vinnyp/press-quality-lab/internal/collect
 runtime/debug
 github.com/vinnyp/press-quality-lab/internal/judge
-github.com/vinnyp/press-quality-lab/internal/credentialtext
-github.com/vinnyp/press-quality-lab/internal/livemask
 github.com/vinnyp/press-quality-lab/internal/record
 github.com/vinnyp/press-quality-lab/internal/scorecard
 github.com/vinnyp/press-quality-lab/internal/store

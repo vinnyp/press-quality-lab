@@ -219,17 +219,7 @@ func (r *Replayer) normalize(request replayRequest, states []replayState, policy
 	sort.Slice(query, func(i, j int) bool {
 		return query[i][0] < query[j][0] || query[i][0] == query[j][0] && query[i][1] < query[j][1]
 	})
-	body := []byte(replace(string(request.Body)))
-	if value, ok := replayJSON(body); ok {
-		if _, err := jcs.Canonical(value); err == nil {
-			for _, pointer := range pointers {
-				value = removeReplayPart(value, pointer)
-			}
-			if canonical, err := jcs.Canonical(value); err == nil {
-				body = canonical
-			}
-		}
-	}
+	body := livemask.PrepareMatchingBody(request.Body, replace, pointers)
 	result := replaySignature{Method: request.Method, Path: strings.Join(segments, "/"), Query: query, Body: string(body)}
 	for _, c := range r.credentials {
 		state := "absent"
@@ -242,43 +232,6 @@ func (r *Replayer) normalize(request replayRequest, states []replayState, policy
 		result.States = append(result.States, state)
 	}
 	return result
-}
-
-func removeReplayPart(value any, pointer string) any {
-	if pointer == "" {
-		return nil
-	}
-	tokens := strings.Split(strings.TrimPrefix(pointer, "/"), "/")
-	var remove func(any, []string) any
-	remove = func(value any, tokens []string) any {
-		token := strings.ReplaceAll(strings.ReplaceAll(tokens[0], "~1", "/"), "~0", "~")
-		switch v := value.(type) {
-		case strictjson.Object:
-			for k, w := range v {
-				if token == "*" || token == k {
-					if len(tokens) == 1 {
-						delete(v, k)
-					} else {
-						v[k] = remove(w, tokens[1:])
-					}
-				}
-			}
-		case strictjson.Array:
-			out := strictjson.Array{}
-			for i, w := range v {
-				if token == "*" || token == strconv.Itoa(i) {
-					if len(tokens) == 1 {
-						continue
-					}
-					w = remove(w, tokens[1:])
-				}
-				out = append(out, w)
-			}
-			return out
-		}
-		return value
-	}
-	return remove(value, tokens)
 }
 
 func replayResponse(row strictjson.Object, policies ...livemask.HeaderPolicy) ([]byte, error) {
@@ -372,3 +325,6 @@ func QueryPairs(raw string) [][2]string {
 	}
 	return out
 }
+
+// RequestTextPolicy supplies the placed-canary policy for in-memory request assertions.
+func (r *Replayer) RequestTextPolicy() *livemask.Masker { return r.masker }
