@@ -17,6 +17,11 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
+// setLimit is QL32's bound on a set, COMPLETE included and refusals.jsonl
+// excluded. The writer uses it unless configured otherwise, and ReadReplay
+// refuses a set past it. Tests lower it.
+var setLimit uint64 = 1 << 30
+
 // Config holds QL32's set bound, excluding refusals.jsonl. Zero uses 1 GiB.
 type Config struct {
 	SetLimit uint64
@@ -140,7 +145,7 @@ func Create(path string, loopbackIdentity, syntheticCredentials bool, config ...
 	if err != nil {
 		return nil, err
 	}
-	limit := uint64(1 << 30)
+	limit := setLimit
 	if len(config) > 0 && config[0].SetLimit > 0 {
 		limit = config[0].SetLimit
 	}
