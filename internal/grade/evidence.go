@@ -30,6 +30,9 @@ func checkResolution(ch collect.Check, masker *record.Masker) (record.Resolution
 		resolution.TargetSize = run.StdoutSeen + run.StderrSeen
 		resolution.Expected = subjectObject(ch.Plan.Preimage["parameters"])["bound"]
 	}
+	if ch.Plan.Mode.IsLive() && ch.Plan.Preimage["family"] == "mcp" && ch.Plan.Preimage["probe"] == "bounding" && ch.Result.Outcome != "not_observed" && ch.Result.TargetSize != nil {
+		resolution.TargetSize = *ch.Result.TargetSize
+	}
 	if ch.Plan.Preimage["probe"] == nil {
 		resolution.Expected = ch.Result.Expected
 		if ch.Result.Outcome != "not_observed" {

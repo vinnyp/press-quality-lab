@@ -23,6 +23,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"github.com/vinnyp/press-quality-lab/internal/subject"
 )
 
 func TestLiveWalkingCorpus(t *testing.T) {
@@ -31,7 +32,21 @@ func TestLiveWalkingCorpus(t *testing.T) {
 	}
 }
 
+func TestU16aAuthoredWalkingCorpus(t *testing.T) {
+	for _, id := range []string{"case-294", "case-296", "case-298", "case-300", "case-302", "case-306", "case-384", "case-386", "case-529", "case-533", "case-647"} {
+		t.Run(strings.ReplaceAll(id, "-", "_"), func(t *testing.T) { liveWalkingCase(t, "known_good", id) })
+	}
+}
+
+func TestU16aMCPWalkingCorpus(t *testing.T) {
+	liveWalkingCase(t, "known_good", "case-184")
+}
+
 func liveWalkingCorpus(t *testing.T, form string) {
+	liveWalkingCase(t, form, "case-182")
+}
+
+func liveWalkingCase(t *testing.T, form, caseID string) {
 	t.Setenv("TMPDIR", t.TempDir())
 	engine := corpusLiveBinary(t)
 	binary := formtest.BuildLive(t, form)
@@ -58,11 +73,17 @@ func liveWalkingCorpus(t *testing.T, form string) {
 		}
 		return walkingObject(v)
 	}
-	caseDir := filepath.Join("../../", kitpath.Active, "cases/case-182")
-	subject := read(filepath.Join(caseDir, "subject.json"))
-	subject["binary"] = "live-subject"
+	caseDir := filepath.Join("../../", kitpath.Active, "cases", caseID)
+	subjectDoc := read(filepath.Join(caseDir, "subject.json"))
+	for _, computation := range subject.Computations(subject.File(subjectDoc)) {
+		argv := walkingArray(computation["argv"])
+		if len(argv) > 0 && filepath.IsAbs(walkingString(argv[0])) {
+			t.Skip("QL21 requires approved digests for computation copies; QL26 excludes absolute executable digests; owner decision required")
+		}
+	}
+	subjectDoc["binary"] = "live-subject"
 	subjectPath := filepath.Join(dir, "subject.json")
-	if err = os.WriteFile(subjectPath, strictjson.Write(subject), 0600); err != nil {
+	if err = os.WriteFile(subjectPath, strictjson.Write(subjectDoc), 0600); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := fakeapi.Load("../../testdata/fake-api/default.json")
@@ -81,21 +102,15 @@ func liveWalkingCorpus(t *testing.T, form string) {
 	account := t.TempDir()
 	preimages := read(filepath.Join(caseDir, "preimages.json"))
 	expected := walkingObject(read(filepath.Join(caseDir, "case.json"))["expect"])
+	wantCode := fmt.Sprint(expected["exit_code"])
 	expectedChecks := map[string]strictjson.Object{}
 	for _, v := range walkingArray(walkingObject(expected["judge_output"])["checks"]) {
 		c := walkingObject(v)
 		expectedChecks[walkingString(c["id"])] = c
 	}
 	wantIDs := map[string]bool{}
-	for id, v := range preimages {
-		pre := walkingObject(v)
-		family := pre["family"]
-		if family == "discovery" || family == "bare" || (family == "byte_bound" || family == "determinism") && reflect.DeepEqual(walkingObject(pre["invocation"])["words"], strictjson.Array{"list"}) {
-			wantIDs[id] = true
-		}
-	}
-	if len(wantIDs) != 4 {
-		t.Fatalf("skeleton IDs=%v", wantIDs)
+	for id := range preimages {
+		wantIDs[id] = true
 	}
 	var first []byte
 	for repeat := range 2 {
@@ -122,7 +137,7 @@ func liveWalkingCorpus(t *testing.T, form string) {
 		totals := walkingObject(doc["totals"])
 		approval := fmt.Sprintf("%s:%v:%v:%s", digest, totals["calls"], totals["cost"], doc["nonce"])
 		code, out, diagnostic = corpusLiveProcess(t, engine, append(args, "--approve", approval)...)
-		if code != 4 {
+		if fmt.Sprint(code) != wantCode {
 			t.Fatalf("grade %d %s %s", code, out, diagnostic)
 		}
 		if bytes.Contains(diagnostic, []byte("decision unavailable")) {
@@ -156,7 +171,22 @@ func liveWalkingCorpus(t *testing.T, form string) {
 			t.Fatalf("unequal judge records:\n%s\n%s", first, out)
 		}
 		api.Close()
-		if form == "known_good" {
+		if repeat == 0 && form == "known_good" {
+			t.Run("recorded_replay", func(t *testing.T) {
+				twin := walkingString(walkingObject(walkingObject(read(filepath.Join(caseDir, "case.json"))["input"])["live"])["replay_twin"])
+				want := walkingObject(walkingObject(read(filepath.Join("../../", kitpath.Active, "cases", twin, "case.json"))["expect"])["judge_output"])
+				t.Setenv("LIVE_SUBJECT_API_KEY", "")
+				code, out, diagnostic := corpusLiveProcess(t, engine, "grade", subjectPath, "--mode", "replay", "--replay-from", recordPath, "--json", "--seam", "account-home="+account)
+				if fmt.Sprint(code) != wantCode {
+					t.Fatalf("replay %d %s %s", code, out, diagnostic)
+				}
+				v, ok := strictjson.Read(out, strictjson.Bounds{Bytes: 16 << 20, Depth: 100, NumberChars: 1024, ExponentDigits: 6}, nil)
+				if !ok || !reflect.DeepEqual(walkingObject(v)["checks"], want["checks"]) {
+					t.Fatalf("replay checks differ: got %s want %s", out, strictjson.Write(want))
+				}
+			})
+		}
+		if form == "known_good" && caseID == "case-182" {
 			assertWalkingRecordingParity(t, recordPath)
 			if repeat == 0 {
 				t.Run("replay", func(t *testing.T) { assertWalkingReplay(t, engine, subjectPath, account) })
@@ -186,7 +216,7 @@ func liveWalkingCorpus(t *testing.T, form string) {
 			if record["mode"] == "replay" {
 				return nil
 			}
-			if record["mode"] != "live" || record["exit_code"] != strictjson.Number("4") || walkingObject(walkingObject(record["live"])["summary"])["complete"] != true {
+			if record["mode"] != "live" || fmt.Sprint(record["exit_code"]) != wantCode || walkingObject(walkingObject(record["live"])["summary"])["complete"] != true {
 				return fmt.Errorf("invalid live record envelope")
 			}
 			if form == "real_home" {

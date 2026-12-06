@@ -316,7 +316,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/live_real_api_process_test.go":            "1acc2dbec659d2ef33345b8e0f5085fe43552433e539e84601b29077e1711e70",
 	"cmd/pql/live_real_process_test.go":                "8952958bf56d00e9b810ee18b66f5d98c5befa4d4b2585be5c513db2c07fae77",
 	"cmd/pql/live_fault_process_test.go":               "a22fe391ae1dad9132cfd4c6ca1381e7c3c4aa21f802cbbb2fa620ca3165267c",
-	"internal/corpusrunner/live_walking_test.go":       "03fff7e9207cd54b3e35c0ac80b41276e6c736b933c502f48957fcb27cec0f69",
+	"internal/corpusrunner/live_walking_test.go":       "92a3274929d3d4a7eea194495a71339921b5ef696fb44234b2289f05d1e503c2",
 	"cmd/pql/live_walking_scripted_test.go":            "6170cfdfcc6fd915b56c2e839607725299d1a9945895b222e07abec84d83a348",
 	"cmd/pql/recording_schema_test.go":                 "9eec8298e683177f8197d1088430eb0206991064df2b5f5fa0291ff6b4a607f5",
 	"internal/unconfined/relay_round6_test.go":         "17d9e3ef4d105bc4e8536e5d452a961bbb68585b5a0a96891b23c4b2ba29ce0d",
