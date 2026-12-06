@@ -83,7 +83,7 @@ func TestLiveEarlyEndPublication(t *testing.T) {
 				t.Fatalf("end: %d %v", code, err)
 			}
 			want := 0
-			if relay || scaffold && name != "scaffold_close" {
+			if relay {
 				want = 1
 			}
 			if judged != want || written != want {

@@ -56,7 +56,6 @@ func main() {
 
 // stdout carries help, except under pql judge, whose stdout is reserved for the judge's document.
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
-	reportWriter := stderr
 	var result grade.Result
 	jsonReport, malformedJSON := false, false
 	for _, arg := range args {
@@ -80,14 +79,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 		}
 		return exitUsage
 	}
+	masker := record.NewMasker(nil, nil)
 	defer func() {
 		if jsonReport {
-			if _, err := reportWriter.Write(strictjson.Write(result.Report())); err != nil {
+			if _, err := record.RawWriter(stderr).Write([]byte(masker.Mask(string(strictjson.Write(result.Report()))))); err != nil {
 				code = exitSoftware
 			}
 		}
 	}()
-	masker := record.NewMasker(nil, nil)
 	maskedOut, maskedErr := masker.Writer(stdout), masker.Writer(stderr)
 	stdout, stderr = maskedOut, maskedErr
 	defer func() {

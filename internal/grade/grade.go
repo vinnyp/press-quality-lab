@@ -157,6 +157,7 @@ func defaults(d Dependencies) Dependencies {
 // Run has one exit funnel. No collection goroutine can escape its recovery.
 func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	code = 70
+	var closeRecording func() error
 	var closeSource func() error
 	var stopStartupSource bool
 	var waitCollector func() error
@@ -171,6 +172,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if o.Mode.IsLive() {
 		result.Mode = gradeMode(o.Mode)
 	}
+	var refreshLiveSummary func()
 	var refreshGate func()
 	d = defaults(d)
 	if d.Masker == nil {
@@ -243,12 +245,18 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		}
 		if waitCollector != nil {
 			if waitErr := step(waitCollector); waitErr != nil {
-				groupsEnded = false
+				var ended *collectorEndedError
+				if !errors.As(waitErr, &ended) {
+					groupsEnded = false
+				}
 				add("QH23", waitErr)
 			}
 		}
 		if closeSource != nil && groupsEnded {
 			add("QE16", step(closeSource))
+		}
+		if closeRecording != nil && groupsEnded {
+			add("QE16", step(closeRecording))
 		}
 		if workspace != nil {
 			if groupsEnded {
@@ -295,6 +303,12 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			var e *Error
 			if errors.As(err, &e) && strings.HasPrefix(e.Rule, "QL") {
 				result.Refusal = strictjson.Object{"rule": e.Rule, "cause": e.Cause}
+			}
+		}
+		if refreshLiveSummary != nil {
+			refreshLiveSummary()
+			if err != nil {
+				subjectObject(result.Live["summary"])["complete"] = false
 			}
 		}
 		if refreshGate != nil {
@@ -749,12 +763,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			}
 			source, closer, e := d.LiveSource(planned, workspace, d.Masker)
 			if recording, ok := source.(interface{ CloseRecording() error }); ok {
-				defer func() {
-					if closeErr := recording.CloseRecording(); closeErr != nil {
-						code = 70
-						err = errors.Join(err, closeErr)
-					}
-				}()
+				closeRecording = recording.CloseRecording
 			}
 			if recorder, ok := source.(interface {
 				FinishRecording(strictjson.Object, strictjson.Object, bool)
@@ -765,9 +774,17 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 					result.Live["grade_id"] = id
 				}
 			}
+			refreshLiveSummary = func() {
+				if summary, ok := source.(interface{ LiveSummary() strictjson.Object }); ok {
+					for k, v := range summary.LiveSummary() {
+						subjectObject(result.Live["summary"])[k] = v
+					}
+				}
+			}
 			closeSource = closer
 			var startupRelay interface{ RelayEnded() bool }
 			if e != nil && (source == nil || !errors.As(e, &startupRelay) || !startupRelay.RelayEnded()) {
+				refreshLiveSummary = nil
 				stopStartupSource = true
 				if o.Mode == plan.ReplayMode {
 					result.Live = nil
@@ -789,7 +806,14 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			collectErr := e
 			e = nil
 			if collectErr == nil {
-				checks, collectErr = liveCollect(p, source, workspace, d, planned)
+				var wait func() error
+				checks, wait, collectErr = gatherSignals(func(plan.Plan, observe.Source) ([]collect.Check, error) {
+					return liveCollect(p, source, workspace, d, planned)
+				}, p, nil, signals, d.CollectorWait)
+				if wait != nil {
+					waitCollector, interrupted = wait, true
+					return 70, collectErr
+				}
 			}
 			if closer != nil {
 				e = closeSafely(closer)
@@ -801,15 +825,14 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 					target[k] = v
 				}
 			}
+			refreshLiveSummary = nil
 			if o.Mode == plan.ReplayMode {
 				subjectObject(result.Live["summary"])["recording_digest"] = replayDigest(replaySet)
 			}
 			endErr := errors.Join(collectErr, e)
 			var relayEnd interface{ RelayEnded() bool }
-			var scaffoldFault *decide.LiveScaffoldFault
 			relayEnded := errors.As(endErr, &relayEnd) && relayEnd.RelayEnded()
-			scaffold := errors.As(collectErr, &scaffoldFault) && e == nil
-			if endErr != nil && !relayEnded && !scaffold {
+			if endErr != nil && !relayEnded {
 				subjectObject(result.Live["summary"])["complete"] = false
 				_, guardErr := applyLiveHomeGuard(checks, guard, result.Live)
 				return 70, errors.Join(endErr, guardErr)
@@ -947,6 +970,13 @@ func callJudge(fn func([]byte) ([]byte, int), input []byte) (strictjson.Object, 
 	return doc, code, nil
 }
 
+// collectorEndedError preserves a collector fault while confirming that no
+// collector remains to use the source or workspace during cleanup.
+type collectorEndedError struct{ err error }
+
+func (e *collectorEndedError) Error() string { return e.err.Error() }
+func (e *collectorEndedError) Unwrap() error { return e.err }
+
 func gatherSignals(fn func(plan.Plan, observe.Source) ([]collect.Check, error), p plan.Plan, source observe.Source, signals <-chan os.Signal, bound time.Duration) ([]collect.Check, func() error, error) {
 	type result struct {
 		checks []collect.Check
@@ -972,7 +1002,10 @@ func gatherSignals(fn func(plan.Plan, observe.Source) ([]collect.Check, error), 
 			defer timer.Stop()
 			select {
 			case r := <-done:
-				return r.err
+				if r.err != nil {
+					return &collectorEndedError{r.err}
+				}
+				return nil
 			case <-timer.C:
 				return errors.New("collector did not stop after signal")
 			}
