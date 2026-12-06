@@ -206,7 +206,7 @@ func (s *liveCommandSource) startMCP(key observe.Key, spec observe.Spec, in obse
 	for name, value := range liveObject(l["env"]) {
 		declared[name] = liveString(value)
 	}
-	if spec.Preimage["probe"] == "forced_budget" && liveNumber(key["occurrence"]) == 3 {
+	if spec.Preimage["probe"] == "forced_budget" && liveNumber(key["occurrence"]) == plan.MCPBudgetedStartOccurrence {
 		output := liveObject(m["output_budget"])
 		if name := liveString(liveObject(output["setting"])["env"]); name != "" {
 			small := 1024

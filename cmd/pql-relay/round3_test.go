@@ -62,7 +62,7 @@ func TestLargeEncodingOnRefusalAndExchange(t *testing.T) {
 			if !ok {
 				t.Fatal("ready")
 			}
-			p.send(t, &relaywire.Open{Invocation: "one", Segment: "0123456789abcdef", Discovery: discovery})
+			p.open(t, &relaywire.Open{Invocation: "one", Segment: "0123456789abcdef", Discovery: discovery})
 			response, err := http.Get("http://127.0.0.1:" + fmt.Sprint(ready.Port) + "/unknown")
 			if err != nil {
 				t.Fatal(err)

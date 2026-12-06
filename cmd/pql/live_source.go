@@ -498,6 +498,9 @@ func (s *liveCommandSource) Match(f *relaywire.Match) (*relaywire.Playback, erro
 }
 
 func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observe.LiveInput) (observe.Run, error) {
+	if err := validateLiveCredentialValues(s.config, in); err != nil {
+		return observe.Run{}, err
+	}
 	if s.store != nil {
 		if err := s.store.LearnedEnd(); err != nil {
 			return observe.Run{}, err
@@ -529,7 +532,6 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	placed := livePlaced(s.config, key, spec, in)
 	words := liveArray(key["words"])
 	if s.replay != nil {
-		// TODO(MCP family): pass replayArguments tool arguments to MCP invocations.
 		words, _, err = replayArguments(strictjson.Object(key), spec.Preimage, strictjson.Object(s.p.Subject), s.replaySet, s.replayValues)
 		if err != nil {
 			return observe.Run{}, err
@@ -763,14 +765,34 @@ func liveCredentialValues(config relaywire.Config, in observe.LiveInput) map[str
 		if len(c.Values) > 0 {
 			values[c.Env] = c.Values[0]
 		}
-		if in.Stimulus == "canary_bad_key" && len(c.BadValues) > 0 {
+		if c.Secret && (in.Credentials == "canary" || in.Stimulus == "canary_bad_key" || in.Stimulus == "closed_port") {
+			delete(values, c.Env)
+			if in.Stimulus == "closed_port" {
+				if c.ClosedValue != "" {
+					values[c.Env] = c.ClosedValue
+				}
+			} else if len(c.BadValues) > 0 && c.BadValues[0] != "" {
+				values[c.Env] = c.BadValues[0]
+			}
+		} else if in.Stimulus == "canary_bad_key" && len(c.BadValues) > 0 {
 			values[c.Env] = c.BadValues[0]
-		}
-		if in.Stimulus == "closed_port" && c.Secret && c.ClosedValue != "" {
-			values[c.Env] = c.ClosedValue
 		}
 	}
 	return values
+}
+
+// Validate before opening a window or starting any subject process.
+func validateLiveCredentialValues(config relaywire.Config, in observe.LiveInput) error {
+	if in.Credentials != "canary" && in.Stimulus != "canary_bad_key" && in.Stimulus != "closed_port" {
+		return nil
+	}
+	values := liveCredentialValues(config, in)
+	for _, c := range config.Credentials {
+		if c.Secret && values[c.Env] == "" {
+			return fmt.Errorf("missing replacement credential for %s", c.Env)
+		}
+	}
+	return nil
 }
 
 func livePlaced(config relaywire.Config, key observe.Key, spec observe.Spec, in observe.LiveInput) map[string]string {

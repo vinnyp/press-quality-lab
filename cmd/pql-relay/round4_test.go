@@ -68,7 +68,7 @@ func TestScopedFaultKeepsRelayCommandAlive(t *testing.T) {
 	if !ok {
 		t.Fatal("ready")
 	}
-	p.send(t, &relaywire.Open{Invocation: "one", Segment: "0123456789abcdef"})
+	p.open(t, &relaywire.Open{Invocation: "one", Segment: "0123456789abcdef"})
 	// Without a verified identity, forwarding is an invocation-scoped fault.
 	response, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/0123456789abcdef0123456789abcdef/0123456789abcdef/items", ready.Port))
 	if err != nil {
@@ -100,7 +100,7 @@ func TestScopedFaultKeepsRelayCommandAlive(t *testing.T) {
 			break
 		}
 	}
-	p.send(t, &relaywire.Open{Invocation: "two", Segment: "fedcba9876543210"})
+	p.open(t, &relaywire.Open{Invocation: "two", Segment: "fedcba9876543210"})
 	p.send(t, &relaywire.Close{Invocation: "two", Segment: "fedcba9876543210"})
 	closed, ok := p.next(t).(*relaywire.Closed)
 	if !ok || closed.Invocation != "two" || closed.Error != "" {

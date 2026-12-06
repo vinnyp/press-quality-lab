@@ -51,16 +51,16 @@ func (s *homeSource) Controls() (observe.Controls, error) {
 	return c, err
 }
 func (s *homeSource) close() error {
+	var err error
 	if closer, ok := s.source.(interface{ CloseMCP() error }); ok {
-		if err := closer.CloseMCP(); err != nil {
-			return err
-		}
+		err = closer.CloseMCP()
 	}
-	if s.workspace == nil {
-		return nil
+	if s.workspace != nil {
+		err = errors.Join(err, s.workspace.Remove())
 	}
-	return s.workspace.Remove()
+	return err
 }
+
 func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, error) {
 	if s.options.RunDirectory == "" {
 		return "", &plan.Fault{Rule: "QE20", Cause: "run directory required"}

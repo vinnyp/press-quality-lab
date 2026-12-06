@@ -23,15 +23,20 @@ type pipeRun struct {
 	frames       chan relaywire.Frame
 	done         chan error
 	allowedError string
+	waitingOpen  func()
 }
 
 func startPipe(t *testing.T, config *relaywire.Config) *pipeRun {
+	t.Helper()
+	return startPipeInput(t, config, func(r io.Reader) io.Reader { return r })
+}
+func startPipeInput(t *testing.T, config *relaywire.Config, wrap func(io.Reader) io.Reader) *pipeRun {
 	t.Helper()
 	input, parent := io.Pipe()
 	output, child := io.Pipe()
 	p := &pipeRun{writer: relaywire.NewWriter(parent, config.Bounds.ExchangeBytes), parent: parent, frames: make(chan relaywire.Frame, 10000), done: make(chan error, 1)}
 	go func() {
-		err := run(input, child)
+		err := run(wrap(input), child)
 		if closeErr := input.Close(); closeErr != nil {
 			err = errors.Join(err, closeErr)
 		}
@@ -135,7 +140,7 @@ func TestEngineFramesIdentityAndEnumeration(t *testing.T) {
 			break
 		}
 	}
-	p.send(t, &relaywire.Open{Invocation: "enumeration", Segment: "0123456789abcdef", Engine: true})
+	p.open(t, &relaywire.Open{Invocation: "enumeration", Segment: "0123456789abcdef", Engine: true})
 	p.send(t, &relaywire.EngineRequest{ID: "enum", Request: json.RawMessage(`{"segment":"0123456789abcdef","request":{"method":"GET","target":"items"}}`)})
 	p.send(t, &relaywire.Close{Invocation: "enumeration", Segment: "0123456789abcdef"})
 	exchanged, ended, closed := false, false, false
@@ -292,7 +297,7 @@ func TestWireBarrierWhileUpstreamHeld(t *testing.T) {
 		t.Fatal("ready")
 	}
 	identifyPipe(t, p)
-	p.send(t, &relaywire.Open{Invocation: "tool", Segment: "0123456789abcdef", Server: "server", Tool: true})
+	p.open(t, &relaywire.Open{Invocation: "tool", Segment: "0123456789abcdef", Server: "server", Tool: true})
 	// The next command is read only after Open has been applied.
 	identifyPipe(t, p)
 	fetched := make(chan error, 1)
@@ -333,7 +338,7 @@ func TestMatchPlaybackWireRoundTrip(t *testing.T) {
 	c.Mode = "replay"
 	p := startPipe(t, c)
 	p.next(t)
-	p.send(t, &relaywire.Open{Invocation: "enum", Segment: "0123456789abcdef", Engine: true})
+	p.open(t, &relaywire.Open{Invocation: "enum", Segment: "0123456789abcdef", Engine: true})
 	p.send(t, &relaywire.EngineRequest{ID: "request", Request: json.RawMessage(`{"segment":"0123456789abcdef","request":{"method":"GET","target":"items"}}`)})
 	var match *relaywire.Match
 	for match == nil {
@@ -390,7 +395,7 @@ func TestConfigCredentialAndPacingFrames(t *testing.T) {
 	p := startPipe(t, c)
 	p.next(t)
 	identifyPipe(t, p)
-	p.send(t, &relaywire.Open{Invocation: "enum", Segment: "0123456789abcdef", Given: true, Engine: true})
+	p.open(t, &relaywire.Open{Invocation: "enum", Segment: "0123456789abcdef", Given: true, Engine: true})
 	for i, value := range []string{"pql-synthetic-bad", "pql-synthetic-session"} {
 		data, err := json.Marshal(map[string]any{"segment": "0123456789abcdef", "request": relay.Request{Method: "GET", Target: "items", Headers: http.Header{"X-Key": {value}}}})
 		if err != nil {
@@ -446,5 +451,18 @@ func identifyPipe(t *testing.T, p *pipeRun) {
 			}
 			return
 		}
+	}
+}
+
+func (p *pipeRun) open(t *testing.T, f *relaywire.Open) {
+	t.Helper()
+	f.Acknowledge = "opened_" + f.Invocation
+	p.send(t, f)
+	if p.waitingOpen != nil {
+		p.waitingOpen()
+	}
+	reply, ok := p.next(t).(*relaywire.EngineResult)
+	if !ok || reply.ID != f.Acknowledge || !reply.Handled {
+		t.Fatalf("open acknowledgement %+v", reply)
 	}
 }

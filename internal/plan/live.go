@@ -83,6 +83,10 @@ func ProbeKey(family string, probe any, words Array, occurrence int) Object {
 	return Object{"kind": "probe", "family": family, "probe": probe, "words": words, "occurrence": number(occurrence)}
 }
 
+// MCPBudgetedStartOccurrence identifies the forced-budget arm between its
+// unbudgeted before and after starts.
+const MCPBudgetedStartOccurrence = 3
+
 // ServerStartKey identifies a server's owner, separately from its tool calls.
 func ServerStartKey(runbook, family any, occurrence int) Object {
 	return Object{"kind": "server_start", "runbook": runbook, "family": family, "occurrence": number(occurrence)}
@@ -592,7 +596,7 @@ func (b *liveBuilder) mcp() {
 	keys := []Object{}
 	for i := 1; i <= 3; i++ {
 		args := copyObject(obj(output["arguments"]))
-		if i == 2 {
+		if i+1 == MCPBudgetedStartOccurrence {
 			if n := text(obj(output["setting"])["argument"]); n != "" {
 				args[n] = number(small)
 			}

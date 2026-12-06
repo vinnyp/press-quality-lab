@@ -108,12 +108,12 @@ func TestRelayStopCountsSubjectInvocations(t *testing.T) {
 	p := startPipe(t, c)
 	p.allowedError = "relay stop seam"
 	p.next(t)
-	p.send(t, &relaywire.Open{Invocation: "enum", Segment: "0123456789abcdef", Engine: true})
+	p.open(t, &relaywire.Open{Invocation: "enum", Segment: "0123456789abcdef", Engine: true})
 	p.send(t, &relaywire.Close{Invocation: "enum", Segment: "0123456789abcdef"})
 	if _, ok := p.next(t).(*relaywire.Closed); !ok {
 		t.Fatal("engine enumeration counted")
 	}
-	p.send(t, &relaywire.Open{Invocation: "server", Segment: "1123456789abcdef", Server: "server"})
+	p.open(t, &relaywire.Open{Invocation: "server", Segment: "1123456789abcdef", Server: "server"})
 	p.send(t, &relaywire.Close{Invocation: "server", Segment: "1123456789abcdef"})
 	if _, ok := p.next(t).(*relaywire.Closed); !ok {
 		t.Fatal("server start counted")

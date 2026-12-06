@@ -99,7 +99,7 @@ func TestStopAndEOFWithTricklingStraggler(t *testing.T) {
 			if !ok {
 				t.Fatal("ready")
 			}
-			p.send(t, &relaywire.Open{Invocation: "one", Segment: "0123456789abcdef", Discovery: true})
+			p.open(t, &relaywire.Open{Invocation: "one", Segment: "0123456789abcdef", Discovery: true})
 			c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", ready.Port), time.Second)
 			if err != nil {
 				t.Fatal(err)
@@ -179,7 +179,7 @@ func TestConfigNonBasicParts(t *testing.T) {
 	c.Credentials = []relaywire.Credential{{Env: "USER", PartOf: "KEY", Location: "header", Name: "X-User", Values: []string{"u"}}, {Env: "KEY", Location: "header", Name: "X-Key", Secret: true, Values: []string{"pql-synthetic-key"}}}
 	p := startPipe(t, c)
 	p.next(t)
-	p.send(t, &relaywire.Open{Invocation: "enum", Segment: "0123456789abcdef", Engine: true})
+	p.open(t, &relaywire.Open{Invocation: "enum", Segment: "0123456789abcdef", Engine: true})
 	p.send(t, &relaywire.EngineRequest{ID: "request", Request: json.RawMessage(`{"segment":"0123456789abcdef","request":{"method":"GET","headers":{"X-User":["u"],"X-Key":["pql-synthetic-key"]}}}`)})
 	for {
 		if f, ok := p.next(t).(*relaywire.Match); ok {

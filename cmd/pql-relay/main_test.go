@@ -115,7 +115,11 @@ func TestSegmentFramesAndBarrier(t *testing.T) {
 			break
 		}
 	}
-	send(&relaywire.Open{Invocation: "one", Segment: "0123456789abcdef"})
+	send(&relaywire.Open{Invocation: "one", Segment: "0123456789abcdef", Acknowledge: "opened_one"})
+	reply, ok := awaitValue(t, frames).(*relaywire.EngineResult)
+	if !ok || reply.ID != "opened_one" || !reply.Handled {
+		t.Fatalf("open acknowledgement %+v", reply)
+	}
 	response, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/0123456789abcdef0123456789abcdef/0123456789abcdef/items", ready.Port))
 	if err != nil {
 		t.Fatal(err)

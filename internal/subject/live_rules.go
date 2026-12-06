@@ -123,7 +123,7 @@ func liveSemantic(s File, bad map[string]bool) {
 		}
 		name := text(obj(budget["setting"])["env"])
 		_, declared := obj(live["env"])[name]
-		collision := name != "" && declared
+		collision := name != "" && (declared || name == text(obj(live["base_url"])["env"]) || name == text(live["store_env"]))
 		for _, value := range arr(live["credentials"]) {
 			collision = collision || name != "" && name == text(obj(value)["env"])
 		}

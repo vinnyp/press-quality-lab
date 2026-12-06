@@ -33,13 +33,11 @@ func LiveDecisionFault(ch plan.Check) *LiveScaffoldFault {
 	case "discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism", "error_path", "key_leak", "mcp":
 		return nil
 	}
-	// The remaining U15 boundary belongs to the MCP family unit.
+	// Remaining known families belong to the sync and authored decision unit.
 	unit := "U15"
 	switch ch.Preimage["family"] {
 	case "source_label", "sync":
 		unit = "U16"
-	case "mcp":
-		unit = "U15"
 	}
 	return &LiveScaffoldFault{&plan.Fault{Rule: "QE16", Cause: fmt.Sprintf("%s decision unavailable: live %v decision", unit, ch.Preimage["family"])}}
 }
