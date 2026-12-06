@@ -41,6 +41,8 @@ type LiveFacts struct {
 	// CanaryFirst is the first forwarded Basic canary exchange of the grade.
 	// Later Basic canary arms are served from that exchange, without forwarding.
 	CanaryFirst    *Exchange
+	Unattributed   bool
+	MCP            *MCPFacts
 	BaseURL        string
 	CouldNotStart  bool
 	RelayFault     bool

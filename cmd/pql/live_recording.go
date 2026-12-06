@@ -41,12 +41,19 @@ func (s *liveCommandSource) recordingFacts() []byte {
 	if s.p.MCPExecutable != nil {
 		mcp = s.p.MCPExecutable.Digest
 	}
+	perGrade := strictjson.Array{}
+	for _, v := range liveArray(liveObject(l["mcp"])["tools"]) {
+		tool := liveObject(v)
+		if value := s.mcpValues[liveString(tool["name"])]; value != "" {
+			perGrade = append(perGrade, strictjson.Object{"invocation": strictjson.Object{"tool": tool["name"]}, "value": value})
+		}
+	}
 	return strictjson.Write(strictjson.Object{
 		"part": "facts", "recording_version": "1", "spec_version": "1.2",
 		"origin": l["origin"], "base_path": l["base_path"],
 		"subject_file_digest": s.p.SubjectFileDigest, "binary_digest": s.p.Binary.Digest,
 		"mcp_executable_digest": mcp, "date": time.Now().UTC().Format("2006-01-02T15:04:05Z"),
-		"grade_id": s.gradeID, "per_grade": strictjson.Array{},
+		"grade_id": s.gradeID, "per_grade": perGrade,
 		"synthetic": strictjson.Object{"loopback_identity": strings.HasPrefix(s.config.Origin, "http:"), "synthetic_credentials": liveSyntheticCredentials(s.p.Subject, s.p.LiveBindings)},
 	})
 }

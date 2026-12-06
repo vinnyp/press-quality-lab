@@ -12,12 +12,14 @@ func TestRound3CredentialInvocation(t *testing.T) {
 			t.Fatal("declared credential omitted")
 		}
 	}
+	if !LiveNeedsCredential(subject, Object{"family": "mcp", "invocation": nil}) {
+		t.Fatal("MCP start credential omitted")
+	}
 	for _, row := range []struct {
 		family any
 		cause  string
 	}{
 		{nil, "live credential invocation is null"},
-		{"mcp", "MCP server credential selection requires U13"},
 	} {
 		t.Run(row.cause, func(t *testing.T) {
 			defer func() {

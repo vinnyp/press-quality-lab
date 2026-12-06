@@ -18,6 +18,7 @@ type Result struct {
 	// MissingRead lists credential names for QL47 scorecard detail only.
 	MissingRead          string
 	Fault                error
+	CauseExchange        string
 	Cause                string
 	Expected             any
 	TargetSize           *int64

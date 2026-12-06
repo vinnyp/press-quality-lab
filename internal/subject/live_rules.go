@@ -121,7 +121,13 @@ func liveSemantic(s File, bad map[string]bool) {
 		if budget["unit"] == "items" && budget["items"] == nil {
 			bad["QL48"] = true
 		}
-		if liveReserved(text(obj(budget["setting"])["env"])) {
+		name := text(obj(budget["setting"])["env"])
+		_, declared := obj(live["env"])[name]
+		collision := name != "" && declared
+		for _, value := range arr(live["credentials"]) {
+			collision = collision || name != "" && name == text(obj(value)["env"])
+		}
+		if liveReserved(name) || collision {
 			bad["QL21"] = true
 		}
 	}

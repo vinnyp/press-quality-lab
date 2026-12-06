@@ -30,7 +30,7 @@ func LiveDecisionFault(ch plan.Check) *LiveScaffoldFault {
 			return &LiveScaffoldFault{&plan.Fault{Rule: "QE16", Cause: "U16a decision unavailable: live authored decision"}}
 		}
 		return nil
-	case "discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism", "error_path", "key_leak":
+	case "discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism", "error_path", "key_leak", "mcp":
 		return nil
 	}
 	// The remaining U15 boundary belongs to the MCP family unit.
@@ -50,6 +50,9 @@ func liveLevel8(ch plan.Check, c observe.Controls, e Evidence) Result {
 	}
 	if fault := LiveDecisionFault(ch); fault != nil {
 		return Result{Fault: fault, Level: 8}
+	}
+	if ch.Preimage["family"] == "mcp" {
+		return mcpResult(ch, e)
 	}
 	if ch.Preimage["family"] == "determinism" {
 		return liveDeterminism(ch, e)
@@ -147,7 +150,7 @@ func liveDeterminism(ch plan.Check, e Evidence) Result {
 func equalRequests(a, b observe.Exchange, parts strictjson.Array) bool {
 	normalize := func(x observe.Exchange) any {
 		path := strings.Split(strings.TrimPrefix(x.Path, "/"), "/")
-		query := append([][2]string(nil), x.Query...)
+		query := append([][2]string{}, x.Query...)
 		bodyParts := strictjson.Array{}
 		for _, v := range parts {
 			p := object(v)

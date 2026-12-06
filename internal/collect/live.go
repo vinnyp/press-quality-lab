@@ -108,3 +108,10 @@ func (s *liveSource) KeyLeakEvidence() (observe.KeyLeakFacts, error) {
 	}
 	return observe.KeyLeakFacts{}, nil
 }
+
+func (s *liveSource) CloseMCP() error {
+	if c, ok := s.source.(interface{ CloseMCP() error }); ok {
+		return c.CloseMCP()
+	}
+	return nil
+}

@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/signal"
 	"reflect"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -563,16 +562,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			replayDivergence(checks, replaySet, in)
 		}
 		if o.Mode.IsLive() {
-			causes := strictjson.Array{}
-			for _, ch := range checks {
-				if ch.Result.Cause != "" {
-					causes = append(causes, strictjson.Object{"check_id": ch.Plan.ID, "cause": ch.Result.Cause, "exchange": nil})
-				}
-			}
-			sort.Slice(causes, func(i, j int) bool {
-				return stringValue(subjectObject(causes[i])["check_id"]) < stringValue(subjectObject(causes[j])["check_id"])
-			})
-			result.Live["causes"] = causes
+			result.Live["causes"] = liveCheckCauses(checks)
 		}
 		hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
 		live := result.Live
@@ -739,6 +729,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		}
 		return front(func(guard LiveHomeGuard, copies map[string]throwaway.LiveCopy) (code int, err error) {
 			planned.LiveBinary = copies[planned.Binary.Path]
+			if planned.MCPExecutable != nil {
+				planned.LiveMCP = copies[planned.MCPExecutable.Path]
+			}
 			planned.LiveBindings = map[string]string{}
 			for _, b := range bindings {
 				planned.LiveBindings[b.Env] = b.Value

@@ -156,6 +156,11 @@ func run(input io.Reader, output io.Writer) (result error) {
 			if err := handler.Open(relay.Invocation{Engine: f.Engine, ID: f.Invocation, Segment: f.Segment, Server: f.Server, Stimulus: stimulus, Given: f.Given, NotNeeded: f.NotNeeded, Discovery: f.Discovery, Tool: f.Tool, Command: f.Command}); err != nil {
 				return err
 			}
+			if f.Acknowledge != "" {
+				if err := session.send(&relaywire.EngineResult{ID: f.Acknowledge, Handled: true}); err != nil {
+					return err
+				}
+			}
 		case *relaywire.Close:
 			pending.Add(1)
 			go func() {
