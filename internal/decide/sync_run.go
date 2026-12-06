@@ -285,7 +285,7 @@ func syncURLQuery(raw string) (plan.Array, bool) {
 }
 
 func syncJSONBounds() strictjson.Bounds {
-	return strictjson.Bounds{Bytes: 8 << 20, Depth: 64, NumberChars: 1024, ExponentDigits: 6}
+	return strictjson.Bounds{Bytes: 8 << 20, Depth: 512, NumberChars: 1024, ExponentDigits: 6}
 }
 
 // Ordered objects preserve QL14 wildcard traversal order. Strict validation

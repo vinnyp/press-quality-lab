@@ -129,6 +129,9 @@ func MayPlanServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error
 }
 
 func exemptKey(ch plan.Check, key plan.Object) bool {
+	if ch.Mode.IsLive() && key["kind"] == "enumeration" && ch.Preimage["family"] == "sync" && object(object(ch.Preimage["parameters"])["enumeration"]) != nil {
+		return true
+	}
 	return ch.Mode.IsLive() && (key["kind"] == "server_start" || key["kind"] == "tool_call") || ch.Preimage["family"] == "discovery" || ch.Preimage["probe"] == "discovery" || key["computation"] != nil && key["words"] == nil && key["home"] == "scratch"
 }
 

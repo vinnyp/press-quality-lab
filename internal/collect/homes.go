@@ -25,6 +25,7 @@ type preparation struct {
 }
 
 type homeSource struct {
+	syncHome    string
 	preparation preparation
 	source      observe.Source
 	controls    observe.Controls
@@ -134,7 +135,11 @@ func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, 
 		spec.NeedsCredential = false
 		if key["family"] != "discovery" && key["computation"] == nil {
 			if ch.Preimage["family"] == "sync" {
-				spec.NeedsCredential = plan.LiveCommandNeedsCredential(ch.Subject, discoveryArray(key["words"]))
+				words := discoveryArray(key["words"])
+				if key["kind"] == "enumeration" {
+					words = discoveryArray(discoveryObject(ch.Preimage["parameters"])["command"])
+				}
+				spec.NeedsCredential = plan.LiveCommandNeedsCredential(ch.Subject, words)
 			} else if key["kind"] == "server_start" {
 				spec.NeedsCredential = plan.MCPStartNeedsCredential(ch.Subject, key)
 			} else if key["kind"] == "tool_call" {
@@ -144,6 +149,9 @@ func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, 
 			}
 		}
 		kind = liveHome(ch, key)
+		if ch.Preimage["family"] == "sync" && key["computation"] == nil {
+			kind = "runbook"
+		}
 	}
 	switch kind {
 	case "seed", "empty", "planted", "runbook", "scratch":
@@ -152,6 +160,7 @@ func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, 
 	}
 	home := ""
 	book := homeText(key["runbook"])
+	syncFamily := ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && key["computation"] == nil
 	if key["kind"] == "server_start" || key["kind"] == "tool_call" {
 		start := key
 		if key["kind"] == "tool_call" {
@@ -161,7 +170,11 @@ func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, 
 		kind = "runbook"
 	}
 	if kind == "runbook" {
-		home = s.books[book]
+		if syncFamily {
+			home = s.syncHome
+		} else {
+			home = s.books[book]
+		}
 	}
 	if home == "" {
 		var err error
@@ -170,7 +183,11 @@ func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, 
 			return spec, err
 		}
 		if kind == "runbook" {
-			s.books[book] = home
+			if syncFamily {
+				s.syncHome = home
+			} else {
+				s.books[book] = home
+			}
 		}
 	}
 	spec.HomePath, spec.HomeKind = home, kind

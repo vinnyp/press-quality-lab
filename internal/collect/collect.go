@@ -183,6 +183,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		}
 		return nil
 	}
+	var syncRuns syncCollection
 	// QP1's probes keep their existing serving procedure and order.
 	for i, ch := range p.Checks {
 		if scheduled[i] || ch.Mode.IsLive() && ch.Preimage["family"] == "key_leak" {
@@ -204,13 +205,53 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		if decide.CommonCheck(ch).Preimage["probe"] == "discovery" && discovery != nil {
 			facts.Invocations = discovery.Invocations
 		}
-		if decide.CommonCheck(ch).Preimage["probe"] != "discovery" && mayInvoke(ch, controls, facts) {
-			for _, key := range ch.Keys {
-				inv, err := serve(key, ch)
+		enumerate := ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && syncEnumerationRunnable(ch, controls, facts)
+		if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" && mayInvoke(ch, controls, facts) {
+			if enumerate && discoveryObject(ch.Preimage["parameters"])["enumeration"] != nil {
+				syncRuns.enumerations, err = collectEnumeration(ch, "before", serve)
 				if err != nil {
 					return decided(), err
 				}
-				facts.Invocations = append(facts.Invocations, inv)
+			}
+		}
+		if decide.CommonCheck(ch).Preimage["probe"] != "discovery" && mayInvoke(ch, controls, facts) {
+			if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "enumeration" {
+				facts.Invocations = append(facts.Invocations, syncRuns.enumerations...)
+				if syncRuns.list != nil {
+					facts.Invocations = append(facts.Invocations, *syncRuns.list)
+				}
+				if syncRuns.run != nil {
+					facts.Captures = []observe.Invocation{*syncRuns.run}
+				}
+			} else {
+				for _, key := range ch.Keys {
+					inv, err := serve(key, ch)
+					if err != nil {
+						return decided(), err
+					}
+					facts.Invocations = append(facts.Invocations, inv)
+				}
+			}
+		}
+		if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" {
+			if ch.Preimage["probe"] == "run" && len(facts.Invocations) > 0 {
+				syncRuns.run = &facts.Invocations[0]
+				if enumerate && discoveryObject(ch.Preimage["parameters"])["enumeration"] != nil {
+					after, e := collectEnumeration(ch, "after", serve)
+					if e != nil {
+						return decided(), e
+					}
+					syncRuns.enumerations = append(syncRuns.enumerations, after...)
+					params := discoveryObject(ch.Preimage["parameters"])
+					list := discoveryObject(params["list"])
+					words := append(plan.Array{}, discoveryArray(list["words"])...)
+					words = append(words, discoveryArray(list["store_only_args"])...)
+					inv, e := serve(plan.ProbeKey("sync", "list", words, 1), ch)
+					if e != nil {
+						return decided(), e
+					}
+					syncRuns.list = &inv
+				}
 			}
 		}
 		if err := finish(i, facts); err != nil {

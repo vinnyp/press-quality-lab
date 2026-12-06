@@ -60,7 +60,7 @@ func (s *liveSource) Observe(key observe.Key, spec observe.Spec) (observe.Run, e
 	}
 	if scanner, ok := s.source.(interface {
 		CaptureKeyLeakInvocation(observe.Key, observe.Spec, observe.LiveInput, observe.Run)
-	}); ok {
+	}); ok && key["kind"] != "enumeration" {
 		scanner.CaptureKeyLeakInvocation(key, spec, in, run)
 	}
 	if !run.CopyChanged && run.Live == nil {

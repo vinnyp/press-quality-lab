@@ -49,8 +49,17 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 			continue
 		}
 		r, step := liveInvocationDecision(ch, inv.Run, e)
+		if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "enumeration" && inv.Key["family"] == "sync" && inv.Key["probe"] == "list" && inv.Run.Live != nil && len(inv.Run.Live.Exchanges) > 0 && (step == 0 || step > 10) {
+			r = Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "store_not_read_alone", Level: 7}
+			step = 10
+		}
 		if r.Level != 0 && step < priority {
 			best, priority = r, step
+		}
+	}
+	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "enumeration" && priority >= 21 {
+		if result := syncEnumerationPrecondition(ch, e); result.Level != 0 {
+			return result
 		}
 	}
 	return best
