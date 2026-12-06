@@ -33,7 +33,7 @@ func TestU16SeedPlaceholder(t *testing.T) {
 func TestU16StoreRefusal(t *testing.T) {
 	ch, e := syncRunFixture(plan.LiveMode)
 	ch.Preimage["probe"] = "list"
-	e.Invocations[0].Run.Live.Exchanges = []observe.Exchange{{Refusal: "QL29"}}
+	e.Invocations[0].Run.Live.Exchanges = []observe.Exchange{{Refusal: "QL44"}}
 	if got := liveLevel7(ch, observe.Controls{}, e); got.Cause != "sync_ended" {
 		t.Fatal(got)
 	}
@@ -64,5 +64,23 @@ func TestU16CompletenessOrder(t *testing.T) {
 		if got.Outcome != "not_held" || got.FailureKind != "predicate" {
 			t.Fatal(got)
 		}
+	}
+}
+
+func TestU16CompletenessEarlierDecision(t *testing.T) {
+	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
+		t.Run(string(mode), func(t *testing.T) {
+			ch, e := syncRunFixture(mode)
+			p := object(ch.Preimage["parameters"])
+			p["records"] = plan.Object{"part": "/items/*", "key": "/id"}
+			p["end_marker"] = plan.Object{"pointer": "/done", "value": true}
+			ch.Preimage["probe"] = "completeness"
+			e.Invocations[0].Run.Live.Exchanges[0].ResponseBody = []byte(`{"items":[],"done":false}`)
+			e.Captures = e.Invocations
+			got := liveLevel7(ch, observe.Controls{}, e)
+			if got.Outcome != NotObserved || got.Reason != "precondition_unmet" || got.Cause != "store_not_read_alone" {
+				t.Fatal(got)
+			}
+		})
 	}
 }

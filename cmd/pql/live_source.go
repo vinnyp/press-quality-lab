@@ -38,6 +38,7 @@ import (
 var liveRelayBound = 130 * time.Second
 
 type liveCommandSource struct {
+	enumContext      func(time.Duration) (context.Context, context.CancelFunc)
 	keyLeaks         *keyLeakCollector
 	closeOnce        sync.Once
 	closeError       error
@@ -906,7 +907,13 @@ func (s *liveCommandSource) invokeEnumeration(id, segment string, spec observe.S
 	if err := s.relay.EngineRequest(relaywire.EngineRequest{ID: id, Request: raw}); err != nil {
 		return observe.Run{}, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), s.enumerationBound())
+	makeContext := s.enumContext
+	if makeContext == nil {
+		makeContext = func(bound time.Duration) (context.Context, context.CancelFunc) {
+			return context.WithTimeout(context.Background(), bound)
+		}
+	}
+	ctx, cancel := makeContext(s.enumerationBound())
 	defer cancel()
 	select {
 	case <-ready:

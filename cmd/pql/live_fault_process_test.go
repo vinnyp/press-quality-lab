@@ -181,6 +181,27 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 	if !ok {
 		t.Fatalf("live source is %T", src)
 	}
+	if mode == "control" {
+		// Inspect the duration passed by the real enumeration invocation;
+		// no elapsed-time assertion depends on the host's scheduling.
+		var bound time.Duration
+		s.config.Bounds.ExchangeNanoseconds = int64(120 * time.Second)
+		s.config.PacingNanoseconds = int64(time.Minute)
+		s.enumContext = func(d time.Duration) (context.Context, context.CancelFunc) {
+			bound = d
+			return context.WithCancel(context.Background())
+		}
+		_, invokeErr := s.invokeEnumeration("bound", "bound", observe.Spec{Preimage: plan.Object{
+			"engine_request": plan.Object{"path": "/widgets", "query": plan.Array{}},
+		}}, observe.LiveInput{})
+		if invokeErr != nil {
+			t.Fatal(invokeErr)
+		}
+		if bound != 190*time.Second {
+			t.Fatalf("enumeration bound %s want 190s", bound)
+		}
+		s.enumContext = nil
+	}
 	home, err := w.LiveHome("")
 	if err != nil {
 		t.Fatal(err)

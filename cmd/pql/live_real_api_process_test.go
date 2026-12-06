@@ -147,6 +147,9 @@ func TestLiveSourceRealRelay(t *testing.T) {
 						}
 						body := map[string]any{"next": link}
 						if r.URL.Query().Get("page") == "2" {
+							if r.URL.Path != "/api/widgets" {
+								t.Errorf("second request path %q want /api/widgets", r.URL.Path)
+							}
 							body = map[string]any{"end": true}
 						}
 						if e := json.NewEncoder(w).Encode(body); e != nil {

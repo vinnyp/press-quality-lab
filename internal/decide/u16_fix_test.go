@@ -9,81 +9,87 @@ import (
 
 func TestU16RecordRunGate(t *testing.T) {
 	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
-		t.Run(string(mode), func(t *testing.T) {
-			for _, probe := range []string{"list", "search", "nonsense", "count", "completeness", "enumeration"} {
-				t.Run(probe, func(t *testing.T) {
-					for _, row := range []struct {
-						name, cause string
-						change      func(*plan.Check, *Evidence)
-					}{
-						{"success", "", func(*plan.Check, *Evidence) {}},
-						{"missing", "sync_ended", func(_ *plan.Check, e *Evidence) { e.Captures = nil }},
-						{"over_budget", "sync_ended", func(_ *plan.Check, e *Evidence) { e.Captures[0].Run.Live.Timing.OverBudget = true }},
-						{"at_ceiling", "sync_ended", func(_ *plan.Check, e *Evidence) { e.Captures[0].Run.Live.Timing.AtCeiling = true }},
-						{"unpinned_failure", "remote_failed", func(c *plan.Check, e *Evidence) {
-							object(c.Preimage["parameters"])["requests"] = "not_pinned"
-							e.Captures[0].Run.Live.Exchanges[0].Class = "remote-failed"
-						}},
-						{"unpinned_refusal", "remote_refused", func(c *plan.Check, e *Evidence) {
-							object(c.Preimage["parameters"])["requests"] = "not_pinned"
-							e.Captures[0].Run.Live.Exchanges[0].Class = "remote-refused"
-						}},
-						{"mismatch_then_failure", "remote_failed", func(_ *plan.Check, e *Evidence) {
-							x := &e.Captures[0].Run.Live.Exchanges[0]
-							x.Path = "wrong"
-							x.Class = "remote-failed"
-						}},
-						{"mismatch_then_refusal", "remote_refused", func(_ *plan.Check, e *Evidence) {
-							x := &e.Captures[0].Run.Live.Exchanges[0]
-							x.Path = "wrong"
-							x.Class = "remote-refused"
-						}},
-						{"paged_state", "remote_state_differs", func(c *plan.Check, e *Evidence) {
-							object(object(c.Preimage["parameters"])["requests"])["paging"] = plan.Object{"kind": "counter", "param": "page", "step": strictjson.Number("1")}
-							e.Captures[0].Run.Live.Exchanges[0].Status = 404
-						}},
-						{"paged_bypass", "bypass", func(c *plan.Check, e *Evidence) {
-							object(object(c.Preimage["parameters"])["requests"])["paging"] = plan.Object{"kind": "counter", "param": "page", "step": strictjson.Number("1")}
-							x := &e.Captures[0].Run.Live.Exchanges[0]
-							x.Status = 302
-							x.OriginalLocation = "https://elsewhere.invalid/items"
-						}},
-						{"mismatch_then_state", "", func(_ *plan.Check, e *Evidence) {
-							x := &e.Captures[0].Run.Live.Exchanges[0]
-							x.Path = "wrong"
-							x.Status = 404
-						}},
-						{"mismatch_then_bypass", "bypass", func(c *plan.Check, e *Evidence) {
-							object(object(c.Preimage["parameters"])["requests"])["paging"] = plan.Object{"kind": "counter", "param": "page", "step": strictjson.Number("1")}
-							x := &e.Captures[0].Run.Live.Exchanges[0]
-							x.Path = "wrong"
-							x.Status = 302
-							x.OriginalLocation = "https://elsewhere.invalid/items"
-						}},
-					} {
-						t.Run(row.name, func(t *testing.T) {
-							c, e := syncRunFixture(mode)
-							e.Captures = e.Invocations
-							e.Invocations = nil
-							c.Preimage["probe"] = probe
-							row.change(&c, &e)
-							got := liveLevel7(c, observe.Controls{}, e)
-							reason := Reason("precondition_unmet")
-							if row.cause == "bypass" {
-								reason = "network_unverifiable"
-							}
-							if row.cause == "" {
-								if got.Level != 0 {
-									t.Fatal(got)
-								}
-							} else if got.Outcome != NotObserved || got.Reason != reason || got.Cause != row.cause {
-								t.Fatalf("got %+v want %s", got, row.cause)
-							}
-						})
+		for _, probe := range []string{"list", "search", "nonsense", "count", "completeness", "enumeration"} {
+			for _, row := range []struct {
+				name, cause string
+				change      func(*plan.Check, *Evidence)
+			}{
+				{"success", "", func(*plan.Check, *Evidence) {}},
+				{"missing", "sync_ended", func(_ *plan.Check, e *Evidence) { e.Captures = nil }},
+				{"over_budget", "sync_ended", func(_ *plan.Check, e *Evidence) { e.Captures[0].Run.Live.Timing.OverBudget = true }},
+				{"at_ceiling", "sync_ended", func(_ *plan.Check, e *Evidence) { e.Captures[0].Run.Live.Timing.AtCeiling = true }},
+				{"unpinned_failure", "remote_failed", func(c *plan.Check, e *Evidence) {
+					object(c.Preimage["parameters"])["requests"] = "not_pinned"
+					e.Captures[0].Run.Live.Exchanges[0].Class = "remote-failed"
+				}},
+				{"unpinned_other_position", "remote_failed", func(c *plan.Check, e *Evidence) {
+					object(c.Preimage["parameters"])["requests"] = "not_pinned"
+					x := e.Captures[0].Run.Live.Exchanges[0]
+					y := x
+					x.Class = "remote-failed"
+					x.Status = 0
+					x.ResponseBody = nil
+					y.Position = 2
+					e.Captures[0].Run.Live.Exchanges = []observe.Exchange{x, y}
+				}},
+				{"unpinned_refusal", "remote_refused", func(c *plan.Check, e *Evidence) {
+					object(c.Preimage["parameters"])["requests"] = "not_pinned"
+					e.Captures[0].Run.Live.Exchanges[0].Class = "remote-refused"
+				}},
+				{"mismatch_then_failure", "remote_failed", func(_ *plan.Check, e *Evidence) {
+					x := &e.Captures[0].Run.Live.Exchanges[0]
+					x.Path = "wrong"
+					x.Class = "remote-failed"
+				}},
+				{"mismatch_then_refusal", "remote_refused", func(_ *plan.Check, e *Evidence) {
+					x := &e.Captures[0].Run.Live.Exchanges[0]
+					x.Path = "wrong"
+					x.Class = "remote-refused"
+				}},
+				{"paged_state", "remote_state_differs", func(c *plan.Check, e *Evidence) {
+					object(object(c.Preimage["parameters"])["requests"])["paging"] = plan.Object{"kind": "counter", "param": "page", "step": strictjson.Number("1")}
+					e.Captures[0].Run.Live.Exchanges[0].Status = 404
+				}},
+				{"paged_bypass", "bypass", func(c *plan.Check, e *Evidence) {
+					object(object(c.Preimage["parameters"])["requests"])["paging"] = plan.Object{"kind": "counter", "param": "page", "step": strictjson.Number("1")}
+					x := &e.Captures[0].Run.Live.Exchanges[0]
+					x.Status = 302
+					x.OriginalLocation = "https://elsewhere.invalid/items"
+				}},
+				{"mismatch_then_state", "", func(_ *plan.Check, e *Evidence) {
+					x := &e.Captures[0].Run.Live.Exchanges[0]
+					x.Path = "wrong"
+					x.Status = 404
+				}},
+				{"mismatch_then_bypass", "bypass", func(c *plan.Check, e *Evidence) {
+					object(object(c.Preimage["parameters"])["requests"])["paging"] = plan.Object{"kind": "counter", "param": "page", "step": strictjson.Number("1")}
+					x := &e.Captures[0].Run.Live.Exchanges[0]
+					x.Path = "wrong"
+					x.Status = 302
+					x.OriginalLocation = "https://elsewhere.invalid/items"
+				}},
+			} {
+				t.Run(string(mode)+"_"+probe+"_"+row.name, func(t *testing.T) {
+					c, e := syncRunFixture(mode)
+					e.Captures = e.Invocations
+					e.Invocations = nil
+					c.Preimage["probe"] = probe
+					row.change(&c, &e)
+					got := liveLevel7(c, observe.Controls{}, e)
+					reason := Reason("precondition_unmet")
+					if row.cause == "bypass" {
+						reason = "network_unverifiable"
+					}
+					if row.cause == "" {
+						if got.Level != 0 {
+							t.Fatal(got)
+						}
+					} else if got.Outcome != NotObserved || got.Reason != reason || got.Cause != row.cause {
+						t.Fatalf("got %+v want %s", got, row.cause)
 					}
 				})
 			}
-		})
+		}
 	}
 
 }
@@ -248,6 +254,37 @@ func TestU16MarkerBeforeListFailures(t *testing.T) {
 				if twin.Outcome != "not_held" || twin.FailureKind != "wrong_exit" {
 					t.Fatal(twin)
 				}
+			}
+		})
+	}
+}
+
+// QL46 and QL52: a noncovered non2xx position has no successor,
+// even when another literal request remains in the listed prefix.
+func TestU16ListedNoSuccessor(t *testing.T) {
+	for _, row := range []struct {
+		name   string
+		status int
+	}{
+		{"success", 200}, {"server_error", 500}, {"redirect", 302},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			c, e := syncRunFixture(plan.LiveMode)
+			seq := object(object(c.Preimage["parameters"])["requests"])
+			first := object(array(seq["requests"])[0])
+			seq["requests"] = plan.Array{first, first}
+			x := e.Invocations[0].Run.Live.Exchanges[0]
+			y := x
+			x.Status = row.status
+			y.Position = 2
+			e.Invocations[0].Run.Live.Exchanges = []observe.Exchange{x, y}
+			got := syncRunSequence(c, e.Invocations[0].Run, e)
+			if row.status == 200 {
+				if got.Level != 0 {
+					t.Fatal(got)
+				}
+			} else if got.Outcome != "not_held" || got.FailureKind != "predicate" {
+				t.Fatal(got)
 			}
 		})
 	}
