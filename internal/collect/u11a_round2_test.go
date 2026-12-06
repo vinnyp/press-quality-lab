@@ -38,8 +38,8 @@ func TestRound2LiveSetup(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			// U11a's supported common families and authored sequence; later families
-			// remain U15/U16 work. Keep Build's scheduling and canonical step keys.
+			// Keep this setup test focused on discovery and authored sequencing;
+			// family coverage belongs to the MCP, U16 and U16a units.
 			kept := []plan.Check{}
 			indexes := map[int]int{}
 			for i, ch := range p.Checks {

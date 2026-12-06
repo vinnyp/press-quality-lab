@@ -5,7 +5,12 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 )
 
-func liveLevel1(plan.Check, observe.Controls, Evidence) Result { return Result{} }
+func liveLevel1(ch plan.Check, _ observe.Controls, e Evidence) Result {
+	if ch.Preimage["family"] == "key_leak" && e.KeyLeak != nil && e.KeyLeak.Found {
+		return Result{Outcome: "not_held", FailureKind: "predicate", Level: 1}
+	}
+	return Result{}
+}
 
 func liveLevel5(ch plan.Check, _ observe.Controls, e Evidence) Result {
 	// QL21: each copy use supplies its own approved-digest check. No grade-wide
@@ -14,6 +19,15 @@ func liveLevel5(ch plan.Check, _ observe.Controls, e Evidence) Result {
 }
 
 func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
+	if ch.Preimage["family"] == "key_leak" {
+		if e.KeyLeak != nil && e.KeyLeak.RelayFault {
+			return Result{Outcome: NotObserved, Reason: "harness_fault", Cause: "relay_fault", Level: 7}
+		}
+		if e.RecordingBound || e.KeyLeak != nil && e.KeyLeak.RecordingBound {
+			return Result{Outcome: NotObserved, Reason: "harness_fault", Cause: "recording_bound", Level: 7}
+		}
+		return Result{}
+	}
 	if e.RecordingBound {
 		for _, inv := range e.Invocations {
 			if inv.Run.Live != nil && inv.Run.Live.RelayFault {
@@ -130,6 +144,17 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	}
 	if run.End.Signal != 0 || run.End.SignalName != "" {
 		return Result{Outcome: "not_held", FailureKind: "crashed", Level: 7}, 20
+	}
+	if ch.Preimage["family"] == "error_path" {
+		cause, _, _ := errorPathState(ch, run)
+		if cause != "" {
+			return unobserved("precondition_unmet", cause), 21
+		}
+		arm := ch.Preimage["probe"]
+		if (arm == "key_unset" || arm == "canary_bad_key") && errorPathSuccess(ch, run.End.Code) {
+			return Result{Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}, 24
+		}
+		return Result{}, 0
 	}
 	// TODO U16a: QL42 step 21 family conditions must precede step 24 exit codes.
 	if ch.Preimage["family"] != "determinism" && !acceptedCodeWithEvidence(ch, run.End.Code, e) {

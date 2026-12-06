@@ -196,6 +196,24 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 	// Iterate stored evidence order, never the display map's iteration order.
 	for _, v := range arr(input["evidence"]) {
 		observed := evidence[text(obj(v)["check_id"])]
+		if scan := obj(observed["key_leak"]); scan != nil {
+			if scan["key_file"] != "" {
+				p.line("key file: " + text(scan["key_file"]))
+			}
+			for _, v := range arr(scan["exempt_shapes"]) {
+				p.line("response or seed supplied shape: " + text(obj(v)["place"]))
+			}
+			for _, v := range arr(scan["leaks"]) {
+				p.line("credential leak: " + text(obj(v)["place"]) + " (" + text(obj(v)["encoding"]) + ")")
+			}
+			for _, v := range arr(scan["missing_read_credentials"]) {
+				p.line("credential without read proof: " + text(v))
+			}
+			for _, v := range arr(scan["short"]) {
+				p.line("credential below detection floor: " + text(v))
+			}
+			p.line("Writes outside the scanned places are unseen.")
+		}
 		if discovery := obj(observed["discovery"]); discovery != nil {
 			if discovery["ran"] == false {
 				p.line("discovery did not run")

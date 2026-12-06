@@ -59,8 +59,8 @@ func TestReplayPlaceholderProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, out, diagnostic := frontProcess(t, path, "grade", subjectPath, "--mode", "replay", "--replay-from", set, "--json", "--seam", "account-home="+home)
-	// The CLI still reaches the explicit U15 scaffold after the U13 checks.
-	if code != 70 || !strings.Contains(string(diagnostic), "U15 decision unavailable: live error_path decision") {
+	// Placeholders leave the checks unobserved after collection completes.
+	if code != 4 || strings.Contains(string(diagnostic), "decision unavailable") {
 		t.Fatalf("code %d %s", code, diagnostic)
 	}
 	if !strings.Contains(string(out), "placeholder_unfilled") {

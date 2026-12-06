@@ -20,6 +20,7 @@ type LiveTiming struct {
 // a non-empty Refusal; they are never answered or remote-failed exchanges.
 // Position and Ordinal are one-based within the invocation and request chain.
 type Exchange struct {
+	Canary                    bool
 	Started, Ended            time.Duration
 	EndKnown                  bool
 	Location                  string
@@ -36,6 +37,10 @@ type Exchange struct {
 
 // LiveFacts accompanies a completed invocation; it is never confinement proof.
 type LiveFacts struct {
+	LeakTexts []LeakText
+	// CanaryFirst is the first forwarded Basic canary exchange of the grade.
+	// Later Basic canary arms are served from that exchange, without forwarding.
+	CanaryFirst    *Exchange
 	BaseURL        string
 	CouldNotStart  bool
 	RelayFault     bool

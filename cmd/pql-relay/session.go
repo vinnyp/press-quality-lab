@@ -60,7 +60,7 @@ func (s *session) exchange(e relay.Exchange, degraded bool) error {
 	if err != nil {
 		return err
 	}
-	err = s.send(&relaywire.Exchange{Invocation: e.Invocation, Position: e.Ordinal, Class: e.Class, Request: req, Response: response, Timing: timing, Attribution: attribution})
+	err = s.send(&relaywire.Exchange{Canary: e.Canary, Invocation: e.Invocation, Position: e.Ordinal, Class: e.Class, Request: req, Response: response, Timing: timing, Attribution: attribution})
 	if errors.Is(err, relaywire.ErrFrameBound) && !degraded {
 		e.Closed, e.Cause = "bound", "exchange_bound"
 		e.RequestTruncated = true

@@ -112,6 +112,9 @@ func liveCheckDependency(ch plan.Check) bool {
 			c := object(v)
 			if strictjson.EqualJSON(c["words"], command["words"]) {
 				found = true
+				if family == "error_path" && c["prints_source"] == true && placeholder(live["source_field"]) {
+					return true
+				}
 				if checkEntryDependency(ch, c) {
 					return true
 				}

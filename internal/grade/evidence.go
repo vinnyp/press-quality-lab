@@ -3,6 +3,7 @@ package grade
 import (
 	"fmt"
 	"reflect"
+	"strings"
 
 	"github.com/vinnyp/press-quality-lab/internal/collect"
 	"github.com/vinnyp/press-quality-lab/internal/decide"
@@ -41,6 +42,17 @@ func checkResolution(ch collect.Check, masker *record.Masker) (record.Resolution
 		}
 	}
 	observed := strictjson.Object{"probe": ch.Plan.Preimage["probe"]}
+	if ch.KeyLeak != nil {
+		scan := observe.ProjectKeyLeak(*ch.KeyLeak)
+		missing := strictjson.Array{}
+		if ch.Result.MissingRead != "" {
+			for _, name := range strings.Split(ch.Result.MissingRead, ",") {
+				missing = append(missing, name)
+			}
+		}
+		scan["missing_read_credentials"] = missing
+		observed["key_leak"] = scan
+	}
 	streams := strictjson.Array{}
 	invocations := strictjson.Array{}
 	keys := ch.Plan.Keys

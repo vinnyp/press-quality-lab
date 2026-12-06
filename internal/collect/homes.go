@@ -126,7 +126,11 @@ func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, 
 	if ch.Mode.IsLive() {
 		spec.NeedsCredential = false
 		if key["family"] != "discovery" && key["computation"] == nil {
-			spec.NeedsCredential = plan.LiveNeedsCredential(ch.Subject, ch.Preimage)
+			if ch.Preimage["family"] == "sync" {
+				spec.NeedsCredential = plan.LiveCommandNeedsCredential(ch.Subject, discoveryArray(key["words"]))
+			} else {
+				spec.NeedsCredential = plan.LiveNeedsCredential(ch.Subject, ch.Preimage)
+			}
 		}
 		kind = liveHome(ch, key)
 	}

@@ -30,27 +30,32 @@ func LiveDecisionFault(ch plan.Check) *LiveScaffoldFault {
 			return &LiveScaffoldFault{&plan.Fault{Rule: "QE16", Cause: "U16a decision unavailable: live authored decision"}}
 		}
 		return nil
-	case "discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism":
+	case "discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism", "error_path", "key_leak":
 		return nil
 	}
+	// The remaining U15 boundary belongs to the MCP family unit.
 	unit := "U15"
 	switch ch.Preimage["family"] {
 	case "source_label", "sync":
 		unit = "U16"
 	case "mcp":
 		unit = "U15"
-	case "key_leak":
-		unit = "U15"
 	}
 	return &LiveScaffoldFault{&plan.Fault{Rule: "QE16", Cause: fmt.Sprintf("%s decision unavailable: live %v decision", unit, ch.Preimage["family"])}}
 }
 
 func liveLevel8(ch plan.Check, c observe.Controls, e Evidence) Result {
+	if ch.Preimage["family"] == "key_leak" {
+		return keyLeakResult(e.KeyLeak, 8)
+	}
 	if fault := LiveDecisionFault(ch); fault != nil {
 		return Result{Fault: fault, Level: 8}
 	}
 	if ch.Preimage["family"] == "determinism" {
 		return liveDeterminism(ch, e)
+	}
+	if ch.Preimage["family"] == "error_path" {
+		return liveErrorPath(ch, e)
 	}
 	return level8(ch, c, e)
 }

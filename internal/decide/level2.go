@@ -77,6 +77,9 @@ func level2(ch plan.Check, _ observe.Controls, _ Evidence) Result {
 	if ch.Mode.IsLive() && liveCheckDependency(ch) {
 		return Result{Outcome: NotObserved, Reason: "placeholder_unfilled", Cause: "placeholder_unfilled", Level: 2}
 	}
+	if ch.Mode.IsLive() && ch.Preimage["family"] == "error_path" && ch.Preimage["probe"] == "canary_bad_key" && !plan.CanaryBadKeyPlaced(ch.Subject) {
+		return Result{Outcome: NotObserved, Reason: "input_missing", Cause: "canary_form_short", Level: 2}
+	}
 	return Result{}
 }
 

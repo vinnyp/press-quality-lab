@@ -11,7 +11,7 @@ import (
 )
 
 func TestLiveUnbuiltDecisionFault(t *testing.T) {
-	for _, family := range []string{"bare", "error_path"} {
+	for _, family := range []string{"bare", "source_label"} {
 		t.Run(family, func(t *testing.T) {
 			sub := plan.Object{"binary": "bin/synthetic", "runbooks": plan.Array{}, "declared_count": strictjson.Number("0"), "commands": plan.Array{plan.Object{"words": plan.Array{}, "class": "safe", "writes": false, "exit_codes": plan.Array{strictjson.Number("0")}, "budget_seconds": strictjson.Number("1")}}, "live": plan.Object{"commands": plan.Array{plan.Object{"words": plan.Array{}, "needs_credential": false}}}}
 			pre := func(f string) plan.Object {
@@ -19,7 +19,7 @@ func TestLiveUnbuiltDecisionFault(t *testing.T) {
 			}
 			discovery := plan.Check{ID: "discovery", Mode: plan.LiveMode, Subject: sub, Preimage: pre("discovery")}
 			ch := plan.Check{ID: "probe", Mode: plan.LiveMode, Subject: sub, Preimage: pre(family), Keys: []plan.Object{plan.ProbeKey(family, nil, plan.Array{}, 1)}}
-			if family == "error_path" {
+			if family == "source_label" {
 				ch.Preimage["probe"] = "injected_429"
 				ch.Keys = []plan.Object{plan.ProbeKey(family, "injected_429", plan.Array{}, 1)}
 			}
@@ -32,7 +32,7 @@ func TestLiveUnbuiltDecisionFault(t *testing.T) {
 				return
 			}
 			var fault *plan.Fault
-			if !errors.As(err, &fault) || fault.Rule != "QE16" || fault.Cause != "U15 decision unavailable: live error_path decision" {
+			if !errors.As(err, &fault) || fault.Rule != "QE16" || fault.Cause != "U16 decision unavailable: live source_label decision" {
 				t.Fatalf("fault=%v", err)
 			}
 			if len(source.keys) != 1 || source.keys[0]["family"] != "discovery" {

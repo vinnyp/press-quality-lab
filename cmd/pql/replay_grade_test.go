@@ -97,13 +97,13 @@ func TestReplayGradeSealedSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, out, diag := frontProcess(t, path, "grade", subPath, "--mode", "replay", "--replay-from", set, "--seam", "account-home="+home, "--json")
-	// U15 remains an explicit later-unit boundary on this branch.
-	if code != 70 || !bytes.Contains(diag, []byte("U15 decision unavailable: live error_path decision")) {
+	// Every built family completes; the recorded error arms still judge this subject.
+	if code != 1 || bytes.Contains(diag, []byte("decision unavailable")) {
 		t.Fatalf("%d %s\n%s", code, out, diag)
 	}
 	report := frontReport(t, diag)
 	summary := liveObject(liveObject(report["live"])["summary"])
-	if report["mode"] != "replay" || report["standing"] != "none" || report["refusal"] != nil || summary["plan"] != nil || summary["cost_report"] != nil || summary["complete"] != false {
+	if report["mode"] != "replay" || report["standing"] != "none" || report["refusal"] != nil || summary["plan"] != nil || summary["cost_report"] != nil || summary["complete"] != true {
 		t.Fatal(report)
 	}
 	if summary["recording_digest"] != "58543b78b88164827ae0141b5c8125f49dcf4c98abcc1c3974ae5728d977970c" {
@@ -232,7 +232,7 @@ func TestReplayPlaceholderBinaryNotRefused(t *testing.T) {
 	code, out, diag := frontProcess(t, path, "grade", subjectPath, "--mode", "replay", "--replay-from", set, "--seam", "account-home="+home, "--json")
 	report := frontReport(t, diag)
 	summary := liveObject(liveObject(report["live"])["summary"])
-	if code != 70 || !bytes.Contains(diag, []byte("U15 decision unavailable: live key_leak decision")) || len(out) == 0 || report["refusal"] != nil || summary["complete"] != false || summary["plan"] != nil || summary["cost_report"] != nil {
+	if code != 4 || bytes.Contains(diag, []byte("decision unavailable")) || len(out) == 0 || report["refusal"] != nil || summary["complete"] != true || summary["plan"] != nil || summary["cost_report"] != nil {
 		t.Fatalf("%d %s %s", code, out, diag)
 	}
 }

@@ -15,6 +15,8 @@ const NotObserved Outcome = "not_observed"
 const NetworkUnverifiable Reason = "network_unverifiable"
 
 type Result struct {
+	// MissingRead lists credential names for QL47 scorecard detail only.
+	MissingRead          string
 	Fault                error
 	Cause                string
 	Expected             any
@@ -28,6 +30,7 @@ type Result struct {
 
 // Evidence contains only runs actually made for this check, never planned keys.
 type Evidence struct {
+	KeyLeak        *observe.KeyLeakFacts
 	RecordingBound bool
 	Captures       []observe.Invocation
 	Earlier        map[string]Result

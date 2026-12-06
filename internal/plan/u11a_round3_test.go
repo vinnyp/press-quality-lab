@@ -18,7 +18,6 @@ func TestRound3CredentialInvocation(t *testing.T) {
 	}{
 		{nil, "live credential invocation is null"},
 		{"mcp", "MCP server credential selection requires U13"},
-		{"sync", "sync credential selection requires U15"},
 	} {
 		t.Run(row.cause, func(t *testing.T) {
 			defer func() {
