@@ -80,7 +80,7 @@ func invocationCause(ch plan.Check, inv observe.Invocation, r Result) Result {
 			}
 			match = (x.Class == "remote-failed" || x.Class == "remote-refused") && cause == r.Cause && lastAnswered[x.Position] <= i+1
 		case "remote_state_differs":
-			match = x.Class == "answered" && x.Status >= 400 && x.Status < 500 && x.Status != 401 && x.Status != 403
+			return r // Only the covered-exchange reader can select this cause.
 		case "bypass":
 			match = redirectBypass(ch, *x)
 		case "budget_diverged":
@@ -101,7 +101,7 @@ func invocationCause(ch plan.Check, inv observe.Invocation, r Result) Result {
 }
 
 func redirectBypass(ch plan.Check, x observe.Exchange) bool {
-	if x.OriginalLocation == "" || x.Status < 300 || x.Status >= 400 {
+	if bypassExempt(ch) || x.OriginalLocation == "" || x.Status < 300 || x.Status >= 400 {
 		return false
 	}
 	u := syncLinkTarget(ch, x, x.OriginalLocation)

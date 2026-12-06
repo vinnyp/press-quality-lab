@@ -105,7 +105,7 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 		if r, step := readExchangeDecision(ch, inv, e); r.Level != 0 {
 			order := liveInvocationOrder(ch, inv, e)
 			if step < priority || step == priority && order < bestOrder {
-				best, priority, bestOrder = invocationCause(ch, inv, r), step, order
+				best, priority, bestOrder = r, step, order
 			}
 		}
 	}
