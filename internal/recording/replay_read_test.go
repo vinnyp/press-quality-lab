@@ -458,7 +458,7 @@ func TestReplayReadRefusalLineBound(t *testing.T) {
 	}
 }
 
-func TestReplayWriterRoundTrip(t *testing.T) {
+func TestReplayReadsWriterSet(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "set")
 	writer, err := Create(path, true, true)
 	if err != nil {
