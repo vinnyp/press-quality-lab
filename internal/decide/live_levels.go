@@ -13,6 +13,14 @@ func liveLevel1(ch plan.Check, _ observe.Controls, e Evidence) Result {
 }
 
 func liveLevel5(ch plan.Check, _ observe.Controls, e Evidence) Result {
+	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] != "run" && ch.Preimage["probe"] != "enumeration" {
+		for _, inv := range e.Captures {
+			if inv.Key["computation"] != nil && inv.Run.CopyChanged {
+				return Result{Outcome: NotObserved, Reason: "harness_fault", Level: 5}
+			}
+		}
+	}
+
 	// QL21: each copy use supplies its own approved-digest check. No grade-wide
 	// confinement/private-copy control decides an invocation that did not run.
 	return level5(ch, observe.Controls{PrivateCopyUnchanged: true}, e)
@@ -48,9 +56,26 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 		if inv.Key["computation"] != nil {
 			continue
 		}
-		r, step := liveInvocationDecision(ch, inv.Run, e)
+		own := ch
+		if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] != "run" {
+			own.Preimage = plan.Object{}
+			for k, v := range ch.Preimage {
+				own.Preimage[k] = v
+			}
+			own.Preimage["words"] = inv.Key["words"]
+		}
+		r, step := liveInvocationDecision(own, inv.Run, e)
+		if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] != "run" && inv.Key["family"] == "sync" && inv.Key["computation"] == nil && inv.Key["kind"] != "enumeration" && inv.Run.Live != nil && len(inv.Run.Live.Exchanges) > 0 && (step == 0 || step > 10) {
+			r = Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "store_not_read_alone", Level: 7}
+			step = 10
+		}
 		if r.Level != 0 && step < priority {
 			best, priority = r, step
+		}
+	}
+	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] != "run" && priority >= 21 {
+		if result := syncEnumerationPrecondition(ch, e); result.Level != 0 {
+			return result
 		}
 	}
 	return best
@@ -128,6 +153,17 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		}
 		// A red budget outcome is step 20, after covered exchanges.
 	}
+	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" {
+		if r := syncRunSequence(ch, run, e); r.Level != 0 {
+			return r, 17
+		}
+		// A completed pinned sequence already decided coverage in its own order.
+		if object(object(ch.Preimage["parameters"])["requests"]) != nil {
+			copyFacts := *run.Live
+			copyFacts.Exchanges = nil
+			run.Live = &copyFacts
+		}
+	}
 	// QL37, QL42 step 19: an answered retry clears the failure in its
 	// request chain. A separate request at another position does not.
 	for i, x := range run.Live.Exchanges {
@@ -175,7 +211,15 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		}
 		return Result{}, 0
 	}
-	// TODO U16a: QL42 step 21 family conditions must precede step 24 exit codes.
+	if ch.Preimage["family"] == "source_label" && ch.Preimage["probe"] == "store" {
+		if result := sourceLabelSyncCondition(ch, e); result.Level != 0 {
+			return result, 21
+		}
+		if !acceptedCode(ch, run.End.Code) {
+			return unobserved("precondition_unmet", "fallback_not_taken"), 21
+		}
+	}
+	// TODO U16a: other authored family conditions precede step 24 exit codes.
 	if run.Live.MCP == nil && ch.Preimage["family"] != "determinism" && !acceptedCodeWithEvidence(ch, run.End.Code, e) {
 		return Result{Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}, 24
 	}
@@ -195,6 +239,9 @@ func CommonCheck(ch plan.Check) plan.Check {
 	switch pre["family"] {
 	case "discovery", "bare", "byte_bound", "exit_codes", "store_unchanged":
 		pre["probe"] = pre["family"]
+	}
+	if pre["family"] == "sync" && pre["probe"] == "run" {
+		pre["words"] = object(pre["parameters"])["command"]
 	}
 	if inv := object(pre["invocation"]); inv != nil {
 		pre["words"] = inv["words"]

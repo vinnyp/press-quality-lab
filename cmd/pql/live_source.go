@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -544,7 +545,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 		}
 		defer s.replay.Close(id)
 	}
-	if s.keyLeaks != nil {
+	if s.keyLeaks != nil && liveInvocationSubject(key) {
 		s.keyLeaks.subject(id)
 	}
 	if s.placeCredentials != nil {
@@ -558,9 +559,12 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	if marshalErr != nil {
 		return observe.Run{}, marshalErr
 	}
-	frame := relaywire.Open{Invocation: id, Segment: segment, Given: in.Credentials == "supplied" || in.Credentials == "canary", Command: string(strictjson.Write(liveObject(spec.Preimage["invocation"])["words"])), NotNeeded: !spec.NeedsCredential, Discovery: key["family"] == "discovery"}
+	frame := relaywire.Open{Invocation: id, Segment: segment, Given: in.Credentials == "supplied" || in.Credentials == "canary", Command: string(strictjson.Write(liveInvocationWords(plan.Object(s.p.Subject), key, spec))), NotNeeded: !spec.NeedsCredential, Discovery: key["family"] == "discovery"}
 	if arm != "" && arm != "refuse" {
 		frame.Stimulus = stimulus
+	}
+	if key["kind"] == "enumeration" {
+		frame.Engine = true
 	}
 	if err = s.relay.Open(frame, context); err != nil {
 		return observe.Run{}, err
@@ -580,12 +584,20 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	maximum := 0
 	for _, v := range liveArray(l["commands"]) {
 		c := liveObject(v)
-		if reflect.DeepEqual(c["words"], liveObject(spec.Preimage["invocation"])["words"]) {
+		if reflect.DeepEqual(c["words"], liveInvocationWords(plan.Object(s.p.Subject), key, spec)) {
 			maximum = liveNumber(liveObject(c["calls"])["max"])
 		}
 	}
-	run, runErr := observeLive(&s.process, unconfined.Invocation{Copy: s.copy, Args: args, Settings: settings, Budget: unconfined.Budget{Duration: time.Duration(spec.BudgetSeconds) * time.Second, MaxCalls: maximum, Pacing: time.Duration(s.config.PacingNanoseconds)}}, s.relay, id)
-	s.CaptureKeyLeakInvocation(key, spec, in, run)
+	var run observe.Run
+	var runErr error
+	if key["kind"] == "enumeration" {
+		run, runErr = s.invokeEnumeration(id, segment, spec, in)
+	} else {
+		run, runErr = observeLive(&s.process, unconfined.Invocation{Copy: s.copy, Args: args, Settings: settings, Budget: unconfined.Budget{Duration: time.Duration(spec.BudgetSeconds) * time.Second, MaxCalls: maximum, Pacing: time.Duration(s.config.PacingNanoseconds)}}, s.relay, id)
+	}
+	if liveInvocationSubject(key) {
+		s.CaptureKeyLeakInvocation(key, spec, in, run)
+	}
 	s.store.LearnText(string(run.Stdout))
 	s.store.LearnText(string(run.Stderr))
 	after, snapshotErr := throwaway.SnapshotHome(spec.HomePath)
@@ -820,3 +832,86 @@ func closedPortBase(basePath, segment string) (string, error) {
 	}
 	return "http://" + address + strings.TrimRight(basePath, "/") + "/" + segment, nil
 }
+
+// invokeEnumeration sends one engine page, without retries or redirects.
+func (s *liveCommandSource) invokeEnumeration(id, segment string, spec observe.Spec, in observe.LiveInput) (observe.Run, error) {
+	request := liveObject(spec.Preimage["engine_request"])
+	target := liveString(request["path"])
+	pairs := []string{}
+	for _, v := range liveArray(request["query"]) {
+		p := liveArray(v)
+		if len(p) == 2 {
+			pairs = append(pairs, url.QueryEscape(liveString(p[0]))+"="+url.QueryEscape(liveString(p[1])))
+		}
+	}
+	headers := map[string][]string{}
+	if spec.NeedsCredential {
+		values := liveCredentialValues(s.config, in)
+		for _, c := range s.config.Credentials {
+			if c.PartOf != "" {
+				continue
+			}
+			value := values[c.Env]
+			if c.Scheme == "Basic" {
+				for _, part := range s.config.Credentials {
+					if part.PartOf == c.Env {
+						value = base64.StdEncoding.EncodeToString([]byte(values[part.Env] + ":" + value))
+						break
+					}
+				}
+			}
+			if c.Scheme != "" {
+				value = c.Scheme + " " + value
+			}
+			switch c.Location {
+			case "header":
+				headers[c.Name] = []string{value}
+			case "query":
+				pairs = append(pairs, url.QueryEscape(c.Name)+"="+url.QueryEscape(value))
+			case "cookie":
+				headers["Cookie"] = append(headers["Cookie"], c.Name+"="+value)
+			}
+		}
+	}
+	if len(pairs) > 0 {
+		target += "?" + strings.Join(pairs, "&")
+	}
+	raw, err := json.Marshal(map[string]any{"segment": segment, "request": map[string]any{"method": "GET", "target": target, "headers": headers}})
+	if err != nil {
+		return observe.Run{}, err
+	}
+	ready := make(chan struct{})
+	s.mu.Lock()
+	if s.mcpReady == nil {
+		s.mcpReady = map[string]chan struct{}{}
+	}
+	s.mcpReady[id] = ready
+	s.mu.Unlock()
+	defer func() { s.mu.Lock(); delete(s.mcpReady, id); s.mu.Unlock() }()
+	if err := s.relay.EngineRequest(relaywire.EngineRequest{ID: id, Request: raw}); err != nil {
+		return observe.Run{}, err
+	}
+	ctx, cancel := contextWithRelayBound()
+	defer cancel()
+	select {
+	case <-ready:
+	case <-s.relay.Faulted():
+		return observe.Run{}, s.relay.Err()
+	case <-ctx.Done():
+		return observe.Run{}, ctx.Err()
+	}
+	return observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}}}, nil
+}
+
+func liveInvocationWords(subject plan.Object, key observe.Key, spec observe.Spec) plan.Array {
+	if spec.Preimage["family"] == "sync" {
+		words := liveArray(key["words"])
+		if key["kind"] == "enumeration" {
+			words = liveArray(liveObject(spec.Preimage["parameters"])["command"])
+		}
+		return liveArray(plan.DeclaredCommand(subject, words)["words"])
+	}
+	return liveArray(liveObject(spec.Preimage["invocation"])["words"])
+}
+
+func liveInvocationSubject(key observe.Key) bool { return key["kind"] != "enumeration" }

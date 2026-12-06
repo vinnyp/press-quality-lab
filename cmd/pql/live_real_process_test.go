@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vinnyp/press-quality-lab/internal/collect"
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/livecapture"
@@ -48,6 +49,9 @@ func TestLiveSourceRealScenario(t *testing.T) {
 	binary := os.Getenv("PQL_REAL_SUBJECT")
 	words := strictjson.Array{"list"}
 	family := "bare"
+	if strings.HasPrefix(mode, "sync_") {
+		words = strictjson.Array{"sync"}
+	}
 	if mode == "key_shape" {
 		words = strictjson.Array{"get", "a"}
 	}
@@ -60,6 +64,10 @@ func TestLiveSourceRealScenario(t *testing.T) {
 		t.Fatal(err)
 	}
 	live := strictjson.Object{"origin": "http://127.0.0.1:1", "base_path": "/api", "base_url": strictjson.Object{"env": "LIVE_SUBJECT_BASE_URL"}, "env": strictjson.Object{}, "credentials": strictjson.Array{configCredential("LIVE_SUBJECT_API_KEY", "header", "X-API-Key")}, "commands": strictjson.Array{strictjson.Object{"words": words, "calls": strictjson.Object{"max": strictjson.Number("1")}}}}
+	if strings.HasPrefix(mode, "sync_") {
+		liveObject(liveArray(live["commands"])[0])["needs_credential"] = true
+		liveObject(liveArray(live["commands"])[0])["calls"] = strictjson.Object{"min": strictjson.Number("1"), "max": strictjson.Number("4")}
+	}
 	if mode == "key_seven" || mode == "key_eight" {
 		live["origin"] = "https://127.0.0.1:1"
 		n := 7
@@ -92,7 +100,7 @@ func TestLiveSourceRealScenario(t *testing.T) {
 		t.Fatal(err)
 	}
 	recordPath := ""
-	if strings.HasPrefix(mode, "key_") || strings.HasPrefix(mode, "error_path") || mode == "recording" || mode == "recording_bound" || mode == "recording_location" || mode == "recording_location_https" || mode == "approved_location" {
+	if strings.HasPrefix(mode, "sync_") || strings.HasPrefix(mode, "key_") || strings.HasPrefix(mode, "error_path") || mode == "recording" || mode == "recording_bound" || mode == "recording_location" || mode == "recording_location_https" || mode == "approved_location" {
 		recordPath = filepath.Join(t.TempDir(), "set")
 	}
 	var recordingLimit uint64
@@ -219,6 +227,10 @@ func TestLiveSourceRealScenario(t *testing.T) {
 	s, ok := source.(*liveCommandSource)
 	if !ok {
 		t.Fatalf("live source is %T", source)
+	}
+	if strings.HasPrefix(mode, "sync_") {
+		testSyncSources(t, mode, s, w, checked, p, recordPath)
+		return
 	}
 	if strings.HasPrefix(mode, "key_") {
 		testKeyLeakSources(t, mode, s, w, checked, p, recordPath)
@@ -587,6 +599,150 @@ func testKeyLeakSources(t *testing.T, scenario string, source *liveCommandSource
 			source, ok = next.(*liveCommandSource)
 			if !ok {
 				t.Fatal("source type")
+			}
+		}
+	}
+}
+
+func testSyncSources(t *testing.T, scenario string, source *liveCommandSource, w *throwaway.Workspace, checked *unconfined.CheckedRelay, p grade.Planned, path string) {
+	t.Helper()
+	p.Subject["binary"] = "synthetic"
+	p.Subject["declared_count"] = strictjson.Number("0")
+	p.Subject["commands"] = strictjson.Array{strictjson.Object{"words": strictjson.Array{"sync"}, "class": "safe", "writes": true, "budget_seconds": strictjson.Number("10"), "exit_codes": strictjson.Array{strictjson.Number("0")}}}
+	for _, name := range []string{"list", "get", "search", "count", "create"} {
+		p.Subject["commands"] = append(liveArray(p.Subject["commands"]), strictjson.Object{"words": strictjson.Array{name}, "class": "safe", "writes": false, "budget_seconds": strictjson.Number("10"), "exit_codes": strictjson.Array{strictjson.Number("0")}})
+	}
+	p.Subject["declared_count"] = strictjson.Number("6")
+	p.Subject["runbooks"] = strictjson.Array{}
+	paging := strictjson.Object{"kind": "cursor", "part": "/cursor", "param": "cursor"}
+	query := strictjson.Array{}
+	if scenario == "sync_link" {
+		paging = strictjson.Object{"kind": "link", "part": "/next"}
+	}
+	if scenario == "sync_counter" {
+		paging = strictjson.Object{"kind": "counter", "param": "cursor", "step": strictjson.Number("2"), "limit": nil}
+		query = strictjson.Array{strictjson.Array{"cursor", "0"}}
+	}
+	parameters := strictjson.Object{"command": strictjson.Array{"sync"}, "requests": strictjson.Object{"requests": strictjson.Array{strictjson.Object{"method": "GET", "path": "widgets", "query": query, "body": nil}}, "paging": paging}, "end_marker": strictjson.Object{"pointer": "/end", "value": true}}
+	if strings.HasPrefix(scenario, "sync_enumeration") {
+		parameters["records"] = strictjson.Object{"part": "/records/*", "key": "/id"}
+		parameters["list"] = strictjson.Object{"words": strictjson.Array{"list"}, "store_only_args": strictjson.Array{"--local"}, "key": "/records/*/id", "truncation": nil}
+		maximum := "3"
+		if scenario == "sync_enumeration_truncated" {
+			maximum = "1"
+		}
+		parameters["enumeration"] = strictjson.Object{"request": strictjson.Object{"method": "GET", "path": "widgets", "query": strictjson.Array{}, "body": nil}, "paging": strictjson.Object{"link": "/next"}, "end_marker": strictjson.Object{"pointer": "/end", "value": true}, "max_pages": strictjson.Number(maximum)}
+		parameters["treatment"] = "remove_absent"
+		live := liveObject(p.Subject["live"])
+		live["commands"] = append(liveArray(live["commands"]), strictjson.Object{"words": strictjson.Array{"list"}, "needs_credential": false, "calls": nil})
+	}
+	liveObject(p.Subject["live"])["sync"] = parameters
+	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
+		t.Run(string(mode), func(t *testing.T) {
+			ch := plan.Check{ID: "sync", Mode: mode, Subject: plan.Object(p.Subject), Keys: []plan.Object{plan.ProbeKey("sync", "run", plan.Array{"sync"}, 1)}, Preimage: plan.Object{"family": "sync", "probe": "run", "invocation": nil, "parameters": parameters, "expected": nil, "earlier": plan.Array{}}}
+			discovery := plan.Check{ID: "discovery", Mode: mode, Subject: ch.Subject, Preimage: plan.Object{"family": "discovery", "probe": nil, "expected": nil, "earlier": plan.Array{}, "parameters": plan.Object{}}}
+			planned := []plan.Check{discovery, ch}
+			if strings.HasPrefix(scenario, "sync_enumeration") {
+				enumeration := ch
+				enumeration.ID = "enumeration"
+				enumeration.Preimage = plan.Object{}
+				for k, v := range ch.Preimage {
+					enumeration.Preimage[k] = v
+				}
+				enumeration.Preimage["probe"] = "enumeration"
+				enumeration.Keys = []plan.Object{plan.EnumerationKey("before", 1), plan.EnumerationKey("after", 1), plan.ProbeKey("sync", "list", plan.Array{"list", "--local"}, 1)}
+				// QL52 shares the list check's one store invocation with enumeration.
+				list := enumeration
+				list.ID = "list"
+				list.Preimage = plan.Object{}
+				for k, v := range enumeration.Preimage {
+					list.Preimage[k] = v
+				}
+				list.Preimage["probe"] = "list"
+				list.Keys = []plan.Object{plan.ProbeKey("sync", "list", plan.Array{"list", "--local"}, 1)}
+				planned = append(planned, list, enumeration)
+			}
+			checks, err := collect.CollectLive(plan.Plan{Checks: planned}, source, collect.Options{RunDirectory: w.Path()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(checks) != len(planned) || len(checks[1].Invocations) != 1 {
+				t.Fatalf("checks %+v", checks)
+			}
+			got := checks[1].Result
+			want := decide.Outcome("held")
+			cause := ""
+			failure := ""
+			switch scenario {
+			case "sync_short":
+				want = "not_held"
+				failure = "predicate"
+			case "sync_no_retry":
+				want = decide.NotObserved
+				cause = "remote_failed"
+			case "sync_omitted":
+				want = "not_held"
+				failure = "predicate"
+			}
+			if got.Outcome != want || got.Cause != cause || got.FailureKind != failure {
+				t.Logf("stderr %s", checks[1].Invocations[0].Run.Stderr)
+				for _, x := range checks[1].Invocations[0].Run.Live.Exchanges {
+					t.Logf("page %s", x.ResponseBody)
+				}
+				t.Fatalf("decision %+v exit %d exchanges %d", got, checks[1].Invocations[0].Run.End.Code, len(checks[1].Invocations[0].Run.Live.Exchanges))
+			}
+			xs := checks[1].Invocations[0].Run.Live.Exchanges
+			if scenario == "sync_omitted" && (len(xs) != 1 || xs[0].Status != 401 || checks[1].Invocations[0].Run.End.Code != 1) {
+				t.Fatalf("omission facts %+v", checks[1].Invocations[0].Run)
+			}
+			if scenario == "sync_retry" && (len(xs) != 4 || xs[1].Status != 503 || xs[2].Class != "answered" || xs[1].Position != xs[2].Position) {
+				t.Fatalf("retry facts %+v", xs)
+			}
+			if strings.HasPrefix(scenario, "sync_enumeration") {
+				if len(checks) != 4 {
+					t.Fatalf("sync checks %d, want discovery, run, list and enumeration", len(checks))
+				}
+				expected := decide.Outcome("held")
+				cause := ""
+				if scenario == "sync_enumeration_missing" {
+					expected = "not_held"
+				}
+				if scenario == "sync_enumeration_truncated" {
+					expected = decide.NotObserved
+					cause = "listing_truncated"
+				}
+				if checks[3].Result.Outcome != expected || checks[3].Result.Cause != cause {
+					t.Fatalf("enumeration %+v discovery %+v", checks[3].Result, checks[0].Discovery)
+				}
+				expectedPages := 7
+				if scenario == "sync_enumeration_truncated" {
+					expectedPages = 3
+				}
+				if len(checks[3].Invocations) != expectedPages {
+					t.Fatalf("enumeration invocations %d", len(checks[3].Invocations))
+				}
+			}
+			if err := source.close(); err != nil {
+				t.Fatal(err)
+			}
+		})
+		if t.Failed() {
+			return
+		}
+		if mode == plan.LiveMode {
+			source.FinishRecording(strictjson.Object{"evidence": strictjson.Array{}}, strictjson.Object{"summary": source.summary}, true)
+			set, err := recording.ReadReplay(path, "http://127.0.0.1:1", "/api")
+			if err != nil || set == nil || set.Unusable != "" {
+				t.Fatalf("recording %v %+v", err, set)
+			}
+			next, _, err := newReplayCommandSource(commandOptions{Mode: "replay"}, p, w, record.NewMasker(nil, nil), checked, set)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var ok bool
+			source, ok = next.(*liveCommandSource)
+			if !ok {
+				t.Fatal("replay source type")
 			}
 		}
 	}

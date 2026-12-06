@@ -271,7 +271,7 @@ func exchangeName(key observe.Key, x observe.Exchange) string {
 		return b
 	}
 	b := canonical(obj)
-	if utf8.RuneCount(b) > 4096 {
+	if utf8.RuneCount(b) > 4096 || key["family"] == "sync" && key["probe"] == "search" {
 		sum := sha256.Sum256(canonical(strictjson.Object(key)))
 		obj["key"] = fmt.Sprintf("sha256:%x", sum)
 		b = canonical(obj)

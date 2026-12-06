@@ -98,9 +98,9 @@ func assertWalkingRecordingParity(t *testing.T, recorded string) {
 	if !reflect.DeepEqual(facts, wantFacts) {
 		t.Fatalf("recording facts: %v want %v", facts, wantFacts)
 	}
-	// The unbuilt-family fault must not attest a completed recording.
-	if _, err := os.Stat(filepath.Join(recorded, "COMPLETE")); !os.IsNotExist(err) {
-		t.Fatal("incomplete skeleton published COMPLETE", err)
+	// A completed generated grade publishes the recording seal.
+	if _, err := os.Stat(filepath.Join(recorded, "COMPLETE")); err != nil {
+		t.Fatal("completed grade missing COMPLETE", err)
 	}
 }
 
@@ -134,7 +134,7 @@ func assertWalkingReplay(t *testing.T, engine, subjectPath, account string) {
 	// No API is running and a caller's real credential is unavailable.
 	t.Setenv("LIVE_SUBJECT_API_KEY", "")
 	code, out, diagnostic := corpusLiveProcess(t, engine, "grade", subjectPath, "--mode", "replay", "--replay-from", set, "--json", "--seam", "account-home="+account)
-	if code != 70 || !bytes.Contains(diagnostic, []byte("U16 decision unavailable: live source_label decision")) {
+	if code != 4 || bytes.Contains(diagnostic, []byte("decision unavailable")) {
 		t.Fatalf("replay %d %s %s", code, out, diagnostic)
 	}
 	lines := strings.Split(strings.TrimSpace(string(diagnostic)), "\n")
@@ -143,10 +143,10 @@ func assertWalkingReplay(t *testing.T, engine, subjectPath, account string) {
 		t.Fatal(err)
 	}
 	summary := object(object(report["live"])["summary"])
-	if report["mode"] != "replay" || report["standing"] != "none" || report["refusal"] != nil || summary["complete"] != false || summary["cost_report"] != nil || summary["plan"] != nil || summary["recording_digest"] != "58543b78b88164827ae0141b5c8125f49dcf4c98abcc1c3974ae5728d977970c" {
+	if report["mode"] != "replay" || report["standing"] != "none" || report["refusal"] != nil || summary["complete"] != true || summary["cost_report"] != nil || summary["plan"] != nil || summary["recording_digest"] != "58543b78b88164827ae0141b5c8125f49dcf4c98abcc1c3974ae5728d977970c" {
 		t.Fatalf("replay report: %v", report)
 	}
-	wantExchanges := []any{map[string]any{"class": "unmatched", "count": float64(13)}, map[string]any{"class": "answered", "count": float64(1)}}
+	wantExchanges := []any{map[string]any{"class": "unmatched", "count": float64(27)}, map[string]any{"class": "answered", "count": float64(1)}}
 	if !reflect.DeepEqual(summary["exchanges"], wantExchanges) {
 		t.Fatalf("replay exchanges: %v want %v", summary["exchanges"], wantExchanges)
 	}

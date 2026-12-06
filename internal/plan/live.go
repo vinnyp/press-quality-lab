@@ -615,6 +615,7 @@ func (b *liveBuilder) sync() {
 		for _, sp := range []struct{ p, d string }{{"run", "execution"}, {"list", "response-correctness"}, {"search", "response-correctness"}, {"nonsense", "response-correctness"}, {"count", "response-correctness"}, {"completeness", "completeness-signaling"}, {"enumeration", "completeness-signaling"}} {
 			b.add("sync", sp.p, sp.d, nil, nil, s, false, false, nil)
 		}
+		b.storeSourceLabels()
 		return
 	}
 	c := liveCommand(b.in.Subject, arr(s["command"]))
@@ -668,6 +669,10 @@ func (b *liveBuilder) sync() {
 		}
 		b.add("sync", sp.p, sp.d, nil, nil, params, credit, false, keys)
 	}
+	b.storeSourceLabels()
+}
+
+func (b *liveBuilder) storeSourceLabels() {
 	for _, v := range arr(b.in.Subject["commands"]) {
 		cmd := obj(v)
 		decl := liveCommand(b.in.Subject, arr(cmd["words"]))

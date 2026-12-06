@@ -26,10 +26,22 @@ func TestLiveSourceRealRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
-	for _, mode := range []string{"key_echo", "key_shape", "key_invented", "key_file", "key_unreadable", "key_inside", "key_control", "key_request", "key_seven", "key_eight", "key_outside", "error_path", "error_path_success", "error_path_fallback_store", "error_path_fallback_remote", "error_path_fallback_missing", "scoped", "discovery", "leak", "credential_control", "budget", "recording", "recording_bound", "no_recording_bound", "recording_location", "recording_location_https", "identity_refusal", "approved_location", "stream_bound"} {
+	for _, mode := range []string{"sync_enumeration", "sync_enumeration_missing", "sync_enumeration_truncated", "sync_cursor", "sync_link", "sync_counter", "sync_short", "sync_retry", "sync_no_retry", "sync_omitted", "key_echo", "key_shape", "key_invented", "key_file", "key_unreadable", "key_inside", "key_control", "key_request", "key_seven", "key_eight", "key_outside", "error_path", "error_path_success", "error_path_fallback_store", "error_path_fallback_remote", "error_path_fallback_missing", "scoped", "discovery", "leak", "credential_control", "budget", "recording", "recording_bound", "no_recording_bound", "recording_location", "recording_location_https", "identity_refusal", "approved_location", "stream_bound"} {
 		t.Run(mode, func(t *testing.T) {
 			form := "known_good"
 			switch mode {
+			case "sync_enumeration_missing":
+				form = "sync_drops_record"
+			case "sync_short":
+				form = "sync_first_page_only"
+			case "sync_counter":
+				form = "sync_counter_paging"
+			case "sync_link":
+				form = "known_good"
+			case "sync_retry":
+				form = "retries_after_failure"
+			case "sync_omitted":
+				form = "supplied_in_wrong_header"
 			case "key_request":
 				form = "supplied_in_wrong_header"
 			case "key_echo":
@@ -69,6 +81,10 @@ func TestLiveSourceRealRelay(t *testing.T) {
 			cfg, err := fakeapi.Load("../../testdata/fake-api/default.json")
 			if err != nil {
 				t.Fatal(err)
+			}
+			if mode == "sync_retry" || mode == "sync_no_retry" {
+				cursor := "2"
+				cfg.Resources[0].Switches.FaultWhen = []fakeapi.Fault{{Match: fakeapi.Match{Cursor: &cursor}, Status: 503, FirstN: 1}}
 			}
 			if mode == "key_shape" {
 				cfg.Resources[0].Switches.IssuedCredential = &fakeapi.Token{Shape: "github", Seed: "response"}

@@ -42,6 +42,9 @@ func checkResolution(ch collect.Check, masker *record.Masker) (record.Resolution
 		}
 	}
 	observed := strictjson.Object{"probe": ch.Plan.Preimage["probe"]}
+	if ch.Plan.Mode.IsLive() && ch.Plan.Preimage["family"] == "sync" {
+		observed["sync"] = decide.SyncReport(ch.Plan, decide.Evidence{Invocations: ch.Invocations, Captures: ch.Captures})
+	}
 	if ch.KeyLeak != nil {
 		scan := observe.ProjectKeyLeak(*ch.KeyLeak)
 		missing := strictjson.Array{}
@@ -113,7 +116,8 @@ func checkResolution(ch collect.Check, masker *record.Masker) (record.Resolution
 			}
 		}
 		for i, key := range unique {
-			invocations = append(invocations, strictjson.Object{"words": key["words"], "runbook": key["runbook"], "step": key["step"], "computation": key["computation"]})
+			reported := decide.SyncReportKey(observe.Key(key))
+			invocations = append(invocations, strictjson.Object{"words": reported["words"], "runbook": key["runbook"], "step": key["step"], "computation": key["computation"]})
 			var pair any
 			if len(ch.Plan.Keys) == 0 {
 				pair = invocationStreams(ch.Invocations[i], masker)

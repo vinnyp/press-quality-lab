@@ -47,6 +47,12 @@ func (s *liveSource) Observe(key observe.Key, spec observe.Spec) (observe.Run, e
 			}
 		}
 	}
+	if key["family"] == "source_label" && key["probe"] == "store" {
+		in.Stimulus = "closed_port"
+		if spec.NeedsCredential {
+			in.Credentials = "canary"
+		}
+	}
 	if key["family"] == "discovery" {
 		in.Credentials = "none"
 		in.Stimulus = "refuse"
@@ -60,7 +66,7 @@ func (s *liveSource) Observe(key observe.Key, spec observe.Spec) (observe.Run, e
 	}
 	if scanner, ok := s.source.(interface {
 		CaptureKeyLeakInvocation(observe.Key, observe.Spec, observe.LiveInput, observe.Run)
-	}); ok {
+	}); ok && key["kind"] != "enumeration" {
 		scanner.CaptureKeyLeakInvocation(key, spec, in, run)
 	}
 	if !run.CopyChanged && run.Live == nil {
