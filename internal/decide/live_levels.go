@@ -87,6 +87,11 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 			best, priority = r, step
 		}
 	}
+	for _, inv := range computationReads(ch, e) {
+		if r, step := readExchangeDecision(ch, inv, e); r.Level != 0 && step < priority {
+			best, priority = r, step
+		}
+	}
 	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] != "run" && priority >= 21 {
 		if result := syncEnumerationPrecondition(ch, e); result.Level != 0 {
 			return result
