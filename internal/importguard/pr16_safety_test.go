@@ -315,15 +315,9 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/live_mcp_api_process_test.go":             "a2bfebb887f2ccef36f2ed425d16e455fa1124573add52059093d2c0fa7b9793",
 	"internal/mcp/client_test.go":                      "713f550fbcc404950c950667fe031eff00a0b6fe9b4f344479c3326bb02d236f",
 	"internal/mcp/wire_test.go":                        "f00392ee5c022b440d96d4b19e457cb09b1788286aa5775bc2eb2b8b5d2f26ab",
-<<<<<<< HEAD
-	"cmd/pql/replay_grade_test.go":                     "77d799fc2f5a84e06e797ce7a4384c46c07cd675fc77e86c445cd5a2397364f4",
-	"cmd/pql/live_real_api_process_test.go":            "43dd874d1721b40fb84dfc1da31b1eed03e0cd43cb8d80451ac2ca37ce9ff702",
-	"cmd/pql/live_real_process_test.go":                "020062e3c286e57580573dc5a74fe0c25eceb38c9cd2928e642c839c69c83eee",
-=======
 	"cmd/pql/replay_grade_test.go":                     "7f2a523f02c17b82808fbf92a90b06c8822a992432911482632b118ed03888c4",
-	"cmd/pql/live_real_api_process_test.go":            "dec37b105476e405fcb62b6f34e96be1a572ccfa3041b668cae0810a8eb231dc",
-	"cmd/pql/live_real_process_test.go":                "c612c1857d5e1acc4441a25b28b493239ae33597d9fb9319d495a3ad6cf0376d",
->>>>>>> wip/u16afix
+	"cmd/pql/live_real_api_process_test.go":            "78ed085e318f9f75ab093e23bd4de62f7a52e16f6ba6a8ac9a106814a55e805b",
+	"cmd/pql/live_real_process_test.go":                "e415ed764345de870f38ec09d992c7eaccf6e0b4894108fcad752547368f469c",
 	"cmd/pql/live_fault_process_test.go":               "e3e9a5e69463824cfe10931098203c872f76dc5ece3e463f810d448094f22487",
 	"internal/corpusrunner/live_walking_test.go":       "bedb3fbb99924923f57a34cda6a8dd48a21a8efc4176a094808cf4721cde0fca",
 	"cmd/pql/live_walking_scripted_test.go":            "6170cfdfcc6fd915b56c2e839607725299d1a9945895b222e07abec84d83a348",

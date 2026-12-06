@@ -113,24 +113,15 @@ func TestU16aServerStartFailures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-<<<<<<< HEAD
-			wantCalls := 3
+			wantCalls := 5
 			if row.name == "Remote" {
-				wantCalls = 4
+				wantCalls = 6
 				if len(stub.keys) < 4 || stub.keys[3]["kind"] != "tool_call" {
 					t.Fatalf("covered start suppressed first tool call: %+v", stub.keys)
 				}
 			}
 			if len(stub.keys) != wantCalls {
 				t.Fatalf("invocations %+v want %d", stub.keys, wantCalls)
-=======
-			wantCalls := 5
-			if row.name == "Remote" {
-				wantCalls = 6
-			}
-			if len(stub.keys) != wantCalls {
-				t.Fatalf("later invocation ran %+v", stub.keys)
->>>>>>> wip/u16afix
 			}
 			first := got[2].Result
 			if string(first.Outcome) != row.outcome || string(first.Reason) != row.reason || first.Cause != row.cause {

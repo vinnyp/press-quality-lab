@@ -74,7 +74,7 @@ func TestLiveSourceRealScenario(t *testing.T) {
 	if strings.HasPrefix(mode, "sync_wire_") {
 		c := liveObject(liveArray(live["credentials"])[0])
 		loc := strictjson.Object{"header": "x-supplied", "scheme": nil}
-		if mode == "sync_wire_redirect" {
+		if mode == "sync_wire_redirect" || mode == "sync_wire_redirect_absolute" {
 			loc["header"] = "X-Supplied"
 		}
 		switch mode {
@@ -710,7 +710,7 @@ func testSyncEngineWire(t *testing.T, scenario string, source *liveCommandSource
 						t.Fatalf("pages %d complete %v", pages, complete)
 					}
 				}
-				if scenario == "sync_wire_redirect" || scenario == "sync_wire_redirect_inside" {
+				if scenario == "sync_wire_redirect" || scenario == "sync_wire_redirect_absolute" || scenario == "sync_wire_redirect_inside" {
 					pre["probe"] = "run"
 					request["query"] = plan.Array{}
 					ch := plan.Check{Mode: mode, Subject: plan.Object(p.Subject), Preimage: pre}
@@ -981,7 +981,6 @@ func testAuthoredSources(t *testing.T, scenario string, source *liveCommandSourc
 				want = decide.NotObserved
 				cause = "record_key_unexplained"
 			}
-<<<<<<< HEAD
 			if scenario == "authored_key_earlier" {
 				// QL35's shortfall applies to store-only runbook steps too.
 				want, cause = decide.NotObserved, "bypass"
@@ -1003,14 +1002,13 @@ func testAuthoredSources(t *testing.T, scenario string, source *liveCommandSourc
 					}
 				})
 				calls["min"] = strictjson.Number("1")
-=======
+			}
 			if scenario == "authored_redirect" {
 				want = decide.NotObserved
 				cause = "bypass"
 				if len(run.Live.Exchanges) != 1 || run.Live.Exchanges[0].Location != "" || run.Live.Exchanges[0].OriginalLocation != "//127.0.0.2:1/other" {
 					t.Fatalf("original redirect %+v", run.Live.Exchanges)
 				}
->>>>>>> wip/u16afix
 			}
 			if got.Fault != nil || got.Outcome != want || got.Cause != cause || got.FailureKind != failure || got.Unasserted4xx != (scenario == "authored_note") {
 				t.Fatalf("got %+v facts %+v stderr %s", got, evidence.Invocations[0].Run.Live.Exchanges, evidence.Invocations[0].Run.Stderr)

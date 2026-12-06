@@ -400,26 +400,13 @@ func unasserted4xx(ch plan.Check, e Evidence) bool {
 	return false
 }
 
-<<<<<<< HEAD
 // Terms: only the last exchange of a position under a paged assertion is
 // covered by an off-origin redirect. This also applies to sibling checks.
 func pagedRedirectCovered(ch plan.Check, run observe.Run, e Evidence, x observe.Exchange) bool {
-=======
-func offOriginRedirect(ch plan.Check, x observe.Exchange) bool {
-	if x.Class != "answered" || x.Status < 300 || x.Status >= 400 || x.OriginalLocation == "" {
-		return false
-	}
-	location := syncLinkTarget(ch, x, x.OriginalLocation)
-	return location != nil && location.Scheme+"://"+location.Host != object(ch.Subject["live"])["origin"]
-}
-
-func assertedRedirect(ch plan.Check, x observe.Exchange) bool {
->>>>>>> wip/u16afix
 	if !offOriginRedirect(ch, x) {
 		return false
 	}
 	for _, pin := range stepRequestAssertions(ch) {
-<<<<<<< HEAD
 		if pin.Preimage["predicate"] == "request_sequence" && object(object(pin.Preimage["expected"])["literal"])["paging"] != nil {
 			// The assertion reads only through this position, including its
 			// request match and any earlier sequence end.
@@ -427,10 +414,6 @@ func assertedRedirect(ch plan.Check, x observe.Exchange) bool {
 			if r.Cause == "bypass" && r.CauseExchange == syncCovered(pin, e, x, "bypass").CauseExchange {
 				return true
 			}
-=======
-		if pin.Preimage["predicate"] == "request_sequence" && object(object(object(pin.Preimage["expected"])["literal"])["paging"]) != nil {
-			return true
->>>>>>> wip/u16afix
 		}
 	}
 	return false

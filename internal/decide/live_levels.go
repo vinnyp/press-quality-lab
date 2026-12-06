@@ -3,13 +3,10 @@ package decide
 import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
-<<<<<<< HEAD
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"reflect"
 	"sort"
-=======
-	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"strconv"
->>>>>>> wip/u16afix
 )
 
 func liveLevel1(ch plan.Check, _ observe.Controls, e Evidence) Result {
@@ -122,7 +119,7 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 			}
 		}
 	}
-	if priority > 21 && ch.Preimage["family"] == nil && object(ch.Preimage["parameters"])["compares"] != nil {
+	if priority >= 21 && ch.Preimage["family"] == nil && object(ch.Preimage["parameters"])["compares"] != nil {
 		if r := liveAuthoredComparison(ch, e); r.Level != 0 {
 			r.Level = 7
 			return r
@@ -138,25 +135,12 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 			return result
 		}
 	}
-<<<<<<< HEAD
 	if priority == 23 && ch.Preimage["family"] != nil {
 		// Generated families decide their step 21 conditions before shortfall.
 		// Authored conditions were decided above and in liveInvocationDecision;
 		// their predicate requires a step run that start-only evidence lacks.
 		if condition := liveShortfallCondition(ch, c, e); condition.Level != 0 {
 			return condition
-=======
-	if ch.Preimage["family"] == nil {
-		if result := liveAuthoredEndPredicate(ch, e); result.Level != 0 {
-			step := 22
-			if result.Cause == "data_fit_in_read" {
-				step = 21
-			}
-			if step < priority {
-				result.Level = 7
-				return result
-			}
->>>>>>> wip/u16afix
 		}
 	}
 	return best
@@ -245,16 +229,10 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		first := e.Invocations[0].Run.Live
 		recovering = first != nil && first.MCP != nil && !first.MCP.ServerEnded
 	}
-<<<<<<< HEAD
-=======
-	if m := run.Live.MCP; m != nil && (m.ServerEnded && !recovering || m.Crashed && ch.Preimage["budgeted_call"] == true) {
-		return unobserved("precondition_unmet", "mcp_server_ended"), 16
-	}
->>>>>>> wip/u16afix
 	if run.Live.CouldNotStart {
 		return unobserved("could_not_start", ""), 16
 	}
-	if m := run.Live.MCP; m != nil && (m.ServerEnded && !recovering) {
+	if m := run.Live.MCP; m != nil && (m.ServerEnded && !recovering || m.Crashed && ch.Preimage["budgeted_call"] == true) {
 		return unobserved("precondition_unmet", "mcp_server_ended"), 16
 	}
 	if (t.OverBudget || t.AtCeiling) && t.Deadline > 0 && t.Elapsed >= t.Deadline {
@@ -288,19 +266,8 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	// QL37, QL42 step 19: an answered retry clears the failure in its
 	// request chain. A separate request at another position does not.
 	for i, x := range run.Live.Exchanges {
-<<<<<<< HEAD
 		last := i+1 == len(run.Live.Exchanges) || run.Live.Exchanges[i+1].Position != x.Position
 		if last && pagedRedirectCovered(ch, run, e, x) {
-=======
-		last := true
-		for _, next := range run.Live.Exchanges[i+1:] {
-			if next.Position == x.Position && next.Refusal == "" {
-				last = false
-				break
-			}
-		}
-		if last && assertedRedirect(ch, x) {
->>>>>>> wip/u16afix
 			return syncCovered(ch, e, x, "bypass"), 19
 		}
 		if x.Class == "answered" && x.Status >= 400 && x.Status < 500 && x.Status != 401 && x.Status != 403 && asserted4xx(ch, run, e, x) {
@@ -359,6 +326,12 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		}
 		if !acceptedCode(ch, run.End.Code) {
 			return unobserved("precondition_unmet", "fallback_not_taken"), 21
+		}
+	}
+	// QL42 step 21 puts QL45's truncation condition before QL48.
+	if ch.Preimage["family"] == nil {
+		if marker := liveAuthoredMarker(ch, e); marker.Cause == "data_fit_in_read" {
+			return marker, 21
 		}
 	}
 	if m := run.Live.MCP; m != nil && ch.Preimage["family"] == nil {
@@ -439,7 +412,6 @@ func hasStoreExchange(xs []observe.Exchange) bool {
 	return false
 }
 
-<<<<<<< HEAD
 // RunbookServerMayCall asks only whether the server can take its first call.
 // QL43 still sends it when the start's exchanges already decide its checks.
 func RunbookServerMayCall(_ plan.Check, _ observe.Controls, e Evidence) bool {
@@ -447,17 +419,10 @@ func RunbookServerMayCall(_ plan.Check, _ observe.Controls, e Evidence) bool {
 		if inv.Key["kind"] != "server_start" {
 			continue
 		}
-=======
-// RunbookServerMayCall asks whether the server can receive its first call.
-// Covered exchanges, bounds, ceilings and shortfalls decide checks, not sends.
-func RunbookServerMayCall(_ plan.Check, _ observe.Controls, e Evidence) bool {
-	for _, inv := range e.Invocations {
->>>>>>> wip/u16afix
 		if inv.Run.CopyChanged {
 			return false
 		}
 		f := inv.Run.Live
-<<<<<<< HEAD
 		if f == nil || f.CouldNotStart || f.MCP == nil {
 			return false
 		}
@@ -466,16 +431,12 @@ func RunbookServerMayCall(_ plan.Check, _ observe.Controls, e Evidence) bool {
 			m = m.Start
 		}
 		if m.Kind != "result" || m.Faulted || m.Cut || m.InputRequired || m.ServerEnded || f.MCP.ServerEnded {
-=======
-		if f == nil || f.CouldNotStart || f.MCP == nil || f.MCP.Faulted || f.MCP.ServerEnded || f.MCP.Crashed {
->>>>>>> wip/u16afix
 			return false
 		}
 	}
 	return true
 }
 
-<<<<<<< HEAD
 // Relay faults are step 8, before any step 9 computation failure.
 func liveLevel6(ch plan.Check, c observe.Controls, e Evidence) Result {
 	for _, inv := range append(append(append([]observe.Invocation{}, e.Invocations...), computationReads(ch, e)...), comparedInvocations(ch, e)...) {
@@ -525,9 +486,9 @@ func orderedLiveExchanges(xs []observe.Exchange) []observe.Exchange {
 		return ordered[i].Ordinal < ordered[j].Ordinal
 	})
 	return ordered
-=======
+}
+
 func liveInvocationDecisionFor(ch plan.Check, inv observe.Invocation, e Evidence) (Result, int) {
 	e.exchangeKey = inv.Key
 	return liveInvocationDecision(ch, inv.Run, e)
->>>>>>> wip/u16afix
 }
