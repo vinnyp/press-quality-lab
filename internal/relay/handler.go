@@ -57,6 +57,7 @@ type Response struct {
 
 // Exchange is one observation, without a check outcome or verdict.
 type Exchange struct {
+	Canary                    bool          `json:"-"`
 	RawHeaders                []byte        `json:"raw_headers,omitempty"`
 	Invocation                string        `json:"invocation"`
 	Ordinal                   int64         `json:"ordinal"`
@@ -536,6 +537,7 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	// A 431 never reads the body; credential evidence therefore covers headers and target only.
 	states, ci := h.credentials(r, body, s.inv)
 	e.Credentials = states
+	e.Canary = ci.Canary
 	respond := func(code int, b []byte) {
 		e.End = time.Since(h.epoch)
 		e.Response = &Response{Status: code, Headers: w.Header().Clone(), Body: b, WireBody: b, BodyBytes: int64(len(b))}
@@ -599,8 +601,9 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 			w.WriteHeader(502)
 			return
 		}
-		// Matching precedes foreign classification and every stimulus in replay.
-		if ci.Foreign {
+		// A recorded stimulus retains its class even when the key-unset
+		// request carries an empty declared header. Matching already succeeded.
+		if ci.Foreign && response.Class != "injected" {
 			e.Class, e.Cause = "foreign", "foreign_credential"
 			respond(403, []byte("pql: credential not supplied by the engine"))
 			return
@@ -656,7 +659,8 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		if code == 429 || code == 503 {
 			w.Header().Set("Retry-After", "1")
 		}
-		respond(code, nil)
+		w.Header().Set("Content-Type", "text/plain")
+		respond(code, []byte("pql: injected error"))
 		return
 	}
 	if ci.Foreign {
@@ -929,7 +933,7 @@ func (h *Handler) finishCanary(v Invocation, response *Response, attempted bool)
 	defer h.mu.Unlock()
 	name := h.canaryName(v)
 	code := 401
-	if response != nil {
+	if response != nil && (response.Status == 401 || response.Status == 403) {
 		code = response.Status
 	}
 	if attempted {

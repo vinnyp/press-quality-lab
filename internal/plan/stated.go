@@ -145,7 +145,7 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 	if basic {
 		for _, ch := range p.Checks {
 			pre := ch.Preimage
-			if pre["family"] == "error_path" && pre["probe"] == "canary_bad_key" {
+			if pre["family"] == "error_path" && pre["probe"] == "canary_bad_key" && len(ch.Keys) > 0 {
 				c := liveCommand(s, arr(obj(pre["invocation"])["words"]))
 				if p.commandRunnable(c, false) && c["calls"] != nil {
 					basicFirst = c["words"]
@@ -191,6 +191,9 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 				continue
 			}
 			if f == "error_path" {
+				if c["prints_source"] == true && placeholder(live["source_field"]) {
+					continue
+				}
 				switch probe {
 				case "canary_bad_key":
 					if p.commandRunnable(c, tool) && canaryPlaced(live) && (!basic || !basicUsed && same(c["words"], basicFirst)) {

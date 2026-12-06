@@ -474,7 +474,7 @@ func (b *liveBuilder) generated() {
 			if (arm == "key_unset" || arm == "canary_bad_key") && decl["needs_credential"] != true && !placeholder(decl["needs_credential"]) {
 				continue
 			}
-			if once(decl) && (arm == "injected_429" || arm == "injected_5xx") {
+			if once(decl) && (arm == "injected_5xx" || arm == "injected_429" && b.writerRunPlaced(decl)) {
 				b.omit("error_path", arm, "run_once", Object{"words": cmd["words"]})
 				continue
 			}
@@ -487,6 +487,10 @@ func (b *liveBuilder) generated() {
 			if arm == "canary_bad_key" && !canaryPlaced(b.live) {
 				b.omit("error_path", arm, "canary_form_short", Object{"words": cmd["words"]})
 				keys = nil
+			}
+			if decl["prints_source"] == true && placeholder(b.live["source_field"]) {
+				keys = nil
+				b.omit("error_path", arm, "placeholder_unfilled", Object{"words": cmd["words"]})
 			}
 			b.add("error_path", arm, dim, inv, cmd["budget_seconds"], Object{"arm": arm, "exit_codes": cmd["exit_codes"], "fallback": decl["fallback"], "network_down": decl["network_down"]}, true, false, keys)
 		}
@@ -1025,3 +1029,22 @@ func LiveNeedsCredential(subject, preimage Object) bool {
 	}
 	return liveCommand(subject, arr(inv["words"]))["needs_credential"] == true
 }
+
+// writerRunPlaced excludes the canary arm, which never performs the write.
+func (b *liveBuilder) writerRunPlaced(c Object) bool {
+	if b.onceOwners["command:"+fmtWords(arr(c["words"]))] != (onceOwner{}) {
+		return true
+	}
+	for _, ch := range b.p.Checks {
+		if same(obj(ch.Preimage["invocation"])["words"], c["words"]) && len(ch.Keys) > 0 {
+			switch ch.Preimage["family"] {
+			case "bare", "byte_bound", "exit_codes", "store_unchanged":
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// CanaryBadKeyPlaced reports QL49's declaration-only entropy condition.
+func CanaryBadKeyPlaced(subject Object) bool { return canaryPlaced(obj(subject["live"])) }

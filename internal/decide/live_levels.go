@@ -131,6 +131,17 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	if run.End.Signal != 0 || run.End.SignalName != "" {
 		return Result{Outcome: "not_held", FailureKind: "crashed", Level: 7}, 20
 	}
+	if ch.Preimage["family"] == "error_path" {
+		cause, _, _ := errorPathState(ch, run)
+		if cause != "" {
+			return unobserved("precondition_unmet", cause), 21
+		}
+		arm := ch.Preimage["probe"]
+		if (arm == "key_unset" || arm == "canary_bad_key") && errorPathSuccess(ch, run.End.Code) {
+			return Result{Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}, 24
+		}
+		return Result{}, 0
+	}
 	// TODO U16a: QL42 step 21 family conditions must precede step 24 exit codes.
 	if ch.Preimage["family"] != "determinism" && !acceptedCodeWithEvidence(ch, run.End.Code, e) {
 		return Result{Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}, 24

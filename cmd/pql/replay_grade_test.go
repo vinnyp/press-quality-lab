@@ -97,8 +97,8 @@ func TestReplayGradeSealedSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, out, diag := frontProcess(t, path, "grade", subPath, "--mode", "replay", "--replay-from", set, "--seam", "account-home="+home, "--json")
-	// U15 remains an explicit later-unit boundary on this branch.
-	if code != 70 || !bytes.Contains(diag, []byte("U15 decision unavailable: live error_path decision")) {
+	// The key-leak family remains an explicit later-unit boundary.
+	if code != 70 || !bytes.Contains(diag, []byte("U15 decision unavailable: live key_leak decision")) {
 		t.Fatalf("%d %s\n%s", code, out, diag)
 	}
 	report := frontReport(t, diag)

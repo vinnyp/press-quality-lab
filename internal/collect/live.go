@@ -32,6 +32,21 @@ func (s *liveSource) Observe(key observe.Key, spec observe.Spec) (observe.Run, e
 	if spec.NeedsCredential {
 		in.Credentials = "supplied"
 	}
+	if key["family"] == "error_path" {
+		arm, ok := key["probe"].(string)
+		if !ok {
+			return observe.Run{}, &plan.Fault{Rule: "QL49", Cause: "error-path invocation lacks arm"}
+		}
+		in.Stimulus = arm
+		switch in.Stimulus {
+		case "key_unset":
+			in.Credentials = "none"
+		case "canary_bad_key", "closed_port":
+			if spec.NeedsCredential {
+				in.Credentials = "canary"
+			}
+		}
+	}
 	if key["family"] == "discovery" {
 		in.Credentials = "none"
 		in.Stimulus = "refuse"

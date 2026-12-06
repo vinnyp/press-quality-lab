@@ -62,12 +62,20 @@ func TestLiveSourceRealScenario(t *testing.T) {
 	}
 	p := grade.Planned{SubjectFileDigest: strings.Repeat("a", 64), LiveBinary: copy, LiveBindings: map[string]string{"LIVE_SUBJECT_API_KEY": credential}, Subject: subject.File{"live": live}}
 	p.Binary.Digest = fmt.Sprintf("%x", copy.Sum)
+	if strings.HasPrefix(mode, "error_path") {
+		if strings.HasPrefix(mode, "error_path_fallback_") {
+			live["source_field"] = strictjson.Object{"pointer": "/source", "remote": "remote", "store": "store"}
+			liveObject(liveArray(live["commands"])[0])["prints_source"] = true
+		}
+		p.Subject["commands"] = strictjson.Array{strictjson.Object{"words": words, "class": "safe", "writes": false}}
+		p.Plan.Checks = []plan.Check{{Keys: []plan.Object{plan.ProbeKey("error_path", "canary_bad_key", words, 1)}}}
+	}
 	checked, err := unconfined.CheckRelay(w)
 	if err != nil {
 		t.Fatal(err)
 	}
 	recordPath := ""
-	if mode == "recording" || mode == "recording_bound" || mode == "recording_location" || mode == "recording_location_https" || mode == "approved_location" {
+	if strings.HasPrefix(mode, "error_path") || mode == "recording" || mode == "recording_bound" || mode == "recording_location" || mode == "recording_location_https" || mode == "approved_location" {
 		recordPath = filepath.Join(t.TempDir(), "set")
 	}
 	var recordingLimit uint64
@@ -188,6 +196,10 @@ func TestLiveSourceRealScenario(t *testing.T) {
 	s, ok := source.(*liveCommandSource)
 	if !ok {
 		t.Fatalf("live source is %T", source)
+	}
+	if strings.HasPrefix(mode, "error_path") {
+		testErrorPathSources(t, mode, s, w, checked, p, recordPath)
+		return
 	}
 	home, err := w.LiveHome("")
 	if err != nil {
@@ -383,6 +395,91 @@ func TestLiveSourceRealScenario(t *testing.T) {
 		got := decide.Resolve(ch, observe.Controls{}, decide.Evidence{Discovery: &decide.Discovery{Ran: true}, Invocations: []observe.Invocation{{Key: key, Run: run}}})
 		if got.Outcome != "not_held" || got.FailureKind != "over_budget" {
 			t.Fatalf("budget decision: %+v", got)
+		}
+	}
+}
+
+func testErrorPathSources(t *testing.T, scenario string, source *liveCommandSource, w *throwaway.Workspace, checked *unconfined.CheckedRelay, p grade.Planned, path string) {
+	t.Helper()
+	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
+		t.Run(string(mode), func(t *testing.T) {
+			for _, arm := range []string{"key_unset", "canary_bad_key", "injected_429", "injected_5xx", "closed_port"} {
+				t.Run(arm, func(t *testing.T) {
+					home, err := w.LiveHome("")
+					if err != nil {
+						t.Fatal(err)
+					}
+					if strings.HasPrefix(scenario, "error_path_fallback_") {
+						storeDir := filepath.Join(home, ".local", "share", "live-subject")
+						if err = os.MkdirAll(storeDir, 0700); err != nil {
+							t.Fatal(err)
+						}
+						if err = os.WriteFile(filepath.Join(storeDir, "store.json"), []byte(`{"records":[],"end":true}`), 0600); err != nil {
+							t.Fatal(err)
+						}
+					}
+					before, err := throwaway.SnapshotHome(home)
+					if err != nil {
+						t.Fatal(err)
+					}
+					input := observe.LiveInput{Credentials: "supplied", Stimulus: arm}
+					if arm == "key_unset" {
+						input.Credentials = "none"
+					}
+					if arm == "canary_bad_key" || arm == "closed_port" {
+						input.Credentials = "canary"
+					}
+					key := plan.ProbeKey("error_path", arm, plan.Array{"list"}, 1)
+					pre := plan.Object{"family": "error_path", "probe": arm, "earlier": plan.Array{}, "expected": nil, "invocation": plan.Object{"words": plan.Array{"list"}}, "parameters": plan.Object{"exit_codes": plan.Array{strictjson.Number("0")}, "fallback": plan.Array{}, "network_down": "fails"}}
+					if strings.HasPrefix(scenario, "error_path_fallback_") {
+						liveObject(pre["parameters"])["network_down"] = "store"
+					}
+					run, err := source.Invoke(observe.Key(key), observe.Spec{HomePath: home, Before: before, BudgetSeconds: 10, NeedsCredential: true, Preimage: pre}, input)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if run.Live == nil {
+						t.Fatal("missing facts")
+					}
+					if arm == "closed_port" {
+						if len(run.Live.Exchanges) != 0 || !strings.Contains(run.Live.BaseURL, "/api/") {
+							t.Fatalf("closed port facts %+v", run.Live)
+						}
+					} else if len(run.Live.Exchanges) != 1 {
+						t.Fatalf("exchanges %+v", run.Live.Exchanges)
+					}
+					result := decide.Resolve(plan.Check{Mode: mode, Subject: plan.Object(p.Subject), Preimage: pre}, observe.Controls{}, decide.Evidence{Discovery: &decide.Discovery{}, Invocations: []observe.Invocation{{Key: observe.Key(key), Run: run}}})
+					want := decide.Outcome("held")
+					if scenario == "error_path_success" && arm == "injected_429" {
+						want = "not_held"
+					}
+					if arm == "closed_port" && (scenario == "error_path_fallback_remote" || scenario == "error_path_fallback_missing") {
+						want = "not_held"
+					}
+					if result.Fault != nil || result.Outcome != want {
+						t.Fatalf("decision %+v run %+v", result, run)
+					}
+				})
+			}
+			if err := source.close(); err != nil {
+				t.Fatal(err)
+			}
+		})
+		if mode == plan.LiveMode {
+			source.FinishRecording(strictjson.Object{"evidence": strictjson.Array{}}, strictjson.Object{"summary": source.summary}, true)
+			set, err := recording.ReadReplay(path, "http://127.0.0.1:1", "/api")
+			if err != nil || set == nil || set.Unusable != "" {
+				t.Fatalf("recording %v %+v", err, set)
+			}
+			next, _, err := newReplayCommandSource(commandOptions{Mode: "replay"}, p, w, record.NewMasker(nil, nil), checked, set)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var ok bool
+			source, ok = next.(*liveCommandSource)
+			if !ok {
+				t.Fatal("replay source type")
+			}
 		}
 	}
 }

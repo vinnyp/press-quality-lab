@@ -29,16 +29,17 @@ type Bounds struct {
 
 // Credential identifies a credential location and the values to recognise.
 type Credential struct {
-	PartOf    string   `json:"part_of,omitempty"`
-	Secret    bool     `json:"secret,omitempty"`
-	Prefix    string   `json:"prefix,omitempty"`
-	Alphabet  string   `json:"alphabet,omitempty"`
-	Env       string   `json:"env"`
-	Scheme    string   `json:"scheme,omitempty"`
-	Location  string   `json:"location"`
-	Name      string   `json:"name"`
-	Values    []string `json:"values"`
-	BadValues []string `json:"bad_values,omitempty"`
+	PartOf      string   `json:"part_of,omitempty"`
+	Secret      bool     `json:"secret,omitempty"`
+	Prefix      string   `json:"prefix,omitempty"`
+	Alphabet    string   `json:"alphabet,omitempty"`
+	Env         string   `json:"env"`
+	Scheme      string   `json:"scheme,omitempty"`
+	Location    string   `json:"location"`
+	Name        string   `json:"name"`
+	Values      []string `json:"values"`
+	BadValues   []string `json:"bad_values,omitempty"`
+	ClosedValue string   `json:"closed_value,omitempty"`
 }
 
 // Frame is one typed protocol object.
@@ -165,6 +166,7 @@ func (*ExchangeClose) wireType() string { return "exchange_close" }
 
 // Exchange is the exchange protocol frame.
 type Exchange struct {
+	Canary      bool            `json:"canary,omitempty"`
 	Invocation  string          `json:"invocation"`
 	Position    int64           `json:"position"`
 	Class       string          `json:"class"`

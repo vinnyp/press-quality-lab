@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -41,6 +42,7 @@ type liveCommandSource struct {
 	replaySet        *recording.ReplaySet
 	replayValues     map[string]string
 	recordingError   error
+	canaryFirst      *observe.Exchange
 	gradeID          string
 	final            livecapture.RelayStoreResult
 	accountHome      string
@@ -267,6 +269,7 @@ func buildLiveConfigPolicy(o commandOptions, p grade.Planned, masker *record.Mas
 				return relaywire.Config{}, livecapture.RelayStoreConfig{}, e
 			}
 			credential.Extra = []string{closed}
+			wire.ClosedValue = closed
 		}
 		config.Credentials = append(config.Credentials, wire)
 		credentials = append(credentials, credential)
@@ -393,7 +396,7 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 	if ordinal == 0 {
 		ordinal = 1
 	}
-	xs = append(xs, observe.Exchange{Position: position, Ordinal: ordinal, Method: request.Method, Path: u.EscapedPath(), Query: query, RequestBody: request.Body, ResponseBody: response.Body, Status: response.Status, Class: f.Class, Cause: attr.Cause, Credentials: attr.Credentials, Started: time.Duration(timing.Start), EndKnown: timing.End != nil, Location: attr.RewrittenLocation})
+	xs = append(xs, observe.Exchange{Canary: f.Canary, Position: position, Ordinal: ordinal, Method: request.Method, Path: u.EscapedPath(), Query: query, RequestBody: request.Body, ResponseBody: response.Body, Status: response.Status, Class: f.Class, Cause: attr.Cause, Credentials: attr.Credentials, Started: time.Duration(timing.Start), EndKnown: timing.End != nil, Location: attr.RewrittenLocation})
 	if timing.End != nil {
 		xs[len(xs)-1].Ended = time.Duration(*timing.End)
 	}
@@ -438,6 +441,12 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	}
 	segment = segment[:16]
 	base := fmt.Sprintf("http://127.0.0.1:%d/%s/%s", s.relay.Port(), s.config.Prefix, segment)
+	if in.Stimulus == "closed_port" {
+		base, err = closedPortBase(s.config.BasePath, segment)
+		if err != nil {
+			return observe.Run{}, err
+		}
+	}
 	context := unconfined.RelayRefusalContext{Key: raw, TargetPrefix: "/" + s.config.Prefix + "/" + segment}
 	placed := livePlaced(s.config, key, spec, in)
 	words := liveArray(key["words"])
@@ -466,7 +475,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	if marshalErr != nil {
 		return observe.Run{}, marshalErr
 	}
-	frame := relaywire.Open{Invocation: id, Segment: segment, Given: in.Credentials == "supplied", NotNeeded: !spec.NeedsCredential, Discovery: key["family"] == "discovery"}
+	frame := relaywire.Open{Invocation: id, Segment: segment, Given: in.Credentials == "supplied" || in.Credentials == "canary", Command: string(strictjson.Write(liveObject(spec.Preimage["invocation"])["words"])), NotNeeded: !spec.NeedsCredential, Discovery: key["family"] == "discovery"}
 	if arm != "" && arm != "refuse" {
 		frame.Stimulus = stimulus
 	}
@@ -535,6 +544,24 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 		s.applyRelayInputs(run.Live, id)
 		run.Live.BaseURL = base
 		run.Live.Exchanges = xs
+		if in.Stimulus == "canary_bad_key" {
+			basic := false
+			for _, c := range s.config.Credentials {
+				basic = basic || c.PartOf != ""
+			}
+			if basic {
+				if s.canaryFirst == nil {
+					for i := range xs {
+						if xs[i].Class == "answered" || xs[i].Class == "remote-failed" || xs[i].Class == "remote-refused" {
+							first := xs[i]
+							s.canaryFirst = &first
+							break
+						}
+					}
+				}
+				run.Live.CanaryFirst = s.canaryFirst
+			}
+		}
 	}
 	var scoped *unconfined.RelayInvocationFault
 	if errors.As(closeErr, &scoped) {
@@ -640,7 +667,7 @@ func (s *liveCommandSource) applyRelayInputs(facts *observe.LiveFacts, id string
 }
 
 func liveNeedsCredential(key observe.Key, spec observe.Spec, in observe.LiveInput) bool {
-	return in.Credentials == "supplied" && spec.NeedsCredential && key["family"] != "discovery"
+	return (in.Credentials == "supplied" || in.Credentials == "canary") && spec.NeedsCredential && key["family"] != "discovery"
 }
 
 func liveCredentialValues(config relaywire.Config, in observe.LiveInput) map[string]string {
@@ -649,8 +676,11 @@ func liveCredentialValues(config relaywire.Config, in observe.LiveInput) map[str
 		if len(c.Values) > 0 {
 			values[c.Env] = c.Values[0]
 		}
-		if config.Mode == "replay" && in.Stimulus == "canary_bad_key" && len(c.BadValues) > 0 {
+		if in.Stimulus == "canary_bad_key" && len(c.BadValues) > 0 {
 			values[c.Env] = c.BadValues[0]
+		}
+		if in.Stimulus == "closed_port" && c.Secret && c.ClosedValue != "" {
+			values[c.Env] = c.ClosedValue
 		}
 	}
 	return values
@@ -667,4 +697,17 @@ func (s *liveCommandSource) RecordingBound() bool { return s.store.Inputs().Reco
 
 func (s *liveCommandSource) replayInvocationPolicy(key, preimage strictjson.Object) recording.ReplayInvocation {
 	return replayPolicy(key, preimage, strictjson.Object(s.p.Subject), s.replaySet)
+}
+
+// closedPortBase reserves and closes a loopback port in both collection modes.
+func closedPortBase(basePath, segment string) (string, error) {
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return "", err
+	}
+	address := listener.Addr().String()
+	if err = listener.Close(); err != nil {
+		return "", err
+	}
+	return "http://" + address + strings.TrimRight(basePath, "/") + "/" + segment, nil
 }

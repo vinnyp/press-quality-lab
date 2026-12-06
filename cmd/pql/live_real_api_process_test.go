@@ -26,9 +26,15 @@ func TestLiveSourceRealRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
-	for _, mode := range []string{"scoped", "discovery", "leak", "credential_control", "budget", "recording", "recording_bound", "no_recording_bound", "recording_location", "recording_location_https", "identity_refusal", "approved_location", "stream_bound"} {
+	for _, mode := range []string{"error_path", "error_path_success", "error_path_fallback_store", "error_path_fallback_remote", "error_path_fallback_missing", "scoped", "discovery", "leak", "credential_control", "budget", "recording", "recording_bound", "no_recording_bound", "recording_location", "recording_location_https", "identity_refusal", "approved_location", "stream_bound"} {
 		t.Run(mode, func(t *testing.T) {
 			form := "known_good"
+			if mode == "error_path_success" {
+				form = "rate_limit_success"
+			}
+			if strings.HasPrefix(mode, "error_path_fallback_") {
+				form = strings.TrimPrefix(mode, "error_path_")
+			}
 			if mode == "leak" {
 				form = "supplied_in_wrong_header"
 			}
@@ -70,6 +76,9 @@ func TestLiveSourceRealRelay(t *testing.T) {
 				t.Fatalf("scenario %v: %s", err, out)
 			} else {
 				t.Logf("%s", out)
+			}
+			if strings.HasPrefix(mode, "error_path") && len(api.API.Requests()) != 2 {
+				t.Fatalf("error arms forwarded %d requests including identity", len(api.API.Requests()))
 			}
 			if mode == "discovery" && len(api.API.Requests()) != 1 {
 				t.Fatalf("discovery escaped relay: requests=%d", len(api.API.Requests()))
