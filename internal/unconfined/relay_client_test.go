@@ -813,7 +813,9 @@ type abortRelaySink struct {
 }
 
 func (s *abortRelaySink) Observe(f relaywire.Frame) error {
-	if s.c != nil {
+	// Abort only on the EngineResult that Close produces: the interval the stub
+	// emits on Open can arrive first, and aborting then would race the Close.
+	if _, result := f.(*relaywire.EngineResult); s.c != nil && result {
 		err := s.c.Abort()
 		select {
 		case s.returned <- err:
