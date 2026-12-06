@@ -4,6 +4,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"reflect"
+	"sort"
 )
 
 func liveLevel1(ch plan.Check, _ observe.Controls, e Evidence) Result {
@@ -148,6 +149,9 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		run.Live = &facts
 	}
 	validateLiveFacts(run.Live)
+	facts := *run.Live
+	facts.Exchanges = orderedLiveExchanges(facts.Exchanges)
+	run.Live = &facts
 	t := run.Live.Timing
 	for _, x := range run.Live.Exchanges {
 		t.RemoteFailed = t.RemoteFailed || x.Class == "remote-failed"
@@ -445,4 +449,17 @@ func liveInvocationOrder(ch plan.Check, inv observe.Invocation, e Evidence) int 
 		}
 	}
 	return len(e.Captures) + len(e.Invocations)
+}
+
+// QL37 orders covered exchanges by position and then chain ordinal. Work on a
+// copy: evidence retains the relay's report order for other readers.
+func orderedLiveExchanges(xs []observe.Exchange) []observe.Exchange {
+	ordered := append([]observe.Exchange(nil), xs...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		if ordered[i].Position != ordered[j].Position {
+			return ordered[i].Position < ordered[j].Position
+		}
+		return ordered[i].Ordinal < ordered[j].Ordinal
+	})
+	return ordered
 }

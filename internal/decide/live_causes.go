@@ -21,7 +21,7 @@ func invocationCause(ch plan.Check, inv observe.Invocation, r Result) Result {
 	if inv.Run.Live == nil {
 		return r
 	}
-	xs := inv.Run.Live.Exchanges
+	xs := orderedLiveExchanges(inv.Run.Live.Exchanges)
 	if r.Cause == "calls_exceeded" {
 		maximum, ok := declaredMaximum(ch)
 		if ok {
