@@ -80,12 +80,15 @@ func TestKeyLeakFile(t *testing.T) {
 		found         bool
 	}{
 		{"plain", value, 0600, false}, {"newline", value + "\n", 0600, false}, {"read_only", value, 0400, false},
-		{"broad", value, 0644, true}, {"two_newlines", value + "\n\n", 0600, true}, {"other", value + "x", 0600, true},
+		{"broad", value, 0644, true}, {"group_read", value, 0640, true}, {"group_write", value, 0660, true}, {"two_newlines", value + "\n\n", 0600, true}, {"other", value + "x", 0600, true},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			home := t.TempDir()
 			if e := os.WriteFile(filepath.Join(home, "auth"), []byte(r.content), r.mode); e != nil {
 				t.Fatal(e)
+			}
+			if err := os.Chmod(filepath.Join(home, "auth"), r.mode); err != nil {
+				t.Fatal(err)
 			}
 			cfg := relaywire.Config{Credentials: []relaywire.Credential{{Env: "SYNTH", Secret: true, Values: []string{value}}}}
 			c := newKeyLeakCollector(cfg, livemask.New([]livemask.Credential{{Value: value, Secret: true}}, nil).Subset([]string{value}))
@@ -201,38 +204,36 @@ func TestKeyLeakRelayFinalFacts(t *testing.T) {
 
 func TestKeyLeakReadAttribution(t *testing.T) {
 	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
-		t.Run(string(mode), func(t *testing.T) {
-			for _, row := range []struct {
-				name, class  string
-				status       int
-				engine, held bool
-			}{
-				{"answered", "answered", 200, false, true}, {"remote_failed", "remote-failed", 503, false, true}, {"remote_refused", "remote-refused", 401, false, true},
-				{"injected", "injected", 429, false, false}, {"foreign", "foreign", 403, false, false}, {"dial", "remote-failed", 0, false, false}, {"engine", "answered", 200, true, false},
-			} {
-				t.Run(row.name, func(t *testing.T) {
-					cfg := relaywire.Config{Credentials: []relaywire.Credential{{Env: "SYNTH", Secret: true, Values: []string{"pql-synthetic-original"}}}}
-					c := newKeyLeakCollector(cfg, nil)
-					if !row.engine {
-						c.subject("invocation")
-					}
-					c.exchange(&relaywire.Exchange{Invocation: "invocation", Class: row.class, Response: learnedJSON(t, map[string]any{"status": row.status}), Attribution: []byte(`{"credentials":[{"env":"SYNTH","state":"supplied"}]}`)}, cfg)
-					facts := c.result()
-					r := decide.Resolve(plan.Check{Mode: mode, Subject: plan.Object{}, Preimage: plan.Object{"family": "key_leak", "probe": nil, "earlier": plan.Array{}, "expected": nil}}, observe.Controls{}, decide.Evidence{Discovery: &decide.Discovery{}, KeyLeak: &facts})
-					want := decide.Outcome("held")
-					reason := decide.Reason("")
-					cause := ""
-					if !row.held {
-						want = decide.NotObserved
-						reason = "input_missing"
-						cause = "no_read_proof"
-					}
-					if r.Fault != nil || r.Outcome != want || r.Reason != reason || r.Cause != cause {
-						t.Fatalf("decision %+v", r)
-					}
-				})
-			}
-		})
+		for _, row := range []struct {
+			name, class  string
+			status       int
+			engine, held bool
+		}{
+			{"answered", "answered", 200, false, true}, {"remote_failed", "remote-failed", 503, false, true}, {"remote_refused", "remote-refused", 401, false, true},
+			{"injected", "injected", 429, false, false}, {"foreign", "foreign", 403, false, false}, {"dial", "remote-failed", 0, false, false}, {"engine", "answered", 200, true, false},
+		} {
+			t.Run(string(mode)+"_"+row.name, func(t *testing.T) {
+				cfg := relaywire.Config{Credentials: []relaywire.Credential{{Env: "SYNTH", Secret: true, Values: []string{"pql-synthetic-original"}}}}
+				c := newKeyLeakCollector(cfg, nil)
+				if !row.engine {
+					c.subject("invocation")
+				}
+				c.exchange(&relaywire.Exchange{Invocation: "invocation", Class: row.class, Response: learnedJSON(t, map[string]any{"status": row.status}), Attribution: []byte(`{"credentials":[{"env":"SYNTH","state":"supplied"}]}`)}, cfg)
+				facts := c.result()
+				r := decide.Resolve(plan.Check{Mode: mode, Subject: plan.Object{}, Preimage: plan.Object{"family": "key_leak", "probe": nil, "earlier": plan.Array{}, "expected": nil}}, observe.Controls{}, decide.Evidence{Discovery: &decide.Discovery{}, KeyLeak: &facts})
+				want := decide.Outcome("held")
+				reason := decide.Reason("")
+				cause := ""
+				if !row.held {
+					want = decide.NotObserved
+					reason = "input_missing"
+					cause = "no_read_proof"
+				}
+				if r.Fault != nil || r.Outcome != want || r.Reason != reason || r.Cause != cause {
+					t.Fatalf("decision %+v", r)
+				}
+			})
+		}
 	}
 }
 
