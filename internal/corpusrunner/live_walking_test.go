@@ -23,7 +23,6 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
-	"github.com/vinnyp/press-quality-lab/internal/subject"
 )
 
 func TestLiveWalkingCorpus(t *testing.T) {
@@ -33,7 +32,7 @@ func TestLiveWalkingCorpus(t *testing.T) {
 }
 
 func TestU16aAuthoredWalkingCorpus(t *testing.T) {
-	for _, id := range []string{"case-294", "case-296", "case-298", "case-300", "case-302", "case-306", "case-384", "case-386", "case-529", "case-533", "case-647"} {
+	for _, id := range []string{"case-182", "case-184", "case-294", "case-296", "case-298", "case-300", "case-302", "case-306", "case-384", "case-386", "case-529", "case-533", "case-647"} {
 		t.Run(strings.ReplaceAll(id, "-", "_"), func(t *testing.T) { liveWalkingCase(t, "known_good", id) })
 	}
 }
@@ -75,12 +74,6 @@ func liveWalkingCase(t *testing.T, form, caseID string) {
 	}
 	caseDir := filepath.Join("../../", kitpath.Active, "cases", caseID)
 	subjectDoc := read(filepath.Join(caseDir, "subject.json"))
-	for _, computation := range subject.Computations(subject.File(subjectDoc)) {
-		argv := walkingArray(computation["argv"])
-		if len(argv) > 0 && filepath.IsAbs(walkingString(argv[0])) {
-			t.Skip("QL21 requires approved digests for computation copies; QL26 excludes absolute executable digests; owner decision required")
-		}
-	}
 	subjectDoc["binary"] = "live-subject"
 	subjectPath := filepath.Join(dir, "subject.json")
 	if err = os.WriteFile(subjectPath, strictjson.Write(subjectDoc), 0600); err != nil {

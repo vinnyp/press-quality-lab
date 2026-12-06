@@ -27,11 +27,18 @@ func (s *liveCommandSource) invokeComputation(key observe.Key, spec observe.Spec
 		path = executable.Path
 	}
 	copy, ok := s.p.LiveCopies[path]
-	if !ok {
+	system := ""
+	if filepath.IsAbs(argv[0]) && (strings.HasPrefix(argv[0], "/bin/") || strings.HasPrefix(argv[0], "/usr/bin/")) {
+		system = argv[0]
+	}
+	if !ok && system == "" {
 		return run, &plan.Fault{Rule: "KTD8", Cause: "missing staged computation"}
 	}
 	argv = decide.Substitute(argv, s.p.SeedDirectory, s.p.SubjectDirectory, map[string]string{})
 	for i, arg := range argv {
+		if i == 0 && system != "" {
+			continue
+		}
 		path := s.p.DeclaredFiles[arg]
 		if path == "" {
 			path = arg
@@ -80,7 +87,7 @@ func (s *liveCommandSource) invokeComputation(key observe.Key, spec observe.Spec
 	if _, err = f.Seek(0, 0); err != nil {
 		return run, err
 	}
-	run, err = observeLive(&s.process, unconfined.Invocation{Copy: copy, Args: argv[1:], Settings: unconfined.Settings{Home: home, AccountHome: s.accountHome, Declared: declared}, Input: f, Budget: unconfined.Budget{Duration: time.Duration(spec.BudgetSeconds) * time.Second}}, nil, "")
+	run, err = observeLive(&s.process, unconfined.Invocation{Copy: copy, SystemExecutable: system, Args: argv[1:], Settings: unconfined.Settings{Home: home, AccountHome: s.accountHome, Declared: declared}, Input: f, Budget: unconfined.Budget{Duration: time.Duration(spec.BudgetSeconds) * time.Second}}, nil, "")
 	if value, ok := observe.ParseComputed(run.Stdout, run.StdoutCut, run.StdoutSeen); ok {
 		run.Details.Printed = &observe.PrintedValue{Value: value}
 	}

@@ -71,6 +71,9 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 				own.Preimage[k] = v
 			}
 			own.Preimage["family"], own.Preimage["probe"] = "mcp", "start"
+			// The start carries handshake and exchange facts, not the tool
+			// step's request assertion or its computed accepted exit code.
+			own.Preimage["predicate"], own.Preimage["expected"] = nil, nil
 		}
 		r, step := liveInvocationDecision(own, inv.Run, e)
 		if start && (step == 0 || step > 21) {
@@ -232,6 +235,9 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 			return unobserved("precondition_unmet", cause), 19
 		}
 	}
+	if ch.Preimage["read_exchanges_only"] == true {
+		return Result{}, 0
+	}
 	if (t.OverBudget || t.AtCeiling) && t.Deadline > 0 && t.Elapsed >= t.Deadline {
 		return Result{Outcome: "not_held", FailureKind: "over_budget", Level: 7}, 20
 	}
@@ -325,6 +331,20 @@ func validateLiveFacts(f *observe.LiveFacts) {
 // RunbookServerMayCall applies the first tool step's ordered prerequisites to
 // its server start before the collector sends that step's tool call.
 func RunbookServerMayCall(ch plan.Check, c observe.Controls, e Evidence) bool {
+	// Only prerequisites and the start's own observations can prevent the
+	// first call. The call's assertions, reads and comparisons are not ready.
+	pre := plan.Object{}
+	for k, v := range ch.Preimage {
+		pre[k] = v
+	}
+	pre["predicate"], pre["expected"] = nil, nil
+	parameters := plan.Object{}
+	for k, v := range object(pre["parameters"]) {
+		parameters[k] = v
+	}
+	parameters["compares"] = nil
+	pre["parameters"] = parameters
+	ch.Preimage = pre
 	if BeforeComputations(ch, c, e).Level != 0 {
 		return false
 	}

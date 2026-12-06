@@ -70,6 +70,7 @@ func computationReads(ch plan.Check, e Evidence) []observe.Invocation {
 func readExchangeDecision(ch plan.Check, inv observe.Invocation, e Evidence) (Result, int) {
 	own := invocationCheck(ch, inv)
 	own.Preimage["coverage_expects_success"] = expectsSuccessfulStep(ch, e)
+	own.Preimage["read_exchanges_only"] = true
 	r, step := liveInvocationDecision(own, inv.Run, e)
 	if step == 8 || step >= 10 && step <= 14 || step == 19 {
 		return r, step

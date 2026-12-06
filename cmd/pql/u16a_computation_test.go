@@ -58,6 +58,27 @@ func TestU16aComputationRunner(t *testing.T) {
 	if err != nil || run.End.Code != 0 || string(run.Stdout) != "true\n" || run.Details.Printed == nil || run.Details.Printed.Value != true || run.Live == nil || run.Live.Timing.Budget != 30*time.Second {
 		t.Fatalf("run %+v err %v", run, err)
 	}
+	for _, row := range []struct {
+		name    string
+		argv    plan.Array
+		missing bool
+	}{
+		{"UsrBin", plan.Array{"/usr/bin/printf", "true"}, false},
+		{"Bin", plan.Array{"/bin/sh", "-c", "printf true"}, false},
+		{"Absent", plan.Array{"/usr/bin/pql_synthetic_absent"}, true},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			// A bogus copy proves system tools do not consult staged bytes.
+			s.p.LiveCopies[liveString(row.argv[0])] = throwaway.LiveCopy{Path: filepath.Join(home, "absent")}
+			run, err := s.Invoke(observe.Key{"computation": row.argv}, observe.Spec{HomePath: home, BudgetSeconds: 30}, observe.LiveInput{})
+			if err != nil || run.CopyChanged || (run.Live == nil || run.Live.CouldNotStart != row.missing) {
+				t.Fatalf("system run %+v err %v", run, err)
+			}
+			if !row.missing && (run.End.Code != 0 || string(run.Stdout) != "true" || run.Details.Printed == nil || run.Details.Printed.Value != true) {
+				t.Fatalf("system result %+v", run)
+			}
+		})
+	}
 	// A changed argument copy refuses the run before the process can read it.
 	if err := os.WriteFile(dataCopy.Path, []byte("changed"), 0600); err != nil {
 		t.Fatal(err)

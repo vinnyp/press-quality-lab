@@ -8,6 +8,28 @@ import (
 	"time"
 )
 
+func TestU16aServerStartIgnoresToolPredicate(t *testing.T) {
+	for _, row := range []struct {
+		name, predicate string
+		expected        plan.Object
+	}{
+		{"Request", "request_equals", plan.Object{"literal": plan.Object{"position": strictjson.Number("1"), "method": "GET", "path": "items", "query": plan.Array{}, "body": nil}}},
+		{"ComputedExit", "exit_code", plan.Object{"computation": plan.Object{"argv": plan.Array{"/usr/bin/printf", "0"}}, "reads": plan.Array{}}},
+		{"Compares", "stdout_equals", plan.Object{"literal": "value"}},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{"live": plan.Object{"mcp": plan.Object{"tools": plan.Array{plan.Object{"name": "read"}}}}}, Preimage: plan.Object{"family": nil, "probe": nil, "earlier": plan.Array{}, "runbook": "book", "step": "tool", "predicate": row.predicate, "expected": row.expected, "invocation": plan.Object{"tool": "read"}, "parameters": plan.Object{"exit_codes": nil}}}
+			if row.name == "Compares" {
+				object(ch.Preimage["parameters"])["compares"] = plan.Object{"steps": plan.Array{"before", "tool"}}
+			}
+			start := observe.Invocation{Key: observe.Key{"kind": "server_start", "runbook": "book"}, Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}, MCP: &observe.MCPFacts{Kind: "result"}}}}
+			if !RunbookServerMayCall(ch, observe.Controls{}, Evidence{Invocations: []observe.Invocation{start}}) {
+				t.Fatalf("successful server start prevented the tool call: before %+v after %+v", BeforeComputations(ch, observe.Controls{}, Evidence{Invocations: []observe.Invocation{start}}), liveLevel7(ch, observe.Controls{}, Evidence{Invocations: []observe.Invocation{start}}))
+			}
+		})
+	}
+}
+
 func TestU16aToolOutcomes(t *testing.T) {
 	for _, row := range []struct {
 		name          string

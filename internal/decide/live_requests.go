@@ -295,6 +295,18 @@ func expectsSuccessfulStep(ch plan.Check, e Evidence) bool {
 	}
 	accepted := array(object(ch.Preimage["parameters"])["exit_codes"])
 	if ch.Preimage["predicate"] == "exit_code" {
+		if comp := object(object(ch.Preimage["expected"])["computation"]); comp != nil {
+			ready := false
+			for _, inv := range e.Invocations {
+				if inv.Key["runbook"] == ch.Preimage["runbook"] && inv.Key["step"] == ch.Preimage["step"] && strictjson.EqualJSON(inv.Key["computation"], comp["argv"]) && inv.Run.Details.Printed != nil {
+					ready = true
+				}
+			}
+			// A computation with no value establishes no accepted success code.
+			if !ready {
+				return false
+			}
+		}
 		accepted = plan.Array{Expected(ch, e)}
 	}
 	if accepted == nil {

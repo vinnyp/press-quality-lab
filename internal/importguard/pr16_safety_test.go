@@ -300,7 +300,8 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"cmd/pql/u16a_computation_test.go":                 "ac639c8c56c14df7fd4bed1bf071936f4a46cf6d081354b4eb6f21d6d18b3e44",
+	"internal/corpusrunner/u16a_mixed_test.go":         "a55caca9ef8fbfa2b1351e67f7d7d7d304850f88d336311f357c4d228398be28",
+	"cmd/pql/u16a_computation_test.go":                 "13c217077ebeacd5d1e29e54e8d1040187b06547686e6021f0d4159c4913ce5b",
 	"cmd/pql/u16a_observation_test.go":                 "8fbddda5732303aa60c8ba4b8e00ff38bb6633e2d6cb452ab07704a5d147a2e8",
 	"cmd/pql/u15_leak_process_test.go":                 "20b3656ac125c270b4c45eabf9cc7710443eddea9dbe4d3c9b95a01eddb0e1fb",
 	"internal/mcp/second_fix_test.go":                  "dbe6fabe2a0c4b29fe589409d048f1757edc4e481979355da8ba9d194c897601",
@@ -316,7 +317,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/live_real_api_process_test.go":            "1acc2dbec659d2ef33345b8e0f5085fe43552433e539e84601b29077e1711e70",
 	"cmd/pql/live_real_process_test.go":                "8952958bf56d00e9b810ee18b66f5d98c5befa4d4b2585be5c513db2c07fae77",
 	"cmd/pql/live_fault_process_test.go":               "a22fe391ae1dad9132cfd4c6ca1381e7c3c4aa21f802cbbb2fa620ca3165267c",
-	"internal/corpusrunner/live_walking_test.go":       "92a3274929d3d4a7eea194495a71339921b5ef696fb44234b2289f05d1e503c2",
+	"internal/corpusrunner/live_walking_test.go":       "bedb3fbb99924923f57a34cda6a8dd48a21a8efc4176a094808cf4721cde0fca",
 	"cmd/pql/live_walking_scripted_test.go":            "6170cfdfcc6fd915b56c2e839607725299d1a9945895b222e07abec84d83a348",
 	"cmd/pql/recording_schema_test.go":                 "9eec8298e683177f8197d1088430eb0206991064df2b5f5fa0291ff6b4a607f5",
 	"internal/unconfined/relay_round6_test.go":         "17d9e3ef4d105bc4e8536e5d452a961bbb68585b5a0a96891b23c4b2ba29ce0d",
@@ -432,7 +433,7 @@ func TestPR16BuiltCommandSafetyInventory(t *testing.T) {
 			return err
 		}
 		name := filepath.ToSlash(strings.TrimPrefix(path, "../../"))
-		if strings.HasPrefix(name, "internal/formtest/suitebuild/") || name == "internal/unconfined/relay_round6_test.go" || name == "cmd/pql/replay_placeholder_process_test.go" {
+		if name == "internal/corpusrunner/u16a_mixed_test.go" || strings.HasPrefix(name, "internal/formtest/suitebuild/") || name == "internal/unconfined/relay_round6_test.go" || name == "cmd/pql/replay_placeholder_process_test.go" {
 			found = true
 		}
 		if found {

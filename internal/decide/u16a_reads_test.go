@@ -7,7 +7,41 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
+
+func TestU16aComputedExitReads(t *testing.T) {
+	for _, name := range []string{"Ready", "MissingPrinted", "MissingPrinted4xx"} {
+		t.Run(name, func(t *testing.T) {
+			ch, e := authoredRequestFixture()
+			argv := plan.Array{"/usr/bin/printf", "0"}
+			ch.Preimage["predicate"] = "exit_code"
+			ch.Preimage["expected"] = plan.Object{"computation": plan.Object{"argv": argv, "captures": plan.Array{}}, "reads": plan.Array{"before", "own"}}
+			before := e.Invocations[0]
+			before.Key = observe.Key{"runbook": "book", "step": "before"}
+			if name == "MissingPrinted4xx" {
+				facts := *before.Run.Live
+				facts.Exchanges = append([]observe.Exchange{}, facts.Exchanges...)
+				facts.Exchanges[0].Status = 404
+				before.Run.Live = &facts
+			}
+			e.Captures = []observe.Invocation{before}
+			computed := observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}}}
+			if name == "Ready" {
+				computed.Details.Printed = &observe.PrintedValue{Value: strictjson.Number("0")}
+			}
+			e.Invocations = append(e.Invocations, observe.Invocation{Key: observe.Key{"runbook": "book", "step": "own", "computation": argv}, Run: computed})
+			got := Resolve(ch, observe.Controls{}, e)
+			if name == "Ready" {
+				if got.Outcome != "held" {
+					t.Fatalf("got %+v", got)
+				}
+			} else if got.Outcome != NotObserved || got.Reason != "computation_failed" || got.Level != 6 {
+				t.Fatalf("got %+v", got)
+			}
+		})
+	}
+}
 
 func TestU16aReadReasonBeforeComputation(t *testing.T) {
 	for _, row := range []struct {
