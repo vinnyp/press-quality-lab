@@ -67,23 +67,47 @@ func syncLinkTarget(ch plan.Check, x observe.Exchange, link string) *url.URL {
 	return target
 }
 
-func syncLinkOutside(ch plan.Check, x observe.Exchange, link string) bool {
+// syncAllowedLink applies QL31 to the unresolved path, before ResolveReference
+// can erase dot segments. Both enumeration and pinned links use this check.
+func syncAllowedLink(ch plan.Check, x observe.Exchange, link string) *url.URL {
+	ref, err := url.Parse(link)
+	if err != nil {
+		return nil
+	}
+	rawPath := ref.EscapedPath()
+	lower := strings.ToLower(rawPath)
+	if ref.User != nil || strings.Contains(lower, "%2e") || strings.Contains(lower, "%2f") || strings.Contains(lower, "%5c") {
+		return nil
+	}
+	for _, segment := range strings.Split(rawPath, "/") {
+		if segment == "." || segment == ".." {
+			return nil
+		}
+	}
 	target := syncLinkTarget(ch, x, link)
 	if target == nil {
-		return false
+		return nil
 	}
 	live := object(ch.Subject["live"])
 	basePath, ok := live["base_path"].(string)
 	if !ok {
-		return false
+		return nil
 	}
-	prefix := strings.TrimSuffix(basePath, "/") + "/"
-	return target.Scheme+"://"+target.Host != live["origin"] || !strings.HasPrefix(target.EscapedPath(), prefix)
+	root := strings.TrimSuffix(basePath, "/")
+	path := target.EscapedPath()
+	if target.Scheme+"://"+target.Host != live["origin"] || (path != root && !strings.HasPrefix(path, root+"/")) {
+		return nil
+	}
+	return target
+}
+
+func syncLinkOutside(ch plan.Check, x observe.Exchange, link string) bool {
+	return syncAllowedLink(ch, x, link) == nil
 }
 
 func syncLinkRequest(ch plan.Check, x observe.Exchange, link string) plan.Object {
-	target := syncLinkTarget(ch, x, link)
-	if target == nil || syncLinkOutside(ch, x, link) {
+	target := syncAllowedLink(ch, x, link)
+	if target == nil {
 		return nil
 	}
 	live := object(ch.Subject["live"])
@@ -91,12 +115,13 @@ func syncLinkRequest(ch plan.Check, x observe.Exchange, link string) plan.Object
 	if !ok {
 		return nil
 	}
-	prefix := strings.TrimSuffix(basePath, "/") + "/"
+	root := strings.TrimSuffix(basePath, "/")
+	path := strings.TrimPrefix(strings.TrimPrefix(target.EscapedPath(), root), "/")
 	query, ok := syncURLQuery(target.RawQuery)
 	if !ok {
 		return nil
 	}
-	return plan.Object{"method": "GET", "path": strings.TrimPrefix(target.EscapedPath(), prefix), "query": query, "body": nil}
+	return plan.Object{"method": "GET", "path": path, "query": query, "body": nil}
 }
 
 func stringNumber(v any) string { return string(syncCanonical(v)) }

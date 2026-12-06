@@ -676,6 +676,33 @@ func testSyncEngineWire(t *testing.T, scenario string, source *liveCommandSource
 						t.Fatalf("credential state %s", state.State)
 					}
 				}
+				if strings.HasPrefix(scenario, "sync_wire_target_") {
+					params["enumeration"] = plan.Object{"paging": plan.Object{"link": "/next"}, "end_marker": plan.Object{"pointer": "/end", "value": true}, "max_pages": strictjson.Number("3")}
+					ch := plan.Check{Mode: mode, Subject: plan.Object(p.Subject), Preimage: pre}
+					pages := 1
+					complete := false
+					for page := 1; page <= 3; page++ {
+						next, done := decide.SyncEnumerationNext(ch, page, run)
+						complete = done
+						if next == nil {
+							break
+						}
+						pre["engine_request"] = next
+						key = plan.EnumerationKey(when, page+1)
+						run, err = source.Invoke(observe.Key(key), observe.Spec{HomePath: home, Before: before, NeedsCredential: true, Preimage: pre}, observe.LiveInput{Credentials: "supplied"})
+						if err != nil {
+							t.Fatal(err)
+						}
+						pages++
+					}
+					want := 1
+					if scenario == "sync_wire_target_control" {
+						want = 2
+					}
+					if pages != want || complete != (want == 2) {
+						t.Fatalf("pages %d complete %v", pages, complete)
+					}
+				}
 				if scenario == "sync_wire_redirect" {
 					pre["probe"] = "run"
 					request["query"] = plan.Array{}
@@ -689,6 +716,9 @@ func testSyncEngineWire(t *testing.T, scenario string, source *liveCommandSource
 		}
 		if err := source.close(); err != nil {
 			t.Fatal(err)
+		}
+		if strings.HasPrefix(scenario, "sync_wire_target_") && len(source.final.Refusals) != 0 {
+			t.Fatalf("unexpected refusals %+v", source.final.Refusals)
 		}
 		if t.Failed() {
 			return

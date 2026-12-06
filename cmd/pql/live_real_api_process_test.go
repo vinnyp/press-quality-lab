@@ -2,6 +2,7 @@ package main_test
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -29,7 +31,7 @@ func TestLiveSourceRealRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
-	for _, mode := range []string{"sync_wire_lower", "sync_wire_mixed", "sync_wire_query", "sync_wire_cookie", "sync_wire_basic", "sync_wire_redirect", "sync_enumeration", "sync_enumeration_missing", "sync_enumeration_truncated", "sync_cursor", "sync_link", "sync_counter", "sync_short", "sync_retry", "sync_no_retry", "sync_omitted", "key_echo", "key_shape", "key_invented", "key_file", "key_unreadable", "key_inside", "key_control", "key_request", "key_seven", "key_eight", "key_outside", "error_path", "error_path_success", "error_path_fallback_store", "error_path_fallback_remote", "error_path_fallback_missing", "scoped", "discovery", "leak", "credential_control", "budget", "recording", "recording_bound", "no_recording_bound", "recording_location", "recording_location_https", "identity_refusal", "approved_location", "stream_bound"} {
+	for _, mode := range []string{"sync_wire_target_control", "sync_wire_target_scheme", "sync_wire_target_host", "sync_wire_target_port", "sync_wire_target_userinfo", "sync_wire_target_dot", "sync_wire_target_dotdot", "sync_wire_target_backslash", "sync_wire_target_encoded_dot", "sync_wire_target_encoded_slash", "sync_wire_target_encoded_backslash", "sync_wire_target_outside", "sync_wire_target_boundary", "sync_wire_lower", "sync_wire_mixed", "sync_wire_query", "sync_wire_cookie", "sync_wire_basic", "sync_wire_redirect", "sync_enumeration", "sync_enumeration_missing", "sync_enumeration_truncated", "sync_cursor", "sync_link", "sync_counter", "sync_short", "sync_retry", "sync_no_retry", "sync_omitted", "key_echo", "key_shape", "key_invented", "key_file", "key_unreadable", "key_inside", "key_control", "key_request", "key_seven", "key_eight", "key_outside", "error_path", "error_path_success", "error_path_fallback_store", "error_path_fallback_remote", "error_path_fallback_missing", "scoped", "discovery", "leak", "credential_control", "budget", "recording", "recording_bound", "no_recording_bound", "recording_location", "recording_location_https", "identity_refusal", "approved_location", "stream_bound"} {
 		t.Run(mode, func(t *testing.T) {
 			form := "known_good"
 			switch mode {
@@ -100,6 +102,7 @@ func TestLiveSourceRealRelay(t *testing.T) {
 			}
 			useTLS := mode == "key_seven" || mode == "key_eight"
 			api := fakeapi.Start(t, cfg, useTLS)
+			var targetRequests atomic.Int32
 			if strings.HasPrefix(mode, "sync_wire_") {
 				wireAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					if r.URL.Path == "/.well-known/pql-fake-api-identity" {
@@ -111,6 +114,44 @@ func TestLiveSourceRealRelay(t *testing.T) {
 					if mode == "sync_wire_redirect" {
 						w.Header().Set("Location", "http://127.0.0.2:1/other")
 						w.WriteHeader(302)
+						return
+					}
+					if strings.HasPrefix(mode, "sync_wire_target_") {
+						targetRequests.Add(1)
+						link := "?page=2"
+						switch strings.TrimPrefix(mode, "sync_wire_target_") {
+						case "scheme":
+							link = "https://127.0.0.1:1/api/widgets"
+						case "host":
+							link = "http://127.0.0.2:1/api/widgets"
+						case "port":
+							link = "http://127.0.0.1:2/api/widgets"
+						case "userinfo":
+							link = "http://supplied" + "@" + "127.0.0.1:1/api/widgets"
+						case "dot":
+							link = "/api/./widgets"
+						case "dotdot":
+							link = "../api/widgets"
+						case "backslash":
+							link = `/api/widgets\more`
+						case "encoded_dot":
+							link = "/api/widgets%2emore"
+						case "encoded_slash":
+							link = "/api/widgets%2fmore"
+						case "encoded_backslash":
+							link = "/api/widgets%5cmore"
+						case "outside":
+							link = "/outside/widgets"
+						case "boundary":
+							link = "/api_other/widgets"
+						}
+						body := map[string]any{"next": link}
+						if r.URL.Query().Get("page") == "2" {
+							body = map[string]any{"end": true}
+						}
+						if e := json.NewEncoder(w).Encode(body); e != nil {
+							t.Error(e)
+						}
 						return
 					}
 					value := r.Header.Get("X-Supplied")
@@ -169,6 +210,15 @@ func TestLiveSourceRealRelay(t *testing.T) {
 				t.Fatalf("scenario %v: %s", err, out)
 			} else {
 				t.Logf("%s", out)
+			}
+			if strings.HasPrefix(mode, "sync_wire_target_") {
+				want := int32(2)
+				if mode == "sync_wire_target_control" {
+					want = 4
+				}
+				if got := targetRequests.Load(); got != want {
+					t.Fatalf("upstream page requests %d want %d", got, want)
+				}
 			}
 			if strings.HasPrefix(mode, "error_path") && len(api.API.Requests()) != 2 {
 				t.Fatalf("error arms forwarded %d requests including identity", len(api.API.Requests()))
