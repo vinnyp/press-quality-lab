@@ -16,19 +16,27 @@ func TestSyncSampleReport(t *testing.T) {
 			p := plan.Object{"records": plan.Object{"part": "/items/*", "key": "/id"}, "search": plan.Object{"field": "/name", "key": "/*", "query": plan.Object{"flag": "--query"}}}
 			key := plan.ProbeKey("sync", "search", plan.Array{"search", "--query=sampled_value"}, 1)
 			ch := collect.Check{Plan: plan.Check{Mode: mode, Preimage: plan.Object{"family": "sync", "probe": "search", "parameters": p}, Keys: []plan.Object{key}}, Invocations: []observe.Invocation{{Key: observe.Key(key), Run: observe.Run{Stdout: []byte(`[]`), StdoutSeen: 2}}}, Captures: []observe.Invocation{{Key: observe.Key(plan.ProbeKey("sync", "run", plan.Array{"sync"}, 1)), Run: observe.Run{Live: &observe.LiveFacts{Exchanges: []observe.Exchange{{Class: "answered", Status: 200, ResponseBody: []byte(`{"items":[{"id":"record_value","name":"sampled_value"},{"id":2,"name":"bad\u0000value"},{"id":true,"name":"ignored"}]}`)}}}}}}}
+			ch.Result.Outcome = "held"
 			r, err := checkResolution(ch, record.NewMasker(nil, nil))
 			if err != nil {
 				t.Fatal(err)
 			}
 			observed := subjectObject(r.Observed)
 			for _, field := range []string{"invocations", "sync"} {
-				raw := strictjson.Write(observed[field])
 				if observed[field] == nil {
 					t.Fatal("missing", field)
 				}
-				if bytes.Contains(raw, []byte("sampled_value")) || bytes.Contains(raw, []byte("record_value")) || bytes.Contains(raw, []byte("bad")) {
-					t.Fatal("raw value in report", string(raw))
-				}
+			}
+			resolution, _, err := record.Build(record.Input{Mode: mode, Plan: plan.Plan{Checks: []plan.Check{ch.Plan}}, Results: map[string]record.Resolution{ch.Plan.ID: r}, Masker: record.NewMasker(nil, nil)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw := strictjson.Write(resolution)
+			if !bytes.Contains(raw, []byte(`"sync":`)) || !bytes.Contains(raw, []byte(`"invocations":`)) {
+				t.Fatal("missing report metadata", string(raw))
+			}
+			if bytes.Contains(raw, []byte("sampled_value")) || bytes.Contains(raw, []byte("record_value")) || bytes.Contains(raw, []byte("bad")) {
+				t.Fatal("raw value in resolution", string(raw))
 			}
 			sync := subjectObject(observed["sync"])
 			sample := subjectObject(subjectArray(sync["sample"])[0])

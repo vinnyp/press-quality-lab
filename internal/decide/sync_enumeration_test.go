@@ -13,54 +13,53 @@ import (
 
 func TestSyncEnumeration(t *testing.T) {
 	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
-		t.Run(string(mode), func(t *testing.T) {
-			for _, row := range []struct {
-				name, before, after, store string
-				max                        string
-				want                       Outcome
-				cause                      string
-			}{
-				{"complete", `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}]}`, "1", "held", ""},
-				{"invalid_store_json_number", `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"extra":111111111111111111111111111111111}`, "1", "not_held", ""},
-				{"drift_ignored", `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"},{"id":"d"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}]}`, "1", "held", ""},
-				{"missing_in_both", `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"}]}`, "1", "not_held", ""},
-				{"truncated", `{"records":[{"id":"a"}],"next":"/api/widgets?page=2"}`, `{"records":[{"id":"a"}],"end":true}`, `{"records":[{"id":"a"}]}`, "1", NotObserved, "listing_truncated"},
-				{"floor", `{"records":[{"id":"a"}],"end":true}`, `{"records":[{"id":"a"}],"end":true}`, `{"records":[{"id":"a"}]}`, "1", NotObserved, "record_floor"},
-				{"red_before_floor", `{"records":[{"id":"a"}],"end":true}`, `{"records":[{"id":"a"}],"end":true}`, `{"records":[]}`, "1", "not_held", ""},
-				{"last_state_active", `{"records":[{"id":"a","deleted":true},{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"b"},{"id":"c"}]}`, "1", "not_held", ""},
-				{"last_state_deleted", `{"records":[{"id":"a"},{"id":"a","deleted":true},{"id":"b"},{"id":"c"},{"id":"d"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"},{"id":"d"}],"end":true}`, `{"records":[{"id":"b"},{"id":"c"},{"id":"d"}]}`, "1", "held", ""},
-			} {
-				t.Run(row.name, func(t *testing.T) {
-					ch, e := syncRunFixture(mode)
-					ch.Preimage["probe"] = "enumeration"
-					params := object(ch.Preimage["parameters"])
-					params["records"] = plan.Object{"part": "/records/*", "key": "/id"}
-					params["treatment"] = plan.Object{"deleted": "/deleted", "value": true}
-					params["list"] = plan.Object{"words": plan.Array{"list"}, "key": "/records/*/id", "truncation": nil}
-					params["enumeration"] = plan.Object{"request": plan.Object{"method": "GET", "path": "widgets", "query": plan.Array{}, "body": nil}, "paging": plan.Object{"link": "/next"}, "end_marker": plan.Object{"pointer": "/end", "value": true}, "max_pages": strictjson.Number(row.max)}
-					e.Captures = e.Invocations
-					e.Invocations = nil
-					for i, body := range []string{row.before, row.after, row.store} {
-						key := plan.EnumerationKey("before", 1)
-						if i == 1 {
-							key = plan.EnumerationKey("after", 1)
-						}
-						if i == 2 {
-							key = plan.ProbeKey("sync", "list", plan.Array{"list"}, 1)
-						}
-						run := observe.Run{Stdout: []byte(body), StdoutSeen: int64(len(body)), Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}}}
-						if i < 2 {
-							run.Live.Exchanges = []observe.Exchange{{Class: "answered", Status: 200, Position: 1, Ordinal: 1, Method: "GET", Path: "widgets", ResponseBody: []byte(body)}}
-						}
-						e.Invocations = append(e.Invocations, observe.Invocation{Key: observe.Key(key), Run: run})
+		for _, row := range []struct {
+			name, before, after, store string
+			max                        string
+			want                       Outcome
+			cause                      string
+		}{
+			{"complete", `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}]}`, "1", "held", ""},
+			{"invalid_store_json_number", `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"extra":111111111111111111111111111111111}`, "1", "not_held", ""},
+			{"drift_ignored", `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"},{"id":"d"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}]}`, "1", "held", ""},
+			{"drift_removed", `{"records":[{"id":"a"},{"id":"b"},{"id":"c"},{"id":"d"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}]}`, "1", "held", ""},
+			{"missing_in_both", `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"}]}`, "1", "not_held", ""},
+			{"truncated", `{"records":[{"id":"a"}],"next":"/api/widgets?page=2"}`, `{"records":[{"id":"a"}],"end":true}`, `{"records":[{"id":"a"}]}`, "1", NotObserved, "listing_truncated"},
+			{"floor", `{"records":[{"id":"a"}],"end":true}`, `{"records":[{"id":"a"}],"end":true}`, `{"records":[{"id":"a"}]}`, "1", NotObserved, "record_floor"},
+			{"red_before_floor", `{"records":[{"id":"a"}],"end":true}`, `{"records":[{"id":"a"}],"end":true}`, `{"records":[]}`, "1", "not_held", ""},
+			{"last_state_active", `{"records":[{"id":"a","deleted":true},{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"}],"end":true}`, `{"records":[{"id":"b"},{"id":"c"}]}`, "1", "not_held", ""},
+			{"last_state_deleted", `{"records":[{"id":"a"},{"id":"a","deleted":true},{"id":"b"},{"id":"c"},{"id":"d"}],"end":true}`, `{"records":[{"id":"a"},{"id":"b"},{"id":"c"},{"id":"d"}],"end":true}`, `{"records":[{"id":"b"},{"id":"c"},{"id":"d"}]}`, "1", "held", ""},
+		} {
+			t.Run(string(mode)+"_"+row.name, func(t *testing.T) {
+				ch, e := syncRunFixture(mode)
+				ch.Preimage["probe"] = "enumeration"
+				params := object(ch.Preimage["parameters"])
+				params["records"] = plan.Object{"part": "/records/*", "key": "/id"}
+				params["treatment"] = plan.Object{"deleted": "/deleted", "value": true}
+				params["list"] = plan.Object{"words": plan.Array{"list"}, "key": "/records/*/id", "truncation": nil}
+				params["enumeration"] = plan.Object{"request": plan.Object{"method": "GET", "path": "widgets", "query": plan.Array{}, "body": nil}, "paging": plan.Object{"link": "/next"}, "end_marker": plan.Object{"pointer": "/end", "value": true}, "max_pages": strictjson.Number(row.max)}
+				e.Captures = e.Invocations
+				e.Invocations = nil
+				for i, body := range []string{row.before, row.after, row.store} {
+					key := plan.EnumerationKey("before", 1)
+					if i == 1 {
+						key = plan.EnumerationKey("after", 1)
 					}
-					got := Resolve(ch, observe.Controls{}, e)
-					if got.Fault != nil || got.Outcome != row.want || got.Cause != row.cause {
-						t.Fatalf("%+v", got)
+					if i == 2 {
+						key = plan.ProbeKey("sync", "list", plan.Array{"list"}, 1)
 					}
-				})
-			}
-		})
+					run := observe.Run{Stdout: []byte(body), StdoutSeen: int64(len(body)), Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}}}
+					if i < 2 {
+						run.Live.Exchanges = []observe.Exchange{{Class: "answered", Status: 200, Position: 1, Ordinal: 1, Method: "GET", Path: "widgets", ResponseBody: []byte(body)}}
+					}
+					e.Invocations = append(e.Invocations, observe.Invocation{Key: observe.Key(key), Run: run})
+				}
+				got := Resolve(ch, observe.Controls{}, e)
+				if got.Fault != nil || got.Outcome != row.want || got.Cause != row.cause {
+					t.Fatalf("%+v", got)
+				}
+			})
+		}
 	}
 }
 
