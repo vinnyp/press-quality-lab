@@ -193,3 +193,14 @@ func checkEntryDependency(ch plan.Check, c strictjson.Object) bool {
 	}
 	return liveEntryDependency(copy)
 }
+
+// Replay credential placeholders use QE12, as QL40's settled reading requires.
+func replayCredentialPlaceholder(ch plan.Check) bool {
+	for _, v := range array(object(ch.Subject["live"])["credentials"]) {
+		c := object(v)
+		if placeholder(c["form"]) || placeholder(c["env"]) && replayNeedsPlaceholderCredential(ch) {
+			return true
+		}
+	}
+	return false
+}

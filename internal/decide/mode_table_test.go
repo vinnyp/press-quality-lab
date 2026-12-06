@@ -279,7 +279,7 @@ func TestLiveSameStepInvocationOrder(t *testing.T) {
 		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: 1000000000}, Exchanges: []observe.Exchange{{Class: "remote-failed"}}}}},
 		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: 1000000000}, Exchanges: []observe.Exchange{{Class: "remote-refused"}}}}},
 	}}
-	want := Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "remote_failed", Level: 7}
+	want := Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "remote_failed", CauseExchange: `{"key":{},"method":"","ordinal":0,"position":0}`, Level: 7}
 	if got := liveLevel7(ch, observe.Controls{}, e); got != want {
 		t.Fatal(got)
 	}
@@ -288,6 +288,7 @@ func TestLiveSameStepInvocationOrder(t *testing.T) {
 		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{OverBudget: true, AtCeiling: true, Budget: time.Second, Elapsed: 121 * time.Second, Deadline: 121 * time.Second, Ceiling: 121 * time.Second, CallsExceeded: true}}}},
 	}}
 	want.Cause = "remote_slow"
+	want.CauseExchange = ""
 	if got := d.invocationResult(ch, observe.Controls{}); got != want {
 		t.Fatal(got)
 	}

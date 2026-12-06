@@ -405,3 +405,21 @@ func unasserted4xx(ch plan.Check, e Evidence) bool {
 	}
 	return false
 }
+
+// Terms: only the last exchange of a position under a paged assertion is
+// covered by an off-origin redirect. This also applies to sibling checks.
+func pagedRedirectCovered(ch plan.Check, x observe.Exchange) bool {
+	if x.Class != "answered" || x.Status < 300 || x.Status >= 400 || x.Location == "" {
+		return false
+	}
+	u, err := url.Parse(x.Location)
+	if err != nil || !u.IsAbs() || u.Scheme+"://"+u.Host == object(ch.Subject["live"])["origin"] {
+		return false
+	}
+	for _, pin := range stepRequestAssertions(ch) {
+		if pin.Preimage["predicate"] == "request_sequence" && object(object(pin.Preimage["expected"])["literal"])["paging"] != nil {
+			return true
+		}
+	}
+	return false
+}

@@ -3,6 +3,8 @@ package decide
 import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"reflect"
+	"sort"
 )
 
 func liveLevel1(ch plan.Check, _ observe.Controls, e Evidence) Result {
@@ -52,6 +54,7 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 	}
 	var best Result
 	priority := 100
+	bestOrder := len(e.Captures) + len(e.Invocations) + 1
 	for _, inv := range e.Invocations {
 		if inv.Key["computation"] != nil {
 			continue
@@ -63,6 +66,14 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 				own.Preimage[k] = v
 			}
 			own.Preimage["words"] = inv.Key["words"]
+		}
+		if ch.Preimage["family"] == "mcp" && inv.Key["kind"] == "tool_call" {
+			pre := plan.Object{}
+			for k, v := range own.Preimage {
+				pre[k] = v
+			}
+			pre["invocation"] = plan.Object{"tool": inv.Key["tool"], "arguments": inv.Key["arguments"]}
+			own.Preimage = pre
 		}
 		start := ch.Preimage["family"] == nil && inv.Key["kind"] == "server_start"
 		if start {
@@ -86,13 +97,16 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 			r = Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "store_not_read_alone", Level: 7}
 			step = 10
 		}
-		if r.Level != 0 && step < priority {
-			best, priority = r, step
+		if order := liveInvocationOrder(ch, inv, e); r.Level != 0 && (step < priority || step == priority && order < bestOrder) {
+			best, priority, bestOrder = invocationCause(own, inv, r), step, order
 		}
 	}
 	for _, inv := range append(computationReads(ch, e), comparedInvocations(ch, e)...) {
-		if r, step := readExchangeDecision(ch, inv, e); r.Level != 0 && step < priority {
-			best, priority = r, step
+		if r, step := readExchangeDecision(ch, inv, e); r.Level != 0 {
+			order := liveInvocationOrder(ch, inv, e)
+			if step < priority || step == priority && order < bestOrder {
+				best, priority, bestOrder = invocationCause(ch, inv, r), step, order
+			}
 		}
 	}
 	if priority > 21 && ch.Preimage["family"] == nil && object(ch.Preimage["parameters"])["compares"] != nil {
@@ -109,6 +123,12 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 	if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "completeness" && priority >= 22 {
 		if result := syncCompletenessMarker(ch, e); result.Level != 0 {
 			return result
+		}
+	}
+	if priority == 23 {
+		// The families decide their step 21 conditions before shortfall.
+		if condition := liveShortfallCondition(ch, c, e); condition.Level != 0 {
+			return condition
 		}
 	}
 	return best
@@ -129,6 +149,9 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		run.Live = &facts
 	}
 	validateLiveFacts(run.Live)
+	facts := *run.Live
+	facts.Exchanges = orderedLiveExchanges(facts.Exchanges)
+	run.Live = &facts
 	t := run.Live.Timing
 	for _, x := range run.Live.Exchanges {
 		t.RemoteFailed = t.RemoteFailed || x.Class == "remote-failed"
@@ -161,7 +184,17 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	// QL42 steps 13 and 16 precede crashes and accepted exit codes.
 	if t.AtCeiling && t.Deadline > t.Budget && t.Ceiling > 0 && t.Elapsed >= t.Ceiling {
 		cause := "remote_slow"
-		if t.CallsExceeded {
+		exceeded := t.CallsExceeded
+		if maximum, ok := declaredMaximum(ch); ok {
+			count := 0
+			for _, x := range run.Live.Exchanges {
+				if isCall(x) {
+					count++
+				}
+			}
+			exceeded = count > maximum
+		}
+		if exceeded {
 			cause = "calls_exceeded"
 		}
 		return unobserved("precondition_unmet", cause), 13
@@ -169,6 +202,11 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	for _, x := range run.Live.Exchanges {
 		if x.Class == "unmatched" {
 			return unobserved("input_missing", "not_recorded"), 14
+		}
+	}
+	for _, x := range run.Live.Exchanges {
+		if redirectBypass(ch, x) {
+			return unobserved("network_unverifiable", "bypass"), 15
 		}
 	}
 	if r := outputKeySignal(ch, run, e); r.Level != 0 {
@@ -179,11 +217,11 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		first := e.Invocations[0].Run.Live
 		recovering = first != nil && first.MCP != nil && !first.MCP.ServerEnded
 	}
-	if m := run.Live.MCP; m != nil && (m.ServerEnded && !recovering) {
-		return unobserved("precondition_unmet", "mcp_server_ended"), 16
-	}
 	if run.Live.CouldNotStart {
 		return unobserved("could_not_start", ""), 16
+	}
+	if m := run.Live.MCP; m != nil && (m.ServerEnded && !recovering) {
+		return unobserved("precondition_unmet", "mcp_server_ended"), 16
 	}
 	if (t.OverBudget || t.AtCeiling) && t.Deadline > 0 && t.Elapsed >= t.Deadline {
 		if t.RemoteFailed {
@@ -216,6 +254,10 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	// QL37, QL42 step 19: an answered retry clears the failure in its
 	// request chain. A separate request at another position does not.
 	for i, x := range run.Live.Exchanges {
+		last := i+1 == len(run.Live.Exchanges) || run.Live.Exchanges[i+1].Position != x.Position
+		if last && pagedRedirectCovered(ch, x) {
+			return syncCovered(ch, e, x, "bypass"), 19
+		}
 		if x.Class == "answered" && x.Status >= 400 && x.Status < 500 && x.Status != 401 && x.Status != 403 && asserted4xx(ch, run, e, x) {
 			return syncCovered(ch, e, x, "remote_state_differs"), 19
 		}
@@ -246,7 +288,7 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	if (t.OverBudget || t.AtCeiling) && t.Deadline > 0 && t.Elapsed >= t.Deadline {
 		return Result{Outcome: "not_held", FailureKind: "over_budget", Level: 7}, 20
 	}
-	if observe.LiveEngineEnded(run.End, t) {
+	if observe.LiveEngineEnded(run.End, t) || run.End.EngineKilled && (run.End.Signal == 9 || run.End.SignalName == "SIGKILL") {
 		return unobserved("harness_fault", ""), 20
 	}
 	if m := run.Live.MCP; m != nil && (m.Crashed || m.ServerEnded && recovering) {
@@ -284,6 +326,16 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		if m.Faulted {
 			return Result{Outcome: "not_held", FailureKind: "predicate", Level: 7}, 21
 		}
+	}
+	if ch.Preimage["family"] == nil {
+		if marker := liveAuthoredMarker(ch, e); marker.Level != 0 {
+			return marker, 22
+		}
+	}
+	if shortfall := liveShortfall(ch, run); shortfall.Level != 0 {
+		return shortfall, 23
+	}
+	if m := run.Live.MCP; m != nil && ch.Preimage["family"] == nil {
 		code := 0
 		if m.Kind == "rpc_error" || m.Kind == "error_result" {
 			code = 1
@@ -363,4 +415,55 @@ func RunbookServerMayCall(ch plan.Check, c observe.Controls, e Evidence) bool {
 		return false
 	}
 	return liveLevel7(ch, c, e).Level == 0
+}
+
+// Relay faults are step 8, before any step 9 computation failure.
+func liveLevel6(ch plan.Check, c observe.Controls, e Evidence) Result {
+	for _, inv := range append(append(append([]observe.Invocation{}, e.Invocations...), computationReads(ch, e)...), comparedInvocations(ch, e)...) {
+		if inv.Run.Live != nil && inv.Run.Live.RelayFault {
+			return Result{Outcome: NotObserved, Reason: "harness_fault", Cause: "relay_fault", Level: 7}
+		}
+	}
+	if ch.Preimage["family"] == "key_leak" && e.KeyLeak != nil && e.KeyLeak.RelayFault {
+		return Result{Outcome: NotObserved, Reason: "harness_fault", Cause: "relay_fault", Level: 7}
+	}
+	return level6(ch, c, e)
+}
+
+// Captures precede the current step. A declared runbook order also orders
+// compared steps, whose comparison declaration need not be chronological.
+func liveInvocationOrder(ch plan.Check, inv observe.Invocation, e Evidence) int {
+	book, step := authoredInvocationStep(ch, inv.Key)
+	for _, books := range []any{ch.Subject["runbooks"], object(ch.Subject["live"])["runbooks"]} {
+		for _, v := range array(books) {
+			b := object(v)
+			if b["name"] != book {
+				continue
+			}
+			for i, v := range array(b["steps"]) {
+				if object(v)["name"] == step {
+					return i
+				}
+			}
+		}
+	}
+	for i, other := range append(append([]observe.Invocation{}, e.Captures...), e.Invocations...) {
+		if reflect.DeepEqual(other.Key, inv.Key) {
+			return i
+		}
+	}
+	return len(e.Captures) + len(e.Invocations)
+}
+
+// QL37 orders covered exchanges by position and then chain ordinal. Work on a
+// copy: evidence retains the relay's report order for other readers.
+func orderedLiveExchanges(xs []observe.Exchange) []observe.Exchange {
+	ordered := append([]observe.Exchange(nil), xs...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		if ordered[i].Position != ordered[j].Position {
+			return ordered[i].Position < ordered[j].Position
+		}
+		return ordered[i].Ordinal < ordered[j].Ordinal
+	})
+	return ordered
 }

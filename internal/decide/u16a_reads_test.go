@@ -83,7 +83,7 @@ func TestU16aReadReasonBeforeComputation(t *testing.T) {
 				if row.class == "unmatched" {
 					cause, reason = "not_recorded", "input_missing"
 				}
-				want := Result{Outcome: NotObserved, Reason: reason, Cause: cause, Level: 7}
+				want := Result{Outcome: NotObserved, Reason: reason, Cause: cause, CauseExchange: `{"key":{"runbook":"book","step":"before"},"method":"","ordinal":1,"position":1}`, Level: 7}
 				if got := liveLevel7(ch, observe.Controls{}, e); !reflect.DeepEqual(got, want) {
 					t.Fatalf("deferred got %+v want %+v", got, want)
 				}
