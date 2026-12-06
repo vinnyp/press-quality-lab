@@ -105,7 +105,7 @@ read teardown
 				return Timing{}, nil
 			}
 			a, err := c.Call("hold", json.RawMessage(`{}`), b, nil)
-			if err != nil || a.Class != "timeout" || !c.ended {
+			if err != nil || !a.Timeout || !c.ended {
 				t.Fatalf("answer %+v ended %v err %v", a, c.ended, err)
 			}
 			if ended, err := throwaway.GroupEnded(c.proc.Pid); err != nil || !ended {
@@ -114,11 +114,11 @@ read teardown
 			if a.EndReason.Timeout != row.timeout || a.EndReason.Ceiling != row.ceiling || a.EndReason.Crash || a.EndReason.Teardown {
 				t.Fatalf("end observations %+v", a.EndReason)
 			}
-			if next := call(t, c, "hold", `{}`); next.Class != "server_ended" || next.EndReason != a.EndReason {
+			if next := call(t, c, "hold", `{}`); !next.ServerEnded || next.EndReason != a.EndReason {
 				t.Fatal(next)
 			}
 			tools, later, err := c.List()
-			if err != nil || len(tools) != 0 || later.Class != "server_ended" || later.EndReason != a.EndReason {
+			if err != nil || len(tools) != 0 || !later.ServerEnded || later.EndReason != a.EndReason {
 				t.Fatalf("later listing %+v tools %v err %v", later, tools, err)
 			}
 		})
@@ -168,7 +168,7 @@ read teardown
 func TestOpeningPinnedError(t *testing.T) {
 	c := wire(t, "2026-07-28", []wireStep{{"server/discover", "2026-07-28", `{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"unsupported"}}`}})
 	a, err := c.open()
-	if err != nil || a.Class != "rpc_error" || c.id != 1 {
+	if err != nil || a.Kind != "rpc_error" || c.id != 1 {
 		t.Fatalf("answer %+v id %d err %v", a, c.id, err)
 	}
 }
@@ -176,7 +176,7 @@ func TestOpeningPinnedError(t *testing.T) {
 func TestOpeningUnknownFallback(t *testing.T) {
 	c := wire(t, "", []wireStep{{"server/discover", "2026-07-28", `{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"unsupported"}}`}, {"initialize", "2025-11-25", `{"jsonrpc":"2.0","id":2,"result":{"protocolVersion":"2099-01-01"}}`}})
 	a, err := c.open()
-	if err != nil || a.Class != "protocol_fault" || !a.Faulted {
+	if err != nil || !a.Faulted {
 		t.Fatalf("answer %+v err %v", a, err)
 	}
 }
@@ -229,7 +229,7 @@ func TestStartRefusals(t *testing.T) {
 					t.Error(closeErr)
 				}
 			}
-			if err == nil || err.Error() != want || c != nil || a.Class != "" {
+			if err == nil || err.Error() != want || c != nil || a.Kind != "" {
 				t.Fatalf("answer %+v client %v err %v want %s", a, c != nil, err, want)
 			}
 		})
@@ -259,7 +259,7 @@ func TestOpeningLateDiscover(t *testing.T) {
 	if !c.activeStart.After(initial) || c.activeStart != c.startClock {
 		t.Fatal("silent discover fallback did not begin a fresh clock")
 	}
-	if err != nil || a.Class != "result" || a.Faulted || c.revision != "2025-11-25" {
+	if err != nil || a.Kind != "result" || !a.Faulted || c.revision != "2025-11-25" {
 		t.Fatalf("answer %+v revision %s err %v", a, c.revision, err)
 	}
 }
@@ -280,14 +280,14 @@ read call
 			if crash {
 				a := call(t, c, "end", `{}`)
 				want = EndReason{Crash: true}
-				if a.Class != "crashed" || a.EndReason != want {
+				if !a.Crashed || a.EndReason != want {
 					t.Fatalf("answer %+v", a)
 				}
 			} else if err := c.Close(); err != nil {
 				t.Fatal(err)
 			}
 			next := call(t, c, "end", `{}`)
-			if next.Class != "server_ended" || next.EndReason != want {
+			if !next.ServerEnded || next.EndReason != want {
 				t.Fatalf("later answer %+v", next)
 			}
 		})
@@ -312,7 +312,7 @@ func TestStartDirectoryRefusals(t *testing.T) {
 					t.Error(closeErr)
 				}
 			}
-			if err == nil || err.Error() != "MCP directory must be inside workspace" || c != nil || a.Class != "" {
+			if err == nil || err.Error() != "MCP directory must be inside workspace" || c != nil || a.Kind != "" {
 				t.Fatalf("directory refusal answer %+v client %v err %v", a, c != nil, err)
 			}
 		})
@@ -343,7 +343,7 @@ read release
 		time.Sleep(time.Millisecond)
 	}
 	a := call(t, c, "end", `{}`)
-	if a.Class != "crashed" || a.EndReason != (EndReason{Crash: true}) {
+	if !a.Crashed || a.EndReason != (EndReason{Crash: true}) {
 		t.Fatalf("write crash answer %+v", a)
 	}
 }
@@ -390,7 +390,7 @@ func TestDiscoveryTimeoutEndsStart(t *testing.T) {
 			if err != nil || a.Faulted != row.fault || a.Cut != row.cut || !c.ended || a.EndReason != (EndReason{Timeout: true}) {
 				t.Fatalf("unclean discover timeout %+v ended %v err %v", a, c.ended, err)
 			}
-			if next := call(t, c, "hold", `{}`); next.Class != "server_ended" {
+			if next := call(t, c, "hold", `{}`); !next.ServerEnded {
 				t.Fatal(next)
 			}
 		})

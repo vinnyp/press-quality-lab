@@ -123,7 +123,7 @@ func TestOpeningRules(t *testing.T) {
 			}
 			c := wire(t, row.declared, steps)
 			a, err := c.open()
-			if err != nil || a.Class != row.want {
+			if err != nil || (row.want == "protocol_fault" && !a.Faulted) || (row.want != "protocol_fault" && a.Kind != row.want) {
 				t.Fatalf("%+v %v", a, err)
 			}
 			if row.fallback && c.revision != "2025-06-18" {
@@ -135,7 +135,7 @@ func TestOpeningRules(t *testing.T) {
 func TestRPCError(t *testing.T) {
 	c := wire(t, "2026-07-28", []wireStep{{"tools/call", "2026-07-28", `{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"invalid arguments"}}`}})
 	a, err := c.exchange("tools/call", map[string]any{}, time.Now(), c.options.Budget)
-	if err != nil || a.Class != "rpc_error" || !strings.Contains(string(a.Message), "invalid arguments") {
+	if err != nil || a.Kind != "rpc_error" || !strings.Contains(string(a.Message), "invalid arguments") {
 		t.Fatalf("%+v %v", a, err)
 	}
 }
@@ -145,15 +145,15 @@ func TestMessageBoundary(t *testing.T) {
 		extra int
 		class string
 		cut   bool
-	}{{"AtLimit", 0, "result", false}, {"OverLimit", 1, "result_cut", true}} {
+	}{{"AtLimit", 0, "result", false}, {"OverLimit", 1, "", true}} {
 		t.Run(row.name, func(t *testing.T) {
 			prefix := `{"jsonrpc":"2.0","id":1,"result":{"content":"`
 			suffix := `"}}`
 			reply := prefix + strings.Repeat("x", 1048576-len(prefix)-len(suffix)+row.extra) + suffix
 			c := wire(t, "2026-07-28", []wireStep{{"tools/call", "2026-07-28", reply}})
 			a, err := c.exchange("tools/call", map[string]any{}, time.Now(), c.options.Budget)
-			if err != nil || a.Class != row.class || a.Cut != row.cut || len(a.Message) != 1048576 {
-				t.Fatalf("%s cut %v bytes %d err %v", a.Class, a.Cut, len(a.Message), err)
+			if err != nil || a.Kind != row.class || a.Cut != row.cut || len(a.Message) != 1048576 {
+				t.Fatalf("%s cut %v bytes %d err %v", a.Kind, a.Cut, len(a.Message), err)
 			}
 		})
 	}
@@ -163,11 +163,11 @@ func TestCallTimeout(t *testing.T) {
 	requireNames(t, c)
 	// A past deadline, not a wall-clock assertion about a loaded runner.
 	a, err := c.Call("get_item", json.RawMessage(`{"id":"a"}`), budget(unconfined.Budget{Duration: time.Nanosecond}, nil), nil)
-	if err != nil || a.Class != "timeout" || !a.Timing.OverBudget {
+	if err != nil || !a.Timeout || !a.Timing.OverBudget {
 		t.Fatalf("%+v %v", a, err)
 	}
-	if a = call(t, c, "get_item", `{"id":"a"}`); a.Class != "server_ended" {
-		t.Fatal(a.Class)
+	if a = call(t, c, "get_item", `{"id":"a"}`); !a.ServerEnded {
+		t.Fatal(a.Kind)
 	}
 }
 
@@ -212,7 +212,7 @@ func TestInputReply(t *testing.T) {
 	}()
 	c := &Client{input: reqW, output: outR, reader: bufio.NewReader(outR), revision: "2026-07-28"}
 	a, err := c.exchange("tools/call", map[string]any{}, time.Now(), budget(unconfined.Budget{Duration: 30 * time.Second}, nil))
-	if err != nil || a.Class != "input_required" {
+	if err != nil || !a.InputRequired {
 		t.Errorf("%+v %v", a, err)
 	}
 	if err := reqW.Close(); err != nil {

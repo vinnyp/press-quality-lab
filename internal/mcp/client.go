@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
@@ -64,16 +65,25 @@ type EndReason struct {
 	Crash, Timeout, Ceiling, Teardown bool
 }
 
-// Answer contains observations, never a check verdict. Class is one of result,
-// error_result, rpc_error, input_required, timeout, crashed, server_ended,
-// protocol_fault, or result_cut. Timing is interpreted by the decision layer.
+// Answer keeps the answer kind and independent observations. Kind is empty
+// until a complete result, error_result or rpc_error has arrived. No field
+// chooses which observation the judge must apply.
 type Answer struct {
-	Class           string
-	Message, Result json.RawMessage
-	Faulted, Cut    bool
-	Timing          Timing
-	// EndReason records why this invocation ended the server start, independently of Class.
-	EndReason EndReason
+	Kind                                                       string
+	Message, Result, Error                                     json.RawMessage
+	ErrorMessage                                               string
+	FaultLine                                                  []byte
+	InputRequired, Faulted, Cut, Timeout, Crashed, ServerEnded bool
+	Stdout                                                     []byte
+	StdoutCut                                                  bool
+	Timing                                                     Timing
+	EndReason                                                  EndReason
+}
+
+// Stream is one bounded server stream, with its truncation observation.
+type Stream struct {
+	Bytes []byte
+	Cut   bool
 }
 
 // inputPipe allows the ordering test to observe the actual write boundary.
@@ -101,6 +111,8 @@ type Client struct {
 	// Stderr and StderrCut may be read after Close.
 	Stderr       []byte
 	StderrCut    bool
+	startOutput  Answer
+	StderrStarts []Stream
 	activeStart  time.Time
 	activeBudget Budget
 }
@@ -123,11 +135,13 @@ func Start(o Options) (*Client, Answer, error) {
 		return nil, Answer{}, err
 	}
 	a, err := c.open()
+	c.startOutput = a
 	return c, a, err
 }
 
 func (c *Client) open() (Answer, error) {
 	o := c.options
+	var discoverOutput Answer
 	start := c.startClock
 	if start.IsZero() {
 		start = time.Now()
@@ -139,22 +153,23 @@ func (c *Client) open() (Answer, error) {
 		if err != nil {
 			return a, err
 		}
-		if a.Class == "result" && discovers(a.Result) {
+		if a.Kind == "result" && discovers(a.Result) {
 			return a, nil
 		}
 		if a.Faulted || a.Cut {
 			return a, nil
 		}
 		if o.Revision != "" {
-			if a.Class == "result" {
+			if a.Kind == "result" {
 				return openingFault(a), nil
 			}
 			return a, nil
 		}
-		if a.Class == "timeout" {
+		discoverOutput = a
+		if a.Timeout {
 			c.startClock = time.Now()
 		}
-		if a.Class == "crashed" {
+		if a.Crashed {
 			if err := c.stop(); err != nil {
 				return a, err
 			}
@@ -168,7 +183,8 @@ func (c *Client) open() (Answer, error) {
 		c.revision = "2025-11-25"
 	}
 	a, err := c.exchange("initialize", map[string]any{"protocolVersion": c.revision, "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "pql", "version": "1"}}, c.startClock, o.Budget)
-	if err != nil || a.Class != "result" {
+	prependOutput(&a, discoverOutput)
+	if err != nil || a.Kind != "result" {
 		return a, err
 	}
 	var result struct {
@@ -182,7 +198,13 @@ func (c *Client) open() (Answer, error) {
 	return a, err
 }
 
-func openingFault(a Answer) Answer { a.Class = "protocol_fault"; a.Faulted = true; return a }
+func openingFault(a Answer) Answer {
+	a.Faulted = true
+	if a.FaultLine == nil {
+		a.FaultLine = append([]byte{}, a.Message...)
+	}
+	return a
+}
 func discovers(raw json.RawMessage) bool {
 	var result map[string]json.RawMessage
 	if json.Unmarshal(raw, &result) != nil {
@@ -212,11 +234,14 @@ func (c *Client) List() ([]json.RawMessage, Answer, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	params := map[string]any{}
+	output := c.startOutput
 	var tools []json.RawMessage
 	start := c.startClock
 	for {
 		a, err := c.exchange("tools/list", params, start, c.options.Budget)
-		if err != nil || a.Class != "result" {
+		prependOutput(&a, output)
+		output = a
+		if err != nil || a.Kind != "result" {
 			return tools, a, err
 		}
 		var page struct {
@@ -240,7 +265,7 @@ func (c *Client) Call(name string, arguments json.RawMessage, budget Budget, win
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.ended {
-		return Answer{Class: "server_ended", EndReason: c.endReason}, nil
+		return Answer{ServerEnded: true, EndReason: c.endReason}, nil
 	}
 	if !json.Valid(arguments) {
 		return a, fmt.Errorf("invalid tool arguments")
@@ -297,7 +322,7 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 		}
 	}()
 	if c.ended {
-		return Answer{Class: "server_ended", EndReason: c.endReason}, nil
+		return Answer{ServerEnded: true, EndReason: c.endReason}, nil
 	}
 	c.activeStart = start
 	c.activeBudget = budget
@@ -309,7 +334,7 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 	if err = c.write(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params}); err != nil {
 		if errors.Is(err, os.ErrDeadlineExceeded) {
 			a.Timing, err = c.measure()
-			a.Class = "timeout"
+			a.Timeout = true
 			if method == "server/discover" && c.options.Revision == "" {
 				return a, err
 			}
@@ -320,24 +345,25 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 			return a, errors.Join(err, e)
 		}
 		if exited {
-			a.Class = "crashed"
+			a.Crashed = true
 			return a, c.end(EndReason{Crash: true})
 		}
 		return a, err
 	}
-	inputRequired := false
-	var faultMessage []byte
+
 	var line []byte
+	lineCut := false
 	for {
 		a.Timing, err = c.measure()
 		if err != nil {
 			return a, err
 		}
 		if a.Timing.OverBudget || a.Timing.AtCeiling {
-			a.Class = "timeout"
+			a.Timeout = true
+			a.Cut = a.Cut || lineCut
 			// Only clean discovery silence may continue with initialize. A faulted
 			// or cut discovery cannot fall back, so its timeout ends the start.
-			if method == "server/discover" && c.options.Revision == "" && !a.Faulted && !a.Cut {
+			if method == "server/discover" && c.options.Revision == "" && !a.Faulted && !a.Cut && !lineCut && len(line) == 0 {
 				return a, nil
 			}
 			return a, c.end(timingEnd(a.Timing))
@@ -346,6 +372,7 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 			return a, err
 		}
 		part, readErr := c.reader.ReadSlice('\n')
+		keepOutput(&a, part)
 		terminated := len(part) > 0 && part[len(part)-1] == '\n'
 		if terminated {
 			part = part[:len(part)-1]
@@ -353,12 +380,16 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 		available := MessageBound - len(line)
 		line = append(line, part[:min(len(part), available)]...)
 		if len(part) > available {
-			a.Cut = true
+			lineCut = true
 		}
-		if terminated && a.Cut {
-			a.Class = "result_cut"
-			a.Message = line
-			return a, nil
+		if terminated && lineCut {
+			if !prefixMethod(line) {
+				a.Cut = true
+				a.Message = line
+				return a, nil
+			}
+			line, lineCut = nil, false
+			continue
 		}
 		if !terminated {
 			if errors.Is(readErr, os.ErrDeadlineExceeded) && c.proc != nil {
@@ -367,7 +398,7 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 					return a, e
 				}
 				if exited {
-					a.Class = "crashed"
+					a.Crashed = true
 					a.Message = line
 					return a, c.end(EndReason{Crash: true})
 				}
@@ -376,76 +407,140 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 				continue
 			}
 			if readErr != nil {
-				a.Class = "crashed"
+				a.Crashed = true
 				a.Message = line
 				return a, c.end(EndReason{Crash: true})
 			}
 			continue
 		}
-		var msg struct {
-			JSONRPC string          `json:"jsonrpc"`
-			ID      json.RawMessage `json:"id"`
-			Method  string          `json:"method"`
-			Result  json.RawMessage `json:"result"`
-			Error   json.RawMessage `json:"error"`
-		}
-		if json.Unmarshal(line, &msg) != nil || msg.JSONRPC != "2.0" || (msg.Method == "" && (len(msg.ID) == 0 || (len(msg.Result) == 0) == (len(msg.Error) == 0))) {
-			a.Faulted = true
-			if faultMessage == nil {
-				faultMessage = line
-			}
+		value, valid := strictjson.Read(line, rpcBounds(), nil)
+		obj, object := value.(strictjson.Object)
+		version, versionOK := obj["jsonrpc"].(string)
+		if !valid || !object || !versionOK || version != "2.0" {
+			noteFault(&a, line)
 			line = nil
 			continue
 		}
-		if msg.Method != "" {
-			if len(msg.Result) > 0 || len(msg.Error) > 0 {
-				return openingFault(a), c.stop()
+		// The strict reader owns grammar and exact member matching. Raw values
+		// below retain the peer's spelling for recording and error predicates.
+		var members map[string]json.RawMessage
+		if err := json.Unmarshal(line, &members); err != nil {
+			return a, err
+		}
+		methodValue, hasMethod := obj["method"]
+		_, hasResult := obj["result"]
+		_, hasError := obj["error"]
+		peerID, hasID := obj["id"]
+		if hasMethod {
+			methodName, methodOK := methodValue.(string)
+			if !methodOK || methodName == "" || hasResult || hasError || (hasID && !requestID(peerID)) {
+				noteFault(&a, line)
+				line = nil
+				continue
 			}
-			if len(msg.ID) > 0 {
-				inputRequired = true
-				if err = c.write(map[string]any{"jsonrpc": "2.0", "id": msg.ID, "error": map[string]any{"code": -32601, "message": "method not found"}}); err != nil {
+			if hasID {
+				a.InputRequired = true
+				if err = c.write(map[string]any{"jsonrpc": "2.0", "id": members["id"], "error": map[string]any{"code": -32601, "message": "method not found"}}); err != nil {
 					return a, err
 				}
 			}
 			line = nil
 			continue
 		}
-		if string(msg.ID) != fmt.Sprint(id) {
-			// A late discover answer is not the initialize answer.
-			if method == "initialize" && c.options.Revision == "" {
+		if !hasID || hasResult == hasError || !strictjson.EqualJSON(peerID, strictjson.Number(fmt.Sprint(id))) {
+			noteFault(&a, line)
+			line = nil
+			continue
+		}
+		a.Message = line
+		a.Result = members["result"]
+		a.Error = members["error"]
+		if hasError {
+			body, ok := obj["error"].(strictjson.Object)
+			message, messageOK := body["message"].(string)
+			if !ok || !messageOK {
+				noteFault(&a, line)
 				line = nil
 				continue
 			}
-			a.Class = "protocol_fault"
-			a.Faulted = true
-			a.Message = line
-			return a, c.stop()
-		}
-		a.Message = line
-		a.Result = msg.Result
-		a.Class = "result"
-		if len(msg.Error) > 0 {
-			a.Class = "rpc_error"
+			a.Kind, a.ErrorMessage = "rpc_error", message
 		} else {
-			var result struct {
-				IsError bool `json:"isError"`
+			result, ok := obj["result"].(strictjson.Object)
+			if !ok {
+				noteFault(&a, line)
+				line = nil
+				continue
 			}
-			if json.Unmarshal(msg.Result, &result) != nil {
-				return openingFault(a), c.stop()
+			a.Kind = "result"
+			isError, isErrorOK := result["isError"].(bool)
+			if _, present := result["isError"]; present && !isErrorOK {
+				noteFault(&a, line)
+				line = nil
+				continue
 			}
-			if result.IsError {
-				a.Class = "error_result"
+			if isError {
+				a.Kind = "error_result"
+				// Error-result text is the error message for authored predicates.
+				var content struct {
+					Content []struct{ Type, Text string } `json:"content"`
+				}
+				if err := json.Unmarshal(a.Result, &content); err != nil {
+					return a, err
+				}
+				var texts []string
+				for _, item := range content.Content {
+					if item.Type == "text" {
+						texts = append(texts, item.Text)
+					}
+				}
+				a.ErrorMessage = strings.Join(texts, "\n")
 			}
-		}
-		if inputRequired {
-			a.Class = "input_required"
-		}
-		if a.Faulted {
-			a.Class = "protocol_fault"
-			a.Message = faultMessage
 		}
 		return a, nil
 	}
+}
+
+func rpcBounds() strictjson.Bounds {
+	return strictjson.Bounds{Bytes: MessageBound, Depth: MessageBound, NumberChars: MessageBound, ExponentDigits: MessageBound}
+}
+func requestID(v any) bool {
+	switch v.(type) {
+	case string, strictjson.Number:
+		return true
+	default:
+		return false
+	}
+}
+func noteFault(a *Answer, line []byte) {
+	a.Faulted = true
+	if a.FaultLine == nil {
+		a.FaultLine = append([]byte{}, line...)
+	}
+}
+func keepOutput(a *Answer, part []byte) {
+	available := MessageBound - len(a.Stdout)
+	a.StdoutCut = a.StdoutCut || len(part) > available
+	a.Stdout = append(a.Stdout, part[:min(len(part), available)]...)
+}
+
+// prefixHook observes only root member names. The shared strict parser may
+// reject the unfinished prefix after it has observed the top-level method.
+type prefixHook struct{ method bool }
+
+func (*prefixHook) Materialize(bool, byte) bool { return true }
+func (*prefixHook) Valid(any) bool              { return true }
+func (*prefixHook) Container(byte) bool         { return true }
+func (*prefixHook) Retention() strictjson.Mode  { return strictjson.Discard }
+func (h *prefixHook) Child(name string) (strictjson.Hook, bool) {
+	h.method = h.method || name == "method"
+	return nil, true
+}
+func (*prefixHook) Item() strictjson.Hook { return nil }
+func (*prefixHook) End(int) bool          { return true }
+func prefixMethod(line []byte) bool {
+	h := &prefixHook{}
+	_, _ = strictjson.Read(line, rpcBounds(), h)
+	return h.method
 }
 
 func (c *Client) launch() (err error) {
@@ -509,6 +604,7 @@ func (c *Client) launch() (err error) {
 	c.starts++
 	c.ended = false
 	c.endReason = EndReason{}
+	c.Stderr, c.StderrCut = nil, false
 	c.errDone = make(chan error, 1)
 	go func() {
 		b, e := io.ReadAll(io.LimitReader(errR, MessageBound+1))
@@ -519,6 +615,7 @@ func (c *Client) launch() (err error) {
 			_, e = io.Copy(io.Discard, errR)
 		}
 		if errors.Is(e, os.ErrDeadlineExceeded) {
+			c.StderrCut = true
 			e = nil
 		}
 		c.errDone <- e
@@ -559,10 +656,18 @@ func (c *Client) stop() error {
 	_, waitErr := c.proc.Wait()
 	deadlineErr := c.stderr.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
 	drainErr := <-c.errDone
+	c.StderrStarts = append(c.StderrStarts, Stream{Bytes: c.Stderr, Cut: c.StderrCut})
 	closeErr := errors.Join(c.output.Close(), c.stderr.Close())
 	var forgetErr error
 	if endErr == nil && waitErr == nil {
 		forgetErr = c.options.Workspace.ForgetGroup(c.proc.Pid)
 	}
 	return errors.Join(inputErr, endErr, waitErr, deadlineErr, drainErr, closeErr, forgetErr)
+}
+
+func prependOutput(a *Answer, earlier Answer) {
+	later, cut := a.Stdout, a.StdoutCut
+	a.Stdout = append([]byte{}, earlier.Stdout...)
+	a.StdoutCut = earlier.StdoutCut || cut
+	keepOutput(a, later)
 }
