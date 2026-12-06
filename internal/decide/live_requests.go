@@ -126,7 +126,7 @@ func requestAssertion(ch plan.Check, run observe.Run, e Evidence, through int) R
 		if ended && !equals {
 			return red()
 		}
-		if !equals && paging != nil && i > 0 && (previous.Class != "answered" || previous.Status < 200 || previous.Status >= 300) {
+		if !equals && paging != nil && i >= len(listed) && i > 0 && (previous.Class != "answered" || previous.Status < 200 || previous.Status >= 300) {
 			return red()
 		}
 		var expected plan.Object

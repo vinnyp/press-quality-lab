@@ -156,8 +156,12 @@ func syncCovered(ch plan.Check, e Evidence, x observe.Exchange, cause string) Re
 		reason = "network_unverifiable"
 	}
 	r := Result{Outcome: NotObserved, Reason: reason, Cause: cause, Level: 7}
-	if len(e.Invocations) > 0 {
-		r.CauseExchange = exchangeName(e.Invocations[0].Key, x)
+	key := e.exchangeKey
+	if key == nil && len(e.Invocations) > 0 {
+		key = e.Invocations[0].Key
+	}
+	if key != nil {
+		r.CauseExchange = exchangeName(key, x)
 	}
 	return r
 }

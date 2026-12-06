@@ -85,7 +85,7 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 			pre["budgeted_call"] = object(inv.Key["start"])["occurrence"] == strictjson.Number(strconv.Itoa(plan.MCPBudgetedStartOccurrence))
 			own.Preimage = pre
 		}
-		r, step := liveInvocationDecision(own, inv.Run, e)
+		r, step := liveInvocationDecisionFor(own, inv, e)
 		if start && (step == 0 || step > 21) {
 			result := mcpResult(own, Evidence{Invocations: []observe.Invocation{inv}})
 			if result.Outcome != "held" {
@@ -307,13 +307,13 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		}
 	}
 	if m := run.Live.MCP; m != nil && ch.Preimage["family"] == nil {
-		if m.InputRequired {
+		if m.InputRequired && !requestPredicate(ch) {
 			return unobserved("precondition_unmet", "mcp_input_required"), 21
 		}
-		if m.Cut {
+		if m.Cut && !requestPredicate(ch) {
 			return unobserved("harness_fault", "result_cut"), 21
 		}
-		if m.Faulted {
+		if m.Faulted && !requestPredicate(ch) {
 			return Result{Outcome: "not_held", FailureKind: "predicate", Level: 7}, 21
 		}
 		code := 0
@@ -374,25 +374,22 @@ func hasStoreExchange(xs []observe.Exchange) bool {
 	return false
 }
 
-// RunbookServerMayCall applies the first tool step's ordered prerequisites to
-// its server start before the collector sends that step's tool call.
-func RunbookServerMayCall(ch plan.Check, c observe.Controls, e Evidence) bool {
-	// Only prerequisites and the start's own observations can prevent the
-	// first call. The call's assertions, reads and comparisons are not ready.
-	pre := plan.Object{}
-	for k, v := range ch.Preimage {
-		pre[k] = v
+// RunbookServerMayCall asks whether the server can receive its first call.
+// Covered exchanges, bounds, ceilings and shortfalls decide checks, not sends.
+func RunbookServerMayCall(_ plan.Check, _ observe.Controls, e Evidence) bool {
+	for _, inv := range e.Invocations {
+		if inv.Run.CopyChanged {
+			return false
+		}
+		f := inv.Run.Live
+		if f == nil || f.CouldNotStart || f.MCP == nil || f.MCP.Faulted || f.MCP.ServerEnded || f.MCP.Crashed {
+			return false
+		}
 	}
-	pre["predicate"], pre["expected"] = nil, nil
-	parameters := plan.Object{}
-	for k, v := range object(pre["parameters"]) {
-		parameters[k] = v
-	}
-	parameters["compares"] = nil
-	pre["parameters"] = parameters
-	ch.Preimage = pre
-	if BeforeComputations(ch, c, e).Level != 0 {
-		return false
-	}
-	return liveLevel7(ch, c, e).Level == 0
+	return true
+}
+
+func liveInvocationDecisionFor(ch plan.Check, inv observe.Invocation, e Evidence) (Result, int) {
+	e.exchangeKey = inv.Key
+	return liveInvocationDecision(ch, inv.Run, e)
 }

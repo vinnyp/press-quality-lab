@@ -26,7 +26,7 @@ func TestLiveMCPRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
-	for _, variant := range []string{"Authored", "LeakHome", "LeakRelaunch", "U15GExecFail", "U15GExecRelaunch", "U15GCopyRelaunch", "U15GNames", "U15GMissingName", "U15GNonstringName", "U15GForcedHandshake", "LeakClean", "LeakNotification", "LeakStderr", "LeakResult", "LeakShutdown", "Good", "Remote503", "Relaunch", "Oversize", "ForcedPrefix", "ForcedExtra", "ForcedFits", "ForcedIgnored", "ForcedSignal", "ForcedEnv"} {
+	for _, variant := range []string{"CLIWriter", "CoveredStart", "Authored", "LeakHome", "LeakRelaunch", "U15GExecFail", "U15GExecRelaunch", "U15GCopyRelaunch", "U15GNames", "U15GMissingName", "U15GNonstringName", "U15GForcedHandshake", "LeakClean", "LeakNotification", "LeakStderr", "LeakResult", "LeakShutdown", "Good", "Remote503", "Relaunch", "Oversize", "ForcedPrefix", "ForcedExtra", "ForcedFits", "ForcedIgnored", "ForcedSignal", "ForcedEnv"} {
 		t.Run(variant, func(t *testing.T) {
 			form := "known_good"
 			if variant == "Relaunch" {
@@ -48,7 +48,7 @@ func TestLiveMCPRelay(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if variant == "Remote503" {
+			if variant == "Remote503" || variant == "CoveredStart" {
 				cfg.Resources[0].Switches.Status = 503
 			}
 			if variant == "ForcedFits" {

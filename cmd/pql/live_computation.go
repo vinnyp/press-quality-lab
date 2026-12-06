@@ -124,6 +124,9 @@ func (s *liveCommandSource) computationFeed(reads []observe.Invocation) ([]byte,
 		}
 	}
 	var values []string
+	for _, value := range s.cliValues {
+		values = append(values, value)
+	}
 	for _, value := range s.mcpValues {
 		values = append(values, value)
 	}
