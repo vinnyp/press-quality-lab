@@ -651,7 +651,16 @@ func testSyncSources(t *testing.T, scenario string, source *liveCommandSource, w
 				}
 				enumeration.Preimage["probe"] = "enumeration"
 				enumeration.Keys = []plan.Object{plan.EnumerationKey("before", 1), plan.EnumerationKey("after", 1), plan.ProbeKey("sync", "list", plan.Array{"list", "--local"}, 1)}
-				planned = append(planned, enumeration)
+				// QL52 shares the list check's one store invocation with enumeration.
+				list := enumeration
+				list.ID = "list"
+				list.Preimage = plan.Object{}
+				for k, v := range enumeration.Preimage {
+					list.Preimage[k] = v
+				}
+				list.Preimage["probe"] = "list"
+				list.Keys = []plan.Object{plan.ProbeKey("sync", "list", plan.Array{"list", "--local"}, 1)}
+				planned = append(planned, list, enumeration)
 			}
 			checks, err := collect.CollectLive(plan.Plan{Checks: planned}, source, collect.Options{RunDirectory: w.Path()})
 			if err != nil {
@@ -689,7 +698,10 @@ func testSyncSources(t *testing.T, scenario string, source *liveCommandSource, w
 			if scenario == "sync_retry" && (len(xs) != 4 || xs[1].Status != 503 || xs[2].Class != "answered" || xs[1].Position != xs[2].Position) {
 				t.Fatalf("retry facts %+v", xs)
 			}
-			if len(checks) == 3 {
+			if strings.HasPrefix(scenario, "sync_enumeration") {
+				if len(checks) != 4 {
+					t.Fatalf("sync checks %d, want discovery, run, list and enumeration", len(checks))
+				}
 				expected := decide.Outcome("held")
 				cause := ""
 				if scenario == "sync_enumeration_missing" {
@@ -699,15 +711,15 @@ func testSyncSources(t *testing.T, scenario string, source *liveCommandSource, w
 					expected = decide.NotObserved
 					cause = "listing_truncated"
 				}
-				if checks[2].Result.Outcome != expected || checks[2].Result.Cause != cause {
-					t.Fatalf("enumeration %+v discovery %+v", checks[2].Result, checks[0].Discovery)
+				if checks[3].Result.Outcome != expected || checks[3].Result.Cause != cause {
+					t.Fatalf("enumeration %+v discovery %+v", checks[3].Result, checks[0].Discovery)
 				}
 				expectedPages := 7
 				if scenario == "sync_enumeration_truncated" {
 					expectedPages = 3
 				}
-				if len(checks[2].Invocations) != expectedPages {
-					t.Fatalf("enumeration invocations %d", len(checks[2].Invocations))
+				if len(checks[3].Invocations) != expectedPages {
+					t.Fatalf("enumeration invocations %d", len(checks[3].Invocations))
 				}
 			}
 			if err := source.close(); err != nil {
