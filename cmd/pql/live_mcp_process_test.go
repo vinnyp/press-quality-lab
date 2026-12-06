@@ -42,6 +42,18 @@ func TestLiveMCPScenario(t *testing.T) {
 		}
 	})
 	binary := os.Getenv("PQL_MCP_SUBJECT")
+	if os.Getenv("PQL_MCP_FORM") == "CLIWriter" {
+		binary = filepath.Join(t.TempDir(), "writer")
+		if err := os.WriteFile(binary, []byte("#!/bin/sh\nprintf '%s' \"$2\"\n"), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if os.Getenv("PQL_MCP_FORM") == "CoveredStart" {
+		binary, err = os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	if os.Getenv("PQL_MCP_FORM") == "ForcedEnv" || strings.HasPrefix(os.Getenv("PQL_MCP_FORM"), "Leak") {
 		binary, err = os.Executable()
 		if err != nil {
@@ -78,6 +90,12 @@ func TestLiveMCPScenario(t *testing.T) {
 		live["commands"] = strictjson.Array{strictjson.Object{"words": strictjson.Array{"list"}, "needs_credential": true, "calls": strictjson.Object{"max": strictjson.Number("20")}}}
 		live["runbooks"] = strictjson.Array{strictjson.Object{"name": "authored", "steps": strictjson.Array{strictjson.Object{"call": strictjson.Object{"tool": "get_item"}}}}}
 	}
+	if os.Getenv("PQL_MCP_FORM") == "CLIWriter" {
+		live["commands"] = strictjson.Array{strictjson.Object{"words": strictjson.Array{"write"}, "per_grade_arg": strictjson.Object{"flag": "--grade"}, "calls": strictjson.Object{"max": strictjson.Number("1")}}}
+	}
+	if os.Getenv("PQL_MCP_FORM") == "CoveredStart" {
+		liveObject(live["mcp"])["args"] = strictjson.Array{"-test.run=^TestU16aFix4StartServer$"}
+	}
 	p := grade.Planned{SubjectFileDigest: strings.Repeat("a", 64), LiveBinary: copy, LiveBindings: map[string]string{"LIVE_SUBJECT_API_KEY": os.Getenv("PQL_MCP_VALUE")}, Subject: subject.File{"live": live}}
 	p.Binary.Digest = fmt.Sprintf("%x", copy.Sum)
 	checked, err := unconfined.CheckRelay(w)
@@ -94,6 +112,14 @@ func TestLiveMCPScenario(t *testing.T) {
 			t.Error(e)
 		}
 	})
+	if os.Getenv("PQL_MCP_FORM") == "CLIWriter" {
+		u16aFix4CLI(t, source, close, p, w, checked, recordPath, home)
+		return
+	}
+	if os.Getenv("PQL_MCP_FORM") == "CoveredStart" {
+		u16aFix4CoveredProcess(t, source, home, live)
+		return
+	}
 	if strings.HasPrefix(os.Getenv("PQL_MCP_FORM"), "U15G") {
 		u15gScenario(t, source, home)
 		return

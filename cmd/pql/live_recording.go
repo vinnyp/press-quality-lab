@@ -42,6 +42,12 @@ func (s *liveCommandSource) recordingFacts() []byte {
 		mcp = s.p.MCPExecutable.Digest
 	}
 	perGrade := strictjson.Array{}
+	for _, v := range liveArray(l["commands"]) {
+		command := liveObject(v)
+		if value := s.cliValues[string(strictjson.Write(command["words"]))]; value != "" {
+			perGrade = append(perGrade, strictjson.Object{"invocation": strictjson.Object{"words": command["words"]}, "value": value})
+		}
+	}
 	for _, v := range liveArray(liveObject(l["mcp"])["tools"]) {
 		tool := liveObject(v)
 		if value := s.mcpValues[liveString(tool["name"])]; value != "" {

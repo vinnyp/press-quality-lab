@@ -168,3 +168,49 @@ func TestU16aPinnedLinkOutsideBase(t *testing.T) {
 		})
 	}
 }
+
+func TestU16aAnswered4xxAssertionScope(t *testing.T) {
+	for _, name := range []string{"AfterEqualsEnd", "Sequence", "Equals", "Unauthorized", "Forbidden"} {
+		t.Run(name, func(t *testing.T) {
+			ch, e := authoredRequestFixture()
+			first := plan.Object{"method": "GET", "path": "items", "query": plan.Array{}, "body": nil}
+			second := plan.Object{"method": "GET", "path": "more", "query": plan.Array{}, "body": nil}
+			sequence := plan.Object{"predicate": "request_sequence", "expected": plan.Object{"literal": plan.Object{"requests": plan.Array{first, second}, "paging": nil}}}
+			equalLiteral := plan.Object{"position": strictjson.Number("2"), "method": "GET", "path": "more", "query": plan.Array{}, "body": nil}
+			equal := plan.Object{"predicate": "request_equals", "expected": plan.Object{"literal": equalLiteral}}
+			checks := plan.Array{sequence, equal}
+			xs := e.Invocations[0].Run.Live.Exchanges
+			next := xs[0]
+			next.Position = 2
+			next.Path = "more"
+			xs = append(xs, next)
+			xs[0].Status = 404
+			selected := equal
+			want, cause := NotObserved, "remote_state_differs"
+			if name == "Sequence" {
+				selected = sequence
+			}
+			if name == "AfterEqualsEnd" {
+				equalLiteral["position"], equalLiteral["path"] = strictjson.Number("1"), "items"
+				xs[0].Status, xs[1].Status = 200, 404
+				checks = plan.Array{equal}
+				want, cause = "held", ""
+			}
+			if name == "Unauthorized" || name == "Forbidden" {
+				selected = sequence
+				want, cause = "held", ""
+				xs[0].Status = 401
+				if name == "Forbidden" {
+					xs[0].Status = 403
+				}
+			}
+			e.Invocations[0].Run.Live.Exchanges = xs
+			ch.Preimage["predicate"], ch.Preimage["expected"] = selected["predicate"], selected["expected"]
+			object(ch.Subject["live"])["runbooks"] = plan.Array{plan.Object{"name": "book", "steps": plan.Array{plan.Object{"name": "own", "checks": checks}}}}
+			got := Resolve(ch, observe.Controls{}, e)
+			if got.Fault != nil || got.Outcome != want || got.Cause != cause || want == "not_held" && got.FailureKind != "predicate" {
+				t.Fatalf("got %+v want %s %s", got, want, cause)
+			}
+		})
+	}
+}

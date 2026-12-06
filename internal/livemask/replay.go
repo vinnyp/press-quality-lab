@@ -35,6 +35,7 @@ func Replay(credentials []Credential) *Masker {
 // ReplayText replaces only registered placed values, without learning shapes
 // or retaining traffic. It uses the same occurrence resolution as recordings.
 func (m *Masker) ReplayText(text string) string {
+	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out, _ := m.transform(text, false)

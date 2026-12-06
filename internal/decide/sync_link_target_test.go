@@ -16,7 +16,7 @@ func TestSyncLinkTargetSafety(t *testing.T) {
 		{"relative", "?page=2", true},
 		{"absolute", "https://upstream.invalid/api/items?page=2", true},
 		{"base_boundary", "/api", true},
-		{"double_encoded", "/api/items%252fmore", true},
+		{"double_encoded", "/api/items%252fmore", false},
 		{"scheme", "http://upstream.invalid/api/items", false},
 		{"host", "https://other.invalid/api/items", false},
 		{"port", "https://upstream.invalid:444/api/items", false},
@@ -51,9 +51,6 @@ func TestSyncLinkTargetSafety(t *testing.T) {
 					successor.Path = "items"
 					if row.name == "base_boundary" {
 						successor.Path = ""
-					}
-					if row.name == "double_encoded" {
-						successor.Path = "items%252fmore"
 					}
 					if row.name == "relative" || row.name == "absolute" {
 						successor.Query = [][2]string{{"page", "2"}}

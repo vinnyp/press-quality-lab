@@ -136,9 +136,16 @@ func liveAuthoredPredicate(ch plan.Check, c observe.Controls, e Evidence) Result
 	}
 	size := comparison.TargetSize
 	r := level8(ch, c, e)
+<<<<<<< HEAD
 	if marker := liveAuthoredMarker(ch, e); marker.Level != 0 {
 		return marker
 	}
+=======
+	if marker := liveAuthoredEndPredicate(ch, e); marker.Level != 0 {
+		return marker
+	}
+
+>>>>>>> wip/u16afix
 	if size != nil {
 		r.TargetSize = size
 		if r.Outcome == "held" && *size == 0 {
@@ -150,8 +157,13 @@ func liveAuthoredPredicate(ch plan.Check, c observe.Controls, e Evidence) Result
 	return r
 }
 
+<<<<<<< HEAD
 // liveAuthoredMarker is step 22, before a minimum-call shortfall.
 func liveAuthoredMarker(ch plan.Check, e Evidence) Result {
+=======
+func liveAuthoredEndPredicate(ch plan.Check, e Evidence) Result {
+	r := Result{Level: 7}
+>>>>>>> wip/u16afix
 	if marker := object(requestDeclaration(ch)["end_marker"]); marker != nil && ch.Preimage["dimension"] == "completeness-signaling" {
 		reads := array(object(ch.Preimage["expected"])["reads"])
 		ownRead := false
@@ -212,5 +224,11 @@ func liveAuthoredMarker(ch plan.Check, e Evidence) Result {
 			}
 		}
 	}
+<<<<<<< HEAD
+=======
+	if r.Outcome != "" {
+		return r
+	}
+>>>>>>> wip/u16afix
 	return Result{}
 }

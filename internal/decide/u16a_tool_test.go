@@ -66,19 +66,27 @@ func TestU16aToolOutcomes(t *testing.T) {
 
 func TestU16aServerDeath(t *testing.T) {
 	for _, probe := range []string{"call", "forced_budget"} {
-		t.Run(probe, func(t *testing.T) {
-			ch := plan.Check{Mode: plan.LiveMode, Preimage: plan.Object{"family": "mcp", "probe": probe}}
-			run := observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}, MCP: &observe.MCPFacts{Crashed: true}}}
-			got, step := liveInvocationDecision(ch, run, Evidence{})
-			if got.Outcome != "not_held" || got.FailureKind != "crashed" || step != 20 {
-				t.Fatalf("first death %+v step %d", got, step)
-			}
-			run.Live.MCP = &observe.MCPFacts{ServerEnded: true}
-			got, step = liveInvocationDecision(ch, run, Evidence{})
-			if got.Outcome != NotObserved || got.Cause != "mcp_server_ended" || step != 16 {
-				t.Fatalf("later death %+v step %d", got, step)
-			}
-		})
+		for _, occurrence := range []string{"2", "3", "4"} {
+			t.Run(probe+"_"+occurrence, func(t *testing.T) {
+				ch := plan.Check{Mode: plan.LiveMode, Preimage: plan.Object{"family": "mcp", "probe": probe}}
+				run := observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}, MCP: &observe.MCPFacts{Crashed: true}}}
+				key := observe.Key{"kind": "tool_call", "start": plan.Object{"occurrence": strictjson.Number(occurrence)}}
+				e := Evidence{Invocations: []observe.Invocation{{Key: key, Run: run}}}
+				got := liveLevel7(ch, observe.Controls{}, e)
+				if probe == "forced_budget" && occurrence == "3" {
+					if got.Outcome != NotObserved || got.Reason != "precondition_unmet" || got.Cause != "mcp_server_ended" {
+						t.Fatalf("budgeted death %+v", got)
+					}
+				} else if got.Outcome != "not_held" || got.FailureKind != "crashed" {
+					t.Fatalf("first death %+v", got)
+				}
+				run.Live.MCP = &observe.MCPFacts{ServerEnded: true}
+				got, step := liveInvocationDecision(ch, run, Evidence{})
+				if got.Outcome != NotObserved || got.Cause != "mcp_server_ended" || step != 16 {
+					t.Fatalf("later death %+v step %d", got, step)
+				}
+			})
+		}
 	}
 }
 

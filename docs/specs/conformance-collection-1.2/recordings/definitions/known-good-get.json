@@ -10,7 +10,16 @@
     "date": "2026-12-02T12:00:00Z",
     "grade_id": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
     "mcp_executable_digest": null,
-    "per_grade": [],
+    "per_grade": [
+      {
+        "invocation": {
+          "words": [
+            "create"
+          ]
+        },
+        "value": "pql-0123456789abcdef0123456789abcdef"
+      }
+    ],
     "subject_file_digest": "abababababababababababababababababababababababababababababababab"
   },
   "fixture": "default.json",

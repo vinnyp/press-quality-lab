@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 	"unicode/utf8"
 
@@ -44,9 +45,11 @@ func (s *liveCommandSource) invokeComputation(key observe.Key, spec observe.Spec
 			path = arg
 		}
 		if staged, ok := s.p.LiveCopies[path]; ok {
-			changed, e := staged.Changed()
-			if changed || e != nil {
-				return observe.Run{CopyChanged: true}, nil
+			if i == 0 {
+				changed, e := staged.Changed()
+				if changed || e != nil {
+					return observe.Run{CopyChanged: true}, nil
+				}
 			}
 			argv[i] = staged.Path
 		}
@@ -66,28 +69,42 @@ func (s *liveCommandSource) invokeComputation(key observe.Key, spec observe.Spec
 	if err != nil {
 		return run, err
 	}
-	input := in.Input
+	var input *os.File
 	if len(spec.ExchangeReads) > 0 {
-		input, err = s.computationFeed(spec.ExchangeReads)
-		if err != nil {
-			return run, err
+		feed, e := s.computationFeed(spec.ExchangeReads)
+		if e != nil {
+			return run, e
 		}
+		reader, writer, e := os.Pipe()
+		if e != nil {
+			return run, e
+		}
+		input = reader
+		done := make(chan error, 1)
+		go func() {
+			_, e := writer.Write(feed)
+			closeErr := writer.Close()
+			if errors.Is(e, syscall.EPIPE) || errors.Is(e, os.ErrClosed) {
+				e = nil
+			}
+			if errors.Is(closeErr, os.ErrClosed) {
+				closeErr = nil
+			}
+			done <- errors.Join(e, closeErr)
+		}()
+		defer func() {
+			// Closing both ends also releases a writer when launch fails or the child
+			// exits without consuming its bounded feed.
+			if e := reader.Close(); !errors.Is(e, os.ErrClosed) {
+				err = errors.Join(err, e)
+			}
+			if e := writer.Close(); !errors.Is(e, os.ErrClosed) {
+				err = errors.Join(err, e)
+			}
+			err = errors.Join(err, <-done)
+		}()
 	}
-	f, err := os.CreateTemp(spec.HomePath, "feed-")
-	if err != nil {
-		return run, err
-	}
-	defer func() { err = errors.Join(err, f.Close()) }()
-	if err = os.Remove(f.Name()); err != nil {
-		return run, err
-	}
-	if _, err = f.Write(input); err != nil {
-		return run, err
-	}
-	if _, err = f.Seek(0, 0); err != nil {
-		return run, err
-	}
-	run, err = observeLive(&s.process, unconfined.Invocation{Copy: copy, SystemExecutable: system, Args: argv[1:], Settings: unconfined.Settings{Home: home, AccountHome: s.accountHome, Declared: declared}, Input: f, Budget: unconfined.Budget{Duration: time.Duration(spec.BudgetSeconds) * time.Second}}, nil, "")
+	run, err = observeLive(&s.process, unconfined.Invocation{Copy: copy, SystemExecutable: system, Args: argv[1:], Settings: unconfined.Settings{Home: home, AccountHome: s.accountHome, Declared: declared}, Input: input, CloseInputAfterStart: input != nil, Budget: unconfined.Budget{Duration: time.Duration(spec.BudgetSeconds) * time.Second}}, nil, "")
 	if value, ok := observe.ParseComputed(run.Stdout, run.StdoutCut, run.StdoutSeen); ok {
 		run.Details.Printed = &observe.PrintedValue{Value: value}
 	}
@@ -95,6 +112,10 @@ func (s *liveCommandSource) invokeComputation(key observe.Key, spec observe.Spec
 }
 
 func (s *liveCommandSource) computationFeed(reads []observe.Invocation) ([]byte, error) {
+	masker := s.streamMasker.Live()
+	if masker != nil {
+		masker.Finalize()
+	}
 	l := liveObject(s.p.Subject["live"])
 	excluded := map[string]bool{}
 	for _, v := range liveArray(l["credentials"]) {
@@ -103,6 +124,9 @@ func (s *liveCommandSource) computationFeed(reads []observe.Invocation) ([]byte,
 		}
 	}
 	var values []string
+	for _, value := range s.cliValues {
+		values = append(values, value)
+	}
 	for _, value := range s.mcpValues {
 		values = append(values, value)
 	}
@@ -119,8 +143,8 @@ func (s *liveCommandSource) computationFeed(reads []observe.Invocation) ([]byte,
 	sort.Strings(values)
 	transform := func(text string) string {
 		text = livemask.ReplacePerGrade(text, values)
-		if s.keyLeaks != nil && s.keyLeaks.scanner != nil {
-			return s.keyLeaks.scanner.Live(text)
+		if masker != nil {
+			return masker.RecordingText(text)
 		}
 		return text
 	}

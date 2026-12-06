@@ -55,18 +55,14 @@ func TestSubsetSharesPatterns(t *testing.T) {
 	if !subset.ScanValuesOutsideText("placed-secret-value", nil) {
 		t.Fatal("selected value missed")
 	}
-	const selectedCount = 300
-	if len(subset.matcher.patterns) != selectedCount {
-		t.Fatalf("subset patterns=%d want %d", len(subset.matcher.patterns), selectedCount)
-	}
 	if subset.ScanValuesOutsideText("public-user", nil) {
 		t.Fatal("unselected value scanned")
 	}
 	if !subset.ScanValuesOutsideText("cHVibGljLXVzZXI6cGxhY2VkLXNlY3JldC12YWx1ZQ==", nil) {
 		t.Fatal("Basic pair missed")
 	}
-	if m.matcher != nil || len(subset.values) != 0 || subset.parent != m {
-		t.Fatal("subset compiled the parent's unselected values")
+	if subset.matcher != nil || len(subset.values) != 0 || subset.parent != m {
+		t.Fatal("subset owns masking state")
 	}
 	if subset.ScanValuesOutsideText("placed-secret-value", []ValueSpan{{0, 19, []string{"placed-secret-value"}}}) {
 		t.Fatal("declared location ignored")

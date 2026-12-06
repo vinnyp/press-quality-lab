@@ -11,6 +11,11 @@ func TestU16aExchangeCrediting(t *testing.T) {
 		reads, preReads      Array
 		marker, pinned, want bool
 	}{
+		{"MarkerUnpagedResponse", "response-correctness", Array{"read"}, nil, true, true, false},
+		{"LinksUnpagedResponse", "response-correctness", Array{"read"}, nil, false, true, false},
+		{"MarkerPagedResponse", "response-correctness", Array{"read"}, nil, true, true, true},
+		{"EqualsResponse", "response-correctness", Array{"read"}, nil, false, true, false},
+		{"NeitherUnpagedResponse", "response-correctness", Array{"read"}, nil, false, true, true},
 		{"OwnComplete", "completeness-signaling", Array{"read"}, nil, true, false, true},
 		{"OtherComplete", "completeness-signaling", Array{"before"}, nil, true, false, false},
 		{"PreconditionOtherComplete", "completeness-signaling", nil, Array{"before"}, true, false, false},
@@ -24,6 +29,10 @@ func TestU16aExchangeCrediting(t *testing.T) {
 			tool := obj(arr(obj(l["mcp"])["tools"])[0])
 			if !row.marker {
 				tool["end_marker"] = nil
+			}
+			tool["links"] = Array{}
+			if row.name == "LinksUnpagedResponse" {
+				tool["links"] = Array{"/next"}
 			}
 			comp := func(reads Array) Object {
 				return Object{"computation": Object{"argv": Array{"/bin/echo"}, "budget_seconds": number(1), "declared_files": Array{}, "captures": Array{}, "reads": reads}}
@@ -39,6 +48,13 @@ func TestU16aExchangeCrediting(t *testing.T) {
 			if row.pinned {
 				pin := reviewCheck("flag-conformance")
 				pin["predicate"], pin["expected"] = "request_sequence", Object{"literal": Object{"requests": Array{Object{"method": "GET", "path": "items", "query": Array{}, "body": nil}}, "paging": nil}}
+				if row.name == "MarkerPagedResponse" {
+					obj(obj(pin["expected"])["literal"])["paging"] = Object{"kind": "cursor", "part": "/next", "param": "page", "step": nil, "limit": nil, "limit_arg": nil}
+				}
+				if row.name == "EqualsResponse" {
+					pin["predicate"] = "request_equals"
+					pin["expected"] = Object{"literal": Object{"position": number(1), "method": "GET", "path": "items", "query": Array{}, "body": nil}}
+				}
 				step["checks"] = append(arr(step["checks"]), pin)
 			}
 			l["runbooks"] = Array{reviewBook("credit", reviewStep("before", Object{"tool": tool["name"], "arguments": Object{}}, reviewCheck("execution")), step)}

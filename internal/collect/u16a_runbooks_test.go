@@ -6,6 +6,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"os"
 	"testing"
+	"time"
 )
 
 func TestU16aMixedRunbook(t *testing.T) {
@@ -112,6 +113,7 @@ func TestU16aServerStartFailures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+<<<<<<< HEAD
 			wantCalls := 3
 			if row.name == "Remote" {
 				wantCalls = 4
@@ -121,6 +123,14 @@ func TestU16aServerStartFailures(t *testing.T) {
 			}
 			if len(stub.keys) != wantCalls {
 				t.Fatalf("invocations %+v want %d", stub.keys, wantCalls)
+=======
+			wantCalls := 5
+			if row.name == "Remote" {
+				wantCalls = 6
+			}
+			if len(stub.keys) != wantCalls {
+				t.Fatalf("later invocation ran %+v", stub.keys)
+>>>>>>> wip/u16afix
 			}
 			first := got[2].Result
 			if string(first.Outcome) != row.outcome || string(first.Reason) != row.reason || first.Cause != row.cause {
@@ -140,7 +150,7 @@ func TestU16aRunbookPlaceholders(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			p := u16aMixedPlan(t, plan.LiveMode)
 			live := discoveryObject(p.Checks[0].Subject["live"])
-			index, invocations := 1, 1
+			index, invocations := 1, 4
 			switch name {
 			case "MissingCommand":
 				live["commands"] = plan.Array{}
@@ -148,9 +158,14 @@ func TestU16aRunbookPlaceholders(t *testing.T) {
 				discoveryObject(discoveryArray(live["commands"])[0])["calls"] = plan.Object{"placeholder": "Supply calls."}
 			case "MCPPlaceholder":
 				live["mcp"] = plan.Object{"placeholder": "Supply MCP."}
-				index, invocations = 2, 2
+				index, invocations = 2, 3
 			}
-			stub := &liveStub{t: t}
+			stub := &liveStub{t: t, change: func(k observe.Key, r observe.Run) observe.Run {
+				if k["kind"] == "server_start" || k["kind"] == "tool_call" {
+					r.Live.MCP = &observe.MCPFacts{Kind: "result"}
+				}
+				return r
+			}}
 			got, err := CollectLive(p, stub, Options{RunDirectory: t.TempDir()})
 			if err != nil {
 				t.Fatal(err)
@@ -216,4 +231,71 @@ func (s *u16aCloseObserver) CloseMCP() error {
 		}
 	}
 	return nil
+}
+
+func TestU16aFix4CoveredStart(t *testing.T) {
+	for _, name := range []string{"Remote", "Bound", "Ceiling", "Shortfall"} {
+		t.Run(name, func(t *testing.T) {
+			p := u16aMixedPlan(t, plan.LiveMode)
+			stub := &liveStub{t: t, change: func(k observe.Key, r observe.Run) observe.Run {
+				if k["kind"] == "server_start" {
+					r.Live.MCP = &observe.MCPFacts{Kind: "result"}
+					switch name {
+					case "Remote":
+						r.Live.Exchanges = []observe.Exchange{{Class: "remote-failed", Position: 1}}
+					case "Bound":
+						r.Live.RecordingBound = true
+					case "Ceiling":
+						r.Live.Timing.AtCeiling = true
+						r.Live.Timing.Ceiling = time.Second
+						r.Live.Timing.Elapsed = time.Second
+						r.Live.Timing.Deadline = 2 * time.Second
+					case "Shortfall":
+						r.Live.MCP.Kind = "result"
+						discoveryObject(discoveryObject(p.Checks[0].Subject["live"])["mcp"])["calls_per_start"] = plan.Object{"min": strictjson.Number("1")}
+					}
+				}
+				if k["kind"] == "tool_call" {
+					r.Live.MCP = &observe.MCPFacts{Kind: "result"}
+				}
+				return r
+			}}
+			got, err := CollectLive(p, stub, Options{RunDirectory: t.TempDir()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(stub.keys) != 6 {
+				t.Fatalf("invocations %+v", stub.keys)
+			}
+			if got[2].Result.Outcome != "not_observed" {
+				t.Fatalf("start result %+v", got[2].Result)
+			}
+			for _, ch := range got[3:] {
+				if ch.Result.Reason != "earlier_step_failed" {
+					t.Fatalf("later result %+v", ch.Result)
+				}
+			}
+		})
+	}
+}
+
+func TestU16aFix4OutsideAfterCoveredStart(t *testing.T) {
+	p := u16aMixedPlan(t, plan.LiveMode)
+	p.Checks = append(p.Checks[:3], p.Checks[4:]...)
+	p.Runbooks[0].Steps[2].Required = nil
+	p.Runbooks[0].Steps[2].Outside = []string{"checkmiddle"}
+	p.Runbooks[0].Steps[3].Required[0]--
+	stub := &liveStub{t: t, change: func(k observe.Key, r observe.Run) observe.Run {
+		if k["kind"] == "server_start" || k["kind"] == "tool_call" {
+			r.Live.MCP = &observe.MCPFacts{Kind: "result"}
+		}
+		if k["kind"] == "server_start" {
+			r.Live.Exchanges = []observe.Exchange{{Class: "remote-failed", Position: 1}}
+		}
+		return r
+	}}
+	got, err := CollectLive(p, stub, Options{RunDirectory: t.TempDir()})
+	if err != nil || len(got) != 4 || len(stub.keys) != 6 || stub.keys[4]["step"] != "middle" {
+		t.Fatalf("checks %d keys %+v err %v", len(got), stub.keys, err)
+	}
 }

@@ -32,6 +32,8 @@ type Result struct {
 
 // Evidence contains only runs actually made for this check, never planned keys.
 type Evidence struct {
+	// exchangeKey belongs to the invocation currently being decided.
+	exchangeKey    observe.Key
 	KeyLeak        *observe.KeyLeakFacts
 	RecordingBound bool
 	Captures       []observe.Invocation
@@ -109,6 +111,21 @@ func BeforeInvocationsWithEvidence(ch plan.Check, c observe.Controls, e Evidence
 	ch = CommonCheck(ch)
 	table := modeLevels(ch.Mode)
 	for _, step := range table[:5] {
+		if r := step(ch, c, e); r.Level != 0 {
+			return r
+		}
+	}
+	return Result{}
+}
+
+// BeforeRunbookInvocation keeps execution brakes separate from QA7's check result.
+// QL43 sends later live steps even when their checks take earlier_step_failed.
+func BeforeRunbookInvocation(ch plan.Check, c observe.Controls, e Evidence) Result {
+	if !ch.Mode.IsLive() {
+		return BeforeInvocationsWithEvidence(ch, c, e)
+	}
+	ch = CommonCheck(ch)
+	for _, step := range []level{liveLevel1, level2, level3, liveLevel5} {
 		if r := step(ch, c, e); r.Level != 0 {
 			return r
 		}

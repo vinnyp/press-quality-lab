@@ -911,7 +911,7 @@ func testAuthoredSources(t *testing.T, scenario string, source *liveCommandSourc
 	p.Subject["declared_count"] = strictjson.Number("0")
 	query := plan.Array{}
 	paging := plan.Object{"kind": "cursor", "part": "/cursor", "param": "cursor"}
-	if scenario == "authored_link" {
+	if scenario == "authored_link" || scenario == "authored_redirect" {
 		paging = plan.Object{"kind": "link", "part": "/next"}
 	}
 	if scenario == "authored_counter" {
@@ -981,6 +981,7 @@ func testAuthoredSources(t *testing.T, scenario string, source *liveCommandSourc
 				want = decide.NotObserved
 				cause = "record_key_unexplained"
 			}
+<<<<<<< HEAD
 			if scenario == "authored_key_earlier" {
 				// QL35's shortfall applies to store-only runbook steps too.
 				want, cause = decide.NotObserved, "bypass"
@@ -1002,6 +1003,14 @@ func testAuthoredSources(t *testing.T, scenario string, source *liveCommandSourc
 					}
 				})
 				calls["min"] = strictjson.Number("1")
+=======
+			if scenario == "authored_redirect" {
+				want = decide.NotObserved
+				cause = "bypass"
+				if len(run.Live.Exchanges) != 1 || run.Live.Exchanges[0].Location != "" || run.Live.Exchanges[0].OriginalLocation != "//127.0.0.2:1/other" {
+					t.Fatalf("original redirect %+v", run.Live.Exchanges)
+				}
+>>>>>>> wip/u16afix
 			}
 			if got.Fault != nil || got.Outcome != want || got.Cause != cause || got.FailureKind != failure || got.Unasserted4xx != (scenario == "authored_note") {
 				t.Fatalf("got %+v facts %+v stderr %s", got, evidence.Invocations[0].Run.Live.Exchanges, evidence.Invocations[0].Run.Stderr)
