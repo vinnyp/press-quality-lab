@@ -44,6 +44,9 @@ func TestRound2NaturalEnd(t *testing.T) {
 		if end.Signal != 0 || end.SignalName != "" {
 			want = Result{Level: 7, Outcome: "not_held", FailureKind: "crashed"}
 		}
+		if end.EngineKilled && (end.Signal == 9 || end.SignalName == "SIGKILL") {
+			want = Result{Level: 7, Outcome: NotObserved, Reason: "harness_fault"}
+		}
 
 		if got := liveInvocationOutcome(ch, r, Evidence{}); got != want {
 			t.Fatalf("%+v: %+v want %+v", end, got, want)

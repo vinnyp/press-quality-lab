@@ -43,8 +43,6 @@ func mcpResult(ch plan.Check, e Evidence) Result {
 		if inv.Run.Live.MCP.InputRequired {
 			return comparisonFault("mcp_input_required")
 		}
-	}
-	for _, inv := range e.Invocations {
 		if inv.Run.Live.MCP.Cut {
 			return Result{Outcome: NotObserved, Reason: "harness_fault", Cause: "result_cut", Level: 8}
 		}

@@ -120,7 +120,7 @@ func BeforeInvocationsWithEvidence(ch plan.Check, c observe.Controls, e Evidence
 // replace confinement proof, copy standing and invocation attribution.
 func modeLevels(mode plan.Mode) []level {
 	if mode.IsLive() {
-		return []level{liveLevel1, level2, level3, level4, liveLevel5, level6, liveLevel7, liveLevel8}
+		return []level{liveLevel1, level2, level3, level4, liveLevel5, liveLevel6, liveLevel7, liveLevel8}
 	}
 	return levels[:]
 }
