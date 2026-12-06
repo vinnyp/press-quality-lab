@@ -51,6 +51,12 @@ func TestU15GForcedStart(t *testing.T) {
 				f.MCP = &observe.MCPFacts{}
 			}
 			got := Resolve(ch, observe.Controls{}, e)
+			if name == "CrashBeforeAnswer" {
+				if got.Outcome != "not_held" || got.FailureKind != "crashed" {
+					t.Fatalf("%+v", got)
+				}
+				return
+			}
 			reason, cause := Reason("precondition_unmet"), "mcp_server_ended"
 			if name == "CouldNotStart" {
 				reason = "could_not_start"

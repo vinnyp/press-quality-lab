@@ -12,7 +12,7 @@ import (
 func authoredPredicate(ch plan.Check, e Evidence) Result {
 	var indices []int
 	for i, inv := range e.Invocations {
-		if inv.Key["computation"] == nil {
+		if inv.Key["computation"] == nil && (!ch.Mode.IsLive() || inv.Key["kind"] != "server_start") {
 			indices = append(indices, i)
 		}
 	}

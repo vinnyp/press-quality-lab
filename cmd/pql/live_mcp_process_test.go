@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLiveMCPScenario(t *testing.T) {
@@ -73,6 +74,10 @@ func TestLiveMCPScenario(t *testing.T) {
 	if os.Getenv("PQL_MCP_FORM") == "ForcedEnv" {
 		liveObject(live["mcp"])["args"] = strictjson.Array{"-test.run=^TestForcedBudgetEnvironmentServer$"}
 	}
+	if os.Getenv("PQL_MCP_FORM") == "Authored" {
+		live["commands"] = strictjson.Array{strictjson.Object{"words": strictjson.Array{"list"}, "needs_credential": true, "calls": strictjson.Object{"max": strictjson.Number("20")}}}
+		live["runbooks"] = strictjson.Array{strictjson.Object{"name": "authored", "steps": strictjson.Array{strictjson.Object{"call": strictjson.Object{"tool": "get_item"}}}}}
+	}
 	p := grade.Planned{SubjectFileDigest: strings.Repeat("a", 64), LiveBinary: copy, LiveBindings: map[string]string{"LIVE_SUBJECT_API_KEY": os.Getenv("PQL_MCP_VALUE")}, Subject: subject.File{"live": live}}
 	p.Binary.Digest = fmt.Sprintf("%x", copy.Sum)
 	checked, err := unconfined.CheckRelay(w)
@@ -105,12 +110,27 @@ func TestLiveMCPScenario(t *testing.T) {
 	start := plan.ServerStartKey(nil, "mcp", 1)
 	spec := observe.Spec{HomePath: home, BudgetSeconds: 30, NeedsCredential: true, Preimage: plan.Object{"family": "mcp", "probe": "call"}}
 	in := observe.LiveInput{Credentials: "supplied"}
-	r, err := source.Invoke(start, spec, in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r.Live == nil || r.Live.MCP == nil || r.Live.MCP.Kind != "result" || len(r.Live.MCP.Names) != 4 {
-		t.Fatalf("start %+v %v", r.Live, err)
+	var r observe.Run
+	authored := os.Getenv("PQL_MCP_FORM") == "Authored"
+	if authored {
+		start = plan.ServerStartKey("authored", nil, 1)
+		spec.Preimage = plan.Object{"family": nil, "budget_seconds": strictjson.Number("7")}
+		spec.BudgetSeconds = 7
+		own, ok := source.(*liveCommandSource)
+		if !ok {
+			t.Fatal("source type")
+		}
+		if len(own.mcpSessions) != 0 {
+			t.Fatal("server started before first call")
+		}
+	} else {
+		r, err = source.Invoke(start, spec, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.Live == nil || r.Live.MCP == nil || r.Live.MCP.Kind != "result" || len(r.Live.MCP.Names) != 4 {
+			t.Fatalf("start %+v %v", r.Live, err)
+		}
 	}
 	for i, args := range []plan.Object{{"id": "a"}, {}, {"id": "a"}} {
 		key := plan.ToolCallKey(start, "get_item", args, i+1)
@@ -122,6 +142,16 @@ func TestLiveMCPScenario(t *testing.T) {
 		if i == 1 || os.Getenv("PQL_MCP_FORM") == "Remote503" {
 			want = "error_result"
 		}
+		if authored {
+			u16aAssertAuthoredCall(t, r, want, i)
+			own, ok := source.(*liveCommandSource)
+			if !ok {
+				t.Fatal("source type")
+			}
+			if len(own.mcpSessions) != 1 {
+				t.Fatal("server restarted across calls")
+			}
+		}
 		if r.Live == nil || r.Live.MCP == nil || r.Live.MCP.Kind != want {
 			t.Fatalf("call %d %+v", i, r.Live)
 		}
@@ -131,6 +161,9 @@ func TestLiveMCPScenario(t *testing.T) {
 			if result.Outcome != decide.NotObserved || result.Cause != "remote_failed" {
 				t.Fatalf("LAE18 call %d: %+v facts=%+v exchanges=%+v", i, result, r.Live.MCP, r.Live.Exchanges)
 			}
+		}
+		if authored && i == 0 {
+			u16aAuthoredMiddle(t, source, p, start, spec, in)
 		}
 		if i != 1 && len(r.Live.Exchanges) == 0 {
 			t.Fatal("tool API exchange lost")
@@ -191,8 +224,14 @@ func TestLiveMCPScenario(t *testing.T) {
 		if i == 1 || os.Getenv("PQL_MCP_FORM") == "Remote503" {
 			want = "error_result"
 		}
+		if authored {
+			u16aAssertAuthoredCall(t, r, want, i)
+		}
 		if r.Live.MCP.Kind != want {
 			t.Fatalf("replay call %d: %+v exchanges=%+v", i, r.Live.MCP, r.Live.Exchanges)
+		}
+		if authored && i == 0 {
+			u16aAuthoredMiddle(t, replay, p, start, spec, in)
 		}
 		for _, x := range r.Live.Exchanges {
 			if x.Class == "unmatched" {
@@ -402,4 +441,67 @@ func u15UnattributedStarts(t *testing.T, source *liveCommandSource, spec observe
 			}
 		})
 	}
+}
+
+func u16aAssertAuthoredCall(t *testing.T, run observe.Run, kind string, position int) {
+	if run.Live.Unattributed != (position > 0) {
+		t.Fatalf("between call refusal: %+v", run.Live)
+	}
+	t.Helper()
+	if run.Live.Timing.Budget != 7*time.Second {
+		t.Fatalf("authored budget %s", run.Live.Timing.Budget)
+	}
+	code := 0
+	if kind == "error_result" {
+		code = 1
+	}
+	if run.End.Code != code || string(run.Stdout) != string(run.Live.MCP.Content) || run.StdoutSeen != int64(len(run.Stdout)) || len(run.Stderr) != 0 || run.StderrSeen != 0 {
+		t.Fatalf("authored streams %+v", run)
+	}
+}
+
+func u16aAuthoredMiddle(t *testing.T, source observe.LiveSource, p grade.Planned, start plan.Object, spec observe.Spec, in observe.LiveInput) {
+	t.Helper()
+	key := plan.LiveStepKey(plan.Object(p.Subject), "authored", "middle", 2, plan.Array{"list"})
+	own := spec
+	own.Preimage = plan.Object{"family": nil, "budget_seconds": strictjson.Number("7"), "invocation": plan.Object{"words": plan.Array{"list"}, "args": plan.Array{}}}
+	run, err := source.Invoke(key, own, in)
+	if err != nil || run.End.Code != 0 || len(run.Stdout) == 0 {
+		t.Fatalf("middle CLI run %+v %v", run, err)
+	}
+	command, ok := source.(*liveCommandSource)
+	if !ok {
+		t.Fatal("source type")
+	}
+	session := command.mcpSessions[mcpID(start)]
+	if session == nil {
+		t.Fatal("server absent between calls")
+	}
+
+	address, err := url.Parse(session.base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	connection, err := net.Dial("tcp", address.Host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := connection.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if deadline, ok := t.Deadline(); ok {
+		if err := connection.SetDeadline(deadline); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := fmt.Fprintf(connection, "GET %s/widgets HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n", address.EscapedPath(), address.Host); err != nil {
+		t.Fatal(err)
+	}
+	status, err := bufio.NewReader(connection).ReadString('\n')
+	if err != nil || !strings.HasPrefix(status, "HTTP/1.1 409 ") {
+		t.Fatalf("between call request %q %v", status, err)
+	}
+
 }

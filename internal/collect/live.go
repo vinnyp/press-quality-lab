@@ -4,6 +4,8 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"strconv"
 )
 
 // CollectLive uses the same discovery, probe and runbook sequence as offline
@@ -120,4 +122,28 @@ func (s *liveSource) CloseMCP() error {
 		return c.CloseMCP()
 	}
 	return nil
+}
+
+// Tool-call keys name their server start and tool position, rather than a
+// step. Recover the declared name for steps outside the requested scope.
+func authoredToolStep(subject, key plan.Object) (string, string) {
+	book := homeText(discoveryObject(key["start"])["runbook"])
+	for _, value := range discoveryArray(discoveryObject(subject["live"])["runbooks"]) {
+		declaration := discoveryObject(value)
+		if declaration["name"] != book {
+			continue
+		}
+		position := 0
+		for _, value := range discoveryArray(declaration["steps"]) {
+			step := discoveryObject(value)
+			if discoveryObject(step["call"])["tool"] == nil {
+				continue
+			}
+			position++
+			if strictjson.EqualJSON(key["position"], strictjson.Number(strconv.Itoa(position))) {
+				return book, homeText(step["name"])
+			}
+		}
+	}
+	panic("QA7: authored tool step missing from declaration")
 }

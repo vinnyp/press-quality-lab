@@ -13,6 +13,9 @@ func invocationBudget(ch plan.Check, key plan.Object) any {
 			return discoveryObject(discoveryObject(ch.Subject["live"])["mcp"])["start_budget_seconds"]
 		}
 		if key["kind"] == "tool_call" {
+			if discoveryObject(key["start"])["runbook"] != nil {
+				return ch.Preimage["budget_seconds"]
+			}
 			return plan.MCPTool(ch.Subject, key["tool"])["budget_seconds"]
 		}
 	}

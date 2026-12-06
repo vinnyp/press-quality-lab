@@ -12,7 +12,11 @@ import (
 
 func liveExample(t *testing.T, name string) File {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("../..", kitpath.Active, name))
+	path := filepath.Join("../..", kitpath.Active, name)
+	if name == "u16a-mcp" {
+		path = "testdata/u16a-mcp.json"
+	}
+	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +111,7 @@ func TestLiveMCPRefusals(t *testing.T) {
 		{"budgetreserved", "QL21", func(m File) { obj(m["output_budget"])["setting"] = File{"env": "GODEBUG"} }},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			s := liveExample(t, "examples/subject-file-06.json")
+			s := liveExample(t, "u16a-mcp")
 			m := obj(obj(s["live"])["mcp"])
 			checkFixture(t, s, "")
 			row.change(m)
@@ -115,7 +119,7 @@ func TestLiveMCPRefusals(t *testing.T) {
 		})
 	}
 	// A tool's own volatile request declaration constrains its paging parameter.
-	s := liveExample(t, "examples/subject-file-06.json")
+	s := liveExample(t, "u16a-mcp")
 	st, c := requestBook(s)
 	m := obj(obj(s["live"])["mcp"])
 	tool := obj(arr(m["tools"])[0])
@@ -167,7 +171,7 @@ func TestLiveSyncRefusals(t *testing.T) {
 func TestLiveWrongTypesRefuse(t *testing.T) {
 	// Walk declaration fields, retaining literal payloads as opaque values. Each
 	// row starts from the accepted kit subject and replaces exactly one member.
-	for _, name := range []string{"examples/subject-file-05.json", "examples/subject-file-06.json", "cases/case-190/subject.json"} {
+	for _, name := range []string{"examples/subject-file-05.json", "u16a-mcp", "cases/case-190/subject.json"} {
 		s := liveExample(t, name)
 		var walk func(File, string)
 		walk = func(o File, prefix string) {
@@ -327,6 +331,7 @@ func TestSyncEnumerationRequiresGET(t *testing.T) {
 	}
 	s := obj(v)
 	request := obj(obj(obj(obj(s["live"])["sync"])["enumeration"])["request"])
+	obj(s["live"])["modes"] = strictjson.Array{}
 	request["method"] = "GET"
 	checkFixture(t, s, "")
 	request["method"] = "POST"
@@ -344,7 +349,7 @@ func TestLiveRunbookAndMCPBounds(t *testing.T) {
 		{"runbookArray", func(s File) { requestBook(s); obj(arr(obj(s["live"])["runbooks"])[0])["steps"] = strictjson.Array{} }},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			s := liveExample(t, "examples/subject-file-06.json")
+			s := liveExample(t, "u16a-mcp")
 			checkFixture(t, s, "")
 			row.change(s)
 			if row.name == "mcpArray" {

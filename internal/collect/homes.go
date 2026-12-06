@@ -166,7 +166,10 @@ func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, 
 		if key["kind"] == "tool_call" {
 			start = discoveryObject(key["start"])
 		}
-		book = "mcp:" + string(strictjson.Write(strictjson.Object(start)))
+		book = homeText(start["runbook"])
+		if book == "" {
+			book = "mcp:" + string(strictjson.Write(strictjson.Object(start)))
+		}
 		kind = "runbook"
 	}
 	if kind == "runbook" {

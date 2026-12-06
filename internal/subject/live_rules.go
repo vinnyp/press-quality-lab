@@ -424,6 +424,20 @@ func liveBooks(s, live File, tools map[string]strictjson.Object, bad map[string]
 			bad["QL16"] = true
 		}
 		seenModes[n] = true
+		for _, book := range arr(s["runbooks"]) {
+			if obj(book)["name"] != n {
+				continue
+			}
+			for _, step := range arr(obj(book)["steps"]) {
+				for _, check := range arr(obj(step)["checks"]) {
+					for _, field := range []string{"expected", "precondition"} {
+						if len(arr(obj(obj(obj(check)[field])["computation"])["captures"])) > 0 {
+							bad["QL16"] = true
+						}
+					}
+				}
+			}
+		}
 	}
 	for _, v := range arr(live["runbooks"]) {
 		b := obj(v)
@@ -446,7 +460,7 @@ func liveBooks(s, live File, tools map[string]strictjson.Object, bad map[string]
 			command := liveCommand(live, words)
 			if call["tool"] != nil {
 				command = tools[text(call["tool"])]
-				if tools[text(call["tool"])] == nil {
+				if tools[text(call["tool"])] == nil && !placeholder(live["mcp"]) {
 					bad["QL16"] = true
 				}
 			} else {
@@ -488,6 +502,19 @@ func liveBooks(s, live File, tools map[string]strictjson.Object, bad map[string]
 					}
 				}
 				checkComputationRules(s, clean, previous, computationsByArgs, bad)
+				if call["tool"] != nil {
+					codes := arr(c["exit_codes"])
+					if c["predicate"] == "exit_code" {
+						if value, literal := obj(c["expected"])["literal"]; literal {
+							codes = append(append(strictjson.Array{}, codes...), value)
+						}
+					}
+					for _, code := range codes {
+						if !strictjson.EqualJSON(code, strictjson.Number("0")) && !strictjson.EqualJSON(code, strictjson.Number("1")) {
+							bad["QL16"] = true
+						}
+					}
+				}
 				predicate := text(c["predicate"])
 				if c["expects_truncation"] == true && c["dimension"] != "completeness-signaling" {
 					bad["QL45"] = true
@@ -507,6 +534,9 @@ func liveBooks(s, live File, tools map[string]strictjson.Object, bad map[string]
 					}
 				}
 				if predicate == "request_equals" || predicate == "request_sequence" {
+					if c["compares"] != nil || c["expects_truncation"] == true {
+						bad["QL46"] = true
+					}
 					literal, exists := obj(c["expected"])["literal"]
 					tree := requestSequenceShape()
 					if predicate == "request_equals" {

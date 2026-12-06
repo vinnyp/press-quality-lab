@@ -5,7 +5,7 @@ import "testing"
 func TestForcedBudgetEnvironmentCollision(t *testing.T) {
 	for _, row := range []string{"Declared", "Credential"} {
 		t.Run(row, func(t *testing.T) {
-			s := liveExample(t, "examples/subject-file-06.json")
+			s := liveExample(t, "u16a-mcp")
 			l := obj(s["live"])
 			budget := obj(obj(l["mcp"])["output_budget"])
 			budget["setting"] = File{"env": "OUTPUT_LIMIT"}

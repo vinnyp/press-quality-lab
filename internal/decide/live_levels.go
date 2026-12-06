@@ -64,7 +64,21 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 			}
 			own.Preimage["words"] = inv.Key["words"]
 		}
+		start := ch.Preimage["family"] == nil && inv.Key["kind"] == "server_start"
+		if start {
+			own.Preimage = plan.Object{}
+			for k, v := range ch.Preimage {
+				own.Preimage[k] = v
+			}
+			own.Preimage["family"], own.Preimage["probe"] = "mcp", "start"
+		}
 		r, step := liveInvocationDecision(own, inv.Run, e)
+		if start && (step == 0 || step > 21) {
+			result := mcpResult(own, Evidence{Invocations: []observe.Invocation{inv}})
+			if result.Outcome != "held" {
+				r, step = result, 21
+			}
+		}
 		if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] != "run" && inv.Key["family"] == "sync" && inv.Key["computation"] == nil && inv.Key["kind"] != "enumeration" && inv.Run.Live != nil && len(inv.Run.Live.Exchanges) > 0 && (step == 0 || step > 10) {
 			r = Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "store_not_read_alone", Level: 7}
 			step = 10
@@ -110,6 +124,11 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		return unobserved("network_unverifiable", "unattributed_exchange"), 10
 	}
 	for _, x := range run.Live.Exchanges {
+		if x.Refusal == "QL29" {
+			return unobserved("network_unverifiable", "relay_refused_request"), 10
+		}
+	}
+	for _, x := range run.Live.Exchanges {
 		if x.Class == "foreign" {
 			return unobserved("precondition_unmet", "foreign_credential"), 11
 		}
@@ -138,7 +157,7 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		first := e.Invocations[0].Run.Live
 		recovering = first != nil && first.MCP != nil && !first.MCP.ServerEnded
 	}
-	if m := run.Live.MCP; m != nil && (m.ServerEnded && !recovering || ch.Preimage["probe"] == "forced_budget" && m.Crashed) {
+	if m := run.Live.MCP; m != nil && (m.ServerEnded && !recovering) {
 		return unobserved("precondition_unmet", "mcp_server_ended"), 16
 	}
 	if run.Live.CouldNotStart {
@@ -219,7 +238,24 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 			return unobserved("precondition_unmet", "fallback_not_taken"), 21
 		}
 	}
-	// TODO U16a: other authored family conditions precede step 24 exit codes.
+	if m := run.Live.MCP; m != nil && ch.Preimage["family"] == nil {
+		if m.InputRequired {
+			return unobserved("precondition_unmet", "mcp_input_required"), 21
+		}
+		if m.Cut {
+			return unobserved("harness_fault", "result_cut"), 21
+		}
+		if m.Faulted {
+			return Result{Outcome: "not_held", FailureKind: "predicate", Level: 7}, 21
+		}
+		code := 0
+		if m.Kind == "rpc_error" || m.Kind == "error_result" {
+			code = 1
+		}
+		if !acceptedCodeWithEvidence(ch, code, e) {
+			return Result{Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}, 24
+		}
+	}
 	if run.Live.MCP == nil && ch.Preimage["family"] != "determinism" && !acceptedCodeWithEvidence(ch, run.End.Code, e) {
 		return Result{Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}, 24
 	}
@@ -259,4 +295,13 @@ func validateLiveFacts(f *observe.LiveFacts) {
 			panic(&plan.Fault{Rule: "QL8", Cause: "refusal record carries an exchange class"})
 		}
 	}
+}
+
+// RunbookServerMayCall applies the first tool step's ordered prerequisites to
+// its server start before the collector sends that step's tool call.
+func RunbookServerMayCall(ch plan.Check, c observe.Controls, e Evidence) bool {
+	if BeforeComputations(ch, c, e).Level != 0 {
+		return false
+	}
+	return liveLevel7(ch, c, e).Level == 0
 }

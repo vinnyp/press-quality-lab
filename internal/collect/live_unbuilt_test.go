@@ -44,7 +44,6 @@ func TestLiveAuthoredDecisionFaults(t *testing.T) {
 		{"reads", func(p plan.Object) {
 			p["expected"] = plan.Object{"reads": plan.Array{"first"}}
 		}},
-		{"tool", func(p plan.Object) { p["invocation"] = plan.Object{"tool": "list", "arguments": plan.Object{}} }},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			sub := plan.Object{"binary": "bin/synthetic", "declared_count": strictjson.Number("0"), "live": plan.Object{"commands": plan.Array{plan.Object{"words": plan.Array{}, "needs_credential": false}}}, "commands": plan.Array{plan.Object{"words": plan.Array{}, "class": "safe", "writes": false, "exit_codes": plan.Array{strictjson.Number("0")}}}, "runbooks": plan.Array{plan.Object{"name": "book", "steps": plan.Array{plan.Object{"name": "first", "words": plan.Array{}}}}}}

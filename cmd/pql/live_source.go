@@ -475,6 +475,15 @@ func (s *liveCommandSource) Refusal(f *relaywire.Refusal, c unconfined.RelayRefu
 		if s.mcpUnattributed == nil {
 			s.mcpUnattributed = map[string]bool{}
 		}
+		attributed := false
+		for _, id := range detail.Running {
+			attributed = attributed || id == detail.Invocation && id != ""
+		}
+		if facts.Rule == "QL29" && attributed {
+			s.exchanges[detail.Invocation] = append(s.exchanges[detail.Invocation], observe.Exchange{Refusal: "QL29"})
+			s.mu.Unlock()
+			return s.store.LearnedEnd()
+		}
 		if detail.Server != "" {
 			s.mcpUnattributed[detail.Server] = true
 		}

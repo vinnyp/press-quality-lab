@@ -317,7 +317,7 @@ func (s *liveCommandSource) invokeMCP(key observe.Key, spec observe.Spec, in obs
 		run := session.run
 		facts := *run.Live
 		tool := plan.MCPTool(plan.Object(s.p.Subject), key["tool"])
-		facts.Timing.Budget = time.Duration(liveNumber(tool["budget_seconds"])) * time.Second
+		facts.Timing.Budget = time.Duration(mcpCallSeconds(key, spec, tool)) * time.Second
 		run.Live = &facts
 		return run, nil
 	}
@@ -347,7 +347,7 @@ func (s *liveCommandSource) invokeMCP(key observe.Key, spec observe.Spec, in obs
 		return observe.Run{}, err
 	}
 	tool := plan.MCPTool(plan.Object(s.p.Subject), key["tool"])
-	seconds := liveNumber(tool["budget_seconds"])
+	seconds := mcpCallSeconds(key, spec, tool)
 	a, err := session.client.Call(liveString(key["tool"]), strictjson.Write(args), s.mcpBudget(id, seconds, liveNumber(liveObject(tool["calls"])["max"])), nil)
 	if err != nil {
 		return observe.Run{}, err
@@ -355,6 +355,9 @@ func (s *liveCommandSource) invokeMCP(key observe.Key, spec observe.Spec, in obs
 	run := mcpObserved(a)
 	if run.Live.Timing.Budget == 0 {
 		run.Live.Timing.Budget = time.Duration(seconds) * time.Second
+	}
+	if liveObject(key["start"])["runbook"] != nil {
+		authoredMCPStreams(&run)
 	}
 	session.lastFacts = run.Live
 	session.remainders = len(session.client.StdoutRemainder)
@@ -448,4 +451,25 @@ func (s *liveCommandSource) closeMCPSession(session *liveMCPSession) error {
 	}
 	s.scanMCPHome(session)
 	return err
+}
+
+func authoredMCPStreams(run *observe.Run) {
+	m := run.Live.MCP
+	run.Stdout = append([]byte(nil), m.Content...)
+	if m.Kind == "rpc_error" {
+		run.Stdout = nil
+	}
+	run.StdoutSeen = int64(len(run.Stdout))
+	run.StdoutCut = m.Cut
+	run.Stderr, run.StderrSeen, run.StderrCut = nil, 0, false
+	if m.Kind == "error_result" || m.Kind == "rpc_error" {
+		run.End.Code = 1
+	}
+}
+
+func mcpCallSeconds(key observe.Key, spec observe.Spec, tool plan.Object) int {
+	if liveObject(key["start"])["runbook"] != nil {
+		return liveNumber(spec.Preimage["budget_seconds"])
+	}
+	return liveNumber(tool["budget_seconds"])
 }

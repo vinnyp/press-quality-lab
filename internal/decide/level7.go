@@ -99,6 +99,8 @@ func acceptedCodeWithEvidence(ch plan.Check, code int, e Evidence) bool {
 		codes = strictjson.Array{Expected(ch, e)}
 	case p["probe"] == "bare" || p["probe"] == "exit_codes":
 		codes = array(object(p["parameters"])["exit_codes"])
+	case ch.Mode.IsLive() && p["family"] == nil && object(p["invocation"])["tool"] != nil:
+		codes = array(object(p["parameters"])["exit_codes"])
 	case p["probe"] == nil && object(p["parameters"])["exit_codes"] != nil:
 		codes = array(object(p["parameters"])["exit_codes"])
 	default:

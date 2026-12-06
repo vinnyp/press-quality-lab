@@ -309,6 +309,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		return decided(), err
 	}
 	for _, book := range p.Runbooks {
+		serverStarted := false
 		var captures []observe.Invocation
 		var previous []string
 		var context plan.Check
@@ -331,9 +332,14 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 				eligible[i] = decide.BeforeInvocationsWithEvidence(p.Checks[i], controls, facts).Level == 0
 			}
 			var stepRun *observe.Invocation
+			var serverStart *observe.Invocation
 			if len(step.Required) == 0 {
 				bookName, bookOK := step.Key["runbook"].(string)
 				stepName, stepOK := step.Key["step"].(string)
+				if context.Mode.IsLive() && step.Key["kind"] == "tool_call" {
+					bookName, stepName = authoredToolStep(context.Subject, step.Key)
+					bookOK, stepOK = true, true
+				}
 				if !bookOK || !stepOK {
 					panic("QA7: invalid step key")
 				}
@@ -341,6 +347,10 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 				if context.Mode.IsLive() {
 					ch.Preimage["family"] = nil
 					ch.Preimage["invocation"] = plan.Object{"words": step.Key["words"], "args": plan.Array{}}
+					ch.Preimage["runbook"], ch.Preimage["step"] = bookName, stepName
+					if step.Key["kind"] == "tool_call" {
+						ch.Preimage["invocation"] = plan.Object{"tool": step.Key["tool"], "arguments": step.Key["arguments"]}
+					}
 					delete(ch.Preimage, "words")
 					delete(ch.Preimage, "offline_args")
 				}
@@ -350,10 +360,27 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 						return decided(), err
 					}
 					stepRun = &inv
+					serverStarted = serverStarted || context.Mode.IsLive() && step.Key["kind"] == "tool_call"
+					mcpRunning = mcpRunning || serverStarted
 				}
 			} else {
 				for _, i := range step.Required {
 					if eligible[i] {
+						if p.Checks[i].Mode.IsLive() && step.Key["kind"] == "tool_call" && !serverStarted {
+							start := discoveryObject(step.Key["start"])
+							inv, err := serve(start, p.Checks[i])
+							if err != nil {
+								return decided(), err
+							}
+							serverStart = &inv
+							serverStarted = true
+							mcpRunning = true
+							startFacts := facts
+							startFacts.Invocations = []observe.Invocation{inv}
+							if !decide.RunbookServerMayCall(p.Checks[i], controls, startFacts) {
+								break
+							}
+						}
 						inv, err := serve(step.Key, p.Checks[i])
 						if err != nil {
 							return decided(), err
@@ -367,8 +394,11 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 			for _, i := range step.Required {
 				ch := p.Checks[i]
 				own := facts
+				if serverStart != nil {
+					own.Invocations = []observe.Invocation{*serverStart}
+				}
 				if stepRun != nil {
-					own.Invocations = []observe.Invocation{*stepRun}
+					own.Invocations = append(own.Invocations, *stepRun)
 					if eligible[i] && decide.BeforeComputations(ch, controls, own).Level == 0 {
 						for _, comp := range decide.Computations(ch) {
 							var key plan.Object
@@ -411,6 +441,9 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 					return decided(), err
 				}
 			}
+			if serverStart != nil {
+				captures = append(captures, *serverStart)
+			}
 			if stepRun != nil {
 				captures = append(captures, *stepRun)
 			}
@@ -419,8 +452,17 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 			}
 			previous = append(previous, step.Outside...)
 		}
+		if serverStarted {
+			if err := closeMCP(); err != nil {
+				return decided(), err
+			}
+		}
 		if len(book.Steps) > 0 {
-			if err := source.finishBook(homeText(book.Steps[0].Key["runbook"])); err != nil {
+			bookName := homeText(book.Steps[0].Key["runbook"])
+			if context.Mode.IsLive() && book.Steps[0].Key["kind"] == "tool_call" {
+				bookName, _ = authoredToolStep(context.Subject, book.Steps[0].Key)
+			}
+			if err := source.finishBook(bookName); err != nil {
 				return decided(), err
 			}
 		}
