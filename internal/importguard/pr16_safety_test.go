@@ -300,13 +300,14 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
+	"cmd/pql/u15_leak_process_test.go":                 "74fc1efab658859ed9744bcf37a3eb69cc09c53a5cf06c94f16cf38305be7f91",
 	"internal/mcp/second_fix_test.go":                  "dbe6fabe2a0c4b29fe589409d048f1757edc4e481979355da8ba9d194c897601",
 	"internal/mcp/round_fix_test.go":                   "48ec9402dc11b05aec8ffc4dbeadd1a920b237568911f2a4586b57a682041f57",
 	"internal/mcp/start_fix_test.go":                   "05bf97d1b2e4c4819d81c3a07bd085a9e155add20371db7e8a6552fb79cc3ee9",
 	"cmd/pql/forced_budget_test.go":                    "d6165271306bdd70fed0bbf3d5516941ed53b943435fe12d9f5bdd0ede22bf94",
 	"internal/mcp/ping_test.go":                        "35bb94ebfc0a94fa403dfba17d78459916f47e7bc638233aed1fcb9ec271ed1c",
-	"cmd/pql/live_mcp_process_test.go":                 "e64d819dd2aec1e27bbf4cd8b4c87d5836faebdd624cd3d61bbb572e066db655",
-	"cmd/pql/live_mcp_api_process_test.go":             "cbdffe82d1ac58d22a523f22a59ed46329c0d2635d813dc3884837aaa1875e0d",
+	"cmd/pql/live_mcp_process_test.go":                 "3e9bd0799c4f51c6df3468e6a1b55f21b0f988bd29ea7cbc22b96e23c15ab379",
+	"cmd/pql/live_mcp_api_process_test.go":             "e79250705c0846950bd9ad9c98a11fb1c009466c327c14efc771c2cf27382fb8",
 	"internal/mcp/client_test.go":                      "713f550fbcc404950c950667fe031eff00a0b6fe9b4f344479c3326bb02d236f",
 	"internal/mcp/wire_test.go":                        "f00392ee5c022b440d96d4b19e457cb09b1788286aa5775bc2eb2b8b5d2f26ab",
 	"cmd/pql/replay_grade_test.go":                     "77d799fc2f5a84e06e797ce7a4384c46c07cd675fc77e86c445cd5a2397364f4",

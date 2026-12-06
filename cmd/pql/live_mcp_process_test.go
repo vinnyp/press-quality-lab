@@ -40,7 +40,7 @@ func TestLiveMCPScenario(t *testing.T) {
 		}
 	})
 	binary := os.Getenv("PQL_MCP_SUBJECT")
-	if os.Getenv("PQL_MCP_FORM") == "ForcedEnv" {
+	if os.Getenv("PQL_MCP_FORM") == "ForcedEnv" || strings.HasPrefix(os.Getenv("PQL_MCP_FORM"), "Leak") {
 		binary, err = os.Executable()
 		if err != nil {
 			t.Fatal(err)
@@ -62,6 +62,10 @@ func TestLiveMCPScenario(t *testing.T) {
 	if os.Getenv("PQL_MCP_FORM") == "Relaunch" {
 		liveObject(live["mcp"])["revision"] = nil
 	}
+	if strings.HasPrefix(os.Getenv("PQL_MCP_FORM"), "Leak") {
+		liveObject(live["mcp"])["args"] = strictjson.Array{"-test.run=^TestU15LeakServer$"}
+		live["env"] = strictjson.Object{"SYNTH_LEAK_SURFACE": os.Getenv("PQL_MCP_FORM")}
+	}
 	if os.Getenv("PQL_MCP_FORM") == "ForcedEnv" {
 		liveObject(live["mcp"])["args"] = strictjson.Array{"-test.run=^TestForcedBudgetEnvironmentServer$"}
 	}
@@ -81,6 +85,10 @@ func TestLiveMCPScenario(t *testing.T) {
 			t.Error(e)
 		}
 	})
+	if strings.HasPrefix(os.Getenv("PQL_MCP_FORM"), "Leak") {
+		u15LeakScenario(t, source, close, p, w, checked, recordPath, home)
+		return
+	}
 	if strings.HasPrefix(os.Getenv("PQL_MCP_FORM"), "Forced") {
 		forcedBudgetScenario(t, source, close, p, w, checked, recordPath)
 		close = func() error { return nil }

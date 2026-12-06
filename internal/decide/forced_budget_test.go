@@ -1,9 +1,12 @@
 package decide
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"strings"
 	"testing"
 	"time"
 )
@@ -73,7 +76,7 @@ func TestForcedBudgetNamesRequest(t *testing.T) {
 	ch, e := forcedBudgetEvidence()
 	e.Invocations[1].Run.Live.Exchanges[0].Path = "private_path_must_not_appear"
 	got := Resolve(ch, observe.Controls{}, e)
-	want := `{"invocation":{"kind":"tool_call","position":1,"tool":"read"},"method":"GET","ordinal":1,"position":1}`
+	want := `{"key":{"kind":"tool_call","position":1,"tool":"read"},"method":"GET","ordinal":1,"position":1}`
 	if got.Cause != "budget_diverged" || got.CauseExchange != want {
 		t.Fatalf("%+v", got)
 	}
@@ -86,5 +89,37 @@ func TestForcedBudgetPartAbsent(t *testing.T) {
 	got := Resolve(ch, observe.Controls{}, e)
 	if got.Fault != nil || got.Outcome != "held" {
 		t.Fatalf("%+v", got)
+	}
+}
+
+func TestExchangeNameLimit(t *testing.T) {
+	for _, n := range []int{4096, 4097, 5200} {
+		t.Run(fmt.Sprintf("Size%d", n), func(t *testing.T) {
+			ch, e := forcedBudgetEvidence()
+			prefix := `{"key":{"arguments":{"value":"`
+			suffix := `"},"kind":"tool_call","position":1,"tool":"read"},"method":"GET","ordinal":1,"position":1}`
+			value := strings.Repeat("a", n-len(prefix)-len(suffix))
+			e.Invocations[1].Key["arguments"] = strictjson.Object{"value": value}
+			e.Invocations[1].Run.Live.Exchanges[0].Path = "different"
+			want := prefix + value + suffix
+			if n > 4096 {
+				sum := sha256.Sum256([]byte(`{"arguments":{"value":"` + value + `"},"kind":"tool_call","position":1,"tool":"read"}`))
+				want = fmt.Sprintf(`{"key":"sha256:%x","method":"GET","ordinal":1,"position":1}`, sum)
+			}
+			got := Resolve(ch, observe.Controls{}, e)
+			if got.CauseExchange != want {
+				t.Fatalf("name size %d: got %s", n, got.CauseExchange)
+			}
+		})
+	}
+}
+
+func TestExchangeNameLongProbe(t *testing.T) {
+	value := strings.Repeat("a", 5000)
+	key := observe.Key{"kind": "probe", "family": "bare", "probe": nil, "words": strictjson.Array{value}, "occurrence": strictjson.Number("1")}
+	sum := sha256.Sum256([]byte(`{"family":"bare","kind":"probe","occurrence":1,"probe":null,"words":["` + value + `"]}`))
+	want := fmt.Sprintf(`{"key":"sha256:%x","method":"GET","ordinal":2,"position":3}`, sum)
+	if got := exchangeName(key, observe.Exchange{Method: "GET", Ordinal: 2, Position: 3}); got != want {
+		t.Fatalf("got %s want %s", got, want)
 	}
 }

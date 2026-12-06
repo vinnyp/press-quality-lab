@@ -2,13 +2,16 @@ package decide
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/jcs"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 )
@@ -188,7 +191,7 @@ func mcpForcedBudget(ch plan.Check, e Evidence) Result {
 	}
 	diverged := func(x observe.Exchange) Result {
 		r := comparisonFault("budget_diverged")
-		r.CauseExchange = strings.TrimSpace(string(strictjson.Write(strictjson.Object{"method": x.Method, "invocation": strictjson.Object(e.Invocations[1].Key), "position": strictjson.Number(strconv.Itoa(x.Position)), "ordinal": strictjson.Number(strconv.Itoa(x.Ordinal))})))
+		r.CauseExchange = exchangeName(e.Invocations[1].Key, x)
 		return r
 	}
 	if len(small) > len(first) {
@@ -255,4 +258,23 @@ func mcpSignal(m *observe.MCPFacts, signal strictjson.Object) bool {
 		return found && strictjson.EqualJSON(value, signal["value"])
 	}
 	return false
+}
+
+// exchangeName follows QL40's canonical name, including its long-key form.
+func exchangeName(key observe.Key, x observe.Exchange) string {
+	obj := strictjson.Object{"key": strictjson.Object(key), "method": x.Method, "position": strictjson.Number(strconv.Itoa(x.Position)), "ordinal": strictjson.Number(strconv.Itoa(x.Ordinal))}
+	canonical := func(v any) []byte {
+		b, err := jcs.Canonical(v)
+		if err != nil {
+			panic(&plan.Fault{Rule: "QL40", Cause: "exchange name canonicalization"})
+		}
+		return b
+	}
+	b := canonical(obj)
+	if utf8.RuneCount(b) > 4096 {
+		sum := sha256.Sum256(canonical(strictjson.Object(key)))
+		obj["key"] = fmt.Sprintf("sha256:%x", sum)
+		b = canonical(obj)
+	}
+	return string(b)
 }

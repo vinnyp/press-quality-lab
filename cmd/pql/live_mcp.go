@@ -25,6 +25,8 @@ type liveMCPSession struct {
 	segment, id, base string
 	window            string
 	run               observe.Run
+	lastFacts         *observe.LiveFacts
+	remainders        int
 }
 
 func mcpID(key observe.Key) string {
@@ -37,6 +39,13 @@ func mcpObserved(a mcp.Answer) observe.Run {
 	r := observe.Run{Stdout: a.Stdout, StdoutSeen: int64(len(a.Stdout)), StdoutCut: a.StdoutCut, Live: &observe.LiveFacts{
 		Timing: observe.LiveTiming{Budget: t.Budget, Elapsed: t.Elapsed, Deadline: t.Deadline, Ceiling: t.Ceiling, OverBudget: t.OverBudget, AtCeiling: t.AtCeiling, CallsExceeded: t.CallsExceeded, RemoteFailed: t.RemoteFailed, KnownFastWithin: t.KnownFastWithin},
 		MCP:    &observe.MCPFacts{Kind: a.Kind, ErrorMessage: a.ErrorMessage, InputRequired: a.InputRequired, Faulted: a.Faulted, Cut: a.Cut, Crashed: a.Crashed, ServerEnded: a.ServerEnded}}}
+	r.Live.LeakTexts = []observe.LeakText{{Place: "mcp_raw", Bytes: append([]byte(nil), a.Stdout...), Cut: a.StdoutCut}}
+	for _, result := range a.Results {
+		r.Live.LeakTexts = append(r.Live.LeakTexts, observe.LeakText{Place: "mcp_result", Bytes: append([]byte(nil), result.Bytes...), Cut: result.Cut})
+	}
+	if len(a.Results) == 0 && a.Result != nil {
+		r.Live.LeakTexts = append(r.Live.LeakTexts, observe.LeakText{Place: "mcp_result", Bytes: append([]byte(nil), a.Result...), Cut: a.Cut})
+	}
 	// A later invocation still carries its own declared budget, set by the caller.
 	if a.Timeout {
 		r.End.EngineKilled = true
@@ -84,6 +93,9 @@ func (s *liveCommandSource) mcpBudget(id string, seconds, maximum int) mcp.Budge
 }
 
 func (s *liveCommandSource) openMCPWindow(key observe.Key, spec observe.Spec, in observe.LiveInput, id, segment, server string, tool bool) error {
+	if s.keyLeaks != nil {
+		s.keyLeaks.subject(id)
+	}
 	raw := strictjson.Write(strictjson.Object(key))
 	context := unconfined.RelayRefusalContext{Key: raw, TargetPrefix: "/" + s.config.Prefix + "/" + segment}
 	if s.replay != nil {
@@ -131,6 +143,11 @@ func (s *liveCommandSource) endMCPWindow(key observe.Key, spec observe.Spec, id,
 		r.Live.Exchanges = xs
 		r.Live.BaseURL = base
 		s.applyRelayInputs(r.Live, id)
+	}
+	if r.Live != nil {
+		for _, text := range r.Live.LeakTexts {
+			s.store.LearnText(string(text.Bytes))
+		}
 	}
 	s.store.LearnText(string(r.Stdout))
 	s.store.LearnText(string(r.Stderr))
@@ -228,7 +245,7 @@ func (s *liveCommandSource) startMCP(key observe.Key, spec observe.Spec, in obse
 		if c != nil {
 			err = c.Close()
 		}
-		a = mcp.Answer{ServerEnded: true, Timing: a.Timing, Stdout: a.Stdout, StdoutCut: a.StdoutCut}
+		a = mcp.Answer{ServerEnded: true, Timing: a.Timing, Stdout: a.Stdout, StdoutCut: a.StdoutCut, Results: a.Results}
 	}
 	if err != nil {
 		return nil, err
@@ -248,6 +265,10 @@ func (s *liveCommandSource) startMCP(key observe.Key, spec observe.Spec, in obse
 			continue
 		}
 		run.Live.MCP.Names = append(run.Live.MCP.Names, tool.Name)
+	}
+	session.lastFacts = run.Live
+	if c != nil {
+		session.remainders = len(c.StdoutRemainder)
 	}
 	session.run, err = s.endMCPWindow(key, spec, id, session.segment, session.base, run)
 	return session, err
@@ -310,9 +331,11 @@ func (s *liveCommandSource) invokeMCP(key observe.Key, spec observe.Spec, in obs
 	if run.Live.Timing.Budget == 0 {
 		run.Live.Timing.Budget = time.Duration(seconds) * time.Second
 	}
+	session.lastFacts = run.Live
+	session.remainders = len(session.client.StdoutRemainder)
 	run, err = s.endMCPWindow(key, spec, id, session.segment, session.base, run)
 	if spec.Preimage["probe"] == "forced_budget" {
-		err = errors.Join(err, session.client.Close())
+		err = errors.Join(err, s.closeMCPSession(session))
 		run.Stderr = append([]byte(nil), session.client.Stderr...)
 		run.StderrSeen = int64(len(run.Stderr))
 		run.StderrCut = session.client.StderrCut
@@ -326,7 +349,7 @@ func (s *liveCommandSource) CloseMCP() error {
 	var errs []error
 	for _, session := range s.mcpSessions {
 		if session.client != nil {
-			errs = append(errs, session.client.Close())
+			errs = append(errs, s.closeMCPSession(session))
 			session.client = nil
 		}
 	}
@@ -366,4 +389,29 @@ func (s *liveCommandSource) openMCPReady(frame relaywire.Open, recording unconfi
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+}
+
+// closeMCPSession drains each start before the relay stops. Shutdown output is
+// attached to the last invocation and scanned even if it was captured earlier.
+func (s *liveCommandSource) closeMCPSession(session *liveMCPSession) error {
+	c := session.client
+	err := c.Close()
+	var texts []observe.LeakText
+	for _, stream := range c.StderrStarts {
+		texts = append(texts, observe.LeakText{Place: "mcp_stderr", Bytes: append([]byte(nil), stream.Bytes...), Cut: stream.Cut})
+	}
+	for _, stream := range c.StdoutRemainder[session.remainders:] {
+		texts = append(texts, observe.LeakText{Place: "mcp_raw", Bytes: append([]byte(nil), stream.Bytes...), Cut: stream.Cut})
+	}
+	session.remainders = len(c.StdoutRemainder)
+	if session.lastFacts != nil {
+		session.lastFacts.LeakTexts = append(session.lastFacts.LeakTexts, texts...)
+	}
+	for _, text := range texts {
+		if s.keyLeaks != nil {
+			s.keyLeaks.text(text.Place, text.Bytes, text.Cut, true)
+		}
+		s.store.LearnText(string(text.Bytes))
+	}
+	return err
 }

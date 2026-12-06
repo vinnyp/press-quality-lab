@@ -88,6 +88,8 @@ type EndReason struct {
 // until a complete result, error_result or rpc_error has arrived. No field
 // chooses which observation the judge must apply.
 type Answer struct {
+	// Results keeps each result or RPC error across handshake and listing pages.
+	Results                                                    []Stream
 	Kind                                                       string
 	CopyChanged, CouldNotStart                                 bool
 	Message, Result, Error                                     json.RawMessage
@@ -587,7 +589,13 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 		}
 		a.Message = line
 		a.Result = members["result"]
+		if a.Result != nil {
+			a.Results = append(a.Results, Stream{Bytes: append([]byte(nil), a.Result...)})
+		}
 		a.Error = members["error"]
+		if a.Error != nil {
+			a.Results = append(a.Results, Stream{Bytes: append([]byte(nil), a.Error...)})
+		}
 		return a, nil
 	}
 }
@@ -880,6 +888,7 @@ func prependOutput(a *Answer, earlier Answer) {
 // the final page still supplies its own answer kind, body and timing.
 func prependEvidence(a *Answer, earlier Answer) {
 	prependOutput(a, earlier)
+	a.Results = append(append([]Stream(nil), earlier.Results...), a.Results...)
 	a.InputRequired = a.InputRequired || earlier.InputRequired
 	a.Faulted = a.Faulted || earlier.Faulted
 	if earlier.FaultLine != nil {
