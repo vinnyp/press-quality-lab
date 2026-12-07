@@ -1,5 +1,3 @@
-case-226
-# Fixture mismatch under QL60 and QE19: expect.report.live.summary.refusals[0].count is 9; the run reports 10. Exit 4 now matches after the QL34 and QL47 fixes.
 case-354
 # Owner triage question: expect.report.live.summary.complete differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
 case-459
