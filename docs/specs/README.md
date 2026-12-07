@@ -34,6 +34,8 @@ without a diagnosis. Each entry describes the subject's trait generically and ne
 first real conformance grade produced the findings. The note changes nothing in the sealed folder and is separate from any
 errata note; a finding that changes a verdict is fixed only by a new version.
 
+`conformance-collection-1.2/` is version 1.2 of the conformance collection specification, a draft: it is not sealed, and it will be sealed when the owner ratifies it by merging the pull request that adds its digest. It adds live grading against a subject's real API and replay grading against a recording of a live grade (`live-and-replay.md`, family QL), and the `pql-relay` companion executable that carries every exchange. It holds its text files, schemas, examples, the synthetic live subject's recordings, cases and a runner. Offline grades follow 1.1's rules unchanged. Until it is sealed its files can still change. The user guide is [`../live-grading.md`](../live-grading.md).
+
 From inside `conformance-collection-1.0/`, run its cases against a judge with:
 
     uv run --with jsonschema==4.23.0 python -I runner.py --judge "<command>" --cases cases

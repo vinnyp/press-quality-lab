@@ -14,12 +14,12 @@ The judge specification lives in [`docs/specs/`](docs/specs/). Licensed under th
 From a checkout, with go1.27.4 (the version the gate pins) first on `PATH`:
 
 ```sh
-GOTOOLCHAIN=local go install ./cmd/pql
+GOTOOLCHAIN=local go install ./cmd/pql ./cmd/pql-relay
 ```
 
 The first install downloads the module's dependencies, so it needs network access or a filled module cache. A shell that set `GOPROXY=off` for the gate needs it unset for the install.
 
-This builds the released `pql`, with no build tags, into `$(go env GOBIN)`, or `$(go env GOPATH)/bin` when `GOBIN` is unset. Put that directory on `PATH`, then run `pql --help`. `go version -m "$(command -v pql)"` shows the build settings; a released build lists no `-tags`.
+This builds the released `pql` and its companion `pql-relay`, with no build tags, into `$(go env GOBIN)`, or `$(go env GOPATH)/bin` when `GOBIN` is unset. `pql-relay` must be installed beside `pql`, from the same build: `pql` looks for it only in its own directory and refuses a live or replay grade when it is missing or from another build. Offline grades do not use it. Put that directory on `PATH`, then run `pql --help`. `go version -m "$(command -v pql)"` shows the build settings; a released build lists no `-tags`.
 
 Never install with `-tags scripted`. That build is for continuous integration only: it adds the scripted verifier and host that CI grades the corpus with.
 
@@ -31,6 +31,10 @@ On any macOS release, a grade first proves on your machine that the confinement 
 - **flagged**: the release is not on the list. The grade still measures, but it rests on this machine's self-test alone.
 
 The named list is built into `pql`, so a newly named release reaches you when you rebuild `pql` from `main`. To get a release named, see `docs/promotion-guide.md`.
+
+## Live and replay grades
+
+A live grade runs the subject unconfined against its real API, after you approve its stated call count and cost. A replay grade runs the same checks against a recording of a live grade, with no call to the real API. Both run on any operating system, need `pql-relay` installed beside `pql`, and are described in [`docs/live-grading.md`](docs/live-grading.md), with what they cannot show.
 
 Warning: grading another person's subject file runs their computations on this machine.
 

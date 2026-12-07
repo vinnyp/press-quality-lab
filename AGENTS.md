@@ -8,6 +8,13 @@ A measurement engine for agent-facing command-line tools, written in Go. The REA
 - `docs/specs/`: specifications. `docs/specs/judge-1.0/` is the judge specification, version 1.0.
 - `docs/requirements.md`: the requirements (R1 to R42) and acceptance examples (AE1 to AE36) that the specifications cite. Their numbers and wording do not change, and actors A1 to A4 and flows F1 to F5 keep their ids.
 - The engine's command is `pql`, under `cmd/pql`; the plan's §4 gives the intended package layout.
+- Live and replay grading (collection specification 1.2, `docs/specs/conformance-collection-1.2/live-and-replay.md`; plan `docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md`) added `cmd/pql-relay`, the companion executable that carries every API exchange, and these packages under `internal/`:
+  - `internal/relay`: the bounded upstream transport; `internal/relaywire`: the pipe protocol between `pql` and `pql-relay`;
+  - `internal/recording`: recording sets and their content digests; `internal/livecapture`: what a live grade learns to mask, and capture of its exchanges;
+  - `internal/livemask` and `internal/credentialtext`: masking and the forms a credential value is searched in, in memory;
+  - `internal/unconfined`: starting approved subjects with no confinement; `internal/mcp`: the stream boundary for MCP server exchanges;
+  - `internal/fakeapi`: fixture-driven upstreams for synthetic live tests; `internal/livesubjecttest`: drives the synthetic live subject, `testdata/live-subject`, from the gate.
+- `docs/live-grading.md`: the user guide to live and replay grades.
 - `docs/solutions/`: documented solutions to past problems (bugs, best practices, workflow patterns), organized by category with YAML frontmatter (`module`, `tags`, `problem_type`).
 - `CODING_STANDARDS.md`: the rules code here follows, including the code rules below. Read it before writing or reviewing code, and update it when a change adds or retires a rule.
 - `REVIEW.md`: how review works here, the severity of a finding and the evidence it needs. Read it before reviewing a change or acting on a finding. It repeats the claim-to-verify rule under Review; change both together.
@@ -62,7 +69,7 @@ Test subjects in this repository are synthetic.
 `gate.sh` runs the Go build, lints and tests with pinned tools and the network off.
 The tests check that every R and AE number cited under `docs/` resolves to exactly one entry in `docs/requirements.md`. They also check that the clause ids, requirement, actor and flow ids, and quoted repository paths cited in `AGENTS.md`, `CODING_STANDARDS.md`, `REVIEW.md` and `CONCEPTS.md` resolve.
 `gate.sh` uses the `go` first on PATH and requires go1.27.4 (`GOTOOLCHAIN=local`); a machine with another Go puts go1.27.4 first on PATH.
-`check.sh` runs the gate, builds the binary, verifies the kit digest and file set, and runs the published cases.
+`check.sh` runs the gate, builds the binary, verifies the kit digest and file set, and runs the published cases. It also reports the live corpus's coverage, tests the synthetic recording generator and checker, and validates the recording sets and stated plans the engine writes against their schemas.
 `scan.sh` checks tracked files and an optional commit range for home paths, emails and secrets with gitleaks.
 Only noreply@anthropic.com and addresses at `users.noreply.github.com` are allowed emails.
 The `ci` workflow runs three jobs on Linux: `gate`, `cases` and `scan`. The three jobs fail at once on a draft pull request with "not evaluated", run in full when it is marked ready for review and on each later push, and a newer run on the same pull request cancels the older one; a draft pull request's own runs never pass these checks. A run that failed because the pull request was a draft is not fixed by re-running it; push again, or convert it to draft and mark it ready again.
@@ -88,6 +95,7 @@ Run Python there with `PYTHONDONTWRITEBYTECODE=1`; a stray file makes the case r
 - Test the rules, not only the given cases. A test must fail when the rule it guards is broken; check that by breaking the rule.
 - A check that could not evaluate its subject never reports a pass.
 - `CODING_STANDARDS.md` holds the rest of the rules tests must meet.
+- A live or replay grade runs no confinement, so tests for it use the synthetic live subject and the fake API on loopback only, never a real API or a real key. A recording tracked in the repository must hold both synthetic facts, and the gate test recognises recordings by their content (QL24).
 - Cobra (`github.com/spf13/cobra`) is the approved command framework, used under `cmd/` only. The import-guard test enforces this. Any other dependency beyond the standard library is a deliberate, reviewed addition. The gate runs with the network off.
 
 ## Review
