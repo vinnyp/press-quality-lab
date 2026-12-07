@@ -17,8 +17,8 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
-// LiveScaffoldFault marks the temporary walking-skeleton boundary. It alone
-// permits completed checks to be published before later units are implemented.
+// LiveScaffoldFault reports an unknown live family as an engine fault.
+// Completed checks remain available in the fault report.
 type LiveScaffoldFault struct{ *plan.Fault }
 
 func (e *LiveScaffoldFault) Unwrap() error { return e.Fault }

@@ -468,22 +468,20 @@ func liveCollect(p plan.Plan, source observe.LiveSource, w *throwaway.Workspace,
 }
 
 // liveJudgeCounts reads the judge's results, never evidence-side resolutions.
-func liveJudgeCounts(p plan.Plan, output strictjson.Object, live strictjson.Object, collected ...[]collect.Check) {
+func liveJudgeCounts(p plan.Plan, output strictjson.Object, live strictjson.Object, collected []collect.Check) {
 	if live == nil {
 		return
 	}
 	auth := map[string]bool{}
-	for _, checks := range collected {
-		for _, check := range checks {
-			// QL50 reads only this check's invocations, never captures of earlier steps.
-			for _, invocation := range check.Invocations {
-				if invocation.Run.Live == nil {
-					continue
-				}
-				for _, exchange := range invocation.Run.Live.Exchanges {
-					if exchange.Class == "answered" && (exchange.Status == 401 || exchange.Status == 403) {
-						auth[check.Plan.ID] = true
-					}
+	for _, check := range collected {
+		// QL50 reads only this check's invocations, never captures of earlier steps.
+		for _, invocation := range check.Invocations {
+			if invocation.Run.Live == nil {
+				continue
+			}
+			for _, exchange := range invocation.Run.Live.Exchanges {
+				if exchange.Class == "answered" && (exchange.Status == 401 || exchange.Status == 403) {
+					auth[check.Plan.ID] = true
 				}
 			}
 		}

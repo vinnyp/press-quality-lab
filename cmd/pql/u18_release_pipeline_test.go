@@ -2,17 +2,23 @@ package main_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
 	"github.com/vinnyp/press-quality-lab/internal/fakeapi"
 	"github.com/vinnyp/press-quality-lab/internal/recording"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func TestReleaseKnownGoodLiveReplay(t *testing.T) {
@@ -176,7 +182,151 @@ func TestReleaseLiveReplayAnchors(t *testing.T) {
 	if code == 2 || code == 70 {
 		t.Fatalf("named replay baseline: %d %s %s", code, out, diag)
 	}
-	if !bytes.Contains(out, []byte(`"class":"not_compared"`)) {
-		t.Fatalf("no Not compared entries: %s", out)
+	value, ok := strictjson.Read(out, strictjson.Bounds{Bytes: 16 << 20, Depth: 64, NumberChars: 32, ExponentDigits: 4}, nil)
+	if !ok {
+		t.Fatal(string(out))
+	}
+	doc, ok := value.(strictjson.Object)
+	if !ok {
+		t.Fatal(value)
+	}
+	comparison, ok := doc["comparison"].(strictjson.Object)
+	if !ok {
+		t.Fatal(doc)
+	}
+	entries, ok := comparison["entries"].(strictjson.Array)
+	if !ok || len(entries) == 0 {
+		t.Fatal(comparison)
+	}
+	observed := map[string]bool{}
+	checks, ok := doc["checks"].(strictjson.Array)
+	if !ok || len(checks) == 0 {
+		t.Fatal(doc)
+	}
+	for _, v := range checks {
+		ch, ok := v.(strictjson.Object)
+		if !ok {
+			t.Fatal(v)
+		}
+		id, ok := ch["id"].(string)
+		if !ok {
+			t.Fatal(ch)
+		}
+		observed[id] = ch["result"] != "unobserved" && ch["result"] != "out_of_scope"
+	}
+	count := 0
+	for _, v := range entries {
+		entry, ok := v.(strictjson.Object)
+		if !ok {
+			t.Fatal(v)
+		}
+		id, ok := entry["check_id"].(string)
+		if !ok {
+			t.Fatal(entry)
+		}
+		if observed[id] {
+			count++
+			if entry["class"] != "not_compared" {
+				t.Fatal(entry)
+			}
+		}
+	}
+	if count == 0 {
+		t.Fatal("no observed comparison entries")
+	}
+}
+
+func TestReleaseInterruptedLiveCosts(t *testing.T) {
+	path := pql.U18ReleaseBinary(t, "scripted")
+	cfg, err := fakeapi.Load("../../testdata/fake-api/default.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := fakeapi.Start(t, cfg, false)
+	started := make(chan struct{}, 1)
+	var calls atomic.Int64
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.URL.Path == "/.well-known/pql-fake-api-identity" {
+			api.Config.Handler.ServeHTTP(w, r)
+			return
+		}
+		select {
+		case started <- struct{}{}:
+		default:
+		}
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+	subjectPath := pql.U18ReleaseSubject(t, server.URL)
+	t.Setenv("LIVE_SUBJECT_API_KEY", cfg.Credential.Key)
+	args := []string{"grade", subjectPath, "--mode", "live"}
+	approval := pql.U18ReleaseApproval(t, path, args)
+	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, path, append(args, "--approve", approval, "--json")...)
+	var out, diag bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &diag
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case <-started:
+		if err := cmd.Process.Signal(syscall.SIGINT); err != nil {
+			t.Fatal(err)
+		}
+	case err := <-done:
+		t.Fatalf("exited before forwarding: %v %s %s", err, out.Bytes(), diag.Bytes())
+	case <-ctx.Done():
+		err = <-done
+		t.Fatal(ctx.Err(), err)
+	}
+	err = <-done
+	exit, ok := err.(*exec.ExitError)
+	if !ok || exit.ExitCode() != 70 {
+		t.Fatalf("interrupt: %v %s %s", err, out.Bytes(), diag.Bytes())
+	}
+	raw := out.Bytes()
+	if len(raw) == 0 {
+		for _, line := range bytes.Split(diag.Bytes(), []byte("\n")) {
+			if bytes.HasPrefix(line, []byte("{")) {
+				raw = line
+			}
+		}
+	}
+	value, ok := strictjson.Read(raw, strictjson.Bounds{Bytes: 16 << 20, Depth: 64, NumberChars: 32, ExponentDigits: 4}, nil)
+	if !ok {
+		t.Fatal(out.String(), diag.String())
+	}
+	doc, ok := value.(strictjson.Object)
+	if !ok {
+		t.Fatal(value)
+	}
+	live, ok := doc["live"].(strictjson.Object)
+	if !ok {
+		t.Fatal(doc)
+	}
+	summary, ok := live["summary"].(strictjson.Object)
+	if !ok {
+		t.Fatal(live)
+	}
+	cost, ok := summary["cost_report"].(strictjson.Object)
+	if !ok {
+		t.Fatal(summary)
+	}
+	if summary["complete"] != false || cost["total_calls"] != strictjson.Number("2") || calls.Load() != 2 {
+		t.Fatal(summary, calls.Load())
+	}
+	rows, ok := cost["calls"].(strictjson.Array)
+	if !ok || len(rows) != 2 {
+		t.Fatal(cost)
+	}
+	for _, v := range rows {
+		row, ok := v.(strictjson.Object)
+		if !ok || row["calls"] != strictjson.Number("1") {
+			t.Fatal(v)
+		}
 	}
 }

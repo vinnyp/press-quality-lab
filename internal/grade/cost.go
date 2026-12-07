@@ -15,7 +15,7 @@ type CallCount struct {
 }
 
 // CostReport applies QL28's declared prices without changing any evidence.
-func CostReport(doc strictjson.Object, syncPrice string, observed []CallCount) strictjson.Object {
+func CostReport(doc strictjson.Object, syncPrice string, observed []CallCount) (strictjson.Object, error) {
 	calls, overruns := strictjson.Array{}, strictjson.Array{}
 	total := uint64(0)
 	cost := new(big.Rat)
@@ -35,6 +35,18 @@ func CostReport(doc strictjson.Object, syncPrice string, observed []CallCount) s
 		strictjson.Object{"target": strictjson.Object{"engine": "server_start"}, "max_calls": subjectObject(doc["server_starts"])["max_calls"], "cost_per_call": serverPrice},
 		strictjson.Object{"target": strictjson.Object{"engine": "enumeration"}, "max_calls": subjectObject(doc["enumerations"])["max_pages"], "cost_per_call": syncPrice},
 		strictjson.Object{"target": strictjson.Object{"engine": "identity_check"}, "cost_per_call": "0"})
+	for _, observation := range observed {
+		matched := false
+		for _, v := range rows {
+			if string(strictjson.Write(observation.Target)) == string(strictjson.Write(subjectObject(v)["target"])) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return nil, fmt.Errorf("unmatched cost target")
+		}
+	}
 	for _, v := range rows {
 		row := subjectObject(v)
 		target := subjectObject(row["target"])
@@ -64,7 +76,7 @@ func CostReport(doc strictjson.Object, syncPrice string, observed []CallCount) s
 			overruns = append(overruns, strictjson.Object{"target": target, "calls_over": strictjson.Number(strconv.FormatUint(over, 10)), "cost_over": costDecimal(new(big.Rat).Mul(price, new(big.Rat).SetInt(new(big.Int).SetUint64(over))))})
 		}
 	}
-	return strictjson.Object{"calls": calls, "overruns": overruns, "total_calls": strictjson.Number(strconv.FormatUint(total, 10)), "total_cost": costDecimal(cost), "bypass_counted": false}
+	return strictjson.Object{"calls": calls, "overruns": overruns, "total_calls": strictjson.Number(strconv.FormatUint(total, 10)), "total_cost": costDecimal(cost), "bypass_counted": false}, nil
 }
 
 func costDecimal(v *big.Rat) string {
