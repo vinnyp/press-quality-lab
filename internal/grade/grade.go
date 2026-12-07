@@ -172,7 +172,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if o.Mode.IsLive() {
 		result.Mode = gradeMode(o.Mode)
 	}
-	var refreshLiveSummary func()
+	var refreshLiveSummary func() error
 	var refreshGate func()
 	d = defaults(d)
 	if d.Masker == nil {
@@ -186,6 +186,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			err = errors.Join(err, flushErr)
 		}
 		if err != nil {
+			if result.Live != nil {
+				subjectObject(result.Live["summary"])["complete"] = false
+			}
 			err = maskedError{err, d.Masker}
 		}
 	}()
@@ -306,10 +309,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			}
 		}
 		if refreshLiveSummary != nil {
-			refreshLiveSummary()
-			if err != nil {
-				subjectObject(result.Live["summary"])["complete"] = false
-			}
+			add("QE16", refreshLiveSummary())
 		}
 		if refreshGate != nil {
 			refreshGate()
@@ -781,12 +781,16 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 					result.Live["grade_id"] = id
 				}
 			}
-			refreshLiveSummary = func() {
+			refreshLiveSummary = func() error {
 				if summary, ok := source.(interface{ LiveSummary() strictjson.Object }); ok {
 					for k, v := range summary.LiveSummary() {
 						subjectObject(result.Live["summary"])[k] = v
 					}
+					if faulty, ok := source.(interface{ LiveSummaryError() error }); ok {
+						return faulty.LiveSummaryError()
+					}
 				}
+				return nil
 			}
 			closeSource = closer
 			var startupRelay interface{ RelayEnded() bool }
@@ -798,6 +802,11 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				}
 				var refusal *Error
 				if errors.As(e, &refusal) {
+					if refusal.Code == 2 && result.Live != nil {
+						refreshLiveSummary = nil
+						result.Live["grade_id"] = nil
+						subjectObject(result.Live["summary"])["cost_report"] = nil
+					}
 					var sent interface{ IdentityCallSent() bool }
 					if errors.As(e, &sent) && sent.IdentityCallSent() {
 						subjectObject(result.Live["summary"])["cost_report"] = strictjson.Object{
@@ -826,10 +835,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				e = closeSafely(closer)
 				closeSource = nil
 			}
-			if summary, ok := source.(interface{ LiveSummary() strictjson.Object }); ok {
-				target := subjectObject(result.Live["summary"])
-				for k, v := range summary.LiveSummary() {
-					target[k] = v
+			if refreshLiveSummary != nil {
+				if cause := refreshLiveSummary(); cause != nil {
+					return 70, failure(70, "QE16", cause.Error())
 				}
 			}
 			refreshLiveSummary = nil

@@ -38,6 +38,7 @@ import (
 var liveRelayBound = 130 * time.Second
 
 type liveCommandSource struct {
+	summaryError     error
 	enumContext      func(time.Duration) (context.Context, context.CancelFunc)
 	keyLeaks         *keyLeakCollector
 	closeOnce        sync.Once
@@ -255,6 +256,7 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 	if o.RecordTo != "" {
 		s.writer, err = recording.CreateStarted(w.Path(), s.gradeID, o.RecordTo, strings.HasPrefix(s.config.Origin, "http:"), liveSyntheticEligible(p.Subject, p.LiveBindings), recording.Config{SetLimit: o.RecordingLimit, ApprovedTarget: p.RecordTo})
 		if err != nil {
+			s.gradeID = ""
 			// A location race is a refusal, not a relay end. Stop the relay
 			// before the grade's group cleanup so that cleanup cannot replace
 			// QL24's exit 2 with a transport fault.
@@ -782,34 +784,48 @@ func (s *liveCommandSource) LiveSummary() strictjson.Object {
 			target := strictjson.Object{"engine": "identity_check"}
 			if id != "identity" {
 				window, context := s.relay.CallWindow(id)
-				key := liveCostKey(context.Key)
+				key, err := liveCostKey(context.Key)
+				if err != nil {
+					s.summaryError = err
+					return summary
+				}
 				target = liveCostTarget(window, key, plan.Object(s.p.Subject))
 			}
 			observations = append(observations, grade.CallCount{Target: target, Calls: n})
 		}
 		price := "0"
 		live := liveObject(s.p.Subject["live"])
-		for _, v := range liveArray(live["commands"]) {
-			command := liveObject(v)
-			if reflect.DeepEqual(command["words"], liveObject(live["sync"])["command"]) {
-				price = liveString(command["cost_per_call"])
+		for _, v := range liveArray(s.p.StatedPlan["invocations"]) {
+			row := liveObject(v)
+			if string(strictjson.Write(liveObject(row["target"])["words"])) == string(strictjson.Write(liveObject(live["sync"])["command"])) {
+				price = liveString(row["cost_per_call"])
 			}
 		}
-		summary["cost_report"] = grade.CostReport(s.p.StatedPlan, price, observations)
+		report, err := grade.CostReport(s.p.StatedPlan, price, observations)
+		s.summaryError = err
+		if err != nil {
+			return summary
+		}
+		summary["cost_report"] = report
 	}
 	return summary
 }
 
-func liveCostKey(data []byte) strictjson.Object {
+func (s *liveCommandSource) LiveSummaryError() error { return s.summaryError }
+
+func liveCostKey(data []byte) (strictjson.Object, error) {
 	// Open already validated this key. Decode only the attribution field;
 	// deeply nested tool arguments do not limit whether a call is counted.
-	var key struct {
+	var key *struct {
 		Tool string `json:"tool"`
 	}
 	if err := json.Unmarshal(data, &key); err != nil {
-		panic("invalid validated relay key")
+		return nil, fmt.Errorf("invalid validated relay key: %w", err)
 	}
-	return strictjson.Object{"tool": key.Tool}
+	if key == nil {
+		return nil, fmt.Errorf("invalid validated relay key: null")
+	}
+	return strictjson.Object{"tool": key.Tool}, nil
 }
 
 // liveCostTarget names the declaration that owns a window, independently of

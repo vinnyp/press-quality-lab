@@ -21,7 +21,7 @@ func TestLiveJudgeSummaryCounts(t *testing.T) {
 		strictjson.Object{"id": "red", "result": "not_held"},
 	}}
 	live := strictjson.Object{"summary": strictjson.Object{}}
-	liveJudgeCounts(p, output, live)
+	liveJudgeCounts(p, output, live, nil)
 	want := strictjson.Object{
 		"authored": strictjson.Object{"judged": strictjson.Number("0"), "not_measured": strictjson.Number("0")},
 		"families": strictjson.Array{

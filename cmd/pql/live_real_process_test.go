@@ -243,8 +243,8 @@ func TestLiveSourceRealScenario(t *testing.T) {
 			t.Fatalf("location race: source=%T closer=%v err=%v", source, closer != nil, err)
 		}
 		retained, ok := source.(*liveCommandSource)
-		if !ok || retained.GradeID() == "" {
-			t.Fatal("issued grade id lost")
+		if !ok || retained.GradeID() != "" {
+			t.Fatal("refusal retained grade id")
 		}
 		if err := closer(); err != nil {
 			t.Fatal(err)
@@ -812,6 +812,8 @@ func testSyncSources(t *testing.T, scenario string, source *liveCommandSource, w
 		live["commands"] = append(liveArray(live["commands"]), strictjson.Object{"words": strictjson.Array{"list"}, "needs_credential": false, "calls": nil})
 	}
 	liveObject(p.Subject["live"])["sync"] = parameters
+	// The stated plan owns prices. Keep the subject price different to detect drift.
+	source.p.StatedPlan = strictjson.Object{"invocations": strictjson.Array{strictjson.Object{"target": strictjson.Object{"words": strictjson.Array{"sync"}}, "cost_per_call": "0.125", "max_calls": strictjson.Number("100")}}}
 	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
 		t.Run(string(mode), func(t *testing.T) {
 			ch := plan.Check{ID: "sync", Mode: mode, Subject: plan.Object(p.Subject), Keys: []plan.Object{plan.ProbeKey("sync", "run", plan.Array{"sync"}, 1)}, Preimage: plan.Object{"family": "sync", "probe": "run", "invocation": nil, "parameters": parameters, "expected": nil, "earlier": plan.Array{}}}
@@ -895,6 +897,26 @@ func testSyncSources(t *testing.T, scenario string, source *liveCommandSource, w
 				}
 				if len(checks[3].Invocations) != expectedPages {
 					t.Fatalf("enumeration invocations %d", len(checks[3].Invocations))
+				}
+			}
+			if mode == plan.LiveMode && scenario == "sync_enumeration" {
+				summary := source.LiveSummary()
+				if err := source.LiveSummaryError(); err != nil {
+					t.Fatal(err)
+				}
+				calls := liveArray(liveObject(summary["cost_report"])["calls"])
+				found := false
+				for _, v := range calls {
+					row := liveObject(v)
+					if liveObject(row["target"])["engine"] == "enumeration" {
+						found = true
+						if row["calls"] != strictjson.Number("6") || row["cost"] != "0.75" {
+							t.Fatal(row)
+						}
+					}
+				}
+				if !found {
+					t.Fatal("missing enumeration costs", summary)
 				}
 			}
 			if err := source.close(); err != nil {

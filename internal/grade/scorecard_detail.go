@@ -2,6 +2,7 @@ package grade
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/vinnyp/press-quality-lab/internal/collect"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
@@ -32,7 +33,9 @@ func addScorecardDetails(display record.EvidenceCopy, checks []collect.Check, ma
 				}
 				for _, x := range inv.Run.Live.Exchanges {
 					if x.Class == "remote-failed" && x.Status == 0 && x.Closed == "failed" {
-						detail = append(detail, directNetworkAction)
+						if strings.HasPrefix(x.TransportCause, "dial ") || strings.HasPrefix(x.TransportCause, "x509:") || strings.HasPrefix(x.TransportCause, "tls:") || strings.HasPrefix(x.TransportCause, "remote error: tls:") {
+							detail = append(detail, directNetworkAction)
+						}
 						if x.TransportCause != "" {
 							detail = append(detail, "transport: "+x.TransportCause)
 						}

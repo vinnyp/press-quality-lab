@@ -88,7 +88,7 @@ func TestReplayUnreadableAndUnusable(t *testing.T) {
 				t.Fatalf("%d %v", code, err)
 			}
 			summary := subjectObject(r.Live["summary"])
-			if r.Mode != "replay" || r.Standing.Standing != "none" || r.Live["grade_id"] != nil || summary["plan"] != nil || summary["cost_report"] != nil || summary["recording_digest"] != nil || summary["complete"] != true {
+			if r.Mode != "replay" || r.Standing.Standing != "none" || r.Live["grade_id"] != nil || summary["plan"] != nil || summary["cost_report"] != nil || summary["recording_digest"] != nil || summary["complete"] != false {
 				t.Fatal(r.Report())
 			}
 			evidence := subjectArray(subjectObject(saved.JudgeInput)["evidence"])

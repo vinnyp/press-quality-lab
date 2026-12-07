@@ -51,7 +51,7 @@ func TestU18CostTargets(t *testing.T) {
 
 func TestU18CostKeyDepth(t *testing.T) {
 	data := []byte(`{"arguments":` + strings.Repeat(`{"nested":`, 100) + `null` + strings.Repeat(`}`, 100) + `,"tool":"lookup"}`)
-	if key := liveCostKey(data); key["tool"] != "lookup" {
+	if key, err := liveCostKey(data); err != nil || key["tool"] != "lookup" {
 		t.Fatalf("tool attribution lost: %v", key)
 	}
 }
@@ -59,8 +59,19 @@ func TestU18CostKeyDepth(t *testing.T) {
 func TestU18CostKeyNumbers(t *testing.T) {
 	for _, value := range []string{"0", "1.25", "1e100"} {
 		data := []byte(`{"arguments":{"quantity":` + value + `},"tool":"lookup"}`)
-		if key := liveCostKey(data); key["tool"] != "lookup" {
+		if key, err := liveCostKey(data); err != nil || key["tool"] != "lookup" {
 			t.Fatalf("numeric argument lost tool attribution: %v", key)
+		}
+	}
+}
+
+func TestU18CostKeyInvalid(t *testing.T) {
+	if key, err := liveCostKey([]byte(`{"tool":"lookup"}`)); err != nil || key["tool"] != "lookup" {
+		t.Fatal(key, err)
+	}
+	for _, data := range [][]byte{nil, []byte(`{`), []byte(`null`)} {
+		if _, err := liveCostKey(data); err == nil {
+			t.Fatalf("accepted invalid attribution: %q", data)
 		}
 	}
 }

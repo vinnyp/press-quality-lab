@@ -72,7 +72,7 @@ func TestU18UnusableReplayDiagnostic(t *testing.T) {
 			if !foundAction {
 				t.Fatal("missing check actions")
 			}
-			if subjectObject(r.Live["summary"])["complete"] != true || saved.ExitCode != code {
+			if subjectObject(r.Live["summary"])["complete"] != false || saved.ExitCode != code {
 				t.Fatal("record or report disagrees", saved.ExitCode, r.Report())
 			}
 		})

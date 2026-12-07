@@ -16,10 +16,11 @@ import (
 )
 
 type u18OverrunSource struct {
-	extra  bool
-	calls  uint64
-	stated strictjson.Object
-	bare   int
+	summaryError error
+	extra        bool
+	calls        uint64
+	stated       strictjson.Object
+	bare         int
 }
 
 func (*u18OverrunSource) Controls() (observe.Controls, error) { return observe.Controls{}, nil }
@@ -39,8 +40,12 @@ func (s *u18OverrunSource) Invoke(key observe.Key, _ observe.Spec, _ observe.Liv
 	return observe.Run{End: observe.End{Code: 0}, Stdout: []byte("{}\n"), StdoutSeen: 3, Live: &observe.LiveFacts{Exchanges: xs, Timing: observe.LiveTiming{Budget: time.Second, Elapsed: time.Millisecond, Deadline: time.Second, Ceiling: 2 * time.Second, CallsExceeded: n > 1}}}, nil
 }
 func (s *u18OverrunSource) LiveSummary() strictjson.Object {
-	return strictjson.Object{"complete": true, "cost_report": CostReport(s.stated, "0", []CallCount{{Target: strictjson.Object{"words": strictjson.Array{}}, Calls: s.calls}})}
+	report, err := CostReport(s.stated, "0", []CallCount{{Target: strictjson.Object{"words": strictjson.Array{}}, Calls: s.calls}})
+	s.summaryError = err
+	return strictjson.Object{"complete": true, "cost_report": report}
 }
+
+func (s *u18OverrunSource) LiveSummaryError() error { return s.summaryError }
 
 // The bare invocation has no store role, request assertion or determinism reader.
 // Its extra answered request ends naturally, before either budget or ceiling.

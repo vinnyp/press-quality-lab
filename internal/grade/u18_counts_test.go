@@ -27,7 +27,7 @@ func TestU18BehaviourCounts(t *testing.T) {
 			ch := plan.Check{ID: "held", Required: plan.Object{"crediting": true}, Qualifying: true, Behaviour: "response_handling", Preimage: plan.Object{}}
 			p := plan.Plan{Checks: []plan.Check{ch, {ID: "unobserved", Qualifying: true, Behaviour: row.want, Preimage: plan.Object{}}, {ID: "noncrediting", Behaviour: row.want, Preimage: plan.Object{}}}}
 			inv := observe.Invocation{Run: observe.Run{Live: &observe.LiveFacts{Exchanges: []observe.Exchange{{Class: row.class, Status: row.status}}}}}
-			collected := []collect.Check{{Plan: ch}}
+			collected := []collect.Check{{Plan: ch}, {Plan: p.Checks[2], Invocations: []observe.Invocation{{Run: observe.Run{Live: &observe.LiveFacts{Exchanges: []observe.Exchange{{Class: "answered", Status: 401}}}}}}}}
 			if row.capture {
 				collected[0].Captures = []observe.Invocation{inv}
 			} else {

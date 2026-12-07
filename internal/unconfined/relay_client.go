@@ -49,8 +49,9 @@ type relayWindow struct{ invocation, segment, window string }
 // RelayClient owns one relay process. Abort belongs in the grade's exit funnel
 // (including its signal path); context cancellation calls it automatically.
 type RelayClient struct {
-	callCounts  map[string]uint64
-	callWindows map[string]relaywire.Open
+	callCounts        map[string]uint64
+	identityRequested bool
+	callWindows       map[string]relaywire.Open
 
 	stopDeadlineSet         func() // Test synchronization after the pipe deadline is installed.
 	dispatching             atomic.Uint64
@@ -354,8 +355,15 @@ func (c *RelayClient) Open(frame relaywire.Open, recording RelayRefusalContext) 
 	}
 	return err
 }
-func (c *RelayClient) EngineRequest(frame relaywire.EngineRequest) error { return c.send(&frame) }
-func (c *RelayClient) Playback(frame relaywire.Playback) error           { return c.send(&frame) }
+func (c *RelayClient) EngineRequest(frame relaywire.EngineRequest) error {
+	if frame.ID == "identity" {
+		c.mu.Lock()
+		c.identityRequested = true
+		c.mu.Unlock()
+	}
+	return c.send(&frame)
+}
+func (c *RelayClient) Playback(frame relaywire.Playback) error { return c.send(&frame) }
 
 // Close waits for this exact invocation/segment/window barrier, with every
 // preceding sink callback complete. Cancellation ends and reaps the group.
@@ -430,6 +438,10 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 			return fmt.Errorf("nil relay call")
 		}
 		c.mu.Lock()
+		if _, ok := c.callWindows[f.Invocation]; !ok && !(f.Invocation == "identity" && c.identityRequested) {
+			c.mu.Unlock()
+			return fmt.Errorf("call for unopened invocation")
+		}
 		if c.callCounts == nil {
 			c.callCounts = map[string]uint64{}
 		}

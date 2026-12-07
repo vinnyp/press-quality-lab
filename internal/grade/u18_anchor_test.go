@@ -70,5 +70,18 @@ func TestU18OfflineNamedReplayBaseline(t *testing.T) {
 	if err != nil || code == 2 || code == 70 || saved.Mode != "offline" || saved.JudgeOutput == nil {
 		t.Fatal(code, err, out.String())
 	}
-	t.Logf("offline comparison: %s", strictjson.Write(subjectObject(saved.JudgeOutput)["comparison"]))
+	comparison := subjectObject(subjectObject(saved.JudgeOutput)["comparison"])
+	if comparison["result"] != "not_measured" || comparison["rule"] != "R2" {
+		t.Fatal(comparison)
+	}
+	entries := subjectArray(comparison["entries"])
+	if len(entries) != len(subjectArray(subjectObject(baseline["baseline"])["entries"])) || len(entries) == 0 {
+		t.Fatal(comparison)
+	}
+	for _, v := range entries {
+		entry := subjectObject(v)
+		if entry["class"] != "missing" || entry["rule"] != "E1" {
+			t.Fatal(entry)
+		}
+	}
 }
