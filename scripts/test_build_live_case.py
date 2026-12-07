@@ -804,22 +804,24 @@ class BuilderTests(unittest.TestCase):
         self.assertEqual(builder.patch(doc, operations), {'array': [4, 2, 1], 'object': {}, 'copy': 5})
         self.assertEqual(doc, {'array': [1, 2], 'object': {'a/b': 3}})
 
+    # The exemptions name a real engine test: live-coverage.py resolves each name
+    # against the tracked tests, so a rename of TestU19ReadRefusal breaks these on purpose.
     def test_cause_exemption(self):
         kit = self.root / 'kit'
         builder.write(kit / 'schema/case.schema.json', {'properties': {'covers': {'items': {'pattern': '^(?:cause:relay_fault|order:QL42.1>QL42.2)$'}}}})
         (kit / 'live-and-replay.md').write_text('')
-        (kit / 'CASES.md').write_text('## Not expressible as a case\n- `cause:relay_fault`: engine test `TestExample`\n- `order:QL42.1>QL42.2`: engine test `TestExample`\n## Other\n')
+        (kit / 'CASES.md').write_text('## Not expressible as a case\n- `cause:relay_fault`: engine test `TestU19ReadRefusal`\n- `order:QL42.1>QL42.2`: engine test `TestU19ReadRefusal`\n## Other\n')
         specs = self.root / 'specs'
         builder.write(specs / 'one.json', {'plan_item': list(coverage.PLAN_ITEMS)})
         self.assertEqual(coverage.uncovered(kit, specs), {'covers': [], 'rules': [], 'refusals': [], 'terms': [], 'plan_items': [], 'exemptions': []})
-        (kit / 'CASES.md').write_text('## Other\n- `cause:relay_fault`: engine test `TestExample`\n')
+        (kit / 'CASES.md').write_text('## Other\n- `cause:relay_fault`: engine test `TestU19ReadRefusal`\n')
         self.assertEqual(coverage.uncovered(kit, specs), {'covers': ['cause:relay_fault', 'order:QL42.1>QL42.2'], 'rules': [], 'refusals': [], 'terms': [], 'plan_items': [], 'exemptions': []})
 
     def test_coverage_branches(self):
         kit = self.root / 'kit'
         builder.write(kit / 'schema/case.schema.json', {'properties': {'covers': {'items': {'pattern': '^(?:family:bare:null|cause:remote_failed)$'}}}})
         (kit / 'live-and-replay.md').write_text('- **QL1. One**\n- **QL2. Two**\n- **QL3. Three**\n')
-        (kit / 'CASES.md').write_text('## Not expressible as a case\n- `QL3`: engine test `TestExample`\n## Live and replay limits\n')
+        (kit / 'CASES.md').write_text('## Not expressible as a case\n- `QL3`: engine test `TestU19ReadRefusal`\n## Live and replay limits\n')
         builder.write(kit / 'cases/case-001/case.json', {'covers': ['family:bare:null', 'cause:remote_failed'], 'rules': ['QL1', 'QL2']})
         specs = self.root / 'specs'
         builder.write(specs / 'one.json', {'plan_item': list(coverage.PLAN_ITEMS)})
