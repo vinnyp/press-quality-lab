@@ -33,6 +33,7 @@ jobs:
           go mod download
       - run: ./gate.sh
   cases:
+    timeout-minutes: 120
     runs-on: ubuntu-24.04
     steps:
       - name: Refuse a draft pull request

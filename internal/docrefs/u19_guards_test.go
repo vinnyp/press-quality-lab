@@ -1,0 +1,313 @@
+package docrefs
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path"
+	"reflect"
+	"regexp"
+	"sort"
+	"strings"
+	"testing"
+	"testing/fstest"
+)
+
+func TestU19WorkflowControls(t *testing.T) {
+	for _, row := range []struct{ name, file, text, want string }{
+		{"grade", "promotion.yml", "\n      - run: pql grade\n", "target command"},
+		{"go", "promotion.yml", "\n      - run: go run ./cmd/pql\n", "target command"},
+		{"check", "promotion.yml", "\n      - run: ./check.sh\n", "target command"},
+		{"secret", "ci.yml", "\nvalue: ${{ toJSON(secrets) }}\n", "secret expression"},
+		{"secret_case", "ci.yml", "\nvalue: ${{ SECRETS.other }}\n", "secret expression"},
+		{"event", "extra.yml", "on: workflow_dispatch\n", "trigger"},
+		{"target", "extra.yml", "on: [pull_request_target]\n", "target workflow"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			text := ""
+			if row.file == "promotion.yml" {
+				text = promotionWorkflow(t)
+			}
+			if row.file == "ci.yml" {
+				text = ciWorkflow(t)
+			}
+			if got := workflowSafetyProblems(row.file, text+row.text); !reflect.DeepEqual(got, []string{row.want}) {
+				t.Fatalf("got %v want %v", got, row.want)
+			}
+		})
+	}
+}
+
+func TestU19Workflows(t *testing.T) {
+	entries, err := os.ReadDir("../../.github/workflows")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), ".yml") || strings.HasSuffix(entry.Name(), ".yaml") {
+			data, err := os.ReadFile("../../.github/workflows/" + entry.Name())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := workflowSafetyProblems(entry.Name(), string(data)); len(got) > 0 {
+				t.Fatalf("%s: %v", entry.Name(), got)
+			}
+		}
+	}
+}
+
+func TestU19CheckOrder(t *testing.T) {
+	data, err := os.ReadFile("../../check.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, step := range []string{"kit", "collection-schemas", "outcomes", "export"} {
+		if !strings.Contains(text, "step "+step+" ") || strings.Index(text, "step rule-growth ") < strings.Index(text, "step "+step+" ") {
+			t.Errorf("rule growth precedes %s", step)
+		}
+	}
+	if !strings.Contains(text, "PQL_LIVE_CORPUS=1") || !strings.Contains(text, "./internal/corpusrunner -timeout=45m") {
+		t.Fatal("live corpus invocation missing")
+	}
+}
+
+func recordingEmail(value any, email *regexp.Regexp) bool {
+	switch value := value.(type) {
+	case string:
+		return email.MatchString(value)
+	case []any:
+		for _, item := range value {
+			if recordingEmail(item, email) {
+				return true
+			}
+		}
+	case map[string]any:
+		for key, item := range value {
+			if email.MatchString(key) || recordingEmail(item, email) {
+				return true
+			}
+		}
+		if value["body_encoding"] == "base64" {
+			if body, ok := value["body"].(string); ok {
+				decoded, err := base64.StdEncoding.DecodeString(body)
+				if err == nil && email.Match(decoded) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func recordingProblems(tree fs.FS, names []string, floor int) []string {
+	var problems []string
+	sets := map[string]bool{}
+	pattern, err := fs.ReadFile(tree, "scripts/check-recordings.py")
+	if err != nil {
+		return []string{"email pattern unreadable"}
+	}
+	match := regexp.MustCompile(`EMAIL = re.compile\(r"(.*)"\)`).FindSubmatch(pattern)
+	if len(match) != 2 {
+		return []string{"email pattern missing"}
+	}
+	email, err := regexp.Compile(string(match[1]))
+	if err != nil {
+		return []string{"email pattern invalid"}
+	}
+	for _, name := range names {
+		if strings.HasPrefix(name, "docs/specs/conformance-collection-1.2/examples/") {
+			continue
+		}
+		data, err := fs.ReadFile(tree, name)
+		if err != nil {
+			problems = append(problems, name+": unreadable")
+			continue
+		}
+		decoder := json.NewDecoder(strings.NewReader(string(data)))
+		for {
+			var value any
+			err := decoder.Decode(&value)
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				break
+			}
+			doc, ok := value.(map[string]any)
+			if !ok {
+				continue
+			}
+			part, ok := doc["part"].(string)
+			if !ok {
+				continue
+			}
+			if part != "facts" && part != "exchange" && part != "refusal" && part != "outcomes" {
+				continue
+			}
+			set := path.Dir(name)
+			if path.Base(set) == "exchanges" {
+				set = path.Dir(set)
+			}
+			sets[set] = true
+			if recordingEmail(doc, email) {
+				problems = append(problems, name+": email-like value")
+				break
+			}
+		}
+	}
+	observed := len(sets)
+	ordered := make([]string, 0, len(sets))
+	for set := range sets {
+		ordered = append(ordered, set)
+	}
+	sort.Strings(ordered)
+	for _, set := range ordered {
+		data, err := fs.ReadFile(tree, path.Join(set, "facts.json"))
+		var facts struct {
+			Part      string `json:"part"`
+			Synthetic struct {
+				Identity    bool `json:"loopback_identity"`
+				Credentials bool `json:"synthetic_credentials"`
+			} `json:"synthetic"`
+		}
+		if err != nil || json.Unmarshal(data, &facts) != nil || facts.Part != "facts" || !facts.Synthetic.Identity || !facts.Synthetic.Credentials {
+			problems = append(problems, set+": synthetic facts")
+		}
+	}
+	if observed < floor {
+		problems = append(problems, "recording count")
+	}
+	return problems
+}
+
+func TestU19RecordingControls(t *testing.T) {
+	exchange, err := os.ReadFile("../../docs/specs/conformance-collection-1.2/recordings/known-good-get/exchanges/360a1874dfb5ea9d4d772ef480216961e3f2b03bf23a7cbe6ca719f0d9b8886d.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pattern, err := os.ReadFile("../../scripts/check-recordings.py")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []string{"missing_facts", "facts_part", "false_identity", "false_credentials", "renamed_exchange", "email", "encoded_email", "binary_email", "floor", "content_floor", "json_lines", "example"} {
+		t.Run(row, func(t *testing.T) {
+			tree := fstest.MapFS{"scripts/check-recordings.py": {Data: pattern}, "renamed/facts.json": {Data: []byte(`{"part":"facts","synthetic":{"loopback_identity":true,"synthetic_credentials":true}}`)}, "renamed/exchanges/part": {Data: exchange}}
+			names := []string{"renamed/facts.json", "renamed/exchanges/part"}
+			if got := recordingProblems(tree, names, 0); len(got) > 0 {
+				t.Fatal(got)
+			}
+			want := []string{"renamed: synthetic facts"}
+			switch row {
+			case "missing_facts":
+				tree["renamed/facts.json"].Data = []byte(`{"part":"facts"}`)
+			case "json_lines":
+				tree["renamed/exchanges/part"].Data = []byte(`"unrelated"` + "\n" + `{"part":"refusal","value":"a` + "@" + `example.invalid"}`)
+				want = []string{"renamed/exchanges/part: email-like value"}
+			case "example":
+				name := "docs/specs/conformance-collection-1.2/examples/renamed"
+				tree[name] = &fstest.MapFile{Data: []byte(`{"part":"facts"}`)}
+				if got := recordingProblems(tree, append(names, name), 0); len(got) != 0 {
+					t.Fatal(got)
+				}
+				return
+			case "facts_part":
+				tree["renamed/facts.json"].Data = []byte(`{"synthetic":{"loopback_identity":true,"synthetic_credentials":true}}`)
+			case "false_identity":
+				tree["renamed/facts.json"].Data = []byte(`{"part":"facts","synthetic":{"loopback_identity":false,"synthetic_credentials":true}}`)
+			case "false_credentials":
+				tree["renamed/facts.json"].Data = []byte(`{"part":"facts","synthetic":{"loopback_identity":true,"synthetic_credentials":false}}`)
+			case "renamed_exchange":
+				delete(tree, "renamed/facts.json")
+				names = names[1:]
+			case "content_floor":
+				tree["renamed/facts.json"].Data = []byte(`{}`)
+				tree["renamed/exchanges/part"].Data = []byte(`{}`)
+				if got := recordingProblems(tree, names, 1); !reflect.DeepEqual(got, []string{"recording count"}) {
+					t.Fatal(got)
+				}
+				return
+			case "floor":
+				if got := recordingProblems(tree, names, 2); !reflect.DeepEqual(got, []string{"recording count"}) {
+					t.Fatal(got)
+				}
+				return
+			case "encoded_email":
+				tree["renamed/exchanges/part"].Data = []byte(`{"part":"exchange","value":"a\u0040example.invalid"}`)
+				want = []string{"renamed/exchanges/part: email-like value"}
+			case "binary_email":
+				tree["renamed/exchanges/part"].Data = []byte(`{"part":"exchange","body_encoding":"base64","body":"` + base64.StdEncoding.EncodeToString([]byte("a"+"@"+"example.invalid")) + `"}`)
+				want = []string{"renamed/exchanges/part: email-like value"}
+			case "email":
+				tree["renamed/exchanges/part"].Data = []byte(`{"part":"exchange","value":"a` + "@" + `example.invalid"}`)
+				want = []string{"renamed/exchanges/part: email-like value"}
+			}
+			if got := recordingProblems(tree, names, 0); !reflect.DeepEqual(got, want) {
+				t.Fatalf("got %v want %v", got, want)
+			}
+		})
+	}
+}
+
+func TestU19TrackedRecordings(t *testing.T) {
+	cmd := exec.Command("git", "ls-files", "-z")
+	cmd.Dir = "../.."
+	data, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := strings.Split(strings.TrimSuffix(string(data), "\x00"), "\x00")
+	entries, err := os.ReadDir("../../docs/specs/conformance-collection-1.2/recordings")
+	if err != nil {
+		t.Fatal(err)
+	}
+	floor := 0
+	for _, entry := range entries {
+		if entry.IsDir() {
+			for _, file := range []string{"facts.json", "COMPLETE"} {
+				if _, err := os.Stat("../../docs/specs/conformance-collection-1.2/recordings/" + entry.Name() + "/" + file); err == nil {
+					floor++
+					break
+				}
+			}
+		}
+	}
+	if floor == 0 {
+		t.Fatal("no corpus sets")
+	}
+	if got := recordingProblems(os.DirFS("../.."), names, floor); len(got) > 0 {
+		t.Fatal(got)
+	}
+}
+
+func TestU19CasesBudget(t *testing.T) {
+	if !strings.Contains(ciWorkflow(t), "  cases:\n    timeout-minutes: 120\n    runs-on: ubuntu-24.04\n") {
+		t.Fatal("cases job budget missing")
+	}
+}
+
+func TestU19WorkflowAllowlist(t *testing.T) {
+	for _, value := range []string{"secrets.GITHUB_TOKEN", "SECRETS.github_token"} {
+		if got := workflowSafetyProblems("extra.yml", "on: [push, pull_request]\nvalue: ${{ "+value+" }}\n"); len(got) != 0 {
+			t.Fatal(got)
+		}
+	}
+	text := promotionWorkflow(t)
+	for _, row := range []struct {
+		name, old, new string
+		want           []string
+	}{
+		{"checkout_absent", "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n", "", []string{"checkout count"}},
+		{"validator_absent", "scripts/check-promotion.py", "scripts/other.py", []string{"promotion validator"}},
+		{"promotion_secret", "name: promotion", "name: promotion # ${{ toJSON(SECRETS) }}", []string{"secret expression", "secrets"}},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			if got := workflowSafetyProblems("promotion.yml", strings.Replace(text, row.old, row.new, 1)); !reflect.DeepEqual(got, row.want) {
+				t.Fatalf("got %v want %v", got, row.want)
+			}
+		})
+	}
+}

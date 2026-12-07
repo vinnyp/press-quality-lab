@@ -9,9 +9,6 @@ fail() { if [[ -n "${collection_tmp:-}" ]]; then rm -rf "$collection_tmp"; fi; t
 trap 'status=$?; if (( status != 0 )); then echo "CHECK FAILED at step: $STEP (exit $status)" >&2; fi' EXIT
 step() { STEP="$1"; echo "==> [$STEP] $2"; }
 need() { command -v "$1" >/dev/null || fail "$1 not found on PATH"; }
-step rule-growth 'check rule and pending-case ratchets'
-need python3
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-rule-growth.py
 step gate './gate.sh'
 ./gate.sh
 step build 'build pql'
@@ -195,4 +192,7 @@ step export 'export blind collection inputs and check for leaks'
  PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/collection-export.py --kit "$kit" --cases "$kit/cases" --out "$export_tmp/out" --map "$export_tmp/map.json"
  PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/collection-export.py --check "$export_tmp/out" --cases "$kit/cases" --kit "$kit"
 )
+step rule-growth 'check rule and pending-case ratchets'
+need python3
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-rule-growth.py
 echo 'CHECK PASSED'
