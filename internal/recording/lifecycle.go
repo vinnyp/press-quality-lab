@@ -258,10 +258,6 @@ func VisitStarted(parent string, visit func(Started) (bool, error), dry bool, re
 			}
 			if remove {
 				changed = true
-				if entry.Digest != "" {
-					entry.Removed = true
-					kept = append(kept, entry)
-				}
 			} else {
 				kept = append(kept, entry)
 			}

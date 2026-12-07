@@ -616,7 +616,7 @@ func TestDeleteGradeIDClearsBrokenDirectory(t *testing.T) {
 }
 
 func TestU19DeletedDigestRetained(t *testing.T) {
-	for _, form := range []string{"directory", "digest", "grade_id"} {
+	for _, form := range []string{"directory", "digest", "grade_id", "dry_run"} {
 		t.Run(form, func(t *testing.T) {
 			set, digest, parent, root := deletionFixture(t, true)
 			for _, value := range []string{digest, strings.Repeat("f", 64)} {
@@ -636,11 +636,20 @@ func TestU19DeletedDigestRetained(t *testing.T) {
 				selection.GradeID = deletionGrade
 				selection.WithLive = true
 			}
+			if form == "dry_run" {
+				selection.DryRun = true
+			}
 			for repeat := 0; repeat < 2; repeat++ {
 				if _, err := deleteRecording(root, parent, directory, selection, io.Discard); err != nil {
 					t.Fatal(err)
 				}
 				removed, err := replaySetRemovedAt(parent, digest)
+				if form == "grade_id" || form == "dry_run" {
+					if err != nil || removed {
+						t.Fatal("retained set marked gone", removed, err)
+					}
+					return
+				}
 				if err != nil || !removed {
 					t.Fatal("deleted set not gone", removed, err)
 				}
@@ -697,4 +706,20 @@ func TestU19RemovedEntryDoesNotVouch(t *testing.T) {
 		t.Fatal("removed entry vouched for new directory", notice.String())
 	}
 	assertDeletionRecords(t, records, true, false)
+}
+
+func TestU19gUnverifiedDeletion(t *testing.T) {
+	set, digest, parent, root := deletionFixture(t, true)
+	if err := os.WriteFile(filepath.Join(set, "COMPLETE"), []byte(strings.Repeat("f", 64)+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := deleteRecording(root, parent, set, store.Removal{}, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if removed, err := replaySetRemovedAt(parent, digest); err != nil || removed {
+		t.Fatal("unverified set marked removed", removed, err)
+	}
+	if _, err := os.Stat(set); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("set remains", err)
+	}
 }

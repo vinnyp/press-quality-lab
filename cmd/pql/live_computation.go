@@ -144,7 +144,7 @@ func (s *liveCommandSource) computationFeed(reads []observe.Invocation) ([]byte,
 	transform := func(text string) string {
 		text = livemask.ReplacePerGrade(text, values)
 		if masker != nil {
-			return masker.RecordingText(text)
+			return masker.ComputationText(text)
 		}
 		return text
 	}

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/base64"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 	"os"
 	"path/filepath"
 	"strings"
@@ -204,4 +206,28 @@ func TestU16aSecurityFeedKeepsLeakScan(t *testing.T) {
 		})
 	}
 	wg.Wait()
+}
+
+func TestU19gPublicFeed(t *testing.T) {
+	parent := livemask.New([]livemask.Credential{{Value: "public_value"}, {Value: "private_value", Secret: true}}, nil)
+	masker := record.NewMasker(nil, nil)
+	masker.SetLive(parent)
+	s := &liveCommandSource{streamMasker: masker}
+	raw, err := s.computationFeed([]observe.Invocation{{Key: observe.Key{"step": "own"}, Run: observe.Run{Live: &observe.LiveFacts{Exchanges: []observe.Exchange{{Method: "GET", Path: "/", Class: "answered", Status: 200, ResponseBody: []byte("public_value private_value")}}}}}})
+	if err != nil || !strings.Contains(string(raw), `"body":"public_value pqlmasked00000002"`) {
+		t.Fatalf("feed %s %v", raw, err)
+	}
+}
+
+func TestU19gForeignPublicFeed(t *testing.T) {
+	parent := livemask.New(nil, nil)
+	policy := liveRequestPolicy([]relaywire.Credential{{Env: "PRIVATE", Secret: true, Location: "header", Name: "Authorization", Scheme: "Basic"}, {Env: "PUBLIC", PartOf: "PRIVATE", Location: "header", Name: "Authorization", Scheme: "Basic"}})
+	parent.LearnHeader(livemask.Header{Name: "Authorization", Value: "Basic " + base64.StdEncoding.EncodeToString([]byte("foreign_user:foreign_value"))}, policy)
+	masker := record.NewMasker(nil, nil)
+	masker.SetLive(parent)
+	s := &liveCommandSource{streamMasker: masker}
+	raw, err := s.computationFeed([]observe.Invocation{{Key: observe.Key{"step": "own"}, Run: observe.Run{Live: &observe.LiveFacts{Exchanges: []observe.Exchange{{Method: "GET", Path: "/", Class: "answered", Status: 200, ResponseBody: []byte("foreign_user foreign_value")}}}}}})
+	if err != nil || !strings.Contains(string(raw), `"body":"foreign_user pqlmasked00000001"`) {
+		t.Fatalf("feed %s %v", raw, err)
+	}
 }

@@ -37,6 +37,9 @@ type basicPair struct {
 }
 
 type Masker struct {
+	computation                          *Masker
+	publicValues                         map[string]bool
+	secretValues                         map[string]bool
 	rawValues                            []*value
 	locationValues                       map[string]*value
 	matcher                              *patternMatcher
@@ -112,6 +115,23 @@ func (m *Masker) AddCredentials(credentials []Credential) {
 	m.addCredentials(credentials, true)
 }
 func (m *Masker) addCredentials(credentials []Credential, place bool) {
+	if m.publicValues == nil {
+		m.publicValues = map[string]bool{}
+	}
+	if m.secretValues == nil {
+		m.secretValues = map[string]bool{}
+	}
+	for _, c := range credentials {
+		for _, v := range append(append([]string{c.Value}, c.Bad...), c.Extra...) {
+			if c.Secret {
+				m.secretValues[v] = true
+				delete(m.publicValues, v)
+			} else if !m.secretValues[v] {
+				m.publicValues[v] = true
+			}
+		}
+	}
+
 	if place {
 		for _, c := range credentials {
 			if c.Value == "" {
@@ -149,6 +169,7 @@ func (m *Masker) addCredentials(credentials []Credential, place bool) {
 	}
 }
 func (m *Masker) add(s string) *value {
+	m.computation = nil
 	if s == "" {
 		return nil
 	}
@@ -212,6 +233,11 @@ func (m *Masker) AddSecret(s, prefix, alphabet string) {
 	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.secretValues == nil {
+		m.secretValues = map[string]bool{}
+	}
+	m.secretValues[s] = true
+	delete(m.publicValues, s)
 	if v := m.add(s); v != nil {
 		v.runs = append(v.runs, partialRuns(s, prefix, alphabet)...)
 		v.patterns = nil
@@ -611,7 +637,9 @@ func (m *Masker) transform(s string, stars bool) (string, []Span) {
 	return m.transformLocations(s, stars, nil)
 }
 func (m *Masker) transformLocations(s string, stars bool, locations []Location) (string, []Span) {
-
+	return m.transformSelected(s, stars, locations, nil)
+}
+func (m *Masker) transformSelected(s string, stars bool, locations []Location, excluded map[string]bool) (string, []Span) {
 	segments := locationSegments(len(s), locations)
 	candidates := m.allowedCandidates(s, segments)
 	if m.learnedEnd {
@@ -620,6 +648,15 @@ func (m *Masker) transformLocations(s string, stars bool, locations []Location) 
 				candidates = append(candidates, c)
 			}
 		}
+	}
+	if len(excluded) > 0 {
+		kept := candidates[:0]
+		for _, c := range candidates {
+			if !excluded[c.v.text] {
+				kept = append(kept, c)
+			}
+		}
+		candidates = kept
 	}
 	for _, loc := range locations {
 		if loc.Value == "" {
@@ -726,8 +763,12 @@ func (m *Masker) transformLocations(s string, stars bool, locations []Location) 
 						decoded.Write(data[p:off])
 						maskStart := decoded.Len()
 						if d.user != nil {
-							m.number(d.user)
-							decoded.WriteString(token(d.user))
+							if excluded[d.user.text] {
+								decoded.WriteString(d.user.text)
+							} else {
+								m.number(d.user)
+								decoded.WriteString(token(d.user))
+							}
 							decoded.WriteByte(':')
 						}
 						decoded.WriteString(token(d.v))
@@ -1049,4 +1090,39 @@ func (m *Masker) requireOwner() {
 	if m.parent != nil {
 		panic("masker subset supports only value scans")
 	}
+}
+
+// ComputationText preserves not-secret credential values outside their removed locations.
+// Finalize assigns the recording ordinals before this transformation.
+func (m *Masker) ComputationText(s string) string {
+	m.requireOwner()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	// Filter before compiling: a longer public match must not hide a secret
+	// at the same position in the matcher's leftmost-longest selection.
+	if m.computation == nil {
+		selected := &Masker{}
+		for _, v := range m.values {
+			if !m.publicValues[v.text] {
+				selected.values = append(selected.values, v)
+			}
+		}
+		for _, v := range m.rawValues {
+			if !m.publicValues[v.text] {
+				selected.rawValues = append(selected.rawValues, v)
+			}
+		}
+		for _, pair := range m.pairs {
+			if !m.publicValues[pair.secret.text] {
+				selected.pairs = append(selected.pairs, pair)
+			}
+		}
+		m.computation = selected
+	}
+	selected := m.computation
+	selected.next, selected.learnedEnd = m.next, m.learnedEnd
+	selected.byValue, selected.finalShapes = m.byValue, m.finalShapes
+	out, _ := selected.transformSelected(s, false, nil, m.publicValues)
+	m.next = selected.next
+	return out
 }

@@ -246,3 +246,18 @@ func TestKeyLeakNotSecretShape(t *testing.T) {
 		t.Fatalf("not secret part scanned %+v", got)
 	}
 }
+
+func TestU19gSharedHome(t *testing.T) {
+	home := t.TempDir()
+	cfg := relaywire.Config{Credentials: []relaywire.Credential{{Env: "SUPPLIED", Secret: true}}}
+	c := newKeyLeakCollector(cfg, nil)
+	l := strictjson.Object{"key_file": strictjson.Object{"path": "auth"}}
+	c.home(home, l, "", map[string]string{"SUPPLIED": "earlier_value"}, cfg)
+	if err := os.WriteFile(filepath.Join(home, "auth"), []byte("earlier_value\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	c.home(home, l, "", map[string]string{"SUPPLIED": "later_value"}, cfg)
+	if got := c.result(); got.Found || got.ScanBound {
+		t.Fatalf("shared home %+v", got)
+	}
+}

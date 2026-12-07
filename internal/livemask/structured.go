@@ -12,11 +12,13 @@ type Header struct{ Name, Value string }
 // response-credential headers apply. Supplied returns the secret value carried
 // by a location, using QL33's credential interpretation, or an empty string.
 // Kept contains live.kept_headers; Response selects the response allow-list.
+// NotSecretValues identifies learned public parts preserved in computation feeds.
 type HeaderPolicy struct {
 	Response                            bool
 	Declared, ResponseCredentials, Kept []string
 	Supplied                            func(name, value string) string
 	Values                              func(name, value string) []string
+	NotSecretValues                     func(name, value string) []string
 }
 
 func hasName(names []string, name string) bool {
@@ -125,4 +127,18 @@ func (m *Masker) learnHeaderValues(h Header, p HeaderPolicy) {
 			m.learnForeign(value)
 		}
 	}
+	if p.NotSecretValues != nil {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		for _, value := range p.NotSecretValues(h.Name, h.Value) {
+			if m.byValue[value] != nil && !m.secretValues[value] {
+				if m.publicValues == nil {
+					m.publicValues = map[string]bool{}
+				}
+				m.publicValues[value] = true
+				m.computation = nil
+			}
+		}
+	}
+
 }

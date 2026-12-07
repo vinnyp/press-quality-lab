@@ -20,6 +20,7 @@ type shapePlace struct {
 	place  string
 }
 type keyLeakCollector struct {
+	homeValues   map[string]map[string]bool
 	publicShapes map[[32]byte]bool
 	captured     map[[32]byte]bool
 	subjects     map[string]bool
@@ -95,6 +96,17 @@ func (c *keyLeakCollector) home(home string, l strictjson.Object, store string, 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.facts.KeyFile = keyFile
+	if c.homeValues == nil {
+		c.homeValues = map[string]map[string]bool{}
+	}
+	if c.homeValues[home] == nil {
+		c.homeValues[home] = map[string]bool{}
+	}
+	for _, credential := range config.Credentials {
+		if v, ok := placed[credential.Env]; credential.Secret && ok {
+			c.homeValues[home][v] = true
+		}
+	}
 
 	result, e := throwaway.ScanLiveHome(home, throwaway.LiveScanOptions{Store: store, StoreMax: int64(liveNumber(l["store_max_bytes"])), Entry: func(n string, info os.FileInfo) {
 		invalid := n == keyFile && (!info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0)
@@ -109,11 +121,8 @@ func (c *keyLeakCollector) home(home string, l strictjson.Object, store string, 
 			return
 		}
 		valid := false
-		for _, credential := range config.Credentials {
-			if credential.Secret {
-				v, ok := placed[credential.Env]
-				valid = valid || ok && (bytes.Equal(b, []byte(v)) || bytes.Equal(b, []byte(v+"\n")))
-			}
+		for v := range c.homeValues[home] {
+			valid = valid || bytes.Equal(b, []byte(v)) || bytes.Equal(b, []byte(v+"\n"))
 		}
 		if !valid {
 			c.facts.Found = true

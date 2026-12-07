@@ -774,6 +774,20 @@ func (b *liveBuilder) authored() {
 				pre["predicate"] = pred
 				pre["path"] = ch["path"]
 				pre["expected"] = ex
+				invs := []Object{inv}
+				for _, name := range arr(obj(ch["compares"])["steps"]) {
+					for _, v := range arr(r["steps"]) {
+						other := obj(v)
+						if other["name"] == name {
+							call := obj(other["call"])
+							if call == nil {
+								call = Object{"words": other["words"]}
+							}
+							invs = append(invs, call)
+						}
+					}
+				}
+				pre["volatile"] = b.volatility(invs...)
 				id, e := CheckID(pre)
 				if e != nil {
 					b.err = e

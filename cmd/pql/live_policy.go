@@ -56,6 +56,25 @@ func liveRequestPolicy(credentials []relaywire.Credential) livemask.HeaderPolicy
 		}
 		return values
 	}
+	p.NotSecretValues = func(name, value string) []string {
+		for _, c := range credentials {
+			if c.Secret || c.PartOf == "" || c.Location != "header" || !strings.EqualFold(c.Name, name) || !strings.EqualFold(c.Name, "Authorization") || c.Scheme != "Basic" {
+				continue
+			}
+			start, end, ok := liveHeaderBounds(c, value)
+			if !ok {
+				continue
+			}
+			decoded, err := base64.StdEncoding.DecodeString(value[start:end])
+			if err != nil {
+				continue
+			}
+			if user, _, ok := strings.Cut(string(decoded), ":"); ok {
+				return []string{user}
+			}
+		}
+		return nil
+	}
 	p.Supplied = func(name, value string) string {
 		if strings.EqualFold(name, "Cookie") {
 			// A shared Cookie header uses the first supplied value in received order.

@@ -239,9 +239,9 @@ func TestLifecycleListSelection(t *testing.T) {
 	if err := VisitStarted(parent, func(s Started) (bool, error) { got = append(got, s); return false, nil }, true); err != nil {
 		t.Fatal(err)
 	}
-	want[0].Removed = true
+	want = nil
 	if !reflect.DeepEqual(got, want) {
-		t.Fatal("removed digest not retained", got, want)
+		t.Fatal("cleared entry retained", got, want)
 	}
 }
 
@@ -521,8 +521,8 @@ func TestU19RemovedEntriesSurvive(t *testing.T) {
 	}
 	set := filepath.Join(t.TempDir(), "set")
 	digest := strings.Repeat("a", 64)
-	// An older list has no removed member.
-	writeLifecycle(t, filepath.Join(run, StartedFile), `[{"directory":`+fmt.Sprintf("%q", set)+`,"grade_id":"`+lifecycleGrade+`","digest":"`+digest+`"}]`)
+	// A digest explicitly marked removed survives every later list clear.
+	writeLifecycle(t, filepath.Join(run, StartedFile), `[{"removed":true,"directory":`+fmt.Sprintf("%q", set)+`,"grade_id":"`+lifecycleGrade+`","digest":"`+digest+`"}]`)
 	seen := 0
 	for repeat := 0; repeat < 2; repeat++ {
 		if err := VisitStarted(parent, func(s Started) (bool, error) {
