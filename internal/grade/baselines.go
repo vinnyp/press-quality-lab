@@ -261,7 +261,11 @@ func durableStore(d Dependencies) (*store.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return store.New(root)
+	now := time.Now
+	if d.Now != nil {
+		now = d.Now
+	}
+	return store.NewWithApprovalSweep(root, now(), d.approvalNonce)
 }
 func missingNotes(missing []missingID, path string) []string {
 	notes := []string{}

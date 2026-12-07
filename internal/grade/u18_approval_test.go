@@ -133,7 +133,7 @@ func TestU18PendingPlanBinding(t *testing.T) {
 
 func TestU18NamedExpiredNonce(t *testing.T) {
 	o, d, r := frontFixture(t)
-	issued := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	issued := time.Now().UTC()
 	d.Now = func() time.Time { return issued }
 	doc, approval := frontPlan(t, o, d)
 	o.PlanOnly, o.Approve = false, approval
@@ -155,6 +155,85 @@ func TestU18NamedExpiredNonce(t *testing.T) {
 	pending := filepath.Join(root, "approvals", store.NonceDigest(stringValue(doc["nonce"]))+".pending")
 	if _, err := os.Stat(pending); !os.IsNotExist(err) {
 		t.Fatalf("expired pending file survived sweep: %v", err)
+	}
+}
+
+func TestU19StartupApprovalSweep(t *testing.T) {
+	for _, row := range []string{"named", "earlier_refusal", "unnamed", "injected_clock"} {
+		t.Run(row, func(t *testing.T) {
+			o, d, _ := frontFixture(t)
+			issued := time.Now().UTC().Add(-48 * time.Hour)
+			d.Now = func() time.Time { return issued }
+			doc, approval := frontPlan(t, o, d)
+			root, err := d.StoreRoot()
+			if err != nil {
+				t.Fatal(err)
+			}
+			pending := filepath.Join(root, "approvals", store.NonceDigest(stringValue(doc["nonce"]))+".pending")
+			o.PlanOnly, o.Approve = false, approval
+			d.Now = func() time.Time { return issued.Add(48 * time.Hour) }
+			if row == "earlier_refusal" {
+				d.Write = nil
+				d.LivePreflight = func(*throwaway.Workspace) (string, func() (bool, error), error) {
+					return "", nil, failure(70, "QL28", "relay_unusable")
+				}
+			}
+			if row == "unnamed" {
+				o.Approve = ""
+			}
+			if row == "injected_clock" {
+				d.Now = func() time.Time { return issued.Add(time.Hour) }
+				o.Approve, o.PlanOnly = "", true
+			}
+			code, err := Run(o, d, io.Discard)
+			switch row {
+			case "named":
+				assertFailure(t, code, err, 2, "QL27", "nonce_expired")
+			case "earlier_refusal":
+				assertFailure(t, code, err, 70, "QL28", "relay_unusable")
+			case "unnamed":
+				assertFailure(t, code, err, 2, "QL27", "approval_missing")
+			case "injected_clock":
+				if code != 6 || err != nil {
+					t.Fatal(code, err)
+				}
+			}
+			_, statErr := os.Stat(pending)
+			if row == "earlier_refusal" || row == "injected_clock" {
+				if statErr != nil {
+					t.Fatal("startup removed pending approval", statErr)
+				}
+			} else if !os.IsNotExist(statErr) {
+				t.Fatalf("pending survived sweep: %v", statErr)
+			}
+		})
+	}
+}
+
+func TestU19PersistApprovalSweep(t *testing.T) {
+	for _, row := range []string{"named", "clock"} {
+		t.Run(row, func(t *testing.T) {
+			o, d, _ := frontFixture(t)
+			issued := time.Now().UTC().Add(-48 * time.Hour)
+			d.Now = func() time.Time { return issued }
+			doc, _ := frontPlan(t, o, d)
+			root, err := d.StoreRoot()
+			if err != nil {
+				t.Fatal(err)
+			}
+			nonce := stringValue(doc["nonce"])
+			d.Write = nil
+			if row == "named" {
+				d.approvalNonce = nonce
+				d.Now = func() time.Time { return issued.Add(48 * time.Hour) }
+			}
+			if err := persist(d, store.Record{SubjectFilePath: o.SubjectFile}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(filepath.Join(root, "approvals", store.NonceDigest(nonce)+".pending")); err != nil {
+				t.Fatal("persistence swept pending approval", err)
+			}
+		})
 	}
 }
 

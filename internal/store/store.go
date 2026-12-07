@@ -28,6 +28,12 @@ type Store struct {
 // New requires the caller's explicit durable root. Workspace paths belong only
 // to throwaway; they are never placed below this directory.
 func New(root string) (*Store, error) {
+	return NewWithApprovalSweep(root, time.Now(), "")
+}
+
+// NewWithApprovalSweep opens a store using the caller's clock and spares the
+// named pending nonce until the approval row has read it.
+func NewWithApprovalSweep(root string, now time.Time, nonce string) (*Store, error) {
 	if root == "" || !filepath.IsAbs(root) {
 		return nil, ErrRootRequired
 	}
@@ -35,7 +41,7 @@ func New(root string) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{root: root}
-	if err := s.SweepApprovals(time.Now()); err != nil {
+	if err := s.sweepApprovals(now, nonce); err != nil {
 		return nil, err
 	}
 	return s, nil

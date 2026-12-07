@@ -72,6 +72,8 @@ type LiveHomeGuard interface {
 // Source is constructed inside the funnel. Its trace closes only after groups
 // end and the collector stops; otherwise a stuck collector may still hold it.
 type Dependencies struct {
+	// approvalNonce is retained across store opens until the approval row reads it.
+	approvalNonce    string
 	ReadReplay       func(string, string, string) (*ReplaySet, error)
 	ReplaySetRemoved func(string) (bool, error)
 	// Standing prepares the immutable list before subject processing.
@@ -179,6 +181,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var refreshLiveSummary func() error
 	var refreshGate func()
 	d = defaults(d)
+	if parts := strings.Split(o.Approve, ":"); len(parts) == 4 && approvalHex(parts[3], 32) {
+		d.approvalNonce = parts[3]
+	}
 	if d.Masker == nil {
 		d.Masker = record.NewMasker(nil, nil)
 	}
@@ -951,7 +956,7 @@ func persist(d Dependencies, r store.Record) error {
 	if err != nil {
 		return err
 	}
-	st, err := store.New(root)
+	st, err := store.NewWithApprovalSweep(root, d.Now(), d.approvalNonce)
 	if err != nil {
 		return err
 	}

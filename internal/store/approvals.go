@@ -254,6 +254,10 @@ func stringField(v any) string {
 // SweepApprovals removes expired pending files and consumed files older than
 // 24 hours. It never follows a link or reads any name outside the nonce format.
 func (s *Store) SweepApprovals(now time.Time) error {
+	return s.sweepApprovals(now, "")
+}
+
+func (s *Store) sweepApprovals(now time.Time, nonce string) error {
 	if s == nil {
 		return ErrRootRequired
 	}
@@ -270,6 +274,9 @@ func (s *Store) SweepApprovals(now time.Time) error {
 	}
 	for _, entry := range entries {
 		name := entry.Name()
+		if nonce != "" && name == nonceName(nonce)+".pending" {
+			continue
+		}
 		suffix := ".pending"
 		field := "issued"
 		if strings.HasSuffix(name, ".consumed") {
