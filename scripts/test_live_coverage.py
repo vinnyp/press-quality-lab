@@ -25,6 +25,7 @@ class CoverageTests(unittest.TestCase):
         self.write('cases/one/case.json', {'id': 'one', 'covers': ['cause:remote_failed', 'order:QL42.1>QL42.2', 'term:retry'], 'rules': ['QL1']})
         self.live = '- **QL1. One**\n- **QL2. Two**\n'
         self.text('live-and-replay.md', self.live)
+        # Fixtures name real tests; renaming those tests breaks this suite on purpose.
         self.text('CASES.md', '## Not expressible as a case\n- `QL2`: governed by QL1. `TestU19ReadRefusal`.\n')
         self.specs.mkdir()
         (self.specs / 'plan.json').write_text(json.dumps({'plan_item': list(coverage.PLAN_ITEMS)}))
@@ -125,6 +126,21 @@ class CoverageTests(unittest.TestCase):
             with self.subTest(name=row):
                 self.text('CASES.md', f'## Not expressible as a case\n- QL2: `{name}`.\n')
                 self.result(rules=['QL2'], exemptions=['QL2: no test named'])
+
+    def test_missing_and_untracked_python_file(self):
+        for row in ('MissingFile', 'UntrackedFile'):
+            with self.subTest(name=row):
+                root = Path(self.tmp.name) / row
+                (root / 'scripts').mkdir(parents=True)
+                subprocess.run(['git', '-C', str(root), 'init', '-q'], check=True)
+                file = root / 'scripts/test_fixture.py'
+                file.write_text('class Fixture:\n    def test_present(self):\n        pass\n')
+                if row == 'MissingFile':
+                    subprocess.run(['git', '-C', str(root), 'add', 'scripts/test_fixture.py'], check=True)
+                    file.unlink()
+                self.text('CASES.md', '## Not expressible as a case\n- QL2: `scripts/test_fixture.py::Fixture::test_present`.\n')
+                with patch.object(coverage, 'ROOT', root):
+                    self.result(rules=['QL2'], exemptions=['QL2: no test named'])
 
     def test_record(self):
         for name, record, valid in [

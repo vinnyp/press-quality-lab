@@ -171,6 +171,7 @@ func recordingEmail(value any, email *regexp.Regexp) bool {
 func recordingProblems(tree fs.FS, names []string, floor int) []string {
 	var problems []string
 	sets := map[string]bool{}
+	var malformedNames []string
 	pattern, err := fs.ReadFile(tree, "scripts/check-recordings.py")
 	if err != nil {
 		return []string{"email pattern unreadable"}
@@ -215,7 +216,6 @@ func recordingProblems(tree fs.FS, names []string, floor int) []string {
 			}
 			values = append(values, value)
 		}
-		recognized := false
 		for _, value := range values {
 			doc, ok := value.(map[string]any)
 			if !ok {
@@ -228,7 +228,6 @@ func recordingProblems(tree fs.FS, names []string, floor int) []string {
 			if part != "facts" && part != "exchange" && part != "refusal" && part != "outcomes" {
 				continue
 			}
-			recognized = true
 			set := path.Dir(name)
 			if path.Base(set) == "exchanges" {
 				set = path.Dir(set)
@@ -239,7 +238,18 @@ func recordingProblems(tree fs.FS, names []string, floor int) []string {
 				break
 			}
 		}
-		if malformed && recognized {
+		if malformed && len(strings.TrimSpace(string(data))) != 0 {
+			malformedNames = append(malformedNames, name)
+		}
+	}
+	// Recognition by content identifies a set even when another file in it is
+	// too malformed to salvage. COMPLETE is a digest marker, not JSON facts.
+	for _, name := range malformedNames {
+		set := path.Dir(name)
+		if path.Base(set) == "exchanges" {
+			set = path.Dir(set)
+		}
+		if sets[set] && path.Base(name) != "COMPLETE" {
 			problems = append(problems, name+": not JSON lines")
 		}
 	}
@@ -277,7 +287,7 @@ func TestU19RecordingControls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, row := range []string{"missing_facts", "facts_part", "false_identity", "false_credentials", "renamed_exchange", "email", "encoded_email", "binary_email", "floor", "content_floor", "json_lines", "invalid_json_lines", "invalid_tail", "foreign_text", "example"} {
+	for _, row := range []string{"missing_facts", "facts_part", "false_identity", "false_credentials", "renamed_exchange", "email", "encoded_email", "binary_email", "floor", "content_floor", "json_lines", "invalid_json_lines", "invalid_tail", "invalid_pretty_exchange", "foreign_text", "example"} {
 		t.Run(row, func(t *testing.T) {
 			tree := fstest.MapFS{"scripts/check-recordings.py": {Data: pattern}, "renamed/facts.json": {Data: []byte(`{"part":"facts","synthetic":{"loopback_identity":true,"synthetic_credentials":true}}`)}, "renamed/exchanges/part": {Data: exchange}}
 			names := []string{"renamed/facts.json", "renamed/exchanges/part"}
@@ -295,6 +305,9 @@ func TestU19RecordingControls(t *testing.T) {
 				want = []string{"renamed/exchanges/part: not JSON lines"}
 			case "invalid_json_lines":
 				tree["renamed/exchanges/part"].Data = []byte("not JSON\n" + string(exchange))
+				want = []string{"renamed/exchanges/part: not JSON lines"}
+			case "invalid_pretty_exchange":
+				tree["renamed/exchanges/part"].Data = []byte("garbage\n{\n  \"part\": \"exchange\",\n  \"value\": \"a" + "@" + "example.invalid\"\n}\n")
 				want = []string{"renamed/exchanges/part: not JSON lines"}
 			case "missing_facts":
 				tree["renamed/facts.json"].Data = []byte(`{"part":"facts"}`)

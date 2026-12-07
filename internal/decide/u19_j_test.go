@@ -39,22 +39,33 @@ func TestU19ComparedRefusal(t *testing.T) {
 }
 
 func TestU19ReadRefusal(t *testing.T) {
-	for _, name := range []string{"Refused", "Unattributed"} {
+	for _, name := range []string{"Refused", "Unattributed", "RefusedSuccess", "UnattributedSuccess"} {
 		t.Run(name, func(t *testing.T) {
 			ch, e := u17BFixture()
 			argv := plan.Array{"compute"}
 			ch.Preimage["expected"] = plan.Object{"computation": plan.Object{"argv": argv}, "reads": plan.Array{"before"}}
 			before := e.Invocations[0]
 			before.Key = observe.Key{"runbook": "book", "step": "before"}
+			live := *before.Run.Live
+			before.Run.Live = &live
 			before.Run.Live.Exchanges = nil
 			switch name {
-			case "Refused":
+			case "Refused", "RefusedSuccess":
 				before.Run.Live.Exchanges = []observe.Exchange{{Refusal: "QL29"}}
-			case "Unattributed":
+			case "Unattributed", "UnattributedSuccess":
 				before.Run.Live.Unattributed = true
 			}
 			e.Captures = []observe.Invocation{before}
 			e.Invocations = append(e.Invocations, observe.Invocation{Key: observe.Key{"runbook": "book", "step": "own", "computation": argv}, Run: observe.Run{End: observe.End{Code: 1}, Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}}}})
+			if name == "RefusedSuccess" || name == "UnattributedSuccess" {
+				e.Invocations[1].Run.End.Code = 0
+				e.Invocations[1].Run.Details.Printed = &observe.PrintedValue{Value: "ok"}
+				got := Resolve(ch, observe.Controls{}, e)
+				if got.Outcome != "held" || got.Reason != "" || got.Cause != "" {
+					t.Fatalf("got %+v", got)
+				}
+				return
+			}
 			got := level6(ch, observe.Controls{}, e)
 			if got.Outcome != NotObserved || got.Reason != "computation_failed" || got.Level != 6 {
 				t.Fatalf("got %+v", got)

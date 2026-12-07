@@ -47,7 +47,7 @@ def names_test(entry):
                 return False
             continue
         file, _, qualified = name.partition('::')
-        if file not in tracked:
+        if file not in tracked or not (ROOT / file).is_file():
             return False
         nodes = ast.parse((ROOT / file).read_text()).body
         for part in qualified.replace('::', '.').split('.'):

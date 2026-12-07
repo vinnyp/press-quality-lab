@@ -437,10 +437,16 @@ def twin_problems(cases, specs):
 
         def normalize(value, route=()):
             if isinstance(value, dict):
-                omitted = {'tier', 'mode'}
-                if route[-1:] == ('live',):
+                omitted = set()
+                if route in (('record', 'evidence', '*'),
+                             ('record', 'evidence', '*', 'targets', '*'),
+                             ('record', 'baseline', 'entries', '*')):
+                    omitted.add('tier')
+                if route == ('expect', 'report'):
+                    omitted.add('mode')
+                if route in (('expect', 'report', 'live'), ('record', 'live')):
                     omitted |= {'grade_id'}
-                if route[-1:] == ('summary',):
+                if route in (('expect', 'report', 'live', 'summary'), ('record', 'live', 'summary')):
                     omitted |= {'plan', 'cost_report'}
                 if route == ('live_expect',):
                     omitted |= {'plan_digest_matches', 'observed_calls'}
@@ -452,7 +458,7 @@ def twin_problems(cases, specs):
                 return {k: normalize(v, route + (k,)) for k, v in value.items() if k not in omitted}
             if isinstance(value, list):
                 rows = value
-                if route[-2:] == ('live', 'statements'):
+                if route in (('expect', 'report', 'live', 'statements'), ('record', 'live', 'statements')):
                     rows = [s for s in rows if s not in (
                         "Replay cannot prove the API's current behaviour, authentication with the real key, real rate limits, the remote effect of writes, bypass traffic, timing, or the effect of request headers, which matching does not compare.",
                         "Playback serves response headers without Content-Encoding and with a recomputed Content-Length; headers outside the kept and always-masked lists have the value pqlheader.",

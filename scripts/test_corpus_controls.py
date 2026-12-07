@@ -272,6 +272,41 @@ class TwinTests(unittest.TestCase):
                                  ['renamed-live / renamed-replay: ' + field + ' differs'])
                 p.write_text(original)
 
+    def test_exception_names_elsewhere_are_compared(self):
+        for row, route, field in (
+                ('Tier', (), 'tier'),
+                ('Mode', (), 'mode'),
+                ('Plan', ('summary',), 'plan'),
+                ('CostReport', ('summary',), 'cost_report'),
+                ('GradeId', ('live',), 'grade_id'),
+                ('Statements', ('live',), 'statements')):
+            with self.subTest(name=row):
+                originals = {}
+                try:
+                    for name in ('renamed-live', 'renamed-replay'):
+                        p = self.cases / name / 'input.json'
+                        originals[p] = p.read_text()
+                        data = json.loads(originals[p])
+                        extra = data['evidence'][0]['expected'] = {}
+                        for part in route:
+                            extra[part] = {}
+                            extra = extra[part]
+                        extra[field] = ['Shared statement'] if field == 'statements' else 'same'
+                        p.write_text(json.dumps(data))
+                    self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+                    def mutate(data):
+                        extra = data['evidence'][0]['expected']
+                        for part in route:
+                            extra = extra[part]
+                        extra[field] = (['Shared statement', 'Recording date: today; digest: recorded; binary digest: binary; MCP executable digest: none.']
+                                        if field == 'statements' else 'different')
+                    self.change('input.json', mutate)
+                    self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                                     ['renamed-live / renamed-replay: record differs'])
+                finally:
+                    for p, original in originals.items():
+                        p.write_text(original)
+
     def test_exempt_may_equal_or_differ(self):
         for exemption in ('timing', 'unusable', 'diverging', 'masked_part'):
             self.write_spec({'exempt': exemption})
