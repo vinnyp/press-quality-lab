@@ -234,6 +234,7 @@ func forbiddenDependencies(deps []string) []string {
 }
 
 func TestCommandDependencies(t *testing.T) {
+	// QL61: the frozen darwin dependency list guards the launcher evidence boundary.
 	root := moduleRoot(t)
 	for _, target := range []string{"linux", "darwin"} {
 		plain := strings.Fields(string(goOutput(t, root, target, "", "0", "list", "-deps", "./cmd/pql")))

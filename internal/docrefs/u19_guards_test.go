@@ -106,6 +106,7 @@ func TestU19WorkflowControls(t *testing.T) {
 }
 
 func TestU19Workflows(t *testing.T) {
+	// QL62: workflows restrict target-triggered commands and secret expressions.
 	entries, err := os.ReadDir("../../.github/workflows")
 	if err != nil {
 		t.Fatal(err)
@@ -317,6 +318,7 @@ func TestU19RecordingControls(t *testing.T) {
 }
 
 func TestU19TrackedRecordings(t *testing.T) {
+	// QL24: tracked recording sets must carry both synthetic facts and no email-like data.
 	cmd := exec.Command("git", "ls-files", "-z")
 	cmd.Dir = "../.."
 	data, err := cmd.Output()
