@@ -1,11 +1,9 @@
 case-198
 # Owner triage question: expect.exit_code disagrees with the run (exit differs: got 1 want 4) under QE16 and QL42; is the fixture for hang_after_call correct?
 case-207
-# Owner triage question: expect.report.live.summary.exchanges, expect.report.live.summary.families[7].judged, expect.report.live.summary.families[7].not_measured differs from the run under QL60 and QE19; does this fixture describe the current supplied_location form?
+# engine (triage L/M, u19f item 3): replay of a foreign exchange on an injected arm; the live case case-206 runs this twin and fails with it.
 case-226
 # Owner triage question: expect.exit_code disagrees with the run (exit differs: got 1 want 4) under QE16 and QL42; is the fixture for sends_unsafe_request correct?
-case-318
-# Owner triage question: expect.report.live.summary.families[8].judged, expect.report.live.summary.families[8].not_measured differs from the run under QL60 and QE19; does this fixture describe the current mcp_dies_on_invalid form?
 case-352
 # Owner triage question: expect.report.live.summary.behaviours[0].judged, expect.report.live.summary.families[2].judged, expect.report.live.summary.families[2].not_measured, expect.report.live.summary.families[3].judged differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
 case-354
@@ -13,13 +11,13 @@ case-354
 case-382
 # Owner triage question: expect.exit_code disagrees with the run (exit differs: got 1 want 4) under QE16 and QL42; is the fixture for follows_redirect correct?
 case-409
-# Owner triage question: expect.report.live.summary.exchanges, expect.report.live.summary.families[7].judged, expect.report.live.summary.families[7].not_measured differs from the run under QL60 and QE19; does this fixture describe the current sends_foreign_value form?
+# engine (triage L/M, u19f item 3): replay of a foreign exchange on an injected arm; the live case case-408 runs this twin and fails with it.
 case-411
-# Owner triage question: expect.report.live.summary.exchanges, expect.report.live.summary.families[7].judged, expect.report.live.summary.families[7].not_measured differs from the run under QL60 and QE19; does this fixture describe the current sends_cookie form?
+# engine (triage L/M, u19f item 3): replay of a foreign exchange on an injected arm; the live case case-410 runs this twin and fails with it.
 case-413
-# Owner triage question: expect.report.live.summary.exchanges, expect.report.live.summary.families[7].judged, expect.report.live.summary.families[7].not_measured differs from the run under QL60 and QE19; does this fixture describe the current sends_unsupplied form?
+# engine (triage L/M, u19f item 3): replay of a foreign exchange on an injected arm; the live case case-412 runs this twin and fails with it.
 case-459
-# Owner triage question: expect.report.live.summary.refusals[0].count differs from the run under QL60 and QE19; does this fixture describe the current sends_unsafe_request form?
+# engine: QL42 step 9 (computation) must precede step 10 (refusal record) unless the computation reads a covered exchange step 19 decides.
 case-461
 # Owner triage question: input.json evidence[].target_size differs for mcp_prints_noise under QE19; is this fixture byte count correct for the current form?
 case-492
@@ -28,8 +26,6 @@ case-494
 # Owner triage question: input.json evidence[].targets differs for known_good under QE19; is this fixture target set correct for the current form?
 case-496
 # Owner triage question: input.json evidence[].targets differs for sync_wrong_collection under QE19; is this fixture target set correct for the current form?
-case-513
-# Owner triage question: expect.report.live.summary.complete, expect.report.live.summary.exchanges differs from the run under QL60 and QE19; does this fixture describe the current home_before_read form?
 case-520
 # Owner triage question: expect.exit_code disagrees with the run (exit differs: got 1 want 4) under QE16 and QL42; is the fixture for hang_after_call correct?
 case-570
@@ -47,7 +43,7 @@ case-620
 case-622
 # Owner triage question: expect.exit_code disagrees with the run (exit differs: got 1 want 4) under QE16 and QL42; is the fixture for unknown_segment correct?
 case-637
-# Owner triage question: expect.report.live.summary.exchanges, expect.report.live.summary.families[7].judged, expect.report.live.summary.families[7].not_measured differs from the run under QL60 and QE19; does this fixture describe the current puts_user_in_path form?
+# engine (triage L/M, u19f item 3): replay of a foreign exchange on an injected arm; the live case case-636 runs this twin and fails with it.
 case-645
 # Fixture question: expect.exit_code is 4 but the relay-ended run exits 70 as QL36 requires; should this fixture exit be corrected to 70?
 case-670
@@ -58,7 +54,5 @@ case-686
 # Owner triage question: input.json evidence[].targets differs for list_prints_unrecorded_record under QE19; is this fixture target set correct for the current form?
 case-692
 # Fixture question: expect.exit_code is 4 but the relay-ended run exits 70 as QL36 requires; should this fixture exit be corrected to 70?
-case-696
-# Owner triage question under QE19: field reason differs or is absent; does the fixture input.json match the current hang_after_failure form?
 case-697
 # Fixture question: expect.exit_code is 4 but the relay-ended run exits 70 as QL36 requires; should this fixture exit be corrected to 70?
