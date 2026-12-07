@@ -372,10 +372,10 @@ func TestU10ReplayBaselineRefusal(t *testing.T) {
 	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
 	for _, row := range []struct {
 		lane, digest string
-		exists       bool
+		removed      bool
 		cause        string
-	}{{"offline", a, false, ""}, {"live", a, false, ""}, {"replay/" + a, a, true, ""}, {"replay/" + a, a, false, "baseline_set_gone"}, {"replay/" + a, b, true, "baseline_other_set"}, {"replay/" + a, b, false, "baseline_set_gone"}} {
-		e := ValidateReplayBaseline(u10Baseline(t, row.lane), row.digest, row.exists)
+	}{{"offline", a, false, ""}, {"live", a, false, ""}, {"replay/" + a, a, true, ""}, {"replay/" + a, a, false, ""}, {"replay/" + a, b, false, "baseline_other_set"}, {"replay/" + a, b, true, "baseline_set_gone"}} {
+		e := ValidateReplayBaseline(u10Baseline(t, row.lane), row.digest, row.removed)
 		if row.cause == "" {
 			if e != nil {
 				t.Fatal(e)

@@ -201,7 +201,7 @@ func TestReplayFrontRefusalOrder(t *testing.T) {
 
 func TestReplayBaselineRefusals(t *testing.T) {
 	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
-	lookup := func(digest string) (bool, error) { return digest == a, nil }
+	lookup := func(digest string) (bool, error) { return digest == strings.Repeat("d", 64), nil }
 	for _, row := range []struct{ lane, digest, rule, cause string }{
 		{"offline", b, "", ""}, {"live", b, "", ""}, {"replay/" + b, b, "", ""}, {"replay/" + a, b, "QL4", "baseline_other_set"}, {"replay/" + strings.Repeat("d", 64), b, "QL25", "baseline_set_gone"},
 	} {
@@ -270,6 +270,11 @@ func TestReplayNoDigestStatement(t *testing.T) {
 	if !strings.Contains(string(strictjson.Write(live["statements"])), "no verified digest; no baseline is selected automatically and nothing is anchored") {
 		t.Fatal(live)
 	}
-	err := replayBaseline(strictjson.Object{"baseline_version": "1.2", "lane": "replay/" + strings.Repeat("a", 64)}, &ReplaySet{}, func(string) (bool, error) { return true, nil })
+	err := replayBaseline(strictjson.Object{"baseline_version": "1.2", "lane": "replay/" + strings.Repeat("a", 64)}, &ReplaySet{}, func(string) (bool, error) { return false, nil })
+	assertFailure(t, 2, err, 2, "QL4", "baseline_other_set")
+}
+
+func TestU19NeverStartedBaseline(t *testing.T) {
+	err := replayBaseline(strictjson.Object{"baseline_version": "1.2", "lane": "replay/" + strings.Repeat("a", 64)}, &ReplaySet{Digest: strings.Repeat("b", 64)}, func(string) (bool, error) { return false, nil })
 	assertFailure(t, 2, err, 2, "QL4", "baseline_other_set")
 }

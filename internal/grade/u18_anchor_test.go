@@ -23,8 +23,8 @@ func TestU18DeletedReplayBaselineReport(t *testing.T) {
 	if err = os.WriteFile(o.Baseline, strictjson.Write(baseline), 0600); err != nil {
 		t.Fatal(err)
 	}
-	exists := true
-	d.ReplaySetExists = func(string) (bool, error) { return exists, nil }
+	removed := false
+	d.ReplaySetRemoved = func(string) (bool, error) { return removed, nil }
 	code, err := Run(o, d, io.Discard)
 	if err != nil || code == 2 || code == 70 || r.Refusal != nil {
 		t.Fatal("present set control", code, err, r.Report())
@@ -35,7 +35,7 @@ func TestU18DeletedReplayBaselineReport(t *testing.T) {
 	}
 	code, err = Run(o, d, io.Discard)
 	assertFailure(t, code, err, 2, "QL4", "baseline_other_set")
-	exists = false
+	removed = true
 	code, err = Run(o, d, io.Discard)
 	assertFailure(t, code, err, 2, "QL25", "baseline_set_gone")
 	report := r.Report()
@@ -64,7 +64,7 @@ func TestU18OfflineNamedReplayBaseline(t *testing.T) {
 	if err = os.WriteFile(o.Baseline, strictjson.Write(baseline), 0600); err != nil {
 		t.Fatal(err)
 	}
-	d.ReplaySetExists = func(string) (bool, error) { t.Fatal("offline grade consulted replay registrations"); return false, nil }
+	d.ReplaySetRemoved = func(string) (bool, error) { t.Fatal("offline grade consulted replay registrations"); return false, nil }
 	var out strings.Builder
 	code, err := Run(o, d, &out)
 	if err != nil || code == 2 || code == 70 || saved.Mode != "offline" || saved.JudgeOutput == nil {

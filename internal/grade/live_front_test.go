@@ -464,3 +464,50 @@ func TestLiveFrontBaselineLane(t *testing.T) {
 	code, err = Run(o, d, io.Discard)
 	assertFailure(t, code, err, 70, "QE17", "invalid stored baseline: QE4")
 }
+
+func TestU19MissingApprovalPlan(t *testing.T) {
+	o, d, r := frontFixture(t)
+	old, approval := frontPlan(t, o, d)
+	root, err := d.StoreRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending := filepath.Join(root, "approvals", store.NonceDigest(stringValue(old["nonce"]))+".pending")
+	before, err := os.ReadFile(pending)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var diagnostic bytes.Buffer
+	d.Stderr = &diagnostic
+	o.PlanOnly = false
+	code, err := Run(o, d, io.Discard)
+	assertFailure(t, code, err, 2, "QL27", "approval_missing")
+	line := bytes.SplitN(diagnostic.Bytes(), []byte("\n"), 2)[0]
+	value, ok := strictjson.Read(line, strictjson.Bounds{Bytes: 16 << 20, Depth: 64, NumberChars: 32, ExponentDigits: 4}, nil)
+	shown, isObject := value.(strictjson.Object)
+	if !ok || !isObject {
+		t.Fatalf("no stated plan on stderr: %s", diagnostic.String())
+	}
+	nonce := stringValue(shown["nonce"])
+	if !approvalHex(nonce, 32) || nonce == strings.Repeat("0", 32) || nonce == old["nonce"] {
+		t.Fatal("nonce was not freshly issued", shown)
+	}
+	digest, err := plan.PlanDigest(shown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if subjectObject(subjectObject(r.Live["summary"])["plan"])["digest"] != digest {
+		t.Fatal("shown plan differs from report", r.Report())
+	}
+	after, err := os.ReadFile(pending)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("earlier approval changed", err)
+	}
+	files, err := filepath.Glob(filepath.Join(root, "approvals", "*.pending"))
+	if err != nil || len(files) != 1 {
+		t.Fatal("refusal kept a pending nonce", files, err)
+	}
+	o.Approve = approval
+	code, err = Run(o, d, io.Discard)
+	assertFailure(t, code, err, 70, "QE16", "live source hook required")
+}

@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"testing"
 )
 
 const kit = "../../" + kitpath.Active
@@ -291,4 +292,44 @@ func stringField(v any) string {
 		return ""
 	}
 	return s
+}
+
+// A pending live case names its unresolved question on the next line.
+func documentedPending(data, id string) bool {
+	lines := strings.Split(data, "\n")
+	found := false
+	for i, line := range lines {
+		if strings.TrimSpace(line) != id {
+			continue
+		}
+		found = true
+		if i+1 >= len(lines) {
+			return false
+		}
+		reason := strings.TrimSpace(lines[i+1])
+		if !strings.HasPrefix(reason, "#") || strings.TrimSpace(strings.TrimPrefix(reason, "#")) == "" {
+			return false
+		}
+	}
+	return found
+}
+
+func TestU19DocumentedPending(t *testing.T) {
+	for _, row := range []struct {
+		name, data string
+		want       bool
+	}{
+		{"reason", "case_1\n# Fixture question: field differs under QL33\n", true},
+		{"missing", "case_1\n", false},
+		{"empty", "case_1\n#  \n", false},
+		{"later", "case_1\n\n# Question\n", false},
+		{"different", "case_2\n# Question\n", false},
+		{"duplicate", "case_1\ncase_1\n# Question\n", false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			if got := documentedPending(row.data, "case_1"); got != row.want {
+				t.Fatal(got, row.want)
+			}
+		})
+	}
 }

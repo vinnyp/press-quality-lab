@@ -38,18 +38,18 @@ func replayBaseline(chosen strictjson.Object, set *ReplaySet, lookup func(string
 	if set != nil {
 		digest = set.Digest
 	}
-	exists := digest != "" && lane == "replay/"+digest
-	if !exists {
+	removed := false
+	if lane != "replay/"+digest {
 		if lookup == nil {
 			return failure(70, "QE16", "replay set lookup hook required")
 		}
 		var err error
-		exists, err = lookup(strings.TrimPrefix(lane, "replay/"))
+		removed, err = lookup(strings.TrimPrefix(lane, "replay/"))
 		if err != nil {
 			return err
 		}
 	}
-	err := store.ValidateReplayBaseline(chosen, digest, exists)
+	err := store.ValidateReplayBaseline(chosen, digest, removed)
 	var refusal *store.BaselineRefusal
 	if errors.As(err, &refusal) {
 		return failure(2, refusal.Rule, refusal.Cause)

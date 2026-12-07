@@ -302,14 +302,14 @@ type BaselineRefusal struct{ Rule, Cause string }
 func (e *BaselineRefusal) Error() string { return e.Rule + ": " + e.Cause }
 
 // ValidateReplayBaseline leaves cross-mode comparisons to the judge. A replay
-// lane must belong to the requested set. exists describes the baseline's own
-// set, checked before comparing it with the requested digest (QL25, QL4).
-func ValidateReplayBaseline(doc strictjson.Object, digest string, exists bool) error {
+// lane must belong to the requested set. removed records explicit deletion
+// of the baseline's set, checked before the other-set refusal (QL25, QL4).
+func ValidateReplayBaseline(doc strictjson.Object, digest string, removed bool) error {
 	lane := BaselineLane(doc)
 	if len(lane) < len("replay/") || lane[:len("replay/")] != "replay/" {
 		return nil
 	}
-	if !exists {
+	if lane != "replay/"+digest && removed {
 		return &BaselineRefusal{"QL25", "baseline_set_gone"}
 	}
 	if lane != "replay/"+digest {

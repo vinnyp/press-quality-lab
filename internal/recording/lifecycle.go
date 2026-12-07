@@ -22,6 +22,7 @@ import (
 const StartedFile = "started-sets.json"
 
 type Started struct {
+	Removed   bool   `json:"removed,omitempty"`
 	Directory string `json:"directory"`
 	GradeID   string `json:"grade_id"`
 	Digest    string `json:"digest,omitempty"`
@@ -95,6 +96,9 @@ func readStarted(root *os.Root) ([]Started, error) {
 		return nil, err
 	}
 	for _, e := range entries {
+		if e.Removed && hexID(e.Digest, 64) {
+			continue
+		}
 		if !filepath.IsAbs(e.Directory) || !hexID(e.GradeID, 32) {
 			return nil, ErrUnusable
 		}
@@ -238,6 +242,14 @@ func VisitStarted(parent string, visit func(Started) (bool, error), dry bool, re
 		kept := []Started{}
 		changed := false
 		for _, entry := range entries {
+			if entry.Removed {
+				_, e := visit(entry)
+				if e != nil {
+					note(entry.Directory, e)
+				}
+				kept = append(kept, entry)
+				continue
+			}
 			remove, e := visit(entry)
 			if e != nil {
 				note(entry.Directory, e)
@@ -246,6 +258,10 @@ func VisitStarted(parent string, visit func(Started) (bool, error), dry bool, re
 			}
 			if remove {
 				changed = true
+				if entry.Digest != "" {
+					entry.Removed = true
+					kept = append(kept, entry)
+				}
 			} else {
 				kept = append(kept, entry)
 			}
@@ -454,6 +470,9 @@ func (d *Deletion) Remove() (err error) {
 // opened or traversed. Missing sets remain listed until explicit deletion.
 func Recover(parent string, report io.Writer) error {
 	return VisitStarted(parent, func(s Started) (removed bool, err error) {
+		if s.Removed {
+			return false, nil
+		}
 		p, err := os.OpenRoot(filepath.Dir(s.Directory))
 		if errors.Is(err, os.ErrNotExist) {
 			return false, reportUnusable(report, s)
@@ -556,7 +575,7 @@ func RememberDigest(run, directory, digest string) (err error) {
 		return err
 	}
 	for i := range entries {
-		if entries[i].Directory == directory {
+		if entries[i].Directory == directory && !entries[i].Removed {
 			entries[i].Digest = digest
 		}
 	}
@@ -580,7 +599,7 @@ func untrack(run, directory, id string) (err error) {
 	}
 	kept := []Started{}
 	for _, entry := range entries {
-		if entry.Directory != directory || entry.GradeID != id {
+		if entry.Removed || entry.Directory != directory || entry.GradeID != id {
 			kept = append(kept, entry)
 		}
 	}
@@ -723,4 +742,33 @@ func (r *deletionTokenReader) Read(p []byte) (int, error) {
 		}
 	}
 	return n, err
+}
+
+// MarkRemovedDigest retains an explicit digest deletion even if no run started it.
+func MarkRemovedDigest(parent, digest string) (err error) {
+	if !hexID(digest, 64) {
+		return ErrUnusable
+	}
+	found := false
+	if err = VisitStarted(parent, func(s Started) (bool, error) { found = found || s.Digest == digest && s.Removed; return false, nil }, true); err != nil || found {
+		return err
+	}
+	if err = os.Mkdir(parent, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	p, err := throwaway.OpenPrivateParent(parent)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, p.Close()) }()
+	name := "pql-run-" + rand.Text()
+	if err = p.Mkdir(name, 0700); err != nil {
+		return err
+	}
+	root, err := p.OpenRoot(name)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	return writeStarted(root, []Started{{Digest: digest, Removed: true}})
 }

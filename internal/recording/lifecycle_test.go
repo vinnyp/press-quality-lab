@@ -3,6 +3,7 @@ package recording
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -234,8 +235,13 @@ func TestLifecycleListSelection(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatal("dry run changed list", got)
 	}
-	if _, err := os.Stat(filepath.Join(run, StartedFile)); !errors.Is(err, os.ErrNotExist) {
-		t.Fatal("entry remains", err)
+	got = nil
+	if err := VisitStarted(parent, func(s Started) (bool, error) { got = append(got, s); return false, nil }, true); err != nil {
+		t.Fatal(err)
+	}
+	want[0].Removed = true
+	if !reflect.DeepEqual(got, want) {
+		t.Fatal("removed digest not retained", got, want)
 	}
 }
 
@@ -501,5 +507,51 @@ func TestDeletionMetadataStreaming(t *testing.T) {
 	}
 	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 4<<20 {
 		t.Fatalf("metadata buffered file: %d bytes", allocated)
+	}
+}
+
+func TestU19RemovedEntriesSurvive(t *testing.T) {
+	parent := t.TempDir()
+	if err := os.Chmod(parent, 0700); err != nil {
+		t.Fatal(err)
+	}
+	run := filepath.Join(parent, "pql-run-legacy")
+	if err := os.Mkdir(run, 0700); err != nil {
+		t.Fatal(err)
+	}
+	set := filepath.Join(t.TempDir(), "set")
+	digest := strings.Repeat("a", 64)
+	// An older list has no removed member.
+	writeLifecycle(t, filepath.Join(run, StartedFile), `[{"directory":`+fmt.Sprintf("%q", set)+`,"grade_id":"`+lifecycleGrade+`","digest":"`+digest+`"}]`)
+	seen := 0
+	for repeat := 0; repeat < 2; repeat++ {
+		if err := VisitStarted(parent, func(s Started) (bool, error) {
+			seen++
+			if s.Digest != digest {
+				t.Fatal(s)
+			}
+			return true, nil
+		}, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if seen != 2 {
+		t.Fatal("removed entry cleared", seen)
+	}
+	if err := RememberDigest(run, set, strings.Repeat("b", 64)); err != nil {
+		t.Fatal(err)
+	}
+	var report bytes.Buffer
+	if err := Recover(parent, &report); err != nil || report.Len() != 0 {
+		t.Fatal("recovered removed set", err, report.String())
+	}
+	root, err := os.OpenRoot(run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := readStarted(root)
+	closeErr := root.Close()
+	if err != nil || closeErr != nil || len(entries) != 1 || entries[0].Digest != digest || !entries[0].Removed {
+		t.Fatal(entries, err, closeErr)
 	}
 }

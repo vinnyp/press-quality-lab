@@ -121,7 +121,7 @@ func TestReplayRunBaselineLane(t *testing.T) {
 				if err = os.WriteFile(o.Baseline, strictjson.Write(doc), 0600); err != nil {
 					t.Fatal(err)
 				}
-				d.ReplaySetExists = func(string) (bool, error) { return true, nil }
+				d.ReplaySetRemoved = func(string) (bool, error) { return false, nil }
 			}
 			var saved store.Record
 			d.Write = func(rec store.Record) error { saved = rec; return nil }

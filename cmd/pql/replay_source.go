@@ -203,17 +203,21 @@ func replayArguments(key, spec, subject strictjson.Object, set *recording.Replay
 	return words, arguments, nil
 }
 
-func replaySetExists(digest string) (bool, error) {
+func replaySetRemoved(digest string) (bool, error) {
 	parent, err := throwaway.RunParent()
 	if err != nil {
 		return false, err
 	}
-	exists := false
-	err = recording.VisitStarted(parent, func(s recording.Started) (bool, error) {
-		if s.Digest == digest && digest != "" {
-			exists = true
+	return replaySetRemovedAt(parent, digest)
+}
+
+func replaySetRemovedAt(parent, digest string) (bool, error) {
+	removed := false
+	err := recording.VisitStarted(parent, func(s recording.Started) (bool, error) {
+		if s.Digest == digest && digest != "" && s.Removed {
+			removed = true
 		}
 		return false, nil
 	}, true)
-	return exists, err
+	return removed, err
 }

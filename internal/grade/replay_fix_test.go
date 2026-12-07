@@ -63,19 +63,19 @@ func TestLiveDeclarationCanaryOrdinals(t *testing.T) {
 func TestReplayNoDigestBaseline(t *testing.T) {
 	for _, row := range []struct {
 		name, lane, cause string
-		exists            bool
+		removed           bool
 	}{
-		{"offline", "offline", "", false}, {"live", "live", "", false}, {"present", "replay/" + strings.Repeat("a", 64), "baseline_other_set", true}, {"gone", "replay/" + strings.Repeat("a", 64), "baseline_set_gone", false},
+		{"offline", "offline", "", false}, {"live", "live", "", false}, {"present", "replay/" + strings.Repeat("a", 64), "baseline_other_set", false}, {"gone", "replay/" + strings.Repeat("a", 64), "baseline_set_gone", true},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			err := replayBaseline(strictjson.Object{"baseline_version": "1.2", "lane": row.lane}, &ReplaySet{Unusable: "missing COMPLETE"}, func(string) (bool, error) { return row.exists, nil })
+			err := replayBaseline(strictjson.Object{"baseline_version": "1.2", "lane": row.lane}, &ReplaySet{Unusable: "missing COMPLETE"}, func(string) (bool, error) { return row.removed, nil })
 			if row.cause == "" {
 				if err != nil {
 					t.Fatal(err)
 				}
 			} else {
 				rule := "QL4"
-				if !row.exists {
+				if row.removed {
 					rule = "QL25"
 				}
 				assertFailure(t, 2, err, 2, rule, row.cause)

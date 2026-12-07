@@ -309,8 +309,8 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 				t.Fatal(err)
 			}
 			if err = recording.VisitStarted(parent, func(s recording.Started) (bool, error) {
-				if s.Directory == physical {
-					t.Error("physical grade registry remains", s)
+				if s.Directory == physical && !s.Removed {
+					t.Error("physical grade registry remains active", s)
 				}
 				return false, nil
 			}, true); err != nil {

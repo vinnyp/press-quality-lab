@@ -254,6 +254,7 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 		args = append(args, "--replay-from", set)
 	}
 	var digest string
+	var expectedPlan map[string]any
 	if mode == "live" && live["plan"] != nil {
 		code, out, diagnostic := u19Process(t, engine, u19PlanArgs(args)...)
 		if code != 6 {
@@ -261,6 +262,7 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 		}
 		actual := u19Decode(t, out)
 		expected := u19Read(t, filepath.Join(source, stringField(live["plan"])))
+		expectedPlan = expected
 		expected["nonce"] = actual["nonce"]
 		expected["record_to"] = nil
 		if recordTo != "" {
@@ -319,6 +321,13 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 	var first, record map[string]any
 	for repeat := 0; repeat < repeats; repeat++ {
 		code, out, diagnostic := u19Process(t, engine, args...)
+		if mode == "live" && live["approval"] == "missing" && expectedPlan != nil {
+			shown, err := u19MissingPlan(diagnostic, expectedPlan)
+			if err != nil {
+				t.Fatal(err)
+			}
+			digest = u19PlanDigest(t, shown)
+		}
 		received := append([]string(nil), inherited...)
 		if api != nil {
 			received = append(received, api.API.ReceivedValues()...)
@@ -766,5 +775,63 @@ func TestU19PlanFlags(t *testing.T) {
 	want := []string{"grade", "subject.json", "--json", "--plan-only"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatal("plan-only received a grade-only baseline flag")
+	}
+}
+
+// Read the plan the refused grade showed, independently of its report.
+func u19MissingPlan(diagnostic []byte, expected map[string]any) (map[string]any, error) {
+	var shown map[string]any
+	for _, line := range bytes.Split(diagnostic, []byte("\n")) {
+		var candidate map[string]any
+		decoder := json.NewDecoder(bytes.NewReader(line))
+		decoder.UseNumber()
+		if err := decoder.Decode(&candidate); err == nil && candidate["nonce"] != nil {
+			shown = candidate
+			break
+		}
+	}
+	if shown == nil {
+		return nil, fmt.Errorf("missing approval plan not shown")
+	}
+	nonce, ok := shown["nonce"].(string)
+	if !ok || !regexp.MustCompile(`^[0-9a-f]{32}$`).MatchString(nonce) || nonce == expected["nonce"] {
+		return nil, fmt.Errorf("missing approval plan has no fresh nonce")
+	}
+	want := make(map[string]any, len(expected))
+	for name, value := range expected {
+		want[name] = value
+	}
+	want["nonce"] = nonce
+	if !reflect.DeepEqual(shown, want) {
+		return nil, fmt.Errorf("missing approval stated plan differs")
+	}
+	return shown, nil
+}
+
+func TestU19MissingPlan(t *testing.T) {
+	expected := map[string]any{"nonce": strings.Repeat("a", 32), "totals": map[string]any{"cost": "0"}}
+	shown := map[string]any{"nonce": strings.Repeat("b", 32), "totals": map[string]any{"cost": "0"}}
+	for _, row := range []string{"accepted", "missing", "same_nonce", "changed_plan"} {
+		t.Run(row, func(t *testing.T) {
+			actual := clone(t, shown)
+			switch row {
+			case "same_nonce":
+				actual["nonce"] = expected["nonce"]
+			case "changed_plan":
+				object(actual["totals"])["cost"] = "1"
+			}
+			raw := []byte("Warning: synthetic subject\n" + spelling(actual) + "\nPlan digest: diagnostic\n")
+			if row == "missing" {
+				raw = nil
+			}
+			got, err := u19MissingPlan(raw, expected)
+			if row == "accepted" {
+				if err != nil || !reflect.DeepEqual(got, shown) {
+					t.Fatal(got, err)
+				}
+			} else if err == nil {
+				t.Fatal("invalid plan accepted")
+			}
+		})
 	}
 }

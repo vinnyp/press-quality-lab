@@ -87,7 +87,7 @@ func deleteRecording(storeRoot, runParent, directory string, selection store.Rem
 		// Only the engine's own list can vouch for an incomplete set's grade id.
 		if set.Digest == "" && selection.WithLive && set.GradeID != "" {
 			err = recording.VisitStarted(runParent, func(s recording.Started) (bool, error) {
-				if s.Directory == set.Directory && s.GradeID == set.GradeID {
+				if !s.Removed && s.Directory == set.Directory && s.GradeID == set.GradeID {
 					selection.GradeID = s.GradeID
 				}
 				return false, nil
@@ -113,6 +113,9 @@ func deleteRecording(storeRoot, runParent, directory string, selection store.Rem
 	}
 	coveredEntries := map[recording.Started]bool{}
 	err = recording.VisitStarted(runParent, func(s recording.Started) (bool, error) {
+		if s.Removed {
+			return false, nil
+		}
 		listedDigest := s.Digest
 		if directory == "" && selection.Digest != "" && listedDigest == "" {
 			d, e := recording.InspectDeletion(s.Directory)
@@ -147,5 +150,8 @@ func deleteRecording(storeRoot, runParent, directory string, selection store.Rem
 		}
 	}
 	err = recording.VisitStarted(runParent, func(s recording.Started) (bool, error) { return coveredEntries[s], nil }, selection.DryRun, diagnostic)
+	if err == nil && !selection.DryRun && selection.Digest != "" {
+		err = recording.MarkRemovedDigest(runParent, selection.Digest)
+	}
 	return paths, err
 }

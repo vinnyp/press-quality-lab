@@ -92,7 +92,7 @@ func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 		replaySet = set
 		return &grade.ReplaySet{Digest: set.Digest, Unusable: set.Unusable, Facts: set.Facts, Outcomes: set.Outcomes}, nil
 	}
-	d.ReplaySetExists = replaySetExists
+	d.ReplaySetRemoved = replaySetRemoved
 	var checkedRelay *unconfined.CheckedRelay
 	d.LiveSource = func(p grade.Planned, w *throwaway.Workspace, masker *record.Masker) (observe.LiveSource, func() error, error) {
 		o.RecordTo = p.RecordTo

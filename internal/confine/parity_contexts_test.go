@@ -10,7 +10,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
@@ -83,14 +82,6 @@ func parityDiscover(t *testing.T, root string) parityPartition {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pendingBytes := parityRead(t, filepath.Join(root, "internal/corpusrunner/pending.txt"))
-	pending := map[string]bool{}
-	for _, line := range strings.Split(string(pendingBytes), "\n") {
-		id := strings.TrimSpace(line)
-		if id != "" && !strings.HasPrefix(id, "#") {
-			pending[id] = true
-		}
-	}
 	extended := 0
 	for _, entry := range cases {
 		source := filepath.Join(kit, "cases", entry.Name())
@@ -100,9 +91,6 @@ func parityDiscover(t *testing.T, root string) parityPartition {
 		}
 		if c.Input.Mode == "live" || c.Input.Mode == "replay" {
 			extended++
-			if !pending[c.ID] {
-				t.Fatalf("live/replay case missing pending execution: %s", c.ID)
-			}
 			continue
 		}
 		layout := caseassembly.Assemble(t, kit, source, c)

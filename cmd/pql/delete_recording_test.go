@@ -292,7 +292,13 @@ func TestDeleteRecordingScope(t *testing.T) {
 				}
 				assertDeletionRecords(t, records, replay, selectedLive)
 				assertDeletionBaselines(t, root, digest, selected, baselines, replay, selectedLive)
-				left := listDeletionStarted(t, parent)
+				all := listDeletionStarted(t, parent)
+				left := []recording.Started{}
+				for _, entry := range all {
+					if !entry.Removed {
+						left = append(left, entry)
+					}
+				}
 				if len(left) != 1 || left[0].Directory != otherSet || left[0].GradeID != strings.Repeat("e", 32) {
 					t.Fatal("incorrect list selection", left)
 				}
@@ -529,7 +535,13 @@ func TestDeleteDigestSkipsBrokenEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertDeletionRecords(t, records, true, false)
-	left := listDeletionStarted(t, parent)
+	all := listDeletionStarted(t, parent)
+	left := []recording.Started{}
+	for _, entry := range all {
+		if !entry.Removed {
+			left = append(left, entry)
+		}
+	}
 	if len(left) != 1 || left[0].Directory != broken {
 		t.Fatal("digest list not cleared", left)
 	}
@@ -601,4 +613,88 @@ func TestDeleteGradeIDClearsBrokenDirectory(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestU19DeletedDigestRetained(t *testing.T) {
+	for _, form := range []string{"directory", "digest", "grade_id"} {
+		t.Run(form, func(t *testing.T) {
+			set, digest, parent, root := deletionFixture(t, true)
+			for _, value := range []string{digest, strings.Repeat("f", 64)} {
+				removed, err := replaySetRemovedAt(parent, value)
+				if err != nil || removed {
+					t.Fatal("undeleted set marked gone", removed, err)
+				}
+			}
+			selection := store.Removal{}
+			directory := set
+			if form == "digest" {
+				directory = ""
+				selection.Digest = digest
+			}
+			if form == "grade_id" {
+				directory = ""
+				selection.GradeID = deletionGrade
+				selection.WithLive = true
+			}
+			for repeat := 0; repeat < 2; repeat++ {
+				if _, err := deleteRecording(root, parent, directory, selection, io.Discard); err != nil {
+					t.Fatal(err)
+				}
+				removed, err := replaySetRemovedAt(parent, digest)
+				if err != nil || !removed {
+					t.Fatal("deleted set not gone", removed, err)
+				}
+				entries := listDeletionStarted(t, parent)
+				if len(entries) != 1 || entries[0].Digest != digest {
+					t.Fatal("deleted digest not retained", entries)
+				}
+				raw, err := json.Marshal(entries[0])
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !bytes.Contains(raw, []byte(`"removed":true`)) {
+					t.Fatal("digest not marked removed", string(raw))
+				}
+			}
+		})
+	}
+}
+
+func TestU19DigestWithoutStartedSet(t *testing.T) {
+	parent := filepath.Join(t.TempDir(), "runs")
+	root := t.TempDir()
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	digest := strings.Repeat("a", 64)
+	if _, err := deleteRecording(root, parent, "", store.Removal{Digest: digest}, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	entries := listDeletionStarted(t, parent)
+	if len(entries) != 1 || entries[0].Digest != digest || !entries[0].Removed {
+		t.Fatal(entries)
+	}
+}
+
+func TestU19RemovedEntryDoesNotVouch(t *testing.T) {
+	set, digest, parent, root := deletionFixture(t, true)
+	records := deletionRecords(t, root, digest)
+	if _, err := deleteRecording(root, parent, set, store.Removal{}, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	assertDeletionRecords(t, records, true, false)
+	if err := os.Mkdir(set, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(set, "facts.json"), []byte(`{"grade_id":"`+deletionGrade+`"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var notice bytes.Buffer
+	if _, err := deleteRecording(root, parent, set, store.Removal{WithLive: true}, &notice); err != nil {
+		t.Fatal(err)
+	}
+	if notice.String() != "No record removed: recording digest or grade id not verified.\n" {
+		t.Fatal("removed entry vouched for new directory", notice.String())
+	}
+	assertDeletionRecords(t, records, true, false)
 }

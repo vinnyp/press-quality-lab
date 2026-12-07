@@ -68,8 +68,8 @@ type LiveHomeGuard interface {
 // Source is constructed inside the funnel. Its trace closes only after groups
 // end and the collector stops; otherwise a stuck collector may still hold it.
 type Dependencies struct {
-	ReadReplay      func(string, string, string) (*ReplaySet, error)
-	ReplaySetExists func(string) (bool, error)
+	ReadReplay       func(string, string, string) (*ReplaySet, error)
+	ReplaySetRemoved func(string) (bool, error)
 	// Standing prepares the immutable list before subject processing.
 	Standing     func() (func(Host, observe.Controls) Standing, error)
 	BinaryCommit func() string
@@ -486,7 +486,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		}
 	}
 	if o.Mode == plan.ReplayMode && chosen != nil {
-		if err := replayBaseline(chosen, replaySet, d.ReplaySetExists); err != nil {
+		if err := replayBaseline(chosen, replaySet, d.ReplaySetRemoved); err != nil {
 			return 2, err
 		}
 	}

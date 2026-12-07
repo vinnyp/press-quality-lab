@@ -1,6 +1,8 @@
 package grade
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -209,10 +211,20 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	}
 	var nonce, approved string
 	parts := strings.Split(o.Approve, ":")
-	interactive := o.Approve == "" && !o.ApproveSet && d.LiveConfirm != nil
+	missing := o.Approve == "" && !o.ApproveSet
+	interactive := missing && d.LiveConfirm != nil
 	if o.PlanOnly || interactive {
 		nonce, err = st.IssueApproval(d.Now(), bindings, build)
 		if err != nil {
+			return 70, err
+		}
+	} else if missing {
+		random := make([]byte, 16)
+		if _, err = rand.Read(random); err != nil {
+			return 70, err
+		}
+		nonce = hex.EncodeToString(random)
+		if _, err = build(nonce); err != nil {
 			return 70, err
 		}
 	} else {
@@ -255,7 +267,7 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	// Check the named nonce before sweeping: an expired pending nonce
 	// must report nonce_expired on this run, then become unknown.
 	var approvalErr error
-	if !o.PlanOnly && !interactive {
+	if !o.PlanOnly && !missing {
 		switch {
 		case o.Approve == "" && !o.ApproveSet:
 			approvalErr = failure(2, "QL27", "approval_missing")
