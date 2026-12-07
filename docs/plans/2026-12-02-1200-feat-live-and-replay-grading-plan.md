@@ -1778,6 +1778,7 @@ Collection 1.2's text wins over this plan wherever they differ (live-and-replay.
 - U19: KTD14's fill list follows QT6: the form, the `pql-relay` copy and the MCP executable. The subject-file and seed digests are fixed in the plan files.
 - U19: the success criterion on exempt forms is met with a deflate live case and its twin (case-701, case-702).
 - U19: "two replays agree" is met by grading each sealed-set replay case twice.
+- U19: a refusal record is not an exchange (QL33), so it is never among the exchanges a computation reads, and step 9 decides before it (the row "The computation feed in full"). A compared step is read as the check's own invocation (QL39), so its refusal records stay step-10 reasons (the row "Authored `compares` and the check's own step", amended 2026-12-07).
 - U20: in live and replay the scope is written `--scope conformance+destructive` (QL1), not `conformance,destructive`.
 - `baseline.schema.json` caps a live expected computation's `captures` at zero items, as QL45 and the row of 2026-12-04 require.
 - Before the owner's real-subject grade (PR2), check `internal/mcp`'s `_meta` member names (`protocolVersion`, `capabilities`) and the shape of the `server/discover` request against the published 2026-07-28 MCP revision. Until then they are checked only against the project's own synthetic server.
