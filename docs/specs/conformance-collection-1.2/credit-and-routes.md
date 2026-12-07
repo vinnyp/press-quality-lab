@@ -51,6 +51,7 @@ The "Route to credit" and "Source" columns describe how a dimension is usually m
 **In a live or replay grade.** The conditions above apply, and these add to them:
 - `response-correctness` and `completeness-signaling`: a check whose expected value reads exchanges credits only under QL45's conditions, and a sync-family check only under QL52's;
 - `flag-conformance`: a request assertion on a CLI step credits it (QL46); no MCP check is routed to it (QL48);
+- any dimension other than `flag-conformance`: a request assertion (QL46) never credits it; on a CLI step it credits only `flag-conformance`, and on a tool-call step it credits nothing; a non-crediting request assertion is listed on the scorecard and does not reject the file (`live-and-replay.md` §12) (the author, 2026-12-06);
 - `determinism`: the generated determinism probe credits it (QL53), an exception to QA3's self-agreement rule; an authored check credits it only when it names the two exchanges it relies on (QL39);
 - `idempotency`: an authored check credits it only when it names the two exchanges it relies on (QL39), and its expected value is the seed plus one application of the recorded responses (QL50);
 - `pii-secret-hygiene`: only the key-leak probe credits it (QL47);

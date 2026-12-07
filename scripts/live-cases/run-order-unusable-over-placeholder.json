@@ -200,7 +200,7 @@
     "exchanges": [],
     "refusals": [],
     "refusals_not_kept": 0,
-    "complete": true,
+    "complete": false,
     "behaviours": {}
   },
   "refusal": null,
@@ -209,7 +209,7 @@
   "notes": [
     "Every check: the sealed set known-good-list was recorded under the base path /api and this subject file declares /v2, so the set is unusable for it and every check of the replay is not observed with input_missing and the cause recording_unusable (QL55, QL40, QL42 step 3).",
     "byte_bound/ghost, exit_codes/ghost, store_unchanged/ghost: `ghost` has no live.commands entry, which QL12 makes placeholder_unfilled at step 4; step 3 comes first, so the placeholder reason does not decide them. The key-leak probe passes through step 3 too (QL42).",
-    "The grade still runs to its end and is judged (QL55): no command reaches the API in this subject, so no exchange or refusal is recorded. No green twin: a sealed set holds only one invocation's exchanges, so no usable set makes every check of this subject held."
+    "The grade still runs to its end and is judged (QL55), with complete false, since a replay of an unusable set runs no invocation (QL54, §12's row on complete in a replay report): no command reaches the API in this subject, so no exchange or refusal is recorded. No green twin: a sealed set holds only one invocation's exchanges, so no usable set makes every check of this subject held."
   ],
   "recording": "known-good-list"
 }
