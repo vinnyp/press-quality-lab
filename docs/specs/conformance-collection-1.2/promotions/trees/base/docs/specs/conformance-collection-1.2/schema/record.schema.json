@@ -492,7 +492,8 @@
             "engine": {
               "enum": [
                 "enumeration",
-                "identity_check"
+                "identity_check",
+                "server_start"
               ]
             }
           }
