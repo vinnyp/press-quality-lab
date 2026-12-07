@@ -33,6 +33,10 @@ import (
 // ComputationWarning is shown before grading and in command documentation (QA5).
 const ComputationWarning = "Warning: grading another person's subject file runs their computations on this machine."
 
+// LiveWarning and ReplayWarning describe the unconfined modes (QL45).
+const LiveWarning = "Warning: in live, the subject and the computations run unconfined with the user's privileges and with the real key."
+const ReplayWarning = "Warning: in replay, the subject and the computations run unconfined with the user's privileges."
+
 type Options struct {
 	Mode                               plan.Mode
 	RecordTo                           string

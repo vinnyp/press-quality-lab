@@ -91,6 +91,18 @@ func executeCollection(o commandOptions, anchor bool) error {
 		if _, err := io.WriteString(o.Diagnostic, grade.ComputationWarning+"\n"); err != nil {
 			return err
 		}
+		warning := ""
+		switch o.Mode {
+		case "live":
+			warning = grade.LiveWarning
+		case "replay":
+			warning = grade.ReplayWarning
+		}
+		if warning != "" {
+			if _, err := io.WriteString(o.Diagnostic, warning+"\n"); err != nil {
+				return err
+			}
+		}
 	}
 	d := collectionDependencies(o)
 	if o.Result != nil {
@@ -142,7 +154,7 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 	command := &cobra.Command{
 		Use:   name + " <subject-file>",
 		Short: "Collect evidence for " + name,
-		Long:  "Collect evidence for " + name + ". The text output is not a stable interface; use --json for scripts and agents.\n\n" + grade.ComputationWarning,
+		Long:  "Collect evidence for " + name + ". The text output is not a stable interface; use --json for scripts and agents.\n\n" + grade.ComputationWarning + "\n\n" + grade.LiveWarning + "\n\n" + grade.ReplayWarning,
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) != 1 {
 				return &usageError{errors.New("exactly one subject-file is required")}
@@ -198,7 +210,7 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 	command.Flags().StringVar(&options.RecordTo, "record-to", "", "Write a live recording set")
 	addLiveSeamFlag(command, &options)
 	command.Flags().StringVar(&options.NamedList, "named-list", "", "Named list override (refused)")
-	command.Flags().StringVar(&scope, "scope", "conformance", "Comma-separated scope tokens")
+	command.Flags().StringVar(&scope, "scope", "conformance", "Comma-separated scope tokens offline; conformance or conformance+destructive in live and replay")
 	if name == "grade" {
 		command.Flags().StringVar(&options.Baseline, "baseline", "", "Baseline file")
 	} else {
