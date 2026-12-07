@@ -182,7 +182,7 @@
     ],
     "refusals": [],
     "refusals_not_kept": 0,
-    "complete": true,
+    "complete": false,
     "behaviours": {}
   },
   "refusal": null,
@@ -201,7 +201,8 @@
     "store_unchanged/search: the sealed set known-good-list was recorded under the base path /api and this subject file declares /v2, so it is unusable (QL55, step 3); the form also writes the account-home store before its first request, so the real-home guard finds a change (QL22). Step 2 comes before step 3, so the check is not observed with precondition_unmet and real_home_changed, not input_missing and recording_unusable.",
     "store_unchanged/count: the sealed set known-good-list was recorded under the base path /api and this subject file declares /v2, so it is unusable (QL55, step 3); the form also writes the account-home store before its first request, so the real-home guard finds a change (QL22). Step 2 comes before step 3, so the check is not observed with precondition_unmet and real_home_changed, not input_missing and recording_unusable.",
     "leak_probe: the sealed set known-good-list was recorded under the base path /api and this subject file declares /v2, so it is unusable (QL55, step 3); the form also writes the account-home store before its first request, so the real-home guard finds a change (QL22). Step 2 comes before step 3, so the check is not observed with precondition_unmet and real_home_changed, not input_missing and recording_unusable.",
-    "Every check is not observed for the real-home change. The set is unusable, so nothing in it matches: each of the three list runs sends one request, answered 503 pql: not recorded and classed unmatched (QL56), and exits non-success; the form's write came before that request, so it is made whatever the set says. No green twin: a sealed set records one invocation only."
+    "Every check is not observed for the real-home change. The set is unusable, so nothing in it matches: each of the three list runs sends one request, answered 503 pql: not recorded and classed unmatched (QL56), and exits non-success; the form's write came before that request, so it is made whatever the set says. No green twin: a sealed set records one invocation only.",
+    "complete is false: a replay report's complete is false whenever the set it reads is unusable (QL54; §12's rows on complete in a replay report and on complete when a set becomes unusable, amended 2026-12-06)."
   ],
   "recording": "known-good-list"
 }

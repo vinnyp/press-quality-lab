@@ -185,8 +185,7 @@
       "not_held": "crashed"
     },
     "mcp/recovers:list_items": {
-      "not_observed": "precondition_unmet",
-      "cause": "mcp_server_ended"
+      "not_held": "crashed"
     },
     "mcp/bounding:list_items": {
       "held": true,
@@ -304,7 +303,7 @@
   "replay": "same",
   "notes": [
     "mcp/invalid:list_items: QL48 A server that ends: the server exited on the invalid call before its result arrived, by an exit the engine did not send, so that call is not_held with crashed (QL42 step 20).",
-    "mcp/recovers:list_items: QL42 step 16 before step 20: the check's second invocation is a tool call after its server ended, so it is not observed with mcp_server_ended although its first invocation, the invalid call, crashed; the first invocation of a step decides only within that step.",
+    "mcp/recovers:list_items: QL48 A server that ends, the recovers exception: the server was running as the invalid call was sent and ended before the second valid call answered, so recovers is not_held with crashed (QL42 steps 16 and 20).",
     "mcp/call:get_item: QL48 A server that ends: an earlier call of this server start ended the server, so this later invocation is not observed with precondition_unmet and the cause mcp_server_ended (QL40; QL42 step 16).",
     "mcp/invalid:get_item: QL48 A server that ends: an earlier call of this server start ended the server, so this later invocation is not observed with precondition_unmet and the cause mcp_server_ended (QL40; QL42 step 16).",
     "mcp/recovers:get_item: QL48 A server that ends: an earlier call of this server start ended the server, so this later invocation is not observed with precondition_unmet and the cause mcp_server_ended (QL40; QL42 step 16).",

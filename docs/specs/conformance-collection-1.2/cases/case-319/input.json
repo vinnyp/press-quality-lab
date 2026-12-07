@@ -806,9 +806,9 @@
     },
     {
       "check_id": "15496f5a6226f729117f5e40cbde51be33a0b54af4000995e664ba661331f96b",
-      "outcome": "not_observed",
-      "reason": "precondition_unmet",
-      "failure_kind": null,
+      "outcome": "not_held",
+      "reason": null,
+      "failure_kind": "crashed",
       "target_size": null,
       "precondition_observed": null,
       "tier": "replay",

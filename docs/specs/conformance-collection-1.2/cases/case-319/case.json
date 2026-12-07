@@ -51,9 +51,9 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": "precondition_unmet",
-          "result": "unobserved",
-          "rule": "C2",
+          "reason": null,
+          "result": "failed",
+          "rule": "C6",
           "to_run": null,
           "upper": null
         },
@@ -847,8 +847,8 @@
         {
           "dimension": "robustness",
           "reason": null,
-          "rule": "D4",
-          "state": "HARNESS"
+          "rule": "D1",
+          "state": "RED"
         },
         {
           "dimension": "response-correctness",
@@ -1069,8 +1069,8 @@
             },
             {
               "family": "mcp",
-              "judged": 6,
-              "not_measured": 9
+              "judged": 7,
+              "not_measured": 8
             },
             {
               "family": "sync",
@@ -1871,10 +1871,6 @@
       {
         "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
         "cause": "placeholder_unfilled"
-      },
-      {
-        "check_id": "15496f5a6226f729117f5e40cbde51be33a0b54af4000995e664ba661331f96b",
-        "cause": "mcp_server_ended"
       },
       {
         "check_id": "902bc122eb4d1a715ca3fbffac1c727bc515b484e52f2a8dc7c4f5c976747d15",
