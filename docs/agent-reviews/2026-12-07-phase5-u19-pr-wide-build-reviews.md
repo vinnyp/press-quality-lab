@@ -44,3 +44,22 @@ Scope: U19's corpus run and the engine fixes it found (u19b to u19k), the corpus
 | 12 | test | Nit | `TestU19CasesBudget` matches an exact YAML substring. | Yes | Fixed in u19m (55888acc), item 10. |
 | 13 | code | Nit | The corpus test's `forms` map is never written. | Yes | Fixed in u19m (55888acc), item 11. |
 | 14 | test | Risk | The U18 work in the range was not mutation-tested in this round. | n/a | U18 had its own build review before 2bd26a3e. No change. |
+
+## Round 2 (delta)
+
+Range `39420247..8f785ff6`: u19l (the rule ledger maps collection 1.2's QL rules; the schema enums read the active kit), u19m (round 1's fixes), and the docs commits. **Lens:** `peer-test-reviewer`, which covered both the code and the tests, in its own review clone. The clone was unchanged afterwards.
+
+**Verdict:** trustworthy after one Major. Every u19m fix the reviewer mutated fails when reverted, and the 1.2 enum policy pins exact values: a new enum value fails `TestSchemaEnums`.
+
+**`check.sh` at 8f785ff6:** stopped at `collection-controls`. The new export control took its live and replay cases from the kit under check, and `check.sh` also runs the controls against collection 1.1, which has none. Fixed in 920eeba4: the control takes them from the active kit.
+
+| # | Severity | Finding | Verified | Disposition |
+|---|---|---|---|---|
+| 15 | Major | Inverting the level-7 split between computation reads and compared steps leaves `decide` and `grade` green, and changes a held check to `network_unverifiable`. | Yes, by the reviewer's scratch test | Fixed in u19n (23d33322): `TestU19ReadRefusal` rows `RefusedSuccess` and `UnattributedSuccess` fail under the inversion. |
+| 16 | Minor | `TestU19ReadRefusal` shares the `*LiveFacts` pointer, so the refusal lands on the check's own invocation too. | Yes | Fixed in u19n: the read step gets its own copy. |
+| 17 | Minor | `live-coverage.py` accepts an untracked Python test file and crashes on a missing one. | Yes | Fixed in u19n: both report "no test named". |
+| 18 | Minor | A recording that is pretty-printed after a bad line is neither flagged nor scanned. | Yes | Fixed in u19n: row `invalid_pretty_exchange`. |
+| 19 | Minor | Three ledger entries (QL33, QL38, QL58) cite the weakest case that names the rule. | Yes | Fixed in u19n: cases 226, 520 and 482. |
+| 20 | Nit | The twin check drops five exempt keys at any depth, not only at the row's routes. | Yes; on the corpus the result is the same | Fixed in u19n: each key is anchored to its route. |
+| 21 | Nit | The coverage fixtures name real tests, so a rename breaks the suite. | n/a | Kept on purpose; the fixtures now say so in a comment. |
+| 22 | Risk | The Python controls can't be knock-out-proven with `mutation-verify.sh`. | n/a | The reviewer and codex each ran the mutants by hand, and every one failed. No change. |
