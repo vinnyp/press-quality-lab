@@ -215,7 +215,7 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 	if err != nil {
 		return nil, nil, err
 	}
-	_, err = s.process.Calibrate(control, []string{"__pql_live_fast"}, unconfined.Settings{Home: home, AccountHome: liveAccountHome(o)}, false)
+	_, err = s.process.Calibrate(control, []string{"__pql_live_fast"}, unconfined.Settings{Home: home, AccountHome: liveAccountHome(o)}, liveKnownFastOver(o))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -867,6 +867,9 @@ func registerLiveBasic(masker *livemask.Masker, wire []relaywire.Credential, pla
 }
 
 func (s *liveCommandSource) applyRelayInputs(facts *observe.LiveFacts, id string) {
+	s.mu.Lock()
+	facts.Unattributed = facts.Unattributed || s.mcpUnattributed[id]
+	s.mu.Unlock()
 	inputs := s.store.Inputs()
 	facts.RecordingBound = inputs.RecordingBound
 	facts.ExchangeBound = inputs.ExchangeBounds[id]

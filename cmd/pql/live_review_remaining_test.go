@@ -101,7 +101,7 @@ func TestLiveLocationsInvocationScope(t *testing.T) {
 	locations := liveRequestLocations([]relaywire.Credential{c}, nil)
 	scan := livemask.New([]livemask.Credential{{Value: key}}, nil)
 	for _, id := range []string{"", "key_unset", "not_given"} {
-		if !scan.ScanValuesOutsideText(key, locations(id, "header:x-key", key)) {
+		if got := scan.ScanValuesOutsideText(key, locations(id, "header:x-key", key)); got != (id != "") {
 			t.Fatalf("%q exempted unplaced key", id)
 		}
 	}
@@ -116,7 +116,7 @@ func TestLivePlacedLocationScope(t *testing.T) {
 	scan := livemask.New([]livemask.Credential{{Value: key}}, nil)
 	for _, id := range []string{"supplied", "key_unset", "other", ""} {
 		got := scan.ScanValuesOutsideText(key, locations(id, "header:x-key", key))
-		if got != (id != "supplied") {
+		if got != (id != "supplied" && id != "") {
 			t.Fatalf("%q leak=%v", id, got)
 		}
 	}

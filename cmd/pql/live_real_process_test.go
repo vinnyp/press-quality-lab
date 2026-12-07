@@ -221,6 +221,9 @@ func TestLiveSourceRealScenario(t *testing.T) {
 			}
 			return
 		}
+		if mode == "knownfast_over" {
+			options.Seams = append(options.Seams, "known-fast=over")
+		}
 		source, closer, err = newLiveCommandSource(options, p, w, record.NewMasker(nil, nil), checked)
 	}
 	if mode == "identity_refusal" {
@@ -274,6 +277,17 @@ func TestLiveSourceRealScenario(t *testing.T) {
 	if !ok {
 		t.Fatalf("live source is %T", source)
 	}
+	if mode == "knownfast_over" {
+		c, e := s.Controls()
+		if closeErr := closer(); closeErr != nil {
+			t.Fatal(closeErr)
+		}
+		if e != nil || c.KnownFastWithin {
+			t.Fatalf("knownfast seam ignored: controls=%+v err=%v", c, e)
+		}
+		return
+	}
+
 	if strings.HasPrefix(mode, "authored_") {
 		testAuthoredSources(t, mode, s, w, checked, p, recordPath)
 		return

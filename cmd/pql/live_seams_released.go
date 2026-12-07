@@ -21,3 +21,5 @@ func validateLiveSeams(o commandOptions) error {
 func liveAccountHome(commandOptions) string { return "" }
 
 func configureLiveSeams(o commandOptions, _ *relaywire.Config) error { return validateLiveSeams(o) }
+
+func liveKnownFastOver(commandOptions) bool { return false }

@@ -137,10 +137,17 @@ func liveRequestLocations(credentials []relaywire.Credential, given func(string,
 			if given != nil && invocation != "" {
 				value = given(invocation, c.Env)
 			}
-			if value == "" {
+			values := []string{value}
+			if invocation == "" {
+				// No placement can be selected for an unattributed request.
+				// Its declared locations still exempt the values we supplied.
+				values = append(append([]string{}, c.Values...), c.BadValues...)
+				if c.ClosedValue != "" {
+					values = append(values, c.ClosedValue)
+				}
+			} else if value == "" {
 				continue
 			}
-			values := []string{value}
 			switch {
 			case c.Location == "query" && field == "target":
 				for _, loc := range livemask.QueryLocationSpans(text, []string{c.Name}) {

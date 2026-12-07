@@ -308,7 +308,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		}
 		if err != nil && o.Mode.IsLive() {
 			var e *Error
-			if errors.As(err, &e) && strings.HasPrefix(e.Rule, "QL") {
+			if errors.As(err, &e) && isLiveRefusal(e) {
 				result.Refusal = strictjson.Object{"rule": e.Rule, "cause": e.Cause}
 			}
 		}
@@ -1243,4 +1243,21 @@ func completeRelayEndChecks(p plan.Plan, checks []collect.Check, cause string, c
 	}
 
 	return checks
+}
+
+// isLiveRefusal restricts the report to the rejection points of QL59.
+func isLiveRefusal(e *Error) bool {
+	if !strings.HasPrefix(e.Rule, "QL") {
+		return false
+	}
+	switch e.Cause {
+	case "unknown_mode", "mode_usage", "live_declarations_missing", "key_missing",
+		"credential_form_mismatch", "identity_check", "baseline_set_gone", "baseline_other_set",
+		"recording_unreadable", "relay_unusable", "approval_declined", "approval_missing",
+		"approval_mismatch", "nonce_unknown", "nonce_expired", "nonce_consumed", "copy_changed",
+		"real_home_unreadable", "recording_location", "relay_bind":
+		return true
+	default:
+		return false
+	}
 }

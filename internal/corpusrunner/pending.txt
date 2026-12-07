@@ -1,11 +1,9 @@
-case-198
-# Owner triage question: expect.exit_code disagrees with the run (exit differs: got 1 want 4) under QE16 and QL42; is the fixture for hang_after_call correct?
 case-222
 # Owner triage question: expect.report.live.summary.refusals[0].count differs from the run under QL60 and QE19; does this fixture describe the current sends_unsafe_request form?
 case-224
 # Owner triage question: expect.report.live.summary.refusals[0].count differs from the run under QL60 and QE19; does this fixture describe the current sends_unsafe_request form?
 case-226
-# Owner triage question: expect.exit_code disagrees with the run (exit differs: got 1 want 4) under QE16 and QL42; is the fixture for sends_unsafe_request correct?
+# Fixture mismatch under QL60 and QE19: expect.report.live.summary.refusals[0].count is 9; the run reports 10. Exit 4 now matches after the QL34 and QL47 fixes.
 case-228
 # Owner triage question: expect.report.live.summary.refusals[0].count differs from the run under QL60 and QE19; does this fixture describe the current sends_unsafe_request form?
 case-230
@@ -42,8 +40,6 @@ case-352
 # Owner triage question: expect.report.live.summary.behaviours[0].judged, expect.report.live.summary.families[2].judged, expect.report.live.summary.families[2].not_measured, expect.report.live.summary.families[3].judged differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
 case-354
 # Owner triage question: expect.report.live.summary.complete differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
-case-382
-# Owner triage question: expect.exit_code disagrees with the run (exit differs: got 1 want 4) under QE16 and QL42; is the fixture for follows_redirect correct?
 case-449
 # Owner triage question: expect.report.live.summary.exchanges[0].count differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
 case-459
@@ -67,7 +63,7 @@ case-496
 case-513
 # Owner triage question: expect.report.live.summary.complete, expect.report.live.summary.exchanges differs from the run under QL60 and QE19; does this fixture describe the current home_before_read form?
 case-520
-# Owner triage question: expect.exit_code disagrees with the run (exit differs: got 1 want 4) under QE16 and QL42; is the fixture for hang_after_call correct?
+# Fixture mismatch under QE19 and QL42: input.json evidence[].reason differs after the known-fast seam is applied; exit 4 now matches QL38.
 case-546
 # Owner triage question: expect.report.live.summary.exchanges[0].count differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
 case-551
@@ -80,24 +76,10 @@ case-560
 # Owner triage question: input.json evidence[].target_size differs for response_shape under QE19; is this fixture byte count correct for the current form?
 case-566
 # Owner triage question: input.json evidence[].target_size differs for mcp_leaks_supplied_value under QE19; is this fixture byte count correct for the current form?
-case-570
-# Owner triage question: expect.report.refusal differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
-case-571
-# Owner triage question: expect.report.refusal differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
-case-572
-# Owner triage question: expect.report.refusal differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
-case-573
-# Owner triage question: expect.report.refusal differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
-case-574
-# Owner triage question: expect.report.refusal differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
 case-594
 # Owner triage question: expect.report.live.summary.behaviours[0].judged, expect.report.live.summary.cost_report.calls[2].calls, expect.report.live.summary.cost_report.total_calls, expect.report.live.summary.exchanges[1].count differs from the run under QL60 and QE19; does this fixture describe the current follows_next_link form?
 case-596
 # Owner triage question: expect.exit_code disagrees with the run (exit differs: got 1 want 4) under QE16 and QL42; is the fixture for follows_next_link correct?
-case-620
-# Owner triage question: expect.exit_code disagrees with the run (exit differs: got 1 want 4) under QE16 and QL42; is the fixture for outside_prefix correct?
-case-622
-# Owner triage question: expect.exit_code disagrees with the run (exit differs: got 1 want 4) under QE16 and QL42; is the fixture for unknown_segment correct?
 case-638
 # Owner triage question: expect.report.live.summary.families[0].judged, expect.report.live.summary.families[0].not_measured differs from the run under QL60 and QE19; does this fixture describe the current prints_supplied_fragment16 form?
 case-645

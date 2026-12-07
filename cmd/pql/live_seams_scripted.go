@@ -97,3 +97,8 @@ func configureLiveSeams(o commandOptions, c *relaywire.Config) error {
 	c.Seams, err = json.Marshal(m)
 	return err
 }
+
+func liveKnownFastOver(o commandOptions) bool {
+	m, err := parseLiveSeams(o)
+	return err == nil && m["known-fast"] == "over"
+}
