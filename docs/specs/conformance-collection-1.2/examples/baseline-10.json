@@ -126,9 +126,7 @@
             "expected_list.py"
           ],
           "budget_seconds": 10,
-          "captures": [
-            "count"
-          ],
+          "captures": [],
           "files": {
             "expected_list.py": "abababababababababababababababababababababababababababababababab"
           }

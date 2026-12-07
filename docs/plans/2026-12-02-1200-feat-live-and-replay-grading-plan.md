@@ -387,7 +387,7 @@ Enrichment kept every LR, LKD, LF and LAE id and its wording, with eight changes
 
   The relay rewrites the forwarded `Accept-Encoding` to `gzip, identity` and records both the original and the forwarded value. HTTP's `deflate` coding is zlib-wrapped (RFC 9110 §8.4.1.2) and is not offered. A response in any other content encoding, `deflate` included, makes masking unconfirmed (LR17). The outbound URL is built as a `url.URL` from its fields, with Scheme and Host fixed from the declared origin and `req.Host` set explicitly, never by parsing a joined string. U12 vets `//host`, `@`, `%2f`, `%5c` and a backslash, each with a passing twin.
 - KTD6. **`pql-relay` ignores `SSL_CERT_FILE`, `SSL_CERT_DIR` and `GODEBUG` from `pql`'s environment.** `pql` starts `pql-relay` with an environment built from empty (KTD8, KTD23), so none of these variables reaches it. The first statement of `pql-relay`'s `main` also removes `SSL_CERT_FILE` and `SSL_CERT_DIR`, before any root pool loads, because `crypto/x509` reads them only when the system pool first loads; on darwin a `//go:debug x509sslcertoverrideplatform=0` directive in `cmd/pql-relay` is a third guard, since a `GODEBUG` value overrides a `//go:debug` line (go1.27.4 `doc/godebug.md`). `pql` itself has no root pool after LKD15's revision, so U7's clearing and directive in `cmd/pql` are removed. The relay uses `x509.SystemCertPool` and explicit cipher suites and curves (KTD5), so no `GODEBUG` key brings back a weak suite. A test build hands the relay its test root through a seam (KTD9), never through the environment. A gate test builds both release binaries, sets `SSL_CERT_FILE` to the test root in `pql`'s environment and grades live against an upstream signed by it, and the connection is refused (LAE24). A second row also sets `GODEBUG=x509sslcertoverrideplatform=1` and is refused too. Each refusal row asserts its cause in the same release build: the exchange is classed remote-failed with an unknown-authority cause, the test's TLS server saw the relay's ClientHello, and the grade got past nonce consumption and relay start. A refusal for any other reason fails the row. The test, `TestReleaseIgnoresCertOverrides`, needs `--mode live`, so it lands with U18; it runs on Linux in CI and on darwin in U22's darwin live run. U7 tests the clearing function and the directive in `cmd/pql-relay`.
-- KTD7. **The MCP client speaks the 2026-07-28 revision and falls back to the legacy handshake.** It sends `server/discover` first. A discover result, or an unsupported-version error, means the stateless revision, where every request carries the protocol version and client capabilities in `_meta`. Any other error, or no answer within the start budget, falls back to `initialize` and `notifications/initialized`. LR33's "handshake" means the negotiated opening exchange of whichever revision answered, and 1.2 names the revisions it accepts. These protocol rules come from the MCP specification:
+- KTD7. **The MCP client speaks the 2026-07-28 revision and falls back to the legacy handshake.** It sends `server/discover` first. A discover result that lists 2026-07-28 means the stateless revision, where every request carries the protocol version and client capabilities in `_meta`. A discover result that does not list it, an unsupported-version error, any other error, or no answer within the start budget falls back to `initialize` and `notifications/initialized` (amended 2026-12-07, following QL48). LR33's "handshake" means the negotiated opening exchange of whichever revision answered, and 1.2 names the revisions it accepts. These protocol rules come from the MCP specification:
   - a missing `nextCursor` ends the listing, and an empty string is a valid cursor;
   - a JSON-RPC `error` and a result with `isError` are both error results;
   - a line on the server's standard output that is not JSON-RPC is a protocol fault of that invocation;
@@ -1304,7 +1304,7 @@ Every code unit runs test-first: for each rule test, run it failing, implement t
 4. Validate a set for replay against every LR41 condition, with bounded reads.
 5. Match requests by LR38's keys and fields, including credential-location state. The nth identical request gets the nth recorded exchange. Serve the recorded class (LR40) with KTD21's headers. An unmatched request gets a fixed refusal (LR39).
 6. A replay stands the recording set's identity facts in for LR9's identity check, and supplies LR42's replay canary keys.
-7. Add `pql delete-recording` with KTD15's validation and scope (LKD26). The recording writer's and the deletion's file operations go through `internal/throwaway`'s `os.Root` handling, or `throwaway_test.go`'s allowlist gains `recording` with its reason.
+7. Add `pql delete-recording` with QL25's validation and scope (LKD26; corrected 2026-12-07 from KTD15, which covers the lanes only). The recording writer's and the deletion's file operations go through `internal/throwaway`'s `os.Root` handling, or `throwaway_test.go`'s allowlist gains `recording` with its reason.
 8. Wire `--record-to` and `--mode replay --replay-from` in `cmd/pql`, with KTD18's pre-checks on the recording location. After the judge and before `COMPLETE`, write the live grade's check outcomes into the set (LR37). Add replay to U12a's skeleton: the corpus runner replays the skeleton's recording.
 
 **Execution note:** expected masked bytes in tests are literals or come from 1.2's examples, never from the masker.
@@ -1758,6 +1758,29 @@ Waits on: PR1, needed before this group can start: LR56 scores the private half 
 - No abandoned experiment, scratch file or dead helper remains in any diff.
 
 ---
+
+## Amendments during the build
+
+Collection 1.2's text wins over this plan wherever they differ (live-and-replay.md, line 3). The build found these differences; each is settled by the rule or §12 row named.
+
+- KTD7 is amended above: a discover result counts only when it lists 2026-07-28, and an unsupported-version error falls back to `initialize` (QL48).
+- U13 step 7 cites QL25, not KTD15, for `delete-recording`.
+- U17: "the key-leak check is `relay_fault` unless a found leak decides it (step 1)" is superseded. Steps 1 to 7 decide before a relay end (the row of 2026-12-04).
+- LR24's "its cause's next action suggests adding one" is superseded. The check has no cause, and the next action is shown on the scorecard only (the row of 2026-12-06).
+- U18's test list, by the rows of 2026-12-06:
+  - a copied computation changed between plan-only and the grade gives `approval_mismatch` (exit 2, QL27), and `copy_changed` (exit 70) only for a change between the rebuild and the consumption check;
+  - an unobserved qualifying check counts as qualifying, not judged;
+  - the release-build test compares judge input, evidence and exit code, not the whole record, because `subject_file_digest` differs;
+  - the overrun is one that no rule reads;
+  - plan-only's `refusal` object is null, and `delete-recording` writes no report;
+  - the second grade is "a later replay grade".
+- U19: "an exempt form whose twin unexpectedly equals the live record also fails" is dropped. Exempt means not required to equal (row "How a replay twin is compared").
+- U19: KTD14's fill list follows QT6: the form, the `pql-relay` copy and the MCP executable. The subject-file and seed digests are fixed in the plan files.
+- U19: the success criterion on exempt forms is met with a deflate live case and its twin (case-701, case-702).
+- U19: "two replays agree" is met by grading each sealed-set replay case twice.
+- U20: in live and replay the scope is written `--scope conformance+destructive` (QL1), not `conformance,destructive`.
+- `baseline.schema.json` caps a live expected computation's `captures` at zero items, as QL45 and the row of 2026-12-04 require.
+- Before the owner's real-subject grade (PR2), check `internal/mcp`'s `_meta` member names (`protocolVersion`, `capabilities`) and the shape of the `server/discover` request against the published 2026-07-28 MCP revision. Until then they are checked only against the project's own synthetic server.
 
 ## Open Questions
 

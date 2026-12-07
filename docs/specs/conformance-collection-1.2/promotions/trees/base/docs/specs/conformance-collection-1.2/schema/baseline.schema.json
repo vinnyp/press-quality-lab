@@ -1236,9 +1236,8 @@
                     },
                     "captures": {
                       "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
+                      "maxItems": 0,
+                      "description": "A live computation reads exchanges, never output, so it captures nothing (QL45)."
                     },
                     "files": {
                       "type": "object",
