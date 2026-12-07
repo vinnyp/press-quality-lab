@@ -184,7 +184,7 @@
     "refusals": [
       {
         "rule": "QL29",
-        "count": 9
+        "count": 10
       }
     ],
     "refusals_not_kept": 0,

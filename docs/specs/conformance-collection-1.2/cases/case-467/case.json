@@ -918,8 +918,12 @@
               "count": 9
             },
             {
+              "class": "remote-failed",
+              "count": 1
+            },
+            {
               "class": "answered",
-              "count": 43
+              "count": 42
             }
           ],
           "refusals": [],

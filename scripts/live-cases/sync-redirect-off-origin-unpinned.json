@@ -94,11 +94,8 @@
       ]
     ],
     "search_samples": [
-      "d",
       "a",
-      "f",
-      "b",
-      "e"
+      "b"
     ]
   },
   "outcomes": {
@@ -245,6 +242,7 @@
     "Negative control for sync-redirect-off-origin-covered, which differs in one input: the subject file declares the sync's requests not_pinned, so its run carries no request assertion. The off-origin 308 at position 2 is a covered exchange only for a paged request assertion (Terms, third branch), so here it is not covered, and QL52 step 2, for unpinned requests, covers no off-origin 3xx. QL35's first signal does not apply: the Location is not on the upstream origin.",
     "sync/run: QL52 step 3: the pinned-sequence clauses apply only when requests are pinned; the sync did not crash or run over budget, and it exited 1 on the unfollowed 308, outside its success codes [0]: not_held with wrong_exit (QO5). The run is judged, not bypass.",
     "sync/list, sync/search, sync/nonsense, sync/count and sync/completeness: the sync exited 1, so each is not observed with precondition_unmet and sync_ended (QL52, QL42 step 21).",
-    "Every other check stays held as in cli-known-good: the rule fires once, on the sync's own run; the key-leak probe holds (QL47). Observed calls: sync 15 and answered 40, as in sync-redirect-off-origin-covered; injected 9. Replay serves the recorded 308; the run is not held again, equal to its live outcome, so step 26 does not fire."
+    "Every other check stays held as in cli-known-good: the rule fires once, on the sync's own run; the key-leak probe holds (QL47). Observed calls: sync 15 and answered 40, as in sync-redirect-off-origin-covered; injected 9. Replay serves the recorded 308; the run is not held again, equal to its live outcome, so step 26 does not fire.",
+    "The search sample holds 2 keys, a and b: the sync ended after its first page, so the store holds page 1 alone, and sync/search has 2 search targets (QL52)."
   ]
 }

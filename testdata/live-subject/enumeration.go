@@ -337,18 +337,26 @@ func enumerationPages(mode string, limit int) (map[string]any, error) {
 			if !ok || next == "" {
 				break
 			}
-			base, err := url.Parse(os.Getenv("LIVE_SUBJECT_BASE_URL"))
+			// The API names the next page by a link that, resolved against
+			// the URL of the page's request, lies below the API's base path.
+			// Behind the relay the form's base URL is the relay's segment, not
+			// that base path, so the form resolves the link against the
+			// request URL the API saw, under the fake API's base path /api
+			// (testdata/fake-api), and maps the part below the base path onto
+			// its own base URL.
+			const apiBase = "/api"
+			current, err := url.Parse("http://api.invalid" + apiBase + path)
 			if err != nil {
 				return nil, err
 			}
-			u, err := url.Parse(next)
+			u, err := current.Parse(next)
 			if err != nil {
 				return nil, err
 			}
-			if u.IsAbs() || !strings.HasPrefix(u.Path, base.Path+"/") {
+			if u.Scheme != current.Scheme || u.Host != current.Host || u.User != nil || !strings.HasPrefix(u.EscapedPath(), apiBase+"/") {
 				return nil, fmt.Errorf("invalid next link")
 			}
-			path = strings.TrimPrefix(next, base.Path)
+			path = strings.TrimPrefix(u.RequestURI(), apiBase)
 		} else {
 			cursor, ok := page["cursor"].(string)
 			if !ok || cursor == "" || seen[cursor] {

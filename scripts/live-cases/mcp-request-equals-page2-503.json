@@ -286,7 +286,11 @@
     "exchanges": [
       {
         "class": "answered",
-        "count": 43
+        "count": 42
+      },
+      {
+        "class": "remote-failed",
+        "count": 1
       },
       {
         "class": "injected",
@@ -305,7 +309,8 @@
     "reads/list-all/1: QL46 steps 1 and 2: position 1 is GET widgets with no query, which matches the expected request, so step 1 finds no mismatch; the step then sends cursor=2 as position 2 and the API answers 503, a remote-failed exchange with no answered retry. A remote-failed exchange at any position covers a request_equals (QL46 step 2), so the check is not observed with precondition_unmet and the cause remote_failed (QL40).",
     "reads/list-all/0: QL37 and QL42 step 19: the step expects success (it accepts exit 0) and its page 2 exchange is covered (Terms: an answered 503 not followed by an answered retry), so the exit-code check is not observed with precondition_unmet and the cause remote_failed, before QL42 step 24 reads the exit code 1 the subject returned.",
     "The inline fault rule matches cursor=2 with skip 11 and no first_n, so it answers 503 from the 12th request carrying cursor=2 onward. QL43's order sends eleven such requests before the runbook: the six remote list runs (byte-bound, declared exit codes, store unchanged, determinism twice, source label remote) and the five sync runs (byte-bound, exit codes, determinism twice, the sync's own run), each reading pages with no cursor, cursor=2 and cursor=4; the canary arm forwards one request without a cursor and the injected arms forward nothing after their fault. The authored step's page 2 is therefore the first request the rule answers.",
-    "Every other check stays held: the fault never reaches a generated probe and only the authored step meets it, so the generated checks judge the known-good form as in the twin."
+    "Every other check stays held: the fault never reaches a generated probe and only the authored step meets it, so the generated checks judge the known-good form as in the twin.",
+    "Exchanges: the authored step's page 2 is answered 503 by the upstream, so that one exchange is remote-failed (QL33) and the other 42 forwarded exchanges are answered; the nine injected exchanges are the engine's own stimuli (QL49)."
   ],
   "plan_item": "U5.7:request-equals-page2-503"
 }

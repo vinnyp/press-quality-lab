@@ -115,7 +115,7 @@
     },
     "byte_bound/get": {
       "held": true,
-      "target_size": 11
+      "target_size": 67
     },
     "byte_bound/search": {
       "held": true,
@@ -133,7 +133,7 @@
     "store_unchanged/count": "held",
     "determinism:get": {
       "held": true,
-      "target_size": 10
+      "target_size": 66
     },
     "error_path/unset:get": "held",
     "error_path/rejected:get": "held",
@@ -176,8 +176,46 @@
   },
   "refusal": null,
   "ends_early": false,
-  "replay": "same",
+  "replay": {
+    "exempt": "masked_part",
+    "outcomes": {
+      "discovery": "held",
+      "bare": {
+        "not_observed": "placeholder_unfilled",
+        "cause": "placeholder_unfilled"
+      },
+      "byte_bound/get": {
+        "held": true,
+        "target_size": 44
+      },
+      "byte_bound/search": {
+        "held": true,
+        "target_size": 111
+      },
+      "byte_bound/count": {
+        "held": true,
+        "target_size": 74
+      },
+      "exit_codes/get": "held",
+      "exit_codes/search": "held",
+      "exit_codes/count": "held",
+      "store_unchanged/get": "held",
+      "store_unchanged/search": "held",
+      "store_unchanged/count": "held",
+      "determinism:get": {
+        "held": true,
+        "target_size": 43
+      },
+      "error_path/unset:get": "held",
+      "error_path/rejected:get": "held",
+      "error_path/injected_429:get": "held",
+      "error_path/injected_5xx:get": "held",
+      "error_path/closed_port:get": "held",
+      "leak_probe": "held"
+    }
+  },
   "notes": [
-    "Every check stays held: the form is known_good, so get prints its record, {\"id\":\"a\"} of 10 bytes, 11 with the line feed, with no token; the token the API generated sits in a recorded response only, outside the streams, so no shape scan reports it (QL47). It differs from leak-response-shape in the form alone."
+    "Every check stays held: the form is known_good, so get prints its record as the response gave it, {\"credential\":\"<40 characters>\",\"id\":\"a\"} of 66 bytes, 67 with the line feed (QE8, QL39), the token the API generated included; a recorded response of the grade holds that token, in a part that is not a declared credential part, so the match is listed and not red, and nothing else leaks (QL47). It differs from leak-response-shape in the form alone.",
+    "Replay twin (QT6, masked_part): replay serves the recorded response, whose credential field the recording holds masked (QL23, QL57), so get prints {\"credential\":\"pqlmasked00000003\",\"id\":\"a\"}, 43 bytes, 44 with the line feed; byte_bound/get and determinism:get take those sizes, and every outcome stays as in live."
   ]
 }

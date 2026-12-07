@@ -128,7 +128,8 @@
       "store": "store"
     },
     "env": {
-      "LIVE_SUBJECT_VARIANT": "base64_nopad"
+      "LIVE_SUBJECT_VARIANT": "base64_nopad",
+      "LIVE_SUBJECT_VALUE_STREAM": "stderr"
     },
     "personal_args": [],
     "kept_headers": [],

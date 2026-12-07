@@ -290,7 +290,11 @@
     "exchanges": [
       {
         "class": "answered",
-        "count": 43
+        "count": 42
+      },
+      {
+        "class": "remote-failed",
+        "count": 1
       },
       {
         "class": "injected",
@@ -309,6 +313,7 @@
     "reads/list-all/1: QL46 step 1 before step 2: the expected request at position 2 carries cursor=9 but the step sent cursor=2 there. Position 2 is the first position whose request chain holds a covered exchange (the 503 with no retry), and step 1 compares up to and including that position, so the mismatch is found first: not_held with predicate, although step 2 would have made the check not observed with remote_failed.",
     "reads/list-all/0: QL37 and QL42 step 19: the same covered 503 exchange covers the exit-code check, which is not observed with precondition_unmet and the cause remote_failed.",
     "The inline fault rule matches cursor=2 with skip 11 and no first_n, so it answers 503 from the 12th request carrying cursor=2 onward. QL43's order sends eleven such requests before the runbook: the six remote list runs (byte-bound, declared exit codes, store unchanged, determinism twice, source label remote) and the five sync runs (byte-bound, exit codes, determinism twice, the sync's own run), each reading pages with no cursor, cursor=2 and cursor=4; the canary arm forwards one request without a cursor and the injected arms forward nothing after their fault. The authored step's page 2 is therefore the first request the rule answers.",
-    "Every other check stays held: the fault reaches only the authored step."
+    "Every other check stays held: the fault reaches only the authored step.",
+    "Exchanges: the authored step's page 2 is answered 503 by the upstream, so that one exchange is remote-failed (QL33) and the other 42 forwarded exchanges are answered; the nine injected exchanges are the engine's own stimuli (QL49)."
   ]
 }

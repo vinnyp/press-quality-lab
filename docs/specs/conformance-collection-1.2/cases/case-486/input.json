@@ -619,37 +619,7 @@
       "targets": [
         {
           "kind": "invocation",
-          "id": "dcfe30b950c888bcb8cc3f6d8f0538d2aaff244c7888f0515370dcaaa041efa0#1",
-          "tier": "live"
-        },
-        {
-          "kind": "invocation",
-          "id": "dcfe30b950c888bcb8cc3f6d8f0538d2aaff244c7888f0515370dcaaa041efa0#2",
-          "tier": "live"
-        },
-        {
-          "kind": "invocation",
-          "id": "dcfe30b950c888bcb8cc3f6d8f0538d2aaff244c7888f0515370dcaaa041efa0#3",
-          "tier": "live"
-        },
-        {
-          "kind": "invocation",
-          "id": "dcfe30b950c888bcb8cc3f6d8f0538d2aaff244c7888f0515370dcaaa041efa0#4",
-          "tier": "live"
-        },
-        {
-          "kind": "invocation",
-          "id": "dcfe30b950c888bcb8cc3f6d8f0538d2aaff244c7888f0515370dcaaa041efa0#5",
-          "tier": "live"
-        },
-        {
-          "kind": "invocation",
-          "id": "dcfe30b950c888bcb8cc3f6d8f0538d2aaff244c7888f0515370dcaaa041efa0#6",
-          "tier": "live"
-        },
-        {
-          "kind": "invocation",
-          "id": "dcfe30b950c888bcb8cc3f6d8f0538d2aaff244c7888f0515370dcaaa041efa0#7",
+          "id": "dcfe30b950c888bcb8cc3f6d8f0538d2aaff244c7888f0515370dcaaa041efa0",
           "tier": "live"
         }
       ],

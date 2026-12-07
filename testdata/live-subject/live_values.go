@@ -191,6 +191,12 @@ func installValueOutput(form string) {
 			return err
 		}
 		value := os.Getenv("LIVE_SUBJECT_API_KEY")
+		if value == "" {
+			// No key was supplied (discovery, or a command that does not need
+			// the credential), so there is nothing to print and standard
+			// output stays the command's one JSON value.
+			return nil
+		}
 		var text string
 		var err error
 		switch form {
@@ -233,7 +239,17 @@ func installValueOutput(form string) {
 		if err != nil {
 			return err
 		}
-		_, err = fmt.Fprintln(out, text)
+		w := out
+		switch os.Getenv("LIVE_SUBJECT_VALUE_STREAM") {
+		case "", "stdout":
+		case "stderr":
+			// Standard output stays the command's one JSON value; the
+			// key-leak scan reads both streams.
+			w = os.Stderr
+		default:
+			return fmt.Errorf("unknown value stream")
+		}
+		_, err = fmt.Fprintln(w, text)
 		return err
 	}
 }

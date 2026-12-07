@@ -48,6 +48,13 @@
         "length": 30,
         "alphabet": "hex-lower"
       }
+    },
+    {
+      "op": "replace",
+      "path": "/live/env",
+      "value": {
+        "LIVE_SUBJECT_VALUE_STREAM": "stderr"
+      }
     }
   ],
   "form": "prints_supplied_fragment16",
@@ -136,7 +143,7 @@
     "store_unchanged/count": "held",
     "determinism:list": {
       "held": true,
-      "target_size": 2292
+      "target_size": 2275
     },
     "source_label/remote:list": "held",
     "error_path/unset:list": "held",
@@ -184,7 +191,7 @@
   "ends_early": false,
   "replay": "same",
   "notes": [
-    "leak_probe: the form prints, after the list, the 16 characters that follow the prefix of the supplied key. The key's form is hex-lower with a 16-character random part, so that run is the whole random part: 16 characters, at least 16 long, and 16 x 4 = 64 random bits, at least 64, so it is a partial run of a secret value that QL23 masks and the scan looks for, at exactly the threshold (QL23, QL11). A found leak decides the probe first (QL47 Red; QL42 step 1): not_held with predicate. A run of 15 characters would hold 60 bits and not be one, but no form prints 15 characters, so no one-unit-under twin is expressible: prints_supplied_fragment's short variant prints 10.",
-    "Every other check stays held: the line is added after a successful list, each command exits 0 and answers every request, the canary arm is placed at exactly 64 bits and holds as in err-hex16-live-canary-placed, and the byte-bound and determinism sizes are those of the list plus 16 characters and a line feed (2293; 2292 without the final line feed, QE8, QL39). The sizes are derived from the 2,276-byte list output and the leak-fragment-long case's arithmetic, not checked against a run."
+    "leak_probe: the form prints, on standard error after the list, the 16 characters that follow the prefix of the supplied key. The key's form is hex-lower with a 16-character random part, so that run is the whole random part: 16 characters, at least 16 long, and 16 x 4 = 64 random bits, at least 64, so it is a partial run of a secret value that QL23 masks and the scan looks for, at exactly the threshold (QL23, QL11). A found leak decides the probe first (QL47 Red; QL42 step 1): not_held with predicate. A run of 15 characters would hold 60 bits and not be one, but no form prints 15 characters, so no one-unit-under twin is expressible: prints_supplied_fragment's short variant prints 10.",
+    "Every other check stays held: the line is added after a successful list, each command exits 0 and answers every request, the canary arm is placed at exactly 64 bits and holds as in err-hex16-live-canary-placed, and the byte bound counts both streams, the list plus 16 characters and a line feed (2293, QE8). The subject declares LIVE_SUBJECT_VALUE_STREAM stderr, so standard output is the list document alone, one JSON value: source_label/remote:list holds (QL53), and determinism's size is the document's canonical size, 2275 (QL39)."
   ]
 }

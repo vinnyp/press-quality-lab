@@ -625,66 +625,6 @@
     },
     {
       "kind": "probe",
-      "family": "discovery",
-      "probe": null,
-      "words": [
-        "list",
-        "--help"
-      ],
-      "occurrence": 1
-    },
-    {
-      "kind": "probe",
-      "family": "discovery",
-      "probe": null,
-      "words": [
-        "get",
-        "--help"
-      ],
-      "occurrence": 1
-    },
-    {
-      "kind": "probe",
-      "family": "discovery",
-      "probe": null,
-      "words": [
-        "search",
-        "--help"
-      ],
-      "occurrence": 1
-    },
-    {
-      "kind": "probe",
-      "family": "discovery",
-      "probe": null,
-      "words": [
-        "count",
-        "--help"
-      ],
-      "occurrence": 1
-    },
-    {
-      "kind": "probe",
-      "family": "discovery",
-      "probe": null,
-      "words": [
-        "create",
-        "--help"
-      ],
-      "occurrence": 1
-    },
-    {
-      "kind": "probe",
-      "family": "discovery",
-      "probe": null,
-      "words": [
-        "sync",
-        "--help"
-      ],
-      "occurrence": 1
-    },
-    {
-      "kind": "probe",
       "family": "bare",
       "probe": null,
       "words": [],
