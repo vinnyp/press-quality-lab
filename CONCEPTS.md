@@ -70,7 +70,7 @@ An authored check on a dimension that only a generated probe can credit, such as
 
 ### Live grade
 
-An opt-in grade that runs the subject unconfined against its real API, in a fresh home set by environment only. Every API exchange the subject makes through its base URL passes through an engine relay, which records it with secrets masked and classes it (answered, remote-failed, remote-refused, injected, foreign, unmatched). Expected values come from what the API actually returned, and a remote failure or refusal makes a check not-measured, never red; a failure followed by the subject's own answered retry does not. It needs the owner's approval of its stated call count and cost first. Defined by collection specification 1.2, `docs/specs/conformance-collection-1.2/live-and-replay.md` QL1 to QL53, a draft until sealed. The user guide is `docs/live-grading.md`.
+An opt-in grade that runs the subject unconfined against its real API, in a fresh home set by environment only. Every API exchange the subject makes through its base URL passes through an engine relay, which records it with secrets masked and classes it (answered, remote-failed, remote-refused, injected, foreign, unmatched). Expected values come from what the API actually returned, and a remote failure or refusal makes a check not-measured, never red; a failure followed by the subject's own answered retry does not. It needs the owner's approval of its stated call count and cost first. Defined by collection specification 1.2, `docs/specs/conformance-collection-1.2/live-and-replay.md` QL1 to QL53 and QL58 to QL60, a draft until sealed. The user guide is `docs/live-grading.md`.
 
 ### Replay grade
 
