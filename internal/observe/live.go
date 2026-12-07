@@ -14,6 +14,8 @@ import (
 type LiveTiming struct {
 	Budget, Elapsed, Deadline, Ceiling           time.Duration
 	CallsExceeded, RemoteFailed, KnownFastWithin bool
+	// Extended reports a positive extension before the ceiling caps it.
+	Extended bool
 	// OverBudget and AtCeiling retain the source's stop measurement. Both are
 	// false when it found the group already ended, even after a delayed sample.
 	OverBudget, AtCeiling bool

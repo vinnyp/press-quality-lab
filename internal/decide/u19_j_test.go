@@ -1,0 +1,61 @@
+package decide
+
+import (
+	"testing"
+	"time"
+
+	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
+)
+
+func TestU19ReadRefusal(t *testing.T) {
+	for _, name := range []string{"Refused", "Unattributed"} {
+		t.Run(name, func(t *testing.T) {
+			ch, e := u17BFixture()
+			argv := plan.Array{"compute"}
+			ch.Preimage["expected"] = plan.Object{"computation": plan.Object{"argv": argv}, "reads": plan.Array{"before"}}
+			before := e.Invocations[0]
+			before.Key = observe.Key{"runbook": "book", "step": "before"}
+			before.Run.Live.Exchanges = nil
+			switch name {
+			case "Refused":
+				before.Run.Live.Exchanges = []observe.Exchange{{Refusal: "QL29"}}
+			case "Unattributed":
+				before.Run.Live.Unattributed = true
+			}
+			e.Captures = []observe.Invocation{before}
+			e.Invocations = append(e.Invocations, observe.Invocation{Key: observe.Key{"runbook": "book", "step": "own", "computation": argv}, Run: observe.Run{End: observe.End{Code: 1}, Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}}}})
+			got := level6(ch, observe.Controls{}, e)
+			if got.Outcome != NotObserved || got.Reason != "computation_failed" || got.Level != 6 {
+				t.Fatalf("got %+v", got)
+			}
+		})
+	}
+}
+
+func TestU19EqualCeiling(t *testing.T) {
+	for _, name := range []string{"Answered", "Unmatched", "None"} {
+		t.Run(name, func(t *testing.T) {
+			ch, e := u17BFixture()
+			object(array(object(ch.Subject["live"])["commands"])[0])["calls"] = nil
+			f := e.Invocations[0].Run.Live
+			f.Timing = observe.LiveTiming{Budget: time.Second, Deadline: time.Second, Ceiling: time.Second, Elapsed: time.Second, AtCeiling: true, OverBudget: true}
+			f.Timing.Extended = name != "None"
+			want, step := "calls_exceeded", 13
+			reason := Reason("precondition_unmet")
+			if name == "Unmatched" {
+				ch.Mode = plan.ReplayMode
+				f.Exchanges[0].Class = "unmatched"
+				want = "remote_slow"
+			} else if name == "None" {
+				f.Exchanges = nil
+				want, step = "host_slow", 16
+				reason = "harness_fault"
+			}
+			got, at := liveInvocationDecision(ch, e.Invocations[0].Run, e)
+			if got.Outcome != NotObserved || got.Reason != reason || got.Cause != want || at != step {
+				t.Fatalf("got %+v step %d want %s step %d", got, at, want, step)
+			}
+		})
+	}
+}

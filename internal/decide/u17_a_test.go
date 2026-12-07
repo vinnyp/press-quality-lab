@@ -137,7 +137,7 @@ func TestU17CeilingCallsOnly(t *testing.T) {
 			ch.Preimage["expected"] = plan.Object{"literal": "ok"}
 			object(array(object(ch.Subject["live"])["commands"])[0])["calls"] = plan.Object{"min": strictjson.Number("0"), "max": strictjson.Number("1")}
 			f := e.Invocations[0].Run.Live
-			f.Timing = observe.LiveTiming{Budget: time.Second, Deadline: 2 * time.Second, Ceiling: 2 * time.Second, Elapsed: 2 * time.Second, AtCeiling: true, CallsExceeded: true}
+			f.Timing = observe.LiveTiming{Budget: time.Second, Extended: true, Deadline: 2 * time.Second, Ceiling: 2 * time.Second, Elapsed: 2 * time.Second, AtCeiling: true, CallsExceeded: true}
 			f.Exchanges = append(f.Exchanges, observe.Exchange{Method: "GET", Position: 2, Ordinal: 1, Class: row.class, Status: 200})
 			got := Resolve(ch, observe.Controls{}, e)
 			if got.Cause != row.want {

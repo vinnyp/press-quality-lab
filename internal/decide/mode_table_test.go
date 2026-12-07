@@ -58,8 +58,8 @@ func TestLiveInvocationEndTable(t *testing.T) {
 		{name: "budget", timing: observe.LiveTiming{Budget: 1000000000, OverBudget: true, Elapsed: 2 * time.Second, Deadline: time.Second, KnownFastWithin: true}, want: Result{Outcome: "not_held", FailureKind: "over_budget", Level: 7}},
 		{name: "host", timing: observe.LiveTiming{Budget: 1000000000, OverBudget: true, Elapsed: 2 * time.Second, Deadline: time.Second}, want: Result{Outcome: NotObserved, Reason: "harness_fault", Cause: "host_slow", Level: 7}},
 		{name: "remote", timing: observe.LiveTiming{Budget: 1000000000, OverBudget: true, Elapsed: 2 * time.Second, Deadline: time.Second, KnownFastWithin: true, RemoteFailed: true}, want: Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "remote_slow", Level: 7}},
-		{name: "ceiling", timing: observe.LiveTiming{OverBudget: true, AtCeiling: true, Budget: time.Second, Elapsed: 121 * time.Second, Deadline: 121 * time.Second, Ceiling: 121 * time.Second}, want: Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "remote_slow", Level: 7}},
-		{name: "calls", timing: observe.LiveTiming{OverBudget: true, AtCeiling: true, Budget: time.Second, Elapsed: 121 * time.Second, Deadline: 121 * time.Second, Ceiling: 121 * time.Second, CallsExceeded: true}, want: Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "calls_exceeded", Level: 7}},
+		{name: "ceiling", timing: observe.LiveTiming{OverBudget: true, AtCeiling: true, Budget: time.Second, Elapsed: 121 * time.Second, Extended: true, Deadline: 121 * time.Second, Ceiling: 121 * time.Second}, want: Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "remote_slow", Level: 7}},
+		{name: "calls", timing: observe.LiveTiming{OverBudget: true, AtCeiling: true, Budget: time.Second, Elapsed: 121 * time.Second, Extended: true, Deadline: 121 * time.Second, Ceiling: 121 * time.Second, CallsExceeded: true}, want: Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "calls_exceeded", Level: 7}},
 	}
 	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
 		for _, row := range rows {
@@ -118,7 +118,7 @@ func TestLiveInvocationOrderAcrossReasons(t *testing.T) {
 	ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{}, Preimage: plan.Object{"probe": "bare", "earlier": plan.Array{}, "expected": nil, "parameters": plan.Object{}}, Keys: []plan.Object{{}}}
 	e := Evidence{Discovery: &Discovery{}, Invocations: []observe.Invocation{
 		{Run: observe.Run{End: observe.End{Signal: 9}, Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: 1000000000}}}},
-		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{OverBudget: true, AtCeiling: true, Budget: time.Second, Elapsed: 121 * time.Second, Deadline: 121 * time.Second, Ceiling: 121 * time.Second}}}},
+		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{OverBudget: true, AtCeiling: true, Budget: time.Second, Elapsed: 121 * time.Second, Extended: true, Deadline: 121 * time.Second, Ceiling: 121 * time.Second}}}},
 	}}
 	want := Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "remote_slow", Level: 7}
 	if got := Resolve(ch, observe.Controls{}, e); got != want {
@@ -191,7 +191,7 @@ func TestLiveDiscoveryReasonOrder(t *testing.T) {
 	ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{}, Preimage: plan.Object{"family": "discovery", "probe": nil, "earlier": plan.Array{}, "expected": nil}}
 	d := &Discovery{Ran: true, Unreadable: true, Invocations: []observe.Invocation{
 		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{Budget: 1000000000, OverBudget: true, Elapsed: time.Second, Deadline: time.Second, KnownFastWithin: true}}}},
-		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{OverBudget: true, AtCeiling: true, Budget: time.Second, Elapsed: 121 * time.Second, Deadline: 121 * time.Second, Ceiling: 121 * time.Second}}}},
+		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{OverBudget: true, AtCeiling: true, Budget: time.Second, Elapsed: 121 * time.Second, Extended: true, Deadline: 121 * time.Second, Ceiling: 121 * time.Second}}}},
 	}}
 	want := Result{Outcome: NotObserved, Reason: "precondition_unmet", Cause: "remote_slow", Level: 7}
 	if got := Resolve(ch, observe.Controls{}, Evidence{Discovery: d}); got != want {
@@ -284,8 +284,8 @@ func TestLiveSameStepInvocationOrder(t *testing.T) {
 		t.Fatal(got)
 	}
 	d := Discovery{Invocations: []observe.Invocation{
-		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{OverBudget: true, AtCeiling: true, Budget: time.Second, Elapsed: 121 * time.Second, Deadline: 121 * time.Second, Ceiling: 121 * time.Second}}}},
-		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{OverBudget: true, AtCeiling: true, Budget: time.Second, Elapsed: 121 * time.Second, Deadline: 121 * time.Second, Ceiling: 121 * time.Second, CallsExceeded: true}}}},
+		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{OverBudget: true, AtCeiling: true, Budget: time.Second, Elapsed: 121 * time.Second, Extended: true, Deadline: 121 * time.Second, Ceiling: 121 * time.Second}}}},
+		{Run: observe.Run{Live: &observe.LiveFacts{Timing: observe.LiveTiming{OverBudget: true, AtCeiling: true, Budget: time.Second, Elapsed: 121 * time.Second, Extended: true, Deadline: 121 * time.Second, Ceiling: 121 * time.Second, CallsExceeded: true}}}},
 	}}
 	want.Cause = "remote_slow"
 	want.CauseExchange = ""

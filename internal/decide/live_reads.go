@@ -72,7 +72,9 @@ func readExchangeDecision(ch plan.Check, inv observe.Invocation, e Evidence) (Re
 	own.Preimage["coverage_expects_success"] = expectsSuccessfulStep(ch, e)
 	own.Preimage["read_exchanges_only"] = true
 	r, step := liveInvocationDecisionFor(own, inv, e)
-	if step == 8 || step >= 10 && step <= 14 || step == 19 {
+	// A refused request never became an exchange and is absent from the feed.
+	// Step 10's store-only reason concerns a relayed exchange, so retain it.
+	if step == 8 || step == 10 && r.Cause == "store_not_read_alone" || step >= 11 && step <= 14 || step == 19 {
 		return invocationCause(own, inv, r), step
 	}
 	return Result{}, 0

@@ -35,6 +35,7 @@ type Timing struct {
 	Budget, Elapsed, Deadline, Ceiling   time.Duration
 	OverBudget, AtCeiling, CallsExceeded bool
 	RemoteFailed, KnownFastWithin        bool
+	Extended                             bool
 }
 
 type Budget struct {
@@ -105,6 +106,7 @@ func (b Budget) Measure(elapsed time.Duration, f RelayFacts, fast bool) (Timing,
 	}
 	t.Ceiling = b.Duration + time.Duration(b.MaxCalls)*(120*time.Second+b.Pacing) + delays
 	t.Deadline = min(b.Duration+extension, t.Ceiling)
+	t.Extended = extension > 0
 	t.AtCeiling = elapsed >= t.Ceiling
 	t.OverBudget = elapsed >= t.Deadline
 	return t, nil

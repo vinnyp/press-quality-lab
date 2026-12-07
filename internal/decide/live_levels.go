@@ -194,7 +194,7 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 		return unobserved("harness_fault", "recording_bound"), 12
 	}
 	// QL42 steps 13 and 16 precede crashes and accepted exit codes.
-	if t.AtCeiling && t.Deadline > t.Budget && t.Ceiling > 0 && t.Elapsed >= t.Ceiling {
+	if t.AtCeiling && t.Extended && t.Ceiling > 0 && t.Elapsed >= t.Ceiling {
 		cause := "remote_slow"
 		exceeded := t.CallsExceeded
 		if maximum, ok := declaredMaximum(ch); ok {

@@ -77,7 +77,7 @@ func TestU17DCeilingOrder(t *testing.T) {
 			ch, e := u17BFixture()
 			ch.Mode = plan.ReplayMode
 			f := e.Invocations[0].Run.Live
-			f.Timing = observe.LiveTiming{Budget: time.Second, Deadline: 2 * time.Second, Ceiling: 2 * time.Second, Elapsed: 2 * time.Second, AtCeiling: true}
+			f.Timing = observe.LiveTiming{Budget: time.Second, Extended: true, Deadline: 2 * time.Second, Ceiling: 2 * time.Second, Elapsed: 2 * time.Second, AtCeiling: true}
 			f.Exchanges[0].Class = "unmatched"
 			want := "remote_slow"
 			if name == "Bound" {
@@ -170,7 +170,7 @@ func TestU17DCallsExceeded(t *testing.T) {
 			ch, e := u17BFixture()
 			object(array(object(ch.Subject["live"])["commands"])[0])["calls"] = plan.Object{"min": nil, "max": strictjson.Number("1")}
 			f := e.Invocations[0].Run.Live
-			f.Timing = observe.LiveTiming{Budget: time.Second, Deadline: 2 * time.Second, Ceiling: 2 * time.Second, Elapsed: 2 * time.Second, AtCeiling: true, CallsExceeded: true}
+			f.Timing = observe.LiveTiming{Budget: time.Second, Extended: true, Deadline: 2 * time.Second, Ceiling: 2 * time.Second, Elapsed: 2 * time.Second, AtCeiling: true, CallsExceeded: true}
 			x := observe.Exchange{Method: "GET", Position: 2, Ordinal: 1, Status: 200}
 			switch name {
 			case "Injected":

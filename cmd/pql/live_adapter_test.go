@@ -221,7 +221,7 @@ func TestLiveAdapterProcessDecisions(t *testing.T) {
 }
 
 func TestLiveAdapterTimingOneHot(t *testing.T) {
-	fields := []string{"Budget", "Elapsed", "Deadline", "Ceiling", "OverBudget", "AtCeiling", "CallsExceeded", "RemoteFailed", "KnownFastWithin"}
+	fields := []string{"Budget", "Elapsed", "Deadline", "Ceiling", "OverBudget", "AtCeiling", "CallsExceeded", "RemoteFailed", "KnownFastWithin", "Extended"}
 	if reflect.TypeFor[unconfined.Timing]().NumField() != len(fields) || reflect.TypeFor[observe.LiveTiming]().NumField() != len(fields) {
 		t.Fatal("Timing fields changed: extend the adapter and its independent field inventory")
 	}

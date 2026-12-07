@@ -57,6 +57,7 @@ type Timing struct {
 	Budget, Elapsed, Deadline, Ceiling   time.Duration
 	OverBudget, AtCeiling, CallsExceeded bool
 	RemoteFailed, KnownFastWithin        bool
+	Extended                             bool
 }
 
 // Budget samples U11's budget and relay intervals using this invocation's

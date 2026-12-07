@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,10 +34,24 @@ def names_test(entry):
     return bool(re.search(r'\b(?:Test[A-Z0-9_][A-Za-z0-9_]*|scripts/test_[A-Za-z0-9_]+\.py::[A-Za-z0-9_.]+)\b', entry))
 
 
+def names_evidence(entry):
+    if names_test(entry):
+        return True
+    match = re.search(r'\bRecord: `([^`]+)`', entry)
+    if not match:
+        return False
+    path = Path(match[1])
+    if path.is_absolute() or '..' in path.parts or not (ROOT / path).is_file():
+        return False
+    tracked = subprocess.run(['git', '--literal-pathspecs', '-C', str(ROOT), 'ls-files', '--error-unmatch', '--', str(path)],
+                             capture_output=True, check=False)
+    return tracked.returncode == 0
+
+
 def entries(text):
-    """Only tested entries in the exemption section grant exemptions."""
+    """Only entries naming a test or tracked record grant exemptions."""
     for entry in exemption_entries(text):
-        if not names_test(entry):
+        if not names_evidence(entry):
             continue
         head = entry.split(':', 1)[0]
         rules = re.findall(r'\bQ[A-Z][0-9]+\b', head)
@@ -56,7 +71,7 @@ def uncovered(kit=KIT, specs=ROOT / 'scripts/live-cases'):
     case_text = (kit / 'CASES.md').read_text()
     exemptions = list(entries(case_text))
     untested = [entry.split(':', 1)[0] + ': no test named'
-                for entry in exemption_entries(case_text) if not names_test(entry)]
+                for entry in exemption_entries(case_text) if not names_evidence(entry)]
     exempt = {rule for heads, _ in exemptions for rule in heads}
     covered.update(t for _, listed in exemptions for t in listed if t in tokens)
     cited = {r for c in cases for r in c['rules']}

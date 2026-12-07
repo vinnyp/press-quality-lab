@@ -310,6 +310,13 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 	if key["kind"] == "server_start" || key["kind"] == "tool_call" || sharedCLI(s.checks[spec.CheckID], key) {
 		cacheKey = string(strictjson.Write(strictjson.Object(key)))
 		if run, ok := s.invocationRuns[cacheKey]; ok {
+			if decide.CommonCheck(s.checks[spec.CheckID]).Preimage["probe"] == "store_unchanged" && run.Details.Home.ControlDetected == nil {
+				run.Details.Home.ControlDetected, err = s.storeControl(s.checks[spec.CheckID])
+				if err != nil {
+					return observe.Run{}, err
+				}
+				s.invocationRuns[cacheKey] = run
+			}
 			return run, nil
 		}
 	}

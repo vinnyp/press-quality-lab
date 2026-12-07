@@ -148,6 +148,7 @@ type Handler struct {
 	mu             sync.Mutex
 	segments       map[string]*segment
 	ordinals       map[string]int64
+	refusalOrdinal int64
 	derived        map[string]bool
 	canaries       map[string]int
 	canaryWaitHook func()
@@ -419,6 +420,12 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		h.ordinals[id]++
 		ordinal = h.ordinals[id]
 		openErr = h.sink.Interval(id, ordinal, true, start)
+	} else if registered {
+		// Refusals have no exchange ordinal. Negative ids keep their own-time
+		// intervals distinct from pacing intervals on relayed exchanges.
+		h.refusalOrdinal++
+		ordinal = -h.refusalOrdinal
+		openErr = h.sink.OwnInterval(id, ordinal, true, start)
 	}
 	h.mu.Unlock()
 	if started != nil {
@@ -429,8 +436,11 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		defer s.wg.Done()
 	}
 	setHeaderBody(r)
-	if status == 0 {
+	if status == 0 || registered {
 		h.reportFor(id, openErr)
+	}
+	if status != 0 && registered {
+		defer func() { h.reportFor(id, h.sink.OwnInterval(id, ordinal, false, time.Since(h.epoch))) }()
 	}
 	intervalClosed := false
 	closeInterval := func(at time.Duration) {

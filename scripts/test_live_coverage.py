@@ -116,6 +116,30 @@ class CoverageTests(unittest.TestCase):
         self.text('CASES.md', '## Not expressible as a case\n- QL2: TestExample covers the rule.\n')
         self.result()
 
+    def test_record(self):
+        for name, record, valid in [
+            ('exists', 'README.md', True),
+            ('missing', 'absent_record.md', False),
+            ('tracked_missing', 'README.md', False),
+            ('neither', None, False),
+            ('untracked', 'untracked.md', False),
+        ]:
+            with self.subTest(name=name):
+                root = Path(self.tmp.name) / 'repository'
+                root.mkdir(exist_ok=True)
+                subprocess.run(['git', '-C', str(root), 'init', '-q'], check=True)
+                (root / 'README.md').write_text('Governance record\n')
+                (root / 'untracked.md').write_text('Untracked record\n')
+                subprocess.run(['git', '-C', str(root), 'add', 'README.md'], check=True)
+                if name == 'tracked_missing':
+                    (root / 'README.md').unlink()
+                suffix = f'Record: `{record}`.' if record else 'Governance action.'
+                self.text('CASES.md', f'## Not expressible as a case\n- QL2: {suffix}\n')
+                with patch.object(coverage, 'ROOT', root):
+                    self.result(**({} if valid else dict(rules=['QL2'], exemptions=['QL2: no test named'])))
+                    with patch('sys.argv', ['live-coverage', '--strict', '--kit', str(self.kit), '--specs', str(self.specs)]), contextlib.redirect_stdout(io.StringIO()):
+                        self.assertEqual(coverage.main(), int(not valid))
+
     def test_corpus_marker(self):
         root = Path(__file__).resolve().parents[1]
         check = (root / 'check.sh').read_text()

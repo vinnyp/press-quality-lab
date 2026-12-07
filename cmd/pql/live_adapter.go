@@ -30,6 +30,7 @@ func liveRun(r unconfined.Result) (observe.Run, error) {
 			Budget: t.Budget, Deadline: t.Deadline, Ceiling: t.Ceiling, Elapsed: t.Elapsed,
 			OverBudget: t.OverBudget, AtCeiling: t.AtCeiling, CallsExceeded: t.CallsExceeded,
 			RemoteFailed: t.RemoteFailed, KnownFastWithin: t.KnownFastWithin,
+			Extended: t.Extended,
 		}},
 	}, nil
 }

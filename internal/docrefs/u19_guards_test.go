@@ -3,11 +3,13 @@ package docrefs
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"sort"
@@ -15,6 +17,68 @@ import (
 	"testing"
 	"testing/fstest"
 )
+
+func recordingIgnoreProblems(t *testing.T, rules string) []string {
+	t.Helper()
+	// Fail closed before git sees a path. This repo has no commits or identity.
+	cmd := exec.Command("bash", "-eu", "-c", `dir=$(mktemp -d "${TMPDIR:-/tmp}/pql-recording-ignores.XXXXXX")
+test -n "$dir"
+git -C "$dir" init -q
+printf '%s' "$dir"`)
+	out, err := cmd.Output()
+	if err != nil || len(out) == 0 || !filepath.IsAbs(string(out)) {
+		t.Fatalf("scratch repo: %s %v", out, err)
+	}
+	dir := string(out)
+	t.Cleanup(func() {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(rules), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var problems []string
+	for _, name := range []string{"facts.json", "refusals.jsonl", "COMPLETE", "exchanges/part.jsonl"} {
+		for _, prefix := range []string{"private/", "docs/specs/conformance-collection-1.2/recordings/set/"} {
+			file := prefix + name
+			cmd := exec.Command("git", "-C", dir, "check-ignore", "--no-index", "--", file)
+			out, err := cmd.CombinedOutput()
+			ignored := err == nil
+			if err != nil {
+				exit, ok := err.(*exec.ExitError)
+				if !ok || exit.ExitCode() != 1 {
+					t.Fatalf("check-ignore: %s %v", out, err)
+				}
+			}
+			want := prefix == "private/"
+			if ignored != want {
+				problems = append(problems, fmt.Sprintf("%s: ignored=%t want=%t", file, ignored, want))
+			}
+		}
+	}
+	return problems
+}
+
+func TestU19RecordingIgnores(t *testing.T) {
+	data, err := os.ReadFile("../../.gitignore")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Intact", "MissingFacts"} {
+		t.Run(name, func(t *testing.T) {
+			rules := string(data)
+			var want []string
+			if name == "MissingFacts" {
+				rules = strings.Replace(rules, "\nfacts.json\n", "\n", 1)
+				want = []string{"private/facts.json: ignored=false want=true"}
+			}
+			if got := recordingIgnoreProblems(t, rules); !reflect.DeepEqual(got, want) {
+				t.Fatalf("got %v want %v", got, want)
+			}
+		})
+	}
+}
 
 func TestU19WorkflowControls(t *testing.T) {
 	for _, row := range []struct{ name, file, text, want string }{

@@ -23,7 +23,7 @@ func TestU17F1ServerMayCall(t *testing.T) {
 			case "RecordingBound":
 				run.Live.RecordingBound = true
 			case "Ceiling":
-				run.Live.Timing = observe.LiveTiming{Budget: time.Second, Deadline: 2 * time.Second, Ceiling: 2 * time.Second, Elapsed: 2 * time.Second, AtCeiling: true}
+				run.Live.Timing = observe.LiveTiming{Budget: time.Second, Extended: true, Deadline: 2 * time.Second, Ceiling: 2 * time.Second, Elapsed: 2 * time.Second, AtCeiling: true}
 			case "Shortfall":
 				object(object(object(ch.Subject["live"])["mcp"])["calls_per_start"])["min"] = strictjson.Number("1")
 			case "CouldNotStart":

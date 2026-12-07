@@ -14,7 +14,7 @@ func TestM2CallsExceededPositionOrder(t *testing.T) {
 	e.Invocations[0].Key["kind"] = "step"
 	object(array(object(ch.Subject["live"])["commands"])[0])["calls"] = plan.Object{"min": nil, "max": strictjson.Number("2")}
 	f := e.Invocations[0].Run.Live
-	f.Timing = observe.LiveTiming{Budget: time.Second, Deadline: 2 * time.Second, Ceiling: 2 * time.Second, Elapsed: 2 * time.Second, AtCeiling: true}
+	f.Timing = observe.LiveTiming{Budget: time.Second, Extended: true, Deadline: 2 * time.Second, Ceiling: 2 * time.Second, Elapsed: 2 * time.Second, AtCeiling: true}
 	// The retry arrives after position two, but counts before it (QL40's
 	// "Which call calls_exceeded names" reading of 2026-12-06).
 	f.Exchanges = []observe.Exchange{

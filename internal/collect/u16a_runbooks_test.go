@@ -238,9 +238,10 @@ func TestU16aFix4CoveredStart(t *testing.T) {
 						r.Live.RecordingBound = true
 					case "Ceiling":
 						r.Live.Timing.AtCeiling = true
+						r.Live.Timing.Extended = true
 						r.Live.Timing.Ceiling = time.Second
 						r.Live.Timing.Elapsed = time.Second
-						r.Live.Timing.Deadline = 2 * time.Second
+						r.Live.Timing.Deadline = time.Second
 					case "Shortfall":
 						r.Live.MCP.Kind = "result"
 						discoveryObject(discoveryObject(p.Checks[0].Subject["live"])["mcp"])["calls_per_start"] = plan.Object{"min": strictjson.Number("1")}

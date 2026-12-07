@@ -30,6 +30,7 @@ func TestReplayExchangeDecisions(t *testing.T) {
 			facts := &observe.LiveFacts{ExchangeBound: row.bound, RelayFault: row.fault, Timing: observe.LiveTiming{Budget: time.Second}}
 			if row.ceiling {
 				facts.Timing.AtCeiling = true
+				facts.Timing.Extended = true
 				facts.Timing.Deadline = 2 * time.Second
 				facts.Timing.Ceiling = 3 * time.Second
 				facts.Timing.Elapsed = 3 * time.Second

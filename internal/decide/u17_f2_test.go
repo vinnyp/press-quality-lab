@@ -81,7 +81,7 @@ func TestU17F2ReadMaximum(t *testing.T) {
 	object(ch.Subject["live"])["runbooks"] = plan.Array{plan.Object{"name": "book", "steps": plan.Array{plan.Object{"name": "before", "words": plan.Array{"read"}}, plan.Object{"name": "own", "words": plan.Array{"sync"}}}}}
 	before := e.Invocations[0]
 	before.Key = observe.Key{"runbook": "book", "step": "before"}
-	before.Run.Live = &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second, Deadline: 2 * time.Second, Ceiling: 2 * time.Second, Elapsed: 2 * time.Second, AtCeiling: true}}
+	before.Run.Live = &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second, Extended: true, Deadline: 2 * time.Second, Ceiling: 2 * time.Second, Elapsed: 2 * time.Second, AtCeiling: true}}
 	for i := 1; i <= 3; i++ {
 		before.Run.Live.Exchanges = append(before.Run.Live.Exchanges, observe.Exchange{Position: i, Ordinal: 1, Method: "GET", Path: "items", Class: "answered", Status: 200})
 	}

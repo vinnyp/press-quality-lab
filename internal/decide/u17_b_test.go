@@ -173,10 +173,12 @@ func TestU17BTime(t *testing.T) {
 				failure = ""
 				step = 16
 			case "NoExtension":
+				f.Exchanges = nil
 				f.Timing.AtCeiling = true
 				f.Timing.Ceiling = time.Second
 			case "BoundBeforeCeiling", "CeilingBeforeUnmatched", "UnmatchedWithoutCeiling", "NullCalls", "InjectedNotCalls", "AtMaximum", "PastMaximum":
 				f.Timing.AtCeiling = true
+				f.Timing.Extended = true
 				f.Timing.Deadline = 2 * time.Second
 				f.Timing.Elapsed = 2 * time.Second
 				f.Timing.Ceiling = 2 * time.Second
@@ -341,7 +343,7 @@ func TestU17BNullMaximum(t *testing.T) {
 				t.Fatalf("maximum %d known %t", got, known)
 			}
 			f := e.Invocations[0].Run.Live
-			f.Timing = observe.LiveTiming{Budget: time.Second, Deadline: 2 * time.Second, Elapsed: 2 * time.Second, Ceiling: 2 * time.Second, AtCeiling: true}
+			f.Timing = observe.LiveTiming{Budget: time.Second, Extended: true, Deadline: 2 * time.Second, Elapsed: 2 * time.Second, Ceiling: 2 * time.Second, AtCeiling: true}
 			result := invocationCause(ch, e.Invocations[0], liveInvocationOutcome(ch, e.Invocations[0].Run, e))
 			if result.Cause != "calls_exceeded" || result.CauseExchange != `{"key":{"runbook":"book","step":"own"},"method":"GET","ordinal":1,"position":1}` {
 				t.Fatalf("got %+v", result)
