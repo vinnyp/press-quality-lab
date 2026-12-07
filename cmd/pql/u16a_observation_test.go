@@ -31,7 +31,7 @@ func TestU16aAuthoredMCPStreams(t *testing.T) {
 			}
 			expected := "supplied"
 			want := decide.Outcome("not_held")
-			if row.kind == "error_result" {
+			if row.kind == "error_result" || row.kind == "rpc_error" {
 				want = "held"
 			}
 			ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{}, Preimage: plan.Object{"probe": nil, "earlier": plan.Array{}, "family": nil, "predicate": "stderr_contains", "expected": plan.Object{"literal": expected}, "parameters": plan.Object{"exit_codes": plan.Array{strictjson.Number("0"), strictjson.Number("1")}}}}

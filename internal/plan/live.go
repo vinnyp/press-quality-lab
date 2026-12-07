@@ -653,7 +653,7 @@ func (b *liveBuilder) sync() {
 		}
 		credit := s["requests"] != "not_pinned"
 		if sp.p == "completeness" {
-			credit = subject.EffectiveSyncMarker(b.live, s) != nil
+			credit = subject.EffectiveSyncMarker(b.live, s) != nil || s["enumeration"] != nil
 		}
 		if sp.p == "enumeration" {
 			credit = s["enumeration"] != nil

@@ -13,15 +13,16 @@ func TestReplayMatchedServing(t *testing.T) {
 		status                        int
 		response, foreign, unmatched  bool
 	}{
-		{"LAE3 unmatched", "unmatched", "completed", "injected_429", 503, false, false, true},
-		{"unmatched before foreign", "unmatched", "completed", "", 503, false, true, true},
-		{"LAE11 canary 401", "answered", "completed", "canary_bad_key", 401, true, false, false},
-		{"LAE11 injected 429", "injected", "completed", "injected_429", 429, true, false, false},
-		{"bound status", "answered", "bound", "", 200, true, false, false},
-		{"bound no response", "remote-failed", "bound", "", 0, false, false, false},
-		{"remote failure no response", "remote-failed", "failed", "", 0, false, false, false},
-		{"remote failure status", "remote-failed", "completed", "", 503, true, false, false},
-		{"foreign after matching", "foreign", "completed", "injected_429", 403, true, true, false},
+		{"LAE3_unmatched", "unmatched", "completed", "injected_429", 503, false, false, true},
+		{"unmatched_before_foreign", "unmatched", "completed", "", 503, false, true, true},
+		{"LAE11_canary_401", "answered", "completed", "canary_bad_key", 401, true, false, false},
+		{"LAE11_injected_429", "injected", "completed", "injected_429", 429, true, false, false},
+		{"bound_status", "answered", "bound", "", 200, true, false, false},
+		{"bound_no_response", "remote-failed", "bound", "", 0, false, false, false},
+		{"remote_failure_no_response", "remote-failed", "failed", "", 0, false, false, false},
+		{"remote_failure_status", "remote-failed", "completed", "", 503, true, false, false},
+		{"injected_foreign", "injected", "completed", "injected_429", 429, true, true, false},
+		{"foreign_after_matching", "foreign", "completed", "injected_429", 403, true, true, false},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			observations := &observations{}
@@ -40,7 +41,7 @@ func TestReplayMatchedServing(t *testing.T) {
 				}
 				if row.response {
 					response.Status = row.status
-					if row.foreign {
+					if row.foreign && row.class != "injected" {
 						response.Status = 200
 						response.Class = "answered"
 					}
@@ -97,7 +98,7 @@ func TestReplayMatchedServing(t *testing.T) {
 			if row.closed == "bound" && (x.Cause != "exchange_bound" || w.Body.Len() != 0) {
 				t.Fatalf("bound=%+v body=%s", x, w.Body)
 			}
-			if row.response && !row.foreign {
+			if row.response && (!row.foreign || row.class == "injected") {
 				if w.Header().Get("Content-Encoding") != "" || w.Header().Get("X-Unused") != "pqlheader" || w.Header().Get("Set-Cookie") != "session=pqlmasked00000003; Path=/" {
 					t.Fatalf("headers=%v", w.Header())
 				}

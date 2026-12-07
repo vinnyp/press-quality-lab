@@ -232,7 +232,7 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	if run.Live.CouldNotStart {
 		return unobserved("could_not_start", ""), 16
 	}
-	if m := run.Live.MCP; m != nil && (m.ServerEnded && !recovering || m.Crashed && ch.Preimage["budgeted_call"] == true) {
+	if m := run.Live.MCP; m != nil && m.ServerEnded && !recovering {
 		return unobserved("precondition_unmet", "mcp_server_ended"), 16
 	}
 	if (t.OverBudget || t.AtCeiling) && t.Deadline > 0 && t.Elapsed >= t.Deadline {

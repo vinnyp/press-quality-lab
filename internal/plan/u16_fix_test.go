@@ -9,7 +9,7 @@ func TestU16SyncCredit(t *testing.T) {
 		marker, enumeration, commandMarker bool
 		complete                           bool
 	}{
-		{"neither", false, false, false, false}, {"enumeration_only", false, true, false, false},
+		{"neither", false, false, false, false}, {"enumeration_only", false, true, false, true}, {"enumeration_and_marker", true, true, false, true},
 		{"sync_marker", true, false, false, true}, {"command_marker", false, false, true, true},
 	} {
 		t.Run(row.name, func(t *testing.T) {

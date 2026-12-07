@@ -73,12 +73,8 @@ func TestU16aServerDeath(t *testing.T) {
 				key := observe.Key{"kind": "tool_call", "start": plan.Object{"occurrence": strictjson.Number(occurrence)}}
 				e := Evidence{Invocations: []observe.Invocation{{Key: key, Run: run}}}
 				got := liveLevel7(ch, observe.Controls{}, e)
-				if probe == "forced_budget" && occurrence == "3" {
-					if got.Outcome != NotObserved || got.Reason != "precondition_unmet" || got.Cause != "mcp_server_ended" {
-						t.Fatalf("budgeted death %+v", got)
-					}
-				} else if got.Outcome != "not_held" || got.FailureKind != "crashed" {
-					t.Fatalf("first death %+v", got)
+				if got.Outcome != "not_held" || got.FailureKind != "crashed" {
+					t.Fatalf("server death %+v", got)
 				}
 				run.Live.MCP = &observe.MCPFacts{ServerEnded: true}
 				got, step := liveInvocationDecision(ch, run, Evidence{})

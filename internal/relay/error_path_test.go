@@ -101,7 +101,7 @@ func TestReplayInjectedForeign(t *testing.T) {
 	}
 	r.Header.Set("Authorization", "Bearer foreign")
 	w, _ = serve(t, h, r)
-	if w.Code != 403 || len(observed.ex) != 2 || observed.ex[1].Class != "foreign" || observed.ex[1].Cause != "foreign_credential" {
+	if w.Code != 401 || len(observed.ex) != 2 || observed.ex[1].Class != "injected" || observed.ex[1].Cause != "" || w.Body.String() != "pql: injected error" {
 		t.Fatalf("code %d exchanges %+v", w.Code, observed.ex)
 	}
 }

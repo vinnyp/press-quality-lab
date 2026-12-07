@@ -24,14 +24,15 @@ func TestReplayDivergenceControl(t *testing.T) {
 		mcp                        any
 		want                       bool
 	}{
-		{"held-to-failed", "held", "not_held", "binary", nil, true},
-		{"failed-to-held", "not_held", "held", "binary", nil, true},
+		{"held_to_failed", "held", "not_held", "binary", nil, true},
+		{"failed_to_held", "not_held", "held", "binary", nil, true},
 		{"same", "not_held", "not_held", "binary", nil, false},
-		{"live-unobserved", "not_observed", "held", "binary", nil, false},
-		{"replay-unobserved", "held", "not_observed", "binary", nil, false},
-		{"new-check", "", "held", "binary", nil, false},
-		{"changed-binary", "held", "not_held", "different", nil, false},
-		{"changed-mcp", "held", "not_held", "binary", "mcp", false},
+		{"live_unobserved", "not_observed", "held", "binary", nil, true},
+		{"live_unobserved_red", "not_observed", "not_held", "binary", nil, true},
+		{"replay_unobserved", "held", "not_observed", "binary", nil, false},
+		{"new_check", "", "held", "binary", nil, false},
+		{"changed_binary", "held", "not_held", "different", nil, false},
+		{"changed_mcp", "held", "not_held", "binary", "mcp", false},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			set := &ReplaySet{Facts: strictjson.Object{"binary_digest": row.binary, "mcp_executable_digest": row.mcp}, Outcomes: map[string]strictjson.Object{}}

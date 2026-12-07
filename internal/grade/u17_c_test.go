@@ -23,7 +23,7 @@ func TestU17cReplayControl(t *testing.T) {
 		{"FailedToHeld", "not_held", "held", "subject", "mcp", "replay_diverged"},
 		{"DifferentSubject", "held", "not_held", "changed", "mcp", ""},
 		{"DifferentMCP", "held", "not_held", "subject", "changed", ""},
-		{"LiveUnobserved", decide.NotObserved, "held", "subject", "mcp", ""},
+		{"LiveUnobserved", decide.NotObserved, "held", "subject", "mcp", "replay_diverged"},
 		{"Unmatched", "held", decide.NotObserved, "subject", "mcp", "not_recorded"},
 		{"Override", "not_held", "held", "subject", "mcp", ""},
 	} {

@@ -61,7 +61,7 @@ func TestU17F2ToolStderr(t *testing.T) {
 			run.Live.MCP = &observe.MCPFacts{Kind: kind, ErrorMessage: "supplied"}
 			got := Resolve(ch, observe.Controls{}, e)
 			want := Outcome("not_held")
-			if kind == "error_result" {
+			if kind == "error_result" || kind == "rpc_error" {
 				want = "held"
 			}
 			if got.Outcome != want || got.Cause != "" {

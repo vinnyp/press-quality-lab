@@ -604,7 +604,7 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 			w.WriteHeader(502)
 			return
 		}
-		if ci.Foreign {
+		if ci.Foreign && response.Class != "injected" {
 			e.Class, e.Cause = "foreign", "foreign_credential"
 			respond(403, []byte("pql: credential not supplied by the engine"))
 			return

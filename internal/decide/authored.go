@@ -48,7 +48,7 @@ func authoredPredicate(ch plan.Check, e Evidence) Result {
 		stderr := run.Stderr
 		if ch.Mode.IsLive() && run.Live != nil && run.Live.MCP != nil {
 			stderr = nil
-			if run.Live.MCP.Kind == "error_result" {
+			if run.Live.MCP.Kind == "error_result" || run.Live.MCP.Kind == "rpc_error" {
 				stderr = []byte(run.Live.MCP.ErrorMessage)
 			}
 		}
