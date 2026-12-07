@@ -868,12 +868,12 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
-      },
-      {
         "check_id": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",
         "cause": "scan_bound"
+      },
+      {
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
       }
     ],
     "plan_digest_matches": true,

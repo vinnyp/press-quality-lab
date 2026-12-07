@@ -397,12 +397,83 @@ def derive(pre, subject, recording, host):
     return ('held' if ok else 'not_held', None, None if ok else 'predicate'), size
 
 
+def twin_problems(cases, specs):
+    """QT6 and §12: compare non-exempt expectations, never collector output."""
+    mapping = load(specs / 'ids.json')
+    exempt = set()
+    for name, allocation in mapping.items():
+        source = load(specs / (name + '.json'))
+        if isinstance(source['replay'], dict) and source['replay']['exempt'] in (
+                'timing', 'unusable', 'diverging', 'masked_part'):
+            exempt.add(allocation['case'])
+    problems = []
+    for path in sorted(cases.glob('*/case.json')):
+        live = load(path)
+        if live['input'].get('mode') != 'live':
+            continue
+        twin_id = (live['input'].get('live') or {}).get('replay_twin')
+        if not twin_id or live['id'] in exempt:
+            continue
+        twin_dir = cases / twin_id
+        twin = load(twin_dir / 'case.json')
+        records = [load(path.parent / 'input.json'), load(twin_dir / 'input.json')]
+        sets = [{r['id'] for r in record['required']} for record in records]
+        common = sets[0] & sets[1]
+        different_sets = sets[0] != sets[1]
+        live_baseline = (live['input']['baseline'] is not None and
+                         load(path.parent / live['input']['baseline'])['lane'] == 'live')
+
+        def normalize(value, route=()):
+            if isinstance(value, dict):
+                omitted = {'tier', 'mode'}
+                if route == ('record', 'evidence', '*'):
+                    omitted |= {'expected', 'observed'}
+                if route[-1:] == ('live',):
+                    omitted |= {'grade_id', 'statements'}
+                if route[-1:] == ('summary',):
+                    omitted |= {'plan', 'cost_report'}
+                if route == ('live_expect',):
+                    omitted |= {'plan_digest_matches', 'observed_calls'}
+                if live_baseline:
+                    if route in (('expect',), ('expect', 'report')):
+                        omitted.add('baseline_standing')
+                    if route == ('expect', 'judge_output'):
+                        omitted.add('comparison')
+                return {k: normalize(v, route + (k,)) for k, v in value.items() if k not in omitted}
+            if isinstance(value, list):
+                rows = value
+                key = ('check_id' if route in (('record', 'evidence'),
+                       ('live_expect', 'causes')) else 'id' if route in (('record', 'required'), ('expect', 'judge_output', 'checks')) else None)
+                if route == ('record', 'evidence', '*', 'targets'):
+                    rows = sorted(rows, key=lambda r: (r['kind'], r['id'], r['tier']))
+                if key:
+                    rows = sorted((r for r in rows if not different_sets or r[key] in common), key=lambda r: r[key])
+                return [normalize(v, route + ('*',)) for v in rows]
+            return value
+
+        for field, a, b in [('record', records[0], records[1]),
+                            ('expect', live['expect'], twin['expect']),
+                            ('live_expect', live['live_expect'], twin['live_expect'])]:
+            # When QL16 changes the required set, only counterpart checks have
+            # an equality obligation; aggregate judge results and counts do not.
+            if different_sets and field == 'expect':
+                a = {'judge_output': {'checks': a['judge_output']['checks']}}
+                b = {'judge_output': {'checks': b['judge_output']['checks']}}
+            if normalize(a, (field,)) != normalize(b, (field,)):
+                problems.append(live['id'] + ' / ' + twin_id + ': ' + field + ' differs')
+    return problems
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('kit', type=Path, nargs='?', default=Path(__file__).resolve().parents[1] / Path(__file__).with_name('kitpath.txt').read_text().strip())
     parser.add_argument('cases', type=Path, nargs='?', default=Path(__file__).resolve().parents[1] / Path(__file__).with_name('kitpath.txt').read_text().strip() / 'cases')
     args = parser.parse_args()
-    bad = checked = compared = 0
+    problems = twin_problems(args.cases, Path(__file__).with_name('live-cases'))
+    for problem in problems:
+        print(problem)
+    bad = len(problems)
+    checked = compared = 0
     underived = {}
     for directory in sorted(args.cases.iterdir()):
         case = load(directory / 'case.json')

@@ -23,6 +23,8 @@ def load(name, filename):
 growth = load('growth', 'check-rule-growth.py')
 validation = load('validation', 'validate-corpus-records.py')
 case_ids = load('case_ids_control', 'check-case-ids.py')
+CoverageTests = load('coverage_controls', 'test_live_coverage.py').CoverageTests
+ROOT = Path(__file__).resolve().parents[1]
 outcomes = load('outcomes_control', 'check-case-outcomes.py')
 
 
@@ -208,6 +210,100 @@ class CorpusControls(unittest.TestCase):
             pending.write_text('case-999\n')
             with self.assertRaisesRegex(ValueError, '^unknown pending cases$'):
                 validation.expected_cases(cases, pending)
+
+
+class TwinTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix='pql-twins-')
+        self.addCleanup(self.tmp.cleanup)
+        self.cases = Path(self.tmp.name) / 'cases'
+        self.specs = Path(self.tmp.name) / 'specs'
+        self.specs.mkdir()
+        kit = ROOT / 'docs/specs/conformance-collection-1.2/cases'
+        for old, new in [('case-182', 'renamed-live'), ('case-183', 'renamed-replay')]:
+            directory = self.cases / new
+            directory.mkdir(parents=True)
+            for name in ('case.json', 'input.json'):
+                data = json.loads((kit / old / name).read_text())
+                if name == 'case.json':
+                    data['id'] = new
+                    if old == 'case-182':
+                        data['input']['live']['replay_twin'] = 'renamed-replay'
+                (directory / name).write_text(json.dumps(data))
+        self.write_spec('same')
+
+    def write_spec(self, replay):
+        (self.specs / 'ids.json').write_text(json.dumps({'renamed': {'case': 'renamed-live', 'replay': 'renamed-replay'}}))
+        (self.specs / 'renamed.json').write_text(json.dumps({'replay': replay}))
+
+    def change(self, filename, update):
+        p = self.cases / 'renamed-replay' / filename
+        data = json.loads(p.read_text())
+        update(data)
+        p.write_text(json.dumps(data))
+
+    def test_equal_and_allowed_fields(self):
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+        self.change('input.json', lambda d: d['evidence'][0].update(expected='collector choice', observed='collector choice'))
+        self.change('case.json', lambda d: d['expect']['report']['live'].update(grade_id='different'))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+
+    def test_evidence_and_report_and_causes(self):
+        for filename, mutate, field in [
+            ('input.json', lambda d: d['evidence'][0].update(outcome='not_held'), 'record'),
+            ('input.json', lambda d: d['evidence'][0]['targets'][0].update(id='different'), 'record'),
+            ('case.json', lambda d: d['expect']['report']['live']['summary'].update(complete=False), 'expect'),
+            ('case.json', lambda d: d['live_expect']['causes'].append({'check_id': 'extra', 'cause': 'bypass'}), 'live_expect'),
+        ]:
+            with self.subTest(field):
+                p = self.cases / 'renamed-replay' / filename
+                original = p.read_text()
+                self.change(filename, mutate)
+                self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                                 ['renamed-live / renamed-replay: ' + field + ' differs'])
+                p.write_text(original)
+
+    def test_exempt_may_equal_or_differ(self):
+        for exemption in ('timing', 'unusable', 'diverging', 'masked_part'):
+            self.write_spec({'exempt': exemption})
+            self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+        self.change('input.json', lambda d: d['evidence'][0].update(outcome='not_held'))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+
+    def test_target_set_order(self):
+        def reverse_targets(document):
+            row = next(e for e in document['evidence'] if len(e['targets']) > 1)
+            row['targets'].reverse()
+        self.change('input.json', reverse_targets)
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+
+    def test_main_checks_twins(self):
+        kit = ROOT / 'docs/specs/conformance-collection-1.2'
+        shutil.copytree(kit / 'cases/case-001', self.cases / 'offline')
+        self.change('case.json', lambda d: d['live_expect']['causes'].append(
+            {'check_id': 'extra', 'cause': 'bypass'}))
+        output = io.StringIO()
+        with patch.object(sys, 'argv', ['check-case-outcomes.py', str(kit), str(self.cases)]), contextlib.redirect_stdout(output):
+            self.assertEqual(outcomes.main(), 1)
+        self.assertEqual(output.getvalue(),
+                         'renamed-live / renamed-replay: live_expect differs\n'
+                         '1 judge-checked cases: 29 pieces compared; 0 could not derive (none); 1 outcome disagreements\n')
+
+    def test_counterparts_only(self):
+        self.change('input.json', lambda d: (d['evidence'].pop(), d['required'].pop()))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+        self.change('input.json', lambda d: d['evidence'][0].update(outcome='not_held'))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                         ['renamed-live / renamed-replay: record differs'])
+
+    def test_live_baseline_exception_is_scoped(self):
+        self.change('case.json', lambda d: d['expect']['judge_output']['comparison'].update(result='different'))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), ['renamed-live / renamed-replay: expect differs'])
+        for name in ('renamed-live', 'renamed-replay'):
+            p = self.cases / name / 'case.json'
+            data = json.loads(p.read_text()); data['input']['baseline'] = 'baseline.json'; p.write_text(json.dumps(data))
+            (p.parent / 'baseline.json').write_text(json.dumps({'lane': 'live'}))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
 
 
 if __name__ == '__main__':

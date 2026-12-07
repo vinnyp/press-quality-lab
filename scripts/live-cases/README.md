@@ -75,7 +75,10 @@ A specification contains:
   to false. Its record is judge-checked, its exit code is 70, and it has no
   replay twin. A refusal before collection uses `refusal` instead.
 - `replay`: `"same"` or `{exempt, outcomes}`. Exemption names are `timing`,
-  `unusable`, `diverging`, and `masked_part` (QT6).
+  `unusable`, `diverging`, and `masked_part` (QT6). For `unusable`, the builder
+  derives a null recording digest and `complete: false` for both modes. Its
+  replay runs no invocation: discovery has only its first help target, and
+  the summary has no exchanges, refusals or cost report (QL55, QL57, QE8).
 - Optional `plan_item`: a coverage reporter tag, or an array of tags.
 - `notes`: the author's clause-by-clause reasoning, kept outside the case record.
 

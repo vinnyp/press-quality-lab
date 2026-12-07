@@ -786,23 +786,15 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
+        "check_id": "1823c068b6031b84e1ea0f8e2d5f067eb560b4c4fb90d8386e9d9273d9b9ba40",
+        "cause": "remote_refused"
       },
       {
-        "check_id": "f84480b333d74ec0eedd1c8d6c4b197eeafa7d8c1049e55613a4e92924f2e8ad",
-        "cause": "remote_refused"
+        "check_id": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",
+        "cause": "no_read_proof"
       },
       {
         "check_id": "5eed38a99c52f7ebb988dc0630ba9a5f9e79f7bb914eafd1cb793b69ae281aa1",
-        "cause": "remote_refused"
-      },
-      {
-        "check_id": "d4ba8ff69501092ac2e365d274f1e6393247ae8c347b082346fd05d7df4f53b6",
-        "cause": "remote_refused"
-      },
-      {
-        "check_id": "1823c068b6031b84e1ea0f8e2d5f067eb560b4c4fb90d8386e9d9273d9b9ba40",
         "cause": "remote_refused"
       },
       {
@@ -810,8 +802,16 @@
         "cause": "remote_refused"
       },
       {
-        "check_id": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",
-        "cause": "no_read_proof"
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
+      },
+      {
+        "check_id": "d4ba8ff69501092ac2e365d274f1e6393247ae8c347b082346fd05d7df4f53b6",
+        "cause": "remote_refused"
+      },
+      {
+        "check_id": "f84480b333d74ec0eedd1c8d6c4b197eeafa7d8c1049e55613a4e92924f2e8ad",
+        "cause": "remote_refused"
       }
     ],
     "plan_digest_matches": null,

@@ -25,10 +25,10 @@ class CoverageTests(unittest.TestCase):
         self.write('cases/one/case.json', {'id': 'one', 'covers': ['cause:remote_failed', 'order:QL42.1>QL42.2', 'term:retry'], 'rules': ['QL1']})
         self.live = '- **QL1. One**\n- **QL2. Two**\n'
         self.text('live-and-replay.md', self.live)
-        self.text('CASES.md', '## Not expressible as a case\n- `QL2`: governed by QL1.\n')
+        self.text('CASES.md', '## Not expressible as a case\n- `QL2`: governed by QL1. `TestExample`.\n')
         self.specs.mkdir()
         (self.specs / 'plan.json').write_text(json.dumps({'plan_item': list(coverage.PLAN_ITEMS)}))
-        self.empty = dict(covers=[], rules=[], refusals=[], terms=[], plan_items=[])
+        self.empty = dict(covers=[], rules=[], refusals=[], terms=[], plan_items=[], exemptions=[])
 
     def write(self, path, value):
         self.text(path, json.dumps(value))
@@ -43,7 +43,7 @@ class CoverageTests(unittest.TestCase):
 
     def test_subject_only(self):
         self.result()
-        self.text('CASES.md', '## Not expressible as a case\n- `QL1`: see QL2.\n')
+        self.text('CASES.md', '## Not expressible as a case\n- `QL1`: see QL2. `TestExample`.\n')
         self.result(rules=['QL2'])
         self.text('CASES.md', '## Live and replay limits\nQL2 in prose\n')
         self.result(rules=['QL2'])
@@ -51,16 +51,19 @@ class CoverageTests(unittest.TestCase):
     def test_explicit_tokens_only(self):
         self.write('cases/one/case.json', {'covers': ['term:retry'], 'rules': ['QL1']})
         for section in ('Not expressible as a case', 'Live and replay limits'):
-            self.text('CASES.md', f'## {section}\n- `QL2`: `cause:remote_failed`, `order:QL42.1>QL42.2`.\n')
-            self.result(rules=['QL2'])
-            self.text('CASES.md', f'## {section}\n- `QL2`: `remote_failed`, order:QL42.1>QL42.2.\n')
-            self.result(covers=['cause:remote_failed', 'order:QL42.1>QL42.2'])
-        self.text('CASES.md', '## Other\n- `QL2`: `cause:remote_failed`, `order:QL42.1>QL42.2`.\n')
+            self.text('CASES.md', f'## {section}\n- `QL2`: `cause:remote_failed`, `order:QL42.1>QL42.2`. `TestExample`.\n')
+            if section == 'Not expressible as a case':
+                self.result(rules=['QL2'])
+            else:
+                self.result(covers=['cause:remote_failed', 'order:QL42.1>QL42.2'], rules=['QL2'])
+        self.text('CASES.md', '## Not expressible as a case\n- `QL2`: `remote_failed`, order:QL42.1>QL42.2. `TestExample`.\n')
+        self.result(covers=['cause:remote_failed', 'order:QL42.1>QL42.2'])
+        self.text('CASES.md', '## Other\n- `QL2`: `cause:remote_failed`, `order:QL42.1>QL42.2`. `TestExample`.\n')
         self.result(covers=['cause:remote_failed', 'order:QL42.1>QL42.2'], rules=['QL2'])
 
     def test_section_end(self):
         self.write('cases/one/case.json', {'covers': ['term:retry'], 'rules': ['QL1']})
-        self.text('CASES.md', '## Not expressible as a case\n- `QL2`: engine.\n## Other\n- `QL1`: `cause:remote_failed`, `order:QL42.1>QL42.2`.\n')
+        self.text('CASES.md', '## Not expressible as a case\n- `QL2`: engine. `TestExample`.\n## Other\n- `QL1`: `cause:remote_failed`, `order:QL42.1>QL42.2`. `TestExample`.\n')
         self.result(covers=['cause:remote_failed', 'order:QL42.1>QL42.2'])
 
     def test_terms_and_schema_information(self):
@@ -85,21 +88,33 @@ class CoverageTests(unittest.TestCase):
     def test_rules_in_other_files(self):
         self.text('collection-contract.md', '- **QE1. Another rule**\n')
         self.result(rules=['QE1'])
-        self.text('CASES.md', '## Not expressible as a case\n- QL2, QE1: engine test.\n')
+        self.text('CASES.md', '## Not expressible as a case\n- QL2, QE1: engine test `TestExample`.\n')
         self.result()
 
     def test_head_rules_and_paths(self):
-        self.text('CASES.md', '## Not expressible as a case\n- QL1, QL2: engine test.\n')
+        self.text('CASES.md', '## Not expressible as a case\n- QL1, QL2: engine test `TestExample`.\n')
         self.result()
-        self.text('CASES.md', '## Paths no case reaches\n- QL2: engine test.\n')
+        self.text('CASES.md', '## Paths no case reaches\n- QL2: engine test `TestExample`.\n')
         self.result(rules=['QL2'])
 
     def test_refusal_tags(self):
         self.write('schema/case.schema.json', {'properties': {'covers': {'items': {
             'pattern': '^(?:refusal:identity_check:1|refusal:identity_check:2|refusal:plan_only)$'}}}})
         self.write('cases/one/case.json', {'covers': ['refusal:identity_check:1'], 'rules': ['QL1']})
-        self.text('CASES.md', '## Not expressible as a case\n- QL2: test.\n- QL59 (`refusal:identity_check:2`): test.\n')
+        self.text('CASES.md', '## Not expressible as a case\n- QL2: test `TestExample`.\n- QL59 (`refusal:identity_check:2`): test `TestExample`.\n')
         self.result(covers=['refusal:plan_only'], refusals=['refusal:plan_only'])
+
+    def test_missing_test_name(self):
+        self.text('CASES.md', '## Not expressible as a case\n- QL2: engine tests cover it.\n')
+        self.result(rules=['QL2'], exemptions=['QL2: no test named'])
+        self.text('CASES.md', '## Not expressible as a case\n- QL2: Tests cover this rule.\n')
+        self.result(rules=['QL2'], exemptions=['QL2: no test named'])
+        self.text('CASES.md', '## Not expressible as a case\n- QL2: `scripts/test_example.py::ExampleTests.test_rule`.\n')
+        self.result()
+
+    def test_plain_test_name(self):
+        self.text('CASES.md', '## Not expressible as a case\n- QL2: TestExample covers the rule.\n')
+        self.result()
 
     def test_corpus_marker(self):
         root = Path(__file__).resolve().parents[1]
@@ -111,7 +126,7 @@ class CoverageTests(unittest.TestCase):
             self.text('CASES.md', 'Corpus: ' + marker + '\n')
             result = subprocess.run(['bash', '-eu', '-c', command], capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
-            self.assertEqual(result.stdout, 'covers:\nrules:\n  QL2\nrefusals:\nterms:\nplan_items:\n')
+            self.assertEqual(result.stdout, 'covers:\nrules:\n  QL2\nrefusals:\nterms:\nplan_items:\nexemptions:\n')
 
     def test_strict_all_categories(self):
         for category in self.empty:

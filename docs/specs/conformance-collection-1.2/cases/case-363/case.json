@@ -1435,12 +1435,12 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
-      },
-      {
         "check_id": "83270f82b90bb305b9811d18d72d63bb763c12778fead17edada7fe49997aa9b",
         "cause": "bypass"
+      },
+      {
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
       },
       {
         "check_id": "bf179edae209ea856f4e7c575e590abe0b19699e3cbd44e27e54be54ee30f4fd",

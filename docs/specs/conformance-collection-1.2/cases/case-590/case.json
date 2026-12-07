@@ -1517,23 +1517,23 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
+        "check_id": "33d2c2a10bd9f633c416980e0c81caf02a8c61531ffea0803e344513373d7b0e",
+        "cause": "sync_ended"
+      },
+      {
+        "check_id": "7e0e4490c38034008c5bb5abff488bc42caa76dbbf91e1fe70f564fe63e2f6f1",
+        "cause": "sync_ended"
       },
       {
         "check_id": "81304ef115f136208820fd95c4397e076074a9f26fc27ad343070853a9c110c6",
         "cause": "sync_ended"
       },
       {
-        "check_id": "33d2c2a10bd9f633c416980e0c81caf02a8c61531ffea0803e344513373d7b0e",
-        "cause": "sync_ended"
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
       },
       {
         "check_id": "e0e52e2d81352e5c68071c7d01a4f27920a1b73bc499e2615fdded4ba4f774bb",
-        "cause": "sync_ended"
-      },
-      {
-        "check_id": "7e0e4490c38034008c5bb5abff488bc42caa76dbbf91e1fe70f564fe63e2f6f1",
         "cause": "sync_ended"
       },
       {

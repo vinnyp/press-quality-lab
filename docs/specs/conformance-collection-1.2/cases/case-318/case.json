@@ -1927,31 +1927,7 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
-      },
-      {
-        "check_id": "902bc122eb4d1a715ca3fbffac1c727bc515b484e52f2a8dc7c4f5c976747d15",
-        "cause": "mcp_server_ended"
-      },
-      {
-        "check_id": "bc0fb78356a4db31028ca9c63b4c682c7b93416cb6b0a0e8f3b6dd6411f505ac",
-        "cause": "mcp_server_ended"
-      },
-      {
-        "check_id": "6ec3f2f836eb6696c9c4b2999242e8d9607701949bc9265eed0b220b9eea36fa",
-        "cause": "mcp_server_ended"
-      },
-      {
-        "check_id": "e00d25fc87d3159f6d0b32c8deaaaff7c22a0b2a6d1dae998faf7e0c25044879",
-        "cause": "mcp_server_ended"
-      },
-      {
-        "check_id": "dc74d46e6ffefcaec4d37b4e07efb82105fafcff556625a1f9f82a5540cd728c",
-        "cause": "mcp_server_ended"
-      },
-      {
-        "check_id": "f5eb404ef73a05a4f2aec9cf8631272c8311785f96a9b20f92866fc095962ca0",
+        "check_id": "38399033e0d32e674a79d62ab9af21301a3b81ef6539cfda589350b7e52cf355",
         "cause": "mcp_server_ended"
       },
       {
@@ -1959,7 +1935,31 @@
         "cause": "mcp_server_ended"
       },
       {
-        "check_id": "38399033e0d32e674a79d62ab9af21301a3b81ef6539cfda589350b7e52cf355",
+        "check_id": "6ec3f2f836eb6696c9c4b2999242e8d9607701949bc9265eed0b220b9eea36fa",
+        "cause": "mcp_server_ended"
+      },
+      {
+        "check_id": "902bc122eb4d1a715ca3fbffac1c727bc515b484e52f2a8dc7c4f5c976747d15",
+        "cause": "mcp_server_ended"
+      },
+      {
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
+      },
+      {
+        "check_id": "bc0fb78356a4db31028ca9c63b4c682c7b93416cb6b0a0e8f3b6dd6411f505ac",
+        "cause": "mcp_server_ended"
+      },
+      {
+        "check_id": "dc74d46e6ffefcaec4d37b4e07efb82105fafcff556625a1f9f82a5540cd728c",
+        "cause": "mcp_server_ended"
+      },
+      {
+        "check_id": "e00d25fc87d3159f6d0b32c8deaaaff7c22a0b2a6d1dae998faf7e0c25044879",
+        "cause": "mcp_server_ended"
+      },
+      {
+        "check_id": "f5eb404ef73a05a4f2aec9cf8631272c8311785f96a9b20f92866fc095962ca0",
         "cause": "mcp_server_ended"
       }
     ],

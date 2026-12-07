@@ -861,19 +861,7 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
-      },
-      {
-        "check_id": "f84480b333d74ec0eedd1c8d6c4b197eeafa7d8c1049e55613a4e92924f2e8ad",
-        "cause": "foreign_credential"
-      },
-      {
-        "check_id": "5eed38a99c52f7ebb988dc0630ba9a5f9e79f7bb914eafd1cb793b69ae281aa1",
-        "cause": "foreign_credential"
-      },
-      {
-        "check_id": "d4ba8ff69501092ac2e365d274f1e6393247ae8c347b082346fd05d7df4f53b6",
+        "check_id": "0599a0f0e296d7c92a1bb9f77fdb68986e34c01c9659c62ae02ddccbda20a965",
         "cause": "foreign_credential"
       },
       {
@@ -881,16 +869,28 @@
         "cause": "foreign_credential"
       },
       {
+        "check_id": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",
+        "cause": "no_read_proof"
+      },
+      {
+        "check_id": "5eed38a99c52f7ebb988dc0630ba9a5f9e79f7bb914eafd1cb793b69ae281aa1",
+        "cause": "foreign_credential"
+      },
+      {
         "check_id": "5fc6068157b3a38142466d4ddf5052ec35e67f00f0ef9f6874e669545106d285",
         "cause": "foreign_credential"
       },
       {
-        "check_id": "0599a0f0e296d7c92a1bb9f77fdb68986e34c01c9659c62ae02ddccbda20a965",
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
+      },
+      {
+        "check_id": "d4ba8ff69501092ac2e365d274f1e6393247ae8c347b082346fd05d7df4f53b6",
         "cause": "foreign_credential"
       },
       {
-        "check_id": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",
-        "cause": "no_read_proof"
+        "check_id": "f84480b333d74ec0eedd1c8d6c4b197eeafa7d8c1049e55613a4e92924f2e8ad",
+        "cause": "foreign_credential"
       }
     ],
     "plan_digest_matches": true,

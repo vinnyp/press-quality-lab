@@ -643,16 +643,16 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
-      },
-      {
         "check_id": "4ac92d74ec3f748b87c621a8a602bf6a4b485f46209259978958bd2cf5b8d4f3",
         "cause": "not_recorded"
       },
       {
         "check_id": "a7248cdc6bfda3ca1b0ba6003af5c9925c1b3f8b5ebea003fb66700630593117",
         "cause": "not_recorded"
+      },
+      {
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
       }
     ],
     "plan_digest_matches": null,

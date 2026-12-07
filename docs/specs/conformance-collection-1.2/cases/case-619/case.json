@@ -842,27 +842,15 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "d978314ec27f0c64a73d9e4ac2e5df7eb5020e555da7cb248e4f840d13585fab",
-        "cause": "placeholder_unfilled"
-      },
-      {
-        "check_id": "62a5a75419c2158672eccaeb9d72cad17585cc4840683cddf1dfd4b4b9d370f0",
-        "cause": "remote_failed"
-      },
-      {
         "check_id": "16e51f9f9fb2535fd4802eeb963ca6ea05fc7bb0c0bd689b1dce317dc81dc76e",
         "cause": "remote_failed"
       },
       {
-        "check_id": "6e949be64ecc59e5e7cd71f222e793a9ea6fe84f3b1efd19bf9aa31b6c1cb220",
-        "cause": "remote_failed"
+        "check_id": "38be498d918a3deb2e0c189ce31f2194c526bc4b73b9841379107ed8bad5140e",
+        "cause": "no_read_proof"
       },
       {
         "check_id": "3d70bab1953c1003d3603c3c7973e3c2dd42b6a2010353c7d14274723a9a5f86",
-        "cause": "remote_failed"
-      },
-      {
-        "check_id": "7db16f973e385b0727f00fad7f2d13951fd4ef2cb86d2f52b288020498953b5d",
         "cause": "remote_failed"
       },
       {
@@ -870,8 +858,20 @@
         "cause": "remote_failed"
       },
       {
-        "check_id": "38be498d918a3deb2e0c189ce31f2194c526bc4b73b9841379107ed8bad5140e",
-        "cause": "no_read_proof"
+        "check_id": "62a5a75419c2158672eccaeb9d72cad17585cc4840683cddf1dfd4b4b9d370f0",
+        "cause": "remote_failed"
+      },
+      {
+        "check_id": "6e949be64ecc59e5e7cd71f222e793a9ea6fe84f3b1efd19bf9aa31b6c1cb220",
+        "cause": "remote_failed"
+      },
+      {
+        "check_id": "7db16f973e385b0727f00fad7f2d13951fd4ef2cb86d2f52b288020498953b5d",
+        "cause": "remote_failed"
+      },
+      {
+        "check_id": "d978314ec27f0c64a73d9e4ac2e5df7eb5020e555da7cb248e4f840d13585fab",
+        "cause": "placeholder_unfilled"
       }
     ],
     "plan_digest_matches": null,

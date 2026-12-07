@@ -1395,19 +1395,15 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
-      },
-      {
-        "check_id": "f84480b333d74ec0eedd1c8d6c4b197eeafa7d8c1049e55613a4e92924f2e8ad",
+        "check_id": "1823c068b6031b84e1ea0f8e2d5f067eb560b4c4fb90d8386e9d9273d9b9ba40",
         "cause": "unattributed_exchange"
       },
       {
-        "check_id": "83270f82b90bb305b9811d18d72d63bb763c12778fead17edada7fe49997aa9b",
-        "cause": "unattributed_exchange"
+        "check_id": "33d2c2a10bd9f633c416980e0c81caf02a8c61531ffea0803e344513373d7b0e",
+        "cause": "sync_ended"
       },
       {
-        "check_id": "d47108c082d82ef2d4c777656a6b4d38de23a625cb23d43df0dfa2fa9cb94aed",
+        "check_id": "3e7c423995906c7a4db6c3f2d9afd2952912a6e6909cf3956a2d9f32013de0b5",
         "cause": "unattributed_exchange"
       },
       {
@@ -1415,7 +1411,7 @@
         "cause": "unattributed_exchange"
       },
       {
-        "check_id": "bf179edae209ea856f4e7c575e590abe0b19699e3cbd44e27e54be54ee30f4fd",
+        "check_id": "5fc6068157b3a38142466d4ddf5052ec35e67f00f0ef9f6874e669545106d285",
         "cause": "unattributed_exchange"
       },
       {
@@ -1423,27 +1419,15 @@
         "cause": "unattributed_exchange"
       },
       {
-        "check_id": "d4ba8ff69501092ac2e365d274f1e6393247ae8c347b082346fd05d7df4f53b6",
-        "cause": "unattributed_exchange"
+        "check_id": "7e0e4490c38034008c5bb5abff488bc42caa76dbbf91e1fe70f564fe63e2f6f1",
+        "cause": "sync_ended"
       },
       {
-        "check_id": "c3bc5d498054366e369ac726d016a3531dadcfd336308c5b29dc3525baccc81b",
-        "cause": "unattributed_exchange"
+        "check_id": "81304ef115f136208820fd95c4397e076074a9f26fc27ad343070853a9c110c6",
+        "cause": "sync_ended"
       },
       {
-        "check_id": "1823c068b6031b84e1ea0f8e2d5f067eb560b4c4fb90d8386e9d9273d9b9ba40",
-        "cause": "unattributed_exchange"
-      },
-      {
-        "check_id": "eeccbd8dc48a11c7271ac2976f104b5fdada59acb19bb29a3fa248220b2211fe",
-        "cause": "unattributed_exchange"
-      },
-      {
-        "check_id": "3e7c423995906c7a4db6c3f2d9afd2952912a6e6909cf3956a2d9f32013de0b5",
-        "cause": "unattributed_exchange"
-      },
-      {
-        "check_id": "5fc6068157b3a38142466d4ddf5052ec35e67f00f0ef9f6874e669545106d285",
+        "check_id": "83270f82b90bb305b9811d18d72d63bb763c12778fead17edada7fe49997aa9b",
         "cause": "unattributed_exchange"
       },
       {
@@ -1451,24 +1435,40 @@
         "cause": "unattributed_exchange"
       },
       {
-        "check_id": "81304ef115f136208820fd95c4397e076074a9f26fc27ad343070853a9c110c6",
-        "cause": "sync_ended"
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
       },
       {
-        "check_id": "33d2c2a10bd9f633c416980e0c81caf02a8c61531ffea0803e344513373d7b0e",
-        "cause": "sync_ended"
+        "check_id": "bf179edae209ea856f4e7c575e590abe0b19699e3cbd44e27e54be54ee30f4fd",
+        "cause": "unattributed_exchange"
+      },
+      {
+        "check_id": "c3bc5d498054366e369ac726d016a3531dadcfd336308c5b29dc3525baccc81b",
+        "cause": "unattributed_exchange"
+      },
+      {
+        "check_id": "d47108c082d82ef2d4c777656a6b4d38de23a625cb23d43df0dfa2fa9cb94aed",
+        "cause": "unattributed_exchange"
+      },
+      {
+        "check_id": "d4ba8ff69501092ac2e365d274f1e6393247ae8c347b082346fd05d7df4f53b6",
+        "cause": "unattributed_exchange"
       },
       {
         "check_id": "e0e52e2d81352e5c68071c7d01a4f27920a1b73bc499e2615fdded4ba4f774bb",
         "cause": "sync_ended"
       },
       {
-        "check_id": "7e0e4490c38034008c5bb5abff488bc42caa76dbbf91e1fe70f564fe63e2f6f1",
+        "check_id": "e5d4a6df684da42fe3124458ef1c7b1b67d8df25e203b8d8f7fcfd7eebeb28e5",
         "cause": "sync_ended"
       },
       {
-        "check_id": "e5d4a6df684da42fe3124458ef1c7b1b67d8df25e203b8d8f7fcfd7eebeb28e5",
-        "cause": "sync_ended"
+        "check_id": "eeccbd8dc48a11c7271ac2976f104b5fdada59acb19bb29a3fa248220b2211fe",
+        "cause": "unattributed_exchange"
+      },
+      {
+        "check_id": "f84480b333d74ec0eedd1c8d6c4b197eeafa7d8c1049e55613a4e92924f2e8ad",
+        "cause": "unattributed_exchange"
       }
     ],
     "plan_digest_matches": null,

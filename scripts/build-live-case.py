@@ -694,6 +694,9 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
         behaviours=behaviour_counts(subject, rows, results, obs['behaviours']), exchanges=sorted(obs['exchanges'], key=lambda r: ['injected', 'unmatched', 'foreign', 'remote-failed', 'remote-refused', 'answered'].index(r['class'])),
         refusals=sorted(obs['refusals'], key=lambda r: ['QL29', 'QL34', 'QL44'].index(r['rule'])),
         refusals_not_kept=obs['refusals_not_kept'], cost_report=cost_report)
+    if isinstance(spec['replay'], dict) and spec['replay']['exempt'] == 'unusable':
+        summary['recording_digest'] = None
+        summary['complete'] = False
     host = dict(os_version=None, os_build=None, arch=None)
     report = dict(report_version='2', host=host, standing='none', baseline_standing=None, withdrawn=[], mode=mode,
         live=dict(grade_id='0' * 32 if mode == 'live' and not spec['refusal'] else None, summary=summary), refusal=spec['refusal'])
@@ -720,7 +723,7 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
                 replay_twin=twin_id, seams=([dict(name='origin-map', value=subject['live']['origin'] + '=127.0.0.1:0')] if mode == 'live' else []) + spec['seams'])),
         named_check=next((r['id'] for r in rows if r['selector'] == spec['named']), None),
         invocations=[] if kind == 'derivation-only' else invocation_keys(subject, rows, observations), covers=covers(spec),
-        live_expect=dict(causes=causes, plan_digest_matches=True if mode == 'live' else None,
+        live_expect=dict(causes=sorted(causes, key=lambda r: r['check_id']), plan_digest_matches=True if mode == 'live' else None,
             observed_calls=sum(r['calls'] for r in obs['calls'] if r['target'].get('engine') != 'identity_check') if mode == 'live' else None, refusal=spec['refusal']))
     if spec.get('unset'):
         case['input']['live']['unset'] = spec['unset']
@@ -789,6 +792,10 @@ def build_specs(paths, *, binary, destination=None, mapping_file=None, cases_md=
                 replay['_baseline_file'] = ids.load(destination / allocation['case'] / 'baseline.json')
             if spec['replay'] != 'same':
                 replay['outcomes'] = spec['replay']['outcomes']
+                if spec['replay']['exempt'] == 'unusable':
+                    replay['observations'] = copy.deepcopy(spec.get('observations', ids.load(PROFILES / (spec['profile'] + '.observations.json'))))
+                    replay['observations']['help_walk'] = replay['observations']['help_walk'][:1]
+                    replay['observed'] = dict(calls=[], exchanges=[], refusals=[], refusals_not_kept=0, complete=False, behaviours={})
             result.append(build_one(replay, allocation['replay'], None, binary, destination, mapping))
     write(mapping_file, mapping)
     heading = '## Live and replay cases\n'

@@ -1940,11 +1940,7 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
-      },
-      {
-        "check_id": "df1783f562e28365fd541894f377c47bf59f7041e880eb4c42bf729e690f4620",
+        "check_id": "15496f5a6226f729117f5e40cbde51be33a0b54af4000995e664ba661331f96b",
         "cause": "mcp_input_required"
       },
       {
@@ -1952,7 +1948,11 @@
         "cause": "mcp_input_required"
       },
       {
-        "check_id": "15496f5a6226f729117f5e40cbde51be33a0b54af4000995e664ba661331f96b",
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
+      },
+      {
+        "check_id": "bb652c4e5537bc6b635bf8d9d091099e359db7d6615137762075b80f87be098f",
         "cause": "mcp_input_required"
       },
       {
@@ -1960,7 +1960,7 @@
         "cause": "mcp_input_required"
       },
       {
-        "check_id": "bb652c4e5537bc6b635bf8d9d091099e359db7d6615137762075b80f87be098f",
+        "check_id": "df1783f562e28365fd541894f377c47bf59f7041e880eb4c42bf729e690f4620",
         "cause": "mcp_input_required"
       }
     ],

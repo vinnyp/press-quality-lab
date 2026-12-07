@@ -1534,12 +1534,12 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
-      },
-      {
         "check_id": "60ffcf10e32362c9b4931c367cad2a531baf9ecc91923809108cdd6790a191d6",
         "cause": "runs_not_comparable"
+      },
+      {
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
       }
     ],
     "plan_digest_matches": true,

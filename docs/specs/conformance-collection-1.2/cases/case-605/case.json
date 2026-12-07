@@ -1220,47 +1220,7 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
-      },
-      {
-        "check_id": "f84480b333d74ec0eedd1c8d6c4b197eeafa7d8c1049e55613a4e92924f2e8ad",
-        "cause": "derived_credential_refused"
-      },
-      {
-        "check_id": "d47108c082d82ef2d4c777656a6b4d38de23a625cb23d43df0dfa2fa9cb94aed",
-        "cause": "derived_credential_refused"
-      },
-      {
-        "check_id": "5eed38a99c52f7ebb988dc0630ba9a5f9e79f7bb914eafd1cb793b69ae281aa1",
-        "cause": "derived_credential_refused"
-      },
-      {
-        "check_id": "648182749c38d010fd485cb8011b249ab717da4673860385cb403af666b56cf2",
-        "cause": "derived_credential_refused"
-      },
-      {
-        "check_id": "d4ba8ff69501092ac2e365d274f1e6393247ae8c347b082346fd05d7df4f53b6",
-        "cause": "derived_credential_refused"
-      },
-      {
         "check_id": "1823c068b6031b84e1ea0f8e2d5f067eb560b4c4fb90d8386e9d9273d9b9ba40",
-        "cause": "derived_credential_refused"
-      },
-      {
-        "check_id": "3e7c423995906c7a4db6c3f2d9afd2952912a6e6909cf3956a2d9f32013de0b5",
-        "cause": "derived_credential_refused"
-      },
-      {
-        "check_id": "5fc6068157b3a38142466d4ddf5052ec35e67f00f0ef9f6874e669545106d285",
-        "cause": "derived_credential_refused"
-      },
-      {
-        "check_id": "a286a2f658fbfa5d8c96f3a708d4107ba36f8e638f7bf0be7a29e4dfec87a3a1",
-        "cause": "derived_credential_refused"
-      },
-      {
-        "check_id": "81304ef115f136208820fd95c4397e076074a9f26fc27ad343070853a9c110c6",
         "cause": "derived_credential_refused"
       },
       {
@@ -1268,7 +1228,19 @@
         "cause": "derived_credential_refused"
       },
       {
-        "check_id": "e0e52e2d81352e5c68071c7d01a4f27920a1b73bc499e2615fdded4ba4f774bb",
+        "check_id": "3e7c423995906c7a4db6c3f2d9afd2952912a6e6909cf3956a2d9f32013de0b5",
+        "cause": "derived_credential_refused"
+      },
+      {
+        "check_id": "5eed38a99c52f7ebb988dc0630ba9a5f9e79f7bb914eafd1cb793b69ae281aa1",
+        "cause": "derived_credential_refused"
+      },
+      {
+        "check_id": "5fc6068157b3a38142466d4ddf5052ec35e67f00f0ef9f6874e669545106d285",
+        "cause": "derived_credential_refused"
+      },
+      {
+        "check_id": "648182749c38d010fd485cb8011b249ab717da4673860385cb403af666b56cf2",
         "cause": "derived_credential_refused"
       },
       {
@@ -1276,7 +1248,35 @@
         "cause": "derived_credential_refused"
       },
       {
+        "check_id": "81304ef115f136208820fd95c4397e076074a9f26fc27ad343070853a9c110c6",
+        "cause": "derived_credential_refused"
+      },
+      {
+        "check_id": "a286a2f658fbfa5d8c96f3a708d4107ba36f8e638f7bf0be7a29e4dfec87a3a1",
+        "cause": "derived_credential_refused"
+      },
+      {
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
+      },
+      {
+        "check_id": "d47108c082d82ef2d4c777656a6b4d38de23a625cb23d43df0dfa2fa9cb94aed",
+        "cause": "derived_credential_refused"
+      },
+      {
+        "check_id": "d4ba8ff69501092ac2e365d274f1e6393247ae8c347b082346fd05d7df4f53b6",
+        "cause": "derived_credential_refused"
+      },
+      {
+        "check_id": "e0e52e2d81352e5c68071c7d01a4f27920a1b73bc499e2615fdded4ba4f774bb",
+        "cause": "derived_credential_refused"
+      },
+      {
         "check_id": "e5d4a6df684da42fe3124458ef1c7b1b67d8df25e203b8d8f7fcfd7eebeb28e5",
+        "cause": "derived_credential_refused"
+      },
+      {
+        "check_id": "f84480b333d74ec0eedd1c8d6c4b197eeafa7d8c1049e55613a4e92924f2e8ad",
         "cause": "derived_credential_refused"
       }
     ],

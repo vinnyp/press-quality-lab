@@ -1403,11 +1403,7 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
-      },
-      {
-        "check_id": "e2c15dbf935dfb3b90569e30f69c3553296f84086ab78f10d7e5a10c1dac1245",
+        "check_id": "1cd731dd0082adfb72f61646ca50eb3657bcf8450b472d61cd0b278925cb6c19",
         "cause": "record_floor"
       },
       {
@@ -1415,11 +1411,15 @@
         "cause": "record_floor"
       },
       {
-        "check_id": "1cd731dd0082adfb72f61646ca50eb3657bcf8450b472d61cd0b278925cb6c19",
+        "check_id": "775f924d75f56d5e839170a33fd6b934e1dd5b14e260e0bc177e0bb7eae2d9fa",
         "cause": "record_floor"
       },
       {
-        "check_id": "775f924d75f56d5e839170a33fd6b934e1dd5b14e260e0bc177e0bb7eae2d9fa",
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
+      },
+      {
+        "check_id": "e2c15dbf935dfb3b90569e30f69c3553296f84086ab78f10d7e5a10c1dac1245",
         "cause": "record_floor"
       }
     ],

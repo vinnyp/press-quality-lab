@@ -20,19 +20,29 @@ PLAN_ITEMS = (
 )
 
 
+def exemption_entries(text):
+    heading = '## Not expressible as a case\n'
+    if heading not in text:
+        return
+    body = text.split(heading, 1)[1].split('\n## ', 1)[0]
+    for entry in re.split(r'(?m)^- ', body)[1:]:
+        yield entry
+
+
+def names_test(entry):
+    return bool(re.search(r'\b(?:Test[A-Z0-9_][A-Za-z0-9_]*|scripts/test_[A-Za-z0-9_]+\.py::[A-Za-z0-9_.]+)\b', entry))
+
+
 def entries(text):
-    """Only whole tags, or tagless entries' head rules, grant exemptions."""
-    for section in ('Not expressible as a case', 'Live and replay limits'):
-        heading = '## ' + section + '\n'
-        if heading not in text:
+    """Only tested entries in the exemption section grant exemptions."""
+    for entry in exemption_entries(text):
+        if not names_test(entry):
             continue
-        body = text.split(heading, 1)[1].split('\n## ', 1)[0]
-        for entry in re.split(r'(?m)^- ', body)[1:]:
-            head = entry.split(':', 1)[0]
-            rules = re.findall(r'\bQ[A-Z][0-9]+\b', head)
-            tags = [t for t in re.findall(r'`([^`]+)`', entry)
-                    if re.fullmatch(r'(?:route|credit|encoding|help|predicate|order|cause|family|refusal|term):[^\s`]+', t)]
-            yield ([] if tags else rules), tags
+        head = entry.split(':', 1)[0]
+        rules = re.findall(r'\bQ[A-Z][0-9]+\b', head)
+        tags = [t for t in re.findall(r'`([^`]+)`', entry)
+                if re.fullmatch(r'(?:route|credit|encoding|help|predicate|order|cause|family|refusal|term):[^\s`]+', t)]
+        yield ([] if tags else rules), tags
 
 
 def uncovered(kit=KIT, specs=ROOT / 'scripts/live-cases'):
@@ -43,7 +53,10 @@ def uncovered(kit=KIT, specs=ROOT / 'scripts/live-cases'):
     covered = {t for c in cases for t in c['covers']}
     live = (kit / 'live-and-replay.md').read_text()
     rules = set(re.findall(r'\*\*(QL[0-9]+)\.', live))
-    exemptions = list(entries((kit / 'CASES.md').read_text()))
+    case_text = (kit / 'CASES.md').read_text()
+    exemptions = list(entries(case_text))
+    untested = [entry.split(':', 1)[0] + ': no test named'
+                for entry in exemption_entries(case_text) if not names_test(entry)]
     exempt = {rule for heads, _ in exemptions for rule in heads}
     covered.update(t for _, listed in exemptions for t in listed if t in tokens)
     cited = {r for c in cases for r in c['rules']}
@@ -62,7 +75,8 @@ def uncovered(kit=KIT, specs=ROOT / 'scripts/live-cases'):
     return {'covers': sorted(missing), 'rules': sorted(rules - cited - exempt, key=lambda r: (r[:2], int(r[2:]))),
             'refusals': sorted(t for t in missing if t.startswith('refusal:')),
             'terms': sorted(t for t in missing if t.startswith('term:')),
-            'plan_items': [item for item in PLAN_ITEMS if item not in tags]}
+            'plan_items': [item for item in PLAN_ITEMS if item not in tags],
+            'exemptions': untested}
 
 
 def term_information(kit=KIT):

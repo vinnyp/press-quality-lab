@@ -1515,12 +1515,12 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
-      },
-      {
         "check_id": "07257b4394e202daa1839a1928232679a30a5414f245cf65680964a613f7be82",
         "cause": "remote_failed"
+      },
+      {
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
       },
       {
         "check_id": "c33e714bb899b7489e33d29143f0c906e5a6fdded25ac2cdfe8b3f106359a290",

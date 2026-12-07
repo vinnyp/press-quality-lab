@@ -1211,7 +1211,7 @@
       {
         "kind": "limit",
         "section": "Not expressible as a case",
-        "route": "- QH19: a child that leaves its process group is beyond what the engine observes, so no recording can show it."
+        "route": "- QH19: a child that leaves its process group is beyond what the engine observes, so no recording can show it. `TestDrainEscapedWriters`."
       },
       {
         "kind": "macos_evidence",
@@ -1413,7 +1413,7 @@
       {
         "kind": "limit",
         "section": "Not expressible as a case",
-        "route": "- QP14: each limit it states is something the engine cannot observe, so no recording can show it."
+        "route": "- QP14: each limit it states is something the engine cannot observe, so no recording can show it. `TestSourceEOFRead`."
       }
     ],
     "QS6": [

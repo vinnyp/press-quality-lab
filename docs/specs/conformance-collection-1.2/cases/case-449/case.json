@@ -818,6 +818,14 @@
   "live_expect": {
     "causes": [
       {
+        "check_id": "33f22a05fd73cccf9b7a0a8f765d64739b016a0f87d20b84009b5c56e6b57ba2",
+        "cause": "not_recorded"
+      },
+      {
+        "check_id": "8a787c2988c35118e2e893356deff211831105e303bf4f044cdb7b57986c97b2",
+        "cause": "not_recorded"
+      },
+      {
         "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
         "cause": "placeholder_unfilled"
       },
@@ -830,23 +838,15 @@
         "cause": "not_recorded"
       },
       {
+        "check_id": "c489809346ecdfb711211ad08f9fafb6c23319574f05d01edb23652731577d92",
+        "cause": "not_recorded"
+      },
+      {
         "check_id": "eeccbd8dc48a11c7271ac2976f104b5fdada59acb19bb29a3fa248220b2211fe",
         "cause": "not_recorded"
       },
       {
         "check_id": "fd2b6f3975ab5aac7554c36c9ebf9fe1630a15b962d4febebae3e5f70e5b92e3",
-        "cause": "not_recorded"
-      },
-      {
-        "check_id": "33f22a05fd73cccf9b7a0a8f765d64739b016a0f87d20b84009b5c56e6b57ba2",
-        "cause": "not_recorded"
-      },
-      {
-        "check_id": "8a787c2988c35118e2e893356deff211831105e303bf4f044cdb7b57986c97b2",
-        "cause": "not_recorded"
-      },
-      {
-        "check_id": "c489809346ecdfb711211ad08f9fafb6c23319574f05d01edb23652731577d92",
         "cause": "not_recorded"
       }
     ],

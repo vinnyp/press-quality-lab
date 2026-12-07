@@ -30,60 +30,62 @@ The live and replay stated limits of QL's §11 are things a case cannot show, be
 
 A case fixes a subject file, a form and its recording, a request and scope, a verifier, a scripted host, a baseline and fixtures, and expects the judge's output and the engine's exit code. These rules govern something none of those carries.
 
-- QA5: the warning is text in the documentation and on the terminal, and a case expects only the judge's output and the exit code.
-- QE15: the judge rejects only a record that breaks the judge contract, and a collector that follows this specification sends none, so no case input leads to one.
-- QE17: where records are stored is neither a case input nor part of what a case expects.
-- QE20: removing homes, scratch directories and private copies is neither a case input nor part of what a case expects.
-- QH3: the user the engine runs as is not a case input.
-- QH11: the profile is a fixed text, and a scripted run applies no profile (QT3).
-- QH13: a scripted run starts no process (QT3), so it has no descriptors or terminal to set up. A live run starts real processes under QL8's control for QH13, but no live form yet reads its descriptors or its terminal; the engine test of plan unit U11, in `internal/unconfined`, covers that control.
-- QH18: a computation's own calls are not recorded, and a scripted run starts no process (QT3). A live run ends each invocation's process group (QL8), but no live form yet leaves a child inside its group past its end; the process-group test of plan unit U11 covers it.
-- QH19: a child that leaves its process group is beyond what the engine observes, so no recording can show it.
-- QH23: a scripted run starts no process (QT3), so it has no process group to end. A live run ends each invocation's group (QL8), and no live form yet leaves a child in it; the process-group test of plan unit U11 covers it.
-- QP14: each limit it states is something the engine cannot observe, so no recording can show it.
-- QL19: what `pql create` writes is not a grade, and a case expects only a grade's output.
-- QL21: a live form could print the environment or home QL21 gives it, but no form yet does so in a way a check judges. A changed private copy is a case: the form `replaces_own_copy` rewrites its own copy during a run, and QL21's check before the next run fails it (`case-645` to `case-648`). The environment, home and leftover tests of plan unit U11, in `internal/unconfined`, cover the rest.
-- QL24: where a real recording lives, and the gate test over tracked recordings, are repository rules, not case inputs; the gate test of plan unit U19 covers them. QL24's refusals are engine rows of QL59, listed by their tags below.
-- QL25: deleting a recording changes the store, which a case does not expect. The engine tests of `pql delete-recording`, in `internal/recording` and `internal/store`, cover it, with and without `--with-live`.
-- QL61, QL62, QL63: launcher evidence, CI workflows and the private half are repository and governance actions.
-- QL59 (`refusal:approval_declined`): declining needs a person at a terminal, and a case runs with no terminal. The engine test of `cmd/pql`'s grade command in plan unit U18, which injects the terminal check, covers it.
-- QL59 (`refusal:nonce_expired`): a nonce expires after 24 hours, and no seam moves the engine's clock. The engine test of the approval store in `internal/store`, plan unit U10, covers it.
-- QL59 (`refusal:nonce_consumed:2`): the consumption fails only when another grade used or raced the nonce between the check and the rename, which a case cannot time. U10's test of two concurrent consumptions covers it.
-- QL59 (`refusal:relay_unusable`, `refusal:copy_changed:1`, `refusal:copy_changed:2`, `refusal:relay_bind`): each needs a `pql-relay` or a private copy that is missing, from another build, changed between its checks, or unable to bind, and a case builds the engine, its relay and its form unchanged. The engine tests of the relay client in `internal/unconfined`, plan unit U12, cover them, each with a passing twin, and U18's test covers a copy changed before consumption.
-- QL59 (`refusal:unknown_mode`): a case's `input.mode` is one of `offline`, `live` and `replay`, so no case passes an unknown mode. U18's command-surface test, which runs each refusal cell, covers it.
-- QL59 (`refusal:baseline_set_gone`): the set is gone only after `delete-recording` removed it (QL25), which changes the store, and a case does not. U10's test and U18's test of a deleted replay baseline cover it.
-- QL59 (`refusal:real_home_unreadable`): the runner creates the account home it passes, readable, and no case input makes its metadata unreadable. U18's refusal test, in live and in replay, covers it.
-- QL59 (`refusal:recording_location:1`, `refusal:recording_location:2`): the runner records only the live cases that have a replay twin, each to a fresh directory outside every git work tree (§12, "When the corpus runner records"), so no case reaches either row. U13's test of a location under a `.git` ancestor and U18's refusal tests, before and after consumption, cover both rows.
-- QL42 (`order:QL42.7>QL42.8`): the pair needs a check one of whose invocations a changed private copy failed (QL21) and whose relay then ended before the check was decided (QL36). A case ends the relay only through the `relay-stop` seam, when an invocation starts. A live case's MCP server starts from the form's binary, because assembly copies only a live case's seed and computations (QT6), so it can name no separate MCP executable. Once the binary's copy has changed, no CLI invocation or server start runs from it, though a tool call on a server already started still runs (QL21). The pair is reachable another way (G1 round 5, 2026-12-04): a form can rewrite a computation's copy, which sits in the same staging directory, while its own copy keeps running, so a later runbook check whose computation uses that copy can reach step 7 (QL21) while the `relay-stop` seam stops the relay as the check's step starts (step 8), when the engine runs that computation before the relay stops. No form does that yet, and the entry stays until such a case is built, reversing round 4's removal of the pair for the time being. The reason-order engine tests of plan unit U17, in `internal/decide`, cover the pair with a planted copy digest. Steps 6 and 7 together are a case, not an entry here: a runbook whose first step is not held, run by a form that replaces its own copy (G1 round 4, 2026-12-04).
+- QA5: the warning is text in the documentation and on the terminal, and a case expects only the judge's output and the exit code. `TestComputationWarning`.
+- QE15: the judge rejects only a record that breaks the judge contract, and a collector that follows this specification sends none, so no case input leads to one. `TestRejectedRecord`.
+- QE17: where records are stored is neither a case input nor part of what a case expects. `TestModesAndRejectedRecord`.
+- QE20: removing homes, scratch directories and private copies is neither a case input nor part of what a case expects. `TestSignalsEndGroupsAndCleanup`.
+- QH3: the user the engine runs as is not a case input. `TestEffectiveRoot`, `TestProductionEffectiveID`.
+- QH11: the profile is a fixed text, and a scripted run applies no profile (QT3). `TestSealedProfile`.
+- QH13: a scripted run starts no process (QT3), so it has no descriptors or terminal to set up. A live run starts real processes under QL8's control for QH13, but no live form yet reads its descriptors or its terminal; the engine test of plan unit U11, in `internal/unconfined`, covers that control. `TestNullStdin`, `TestChildEnvironment`.
+- QH18: a computation's own calls are not recorded, and a scripted run starts no process (QT3). A live run ends each invocation's process group (QL8), but no live form yet leaves a child inside its group past its end; the process-group test of plan unit U11 covers it. `TestNaturalExitEndsGroup`.
+- QH19: a child that leaves its process group is beyond what the engine observes, so no recording can show it. `TestDrainEscapedWriters`.
+- QH23: a scripted run starts no process (QT3), so it has no process group to end. A live run ends each invocation's group (QL8), and no live form yet leaves a child in it; the process-group test of plan unit U11 covers it. `TestLiveBudgetAndGroup`.
+- QP14: each limit it states is something the engine cannot observe, so no recording can show it. `TestSourceEOFRead`.
+- QL19: what `pql create` writes is not a grade, and a case expects only a grade's output. `TestCreate`.
+- QL21: a live form could print the environment or home QL21 gives it, but no form yet does so in a way a check judges. A changed private copy is a case: the form `replaces_own_copy` rewrites its own copy during a run, and QL21's check before the next run fails it (`case-645` to `case-648`). The environment, home and leftover tests of plan unit U11, in `internal/unconfined`, cover the rest. `TestEnvironment`, `TestInvocationHome`, `TestSeedAndCopies`.
+- QL24: where a real recording lives, and the gate test over tracked recordings, are repository rules, not case inputs; the gate test of plan unit U19 covers them. QL24's refusals are engine rows of QL59, listed by their tags below. `TestU19TrackedRecordings`, `TestRecordingLocation`.
+- QL25: deleting a recording changes the store, which a case does not expect. The engine tests of `pql delete-recording`, in `internal/recording` and `internal/store`, cover it, with and without `--with-live`. `TestLifecycleDeletionValidation`, `TestU10RemovalSelection`.
+- QL61: launcher evidence is a run on the owner's macOS machine, and a case runs no confinement suite. The dependency-list guard and the launcher evidence tests cover what the repository can check. `TestCommandDependencies`, `TestMacOSLauncherClosesDescriptor`.
+- QL62: workflows and repository secrets are repository settings, not case inputs. The workflow tests and QL24's gate test over tracked recordings cover them. `TestCIWorkflow`, `TestU19Workflows`, `TestU19WorkflowAllowlist`, `TestU19TrackedRecordings`.
+- QL63: the private half is written, kept and scored outside the repository by a separate agent, and the repository records counts only, so no case or engine test can show it.
+- QL59 (`refusal:approval_declined`): declining needs a person at a terminal, and a case runs with no terminal. The engine test of `cmd/pql`'s grade command in plan unit U18, which injects the terminal check, covers it. `TestU18TerminalApproval`.
+- QL59 (`refusal:nonce_expired`): a nonce expires after 24 hours, and no seam moves the engine's clock. The engine test of the approval store in `internal/store`, plan unit U10, covers it. `TestU10Approval`.
+- QL59 (`refusal:nonce_consumed:2`): the consumption fails only when another grade used or raced the nonce between the check and the rename, which a case cannot time. U10's test of two concurrent consumptions covers it. `TestU10ConcurrentConsumption`.
+- QL59 (`refusal:relay_unusable`, `refusal:copy_changed:1`, `refusal:copy_changed:2`, `refusal:relay_bind`): each needs a `pql-relay` or a private copy that is missing, from another build, changed between its checks, or unable to bind, and a case builds the engine, its relay and its form unchanged. The engine tests of the relay client in `internal/unconfined`, plan unit U12, cover them, each with a passing twin, and U18's test covers a copy changed before consumption. `TestRelayPreflightRows`, `TestRelayClientReadyAndChangedRows`, `TestU18ApprovalRefusalPlan`.
+- QL59 (`refusal:unknown_mode`): a case's `input.mode` is one of `offline`, `live` and `replay`, so no case passes an unknown mode. U18's command-surface test, which runs each refusal cell, covers it. `TestLiveModeFlags`.
+- QL59 (`refusal:baseline_set_gone`): the set is gone only after `delete-recording` removed it (QL25), which changes the store, and a case does not. U10's test and U18's test of a deleted replay baseline cover it. `TestU18DeletedReplayBaselineReport`.
+- QL59 (`refusal:real_home_unreadable`): the runner creates the account home it passes, readable, and no case input makes its metadata unreadable. U18's refusal test, in live and in replay, covers it. `TestLiveFrontGuardOrder`, `TestReplayUnusableRefusals`.
+- QL59 (`refusal:recording_location:1`, `refusal:recording_location:2`): the runner records only the live cases that have a replay twin, each to a fresh directory outside every git work tree (§12, "When the corpus runner records"), so no case reaches either row. U13's test of a location under a `.git` ancestor and U18's refusal tests, before and after consumption, cover both rows. `TestRecordingLocation`, `TestRecordingPreflightBeforeConsumption`, `TestLiveRecordingStartupRefusal`.
+- QL42 (`order:QL42.7>QL42.8`): the pair needs a check one of whose invocations a changed private copy failed (QL21) and whose relay then ended before the check was decided (QL36). A case ends the relay only through the `relay-stop` seam, when an invocation starts. A live case's MCP server starts from the form's binary, because assembly copies only a live case's seed and computations (QT6), so it can name no separate MCP executable. Once the binary's copy has changed, no CLI invocation or server start runs from it, though a tool call on a server already started still runs (QL21). The pair is reachable another way (G1 round 5, 2026-12-04): a form can rewrite a computation's copy, which sits in the same staging directory, while its own copy keeps running, so a later runbook check whose computation uses that copy can reach step 7 (QL21) while the `relay-stop` seam stops the relay as the check's step starts (step 8), when the engine runs that computation before the relay stops. No form does that yet, and the entry stays until such a case is built, reversing round 4's removal of the pair for the time being. The reason-order engine tests of plan unit U17, in `internal/decide`, cover the pair with a planted copy digest. Steps 6 and 7 together are a case, not an entry here: a runbook whose first step is not held, run by a form that replaces its own copy (G1 round 4, 2026-12-04). `TestU17DCopyOrder`.
 - QL42 (`order:QL42.2>QL42.3`): in replay an unusable recording set (QL57) starts no subject (§12, the row on a readable but unusable set, 2026-12-05), and a case changes the real home only through a form that runs, so no case reaches both steps; case-513 shows step 3 alone. Outside a case, the real home can still change during such a grade by another process. The grade-level engine test `TestReplayRealHomeBeforeUnusableSet`, in `internal/grade`, covers the pair: it plants a real-home change on a replay grade whose set is unusable.
 - QL42 (`order:QL42.13>QL42.14`): the pair needs a replay whose deadline was extended at relay time, for example a replayed injected 429 with `Retry-After`, followed by an unmatched request and a run that reaches the ceiling; without that extension the ceiling does not apply (§12, the row on a ceiling equal to the budget, 2026-12-04), so case-696 shows step 14 alone. No form does that yet, and the entry stays until such a case is built. The reason-order engine test `TestU17BTime`, in `internal/decide`, covers the pair in its `CeilingBeforeUnmatched` row.
-- QL32 (`cause:recording_bound`), excluded for cost: reaching the grade's request count or the set's size needs more exchanges than a case can afford to run. The engine tests of plan unit U12, in `internal/relay`'s bounds, and of plan unit U13, in `internal/recording`'s set size, cover it, each with its bound lowered in the test.
+- QL32 (`cause:recording_bound`), excluded for cost: reaching the grade's request count or the set's size needs more exchanges than a case can afford to run. The engine tests of plan unit U12, in `internal/relay`'s bounds, and of plan unit U13, in `internal/recording`'s set size, cover it, each with its bound lowered in the test. `TestPacingAndGradeBound`, `TestWriterBound`.
 
 These rules govern how a real run confines the subject or what only a scorecard shows. A scripted run takes each invocation's end from its recording (QT3), so its record cannot break them, and the cases do not cite them:
 
-- QE18: masking shows in `expected`, `observed` and the scorecard, which QE19 does not compare; the recordings are masked before recording (QT5).
-- QH10: the profile's kill on refusal shows in a scripted record only as a recorded kill, which QO3 decides.
-- QH12: the environment the engine builds is part of a real run; a scripted run passes no environment to anything.
-- QH15: what the profile allows shows in a scripted record only as recorded ends.
-- QH16: a computation's profile shows in a scripted record only as a computation's recorded end, which QO6 decides.
-- QH20: a computation's lack of network shows in a scripted record only as its recorded end.
-- QH22: a refusal turned into a kill shows in a scripted record only as a recorded kill.
+- QE18: masking shows in `expected`, `observed` and the scorecard, which QE19 does not compare; the recordings are masked before recording (QT5). `TestPR14PostJudgeMask`.
+- QH10: the profile's kill on refusal shows in a scripted record only as a recorded kill, which QO3 decides. `TestMacOSSelfTestPrograms`.
+- QH12: the environment the engine builds is part of a real run; a scripted run passes no environment to anything. `TestInvocationEnvironment`.
+- QH15: what the profile allows shows in a scripted record only as recorded ends. `TestSealedProfile`.
+- QH16: a computation's profile shows in a scripted record only as a computation's recorded end, which QO6 decides. `TestComputationProfileRules`.
+- QH20: a computation's lack of network shows in a scripted record only as its recorded end. `TestComputationProfileRules`.
+- QH22: a refusal turned into a kill shows in a scripted record only as a recorded kill. `TestMacOSNecessityPrestart`.
 
-- QE22: The scorecard is terminal text, outside the case report and judge output.
-- QH29: The census queries live kernel policy; scripted cases run no policy queries.
-- QH30: Census answer classification consumes live policy query results, absent from scripted hosts.
-- QH31: Census answers are suite evidence, not scripted host facts.
-- QH32: The census runs only in the published suite, never in a grade.
-- QH33: The census reports policy answers and cannot query operations outside its catalog.
-- QR6: The embedded list is fixed corpus data, not a case input; malformed lists need parser fixtures.
-- QR9: The published suite runs tests and budgets outside a collection case.
-- QR10: Suite build provenance is checked by the suite runner, not collection inputs.
-- QR11: Evidence logs belong to suite runs, not collection records.
-- QR12: Evidence ancestry and tested trees belong to promotion fixtures.
-- QR13: Pull request path changes belong to promotion fixtures.
-- QR14: The required promotion validator is exercised by promotion fixtures.
-- QR16: Rebuilding after merge is a distribution action, not a case input.
-- QR17: Sealing and owner ratification are repository actions, not case inputs.
+- QE22: The scorecard is terminal text, outside the case report and judge output. `TestAnchorRows`.
+- QH29: The census queries live kernel policy; scripted cases run no policy queries. `TestCensusCatalogOperations`.
+- QH30: Census answer classification consumes live policy query results, absent from scripted hosts. `TestCensusClassification`.
+- QH31: Census answers are suite evidence, not scripted host facts. `TestSuiteEvidence`.
+- QH32: The census runs only in the published suite, never in a grade. `TestCensusNeverInGradeSources`.
+- QH33: The census reports policy answers and cannot query operations outside its catalog. `TestCensusRunValidation`.
+- QR6: The embedded list is fixed corpus data, not a case input; malformed lists need parser fixtures. `TestParse`.
+- QR9: The published suite runs tests and budgets outside a collection case. `TestPublishedManifest`, `TestTimeoutRefusals`.
+- QR10: Suite build provenance is checked by the suite runner, not collection inputs. `TestProvenanceFields`.
+- QR11: Evidence logs belong to suite runs, not collection records. `TestSuiteEvidence`.
+- QR12: Evidence ancestry and tested trees belong to promotion fixtures. `scripts/test_check_promotion.py::PromotionTests.test_fixtures`.
+- QR13: Pull request path changes belong to promotion fixtures. `scripts/test_check_promotion.py::PromotionTests.test_fixtures`.
+- QR14: The required promotion validator is exercised by promotion fixtures. `TestPromotionWorkflowControls`.
+- QR16: Rebuilding after merge is a distribution action, not a case input. `TestReleasedList`.
+- QR17: Sealing and owner ratification are repository actions, not case inputs. `TestKitDigests`.
 
 ## Paths no case reaches
 
@@ -797,3 +799,5 @@ Generated by `scripts/build-live-case.py`; edit the specs in `scripts/live-cases
 | case-698 | replay | QL1, QL15, QA7, QA8, QL12, QL16, QL43, QL49, QL26 |
 | case-699 | live | QL1, QL15, QA7, QL16, QL43, QL49, QL26 |
 | case-700 | replay | QL1, QL15, QA7, QL16, QL43, QL49, QL26 |
+| case-701 | live | QL23, QL42, QL44, QL47, QL49, QL51, QL53, QL54, QL55, QL57, QT6 |
+| case-702 | replay | QL23, QL42, QL44, QL47, QL49, QL51, QL53, QL54, QL55, QL57, QT6 |

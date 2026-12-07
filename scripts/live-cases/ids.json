@@ -1077,5 +1077,9 @@
   "writers-destructive-out-of-scope": {
     "case": "case-699",
     "replay": "case-700"
+  },
+  "cli-deflate-unusable": {
+    "case": "case-701",
+    "replay": "case-702"
   }
 }

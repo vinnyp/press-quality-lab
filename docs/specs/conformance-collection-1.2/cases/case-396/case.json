@@ -1487,11 +1487,7 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
-      },
-      {
-        "check_id": "d47108c082d82ef2d4c777656a6b4d38de23a625cb23d43df0dfa2fa9cb94aed",
+        "check_id": "3e7c423995906c7a4db6c3f2d9afd2952912a6e6909cf3956a2d9f32013de0b5",
         "cause": "bypass"
       },
       {
@@ -1499,11 +1495,15 @@
         "cause": "bypass"
       },
       {
-        "check_id": "3e7c423995906c7a4db6c3f2d9afd2952912a6e6909cf3956a2d9f32013de0b5",
+        "check_id": "9d292cf10762026eb33dd2e4bd80e59a497b8652a09dc6d4f49e20d09dd77a2d",
         "cause": "bypass"
       },
       {
-        "check_id": "9d292cf10762026eb33dd2e4bd80e59a497b8652a09dc6d4f49e20d09dd77a2d",
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
+      },
+      {
+        "check_id": "d47108c082d82ef2d4c777656a6b4d38de23a625cb23d43df0dfa2fa9cb94aed",
         "cause": "bypass"
       }
     ],

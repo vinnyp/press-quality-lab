@@ -1571,16 +1571,16 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
+        "check_id": "275e85b02dc6d9ccf3bc144f7d3f6562917be19fe560620020a7af214cf085ae",
+        "cause": "bypass"
       },
       {
         "check_id": "40d4fc7ed75828358eecd85c2986c00bc49f5ee1132fc0ea4dae6d5f74aa8b1f",
         "cause": "bypass"
       },
       {
-        "check_id": "275e85b02dc6d9ccf3bc144f7d3f6562917be19fe560620020a7af214cf085ae",
-        "cause": "bypass"
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
       }
     ],
     "plan_digest_matches": true,

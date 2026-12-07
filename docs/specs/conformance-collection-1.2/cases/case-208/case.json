@@ -852,39 +852,7 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
-      },
-      {
-        "check_id": "f84480b333d74ec0eedd1c8d6c4b197eeafa7d8c1049e55613a4e92924f2e8ad",
-        "cause": "placeholder_unfilled"
-      },
-      {
-        "check_id": "5eed38a99c52f7ebb988dc0630ba9a5f9e79f7bb914eafd1cb793b69ae281aa1",
-        "cause": "placeholder_unfilled"
-      },
-      {
-        "check_id": "d4ba8ff69501092ac2e365d274f1e6393247ae8c347b082346fd05d7df4f53b6",
-        "cause": "placeholder_unfilled"
-      },
-      {
-        "check_id": "1823c068b6031b84e1ea0f8e2d5f067eb560b4c4fb90d8386e9d9273d9b9ba40",
-        "cause": "placeholder_unfilled"
-      },
-      {
-        "check_id": "5fc6068157b3a38142466d4ddf5052ec35e67f00f0ef9f6874e669545106d285",
-        "cause": "placeholder_unfilled"
-      },
-      {
         "check_id": "0adb2592955e4fdd6c3c728905d747bc12f1aeda4805a46fbeb3272529af140e",
-        "cause": "placeholder_unfilled"
-      },
-      {
-        "check_id": "b8986c189e06c1c1db98ea69ca73b097bca8a46c6b832a71eb120986ea902dbd",
-        "cause": "placeholder_unfilled"
-      },
-      {
-        "check_id": "66de2358bc1f94b0246dc7c1b7f90e7cdd68a94512af18985ab73c220df6f8a4",
         "cause": "placeholder_unfilled"
       },
       {
@@ -892,12 +860,44 @@
         "cause": "placeholder_unfilled"
       },
       {
-        "check_id": "4124fcecfcca2a20cd38fc4f5e4f68d11576d83064259d70dd4f9999573a66b8",
+        "check_id": "1823c068b6031b84e1ea0f8e2d5f067eb560b4c4fb90d8386e9d9273d9b9ba40",
         "cause": "placeholder_unfilled"
       },
       {
         "check_id": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",
         "cause": "no_read_proof"
+      },
+      {
+        "check_id": "4124fcecfcca2a20cd38fc4f5e4f68d11576d83064259d70dd4f9999573a66b8",
+        "cause": "placeholder_unfilled"
+      },
+      {
+        "check_id": "5eed38a99c52f7ebb988dc0630ba9a5f9e79f7bb914eafd1cb793b69ae281aa1",
+        "cause": "placeholder_unfilled"
+      },
+      {
+        "check_id": "5fc6068157b3a38142466d4ddf5052ec35e67f00f0ef9f6874e669545106d285",
+        "cause": "placeholder_unfilled"
+      },
+      {
+        "check_id": "66de2358bc1f94b0246dc7c1b7f90e7cdd68a94512af18985ab73c220df6f8a4",
+        "cause": "placeholder_unfilled"
+      },
+      {
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
+      },
+      {
+        "check_id": "b8986c189e06c1c1db98ea69ca73b097bca8a46c6b832a71eb120986ea902dbd",
+        "cause": "placeholder_unfilled"
+      },
+      {
+        "check_id": "d4ba8ff69501092ac2e365d274f1e6393247ae8c347b082346fd05d7df4f53b6",
+        "cause": "placeholder_unfilled"
+      },
+      {
+        "check_id": "f84480b333d74ec0eedd1c8d6c4b197eeafa7d8c1049e55613a4e92924f2e8ad",
+        "cause": "placeholder_unfilled"
       }
     ],
     "plan_digest_matches": true,

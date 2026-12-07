@@ -1063,15 +1063,15 @@
   "live_expect": {
     "causes": [
       {
+        "check_id": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",
+        "cause": "replay_diverged"
+      },
+      {
         "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
         "cause": "placeholder_unfilled"
       },
       {
         "check_id": "db43871c8b6822dc83a87038a22532e7f23e70a5df52ae63285d20073ee4752b",
-        "cause": "replay_diverged"
-      },
-      {
-        "check_id": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",
         "cause": "replay_diverged"
       }
     ],

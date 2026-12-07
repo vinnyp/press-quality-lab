@@ -643,10 +643,6 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
-      },
-      {
         "check_id": "474416fe80e4a837ddb0ae95eef179eaad3f093ed89561f9c6a998216239f033",
         "cause": "exchange_bound"
       },
@@ -657,6 +653,10 @@
       {
         "check_id": "a7248cdc6bfda3ca1b0ba6003af5c9925c1b3f8b5ebea003fb66700630593117",
         "cause": "exchange_bound"
+      },
+      {
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
       }
     ],
     "plan_digest_matches": null,

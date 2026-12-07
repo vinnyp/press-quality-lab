@@ -578,7 +578,35 @@
   "live_expect": {
     "causes": [
       {
+        "check_id": "0544f64d3723f547e1dc4423060a10c09bdfa38280039e72d57c86605b267d8f",
+        "cause": "recording_unusable"
+      },
+      {
+        "check_id": "23f0d64bcebb8a679acf010d0e7ef3b1610aa8d01ce3bd043df9a982372d57e9",
+        "cause": "recording_unusable"
+      },
+      {
+        "check_id": "3612a6f84b13856ab652a654eb5d9f58f52199365c5116c87cc32b48c0b3400b",
+        "cause": "recording_unusable"
+      },
+      {
+        "check_id": "4e5c4093af3989149fa6f7b9fb6b386a29ea102a630c430ed8baf3e646f2854b",
+        "cause": "recording_unusable"
+      },
+      {
+        "check_id": "54488192e4b8f0485a169559cb1558e4f71e5ae8f3fadcfd76c19e20fd35e5ab",
+        "cause": "recording_unusable"
+      },
+      {
+        "check_id": "6bd64f64a81b101b3c0a3dc30ab814472bba4595fcb45b4c8ea41827c9ea8a31",
+        "cause": "recording_unusable"
+      },
+      {
         "check_id": "8884a8cb8169f9bf466d265b50375999e32020c63f4be857966ae8c96bb23741",
+        "cause": "recording_unusable"
+      },
+      {
+        "check_id": "9647b6ad79e64b125428f0d2131429a9eedb154f600e2bbab22d7d8cd3a45084",
         "cause": "recording_unusable"
       },
       {
@@ -590,39 +618,11 @@
         "cause": "recording_unusable"
       },
       {
-        "check_id": "6bd64f64a81b101b3c0a3dc30ab814472bba4595fcb45b4c8ea41827c9ea8a31",
-        "cause": "recording_unusable"
-      },
-      {
-        "check_id": "23f0d64bcebb8a679acf010d0e7ef3b1610aa8d01ce3bd043df9a982372d57e9",
-        "cause": "recording_unusable"
-      },
-      {
-        "check_id": "9647b6ad79e64b125428f0d2131429a9eedb154f600e2bbab22d7d8cd3a45084",
-        "cause": "recording_unusable"
-      },
-      {
-        "check_id": "ff6395f364c5a30be4f8dfa9ff1e4e81f98dccff2b091eadc05b0af01d7b9ef6",
-        "cause": "recording_unusable"
-      },
-      {
-        "check_id": "3612a6f84b13856ab652a654eb5d9f58f52199365c5116c87cc32b48c0b3400b",
-        "cause": "recording_unusable"
-      },
-      {
         "check_id": "b4f188d2fd6502a09a97b51da895a6d3625e4bfb280a3306836876c29368533a",
         "cause": "recording_unusable"
       },
       {
-        "check_id": "4e5c4093af3989149fa6f7b9fb6b386a29ea102a630c430ed8baf3e646f2854b",
-        "cause": "recording_unusable"
-      },
-      {
-        "check_id": "0544f64d3723f547e1dc4423060a10c09bdfa38280039e72d57c86605b267d8f",
-        "cause": "recording_unusable"
-      },
-      {
-        "check_id": "54488192e4b8f0485a169559cb1558e4f71e5ae8f3fadcfd76c19e20fd35e5ab",
+        "check_id": "ff6395f364c5a30be4f8dfa9ff1e4e81f98dccff2b091eadc05b0af01d7b9ef6",
         "cause": "recording_unusable"
       }
     ],

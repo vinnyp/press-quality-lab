@@ -968,8 +968,12 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
-        "cause": "placeholder_unfilled"
+        "check_id": "33d2c2a10bd9f633c416980e0c81caf02a8c61531ffea0803e344513373d7b0e",
+        "cause": "sync_ended"
+      },
+      {
+        "check_id": "3e7c423995906c7a4db6c3f2d9afd2952912a6e6909cf3956a2d9f32013de0b5",
+        "cause": "host_slow"
       },
       {
         "check_id": "474416fe80e4a837ddb0ae95eef179eaad3f093ed89561f9c6a998216239f033",
@@ -980,31 +984,27 @@
         "cause": "calls_exceeded"
       },
       {
-        "check_id": "a7248cdc6bfda3ca1b0ba6003af5c9925c1b3f8b5ebea003fb66700630593117",
-        "cause": "calls_exceeded"
-      },
-      {
-        "check_id": "3e7c423995906c7a4db6c3f2d9afd2952912a6e6909cf3956a2d9f32013de0b5",
-        "cause": "host_slow"
-      },
-      {
-        "check_id": "a286a2f658fbfa5d8c96f3a708d4107ba36f8e638f7bf0be7a29e4dfec87a3a1",
-        "cause": "host_slow"
+        "check_id": "7e0e4490c38034008c5bb5abff488bc42caa76dbbf91e1fe70f564fe63e2f6f1",
+        "cause": "sync_ended"
       },
       {
         "check_id": "81304ef115f136208820fd95c4397e076074a9f26fc27ad343070853a9c110c6",
         "cause": "sync_ended"
       },
       {
-        "check_id": "33d2c2a10bd9f633c416980e0c81caf02a8c61531ffea0803e344513373d7b0e",
-        "cause": "sync_ended"
+        "check_id": "a286a2f658fbfa5d8c96f3a708d4107ba36f8e638f7bf0be7a29e4dfec87a3a1",
+        "cause": "host_slow"
+      },
+      {
+        "check_id": "a7248cdc6bfda3ca1b0ba6003af5c9925c1b3f8b5ebea003fb66700630593117",
+        "cause": "calls_exceeded"
+      },
+      {
+        "check_id": "b7dbe8f631053f31330965c4d969d1f7ccc83099d2579c1667b7c9e6ea963c64",
+        "cause": "placeholder_unfilled"
       },
       {
         "check_id": "e0e52e2d81352e5c68071c7d01a4f27920a1b73bc499e2615fdded4ba4f774bb",
-        "cause": "sync_ended"
-      },
-      {
-        "check_id": "7e0e4490c38034008c5bb5abff488bc42caa76dbbf91e1fe70f564fe63e2f6f1",
         "cause": "sync_ended"
       },
       {

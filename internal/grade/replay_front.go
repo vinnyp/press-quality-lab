@@ -144,6 +144,9 @@ func replayFront(d Dependencies, result *Result, w *throwaway.Workspace, in snap
 		for _, ch := range p.Checks {
 			checks = append(checks, collect.Check{Plan: ch, Result: decide.Result{Outcome: decide.NotObserved, Reason: "input_missing", Cause: "recording_unusable", Level: 3}})
 		}
+		if _, err := applyLiveHomeGuard(checks, guard, result.Live); err != nil {
+			return 70, err
+		}
 		return finish(checks, observe.Controls{})
 	}
 

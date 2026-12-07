@@ -857,12 +857,16 @@
   "live_expect": {
     "causes": [
       {
-        "check_id": "b87b3468d8bbca2de88c8e2c6cebf51e4c133f56edec097591d63d0ec210e35b",
-        "cause": "placeholder_unfilled"
+        "check_id": "01018e8a4afaab01478c9ee6c83b4f5f9d26483eec078ab23b6ca38ec38d4ea5",
+        "cause": "relay_refused_request"
       },
       {
-        "check_id": "c0b016b9104d87eac111606de37ae6b26382e336e93bb45e90dfbc7f7f0292d4",
+        "check_id": "01637826e46a75afb1acb4c9eac64dc87f89012d6578ba38435c125692c9c825",
         "cause": "relay_refused_request"
+      },
+      {
+        "check_id": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",
+        "cause": "no_read_proof"
       },
       {
         "check_id": "51cc7afbc815b9b55780aa4afeaf0dabb8b5d07cff192fe684e9d4fb062b29cb",
@@ -873,11 +877,11 @@
         "cause": "relay_refused_request"
       },
       {
-        "check_id": "a9f00577eee1ad32e71646c3f28abd81f70dcacc4a86185c9f78a46d9e1f5a74",
+        "check_id": "a1d681fd28ec5f1b7380a61b2cd090270513e5448df6cb039e04e58a85dfd504",
         "cause": "relay_refused_request"
       },
       {
-        "check_id": "a1d681fd28ec5f1b7380a61b2cd090270513e5448df6cb039e04e58a85dfd504",
+        "check_id": "a9f00577eee1ad32e71646c3f28abd81f70dcacc4a86185c9f78a46d9e1f5a74",
         "cause": "relay_refused_request"
       },
       {
@@ -885,20 +889,16 @@
         "cause": "relay_refused_request"
       },
       {
-        "check_id": "01018e8a4afaab01478c9ee6c83b4f5f9d26483eec078ab23b6ca38ec38d4ea5",
-        "cause": "relay_refused_request"
+        "check_id": "b87b3468d8bbca2de88c8e2c6cebf51e4c133f56edec097591d63d0ec210e35b",
+        "cause": "placeholder_unfilled"
       },
       {
-        "check_id": "01637826e46a75afb1acb4c9eac64dc87f89012d6578ba38435c125692c9c825",
+        "check_id": "c0b016b9104d87eac111606de37ae6b26382e336e93bb45e90dfbc7f7f0292d4",
         "cause": "relay_refused_request"
       },
       {
         "check_id": "e25956b73b02f420082b7d030af536aee381cd4b5299782a4e3c68cc2da2ff3e",
         "cause": "relay_refused_request"
-      },
-      {
-        "check_id": "38a0c769e8834dd20bcbc999277a1038cdadff7034efaa037538408b054f8881",
-        "cause": "no_read_proof"
       }
     ],
     "plan_digest_matches": true,
