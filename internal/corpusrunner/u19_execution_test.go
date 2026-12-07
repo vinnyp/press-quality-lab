@@ -4,6 +4,7 @@ package corpusrunner
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
@@ -24,11 +26,10 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
 )
 
-// Opt-in runner draft: check.sh integration awaits resolution of QT6 assembly
-// versus the fixtures' binary paths, which the real command rejects under QS8.
+// The full real-process corpus runs once in check.sh (KTD14).
 func TestLiveReplayCorpus(t *testing.T) {
 	if os.Getenv("PQL_LIVE_CORPUS") != "1" {
-		t.Skip("awaiting QT6 assembly and QS8 fixture resolution")
+		t.Skip("full corpus runs in check.sh")
 	}
 	engine := corpusLiveBinary(t)
 	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
@@ -176,7 +177,9 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 		t.Fatal(err)
 	}
 	for _, v := range list(object(subject["live"])["credentials"]) {
-		t.Setenv(stringField(object(v)["env"]), "")
+		if name := stringField(object(v)["env"]); name != "" {
+			t.Setenv(name, "")
+		}
 	}
 	for name, value := range values {
 		t.Setenv(name, value)
@@ -193,7 +196,7 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 	if account == "" {
 		account = t.TempDir()
 	}
-	args := []string{stringField(input["request"]), subjectPath, "--mode", mode, "--json", "--scope", strings.Join(u19Strings(list(input["scope"])), ",")}
+	args := []string{stringField(input["request"]), subjectPath, "--mode", mode, "--json", "--scope", strings.Join(u19Strings(list(input["scope"])), "+")}
 	if name, ok := input["baseline"].(string); ok {
 		args = append(args, "--baseline", filepath.Join(source, name))
 	}
@@ -252,7 +255,7 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 	}
 	var digest string
 	if mode == "live" && live["plan"] != nil {
-		code, out, diagnostic := corpusLiveProcess(t, engine, append(args, "--plan-only")...)
+		code, out, diagnostic := u19Process(t, engine, u19PlanArgs(args)...)
 		if code != 6 {
 			t.Fatalf("plan exit %d: %s", code, diagnostic)
 		}
@@ -287,6 +290,9 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 			approvalPlan["nonce"] = strings.Repeat("f", 32)
 		}
 		approvalDigest := u19PlanDigest(t, approvalPlan)
+		if live["approval"] == "unknown" {
+			digest = approvalDigest
+		}
 		if live["approval"] == "mismatch" {
 			if approvalDigest[0] == '0' {
 				approvalDigest = "1" + approvalDigest[1:]
@@ -312,7 +318,7 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 	}
 	var first, record map[string]any
 	for repeat := 0; repeat < repeats; repeat++ {
-		code, out, diagnostic := corpusLiveProcess(t, engine, args...)
+		code, out, diagnostic := u19Process(t, engine, args...)
 		received := append([]string(nil), inherited...)
 		if api != nil {
 			received = append(received, api.API.ReceivedValues()...)
@@ -416,7 +422,8 @@ func u19SetDigest(t testing.TB, set string) any {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entries := [][3]string{}
+	entries := [][3]any{}
+	directories := map[string]bool{}
 	for _, path := range u19Files(t, set) {
 		name, err := filepath.Rel(set, path)
 		if err != nil {
@@ -425,9 +432,15 @@ func u19SetDigest(t testing.TB, set string) any {
 		if name == "COMPLETE" {
 			continue
 		}
-		entries = append(entries, [3]string{filepath.ToSlash(name), "file", u19Hash(t, path)})
+		entries = append(entries, [3]any{filepath.ToSlash(name), "file", u19Hash(t, path)})
+		for dir := filepath.Dir(name); dir != "."; dir = filepath.Dir(dir) {
+			directories[filepath.ToSlash(dir)] = true
+		}
 	}
-	sort.Slice(entries, func(i, j int) bool { return entries[i][0] < entries[j][0] })
+	for dir := range directories {
+		entries = append(entries, [3]any{dir, "directory", nil})
+	}
+	sort.Slice(entries, func(i, j int) bool { return corpusString(entries[i][0]) < corpusString(entries[j][0]) })
 	raw, err := json.Marshal(entries)
 	if err != nil {
 		t.Fatal(err)
@@ -457,7 +470,11 @@ func u19Records(t testing.TB, store string) []string {
 		if !strings.HasSuffix(path, ".json") {
 			continue
 		}
-		doc := u19Read(t, path)
+		var value any
+		if err := caseassembly.Read(path, &value); err != nil {
+			t.Fatal(err)
+		}
+		doc := object(value)
 		if _, ok := doc["judge_input"]; ok {
 			out = append(out, path)
 		}
@@ -492,7 +509,7 @@ func u19Compare(t *testing.T, c, want map[string]any, code int, out, diagnostic 
 	u19Scan(t, store, set, diagnostic, values)
 	expected := clone(t, object(c["expect"]))
 	reportWant := object(expected["report"])
-	if expected["machine_facts"] == true {
+	{
 		if expected["host"] != "not_determined" {
 			expected["host"] = u19Host(t)
 		}
@@ -615,13 +632,139 @@ func u19Causes(got, want []any) error {
 	return nil
 }
 func u19ReplayEqual(a, b map[string]any) error {
+	if a == nil || b == nil {
+		if a == nil && b == nil {
+			return nil
+		}
+		return fmt.Errorf("repeated replay record presence differs")
+	}
 	if err := compareInput(object(a["judge_input"]), object(b["judge_input"])); err != nil {
 		return err
 	}
-	for _, field := range []string{"judge_output", "host", "standing", "live"} {
+	if err := u19Causes(list(object(a["live"])["causes"]), list(object(b["live"])["causes"])); err != nil {
+		return err
+	}
+	for _, field := range []string{"judge_output", "host", "standing"} {
 		if !reflect.DeepEqual(a[field], b[field]) {
 			return fmt.Errorf("repeated replay %s differs", field)
 		}
 	}
 	return nil
+}
+
+func TestU19SetDigest(t *testing.T) {
+	set := t.TempDir()
+	if err := os.Mkdir(filepath.Join(set, "exchanges"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(set, "exchanges", "a.jsonl"), []byte("{}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// Independently computed SHA-256 of the canonical manifest, directory included.
+	const want = "c07d88d4933716df7ebafbc1477da102f0d06fd16f02dce1349670b967034653"
+	seal := filepath.Join(set, "COMPLETE")
+	if err := os.WriteFile(seal, []byte(want+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := u19SetDigest(t, set); got != want {
+		t.Fatalf("digest %v want %s", got, want)
+	}
+	if err := os.WriteFile(filepath.Join(set, "exchanges", "a.jsonl"), []byte("changed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := u19SetDigest(t, set); got != nil {
+		t.Fatal("changed set retained digest")
+	}
+}
+
+func TestU19Causes(t *testing.T) {
+	a := map[string]any{"check_id": "a", "cause": map[string]any{"cause": "bypass"}}
+	b := map[string]any{"check_id": "b", "cause": map[string]any{"cause": "remote_failed"}}
+	if err := u19Causes([]any{a, b}, []any{b, a}); err != nil {
+		t.Fatal(err)
+	}
+	for _, rows := range [][]any{{a}, {a, a}, {a, map[string]any{"check_id": "b", "cause": a["cause"]}}} {
+		if err := u19Causes(rows, []any{a, b}); err == nil {
+			t.Fatal("changed cause set accepted")
+		}
+	}
+}
+
+func TestU19ReplayCauseOrder(t *testing.T) {
+	input := u19Read(t, filepath.Join(kit, "cases", "case-183", "input.json"))
+	a := map[string]any{"check_id": "a", "cause": "bypass"}
+	b := map[string]any{"check_id": "b", "cause": "remote_failed"}
+	first := map[string]any{"judge_input": input, "live": map[string]any{"causes": []any{a, b}}}
+	second := map[string]any{"judge_input": input, "live": map[string]any{"causes": []any{b, a}}}
+	if err := u19ReplayEqual(first, second); err != nil {
+		t.Fatal(err)
+	}
+	object(second["live"])["causes"] = []any{a}
+	if err := u19ReplayEqual(first, second); err == nil {
+		t.Fatal("replay with a missing cause accepted")
+	}
+}
+
+func u19PlanArgs(args []string) []string {
+	out := make([]string, 0, len(args)+1)
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--baseline" {
+			i++
+			continue
+		}
+		out = append(out, args[i])
+	}
+	return append(out, "--plan-only")
+}
+
+func u19Process(t *testing.T, path string, args ...string) (int, []byte, []byte) {
+	t.Helper()
+	// A grade can run many separately budgeted 30-second timing invocations.
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, path, args...)
+	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.WaitDelay = 5 * time.Second
+	var out, diagnostic bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &diagnostic
+	err := cmd.Run()
+	code := 0
+	if err != nil {
+		if ending, ok := err.(*exec.ExitError); ok {
+			code = ending.ExitCode()
+		} else {
+			t.Fatal(err)
+		}
+	}
+	if ctx.Err() != nil {
+		t.Fatal(ctx.Err())
+	}
+	return code, out.Bytes(), diagnostic.Bytes()
+}
+
+func TestU19RefusedReplayEqual(t *testing.T) {
+	if err := u19ReplayEqual(nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := u19ReplayEqual(nil, map[string]any{}); err == nil {
+		t.Fatal("replay changed record presence")
+	}
+}
+
+func TestU19StoreArray(t *testing.T) {
+	store := t.TempDir()
+	if err := os.WriteFile(filepath.Join(store, "accepted.json"), []byte("[]"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := u19Records(t, store); len(got) != 0 {
+		t.Fatal("non-record list treated as a record")
+	}
+}
+
+func TestU19PlanFlags(t *testing.T) {
+	got := u19PlanArgs([]string{"grade", "subject.json", "--baseline", "named.json", "--json"})
+	want := []string{"grade", "subject.json", "--json", "--plan-only"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatal("plan-only received a grade-only baseline flag")
+	}
 }

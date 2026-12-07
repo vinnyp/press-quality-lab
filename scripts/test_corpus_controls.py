@@ -155,6 +155,23 @@ class CorpusControls(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, '^missing commit$'):
                     growth.resolve_base()
 
+    def test_live_replay_count(self):
+        with tempfile.TemporaryDirectory(prefix='pql-live-count-') as temporary:
+            root = Path(temporary)
+            cases = root / 'cases'
+            cases.mkdir()
+            for number, mode in enumerate(('live', 'replay'), 1):
+                name = f'case-{number:03}'
+                directory = cases / name
+                directory.mkdir()
+                (directory / 'case.json').write_text(json.dumps({
+                    'id': name, 'kind': 'judge-checked',
+                    'input': {'mode': mode, 'verifier': None}}))
+            pending = root / 'pending.txt'
+            pending.write_text('')
+            self.assertEqual(validation.expected_cases(cases, pending),
+                             {'case-001', 'case-002'})
+
     def test_independent_count(self):
         with tempfile.TemporaryDirectory(prefix='pql-count-') as temporary:
             root = Path(temporary)

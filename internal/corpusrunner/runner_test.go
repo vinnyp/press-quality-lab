@@ -545,13 +545,12 @@ func runCorpus(t *testing.T, binary, kit string, active bool) {
 		}
 		found[metadata.ID] = true
 		if metadata.Input.Mode == "live" || metadata.Input.Mode == "replay" {
-			if !pending[metadata.ID] {
-				t.Fatalf("live/replay case missing pending execution: %s", metadata.ID)
+			if pending[metadata.ID] {
+				t.Fatalf("live/replay case still pending: %s", metadata.ID)
 			}
-			// U19 supplies execution of these modes. The draft runner,
-			// schema checks and strict live coverage validate them meanwhile.
+			// TestLiveReplayCorpus runs these real-process cases once in check.sh.
 			t.Run(strings.ReplaceAll(metadata.ID, "-", "_"), func(t *testing.T) {
-				t.Skip("live and replay execution belongs to U19")
+				t.Skip("covered by TestLiveReplayCorpus in check.sh")
 			})
 			continue
 		}

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -61,5 +62,22 @@ func TestU19TwinSeams(t *testing.T) {
 	want := []any{map[string]any{"name": "account-home", "value": "account-home"}, map[string]any{"name": "known-fast", "value": "known-fast"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("twin seams: %v", got)
+	}
+}
+
+func TestU19CheckRunsCorpus(t *testing.T) {
+	raw, err := os.ReadFile("../../check.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "PQL_LIVE_CORPUS=1") || !strings.Contains(string(raw), "-timeout=45m") {
+		t.Fatal("check.sh must run the full live corpus with an explicit timeout")
+	}
+}
+
+func TestU19PlaceholderCredential(t *testing.T) {
+	values, err := fixtureCredentials([]any{map[string]any{"env": map[string]any{"placeholder": "variable"}}}, nil, map[string]any{})
+	if err != nil || len(values) != 0 {
+		t.Fatal("placeholder prevented the engine's declarations refusal")
 	}
 }

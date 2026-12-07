@@ -20,7 +20,8 @@ def expected_cases(cases, pending):
         if case['id'] != directory.name:
             raise ValueError('case id mismatch: ' + directory.name)
         found.add(case['id'])
-        if (case['kind'] == 'judge-checked' and case['input']['verifier'] == 'scripted'
+        if (case['kind'] == 'judge-checked' and (case['input']['verifier'] == 'scripted'
+                    or case['input'].get('mode') in ('live', 'replay'))
                 and case['id'] not in excluded):
             expected.add(case['id'])
     if excluded - found:

@@ -15,13 +15,6 @@ func corpusObject(v any) map[string]any {
 	}
 	return m
 }
-func corpusList(v any) []any {
-	a, ok := v.([]any)
-	if !ok {
-		return nil
-	}
-	return a
-}
 func corpusString(v any) string {
 	s, ok := v.(string)
 	if !ok {
@@ -35,6 +28,10 @@ func fixtureCredentials(declarations, unset []any, credential map[string]any) (m
 	for _, v := range declarations {
 		c := corpusObject(v)
 		name := corpusString(c["env"])
+		// A placeholder declares no variable to set; the engine must refuse it.
+		if name == "" {
+			continue
+		}
 		skip := false
 		for _, u := range unset {
 			skip = skip || u == name
