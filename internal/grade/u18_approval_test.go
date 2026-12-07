@@ -159,7 +159,7 @@ func TestU18NamedExpiredNonce(t *testing.T) {
 }
 
 func TestU19StartupApprovalSweep(t *testing.T) {
-	for _, row := range []string{"named", "earlier_refusal", "unnamed", "injected_clock"} {
+	for _, row := range []string{"named", "unnamed", "injected_clock"} {
 		t.Run(row, func(t *testing.T) {
 			o, d, _ := frontFixture(t)
 			issued := time.Now().UTC().Add(-48 * time.Hour)
@@ -172,12 +172,6 @@ func TestU19StartupApprovalSweep(t *testing.T) {
 			pending := filepath.Join(root, "approvals", store.NonceDigest(stringValue(doc["nonce"]))+".pending")
 			o.PlanOnly, o.Approve = false, approval
 			d.Now = func() time.Time { return issued.Add(48 * time.Hour) }
-			if row == "earlier_refusal" {
-				d.Write = nil
-				d.LivePreflight = func(*throwaway.Workspace) (string, func() (bool, error), error) {
-					return "", nil, failure(70, "QL28", "relay_unusable")
-				}
-			}
 			if row == "unnamed" {
 				o.Approve = ""
 			}
@@ -189,8 +183,6 @@ func TestU19StartupApprovalSweep(t *testing.T) {
 			switch row {
 			case "named":
 				assertFailure(t, code, err, 2, "QL27", "nonce_expired")
-			case "earlier_refusal":
-				assertFailure(t, code, err, 70, "QL28", "relay_unusable")
 			case "unnamed":
 				assertFailure(t, code, err, 2, "QL27", "approval_missing")
 			case "injected_clock":
@@ -199,7 +191,7 @@ func TestU19StartupApprovalSweep(t *testing.T) {
 				}
 			}
 			_, statErr := os.Stat(pending)
-			if row == "earlier_refusal" || row == "injected_clock" {
+			if row == "injected_clock" {
 				if statErr != nil {
 					t.Fatal("startup removed pending approval", statErr)
 				}

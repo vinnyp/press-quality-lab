@@ -1,5 +1,6 @@
 """Report collection 1.2 live coverage; informational unless --strict."""
 import argparse
+import ast
 import json
 from pathlib import Path
 import re
@@ -31,12 +32,35 @@ def exemption_entries(text):
 
 
 def names_test(entry):
-    return bool(re.search(r'\b(?:Test[A-Z0-9_][A-Za-z0-9_]*|scripts/test_[A-Za-z0-9_]+\.py::[A-Za-z0-9_.]+)\b', entry))
+    names = re.findall(r'\b(?:scripts/test_[A-Za-z0-9_]+\.py::[A-Za-z0-9_.:]+|Test[A-Z0-9_][A-Za-z0-9_]*)\b', entry)
+    if not names:
+        return False
+    tracked = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-z'],
+                             capture_output=True, check=True).stdout.decode().split('\0')
+    go_names = set()
+    for name in tracked:
+        if name.endswith('_test.go'):
+            go_names.update(re.findall(r'(?m)^func\s+(Test[A-Za-z0-9_]+)\s*\(', (ROOT / name).read_text()))
+    for name in names:
+        if not name.startswith('scripts/'):
+            if name not in go_names:
+                return False
+            continue
+        file, _, qualified = name.partition('::')
+        if file not in tracked:
+            return False
+        nodes = ast.parse((ROOT / file).read_text()).body
+        for part in qualified.replace('::', '.').split('.'):
+            node = next((n for n in nodes if isinstance(n, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == part), None)
+            if node is None:
+                return False
+            nodes = node.body
+    return True
 
 
 def names_evidence(entry):
-    if names_test(entry):
-        return True
+    if re.search(r'\bTest[A-Z0-9_]|scripts/test_', entry):
+        return names_test(entry)
     match = re.search(r'\bRecord: `([^`]+)`', entry)
     if not match:
         return False

@@ -223,10 +223,11 @@ class TwinTests(unittest.TestCase):
         for old, new in [('case-182', 'renamed-live'), ('case-183', 'renamed-replay')]:
             directory = self.cases / new
             directory.mkdir(parents=True)
-            for name in ('case.json', 'input.json'):
+            for name in ('case.json', 'input.json', 'preimages.json', 'subject.json'):
                 data = json.loads((kit / old / name).read_text())
                 if name == 'case.json':
                     data['id'] = new
+                    data['expect']['report']['live']['statements'] = ['Shared statement']
                     if old == 'case-182':
                         data['input']['live']['replay_twin'] = 'renamed-replay'
                 (directory / name).write_text(json.dumps(data))
@@ -244,12 +245,20 @@ class TwinTests(unittest.TestCase):
 
     def test_equal_and_allowed_fields(self):
         self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
-        self.change('input.json', lambda d: d['evidence'][0].update(expected='collector choice', observed='collector choice'))
+
+    def test_scorecard_statement_exception(self):
+        self.change('case.json', lambda d: d['expect']['report']['live']['statements'].extend([
+            "Replay cannot prove the API's current behaviour, authentication with the real key, real rate limits, the remote effect of writes, bypass traffic, timing, or the effect of request headers, which matching does not compare.",
+            'Recording date: 2026-12-07; digest: recorded; binary digest: binary; MCP executable digest: none.']))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
         self.change('case.json', lambda d: d['expect']['report']['live'].update(grade_id='different'))
         self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
 
     def test_evidence_and_report_and_causes(self):
         for filename, mutate, field in [
+            ('input.json', lambda d: d['evidence'][0].update(expected='different'), 'record'),
+            ('input.json', lambda d: d['evidence'][0].update(observed='different'), 'record'),
+            ('case.json', lambda d: d['expect']['report']['live'].update(statements=['other statement']), 'expect'),
             ('input.json', lambda d: d['evidence'][0].update(outcome='not_held'), 'record'),
             ('input.json', lambda d: d['evidence'][0]['targets'][0].update(id='different'), 'record'),
             ('case.json', lambda d: d['expect']['report']['live']['summary'].update(complete=False), 'expect'),
@@ -289,12 +298,41 @@ class TwinTests(unittest.TestCase):
                          'renamed-live / renamed-replay: live_expect differs\n'
                          '1 judge-checked cases: 29 pieces compared; 0 could not derive (none); 1 outcome disagreements\n')
 
-    def test_counterparts_only(self):
+    def mode_only_fixture(self):
+        live = self.cases / 'renamed-live'
+        original = json.loads((live / 'input.json').read_text())
+        identifier = original['required'][-1]['id']
+        preimages = json.loads((live / 'preimages.json').read_text())
+        preimages[identifier]['runbook'] = 'mode_only'
+        (live / 'preimages.json').write_text(json.dumps(preimages))
+        subject = json.loads((live / 'subject.json').read_text())
+        subject['live']['runbooks'].append({'name': 'mode_only', 'modes': ['live'], 'steps': []})
+        (live / 'subject.json').write_text(json.dumps(subject))
         self.change('input.json', lambda d: (d['evidence'].pop(), d['required'].pop()))
+
+    def test_counterparts_only(self):
+        self.mode_only_fixture()
         self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
         self.change('input.json', lambda d: d['evidence'][0].update(outcome='not_held'))
         self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
                          ['renamed-live / renamed-replay: record differs'])
+
+    def test_required_difference_must_be_declared(self):
+        self.change('input.json', lambda d: (d['evidence'].pop(), d['required'].pop()))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                         ['renamed-live / renamed-replay: required difference is not mode-only runbooks'])
+
+    def test_different_sets_keep_aggregate_expectations(self):
+        self.mode_only_fixture()
+        self.change('case.json', lambda d: d['expect'].update(exit_code=99))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                         ['renamed-live / renamed-replay: expect differs'])
+
+    def test_different_sets_keep_unrelated_causes(self):
+        self.mode_only_fixture()
+        self.change('case.json', lambda d: d['live_expect']['causes'].append({'check_id': 'unknown', 'cause': 'bypass'}))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                         ['renamed-live / renamed-replay: live_expect differs'])
 
     def test_live_baseline_exception_is_scoped(self):
         self.change('case.json', lambda d: d['expect']['judge_output']['comparison'].update(result='different'))

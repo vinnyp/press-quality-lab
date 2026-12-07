@@ -36,7 +36,6 @@ func TestLiveReplayCorpus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	forms := map[string]string{}
 	for _, entry := range entries {
 		source := filepath.Join(kit, "cases", entry.Name())
 		c := u19Read(t, filepath.Join(source, "case.json"))
@@ -51,10 +50,7 @@ func TestLiveReplayCorpus(t *testing.T) {
 		}
 		t.Run(strings.ReplaceAll(entry.Name(), "-", "_"), func(t *testing.T) {
 			form := stringField(input["form"])
-			binary := forms[form]
-			if binary == "" {
-				binary = formtest.BuildLive(t, form)
-			}
+			binary := formtest.BuildLive(t, form)
 			// BuildLive's directory belongs to this subtest. The suite builder caches
 			// compilation, but no path owned by a finished subtest is retained.
 			u19Case(t, engine, binary, source, "", "", nil)

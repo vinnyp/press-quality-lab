@@ -301,9 +301,9 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
 	"cmd/pql/u19_j_test.go":                            "8a83c96656ffb56eff3ef5738b6a20dd1db52dd6c2209afa55bb13aab2bef021",
-	"internal/docrefs/u19_guards_test.go":              "cc0989d4acb9f9f2ee0ccfc443fef848e687f8c67070486e7a3d7827a5a40252",
+	"internal/docrefs/u19_guards_test.go":              "7848922d61e356d08a2c94b302d43e0b6ad7660f7c2be009cbb45f726d171ac8",
 	"cmd/pql/u19h_test.go":                             "ea3a1a19866c7ac1e2afaa52154cd733939e7e0df10c5fd264c71683f2872a04",
-	"internal/corpusrunner/u19_execution_test.go":      "cb65a83fbce5a0a675decbc5e5cde9a80180305499f9c72c96fa2dbdd977ff85",
+	"internal/corpusrunner/u19_execution_test.go":      "8cada6783d1f01541314e5b46a86e040b8cb43e75979adf16f21153dcfeba3e5",
 	"cmd/pql/u18_release_fixture_test.go":              "54e8c71ac467240dc3f6ffbe93b16b6a1378a694b219a670fc350187fb2608eb",
 	"cmd/pql/u18_release_pipeline_test.go":             "5e814ef3b870c0db7dd0af98feac7289299a91f8d79a56790e21d6e53f5e6ce5",
 	"internal/unconfined/u16a_fix4_test.go":            "8c394d04464e3758d8d8c35672a679d5b3cb308625bab2e118fc7dd324b8b4ca",

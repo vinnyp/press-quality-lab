@@ -12,6 +12,7 @@ from decimal import Decimal
 import hashlib
 import importlib.util
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -418,18 +419,27 @@ def twin_problems(cases, specs):
         twin = load(twin_dir / 'case.json')
         records = [load(path.parent / 'input.json'), load(twin_dir / 'input.json')]
         sets = [{r['id'] for r in record['required']} for record in records]
-        common = sets[0] & sets[1]
+        exclusive_checks = sets[0] ^ sets[1]
         different_sets = sets[0] != sets[1]
+        if different_sets:
+            exclusive = []
+            for directory, case, mode in ((path.parent, live, 'live'), (twin_dir, twin, 'replay')):
+                subject = load(directory / case['input']['subject_file'])
+                declaration = subject.get('live', {})
+                books = {r['name'] for r in declaration.get('runbooks', []) if r['modes'] == [mode]}
+                books.update(r['runbook'] for r in declaration.get('modes', []) if r['modes'] == [mode])
+                preimages = load(directory / 'preimages.json')
+                exclusive.append({identifier for identifier, pre in preimages.items() if pre.get('runbook') in books})
+            if sets[0] - sets[1] != exclusive[0] or sets[1] - sets[0] != exclusive[1]:
+                problems.append(live['id'] + ' / ' + twin_id + ': required difference is not mode-only runbooks')
         live_baseline = (live['input']['baseline'] is not None and
                          load(path.parent / live['input']['baseline'])['lane'] == 'live')
 
         def normalize(value, route=()):
             if isinstance(value, dict):
                 omitted = {'tier', 'mode'}
-                if route == ('record', 'evidence', '*'):
-                    omitted |= {'expected', 'observed'}
                 if route[-1:] == ('live',):
-                    omitted |= {'grade_id', 'statements'}
+                    omitted |= {'grade_id'}
                 if route[-1:] == ('summary',):
                     omitted |= {'plan', 'cost_report'}
                 if route == ('live_expect',):
@@ -442,23 +452,24 @@ def twin_problems(cases, specs):
                 return {k: normalize(v, route + (k,)) for k, v in value.items() if k not in omitted}
             if isinstance(value, list):
                 rows = value
+                if route[-2:] == ('live', 'statements'):
+                    rows = [s for s in rows if s not in (
+                        "Replay cannot prove the API's current behaviour, authentication with the real key, real rate limits, the remote effect of writes, bypass traffic, timing, or the effect of request headers, which matching does not compare.",
+                        "Playback serves response headers without Content-Encoding and with a recomputed Content-Length; headers outside the kept and always-masked lists have the value pqlheader.",
+                        "Replay cannot see requests holding masked values other than values the engine placed. A recording's digest proves integrity, not origin; synthetic facts guard against accident, not intent.") and not (isinstance(s, str) and re.fullmatch(
+                            r'Recording date: [^;]+; digest: [^;]+; binary digest: [^;]+; MCP executable digest: [^;]+\.', s))]
                 key = ('check_id' if route in (('record', 'evidence'),
                        ('live_expect', 'causes')) else 'id' if route in (('record', 'required'), ('expect', 'judge_output', 'checks')) else None)
                 if route == ('record', 'evidence', '*', 'targets'):
                     rows = sorted(rows, key=lambda r: (r['kind'], r['id'], r['tier']))
                 if key:
-                    rows = sorted((r for r in rows if not different_sets or r[key] in common), key=lambda r: r[key])
+                    rows = sorted((r for r in rows if r[key] not in exclusive_checks), key=lambda r: r[key])
                 return [normalize(v, route + ('*',)) for v in rows]
             return value
 
         for field, a, b in [('record', records[0], records[1]),
                             ('expect', live['expect'], twin['expect']),
                             ('live_expect', live['live_expect'], twin['live_expect'])]:
-            # When QL16 changes the required set, only counterpart checks have
-            # an equality obligation; aggregate judge results and counts do not.
-            if different_sets and field == 'expect':
-                a = {'judge_output': {'checks': a['judge_output']['checks']}}
-                b = {'judge_output': {'checks': b['judge_output']['checks']}}
             if normalize(a, (field,)) != normalize(b, (field,)):
                 problems.append(live['id'] + ' / ' + twin_id + ': ' + field + ' differs')
     return problems

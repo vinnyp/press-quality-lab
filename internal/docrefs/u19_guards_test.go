@@ -193,6 +193,8 @@ func recordingProblems(tree fs.FS, names []string, floor int) []string {
 			continue
 		}
 		decoder := json.NewDecoder(strings.NewReader(string(data)))
+		var values []any
+		malformed := false
 		for {
 			var value any
 			err := decoder.Decode(&value)
@@ -200,8 +202,21 @@ func recordingProblems(tree fs.FS, names []string, floor int) []string {
 				break
 			}
 			if err != nil {
+				malformed = true
+				// A bad line must not hide a recording later in the file. Keep
+				// already decoded objects too, including pretty-printed facts.
+				for _, line := range strings.Split(string(data), "\n") {
+					var item any
+					if json.Unmarshal([]byte(line), &item) == nil {
+						values = append(values, item)
+					}
+				}
 				break
 			}
+			values = append(values, value)
+		}
+		recognized := false
+		for _, value := range values {
 			doc, ok := value.(map[string]any)
 			if !ok {
 				continue
@@ -213,6 +228,7 @@ func recordingProblems(tree fs.FS, names []string, floor int) []string {
 			if part != "facts" && part != "exchange" && part != "refusal" && part != "outcomes" {
 				continue
 			}
+			recognized = true
 			set := path.Dir(name)
 			if path.Base(set) == "exchanges" {
 				set = path.Dir(set)
@@ -222,6 +238,9 @@ func recordingProblems(tree fs.FS, names []string, floor int) []string {
 				problems = append(problems, name+": email-like value")
 				break
 			}
+		}
+		if malformed && recognized {
+			problems = append(problems, name+": not JSON lines")
 		}
 	}
 	observed := len(sets)
@@ -258,7 +277,7 @@ func TestU19RecordingControls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, row := range []string{"missing_facts", "facts_part", "false_identity", "false_credentials", "renamed_exchange", "email", "encoded_email", "binary_email", "floor", "content_floor", "json_lines", "example"} {
+	for _, row := range []string{"missing_facts", "facts_part", "false_identity", "false_credentials", "renamed_exchange", "email", "encoded_email", "binary_email", "floor", "content_floor", "json_lines", "invalid_json_lines", "invalid_tail", "foreign_text", "example"} {
 		t.Run(row, func(t *testing.T) {
 			tree := fstest.MapFS{"scripts/check-recordings.py": {Data: pattern}, "renamed/facts.json": {Data: []byte(`{"part":"facts","synthetic":{"loopback_identity":true,"synthetic_credentials":true}}`)}, "renamed/exchanges/part": {Data: exchange}}
 			names := []string{"renamed/facts.json", "renamed/exchanges/part"}
@@ -267,6 +286,16 @@ func TestU19RecordingControls(t *testing.T) {
 			}
 			want := []string{"renamed: synthetic facts"}
 			switch row {
+			case "foreign_text":
+				tree["unrelated.go"] = &fstest.MapFile{Data: []byte("package unrelated")}
+				names = append(names, "unrelated.go")
+				want = nil
+			case "invalid_tail":
+				tree["renamed/exchanges/part"].Data = append(append([]byte{}, exchange...), []byte("\nnot JSON")...)
+				want = []string{"renamed/exchanges/part: not JSON lines"}
+			case "invalid_json_lines":
+				tree["renamed/exchanges/part"].Data = []byte("not JSON\n" + string(exchange))
+				want = []string{"renamed/exchanges/part: not JSON lines"}
 			case "missing_facts":
 				tree["renamed/facts.json"].Data = []byte(`{"part":"facts"}`)
 			case "json_lines":
@@ -350,8 +379,52 @@ func TestU19TrackedRecordings(t *testing.T) {
 }
 
 func TestU19CasesBudget(t *testing.T) {
-	if !strings.Contains(ciWorkflow(t), "  cases:\n    timeout-minutes: 120\n    runs-on: ubuntu-24.04\n") {
+	if !casesBudget(ciWorkflow(t)) {
 		t.Fatal("cases job budget missing")
+	}
+}
+
+func casesBudget(text string) bool {
+	section, job := "", ""
+	var budgets []string
+	for _, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		key, value, found := strings.Cut(trimmed, ":")
+		if !found {
+			continue
+		}
+		indent := len(line) - len(strings.TrimLeft(line, " "))
+		if indent == 0 {
+			section = key
+		}
+		if section == "jobs" && indent == 2 {
+			job = key
+		}
+		if section == "jobs" && job == "cases" && indent == 4 && key == "timeout-minutes" {
+			budgets = append(budgets, strings.TrimSpace(value))
+		}
+	}
+	return reflect.DeepEqual(budgets, []string{"120"})
+}
+
+func TestU19CasesBudgetControls(t *testing.T) {
+	for _, row := range []struct {
+		name, text string
+		want       bool
+	}{
+		{"Reordered", "jobs:\n  cases:\n    runs-on: ubuntu-24.04\n    # budget\n    timeout-minutes: 120\n", true},
+		{"Missing", "jobs:\n  cases:\n    runs-on: ubuntu-24.04\n", false},
+		{"OtherJob", "jobs:\n  gate:\n    timeout-minutes: 120\n  cases:\n    timeout-minutes: 60\n", false},
+		{"Nested", "jobs:\n  cases:\n    steps:\n      timeout-minutes: 120\n", false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			if got := casesBudget(row.text); got != row.want {
+				t.Fatalf("got %t want %t", got, row.want)
+			}
+		})
 	}
 }
 

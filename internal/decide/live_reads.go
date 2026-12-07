@@ -68,13 +68,17 @@ func computationReads(ch plan.Check, e Evidence) []observe.Invocation {
 // Only exchange-level reasons propagate from steps read by a computation.
 // Their crashes and exits belong to those steps' own checks (QA7).
 func readExchangeDecision(ch plan.Check, inv observe.Invocation, e Evidence) (Result, int) {
+	return readStepExchangeDecision(ch, inv, e, false)
+}
+
+func readStepExchangeDecision(ch plan.Check, inv observe.Invocation, e Evidence, compared bool) (Result, int) {
 	own := invocationCheck(ch, inv)
 	own.Preimage["coverage_expects_success"] = expectsSuccessfulStep(ch, e)
 	own.Preimage["read_exchanges_only"] = true
 	r, step := liveInvocationDecisionFor(own, inv, e)
-	// A refused request never became an exchange and is absent from the feed.
-	// Step 10's store-only reason concerns a relayed exchange, so retain it.
-	if step == 8 || step == 10 && r.Cause == "store_not_read_alone" || step >= 11 && step <= 14 || step == 19 {
+	// A computation's feed contains exchanges only. Compared steps are the
+	// check's own invocations, including requests refused before an exchange.
+	if step == 8 || step == 10 && compared || step >= 11 && step <= 14 || step == 19 {
 		return invocationCause(own, inv, r), step
 	}
 	return Result{}, 0

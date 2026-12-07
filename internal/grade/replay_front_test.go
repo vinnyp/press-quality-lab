@@ -220,6 +220,9 @@ func TestReplayBaselineRefusals(t *testing.T) {
 func TestReplayStatementsAndReport(t *testing.T) {
 	set := &ReplaySet{Digest: strings.Repeat("a", 64), Facts: strictjson.Object{"date": "2026-12-02T12:00:00Z", "binary_digest": strings.Repeat("b", 64), "mcp_executable_digest": strings.Repeat("c", 64)}}
 	live := replayLive(set)
+	if approval, present := live["approval"]; !present || approval != nil {
+		t.Fatalf("replay approval: present=%t value=%v", present, approval)
+	}
 	text := string(strictjson.Write(live["statements"]))
 	for _, literal := range []string{"2026-12-02T12:00:00Z", strings.Repeat("a", 64), strings.Repeat("b", 64), strings.Repeat("c", 64), "filesystem confinement", "environment only", "API's current behaviour", "authentication with the real key", "real rate limits", "remote effect of writes", "bypass traffic", "timing", "request headers", "Content-Encoding", "Content-Length", "pqlheader", "integrity, not origin", "masked values other than values the engine placed"} {
 		if !strings.Contains(text, literal) {

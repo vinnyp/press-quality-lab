@@ -111,8 +111,9 @@ func liveLevel7(ch plan.Check, c observe.Controls, e Evidence) Result {
 			best, priority, bestOrder = invocationCause(own, inv, r), step, order
 		}
 	}
-	for _, inv := range append(computationReads(ch, e), comparedInvocations(ch, e)...) {
-		if r, step := readExchangeDecision(ch, inv, e); r.Level != 0 {
+	reads := computationReads(ch, e)
+	for i, inv := range append(reads, comparedInvocations(ch, e)...) {
+		if r, step := readStepExchangeDecision(ch, inv, e, i >= len(reads)); r.Level != 0 {
 			order := liveInvocationOrder(ch, inv, e)
 			if step < priority || step == priority && order < bestOrder {
 				best, priority, bestOrder = r, step, order

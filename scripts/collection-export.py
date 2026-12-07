@@ -26,14 +26,14 @@ def digest(name):
     return hashlib.sha256(name.encode("utf-8")).digest()
 
 
-def cases(directories):
+def cases(directories, offline_only=True):
     """Offline cases only. A live case's form has no behaviour recording, and a
     replay case's recording set holds the live grade's outcomes, so neither can
     be exported blind; the live corpus had its own blind derivation (KTD3)."""
     return [(index, path.parent, case) for index, directory in enumerate(directories)
             for path in sorted(directory.glob("*/case.json"))
             for case in (load(path),)
-            if case["input"].get("mode", "offline") == "offline"]
+            if not offline_only or case["input"].get("mode", "offline") == "offline"]
 
 
 def local(root, name):
@@ -214,7 +214,7 @@ def main():
     elif args.out is None or args.map is None:
         parser.error("export requires --out and --map")
     try:
-        corpus = cases(args.cases)
+        corpus = cases(args.cases, offline_only=args.check is None)
         if args.check is not None:
             return check(args, corpus)
         export(args, corpus)

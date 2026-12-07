@@ -8,6 +8,36 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 )
 
+func TestU19ComparedRefusal(t *testing.T) {
+	for _, name := range []string{"Refused", "Unattributed"} {
+		t.Run(name, func(t *testing.T) {
+			ch, e := authoredRequestFixture()
+			ch.Preimage["predicate"] = "stdout_equals"
+			ch.Preimage["expected"] = plan.Object{"literal": "ok"}
+			ch.Preimage["parameters"] = plan.Object{"compares": plan.Object{"steps": plan.Array{"before", "own"}}}
+			e.Invocations[0].Run.Stdout = []byte("ok")
+			before := e.Invocations[0]
+			before.Key = observe.Key{"runbook": "book", "step": "before"}
+			before.Run.Live = &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}}
+			cause := "relay_refused_request"
+			if name == "Refused" {
+				before.Run.Live.Exchanges = []observe.Exchange{{Refusal: "QL29"}}
+			} else {
+				before.Run.Live.Unattributed = true
+				cause = "unattributed_exchange"
+			}
+			e.Captures = []observe.Invocation{before}
+			got := Resolve(ch, observe.Controls{}, e)
+			if got.Outcome != NotObserved || got.Reason != "network_unverifiable" || got.Cause != cause {
+				t.Fatalf("got %+v", got)
+			}
+			if _, step := liveInvocationDecisionFor(invocationCheck(ch, before), before, e); step != 10 {
+				t.Fatalf("refusal at step %d", step)
+			}
+		})
+	}
+}
+
 func TestU19ReadRefusal(t *testing.T) {
 	for _, name := range []string{"Refused", "Unattributed"} {
 		t.Run(name, func(t *testing.T) {

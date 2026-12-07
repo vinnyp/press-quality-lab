@@ -433,6 +433,16 @@ with tempfile.TemporaryDirectory(prefix="pql-export-controls-") as temporary:
     third = next(p for p in candidates if p.parent.name not in ("case-001", other.parent.name))
     for path in (other, third):
         shutil.copytree(path.parent, scratch_cases / path.parent.name, symlinks=True)
+    offline_count = len(list(scratch_cases.glob('*/case.json')))
+    excluded_ids = []
+    for mode in ('live', 'replay'):
+        path = next(p for p in sorted((active / 'cases').glob('*/case.json')) if json.loads(p.read_text())['input'].get('mode') == mode)
+        shutil.copytree(path.parent, scratch_cases / path.parent.name, symlinks=True)
+        excluded_ids.append(json.loads(path.read_text())['id'])
+        preimages = scratch_cases / path.parent.name / 'preimages.json'
+        planted = json.loads(preimages.read_text())
+        planted[mode + '_only_check_marker'] = {}
+        preimages.write_text(json.dumps(planted))
 
     def export_run(*arguments, expected=0, message="", kit=source):
         result = subprocess.run(
@@ -457,12 +467,20 @@ with tempfile.TemporaryDirectory(prefix="pql-export-controls-") as temporary:
     if snapshot(first) != snapshot(second) or (root / "first-map.json").read_bytes() != (root / "second-map.json").read_bytes():
         raise RuntimeError("export control: repeated exports differ")
     exported = list((first / "cases").glob("*/case.json"))
+    exported_ids = {c['id'] for c in json.loads((root / 'first-map.json').read_text())['cases'].values()}
+    if len(exported) != offline_count or exported_ids.intersection(excluded_ids):
+        raise RuntimeError('export control: live or replay case exported')
     if len(exported) < 3 or len(list((first / "behaviour").glob("*.json"))) < 2:
         raise RuntimeError("export control: needs three cases across two forms")
     if any(set(json.loads(path.read_text())) != {"id", "input"} for path in exported):
         raise RuntimeError("export control: case must contain only id and input")
     print("export control: repeated exports of three cases across two forms are byte-identical; no kind")
     export_run("--check", first)
+    for mode in ('live', 'replay'):
+        leak = first / 'subjects/leak-control.txt'
+        leak.write_text(mode + '_only_check_marker')
+        export_run('--check', first, expected=1, message='check id in content: ' + mode + '_only_check_marker')
+        leak.unlink()
     export_run("--out", first, "--map", root / "unused-map.json", expected=2, message="--out must not exist")
     print("export control: existing output refused")
     export_run("--out", root / "inside", "--map", root / "inside/map.json", expected=2, message="--map must not lie inside --out")
