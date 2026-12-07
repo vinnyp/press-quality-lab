@@ -1,7 +1,7 @@
 package main
 import("fmt";"os";"os/signal";"path/filepath";"runtime";"strconv";"strings";"syscall";"time";"unsafe")
 func check(e error){if e!=nil{panic(e)}}
-func write(p,s string){check(os.WriteFile(p,[]byte(s),0600))}
+func write(p,s string){tmp:=p+".tmp";check(os.WriteFile(tmp,[]byte(s),0600));check(os.Rename(tmp,p))}
 func wait(p string) []byte {end:=time.Now().Add(8*time.Second);for time.Now().Before(end){b,e:=os.ReadFile(p);if e==nil{return b};if !os.IsNotExist(e){panic(e)};time.Sleep(10*time.Millisecond)};panic("wait expired")}
 func spawn(path string, words []string, flags uint16) int {
  p,e:=syscall.BytePtrFromString(path);check(e);a,e:=syscall.SlicePtrFromStrings(append([]string{path},words...));check(e);env,e:=syscall.SlicePtrFromStrings(os.Environ());check(e)

@@ -110,6 +110,19 @@ func TestMacOSComputationOperations(t *testing.T) {
 	}
 }
 
+// Each handshake has one writer and a fresh directory. Publish its complete
+// contents by rename so a polling reader cannot observe an empty or partial file.
+func writeEvidenceFile(t *testing.T, path string, data []byte) {
+	t.Helper()
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func waitEvidenceFile(t *testing.T, path string) []byte {
 	t.Helper()
 	end := time.Now().Add(confine.ScaledForTest("wait_5s", 5*time.Second))
@@ -216,9 +229,7 @@ func TestMacOSComputationSurvivorIsolation(t *testing.T) {
 					}
 				}()
 				laterPID := waitEvidenceFile(t, filepath.Join(laterHome, "ready"))
-				if err := os.WriteFile(filepath.Join(home, "trigger"), []byte(string(laterPID)+"\n"+laterHome), 0600); err != nil {
-					t.Fatal(err)
-				}
+				writeEvidenceFile(t, filepath.Join(home, "trigger"), []byte(string(laterPID)+"\n"+laterHome))
 				var events [1]unix.Kevent_t
 				deadline := time.Now().Add(confine.ScaledForTest("wait_5s", 5*time.Second))
 				var n int
@@ -238,9 +249,7 @@ func TestMacOSComputationSurvivorIsolation(t *testing.T) {
 				if _, err := os.Stat(filepath.Join(home, "returned")); !os.IsNotExist(err) {
 					t.Fatalf("survivor returned: %v", err)
 				}
-				if err := os.WriteFile(filepath.Join(laterHome, "release"), []byte("release"), 0600); err != nil {
-					t.Fatal(err)
-				}
+				writeEvidenceFile(t, filepath.Join(laterHome, "release"), []byte("release"))
 				result, err := p.Wait()
 				if err != nil {
 					t.Fatal(err)
