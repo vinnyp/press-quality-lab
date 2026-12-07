@@ -77,7 +77,7 @@ Sync, enumeration, list and search forms:
 - fallback_missing makes list or sync use the local store only on API unavailable, omitting source from the fallback; other errors still fail.
 - store_no_source removes source from successful list --local output only.
 - missing_source removes source from every successful CLI JSON document, after any sync save.
-- nondeterministic adds nonce with the current Unix nanosecond timestamp to each successful CLI JSON document.
+- nondeterministic adds nonce with the current Unix nanosecond timestamp rounded down to a whole microsecond to each successful CLI JSON document.
 - volatile_output adds volatile with the current Unix nanosecond timestamp to each successful CLI JSON document.
 - echo_base_url adds base_url with LIVE_SUBJECT_BASE_URL to each successful CLI JSON document.
 - server_error_success turns a CLI error exactly API status 503 into success with empty records, end true and source store.
