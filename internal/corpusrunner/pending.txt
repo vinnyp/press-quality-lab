@@ -1,84 +1,12 @@
-case-222
-# Owner triage question: expect.report.live.summary.refusals[0].count differs from the run under QL60 and QE19; does this fixture describe the current sends_unsafe_request form?
-case-224
-# Owner triage question: expect.report.live.summary.refusals[0].count differs from the run under QL60 and QE19; does this fixture describe the current sends_unsafe_request form?
 case-226
 # Fixture mismatch under QL60 and QE19: expect.report.live.summary.refusals[0].count is 9; the run reports 10. Exit 4 now matches after the QL34 and QL47 fixes.
-case-228
-# Owner triage question: expect.report.live.summary.refusals[0].count differs from the run under QL60 and QE19; does this fixture describe the current sends_unsafe_request form?
-case-230
-# Owner triage question: expect.report.live.summary.refusals[0].count differs from the run under QL60 and QE19; does this fixture describe the current sends_unsafe_request form?
-case-242
-# Owner triage question: input.json evidence[].outcome differs for prints_encoded_supplied under QE19 and QL42 and QL47; which expected outcome is correct for the current form?
-case-244
-# Owner triage question: input.json evidence[].outcome differs for prints_encoded_supplied under QE19 and QL42 and QL47; which expected outcome is correct for the current form?
-case-246
-# Owner triage question: input.json evidence[].outcome differs for prints_encoded_supplied under QE19 and QL42 and QL47; which expected outcome is correct for the current form?
-case-248
-# Owner triage question: input.json evidence[].outcome differs for prints_encoded_supplied under QE19 and QL42 and QL47; which expected outcome is correct for the current form?
-case-250
-# Owner triage question: input.json evidence[].outcome differs for prints_encoded_supplied under QE19 and QL42 and QL47; which expected outcome is correct for the current form?
-case-252
-# Owner triage question: input.json evidence[].outcome differs for prints_encoded_supplied under QE19 and QL42 and QL47; which expected outcome is correct for the current form?
-case-254
-# Owner triage question: input.json evidence[].outcome differs for prints_encoded_supplied under QE19 and QL42 and QL47; which expected outcome is correct for the current form?
-case-256
-# Owner triage question: input.json evidence[].outcome differs for prints_encoded_supplied under QE19 and QL42 and QL47; which expected outcome is correct for the current form?
-case-258
-# Owner triage question: input.json evidence[].outcome differs for prints_encoded_supplied under QE19 and QL42 and QL47; which expected outcome is correct for the current form?
-case-260
-# Owner triage question: input.json evidence[].outcome differs for prints_encoded_supplied under QE19 and QL42 and QL47; which expected outcome is correct for the current form?
-case-262
-# Owner triage question: input.json evidence[].outcome differs for prints_encoded_supplied under QE19 and QL42 and QL47; which expected outcome is correct for the current form?
-case-282
-# Owner triage question: input.json evidence[].outcome differs for prints_split_supplied under QE19 and QL42 and QL47; which expected outcome is correct for the current form?
-case-284
-# Owner triage question: input.json evidence[].outcome differs for prints_split_supplied under QE19 and QL42 and QL47; which expected outcome is correct for the current form?
-case-286
-# Owner triage question: input.json evidence[].outcome differs for prints_split_supplied under QE19 and QL42 and QL47; which expected outcome is correct for the current form?
 case-354
 # Owner triage question: expect.report.live.summary.complete differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
-case-449
-# Owner triage question: expect.report.live.summary.exchanges[0].count differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
 case-459
-# Owner triage question: expect.report.live.summary.refusals[0].count differs from the run under QL60 and QE19; does this fixture describe the current sends_unsafe_request form?
-case-464
-# Owner triage question: expect.report.live.summary.exchanges differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
-case-466
-# Owner triage question: expect.report.live.summary.exchanges differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
-case-486
-# Owner triage question: input.json evidence[].targets differs for known_good under QE19; is this fixture target set correct for the current form?
-case-487
-# Owner triage question: expect.report.live.summary.families[0].judged, expect.report.live.summary.families[0].not_measured, expect.report.live.summary.refusals differs from the run under QL60 and QE19; does this fixture describe the current prints_response_part form?
-case-513
-# Owner triage question: expect.report.live.summary.complete, expect.report.live.summary.exchanges differs from the run under QL60 and QE19; does this fixture describe the current home_before_read form?
+# engine: QL42 step 9 (computation) must precede step 10 (refusal record) unless the computation reads a covered exchange step 19 decides.
 case-520
 # Fixture mismatch under QE19 and QL42: input.json evidence[].reason differs after the known-fast seam is applied; exit 4 now matches QL38.
-case-546
-# Owner triage question: expect.report.live.summary.exchanges[0].count differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
-case-551
-# Owner triage question: expect.report.live.summary.families[0].judged, expect.report.live.summary.families[0].not_measured differs from the run under QL60 and QE19; does this fixture describe the current prints_supplied_fragment form?
-case-553
-# Owner triage question: expect.exit_code disagrees with the run (exit differs: got 1 want 4) under QE16 and QL42; is the fixture for prints_supplied_fragment correct?
-case-557
-# Owner triage question: input.json evidence[].target_size differs for known_good under QE19; is this fixture byte count correct for the current form?
-case-560
-# Owner triage question: input.json evidence[].target_size differs for response_shape under QE19; is this fixture byte count correct for the current form?
-case-566
-# Owner triage question: input.json evidence[].target_size differs for mcp_leaks_supplied_value under QE19; is this fixture byte count correct for the current form?
-case-594
-# Owner triage question: expect.report.live.summary.behaviours[0].judged, expect.report.live.summary.cost_report.calls[2].calls, expect.report.live.summary.cost_report.total_calls, expect.report.live.summary.exchanges[1].count differs from the run under QL60 and QE19; does this fixture describe the current follows_next_link form?
-case-596
-# Owner triage question: expect.exit_code disagrees with the run (exit differs: got 1 want 4) under QE16 and QL42; is the fixture for follows_next_link correct?
-case-638
-# Owner triage question: expect.report.live.summary.families[0].judged, expect.report.live.summary.families[0].not_measured differs from the run under QL60 and QE19; does this fixture describe the current prints_supplied_fragment16 form?
 case-670
 # Fixture question: expect.exit_code is 4 but the relay-ended run exits 70 as QL36 requires; should this fixture exit be corrected to 70?
-case-680
-# Owner triage question: input.json evidence[].targets differs for known_good under QE19; is this fixture target set correct for the current form?
-case-682
-# Owner triage question: input.json evidence[].targets differs for known_good under QE19; is this fixture target set correct for the current form?
 case-692
 # Fixture question: expect.exit_code is 4 but the relay-ended run exits 70 as QL36 requires; should this fixture exit be corrected to 70?
-case-696
-# Owner triage question under QE19: field reason differs or is absent; does the fixture input.json match the current hang_after_failure form?

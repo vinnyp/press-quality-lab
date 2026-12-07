@@ -127,7 +127,9 @@
       "remote": "remote",
       "store": "store"
     },
-    "env": {},
+    "env": {
+      "LIVE_SUBJECT_VALUE_STREAM": "stderr"
+    },
     "personal_args": [],
     "kept_headers": [],
     "commands": [

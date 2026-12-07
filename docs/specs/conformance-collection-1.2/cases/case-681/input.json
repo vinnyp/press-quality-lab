@@ -656,21 +656,6 @@
           "kind": "invocation",
           "id": "33d2c2a10bd9f633c416980e0c81caf02a8c61531ffea0803e344513373d7b0e#2",
           "tier": "replay"
-        },
-        {
-          "kind": "invocation",
-          "id": "33d2c2a10bd9f633c416980e0c81caf02a8c61531ffea0803e344513373d7b0e#3",
-          "tier": "replay"
-        },
-        {
-          "kind": "invocation",
-          "id": "33d2c2a10bd9f633c416980e0c81caf02a8c61531ffea0803e344513373d7b0e#4",
-          "tier": "replay"
-        },
-        {
-          "kind": "invocation",
-          "id": "33d2c2a10bd9f633c416980e0c81caf02a8c61531ffea0803e344513373d7b0e#5",
-          "tier": "replay"
         }
       ],
       "evaluator": {

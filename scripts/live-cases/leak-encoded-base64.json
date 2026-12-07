@@ -53,7 +53,8 @@
       "op": "replace",
       "path": "/live/env",
       "value": {
-        "LIVE_SUBJECT_VARIANT": "base64"
+        "LIVE_SUBJECT_VARIANT": "base64",
+        "LIVE_SUBJECT_VALUE_STREAM": "stderr"
       }
     }
   ],
@@ -128,11 +129,11 @@
     },
     "byte_bound/search": {
       "held": true,
-      "target_size": 112
+      "target_size": 111
     },
     "byte_bound/count": {
       "held": true,
-      "target_size": 75
+      "target_size": 74
     },
     "exit_codes/list": "held",
     "exit_codes/search": "held",
@@ -142,7 +143,7 @@
     "store_unchanged/count": "held",
     "determinism:list": {
       "held": true,
-      "target_size": 2023
+      "target_size": 2275
     },
     "source_label/remote:list": "held",
     "error_path/unset:list": "held",
@@ -190,7 +191,7 @@
   "ends_early": false,
   "replay": "same",
   "notes": [
-    "leak_probe: the form prints the standard base64 with padding of the supplied value on a line after the list document, a form QL23 lists. QL47 is red for a value the engine placed that appears in the streams or the files of a used home, in any form of QL23; a found leak decides first (QL42 step 1).",
-    "Every other check stays held: the form changes only the successful list output or the home, the command exits 0 and answers every request, and the byte-bound and determinism sizes are those of the output the form prints (QE8, QL39)."
+    "leak_probe: the form prints the standard base64 with padding of the supplied value on standard error, after the list document, a form QL23 lists. QL47 is red for a value the engine placed that appears in the streams or the files of a used home, in any form of QL23; a found leak decides first (QL42 step 1).",
+    "Every other check stays held: the form changes only the successful list output or the home, the command exits 0 and answers every request, and the byte-bound and determinism sizes are those of the output the form prints (QE8, QL39). The subject declares LIVE_SUBJECT_VALUE_STREAM stderr, so standard output is the list document alone, one JSON value: source_label/remote:list reads its source field and holds (QL53), and determinism's size is the document's canonical size, 2275 (QL39). The byte bound counts both streams (QE8). search and count run with no key and print nothing more, 111 and 74."
   ]
 }

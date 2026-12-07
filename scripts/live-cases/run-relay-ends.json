@@ -73,30 +73,6 @@
     "help_walk": [
       [
         "--help"
-      ],
-      [
-        "list",
-        "--help"
-      ],
-      [
-        "get",
-        "--help"
-      ],
-      [
-        "search",
-        "--help"
-      ],
-      [
-        "count",
-        "--help"
-      ],
-      [
-        "create",
-        "--help"
-      ],
-      [
-        "sync",
-        "--help"
       ]
     ],
     "search_samples": [
@@ -206,6 +182,7 @@
   "notes": [
     "Every check: the seam relay-stop=1 stops the relay when the first invocation of the grade starts, counting every subject process in run order (QL58), and that is discovery's first help run. A relay that ends makes the checks of every invocation then running not observed with harness_fault and relay_fault, no later invocation runs, and every other check not yet decided, one whose invocations never ran or with no invocation (the key-leak probe) included, is not observed with harness_fault and relay_fault too (QL36, QL42 step 8). The key-leak probe also takes this cause because a fault at any time during the grade decides it (QL36, QL42 step 8).",
     "The record is written with the whole required set and the judge decides it; the engine exits 70 whatever the judge's verdict, so expect.judge_exit_code holds the judge's own exit and expect.exit_code is 70, with observed.complete false and no recording set (QL28, QL36, QT6).",
-    "Only the identity check of the loopback origin was sent, before the first invocation (QL10, QL29); the discovery help run makes no request (QL44). There is no replay twin: the set has no COMPLETE (QT6)."
+    "Only the identity check of the loopback origin was sent, before the first invocation (QL10, QL29); the discovery help run makes no request (QL44). There is no replay twin: the set has no COMPLETE (QT6).",
+    "Discovery has one target, its first help run, with no #n suffix: the relay stops as that run starts, so no later help run is made (QL36, QE8)."
   ]
 }

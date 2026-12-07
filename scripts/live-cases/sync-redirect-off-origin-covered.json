@@ -92,11 +92,8 @@
       ]
     ],
     "search_samples": [
-      "d",
       "a",
-      "f",
-      "b",
-      "e"
+      "b"
     ]
   },
   "outcomes": {
@@ -244,6 +241,7 @@
     "sync/run: position 1, GET widgets, is answered 200; position 2, GET widgets?cursor=2, is answered 308. Its Location, resolved against the upstream request's URL, has another host and port than the declared origin, so QL31 passes it back unchanged and records both values. known_good refuses redirects, so no request follows: the 308 is the last exchange of its position, and the sync's pinned requests are a paged request assertion (cursor paging), so the 308 is a covered exchange with the cause bypass, reason network_unverifiable (Terms, covered exchange, third branch; QL46's end of a sequence: such a position never ends a sequence). QL35's first signal does not apply first, at step 15: the Location is not on the upstream origin. QL52's order for the run: step 1 compares positions 1 and 2 (up to the first covered position) and both match the pinned GET widgets and its cursor=2 page; step 2 finds the covered exchange at position 2, not after the sequence's end, so the run is not observed with network_unverifiable and bypass.",
     "sync/list, sync/search, sync/nonsense, sync/count and sync/completeness: the sync got a non-2xx answer and exited 1 before saving, so it did not exit by itself with a success code; each is not observed with precondition_unmet and sync_ended, which QL52 tries before the sync run's covered exchange, both at QL42 step 21.",
     "Every other check stays held as in cli-known-good: the rule fires once, on the sync's own run, and no other invocation sees a redirect; the key-leak probe saw the key go out in forwarded requests and found it nowhere outside its location (QL47); the redirect's off-origin Location is listed on the scorecard, not judged (QL31).",
-    "Observed calls: the sync run makes 2 calls instead of 3, page 1 and the 308, both answered (QL33: every other forwarded exchange), so sync 15 and answered 40; injected 9 as in cli-known-good. Replay serves the recorded 308 and gives the same outcomes; step 26 never replaces a not-observed result. One-input twin: sync-redirect-off-origin-twin, the same fixture without the switch."
+    "Observed calls: the sync run makes 2 calls instead of 3, page 1 and the 308, both answered (QL33: every other forwarded exchange), so sync 15 and answered 40; injected 9 as in cli-known-good. Replay serves the recorded 308 and gives the same outcomes; step 26 never replaces a not-observed result. One-input twin: sync-redirect-off-origin-twin, the same fixture without the switch.",
+    "The search sample holds 2 keys, a and b: the sync ended after its first page, so the store holds page 1 alone, and sync/search has 2 search targets (QL52)."
   ]
 }

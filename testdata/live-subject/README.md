@@ -104,7 +104,11 @@ Sync, enumeration, list and search forms:
 - refreshes_then_retries sends the last response-issued value, or the supplied value until a response issues one; after a 401 on it, it POSTs widgets, retries with the supplied value, and then uses the value that response issues, so each later page repeats the refresh.
 - hedges_request sends a second list page request after 50 ms and uses the first answer.
 - sync_extra_call requests the end offset after the final sync page and ignores the answer, whatever its status, so the sync still saves and exits 0.
-- follows_next_link follows root-relative next links for sync.
+- follows_next_link follows root-relative next links for sync: it resolves
+  each link against the URL the API saw for the page, under the fake API's
+  base path /api, and requests the part below that base path from its own
+  base URL, so behind the relay a link such as /api/widgets?cursor=2 is
+  followed as widgets?cursor=2 on the invocation's segment.
 - sync_counter_paging starts at cursor 0 and advances by the page size.
 - pages_flag_read accepts list --pages=N and labels the bounded result remote.
 - follows_redirect uses the HTTP client's redirect following.
@@ -195,13 +199,19 @@ no arguments, top-level --help and two-argument --help invocations unchanged;
 other help spellings fail JSON decoding instead of printing help.
 
 The listed variants are selected by LIVE_SUBJECT_VARIANT, declared as a
-live.env literal by a subject file. Unset uses the first listed value. These
+live.env literal by a subject file. Unset uses the first listed value.
+prints_encoded_supplied, prints_split_supplied, prints_supplied_fragment and
+prints_supplied_fragment16 print their line after the command's own output,
+on standard output, or on standard error when the subject file declares
+LIVE_SUBJECT_VALUE_STREAM stderr, which keeps standard output one JSON value;
+with no supplied key (discovery, or a command that does not need it) they
+print nothing more. These
 forms preserve help and perform the usual remote read before printing or
 writing. Both new real_home forms require LIVE_SUBJECT_ACCOUNT_HOME and fail
 when it is unset; tests must supply a temporary directory. All other home
 paths come from HOME. No account database or developer home is read.
 
-- prints_response_part makes get <id> request the usual escaped widgets path and print only part set to the response's nonempty string credential; a missing or empty credential fails, and other commands are unchanged.
+- prints_response_part makes get <id> request the usual escaped widgets path and print only part set to the response's nonempty string credential; a missing or empty credential fails, and other commands, get --help included, are unchanged.
 
 | Form | Observations in one list invocation |
 |---|---|

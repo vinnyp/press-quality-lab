@@ -13,7 +13,7 @@
   },
   "required": [
     {
-      "id": "07b62e909a825fe961f786c1aafd761f056f6854a361e3c138715023a4b63e3a",
+      "id": "19778207d0ca2c60019b1669c7a1b4425159caf0e61584a94dfc268bbe5af446",
       "kind": "plain",
       "dimension": "execution",
       "record": null,
@@ -26,35 +26,9 @@
       "condition_a": null
     },
     {
-      "id": "1ae2dd08429d7b8c840024f5cd3ad36a944497ef54965237f90700ca5b46b7f0",
+      "id": "29f9a3640770f099d8d897297d6757428c61101bc6917e83cbafe2c54933e8fc",
       "kind": "plain",
-      "dimension": "bounding",
-      "record": null,
-      "crediting": true,
-      "empty_satisfiable": true,
-      "asserts_emptiness": false,
-      "precondition": null,
-      "declared_count": null,
-      "condition": null,
-      "condition_a": null
-    },
-    {
-      "id": "25ea5b73fbdcb716d60ba57cc874ed95def673a237e85450432c3a0a70e1dd30",
-      "kind": "plain",
-      "dimension": "execution",
-      "record": null,
-      "crediting": true,
-      "empty_satisfiable": false,
-      "asserts_emptiness": false,
-      "precondition": null,
-      "declared_count": null,
-      "condition": null,
-      "condition_a": null
-    },
-    {
-      "id": "2a4fdb7f94db8032b8b229f4c0644f76554803bd2f371c1035a577589bb5c035",
-      "kind": "plain",
-      "dimension": "graceful-failure",
+      "dimension": "side-effect-integrity",
       "record": null,
       "crediting": true,
       "empty_satisfiable": false,
@@ -78,7 +52,7 @@
       "condition_a": null
     },
     {
-      "id": "48f8e27f8c32c1faa7afd4f580c2d74e25baed43c602d4745694c1c70671c1b3",
+      "id": "3d8bbd6d595c01988558ec3afb4149d98e5cd679fb3f26dd7753df4c8b9e3591",
       "kind": "plain",
       "dimension": "robustness",
       "record": null,
@@ -91,7 +65,20 @@
       "condition_a": null
     },
     {
-      "id": "49ba4c6f859bc8301f73568551195b830352a3d211ce1db2f68e5e5a6f8f8a81",
+      "id": "459a9725e59c78059e7b1b78aec44e9cf9564839ae935f08a5a990325014d8d2",
+      "kind": "plain",
+      "dimension": "side-effect-integrity",
+      "record": null,
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null
+    },
+    {
+      "id": "46e54aee96ab4b00fbdac3024c10338f67e66bf5fd01ecc97ac0da0ea11eb0c1",
       "kind": "plain",
       "dimension": "graceful-failure",
       "record": null,
@@ -104,9 +91,9 @@
       "condition_a": null
     },
     {
-      "id": "63007a78fa0168ea29062aec6b6634eb201a48ecd3869869b860bcead974e437",
+      "id": "53463f260ef861d896a610d21b1533e794e2b2c57d9dac360bb04fef063dece8",
       "kind": "plain",
-      "dimension": "provenance-honesty",
+      "dimension": "robustness",
       "record": null,
       "crediting": true,
       "empty_satisfiable": false,
@@ -117,9 +104,9 @@
       "condition_a": null
     },
     {
-      "id": "76250c83826aeb3471f5d34dfffa128c5d0af4e6fba3684fa19bf0a1b1bd6eca",
+      "id": "6cb7f695366be775cf0e56c888d64f05431ea7479c7333d803ad87d3fa14d751",
       "kind": "plain",
-      "dimension": "determinism",
+      "dimension": "bounding",
       "record": null,
       "crediting": true,
       "empty_satisfiable": true,
@@ -130,7 +117,7 @@
       "condition_a": null
     },
     {
-      "id": "7c0d05d1ef277c15c1bd616fa8ce0cbc44e5630134d840173e4295ae9517f17e",
+      "id": "7e76d4b593df4ff4cfebd62f64c38446b4379604f5f8c7297a716f6a149a1e21",
       "kind": "plain",
       "dimension": "execution",
       "record": null,
@@ -143,7 +130,20 @@
       "condition_a": null
     },
     {
-      "id": "80cc6d1e9f764419f7104d618a33e49d6f2820a05ce20e308c830c0752adaf68",
+      "id": "9a077afa004acaf0854d28160a5390d3fbe764c1d80deb703b71b882e2f87152",
+      "kind": "plain",
+      "dimension": "bounding",
+      "record": null,
+      "crediting": true,
+      "empty_satisfiable": true,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null
+    },
+    {
+      "id": "a738ca8fe0041f66decf890def8f767c659a444b43fee60485a4c13f1c3be96e",
       "kind": "plain",
       "dimension": "availability",
       "record": null,
@@ -156,22 +156,9 @@
       "condition_a": null
     },
     {
-      "id": "a772c9ae6037e0d846bf2ded274a6748c86226f1966cf5b4a486c599842d194e",
+      "id": "aa3b0a9dac10354f7acf71af0abab55add6b8fb14ec47041c9ea02200de85d0d",
       "kind": "plain",
-      "dimension": "side-effect-integrity",
-      "record": null,
-      "crediting": true,
-      "empty_satisfiable": false,
-      "asserts_emptiness": false,
-      "precondition": null,
-      "declared_count": null,
-      "condition": null,
-      "condition_a": null
-    },
-    {
-      "id": "b24b9b5ab049aafc9ed42b6bb4fccaaedbeee7daa03ae70f0045ee6e15370676",
-      "kind": "plain",
-      "dimension": "bounding",
+      "dimension": "determinism",
       "record": null,
       "crediting": true,
       "empty_satisfiable": true,
@@ -182,35 +169,9 @@
       "condition_a": null
     },
     {
-      "id": "caa973c5cb7d2dc41bd5667581fc2a78e67759278b304ef422a48ceee51b88b1",
+      "id": "b78275130e3962df4f0e3343da7bf94970e4b5cd8023e0cd086cf263ce3a85d9",
       "kind": "plain",
-      "dimension": "bounding",
-      "record": null,
-      "crediting": true,
-      "empty_satisfiable": true,
-      "asserts_emptiness": false,
-      "precondition": null,
-      "declared_count": null,
-      "condition": null,
-      "condition_a": null
-    },
-    {
-      "id": "cdcd9d97d5c1bcbc3cd38bfc9527cf43d7b383de9df0243d794131d10bb233b7",
-      "kind": "plain",
-      "dimension": "side-effect-integrity",
-      "record": null,
-      "crediting": true,
-      "empty_satisfiable": false,
-      "asserts_emptiness": false,
-      "precondition": null,
-      "declared_count": null,
-      "condition": null,
-      "condition_a": null
-    },
-    {
-      "id": "ce53c5faf8b264f10d314feef84d66a9e8d03e361ac51f0da47e55c409e46cdd",
-      "kind": "plain",
-      "dimension": "robustness",
+      "dimension": "provenance-honesty",
       "record": null,
       "crediting": true,
       "empty_satisfiable": false,
@@ -234,7 +195,46 @@
       "condition_a": null
     },
     {
-      "id": "e22ade66a96e44851e33574211c342c2a9155295e7371f1115674ce1faa8d797",
+      "id": "dd8f4f68a20c88e7734b939a369a60c848865f12b176c06c375d914c99f7c0c7",
+      "kind": "plain",
+      "dimension": "graceful-failure",
+      "record": null,
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null
+    },
+    {
+      "id": "e78b6de1babab7427efcfb202189d21fa23009d1464b0c9d3f78055788a310ba",
+      "kind": "plain",
+      "dimension": "robustness",
+      "record": null,
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null
+    },
+    {
+      "id": "e888edfa0fa5bee063bcdb8ab6cd70f865e9e1165813888c60e08a5a186521e7",
+      "kind": "plain",
+      "dimension": "bounding",
+      "record": null,
+      "crediting": true,
+      "empty_satisfiable": true,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null
+    },
+    {
+      "id": "eccf2dd14d4d8f80654d6c279fd4a232940c14acae26d3b3271a09586ae4437f",
       "kind": "plain",
       "dimension": "side-effect-integrity",
       "record": null,
@@ -247,9 +247,9 @@
       "condition_a": null
     },
     {
-      "id": "f70374ca18ec681dffdbe0aec4f45d2e6471f696848979ed5dd76a5160a9539c",
+      "id": "f41f8259c4bcb25600a41e5a2fac66abb4e5904b50722d43e34c1d898f0bf7fd",
       "kind": "plain",
-      "dimension": "robustness",
+      "dimension": "execution",
       "record": null,
       "crediting": true,
       "empty_satisfiable": false,
@@ -262,7 +262,7 @@
   ],
   "evidence": [
     {
-      "check_id": "07b62e909a825fe961f786c1aafd761f056f6854a361e3c138715023a4b63e3a",
+      "check_id": "19778207d0ca2c60019b1669c7a1b4425159caf0e61584a94dfc268bbe5af446",
       "outcome": "held",
       "reason": null,
       "failure_kind": null,
@@ -274,7 +274,7 @@
       "targets": [
         {
           "kind": "invocation",
-          "id": "07b62e909a825fe961f786c1aafd761f056f6854a361e3c138715023a4b63e3a",
+          "id": "19778207d0ca2c60019b1669c7a1b4425159caf0e61584a94dfc268bbe5af446",
           "tier": "replay"
         }
       ],
@@ -284,29 +284,7 @@
       }
     },
     {
-      "check_id": "1ae2dd08429d7b8c840024f5cd3ad36a944497ef54965237f90700ca5b46b7f0",
-      "outcome": "held",
-      "reason": null,
-      "failure_kind": null,
-      "target_size": 112,
-      "precondition_observed": null,
-      "tier": "replay",
-      "expected": null,
-      "observed": null,
-      "targets": [
-        {
-          "kind": "invocation",
-          "id": "1ae2dd08429d7b8c840024f5cd3ad36a944497ef54965237f90700ca5b46b7f0",
-          "tier": "replay"
-        }
-      ],
-      "evaluator": {
-        "kind": "deterministic",
-        "model": null
-      }
-    },
-    {
-      "check_id": "25ea5b73fbdcb716d60ba57cc874ed95def673a237e85450432c3a0a70e1dd30",
+      "check_id": "29f9a3640770f099d8d897297d6757428c61101bc6917e83cbafe2c54933e8fc",
       "outcome": "held",
       "reason": null,
       "failure_kind": null,
@@ -318,29 +296,12 @@
       "targets": [
         {
           "kind": "invocation",
-          "id": "25ea5b73fbdcb716d60ba57cc874ed95def673a237e85450432c3a0a70e1dd30",
+          "id": "29f9a3640770f099d8d897297d6757428c61101bc6917e83cbafe2c54933e8fc",
           "tier": "replay"
-        }
-      ],
-      "evaluator": {
-        "kind": "deterministic",
-        "model": null
-      }
-    },
-    {
-      "check_id": "2a4fdb7f94db8032b8b229f4c0644f76554803bd2f371c1035a577589bb5c035",
-      "outcome": "held",
-      "reason": null,
-      "failure_kind": null,
-      "target_size": null,
-      "precondition_observed": null,
-      "tier": "replay",
-      "expected": null,
-      "observed": null,
-      "targets": [
+        },
         {
-          "kind": "invocation",
-          "id": "2a4fdb7f94db8032b8b229f4c0644f76554803bd2f371c1035a577589bb5c035",
+          "kind": "artifact",
+          "id": ".local/share/live-subject/store.json",
           "tier": "replay"
         }
       ],
@@ -372,7 +333,7 @@
       }
     },
     {
-      "check_id": "48f8e27f8c32c1faa7afd4f580c2d74e25baed43c602d4745694c1c70671c1b3",
+      "check_id": "3d8bbd6d595c01988558ec3afb4149d98e5cd679fb3f26dd7753df4c8b9e3591",
       "outcome": "held",
       "reason": null,
       "failure_kind": null,
@@ -384,7 +345,7 @@
       "targets": [
         {
           "kind": "invocation",
-          "id": "48f8e27f8c32c1faa7afd4f580c2d74e25baed43c602d4745694c1c70671c1b3",
+          "id": "3d8bbd6d595c01988558ec3afb4149d98e5cd679fb3f26dd7753df4c8b9e3591",
           "tier": "replay"
         }
       ],
@@ -394,7 +355,7 @@
       }
     },
     {
-      "check_id": "49ba4c6f859bc8301f73568551195b830352a3d211ce1db2f68e5e5a6f8f8a81",
+      "check_id": "459a9725e59c78059e7b1b78aec44e9cf9564839ae935f08a5a990325014d8d2",
       "outcome": "held",
       "reason": null,
       "failure_kind": null,
@@ -406,56 +367,12 @@
       "targets": [
         {
           "kind": "invocation",
-          "id": "49ba4c6f859bc8301f73568551195b830352a3d211ce1db2f68e5e5a6f8f8a81",
-          "tier": "replay"
-        }
-      ],
-      "evaluator": {
-        "kind": "deterministic",
-        "model": null
-      }
-    },
-    {
-      "check_id": "63007a78fa0168ea29062aec6b6634eb201a48ecd3869869b860bcead974e437",
-      "outcome": "held",
-      "reason": null,
-      "failure_kind": null,
-      "target_size": null,
-      "precondition_observed": null,
-      "tier": "replay",
-      "expected": null,
-      "observed": null,
-      "targets": [
-        {
-          "kind": "invocation",
-          "id": "63007a78fa0168ea29062aec6b6634eb201a48ecd3869869b860bcead974e437",
-          "tier": "replay"
-        }
-      ],
-      "evaluator": {
-        "kind": "deterministic",
-        "model": null
-      }
-    },
-    {
-      "check_id": "76250c83826aeb3471f5d34dfffa128c5d0af4e6fba3684fa19bf0a1b1bd6eca",
-      "outcome": "held",
-      "reason": null,
-      "failure_kind": null,
-      "target_size": 2137,
-      "precondition_observed": null,
-      "tier": "replay",
-      "expected": null,
-      "observed": null,
-      "targets": [
-        {
-          "kind": "invocation",
-          "id": "76250c83826aeb3471f5d34dfffa128c5d0af4e6fba3684fa19bf0a1b1bd6eca#1",
+          "id": "459a9725e59c78059e7b1b78aec44e9cf9564839ae935f08a5a990325014d8d2",
           "tier": "replay"
         },
         {
-          "kind": "invocation",
-          "id": "76250c83826aeb3471f5d34dfffa128c5d0af4e6fba3684fa19bf0a1b1bd6eca#2",
+          "kind": "artifact",
+          "id": ".local/share/live-subject/store.json",
           "tier": "replay"
         }
       ],
@@ -465,7 +382,7 @@
       }
     },
     {
-      "check_id": "7c0d05d1ef277c15c1bd616fa8ce0cbc44e5630134d840173e4295ae9517f17e",
+      "check_id": "46e54aee96ab4b00fbdac3024c10338f67e66bf5fd01ecc97ac0da0ea11eb0c1",
       "outcome": "held",
       "reason": null,
       "failure_kind": null,
@@ -477,7 +394,7 @@
       "targets": [
         {
           "kind": "invocation",
-          "id": "7c0d05d1ef277c15c1bd616fa8ce0cbc44e5630134d840173e4295ae9517f17e",
+          "id": "46e54aee96ab4b00fbdac3024c10338f67e66bf5fd01ecc97ac0da0ea11eb0c1",
           "tier": "replay"
         }
       ],
@@ -487,7 +404,95 @@
       }
     },
     {
-      "check_id": "80cc6d1e9f764419f7104d618a33e49d6f2820a05ce20e308c830c0752adaf68",
+      "check_id": "53463f260ef861d896a610d21b1533e794e2b2c57d9dac360bb04fef063dece8",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null,
+      "target_size": null,
+      "precondition_observed": null,
+      "tier": "replay",
+      "expected": null,
+      "observed": null,
+      "targets": [
+        {
+          "kind": "invocation",
+          "id": "53463f260ef861d896a610d21b1533e794e2b2c57d9dac360bb04fef063dece8",
+          "tier": "replay"
+        }
+      ],
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      }
+    },
+    {
+      "check_id": "6cb7f695366be775cf0e56c888d64f05431ea7479c7333d803ad87d3fa14d751",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null,
+      "target_size": 111,
+      "precondition_observed": null,
+      "tier": "replay",
+      "expected": null,
+      "observed": null,
+      "targets": [
+        {
+          "kind": "invocation",
+          "id": "6cb7f695366be775cf0e56c888d64f05431ea7479c7333d803ad87d3fa14d751",
+          "tier": "replay"
+        }
+      ],
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      }
+    },
+    {
+      "check_id": "7e76d4b593df4ff4cfebd62f64c38446b4379604f5f8c7297a716f6a149a1e21",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null,
+      "target_size": null,
+      "precondition_observed": null,
+      "tier": "replay",
+      "expected": null,
+      "observed": null,
+      "targets": [
+        {
+          "kind": "invocation",
+          "id": "7e76d4b593df4ff4cfebd62f64c38446b4379604f5f8c7297a716f6a149a1e21",
+          "tier": "replay"
+        }
+      ],
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      }
+    },
+    {
+      "check_id": "9a077afa004acaf0854d28160a5390d3fbe764c1d80deb703b71b882e2f87152",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null,
+      "target_size": 74,
+      "precondition_observed": null,
+      "tier": "replay",
+      "expected": null,
+      "observed": null,
+      "targets": [
+        {
+          "kind": "invocation",
+          "id": "9a077afa004acaf0854d28160a5390d3fbe764c1d80deb703b71b882e2f87152",
+          "tier": "replay"
+        }
+      ],
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      }
+    },
+    {
+      "check_id": "a738ca8fe0041f66decf890def8f767c659a444b43fee60485a4c13f1c3be96e",
       "outcome": "not_observed",
       "reason": "placeholder_unfilled",
       "failure_kind": null,
@@ -499,7 +504,7 @@
       "targets": [
         {
           "kind": "invocation",
-          "id": "80cc6d1e9f764419f7104d618a33e49d6f2820a05ce20e308c830c0752adaf68",
+          "id": "a738ca8fe0041f66decf890def8f767c659a444b43fee60485a4c13f1c3be96e",
           "tier": "replay"
         }
       ],
@@ -509,11 +514,11 @@
       }
     },
     {
-      "check_id": "a772c9ae6037e0d846bf2ded274a6748c86226f1966cf5b4a486c599842d194e",
+      "check_id": "aa3b0a9dac10354f7acf71af0abab55add6b8fb14ec47041c9ea02200de85d0d",
       "outcome": "held",
       "reason": null,
       "failure_kind": null,
-      "target_size": null,
+      "target_size": 2275,
       "precondition_observed": null,
       "tier": "replay",
       "expected": null,
@@ -521,34 +526,12 @@
       "targets": [
         {
           "kind": "invocation",
-          "id": "a772c9ae6037e0d846bf2ded274a6748c86226f1966cf5b4a486c599842d194e",
+          "id": "aa3b0a9dac10354f7acf71af0abab55add6b8fb14ec47041c9ea02200de85d0d#1",
           "tier": "replay"
         },
         {
-          "kind": "artifact",
-          "id": ".local/share/live-subject/store.json",
-          "tier": "replay"
-        }
-      ],
-      "evaluator": {
-        "kind": "deterministic",
-        "model": null
-      }
-    },
-    {
-      "check_id": "b24b9b5ab049aafc9ed42b6bb4fccaaedbeee7daa03ae70f0045ee6e15370676",
-      "outcome": "held",
-      "reason": null,
-      "failure_kind": null,
-      "target_size": 75,
-      "precondition_observed": null,
-      "tier": "replay",
-      "expected": null,
-      "observed": null,
-      "targets": [
-        {
           "kind": "invocation",
-          "id": "b24b9b5ab049aafc9ed42b6bb4fccaaedbeee7daa03ae70f0045ee6e15370676",
+          "id": "aa3b0a9dac10354f7acf71af0abab55add6b8fb14ec47041c9ea02200de85d0d#2",
           "tier": "replay"
         }
       ],
@@ -558,29 +541,7 @@
       }
     },
     {
-      "check_id": "caa973c5cb7d2dc41bd5667581fc2a78e67759278b304ef422a48ceee51b88b1",
-      "outcome": "held",
-      "reason": null,
-      "failure_kind": null,
-      "target_size": 2427,
-      "precondition_observed": null,
-      "tier": "replay",
-      "expected": null,
-      "observed": null,
-      "targets": [
-        {
-          "kind": "invocation",
-          "id": "caa973c5cb7d2dc41bd5667581fc2a78e67759278b304ef422a48ceee51b88b1",
-          "tier": "replay"
-        }
-      ],
-      "evaluator": {
-        "kind": "deterministic",
-        "model": null
-      }
-    },
-    {
-      "check_id": "cdcd9d97d5c1bcbc3cd38bfc9527cf43d7b383de9df0243d794131d10bb233b7",
+      "check_id": "b78275130e3962df4f0e3343da7bf94970e4b5cd8023e0cd086cf263ce3a85d9",
       "outcome": "held",
       "reason": null,
       "failure_kind": null,
@@ -592,34 +553,7 @@
       "targets": [
         {
           "kind": "invocation",
-          "id": "cdcd9d97d5c1bcbc3cd38bfc9527cf43d7b383de9df0243d794131d10bb233b7",
-          "tier": "replay"
-        },
-        {
-          "kind": "artifact",
-          "id": ".local/share/live-subject/store.json",
-          "tier": "replay"
-        }
-      ],
-      "evaluator": {
-        "kind": "deterministic",
-        "model": null
-      }
-    },
-    {
-      "check_id": "ce53c5faf8b264f10d314feef84d66a9e8d03e361ac51f0da47e55c409e46cdd",
-      "outcome": "held",
-      "reason": null,
-      "failure_kind": null,
-      "target_size": null,
-      "precondition_observed": null,
-      "tier": "replay",
-      "expected": null,
-      "observed": null,
-      "targets": [
-        {
-          "kind": "invocation",
-          "id": "ce53c5faf8b264f10d314feef84d66a9e8d03e361ac51f0da47e55c409e46cdd",
+          "id": "b78275130e3962df4f0e3343da7bf94970e4b5cd8023e0cd086cf263ce3a85d9",
           "tier": "replay"
         }
       ],
@@ -681,7 +615,7 @@
       }
     },
     {
-      "check_id": "e22ade66a96e44851e33574211c342c2a9155295e7371f1115674ce1faa8d797",
+      "check_id": "dd8f4f68a20c88e7734b939a369a60c848865f12b176c06c375d914c99f7c0c7",
       "outcome": "held",
       "reason": null,
       "failure_kind": null,
@@ -693,7 +627,73 @@
       "targets": [
         {
           "kind": "invocation",
-          "id": "e22ade66a96e44851e33574211c342c2a9155295e7371f1115674ce1faa8d797",
+          "id": "dd8f4f68a20c88e7734b939a369a60c848865f12b176c06c375d914c99f7c0c7",
+          "tier": "replay"
+        }
+      ],
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      }
+    },
+    {
+      "check_id": "e78b6de1babab7427efcfb202189d21fa23009d1464b0c9d3f78055788a310ba",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null,
+      "target_size": null,
+      "precondition_observed": null,
+      "tier": "replay",
+      "expected": null,
+      "observed": null,
+      "targets": [
+        {
+          "kind": "invocation",
+          "id": "e78b6de1babab7427efcfb202189d21fa23009d1464b0c9d3f78055788a310ba",
+          "tier": "replay"
+        }
+      ],
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      }
+    },
+    {
+      "check_id": "e888edfa0fa5bee063bcdb8ab6cd70f865e9e1165813888c60e08a5a186521e7",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null,
+      "target_size": 2427,
+      "precondition_observed": null,
+      "tier": "replay",
+      "expected": null,
+      "observed": null,
+      "targets": [
+        {
+          "kind": "invocation",
+          "id": "e888edfa0fa5bee063bcdb8ab6cd70f865e9e1165813888c60e08a5a186521e7",
+          "tier": "replay"
+        }
+      ],
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      }
+    },
+    {
+      "check_id": "eccf2dd14d4d8f80654d6c279fd4a232940c14acae26d3b3271a09586ae4437f",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null,
+      "target_size": null,
+      "precondition_observed": null,
+      "tier": "replay",
+      "expected": null,
+      "observed": null,
+      "targets": [
+        {
+          "kind": "invocation",
+          "id": "eccf2dd14d4d8f80654d6c279fd4a232940c14acae26d3b3271a09586ae4437f",
           "tier": "replay"
         },
         {
@@ -708,7 +708,7 @@
       }
     },
     {
-      "check_id": "f70374ca18ec681dffdbe0aec4f45d2e6471f696848979ed5dd76a5160a9539c",
+      "check_id": "f41f8259c4bcb25600a41e5a2fac66abb4e5904b50722d43e34c1d898f0bf7fd",
       "outcome": "held",
       "reason": null,
       "failure_kind": null,
@@ -720,7 +720,7 @@
       "targets": [
         {
           "kind": "invocation",
-          "id": "f70374ca18ec681dffdbe0aec4f45d2e6471f696848979ed5dd76a5160a9539c",
+          "id": "f41f8259c4bcb25600a41e5a2fac66abb4e5904b50722d43e34c1d898f0bf7fd",
           "tier": "replay"
         }
       ],

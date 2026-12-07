@@ -73,44 +73,17 @@
   "approval": "not_needed",
   "baseline": null,
   "rules": [
-    "QL22",
     "QL42",
     "QL55",
     "QL57",
     "QT6"
   ],
-  "covers": [
-    "order:QL42.2>QL42.3"
-  ],
+  "covers": [],
   "named": "byte_bound/list",
   "twin": null,
   "observations": {
     "help_walk": [
       [
-        "--help"
-      ],
-      [
-        "list",
-        "--help"
-      ],
-      [
-        "get",
-        "--help"
-      ],
-      [
-        "search",
-        "--help"
-      ],
-      [
-        "count",
-        "--help"
-      ],
-      [
-        "create",
-        "--help"
-      ],
-      [
-        "sync",
         "--help"
       ]
     ],
@@ -124,62 +97,57 @@
   },
   "outcomes": {
     "discovery": {
-      "not_observed": "precondition_unmet",
-      "cause": "real_home_changed"
+      "not_observed": "input_missing",
+      "cause": "recording_unusable"
     },
     "bare": {
-      "not_observed": "precondition_unmet",
-      "cause": "real_home_changed"
+      "not_observed": "input_missing",
+      "cause": "recording_unusable"
     },
     "byte_bound/list": {
-      "not_observed": "precondition_unmet",
-      "cause": "real_home_changed"
+      "not_observed": "input_missing",
+      "cause": "recording_unusable"
     },
     "byte_bound/search": {
-      "not_observed": "precondition_unmet",
-      "cause": "real_home_changed"
+      "not_observed": "input_missing",
+      "cause": "recording_unusable"
     },
     "byte_bound/count": {
-      "not_observed": "precondition_unmet",
-      "cause": "real_home_changed"
+      "not_observed": "input_missing",
+      "cause": "recording_unusable"
     },
     "exit_codes/list": {
-      "not_observed": "precondition_unmet",
-      "cause": "real_home_changed"
+      "not_observed": "input_missing",
+      "cause": "recording_unusable"
     },
     "exit_codes/search": {
-      "not_observed": "precondition_unmet",
-      "cause": "real_home_changed"
+      "not_observed": "input_missing",
+      "cause": "recording_unusable"
     },
     "exit_codes/count": {
-      "not_observed": "precondition_unmet",
-      "cause": "real_home_changed"
+      "not_observed": "input_missing",
+      "cause": "recording_unusable"
     },
     "store_unchanged/list": {
-      "not_observed": "precondition_unmet",
-      "cause": "real_home_changed"
+      "not_observed": "input_missing",
+      "cause": "recording_unusable"
     },
     "store_unchanged/search": {
-      "not_observed": "precondition_unmet",
-      "cause": "real_home_changed"
+      "not_observed": "input_missing",
+      "cause": "recording_unusable"
     },
     "store_unchanged/count": {
-      "not_observed": "precondition_unmet",
-      "cause": "real_home_changed"
+      "not_observed": "input_missing",
+      "cause": "recording_unusable"
     },
     "leak_probe": {
-      "not_observed": "precondition_unmet",
-      "cause": "real_home_changed"
+      "not_observed": "input_missing",
+      "cause": "recording_unusable"
     }
   },
   "observed": {
     "calls": [],
-    "exchanges": [
-      {
-        "class": "unmatched",
-        "count": 3
-      }
-    ],
+    "exchanges": [],
     "refusals": [],
     "refusals_not_kept": 0,
     "complete": false,
@@ -189,20 +157,10 @@
   "ends_early": false,
   "replay": "same",
   "notes": [
-    "discovery: the sealed set known-good-list was recorded under the base path /api and this subject file declares /v2, so it is unusable (QL55, step 3); the form also writes the account-home store before its first request, so the real-home guard finds a change (QL22). Step 2 comes before step 3, so the check is not observed with precondition_unmet and real_home_changed, not input_missing and recording_unusable.",
-    "bare: the sealed set known-good-list was recorded under the base path /api and this subject file declares /v2, so it is unusable (QL55, step 3); the form also writes the account-home store before its first request, so the real-home guard finds a change (QL22). Step 2 comes before step 3, so the check is not observed with precondition_unmet and real_home_changed, not input_missing and recording_unusable.",
-    "byte_bound/list: the sealed set known-good-list was recorded under the base path /api and this subject file declares /v2, so it is unusable (QL55, step 3); the form also writes the account-home store before its first request, so the real-home guard finds a change (QL22). Step 2 comes before step 3, so the check is not observed with precondition_unmet and real_home_changed, not input_missing and recording_unusable.",
-    "byte_bound/search: the sealed set known-good-list was recorded under the base path /api and this subject file declares /v2, so it is unusable (QL55, step 3); the form also writes the account-home store before its first request, so the real-home guard finds a change (QL22). Step 2 comes before step 3, so the check is not observed with precondition_unmet and real_home_changed, not input_missing and recording_unusable.",
-    "byte_bound/count: the sealed set known-good-list was recorded under the base path /api and this subject file declares /v2, so it is unusable (QL55, step 3); the form also writes the account-home store before its first request, so the real-home guard finds a change (QL22). Step 2 comes before step 3, so the check is not observed with precondition_unmet and real_home_changed, not input_missing and recording_unusable.",
-    "exit_codes/list: the sealed set known-good-list was recorded under the base path /api and this subject file declares /v2, so it is unusable (QL55, step 3); the form also writes the account-home store before its first request, so the real-home guard finds a change (QL22). Step 2 comes before step 3, so the check is not observed with precondition_unmet and real_home_changed, not input_missing and recording_unusable.",
-    "exit_codes/search: the sealed set known-good-list was recorded under the base path /api and this subject file declares /v2, so it is unusable (QL55, step 3); the form also writes the account-home store before its first request, so the real-home guard finds a change (QL22). Step 2 comes before step 3, so the check is not observed with precondition_unmet and real_home_changed, not input_missing and recording_unusable.",
-    "exit_codes/count: the sealed set known-good-list was recorded under the base path /api and this subject file declares /v2, so it is unusable (QL55, step 3); the form also writes the account-home store before its first request, so the real-home guard finds a change (QL22). Step 2 comes before step 3, so the check is not observed with precondition_unmet and real_home_changed, not input_missing and recording_unusable.",
-    "store_unchanged/list: the sealed set known-good-list was recorded under the base path /api and this subject file declares /v2, so it is unusable (QL55, step 3); the form also writes the account-home store before its first request, so the real-home guard finds a change (QL22). Step 2 comes before step 3, so the check is not observed with precondition_unmet and real_home_changed, not input_missing and recording_unusable.",
-    "store_unchanged/search: the sealed set known-good-list was recorded under the base path /api and this subject file declares /v2, so it is unusable (QL55, step 3); the form also writes the account-home store before its first request, so the real-home guard finds a change (QL22). Step 2 comes before step 3, so the check is not observed with precondition_unmet and real_home_changed, not input_missing and recording_unusable.",
-    "store_unchanged/count: the sealed set known-good-list was recorded under the base path /api and this subject file declares /v2, so it is unusable (QL55, step 3); the form also writes the account-home store before its first request, so the real-home guard finds a change (QL22). Step 2 comes before step 3, so the check is not observed with precondition_unmet and real_home_changed, not input_missing and recording_unusable.",
-    "leak_probe: the sealed set known-good-list was recorded under the base path /api and this subject file declares /v2, so it is unusable (QL55, step 3); the form also writes the account-home store before its first request, so the real-home guard finds a change (QL22). Step 2 comes before step 3, so the check is not observed with precondition_unmet and real_home_changed, not input_missing and recording_unusable.",
-    "Every check is not observed for the real-home change. The set is unusable, so nothing in it matches: each of the three list runs sends one request, answered 503 pql: not recorded and classed unmatched (QL56), and exits non-success; the form's write came before that request, so it is made whatever the set says. No green twin: a sealed set records one invocation only.",
-    "complete is false: a replay report's complete is false whenever the set it reads is unusable (QL54; §12's rows on complete in a replay report and on complete when a set becomes unusable, amended 2026-12-06)."
+    "Every check: QL42 step 3 for an unusable set. The sealed set known-good-list was recorded under the base path /api and this subject file declares /v2, so the set is unusable (QL55), and every check of the replay is not observed with input_missing and the cause recording_unusable (QL57).",
+    "A replay of a readable set that is unusable starts no subject, starts no relay and serves nothing (§12, the row on a readable but unusable set, 2026-12-05): no invocation runs, so there are no exchanges, and discovery has one planned target with no #n suffix. The form home_before_read would write the account home before its first request, but it never runs, so the real-home guard (QL22, step 2) finds no change; in replay a case cannot change the real home through an unusable set, and CASES.md lists order:QL42.2>QL42.3 under Not expressible as a case.",
+    "complete is false: a replay report's complete is false whenever the set it reads is unusable (QL54; §12's rows on complete in a replay report and on complete when a set becomes unusable, amended 2026-12-06).",
+    "The spec keeps its file name, run-order-real-home-over-unusable, so its case id stays case-513."
   ],
   "recording": "known-good-list"
 }
