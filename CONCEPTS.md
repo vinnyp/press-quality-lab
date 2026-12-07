@@ -70,12 +70,12 @@ An authored check on a dimension that only a generated probe can credit, such as
 
 ### Live grade
 
-An opt-in grade that runs the subject unconfined against its real API, in a fresh home set by environment only. Every API exchange the subject makes through its base URL passes through an engine relay, which records it with secrets masked and classes it (answered, remote-failed, remote-refused, injected, foreign, unmatched). Expected values come from what the API actually returned, and a remote failure or refusal makes a check not-measured, never red; a failure followed by the subject's own answered retry does not. It needs the owner's approval of its stated call count and cost first. Planned in `docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md`; not yet specified.
+An opt-in grade that runs the subject unconfined against its real API, in a fresh home set by environment only. Every API exchange the subject makes through its base URL passes through an engine relay, which records it with secrets masked and classes it (answered, remote-failed, remote-refused, injected, foreign, unmatched). Expected values come from what the API actually returned, and a remote failure or refusal makes a check not-measured, never red; a failure followed by the subject's own answered retry does not. It needs the owner's approval of its stated call count and cost first. Defined by collection specification 1.2, `docs/specs/conformance-collection-1.2/live-and-replay.md` QL1 to QL53 and QL58 to QL60, a draft until sealed. The user guide is `docs/live-grading.md`.
 
 ### Replay grade
 
-A grade that runs the current checks against a live grade's recording set, matched by invocation, with a canary key and no calls to the real API. It is free and repeatable, keeps its own baseline tied to one recording set, and a request the recording does not hold makes its check not-measured. It cannot show how the API behaves today.
+A grade that runs the current checks against a live grade's recording set, matched by invocation, with a canary key and no calls to the real API. It is free and repeatable, keeps its own baseline tied to one recording set, and a request the recording does not hold makes its check not-measured. It cannot show how the API behaves today. Defined by `docs/specs/conformance-collection-1.2/live-and-replay.md` QL54 to QL57; see `docs/live-grading.md`.
 
 ### Recording set
 
-The masked, classed exchanges one complete live grade recorded, with that grade's outcomes. A replay grade reads exactly one. Recordings of a real subject stay outside the repository.
+The masked, classed exchanges one complete live grade recorded, with that grade's outcomes. A replay grade reads exactly one. Recordings of a real subject stay outside the repository. Defined by `docs/specs/conformance-collection-1.2/live-and-replay.md` QL24, QL25 and QL55; see `docs/live-grading.md`.
