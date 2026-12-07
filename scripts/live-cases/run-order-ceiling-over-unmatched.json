@@ -69,7 +69,9 @@
     "QL57",
     "QL12"
   ],
-  "covers": [],
+  "covers": [
+    "order:QL42.13>QL42.14"
+  ],
   "named": "exit_codes/list",
   "twin": null,
   "observations": {
@@ -129,14 +131,14 @@
       "target_size": 74
     },
     "exit_codes/list": {
-      "not_observed": "input_missing",
-      "cause": "not_recorded"
+      "not_observed": "precondition_unmet",
+      "cause": "remote_slow"
     },
     "exit_codes/search": "held",
     "exit_codes/count": "held",
     "store_unchanged/list": {
-      "not_observed": "input_missing",
-      "cause": "not_recorded"
+      "not_observed": "precondition_unmet",
+      "cause": "remote_slow"
     },
     "store_unchanged/search": "held",
     "store_unchanged/count": "held",
@@ -163,12 +165,11 @@
   "ends_early": false,
   "replay": "same",
   "notes": [
-    "exit_codes/list: replay the form hang_after_failure against the sealed set known-good-list, which records only the byte-bound run of list (three pages). The exit-codes run's first request has no recorded match: replay answers it 503 `pql: not recorded`, classed unmatched (QL56), and the form, on that error, sleeps until killed at its 2-second budget. list's calls is null, so its ceiling equals its budget (QL38, §12's row on the ceiling for calls null), and nothing extended the deadline at relay time: replay answered the unmatched request at once, with no upstream request outstanding and no Retry-After due. By §12's row of 2026-12-04 on an invocation that ends at a ceiling equal to its budget, QL38's ceiling rule applies only when relay time extended the deadline past the budget, so step 13 does not apply, and step 14, the unmatched request, decides before the over-budget rule (steps 16 and 20): not observed with input_missing and not_recorded (QL42 step 14, QL56). The pair order:QL42.13>QL42.14 needs a replay whose deadline relay time extended; CASES.md lists it under Not expressible as a case.",
-    "store_unchanged/list: the same, its first request unmatched and no relay-time extension, so step 14 decides: input_missing with not_recorded (QL42, QL56).",
+    "exit_codes/list: replay the form hang_after_failure against the sealed set known-good-list, which records only the byte-bound run of list (three pages). The exit-codes run's first request has no recorded match: replay answers it 503 `pql: not recorded`, classed unmatched (QL56), and the form, on that error, sleeps until killed. list's calls is null, so its ceiling is its 2-second budget plus 0 calls times 120 seconds (QL38, §12's row on the ceiling for calls null), and the run ends there. The relay's own time on the unmatched request extends the deadline (QL38), so the ceiling rule applies (§12, the row on an invocation that ends at a ceiling equal to its budget, as amended 2026-12-07). An unmatched exchange is not a call (Terms), so the run made 0 calls, not more than the maximum of 0: the ceiling gives remote_slow. Two steps apply: step 13, the ceiling, and step 14, the unmatched request (not_recorded). Step 13 comes first: not observed with precondition_unmet and remote_slow (QL42 steps 13 and 14).",
+    "store_unchanged/list: the same, its first request unmatched, then the ceiling: remote_slow at step 13 (QL38, QL42).",
     "byte_bound/list: every request of the byte-bound run matches a recorded exchange and is served again, so the form reads the three pages and prints the known-good list, exiting 0 within its budget: held with target size 2276 (QP3, QE8). Served answered exchanges are calls in replay (Terms), 3 here, but the ceiling is not reached, so calls_exceeded does not apply (QL38). Step 26 does not change it: the replayed binary is not the recorded one, and the check's id, which carries the 2-second budget, has no live outcome in the set (QL42 step 26, QL57).",
     "list's calls is null, so it has no determinism, source-label or error-path check (QL12, QL43). Every other check holds: discovery and the search and count probes run help only, bare is undeclared, and the key-leak probe holds, since a matched recorded request carried the supplied value (QL47).",
-    "Exchanges: 3 answered (the byte-bound run's pages) and 2 unmatched (the first request of the exit-codes and store-unchanged runs); a replay reports no calls. Derived, not checked against a run.",
-    "The spec keeps its file name, run-order-ceiling-over-unmatched, so its case id stays case-696."
+    "Exchanges: 3 answered (the byte-bound run's pages) and 2 unmatched (the first request of the exit-codes and store-unchanged runs); a replay reports no calls. Derived, not checked against a run."
   ],
   "recording": "known-good-list",
   "plan_item": []
