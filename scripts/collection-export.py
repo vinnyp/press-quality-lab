@@ -27,8 +27,13 @@ def digest(name):
 
 
 def cases(directories):
-    return [(index, path.parent, load(path)) for index, directory in enumerate(directories)
-            for path in sorted(directory.glob("*/case.json"))]
+    """Offline cases only. A live case's form has no behaviour recording, and a
+    replay case's recording set holds the live grade's outcomes, so neither can
+    be exported blind; the live corpus had its own blind derivation (KTD3)."""
+    return [(index, path.parent, case) for index, directory in enumerate(directories)
+            for path in sorted(directory.glob("*/case.json"))
+            for case in (load(path),)
+            if case["input"].get("mode", "offline") == "offline"]
 
 
 def local(root, name):
