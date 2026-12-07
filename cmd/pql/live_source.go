@@ -255,6 +255,7 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 	if o.RecordTo != "" {
 		s.writer, err = recording.CreateStarted(w.Path(), s.gradeID, o.RecordTo, strings.HasPrefix(s.config.Origin, "http:"), liveSyntheticEligible(p.Subject, p.LiveBindings), recording.Config{SetLimit: o.RecordingLimit, ApprovedTarget: p.RecordTo})
 		if err != nil {
+			s.gradeID = ""
 			// A location race is a refusal, not a relay end. Stop the relay
 			// before the grade's group cleanup so that cleanup cannot replace
 			// QL24's exit 2 with a transport fault.

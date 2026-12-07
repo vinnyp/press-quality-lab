@@ -243,8 +243,8 @@ func TestLiveSourceRealScenario(t *testing.T) {
 			t.Fatalf("location race: source=%T closer=%v err=%v", source, closer != nil, err)
 		}
 		retained, ok := source.(*liveCommandSource)
-		if !ok || retained.GradeID() == "" {
-			t.Fatal("issued grade id lost")
+		if !ok || retained.GradeID() != "" {
+			t.Fatal("refusal retained grade id")
 		}
 		if err := closer(); err != nil {
 			t.Fatal(err)

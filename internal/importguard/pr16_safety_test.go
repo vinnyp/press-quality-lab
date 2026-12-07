@@ -319,7 +319,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/mcp/wire_test.go":                        "f00392ee5c022b440d96d4b19e457cb09b1788286aa5775bc2eb2b8b5d2f26ab",
 	"cmd/pql/replay_grade_test.go":                     "7f2a523f02c17b82808fbf92a90b06c8822a992432911482632b118ed03888c4",
 	"cmd/pql/live_real_api_process_test.go":            "78ed085e318f9f75ab093e23bd4de62f7a52e16f6ba6a8ac9a106814a55e805b",
-	"cmd/pql/live_real_process_test.go":                "5a28864ad9ba877aa4a9fc317f0164e14b50959d6d2ad2d42e7c0bc8348b553a",
+	"cmd/pql/live_real_process_test.go":                "17f4ab900d9f833fba58241567f221690278da7cccbc1ab543152a9b40c6eede",
 	"cmd/pql/live_fault_process_test.go":               "e3e9a5e69463824cfe10931098203c872f76dc5ece3e463f810d448094f22487",
 	"internal/corpusrunner/live_walking_test.go":       "bedb3fbb99924923f57a34cda6a8dd48a21a8efc4176a094808cf4721cde0fca",
 	"cmd/pql/live_walking_scripted_test.go":            "6170cfdfcc6fd915b56c2e839607725299d1a9945895b222e07abec84d83a348",

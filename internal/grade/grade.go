@@ -186,6 +186,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			err = errors.Join(err, flushErr)
 		}
 		if err != nil {
+			if result.Live != nil {
+				subjectObject(result.Live["summary"])["complete"] = false
+			}
 			err = maskedError{err, d.Masker}
 		}
 	}()
@@ -307,9 +310,6 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		}
 		if refreshLiveSummary != nil {
 			refreshLiveSummary()
-			if err != nil {
-				subjectObject(result.Live["summary"])["complete"] = false
-			}
 		}
 		if refreshGate != nil {
 			refreshGate()
@@ -798,6 +798,11 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				}
 				var refusal *Error
 				if errors.As(e, &refusal) {
+					if refusal.Code == 2 && result.Live != nil {
+						refreshLiveSummary = nil
+						result.Live["grade_id"] = nil
+						subjectObject(result.Live["summary"])["cost_report"] = nil
+					}
 					var sent interface{ IdentityCallSent() bool }
 					if errors.As(e, &sent) && sent.IdentityCallSent() {
 						subjectObject(result.Live["summary"])["cost_report"] = strictjson.Object{

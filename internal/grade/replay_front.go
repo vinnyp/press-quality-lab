@@ -103,7 +103,7 @@ func replayLive(set *ReplaySet) strictjson.Object {
 		statements = append(statements, "This set has no verified digest; no baseline is selected automatically and nothing is anchored.")
 	}
 	return strictjson.Object{"grade_id": nil, "causes": strictjson.Array{}, "statements": statements, "summary": strictjson.Object{
-		"plan": nil, "recording_digest": replayDigest(set), "complete": true,
+		"plan": nil, "recording_digest": replayDigest(set), "complete": set.Unusable == "",
 		"families": strictjson.Array{}, "behaviours": strictjson.Array{}, "exchanges": strictjson.Array{}, "refusals": strictjson.Array{},
 		"authored": strictjson.Object{"judged": strictjson.Number("0"), "not_measured": strictjson.Number("0")}, "refusals_not_kept": strictjson.Number("0"), "cost_report": nil,
 	}}

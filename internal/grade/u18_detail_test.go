@@ -24,7 +24,7 @@ func TestU18ScorecardOnlyDetail(t *testing.T) {
 		name, cause, want string
 		run               observe.Run
 	}{
-		{"transport", "remote_failed", "`pql` verifies TLS against the system's roots only and dials the origin directly", observe.Run{Live: &observe.LiveFacts{Exchanges: []observe.Exchange{{Class: "remote-failed", Closed: "failed"}}}}},
+		{"transport", "remote_failed", "`pql` verifies TLS against the system's roots only and dials the origin directly", observe.Run{Live: &observe.LiveFacts{Exchanges: []observe.Exchange{{TransportCause: "dial tcp: refused", Class: "remote-failed", Closed: "failed"}}}}},
 		{"sync_code", "sync_ended", "sync ended: exit code 9", observe.Run{End: observe.End{Code: 9}, Live: &observe.LiveFacts{}}},
 		{"sync_signal", "sync_ended", "sync ended: signal SIGTERM", observe.Run{End: observe.End{SignalName: "SIGTERM"}, Live: &observe.LiveFacts{}}},
 		{"comparison_failed", "runs_not_comparable", "run 1: exit code 9", observe.Run{End: observe.End{Code: 9}, Live: &observe.LiveFacts{}}},
@@ -60,7 +60,7 @@ func (detailLiveSource) Invoke(key observe.Key, _ observe.Spec, _ observe.LiveIn
 		return run, nil
 	}
 	run.End.Code = 9
-	run.Live.Exchanges = []observe.Exchange{{Position: 1, Ordinal: 1, Method: "GET", Class: "remote-failed", Closed: "failed", Cause: "remote_failed"}}
+	run.Live.Exchanges = []observe.Exchange{{Position: 1, Ordinal: 1, Method: "GET", TransportCause: "dial tcp: refused", Class: "remote-failed", Closed: "failed", Cause: "remote_failed"}}
 	return run, nil
 }
 func TestU18ScorecardDetailPipeline(t *testing.T) {
@@ -98,5 +98,25 @@ func TestU18ScorecardDetailPipeline(t *testing.T) {
 	}
 	if bytes.Contains(strictjson.Write(doc), []byte(directNetworkAction)) {
 		t.Fatal("scorecard action stored")
+	}
+}
+
+func TestU18TransportActionScope(t *testing.T) {
+	for _, row := range []struct {
+		name, cause string
+		want        bool
+	}{
+		{"dial", "dial tcp: refused", true}, {"tls", "remote error: tls: handshake failure", true}, {"x509", "x509: certificate signed by unknown authority", true},
+		{"reset", "read tcp: connection reset by peer", false}, {"eof", "EOF", false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			ch := collect.Check{Plan: plan.Check{ID: "one", Mode: plan.LiveMode}, Result: decide.Result{Cause: "remote_failed"}, Invocations: []observe.Invocation{{Run: observe.Run{Live: &observe.LiveFacts{Exchanges: []observe.Exchange{{Class: "remote-failed", Closed: "failed", TransportCause: row.cause}}}}}}}
+			display := record.EvidenceCopy{"one": record.EvidenceValues{}}
+			addScorecardDetails(display, []collect.Check{ch}, record.NewMasker(nil, nil))
+			got := strings.Join(display["one"].Scorecard, " ")
+			if strings.Contains(got, directNetworkAction) != row.want || !strings.Contains(got, "transport: "+row.cause) {
+				t.Fatal(got)
+			}
+		})
 	}
 }
