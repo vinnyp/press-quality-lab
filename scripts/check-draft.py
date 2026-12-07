@@ -436,7 +436,10 @@ with tempfile.TemporaryDirectory(prefix="pql-export-controls-") as temporary:
     offline_count = len(list(scratch_cases.glob('*/case.json')))
     excluded_ids = []
     for mode in ('live', 'replay'):
-        path = next(p for p in sorted((active / 'cases').glob('*/case.json')) if json.loads(p.read_text())['input'].get('mode') == mode)
+        # The exporter is under test, so live and replay cases come from the
+        # active kit even when this run checks an older kit with none.
+        live_kit = scripts.parent / (scripts / 'kitpath.txt').read_text().strip()
+        path = next(p for p in sorted((live_kit / 'cases').glob('*/case.json')) if json.loads(p.read_text())['input'].get('mode') == mode)
         shutil.copytree(path.parent, scratch_cases / path.parent.name, symlinks=True)
         excluded_ids.append(json.loads(path.read_text())['id'])
         preimages = scratch_cases / path.parent.name / 'preimages.json'
