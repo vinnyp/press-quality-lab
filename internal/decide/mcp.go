@@ -18,7 +18,10 @@ import (
 
 func mcpResult(ch plan.Check, e Evidence) Result {
 	r := Result{Outcome: "held", Level: 8}
-	red := func(kind string) Result { return Result{Outcome: "not_held", FailureKind: kind, Level: 8} }
+	red := func(kind string) Result {
+		r.Outcome, r.FailureKind = "not_held", kind
+		return r
+	}
 	if len(e.Invocations) == 0 {
 		return comparisonFault("mcp_server_ended")
 	}
@@ -48,12 +51,16 @@ func mcpResult(ch plan.Check, e Evidence) Result {
 		}
 	}
 
+	last := e.Invocations[len(e.Invocations)-1].Run.Live.MCP
+	if probe == "bounding" {
+		n := int64(len(last.Content))
+		r.TargetSize = &n
+	}
 	for _, inv := range e.Invocations {
 		if inv.Run.Live.MCP.Faulted {
 			return red("predicate")
 		}
 	}
-	last := e.Invocations[len(e.Invocations)-1].Run.Live.MCP
 	success := last.Kind == "result"
 	switch probe {
 	case "start":

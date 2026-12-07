@@ -71,7 +71,9 @@ func (d *Discovery) invocationResult(ch plan.Check, c observe.Controls) Result {
 			if inv.Run.CopyChanged {
 				continue
 			}
-			r, step := liveInvocationDecision(ch, inv.Run, Evidence{})
+			own := ch
+			own.Preimage = plan.Object{"family": "discovery", "probe": "discovery"}
+			r, step := liveInvocationDecision(own, inv.Run, Evidence{})
 			// QL42 step 20 leaves discovery's crashes to QD5; its exit codes
 			// likewise belong to QD5 rather than step 24.
 			if r.FailureKind == "crashed" || r.FailureKind == "wrong_exit" || inv.Run.End.EngineKilled && r.Reason == "harness_fault" && r.Cause == "" {

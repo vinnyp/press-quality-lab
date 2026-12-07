@@ -25,22 +25,22 @@ type preparation struct {
 }
 
 type homeSource struct {
-	syncHome    string
-	preparation preparation
-	source      observe.Source
-	controls    observe.Controls
-	checks      map[string]plan.Check
-	directory   string
-	options     Options
-	workspace   *throwaway.Workspace
-	books       map[string]string
-	homes       map[string]*throwaway.Workspace
-	captures    map[string][]observe.Invocation
-	mcpRuns     map[string]observe.Run
+	syncHome       string
+	preparation    preparation
+	source         observe.Source
+	controls       observe.Controls
+	checks         map[string]plan.Check
+	directory      string
+	options        Options
+	workspace      *throwaway.Workspace
+	books          map[string]string
+	homes          map[string]*throwaway.Workspace
+	captures       map[string][]observe.Invocation
+	invocationRuns map[string]observe.Run
 }
 
 func newHomeSource(p plan.Plan, source observe.Source, options Options) *homeSource {
-	s := &homeSource{preparation: preparation{random: rand.Reader, compare: throwaway.CompareHomes, plant: throwaway.PlantGivenCanary, snapshot: throwaway.SnapshotPlanted, backdate: throwaway.BackdatePlanted}, source: source, directory: p.SubjectDirectory, options: options, checks: map[string]plan.Check{}, books: map[string]string{}, homes: map[string]*throwaway.Workspace{}, captures: map[string][]observe.Invocation{}, mcpRuns: map[string]observe.Run{}}
+	s := &homeSource{preparation: preparation{random: rand.Reader, compare: throwaway.CompareHomes, plant: throwaway.PlantGivenCanary, snapshot: throwaway.SnapshotPlanted, backdate: throwaway.BackdatePlanted}, source: source, directory: p.SubjectDirectory, options: options, checks: map[string]plan.Check{}, books: map[string]string{}, homes: map[string]*throwaway.Workspace{}, captures: map[string][]observe.Invocation{}, invocationRuns: map[string]observe.Run{}}
 	for _, ch := range p.Checks {
 		s.checks[ch.ID] = ch
 	}
@@ -307,9 +307,9 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 		}
 	}
 	cacheKey := ""
-	if key["kind"] == "server_start" || key["kind"] == "tool_call" {
+	if key["kind"] == "server_start" || key["kind"] == "tool_call" || sharedCLI(s.checks[spec.CheckID], key) {
 		cacheKey = string(strictjson.Write(strictjson.Object(key)))
-		if run, ok := s.mcpRuns[cacheKey]; ok {
+		if run, ok := s.invocationRuns[cacheKey]; ok {
 			return run, nil
 		}
 	}
@@ -338,7 +338,7 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 		return observe.Run{}, err
 	}
 	if cacheKey != "" {
-		s.mcpRuns[cacheKey] = run
+		s.invocationRuns[cacheKey] = run
 	}
 	p := run.Details.Planted
 	if err := afterObserve(s.options, key, prepared, run); err != nil {
@@ -409,4 +409,19 @@ func (s *homeSource) finishBook(book string) error {
 	}
 	delete(s.books, book)
 	return nil
+}
+
+// sharedCLI identifies QL15's single writer run, whose key the planner shares.
+func sharedCLI(ch plan.Check, key observe.Key) bool {
+	if !ch.Mode.IsLive() || key["computation"] != nil || key["family"] == "discovery" {
+		return false
+	}
+	command := plan.DeclaredCommand(ch.Subject, discoveryArray(key["words"]))
+	for _, value := range discoveryArray(discoveryObject(ch.Subject["live"])["commands"]) {
+		declaration := discoveryObject(value)
+		if strictjson.EqualJSON(declaration["words"], command["words"]) {
+			return declaration["remote_effect"] == "writes" && declaration["remote_safe"] == "once"
+		}
+	}
+	return false
 }

@@ -36,16 +36,12 @@ case-284
 # Owner triage question: input.json evidence[].outcome differs for prints_split_supplied under QE19 and QL42 and QL47; which expected outcome is correct for the current form?
 case-286
 # Owner triage question: input.json evidence[].outcome differs for prints_split_supplied under QE19 and QL42 and QL47; which expected outcome is correct for the current form?
-case-352
-# Owner triage question: expect.report.live.summary.behaviours[0].judged, expect.report.live.summary.families[2].judged, expect.report.live.summary.families[2].not_measured, expect.report.live.summary.families[3].judged differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
 case-354
 # Owner triage question: expect.report.live.summary.complete differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
 case-449
 # Owner triage question: expect.report.live.summary.exchanges[0].count differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
 case-459
 # Owner triage question: expect.report.live.summary.refusals[0].count differs from the run under QL60 and QE19; does this fixture describe the current sends_unsafe_request form?
-case-461
-# Owner triage question: input.json evidence[].target_size differs for mcp_prints_noise under QE19; is this fixture byte count correct for the current form?
 case-464
 # Owner triage question: expect.report.live.summary.exchanges differs from the run under QL60 and QE19; does this fixture describe the current known_good form?
 case-466
@@ -54,12 +50,6 @@ case-486
 # Owner triage question: input.json evidence[].targets differs for known_good under QE19; is this fixture target set correct for the current form?
 case-487
 # Owner triage question: expect.report.live.summary.families[0].judged, expect.report.live.summary.families[0].not_measured, expect.report.live.summary.refusals differs from the run under QL60 and QE19; does this fixture describe the current prints_response_part form?
-case-492
-# Owner triage question: input.json evidence[].targets differs for known_good under QE19; is this fixture target set correct for the current form?
-case-494
-# Owner triage question: input.json evidence[].targets differs for known_good under QE19; is this fixture target set correct for the current form?
-case-496
-# Owner triage question: input.json evidence[].targets differs for sync_wrong_collection under QE19; is this fixture target set correct for the current form?
 case-513
 # Owner triage question: expect.report.live.summary.complete, expect.report.live.summary.exchanges differs from the run under QL60 and QE19; does this fixture describe the current home_before_read form?
 case-520
@@ -82,21 +72,13 @@ case-596
 # Owner triage question: expect.exit_code disagrees with the run (exit differs: got 1 want 4) under QE16 and QL42; is the fixture for follows_next_link correct?
 case-638
 # Owner triage question: expect.report.live.summary.families[0].judged, expect.report.live.summary.families[0].not_measured differs from the run under QL60 and QE19; does this fixture describe the current prints_supplied_fragment16 form?
-case-645
-# Fixture question: expect.exit_code is 4 but the relay-ended run exits 70 as QL36 requires; should this fixture exit be corrected to 70?
 case-670
 # Fixture question: expect.exit_code is 4 but the relay-ended run exits 70 as QL36 requires; should this fixture exit be corrected to 70?
 case-680
 # Owner triage question: input.json evidence[].targets differs for known_good under QE19; is this fixture target set correct for the current form?
 case-682
 # Owner triage question: input.json evidence[].targets differs for known_good under QE19; is this fixture target set correct for the current form?
-case-684
-# Owner triage question: input.json evidence[].targets differs for known_good under QE19; is this fixture target set correct for the current form?
-case-686
-# Owner triage question: input.json evidence[].targets differs for list_prints_unrecorded_record under QE19; is this fixture target set correct for the current form?
 case-692
 # Fixture question: expect.exit_code is 4 but the relay-ended run exits 70 as QL36 requires; should this fixture exit be corrected to 70?
 case-696
 # Owner triage question under QE19: field reason differs or is absent; does the fixture input.json match the current hang_after_failure form?
-case-697
-# Fixture question: expect.exit_code is 4 but the relay-ended run exits 70 as QL36 requires; should this fixture exit be corrected to 70?

@@ -91,6 +91,21 @@ func Build(in Input) (docResult Object, display EvidenceCopy, buildErr error) {
 				subjectKeys = append(subjectKeys, key)
 			}
 		}
+		// QL43 counts each enumeration once; QL56 still records each page.
+		if in.Mode.IsLive() && ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "enumeration" {
+			seen := map[any]bool{}
+			grouped := make([]Object, 0, len(subjectKeys))
+			for _, key := range subjectKeys {
+				if key["kind"] == "enumeration" {
+					if seen[key["when"]] {
+						continue
+					}
+					seen[key["when"]] = true
+				}
+				grouped = append(grouped, key)
+			}
+			subjectKeys = grouped
+		}
 		keys = subjectKeys
 		targets := Array{}
 		tier := "offline"

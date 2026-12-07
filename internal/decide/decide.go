@@ -57,7 +57,12 @@ func Resolve(ch plan.Check, controls observe.Controls, facts Evidence) Result {
 		}
 	}
 	for _, inv := range append(append([]observe.Invocation(nil), facts.Invocations...), facts.Captures...) {
-		if inv.Run.CopyChanged && !reflect.DeepEqual(inv.Run, observe.Run{CopyChanged: true}) {
+		run := inv.Run
+		if ch.Mode.IsLive() && run.CopyChanged {
+			// A refused launch may still carry the source's home observations.
+			run.Details.Home = observe.HomeChanges{}
+		}
+		if run.CopyChanged && !reflect.DeepEqual(run, observe.Run{CopyChanged: true}) {
 			panic(&plan.Fault{Rule: "QH8", Cause: "changed copy carries launch facts"})
 		}
 	}

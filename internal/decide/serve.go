@@ -122,7 +122,7 @@ func MayPlanServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error
 	if !destructive {
 		return nil
 	}
-	if key["runbook"] != nil {
+	if key["runbook"] != nil || ch.Mode.IsLive() {
 		for _, token := range scopes {
 			if token == "destructive" {
 				return nil
