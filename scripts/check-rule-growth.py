@@ -8,6 +8,7 @@ import sys
 LIST = 'internal/docrefs/unmapped-rules.txt'
 LEDGER = 'internal/docrefs/rule-ledger.json'
 PENDING = 'internal/corpusrunner/pending.txt'
+PINS = 'internal/kitpath/legacy-pins.txt'
 RUNNER = 'internal/corpusrunner/runner_test.go'
 
 
@@ -30,6 +31,12 @@ def compare_pending(base, current, base_has_runner):
     if base is None:
         return ['base runner has no pending case list'] if base_has_runner else []
     return ['pending case added: ' + case for case in sorted(entries(current) - entries(base))]
+
+
+def check_pins(current):
+    if current is None:
+        return ['legacy pin list removed']
+    return ['legacy test pin remains: ' + pin for pin in sorted(entries(current))]
 
 
 def resolve_base():
@@ -64,6 +71,8 @@ def main():
     problems = compare(at_base(base, LIST), current, at_base(base, LEDGER) is not None)
     pending = Path(PENDING).read_text() if Path(PENDING).exists() else None
     problems += compare_pending(at_base(base, PENDING), pending, at_base(base, RUNNER) is not None)
+    pins = Path(PINS).read_text() if Path(PINS).exists() else None
+    problems += check_pins(pins)
     if problems:
         raise ValueError('\n'.join(problems))
     print('rule growth: no unmapped rules or pending cases added')

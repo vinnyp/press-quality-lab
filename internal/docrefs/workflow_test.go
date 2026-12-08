@@ -20,13 +20,14 @@ func promotionWorkflowProblems(text string) []string {
 		}
 		problems = append(problems, rule)
 	}
-	if strings.Contains(text, "secrets.") {
+	if regexp.MustCompile(`(?i)\bsecrets\b`).MatchString(text) {
 		add("secrets")
 	}
 	lines := strings.Split(text, "\n")
 	section := ""
 	runIndent := -1
 	checkout := false
+	checkoutCount := 0
 	checkoutRef, checkoutCredentials := false, false
 	finishCheckout := func() {
 		if checkout {
@@ -115,6 +116,7 @@ func promotionWorkflowProblems(text string) []string {
 			}
 			if strings.HasPrefix(value, "actions/checkout@") {
 				checkout = true
+				checkoutCount++
 				checkoutRef, checkoutCredentials = false, false
 			}
 		}
@@ -126,6 +128,9 @@ func promotionWorkflowProblems(text string) []string {
 		}
 	}
 	finishCheckout()
+	if checkoutCount != 1 {
+		add("checkout count")
+	}
 	if triggers != 1 {
 		add("trigger")
 	}
@@ -380,5 +385,89 @@ func TestCIWorkflowControls(t *testing.T) {
 				t.Fatalf("got %v, want %v", got, want)
 			}
 		})
+	}
+}
+
+func workflowSafetyProblems(name, text string) []string {
+	var problems []string
+	add := func(value string) {
+		for _, old := range problems {
+			if old == value {
+				return
+			}
+		}
+		problems = append(problems, value)
+	}
+	for _, expression := range regexp.MustCompile(`(?s)\$\{\{(.*?)\}\}`).FindAllStringSubmatch(text, -1) {
+		remainder := regexp.MustCompile(`(?i)\bsecrets\.GITHUB_TOKEN\b`).ReplaceAllString(expression[1], "")
+		if regexp.MustCompile(`(?i)\bsecrets\b`).MatchString(remainder) {
+			add("secret expression")
+		}
+	}
+	if !regexp.MustCompile(`(?m)^on:`).MatchString(text) {
+		add("trigger")
+	}
+	inOn := false
+	for _, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		if !strings.HasPrefix(line, " ") {
+			inOn = strings.HasPrefix(trimmed, "on:")
+			if inOn {
+				value := strings.TrimSpace(strings.TrimPrefix(trimmed, "on:"))
+				if value != "" {
+					for _, event := range strings.Split(strings.Trim(value, "[]"), ",") {
+						event = strings.Trim(strings.TrimSpace(event), "\"'")
+						switch event {
+						case "pull_request", "push":
+						case "pull_request_target":
+							if name != "promotion.yml" {
+								add("target workflow")
+							}
+						default:
+							add("trigger")
+						}
+					}
+				}
+			}
+		} else if inOn && len(line)-len(strings.TrimLeft(line, " ")) == 2 {
+			event, _, ok := strings.Cut(trimmed, ":")
+			if !ok {
+				add("trigger")
+				continue
+			}
+			switch event {
+			case "pull_request", "push":
+			case "pull_request_target":
+				if name != "promotion.yml" {
+					add("target workflow")
+				}
+			default:
+				add("trigger")
+			}
+		}
+	}
+	if name == "promotion.yml" {
+		if regexp.MustCompile(`\b(?:go|pql)\b|check\.sh`).MatchString(text) {
+			add("target command")
+		}
+		if !strings.Contains(text, "python3 -I -B scripts/check-promotion.py --base \"$BASE\" --head \"$HEAD\"") {
+			add("promotion validator")
+		}
+		for _, problem := range promotionWorkflowProblems(text) {
+			add(problem)
+		}
+	}
+	return problems
+}
+
+func TestU19QuotedCommand(t *testing.T) {
+	for _, command := range []string{"pql grade", "go run ./cmd/pql", "./check.sh"} {
+		got := workflowSafetyProblems("promotion.yml", promotionWorkflow(t)+"\n      - run: '"+command+"'\n")
+		if !reflect.DeepEqual(got, []string{"target command"}) {
+			t.Fatalf("%s: %v", command, got)
+		}
 	}
 }

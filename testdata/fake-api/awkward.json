@@ -1,0 +1,26 @@
+{
+  "base_path": "/api",
+  "credential": {
+    "header": "X-API-Key",
+    "key": "pql-synthetic-fixture-key"
+  },
+  "resources": [
+    {
+      "name": "widgets",
+      "page_size": 2,
+      "records": [
+        {
+          "id": "a",
+          "name": "--option"
+        },
+        {
+          "id": "b",
+          "name": "a\u0000b"
+        }
+      ],
+      "switches": {
+        "links": true
+      }
+    }
+  ]
+}

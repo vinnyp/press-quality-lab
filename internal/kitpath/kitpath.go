@@ -6,7 +6,10 @@ import (
 	"path/filepath"
 )
 
-const Active = "docs/specs/conformance-collection-1.1"
+const Active = "docs/specs/conformance-collection-1.2"
+const Version = "1.2"
+const Collection11Version = "1.1"
+const Collection11Dir = "docs/specs/conformance-collection-1.1"
 const Collection10 = "docs/specs/conformance-collection-1.0"
 
 // Resolve finds a repository-relative kit from a test working directory.

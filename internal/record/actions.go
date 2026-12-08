@@ -34,6 +34,7 @@ const (
 
 // ActionContext supplies grade-time causes without a dependency on standing.
 type ActionContext struct {
+	LiveResults      map[string]Resolution
 	GateCause        Cause
 	InvocationCauses map[string]Cause
 	Flagged          bool

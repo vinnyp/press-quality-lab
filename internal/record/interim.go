@@ -11,6 +11,10 @@ func Interim(subject, output Object, masker *Masker, contexts ...ActionContext) 
 	if len(contexts) > 0 {
 		context = contexts[0]
 	}
+	var liveTable map[string]LiveAction
+	if context.LiveResults != nil {
+		liveTable = LiveActions()
+	}
 	for _, v := range array(output["checks"]) {
 		ch := object(v)
 		reason, ok := ch["reason"].(string)
@@ -35,8 +39,21 @@ func Interim(subject, output Object, masker *Masker, contexts ...ActionContext) 
 					action += " This release is not named and the kill may be the release's own."
 				}
 			}
+			if context.LiveResults != nil {
+				id := actionCheckID(ch["id"])
+				if cell, exists := liveTable[context.LiveResults[id].Result.Cause]; exists {
+					action = cell.Action
+				}
+			}
 			actions = append(actions, Object{"check_id": ch["id"], "dimension": nil, "reason": reason, "action": action})
 		}
+	}
+	if context.LiveResults != nil {
+		sort.SliceStable(actions, func(i, j int) bool {
+			left := actionCheckID(object(actions[i])["check_id"])
+			right := actionCheckID(object(actions[j])["check_id"])
+			return left < right
+		})
 	}
 	for _, v := range array(output["dimensions"]) {
 		dim := object(v)
@@ -69,4 +86,12 @@ func Interim(subject, output Object, masker *Masker, contexts ...ActionContext) 
 		bookkeeping[i] = maskEngineValue(v, masker)
 	}
 	return actions, offline, bookkeeping
+}
+
+func actionCheckID(v any) string {
+	id, ok := v.(string)
+	if !ok {
+		return ""
+	}
+	return id
 }

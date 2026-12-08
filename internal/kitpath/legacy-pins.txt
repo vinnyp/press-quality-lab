@@ -1,0 +1,1 @@
+# This file stays, empty, after the last pin is removed.

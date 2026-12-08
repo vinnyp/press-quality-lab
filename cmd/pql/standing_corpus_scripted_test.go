@@ -147,8 +147,8 @@ func TestStandingCorpus(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, field := range []string{"record_version", "spec_version"} {
-				if record[field] != "1.1" {
-					failure = fmt.Errorf("missing %s 1.1", field)
+				if record[field] != kitpath.Version {
+					failure = fmt.Errorf("missing %s %s", field, kitpath.Version)
 					return
 				}
 			}

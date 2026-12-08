@@ -1,0 +1,234 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": true
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL12",
+    "QL14",
+    "QL15",
+    "QL43",
+    "QL49",
+    "QL56",
+    "QL42"
+  ],
+  "covers": [
+    "family:byte_bound:null",
+    "family:exit_codes:null",
+    "family:store_unchanged:null",
+    "family:error_path:key_unset",
+    "family:error_path:canary_bad_key",
+    "family:error_path:injected_429",
+    "family:error_path:injected_5xx",
+    "family:error_path:closed_port"
+  ],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/create": {
+      "held": true,
+      "target_size": 17
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 2276
+    },
+    "exit_codes/list": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/create": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "store_unchanged/create": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:create": "held",
+    "error_path/rejected:create": "held",
+    "error_path/injected_429:create": "held",
+    "error_path/injected_5xx:create": "held",
+    "error_path/closed_port:create": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": "held",
+    "sync/list": "held",
+    "sync/search": "held",
+    "sync/nonsense": "held",
+    "sync/count": "held",
+    "sync/completeness": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "create"
+          ]
+        },
+        "calls": 4
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 16
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 39
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "Every check is held. `create` is a remote writer declared remote_safe true with the per-grade argument `--grade`: the engine appends `--grade=pql-` and 32 hexadecimal digits, one value for the grade, to each of its runs, and the ids, the request matching and the replay key read that value as `{PER_GRADE}` (QL12, QL14, QL56). Its generated checks are placed: the byte-bound, declared-exit-code and store-unchanged probes of `create`, and its five error-path arms, because the key arms apply to a command that needs the credential and the 429, 5xx and closed-port arms to every writer that runs (QL43, QL49). It has no determinism or source-label check, which belong to read commands (QL43, QL53).",
+    "byte_bound/create is held with a target size of 17: the response `{\"created\":true}` and its line feed, inside the declared bound of 65,536 (QP3, QE8). exit_codes/create and store_unchanged/create are held: the POST answers 201, the command exits 0 and writes nothing under the home (QP4, QL51). The fake API creates once per grade value without a repeat rule, so each of the three runs that forward the write is answered, and the canary arm's one forwarded request is rejected with 401 before any create (QL49).",
+    "`get` is declared a remote writer with remote_safe false, so no run of it happens in any family and no generated check whose only target it is is in the required set: there is no byte-bound, exit-code, store-unchanged, determinism or error-path check of `get` (QL15). The calls observed are list 19, create 4 (three forwarded writes and the canary's request) and sync 16, against cli-known-good's list 19, get 6 and sync 16.",
+    "Every other check stays held as in cli-known-good: no exchange is covered, refused or foreign, `create` fails on each of its error-path arms, and the key-leak probe saw the supplied key go out and found it nowhere else (QL42, QL47, QL49)."
+  ],
+  "plan_item": []
+}

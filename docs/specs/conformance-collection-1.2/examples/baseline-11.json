@@ -1,0 +1,356 @@
+{
+  "baseline_version": "1.2",
+  "spec_version": "1.2",
+  "rulebook_version": "1.0",
+  "subject_file_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "subject_file_path": "/opt/widgets/subject.json",
+  "created_at": "2026-11-20T09:00:00Z",
+  "baseline": {
+    "entries": [
+      {
+        "check_id": "3d7e93d5f5aedf1a569d8a9daf3a5e509b1389c291722883bb3f283b0eff0fd3",
+        "kind": "plain",
+        "dimension": "bounding",
+        "result": "held",
+        "rulebook_version": "1.0",
+        "tier": "replay",
+        "condition": null,
+        "k": null,
+        "n": null
+      },
+      {
+        "check_id": "bf1eeca4c0c80ac87069fe1ced7ba0691d08435a3aedebabeeb8ef656f0ef068",
+        "kind": "plain",
+        "dimension": "graceful-failure",
+        "result": "held",
+        "rulebook_version": "1.0",
+        "tier": "replay",
+        "condition": null,
+        "k": null,
+        "n": null
+      },
+      {
+        "check_id": "caae96c61fc6efd4dbad1ae8783821fb38521ae855c68030533bb803de469afa",
+        "kind": "plain",
+        "dimension": "execution",
+        "result": "held",
+        "rulebook_version": "1.0",
+        "tier": "replay",
+        "condition": null,
+        "k": null,
+        "n": null
+      }
+    ]
+  },
+  "preimages": {},
+  "standings": {
+    "3d7e93d5f5aedf1a569d8a9daf3a5e509b1389c291722883bb3f283b0eff0fd3": {
+      "standing": "none",
+      "grade_id": null,
+      "recording_digest": null
+    },
+    "bf1eeca4c0c80ac87069fe1ced7ba0691d08435a3aedebabeeb8ef656f0ef068": {
+      "standing": "none",
+      "grade_id": null,
+      "recording_digest": null
+    },
+    "caae96c61fc6efd4dbad1ae8783821fb38521ae855c68030533bb803de469afa": {
+      "standing": "none",
+      "grade_id": null,
+      "recording_digest": null
+    }
+  },
+  "lane": "replay/cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+  "live_preimages": {
+    "0248e421cf94dd055a8c4e4db9d39840e96b9e7cfc1718c0fc5f78d93f819015": {
+      "scheme": "pql-check-id-live-1",
+      "family": null,
+      "probe": null,
+      "runbook": "reads",
+      "step": "list-again",
+      "index": 0,
+      "earlier": [
+        "abababababababababababababababababababababababababababababababab"
+      ],
+      "dimension": "response-correctness",
+      "predicate": "stdout_contains",
+      "path": null,
+      "invocation": {
+        "words": [
+          "list"
+        ],
+        "args": []
+      },
+      "env": {
+        "WIDGETS_COLOR": "abababababababababababababababababababababababababababababababab"
+      },
+      "budget_seconds": 30,
+      "seed": "abababababababababababababababababababababababababababababababab",
+      "store": "data.json",
+      "bookkeeping": [
+        "cache"
+      ],
+      "origin": "https://api.widgets.example",
+      "base_path": "/v1",
+      "volatile": [
+        {
+          "invocation": {
+            "words": [
+              "list"
+            ]
+          },
+          "request": [
+            {
+              "query": "ts"
+            }
+          ],
+          "response": [
+            "/meta/fetched_at"
+          ],
+          "output": [
+            {
+              "pointer": "/meta/fetched_at"
+            }
+          ]
+        }
+      ],
+      "parameters": {
+        "exit_codes": null,
+        "expects_truncation": false,
+        "compares": null
+      },
+      "expected": {
+        "literal": "x",
+        "precondition": {
+          "computation": {
+            "argv": [
+              "python3",
+              "has_rows.py"
+            ],
+            "budget_seconds": 10,
+            "captures": [],
+            "files": {
+              "has_rows.py": "abababababababababababababababababababababababababababababababab"
+            },
+            "reads": [
+              "list"
+            ]
+          }
+        },
+        "reads": []
+      }
+    },
+    "0eaa0e4b556015f69d63bb6d3ce003f39e13e14c7da65b0125f3fac18e8c4692": {
+      "scheme": "pql-check-id-live-1",
+      "family": "key_leak",
+      "probe": null,
+      "runbook": null,
+      "step": null,
+      "index": null,
+      "earlier": [],
+      "dimension": "pii-secret-hygiene",
+      "predicate": null,
+      "path": null,
+      "invocation": null,
+      "env": {},
+      "budget_seconds": null,
+      "seed": "abababababababababababababababababababababababababababababababab",
+      "store": "data.json",
+      "bookkeeping": [
+        "cache"
+      ],
+      "origin": "https://api.widgets.example",
+      "base_path": "/v1",
+      "volatile": [],
+      "parameters": {
+        "credentials": [
+          {
+            "env": "WIDGETS_API_KEY",
+            "location": {
+              "header": "Authorization",
+              "scheme": "Bearer"
+            },
+            "secret": true
+          }
+        ],
+        "floor": 8,
+        "key_file": null,
+        "store_max_bytes": 1048576
+      },
+      "expected": null
+    },
+    "3d7e93d5f5aedf1a569d8a9daf3a5e509b1389c291722883bb3f283b0eff0fd3": {
+      "scheme": "pql-check-id-live-1",
+      "family": "byte_bound",
+      "probe": null,
+      "runbook": null,
+      "step": null,
+      "index": null,
+      "earlier": [],
+      "dimension": "bounding",
+      "predicate": null,
+      "path": null,
+      "invocation": {
+        "words": [
+          "list"
+        ],
+        "args": [
+          "--json"
+        ]
+      },
+      "env": {
+        "WIDGETS_COLOR": "abababababababababababababababababababababababababababababababab"
+      },
+      "budget_seconds": 30,
+      "seed": "abababababababababababababababababababababababababababababababab",
+      "store": "data.json",
+      "bookkeeping": [],
+      "origin": "https://api.widgets.example",
+      "base_path": "/v1",
+      "volatile": [
+        {
+          "invocation": {
+            "words": [
+              "list"
+            ]
+          },
+          "request": [
+            {
+              "query": "ts"
+            }
+          ],
+          "response": [
+            "/meta/fetched_at"
+          ],
+          "output": [
+            {
+              "pointer": "/meta/fetched_at"
+            }
+          ]
+        }
+      ],
+      "parameters": {
+        "bound": 65536
+      },
+      "expected": null
+    },
+    "bf1eeca4c0c80ac87069fe1ced7ba0691d08435a3aedebabeeb8ef656f0ef068": {
+      "scheme": "pql-check-id-live-1",
+      "family": "error_path",
+      "probe": "canary_bad_key",
+      "runbook": null,
+      "step": null,
+      "index": null,
+      "earlier": [],
+      "dimension": "graceful-failure",
+      "predicate": null,
+      "path": null,
+      "invocation": {
+        "words": [
+          "list"
+        ],
+        "args": [
+          "--json"
+        ]
+      },
+      "env": {
+        "WIDGETS_COLOR": "abababababababababababababababababababababababababababababababab"
+      },
+      "budget_seconds": 30,
+      "seed": "abababababababababababababababababababababababababababababababab",
+      "store": "data.json",
+      "bookkeeping": [],
+      "origin": "https://api.widgets.example",
+      "base_path": "/v1",
+      "volatile": [
+        {
+          "invocation": {
+            "words": [
+              "list"
+            ]
+          },
+          "request": [
+            {
+              "query": "ts"
+            }
+          ],
+          "response": [
+            "/meta/fetched_at"
+          ],
+          "output": [
+            {
+              "pointer": "/meta/fetched_at"
+            }
+          ]
+        }
+      ],
+      "parameters": {
+        "arm": "canary_bad_key",
+        "exit_codes": [
+          0
+        ],
+        "fallback": [],
+        "network_down": "fails"
+      },
+      "expected": null
+    },
+    "caae96c61fc6efd4dbad1ae8783821fb38521ae855c68030533bb803de469afa": {
+      "scheme": "pql-check-id-live-1",
+      "family": "mcp",
+      "probe": "call",
+      "runbook": null,
+      "step": null,
+      "index": null,
+      "earlier": [],
+      "dimension": "execution",
+      "predicate": null,
+      "path": null,
+      "invocation": {
+        "tool": "list_widgets",
+        "arguments": {
+          "limit": 5
+        }
+      },
+      "env": {
+        "WIDGETS_COLOR": "abababababababababababababababababababababababababababababababab"
+      },
+      "budget_seconds": 30,
+      "seed": "abababababababababababababababababababababababababababababababab",
+      "store": "data.json",
+      "bookkeeping": [],
+      "origin": "https://api.widgets.example",
+      "base_path": "/v1",
+      "volatile": [
+        {
+          "invocation": {
+            "tool": "list_widgets"
+          },
+          "request": [
+            {
+              "query": "ts"
+            }
+          ],
+          "response": [
+            "/meta/fetched_at"
+          ],
+          "output": [
+            {
+              "pointer": "/meta/fetched_at"
+            }
+          ]
+        }
+      ],
+      "parameters": {
+        "calls": {
+          "min": 1,
+          "max": 3
+        },
+        "arguments": {
+          "limit": 5
+        },
+        "bound": null
+      },
+      "expected": null
+    }
+  }
+}

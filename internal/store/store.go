@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
@@ -27,13 +28,23 @@ type Store struct {
 // New requires the caller's explicit durable root. Workspace paths belong only
 // to throwaway; they are never placed below this directory.
 func New(root string) (*Store, error) {
+	return NewWithApprovalSweep(root, time.Now(), "")
+}
+
+// NewWithApprovalSweep opens a store using the caller's clock and spares the
+// named pending nonce until the approval row has read it.
+func NewWithApprovalSweep(root string, now time.Time, nonce string) (*Store, error) {
 	if root == "" || !filepath.IsAbs(root) {
 		return nil, ErrRootRequired
 	}
 	if err := privateDirectory(root); err != nil {
 		return nil, err
 	}
-	return &Store{root: root}, nil
+	s := &Store{root: root}
+	if err := s.sweepApprovals(now, nonce); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 func privateDirectory(path string) error {
 	if err := os.Mkdir(path, 0700); err != nil && !errors.Is(err, os.ErrExist) {
@@ -75,6 +86,8 @@ func ApplicationSupportRoot() (string, error) {
 // Host must contain the actual host facts supplied by the caller (KTD8).
 // SubjectFilePath must be the canonical absolute subject-file path.
 type Record struct {
+	Mode            string
+	Live            strictjson.Object
 	Standing        strictjson.Object
 	Host            strictjson.Object
 	SubjectFilePath string
@@ -109,10 +122,12 @@ func (r Record) Document() strictjson.Object {
 		path = *r.DisplaySubjectFilePath
 	}
 	return strictjson.Object{
-		"record_version":       "1.1",
-		"spec_version":         "1.1",
+		"record_version":       "1.2",
+		"spec_version":         "1.2",
+		"mode":                 r.mode(),
+		"live":                 r.live(),
 		"host":                 r.Host,
-		"standing":             r.Standing,
+		"standing":             r.standing(),
 		"subject_file_path":    path,
 		"subject_file_digest":  r.SubjectFileDigest,
 		"binary_digest":        nullable(r.BinaryDigest),
@@ -199,4 +214,23 @@ func nonnil(a strictjson.Array) strictjson.Array {
 		return strictjson.Array{}
 	}
 	return a
+}
+
+func (r Record) mode() string {
+	if r.Mode == "" {
+		return "offline"
+	}
+	return r.Mode
+}
+func (r Record) live() any {
+	if r.Live == nil {
+		return nil
+	}
+	return r.Live
+}
+func (r Record) standing() any {
+	if r.mode() != "offline" {
+		return "none"
+	}
+	return r.Standing
 }

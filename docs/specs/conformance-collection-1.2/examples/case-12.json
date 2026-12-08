@@ -1,0 +1,88 @@
+{
+  "id": "case-904",
+  "rules": [
+    "QL26",
+    "QL58"
+  ],
+  "kind": "derivation-only",
+  "expect": {
+    "exit_code": 6,
+    "rule": "QL26",
+    "report": {
+      "report_version": "2",
+      "host": {
+        "os_version": null,
+        "os_build": null,
+        "arch": null
+      },
+      "standing": "none",
+      "baseline_standing": null,
+      "withdrawn": [],
+      "mode": "live",
+      "live": {
+        "grade_id": null,
+        "summary": {
+          "plan": {
+            "digest": "abababababababababababababababababababababababababababababababab",
+            "calls": 6,
+            "cost": "0.006",
+            "unit": "credits"
+          },
+          "recording_digest": null,
+          "complete": false,
+          "families": [],
+          "authored": {
+            "judged": 0,
+            "not_measured": 0
+          },
+          "behaviours": [],
+          "exchanges": [],
+          "refusals": [],
+          "refusals_not_kept": 0,
+          "cost_report": null
+        }
+      },
+      "refusal": null
+    }
+  },
+  "twin": null,
+  "input": {
+    "subject_file": "subject.json",
+    "request": "grade",
+    "scope": [
+      "conformance"
+    ],
+    "form": "known_good",
+    "baseline": null,
+    "fixtures": [],
+    "verifier": null,
+    "host": null,
+    "mode": "live",
+    "live": {
+      "fixture": "default",
+      "switches": [
+        "wrong_accept"
+      ],
+      "plan": "plan.json",
+      "approval": "not_needed",
+      "recording": null,
+      "replay_twin": null,
+      "seams": [
+        {
+          "name": "origin-map",
+          "value": "http://127.0.0.1:1=127.0.0.1:0"
+        }
+      ],
+      "plan_only": true
+    }
+  },
+  "named_check": null,
+  "invocations": [],
+  "covers": [],
+  "live_expect": {
+    "causes": [],
+    "plan_digest_matches": true,
+    "observed_calls": 0,
+    "refusal": null
+  }
+}

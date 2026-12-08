@@ -1,0 +1,123 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "steering"
+  ],
+  "mode": "replay",
+  "approval": "not_needed",
+  "baseline": null,
+  "rules": [
+    "QL1",
+    "QL58",
+    "QL59",
+    "QL60"
+  ],
+  "covers": [],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {},
+  "observed": {
+    "calls": [],
+    "exchanges": [],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": false,
+    "behaviours": {}
+  },
+  "refusal": {
+    "rule": "QL1",
+    "cause": "mode_usage"
+  },
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "A replay grade of the scope steering is rejected for its scope exactly as a live one is, exit 2 with standing not_determined; a replay refusal has no plan, so live is null (QL1, QL59, QL60).",
+    "The outcomes listed are the builder's placeholders for a run that never happens; they are not expectations."
+  ],
+  "plan_item": "U5.5:command-rejections",
+  "recording": "known-good-list"
+}

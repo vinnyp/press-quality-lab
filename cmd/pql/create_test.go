@@ -25,7 +25,7 @@ func TestCreate(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got["binary"] != "bin/subject" || got["subject_file_version"] != "1.0" {
+	if got["binary"] != "bin/subject" || got["subject_file_version"] != "1.1" {
 		t.Fatal(got)
 	}
 	for _, key := range []string{"declared_count", "seed", "store", "secret"} {
@@ -46,8 +46,24 @@ func TestCreate(t *testing.T) {
 			t.Fatalf("%s: %#v", key, got[key])
 		}
 	}
-	if !reflect.DeepEqual(got["prompts"], map[string]any{"version": ""}) || len(got) != 13 {
+	if !reflect.DeepEqual(got["prompts"], map[string]any{"version": ""}) || len(got) != 14 {
 		t.Fatal(got)
+	}
+	// QL19: create emits only placeholders and empty live declarations.
+	live, ok := got["live"].(map[string]any)
+	if !ok || len(live) != 20 {
+		t.Fatalf("live declarations: %#v", got["live"])
+	}
+	for _, key := range []string{"base_url", "origin", "base_path", "cost_unit", "store_max_bytes", "config_paths", "key_file", "source_field", "personal_args", "mcp", "sync"} {
+		assertPlaceholder(t, live[key])
+	}
+	for _, key := range []string{"credentials", "response_credentials", "kept_headers", "modes", "runbooks", "commands"} {
+		if !reflect.DeepEqual(live[key], []any{}) {
+			t.Fatalf("live.%s: %#v", key, live[key])
+		}
+	}
+	if !reflect.DeepEqual(live["env"], map[string]any{}) || live["pacing_ms"] != nil || live["store_env"] != nil {
+		t.Fatalf("live empty declarations: %#v", live)
 	}
 }
 func assertPlaceholder(t *testing.T, v any) {

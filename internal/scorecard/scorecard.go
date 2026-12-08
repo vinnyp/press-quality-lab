@@ -77,6 +77,17 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 		exit = "70"
 	}
 	p.line("pql " + text(doc["request"]) + ": " + text(word) + " (exit " + exit + ")" + label(verdict))
+	if doc["mode"] == "live" || doc["mode"] == "replay" {
+		live := obj(doc["live"])
+		p.line("mode: " + text(doc["mode"]) + "; standing: none")
+		renderLiveSummary(p, obj(live["summary"]))
+		if live["grade_id"] != nil {
+			p.line("grade id: " + text(live["grade_id"]))
+		}
+		for _, statement := range arr(live["statements"]) {
+			p.line(text(statement))
+		}
+	}
 	for _, group := range notes {
 		for _, note := range group {
 			p.line(note)
@@ -119,13 +130,28 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 		}
 	}
 	listed := func(c object) bool {
-		return c["result"] == "unobserved" || c["result"] == "failed" || c["result"] == "failed_expected"
+		return evidence[text(c["id"])]["unasserted_4xx"] == true || c["result"] == "unobserved" || c["result"] == "failed" || c["result"] == "failed_expected"
 	}
 	showCheck := func(c object) {
 		id := text(c["id"])
 		p.line("  check " + id + ": " + text(c["result"]) + reason(c))
 		action(c["id"], nil)
+		for _, detail := range display[id].Scorecard {
+			p.line("  " + detail)
+		}
+		for _, value := range arr(obj(doc["live"])["causes"]) {
+			cause := obj(value)
+			if text(cause["check_id"]) == id {
+				p.line("  cause: " + text(cause["cause"]))
+				if cause["exchange"] != nil {
+					p.line("  exchange: " + text(cause["exchange"]))
+				}
+			}
+		}
 		observed := evidence[id]
+		if observed["unasserted_4xx"] == true {
+			p.line("  next action: An answered 4xx ended a request this step sent, and no request assertion of the step compares that request or one before it, so the check was judged. If the API's data differs from what the check expects, add a request assertion that pins that request (QL46), or, for the sync's run, pin its `requests` (QL52); for any other generated probe, check its declared live arguments.")
+		}
 		invocations := arr(observed["invocations"])
 		if len(invocations) == 0 && observed["discovery"] == nil {
 			p.line("    probe: " + text(observed["probe"]))
@@ -186,6 +212,24 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 	// Iterate stored evidence order, never the display map's iteration order.
 	for _, v := range arr(input["evidence"]) {
 		observed := evidence[text(obj(v)["check_id"])]
+		if scan := obj(observed["key_leak"]); scan != nil {
+			if scan["key_file"] != "" {
+				p.line("key file: " + text(scan["key_file"]))
+			}
+			for _, v := range arr(scan["exempt_shapes"]) {
+				p.line("response or seed supplied shape: " + text(obj(v)["place"]))
+			}
+			for _, v := range arr(scan["leaks"]) {
+				p.line("credential leak: " + text(obj(v)["place"]) + " (" + text(obj(v)["encoding"]) + ")")
+			}
+			for _, v := range arr(scan["missing_read_credentials"]) {
+				p.line("credential without read proof: " + text(v))
+			}
+			for _, v := range arr(scan["short"]) {
+				p.line("credential below detection floor: " + text(v))
+			}
+			p.line("Writes outside the scanned places are unseen.")
+		}
 		if discovery := obj(observed["discovery"]); discovery != nil {
 			if discovery["ran"] == false {
 				p.line("discovery did not run")
@@ -256,4 +300,43 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 		p.line("comparison: missing")
 	}
 	return p.err
+}
+
+// renderLiveSummary displays the stored counts in their specified list order.
+// The judge and relay own these measurements; presentation never tallies them.
+func renderLiveSummary(p *printer, summary object) {
+	if summary == nil {
+		return
+	}
+	authored := obj(summary["authored"])
+	p.line("authored checks: judged=" + text(authored["judged"]) + " not_measured=" + text(authored["not_measured"]))
+	for _, value := range arr(summary["families"]) {
+		row := obj(value)
+		p.line("family " + text(row["family"]) + ": judged=" + text(row["judged"]) + " not_measured=" + text(row["not_measured"]))
+	}
+	for _, value := range arr(summary["behaviours"]) {
+		row := obj(value)
+		p.line("behaviour " + text(row["behaviour"]) + ": qualifying=" + text(row["qualifying"]) + " judged=" + text(row["judged"]))
+	}
+	for _, value := range arr(summary["exchanges"]) {
+		row := obj(value)
+		p.line("exchanges " + text(row["class"]) + ": count=" + text(row["count"]))
+	}
+	for _, value := range arr(summary["refusals"]) {
+		row := obj(value)
+		p.line("refusals " + text(row["rule"]) + ": count=" + text(row["count"]))
+	}
+	p.line("refusals not kept: " + text(summary["refusals_not_kept"]))
+	if cost := obj(summary["cost_report"]); cost != nil {
+		for _, v := range arr(cost["calls"]) {
+			row := obj(v)
+			p.line("calls " + text(row["target"]) + ": calls=" + text(row["calls"]) + " cost=" + text(row["cost"]))
+		}
+		for _, v := range arr(cost["overruns"]) {
+			row := obj(v)
+			p.line("overrun " + text(row["target"]) + ": calls=" + text(row["calls_over"]) + " cost=" + text(row["cost_over"]))
+		}
+		p.line("total calls: " + text(cost["total_calls"]) + "; total cost: " + text(cost["total_cost"]))
+		p.line("Calls bypassing the base URL were not counted.")
+	}
 }

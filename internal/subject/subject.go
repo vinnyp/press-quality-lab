@@ -2,6 +2,7 @@
 package subject
 
 import (
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -34,10 +35,28 @@ func ParseWithFiles(data []byte, inspect func(File) []string) (File, *Error) {
 		return nil, &Error{Rule: "QS2"}
 	}
 	failures := map[string]bool{}
-	if root["subject_file_version"] != "1.0" {
+	if root["subject_file_version"] != "1.0" && root["subject_file_version"] != "1.1" {
 		failures["QS1"] = true
 	}
-	subjectShape().check(root, failures)
+	tree := subjectShape()
+	if root["subject_file_version"] == "1.1" {
+		if _, exists := root["live"]; exists {
+			tree.fields["live"] = liveShape()
+			liveShapeRules(tree.fields["live"], "QL9")
+		}
+	}
+	tree.check(root, failures)
+	if root["subject_file_version"] == "1.0" {
+		if _, exists := root["live"]; exists {
+			failures["QL9"] = true
+		}
+	}
+	if root["subject_file_version"] == "1.1" {
+		if _, exists := root["live"]; !exists {
+			failures["QL9"] = true
+		}
+		liveSemantic(root, failures)
+	}
 	semantic(root, failures)
 	if inspect != nil {
 		for _, rule := range inspect(root) {
@@ -60,6 +79,7 @@ func ParseWithFiles(data []byte, inspect func(File) []string) (File, *Error) {
 		"QP10",
 		"QA4",
 		"QA9",
+		"QL9", "QL10", "QL11", "QL12", "QL13", "QL14", "QL16", "QL17", "QL18", "QL20", "QL21", "QL39", "QL45", "QL46", "QL47", "QL48", "QL52",
 		"QS2",
 	} {
 		if failures[rule] {
@@ -70,20 +90,26 @@ func ParseWithFiles(data []byte, inspect func(File) []string) (File, *Error) {
 }
 
 type shape struct {
-	kind                  string
-	rule                  string
-	min, max              int
-	fields                map[string]*shape
-	item                  *shape
-	choices               []*shape
-	values                []string
-	nullable, placeholder bool
-	pattern               string
-	schemaMax             bool
-	conditionalReason     bool
-	minRule               bool
-	typeRule              string
-	spellingRule          string
+	variants               []*shape
+	literals               []any
+	expression             *regexp.Regexp
+	boundRule              string
+	unique, arbitraryNames bool
+	nameShape              *shape
+	kind                   string
+	rule                   string
+	min, max               int
+	fields                 map[string]*shape
+	item                   *shape
+	choices                []*shape
+	values                 []string
+	nullable, placeholder  bool
+	pattern                string
+	schemaMax              bool
+	conditionalReason      bool
+	minRule                bool
+	typeRule               string
+	spellingRule           string
 }
 
 func (s *shape) check(v any, failures map[string]bool) {
@@ -100,7 +126,7 @@ func (s *shape) check(v any, failures map[string]bool) {
 	if v == nil && s.nullable {
 		return
 	}
-	if o, ok := v.(strictjson.Object); ok {
+	if o, ok := v.(strictjson.Object); ok && !s.arbitraryNames {
 		if _, present := o["placeholder"]; present && len(o) == 1 {
 			if s.placeholder {
 				if description, ok := o["placeholder"].(string); ok && description != "" {
@@ -113,6 +139,45 @@ func (s *shape) check(v any, failures map[string]bool) {
 			failures["QS5"] = true
 			return
 		}
+	}
+	if len(s.variants) > 0 {
+		for _, c := range s.variants {
+			if c.valid(v) {
+				return
+			}
+		}
+		if _, ok := v.(strictjson.Number); ok {
+			for _, c := range s.variants {
+				if c.kind == "integer" {
+					c.check(v, failures)
+					return
+				}
+			}
+		}
+		if o, ok := v.(strictjson.Object); ok {
+			for _, c := range s.variants {
+				if c.kind != "object" {
+					continue
+				}
+				for k := range c.fields {
+					if _, exists := o[k]; exists {
+						c.check(v, failures)
+						return
+					}
+				}
+			}
+		}
+		bad()
+		return
+	}
+	if s.literals != nil {
+		for _, candidate := range s.literals {
+			if strictjson.EqualJSON(candidate, v) {
+				return
+			}
+		}
+		bad()
+		return
 	}
 	if len(s.choices) > 0 {
 		o, ok := v.(strictjson.Object)
@@ -141,7 +206,9 @@ func (s *shape) check(v any, failures map[string]bool) {
 			return
 		}
 		if !ok || utf8.RuneCountInString(x) < s.min || utf8.RuneCountInString(x) > s.max {
-			if ok && utf8.RuneCountInString(x) > s.max && s.schemaMax {
+			if ok && s.boundRule != "" {
+				failures[s.boundRule] = true
+			} else if ok && utf8.RuneCountInString(x) > s.max && s.schemaMax {
 				failures["QS2"] = true
 			} else {
 				bad()
@@ -158,6 +225,9 @@ func (s *shape) check(v any, failures map[string]bool) {
 			if !found {
 				bad()
 			}
+		}
+		if s.expression != nil && !s.expression.MatchString(x) {
+			bad()
 		}
 		switch s.pattern {
 		case "relative":
@@ -202,7 +272,11 @@ func (s *shape) check(v any, failures map[string]bool) {
 			return
 		}
 		if err != nil || n < int64(s.min) || n > int64(s.max) {
-			bad()
+			if s.boundRule != "" && !strings.ContainsAny(string(x), ".eE") {
+				failures[s.boundRule] = true
+			} else {
+				bad()
+			}
 		}
 	case "array":
 		a, ok := v.(strictjson.Array)
@@ -215,12 +289,26 @@ func (s *shape) check(v any, failures map[string]bool) {
 			return
 		}
 		if len(a) < s.min || len(a) > s.max {
-			if s.minRule && len(a) < s.min {
+			if s.boundRule != "" {
+				failures[s.boundRule] = true
+			} else if strings.HasPrefix(s.rule, "QL") {
+				bad()
+			} else if s.minRule && len(a) < s.min {
 				bad()
 			} else if s.rule == "QS11" {
 				failures["QS11"] = true
 			} else {
 				failures["QS2"] = true
+			}
+		}
+		if s.unique {
+			seen := map[string]bool{}
+			for _, x := range a {
+				k := key(x)
+				if seen[k] {
+					bad()
+				}
+				seen[k] = true
 			}
 		}
 		for _, x := range a {
@@ -253,14 +341,18 @@ func (s *shape) check(v any, failures map[string]bool) {
 					failures["QS2"] = true
 				} else {
 					s.item.check(x, failures)
-					if !envName(key) {
+					if s.nameShape != nil && !s.nameShape.valid(key) || s.nameShape == nil && !s.arbitraryNames && !envName(key) {
 						bad()
 					}
 				}
 			}
 		}
 		if s.item != nil && len(o) > s.max {
-			bad()
+			if s.boundRule != "" {
+				failures[s.boundRule] = true
+			} else {
+				bad()
+			}
 		}
 	}
 }

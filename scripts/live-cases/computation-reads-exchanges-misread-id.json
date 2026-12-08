@@ -1,0 +1,265 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "add",
+      "path": "/live/runbooks/0",
+      "value": {
+        "name": "authored",
+        "modes": [
+          "live",
+          "replay"
+        ],
+        "steps": [
+          {
+            "name": "get-id",
+            "call": {
+              "words": [
+                "get",
+                "a"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "output-conformance",
+                "predicate": "json_path_equals",
+                "path": "/id",
+                "expected": {
+                  "computation": {
+                    "argv": [
+                      "/usr/bin/sed",
+                      "-n",
+                      "s/^.*\\\\\"id\\\\\":\\\\\"\\([^\\\\]*\\)\\\\\".*$/\"\\1\"/p"
+                    ],
+                    "budget_seconds": 5,
+                    "declared_files": [],
+                    "captures": [],
+                    "reads": [
+                      "get-id"
+                    ]
+                  }
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "form": "misread_field",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL45",
+    "QL16",
+    "QA4",
+    "QA9",
+    "QL42"
+  ],
+  "covers": [
+    "predicate:json_path_equals"
+  ],
+  "named": "authored/get-id/0",
+  "twin": "computation-reads-exchanges-get-id",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 13
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 2276
+    },
+    "exit_codes/list": "held",
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:get": {
+      "held": true,
+      "target_size": 12
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": "held",
+    "sync/list": "held",
+    "sync/search": "held",
+    "sync/nonsense": "held",
+    "sync/count": "held",
+    "sync/completeness": "held",
+    "authored/get-id/0": {
+      "not_held": "predicate"
+    },
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 7
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 16
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 42
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "authored/get-id/0: The expected value is the one JSON value the computation prints: `/usr/bin/sed` reads the recorded exchange of the step `get-id` on standard input, one JSON object per line, and prints the response body's `id` member as a JSON string, so the value is what the API answered, never what the subject printed (QL45, QA4). The API answers `{\"id\":\"a\"}` for `get a`, so the computation prints `\"a\"`. The form reads the API's `id` as `name`, so the step's `get a` run prints `{\"name\":\"a\"}`, which has no `/id`; a path that names nothing makes `json_path_equals` not hold: not held with predicate (QA9, QL42 step 25). The exchange the computation reads is answered, so no covered exchange decides first (QL37), and the feed is the API's own answer, which the subject disagrees with.",
+    "byte_bound/get and determinism:get stay held with larger sizes: the output `{\"name\":\"a\"}` is 13 bytes with its line feed against 11, and 12 in its canonical form against 10, both inside the declared bound of 65,536 and equal on both runs (QP3, QL53, QE8). The `id` swap touches no response that has a top-level `id` but the item response, so list and sync are those of cli-known-good.",
+    "Every other check stays held: `get` still exits 0, the home is unchanged, `get` declares no record key so QL35's second signal does not apply to it, and no exchange is covered, refused or foreign (QL35, QL42, QL47)."
+  ],
+  "plan_item": []
+}

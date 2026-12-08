@@ -1,0 +1,306 @@
+package unconfined
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
+)
+
+// Invocation runs an already staged CLI or computation copy, without a shell.
+// A nil Input selects the null device.
+type Invocation struct {
+	Copy throwaway.LiveCopy
+	// SystemExecutable is QA4's absolute system computation, run in place.
+	// It is never inspected or checked against a digest before launch.
+	SystemExecutable string
+	Args             []string
+	Settings         Settings
+	Directory        string
+	Input            *os.File
+	// CloseInputAfterStart transfers ownership of Input for the launch attempt.
+	CloseInputAfterStart bool
+	Budget               Budget
+	Relay                Intervals
+	// RelayAt binds relay offsets to the same monotonic origin as Elapsed.
+	// A caller cannot know the launch clock before Observe has prepared pipes.
+	RelayAt func(time.Time) Intervals
+}
+
+// Result is raw evidence; U11a applies the live decision table.
+type Result struct {
+	PID                        int
+	Started                    time.Time
+	Stdout, Stderr             []byte
+	StdoutSeen, StderrSeen     int64
+	ExitCode                   int
+	Signal                     syscall.Signal
+	CouldNotStart, CopyChanged bool
+	Timing                     Timing
+	EngineKilled               bool
+	StdoutCut, StderrCut       bool
+}
+
+// Source owns workspace lifetime and the grade-wide control observation.
+// A caller must take NewGuard before Observe and Changes after its last run.
+
+func refuseRoot(uid int) error {
+	if uid == 0 {
+		return fmt.Errorf("refuse to run as root")
+	}
+	return nil
+}
+func (s *Source) Observe(inv Invocation) (result Result, err error) {
+	uid := os.Geteuid()
+	if s.effectiveUID != nil {
+		uid = s.effectiveUID()
+	}
+	if err = refuseRoot(uid); err != nil {
+		return result, err
+	}
+	if s.Workspace == nil {
+		return result, fmt.Errorf("workspace required")
+	}
+	if result.Timing, err = inv.Budget.Measure(0, RelayFacts{}, s.KnownFastWithin); err != nil {
+		return result, err
+	}
+	executable := inv.SystemExecutable
+	if executable != "" {
+		if !filepath.IsAbs(executable) || filepath.Clean(executable) != executable || !(strings.HasPrefix(executable, "/bin/") || strings.HasPrefix(executable, "/usr/bin/")) {
+			return result, fmt.Errorf("system executable outside allowed directories")
+		}
+	} else {
+		executable = inv.Copy.Path
+		changed, e := inv.Copy.Changed()
+		if changed || e != nil {
+			result.CopyChanged = true
+			return result, nil
+		}
+	}
+	home, e := filepath.EvalSymlinks(inv.Settings.Home)
+	if e != nil {
+		return result, e
+	}
+	workspace, e := filepath.EvalSymlinks(s.Workspace.Path())
+	if e != nil {
+		return result, e
+	}
+	relative, e := filepath.Rel(workspace, home)
+	if e != nil || !filepath.IsLocal(relative) || relative == "." {
+		return result, fmt.Errorf("home must be inside workspace")
+	}
+	if inv.Directory == "" {
+		inv.Directory = home
+	}
+	env, err := Environment(inv.Settings)
+	if err != nil {
+		return result, err
+	}
+	input := inv.Input
+	if input == nil {
+		input, err = throwaway.NullInput()
+		if err != nil {
+			return result, err
+		}
+		defer func() { err = errors.Join(err, input.Close()) }()
+	}
+	outR, outW, err := os.Pipe()
+	if err != nil {
+		return result, err
+	}
+	defer func() { err = errors.Join(err, outR.Close()) }()
+	errR, errW, err := os.Pipe()
+	if err != nil {
+		return result, errors.Join(err, outW.Close())
+	}
+	defer func() { err = errors.Join(err, errR.Close()) }()
+	if e := closeInherited(); e != nil {
+		return result, errors.Join(e, outW.Close(), errW.Close())
+	}
+	start := time.Now()
+	result.Started = start
+	if inv.RelayAt != nil {
+		inv.Relay = inv.RelayAt(start)
+	}
+	proc, e := os.StartProcess(executable, append([]string{executable}, inv.Args...), &os.ProcAttr{Dir: inv.Directory, Env: env, Files: []*os.File{input, outW, errW}, Sys: &syscall.SysProcAttr{Setsid: true}})
+	err = errors.Join(outW.Close(), errW.Close())
+	if inv.CloseInputAfterStart {
+		err = errors.Join(err, input.Close())
+	}
+	if e != nil {
+		result.CouldNotStart = true
+		return result, err
+	}
+	result.PID = proc.Pid
+	// A group started just before the engine is killed may not be recorded.
+	// The subject can rewrite its run's process.json; this is not confinement.
+	// Start identity is kept until EndGroup completes; Wait never races it.
+	identity, e := throwaway.ProcessStart(proc.Pid)
+	if e == nil {
+		e = s.Workspace.RecordGroup(throwaway.Process{PID: proc.Pid, StartTime: identity})
+	}
+	var wg sync.WaitGroup
+	wg.Add(2)
+	var outErr, errErr error
+	go func() { defer wg.Done(); result.Stdout, result.StdoutSeen, result.StdoutCut, outErr = capture(outR) }()
+	go func() { defer wg.Done(); result.Stderr, result.StderrSeen, result.StderrCut, errErr = capture(errR) }()
+	if e == nil && err == nil {
+		for {
+			exited, pollErr := throwaway.GroupEnded(proc.Pid)
+			if pollErr != nil {
+				e = pollErr
+				break
+			}
+			elapsed := time.Since(start)
+			facts := RelayFacts{}
+			if inv.Relay != nil {
+				facts, e = inv.Relay.Snapshot()
+				if e != nil {
+					break
+				}
+			}
+			result.Timing, e = inv.Budget.Measure(elapsed, facts, s.KnownFastWithin)
+			if e != nil || exited || result.Timing.OverBudget || result.Timing.AtCeiling {
+				break
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}
+	sent, endErr := throwaway.EndLiveGroup(proc.Pid)
+	result.EngineKilled = sent
+	// The group may exit naturally between the last sample and termination.
+	// QL42 reads stop flags only when the engine actually ended the run.
+	if !sent && endErr == nil {
+		result.Timing.OverBudget = false
+		result.Timing.AtCeiling = false
+	}
+	state, waitErr := proc.Wait()
+	// Escaped descendants may keep a pipe open; bound their drain as QL34's limit.
+	outDeadline := outR.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
+	errDeadline := errR.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
+	wg.Wait()
+	var forgetErr error
+	if endErr == nil && waitErr == nil {
+		forgetErr = s.Workspace.ForgetGroup(proc.Pid)
+	}
+	if state != nil {
+		result.ExitCode = state.ExitCode()
+		if status, ok := state.Sys().(syscall.WaitStatus); ok && status.Signaled() {
+			result.Signal = status.Signal()
+		}
+	}
+	return result, errors.Join(err, e, endErr, waitErr, outDeadline, errDeadline, outErr, errErr, forgetErr)
+}
+func capture(r io.Reader) ([]byte, int64, bool, error) {
+	var head []byte
+	var seen int64
+	buf := make([]byte, 32<<10)
+	for {
+		n, err := r.Read(buf)
+		seen += int64(n)
+		keep := min(n, (1<<20)-len(head))
+		if len(head)+keep > cap(head) {
+			grown := make([]byte, len(head), min(1<<20, max(len(head)+keep, 2*cap(head))))
+			copy(grown, head)
+			head = grown
+		}
+		head = append(head, buf[:keep]...)
+		if err == io.EOF {
+			return head, seen, seen > 1<<20, nil
+		}
+		if errors.Is(err, os.ErrDeadlineExceeded) {
+			return head, seen, true, nil
+		}
+		if err != nil {
+			return head, seen, true, err
+		}
+	}
+}
+
+// ControlRunner runs the engine's private copy in its immediate-exit mode.
+// U18 supplies that mode; tests supply a bounded stub with explicit exit facts.
+type ControlRunner interface {
+	RunControl() (time.Duration, int, error)
+}
+
+func KnownFast(r ControlRunner, over bool) (bool, error) {
+	if err := knownFastOverride(over); err != nil {
+		return false, err
+	}
+	within := true
+	for range 5 {
+		elapsed, code, err := r.RunControl()
+		if errors.Is(err, errControlOver) {
+			within = false
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		if code != 0 || elapsed < 0 {
+			return false, fmt.Errorf("known-fast control did not exit successfully")
+		}
+		within = within && elapsed <= 2*time.Second
+	}
+	return within && !over, nil
+}
+
+// Calibrate runs the private engine copy's immediate-exit mode five times.
+// The command layer supplies its hidden mode arguments without coupling this
+// package to cmd or the offline confinement implementation.
+func (s *Source) Calibrate(engine throwaway.LiveCopy, args []string, settings Settings, over bool) (bool, error) {
+	uid := os.Geteuid()
+	if s.effectiveUID != nil {
+		uid = s.effectiveUID()
+	}
+	if err := refuseRoot(uid); err != nil {
+		return false, err
+	}
+	if s.Workspace == nil {
+		return false, fmt.Errorf("workspace required")
+	}
+	s.KnownFastWithin = false
+	within, err := KnownFast(&engineControl{source: s, engine: engine, args: args, settings: settings}, over)
+	if err == nil {
+		s.KnownFastWithin = within
+	}
+	return within, err
+}
+
+var errControlOver = errors.New("known-fast control exceeded its bound")
+
+type engineControl struct {
+	source   *Source
+	engine   throwaway.LiveCopy
+	args     []string
+	settings Settings
+}
+
+func (c *engineControl) RunControl() (time.Duration, int, error) {
+	home, err := c.source.Workspace.LiveHome("")
+	if err != nil {
+		return 0, 0, err
+	}
+	settings := c.settings
+	settings.Home = home
+	settings.Credentials = nil
+	settings.NeedsCredential = false
+	run, err := c.source.Observe(Invocation{Copy: c.engine, Args: c.args, Settings: settings, Budget: Budget{Duration: 2 * time.Second}})
+	if err != nil {
+		return 0, 0, err
+	}
+	if run.CouldNotStart || run.CopyChanged {
+		return 0, 0, fmt.Errorf("known-fast control unavailable")
+	}
+	if run.Timing.OverBudget {
+		return run.Timing.Elapsed, run.ExitCode, errControlOver
+	}
+	return run.Timing.Elapsed, run.ExitCode, nil
+}

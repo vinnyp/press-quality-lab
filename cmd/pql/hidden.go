@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
 	"strings"
 	"unicode/utf8"
@@ -13,6 +14,29 @@ import (
 func hidden(args []string) (int, bool) {
 	if len(args) == 0 || !strings.HasPrefix(args[0], confine.HiddenPrefix) {
 		return 0, false
+	}
+	// The live timing control runs without the offline launcher or protocol.
+	if args[0] == "__pql_live_fast" {
+		if len(args) != 1 {
+			return exitUsage, true
+		}
+		return 0, true
+	}
+	// The release binary exposes its own privacy settings so process tests can
+	// verify the protection applied at entry, before command dispatch.
+	if args[0] == confine.HiddenPrefix+"privacy" {
+		if len(args) != 1 {
+			return exitUsage, true
+		}
+		report, err := credentialPrivacyReport()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "pql: credential privacy report:", err)
+			return exitSoftware, true
+		}
+		if _, err := fmt.Fprint(os.Stdout, report); err != nil {
+			return exitSoftware, true
+		}
+		return 0, true
 	}
 	if strings.TrimPrefix(args[0], confine.HiddenPrefix) == "census" {
 		if len(args) != 2 || !confine.ValidCensusOperation(args[1]) {
@@ -70,7 +94,13 @@ func hidden(args []string) (int, bool) {
 }
 
 // Keep hidden dispatch ahead of Cobra and its error/diagnostic machinery.
-func entry() int {
+func entry() int { return entryWithPrivacy(protectCredentials) }
+
+func entryWithPrivacy(protect func() error) int {
+	if err := protect(); err != nil {
+		fmt.Fprintln(os.Stderr, "pql: credential process privacy:", err)
+		return exitSoftware
+	}
 	if code, ok := hidden(os.Args[1:]); ok {
 		return code
 	}

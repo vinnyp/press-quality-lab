@@ -4,7 +4,9 @@ import (
 	"errors"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
+	"github.com/vinnyp/press-quality-lab/internal/recording"
 	"github.com/vinnyp/press-quality-lab/internal/standing"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -17,6 +19,15 @@ import (
 
 // commandOptions is the parsed request handed to the pipeline.
 type commandOptions struct {
+	Mode                               string
+	RecordTo                           string
+	RecordingLimit                     uint64
+	ReplayFrom                         string
+	PlanOnly                           bool
+	Approve                            string
+	ApproveSet                         bool
+	Seams                              []string
+	Input                              io.Reader
 	JSON                               bool
 	Result                             *grade.Result
 	Masker                             *record.Masker
@@ -71,6 +82,7 @@ var collectionDependencies = func(o commandOptions) grade.Dependencies {
 		return standingDecision(list), nil
 	}
 	prepareGradeDependencies(o, &d)
+	prepareLiveDependencies(o, &d)
 	return d
 }
 
@@ -78,6 +90,18 @@ func executeCollection(o commandOptions, anchor bool) error {
 	if o.Diagnostic != nil {
 		if _, err := io.WriteString(o.Diagnostic, grade.ComputationWarning+"\n"); err != nil {
 			return err
+		}
+		warning := ""
+		switch o.Mode {
+		case "live":
+			warning = grade.LiveWarning
+		case "replay":
+			warning = grade.ReplayWarning
+		}
+		if warning != "" {
+			if _, err := io.WriteString(o.Diagnostic, warning+"\n"); err != nil {
+				return err
+			}
 		}
 	}
 	d := collectionDependencies(o)
@@ -106,7 +130,7 @@ func executeCollection(o commandOptions, anchor bool) error {
 	if d.Stderr == nil {
 		d.Stderr = o.Diagnostic
 	}
-	code, err := grade.Run(grade.Options{SubjectFile: o.SubjectFile, BaselineSet: o.BaselineSet, RetiredSet: o.RetiredSet, AcceptSet: o.AcceptSet, Scope: o.Scope, Baseline: o.Baseline, Retired: o.Retired, Accept: o.Accept, Anchor: anchor, JSON: o.JSON, NamedListSet: o.NamedListSet, Scripted: o.Verifier == "scripted"}, d, o.Output)
+	code, err := grade.Run(grade.Options{Mode: plan.Mode(o.Mode), RecordTo: o.RecordTo, ReplayFrom: o.ReplayFrom, PlanOnly: o.PlanOnly, Approve: o.Approve, ApproveSet: o.ApproveSet, SubjectFile: o.SubjectFile, BaselineSet: o.BaselineSet, RetiredSet: o.RetiredSet, AcceptSet: o.AcceptSet, Scope: o.Scope, Baseline: o.Baseline, Retired: o.Retired, Accept: o.Accept, Anchor: anchor, JSON: o.JSON, NamedListSet: o.NamedListSet, Scripted: o.Verifier == "scripted"}, d, o.Output)
 	return &collectionExit{code, err}
 }
 
@@ -130,7 +154,7 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 	command := &cobra.Command{
 		Use:   name + " <subject-file>",
 		Short: "Collect evidence for " + name,
-		Long:  "Collect evidence for " + name + ". The text output is not a stable interface; use --json for scripts and agents.\n\n" + grade.ComputationWarning,
+		Long:  "Collect evidence for " + name + ". The text output is not a stable interface; use --json for scripts and agents.\n\n" + grade.ComputationWarning + "\n\n" + grade.LiveWarning + "\n\n" + grade.ReplayWarning,
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) != 1 {
 				return &usageError{errors.New("exactly one subject-file is required")}
@@ -138,14 +162,31 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if result != nil {
+				result.Mode = options.Mode
+			}
 			if jsonDecision != nil {
 				options.JSON = *jsonDecision
 			}
+			if err := validateLiveFlags(cmd, options, scope, result); err != nil {
+				return err
+			}
+			if options.Mode != "offline" {
+				parent, err := throwaway.RunParent()
+				if err != nil {
+					return err
+				}
+				if err = recording.Recover(parent, cmd.ErrOrStderr()); err != nil {
+					return err
+				}
+			}
 			options.SubjectFile = args[0]
+			options.ApproveSet = cmd.Flags().Changed("approve")
 			options.NamedListSet = cmd.Flags().Changed("named-list")
 			options.BaselineSet = cmd.Flags().Changed("baseline")
 			options.RetiredSet = cmd.Flags().Changed("retired")
 			options.AcceptSet = cmd.Flags().Changed("accept")
+			options.Input = cmd.InOrStdin()
 			options.Output = cmd.OutOrStdout()
 			options.Diagnostic = cmd.ErrOrStderr()
 			if options.Verifier != "real" && options.Verifier != "scripted" {
@@ -153,14 +194,23 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 			}
 			options.ValidateEntry = func() error { return validateTestEntry(cmd, options) }
 			options.Scope = strings.Split(scope, ",")
+			if options.Mode != "offline" {
+				options.Scope = strings.Split(scope, "+")
+			}
 			if name == "grade" {
 				return runGrade(options)
 			}
 			return runAnchor(options)
 		},
 	}
+	command.Flags().StringVar(&options.Mode, "mode", "offline", "Collection mode")
+	command.Flags().BoolVar(&options.PlanOnly, "plan-only", false, "State the live plan without starting processes")
+	command.Flags().StringVar(&options.Approve, "approve", "", "Approve digest:calls:cost:nonce")
+	command.Flags().StringVar(&options.ReplayFrom, "replay-from", "", "Read a recording set for replay")
+	command.Flags().StringVar(&options.RecordTo, "record-to", "", "Write a live recording set")
+	addLiveSeamFlag(command, &options)
 	command.Flags().StringVar(&options.NamedList, "named-list", "", "Named list override (refused)")
-	command.Flags().StringVar(&scope, "scope", "conformance", "Comma-separated scope tokens")
+	command.Flags().StringVar(&scope, "scope", "conformance", "Comma-separated scope tokens offline; conformance or conformance+destructive in live and replay")
 	if name == "grade" {
 		command.Flags().StringVar(&options.Baseline, "baseline", "", "Baseline file")
 	} else {

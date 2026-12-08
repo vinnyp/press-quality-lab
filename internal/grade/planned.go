@@ -3,6 +3,7 @@ package grade
 import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"io"
@@ -29,15 +30,25 @@ type Executable struct{ Path, Digest string }
 // Planned carries resolved inputs across the planning/collection boundary.
 // Empty paths represent absent inputs, including a placeholder binary.
 type Planned struct {
-	Plan          plan.Plan
-	Subject       subject.File
-	Binary        Executable
-	SeedDirectory string
-	Executables   map[string]Executable
-	DeclaredFiles map[string]string
-	Host          Host
-	Launcher      string
-	Diagnostic    io.Writer
+	StatedPlan strictjson.Object
+	RecordTo   string
+	// LiveBindings and LiveBinary are validated before approval consumption.
+	SubjectFileDigest string
+	MCPExecutable     *Executable
+	LiveBindings      map[string]string
+	LiveCopies        map[string]throwaway.LiveCopy
+	LiveBinary        throwaway.LiveCopy
+	LiveMCP           throwaway.LiveCopy
+	Plan              plan.Plan
+	Subject           subject.File
+	Binary            Executable
+	SeedDirectory     string
+	SubjectDirectory  string
+	Executables       map[string]Executable
+	DeclaredFiles     map[string]string
+	Host              Host
+	Launcher          string
+	Diagnostic        io.Writer
 }
 
 // Builder is supplied as a value; nil leaves the real verifier unarmed.

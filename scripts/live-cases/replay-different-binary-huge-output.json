@@ -1,0 +1,208 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/credentials/0/form",
+      "value": {
+        "prefix": "pql-synthetic-",
+        "length": 25,
+        "alphabet": "alnum-lower"
+      }
+    }
+  ],
+  "form": "huge_output",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "replay",
+  "approval": "not_needed",
+  "baseline": null,
+  "rules": [
+    "QP3",
+    "QL43",
+    "QL47",
+    "QL54",
+    "QL56",
+    "QL57",
+    "QL42",
+    "QT6"
+  ],
+  "covers": [
+    "family:byte_bound:null",
+    "cause:not_recorded",
+    "cause:scan_bound"
+  ],
+  "named": "byte_bound/list",
+  "twin": "run-replay-not-recorded",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "not_held": "predicate",
+      "target_size": 2099428
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "source_label/remote:list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/unset:list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/rejected:list": {
+      "not_observed": "input_missing",
+      "cause": "canary_form_short"
+    },
+    "error_path/injected_429:list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/injected_5xx:list": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/closed_port:list": "held",
+    "leak_probe": {
+      "not_observed": "harness_fault",
+      "cause": "scan_bound"
+    }
+  },
+  "observed": {
+    "calls": [],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 3
+      },
+      {
+        "class": "unmatched",
+        "count": 8
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list: replay a different binary against the sealed set known-good-list, which records the three pages of `list`'s byte-bound run under its key: every request of that run matches a recorded exchange and is served again, so the run reads the same three pages as the recorded one (QL54, QL56). The form then prints 2 MiB of `x` after the normal 2,276 bytes of output, so the bytes drained from standard output are 2,276 + 2,097,152 = 2,099,428, far past the declared bound of 65,536: not held with predicate, with the drained byte count as its target size (QP3, QE8, QE10, QL42 step 25). The set's outcomes.json holds this check as held, so the replay outcome differs from the live one; but the replayed binary is not the recorded one, so the divergence control of step 26 does not fire, and the result stays not held with no replay_diverged (QL57, QL42 step 26).",
+    "leak_probe: the byte-bound run's standard output is past the 1 MiB the engine keeps, so the stream was cut and the scan read it only up to that bound; a scan that reached a bound without finding a leak is not observed with harness_fault and the cause scan_bound, and is never held (QL47 Bounds, QE10, QP13, QL42 step 25 before the proof of a read). A matched recorded request that carried the supplied value would otherwise prove the read.",
+    "exit_codes/list, store_unchanged/list, determinism:list, source_label/remote:list, error_path/unset:list, error_path/injected_429:list and error_path/injected_5xx:list: the set records one invocation, the byte-bound run of `list`, so each of these runs sends a request under its own key with no recorded match; it gets 503 `pql: not recorded`, classed unmatched, and its check is not observed with input_missing and not_recorded at step 14, whatever its output would have been. Replay never makes up an exchange, so the three arms that the live grade answers with an injected exchange are unmatched here too, and `list` fails on the 503 before the form appends anything (QL49, QL55, QL56, QL57, QL42 step 14).",
+    "error_path/rejected:list: the key form is declared alnum-lower, 25 characters, so its random part holds fewer than 64 bits; the canary arm is not placed and its check is not observed with input_missing and canary_form_short at step 4 (QL11, QL49, QL42 step 4).",
+    "Every other check stays held: the closed-port arm reaches no relay and `list` exits non-success on it (QL49); discovery, bare and the help probes of search and count make no request. The twin run-replay-not-recorded differs from this case in the form alone, a known-good binary in place of huge_output, and holds byte_bound/list."
+  ],
+  "recording": "known-good-list",
+  "plan_item": []
+}

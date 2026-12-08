@@ -1,0 +1,358 @@
+"""Independent collection 1.2 live required-set mirror; never evaluates outcomes."""
+import argparse
+import copy
+import hashlib
+import importlib.util
+from pathlib import Path
+import sys
+
+import jsonschema
+from referencing import Registry, Resource
+
+ROOT = Path(__file__).resolve().parents[1]
+KIT = ROOT / 'docs/specs/conformance-collection-1.2'
+_spec = importlib.util.spec_from_file_location('collection_ids', Path(__file__).with_name('collection_ids.py'))
+ids = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ids)
+
+
+def validate(subject):
+    schemas = [ids.load(p) for p in (KIT / 'schema').glob('*.json')]
+    registry = Registry().with_resources((s['$id'], Resource.from_contents(s)) for s in schemas)
+    schema = ids.load(KIT / 'schema/subject-file.schema.json')
+    jsonschema.Draft202012Validator(schema, registry=registry).validate(subject)
+    if subject['subject_file_version'] != '1.1' or 'live' not in subject:
+        raise ValueError('a 1.1 subject with live declarations is required')
+
+
+def object_value(value):
+    return isinstance(value, dict) and 'placeholder' not in value
+
+
+def computation(value, directory):
+    names = list(value['declared_files'])
+    if not value['argv'][0].startswith('/'):
+        names.append(value['argv'][0])
+    return dict(argv=value['argv'], budget_seconds=value['budget_seconds'],
+                captures=value['captures'], files={p: ids.file_digest(directory / p) for p in names})
+
+
+def build(subject, mode='live', *, directory=Path('.'), observations=None, scope=('conformance',)):
+    """Return QL43's ordered checks, with QE7 fields and QE8 targets.
+
+    Observations contain help_walk (argv arrays) and search_samples (record keys).
+    They affect targets only, never placement, crediting, preimages or ids.
+    The scope is QL1's: `conformance`, then `destructive` when it includes it.
+    """
+    validate(subject)
+    if mode not in ('live', 'replay'):
+        raise ValueError('mode must be live or replay')
+    if list(scope) not in (['conformance'], ['conformance', 'destructive']):
+        raise ValueError('live and replay accept only the scopes conformance and conformance+destructive (QL1)')
+    destructive = 'destructive' in scope
+    directory = Path(directory)
+    live = subject['live']
+    commands = sorted(subject['commands'], key=lambda c: c['words'] != [])
+    entries = {tuple(c['words']): c for c in live['commands']}
+    offline = {tuple(c['words']): c for c in commands}
+    mcp = live['mcp'] if object_value(live['mcp']) else None
+    tools = {t['name']: t for t in mcp['tools']} if mcp else {}
+    sync = live['sync'] if object_value(live['sync']) else None
+    seed = subject['seed']
+    seed = ids.seed(directory / seed) if isinstance(seed, str) else seed
+    env = {n: hashlib.sha256(v.encode('utf-8')).hexdigest() for n, v in live['env'].items()}
+    result = []
+
+    def allowed(entry):
+        # QL15: a writer declared not remote-safe never runs; a destructive command
+        # runs only in a scope that includes `destructive` (R16).
+        return entry is None or (entry['remote_safe'] is not False
+                                 and (destructive or 'words' not in entry
+                                      or offline.get(tuple(entry['words']), {}).get('class') != 'destructive'))
+
+    def invocation(entry):
+        if 'name' in entry:
+            args = copy.deepcopy(entry['arguments'])
+            if entry['per_grade_arg']:
+                args[entry['per_grade_arg']['argument']] = '{PER_GRADE}'
+            return dict(tool=entry['name'], arguments=args)
+        args = list(entry['live_args'])
+        if entry['per_grade_arg']:
+            args.append(entry['per_grade_arg']['flag'] + '={PER_GRADE}')
+        return dict(words=entry['words'], args=args)
+
+    def volatile(used):
+        found = []
+        seen = set()
+        for entry in used:
+            if not entry:
+                continue
+            identity = ids.canon({'tool': entry['name']} if 'name' in entry else {'words': entry['words']})
+            if identity not in seen and any(entry['volatile'].values()):
+                found.append(dict(invocation={'tool': entry['name']} if 'name' in entry else {'words': entry['words']}, **entry['volatile']))
+                seen.add(identity)
+        return found
+
+    def add(family, probe, dimension, parameters, entry=None, *, count=1,
+            inv=None, no_inv=False, multi=False, used=None, credit=True, selector=None,
+            authored=None):
+        if inv is None and entry is not None and not no_inv:
+            inv = invocation(entry)
+        budget = None
+        if inv is not None and not multi:
+            budget = entry['budget_seconds'] if entry and 'name' in entry else offline.get(tuple(inv['words']), {}).get('budget_seconds', 10)
+        pre = dict(scheme='pql-check-id-live-1', family=family, probe=probe,
+                   runbook=None, step=None, index=None, earlier=[], dimension=dimension,
+                   predicate=None, path=None, invocation=inv, env=env if inv is not None else {},
+                   budget_seconds=budget, seed=seed, store=subject['store'],
+                   bookkeeping=sorted(subject['bookkeeping'], key=lambda p: p.encode('utf-8')),
+                   origin=live['origin'], base_path=live['base_path'],
+                   volatile=volatile(used if used is not None else [entry]), parameters=parameters, expected=None)
+        empty = family in ('byte_bound', 'determinism') or (family == 'mcp' and probe == 'bounding')
+        asserts = False
+        if authored:
+            pre.update(authored['pre'])
+            empty, asserts = authored['empty'], authored['asserts']
+        digest = ids.live_id(pre, credentials=live['credentials'], environment={})
+        if count is None:
+            targets = {'from_run': 'help_walk' if family == 'discovery' else 'search_samples'}
+        else:
+            targets = [dict(kind='invocation', id=digest + ('#' + str(i + 1) if count > 1 else ''), tier=mode) for i in range(max(1, count))]
+            if family == 'store_unchanged' and isinstance(subject['store'], str):
+                targets.append(dict(kind='artifact', id=subject['store'], tier=mode))
+        if selector is None:
+            selector = 'leak_probe' if family == 'key_leak' else family
+            if probe:
+                selector += '/' + {'key_unset': 'unset', 'canary_bad_key': 'rejected'}.get(probe, probe)
+            if entry:
+                selector += ':' + (entry['name'] if 'name' in entry else (' '.join(entry['words']) or 'bare'))
+        required = dict(id=digest, kind='plain', dimension=dimension, record=pre['runbook'],
+                        crediting=credit, empty_satisfiable=empty, asserts_emptiness=asserts,
+                        precondition='precondition computation printed true' if asserts else None,
+                        declared_count=None, condition=None, condition_a=None)
+        result.append(dict(selector=selector, family=family, probe=probe, dimension=dimension,
+                           preimage=pre, id=digest, required=required, targets=targets))
+        return digest
+
+    declared = [c['words'] for c in commands if c['words']]
+    add('discovery', None, 'discoverability', dict(declared_count=subject['declared_count'], commands=sorted(declared, key=lambda w: ids.canon(w).encode())),
+        count=len(observations['help_walk']) if observations is not None else None)
+    bare = entries.get(())
+    if allowed(bare):
+        add('bare', None, 'availability', {'exit_codes': offline.get((), {}).get('exit_codes')}, bare,
+            inv=invocation(bare) if bare else {'words': [], 'args': []})
+    for family, dimension in [('byte_bound', 'bounding'), ('exit_codes', 'execution'), ('store_unchanged', 'side-effect-integrity')]:
+        selected = []
+        for c in commands:
+            entry = entries.get(tuple(c['words']))
+            if c['class'] != 'safe' or not allowed(entry):
+                continue
+            qualifies = (entry is None or entry['local_writes'] is False) if family == 'store_unchanged' else c[family] is not None
+            if qualifies:
+                selected.append((c, entry))
+        if not selected:
+            add(family, None, dimension, {}, no_inv=True, selector=family + '/empty_target')
+        for c, entry in selected:
+            params = {} if family == 'store_unchanged' else {'bound' if family == 'byte_bound' else 'exit_codes': c[family]}
+            add(family, None, dimension, params, entry, inv=invocation(entry) if entry else dict(words=c['words'], args=[]),
+                selector=family + '/' + (' '.join(c['words']) or 'bare'))
+    reaches = [entries[tuple(c['words'])] for c in commands if tuple(c['words']) in entries and entries[tuple(c['words'])]['calls'] is not None and allowed(entries[tuple(c['words'])])]
+    reads = [c for c in reaches if c['remote_effect'] == 'none']
+    for c in reads:
+        add('determinism', None, 'determinism', {}, c, count=2, multi=True)
+    for c in reads:
+        if c['prints_source'] is True:
+            add('source_label', 'remote', 'provenance-honesty', live['source_field'], c)
+    for c in reaches:
+        arms = (['key_unset', 'canary_bad_key'] if c['needs_credential'] is True else []) + ['injected_429', 'injected_5xx', 'closed_port']
+        for arm in arms:
+            if c['remote_safe'] == 'once' and arm in ('injected_429', 'injected_5xx'):
+                continue
+            add('error_path', arm, 'graceful-failure' if arm in ('key_unset', 'canary_bad_key') else 'robustness',
+                dict(arm=arm, exit_codes=offline[tuple(c['words'])]['exit_codes'], fallback=c['fallback'], network_down=c['network_down']), c)
+    if mcp:
+        for probe, dim in [('start', 'availability'), ('listing', 'discoverability')]:
+            add('mcp', probe, dim, dict(revision=mcp['revision'], tools=sorted(tools)))
+        for t in tools.values():
+            if not allowed(t):
+                continue
+            valid = invocation(t)['arguments']
+            probes = [('call', 'execution', valid, 1)]
+            if t['remote_effect'] == 'none' and t['invalid_arguments'] is not None:
+                probes += [('invalid', 'graceful-failure', t['invalid_arguments'], 1), ('recovers', 'robustness', [t['invalid_arguments'], valid], 2)]
+            if t['result_bound'] is not None:
+                probes.append(('bounding', 'bounding', valid, 1))
+            for probe, dim, args, count in probes:
+                add('mcp', probe, dim, dict(calls=t['calls'], arguments=args, bound=t['result_bound']), t,
+                    inv=dict(tool=t['name'], arguments=args), count=count, multi=count > 1)
+        budget = mcp['output_budget']
+        if object_value(budget) and allowed(tools[budget['tool']]):
+            add('mcp', 'forced_budget', 'completeness-signaling', dict(budget=1024 if budget['unit'] == 'bytes' else 2, output_budget=budget),
+                tools[budget['tool']], inv=dict(tool=budget['tool'], arguments=budget['arguments']), count=3, multi=True)
+    if sync:
+        params = copy.deepcopy(sync)
+        if sync['seed_records']:
+            params['seed_records'] = computation(sync['seed_records'], directory)
+        run = entries.get(tuple(sync['command']))
+        if allowed(run):
+            for probe in ('run', 'list', 'search', 'nonsense', 'count', 'completeness', 'enumeration'):
+                if probe in ('search', 'nonsense') and sync['search'] == 'absent':
+                    continue
+                if probe == 'nonsense' and not sync['search']['empty_on_no_match']:
+                    continue
+                if probe == 'count' and sync['count'] == 'absent':
+                    continue
+                if probe == 'enumeration' and sync['enumeration'] is None:
+                    continue
+                declaration = sync['search' if probe == 'nonsense' else probe] if probe in ('list', 'search', 'nonsense', 'count') else sync['list']
+                target_entry = run if probe == 'run' else entries.get(tuple(declaration['words']))
+                credit = True if probe in ('run', 'enumeration') else (sync['end_marker'] is not None or sync['enumeration'] is not None) if probe == 'completeness' else sync['requests'] != 'not_pinned'
+                count = (len(observations['search_samples']) if observations is not None else None) if probe == 'search' else 3 if probe == 'enumeration' else 1
+                add('sync', probe, 'execution' if probe == 'run' else 'completeness-signaling' if probe in ('completeness', 'enumeration') else 'response-correctness',
+                    params, no_inv=True, count=count, used=[target_entry], credit=credit)
+        for c in reads:
+            # QL53 changes the stimulus and home, never the live arguments.
+            if c['prints_source'] is True and c['network_down'] == 'store':
+                add('source_label', 'store', 'provenance-honesty', live['source_field'], c)
+    add_runbooks(subject, live, entries, tools, offline, mode, directory, add, invocation, destructive)
+    add('key_leak', None, 'pii-secret-hygiene', dict(credentials=[{k: c[k] for k in ('env', 'location', 'secret')} for c in live['credentials']],
+        floor=8, key_file=live['key_file'], store_max_bytes=live['store_max_bytes']))
+    # QL15: stream, exit and home checks read one forwarded run of a once writer.
+    for entry in entries.values():
+        if entry['remote_safe'] != 'once':
+            continue
+        if any(r['family'] is None and r['preimage']['invocation']
+               and r['preimage']['invocation'].get('words', [])[:len(entry['words'])] == entry['words']
+               for r in result):
+            continue
+        shared = [r for r in result if r['family'] in ('bare', 'byte_bound', 'exit_codes', 'store_unchanged')
+                  and r['preimage']['invocation'] is not None
+                  and r['preimage']['invocation'].get('words') == entry['words']]
+        if shared:
+            for row in shared:
+                row['targets'][0]['id'] = shared[0]['id']
+    return result
+
+
+def add_runbooks(subject, live, entries, tools, offline, mode, directory, add, invocation, destructive=False):
+    runbooks = [r for r in subject['runbooks'] if any(m['runbook'] == r['name'] and mode in m['modes'] for m in live['modes'])]
+    runbooks += [r for r in live['runbooks'] if mode in r['modes']]
+
+    def resolve(step):
+        call = step.get('call', {'words': step.get('words')})
+        if 'tool' in call:
+            entry = tools[call['tool']]
+            call = copy.deepcopy(call)
+            if entry['per_grade_arg']:
+                call['arguments'][entry['per_grade_arg']['argument']] = '{PER_GRADE}'
+            return call, entry
+        matches = [w for w in entries if list(w) == call['words'][:len(w)]]
+        entry = entries.get(max(matches, key=len)) if matches else None
+        args = [entry['per_grade_arg']['flag'] + '={PER_GRADE}'] if entry and entry['per_grade_arg'] else []
+        return dict(words=call['words'], args=args), entry
+
+    for rb in runbooks:
+        cli_words = [s.get('call', {'words': s.get('words')}).get('words') for s in rb['steps']]
+        targets = [max((w for w in offline if list(w) == words[:len(w)]), key=len, default=None)
+                   for words in cli_words if words is not None]
+        # QA7, QL15: a runbook that uses a destructive command is in the required
+        # set only in a scope that includes `destructive`.
+        if not destructive and any(offline.get(w, {}).get('class') == 'destructive' for w in targets):
+            continue
+        resolved = [resolve(s) for s in rb['steps']]
+        if any(e and (e['remote_safe'] is False or (not destructive and 'words' in e and offline[tuple(e['words'])]['class'] == 'destructive')) for _, e in resolved):
+            continue
+        earlier = []
+        for step, (inv, entry) in zip(rb['steps'], resolved):
+            current = []
+            for index, check in enumerate(step['checks']):
+                if check['dimension'] in ('cli-mcp-parity', 'steering', 'tool-description-efficacy'):
+                    continue
+                if check['dimension'] == 'destructive-guard' and not destructive:
+                    continue  # QA8: a destructive-refusal check runs only in a scope with `destructive`.
+                source = check['expected']
+                expected = copy.deepcopy(source)
+                if 'computation' in source:
+                    expected['computation'] = computation(source['computation'], directory)
+                expected['reads'] = source.get('computation', {}).get('reads', [])
+                expected['precondition'] = None
+                if check['precondition']:
+                    comp = check['precondition']['computation']
+                    expected['precondition'] = {'computation': dict(computation(comp, directory), reads=comp.get('reads', []))}
+                predicate, dim = check['predicate'], check['dimension']
+                asserts = predicate == 'stdout_empty' or (predicate == 'row_count' and source == {'literal': 0})
+                empty = predicate in ('stdout_not_contains', 'stdout_bytes_at_most') or (predicate == 'row_count' and 'computation' in source) or check.get('compares') is not None
+                words = step.get('call', {'words': step.get('words')}).get('words')
+                target = max((w for w in offline if words is not None and list(w) == words[:len(w)]), key=len, default=None)
+                credit = authored_credit(check, step, rb, entry, resolved,
+                                         step_destructive=offline.get(target, {}).get('class') == 'destructive')
+                pre = dict(runbook=rb['name'], step=step['name'], index=index, earlier=list(earlier),
+                           predicate=predicate, path=check['path'], expected=expected, budget_seconds=step['budget_seconds'])
+                params = dict(exit_codes=check['exit_codes'], expects_truncation=check.get('expects_truncation', False), compares=check.get('compares'))
+                current.append(add(None, None, dim, params, entry, inv=inv, credit=credit,
+                    selector=rb['name'] + '/' + step['name'] + '/' + str(index),
+                    authored=dict(pre=pre, empty=empty, asserts=asserts)))
+            earlier.extend(current)
+
+
+def authored_credit(check, step, rb, entry, resolved, step_destructive=False):
+    """QA3, routes section 2, QL39, QL45 and QL46 placement conditions."""
+    dim, predicate, source = check['dimension'], check['predicate'], check['expected']
+    comps = [s['computation'] for s in (source, check['precondition']) if s and 'computation' in s]
+    if any(c['captures'] or any('{CAPTURE:' in a for a in c['argv']) for c in comps):
+        return False
+    if dim in ('side-effect-integrity', 'pii-secret-hygiene', 'cli-mcp-parity'):
+        return False
+    if dim == 'graceful-failure' and not ((predicate == 'exit_code' and source.get('literal') not in (None, 0)) or (check['exit_codes'] and 0 not in check['exit_codes'])):
+        return False
+    conditions = {'output-conformance': ('stdout_json_equals', 'json_path_equals', 'row_count'), 'error-message-quality': ('stderr_contains',), 'token-economy': ('stdout_bytes_at_most',)}
+    if dim in conditions and predicate not in conditions[dim]:
+        return False
+    if dim == 'destructive-guard' and not step_destructive:
+        return False  # credit-and-routes.md section 2: the step's command is destructive.
+    if dim in ('determinism', 'idempotency') and not check.get('compares'):
+        return False
+    if dim == 'determinism':
+        same = ('predicate', 'path', 'expected')
+        call = step.get('call', {'words': step.get('words')})
+        if not any(other is not step and other.get('call', {'words': other.get('words')}) == call
+                   and any(c['dimension'] == dim and all(c[k] == check[k] for k in same) for c in other['checks'])
+                   for other in rb['steps']):
+            return False
+    if dim == 'idempotency':
+        if not ('computation' in source and source['computation'].get('reads')):
+            return False
+        if not entry or sum(e == entry for _, e in resolved) < 2:
+            return False
+    if any(c.get('reads') for c in comps):
+        if dim == 'response-correctness':
+            return all(name == step['name'] for c in comps for name in c.get('reads', [])) and any(
+                c['predicate'] == 'request_sequence' for c in step['checks'])
+        if dim == 'completeness-signaling':
+            return entry is not None and entry.get('end_marker') is not None
+    if predicate in ('request_equals', 'request_sequence') and dim == 'flag-conformance':
+        return 'tool' not in step.get('call', {})
+    return True
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('subject', type=Path)
+    parser.add_argument('mode', choices=('live', 'replay'))
+    parser.add_argument('--observations', type=Path)
+    parser.add_argument('--selectors', action='store_true')
+    parser.add_argument('--scope', choices=('conformance', 'conformance,destructive'), default='conformance')
+    args = parser.parse_args()
+    try:
+        checks = build(ids.load(args.subject), args.mode, directory=args.subject.parent,
+                       observations=ids.load(args.observations) if args.observations else None,
+                       scope=args.scope.split(','))
+        print('\n'.join(c['selector'] for c in checks) if args.selectors else ids.canon(checks))
+        return 0
+    except (ValueError, OSError, KeyError, TypeError, jsonschema.ValidationError) as exc:
+        print('refused: ' + str(exc), file=sys.stderr)
+        return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())

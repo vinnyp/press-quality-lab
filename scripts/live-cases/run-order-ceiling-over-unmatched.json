@@ -1,0 +1,176 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/calls",
+      "value": null
+    },
+    {
+      "op": "replace",
+      "path": "/commands/0/budget_seconds",
+      "value": 2
+    }
+  ],
+  "form": "hang_after_failure",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "replay",
+  "approval": "not_needed",
+  "baseline": null,
+  "rules": [
+    "QL38",
+    "QL42",
+    "QL56",
+    "QL57",
+    "QL12"
+  ],
+  "covers": [
+    "order:QL42.13>QL42.14"
+  ],
+  "named": "exit_codes/list",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "remote_slow"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "remote_slow"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 3
+      },
+      {
+        "class": "unmatched",
+        "count": 2
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "exit_codes/list: replay the form hang_after_failure against the sealed set known-good-list, which records only the byte-bound run of list (three pages). The exit-codes run's first request has no recorded match: replay answers it 503 `pql: not recorded`, classed unmatched (QL56), and the form, on that error, sleeps until killed. list's calls is null, so its ceiling is its 2-second budget plus 0 calls times 120 seconds (QL38, §12's row on the ceiling for calls null), and the run ends there. The relay's own time on the unmatched request extends the deadline (QL38), so the ceiling rule applies (§12, the row on an invocation that ends at a ceiling equal to its budget, as amended 2026-12-07). An unmatched exchange is not a call (Terms), so the run made 0 calls, not more than the maximum of 0: the ceiling gives remote_slow. Two steps apply: step 13, the ceiling, and step 14, the unmatched request (not_recorded). Step 13 comes first: not observed with precondition_unmet and remote_slow (QL42 steps 13 and 14).",
+    "store_unchanged/list: the same, its first request unmatched, then the ceiling: remote_slow at step 13 (QL38, QL42).",
+    "byte_bound/list: every request of the byte-bound run matches a recorded exchange and is served again, so the form reads the three pages and prints the known-good list, exiting 0 within its budget: held with target size 2276 (QP3, QE8). Served answered exchanges are calls in replay (Terms), 3 here, but the ceiling is not reached, so calls_exceeded does not apply (QL38). Step 26 does not change it: the replayed binary is not the recorded one, and the check's id, which carries the 2-second budget, has no live outcome in the set (QL42 step 26, QL57).",
+    "list's calls is null, so it has no determinism, source-label or error-path check (QL12, QL43). Every other check holds: discovery and the search and count probes run help only, bare is undeclared, and the key-leak probe holds, since a matched recorded request carried the supplied value (QL47).",
+    "Exchanges: 3 answered (the byte-bound run's pages) and 2 unmatched (the first request of the exit-codes and store-unchanged runs); a replay reports no calls. Derived, not checked against a run."
+  ],
+  "recording": "known-good-list",
+  "plan_item": []
+}

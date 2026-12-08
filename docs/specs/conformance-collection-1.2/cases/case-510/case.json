@@ -1,0 +1,63 @@
+{
+  "id": "case-510",
+  "rules": [
+    "QL9",
+    "QL59",
+    "QL60"
+  ],
+  "kind": "derivation-only",
+  "expect": {
+    "exit_code": 2,
+    "rule": "QL9",
+    "report": {
+      "report_version": "2",
+      "host": "not_determined",
+      "standing": "not_determined",
+      "baseline_standing": null,
+      "withdrawn": [],
+      "mode": "live",
+      "live": null,
+      "refusal": {
+        "rule": "QL9",
+        "cause": "live_declarations_missing"
+      }
+    }
+  },
+  "twin": null,
+  "input": {
+    "subject_file": "subject.json",
+    "request": "grade",
+    "scope": [
+      "conformance"
+    ],
+    "form": "known_good",
+    "baseline": null,
+    "fixtures": [],
+    "verifier": null,
+    "host": null,
+    "mode": "live",
+    "live": {
+      "fixture": "default",
+      "switches": [],
+      "plan": null,
+      "approval": "not_needed",
+      "recording": null,
+      "replay_twin": null,
+      "seams": []
+    }
+  },
+  "named_check": null,
+  "invocations": [],
+  "covers": [
+    "refusal:live_declarations_missing"
+  ],
+  "live_expect": {
+    "causes": [],
+    "plan_digest_matches": null,
+    "observed_calls": 0,
+    "refusal": {
+      "rule": "QL9",
+      "cause": "live_declarations_missing"
+    }
+  }
+}

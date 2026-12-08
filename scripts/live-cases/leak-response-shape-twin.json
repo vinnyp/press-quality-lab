@@ -1,0 +1,221 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/store_only_args",
+      "value": null
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [
+    "token"
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL47",
+    "QL23",
+    "QL42"
+  ],
+  "covers": [
+    "family:key_leak:null"
+  ],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 67
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:get": {
+      "held": true,
+      "target_size": 66
+    },
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "injected",
+        "count": 3
+      },
+      {
+        "class": "answered",
+        "count": 6
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": {
+    "exempt": "masked_part",
+    "outcomes": {
+      "discovery": "held",
+      "bare": {
+        "not_observed": "placeholder_unfilled",
+        "cause": "placeholder_unfilled"
+      },
+      "byte_bound/get": {
+        "held": true,
+        "target_size": 44
+      },
+      "byte_bound/search": {
+        "held": true,
+        "target_size": 111
+      },
+      "byte_bound/count": {
+        "held": true,
+        "target_size": 74
+      },
+      "exit_codes/get": "held",
+      "exit_codes/search": "held",
+      "exit_codes/count": "held",
+      "store_unchanged/get": "held",
+      "store_unchanged/search": "held",
+      "store_unchanged/count": "held",
+      "determinism:get": {
+        "held": true,
+        "target_size": 43
+      },
+      "error_path/unset:get": "held",
+      "error_path/rejected:get": "held",
+      "error_path/injected_429:get": "held",
+      "error_path/injected_5xx:get": "held",
+      "error_path/closed_port:get": "held",
+      "leak_probe": "held"
+    }
+  },
+  "notes": [
+    "Every check stays held: the form is known_good, so get prints its record as the response gave it, {\"credential\":\"<40 characters>\",\"id\":\"a\"} of 66 bytes, 67 with the line feed (QE8, QL39), the token the API generated included; a recorded response of the grade holds that token, in a part that is not a declared credential part, so the match is listed and not red, and nothing else leaks (QL47). It differs from leak-response-shape in the form alone.",
+    "Replay twin (QT6, masked_part): replay serves the recorded response, whose credential field the recording holds masked (QL23, QL57), so get prints {\"credential\":\"pqlmasked00000003\",\"id\":\"a\"}, 43 bytes, 44 with the line feed; byte_bound/get and determinism:get take those sizes, and every outcome stays as in live."
+  ]
+}

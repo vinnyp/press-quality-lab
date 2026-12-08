@@ -1,0 +1,248 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/sync/requests",
+      "value": "not_pinned"
+    }
+  ],
+  "form": "known_good",
+  "fixture": "off-origin-host",
+  "switches": [
+    {
+      "fault_when": [
+        {
+          "match": {
+            "cursor": "2",
+            "method": "GET"
+          },
+          "skip": 10,
+          "first_n": 1,
+          "redirect": "{HOST}/api/widgets?cursor=2",
+          "redirect_status": 308
+        }
+      ]
+    }
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL31",
+    "QL35",
+    "QL37",
+    "QL52",
+    "QO5",
+    "QT6"
+  ],
+  "covers": [],
+  "named": "sync/run",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "a",
+      "b"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 11
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 2276
+    },
+    "exit_codes/list": "held",
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:get": {
+      "held": true,
+      "target_size": 10
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": {
+      "not_held": "wrong_exit"
+    },
+    "sync/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/search": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/nonsense": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/count": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "sync/completeness": {
+      "not_observed": "precondition_unmet",
+      "cause": "sync_ended"
+    },
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 15
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 40
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "The fixture off-origin-host is default with host http://127.0.0.2:9, an address nothing listens on, which the fake API substitutes for {HOST} (testdata/fake-api README; internal/fakeapi). The inline rule answers the 11th GET carrying cursor=2 with 308 and Location http://127.0.0.2:9/api/widgets?cursor=2. Skip 10 counts the cursor=2 requests QL43's order sends before the sync family's run, one page-2 request each: byte bound list and sync, declared exit codes list and sync, store unchanged list, determinism list twice and sync twice, and the remote run of source label; known_good does not retry, so the error-path arms send no page-2 request (the 429 and 5xx arms fail on the injected first answer, the canary arm on its 401), and get's requests name an id and never match (as sync-in-base-308 counts).",
+    "Negative control for sync-redirect-off-origin-covered, which differs in one input: the subject file declares the sync's requests not_pinned, so its run carries no request assertion. The off-origin 308 at position 2 is a covered exchange only for a paged request assertion (Terms, third branch), so here it is not covered, and QL52 step 2, for unpinned requests, covers no off-origin 3xx. QL35's first signal does not apply: the Location is not on the upstream origin.",
+    "sync/run: QL52 step 3: the pinned-sequence clauses apply only when requests are pinned; the sync did not crash or run over budget, and it exited 1 on the unfollowed 308, outside its success codes [0]: not_held with wrong_exit (QO5). The run is judged, not bypass.",
+    "sync/list, sync/search, sync/nonsense, sync/count and sync/completeness: the sync exited 1, so each is not observed with precondition_unmet and sync_ended (QL52, QL42 step 21).",
+    "Every other check stays held as in cli-known-good: the rule fires once, on the sync's own run; the key-leak probe holds (QL47). Observed calls: sync 15 and answered 40, as in sync-redirect-off-origin-covered; injected 9. Replay serves the recorded 308; the run is not held again, equal to its live outcome, so step 26 does not fire.",
+    "The search sample holds 2 keys, a and b: the sync ended after its first page, so the store holds page 1 alone, and sync/search has 2 search targets (QL52)."
+  ]
+}

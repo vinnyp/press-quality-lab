@@ -30,8 +30,24 @@ func (d *Discovery) missing(ch plan.Check) bool {
 	return d.Missing
 }
 
+func (d *Discovery) hasDiscoveryRequest() bool {
+	for _, inv := range d.Invocations {
+		if inv.Run.Live != nil && len(inv.Run.Live.Exchanges) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // DiscoveryInvocation decides only QO1 to QO4, leaving every other end to QD5.
 func DiscoveryInvocation(ch plan.Check, c observe.Controls, run observe.Run) Result {
+	if ch.Mode.IsLive() {
+		r := liveInvocationOutcome(ch, run, Evidence{})
+		if r.FailureKind == "crashed" || r.FailureKind == "wrong_exit" || run.End.EngineKilled && r.Reason == "harness_fault" && r.Cause == "" {
+			return Result{}
+		}
+		return r
+	}
 	a, err := observe.Attribute(run)
 	if err != nil {
 		panic(err)
@@ -47,6 +63,29 @@ func DiscoveryInvocation(ch plan.Check, c observe.Controls, run observe.Run) Res
 }
 
 func (d *Discovery) invocationResult(ch plan.Check, c observe.Controls) Result {
+	if ch.Mode.IsLive() {
+		var best Result
+		priority := 100
+		for _, inv := range d.Invocations {
+			// QL21: level 5 decides the changed copy; other checks keep running.
+			if inv.Run.CopyChanged {
+				continue
+			}
+			own := ch
+			own.Preimage = plan.Object{"family": "discovery", "probe": "discovery"}
+			r, step := liveInvocationDecision(own, inv.Run, Evidence{})
+			// QL42 step 20 leaves discovery's crashes to QD5; its exit codes
+			// likewise belong to QD5 rather than step 24.
+			if r.FailureKind == "crashed" || r.FailureKind == "wrong_exit" || inv.Run.End.EngineKilled && r.Reason == "harness_fault" && r.Cause == "" {
+				continue
+			}
+			if r.Level != 0 && step < priority {
+				best, priority = r, step
+			}
+		}
+		return best
+	}
+
 	for _, invocation := range d.Invocations {
 		if r := DiscoveryInvocation(ch, c, invocation.Run); r.Level != 0 {
 			return r
@@ -73,6 +112,16 @@ func discoveryLevel8(ch plan.Check, d *Discovery) Result {
 	}
 	if !d.Ran {
 		panic("QD2: discovery reached level 8 without a walk")
+	}
+	if ch.Mode.IsLive() && d.hasDiscoveryRequest() {
+		return Result{Level: 8, Outcome: NotObserved, Reason: "precondition_unmet", Cause: "discovery_request"}
+	}
+	if ch.Mode.IsLive() {
+		for _, inv := range d.Invocations {
+			if inv.Run.Live != nil && observe.LiveEngineEnded(inv.Run.End, inv.Run.Live.Timing) {
+				return Result{Level: 8, Outcome: NotObserved, Reason: "precondition_unmet"}
+			}
+		}
 	}
 	if d.RequestBound || d.DepthBound || d.Unreadable || d.missing(ch) {
 		return Result{Level: 8, Outcome: NotObserved, Reason: "precondition_unmet"}

@@ -21,6 +21,7 @@ import (
 
 type ruleProof struct {
 	Kind     string `json:"kind"`
+	Case     string `json:"case"`
 	Section  string `json:"section"`
 	Route    string `json:"route"`
 	File     string `json:"file"`
@@ -179,6 +180,30 @@ func scriptProofExists(root string, p ruleProof) bool {
 }
 
 func proofExists(root, cases, id string, p ruleProof) bool {
+	if p.Kind == "case" {
+		if !regexp.MustCompile(`^case-[0-9]{3,}$`).MatchString(p.Case) {
+			return false
+		}
+		for _, kit := range []string{kitpath.Active, "docs/specs/conformance-collection-1.2"} {
+			data, err := os.ReadFile(filepath.Join(root, kit, "cases", p.Case, "case.json"))
+			if err != nil {
+				continue
+			}
+			var document struct {
+				ID    string   `json:"id"`
+				Rules []string `json:"rules"`
+			}
+			if json.Unmarshal(data, &document) != nil || document.ID != p.Case {
+				continue
+			}
+			for _, rule := range document.Rules {
+				if rule == id {
+					return true
+				}
+			}
+		}
+		return false
+	}
 	if p.Kind == "script" {
 		return scriptProofExists(root, p)
 	}
@@ -344,6 +369,9 @@ func ledgerProblems(root, cases string, rules map[string]bool, mapping map[strin
 				if token == id {
 					namesRule = true
 				}
+			}
+			if strings.HasPrefix(id, "cause:") && strings.HasPrefix(p.Route, "- "+id+": ") {
+				namesRule = true
 			}
 			if !proofExists(root, cases, id, p) || (p.Kind == "limit" && !namesRule) {
 				problems = append(problems, id+": invalid proof")
@@ -527,9 +555,16 @@ func TestRuleExtractionControls(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(directory, "rules.md"), []byte(definition), 0600); err != nil {
 			t.Fatal(err)
 		}
+		draft := filepath.Join(root, "docs/specs/conformance-collection-1.2")
+		if err := os.MkdirAll(draft, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(draft, "live-and-replay.md"), []byte("- **QL1. Draft rule.** body"), 0600); err != nil {
+			t.Fatal(err)
+		}
 		rules, err := ledgerRules(root)
 		if strings.HasPrefix(definition, "-") {
-			if err != nil || !rules["QS1"] {
+			if err != nil || !rules["QS1"] || !rules["QL1"] {
 				t.Fatal(rules, err)
 			}
 		} else if err == nil || err.Error() != "rule definition extraction differs from bold ids" {
@@ -586,5 +621,51 @@ func TestScriptLedgerControls(t *testing.T) {
 				t.Fatalf("got %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// QT6: a ledger case must exist and cite the exact clause it proves.
+func TestLedgerCaseProof(t *testing.T) {
+	root := t.TempDir()
+	directory := filepath.Join(root, "docs/specs/conformance-collection-1.2/cases/case-999")
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(directory, "case.json")
+	if err := os.WriteFile(path, []byte(`{"id":"case-999","rules":["QL43"]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	proof := ruleProof{Kind: "case", Case: "case-999"}
+	if !proofExists(root, "", "QL43", proof) {
+		t.Fatal("cited case refused")
+	}
+	if proofExists(root, "", "QL44", proof) {
+		t.Fatal("uncited clause accepted")
+	}
+	proof.Case = "case-998"
+	if proofExists(root, "", "QL43", proof) {
+		t.Fatal("missing case accepted")
+	}
+	proof.Case = "../case-999"
+	if proofExists(root, "", "QL43", proof) {
+		t.Fatal("nonlocal case accepted")
+	}
+}
+
+// QT6: an explicitly listed cause can be proved without a corpus case.
+func TestLedgerCauseLimit(t *testing.T) {
+	const id = "cause:relay_fault"
+	const route = "- cause:relay_fault: engine test TestRelayFault"
+	cases := "## Not expressible as a case\n" + route + "\n## Other\n"
+	proof := ruleProof{Kind: "limit", Section: "Not expressible as a case", Route: route}
+	rules := map[string]bool{id: true}
+	mapping := map[string][]ruleProof{id: {proof}}
+	if got := ledgerProblems(t.TempDir(), cases, rules, mapping, nil); len(got) != 0 {
+		t.Fatalf("listed cause: %v", got)
+	}
+	for _, text := range []string{"## Other\n" + route + "\n", "## Not expressible as a case\n- cause:other: engine test\n"} {
+		if got := ledgerProblems(t.TempDir(), text, rules, mapping, nil); !reflect.DeepEqual(got, []string{id + ": invalid proof"}) {
+			t.Fatalf("unlisted cause: %v", got)
+		}
 	}
 }

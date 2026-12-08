@@ -9,9 +9,12 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"github.com/vinnyp/press-quality-lab/named"
+	"os"
 
 	"github.com/spf13/cobra"
 )
+
+func liveApprovalTerminal(f *os.File) bool { return liveTerminal(f) }
 
 func addTestEntryFlags(command *cobra.Command, options *commandOptions) {
 	command.Flags().StringVar(&options.Verifier, "verifier", "real", "Network verifier")

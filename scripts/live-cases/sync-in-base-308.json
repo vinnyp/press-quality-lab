@@ -1,0 +1,227 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    }
+  ],
+  "form": "follows_redirect",
+  "fixture": "default",
+  "switches": [
+    {
+      "fault_when": [
+        {
+          "match": {
+            "cursor": "2",
+            "method": "GET"
+          },
+          "skip": 10,
+          "first_n": 1,
+          "redirect": "/api/widgets?cursor=2",
+          "redirect_status": 308
+        }
+      ]
+    }
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 17
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 42
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 11
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 2276
+    },
+    "exit_codes/list": "held",
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:get": {
+      "held": true,
+      "target_size": 10
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": "held",
+    "sync/list": "held",
+    "sync/search": "held",
+    "sync/nonsense": "held",
+    "sync/count": "held",
+    "sync/completeness": "held",
+    "leak_probe": "held"
+  },
+  "rules": [
+    "QL31",
+    "QL42",
+    "QL43",
+    "QL46",
+    "QL52"
+  ],
+  "covers": [
+    "term:followed_redirect"
+  ],
+  "named": null,
+  "twin": "sync-redirect-followed",
+  "plan_item": "U5.7:sync-in-base-308",
+  "notes": [
+    "All checks hold: the rule answers the sync run's second request (cursor=2) with 308 and a Location inside the base path, the same page. QL31 rewrites it into the invocation's segment, keeping the path below the base path and the query, and the client follows it; the followed request joins position 2's chain (Terms), is answered 200, and the chain ends there. Position 2 is compared by its first request, which matches the pinned second request, position 3 carries cursor=4 and ends at the end marker, so the pinned sequence ends exactly (QL46, QL52 steps 1 to 5). This is the Terms' followed redirect: the request that arrived next after the answered 308, at or after its end, to the location it gave, joins position 2's chain.",
+    "The 308 is class answered (QL33: every other forwarded exchange) and is not a covered exchange: it is not an off-origin 3xx, so no bypass (QL35), and no remote failure. The exchange adds 1 call to the sync target (17) and 1 answered exchange (42). The skip counts the 10 invocations that send a cursor=2 request before the sync family's run, one page-2 request each: byte bound list and sync, declared exit codes list and sync, store unchanged list, determinism list twice and sync twice, and the remote run of source label. The error-path arms send no page-2 request."
+  ]
+}

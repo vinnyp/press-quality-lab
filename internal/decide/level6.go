@@ -10,6 +10,12 @@ import (
 
 // Computations returns precondition then expected-value computations.
 func Computations(ch plan.Check) []plan.Object {
+	if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" {
+		if c := object(object(ch.Preimage["parameters"])["seed_records"]); c != nil {
+			return []plan.Object{c}
+		}
+		return nil
+	}
 	ex := object(ch.Preimage["expected"])
 	var result []plan.Object
 	for _, v := range []any{object(ex["precondition"])["computation"], ex["computation"]} {
@@ -35,9 +41,27 @@ func capturedRun(ch plan.Check, name any, e Evidence) observe.Run {
 	}
 	panic("QA4: missing captured run")
 }
+
+// QL42 defers computation failures to covered exchanges and exchange-level
+// reasons among the steps read by the computation.
 func level6(ch plan.Check, _ observe.Controls, e Evidence) Result {
 	if _, known := ch.Preimage["expected"]; !known {
 		panic("QA2: missing expected context")
+	}
+	if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" {
+		if ch.Preimage["probe"] != "run" && ch.Preimage["probe"] != "enumeration" {
+			if _, ok := syncSeed(ch, e); !ok {
+				return Result{Outcome: NotObserved, Reason: "computation_failed", Level: 6}
+			}
+		}
+		return Result{}
+	}
+	if ch.Mode.IsLive() {
+		for _, inv := range computationReads(ch, e) {
+			if r, _ := readExchangeDecision(ch, inv, e); r.Level != 0 {
+				return Result{}
+			}
+		}
 	}
 	comps := Computations(ch)
 	if r := cutCaptures(ch, e); r.Level != 0 {
@@ -50,6 +74,16 @@ func level6(ch plan.Check, _ observe.Controls, e Evidence) Result {
 	}
 	failed := func() Result { return Result{Outcome: NotObserved, Reason: "computation_failed", Level: 6} }
 	for _, run := range runs {
+		if ch.Mode.IsLive() {
+			if run.Live == nil {
+				panic(&plan.Fault{Rule: "QL8", Cause: "live invocation lacks final facts"})
+			}
+			validateLiveFacts(run.Live)
+			if run.Live.CouldNotStart || observe.LiveEngineEnded(run.End, run.Live.Timing) || run.End.Signal != 0 || run.End.SignalName != "" {
+				return failed()
+			}
+			continue
+		}
 		a, err := observe.Attribute(run)
 		if err != nil {
 			panic(err)
@@ -72,6 +106,9 @@ func level6(ch plan.Check, _ observe.Controls, e Evidence) Result {
 		v := Expected(ch, e)
 		switch ch.Preimage["predicate"] {
 		case "exit_code", "stdout_bytes_at_most", "row_count":
+			if ch.Mode.IsLive() && ch.Preimage["predicate"] == "exit_code" && object(ch.Preimage["invocation"])["tool"] != nil && !strictjson.EqualJSON(v, strictjson.Number("0")) && !strictjson.EqualJSON(v, strictjson.Number("1")) {
+				return failed()
+			}
 			if !whole(v) {
 				return failed()
 			}
@@ -106,7 +143,7 @@ func Expected(ch plan.Check, e Evidence) any {
 	return ex["literal"]
 }
 func authoredFields(ch plan.Check, e Evidence, r Result) Result {
-	if ch.Preimage["probe"] != nil {
+	if ch.Preimage["probe"] != nil || ch.Mode.IsLive() && ch.Preimage["family"] != nil {
 		return r
 	}
 	if r.Outcome == "held" || r.Outcome == "not_held" {

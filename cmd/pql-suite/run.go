@@ -170,7 +170,7 @@ func runSuite(root, out string, scale int, caller []string, o *outcome, deps run
 	if err != nil {
 		return fail(err)
 	}
-	log := evidenceLog{LogVersion: "1", SpecVersion: "1.1", Host: host, Commit: o.TestedCommit, Manifest: o.ManifestSHA256, Subject: o.SubjectSHA256, Computation: o.ComputationSHA256, Scale: scale, TreeClean: o.TreeClean, Unknown: []unknownEntry{}, Tests: []loggedTest{}, Binaries: []binaryProvenance{}}
+	log := evidenceLog{LogVersion: "1", SpecVersion: kitpath.Version, Host: host, Commit: o.TestedCommit, Manifest: o.ManifestSHA256, Subject: o.SubjectSHA256, Computation: o.ComputationSHA256, Scale: scale, TreeClean: o.TreeClean, Unknown: []unknownEntry{}, Tests: []loggedTest{}, Binaries: []binaryProvenance{}}
 	pin, err := os.ReadFile(filepath.Join(root, ".go-version"))
 	if err != nil {
 		return fail(err)
@@ -346,7 +346,7 @@ func publishEvidence(root, out string, log *evidenceLog, o *outcome, now time.Ti
 	}
 	var entry []byte
 	if passed {
-		entry, err = json.Marshal(map[string]string{"kind": "promotion", "spec_version": "1.1", "release": log.Host.Version, "build": log.Host.Build, "arch": log.Host.Arch, "tested_commit": log.Commit, "manifest_sha256": log.Manifest, "subject_profile_sha256": log.Subject, "computation_profile_sha256": log.Computation, "evidence_sha256": digest(data), "date": now.UTC().Format("2006-01-02")})
+		entry, err = json.Marshal(map[string]string{"kind": "promotion", "spec_version": kitpath.Version, "release": log.Host.Version, "build": log.Host.Build, "arch": log.Host.Arch, "tested_commit": log.Commit, "manifest_sha256": log.Manifest, "subject_profile_sha256": log.Subject, "computation_profile_sha256": log.Computation, "evidence_sha256": digest(data), "date": now.UTC().Format("2006-01-02")})
 		if err != nil {
 			return fail(err)
 		}

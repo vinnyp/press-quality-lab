@@ -1,0 +1,61 @@
+{
+  "credentials": [
+    {
+      "env": "LIVE_SUBJECT_API_KEY",
+      "value": "pql-synthetic-fixture-key"
+    }
+  ],
+  "facts": {
+    "binary_digest": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+    "date": "2026-12-02T12:00:00Z",
+    "grade_id": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+    "mcp_executable_digest": null,
+    "per_grade": [
+      {
+        "invocation": {
+          "words": [
+            "create"
+          ]
+        },
+        "value": "pql-0123456789abcdef0123456789abcdef"
+      }
+    ],
+    "subject_file_digest": "abababababababababababababababababababababababababababababababab"
+  },
+  "fixture": "default.json",
+  "invocations": [
+    {
+      "argv": [
+        "get",
+        "a"
+      ],
+      "family": "byte_bound",
+      "probe": null,
+      "requests": [
+        {
+          "headers": [
+            [
+              "X-API-Key",
+              "pql-synthetic-fixture-key"
+            ]
+          ],
+          "interval": {
+            "end_ms": 1,
+            "start_ms": 0
+          },
+          "method": "GET",
+          "target": "/api/widgets/a"
+        }
+      ]
+    }
+  ],
+  "origin": "http://127.0.0.1:1",
+  "outcomes": [
+    {
+      "check_id": "83270f82b90bb305b9811d18d72d63bb763c12778fead17edada7fe49997aa9b",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null
+    }
+  ]
+}

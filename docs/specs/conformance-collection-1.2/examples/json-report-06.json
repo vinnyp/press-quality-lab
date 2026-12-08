@@ -1,0 +1,36 @@
+{
+  "report_version": "2",
+  "mode": "live",
+  "host": {
+    "os_version": "A-test.1",
+    "os_build": "TEST1",
+    "arch": "arm64"
+  },
+  "standing": "none",
+  "baseline_standing": null,
+  "withdrawn": [],
+  "live": {
+    "grade_id": null,
+    "summary": {
+      "plan": {
+        "digest": "abababababababababababababababababababababababababababababababab",
+        "calls": 120,
+        "cost": "0.24",
+        "unit": "credits"
+      },
+      "recording_digest": null,
+      "complete": false,
+      "families": [],
+      "authored": {
+        "judged": 0,
+        "not_measured": 0
+      },
+      "behaviours": [],
+      "exchanges": [],
+      "refusals": [],
+      "refusals_not_kept": 0,
+      "cost_report": null
+    }
+  },
+  "refusal": null
+}

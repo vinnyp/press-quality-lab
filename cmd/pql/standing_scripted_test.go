@@ -6,12 +6,13 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 )
 
 func expectedXStanding() string { return "named" }
 func expectedListIdentity() grade.ListIdentity {
-	b, err := os.ReadFile("../../docs/specs/conformance-collection-1.1/named/corpus-list.jsonl")
+	b, err := os.ReadFile("../../" + kitpath.Active + "/named/corpus-list.jsonl")
 	if err != nil {
 		panic(err)
 	}

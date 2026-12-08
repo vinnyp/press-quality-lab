@@ -13,6 +13,13 @@ type Standing struct {
 
 // Result retains the immutable grade-time facts and compared baseline metadata.
 type Result struct {
+	statedPlan       strictjson.Object
+	Live             strictjson.Object
+	Mode             string
+	Refusal          strictjson.Object
+	GradeID          *string
+	RecordingDigest  *string
+	BaselineLane     string
 	Host             Host
 	Standing         Standing
 	BaselineStanding string
@@ -45,6 +52,18 @@ func (s Standing) document() strictjson.Object {
 	return strictjson.Object{"standing": s.Standing, "list": strictjson.Object{"format_version": s.List.FormatVersion, "sha256": s.List.SHA256}, "binary_commit": s.BinaryCommit, "promotions": refs, "cause": cause}
 }
 func (r Result) entryStanding() strictjson.Object {
+	if r.Mode == "live" || r.Mode == "replay" {
+		var gradeID, digest any
+		if r.Mode == "live" {
+			if r.GradeID != nil {
+				gradeID = *r.GradeID
+			}
+			if r.RecordingDigest != nil {
+				digest = *r.RecordingDigest
+			}
+		}
+		return strictjson.Object{"standing": "none", "grade_id": gradeID, "recording_digest": digest}
+	}
 	e := r.Host.recordFields()
 	e["standing"] = r.Standing.Standing
 	e["promotions"] = r.Standing.document()["promotions"]

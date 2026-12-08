@@ -1,0 +1,21 @@
+{
+  "base_path": "/api",
+  "credential": {
+    "header": "X-API-Key",
+    "key": "pql-synthetic-zz"
+  },
+  "resources": [
+    {
+      "name": "widgets",
+      "page_size": 2,
+      "records": [
+        {
+          "id": "a"
+        }
+      ],
+      "switches": {
+        "links": true
+      }
+    }
+  ]
+}

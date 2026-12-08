@@ -1,0 +1,250 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    }
+  ],
+  "form": "restarts_after_failure",
+  "fixture": "default",
+  "switches": [
+    {
+      "fault_when": [
+        {
+          "match": {
+            "cursor": "2",
+            "method": "GET"
+          },
+          "skip": 12,
+          "first_n": 1,
+          "status": 503
+        }
+      ]
+    }
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL37",
+    "QL46",
+    "QL52",
+    "QL42",
+    "QT6"
+  ],
+  "covers": [
+    "term:retry",
+    "term:position",
+    "cause:remote_failed"
+  ],
+  "named": "sync/run",
+  "twin": "sync-restart-without-failure",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 11
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 2276
+    },
+    "exit_codes/list": "held",
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:get": {
+      "held": true,
+      "target_size": 10
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "sync/run": {
+      "not_observed": "precondition_unmet",
+      "cause": "remote_failed"
+    },
+    "sync/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "remote_failed"
+    },
+    "sync/search": {
+      "not_observed": "precondition_unmet",
+      "cause": "remote_failed"
+    },
+    "sync/nonsense": {
+      "not_observed": "precondition_unmet",
+      "cause": "remote_failed"
+    },
+    "sync/count": {
+      "not_observed": "precondition_unmet",
+      "cause": "remote_failed"
+    },
+    "sync/completeness": {
+      "not_observed": "precondition_unmet",
+      "cause": "remote_failed"
+    },
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 24
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 48
+      },
+      {
+        "class": "remote-failed",
+        "count": 1
+      },
+      {
+        "class": "injected",
+        "count": 11
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "sync/run: QL52 step 2, the Terms (retry, position) and QL37; the rule answers the sync run's second request, page 2, with 503 once (skip 12 counts the matching requests QL43's order runs and forwards before the sync run: byte bound list and sync 2, declared exit codes 2, store unchanged list 1, determinism list and sync twice each 4, source label 1, and the injected-429 and injected-5xx arms of sync, whose restart forwards page 2, 2). The form then starts over at page 1. That request does not match page 2's request, so it is no retry: it starts a new chain, position 3, and the 503 has no answered retry, so it is a covered exchange. Step 1 compares positions 1 and 2 only, and both match; step 2 makes the check not observed with precondition_unmet and the cause remote_failed, though the restarted sync read every page and exited 0.",
+    "sync/list, sync/search, sync/nonsense, sync/count, sync/completeness: QL52 (the other checks) and QL42 step 21; the sync exited 0 by itself, so the checks are judged, but an exchange of the sync's run is a covered exchange, so each is not observed with the same reason and cause, remote_failed. The expected set still holds all six records, so the sample is the known-good one.",
+    "Every other check stays held: the rule fires once, on the sync run only. In the injected-429 and injected-5xx arms of sync the form restarts at page 1 after the injected fault and the restarted page 1 is forwarded and answered, a later request matching the faulted one (QL49), so those arms stay held. The form also restarts after the key-unset arm's injected 401 and after the canary arm's first request, and each restarted request is answered by the relay as injected, so 11 exchanges are injected (9 and 2). The restart adds forwarded requests to the two fault arms and to the sync run, so sync makes 24 calls; no other exchange is covered (QL37)."
+  ]
+}

@@ -64,6 +64,11 @@ func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object,
 	}
 	entries := subjectArray(subjectObject(subjectObject(output["anchor"])["baseline"])["entries"])
 	preimages := strictjson.Object{}
+	liveMode := result.Mode == "live" || result.Mode == "replay"
+	preimageField := "preimages"
+	if liveMode {
+		preimageField = "live_preimages"
+	}
 	for _, v := range entries {
 		id := stringValue(subjectObject(v)["check_id"])
 		var pre strictjson.Object
@@ -74,7 +79,7 @@ func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object,
 			}
 		}
 		if pre == nil {
-			pre = subjectObject(subjectObject(old["preimages"])[id])
+			pre = subjectObject(subjectObject(old[preimageField])[id])
 		}
 		hash, err := plan.CheckID(pre)
 		if err != nil || hash != id {
@@ -82,7 +87,17 @@ func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object,
 		}
 		preimages[id] = pre
 	}
-	doc := strictjson.Object{"baseline_version": "1.1", "spec_version": "1.1", "rulebook_version": output["rulebook_version"], "subject_file_path": path, "subject_file_digest": digest, "created_at": timestamp.Format("2006-01-02T15:04:05Z"), "preimages": preimages, "baseline": subjectObject(output["anchor"])["baseline"]}
+	doc := strictjson.Object{"baseline_version": "1.2", "spec_version": "1.2", "lane": "offline", "live_preimages": strictjson.Object{}, "rulebook_version": output["rulebook_version"], "subject_file_path": path, "subject_file_digest": digest, "created_at": timestamp.Format("2006-01-02T15:04:05Z"), "preimages": preimages, "baseline": subjectObject(output["anchor"])["baseline"]}
+	if liveMode {
+		lane := "live"
+		if result.Mode == "replay" {
+			if result.RecordingDigest == nil {
+				return nil, errors.New("replay recording digest missing")
+			}
+			lane = "replay/" + *result.RecordingDigest
+		}
+		doc["lane"], doc["preimages"], doc["live_preimages"] = lane, strictjson.Object{}, preimages
+	}
 	measured := map[string]bool{}
 	for _, v := range subjectArray(output["checks"]) {
 		ch := subjectObject(v)
@@ -96,7 +111,7 @@ func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object,
 		id := stringValue(subjectObject(v)["check_id"])
 		if measured[id] {
 			standings[id] = result.entryStanding()
-		} else if old["baseline_version"] == "1.1" {
+		} else if old["baseline_version"] == "1.1" || old["baseline_version"] == "1.2" {
 			standings[id] = subjectObject(old["standings"])[id]
 		} else {
 			standings[id] = "made_under_1_0"
@@ -122,7 +137,11 @@ func missingIDs(old strictjson.Object, p plan.Plan, s subject.File) []missingID 
 		if required[id] {
 			continue
 		}
-		missing = append(missing, missingID{id, missingCause(id, subjectObject(subjectObject(old["preimages"])[id]), p, s)})
+		field := "preimages"
+		if store.BaselineLane(old) != "offline" {
+			field = "live_preimages"
+		}
+		missing = append(missing, missingID{id, missingCause(id, subjectObject(subjectObject(old[field])[id]), p, s)})
 	}
 	sort.Slice(missing, func(i, j int) bool { return missing[i].id < missing[j].id })
 	return missing
@@ -133,10 +152,17 @@ func missingCause(id string, pre strictjson.Object, p plan.Plan, s subject.File)
 	if pre == nil || err != nil || hash != id {
 		return "no preimage stored"
 	}
-	if pre["probe"] != nil && pre["words"] != nil && len(subjectArray(pre["words"])) > 0 {
+	live := pre["scheme"] == "pql-check-id-live-1"
+	generated := pre["probe"] != nil
+	words := pre["words"]
+	if live {
+		generated = pre["family"] != nil
+		words = subjectObject(pre["invocation"])["words"]
+	}
+	if generated && words != nil && len(subjectArray(words)) > 0 {
 		found := false
 		for _, v := range subjectArray(s["commands"]) {
-			if equalJSON(subjectObject(v)["words"], pre["words"]) {
+			if equalJSON(subjectObject(v)["words"], words) {
 				found = true
 			}
 		}
@@ -145,8 +171,12 @@ func missingCause(id string, pre strictjson.Object, p plan.Plan, s subject.File)
 		}
 	}
 	var runbook strictjson.Object
-	if pre["probe"] == nil {
-		for _, v := range subjectArray(s["runbooks"]) {
+	if !generated {
+		books := subjectArray(s["runbooks"])
+		if live {
+			books = append(append(strictjson.Array{}, books...), subjectArray(subjectObject(s["live"])["runbooks"])...)
+		}
+		for _, v := range books {
 			if subjectObject(v)["name"] == pre["runbook"] {
 				runbook = subjectObject(v)
 				break
@@ -188,7 +218,15 @@ func missingCause(id string, pre strictjson.Object, p plan.Plan, s subject.File)
 	}
 	if runbook != nil && !includes("destructive-guard") {
 		for _, v := range subjectArray(runbook["steps"]) {
-			command := plan.DeclaredCommand(s, subjectArray(subjectObject(v)["words"]))
+			step := subjectObject(v)
+			words := subjectArray(step["words"])
+			if call := subjectObject(step["call"]); call != nil {
+				if call["tool"] != nil {
+					continue
+				}
+				words = subjectArray(call["words"])
+			}
+			command := plan.DeclaredCommand(s, words)
 			if command["class"] == "destructive" {
 				return "not in this scope"
 			}
@@ -197,7 +235,9 @@ func missingCause(id string, pre strictjson.Object, p plan.Plan, s subject.File)
 	for _, check := range p.Checks {
 		current := check.Preimage
 		same := false
-		if pre["probe"] != nil {
+		if live {
+			same = pre["family"] == current["family"] && pre["probe"] == current["probe"] && equalJSON(subjectObject(pre["invocation"])["words"], subjectObject(current["invocation"])["words"]) && equalJSON(subjectObject(pre["invocation"])["tool"], subjectObject(current["invocation"])["tool"]) && equalJSON(pre["path"], current["path"]) && pre["runbook"] == current["runbook"] && pre["step"] == current["step"] && equalJSON(pre["index"], current["index"])
+		} else if pre["probe"] != nil {
 			same = pre["probe"] == current["probe"] && equalJSON(pre["words"], current["words"]) && equalJSON(pre["path"], current["path"])
 		} else {
 			same = current["probe"] == nil && pre["runbook"] == current["runbook"] && pre["step"] == current["step"] && equalJSON(pre["index"], current["index"])
@@ -221,7 +261,11 @@ func durableStore(d Dependencies) (*store.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return store.New(root)
+	now := time.Now
+	if d.Now != nil {
+		now = d.Now
+	}
+	return store.NewWithApprovalSweep(root, now(), d.approvalNonce)
 }
 func missingNotes(missing []missingID, path string) []string {
 	notes := []string{}
@@ -244,7 +288,7 @@ func baselineStanding(doc strictjson.Object) string {
 	if len(entries) == 0 {
 		return "no_entries"
 	}
-	allNamed := true
+	allNamed, allNone := true, true
 	for _, v := range entries {
 		id := stringValue(subjectObject(v)["check_id"])
 		e := subjectObject(subjectObject(doc["standings"])[id])
@@ -252,6 +296,10 @@ func baselineStanding(doc strictjson.Object) string {
 			return "flagged"
 		}
 		allNamed = allNamed && e["standing"] == "named"
+		allNone = allNone && e["standing"] == "none"
+	}
+	if allNone {
+		return "none"
 	}
 	if allNamed {
 		return "named"

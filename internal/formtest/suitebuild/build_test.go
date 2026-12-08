@@ -34,7 +34,11 @@ func TestBuildProvenance(t *testing.T) {
 	provenance := filepath.Join(dir, "provenance")
 	t.Setenv("PQL_SUITE_PROVENANCE_DIR", provenance)
 	t.Setenv("GOFLAGS", "-mod=readonly -buildvcs=true")
-	Build(t, "cmd/pql/testdata/clean", "scripted", binary)
+	root, err := repository()
+	if err != nil {
+		t.Fatal(err)
+	}
+	BuildAt(t, root, "cmd/pql/testdata/clean", "scripted", binary, os.Environ())
 	b, err := os.ReadFile(binary)
 	if err != nil {
 		t.Fatal(err)

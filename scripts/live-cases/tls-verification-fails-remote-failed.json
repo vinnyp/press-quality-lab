@@ -1,0 +1,208 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/origin",
+      "value": "https://127.0.0.1:1"
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [
+    {
+      "name": "tls-verify-fail",
+      "value": "true"
+    }
+  ],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL30",
+    "QL33",
+    "QL37",
+    "QL40",
+    "QL42",
+    "QL47",
+    "QL49",
+    "QL58"
+  ],
+  "covers": [
+    "family:byte_bound:null",
+    "cause:remote_failed",
+    "cause:no_read_proof",
+    "term:covered_exchange:remote"
+  ],
+  "named": "byte_bound/list",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "remote_failed"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "remote_failed"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "remote_failed"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_observed": "precondition_unmet",
+      "cause": "remote_failed"
+    },
+    "source_label/remote:list": {
+      "not_observed": "precondition_unmet",
+      "cause": "remote_failed"
+    },
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": {
+      "not_observed": "precondition_unmet",
+      "cause": "remote_failed"
+    },
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "leak_probe": {
+      "not_observed": "input_missing",
+      "cause": "no_read_proof"
+    }
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 7
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "injected",
+        "count": 3
+      },
+      {
+        "class": "remote-failed",
+        "count": 7
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list, exit_codes/list, store_unchanged/list, determinism:list and source_label/remote:list: the declared origin is https and the case's `tls-verify-fail` seam makes the relay's TLS verification of the fake API fail, so the first upstream request of each run ends in a TLS failure, a remote-failed exchange with no response (QL30, QL33). No answered retry follows it, so it is a covered exchange and the check is not observed with precondition_unmet and the cause remote_failed, whatever its exit code, output or size would have been (Terms, QL37, QL42 step 19 before steps 20 to 25). The determinism check's covered exchange decides before its runs_not_comparable condition (step 19 before step 21).",
+    "error_path/rejected:list: the canary arm is placed (the form's printable random part is long enough, QL49), and the one request the relay forwards for it ends in the same TLS failure; that remote-failed exchange is covered and decides at step 19, before the arm's stimulus_status condition at step 21, so the cause is remote_failed (QL37, QL42).",
+    "leak_probe: no forwarded request of the grade reached the API with the supplied key: every one failed in the TLS handshake before anything was sent, and the key-unset and injected arms were answered by the relay itself, so there is no proof the subject read the key. The probe is not observed with input_missing and the cause no_read_proof at step 25; no bound, short key or leak precedes it (QL47, QL42 step 25; the clause says a request that never reached the API proves nothing, and its replay half counts only the classes the live relay forwarded with a response: answered, remote-failed with a response, remote-refused).",
+    "Every other check stays held: discovery and bare make no request, search and count run help, the key-unset arm and the injected 429 and 5xx arms are answered by the relay itself and `list` exits non-success on each, and the closed-port arm never reaches the relay, so none has an exchange the TLS failure covers (QL49, QL42). No twin: the variant that trusts the fake API's test root needs a `tls-root` file the runner has no placeholder for (QT6), so it is not expressible as a one-input difference."
+  ],
+  "plan_item": []
+}

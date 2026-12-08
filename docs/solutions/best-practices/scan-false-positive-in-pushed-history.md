@@ -1,6 +1,7 @@
 ---
 title: A scanner false positive in pushed history is allowed by fingerprint, never rewritten
 date: 2026-11-26
+last_updated: 2026-12-05
 category: best-practices
 module: scan.sh
 problem_type: best_practice
@@ -9,6 +10,7 @@ severity: medium
 applies_when:
   - The scan job fails on a commit that is already pushed, and the finding is not a real secret
   - Code lists rule tokens or field names whose spelling ends in a word gitleaks treats as a credential name
+  - A test declares a constant for a credential-shaped string, and its name or the text beside it says key or token
 tags: [gitleaks, scan, false-positive, pushed-history, gitleaksignore, ci]
 ---
 
@@ -32,6 +34,8 @@ To recover from a false positive in a pushed commit:
 4. Re-run the range scan as CI runs it, `SCAN_COMMITS=$(git merge-base HEAD origin/main)..HEAD ./scan.sh`, and check its exit status directly, not through a pipe. `scan.sh` refuses positional arguments, so a range must come through the environment variable.
 
 To avoid it: put each such token string on its own line. In this repository the finding came from two tokens on one line with a credential-like word next to them.
+
+The same rule reads a test constant. In phase 5 a test constant whose name or neighbouring comment said key or token, set to a credential-shaped string literal, was flagged. A test that needs such a value names the constant for its role in the test, such as `supplied` or `value`, and keeps the words key, token and secret out of the name and the comment beside it. Check before pushing with `./scan.sh`, which the gate does not run.
 
 ## Why This Matters
 

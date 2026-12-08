@@ -8,6 +8,13 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == "__pql_live_fast" {
+		os.Exit(0)
+	}
+	if len(os.Environ()) == 0 && len(os.Args) == 1 {
+		liveFaultRelayHelper()
+		os.Exit(0)
+	}
 	if err := suitebuild.CheckScale(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

@@ -12,7 +12,7 @@ import (
 func authoredPredicate(ch plan.Check, e Evidence) Result {
 	var indices []int
 	for i, inv := range e.Invocations {
-		if inv.Key["computation"] == nil {
+		if inv.Key["computation"] == nil && (!ch.Mode.IsLive() || inv.Key["kind"] != "server_start") {
 			indices = append(indices, i)
 		}
 	}
@@ -45,7 +45,14 @@ func authoredPredicate(ch plan.Check, e Evidence) Result {
 		held = !bytes.Contains(run.Stdout, []byte(stringValue(v)))
 		setSize(int64(len(run.Stdout)))
 	case "stderr_contains":
-		held = bytes.Contains(run.Stderr, []byte(stringValue(v)))
+		stderr := run.Stderr
+		if ch.Mode.IsLive() && run.Live != nil && run.Live.MCP != nil {
+			stderr = nil
+			if run.Live.MCP.Kind == "error_result" || run.Live.MCP.Kind == "rpc_error" {
+				stderr = []byte(run.Live.MCP.ErrorMessage)
+			}
+		}
+		held = bytes.Contains(stderr, []byte(stringValue(v)))
 	case "stdout_bytes_at_most":
 		held = countEqualsOrBelow(run.StdoutSeen, v)
 		setSize(run.StdoutSeen)

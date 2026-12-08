@@ -5,6 +5,8 @@ import contextlib
 import io
 import json
 import os
+import shutil
+import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -21,10 +23,63 @@ def load(name, filename):
 growth = load('growth', 'check-rule-growth.py')
 validation = load('validation', 'validate-corpus-records.py')
 case_ids = load('case_ids_control', 'check-case-ids.py')
+CoverageTests = load('coverage_controls', 'test_live_coverage.py').CoverageTests
+ROOT = Path(__file__).resolve().parents[1]
 outcomes = load('outcomes_control', 'check-case-outcomes.py')
 
 
 class CorpusControls(unittest.TestCase):
+    def testOutcomeModes(self):
+        kit = Path(__file__).resolve().parents[1] / 'docs/specs/conformance-collection-1.2'
+        with tempfile.TemporaryDirectory(prefix='pql-outcome-modes-') as temporary:
+            cases = Path(temporary) / 'cases'
+            shutil.copytree(kit / 'cases/case-001', cases / 'synthetic-offline')
+            for mode in ('live', 'replay'):
+                folder = cases / ('synthetic-' + mode)
+                folder.mkdir()
+                # These deliberately have no recording, subject or judge input.
+                (folder / 'case.json').write_text(json.dumps(dict(
+                    id='synthetic-' + mode, kind='judge-checked', input=dict(mode=mode))))
+            for legacy in (False, True):
+                path = cases / 'synthetic-offline/case.json'
+                case = json.loads(path.read_text())
+                if legacy:
+                    del case['input']['mode']
+                path.write_text(json.dumps(case))
+                output = io.StringIO()
+                with patch.object(sys, 'argv', ['check-case-outcomes.py', str(kit), str(cases)]), contextlib.redirect_stdout(output):
+                    self.assertEqual(outcomes.main(), 0)
+                self.assertEqual(output.getvalue(), '1 judge-checked cases: 29 pieces compared; 0 could not derive (none); 0 outcome disagreements\n')
+
+    def testCaseIdsModes(self):
+        kit = Path(__file__).resolve().parents[1] / 'docs/specs/conformance-collection-1.2'
+        with tempfile.TemporaryDirectory(prefix='pql-id-modes-') as temporary:
+            root = Path(temporary)
+            cases = root / 'cases'
+            for name in ('subjects', 'behaviour'):
+                (root / name).symlink_to(kit / name, target_is_directory=True)
+            shutil.copytree(kit / 'cases/case-001', cases / 'synthetic-offline')
+            sample = next(p.parent for p in sorted((kit / 'cases').glob('*/case.json'))
+                          if (lambda c: c['kind'] == 'judge-checked' and c['input'].get('mode') == 'live')(json.loads(p.read_text())))
+            for mode in ('live', 'replay'):
+                folder = cases / ('synthetic-' + mode)
+                shutil.copytree(sample, folder)
+                path = folder / 'case.json'
+                case = json.loads(path.read_text())
+                case['id'] = 'synthetic-' + mode
+                case['input']['mode'] = mode
+                path.write_text(json.dumps(case))
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                case_ids.check(cases)
+            self.assertEqual(output.getvalue(), '3 judge-checked cases cross-checked\n')
+            path = cases / 'synthetic-live/input.json'
+            record = json.loads(path.read_text())
+            record['evidence'].append(record['evidence'][0])
+            path.write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, '^evidence check ids must pair one-to-one with required and exist in preimages$'):
+                case_ids.check(cases)
+
     def testReadCalibration(self):
         # E-38, QO7: a failed calibration prevents the read control from running.
         pre = dict(probe='planted_secret', words=None, earlier=[],
@@ -102,6 +157,23 @@ class CorpusControls(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, '^missing commit$'):
                     growth.resolve_base()
 
+    def test_live_replay_count(self):
+        with tempfile.TemporaryDirectory(prefix='pql-live-count-') as temporary:
+            root = Path(temporary)
+            cases = root / 'cases'
+            cases.mkdir()
+            for number, mode in enumerate(('live', 'replay'), 1):
+                name = f'case-{number:03}'
+                directory = cases / name
+                directory.mkdir()
+                (directory / 'case.json').write_text(json.dumps({
+                    'id': name, 'kind': 'judge-checked',
+                    'input': {'mode': mode, 'verifier': None}}))
+            pending = root / 'pending.txt'
+            pending.write_text('')
+            self.assertEqual(validation.expected_cases(cases, pending),
+                             {'case-001', 'case-002'})
+
     def test_independent_count(self):
         with tempfile.TemporaryDirectory(prefix='pql-count-') as temporary:
             root = Path(temporary)
@@ -138,6 +210,173 @@ class CorpusControls(unittest.TestCase):
             pending.write_text('case-999\n')
             with self.assertRaisesRegex(ValueError, '^unknown pending cases$'):
                 validation.expected_cases(cases, pending)
+
+
+class TwinTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix='pql-twins-')
+        self.addCleanup(self.tmp.cleanup)
+        self.cases = Path(self.tmp.name) / 'cases'
+        self.specs = Path(self.tmp.name) / 'specs'
+        self.specs.mkdir()
+        kit = ROOT / 'docs/specs/conformance-collection-1.2/cases'
+        for old, new in [('case-182', 'renamed-live'), ('case-183', 'renamed-replay')]:
+            directory = self.cases / new
+            directory.mkdir(parents=True)
+            for name in ('case.json', 'input.json', 'preimages.json', 'subject.json'):
+                data = json.loads((kit / old / name).read_text())
+                if name == 'case.json':
+                    data['id'] = new
+                    data['expect']['report']['live']['statements'] = ['Shared statement']
+                    if old == 'case-182':
+                        data['input']['live']['replay_twin'] = 'renamed-replay'
+                (directory / name).write_text(json.dumps(data))
+        self.write_spec('same')
+
+    def write_spec(self, replay):
+        (self.specs / 'ids.json').write_text(json.dumps({'renamed': {'case': 'renamed-live', 'replay': 'renamed-replay'}}))
+        (self.specs / 'renamed.json').write_text(json.dumps({'replay': replay}))
+
+    def change(self, filename, update):
+        p = self.cases / 'renamed-replay' / filename
+        data = json.loads(p.read_text())
+        update(data)
+        p.write_text(json.dumps(data))
+
+    def test_equal_and_allowed_fields(self):
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+
+    def test_scorecard_statement_exception(self):
+        self.change('case.json', lambda d: d['expect']['report']['live']['statements'].extend([
+            "Replay cannot prove the API's current behaviour, authentication with the real key, real rate limits, the remote effect of writes, bypass traffic, timing, or the effect of request headers, which matching does not compare.",
+            'Recording date: 2026-12-07; digest: recorded; binary digest: binary; MCP executable digest: none.']))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+        self.change('case.json', lambda d: d['expect']['report']['live'].update(grade_id='different'))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+
+    def test_evidence_and_report_and_causes(self):
+        for filename, mutate, field in [
+            ('input.json', lambda d: d['evidence'][0].update(expected='different'), 'record'),
+            ('input.json', lambda d: d['evidence'][0].update(observed='different'), 'record'),
+            ('case.json', lambda d: d['expect']['report']['live'].update(statements=['other statement']), 'expect'),
+            ('input.json', lambda d: d['evidence'][0].update(outcome='not_held'), 'record'),
+            ('input.json', lambda d: d['evidence'][0]['targets'][0].update(id='different'), 'record'),
+            ('case.json', lambda d: d['expect']['report']['live']['summary'].update(complete=False), 'expect'),
+            ('case.json', lambda d: d['live_expect']['causes'].append({'check_id': 'extra', 'cause': 'bypass'}), 'live_expect'),
+        ]:
+            with self.subTest(field):
+                p = self.cases / 'renamed-replay' / filename
+                original = p.read_text()
+                self.change(filename, mutate)
+                self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                                 ['renamed-live / renamed-replay: ' + field + ' differs'])
+                p.write_text(original)
+
+    def test_exception_names_elsewhere_are_compared(self):
+        for row, route, field in (
+                ('Tier', (), 'tier'),
+                ('Mode', (), 'mode'),
+                ('Plan', ('summary',), 'plan'),
+                ('CostReport', ('summary',), 'cost_report'),
+                ('GradeId', ('live',), 'grade_id'),
+                ('Statements', ('live',), 'statements')):
+            with self.subTest(name=row):
+                originals = {}
+                try:
+                    for name in ('renamed-live', 'renamed-replay'):
+                        p = self.cases / name / 'input.json'
+                        originals[p] = p.read_text()
+                        data = json.loads(originals[p])
+                        extra = data['evidence'][0]['expected'] = {}
+                        for part in route:
+                            extra[part] = {}
+                            extra = extra[part]
+                        extra[field] = ['Shared statement'] if field == 'statements' else 'same'
+                        p.write_text(json.dumps(data))
+                    self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+                    def mutate(data):
+                        extra = data['evidence'][0]['expected']
+                        for part in route:
+                            extra = extra[part]
+                        extra[field] = (['Shared statement', 'Recording date: today; digest: recorded; binary digest: binary; MCP executable digest: none.']
+                                        if field == 'statements' else 'different')
+                    self.change('input.json', mutate)
+                    self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                                     ['renamed-live / renamed-replay: record differs'])
+                finally:
+                    for p, original in originals.items():
+                        p.write_text(original)
+
+    def test_exempt_may_equal_or_differ(self):
+        for exemption in ('timing', 'unusable', 'diverging', 'masked_part'):
+            self.write_spec({'exempt': exemption})
+            self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+        self.change('input.json', lambda d: d['evidence'][0].update(outcome='not_held'))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+
+    def test_target_set_order(self):
+        def reverse_targets(document):
+            row = next(e for e in document['evidence'] if len(e['targets']) > 1)
+            row['targets'].reverse()
+        self.change('input.json', reverse_targets)
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+
+    def test_main_checks_twins(self):
+        kit = ROOT / 'docs/specs/conformance-collection-1.2'
+        shutil.copytree(kit / 'cases/case-001', self.cases / 'offline')
+        self.change('case.json', lambda d: d['live_expect']['causes'].append(
+            {'check_id': 'extra', 'cause': 'bypass'}))
+        output = io.StringIO()
+        with patch.object(sys, 'argv', ['check-case-outcomes.py', str(kit), str(self.cases)]), contextlib.redirect_stdout(output):
+            self.assertEqual(outcomes.main(), 1)
+        self.assertEqual(output.getvalue(),
+                         'renamed-live / renamed-replay: live_expect differs\n'
+                         '1 judge-checked cases: 29 pieces compared; 0 could not derive (none); 1 outcome disagreements\n')
+
+    def mode_only_fixture(self):
+        live = self.cases / 'renamed-live'
+        original = json.loads((live / 'input.json').read_text())
+        identifier = original['required'][-1]['id']
+        preimages = json.loads((live / 'preimages.json').read_text())
+        preimages[identifier]['runbook'] = 'mode_only'
+        (live / 'preimages.json').write_text(json.dumps(preimages))
+        subject = json.loads((live / 'subject.json').read_text())
+        subject['live']['runbooks'].append({'name': 'mode_only', 'modes': ['live'], 'steps': []})
+        (live / 'subject.json').write_text(json.dumps(subject))
+        self.change('input.json', lambda d: (d['evidence'].pop(), d['required'].pop()))
+
+    def test_counterparts_only(self):
+        self.mode_only_fixture()
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+        self.change('input.json', lambda d: d['evidence'][0].update(outcome='not_held'))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                         ['renamed-live / renamed-replay: record differs'])
+
+    def test_required_difference_must_be_declared(self):
+        self.change('input.json', lambda d: (d['evidence'].pop(), d['required'].pop()))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                         ['renamed-live / renamed-replay: required difference is not mode-only runbooks'])
+
+    def test_different_sets_keep_aggregate_expectations(self):
+        self.mode_only_fixture()
+        self.change('case.json', lambda d: d['expect'].update(exit_code=99))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                         ['renamed-live / renamed-replay: expect differs'])
+
+    def test_different_sets_keep_unrelated_causes(self):
+        self.mode_only_fixture()
+        self.change('case.json', lambda d: d['live_expect']['causes'].append({'check_id': 'unknown', 'cause': 'bypass'}))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                         ['renamed-live / renamed-replay: live_expect differs'])
+
+    def test_live_baseline_exception_is_scoped(self):
+        self.change('case.json', lambda d: d['expect']['judge_output']['comparison'].update(result='different'))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), ['renamed-live / renamed-replay: expect differs'])
+        for name in ('renamed-live', 'renamed-replay'):
+            p = self.cases / name / 'case.json'
+            data = json.loads(p.read_text()); data['input']['baseline'] = 'baseline.json'; p.write_text(json.dumps(data))
+            (p.parent / 'baseline.json').write_text(json.dumps({'lane': 'live'}))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
 
 
 if __name__ == '__main__':

@@ -1,0 +1,192 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/calls",
+      "value": null
+    },
+    {
+      "op": "replace",
+      "path": "/commands/0/budget_seconds",
+      "value": 2
+    }
+  ],
+  "form": "hang_after_failure",
+  "fixture": "small",
+  "switches": [],
+  "seams": [
+    {
+      "name": "exchange-bound",
+      "value": "40"
+    }
+  ],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL32",
+    "QL38",
+    "QL42",
+    "QL12",
+    "QL55",
+    "QL57"
+  ],
+  "covers": [
+    "order:QL42.12>QL42.13",
+    "cause:exchange_bound"
+  ],
+  "named": "byte_bound/list",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "not_observed": "harness_fault",
+      "cause": "exchange_bound"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_observed": "harness_fault",
+      "cause": "exchange_bound"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": {
+      "not_observed": "harness_fault",
+      "cause": "exchange_bound"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 3
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 3
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list: two steps of QL42 apply to the run, and step 12 decides. Step 12: the seam exchange-bound=40 lowers the per-exchange size bound to 40 bytes and the small fixture's one-page response is larger, so the run's one exchange is cut at the bound; its status 200 arrived first, so it is answered and a call (QL32, Terms), and the checks of the invocation that owns it are harness_fault with exchange_bound. Step 13: the relay reads a response whole within the bound before writing any of it (Terms, outstanding), so the subject never receives the whole page; whatever it is given for the cut exchange (an error status, a closed connection, or a body that is not one JSON value) is a request error for hang_after_failure, which then sleeps until killed. list's calls is null, so its ceiling is its 2-second budget plus 0 calls times 120 seconds (QL38, §12's row on the ceiling for calls null); the deadline, extended by the outstanding interval and the relay's own time, is capped there, and the run ends at the ceiling having made 1 call, more than the maximum of 0, which is calls_exceeded. Step 12 comes first: not observed with harness_fault and exchange_bound (QL42 steps 12 and 13).",
+    "exit_codes/list and store_unchanged/list: the same run, the same two steps, the same outcome (QL32, QL38, QL42).",
+    "list's calls is null, so it does not reach the API by its declaration (QL12): it has no determinism, source-label or error-path check (QL43, QL49, QL53). Every other check holds: discovery and the search and count probes run help only, bare is undeclared, and the key-leak probe holds, since the cut exchange was answered with the supplied key in its request, which proves the read (QL47), and the key-leak check passes step 12 only for the grade's request bound and the set's size bound (QL42).",
+    "Calls: one per remote list run (byte bound, exit codes, store unchanged), each answered: 3 calls, 3 answered exchanges, no injected exchange; derived, not checked against a run. Replay twin: replay serves each bound exchange with its recorded status and headers and no body (QL57), the subject again errors and sleeps, the served answered exchange counts as a call so the 2-second ceiling is again calls_exceeded, and step 12 again decides exchange_bound, which step 26 never replaces; the twin's outcomes are the live outcomes."
+  ],
+  "plan_item": []
+}

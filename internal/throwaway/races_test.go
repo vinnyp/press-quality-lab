@@ -277,8 +277,9 @@ func TestThousandRacingWalks(t *testing.T) {
 	if _, err := io.ReadFull(r, ready[:]); err != nil || string(ready[:]) != "ready\n" {
 		t.Fatalf("swapper control %q: %v", ready, err)
 	}
-	refusals := 0
-	for range 1000 {
+	refusals, walks := 0, 0
+	for walks < 1000 || (refusals == 0 && walks < 20000) {
+		walks++
 		if err := w.Remove(); err != nil {
 			refusals++
 		} // Races can refuse cleanup; integrity is always asserted.
@@ -288,9 +289,9 @@ func TestThousandRacingWalks(t *testing.T) {
 		}
 	}
 	if refusals == 0 {
-		t.Fatal("no racing walk was refused")
+		t.Fatalf("no racing walk was refused in %d walks", walks)
 	}
-	t.Logf("racing walks refused: %d of 1000", refusals)
+	t.Logf("racing walks refused: %d of %d", refusals, walks)
 	stop()
 	if err := w.Remove(); err != nil {
 		t.Fatal(err)

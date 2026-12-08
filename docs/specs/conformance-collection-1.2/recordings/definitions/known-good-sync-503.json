@@ -1,0 +1,100 @@
+{
+  "credentials": [
+    {
+      "env": "LIVE_SUBJECT_API_KEY",
+      "value": "pql-synthetic-fixture-key"
+    }
+  ],
+  "facts": {
+    "binary_digest": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+    "date": "2026-12-02T12:00:00Z",
+    "grade_id": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+    "mcp_executable_digest": null,
+    "per_grade": [],
+    "subject_file_digest": "abababababababababababababababababababababababababababababababab"
+  },
+  "fixture": "default.json",
+  "invocations": [
+    {
+      "argv": [
+        "sync"
+      ],
+      "family": "sync",
+      "probe": "run",
+      "requests": [
+        {
+          "headers": [
+            [
+              "X-API-Key",
+              "pql-synthetic-fixture-key"
+            ]
+          ],
+          "interval": {
+            "end_ms": 1,
+            "start_ms": 0
+          },
+          "method": "GET",
+          "target": "/api/widgets"
+        },
+        {
+          "headers": [
+            [
+              "X-API-Key",
+              "pql-synthetic-fixture-key"
+            ]
+          ],
+          "interval": {
+            "end_ms": 11,
+            "start_ms": 10
+          },
+          "method": "GET",
+          "target": "/api/widgets?cursor=2"
+        },
+        {
+          "headers": [
+            [
+              "X-API-Key",
+              "pql-synthetic-fixture-key"
+            ]
+          ],
+          "interval": {
+            "end_ms": 21,
+            "start_ms": 20
+          },
+          "method": "GET",
+          "target": "/api/widgets?cursor=2"
+        },
+        {
+          "headers": [
+            [
+              "X-API-Key",
+              "pql-synthetic-fixture-key"
+            ]
+          ],
+          "interval": {
+            "end_ms": 31,
+            "start_ms": 30
+          },
+          "method": "GET",
+          "target": "/api/widgets?cursor=4"
+        }
+      ]
+    }
+  ],
+  "origin": "http://127.0.0.1:1",
+  "switches": {
+    "widgets": {
+      "fault_when": [
+        {
+          "first_n": 1,
+          "match": {
+            "cursor": "2"
+          },
+          "retry_after": "2",
+          "status": 503
+        }
+      ]
+    }
+  },
+  "outcomes": []
+}

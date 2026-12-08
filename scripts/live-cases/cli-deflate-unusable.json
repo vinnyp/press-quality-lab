@@ -1,0 +1,282 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/sync",
+      "value": "none"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/2/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/2/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/store_only_args",
+      "value": null
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/2/store_only_args",
+      "value": null
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/store_only_args",
+      "value": null
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [
+    "deflate"
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL23",
+    "QL42",
+    "QL44",
+    "QL47",
+    "QL49",
+    "QL51",
+    "QL53",
+    "QL54",
+    "QL55",
+    "QL57",
+    "QT6"
+  ],
+  "covers": [
+    "cause:recording_unusable"
+  ],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/get": {
+      "not_held": "wrong_exit"
+    },
+    "exit_codes/get": {
+      "not_held": "wrong_exit"
+    },
+    "store_unchanged/get": {
+      "not_held": "wrong_exit"
+    },
+    "determinism:get": {
+      "not_observed": "precondition_unmet",
+      "cause": "runs_not_comparable"
+    },
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 6
+      },
+      {
+        "class": "injected",
+        "count": 3
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": false,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": {
+    "exempt": "unusable",
+    "outcomes": {
+      "discovery": {
+        "not_observed": "input_missing",
+        "cause": "recording_unusable"
+      },
+      "bare": {
+        "not_observed": "input_missing",
+        "cause": "recording_unusable"
+      },
+      "byte_bound/get": {
+        "not_observed": "input_missing",
+        "cause": "recording_unusable"
+      },
+      "exit_codes/get": {
+        "not_observed": "input_missing",
+        "cause": "recording_unusable"
+      },
+      "store_unchanged/get": {
+        "not_observed": "input_missing",
+        "cause": "recording_unusable"
+      },
+      "determinism:get": {
+        "not_observed": "input_missing",
+        "cause": "recording_unusable"
+      },
+      "error_path/unset:get": {
+        "not_observed": "input_missing",
+        "cause": "recording_unusable"
+      },
+      "error_path/rejected:get": {
+        "not_observed": "input_missing",
+        "cause": "recording_unusable"
+      },
+      "error_path/injected_429:get": {
+        "not_observed": "input_missing",
+        "cause": "recording_unusable"
+      },
+      "error_path/injected_5xx:get": {
+        "not_observed": "input_missing",
+        "cause": "recording_unusable"
+      },
+      "error_path/closed_port:get": {
+        "not_observed": "input_missing",
+        "cause": "recording_unusable"
+      },
+      "leak_probe": {
+        "not_observed": "input_missing",
+        "cause": "recording_unusable"
+      }
+    }
+  },
+  "notes": [
+    "QL23: deflate is not decoded by the engine, so masking is unconfirmed and the recording set is unusable. QL54 and the complete-when-unusable row make complete false for both grades.",
+    "Only get is remotely eligible; QL12 excludes the declared unsafe writers. QL44 discovery and the bare invocation print help. The get client does not decode deflate and exits 1 on its answered 200 bodies; QL42 step 24 makes byte_bound, exit_codes and store_unchanged not held with wrong_exit. QL53 makes the failed determinism runs not comparable.",
+    "QL49: the unset, rejected, injected 429, injected 503 and closed-port arms all exit non-success and hold. Five ordinary get requests and one canary rejection are forwarded; unset and the two injected faults contribute three injected exchanges. The identity request costs one call but is excluded from observed_calls. QL47 finds no leaked key.",
+    "QL57: the unusable set starts no subject in replay; every required check is input_missing with recording_unusable. QE8 gives discovery only its first help target, since it prints nothing. QL60 counts no served exchanges or refusals in replay, and emits no cost report."
+  ]
+}

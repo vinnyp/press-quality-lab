@@ -3,6 +3,7 @@ package grade
 import (
 	"fmt"
 	"reflect"
+	"strings"
 
 	"github.com/vinnyp/press-quality-lab/internal/collect"
 	"github.com/vinnyp/press-quality-lab/internal/decide"
@@ -12,6 +13,7 @@ import (
 )
 
 func checkResolution(ch collect.Check, masker *record.Masker) (record.Resolution, error) {
+	ch.Plan = decide.CommonCheck(ch.Plan)
 	var failure any
 	if ch.Result.FailureKind != "" {
 		failure = ch.Result.FailureKind
@@ -28,6 +30,9 @@ func checkResolution(ch collect.Check, masker *record.Masker) (record.Resolution
 		resolution.TargetSize = run.StdoutSeen + run.StderrSeen
 		resolution.Expected = subjectObject(ch.Plan.Preimage["parameters"])["bound"]
 	}
+	if ch.Plan.Mode.IsLive() && ch.Plan.Preimage["family"] == "mcp" && ch.Plan.Preimage["probe"] == "bounding" && ch.Result.Outcome != "not_observed" && ch.Result.TargetSize != nil {
+		resolution.TargetSize = *ch.Result.TargetSize
+	}
 	if ch.Plan.Preimage["probe"] == nil {
 		resolution.Expected = ch.Result.Expected
 		if ch.Result.Outcome != "not_observed" {
@@ -40,6 +45,23 @@ func checkResolution(ch collect.Check, masker *record.Masker) (record.Resolution
 		}
 	}
 	observed := strictjson.Object{"probe": ch.Plan.Preimage["probe"]}
+	if ch.Plan.Mode.IsLive() && ch.Result.Unasserted4xx {
+		observed["unasserted_4xx"] = true
+	}
+	if ch.Plan.Mode.IsLive() && ch.Plan.Preimage["family"] == "sync" {
+		observed["sync"] = decide.SyncReport(ch.Plan, decide.Evidence{Invocations: ch.Invocations, Captures: ch.Captures})
+	}
+	if ch.KeyLeak != nil {
+		scan := observe.ProjectKeyLeak(*ch.KeyLeak)
+		missing := strictjson.Array{}
+		if ch.Result.MissingRead != "" {
+			for _, name := range strings.Split(ch.Result.MissingRead, ",") {
+				missing = append(missing, name)
+			}
+		}
+		scan["missing_read_credentials"] = missing
+		observed["key_leak"] = scan
+	}
 	streams := strictjson.Array{}
 	invocations := strictjson.Array{}
 	keys := ch.Plan.Keys
@@ -100,7 +122,8 @@ func checkResolution(ch collect.Check, masker *record.Masker) (record.Resolution
 			}
 		}
 		for i, key := range unique {
-			invocations = append(invocations, strictjson.Object{"words": key["words"], "runbook": key["runbook"], "step": key["step"], "computation": key["computation"]})
+			reported := decide.SyncReportKey(observe.Key(key))
+			invocations = append(invocations, strictjson.Object{"words": reported["words"], "runbook": key["runbook"], "step": key["step"], "computation": key["computation"]})
 			var pair any
 			if len(ch.Plan.Keys) == 0 {
 				pair = invocationStreams(ch.Invocations[i], masker)

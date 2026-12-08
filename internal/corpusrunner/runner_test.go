@@ -539,13 +539,28 @@ func runCorpus(t *testing.T, binary, kit string, active bool) {
 	var real []string
 	for _, entry := range entries {
 		source := filepath.Join(kit, "cases", entry.Name())
+		var metadata caseassembly.Case
+		if err := caseassembly.Read(filepath.Join(source, "case.json"), &metadata); err != nil {
+			t.Fatal(err)
+		}
+		found[metadata.ID] = true
+		if metadata.Input.Mode == "live" || metadata.Input.Mode == "replay" {
+			if pending[metadata.ID] && !documentedPending(string(data), metadata.ID) {
+				t.Fatalf("live/replay pending case has no following reason: %s", metadata.ID)
+			}
+			// TestLiveReplayCorpus runs these real-process cases once in check.sh.
+			t.Run(strings.ReplaceAll(metadata.ID, "-", "_"), func(t *testing.T) {
+				t.Skip("covered by TestLiveReplayCorpus in check.sh")
+			})
+			continue
+		}
 		c, want, subject, preimages := fixtureAt(t, kit, entry.Name())
 		if c.ID != entry.Name() {
 			t.Fatalf("case id mismatch: %s", entry.Name())
 		}
 		found[c.ID] = true
 		if c.Input.Verifier == "real" {
-			if err := realPending(c.ID, pending); err != nil {
+			if err := realPending(c.ID, pending, c.Input.Mode); err != nil {
 				t.Fatal(err)
 			}
 			real = append(real, c.ID)
@@ -610,6 +625,17 @@ func runCorpus(t *testing.T, binary, kit string, active bool) {
 					}
 				}
 			}
+			if pending[c.ID] && failure == nil {
+				// A derivation-only migration can keep its exit and rule while
+				// still awaiting report version 2. Exercise that output too.
+				other := caseassembly.Assemble(t, kit, source, c)
+				other.Subject = layout.Subject
+				jr, err := runGradeAt(kit, binary, c, other, true)
+				if err != nil {
+					t.Fatal(err)
+				}
+				failure = compareResult(c, want, jr)
+			}
 			if pending[c.ID] && failure != nil && !expectedPendingComparison(failure) {
 				t.Fatalf("unexpected pending comparison: %v", failure)
 			}
@@ -666,8 +692,9 @@ func rejudge(binary string, record map[string]any) error {
 	return nil
 }
 
-func realPending(id string, pending map[string]bool) error {
-	if pending[id] {
+func realPending(id string, pending map[string]bool, mode string) error {
+	// U6 lists every migrated case, including real-verifier cases, until U10.
+	if pending[id] && mode != "offline" {
 		return fmt.Errorf("real-verifier pending membership differs: %s", id)
 	}
 	return nil
@@ -806,6 +833,11 @@ func caseInventory(kit string, entries []os.DirEntry) error {
 		if err != nil {
 			return err
 		}
+		// The live index lists each id explicitly; retired ids appear only
+		// in prose and must not enter the inventory.
+		for _, row := range regexp.MustCompile(`(?m)^\| (case-[0-9]+) \|`).FindAllStringSubmatch(string(data), -1) {
+			want[row[1]] = true
+		}
 		ranges := regexp.MustCompile("`case-([0-9]+)` through `case-([0-9]+)`").FindAllStringSubmatch(string(data), -1)
 		if len(ranges) == 0 {
 			return errors.New("CASES.md has no added case range")
@@ -877,7 +909,7 @@ func TestPendingRunClassControls(t *testing.T) {
 }
 
 func expectedPendingComparison(failure error) bool {
-	return failure != nil && (failure.Error() == "exit code differs" || failure.Error() == "rejection rule differs" || strings.HasPrefix(failure.Error(), "record schema differs: "))
+	return failure != nil && (failure.Error() == "report differs" || strings.HasPrefix(failure.Error(), "record schema differs: "))
 }
 
 func TestPendingComparisonControls(t *testing.T) {
@@ -885,7 +917,7 @@ func TestPendingComparisonControls(t *testing.T) {
 		failure error
 		want    bool
 	}{
-		{errors.New("exit code differs"), true}, {errors.New("rejection rule differs"), true},
+		{errors.New("exit code differs"), false}, {errors.New("rejection rule differs"), false}, {errors.New("report differs"), true},
 		{errors.New("stored record missing"), false}, {errors.New("evidence count differs or absent"), false}, {nil, false},
 	} {
 		if got := expectedPendingComparison(tc.failure); got != tc.want {
@@ -897,8 +929,8 @@ func TestPendingComparisonControls(t *testing.T) {
 // recordSchema checks the 1.1 export prerequisites; check.sh validates the full schema.
 func recordSchema(document map[string]any) error {
 	for _, field := range []string{"record_version", "spec_version"} {
-		if document[field] != "1.1" {
-			return fmt.Errorf("record schema differs: missing %s 1.1", field)
+		if document[field] != kitpath.Version {
+			return fmt.Errorf("record schema differs: missing %s %s", field, kitpath.Version)
 		}
 	}
 	if _, ok := document["standing"].(map[string]any); !ok {

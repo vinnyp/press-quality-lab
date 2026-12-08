@@ -34,6 +34,8 @@ func TestAnchorPublishedStanding(t *testing.T) {
 			}
 			prior["baseline_version"], prior["spec_version"], prior["created_at"] = "1.0", "1.0", "2026-11-29T12:00:01Z"
 			delete(prior, "standings")
+			delete(prior, "lane")
+			delete(prior, "live_preimages")
 			storeFixture(t, root, canonical, prior)
 			if stage == "Prepare" {
 				d.StoreRoot = func() (string, error) { return "", errors.New("injected prepare") }
@@ -106,7 +108,7 @@ func TestAnchorPublishedStanding(t *testing.T) {
 					t.Fatal(code, err, result, out.String())
 				}
 				saved, err := store.ReadBaseline(root, canonical)
-				if err != nil || saved["baseline_version"] != "1.1" {
+				if err != nil || saved["baseline_version"] != "1.2" {
 					t.Fatal(saved, err)
 				}
 			} else {

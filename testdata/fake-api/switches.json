@@ -1,0 +1,148 @@
+{
+  "plain": {},
+  "large": {
+    "pad_bytes": 1200000
+  },
+  "links": {
+    "links": true
+  },
+  "redirect_relative_inside": {
+    "redirect": "/api/widgets"
+  },
+  "redirect_relative_outside": {
+    "redirect": "/outside"
+  },
+  "redirect_absolute_inside": {
+    "redirect": "{HOST}/api/widgets"
+  },
+  "redirect_absolute_outside": {
+    "redirect": "{HOST}/outside"
+  },
+  "wrong_403": {
+    "wrong_key_status": 403
+  },
+  "rate_limit": {
+    "status": 429,
+    "retry_after": "1",
+    "fault_calls": 1
+  },
+  "server_error": {
+    "status": 503,
+    "retry_after": "1",
+    "fault_calls": 1
+  },
+  "delay": {
+    "delay_ms": 1000
+  },
+  "reset": {
+    "reset": true
+  },
+  "create": {
+    "repeat_create": true,
+    "per_grade_param": "grade"
+  },
+  "call_ids": {
+    "call_ids": true
+  },
+  "changing": {
+    "changing": true
+  },
+  "token": {
+    "token": {
+      "shape": "github",
+      "seed": "fixture-one"
+    }
+  },
+  "fault_when": {
+    "fault_when": [
+      {
+        "match": {
+          "cursor": "2"
+        },
+        "first_n": 1,
+        "status": 503,
+        "retry_after": "2"
+      },
+      {
+        "match": {
+          "id": "a",
+          "method": "GET"
+        },
+        "first_n": 2,
+        "status": 429
+      }
+    ]
+  },
+  "redirect_self": {
+    "redirect": "{SELF}/api/widgets",
+    "redirect_status": 307
+  },
+  "past_end_status": {
+    "past_end_status": 404
+  },
+  "strict_ids": {
+    "strict_ids": true
+  },
+  "absolute_links": {
+    "absolute_links": true
+  },
+  "grow": {
+    "grow": {
+      "after": 1,
+      "records": [
+        {
+          "id": "g",
+          "name": "Grown"
+        }
+      ]
+    }
+  },
+  "wrong_accept": {
+    "wrong_key_status": 200
+  },
+  "absent_key_status": {
+    "absent_key_status": 403
+  },
+  "response_headers": {
+    "response_headers": {
+      "Set-Cookie": [
+        "one=a",
+        "two=b"
+      ],
+      "X-Issued": {
+        "issued": {
+          "shape": "github",
+          "seed": "header-derived"
+        }
+      }
+    }
+  },
+  "gzip": {
+    "content_encoding": "gzip"
+  },
+  "deflate": {
+    "content_encoding": "deflate"
+  },
+  "br": {
+    "content_encoding": "br",
+    "raw_body": "CwWAeyJvayI6dHJ1ZX0D"
+  },
+  "raw_body": {
+    "raw_body": "AP9ub3QtanNvbg=="
+  },
+  "limit_param": {
+    "limit_param": "limit"
+  },
+  "next_link": {
+    "next_link": "/api/widgets?cursor=4"
+  },
+  "issued_credential": {
+    "issued_credential": {
+      "shape": "github",
+      "seed": "derived"
+    }
+  },
+  "identity_fail": {
+    "identity_fail": true
+  }
+}

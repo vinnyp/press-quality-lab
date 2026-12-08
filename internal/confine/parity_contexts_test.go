@@ -82,11 +82,16 @@ func parityDiscover(t *testing.T, root string) parityPartition {
 	if err != nil {
 		t.Fatal(err)
 	}
+	extended := 0
 	for _, entry := range cases {
 		source := filepath.Join(kit, "cases", entry.Name())
 		var c caseassembly.Case
 		if err := caseassembly.Read(filepath.Join(source, "case.json"), &c); err != nil {
 			t.Fatal(err)
+		}
+		if c.Input.Mode == "live" || c.Input.Mode == "replay" {
+			extended++
+			continue
 		}
 		layout := caseassembly.Assemble(t, kit, source, c)
 		context := parityServedContext{Case: c}
@@ -133,6 +138,9 @@ func parityDiscover(t *testing.T, root string) parityPartition {
 		for _, key := range keys {
 			result.Served[parityID(c.Input.Form, key)] = true
 		}
+	}
+	if extended == 0 {
+		t.Fatal("live/replay coverage control not evaluated")
 	}
 	for form, r := range result.Records {
 		for _, inv := range r.Invocations {

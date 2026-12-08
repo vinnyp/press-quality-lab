@@ -10,6 +10,8 @@ execution: code
 
 # First Real Conformance Grade - Plan
 
+> **Phase numbers.** This plan predates 2026-12-02, when live and replay grading became phase 5. A phase number from 5 on here uses the old numbering: the steering phases it calls 5 to 7 are now 6 to 8 (see §5 of the [engine plan](2026-11-21-engine-plan.md)).
+
 Ids in this plan carry an `F` prefix (FR, FKD, FA, FF, FAE), so the repository's citation check does not read them as the requirements' R and AE numbers.
 
 ## Goal Capsule

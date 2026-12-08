@@ -1,0 +1,186 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/calls",
+      "value": null
+    }
+  ],
+  "form": "foreign_and_large",
+  "fixture": "small",
+  "switches": [],
+  "seams": [
+    {
+      "name": "exchange-bound",
+      "value": "60"
+    }
+  ],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL32",
+    "QL33",
+    "QL42"
+  ],
+  "covers": [
+    "order:QL42.11>QL42.12"
+  ],
+  "named": "byte_bound/list",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "foreign_credential"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "foreign_credential"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": {
+      "not_observed": "precondition_unmet",
+      "cause": "foreign_credential"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 3
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "foreign",
+        "count": 3
+      },
+      {
+        "class": "answered",
+        "count": 3
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "byte_bound/list: each run first sends a request with an Authorization: Bearer value the engine did not supply, which the relay classes foreign and answers 403 without forwarding (QL33); its next request reads the small fixture's page, whose body is larger than the 60 byte bound the exchange-bound seam sets, so that exchange passes the bound (QL32). A foreign exchange comes at step 11 and an exchange bound at step 12, so the check is not observed with precondition_unmet and foreign_credential, not harness_fault and exchange_bound.",
+    "exit_codes/list: each run first sends a request with an Authorization: Bearer value the engine did not supply, which the relay classes foreign and answers 403 without forwarding (QL33); its next request reads the small fixture's page, whose body is larger than the 60 byte bound the exchange-bound seam sets, so that exchange passes the bound (QL32). A foreign exchange comes at step 11 and an exchange bound at step 12, so the check is not observed with precondition_unmet and foreign_credential, not harness_fault and exchange_bound.",
+    "store_unchanged/list: each run first sends a request with an Authorization: Bearer value the engine did not supply, which the relay classes foreign and answers 403 without forwarding (QL33); its next request reads the small fixture's page, whose body is larger than the 60 byte bound the exchange-bound seam sets, so that exchange passes the bound (QL32). A foreign exchange comes at step 11 and an exchange bound at step 12, so the check is not observed with precondition_unmet and foreign_credential, not harness_fault and exchange_bound.",
+    "Every other check stays held: discovery, bare and the help probes make no request, and the key-leak probe's proof of a read is the forwarded normal read, whose request carried the supplied key; it is not affected by a per-exchange bound (QL42 step 12 applies to it only for the grade's request bound and the set's size). The foreign request's 42 byte answer is under the bound."
+  ]
+}

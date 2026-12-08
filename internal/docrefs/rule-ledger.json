@@ -1211,7 +1211,7 @@
       {
         "kind": "limit",
         "section": "Not expressible as a case",
-        "route": "- QH19: a child that leaves its process group is beyond what the engine observes, so no recording can show it."
+        "route": "- QH19: a child that leaves its process group is beyond what the engine observes, so no recording can show it. `TestDrainEscapedWriters`."
       },
       {
         "kind": "macos_evidence",
@@ -1413,7 +1413,7 @@
       {
         "kind": "limit",
         "section": "Not expressible as a case",
-        "route": "- QP14: each limit it states is something the engine cannot observe, so no recording can show it."
+        "route": "- QP14: each limit it states is something the engine cannot observe, so no recording can show it. `TestSourceEOFRead`."
       }
     ],
     "QS6": [
@@ -3477,6 +3477,391 @@
         "kind": "test",
         "file": "internal/standing/digests_test.go",
         "function": "TestKitDigests"
+      }
+    ],
+    "QL2": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL3": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL5": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL7": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL26": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL28": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL39": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL43": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL44": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL45": [
+      {
+        "kind": "script",
+        "file": "scripts/test_live_required.py",
+        "function": "test_exchange_credit_is_structural"
+      }
+    ],
+    "QL47": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL48": [
+      {
+        "kind": "case",
+        "case": "case-184"
+      }
+    ],
+    "QL49": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL50": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL51": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL52": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL56": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL57": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL60": [
+      {
+        "kind": "case",
+        "case": "case-182"
+      }
+    ],
+    "QL1": [
+      {
+        "kind": "case",
+        "case": "case-482"
+      }
+    ],
+    "QL4": [
+      {
+        "kind": "case",
+        "case": "case-468"
+      }
+    ],
+    "QL6": [
+      {
+        "kind": "case",
+        "case": "case-001"
+      }
+    ],
+    "QL8": [
+      {
+        "kind": "case",
+        "case": "case-430"
+      }
+    ],
+    "QL9": [
+      {
+        "kind": "case",
+        "case": "case-510"
+      }
+    ],
+    "QL10": [
+      {
+        "kind": "case",
+        "case": "case-194"
+      }
+    ],
+    "QL11": [
+      {
+        "kind": "case",
+        "case": "case-188"
+      }
+    ],
+    "QL12": [
+      {
+        "kind": "case",
+        "case": "case-202"
+      }
+    ],
+    "QL13": [
+      {
+        "kind": "case",
+        "case": "case-290"
+      }
+    ],
+    "QL14": [
+      {
+        "kind": "case",
+        "case": "case-360"
+      }
+    ],
+    "QL15": [
+      {
+        "kind": "case",
+        "case": "case-202"
+      }
+    ],
+    "QL16": [
+      {
+        "kind": "case",
+        "case": "case-294"
+      }
+    ],
+    "QL17": [
+      {
+        "kind": "case",
+        "case": "case-523"
+      }
+    ],
+    "QL18": [
+      {
+        "kind": "case",
+        "case": "case-274"
+      }
+    ],
+    "QL19": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/create_test.go",
+        "function": "TestCreate"
+      }
+    ],
+    "QL20": [
+      {
+        "kind": "case",
+        "case": "case-570"
+      }
+    ],
+    "QL21": [
+      {
+        "kind": "case",
+        "case": "case-645"
+      }
+    ],
+    "QL22": [
+      {
+        "kind": "case",
+        "case": "case-446"
+      }
+    ],
+    "QL23": [
+      {
+        "kind": "case",
+        "case": "case-240"
+      }
+    ],
+    "QL24": [
+      {
+        "kind": "test",
+        "file": "internal/docrefs/u19_guards_test.go",
+        "function": "TestU19TrackedRecordings"
+      }
+    ],
+    "QL25": [
+      {
+        "kind": "test",
+        "file": "internal/recording/lifecycle_test.go",
+        "function": "TestLifecycleDeletionValidation"
+      }
+    ],
+    "QL27": [
+      {
+        "kind": "case",
+        "case": "case-355"
+      }
+    ],
+    "QL29": [
+      {
+        "kind": "case",
+        "case": "case-212"
+      }
+    ],
+    "QL30": [
+      {
+        "kind": "case",
+        "case": "case-549"
+      }
+    ],
+    "QL31": [
+      {
+        "kind": "case",
+        "case": "case-380"
+      }
+    ],
+    "QL32": [
+      {
+        "kind": "case",
+        "case": "case-474"
+      }
+    ],
+    "QL33": [
+      {
+        "kind": "case",
+        "case": "case-226"
+      }
+    ],
+    "QL34": [
+      {
+        "kind": "case",
+        "case": "case-226"
+      }
+    ],
+    "QL35": [
+      {
+        "kind": "case",
+        "case": "case-304"
+      }
+    ],
+    "QL36": [
+      {
+        "kind": "case",
+        "case": "case-441"
+      }
+    ],
+    "QL37": [
+      {
+        "kind": "case",
+        "case": "case-188"
+      }
+    ],
+    "QL38": [
+      {
+        "kind": "case",
+        "case": "case-520"
+      }
+    ],
+    "QL40": [
+      {
+        "kind": "case",
+        "case": "case-190"
+      }
+    ],
+    "QL41": [
+      {
+        "kind": "case",
+        "case": "case-414"
+      }
+    ],
+    "QL42": [
+      {
+        "kind": "case",
+        "case": "case-186"
+      }
+    ],
+    "QL46": [
+      {
+        "kind": "case",
+        "case": "case-294"
+      }
+    ],
+    "QL53": [
+      {
+        "kind": "case",
+        "case": "case-324"
+      }
+    ],
+    "QL54": [
+      {
+        "kind": "case",
+        "case": "case-473"
+      }
+    ],
+    "QL55": [
+      {
+        "kind": "case",
+        "case": "case-354"
+      }
+    ],
+    "QL58": [
+      {
+        "kind": "case",
+        "case": "case-482"
+      }
+    ],
+    "QL59": [
+      {
+        "kind": "case",
+        "case": "case-194"
+      }
+    ],
+    "QL61": [
+      {
+        "kind": "test",
+        "file": "internal/importguard/importguard_test.go",
+        "function": "TestCommandDependencies"
+      }
+    ],
+    "QL62": [
+      {
+        "kind": "test",
+        "file": "internal/docrefs/u19_guards_test.go",
+        "function": "TestU19Workflows"
+      }
+    ],
+    "QL63": [
+      {
+        "kind": "limit",
+        "section": "Not expressible as a case",
+        "route": "- QL63: the private half is written, kept and scored outside the repository by a separate agent, and the repository records counts only, so no case or engine test can show it. The plan records how it is written, kept and scored (LR56). Record: `docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md`."
       }
     ]
   }
