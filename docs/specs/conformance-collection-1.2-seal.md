@@ -7,7 +7,7 @@ The owner ratifies `conformance-collection-1.2/` by merging the pull request tha
 - **The folder.** `conformance-collection-1.2/KIT.sha256` lists all 3,908 of its other files. The SHA-256 of `KIT.sha256` is `4594797c7559400142bf3f4b51e1d24840f0dbfe92ed1273cf70b731bd72d7dd`.
 - **The text.** The SHA-256 of the `shasum -a 256` lines of `CASES.md`, the six text files and `schema/*.json`, sorted by path, is `0d9d0f198ed28eca946eaeda6cb1cfb5280a30796dcd70b8b80e126a163f5aa3`.
 - **The corpus.** 695 cases:
-  - 176 offline: 144 judge-checked and 32 derivation-only. They are carried from 1.1 by `scripts/migrate-collection-1.2.py`, which changes only their version fields and the standing-list digests that follow from 1.2's manifest.
+  - 176 offline: 144 judge-checked and 32 derivation-only. They are carried from 1.1 by `scripts/migrate-collection-1.2.py`, which changes only the fields `CASES.md` lists; their judge input and outcome are unchanged.
   - 264 live: 240 judge-checked and 24 derivation-only.
   - 255 replay: 252 judge-checked and 3 derivation-only. 237 are the replay twins of live cases.
   - `CASES.md` declares the corpus complete.
@@ -25,16 +25,16 @@ The private half is scored against the merged build after the seal (plan U23).
 
 Every run is at commit `fe7565a74be3cb6f03c1c59e975d1598acd4c32f`, the last commit that changes a tested path, on macOS 27.2 (build 26B123, arm64), in a clean detached checkout. The logs are attached to the pull request, not committed.
 
-The commands run with `GOTOOLCHAIN=local GOPROXY=off GOFLAGS=-mod=readonly` and go1.27.4:
+The commands run with `GOTOOLCHAIN=local GOPROXY=off GOFLAGS=-mod=readonly` and go1.27.4. `<copies>` is a temporary directory outside the checkout that the corpus run fills and the records check reads, and `<report>` is a path outside the checkout.
 
 | Run | Command | Result | Log SHA-256 |
 |---|---|---|---|
 | Darwin live packages | `go test -count=1 -timeout=60m -tags scripted ./internal/unconfined ./internal/relay ./internal/relaywire ./internal/mcp ./internal/recording ./cmd/pql ./cmd/pql-relay` | passed | `5f6fb3e260c11971c03b65dd0bd90c682160c0e268088c444f1d636c0608190d` |
-| Live and replay corpus | `PQL_LIVE_CORPUS=1 go test -count=1 -timeout=60m -tags scripted ./internal/corpusrunner` | passed | `9f4eaff93259faf1b01e2c755fdea4890fb3082ee33128436c9b9ad7967cdac0` |
-| Corpus records | `scripts/validate-corpus-records.py --kit docs/specs/conformance-collection-1.2` over that run's copies | passed | `b9297cd9d78ffc6c66b8e4c0a9df52090041508cbf6e9a0f2f711a01d9f3fcbe` |
+| Live and replay corpus | `PQL_LIVE_CORPUS=1 PQL_CORPUS_COPIES=<copies> uv run --offline --with jsonschema==4.23.0 -- go test -count=1 -timeout=60m -tags scripted ./internal/corpusrunner` | passed | `9f4eaff93259faf1b01e2c755fdea4890fb3082ee33128436c9b9ad7967cdac0` |
+| Corpus records | `PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit docs/specs/conformance-collection-1.2 --pending internal/corpusrunner/pending.txt --copies <copies>` | passed | `b9297cd9d78ffc6c66b8e4c0a9df52090041508cbf6e9a0f2f711a01d9f3fcbe` |
 | Launcher evidence | `go test -count=1 -timeout=240m -tags macos_evidence ./cmd/pql ./internal/confine ./internal/corpusrunner ./internal/docrefs ./internal/importguard ./internal/store ./internal/throwaway ./internal/collect` | passed | `a02f38ac35ee7b40568a9e12bc916873e93770ef9bcd10ca29984c135a6f6322` |
 | Necessity evidence | the same packages with `-tags 'necessity_test macos_evidence'` | every test passed except `TestParityReplay`, which refused to start because the run did not set `PQL_PARITY_FORMS` and `PQL_PARITY_REPORT` | `8070ff0b1a82d9ee8bda0661ec642c6af1332594fee88296404da423b5da7f89` |
-| Parity replay | `PQL_PARITY_FORMS=all go test -count=1 -timeout=360m -tags 'necessity_test macos_evidence' -run '^TestParityReplay$' -v ./internal/confine` | passed: 54 forms, 1,415 invocations, 33,886 runs, 0 mismatches, 0 not evaluated, 0 unservable | `a7ae4943855f2c1efd9a695e6a8a46f4e90215b80e28435d9bfd9953977cfd2a` |
+| Parity replay | `PQL_PARITY_FORMS=all PQL_PARITY_REPORT=<report> go test -count=1 -timeout=360m -tags 'necessity_test macos_evidence' -run '^TestParityReplay$' -v ./internal/confine` | passed: 54 forms, 1,415 invocations, 33,886 runs, 0 mismatches, 0 not evaluated, 0 unservable | `a7ae4943855f2c1efd9a695e6a8a46f4e90215b80e28435d9bfd9953977cfd2a` |
 | Published confinement suite | `pql-suite run --scale 1`, built at the same commit | passed | `aca58b1af04c96bab58298c7868cd1eda252cbb91c11b52516b87e9cb1ae445b` |
 
 - **Load commands.** `otool -l` lists the same 53 load commands for `pql` built at this commit and at `main` (`d7d06a13`), which is 1.1's set.

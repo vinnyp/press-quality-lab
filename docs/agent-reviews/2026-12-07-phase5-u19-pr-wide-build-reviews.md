@@ -63,3 +63,20 @@ Range `39420247..8f785ff6`: u19l (the rule ledger maps collection 1.2's QL rules
 | 20 | Nit | The twin check drops five exempt keys at any depth, not only at the row's routes. | Yes; on the corpus the result is the same | Fixed in u19n: each key is anchored to its route. |
 | 21 | Nit | The coverage fixtures name real tests, so a rename breaks the suite. | n/a | Kept on purpose; the fixtures now say so in a comment. |
 | 22 | Risk | The Python controls can't be knock-out-proven with `mutation-verify.sh`. | n/a | The reviewer and codex each ran the mutants by hand, and every one failed. No change. |
+
+## Round 3 (final delta)
+
+Range `03e81d78..72214b93`: a9123db5 (a real test name in the case builder's exemption fixtures), 5e74393f (the `nondeterministic` live form's nonce rounded to a microsecond), fe7565a7 (the survivor-isolation handshake files published by rename) and 72214b93 (the seal). **Lens:** `peer-code-reviewer`, read-only, with targeted test runs. It checked the seal note against the evidence summary, the KIT and text digests, the corpus counts and the tested paths.
+
+**Verdict:** ready after the Minors; no Blocker or Major. Every digest, count, log hash and return code in the seal note matched its source. fe7565a7 is the last commit that changes a tested path.
+
+| # | Severity | Finding | Verified | Disposition |
+|---|---|---|---|---|
+| 23 | Minor | `docs/specs/README.md` still calls 1.2 a draft whose files can change. | Yes | Fixed: it now reads like the 1.1 paragraph. |
+| 24 | Minor | The seal note's parity-replay command omits `PQL_PARITY_REPORT`, and two other rows shorten their commands. | Yes | Fixed: every row gives the exact command, with placeholders for temporary paths. |
+| 25 | Minor | The seal note understates what the migration changes. | Yes | Fixed: it points to the fields `CASES.md` lists. |
+| 26 | Minor | The PR body had no macOS evidence block. | Yes | Fixed in the PR body. |
+| 27 | Nit | Microsecond rounding keeps the nonce canonical only below 2^62 ns (about the year 2116), and the comment's "has no RFC 8785 form" holds for about 99.6% of raw values, not all. | Yes, by sampling | Kept: changing the form changes a tested path, which needs the full evidence again. Follow-up. |
+| 28 | Nit | The `volatile_output` form still emits raw nanoseconds; it is safe only because its cases declare `/volatile` as volatile. | Yes | Kept for the same reason. Follow-up. |
+| 29 | Nit | The case builder's fixtures depend on a real test name. | n/a | Kept on purpose, as in finding 21. |
+| 30 | Risk | The `main` parity replay's report does not record its commit. | n/a | The checkout was at d7d06a13, checked before the run. No change. |
