@@ -80,3 +80,21 @@ Range `03e81d78..72214b93`: a9123db5 (a real test name in the case builder's exe
 | 28 | Nit | The `volatile_output` form still emits raw nanoseconds; it is safe only because its cases declare `/volatile` as volatile. | Yes | Kept for the same reason. Follow-up. |
 | 29 | Nit | The case builder's fixtures depend on a real test name. | n/a | Kept on purpose, as in finding 21. |
 | 30 | Risk | The `main` parity replay's report does not record its commit. | n/a | The checkout was at d7d06a13, checked before the run. No change. |
+
+## Round 4 (the relay Open race)
+
+Range `bbdf122a..5a1afad3`: 852839d9 (CLI invocations wait for the relay's `Open` acknowledgement; `TestThousandRacingWalks` walks until a refusal, up to 20,000), ce084cc4 (an unacknowledged `Open` ends the relay on its own bound) and 5a1afad3 (the `end_after_ack` row checks that the subject started). Linux CI's `cases` job had failed on case 384 because a CLI subject could send its first request before the relay installed its segment. **Lens:** `peer-test-reviewer`, which also covered the code lens: it mutated a detached checkout and read the relay and its client. It reviewed two rounds. Every mutant was run by the reviewer, not only by the author.
+
+**Verdict:** the tests can be trusted after the round's fixes; no Blocker or Major remains.
+
+| # | Severity | Finding | Verified | Disposition |
+|---|---|---|---|---|
+| 31 | Major | The Open wait reused `liveRelayBound`, which the `hang` row shortens to 50 ms. That row now also depended on the acknowledgement arriving within 50 ms; a 100 ms acknowledgement delay failed it. | Yes, reproduced | Fixed in ce084cc4: a separate `liveOpenBound`. |
+| 32 | Major | An `Open` never acknowledged returned a bare deadline error. The relay kept running and the store reported `RelayFault:false, Complete:true`. | Yes, reproduced | Fixed in ce084cc4: `RelayClient.EndOnTimeout`, shared with `Close`, plus a `noack` row. Mutant (the timeout returns `ctx.Err()`) fails only `noack`. |
+| 33 | Minor | The `end` row no longer reached a relay that exits while the subject runs. | Yes | Fixed in ce084cc4 and 5a1afad3: an `end_after_ack` row that checks the subject started and that `Invoke`'s own error carries the fault. Mutant (both invocation-end errors dropped) fails it; dropping either one alone survives, since each carries the fault. |
+| 34 | Minor | `open_ready` caught a regression only if the subject launched within 500 ms. | Yes | Fixed in ce084cc4: 2 s. |
+| 35 | Minor | No deterministic test checks that the relay acknowledges only after `handler.Open`; a swap is caught only with a 300 ms delay added. | Yes | Kept as a known gap: the worker did not reach it. Follow-up. |
+| 36 | Nit | `openReady`'s cleanup could delete another waiter's channel under the same key. | Yes, by reading | Fixed in ce084cc4. |
+| 37 | Nit | The `hang` row restored a hard-coded bound. | Yes | Fixed in 5a1afad3. |
+
+`open_ready` mutant (Invoke back to a bare `relay.Open`): only `open_ready` fails, with `stdout="started_before_open_ack"`; the knock-out run with that row skipped passes. The racing-walks loop refused 944, 937 and 939 of 1,000 walks locally.
