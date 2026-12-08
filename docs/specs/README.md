@@ -34,7 +34,11 @@ without a diagnosis. Each entry describes the subject's trait generically and ne
 first real conformance grade produced the findings. The note changes nothing in the sealed folder and is separate from any
 errata note; a finding that changes a verdict is fixed only by a new version.
 
-`conformance-collection-1.2/` is version 1.2 of the conformance collection specification. It adds live grading against a subject's real API and replay grading against a recording of a live grade (`live-and-replay.md`, family QL), and the `pql-relay` companion executable that carries every exchange. It holds its text files, schemas, examples, the synthetic live subject's recordings, cases and a runner. An offline grade decides the same outcomes, ids and exit codes as under 1.1; its record, baseline and report take 1.2's version strings. The owner ratifies it by merging the pull request that adds it, which seals it. `conformance-collection-1.2/KIT.sha256` lists a SHA-256 digest for every other file in it, and its files must not be edited. `conformance-collection-1.2-seal.md` records what was ratified. The user guide is [`../live-grading.md`](../live-grading.md).
+`conformance-collection-1.2/` is version 1.2 of the conformance collection specification. It adds live grading against a subject's real API and replay grading against a recording of a live grade (`live-and-replay.md`, family QL), and the `pql-relay` companion executable that carries every exchange. It holds its text files, schemas, examples, the synthetic live subject's recordings, cases and a runner. An offline grade decides the same outcomes, ids and exit codes as under 1.1; its record, baseline and report take 1.2's version strings. The owner ratifies it by merging the pull request that adds it, which seals it. `conformance-collection-1.2/KIT.sha256` lists a SHA-256 digest for every other file in it, and its files must not be edited. `conformance-collection-1.2-seal.md` records what was ratified, and `conformance-collection-1.2-errata.md` is its errata note. The user guide is [`../live-grading.md`](../live-grading.md).
+
+`conformance-collection-1.2-findings.md` is the findings note for version 1.2. Phase 5's first live and replay grade
+of a real subject produced it. Like the 1.1 note, it changes nothing in the sealed folder, describes each subject
+trait generically, and is separate from the errata note.
 
 From inside `conformance-collection-1.0/`, run its cases against a judge with:
 
