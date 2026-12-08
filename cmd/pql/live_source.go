@@ -37,6 +37,9 @@ import (
 // liveRelayBound is QL42's barrier/identity bound; package tests shorten it.
 var liveRelayBound = 130 * time.Second
 
+// liveOpenBound bounds Open acknowledgement independently of Close and identity.
+var liveOpenBound = 130 * time.Second
+
 type liveCommandSource struct {
 	summaryError     error
 	enumContext      func(time.Duration) (context.Context, context.CancelFunc)

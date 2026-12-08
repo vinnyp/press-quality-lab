@@ -83,15 +83,18 @@ func liveFaultRelayHelper() {
 			if c.BasePath == "/open_ready" {
 				// Keep the segment unavailable long enough for an unordered CLI
 				// launch to finish. Publish the marker before acknowledging.
-				time.Sleep(500 * time.Millisecond)
+				time.Sleep(2 * time.Second)
 				if err := os.WriteFile(marker, []byte("ready"), 0600); err != nil {
 					os.Exit(97)
 				}
 			}
-			if c.BasePath != "/end" && c.BasePath != "/mcp_relaunch" && f.Acknowledge != "" {
+			if c.BasePath != "/end" && c.BasePath != "/noack" && c.BasePath != "/mcp_relaunch" && f.Acknowledge != "" {
 				write(&relaywire.EngineResult{ID: f.Acknowledge, Handled: true})
 			}
 			switch c.BasePath {
+			case "/end_after_ack":
+				time.Sleep(100 * time.Millisecond)
+				os.Exit(96)
 			case "/end":
 				os.Exit(96)
 			case "/scoped":
@@ -119,7 +122,7 @@ func liveFaultRelayHelper() {
 // Both companion and engine are identical, so the real build check still runs.
 func TestLiveSourceRelayFaults(t *testing.T) {
 	binary := liveFaultFixture(t)
-	for _, mode := range []string{"open_ready", "mcp_relaunch", "control", "end", "scoped", "unscoped", "stop", "hang", "stream"} {
+	for _, mode := range []string{"open_ready", "mcp_relaunch", "control", "end", "noack", "end_after_ack", "scoped", "unscoped", "stop", "hang", "stream"} {
 		t.Run(mode, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 			defer cancel()
@@ -145,6 +148,11 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 	if mode == "" {
 		t.Skip("subprocess fixture")
 	}
+	if mode == "noack" {
+		previous := liveOpenBound
+		liveOpenBound = 300 * time.Millisecond
+		t.Cleanup(func() { liveOpenBound = previous })
+	}
 	if mode == "hang" {
 		liveRelayBound = 50 * time.Millisecond
 		t.Cleanup(func() { liveRelayBound = 130 * time.Second })
@@ -164,6 +172,13 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 	shell := filepath.Join(t.TempDir(), "subject")
 	script := "#!/bin/sh\nprintf observed\n"
 	marker := ""
+	if mode == "noack" {
+		marker = filepath.Join(t.TempDir(), "subject_ran")
+		script = "#!/bin/sh\ntouch '" + marker + "'\nprintf observed\n"
+	}
+	if mode == "end_after_ack" {
+		script = "#!/bin/sh\nsleep 1\nprintf observed\n"
+	}
 	if mode == "open_ready" {
 		marker = filepath.Join(t.TempDir(), "ready")
 		script = "#!/bin/sh\nif [ -f '" + marker + "' ]; then printf observed; else printf started_before_open_ack; fi\n"
@@ -259,10 +274,24 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 	id := fmt.Sprintf("%x", sha256.Sum256(strictjson.Write(strictjson.Object(key))))
 	s.exchanges[id] = []observe.Exchange{{Position: 1, Ordinal: 1, RequestBody: []byte("synthetic-request-body"), ResponseBody: []byte("synthetic-response-body")}}
 	budget := 1
+	if mode == "end_after_ack" {
+		budget = 3
+	}
 	if mode == "stream" {
 		budget = 120
 	}
 	run, invokeErr := s.Invoke(key, observe.Spec{HomePath: home, Before: before, BudgetSeconds: budget, Preimage: map[string]any{"invocation": map[string]any{"words": strictjson.Array{}}}}, observe.LiveInput{Credentials: "none"})
+	if mode == "noack" {
+		if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("subject ran before acknowledgement: stat=%v", err)
+		}
+	}
+	if mode == "end_after_ack" {
+		var fault *unconfined.RelayFault
+		if !errors.As(invokeErr, &fault) {
+			t.Fatalf("invocation lost relay end: %v", invokeErr)
+		}
+	}
 	if mode == "open_ready" && (invokeErr != nil || string(run.Stdout) != "observed") {
 		t.Fatalf("CLI started before relay Open acknowledgement: stdout=%q err=%v", run.Stdout, invokeErr)
 	}
@@ -305,7 +334,7 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 	if mode == "stop" && (invokeErr != nil || string(run.Stdout) != "observed") {
 		t.Fatalf("did not pass barrier before Stop: %q %v", run.Stdout, invokeErr)
 	}
-	if mode == "end" || mode == "stop" || mode == "hang" {
+	if mode == "end" || mode == "stop" || mode == "hang" || mode == "noack" || mode == "end_after_ack" {
 		var fault *unconfined.RelayFault
 		if !errors.As(errors.Join(invokeErr, closeErr), &fault) || !in.RelayFault || in.Complete {
 			t.Fatalf("not relay end: invoke=%v stop=%v inputs=%+v", invokeErr, closeErr, in)

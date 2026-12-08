@@ -365,12 +365,17 @@ func (c *RelayClient) EngineRequest(frame relaywire.EngineRequest) error {
 }
 func (c *RelayClient) Playback(frame relaywire.Playback) error { return c.send(&frame) }
 
+// EndOnTimeout classifies a timed-out relay wait, then ends and reaps its group.
+func (c *RelayClient) EndOnTimeout(err error) error {
+	c.waitEnded(err)
+	return errors.Join(c.Err(), c.Abort())
+}
+
 // Close waits for this exact invocation/segment/window barrier, with every
 // preceding sink callback complete. Cancellation ends and reaps the group.
 func (c *RelayClient) Close(ctx context.Context, frame relaywire.Close) error {
 	if ctx.Err() != nil {
-		c.waitEnded(ctx.Err())
-		return errors.Join(c.Err(), c.Abort())
+		return c.EndOnTimeout(ctx.Err())
 	}
 	key := relayWindow{frame.Invocation, frame.Segment, frame.Window}
 	ch := make(chan struct{})
@@ -411,8 +416,7 @@ func (c *RelayClient) Close(ctx context.Context, frame relaywire.Close) error {
 		}
 		return fmt.Errorf("relay ended before barrier")
 	case <-ctx.Done():
-		c.waitEnded(ctx.Err())
-		return errors.Join(c.Err(), c.Abort())
+		return c.EndOnTimeout(ctx.Err())
 	}
 }
 func (c *RelayClient) read(reader *relaywire.Reader) {

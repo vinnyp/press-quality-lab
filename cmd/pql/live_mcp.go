@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -411,12 +412,18 @@ func (s *liveCommandSource) openReady(frame relaywire.Open, recording unconfined
 	}
 	s.mcpReady[ack] = ready
 	s.mu.Unlock()
-	defer func() { s.mu.Lock(); delete(s.mcpReady, ack); s.mu.Unlock() }()
+	defer func() {
+		s.mu.Lock()
+		if s.mcpReady[ack] == ready {
+			delete(s.mcpReady, ack)
+		}
+		s.mu.Unlock()
+	}()
 	frame.Acknowledge = ack
 	if err := s.relay.Open(frame, recording); err != nil {
 		return err
 	}
-	ctx, cancel := contextWithRelayBound()
+	ctx, cancel := context.WithTimeout(context.Background(), liveOpenBound)
 	defer cancel()
 	select {
 	case <-ready:
@@ -424,7 +431,7 @@ func (s *liveCommandSource) openReady(frame relaywire.Open, recording unconfined
 	case <-s.relay.Faulted():
 		return s.relay.Err()
 	case <-ctx.Done():
-		return ctx.Err()
+		return s.relay.EndOnTimeout(ctx.Err())
 	}
 }
 
