@@ -227,9 +227,9 @@ These are estimates. The trial showed that a build takes hours and a specificati
 | 2026-12-19 | Phase 2 done. Reached on 2026-11-24. |
 | 2027-01-16 | Phase 3 done. Reached on 2026-11-29. |
 | | Collection specification 1.1 sealed and macOS 27.2 promoted to the named list; phase 4 waits for both. Reached on 2026-12-01. |
-| 2027-01-23 | **Halfway check**, on phase 5's warning date (it was 2027-01-25 and its earlier test, phase 3 done and a first real conformance grade, was met on 2026-12-01). On course if phase 5 is done. Otherwise the owner is told that steering's start is at risk and is offered the cut list, in this order: the replay CI lane, the MCP `bounding` check, and the replay divergence control (R85). |
+| 2027-01-23 | **Halfway check**, on phase 5's warning date (it was 2027-01-25 and its earlier test, phase 3 done and a first real conformance grade, was met on 2026-12-01). On course if phase 5 is done, which it was on 2026-12-08. Otherwise the owner is told that steering's start is at risk and is offered the cut list, in this order: the replay CI lane, the MCP `bounding` check, and the replay divergence control (R85). |
 | 2027-01-30 | Phase 4 done. Reached on 2026-12-01 with the phase 4 closing pull request. |
-| 2027-01-30 | Phase 5 done: live and replay grading. |
+| 2027-01-30 | Phase 5 done: live and replay grading. Reached on 2026-12-08 with the phase 5 closing pull request. |
 | 2027-02-13 | Phase 5's stop date: if it is not done, the owner rules on its scope (the plan's LKD20); nothing closes by default. Phase 6 done. |
 | 2027-03-06 | Phase 7 done. |
 | 2027-03-17 | Phase 8 done: the milestone. |
