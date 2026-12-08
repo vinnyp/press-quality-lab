@@ -154,8 +154,9 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 		t.Cleanup(func() { liveOpenBound = previous })
 	}
 	if mode == "hang" {
+		previous := liveRelayBound
 		liveRelayBound = 50 * time.Millisecond
-		t.Cleanup(func() { liveRelayBound = 130 * time.Second })
+		t.Cleanup(func() { liveRelayBound = previous })
 	}
 	w, err := throwaway.BeginAt(filepath.Join(t.TempDir(), "work"))
 	if err != nil {
@@ -177,7 +178,8 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 		script = "#!/bin/sh\ntouch '" + marker + "'\nprintf observed\n"
 	}
 	if mode == "end_after_ack" {
-		script = "#!/bin/sh\nsleep 1\nprintf observed\n"
+		marker = filepath.Join(t.TempDir(), "subject_ran")
+		script = "#!/bin/sh\ntouch '" + marker + "'\nsleep 1\nprintf observed\n"
 	}
 	if mode == "open_ready" {
 		marker = filepath.Join(t.TempDir(), "ready")
@@ -287,6 +289,12 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 		}
 	}
 	if mode == "end_after_ack" {
+		if _, err := os.Stat(marker); err != nil {
+			t.Fatalf("subject did not start after acknowledgement: stat=%v", err)
+		}
+		if string(run.Stdout) == "observed" {
+			t.Fatal("subject printed after relay ended")
+		}
 		var fault *unconfined.RelayFault
 		if !errors.As(invokeErr, &fault) {
 			t.Fatalf("invocation lost relay end: %v", invokeErr)
