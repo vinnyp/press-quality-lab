@@ -51,6 +51,10 @@ func liveFaultRelayHelper() {
 		}
 	}
 	write(&relaywire.Ready{Port: 12345})
+	marker := strings.TrimPrefix(c.BasePath, "/open_ready")
+	if strings.HasPrefix(c.BasePath, "/open_ready/") {
+		c.BasePath = "/open_ready"
+	}
 	opens := 0
 	for {
 		f, err = r.Read()
@@ -74,6 +78,17 @@ func liveFaultRelayHelper() {
 				if opens == 1 {
 					write(&relaywire.Fault{Invocation: f.Invocation, Cause: "synthetic_handover"})
 				}
+				write(&relaywire.EngineResult{ID: f.Acknowledge, Handled: true})
+			}
+			if c.BasePath == "/open_ready" {
+				// Keep the segment unavailable long enough for an unordered CLI
+				// launch to finish. Publish the marker before acknowledging.
+				time.Sleep(500 * time.Millisecond)
+				if err := os.WriteFile(marker, []byte("ready"), 0600); err != nil {
+					os.Exit(97)
+				}
+			}
+			if c.BasePath != "/end" && c.BasePath != "/mcp_relaunch" && f.Acknowledge != "" {
 				write(&relaywire.EngineResult{ID: f.Acknowledge, Handled: true})
 			}
 			switch c.BasePath {
@@ -104,7 +119,7 @@ func liveFaultRelayHelper() {
 // Both companion and engine are identical, so the real build check still runs.
 func TestLiveSourceRelayFaults(t *testing.T) {
 	binary := liveFaultFixture(t)
-	for _, mode := range []string{"mcp_relaunch", "control", "end", "scoped", "unscoped", "stop", "hang", "stream"} {
+	for _, mode := range []string{"open_ready", "mcp_relaunch", "control", "end", "scoped", "unscoped", "stop", "hang", "stream"} {
 		t.Run(mode, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 			defer cancel()
@@ -148,6 +163,11 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 	})
 	shell := filepath.Join(t.TempDir(), "subject")
 	script := "#!/bin/sh\nprintf observed\n"
+	marker := ""
+	if mode == "open_ready" {
+		marker = filepath.Join(t.TempDir(), "ready")
+		script = "#!/bin/sh\nif [ -f '" + marker + "' ]; then printf observed; else printf started_before_open_ack; fi\n"
+	}
 	if mode == "stream" {
 		script = "#!/bin/sh\ni=0; while [ $i -lt 4096 ]; do printf 'AKIA%016d ' $i; i=$((i+1)); done\n"
 	}
@@ -167,6 +187,9 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 	p := grade.Planned{LiveBinary: copy, LiveBindings: map[string]string{}, Subject: subject.File{"live": strictjson.Object{"origin": "http://127.0.0.1:1", "base_path": "/" + mode, "env": strictjson.Object{}, "credentials": strictjson.Array{}, "commands": strictjson.Array{}}}}
 	if mode == "mcp_relaunch" {
 		liveObject(p.Subject["live"])["mcp"] = strictjson.Object{"args": strictjson.Array{}, "revision": nil, "start_budget_seconds": strictjson.Number("30"), "calls_per_start": strictjson.Object{"max": strictjson.Number("5")}, "tools": strictjson.Array{}}
+	}
+	if mode == "open_ready" {
+		liveObject(p.Subject["live"])["base_path"] = "/open_ready" + marker
 	}
 	p.Binary.Digest = fmt.Sprintf("%x", copy.Sum)
 	checked, err := unconfined.CheckRelay(w)
@@ -240,6 +263,9 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 		budget = 120
 	}
 	run, invokeErr := s.Invoke(key, observe.Spec{HomePath: home, Before: before, BudgetSeconds: budget, Preimage: map[string]any{"invocation": map[string]any{"words": strictjson.Array{}}}}, observe.LiveInput{Credentials: "none"})
+	if mode == "open_ready" && (invokeErr != nil || string(run.Stdout) != "observed") {
+		t.Fatalf("CLI started before relay Open acknowledgement: stdout=%q err=%v", run.Stdout, invokeErr)
+	}
 	if mode == "stream" {
 		var end *livecapture.LearnedBoundEnd
 		if !errors.As(invokeErr, &end) || !s.store.Inputs().RecordingBound || !s.store.Inputs().LearnedBound {
@@ -288,7 +314,7 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 		if invokeErr != nil || closeErr != nil || !bytes.Equal(run.Stdout, []byte("observed")) {
 			t.Fatalf("invocation %q %v; stop %v", run.Stdout, invokeErr, closeErr)
 		}
-		if in.RelayFault || in.Complete != (mode == "control") {
+		if in.RelayFault || in.Complete != (mode == "control" || mode == "open_ready") {
 			t.Fatalf("scope/completeness: %+v", in)
 		}
 		switch mode {
@@ -321,7 +347,7 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 	if mode == "end" {
 		liveFaultGradeEnd(t, shell)
 	}
-	if s.LiveSummary()["complete"] != (mode == "control") {
+	if s.LiveSummary()["complete"] != (mode == "control" || mode == "open_ready") {
 		t.Fatalf("summary: %v", s.LiveSummary())
 	}
 	// Keep the raw source/store input explicit: later family decision units must

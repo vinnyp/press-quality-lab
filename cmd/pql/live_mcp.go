@@ -122,7 +122,7 @@ func (s *liveCommandSource) openMCPWindow(key observe.Key, spec observe.Spec, in
 	if err := s.store.OpenInvocation(id, context); err != nil {
 		return err
 	}
-	return s.openMCPReady(relaywire.Open{Invocation: id, Segment: segment, Server: server, Tool: tool, Given: in.Credentials == "supplied", NotNeeded: !spec.NeedsCredential}, context)
+	return s.openReady(relaywire.Open{Invocation: id, Segment: segment, Server: server, Tool: tool, Given: in.Credentials == "supplied", NotNeeded: !spec.NeedsCredential}, context)
 }
 
 func (s *liveCommandSource) endMCPWindow(key observe.Key, spec observe.Spec, id, segment, base string, r observe.Run) (observe.Run, error) {
@@ -245,7 +245,7 @@ func (s *liveCommandSource) startMCP(key observe.Key, spec observe.Spec, in obse
 		if err := s.store.OpenInvocation(id, context); err != nil {
 			return nil, err
 		}
-		if err := s.openMCPReady(relaywire.Open{Invocation: id, Segment: session.segment, Window: session.window, Server: id, Given: in.Credentials == "supplied", NotNeeded: !spec.NeedsCredential}, context); err != nil {
+		if err := s.openReady(relaywire.Open{Invocation: id, Segment: session.segment, Window: session.window, Server: id, Given: in.Credentials == "supplied", NotNeeded: !spec.NeedsCredential}, context); err != nil {
 			return nil, err
 		}
 		return unconfined.Environment(settings)
@@ -400,9 +400,9 @@ func (s *liveCommandSource) mcpWindow(id string) string {
 	return ""
 }
 
-// openMCPReady orders a running server's next write after the relay installed
-// its window. A pipe write alone does not order the server's network request.
-func (s *liveCommandSource) openMCPReady(frame relaywire.Open, recording unconfined.RelayRefusalContext) error {
+// openReady orders any subject's first request after the relay has its segment
+// and window. A pipe write alone does not order the subject's network request.
+func (s *liveCommandSource) openReady(frame relaywire.Open, recording unconfined.RelayRefusalContext) error {
 	ack := "open:" + frame.Invocation + ":" + frame.Window
 	ready := make(chan struct{})
 	s.mu.Lock()

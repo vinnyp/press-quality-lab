@@ -605,7 +605,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	if key["kind"] == "enumeration" {
 		frame.Engine = true
 	}
-	if err = s.relay.Open(frame, context); err != nil {
+	if err = s.openReady(frame, context); err != nil {
 		return observe.Run{}, err
 	}
 	args := liveStrings(words)
