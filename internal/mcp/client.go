@@ -27,6 +27,16 @@ const MessageBound = 1 << 20
 // listingBound is an engine-internal bound on cumulative listing message bytes.
 const listingBound = 16 * MessageBound
 
+// Send the published revision's names and the bare names required by the
+// sealed collection 1.2 synthetic server.
+const (
+	metaProtocolVersion     = "io.modelcontextprotocol/protocolVersion"
+	metaClientCapabilities  = "io.modelcontextprotocol/clientCapabilities"
+	metaClientInfo          = "io.modelcontextprotocol/clientInfo"
+	metaBareProtocolVersion = "protocolVersion"
+	metaBareCapabilities    = "capabilities"
+)
+
 type engineFailure struct{ error }
 
 func (e engineFailure) Unwrap() error { return e.error }
@@ -405,7 +415,13 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 	c.id++
 	id := c.id
 	if c.revision == "2026-07-28" {
-		params["_meta"] = map[string]any{"protocolVersion": c.revision, "capabilities": map[string]any{}}
+		params["_meta"] = map[string]any{
+			metaProtocolVersion:     c.revision,
+			metaClientCapabilities:  map[string]any{},
+			metaClientInfo:          map[string]any{"name": "pql", "version": "1"},
+			metaBareProtocolVersion: c.revision,
+			metaBareCapabilities:    map[string]any{},
+		}
 	}
 	if err = c.write(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params}); err != nil {
 		return c.writeFailure(a, err)
