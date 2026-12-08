@@ -1,6 +1,7 @@
 ---
 title: A case that agrees with the judge can still hold a wrong record
 date: 2026-11-24
+last_updated: 2026-12-08
 category: best-practices
 module: docs/specs/conformance-collection-1.0
 problem_type: best_practice
@@ -10,7 +11,7 @@ applies_when:
   - Writing or changing a judge-checked case of the conformance collection corpus
   - Writing private cases or catalogue entries in the public case format
   - Reading a green `cases` step of check.sh as evidence that the corpus is right
-tags: [corpus, test-oracle, judge, recordings, subject-file, case-mode]
+tags: [corpus, test-oracle, judge, recordings, subject-file, case-mode, private-half, live-grading]
 ---
 
 # A case that agrees with the judge can still hold a wrong record
@@ -35,6 +36,18 @@ Check each part of a case against its own authority, not only against the judge:
 
 A green `cases` step means the expected outputs are transcribed correctly, and no more.
 
+## The same gap in a private half (collection 1.2)
+
+The private half of collection 1.2 (42 cases and 59 seeded mistakes, kept outside the repository) passed its re-check before the seal: all 39 judge-checked cases agreed with the judge. That re-check fed each case's expected record to the judge and never ran the engine on a case, so it could not see a record the engine would not produce. When the merged engine was scored against the private half (phase 5, U23), its cases were run through the engine's live and replay corpus harness for the first time, and seven groups of cases carried wrong expected records: a subject file naming its binary outside its own directory, which QS8 rejects; a sample size QL52 sets differently; a leak form printing a second line on standard output; a replay twin missing QT6's exemption for a masked part; behaviour counts QL50 sets differently; exchange classes out of QL5's order; and a stale recording digest. The engine followed the sealed text in every one. The private half was corrected after the seal (`docs/specs/conformance-collection-1.2-errata.md`).
+
+The first scoring pass also made report and exit-code comparisons non-fatal so it could run at all, and that hid three of the seven groups. Only a run with every comparison fatal showed them.
+
+So a private or separately generated case set gets the same checks as the public corpus before it is trusted or sealed:
+
+- run every case through the engine's own case harness (for live and replay cases, `TestLiveReplayCorpus` in `internal/corpusrunner`), with every comparison fatal;
+- treat any harness change needed to make a case run, such as rewriting a path or relaxing a digest, as a finding about the case until the text shows otherwise;
+- keep the private half's own runner able to do this, so a later round re-runs it.
+
 ## When this applies
 
-Any time cases are written by a script or by hand: adding public cases, building the private half, writing catalogue entries, or reviewing a phase 3 build's disagreement with a case. A disagreement makes the case a hypothesis until the record is re-derived from the text and the recording.
+Any time cases are written by a script or by hand: adding public cases, building or re-checking a private half, writing catalogue entries, or reviewing a phase 3 build's disagreement with a case. A disagreement makes the case a hypothesis until the record is re-derived from the text and the recording.

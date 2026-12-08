@@ -160,7 +160,14 @@ The phase 4 plan extended this phase with authored checks and a baseline attempt
 
 ### Phase 5: live and replay grading
 
-**Status:** next. Planned in `docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md`; its requirements are R43 to R100 and AE37 to AE60.
+**Status:** done on 2026-12-08, with the pull request that closed the phase 5 plan (`docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md`, its PR2); its requirements are R43 to R100 and AE37 to AE60. Collection specification 1.2 was ratified and sealed with #52 (`docs/specs/conformance-collection-1.2-seal.md`), after the launcher evidence passed on macOS. The 176 offline cases carried from 1.1 pass under 1.2 with their judge input and outcomes unchanged, and the 519 live and replay cases cover every new rule on Linux CI.
+
+- **The private half.** An agent that did not build the engine scored the merged build against the 59 seeded mistakes: 57 caught, none survived, and 2 not placeable, because the engine has no data path that either mistake could break. The owner accepted those 2 as not placeable. The scoring ran the private cases through the engine for the first time, not only through the judge, and the engine disagreed with the expected records of seven groups of cases. In every one the engine followed 1.2 and the expected record was wrong. The private half was corrected with the owner's approval, and `docs/specs/conformance-collection-1.2-errata.md` gives its old and new digests. All its cases now pass through the engine.
+- **The real CLI.** The owner's chosen CLI and its MCP server were graded live, in three rounds of approved runs, 391 calls in all. The first two rounds' reds were mistakes in the subject file, not in the engine or the CLI, except one: the CLI's incremental sync sends a request the API rejects, a defect recorded privately with a draft report for the owner. In the last round 185 checks held, none failed, and each of the four behaviours (response handling, sync, MCP and auth and errors) had a qualifying check held in both the live grade and its replay. A dispatched agent that read only the fields each check names, with the owner's leave, checked every green crediting check whose expected value reads exchanges against its recording, and all agreed.
+- **No anchor.** `pql anchor` refused both the live and the replay grade as PROVISIONAL, `gaps`. Three read commands of the CLI have no truthful bounded live run, and 1.2 has no truthful way to declare a command that must not run live (finding FL-2). The replay also diverges where a masked cookie value stands in a JSON number (FL-1). The owner ruled that the phase closes without a live or replay baseline.
+- **Parity.** The predecessor's live checks were reconciled against 1.2, outside this repository: of 51 units, 44 map to a rule of 1.2 and 7 to a stated exclusion. Two smaller defect classes within mapped units remain uncaught: a check on aggregate totals, and a write-shaped command declared read-only. The owner confirmed the reconciliation.
+- **The MCP opening.** A check after the grade found that the engine named the `_meta` members of MCP revision `2026-07-28` differently from the published revision. The engine now sends both sets, so the sealed corpus is unchanged (errata E-2).
+- **Findings.** Six findings about 1.2 are published in `docs/specs/conformance-collection-1.2-findings.md`. The CLI's own defects are recorded privately, outside this repository.
 
 1. Two opt-in grade modes, live and replay, beside the offline default (R43). A live grade runs the real CLI and its MCP server against their real API through a relay inside `pql`, with no sandbox, in fresh homes, after the owner approves the exact stated plan; a replay grade re-runs the checks against a recording of a live grade's exchanges.
 2. Specified as conformance collection specification 1.2, which replaces 1.1 in the binary; the 1.1 corpus is migrated to 1.2 by script with its judge input and outcomes unchanged. 1.2 gets a different-model review, the owner's ratification and a seal, like 1.0 and 1.1.
@@ -175,6 +182,8 @@ The phase 4 plan extended this phase with authored checks and a baseline attempt
 **Done when:** collection specification 1.2 is ratified and sealed with its launcher evidence; the 1.1 corpus passes under 1.2 with its judge input and outcomes unchanged; the synthetic subject covers every new rule in the corpus on Linux CI; and the real CLI has an owner-approved live grade covering its network commands and MCP tools, anchored, and a replay grade from its recording.
 
 ### Phase 6: the steering collection specification
+
+**Status:** next.
 
 1. The steering items in §3, specified in the same form and reviewed the same way, with the owner's decisions on the harness, the model, the credentials and the unit of cost.
 2. A scripted agent behind the same interface as the live one, reachable only through a test entry to the grade command that released builds reject.
@@ -218,9 +227,9 @@ These are estimates. The trial showed that a build takes hours and a specificati
 | 2026-12-19 | Phase 2 done. Reached on 2026-11-24. |
 | 2027-01-16 | Phase 3 done. Reached on 2026-11-29. |
 | | Collection specification 1.1 sealed and macOS 27.2 promoted to the named list; phase 4 waits for both. Reached on 2026-12-01. |
-| 2027-01-23 | **Halfway check**, on phase 5's warning date (it was 2027-01-25 and its earlier test, phase 3 done and a first real conformance grade, was met on 2026-12-01). On course if phase 5 is done. Otherwise the owner is told that steering's start is at risk and is offered the cut list, in this order: the replay CI lane, the MCP `bounding` check, and the replay divergence control (R85). |
+| 2027-01-23 | **Halfway check**, on phase 5's warning date (it was 2027-01-25 and its earlier test, phase 3 done and a first real conformance grade, was met on 2026-12-01). On course if phase 5 is done, which it was on 2026-12-08. Otherwise the owner is told that steering's start is at risk and is offered the cut list, in this order: the replay CI lane, the MCP `bounding` check, and the replay divergence control (R85). |
 | 2027-01-30 | Phase 4 done. Reached on 2026-12-01 with the phase 4 closing pull request. |
-| 2027-01-30 | Phase 5 done: live and replay grading. |
+| 2027-01-30 | Phase 5 done: live and replay grading. Reached on 2026-12-08 with the phase 5 closing pull request. |
 | 2027-02-13 | Phase 5's stop date: if it is not done, the owner rules on its scope (the plan's LKD20); nothing closes by default. Phase 6 done. |
 | 2027-03-06 | Phase 7 done. |
 | 2027-03-17 | Phase 8 done: the milestone. |
