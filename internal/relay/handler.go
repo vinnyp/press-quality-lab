@@ -472,8 +472,7 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	stopGrade := context.AfterFunc(h.gradeCtx, gradeCancel)
 	defer stopGrade()
 	defer gradeCancel()
-	matchCtx, matchCancel := context.WithTimeout(ctx, h.cfg.Whole)
-	defer matchCancel()
+	matchParent := ctx
 	if registered {
 		var stop func() bool
 		merged, cancelSegment := context.WithCancel(ctx)
@@ -614,6 +613,8 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		return
 	}
 	if h.cfg.Mode == "replay" {
+		matchCtx, matchCancel := context.WithDeadline(matchParent, whole)
+		defer matchCancel()
 		if h.playback == nil {
 			e.Closed, e.Cause = "failed", "remote_failed"
 			h.reportFor(id, errors.New("missing playback hook"))
@@ -622,13 +623,12 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		}
 		response, err := h.playback.Match(matchCtx, id, req, states)
 		if err != nil {
-			if s.ctx.Err() != nil {
-				h.closeFailure(&e, s.ctx, subjectContext, s.ctx, context.Canceled)
-				panic(http.ErrAbortHandler)
-			}
-			if ctx.Err() != nil || matchCtx.Err() != nil {
+			if ctx.Err() != nil || matchCtx.Err() != nil || s.ctx.Err() != nil {
+				if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+					h.reportFor(id, err)
+				}
 				e.Class = "remote-failed"
-				h.closeFailure(&e, ctx, subjectContext, s.ctx, err)
+				h.closeFailure(&e, matchCtx, subjectContext, s.ctx, err)
 				panic(http.ErrAbortHandler)
 			}
 			e.Closed, e.Cause = "failed", "remote_failed"

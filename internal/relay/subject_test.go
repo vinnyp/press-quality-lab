@@ -324,7 +324,7 @@ func TestSubjectFraming(t *testing.T) {
 }
 
 func TestSubjectWindowAndSize(t *testing.T) {
-	for _, name := range []string{"cli", "tool", "engine", "server", "server_before", "size_before", "size_after", "foreign", "injected"} {
+	for _, name := range []string{"cli", "tool", "engine", "server", "server_before", "size_before", "size_after", "size_server_after", "foreign", "injected"} {
 		t.Run(name, func(t *testing.T) {
 			inv := Invocation{}
 			cfg := Config{}
@@ -334,7 +334,7 @@ func TestSubjectWindowAndSize(t *testing.T) {
 				inv.Server = "synthetic_server"
 			case "engine":
 				inv.Engine = true
-			case "server", "server_before":
+			case "server", "server_before", "size_server_after":
 				inv.Server = "synthetic_server"
 			case "injected":
 				inv.Stimulus = "injected_429"
@@ -392,8 +392,12 @@ func TestSubjectWindowAndSize(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if name == "server" {
-				if calls != 0 || len(s.ex) != 0 || len(s.ref) != 1 || !s.ref[0].Incomplete || s.ref[0].Rule != "QL34" || s.ref[0].Status != 0 || s.ref[0].Truncated || string(s.ref[0].Request.Body) != "early_synthetic_late_secret" {
+			if name == "server" || name == "size_server_after" {
+				wantBody := "early_synthetic_late_secret"
+				if name == "size_server_after" {
+					wantBody = "early_synt"
+				}
+				if calls != 0 || len(s.ex) != 0 || len(s.ref) != 1 || !s.ref[0].Incomplete || s.ref[0].Rule != "QL34" || s.ref[0].Status != 0 || s.ref[0].Truncated != (name == "size_server_after") || string(s.ref[0].Request.Body) != wantBody {
 					t.Fatalf("calls=%d ex=%+v ref=%+v", calls, s.ex, s.ref)
 				}
 				return
@@ -775,9 +779,29 @@ func TestSubjectReadDeadlineFailure(t *testing.T) {
 }
 
 func TestSubjectReplayAfterClose(t *testing.T) {
-	for _, class := range []string{"foreign", "injected", "answered"} {
+	for _, class := range []string{"foreign", "injected", "answered", "error", "unmatched"} {
 		t.Run(class, func(t *testing.T) {
-			h, s := fixture(t, answer)
+			matchErr := errors.New("synthetic playback decode failure")
+			var h *Handler
+			var s *observations
+			if class == "error" {
+				s = &observations{}
+				var err error
+				h, err = NewHandler(Config{Origin: "https://upstream.invalid", Prefix: testPrefix, Address: "127.0.0.1:1234"}, roundTrip(answer), s, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err = h.Open(Invocation{ID: "one", Segment: testSegment, Given: true}); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() {
+					if err := h.Stop(); !errors.Is(err, matchErr) {
+						t.Errorf("Stop=%v", err)
+					}
+				})
+			} else {
+				h, s = fixture(t, answer)
+			}
 			h.cfg.Mode = "replay"
 			matched := false
 			h.playback = playbackFunc(func(ctx context.Context, _ string, req Request, _ []State) (*Response, error) {
@@ -787,6 +811,12 @@ func TestSubjectReplayAfterClose(t *testing.T) {
 				}
 				if string(req.Body) != "early_synthetic_late_secret" {
 					t.Errorf("body=%q", req.Body)
+				}
+				if class == "error" {
+					return nil, matchErr
+				}
+				if class == "unmatched" {
+					return nil, nil
 				}
 				code := 200
 				if class == "foreign" {
@@ -804,7 +834,7 @@ func TestSubjectReplayAfterClose(t *testing.T) {
 			r.Host = "127.0.0.1:1234"
 			r.Body = b
 			// Injection wins even when the request also carries a foreign credential.
-			if class != "answered" {
+			if class == "foreign" || class == "injected" {
 				r.Header.Set("Authorization", "Bearer synthetic_foreign")
 			}
 			done := runSubject(h, w, r, nil)
@@ -814,14 +844,18 @@ func TestSubjectReplayAfterClose(t *testing.T) {
 			awaitValue(t, h.segments[testSegment].ctx.Done())
 			close(release)
 			awaitValue(t, done)
-			if err := awaitValue(t, closed); err != nil {
+			if err := awaitValue(t, closed); class == "error" {
+				if !errors.Is(err, matchErr) || !errors.Is(h.Err(), matchErr) || len(s.faults) != 1 || s.faults[0] != matchErr.Error() {
+					t.Fatalf("Close=%v handler=%v faults=%v", err, h.Err(), s.faults)
+				}
+			} else if err != nil {
 				t.Fatal(err)
 			}
 			if !matched || len(s.ref) != 0 || len(s.ex) != 1 {
 				t.Fatalf("matched=%v ref=%+v ex=%+v", matched, s.ref, s.ex)
 			}
 			e := s.ex[0]
-			if class == "answered" {
+			if class == "answered" || class == "error" {
 				if e.Class != "remote-failed" || e.Closed != "cut_by_engine" || e.Response != nil || w.Body.Len() != 0 {
 					t.Fatalf("ex=%+v", e)
 				}
@@ -829,6 +863,9 @@ func TestSubjectReplayAfterClose(t *testing.T) {
 				code, body := 403, "pql: credential not supplied by the engine"
 				if class == "injected" {
 					code, body = 429, "recorded"
+				}
+				if class == "unmatched" {
+					code, body = 503, "pql: not recorded"
 				}
 				if e.Class != class || e.Response == nil || e.Response.Status != code || string(e.Response.Body) != body || w.Code != code || w.Body.String() != body {
 					t.Fatalf("ex=%+v response=%+v writer=%+v", e, e.Response, w.ResponseRecorder)
