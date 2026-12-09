@@ -323,7 +323,7 @@ func TestSubjectFraming(t *testing.T) {
 }
 
 func TestSubjectWindowAndSize(t *testing.T) {
-	for _, name := range []string{"tool", "engine", "server", "size_before", "size_after", "foreign", "injected"} {
+	for _, name := range []string{"cli", "tool", "engine", "server", "server_before", "size_before", "size_after", "foreign", "injected"} {
 		t.Run(name, func(t *testing.T) {
 			inv := Invocation{}
 			cfg := Config{}
@@ -333,7 +333,7 @@ func TestSubjectWindowAndSize(t *testing.T) {
 				inv.Server = "synthetic_server"
 			case "engine":
 				inv.Engine = true
-			case "server":
+			case "server", "server_before":
 				inv.Server = "synthetic_server"
 			case "injected":
 				inv.Stimulus = "injected_429"
@@ -358,7 +358,7 @@ func TestSubjectWindowAndSize(t *testing.T) {
 			done := runSubject(h, w, r, nil)
 			awaitValue(t, b.entered)
 			closed := make(chan error, 1)
-			if name != "size_before" {
+			if name != "size_before" && name != "server_before" {
 				go func() { closed <- h.Close("one", testSegment) }()
 				if !inv.Tool && !inv.Engine {
 					awaitValue(t, h.segments[testSegment].ctx.Done())
@@ -367,8 +367,7 @@ func TestSubjectWindowAndSize(t *testing.T) {
 					for {
 						h.mu.Lock()
 						active := h.segments[testSegment].active
-						reading := h.segments[testSegment].reads[0]
-						reserved := reading.reported != nil || reading.closed
+						reserved := len(h.segments[testSegment].reads) != 0
 						h.mu.Unlock()
 						if !active {
 							if reserved {
@@ -382,17 +381,28 @@ func TestSubjectWindowAndSize(t *testing.T) {
 			}
 			close(release)
 			awaitValue(t, done)
-			if name != "size_before" {
+			if name == "server_before" {
+				if err := h.Close("one", testSegment); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if name != "size_before" && name != "server_before" {
 				if err := awaitValue(t, closed); err != nil {
 					t.Fatal(err)
 				}
+			}
+			if name == "server" {
+				if calls != 0 || len(s.ex) != 0 || len(s.ref) != 1 || !s.ref[0].Incomplete || s.ref[0].Rule != "QL34" || s.ref[0].Status != 0 || s.ref[0].Truncated || string(s.ref[0].Request.Body) != "early_synthetic_late_secret" {
+					t.Fatalf("calls=%d ex=%+v ref=%+v", calls, s.ex, s.ref)
+				}
+				return
 			}
 			if len(s.ref) != 0 || len(s.ex) != 1 {
 				t.Fatalf("ref=%+v ex=%+v", s.ref, s.ex)
 			}
 			e := s.ex[0]
 			switch name {
-			case "tool", "engine":
+			case "tool", "engine", "server_before":
 				if calls != 1 || e.Class != "answered" || string(e.Request.Body) != "early_synthetic_late_secret" {
 					t.Fatalf("calls=%d ex=%+v", calls, e)
 				}
@@ -408,8 +418,8 @@ func TestSubjectWindowAndSize(t *testing.T) {
 				if e.Response == nil || e.Response.Status != 429 || e.Class != "injected" {
 					t.Fatalf("ex=%+v", e)
 				}
-			case "server":
-				if e.Closed != "cut_by_engine" {
+			case "cli":
+				if calls != 0 || e.Response != nil || string(e.Request.Body) != "early_synthetic_late_secret" || e.Closed != "cut_by_engine" {
 					t.Fatalf("ex=%+v", e)
 				}
 			}
@@ -530,15 +540,21 @@ func (w *blockedSubjectWriter) WriteHeader(code int) {
 }
 
 func TestSubjectServeRefusalOrder(t *testing.T) {
-	for _, name := range []string{"entry", "incomplete", "early_release"} {
+	for _, name := range []string{"entry", "incomplete", "server", "early_release"} {
 		t.Run(name, func(t *testing.T) {
 			h, s := fixture(t, answer)
+			if name == "server" {
+				h.segments[testSegment].inv.Server = "synthetic_server"
+			}
 			release := make(chan struct{})
 			w := &subjectDeadlineWriter{ResponseRecorder: httptest.NewRecorder(), expired: make(chan struct{})}
 			b := &lateSubjectBody{entered: make(chan struct{}), after: release, expired: w.expired, end: io.ErrUnexpectedEOF}
 			r := httptest.NewRequest("POST", targetPath()+"?first", nil)
 			r.Host = "127.0.0.1:1234"
 			r.Body = b
+			if name == "server" {
+				b.end = io.EOF
+			}
 			if name == "entry" {
 				r.Host = "wrong.invalid"
 			}
@@ -561,7 +577,7 @@ func TestSubjectServeRefusalOrder(t *testing.T) {
 				awaitValue(t, blocked.entered)
 			}
 			closed := make(chan error, 1)
-			if name == "incomplete" {
+			if name == "incomplete" || name == "server" {
 				go func() { closed <- h.Close("one", testSegment) }()
 				awaitValue(t, h.segments[testSegment].ctx.Done())
 			}
@@ -570,7 +586,7 @@ func TestSubjectServeRefusalOrder(t *testing.T) {
 			started := make(chan struct{})
 			second := runSubject(h, httptest.NewRecorder(), secondRequest, func() { close(started) })
 			awaitValue(t, started)
-			if name == "entry" || name == "incomplete" {
+			if name == "entry" || name == "incomplete" || name == "server" {
 				select {
 				case <-second:
 				case <-time.After(20 * time.Millisecond):
@@ -582,7 +598,7 @@ func TestSubjectServeRefusalOrder(t *testing.T) {
 				close(blocked.release)
 			}
 			awaitValue(t, first)
-			if name == "incomplete" {
+			if name == "incomplete" || name == "server" {
 				if err := awaitValue(t, closed); err != nil {
 					t.Fatal(err)
 				}
@@ -684,7 +700,7 @@ func TestSubjectWindowReadError(t *testing.T) {
 			deadline := time.Now().Add(time.Second)
 			for {
 				h.mu.Lock()
-				finished := h.segments[testSegment].reads[0].finished
+				finished := h.refusalTail != nil
 				h.mu.Unlock()
 				if finished {
 					break
@@ -742,6 +758,70 @@ func TestSubjectReadDeadlineFailure(t *testing.T) {
 				t.Fatalf("ref=%+v", s.ref)
 			}
 			assertRefusalScan(t, s.ref[0], false, true)
+		})
+	}
+}
+
+func TestSubjectReplayAfterClose(t *testing.T) {
+	for _, class := range []string{"foreign", "injected", "answered"} {
+		t.Run(class, func(t *testing.T) {
+			h, s := fixture(t, answer)
+			h.cfg.Mode = "replay"
+			matched := false
+			h.playback = playbackFunc(func(ctx context.Context, _ string, req Request, _ []State) (*Response, error) {
+				matched = true
+				if ctx.Err() != nil {
+					t.Errorf("Match context canceled by Close: %v", ctx.Err())
+				}
+				if string(req.Body) != "early_synthetic_late_secret" {
+					t.Errorf("body=%q", req.Body)
+				}
+				code := 200
+				if class == "foreign" {
+					code = 403
+				}
+				if class == "injected" {
+					code = 429
+				}
+				return &Response{Class: class, Status: code, Body: []byte("recorded"), Headers: make(http.Header)}, nil
+			})
+			release := make(chan struct{})
+			w := &subjectDeadlineWriter{ResponseRecorder: httptest.NewRecorder(), expired: make(chan struct{})}
+			b := &lateSubjectBody{entered: make(chan struct{}), after: release, expired: w.expired, end: io.EOF}
+			r := httptest.NewRequest("POST", targetPath(), nil)
+			r.Host = "127.0.0.1:1234"
+			r.Body = b
+			// Injection wins even when the request also carries a foreign credential.
+			if class != "answered" {
+				r.Header.Set("Authorization", "Bearer synthetic_foreign")
+			}
+			done := runSubject(h, w, r, nil)
+			awaitValue(t, b.entered)
+			closed := make(chan error, 1)
+			go func() { closed <- h.Close("one", testSegment) }()
+			awaitValue(t, h.segments[testSegment].ctx.Done())
+			close(release)
+			awaitValue(t, done)
+			if err := awaitValue(t, closed); err != nil {
+				t.Fatal(err)
+			}
+			if !matched || len(s.ref) != 0 || len(s.ex) != 1 {
+				t.Fatalf("matched=%v ref=%+v ex=%+v", matched, s.ref, s.ex)
+			}
+			e := s.ex[0]
+			if class == "answered" {
+				if e.Class != "remote-failed" || e.Closed != "cut_by_engine" || e.Response != nil || w.Body.Len() != 0 {
+					t.Fatalf("ex=%+v", e)
+				}
+			} else {
+				code, body := 403, "pql: credential not supplied by the engine"
+				if class == "injected" {
+					code, body = 429, "recorded"
+				}
+				if e.Class != class || e.Response == nil || e.Response.Status != code || string(e.Response.Body) != body || w.Code != code || w.Body.String() != body {
+					t.Fatalf("ex=%+v response=%+v writer=%+v", e, e.Response, w.ResponseRecorder)
+				}
+			}
 		})
 	}
 }

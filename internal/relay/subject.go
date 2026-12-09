@@ -25,7 +25,8 @@ func (h *Handler) reserveRefusal(r *subjectRead) {
 }
 
 // Caller holds h.mu. CLI EOF may later prove that the subject had finished;
-// that reservation is then released without emitting a refusal.
+// that reservation is then released without emitting a refusal. A server start
+// keeps the Close snapshot because its process outlives the window.
 func (h *Handler) closeReads(s *segment) {
 	if s.inv.Tool || s.inv.Engine {
 		return

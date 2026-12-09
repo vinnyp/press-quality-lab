@@ -432,7 +432,7 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		openErr = h.sink.OwnInterval(id, ordinal, true, start)
 	}
 	reading := &subjectRead{}
-	if registered && status == 0 {
+	if registered && status == 0 && !s.inv.Tool && !s.inv.Engine {
 		s.reads = append(s.reads, reading)
 	}
 	defer func() {
@@ -472,6 +472,8 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	stopGrade := context.AfterFunc(h.gradeCtx, gradeCancel)
 	defer stopGrade()
 	defer gradeCancel()
+	matchCtx, matchCancel := context.WithTimeout(ctx, h.cfg.Whole)
+	defer matchCancel()
 	if registered {
 		var stop func() bool
 		merged, cancelSegment := context.WithCancel(ctx)
@@ -518,7 +520,8 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	}
 	h.mu.Lock()
 	reading.finished = true
-	if status == 0 && readErr != nil {
+	serverIncomplete := s != nil && s.inv.Server != "" && !s.inv.Tool && !s.inv.Engine && reading.closed && !reading.cleanBeforeClose
+	if status == 0 && (readErr != nil || serverIncomplete) {
 		h.reserveRefusal(reading)
 	}
 	h.mu.Unlock()
@@ -549,7 +552,7 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		}
 		return
 	}
-	if readErr != nil {
+	if readErr != nil || serverIncomplete {
 		stopDeadlines()
 		reading.wait()
 		h.reportFor(id, h.sink.Refusal(Refusal{Invocation: id, Rule: "QL34", Incomplete: true, Truncated: cut, RawHeaders: limitedHeader(rawHeader(r)), Request: req}))
@@ -617,13 +620,13 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 			w.WriteHeader(502)
 			return
 		}
-		if ctx.Err() != nil || s.ctx.Err() != nil {
-			h.closeFailure(&e, ctx, subjectContext, s.ctx, context.Canceled)
-			panic(http.ErrAbortHandler)
-		}
-		response, err := h.playback.Match(ctx, id, req, states)
+		response, err := h.playback.Match(matchCtx, id, req, states)
 		if err != nil {
-			if ctx.Err() != nil {
+			if s.ctx.Err() != nil {
+				h.closeFailure(&e, s.ctx, subjectContext, s.ctx, context.Canceled)
+				panic(http.ErrAbortHandler)
+			}
+			if ctx.Err() != nil || matchCtx.Err() != nil {
 				e.Class = "remote-failed"
 				h.closeFailure(&e, ctx, subjectContext, s.ctx, err)
 				panic(http.ErrAbortHandler)
@@ -648,6 +651,10 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 			e.Class, e.Cause = "foreign", "foreign_credential"
 			respond(403, []byte("pql: credential not supplied by the engine"))
 			return
+		}
+		if response.Class != "injected" && (ctx.Err() != nil || s.ctx.Err() != nil) {
+			h.closeFailure(&e, ctx, subjectContext, s.ctx, context.Canceled)
+			panic(http.ErrAbortHandler)
 		}
 		e.End = time.Since(h.epoch)
 		closeInterval(e.End)
