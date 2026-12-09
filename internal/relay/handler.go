@@ -132,6 +132,7 @@ type segment struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
+	reads  []*subjectRead
 }
 
 // Handler is a bare HTTP handler: no ServeMux path cleaning precedes vetting.
@@ -149,6 +150,7 @@ type Handler struct {
 	segments       map[string]*segment
 	ordinals       map[string]int64
 	refusalOrdinal int64
+	refusalTail    chan struct{}
 	derived        map[string]bool
 	canaries       map[string]int
 	canaryWaitHook func()
@@ -258,6 +260,7 @@ func (h *Handler) Close(id, seg string) error {
 		return errors.New("unknown relay invocation")
 	}
 	s.active = false
+	h.closeReads(s)
 	if !s.inv.Tool && !s.inv.Engine {
 		s.cancel()
 	}
@@ -276,6 +279,7 @@ func (h *Handler) Stop() error {
 	all := make([]*segment, 0, len(h.segments))
 	for _, s := range h.segments {
 		s.active = false
+		h.closeReads(s)
 		s.cancel()
 		all = append(all, s)
 	}
@@ -427,7 +431,15 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		ordinal = -h.refusalOrdinal
 		openErr = h.sink.OwnInterval(id, ordinal, true, start)
 	}
+	reading := &subjectRead{}
+	if registered && status == 0 {
+		s.reads = append(s.reads, reading)
+	}
+	if status != 0 {
+		h.reserveRefusal(reading)
+	}
 	h.mu.Unlock()
+	defer reading.release()
 	if started != nil {
 		started()
 		started = nil
@@ -497,8 +509,17 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	var cut bool
 	var readErr error
 	if !headerCut || status != 0 {
-		raw, cut, readErr = h.readSubject(ctx, controller, r.Body, whole)
+		raw, cut, readErr = h.readSubject(controller, r.Body, whole, reading)
 	}
+	h.mu.Lock()
+	reading.finished = true
+	// Interim server-window reading pending the owner's ruling: collection 1.2,
+	// live-and-replay.md:433 and :669. Only EOF observed before Close counts.
+	windowIncomplete := reading.closed && ((s != nil && s.inv.Server != "" && !reading.cleanBeforeClose) || (!reading.clean && cut))
+	if status == 0 && (readErr != nil || windowIncomplete) {
+		h.reserveRefusal(reading)
+	}
+	h.mu.Unlock()
 	body, decodeCut, unconfirmed := decodeBody(raw, r.Header.Get("Content-Encoding"), h.cfg.BodyLimit)
 	if cut || readErr != nil {
 		unconfirmed = false
@@ -516,7 +537,8 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 			req.Headers = boundedHeaders(req.Headers, HeaderLimit-2)
 			req.OriginalEncoding = req.Headers.Values("Accept-Encoding")
 		}
-		h.reportFor(id, h.sink.Refusal(Refusal{Invocation: id, Rule: rule, Status: status, Truncated: cut || readErr != nil, Request: req, Running: running, Server: serverOf(s), RequestTruncated: lineCut, RawHeaders: limitedHeader(rawHeader(r)), HeadersTruncated: headerCut || status == 431, MaskingUnconfirmed: unconfirmed}))
+		reading.wait()
+		h.reportFor(id, h.sink.Refusal(Refusal{Invocation: id, Rule: rule, Status: status, Truncated: cut, Request: req, Running: running, Server: serverOf(s), RequestTruncated: lineCut, RawHeaders: limitedHeader(rawHeader(r)), HeadersTruncated: headerCut || status == 431, MaskingUnconfirmed: unconfirmed}))
 		w.WriteHeader(status)
 		if rule == "QL44" {
 			if _, err := io.WriteString(w, "pql: discovery makes no API call"); err != nil {
@@ -525,11 +547,13 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		}
 		return
 	}
-	if readErr != nil {
+	if readErr != nil || windowIncomplete {
 		stopDeadlines()
-		h.reportFor(id, h.sink.Refusal(Refusal{Invocation: id, Rule: "QL34", Incomplete: true, Truncated: true, RawHeaders: limitedHeader(rawHeader(r)), Request: req}))
+		reading.wait()
+		h.reportFor(id, h.sink.Refusal(Refusal{Invocation: id, Rule: "QL34", Incomplete: true, Truncated: cut, RawHeaders: limitedHeader(rawHeader(r)), Request: req}))
 		panic(http.ErrAbortHandler)
 	}
+	reading.release()
 	req.Target = relative
 	if r.URL.RawQuery != "" {
 		req.Target += "?" + r.URL.RawQuery
@@ -551,6 +575,7 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	states, ci := h.credentials(r, body, s.inv)
 	e.Credentials = states
 	e.Canary = ci.Canary
+
 	respond := func(code int, b []byte) {
 		e.End = time.Since(h.epoch)
 		e.Response = &Response{Status: code, Headers: w.Header().Clone(), Body: b, WireBody: b, BodyBytes: int64(len(b))}
@@ -583,6 +608,10 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		e.Cause = "exchange_bound"
 		respond(413, nil)
 		return
+	}
+	if ctx.Err() != nil || s.ctx.Err() != nil {
+		h.closeFailure(&e, ctx, subjectContext, s.ctx, context.Canceled)
+		panic(http.ErrAbortHandler)
 	}
 	if h.cfg.Mode == "replay" {
 		if h.playback == nil {
@@ -982,24 +1011,6 @@ func (h *Handler) rewrite(request *url.URL, seg, location string) string {
 	return target.String()
 }
 
-type deadlineReader struct {
-	reader     io.Reader
-	controller *http.ResponseController
-	idle       time.Duration
-	whole      time.Time
-}
-
-func (r *deadlineReader) Read(p []byte) (int, error) {
-	deadline := time.Now().Add(r.idle)
-	if deadline.After(r.whole) {
-		deadline = r.whole
-	}
-	if err := r.controller.SetReadDeadline(deadline); !benignDeadline(err) {
-		return 0, err
-	}
-	return r.reader.Read(p)
-}
-
 func (h *Handler) canaryName(v Invocation) string {
 	for _, c := range h.cfg.Credentials {
 		if c.PartOf != "" && strings.EqualFold(c.Name, "Authorization") && c.Scheme == "Basic" {
@@ -1021,23 +1032,6 @@ func (h *Handler) finishUpstream() {
 
 func benignDeadline(err error) bool {
 	return err == nil || errors.Is(err, net.ErrClosed) || errors.Is(err, http.ErrNotSupported)
-}
-func (h *Handler) readSubject(ctx context.Context, controller *http.ResponseController, body io.Reader, whole time.Time) ([]byte, bool, error) {
-	done := make(chan struct{})
-	stop := context.AfterFunc(ctx, func() {
-		defer close(done)
-		if err := controller.SetReadDeadline(time.Now()); !benignDeadline(err) {
-			h.report(err)
-		}
-	})
-	b, cut, err := readLimited(ctx, &deadlineReader{reader: body, controller: controller, idle: h.cfg.Idle, whole: whole}, h.cfg.BodyLimit)
-	if !stop() {
-		<-done
-	}
-	if clearErr := controller.SetReadDeadline(time.Time{}); !benignDeadline(clearErr) {
-		return b, cut, errors.Join(err, clearErr)
-	}
-	return b, cut, err
 }
 
 // Pacing is own time within the outstanding interval; consumers union both.
