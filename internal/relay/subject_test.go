@@ -487,7 +487,11 @@ func TestSubjectSocketClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = conn.Close() }()
+	defer func() {
+		if err := conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+			t.Error(err)
+		}
+	}()
 	h.mu.Lock()
 	h.cfg.Address = conn.RemoteAddr().String()
 	h.mu.Unlock()
