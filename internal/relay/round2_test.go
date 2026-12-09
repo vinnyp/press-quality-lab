@@ -545,13 +545,15 @@ func TestCanceledReplayAndCanaryWaitClosure(t *testing.T) {
 					})
 				} else {
 					h.canaryPending["list"] = make(chan struct{})
+					// Wait until the complete request has reached the canary wait.
+					// EOF notification is too early: readLimited still checks
+					// cancellation before accepting the body as complete.
+					var enteredOnce sync.Once
+					h.canaryWaitHook = func() { enteredOnce.Do(func() { close(entered) }) }
 				}
 				ctx, cancel := context.WithCancel(context.Background())
 				defer cancel()
 				r := httptest.NewRequest("GET", targetPath(), strings.NewReader("pql-synthetic-bad")).WithContext(ctx)
-				if mode == "live" {
-					r.Body = io.NopCloser(&notifyingEOF{Reader: strings.NewReader("pql-synthetic-bad"), done: entered})
-				}
 				done := make(chan bool, 1)
 				go func() { _, aborted := serve(t, h, r); done <- aborted }()
 				awaitValue(t, entered)
