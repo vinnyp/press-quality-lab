@@ -1,6 +1,9 @@
 package relay
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestSubjectRefusalReservations(t *testing.T) {
 	h, s := fixture(t, answer)
@@ -28,6 +31,11 @@ func TestSubjectRefusalReservations(t *testing.T) {
 		close(done)
 	}()
 	awaitValue(t, entered)
+	select {
+	case <-done:
+		t.Fatal("second refusal completed before the first reservation was released")
+	case <-time.After(20 * time.Millisecond):
+	}
 	if first.reported == nil || second.reported == nil {
 		t.Fatal("missing refusal reservations")
 	}

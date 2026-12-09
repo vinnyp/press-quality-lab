@@ -23,6 +23,7 @@ import (
 // This reader models bytes already sent by a CLI before its process group
 // ended, but delivered to the relay only after cancellation.
 type closingSubjectBody struct {
+	once    sync.Once
 	entered chan struct{}
 	after   <-chan struct{}
 	end     error
@@ -30,7 +31,7 @@ type closingSubjectBody struct {
 }
 
 func (b *closingSubjectBody) Read(p []byte) (int, error) {
-	close(b.entered)
+	b.once.Do(func() { close(b.entered) })
 	select {
 	case <-b.after:
 	case <-b.expired:
@@ -593,9 +594,18 @@ func TestSubjectServeRefusalOrder(t *testing.T) {
 				}
 				close(release)
 			}
-			awaitValue(t, second)
 			if name == "early_release" {
+				select {
+				case <-second:
+				case <-time.After(2 * time.Second):
+					close(blocked.release)
+					awaitValue(t, first)
+					awaitValue(t, second)
+					t.Fatal("second refusal did not complete before the blocked response was released")
+				}
 				close(blocked.release)
+			} else {
+				awaitValue(t, second)
 			}
 			awaitValue(t, first)
 			if name == "incomplete" || name == "server" {
@@ -667,6 +677,7 @@ func TestSubjectPostReadReservation(t *testing.T) {
 	awaitValue(t, entered)
 	select {
 	case <-second:
+		t.Error("second refusal completed before the earlier read refusal was released")
 	case <-time.After(20 * time.Millisecond):
 	}
 	close(w.release)
@@ -717,6 +728,7 @@ func TestSubjectWindowReadError(t *testing.T) {
 			awaitValue(t, entered)
 			select {
 			case <-second:
+				t.Error("second refusal completed before the earlier read refusal was released")
 			case <-time.After(20 * time.Millisecond):
 			}
 			close(w.release)
@@ -823,5 +835,133 @@ func TestSubjectReplayAfterClose(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A FIN ends an incomplete body without bounding its scan; a reset loses
+// transport evidence and therefore bounds it.
+func TestSubjectSocketMidBodyClose(t *testing.T) {
+	for _, reset := range []bool{false, true} {
+		name := "fin"
+		if reset {
+			name = "reset"
+		}
+		t.Run(name, func(t *testing.T) {
+			h, s := roundFixture(t, Config{Idle: 5 * time.Second}, Invocation{}, answer)
+			entered := make(chan struct{})
+			done := make(chan struct{})
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				defer close(done)
+				defer func() {
+					if p := recover(); p != nil && p != http.ErrAbortHandler {
+						panic(p)
+					}
+				}()
+				h.serveHTTP(w, r, func() { close(entered) })
+			}))
+			defer server.Close()
+			addr, err := net.ResolveTCPAddr("tcp", server.Listener.Addr().String())
+			if err != nil {
+				t.Fatal(err)
+			}
+			conn, err := net.DialTCP("tcp", nil, addr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if err := conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+					t.Error(err)
+				}
+			}()
+			h.mu.Lock()
+			h.cfg.Address = conn.RemoteAddr().String()
+			h.mu.Unlock()
+			if _, err := fmt.Fprintf(conn, "POST %s HTTP/1.1\r\nHost: %s\r\nContent-Length: 100\r\n\r\nsynthetic_late_secret", targetPath(), conn.RemoteAddr()); err != nil {
+				t.Fatal(err)
+			}
+			awaitValue(t, entered)
+			closed := make(chan error, 1)
+			go func() { closed <- h.Close("one", testSegment) }()
+			awaitValue(t, h.segments[testSegment].ctx.Done())
+			if reset {
+				if err := conn.SetLinger(0); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := conn.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if err := awaitValue(t, closed); err != nil {
+				t.Fatal(err)
+			}
+			awaitValue(t, done)
+			if len(s.ref) != 1 {
+				t.Fatalf("ref=%+v", s.ref)
+			}
+			f := s.ref[0]
+			if f.Rule != "QL34" || !f.Incomplete || f.Truncated != reset || string(f.Request.Body) != "synthetic_late_secret" {
+				t.Errorf("ref=%+v", f)
+			}
+			assertRefusalScan(t, f, true, reset)
+		})
+	}
+}
+
+func TestSubjectToolCloseRefusalOrder(t *testing.T) {
+	h, s := fixture(t, answer)
+	h.segments[testSegment].inv.Tool = true
+	release := make(chan struct{})
+	defer func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	}()
+	w := &subjectDeadlineWriter{ResponseRecorder: httptest.NewRecorder(), expired: make(chan struct{})}
+	b := &lateSubjectBody{entered: make(chan struct{}), after: release, expired: w.expired, end: io.ErrUnexpectedEOF}
+	r := httptest.NewRequest("POST", targetPath()+"?tool", nil)
+	r.Host, r.Body = "127.0.0.1:1234", b
+	first := runSubject(h, w, r, nil)
+	awaitValue(t, b.entered)
+	closed := make(chan error, 1)
+	go func() { closed <- h.Close("one", testSegment) }()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		h.mu.Lock()
+		active := h.segments[testSegment].active
+		h.mu.Unlock()
+		if !active {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("tool window did not close")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if err := h.Open(Invocation{ID: "two", Segment: "fedcba9876543210"}); err != nil {
+		t.Fatal(err)
+	}
+	r = httptest.NewRequest("POST", "/"+testPrefix+"/fedcba9876543210/?other", nil)
+	r.Host = "wrong.invalid"
+	second := runSubject(h, httptest.NewRecorder(), r, nil)
+	select {
+	case <-second:
+	case <-time.After(2 * time.Second):
+		close(release)
+		awaitValue(t, first)
+		awaitValue(t, second)
+		t.Fatal("other segment refusal waited for the tool read after Close")
+	}
+	if len(s.ref) != 1 || !strings.HasSuffix(s.ref[0].Request.Target, "?other") {
+		t.Fatalf("ref=%+v", s.ref)
+	}
+	close(release)
+	awaitValue(t, first)
+	if err := awaitValue(t, closed); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.ref) != 2 || !strings.HasSuffix(s.ref[1].Request.Target, "?tool") || s.ref[1].Rule != "QL34" {
+		t.Fatalf("ref=%+v", s.ref)
 	}
 }
