@@ -1,6 +1,6 @@
 # Conformance collection specification 1.2: findings
 
-This note records where version 1.2 of the conformance collection specification gives a wrong or unreachable verdict for a real subject, or leaves a natural subject file without a diagnosis. Phase 5 of the engine plan, the first live and replay grade of a real printed CLI with an MCP server, found them (`docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md`, U24).
+This note records where version 1.2 of the conformance collection specification gives a wrong or unreachable verdict for a real subject, or leaves a natural subject file without a diagnosis. Phase 5 of the engine plan, the first live and replay grade of a real printed CLI with an MCP server, found them (`docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md`, U24). FL-7 was found later, by the review of pull request #57, which fixed two flaky tests.
 
 It changes nothing. The files in `conformance-collection-1.2/` are sealed and are not edited, and no entry here corrects, rules on or adds to a clause. This note is separate from the errata note `conformance-collection-1.2-errata.md`, and no entry here is an erratum. A finding that changes what a conforming engine must do is fixed only by a new specification version, which the owner ratifies.
 
@@ -80,6 +80,16 @@ Clauses named QL are in `live-and-replay.md`, QS and QP in `collection-rules.md`
 - **Changes a verdict:** yes, for a server that speaks only `2026-07-28`, and for one that rejects members it does not know. A later version should name the published members in QL48, have the synthetic server require them, and drop the bare members.
 - **Touches judge 1.0:** no.
 - **Established by:** comparison of the engine and the sealed synthetic server with the published schema of the revision, after the real grade.
+
+## FL-7. When a subject had finished sending a request is not defined
+
+- **Clauses:** QL33 (the `incomplete` member of a refusal record, `live-and-replay.md`:433), QL34 (the "Closing" bullet, and the §12 row on a CLI invocation that ends with an exchange still open), QL29 (the barrier), QL47 (what the relay reads of requests).
+- **The trait:** a CLI subject whose request body reaches its normal end at about the moment its invocation ends, for example a command that writes its last request just before its time budget runs out.
+- **What a conforming engine does:** QL33 makes such a request an `incomplete` refusal only when "its subject had not finished sending", and does not say whether that is the subject's state or the relay's. The engine follows the subject's state (errata E-3).
+- **Effect on the verdict:** under the relay's reading, the request becomes a refusal, so it is not counted as a call, and its key-leak scan can end `scan_bound`. Under the subject's reading, it is an exchange. Either way, the checks it touches are not measured rather than wrong.
+- **Changes a verdict:** yes, for a subject whose last request ends in this window: a check that one reading leaves not measured, the other can measure. A later version should define "finished sending" by the body's own end.
+- **Touches judge 1.0:** no.
+- **Established by:** a flaky engine test whose timing hit the window, and a derivation from the sealed text.
 
 ## Considered and not recorded as findings
 

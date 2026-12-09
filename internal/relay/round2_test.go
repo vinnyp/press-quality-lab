@@ -545,9 +545,8 @@ func TestCanceledReplayAndCanaryWaitClosure(t *testing.T) {
 					})
 				} else {
 					h.canaryPending["list"] = make(chan struct{})
-					// Wait until the complete request has reached the canary wait.
-					// EOF notification is too early: readLimited still checks
-					// cancellation before accepting the body as complete.
+					// Wait until the complete request has reached the canary wait;
+					// the body's EOF comes before the handler's later checks.
 					var enteredOnce sync.Once
 					h.canaryWaitHook = func() { enteredOnce.Do(func() { close(entered) }) }
 				}
