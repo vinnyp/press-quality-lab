@@ -657,6 +657,63 @@ func TestSubjectPostReadReservation(t *testing.T) {
 	}
 }
 
+func TestSubjectWindowReadError(t *testing.T) {
+	for _, window := range []string{"tool", "engine"} {
+		t.Run(window, func(t *testing.T) {
+			h, s := fixture(t, answer)
+			h.segments[testSegment].inv.Tool = window == "tool"
+			h.segments[testSegment].inv.Engine = window == "engine"
+			release := make(chan struct{})
+			w := &heldDeadlineWriter{httptest.NewRecorder(), make(chan struct{}), make(chan struct{})}
+			b := &lateSubjectBody{entered: make(chan struct{}), after: release, expired: make(chan struct{}), end: &net.DNSError{IsTimeout: true}}
+			r := httptest.NewRequest("POST", targetPath()+"?first", nil)
+			r.Host = "127.0.0.1:1234"
+			r.Body = b
+			ctx, cancel := context.WithCancel(r.Context())
+			defer cancel()
+			r = r.WithContext(ctx)
+			first := runSubject(h, w, r, nil)
+			awaitValue(t, b.entered)
+			cancel()
+			awaitValue(t, w.entered)
+			close(release)
+			deadline := time.Now().Add(time.Second)
+			for {
+				h.mu.Lock()
+				finished := h.segments[testSegment].reads[0].finished
+				h.mu.Unlock()
+				if finished {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("read did not finish")
+				}
+				time.Sleep(time.Millisecond)
+			}
+			r = httptest.NewRequest("POST", targetPath()+"?second", nil)
+			r.Host = "wrong.invalid"
+			entered := make(chan struct{})
+			second := runSubject(h, httptest.NewRecorder(), r, func() { close(entered) })
+			awaitValue(t, entered)
+			select {
+			case <-second:
+			case <-time.After(20 * time.Millisecond):
+			}
+			close(w.release)
+			awaitValue(t, first)
+			awaitValue(t, second)
+			if len(s.ref) != 2 || !strings.HasSuffix(s.ref[0].Request.Target, "?first") || !strings.HasSuffix(s.ref[1].Request.Target, "?second") {
+				t.Fatalf("ref=%+v", s.ref)
+			}
+
+			if len(s.ex) != 0 || s.ref[0].Rule != "QL34" || !s.ref[0].Incomplete || !s.ref[0].Truncated {
+				t.Fatalf("ex=%+v ref=%+v", s.ex, s.ref)
+			}
+			assertRefusalScan(t, s.ref[0], true, true)
+		})
+	}
+}
+
 type failedReadDeadlineWriter struct{ *httptest.ResponseRecorder }
 
 func (*failedReadDeadlineWriter) SetReadDeadline(time.Time) error {

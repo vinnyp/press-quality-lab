@@ -36,15 +36,15 @@ The owner approved sending both sets on 2026-12-08.
 
 ### E-3. When a subject had finished sending a request
 
-QL34 makes a request an `incomplete` refusal only when "its subject had not finished sending when its invocation ended" (`live-and-replay.md`:433; QL34's "Closing" bullet and the §12 row on a CLI invocation that ends with an exchange still open). The text can be read two ways when a request's body reaches its normal end at about the moment its invocation ends:
+QL33's refusal records make a request an `incomplete` refusal only when "its subject had not finished sending when its invocation ended" (`live-and-replay.md`:433, which cites QL34; QL34's "Closing" bullet and the §12 row on a CLI invocation that ends with an exchange still open). The text can be read two ways for a request whose body reaches its normal end at about the moment its CLI invocation ends:
 
 - by the subject's state: a body whose read reached its normal end (`io.EOF`) was finished, whenever the relay observed that end;
 - by the relay's state: the request was finished only if the relay had accepted its body before it learned that the invocation had ended.
 
-No case of the corpus fixes either reading, so this entry is not an erratum of a rule. The owner chose the subject's state on 2026-12-08. From pull request #60, for a CLI invocation, whose subject cannot send anything once its process group has ended, the engine treats a body that reached its normal end as finished. Such a request still open at the invocation's end is an exchange closed as QL34 closes one, and a body that ended short is an `incomplete` refusal.
+No case of the corpus fixes either reading, so this entry is not an erratum of a rule. The owner chose the subject's state on 2026-12-08. From pull request #60, for a CLI invocation, whose subject cannot send anything once its process group has ended, the engine treats a body that reached its normal end as finished. Such a request still open at the invocation's end is an exchange closed as QL34 closes one. A body that ended short is an `incomplete` refusal.
 
-For a tool call or a server start, the server outlives the window, so the relay cannot observe when a byte was sent. Until the owner rules, the engine treats a body as finished only when the relay saw its normal end before the window's close reached it.
+The same pull request reads an `incomplete` request after its invocation ended, until its connection closes, within QL32's bounds, as QL47 requires (`live-and-replay.md`:669). The refusal is marked `truncated` whenever the relay did not read the whole of what the subject sent: when a bound or the grade's end cut the read, or when the read failed for any reason other than the subject closing its side early. A body that crosses QL32's size bound is the status 413 exchange on either side of the invocation's end. QL29's barrier is kept: the relay acknowledges a close only after the refusal is reported, and refusals keep the order in which the relay refused them (`live-and-replay.md`:769).
 
-The same pull request also reads an `incomplete` request after its invocation ended, until its connection closes, within QL32's bounds, as QL47 requires (`live-and-replay.md`:669). It marks the request truncated only when a bound or the grade's end cut the read. QL29's barrier is kept: the relay acknowledges a close only after the refusal is reported.
+A tool call's or a server start's window is unchanged. Under the barrier (`live-and-replay.md`:398), an exchange still in flight past a tool call's result is part of the call, so the window's close neither cuts nor refuses a request whose body is still arriving. A read error there is still an `incomplete` refusal.
 
 Under either reading, the effect of the window was to leave checks not measured, never to pass them.

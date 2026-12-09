@@ -83,11 +83,11 @@ Clauses named QL are in `live-and-replay.md`, QS and QP in `collection-rules.md`
 
 ## FL-7. When a subject had finished sending a request is not defined
 
-- **Clauses:** QL34 (the "Closing" bullet, the `incomplete` member of a refusal record, and the §12 row on a CLI invocation that ends with an exchange still open), QL29 (the barrier), QL47 (what the relay reads of requests).
-- **The trait:** a subject whose request body reaches its normal end at about the moment its invocation ends, for example a command that writes its last request just before its time budget runs out.
-- **What a conforming engine does:** QL34 makes such a request an `incomplete` refusal only when "its subject had not finished sending", and does not say whether that is the subject's state or the relay's. The engine follows the subject's state for a CLI invocation. For a tool call or a server start, it uses the relay's observation of the body's end before the window's close (errata E-3).
-- **Effect on the verdict:** under the relay's reading, the request becomes a refusal, so it is not counted as a call and its key-leak scan can end `scan_bound`. Under the subject's reading, it is an exchange. Either way, the checks it touches are not measured rather than wrong.
-- **Changes a verdict:** yes, for a subject whose last request ends in this window: a check that one reading leaves not measured, the other can measure. A later version should define "finished sending" by the body's own end, and say what a server window may observe.
+- **Clauses:** QL33 (the `incomplete` member of a refusal record, `live-and-replay.md`:433), QL34 (the "Closing" bullet, and the §12 row on a CLI invocation that ends with an exchange still open), QL29 (the barrier), QL47 (what the relay reads of requests).
+- **The trait:** a CLI subject whose request body reaches its normal end at about the moment its invocation ends, for example a command that writes its last request just before its time budget runs out.
+- **What a conforming engine does:** QL33 makes such a request an `incomplete` refusal only when "its subject had not finished sending", and does not say whether that is the subject's state or the relay's. The engine follows the subject's state (errata E-3).
+- **Effect on the verdict:** under the relay's reading, the request becomes a refusal, so it is not counted as a call, and its key-leak scan can end `scan_bound`. Under the subject's reading, it is an exchange. Either way, the checks it touches are not measured rather than wrong.
+- **Changes a verdict:** yes, for a subject whose last request ends in this window: a check that one reading leaves not measured, the other can measure. A later version should define "finished sending" by the body's own end.
 - **Touches judge 1.0:** no.
 - **Established by:** a flaky engine test whose timing hit the window, and a derivation from the sealed text.
 
