@@ -27,6 +27,9 @@ func (h *Handler) reserveRefusal(r *subjectRead) {
 // Caller holds h.mu. CLI EOF may later prove that the subject had finished;
 // that reservation is then released without emitting a refusal.
 func (h *Handler) closeReads(s *segment) {
+	if s.inv.Tool || s.inv.Engine {
+		return
+	}
 	for _, r := range s.reads {
 		if r.finished || r.closed {
 			continue
@@ -96,12 +99,13 @@ func (h *Handler) readSubject(controller *http.ResponseController, body io.Reade
 	if !stop() {
 		<-done
 	}
-	cut := int64(len(b)) > h.cfg.BodyLimit || isTimeout(err) || h.gradeCtx.Err() != nil
+	cut := int64(len(b)) > h.cfg.BodyLimit || isTimeout(err) || (h.gradeCtx.Err() != nil && !state.clean)
 	if int64(len(b)) > h.cfg.BodyLimit {
 		b = b[:h.cfg.BodyLimit]
 	}
 	if clearErr := controller.SetReadDeadline(time.Time{}); !benignDeadline(clearErr) {
 		err = errors.Join(err, clearErr)
 	}
+	cut = cut || (err != nil && !errors.Is(err, io.ErrUnexpectedEOF))
 	return b, cut, err
 }

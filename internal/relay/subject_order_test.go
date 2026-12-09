@@ -28,6 +28,9 @@ func TestSubjectRefusalReservations(t *testing.T) {
 		close(done)
 	}()
 	awaitValue(t, entered)
+	if first.reported == nil || second.reported == nil {
+		t.Fatal("missing refusal reservations")
+	}
 	if second.previous != first.reported {
 		t.Fatal("close did not reserve refusal order")
 	}

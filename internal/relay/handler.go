@@ -435,11 +435,16 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	if registered && status == 0 {
 		s.reads = append(s.reads, reading)
 	}
+	defer func() {
+		h.mu.Lock()
+		reading.finished = true
+		h.mu.Unlock()
+		reading.release()
+	}()
 	if status != 0 {
 		h.reserveRefusal(reading)
 	}
 	h.mu.Unlock()
-	defer reading.release()
 	if started != nil {
 		started()
 		started = nil
@@ -513,10 +518,7 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	}
 	h.mu.Lock()
 	reading.finished = true
-	// Interim server-window reading pending the owner's ruling: collection 1.2,
-	// live-and-replay.md:433 and :669. Only EOF observed before Close counts.
-	windowIncomplete := reading.closed && ((s != nil && s.inv.Server != "" && !reading.cleanBeforeClose) || (!reading.clean && cut))
-	if status == 0 && (readErr != nil || windowIncomplete) {
+	if status == 0 && readErr != nil {
 		h.reserveRefusal(reading)
 	}
 	h.mu.Unlock()
@@ -547,7 +549,7 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		}
 		return
 	}
-	if readErr != nil || windowIncomplete {
+	if readErr != nil {
 		stopDeadlines()
 		reading.wait()
 		h.reportFor(id, h.sink.Refusal(Refusal{Invocation: id, Rule: "QL34", Incomplete: true, Truncated: cut, RawHeaders: limitedHeader(rawHeader(r)), Request: req}))
@@ -570,7 +572,6 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 			h.reportFor(id, h.sink.Exchange(e))
 		}
 	}()
-
 	// A 431 never reads the body; credential evidence therefore covers headers and target only.
 	states, ci := h.credentials(r, body, s.inv)
 	e.Credentials = states
@@ -609,16 +610,16 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		respond(413, nil)
 		return
 	}
-	if ctx.Err() != nil || s.ctx.Err() != nil {
-		h.closeFailure(&e, ctx, subjectContext, s.ctx, context.Canceled)
-		panic(http.ErrAbortHandler)
-	}
 	if h.cfg.Mode == "replay" {
 		if h.playback == nil {
 			e.Closed, e.Cause = "failed", "remote_failed"
 			h.reportFor(id, errors.New("missing playback hook"))
 			w.WriteHeader(502)
 			return
+		}
+		if ctx.Err() != nil || s.ctx.Err() != nil {
+			h.closeFailure(&e, ctx, subjectContext, s.ctx, context.Canceled)
+			panic(http.ErrAbortHandler)
 		}
 		response, err := h.playback.Match(ctx, id, req, states)
 		if err != nil {
@@ -717,6 +718,10 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		h.reportFor(id, errors.New("plain HTTP requires verified identity"))
 		w.WriteHeader(503)
 		return
+	}
+	if ctx.Err() != nil || s.ctx.Err() != nil {
+		h.closeFailure(&e, ctx, subjectContext, s.ctx, context.Canceled)
+		panic(http.ErrAbortHandler)
 	}
 	h.mu.Lock()
 	h.calls++
