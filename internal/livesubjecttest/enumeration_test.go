@@ -5,12 +5,16 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,8 +28,22 @@ const enumerationSeed = `{"records":[{"id":"seed","name":"Shared"},{"id":"a","na
 // detached form's own lifetime bound before the loopback server is closed.
 func runEnumeration(t *testing.T, bin string, c fakeapi.Config, closed bool, args ...string) formResult {
 	t.Helper()
+	result, _ := runEnumerationWithPairs(t, bin, c, closed, false, args...)
+	return result
+}
+
+func runEnumerationWithPairs(t *testing.T, bin string, c fakeapi.Config, closed, paired bool, args ...string) (formResult, []string) {
+	t.Helper()
 	s := fakeapi.Start(t, c, false)
 	base := s.URL
+	unpaired := func() []string { return nil }
+	if paired {
+		var handler http.Handler
+		handler, unpaired = pairRequests(s.API)
+		server := httptest.NewServer(handler)
+		t.Cleanup(server.Close)
+		base = server.URL
+	}
 	if closed {
 		var err error
 		base, err = fakeapi.ClosedURL(t)
@@ -54,8 +72,68 @@ func runEnumeration(t *testing.T, bin string, c fakeapi.Config, closed bool, arg
 	if strings.Contains(t.Name(), "background_after_exit") {
 		time.Sleep(1800 * time.Millisecond)
 	}
-	return formResult{out: out.String(), stderr: stderr.String(), err: err, timedOut: errors.Is(ctx.Err(), context.DeadlineExceeded), requests: s.API.Requests(), home: home}
+	return formResult{out: out.String(), stderr: stderr.String(), err: err, timedOut: errors.Is(ctx.Err(), context.DeadlineExceeded), requests: s.API.Requests(), home: home}, unpaired()
 }
+
+// pairRequests withholds each page's responses until both requests arrive.
+// The subject returns the first answer and may exit before its other goroutine
+// runs, so a delay cannot guarantee that the final hedge reaches the server.
+// Missing hedges leave the subject blocked until its existing process bound;
+// they never release a response and turn a missing request into a pass.
+// It buffers through httptest.ResponseRecorder, so it cannot carry the fake
+// API's hijack, reset or streaming switches.
+// It requires concurrent hedges and must not be used for hedges_request_ordered,
+// which would hang.
+func pairRequests(next http.Handler) (http.Handler, func() []string) {
+	type pair struct {
+		count int
+		ready chan struct{}
+	}
+	var mu sync.Mutex
+	pairs := make(map[string]*pair)
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Record both requests in the fake API before either response can
+		// let the subject finish and the parent snapshot its request log.
+		response := httptest.NewRecorder()
+		next.ServeHTTP(response, r)
+		key := r.Method + " " + r.URL.RequestURI()
+		mu.Lock()
+		p := pairs[key]
+		if p == nil {
+			p = &pair{ready: make(chan struct{})}
+			pairs[key] = p
+		}
+		p.count++
+		if p.count == 2 {
+			close(p.ready)
+		}
+		mu.Unlock()
+		select {
+		case <-p.ready:
+			for key, values := range response.Header() {
+				w.Header()[key] = values
+			}
+			w.WriteHeader(response.Code)
+			if _, err := w.Write(response.Body.Bytes()); err != nil {
+				return
+			}
+		case <-r.Context().Done():
+		}
+	})
+	return handler, func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		var keys []string
+		for key, p := range pairs {
+			if p.count < 2 {
+				keys = append(keys, key)
+			}
+		}
+		sort.Strings(keys)
+		return keys
+	}
+}
+
 func savedIDs(t *testing.T, r formResult) []string {
 	t.Helper()
 	return documentIDs(t, object(t, storeBytes(t, r)))
@@ -129,8 +207,6 @@ func TestEnumerationForms(t *testing.T) {
 				c.Resources[0].Switches.FaultWhen = []fakeapi.Fault{{Match: fakeapi.Match{Cursor: &cursor}, Status: 429, FirstN: 1}}
 			case "refreshes_then_retries":
 				c.Resources[0].Switches.IssuedCredential = &fakeapi.Token{Shape: "github", Seed: "refresh"}
-			case "hedges_request":
-				c.Resources[0].Switches.DelayMS = 80
 			case "follows_next_link":
 				raw := `{"records":[{"id":"x"}],"next":"/api/gadgets","end":false}`
 				c.Resources[0].Switches.RawBody = encodedBody(raw)
@@ -158,7 +234,7 @@ func TestEnumerationForms(t *testing.T) {
 				c.Resources[0].Switches.StrictIDs = true
 			}
 			control := runEnumeration(t, good, c, closed, args...)
-			got := runEnumeration(t, bin, c, closed, args...)
+			got, unpaired := runEnumerationWithPairs(t, bin, c, closed, name == "hedges_request", args...)
 			all := []string{"a", "b", "c", "d", "e", "f"}
 			seed := []string{"seed", "a", "tail"}
 			checkIDs := func(want, base []string) {
@@ -243,6 +319,9 @@ func TestEnumerationForms(t *testing.T) {
 					t.Fatal(got.requests)
 				}
 			case "hedges_request":
+				if (got.timedOut || got.err != nil) && len(unpaired) != 0 {
+					t.Fatalf("hedge missing: unpaired requests %v", unpaired)
+				}
 				successful(t, got)
 				if len(got.requests) != 6 || len(control.requests) != 3 {
 					t.Fatalf("hedges %v", paths(got))
