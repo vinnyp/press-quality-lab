@@ -613,7 +613,11 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		return
 	}
 	if h.cfg.Mode == "replay" {
-		matchCtx, matchCancel := context.WithDeadline(matchParent, whole)
+		parent := ctx
+		if reading.closed {
+			parent = matchParent
+		}
+		matchCtx, matchCancel := context.WithDeadline(parent, whole)
 		defer matchCancel()
 		if h.playback == nil {
 			e.Closed, e.Cause = "failed", "remote_failed"

@@ -778,6 +778,44 @@ func TestSubjectReadDeadlineFailure(t *testing.T) {
 	}
 }
 
+func TestSubjectReplayBeforeClose(t *testing.T) {
+	const whole = 2 * time.Second
+	h, s := roundFixture(t, Config{Mode: "replay", Whole: whole}, Invocation{}, answer)
+	entered := make(chan struct{})
+	h.playback = playbackFunc(func(ctx context.Context, _ string, req Request, _ []State) (*Response, error) {
+		if string(req.Body) != "finished" {
+			t.Errorf("body=%q", req.Body)
+		}
+		close(entered)
+		<-ctx.Done()
+		return nil, ctx.Err()
+	})
+	r := httptest.NewRequest("POST", targetPath(), strings.NewReader("finished"))
+	r.Host = "127.0.0.1:1234"
+	done := make(chan bool, 1)
+	go func() { _, aborted := serve(t, h, r); done <- aborted }()
+	// Match starts only after the complete CLI body has been read.
+	awaitValue(t, entered)
+	start := time.Now()
+	if err := h.Close("one", testSegment); err != nil {
+		t.Fatal(err)
+	}
+	elapsed := time.Since(start)
+	if !awaitValue(t, done) {
+		t.Error("canceled exchange wrote a response")
+	}
+	if elapsed >= whole/2 {
+		t.Errorf("Close took %v, want less than %v", elapsed, whole/2)
+	}
+	if len(s.ref) != 0 || len(s.ex) != 1 {
+		t.Fatalf("ref=%+v ex=%+v", s.ref, s.ex)
+	}
+	e := s.ex[0]
+	if e.Class != "remote-failed" || e.Closed != "cut_by_engine" || e.Response != nil || string(e.Request.Body) != "finished" {
+		t.Fatalf("ex=%+v", e)
+	}
+}
+
 func TestSubjectReplayAfterClose(t *testing.T) {
 	for _, class := range []string{"foreign", "injected", "answered", "error", "unmatched"} {
 		t.Run(class, func(t *testing.T) {
