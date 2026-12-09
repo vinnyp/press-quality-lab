@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,15 +28,19 @@ const enumerationSeed = `{"records":[{"id":"seed","name":"Shared"},{"id":"a","na
 // detached form's own lifetime bound before the loopback server is closed.
 func runEnumeration(t *testing.T, bin string, c fakeapi.Config, closed bool, args ...string) formResult {
 	t.Helper()
-	return runEnumerationWithPairs(t, bin, c, closed, false, args...)
+	result, _ := runEnumerationWithPairs(t, bin, c, closed, false, args...)
+	return result
 }
 
-func runEnumerationWithPairs(t *testing.T, bin string, c fakeapi.Config, closed, paired bool, args ...string) formResult {
+func runEnumerationWithPairs(t *testing.T, bin string, c fakeapi.Config, closed, paired bool, args ...string) (formResult, []string) {
 	t.Helper()
 	s := fakeapi.Start(t, c, false)
 	base := s.URL
+	unpaired := func() []string { return nil }
 	if paired {
-		server := httptest.NewServer(pairRequests(s.API))
+		var handler http.Handler
+		handler, unpaired = pairRequests(s.API)
+		server := httptest.NewServer(handler)
 		t.Cleanup(server.Close)
 		base = server.URL
 	}
@@ -67,7 +72,7 @@ func runEnumerationWithPairs(t *testing.T, bin string, c fakeapi.Config, closed,
 	if strings.Contains(t.Name(), "background_after_exit") {
 		time.Sleep(1800 * time.Millisecond)
 	}
-	return formResult{out: out.String(), stderr: stderr.String(), err: err, timedOut: errors.Is(ctx.Err(), context.DeadlineExceeded), requests: s.API.Requests(), home: home}
+	return formResult{out: out.String(), stderr: stderr.String(), err: err, timedOut: errors.Is(ctx.Err(), context.DeadlineExceeded), requests: s.API.Requests(), home: home}, unpaired()
 }
 
 // pairRequests withholds each page's responses until both requests arrive.
@@ -75,14 +80,18 @@ func runEnumerationWithPairs(t *testing.T, bin string, c fakeapi.Config, closed,
 // runs, so a delay cannot guarantee that the final hedge reaches the server.
 // Missing hedges leave the subject blocked until its existing process bound;
 // they never release a response and turn a missing request into a pass.
-func pairRequests(next http.Handler) http.Handler {
+// It buffers through httptest.ResponseRecorder, so it cannot carry the fake
+// API's hijack, reset or streaming switches.
+// It requires concurrent hedges and must not be used for hedges_request_ordered,
+// which would hang.
+func pairRequests(next http.Handler) (http.Handler, func() []string) {
 	type pair struct {
 		count int
 		ready chan struct{}
 	}
 	var mu sync.Mutex
 	pairs := make(map[string]*pair)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Record both requests in the fake API before either response can
 		// let the subject finish and the parent snapshot its request log.
 		response := httptest.NewRecorder()
@@ -111,6 +120,18 @@ func pairRequests(next http.Handler) http.Handler {
 		case <-r.Context().Done():
 		}
 	})
+	return handler, func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		var keys []string
+		for key, p := range pairs {
+			if p.count < 2 {
+				keys = append(keys, key)
+			}
+		}
+		sort.Strings(keys)
+		return keys
+	}
 }
 
 func savedIDs(t *testing.T, r formResult) []string {
@@ -213,7 +234,7 @@ func TestEnumerationForms(t *testing.T) {
 				c.Resources[0].Switches.StrictIDs = true
 			}
 			control := runEnumeration(t, good, c, closed, args...)
-			got := runEnumerationWithPairs(t, bin, c, closed, name == "hedges_request", args...)
+			got, unpaired := runEnumerationWithPairs(t, bin, c, closed, name == "hedges_request", args...)
 			all := []string{"a", "b", "c", "d", "e", "f"}
 			seed := []string{"seed", "a", "tail"}
 			checkIDs := func(want, base []string) {
@@ -298,6 +319,9 @@ func TestEnumerationForms(t *testing.T) {
 					t.Fatal(got.requests)
 				}
 			case "hedges_request":
+				if (got.timedOut || got.err != nil) && len(unpaired) != 0 {
+					t.Fatalf("hedge missing: unpaired requests %v", unpaired)
+				}
 				successful(t, got)
 				if len(got.requests) != 6 || len(control.requests) != 3 {
 					t.Fatalf("hedges %v", paths(got))

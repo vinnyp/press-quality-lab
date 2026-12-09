@@ -548,7 +548,8 @@ func TestCanceledReplayAndCanaryWaitClosure(t *testing.T) {
 					// Wait until the complete request has reached the canary wait.
 					// EOF notification is too early: readLimited still checks
 					// cancellation before accepting the body as complete.
-					h.canaryWaitHook = func() { close(entered) }
+					var enteredOnce sync.Once
+					h.canaryWaitHook = func() { enteredOnce.Do(func() { close(entered) }) }
 				}
 				ctx, cancel := context.WithCancel(context.Background())
 				defer cancel()
