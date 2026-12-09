@@ -34,12 +34,12 @@ CLI invocations and server starts agree on the first two and differ only on the 
 
 | Window | Close cancels the segment | Close reserves a refusal for an open read | Process ends with the window | A request still open at Close |
 |---|---|---|---|---|
-| CLI invocation | yes | yes; a read that ends without error releases it | yes | a read error is an incomplete refusal. Crossing the size bound is a 413 bound exchange. Otherwise it is an exchange closed as QL34 closes one. |
+| CLI invocation | yes | yes; a read that ends without error releases it | yes | a read error is an incomplete refusal. Crossing the size bound is a 413 bound exchange. Otherwise a foreign credential gets 403 and an injected stimulus gets its status; a request that would be forwarded is closed as QL34 closes one (`cut_by_engine`). |
 | Server start (`Server` set, `Tool` and `Engine` false) | yes | yes, from the relay's state at Close | no | incomplete refusal unless the read had reached EOF before Close, even if the body later crosses the size bound |
 | Tool call | no | no | no | a read error is an incomplete refusal |
-| Engine window | no | no | no | a read error is an incomplete refusal |
+| Engine window | no | no | n/a (the engine sends the request) | a read error is an incomplete refusal |
 
-`closeReads` in `internal/relay/subject.go` returns at once for tool and engine windows. The server-start check is `serverIncomplete` in `internal/relay/handler.go`. Close cuts no subject read in any window. Only Stop, which cancels the grade, cuts an open read.
+`closeReads` in `internal/relay/subject.go` returns at once for tool and engine windows. The server-start check is `serverIncomplete` in `internal/relay/handler.go`. Close cuts no subject read in any window. Apart from QL32's bounds, only Stop, which cancels the grade, cuts an open read.
 
 Replay differs as well. Match ran under the segment-cancelled context, so a body that finished after Close was cut before Match could decide it. As a result, `unmatched`, a foreign credential and an injected recording were never decided.
 
