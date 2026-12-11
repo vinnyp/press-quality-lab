@@ -390,6 +390,11 @@ func sourceProblems(root string) ([]string, error) {
 		if err != nil {
 			return err
 		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		problems = append(problems, probeSourceProblems(filepath.ToSlash(rel), string(data))...)
 		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
 		if err != nil {
 			return err
@@ -407,6 +412,9 @@ func sourceProblems(root string) ([]string, error) {
 			}
 			if filepath.ToSlash(filepath.Dir(rel)) == "cmd/pql-suite" && dep == module+"/internal/confine" && !suiteUtilityOnly(file, imp) {
 				problems = append(problems, filepath.ToSlash(rel)+": source selected outside cmd/pql")
+			}
+			if strings.HasPrefix(filepath.ToSlash(rel), "cmd/") && dep == module+"/internal/steeringprobe" {
+				problems = append(problems, filepath.ToSlash(rel)+": forbidden steering probe import")
 			}
 			if dep == "C" {
 				problems = append(problems, filepath.ToSlash(rel)+": import C")

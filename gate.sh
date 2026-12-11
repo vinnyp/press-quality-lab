@@ -92,6 +92,21 @@ for tags in scripted necessity_test scripted,necessity_test; do
   step "test-$tags" env GOFLAGS="-mod=readonly -tags=$tags" go test -count=1 ./...
 done
 
+# Exploratory probes are linted and compiled, never executed by the gate.
+step vet-steering-probe go vet -tags=steering_probe ./...
+step staticcheck-steering-probe staticcheck -tags=steering_probe ./...
+step errcheck-steering-probe errcheck -tags steering_probe -blank -asserts ./...
+compile_steering_probe() {
+  local out
+  out="$(mktemp -d "${TMPDIR:-/tmp}/pql-probe-compile.XXXXXX")" || return
+  if ! go test -c -tags=steering_probe -o "$out/" ./internal/steeringprobe/...; then
+    rm -rf "$out"
+    return 1
+  fi
+  rm -rf "$out"
+}
+step compile-steering-probe compile_steering_probe
+
 compile_evidence() {
   local tags="$1" out packages pkg index=0
   out="$(mktemp -d "${TMPDIR:-/tmp}/pql-evidence-compile.XXXXXX")" || return

@@ -45,6 +45,10 @@ func filesystemProblems(path string, source any) ([]string, error) {
 	}
 	var problems []string
 	forbidden := func(pkg, name string) bool {
+		// The probe owns its temporary launch tree and inspects instruction ancestors.
+		if filepath.ToSlash(path) == "steeringprobe/launch.go" && pkg == "os" && (name == "RemoveAll" || name == "Lstat") {
+			return false
+		}
 		// The helper listener owns only its private socket directory.
 		if filepath.ToSlash(path) == "gateway/gateway.go" && pkg == "os" && (name == "Chmod" || name == "Remove") {
 			return false
