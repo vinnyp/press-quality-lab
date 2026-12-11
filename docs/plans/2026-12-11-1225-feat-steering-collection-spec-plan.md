@@ -14,7 +14,7 @@ Ids in this plan carry an `S` prefix (SR, SKD, SA, SF, SAE), so the repository's
 
 ## Goal Capsule
 
-- **Objective.** The owner can trust a live steering grade of one real printed CLI. Every authored prompt is measured by trials whose text, tools, isolation, outcome rules and cost are fixed in a sealed specification. Phase 7 can then build steering into the grade command without inventing behaviour, and phase 8 can run the milestone's live steering grade.
+- **Objective.** The owner can trust a live steering grade of one real printed CLI. Every authored prompt is measured by trials whose text, tools, isolation, outcome rules and cost are fixed in a sealed specification. Phase 6 also builds the scripted pipeline through the grade command, so phase 7 adds only the live Claude Code driver and its smoke run without inventing behaviour, and phase 8 can run the milestone's live steering grade.
 - **Means.** Steering collection specification 1.0, a minimal conformance collection specification 1.3, the SR3 amendments to R43 and R62, a scripted agent behind the agent interface, and a steering corpus run through the test entry (engine plan §5, phase 6). The engine runs that corpus end to end through the grade command (KTD1, KTD5).
 - **Product authority.** The owner ratifies steering 1.0, conformance 1.3 and the SR3 amendments together, and approves the count and cost of every paid run, including the SR45 probe. The Claude Code driver and its live smoke run (phase 7), phase 8's live grade, and the predecessor-parity gaps deferred on 2026-12-11 are not active scope.
 - **Open blockers.** None. The SR45 probe (U5) gates the specification text, not the start of work.
@@ -387,7 +387,7 @@ Enrichment kept every SR, SKD, SA, SF and SAE id. The owner's planning answers o
   10. Send the framing and the prompt.
 
   Every step's fault rows have a test in the first gateway slice: no acknowledgement, a slow acknowledgement, the peer exiting after it acknowledged, a stale helper and a second helper connection (`docs/solutions/integration-issues/cli-subject-started-before-relay-acknowledged-open.md`). A second connection with the trial's token, after Claude Code restarts a helper that exited, is journaled and errors the trial under the gateway-failure row. A connection with another trial's token is refused and logged without touching the current trial.
-- KTD15. **Two new relay window kinds, each with its own Close row and mutant test.** One window spans the subject server's lifetime in a trial. The other spans one forwarded tool call. Close on a tool-call window ends attribution to that call. Close on the lifetime window ends the segment. A test breaks each row (`docs/solutions/` learning on Close changes per window kind and mode, and #61).
+- KTD15. **Two new relay window kinds, each with its own Close row and mutant test.** The lifetime window opens on the trial's segment when the subject server starts and stays active for the whole trial. A tool-call window is nested inside it: `Open` accepts a tool-call window on an active lifetime window of the same server, which today's handler refuses as a reused segment, and the handler attributes each request to the innermost active window. Traffic outside any tool-call window goes to the lifetime window. Close on a tool-call window ends attribution to that call and returns attribution to the lifetime window. Close on the lifetime window ends the segment. The specification's Close table says how each row differs from conformance's server-start and tool-call rows. A test breaks each row (`docs/solutions/` learning on Close changes per window kind and mode, and #61).
 - KTD16. **The test entry is `--agent scripted` with `--agent-script <file>`, scripted builds only.**
   - A released build parses both flags and rejects them with exit 2 under the QT1 reading of "usage code", which steering 1.0 states (R24, R32, AE35).
   - Until phase 7 builds the Claude Code driver, a released build also rejects any live steering scope with exit 2, `--plan-only` included, so no nonce is issued for a plan nothing can run.
@@ -484,7 +484,7 @@ docs/specs/
   steering-collection-1.0-seal.md
 docs/spikes/<date>-steering-probe.md (U5)
 docs/steering.md                     user guide (U19)
-internal/agent/  internal/gateway/  internal/gatewaywire/  internal/steering/  internal/steeringprobe/
+internal/agent/  internal/gateway/  internal/gatewaywire/  internal/steering/  internal/scripted/  internal/steeringprobe/
 testdata/live-subject/form_steer*.go
 scripts/migrate-collection-1.3.py  scripts/check-steering-captures.py
 ```
@@ -554,7 +554,7 @@ scripts/migrate-collection-1.3.py  scripts/check-steering-captures.py
 | U9 | Steering corpus, runner and captures | `docs/specs/steering-collection-1.0/cases/`, `runner.py`, `captures/`, `scripts/check-steering-captures.py` | U8 |
 | U10 | Engine moves to conformance 1.3 | `internal/kitpath/`, `internal/standing/`, `internal/subject/`, `internal/plan/`, `internal/record/`, scripts | U7, G1 |
 | U11 | Agent interface and scripted agent | `internal/agent/`, `internal/scripted/` | U8, G1 |
-| U12 | Gateway in `pql`: helper, subject wiring and relay windows | `cmd/pql/`, `internal/relay/`, `internal/relaywire/`, `internal/importguard/testdata/` | U3, U10 |
+| U12 | Gateway in `pql`: helper, subject wiring and relay windows | `cmd/pql/`, `internal/relay/`, `internal/relaywire/`, `internal/importguard/testdata/` | U3, U4, U10 |
 | U13 | Walking skeleton | `cmd/pql/`, `internal/corpusrunner/` | U11, U12 |
 | U14 | Trial journal, store, lock and recovery | `internal/store/`, `cmd/pql/` | U13 |
 | U15 | Steering collector and judge input | `internal/steering/`, `internal/record/`, `internal/grade/`, `internal/scorecard/` | U13 |
@@ -612,7 +612,7 @@ Waits on: nothing.
 - `internal/livesubjecttest/` (tests of the new form)
 
 **Approach:** Through the existing `mcpVariant` hooks the steering form adds:
-- a listing hook that serves a configured number of tools with realistic descriptions, across pages;
+- a listing hook that serves a configured number of tools, across pages, with generated synthetic names and descriptions; the only properties taken from the owner's subject are the tool count and the description-length distribution, stated as counts;
 - a call log of every `tools/call` received, written under the subject's home;
 - a start delay;
 - an echo tool that returns its API key in a result and another that returns it in an error;
@@ -654,7 +654,7 @@ Waits on: nothing.
 **Execution note:** Build the launch-step fault rows first, as tests with a fake client and a fake subject, before the forwarding logic.
 
 **Test scenarios:**
-- A refused call never appears in the steering form's call log, and its result has `isError: true` with the refusal text.
+- A refused call never appears in the fake subject's call log, and its result has `isError: true` with the refusal text.
 - With a cap of N on one tool, N+2 calls in one burst give N forwarded and 2 refused, and all N+2 are journaled (SAE13).
 - An echoed key in a result and in an error response reaches the client masked in every QL23 form (SAE15).
 - The subject exiting mid-call gives that call the subject-gone text, and the journal records the exit (SAE11).
@@ -674,7 +674,9 @@ Waits on: nothing.
 
 **Dependencies:** U2, U3.
 
-**Files:** `internal/steeringprobe/` under `//go:build steering_probe`: the probe test, the KTD10 launcher, the canaries, a test-built helper program, and the report writer.
+**Files:**
+- `internal/steeringprobe/` under `//go:build steering_probe`: the probe test, the KTD10 launcher, the canaries, a test-built helper program, and the report writer.
+- `internal/unconfined/relay_probe.go` under `//go:build steering_probe`: a constructor that takes an explicit `pql-relay` path, built by the probe with the same tags, and skips the build-stamp check. A test binary cannot pass that check, because `CheckRelay` looks beside `os.Executable()` and compares VCS stamps a test binary does not carry. The untagged and `scripted` builds do not contain this file.
 
 **Approach:**
 1. Print the planned trial count and dollar ceiling, and refuse to start unless both environment values are set.
@@ -683,13 +685,16 @@ Waits on: nothing.
    - a negative-control prompt;
    - both credential kinds;
    - the canaries for the pre-prompt route, the helper's environment and planted instruction files.
-3. Run the read-only set on the owner's subject through `pql-relay`, built from the tree, with the owner's credentials taken from the environment.
+3. Run the read-only set on the owner's subject through `pql-relay`, built from the tree, with the owner's credentials taken from the environment. The forwarded set is exactly the tools the owner's 1.2 subject file declares with remote effect none (R53), never the subject's own annotations. The harness refuses to start if that set holds a tool declared as a writer or not declared at all, and every other served tool gets the gateway's refusal.
 4. Record each SR45 check as passed, failed or unknown, with its evidence. Write masked captures and the summary outside the repository.
 
 **Test scenarios:**
 - Against a fake Claude Code executable that replays a recorded stream, the harness parses the session report, the calls, the end and the cost.
 - A check with no evidence reports unknown.
 - The run stops at the configured trial count and dollar ceiling.
+- Against the steering form, a forwarded call appears in the form's call log, and a refused call never does.
+- In the read-only configuration, a call to a writer is refused and never appears in the steering form's call log.
+- A build without the `steering_probe` tag has no probe relay constructor.
 
 **Verification:** the tag set compiles in `./gate.sh`; a dry run against the fake executable passes.
 
@@ -710,9 +715,14 @@ Waits on: PR1 merged.
 **Approach:**
 1. State the planned count and cost to the owner and wait for approval.
 2. Run U4's synthetic set, then the read-only set.
-3. Record each check, the limits measured, and the observed calls and cost.
-4. Give the owner a projected cost and wall time for the first real grade. The owner sets its budget.
-5. Choose the synthetic captures that U9 masks and tracks.
+3. Record each check, the limits measured, and the observed calls and cost. Also record:
+   - how Claude Code reports a model-service error it retries itself (the `system/api_retry` event);
+   - whether each read tool called on the owner's subject returns data under SR14's fresh home; a failure goes to the owner;
+   - which harness-profile values no real-subject trial could size, such as write-call latency and write-flow turns and wall time;
+   - whether a copy of the Claude Code executable in a run directory runs;
+   - the profile each capture was taken under.
+4. Give the owner a projection per prompt at the default declared count of 40: expected and worst-case dollars and wall time, including the most replacement trials. The owner gives a planned prompt count for the first real grade and sets its budget as that count and a total, so phase 8's prompt choice is checked against it.
+5. Choose the synthetic captures that U9 masks and tracks, only from trials run under the profile U8 seals. If the profile changes after the run, rerun the capture trials under the final profile, within a count the owner approves, before U9. List each row of SR21's table that only the real driver reaches and that no probe trial produced.
 6. A failed check goes to the owner before U8's profile or SR21 table is drafted.
 
 **Test expectation:** none. This is an evidence run.
@@ -740,7 +750,8 @@ Waits on: PR1 merged first, and U5 recorded.
 - `docs/plans/2026-11-21-engine-plan.md`:
   - §3 marked as specified;
   - §4 rows from KTD5;
-  - §5 phase 6 and phase 7 remapped: phase 6 builds slices g, h and j for scripted runs, phase 7 keeps slice k, and slice i is dropped for 1.0.
+  - §5 phase 6 and phase 7 remapped: phase 6 builds slices g, h and j for scripted runs, phase 7 keeps slice k, and slice i is dropped for 1.0;
+  - §6 schedule: the phase 6 and phase 7 rows restated for the remap.
 - this plan's amendments section
 
 **Test scenarios:**
@@ -764,6 +775,8 @@ Waits on: PR1 merged first, and U5 recorded.
   - QR2's carry-forward;
   - every schema's version constant;
   - the subject-file schema's open steering object;
+  - `record.schema.json` and `json-report.schema.json`, each with an open `steering` object that steering 1.0's record and report schemas validate, as KTD6 does for the subject file;
+  - a QL59 row, with its cause in the JSON-report schema, for a live run refused because another live run holds the subject-file path's lock (KTD12), with its position, exit code and standing;
   - the stated-plan schema's mixed scope.
 - `scripts/migrate-collection-1.3.py` and its test in `scripts/test_migrate_collection.py`
 
@@ -778,6 +791,8 @@ Waits on: PR1 merged first, and U5 recorded.
 - A field outside the listed set changing fails the test.
 - Each QL1 cell has a case with its stated outcome.
 - The moved subject file keeps every offline and live check id.
+- A second live run on a locked subject-file path has a case under the new QL59 row.
+- A steering record and report validate against 1.3's record and report schemas.
 
 **Verification:** 1.3's runner passes in draft mode under `./check.sh`.
 
@@ -789,18 +804,20 @@ Waits on: PR1 merged first, and U5 recorded.
 
 **Dependencies:** U5, U6.
 
-**Files:** `docs/specs/steering-collection-1.0/` text files with the steering clause family (KTD7), a fixed-texts file, `schema/` (steering object, launch record, observation record, transcript reference, scripted-agent script, case, harness profile), and `examples/` with `examples/invalid/`.
+**Files:** `docs/specs/steering-collection-1.0/` text files with the steering clause family (KTD7), a fixed-texts file, `schema/` (steering object, launch record, observation record, transcript reference, record and report steering objects, scripted-agent script, case, harness profile), and `examples/` with `examples/invalid/`.
 
 **Approach:** Write closed tables, each row with its id:
 - end kinds, with outcome and cost charged;
-- SR21's errored table, with launch, trial and run-level rows. It places every relay outcome, the credential-found-by-scan row and the helper-reconnect row;
+- SR21's errored table, with launch, trial and run-level rows. It places every relay outcome, the credential-found-by-scan row and the helper-reconnect row. A trial that ends at a limit after a reported model-service retry is errored under the model-service row. An end the driver cannot classify into a stated end kind is errored under the malformed-transcript row;
+- a rejection row: a build that offers no agent for live steering refuses a live steering scope, the plan-only run included, with `mode_usage` exit 2 before any plan;
 - stop kinds, with exit code, whether the judge runs, the record's incomplete marker and the nonce state;
 - the launch sequence and its bounds (KTD14);
-- Close rows for the two window kinds (KTD15);
+- Close rows for the two window kinds, and how each differs from conformance's server-start and tool-call rows (KTD15);
+- what the gateway does with the subject's server, and with later calls, after a forwarded call passes its per-call bound;
 - the canonical form (KTD4) and the condition (SR24);
-- the harness profile from U5;
+- the harness profile from U5, including Claude Code's retry count (`CLAUDE_CODE_MAX_RETRIES`); for each value no real-subject trial sized, the text names the gap and the margin applied to the synthetic writer trials;
 - KTD12's defaults;
-- the worst-case formula, deterministic over a named price table, maximum output tokens and context ceiling.
+- the worst-case formula, deterministic over a price table sealed in steering 1.0 with the models and prices current at the seal, maximum output tokens and context ceiling. A model the table does not hold cannot be stated, and a price change needs a new steering version. A table the subject file declared could understate a price and weaken the dollar cap (SKD7).
 
 Then:
 - State the readings: SR40 to SR44, the QT1 reading of "usage code", and the owner's rulings of 2026-12-11.
@@ -824,7 +841,7 @@ Then:
 **Files:**
 - `docs/specs/steering-collection-1.0/cases/`, `runner.py`, `common.py`, `CASES.md`
 - `subjects/steer-forms.json`, moved from `internal/formtest/testdata/`
-- `captures/` (masked synthetic Claude Code output from U5)
+- `captures/` (masked synthetic Claude Code output from U5, each taken under the sealed profile)
 - `scripts/check-steering-captures.py`, a tracked-capture content guard beside `internal/docrefs/u19_guards_test.go`
 
 **Approach:**
@@ -832,11 +849,13 @@ Then:
 2. Every case's expected record comes from the specification's text, checked by a Python oracle that shares no code with the engine.
 3. Every not-measured case has a repaired twin.
 4. A coverage script maps each SR38 item and each closed-table row to at least one case.
+5. Before a capture is tracked, every value that comes from the owner's Claude account or session is replaced with a fixed synthetic placeholder: session, message and request ids, uuids, the account object, cwd, plugin paths and `apiKeySource`.
+6. A capture for a row of SR21's table that no probe trial produced is derived from captured output, marked so in `CASES.md`, and listed as unobserved in the probe record.
 
 **Execution note:** G1 reviews U7 to U9 together, then the blind derivation runs (KTD17).
 
 **Test scenarios:**
-- The capture guard fails on a planted value that is not synthetic.
+- The capture guard fails on a planted value that is not synthetic, on an event key outside its closed allowlist, and on any account or session field whose value is not its placeholder.
 - The runner refuses stray files and a draft run once `KIT.sha256` exists.
 - The coverage script fails when a closed-table row has no case.
 - The phase-7 list in `CASES.md` matches the cases the runner skips (KTD18).
@@ -901,7 +920,7 @@ Then:
 
 **Requirements:** SR14, SR15, SR21, SR34; KTD2, KTD12, KTD14, KTD15, KTD19.
 
-**Dependencies:** U3, U10.
+**Dependencies:** U3, U4, U10.
 
 **Files:**
 - `cmd/pql/hidden.go` (`__pql_gateway`)
@@ -917,6 +936,7 @@ Then:
 
 **Test scenarios:**
 - A test breaks each new Close row, and the test for that row fails.
+- A tool-call window opens nested inside the active lifetime window, and each request is attributed to the innermost active window.
 - Subject traffic between calls is attributed to the lifetime window and kept, not refused (KTD12).
 - The helper exits on end of input, and refuses to start when a Claude credential variable is set.
 - `TestCommandDependencies` fails until the darwin list is refreshed.
@@ -933,7 +953,7 @@ Then:
 
 **Files:** `cmd/pql/steering_scripted.go`, one steering case run by `internal/corpusrunner/`.
 
-**Approach:** Wire the test entry to state a minimal plan, run one scripted trial through the gateway to the steering form and the fake API, store a minimal record, call the judge and print the scorecard.
+**Approach:** Wire the test entry to state a minimal plan, run one scripted trial through the gateway to the steering form and the fake API, store a minimal record, call the judge and print the scorecard. The steering run path is untagged code linked into released `pql`: the import guard lets the scripted build differ only by `internal/scripted`, and lets at most two `cmd/pql` files select a source, which `grade_scripted.go` and `grade_released.go` already do. Only `grade_scripted.go` selects `internal/scripted`; `steering_scripted.go` holds scripted-tagged wiring that does not import it.
 
 **Test scenarios:** The single case's whole record matches its expected record, and the subject's call log shows the forwarded call.
 
@@ -949,12 +969,13 @@ Then:
 
 **Files:** `internal/store/` (trial journal, run lock, recovery), `cmd/pql/` (recovery before the plan; stopping an orphaned process group), scripted fault seams.
 
-**Approach:** Add the trial journal beside the record store, using the same durable write. Write in KTD13's order. Take the run lock before recovery and before any plan is stated. Name the scripted kill points in `scripted`-tagged seam files, as `cmd/pql/live_seams_scripted.go` does.
+**Approach:** Add the trial journal beside the record store, using the same durable write. Write in KTD13's order. Take the run lock before recovery and before any plan is stated. Name the scripted kill points in `scripted`-tagged seam files, as `cmd/pql/live_seams_scripted.go` does. The launch record names Claude Code's process group and its leader's start time.
 
 **Test scenarios:**
 - Killing pql at each named point gives the recovery outcome SR27 states: before the mark, a launch failure with no index; after the mark, errored and charged its worst case.
 - A lock held by a live process refuses a second steering run and a second conformance live run on the same subject-file path.
 - A lock whose holder is gone, or whose pid now belongs to another process start, is taken over.
+- Recovery stops an orphaned process group only when its leader still has the recorded start time, and records an orphan it could not confirm.
 - Deleting a transcript changes no pool and no judge input, and the record shows the deletion.
 - An unmasked credential found by the pre-store scan stops the run under its row, and the artifact is not stored.
 - A scripted run cannot write under the live store root.
@@ -994,13 +1015,14 @@ Then:
 
 **Files:** `internal/plan/stated.go` (the steering section, the executable's path, digest and version), `internal/plan/live.go` (mixed scope), `internal/store/approvals.go` (the cap in the approval form), `scripts/stated_plan.py`, `scripts/validate-engine-stated-plan.py`.
 
-**Approach:** Extend the stated plan with a steering section beside the conformance one. Keep `plan_version` as 1.3's schema sets it. Extend the QL27 approval form with the dollar cap, so one approval covers a mixed scope. Change `scripts/stated_plan.py` in the same commit, so the independent digest oracle and the engine agree.
+**Approach:** Extend the stated plan with a steering section beside the conformance one. Keep `plan_version` as 1.3's schema sets it. Extend the QL27 approval form with the dollar cap, so one approval covers a mixed scope. Change `scripts/stated_plan.py` in the same commit, so the independent digest oracle and the engine agree. When U5 found that a copied executable runs, pql copies the resolved Claude Code executable into the run directory when the plan is stated, checks its digest, and launches every trial from that copy, so an update of the installed copy elsewhere does not stop an approved run (SR13).
 
 **Test scenarios:**
 - Each writer's maximum is trials times its cap, and the API-call maximum follows SR30's formula. The Python oracle's digest equals the engine's.
 - Before each trial the cap is checked against that trial's worst case, and the trial does not start when the cap would be passed (SAE4).
 - A trial with no reported cost is charged its worst case.
 - A different executable at launch stops the run.
+- Replacing the installed executable after approval does not stop a run that launches from its copy.
 - With no frozen list every pool is new, and the run continues after the SR6 check.
 - A tool-list mismatch after approval records the new list and stops (SAE7).
 
@@ -1019,7 +1041,7 @@ Then:
 **Approach:** Follow the released and scripted split of `--verifier` in `cmd/pql/grade_released.go` and `grade_scripted.go`. Put the scope, mode and build checks before any plan is stated. Run a mixed scope's conformance part through the existing live path, and its steering part through U15's collector. Take exit codes from U8's stop-kind table.
 
 **Test scenarios:**
-- A released build rejects `--agent scripted` with exit 2 (AE35, SAE9). It also rejects a live steering scope, `--plan-only` included, with exit 2.
+- A released build rejects `--agent scripted` with exit 2 (AE35, SAE9). It also rejects a live steering scope, `--plan-only` included, with exit 2 under U8's rejection row.
 - A live compare scope is refused with exit 2 before any plan is stated (SAE10).
 - A replay steering scope is refused (SR3).
 - A test run is labelled as one and cannot be anchored (R32).
@@ -1140,8 +1162,35 @@ Waits on: PR2 merged first.
 - Every scripted steering case and every 1.3 case passes in CI, and the migrated cases keep their judge input and outcomes.
 - A released build rejects the test entry and any live steering scope with exit 2.
 - The requirements and the engine plan carry U6's amendments.
-- The owner has the probe's projection and has set the first real grade's budget.
+- The owner has the probe's per-prompt projection and has set the first real grade's budget as a prompt count and a total.
 - PR3 records the private-half scoring counts.
 - Every pull request passed its review gate with no open Blocker or Major, and PR2 states its macOS evidence.
 - Every worktree and branch made for the work is removed once its work lands or is dropped.
 - No abandoned experiment, test-only helper left behind by U12, scratch file or dead code remains in any diff.
+
+## Deferred / Open Questions
+
+These entries are review items left for the author. They do not block implementation.
+
+### From 2026-12-11 review
+
+- **The gateway unit's method list reads as refusing tool listing and tool calls** — U3, gateway and helper wire (P1, whole-doc cross-model reviewer, confidence 100)
+
+  An implementer who follows U3's first step literally would refuse `tools/list` and `tools/call`, so neither the probe nor a scripted trial could reach the subject. U3 says the server side serves `initialize` and "refuses everything else", while the decision on the gateway's protocol (KTD3) also serves `notifications/initialized`, `ping`, `tools/list` and `tools/call`.
+  Change: make U3's first step serve the five methods KTD3 names and refuse every other method with `-32601`.
+
+- **Tool definitions the subject serves are not masked** — U3, gateway and helper wire (P1, security-lens cross-model reviewer, confidence 75)
+
+  A subject server that puts its credential in a tool description, input schema, annotation or server instruction would hand it to Claude Code and into the stored condition. The requirement on credentials (SR34) masks every message forwarded to Claude Code, but U3 masks only results and errors, and the gateway serves the subject's tool fields (KTD4).
+  Change: mask subject credentials in every served tool field and server instruction before serving or storing them, compute the canonical condition over the masked fields, and test a credential echoed in each field.
+
+- **Subject traffic between tool calls is not bounded by the approved maximum** — SR30, the stated plan, and KTD12, the trial defaults (P1, whole-doc cross-model reviewer, confidence 75)
+
+  An approved run could make more API calls than its stated maximum, because the subject's requests between tool calls are counted but nothing caps them. The stated maximum counts forwarded tool calls and server starts only.
+  Change: cap the lifetime window's traffic outside any tool-call window at the declared calls per server start (R54), which the stated maximum already counts; past that cap the relay refuses as it does in 1.2, and the trial is kept.
+
+- **A live-safe writer can publish model-chosen or injected text where anyone can see it** — SR7, live-safe marking (P2, security-lens reviewer, confidence 50; owner decision)
+
+  The aim of the live-safe rule (SKD14) is that steering trials never reach real people, but its test admits writers whose effect is publicly visible, such as a listing title or profile field. A tool result can carry third-party text, such as a buyer's message, that steers the agent toward such a writer, so text the owner never wrote could be published under the owner's name. Narrowing the rule changes a decision the owner approved.
+  Change: add a third live-safe condition, that the writer's effect is not visible to anyone outside the owner's account, and extend SR44's disclosure to say that tool results carry third-party content that can steer the agent toward live-safe writers.
+
