@@ -301,6 +301,7 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
 	"internal/livesubjecttest/steering_test.go":        "3a04504ebe8b93f875e43e35c62604103aeae9a6e1c698039a392ee339ee23c9",
+	"internal/gateway/server_process_test.go":          "c023a650f1d4b63d889985cbdca7ae0434445acc4ce3cc34fe0e364b0d8611d5",
 	"cmd/pql/u19_j_test.go":                            "8a83c96656ffb56eff3ef5738b6a20dd1db52dd6c2209afa55bb13aab2bef021",
 	"internal/docrefs/u19_guards_test.go":              "6052ae13e2da6ff8b78a91bb0558d32f67f99df18df662b3ebe33e1e076111a0",
 	"cmd/pql/u19h_test.go":                             "ea3a1a19866c7ac1e2afaa52154cd733939e7e0df10c5fd264c71683f2872a04",
@@ -371,7 +372,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/docrefs/ledger_test.go":                  "7fb3101422d9c5553093935f9c1e5ca5a722204bf1b5daa96ef972b3db534c3b",
 	"internal/formtest/form_test.go":                   "6edc7785aa8bc9e1e0a3d787111bb1a43bbf00d155d42251dc1fbb9b744eb5bd",
 	"internal/importguard/gate_test.go":                "cf3796e2a5283c67da7a29967077d2920569855f97b7d858ca7ac462b8921bf4",
-	"internal/importguard/importguard_test.go":         "d648e4fc7d14ebc8ac4c31b8f42fa03030d6edd263e82debb3897d2c64e1530a",
+	"internal/importguard/importguard_test.go":         "1c13ae68b544edb679595669df51d5e42d0a3852fc871f5ab096358f33131bd6",
 	"internal/judge/review_round3_test.go":             "d797481a7e9cba8096944408c1e67a008026a4bfecbff702caac90d390635e7e",
 	"internal/confine/fix1_darwin_arm64_test.go":       "ac8f1f7174ec8a72ed8a70cf33d79fa6009a0cf804df2cc438e1408ed7e499de",
 	"internal/confine/necessity_build_darwin_test.go":  "b4823e2dbfdc97e6c0c306f80328b13e2a6015e77f7bf108921fd4cb859e503a",

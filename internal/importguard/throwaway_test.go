@@ -45,6 +45,10 @@ func filesystemProblems(path string, source any) ([]string, error) {
 	}
 	var problems []string
 	forbidden := func(pkg, name string) bool {
+		// The helper listener owns only its private socket directory.
+		if filepath.ToSlash(path) == "gateway/gateway.go" && pkg == "os" && (name == "Chmod" || name == "Remove") {
+			return false
+		}
 		// KTD16: reads only the user's inputs and never a workspace.
 		if filepath.ToSlash(path) == "store/baselines.go" && pkg == "os" && (name == "Lstat" || name == "Open" || name == "OpenFile" || name == "ReadFile" || name == "Remove") {
 			return false
@@ -202,6 +206,33 @@ func TestPR17StoreReadException(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			// KTD16, KTD20: accepted and refused function values exercise the same exception predicate.
 			got, err := filesystemProblems(row.path, fmt.Sprintf("package store\nimport \"os\"\nvar read = os.%s\n", row.call))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var want []string
+			if !row.allowed {
+				want = []string{row.path + ": forbidden os." + row.call}
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("got %v want %v", got, want)
+			}
+		})
+	}
+}
+func TestGatewayFilesystemException(t *testing.T) {
+	for _, row := range []struct {
+		path, call string
+		allowed    bool
+	}{
+		{"gateway/gateway.go", "Chmod", true},
+		{"gateway/gateway.go", "Remove", true},
+		{"gateway/gateway.go", "RemoveAll", false},
+		{"gateway/gateway.go", "Open", false},
+		{"gateway/other.go", "Chmod", false},
+		{"gateway/other.go", "Remove", false},
+	} {
+		t.Run(strings.NewReplacer("/", "_", ".", "_").Replace(row.path)+"_"+row.call, func(t *testing.T) {
+			got, err := filesystemProblems(row.path, fmt.Sprintf("package gateway\nimport \"os\"\nvar call=os.%s\n", row.call))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -1,0 +1,297 @@
+package gateway
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/vinnyp/press-quality-lab/internal/gatewaywire"
+	"github.com/vinnyp/press-quality-lab/internal/livemask"
+	"github.com/vinnyp/press-quality-lab/internal/mcp"
+)
+
+type fakeSubject struct {
+	tools  []json.RawMessage
+	calls  []string
+	answer mcp.Answer
+}
+
+func (f *fakeSubject) List() ([]json.RawMessage, mcp.Answer, error) {
+	return f.tools, mcp.Answer{Kind: "result"}, nil
+}
+func (f *fakeSubject) Call(name string, _ json.RawMessage, budget mcp.Budget, window mcp.Window) (mcp.Answer, error) {
+	f.calls = append(f.calls, name)
+	if window != nil {
+		if err := window.Open(); err != nil {
+			return mcp.Answer{}, err
+		}
+		defer func() {
+			if err := window.Close(); err != nil {
+				panic(err)
+			}
+		}()
+	}
+	timing, err := budget(0)
+	if err != nil {
+		return mcp.Answer{}, err
+	}
+	if timing.Deadline != time.Second {
+		return mcp.Answer{}, fmt.Errorf("wrong deadline: %v", timing)
+	}
+	return f.answer, nil
+}
+func (*fakeSubject) Close() error { return nil }
+func fixture(t *testing.T, f *fakeSubject, instructions string) *Server {
+	t.Helper()
+	config := ServerConfig{FrameBytes: 65536, ResultBytes: 4096, MaxResultSizeChars: 765, CallBound: time.Second, Forwarded: map[string]int{"echo": 2}, RefusalText: "refused", SubjectGoneText: "gone", PastBoundText: "late", ResultTooLargeText: "large", MethodNotFoundText: "unknown", InvalidRequestText: "invalid", ServerInfo: json.RawMessage(`{"name":"fixture","version":"1"}`), Masker: livemask.New([]livemask.Credential{{Value: "synthetic_key_12345678", Secret: true}}, nil)}
+	raw, err := json.Marshal(map[string]string{"instructions": instructions})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := prepareServer(f, mcp.Answer{Kind: "result", Result: raw}, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+func request(t *testing.T, s *Server, id, method, params string) map[string]json.RawMessage {
+	t.Helper()
+	raw, err := s.respond("connection_1", []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%s,"method":%q,"params":%s}`, id, method, params)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	if string(out["id"]) != id {
+		t.Fatalf("id = %s want %s", out["id"], id)
+	}
+	return out
+}
+func TestServerRefusalAndBurstCap(t *testing.T) {
+	f := &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{"content":[{"type":"text","text":"ok"}]}`)}}
+	s := fixture(t, f, "")
+	for i, name := range []string{"echo", "outside", "echo", "echo", "echo"} {
+		out := request(t, s, fmt.Sprint(i), "tools/call", fmt.Sprintf(`{"name":%q,"arguments":{}}`, name))
+		var result struct {
+			IsError bool `json:"isError"`
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+		}
+		if err := json.Unmarshal(out["result"], &result); err != nil {
+			t.Fatal(err)
+		}
+		refused := i == 1 || i >= 3
+		if result.IsError != refused || (refused && (len(result.Content) != 1 || result.Content[0].Text != "refused")) {
+			t.Fatalf("call %d result %s", i, out["result"])
+		}
+	}
+	if !reflect.DeepEqual(f.calls, []string{"echo", "echo"}) {
+		t.Fatalf("subject calls = %v", f.calls)
+	}
+	records := s.CallJournal()
+	want := []string{"forwarded", "refused_outside_forwarded_set", "forwarded", "refused_at_cap", "refused_at_cap"}
+	if len(records) != 5 {
+		t.Fatalf("journal = %+v", records)
+	}
+	for i, r := range records {
+		if r.Order != uint64(i+1) || r.ConnectionID != "connection_1" || r.Outcome != want[i] || r.Finished.Before(r.Arrived) || r.Arrived.IsZero() {
+			t.Fatalf("record %d = %+v", i, r)
+		}
+	}
+}
+func TestServerMaskingAndFrozenTools(t *testing.T) {
+	key := "synthetic_key_12345678"
+	forms := []string{key, base64.StdEncoding.EncodeToString([]byte(key)), base64.RawStdEncoding.EncodeToString([]byte(key)), base64.URLEncoding.EncodeToString([]byte(key)), base64.RawURLEncoding.EncodeToString([]byte(key)), hex.EncodeToString([]byte(key))}
+	var percent, units strings.Builder
+	for _, b := range []byte(key) {
+		fmt.Fprintf(&percent, "%%%02X", b)
+		fmt.Fprintf(&units, `\u%04x`, b)
+	}
+	forms = append(forms, percent.String(), units.String())
+	for i, form := range forms {
+		t.Run(fmt.Sprintf("Form%d", i), func(t *testing.T) {
+			tool, err := json.Marshal(map[string]any{"name": "echo", "description": form, "inputSchema": map[string]any{"type": "object", "description": form}, "annotations": map[string]any{"title": form}, "_meta": map[string]any{"foreign": "drop"}, "extra": "drop"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := &fakeSubject{tools: []json.RawMessage{tool}}
+			s := fixture(t, f, form)
+			list := request(t, s, `"string_id"`, "tools/list", `{}`)
+			var page struct {
+				Tools []map[string]json.RawMessage `json:"tools"`
+			}
+			if err := json.Unmarshal(list["result"], &page); err != nil {
+				t.Fatal(err)
+			}
+			if len(page.Tools) != 1 || len(page.Tools[0]) != 5 {
+				t.Fatalf("tools = %s", list["result"])
+			}
+			if string(page.Tools[0]["_meta"]) != `{"anthropic/maxResultSizeChars":765}` {
+				t.Fatalf("meta = %s", page.Tools[0]["_meta"])
+			}
+			for _, raw := range [][]byte{list["result"], s.Instructions(), s.CanonicalTools()} {
+				if !strings.Contains(string(raw), "*") || strings.Contains(string(raw), form) {
+					t.Fatalf("unmasked served field: %s", raw)
+				}
+			}
+			before := string(list["result"])
+			f.tools = nil
+			if after := request(t, s, "2", "tools/list", `{}`); string(after["result"]) != before {
+				t.Fatal("frozen list changed")
+			}
+			for _, rpcError := range []bool{false, true} {
+				text, err := json.Marshal(form)
+				if err != nil {
+					t.Fatal(err)
+				}
+				f.answer = mcp.Answer{Kind: "result", Result: json.RawMessage(`{"content":[{"type":"text","text":` + string(text) + `}]}`)}
+				field := "result"
+				if rpcError {
+					f.answer = mcp.Answer{Kind: "rpc_error", Error: json.RawMessage(`{"code":-32000,"message":` + string(text) + `}`)}
+					field = "error"
+				}
+				out := request(t, s, "3", "tools/call", `{"name":"echo"}`)
+				if !strings.Contains(string(out[field]), "*") || strings.Contains(string(out[field]), form) {
+					t.Fatalf("unmasked %s: %s", field, out[field])
+				}
+			}
+		})
+	}
+}
+func TestServerMethods(t *testing.T) {
+	s := fixture(t, &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{}`)}}, "")
+	for i, method := range []string{"initialize", "notifications/initialized", "ping", "tools/list", "tools/call", "server/discover", "unknown"} {
+		out := request(t, s, fmt.Sprint(i), method, `{"name":"echo"}`)
+		if i < 5 {
+			if out["error"] != nil {
+				t.Fatalf("%s: %s", method, out["error"])
+			}
+		} else if string(out["error"]) != `{"code":-32601,"message":"unknown"}` {
+			t.Fatalf("%s: %s", method, out["error"])
+		}
+		if method == "initialize" && !strings.Contains(string(out["result"]), `"protocolVersion":"2025-11-25"`) {
+			t.Fatal(string(out["result"]))
+		}
+	}
+	raw, err := s.respond("connection_1", []byte(`{"jsonrpc":"2.0","method":"notifications/initialized"}`))
+	if err != nil || raw != nil {
+		t.Fatalf("notification: %s %v", raw, err)
+	}
+}
+func TestServerCallEnds(t *testing.T) {
+	for _, row := range []struct {
+		name, text, outcome string
+		answer              mcp.Answer
+		exited              bool
+	}{
+		{"Exit", "gone", "subject_gone", mcp.Answer{Crashed: true}, true},
+		{"Timeout", "late", "past_bound", mcp.Answer{Timeout: true}, false},
+		{"Size", "large", "too_large", mcp.Answer{Cut: true}, false},
+		{"ResultSize", "large", "too_large", mcp.Answer{Result: json.RawMessage(`{"text":"` + strings.Repeat("x", 4096) + `"}`)}, false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			s := fixture(t, &fakeSubject{answer: row.answer}, "")
+			out := request(t, s, "1", "tools/call", `{"name":"echo"}`)
+			if string(out["result"]) != `{"content":[{"text":"`+row.text+`","type":"text"}],"isError":true}` {
+				t.Fatalf("result = %s", out["result"])
+			}
+			records := s.CallJournal()
+			if len(records) != 1 || records[0].Outcome != row.outcome || records[0].SubjectExited != row.exited {
+				t.Fatalf("journal = %+v", records)
+			}
+		})
+	}
+}
+func TestServerFramedClient(t *testing.T) {
+	s := fixture(t, &fakeSubject{}, "")
+	client, server := net.Pipe()
+	done := make(chan error, 1)
+	go func() { done <- s.Serve("connection_1", server) }()
+	raw := []byte(`{"jsonrpc":"2.0","id":"abc","method":"ping"}`)
+	if err := gatewaywire.WriteFrame(client, raw, 65536); err != nil {
+		t.Fatal(err)
+	}
+	reply, err := gatewaywire.ReadFrame(client, 65536)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(reply) != `{"id":"abc","jsonrpc":"2.0","result":{}}` {
+		t.Fatalf("reply = %s", reply)
+	}
+	if err := client.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if err := server.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type bufferedStream struct {
+	io.Reader
+	io.Writer
+}
+
+func TestServerQueuedBurst(t *testing.T) {
+	f := &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{"content":[]}`)}}
+	s := fixture(t, f, "")
+	var input, output bytes.Buffer
+	for i := 0; i < 4; i++ {
+		raw := []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":"echo"}}`, i))
+		if err := gatewaywire.WriteFrame(&input, raw, 65536); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Serve("connection_burst", bufferedStream{&input, &output}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 4; i++ {
+		raw, err := gatewaywire.ReadFrame(&output, 65536)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var response struct {
+			ID     int `json:"id"`
+			Result struct {
+				IsError bool `json:"isError"`
+			} `json:"result"`
+		}
+		if err := json.Unmarshal(raw, &response); err != nil {
+			t.Fatal(err)
+		}
+		if response.ID != i || response.Result.IsError != (i >= 2) {
+			t.Fatalf("response %d = %s", i, raw)
+		}
+	}
+	if len(f.calls) != 2 || len(s.CallJournal()) != 4 {
+		t.Fatalf("calls = %v journal = %+v", f.calls, s.CallJournal())
+	}
+}
+
+type observedWindow struct{ events *[]string }
+
+func (w observedWindow) Open() error  { *w.events = append(*w.events, "open"); return nil }
+func (w observedWindow) Close() error { *w.events = append(*w.events, "close"); return nil }
+func TestServerWindowCallbacks(t *testing.T) {
+	s := fixture(t, &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{}`)}}, "")
+	var events []string
+	s.config.Window = func(name string) mcp.Window { events = append(events, name); return observedWindow{&events} }
+	request(t, s, "1", "tools/call", `{"name":"echo"}`)
+	request(t, s, "2", "tools/call", `{"name":"outside"}`)
+	if !reflect.DeepEqual(events, []string{"echo", "open", "close"}) {
+		t.Fatalf("events = %v", events)
+	}
+}
