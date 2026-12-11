@@ -7,6 +7,11 @@ import (
 )
 
 const Active = "docs/specs/conformance-collection-1.2"
+const Steering = "docs/specs/steering-collection-1.0"
+
+// Kits lists active collection paths by family. Steering may not exist yet.
+var Kits = []struct{ Family, Path string }{{"conformance", Active}, {"steering", Steering}}
+
 const Version = "1.2"
 const Collection11Version = "1.1"
 const Collection11Dir = "docs/specs/conformance-collection-1.1"

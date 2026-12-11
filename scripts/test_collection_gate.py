@@ -2,9 +2,11 @@
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -31,6 +33,64 @@ class GateControls(unittest.TestCase):
                 result = subprocess.run(['bash', '-eu', '-c', script, 'state', str(SCRIPTS / 'kit-state.sh'), str(kit), str(root)], capture_output=True, text=True, check=False)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.splitlines(), ['1' if state == 'draft' else '0', str(root / 'kit' if state == 'draft' else kit)])
+
+    def test_active_kits(self):
+        with tempfile.TemporaryDirectory(prefix='pql-kits-') as temporary:
+            root = Path(temporary)
+            (root / 'scripts').mkdir()
+            (root / 'scripts/kitpath.txt').write_text('conformance\n')
+            (root / 'scripts/steering-kitpath.txt').write_text('steering\n')
+            command = 'source "$1"; active_kits "$2"'
+            def run():
+                return subprocess.run(['bash', '-eu', '-c', command, 'kits', str(SCRIPTS / 'kit-state.sh'), str(root)], capture_output=True, text=True, check=False)
+            result = run()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, 'conformance conformance\n')
+            (root / 'steering').mkdir()
+            result = run()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, 'conformance conformance\nsteering steering\n')
+
+    def test_steering_draft_steps(self):
+        text = (SCRIPTS.parent / 'check.sh').read_text()
+        block = text.split('step collection-kit ', 1)[1].split('step collection-schemas ', 1)[0]
+        block = block[block.index('(\n'):]
+        schema = text.split('step collection-schemas ', 1)[1].split('step collection-controls ', 1)[0]
+        schema = schema[schema.index('if [['):]
+        with tempfile.TemporaryDirectory(prefix='pql-steering-') as temporary:
+            root = Path(temporary)
+            kit = root / 'steering-collection-fixture'
+            kit.mkdir()
+            (kit / 'CASES.md').write_text('Corpus: incomplete\n')
+            (kit / 'common.py').write_text('def draft(root): return 0\n')
+            (kit / 'runner.py').write_text('import sys\nassert sys.argv[1:] == ["--draft"], sys.argv\nprint("steering draft evaluated")\n')
+            scratch = root / 'scratch'
+            scratch.mkdir()
+            # A local uv shim keeps the fixture independent of package downloads.
+            tools = root / 'tools'
+            tools.mkdir()
+            uv = tools / 'uv'
+            uv.write_text('#!/bin/sh\nshift 4\nexec python3 "$@"\n')
+            uv.chmod(0o700)
+            command = 'source "$1"; ROOT="$2"; kit_path=steering-collection-fixture; kit_state "$ROOT/$kit_path" "$3"; ' + block + schema
+            def run():
+                return subprocess.run(['bash', '-eu', '-o', 'pipefail', '-c', command, 'draft', str(SCRIPTS / 'kit-state.sh'), str(root), str(scratch)], env=dict(os.environ, PATH=str(tools) + ':' + os.environ['PATH']), capture_output=True, text=True, check=False)
+            result = run()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('steering draft evaluated', result.stdout)
+            self.assertFalse((kit / 'KIT.sha256').exists())
+            controls = subprocess.run([sys.executable, '-I', '-B', str(SCRIPTS / 'check-draft.py'), str(kit)], env=dict(os.environ, PATH=str(tools) + ':' + os.environ['PATH']), capture_output=True, text=True, check=False)
+            self.assertEqual(controls.returncode, 0, controls.stdout + controls.stderr)
+            self.assertIn('active integrity and runner passed', controls.stdout)
+            (kit / 'KIT.sha256').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.name + '\n' for p in sorted(kit.iterdir()) if p.name != 'KIT.sha256'))
+            result = run()
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn('missing Corpus: complete', result.stderr)
+            self.assertNotIn('steering draft evaluated', result.stdout)
+            (kit / 'CASES.md').write_text('Corpus: complete\n')
+            (kit / 'KIT.sha256').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.name + '\n' for p in sorted(kit.iterdir()) if p.name != 'KIT.sha256'))
+            result = run()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_sealed_integrity(self):
         text = (SCRIPTS.parent / 'check.sh').read_text()
