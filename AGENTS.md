@@ -49,6 +49,7 @@ Test subjects in this repository are synthetic.
 
 - Every change reaches `main` through a pull request, including the maintainer's. No direct push to `main`.
 - Work that creates a branch or a commit is done in a dedicated git worktree, not in a checkout another session may be using.
+- A branch and its worktree last only as long as their work. GitHub deletes a merged pull request's branch. When a pull request merges or closes, whoever opened it removes its worktree and local branch, deletes its remote branch if GitHub did not, and prunes remote-tracking refs. A worktree made for a coding agent's run is removed once its result is committed or dropped; a diff worth keeping from a failed run is first saved as a patch outside the repository.
 - Commit subjects follow Conventional Commits (`feat:`, `fix:`, `docs:` …).
 - Hooks and checks are never skipped (`--no-verify` and its equivalents are not used).
 - CI must be green before a merge. A local run is not a substitute for checking the pull request's own checks, with one exception, for evidence that needs macOS.
