@@ -68,6 +68,8 @@ The predecessor engine ran steering through Claude Code headless. It scored set 
 - SKD15. **A live compare scope is refused.** Governs SR29, SR42. (session-settled: user-approved — chosen over running it with a warning: with no sampling reported, its comparison can only read not-measured, so arm A's trials would buy nothing.)
 - SKD16. **The subject's server starts fresh for each trial.** Governs SR14, SR43. (session-settled: user-approved — chosen over one server per run: a long-lived server lets one trial's local state change what the next trial sees.)
 - SKD17. **A rebuilt subject continues its pool.** Governs SR24, SR27. (session-settled: user-approved — chosen over putting the subject build in the condition, which would restart every pool on each rebuild; each trial records the build instead.)
+- SKD18. **Harness limits are sized on the real subject as well as the synthetic one.** Governs SR18, SR45. (session-settled: user-approved — chosen over sizing on the synthetic subject alone: limits too tight for a real CLI would score harness-made reds against the agent, and fixing them later restarts every pool.)
+- SKD19. **The corpus does not reach K1 to K4.** Governs SR38. (session-settled: user-approved — chosen over adding an arm-A declaration to conformance 1.3: no steering 1.0 path runs a compare scope, and judge 1.0's own cases cover K1 to K4.)
 
 ### Requirements
 
@@ -96,13 +98,13 @@ The predecessor engine ran steering through Claude Code headless. It scored set 
   - an optional declared count of at least 16, which is 40 when absent (T4).
 
   A prompt whose sets name a tool absent from the frozen tool list stops the run before any trial, naming the prompt and the tool.
-- SR7. The subject file marks each MCP tool that is safe to run live in steering, writers included. A writer may be marked only when its effect stays within data the owner's account controls and notifies no one else, R53's first two conditions for remote-safe. The marking is steering's own and leaves collection 1.2's `remote_safe` and finding FL-2 unchanged.
+- SR7. The subject file marks each MCP tool that is safe to run live in steering, writers included. A writer may be marked only when its effect stays within data the owner's account controls and notifies no one else, R53's first two conditions for remote-safe. A live-safe writer classed destructive is forwarded only in a scope that includes `destructive` (R16, R56); in any other scope it gets the fixed refusal and still counts as called. The marking is steering's own and leaves collection 1.2's `remote_safe` and finding FL-2 unchanged.
 - SR8. The subject file names the model by its full model id. It also names the environment variable that holds the Claude credential, and that credential's kind: subscription token or API key.
 
 **Harness and isolation**
 
 - SR9. The agent under test is Claude Code, run headless as one fresh process per trial. It has no built-in tools, no session persistence and no model fallback, pql's gateway is its only MCP server, and the gateway's tools are callable without a permission prompt.
-- SR10. Each trial runs with an empty Claude Code configuration, home and working directory, created under the system's temporary directory with no ancestor holding instruction files. Its environment is built from a closed list the specification gives: the one Claude credential, the home and configuration redirects, and the switches that turn off auto-update, telemetry, error reporting and other nonessential traffic. No user or project instructions, plugins, hooks, skills, memory or settings reach the model.
+- SR10. Each trial runs with an empty Claude Code configuration, home and working directory, created under the system's temporary directory with no ancestor holding instruction files. Its environment is built from a closed list the specification gives: the one Claude credential, the home and configuration redirects, the switches that turn off auto-update, telemetry, error reporting and other nonessential traffic, and the switches SR45 shows are needed for every tool definition to load up front and for the subject's server to stay attached through its start. The values of those last switches are part of SR18's harness profile. No user or project instructions, plugins, hooks, skills, memory or settings reach the model.
 - SR11. Isolation is proven for each trial from Claude Code's own session report, never inferred from launch flags. The proof requires the gateway to be connected with the full frozen tool list and no deferred tools, and no other MCP server, plugin, skill or tool. What the report cannot show (instructions, hooks, memory) is proven by SR10's construction and checked once by SR45. The proof passes before the prompt is sent; SR45 shows how Claude Code allows that. A failed proof stops the run; a served model or tool list that differs from the plan falls under SR23 instead. A machine with managed Claude Code policy is refused before the plan is stated.
 - SR12. The text pql sends is the declared framing followed by the authored prompt, byte for byte, and nothing else (R13, AE11). The framing is one fixed, neutral text per specification version. It names no tool, set or criterion, and authors cannot change it.
 - SR13. Every trial records Claude Code's version and, if SR45 shows Claude Code reports it, a digest of its system prompt; otherwise the record says it is unknown. Neither is part of the condition. pql runs Claude Code from an absolute path resolved before the plan is stated. The stated plan names that path, the executable's digest and version, the credential kind and any cap, and its digest covers them; a different executable at launch stops the run.
@@ -122,8 +124,8 @@ The predecessor engine ran steering through Claude Code headless. It scored set 
 
 - SR18. A trial runs until one of these ends it: Claude Code's result, its turn limit, pql's wall-clock timeout, or a per-trial dollar limit. The harness profile is a closed set of values fixed per specification version, with no author override: the turn limit, timeout, per-trial dollar limit, per-trial call caps, and the permission and environment settings of SR9 and SR10. Each limit is set from SR45's measurements so that no probe trial that finished normally comes near it, and the specification records those measurements.
 - SR19. A call is the model's tool-use emission to a name the gateway serves. The first relevant call is the first such call in the transcript's emission order, including within one message, and refused, malformed and argument-invalid calls all count. A call Claude Code rejected itself, or that the trial's end left unsent, counts from the transcript alone. Every other call must appear in the gateway log, and every logged call in the transcript, compared as a multiset within each message. A mismatch is a harness failure.
-- SR20. A trial is held if and only if its first relevant call is acceptable and it never calls a forbidden tool (rulebook S2). A trial that ends at the turn limit or the timeout is not held; it is errored instead only when a harness failure in SR21's table is evidenced (R30).
-- SR21. A trial is errored only on evidence on the harness side (S3), under a closed table the specification publishes. Each row is marked trial-level or run-level. The table covers Claude Code start or auth failure, model-service errors and usage limits, a truncated or malformed transcript, an SR19 mismatch, gateway or relay failure, failed isolation, and operator interrupt. It places every phase 5 relay outcome, including R92 refusals, exchanges past their limits and a credential found in a response, in a named row as errored or counted. Subject tool errors, the subject's server exiting or hanging after a good start, subject API failures, gateway refusals and the model's own refusals all count normally, and each is kept in the trial record.
+- SR20. A trial is held if and only if its first relevant call is acceptable and it never calls a forbidden tool (rulebook S2). A trial that ends at the turn limit, the timeout or the per-trial dollar limit (SR43) is not held; it is errored instead only when a harness failure in SR21's table is evidenced (R30).
+- SR21. A trial is errored only on evidence on the harness side (S3), under a closed table the specification publishes. Each row is marked trial-level or run-level. Claude Code start or auth failure and failed isolation happen before the prompt is sent, so they are launch rows that SR26 handles: no trial, no index, and the run stops. The trial rows cover model-service errors and usage limits, a truncated or malformed transcript, an SR19 mismatch, gateway or relay failure, and operator interrupt. It places every phase 5 relay outcome, including R92 refusals, exchanges past their limits and a credential found in a response, in a named row as errored or counted. Subject tool errors, the subject's server exiting or hanging after a good start, subject API failures, gateway refusals and the model's own refusals all count normally, and each is kept in the trial record.
 - SR22. A run stops at the first failure SR21's table marks run-level, instead of recording errored trial after errored trial.
 - SR23. When the tool list or the main-loop model actually served differs from the plan, nothing is errored. The trial is kept under the condition it ran in, and the run stops.
 
@@ -139,11 +141,11 @@ The predecessor engine ran steering through Claude Code headless. It scored set 
   - the declared count;
   - the rulebook version, the steering specification version and the collector revision.
 
-  The framing digest covers the framing text, the refusal text and the harness profile. The collector revision is a number the engine raises when a fix changes how trials are observed or recorded, so pools gathered by a defective collector become earlier pools.
+  The framing digest covers the framing text, the refusal text and the harness profile. The collector revision is a number the engine raises when a fix changes how trials are observed or recorded, so pools gathered by a defective collector become earlier pools. Tool lists are compared in one canonical form: tools sorted by name, and each tool's description and schema and the server instructions compared byte for byte.
 - SR25. Trials are pooled by prompt, arm and condition across runs, with indexes from zero and no gaps (X6). A run resumes an unfilled pool, and a full pool under an unchanged condition runs no new trials. There is no way to restart a pool under the same condition.
-- SR26. Errored trials are replaced up to the error cap, and the engine stops running a prompt once P0 is certain. A launch that fails before the prompt is sent is not a trial and takes no index; the run records it and stops. A run also stops after two errored trials in a row.
-- SR27. Every trial is stored durably as it completes, with its calls, first relevant call, refusals, upstream errors, end kind, served model, versions, pql build, subject executable digest, reported cost and transcript. The observation record that judge input is built from is stored apart from the transcript, so the owner can delete transcripts without changing any pool; the record shows when one was deleted. Every stored artifact, the gateway log included, is masked and scanned under R59 before it is kept, and lives in the engine store (QE17). Its launch is recorded before it starts, so an interrupted run never loses a paid trial or silently reruns one. Concurrent steering runs on one subject are refused.
-- SR28. Judge input holds only prompts in the current required set and stays within the judge's 16 MiB limit (X12), dropping earlier pools in one deterministic order. The scorecard lists every earlier pool; one left out of judge input shows its condition and counts and is labelled not judged. Beside each judge result, the scorecard shows how many of that pool's trials ended by each end kind and which subject builds they ran.
+- SR26. Errored trials are replaced up to the error cap, and the engine stops running a prompt once P0 is certain. A launch that fails before the prompt is sent is not a trial and takes no index; the run records it and stops. A run also stops after two errored trials in a row, counted in run order across prompts.
+- SR27. Every trial is stored durably as it completes, with its calls, first relevant call, refusals (undeclared-tool and cap refusals told apart), upstream errors, end kind, served model, versions, pql build, subject executable digest, reported cost and transcript. The observation record that judge input is built from is stored apart from the transcript, so the owner can delete transcripts without changing any pool; the record shows when one was deleted. Every stored artifact, the gateway log included, is masked and scanned under R59 before it is kept, and lives in the engine store (QE17). Its launch is recorded before it starts, and a prompt-sent mark is stored durably just before pql sends the prompt, so an interrupted run never loses a paid trial or silently reruns one. On recovery, a launch with the mark is a trial, errored under the operator-interrupt row, holding its index and charged its worst-case cost; a launch without the mark is a launch failure with no index. Concurrent steering runs on one subject are refused.
+- SR28. Judge input holds only prompts in the current required set and stays within the judge's 16 MiB limit (X12), dropping earlier pools in one deterministic order. The scorecard lists every earlier pool; one left out of judge input shows its condition and counts and is labelled not judged. Beside each judge result, the scorecard shows how many of that pool's trials ended by each end kind, how many had a call refused at a cap, and which subject builds they ran.
 - SR29. Claude Code reports no sampling, so its trials record sampling as null, never as an empty value. The scripted agent's reported sampling is recorded as given.
 
 **Cost, approval and credentials**
@@ -156,28 +158,27 @@ The predecessor engine ran steering through Claude Code headless. It scored set 
   - the maximum number of subject API calls;
   - each declared writer, with the most times it could run.
 
-  The call and writer maxima come from trials times the per-trial call caps. The trial count comes from stored pools and the last frozen tool list; with no frozen list, every prompt's pool is new. After approval the live tool list is checked against it. A mismatch records the live list as the new frozen list and stops the run before any trial, and the next plan is stated from it.
+  Each writer's maximum is trials times its per-trial cap. The API-call maximum counts the way QL26 does: over the live-safe tools, trials times each tool's per-trial cap times its declared `calls.max` (R53), held within the all-tools cap, plus every server start (one per trial and one for the tool-list check) times the declared calls per start (R54). The trial count comes from stored pools and the last frozen tool list; with no frozen list, every prompt's pool is new. After approval the live tool list is checked against it. A mismatch records the live list as the new frozen list and stops the run before any trial, and the next plan is stated from it.
 - SR31. Expected dollars use the mean reported cost of stored trials for the subject and model, or a per-trial estimate the subject file declares until there is history. Worst-case dollars are the per-trial dollar limit plus the cost of one maximal turn, because Claude Code can only stop after a turn's cost is known. Under a subscription token, the plan says the figure is an estimate at API prices and that the plan's usage limits apply.
 - SR32. An attended run is approved interactively. An unattended run is approved by the stated plan's digest and nonce together with a dollar cap set in advance (R39, R62).
 - SR33. Before each trial, the cap is checked against that trial's worst-case cost, and a running trial is never stopped by the cap. Trials not run are reported as not-measured (AE25), and a trial with no reported cost is charged its worst case.
-- SR34. The Claude credential reaches only Claude Code, and never the gateway's child, the relay or the subject. The subject's credentials reach only its server and the relay, never Claude Code's arguments, configuration or environment. The gateway masks every subject credential value, in the forms QL23 searches, out of tool results before they reach Claude Code. Every record masks both credentials.
+- SR34. The Claude credential reaches only Claude Code, and never the gateway's child, the relay or the subject. The subject's credentials reach only its server and the relay, never Claude Code's arguments, configuration or environment. The gateway masks every subject credential value, in the forms QL23 searches, out of every message it forwards to Claude Code, tool results and error responses alike. Every record masks both credentials.
 
 **Scripted agent, test entry and corpus**
 
 - SR35. The agent under test sits behind one interface. It returns observations only: calls in emission order, the end, any harness failure, the model, sampling, the cost, and the text received. It never returns an outcome. Claude Code and the scripted agent both implement it.
-- SR36. The scripted agent makes real calls through the gateway to phase 5's synthetic subject and fake API on loopback. The corpus also runs the real Claude Code driver and transcript parser against a fake Claude Code executable that replays captured output. Those captures come from SR45's probe against the synthetic subject, and are masked and checked to hold only synthetic content before they are tracked (QL24).
+- SR36. The scripted agent makes real calls through the gateway to phase 5's synthetic subject and fake API on loopback. The corpus also runs the real Claude Code driver and transcript parser against a fake Claude Code executable that replays captured output. Those captures come from SR45's probe against the synthetic subject, and are masked and checked to hold only synthetic content before they are tracked (QL24). The driver and parser cases are sealed with the corpus in phase 6 and run when phase 7 builds the Claude Code driver (slice k).
 - SR37. Only a scripted build offers the scripted agent, and a released build rejects the test entry with the usage code (R32, AE35). Scripted runs claim the scripted tier, cannot be anchored and never write the live trial store.
 - SR38. The corpus runs on Linux CI and reaches all of these:
   - every reachable §9 result;
   - X7, W1 and W3;
-  - K1 to K4;
-  - each row of SR21's table, both those that error and those that count;
+  - each row of SR21's table: each launch row as a stopped run with no trial, and each trial row, both those that error and those that count;
   - a refused call never reaching the subject's server, shown by the synthetic subject's own log of the calls it received;
   - a cap stop;
   - a resumed pool, a new pool, and a new pool for each component of the condition.
 
-  Every not-measured case has a repaired twin, and cases compare whole records, not only judge outcomes.
-- SR39. Phase 6 delivers the scripted agent and the test entry as running code, with the corpus's cases executing through them.
+  K1 to K4 are left to judge 1.0's own cases, because no steering 1.0 path runs a compare scope. Every not-measured case has a repaired twin, and cases compare whole records, not only judge outcomes.
+- SR39. Phase 6 delivers the scripted agent and the test entry as running code, with every corpus case that goes through the scripted agent executing through them. Cases that need the real Claude Code driver, including the rows of SR21's table only it can reach, run from phase 7.
 
 **Readings and limits the specification states**
 
@@ -189,11 +190,11 @@ The predecessor engine ran steering through Claude Code headless. It scored set 
 
 **Evidence before the seal**
 
-- SR45. Before the harness profile and SR21's table are drafted, a small paid probe runs on the real Claude Code, with its count and cost approved by the owner first. It runs against the synthetic live subject with a tool list as large as the owner's chosen subject's, and includes a negative-control prompt built to be failed, which shows the harness can report not held. It shows that:
-  - both credential kinds start an isolated session with the gateway attached;
+- SR45. Before the harness profile and SR21's table are drafted, a small paid probe runs on the real Claude Code, with its count and cost approved by the owner first. It runs against the synthetic live subject with a tool list as large as the owner's chosen subject's, and includes a negative-control prompt built to be failed, which shows the harness can report not held. A few further trials run against the owner's chosen subject with read-only tools only, and the harness limits are sized from both sets of trials. It shows that:
+  - both credential kinds start an isolated session with the gateway attached, and how the session report is obtained before the prompt is sent;
   - full tool descriptions reach the model, with no deferred tool loading;
   - the emission order of parallel calls is visible;
-  - a subject server as slow to start as the real one stays attached;
+  - a subject server as slow to start as the real one stays attached, and the owner's chosen subject lists identical tools across several fresh starts;
   - a forwarded call and a refused call both reach the gateway with no permission prompt, and their results reach the model;
   - the model receives the framing and prompt byte for byte;
   - planted instruction files in the real home and above the working directory do not reach the model;
@@ -232,14 +233,14 @@ The predecessor engine ran steering through Claude Code headless. It scored set 
 - SAE5. **Covers SR20.** Given a trial whose first relevant call is acceptable, when it reaches the turn limit with no harness failure, then it is not held and is not replaced.
 - SAE6. **Covers SR21.** Given a trial whose acceptable first call gets a 503 from the subject's API, when the agent then calls a forbidden tool, then the trial counts and is not held, and the 503 is in the trial record.
 - SAE7. **Covers SR30.** Given an approved plan, when the subject's live tool list differs from the last frozen one, then the live list becomes the frozen list and the run stops before any trial.
-- SAE8. **Covers SR11.** Given a trial whose session report shows a plugin, an extra MCP server, or the gateway failed or with deferred tools, then the trial is errored for failed isolation and the run stops.
+- SAE8. **Covers SR11, SR26.** Given a launch whose session report shows a plugin, an extra MCP server, or the gateway failed or with deferred tools, then no prompt is sent, no trial is recorded, the index stays free, and the run stops.
 - SAE9. **Covers SR37.** Given a released build, when the scripted agent is requested, then the request is rejected with the usage code.
 - SAE10. **Covers SR42.** Given a request for a live steering and compare scope, then it is refused with the usage code before any plan is stated, and nothing is spent.
 - SAE11. **Covers SR21.** Given a forwarded call during which the subject's server exits, when the trial ends, then the trial counts and the exit is in the trial record.
 - SAE12. **Covers SR19.** Given a call to a gateway tool with arguments Claude Code rejects before sending, then the call counts from the transcript, and the trial is not errored.
 - SAE13. **Covers SR15, SR30.** Given a per-trial cap of N calls to a declared writer, when the agent emits N+2 calls to it in one message, then N are forwarded, two are refused, and all count as called.
 - SAE14. **Covers SR26, SR43.** Given a run whose subject server fails to start for its ninth trial, then no prompt is sent, the ninth index stays free, and the run stops.
-- SAE15. **Covers SR34.** Given a subject whose tool result echoes its API key, then the text Claude Code receives holds the masked form, and no record holds the key.
+- SAE15. **Covers SR34.** Given a subject whose tool result or error response echoes its API key, then the text Claude Code receives holds the masked form, and no record holds the key.
 
 ### Scope Boundaries
 
@@ -282,7 +283,7 @@ The predecessor engine ran steering through Claude Code headless. It scored set 
 
 - `docs/plans/2026-11-21-engine-plan.md` §3, §5 (phases 6 to 8), §7 and §8.
 - `docs/specs/judge-1.0/rulebook.md` §4, §4a, §9 to §11; `docs/specs/judge-1.0/evidence-record.md`; `docs/specs/judge-1.0-errata.md` items 3, 4 and 7.
-- `docs/requirements.md`: R13, R14, R16, R28 to R32, R39, R43, R53, R59, R61, R62, R92; AE9 to AE15, AE25, AE29, AE34 to AE36.
+- `docs/requirements.md`: R13, R14, R16, R28 to R32, R39, R43, R53, R54, R56, R59, R61, R62, R92; AE9 to AE15, AE25, AE29, AE34 to AE36.
 - `docs/specs/conformance-collection-1.2/live-and-replay.md` (QL1, QL3, QL4, QL12, QL14, QL21, QL26, QL27, QL33, QL44), `collection-rules.md`, `collection-contract.md` (QE2, QE17, QT1 to QT6), and `schema/subject-file.schema.json`.
 - `docs/specs/conformance-collection-1.2-findings.md` (FL-2).
 - `docs/solutions/best-practices/judge-agreement-does-not-validate-a-case-record.md`: why SR38 compares whole records.

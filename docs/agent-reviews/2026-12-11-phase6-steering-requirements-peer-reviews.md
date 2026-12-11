@@ -103,3 +103,26 @@ Verified against the sealed texts and the plan before acceptance. "Applied" mean
 | 30 | Subject server lifetime: per trial or per run | staff, architecture, agy | Accept. | Owner chose the recommendation (auto-resolve); recorded as a key decision. |
 | 31 | Subject binary digest outside the condition | adversarial | Accept as real; the remedy restarts pools on every rebuild. | Owner chose the recommendation (auto-resolve); recorded as a key decision. |
 | 32 | Restore account state before each trial | adversarial (codex) | Reject. SKD12 accepted account drift with disclosure. | Not changed. |
+
+## Round 2 (ce-doc-review, 2026-12-11)
+
+The same six ce-doc-review reviewers ran again on commit 2ce1f872, because round 1's edits reached most requirements; codex (GPT-6.1 Terra, independence verified) re-ran the adversarial, product-lens and security-lens lenses and a whole-document read. No Blocker.
+
+| # | finding | raised-by | verify | disposition |
+|---|---|---|---|---|
+| 1 | Failed isolation and Claude Code start failure called errored trials though they happen before the prompt and take no index | coherence, adversarial, whole-doc (codex) | Accept. Round 1's SR11/SR26 fix left SR21 and SAE8 unchanged. | Applied: launch rows in SR21; SAE8 and SR38 updated. |
+| 2 | No recovery rule for a crash between launch record and prompt send | adversarial, whole-doc (codex) | Accept. SR27's promise could not be kept without it. | Applied: prompt-sent mark in SR27. |
+| 3 | API-call maximum counts tool calls, not API calls | coherence, adversarial, feasibility | Accept. QL26 counts invocations × `calls.max` plus starts × calls per start. | Applied: SR30 counts as QL26 does. |
+| 4 | SR10's closed environment list bars the switches that turn off deferred tools and set the MCP start timeout | feasibility | Accept. SR11 cannot pass otherwise. | Applied: switches added, values in the harness profile. |
+| 5 | Destructive live-safe writer bypasses the destructive opt-in | security-lens | Accept. R16 and R56 require it for any destructive tool. | Applied in SR7. |
+| 6 | SR20 omits the dollar-limit ending | coherence | Accept. | Applied. |
+| 7 | SR11 relies on an SR45 check SR45 did not list | coherence | Accept. | Applied. |
+| 8 | Real-driver corpus cases pull phase 7 work into phase 6 | scope-guardian | Accept. | Applied after owner approval (auto-resolve): sealed in phase 6, run from phase 7. |
+| 9 | Subject key can reach the model through an error response | security-lens | Accept. | Applied after owner approval (auto-resolve). |
+| 10 | "Two errored trials in a row" scope unstated | adversarial | Accept. | Applied after owner approval: counted in run order across prompts. |
+| 11 | No canonical rule for comparing tool lists; fresh servers can differ every start | adversarial | Accept. | Applied after owner approval: canonical form plus SR45 check. |
+| 12 | Cap refusals indistinguishable from undeclared-tool refusals | adversarial | Accept. | Applied after owner approval. |
+| 13 | Harness limits sized on the synthetic subject only | adversarial | Accept. | Owner chose read-only trials on the real subject too (SKD18). |
+| 14 | Corpus cannot reach K1 to K4 with no arm-A source | feasibility | Accept. | Owner chose to leave K1 to K4 to judge 1.0's cases (SKD19). |
+| 15 | A rebuilt subject can keep a stale full pool | product-lens (codex) | Reject as re-litigation of SKD17, decided this session; descriptions are in the condition. | Not changed. |
+| 16 | Collector-revision gate test; projection by declared count; upstream-error count on scorecard | adversarial, product-lens | Confidence 50; reported as FYI. | Not changed. |
