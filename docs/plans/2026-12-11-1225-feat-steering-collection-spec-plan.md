@@ -66,7 +66,7 @@ The predecessor engine ran steering through Claude Code headless. It scored set 
 - SKD11. **An unattended run is approved by plan digest and nonce plus a dollar cap.** Governs SR32, SR33. (session-settled: user-approved — chosen over a dollar cap alone, which strains R62, and attended-only runs.)
 - SKD12. **Write tools may be declared live-safe.** Governs SR7, SR30, SR44. (session-settled: user-directed — chosen over reads-only in 1.0: more realistic later behaviour, accepting that a wrong call can reach the account.)
 - SKD13. **A pql-owned gateway fronts the subject's server.** Governs SR14 to SR17. (session-settled: user-approved — chosen over refusing undeclared calls at the relay: a server can act locally before it sends HTTP, and without a gateway the Claude credential would reach the subject and nothing would freeze the tool list or log the agent's calls.)
-- SKD14. **A live-safe writer stays inside the owner's account and notifies no one.** Governs SR7. (session-settled: user-approved — chosen over any declared writer: forty trials of a writer that messages or charges a third party would reach real people.)
+- SKD14. **A live-safe writer stays inside the owner's account and notifies no one.** Governs SR7. (session-settled: user-approved — chosen over any declared writer: forty trials of a writer that messages or charges a third party would reach real people.) The owner narrowed it on 2026-12-11 so that a live-safe writer's effect is also not visible to anyone outside the account, because a tool result can carry third-party text that steers the agent toward a writer.
 - SKD15. **A live compare scope is refused.** Governs SR29, SR42. (session-settled: user-approved — chosen over running it with a warning: with no sampling reported, its comparison can only read not-measured, so arm A's trials would buy nothing.)
 - SKD16. **The subject's server starts fresh for each trial.** Governs SR14, SR43. (session-settled: user-approved — chosen over one server per run: a long-lived server lets one trial's local state change what the next trial sees.)
 - SKD17. **A rebuilt subject continues its pool.** Governs SR24, SR27. (session-settled: user-approved — chosen over putting the subject build in the condition, which would restart every pool on each rebuild; each trial records the build instead.)
@@ -104,7 +104,7 @@ The predecessor engine ran steering through Claude Code headless. It scored set 
   - an optional declared count of at least 16, which is 40 when absent (T4).
 
   A prompt whose sets name a tool absent from the frozen tool list stops the run before any trial, naming the prompt and the tool.
-- SR7. The subject file marks each MCP tool that is safe to run live in steering, writers included. A writer may be marked only when its effect stays within data the owner's account controls and notifies no one else, R53's first two conditions for remote-safe. A live-safe writer classed destructive is forwarded only in a scope that includes `destructive` (R16, R56); in any other scope it gets the fixed refusal and still counts as called. The marking is steering's own and leaves collection 1.2's `remote_safe` and finding FL-2 unchanged.
+- SR7. The subject file marks each MCP tool that is safe to run live in steering, writers included. A writer may be marked only when its effect stays within data the owner's account controls and notifies no one else, R53's first two conditions for remote-safe, and is not visible to anyone outside the owner's account. A live-safe writer classed destructive is forwarded only in a scope that includes `destructive` (R16, R56); in any other scope it gets the fixed refusal and still counts as called. The marking is steering's own and leaves collection 1.2's `remote_safe` and finding FL-2 unchanged.
 - SR8. The subject file names the model by its full model id. It also names the environment variable that holds the Claude credential, and that credential's kind: subscription token or API key.
 
 **Harness and isolation**
@@ -193,7 +193,7 @@ The predecessor engine ran steering through Claude Code headless. It scored set 
 - SR41. R29 is read as governing compare-scope arms. Steering baselines use E11 as sealed, and the scorecard states that sampling was unknown on both sides.
 - SR42. A compare scope in live mode is refused with the usage code before any plan is stated, and the message points to steering baselines (SR41). With sampling null on both arms, the judge's K2 would make the comparison not-measured.
 - SR43. A subject server that fails to start or list its tools for any trial stops the run before that trial's prompt is sent, and no trial is recorded (SR26). Hitting the per-trial dollar limit reads as not held, the same as the turn limit; this is stated as a reading for the owner.
-- SR44. Declared writers mean trials can change the live account. The record discloses this, and the specification states it under the judge's stated limit on independent trials (rulebook §9.5).
+- SR44. Declared writers mean trials can change the live account, and tool results carry third-party content that can steer the agent toward live-safe writers. The record discloses both, and the specification states it under the judge's stated limit on independent trials (rulebook §9.5).
 
 **Evidence before the seal**
 
@@ -340,7 +340,7 @@ Enrichment kept every SR, SKD, SA, SF and SAE id. The owner's planning answers o
   - In PR1 the helper is a test-built program under the probe harness. PR2 makes it `pql __pql_gateway`, dispatched in `cmd/pql/hidden.go` before Cobra.
   - This keeps `net/http`, `crypto/tls` and `crypto/x509` out of `pql` (`internal/importguard/importguard_test.go`). A third companion executable was not chosen: it would add a build-identity check and import rules and gain nothing, since the gateway needs no TLS.
 - KTD3. **The gateway speaks MCP 2025-11-25 only.** It answers `server/discover` and every method except `initialize`, `notifications/initialized`, `ping`, `tools/list` and `tools/call` with JSON-RPC `-32601`. It sends no server-to-client request. It accepts string and integer request ids. The harness profile sets `MCP_PROTOCOL_NEGOTIATION=legacy`, so the opening is always `initialize`, then `notifications/initialized`, then `tools/list`. A refusal is a tool result with `isError: true`, so the agent sees it as the tool's error.
-- KTD4. **The gateway serves a closed set of fields, and the canonical form is computed over exactly those.** This instantiates SKD20 (governs SR14, SR24). For each tool the gateway serves name, description, input schema and annotations as the subject lists them. It drops every `_meta` key and other field, and adds only `anthropic/maxResultSizeChars` with the harness profile's value. The canonical form is the served list, sorted by name and serialized under RFC 8785 (`internal/jcs`). The forwarded set is the sorted list of names. The scope decides which names are in it (SR7).
+- KTD4. **The gateway serves a closed set of fields, and the canonical form is computed over exactly those.** This instantiates SKD20 (governs SR14, SR24). For each tool the gateway serves name, description, input schema and annotations as the subject lists them. It drops every `_meta` key and other field, and adds only `anthropic/maxResultSizeChars` with the harness profile's value. Every served field is masked for the subject's credentials before it is served or stored (SR34). The canonical form is the masked served list, sorted by name and serialized under RFC 8785 (`internal/jcs`). The forwarded set is the sorted list of names. The scope decides which names are in it (SR7).
 - KTD5. **Four new packages, each with one job and fixed import rules.** The engine plan's §4 gains these rows (U6), and `internal/importguard` enforces the import rules:
 
   | Package | Does | Does not import |
@@ -387,7 +387,7 @@ Enrichment kept every SR, SKD, SA, SF and SAE id. The owner's planning answers o
   10. Send the framing and the prompt.
 
   Every step's fault rows have a test in the first gateway slice: no acknowledgement, a slow acknowledgement, the peer exiting after it acknowledged, a stale helper and a second helper connection (`docs/solutions/integration-issues/cli-subject-started-before-relay-acknowledged-open.md`). A second connection with the trial's token, after Claude Code restarts a helper that exited, is journaled and errors the trial under the gateway-failure row. A connection with another trial's token is refused and logged without touching the current trial.
-- KTD15. **Two new relay window kinds, each with its own Close row and mutant test.** The lifetime window opens on the trial's segment when the subject server starts and stays active for the whole trial. A tool-call window is nested inside it: `Open` accepts a tool-call window on an active lifetime window of the same server, which today's handler refuses as a reused segment, and the handler attributes each request to the innermost active window. Traffic outside any tool-call window goes to the lifetime window. Close on a tool-call window ends attribution to that call and returns attribution to the lifetime window. Close on the lifetime window ends the segment. The specification's Close table says how each row differs from conformance's server-start and tool-call rows. A test breaks each row (`docs/solutions/` learning on Close changes per window kind and mode, and #61).
+- KTD15. **Two new relay window kinds, each with its own Close row and mutant test.** The lifetime window opens on the trial's segment when the subject server starts and stays active for the whole trial. A tool-call window is nested inside it: `Open` accepts a tool-call window on an active lifetime window of the same server, which today's handler refuses as a reused segment, and the handler attributes each request to the innermost active window. Traffic outside any tool-call window goes to the lifetime window. Close on a tool-call window ends attribution to that call and returns attribution to the lifetime window. Close on the lifetime window ends the segment. The lifetime window's traffic outside any tool-call window is capped at the subject's declared calls per server start (R54), which the stated maximum already counts; past the cap the relay refuses as it does in 1.2, and the trial is kept. The specification's Close table says how each row differs from conformance's server-start and tool-call rows. A test breaks each row (`docs/solutions/` learning on Close changes per window kind and mode, and #61).
 - KTD16. **The test entry is `--agent scripted` with `--agent-script <file>`, scripted builds only.**
   - A released build parses both flags and rejects them with exit 2 under the QT1 reading of "usage code", which steering 1.0 states (R24, R32, AE35).
   - Until phase 7 builds the Claude Code driver, a released build also rejects any live steering scope with exit 2, `--plan-only` included, so no nonce is issued for a plan nothing can run.
@@ -643,11 +643,11 @@ Waits on: nothing.
 - `internal/importguard/importguard_test.go` (rules for both packages)
 
 **Approach:**
-1. The server side serves `initialize` at 2025-11-25 and refuses everything else with `-32601` (KTD3). It serves `tools/list` from the frozen, normalised list (KTD4).
+1. The server side serves `initialize` at 2025-11-25, `notifications/initialized`, `ping`, `tools/list` and `tools/call`, and refuses every other method with `-32601` (KTD3). It serves `tools/list` from the frozen, normalised list (KTD4).
 2. Each `tools/call` is either refused or forwarded:
    - a call outside the forwarded set, or past a cap, gets the refusal result;
    - other calls go to the subject through `internal/mcp` one at a time, in arrival order, within the per-call bound.
-3. Results and errors are masked with `internal/livemask` before they reach the client. Server-to-client requests from the subject are refused locally, and list-change notices are ignored.
+3. Results, errors, every served tool field and the subject's server instructions are masked with `internal/livemask` before they reach the client or are stored, and the canonical condition is computed over the masked fields (SR34, KTD4). Server-to-client requests from the subject are refused locally, and list-change notices are ignored.
 4. The journal records each call with its arrival order, connection id, outcome and refusal kind.
 5. The texts the gateway writes, and every limit, are inputs. U8 fixes their values.
 
@@ -657,6 +657,8 @@ Waits on: nothing.
 - A refused call never appears in the fake subject's call log, and its result has `isError: true` with the refusal text.
 - With a cap of N on one tool, N+2 calls in one burst give N forwarded and 2 refused, and all N+2 are journaled (SAE13).
 - An echoed key in a result and in an error response reaches the client masked in every QL23 form (SAE15).
+- A key echoed in a tool description, an input schema, an annotation and the server instructions reaches the client masked, and the condition holds the masked form.
+- `server/discover` and an unknown method get `-32601`; the five served methods do not.
 - The subject exiting mid-call gives that call the subject-gone text, and the journal records the exit (SAE11).
 - A list-change notice leaves the served list unchanged. A sampling request from the subject is refused and nothing reaches the client.
 - A served tool holds no `_meta` except `anthropic/maxResultSizeChars` with the configured value.
@@ -937,6 +939,7 @@ Then:
 **Test scenarios:**
 - A test breaks each new Close row, and the test for that row fails.
 - A tool-call window opens nested inside the active lifetime window, and each request is attributed to the innermost active window.
+- Traffic between calls past the declared calls per server start is refused, and the trial is kept.
 - Subject traffic between calls is attributed to the lifetime window and kept, not refused (KTD12).
 - The helper exits on end of input, and refuses to start when a Claude credential variable is set.
 - `TestCommandDependencies` fails until the darwin list is refreshed.
@@ -1167,30 +1170,3 @@ Waits on: PR2 merged first.
 - Every pull request passed its review gate with no open Blocker or Major, and PR2 states its macOS evidence.
 - Every worktree and branch made for the work is removed once its work lands or is dropped.
 - No abandoned experiment, test-only helper left behind by U12, scratch file or dead code remains in any diff.
-
-## Deferred / Open Questions
-
-These entries are review items left for the author. They do not block implementation.
-
-### From 2026-12-11 review
-
-- **The gateway unit's method list reads as refusing tool listing and tool calls** — U3, gateway and helper wire (P1, whole-doc cross-model reviewer, confidence 100)
-
-  An implementer who follows U3's first step literally would refuse `tools/list` and `tools/call`, so neither the probe nor a scripted trial could reach the subject. U3 says the server side serves `initialize` and "refuses everything else", while the decision on the gateway's protocol (KTD3) also serves `notifications/initialized`, `ping`, `tools/list` and `tools/call`.
-  Change: make U3's first step serve the five methods KTD3 names and refuse every other method with `-32601`.
-
-- **Tool definitions the subject serves are not masked** — U3, gateway and helper wire (P1, security-lens cross-model reviewer, confidence 75)
-
-  A subject server that puts its credential in a tool description, input schema, annotation or server instruction would hand it to Claude Code and into the stored condition. The requirement on credentials (SR34) masks every message forwarded to Claude Code, but U3 masks only results and errors, and the gateway serves the subject's tool fields (KTD4).
-  Change: mask subject credentials in every served tool field and server instruction before serving or storing them, compute the canonical condition over the masked fields, and test a credential echoed in each field.
-
-- **Subject traffic between tool calls is not bounded by the approved maximum** — SR30, the stated plan, and KTD12, the trial defaults (P1, whole-doc cross-model reviewer, confidence 75)
-
-  An approved run could make more API calls than its stated maximum, because the subject's requests between tool calls are counted but nothing caps them. The stated maximum counts forwarded tool calls and server starts only.
-  Change: cap the lifetime window's traffic outside any tool-call window at the declared calls per server start (R54), which the stated maximum already counts; past that cap the relay refuses as it does in 1.2, and the trial is kept.
-
-- **A live-safe writer can publish model-chosen or injected text where anyone can see it** — SR7, live-safe marking (P2, security-lens reviewer, confidence 50; owner decision)
-
-  The aim of the live-safe rule (SKD14) is that steering trials never reach real people, but its test admits writers whose effect is publicly visible, such as a listing title or profile field. A tool result can carry third-party text, such as a buyer's message, that steers the agent toward such a writer, so text the owner never wrote could be published under the owner's name. Narrowing the rule changes a decision the owner approved.
-  Change: add a third live-safe condition, that the writer's effect is not visible to anyone outside the owner's account, and extend SR44's disclosure to say that tool results carry third-party content that can steer the agent toward live-safe writers.
-
