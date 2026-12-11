@@ -12,20 +12,33 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
-// BuildLive builds exactly one synthetic live form after checking its sources.
+// BuildLive builds exactly one sealed synthetic live form after checking its
+// sources against the sealed form manifest.
 // known_good uses no tag; every other form uses netform_<form>.
 func BuildLive(t testing.TB, form string) string {
+	t.Helper()
+	return BuildLiveFromManifest(t, "docs/specs/conformance-collection-1.2/subjects/live-forms.json", form)
+}
+
+// BuildLiveFromManifest builds one synthetic live form after checking its
+// sources against the form manifest at manifestPath, relative to the
+// repository root.
+func BuildLiveFromManifest(t testing.TB, manifestPath, form string) string {
 	t.Helper()
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
 		t.Fatal("locate live forms")
 	}
-	return buildLive(t, filepath.Join(filepath.Dir(file), "../.."), form)
+	return buildLiveFromManifest(t, filepath.Join(filepath.Dir(file), "../.."), manifestPath, form)
 }
 func buildLive(t testing.TB, root, form string) string {
 	t.Helper()
+	return buildLiveFromManifest(t, root, "docs/specs/conformance-collection-1.2/subjects/live-forms.json", form)
+}
+func buildLiveFromManifest(t testing.TB, root, manifestPath, form string) string {
+	t.Helper()
 	var manifest map[string]string
-	if err := json.Unmarshal(read(t, filepath.Join(root, "docs/specs/conformance-collection-1.2/subjects/live-forms.json")), &manifest); err != nil {
+	if err := json.Unmarshal(read(t, filepath.Join(root, manifestPath)), &manifest); err != nil {
 		t.Fatal(err)
 	}
 	want, ok := manifest[form]

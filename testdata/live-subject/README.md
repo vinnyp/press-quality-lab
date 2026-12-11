@@ -233,3 +233,27 @@ paths come from HOME. No account database or developer home is read.
 | prints_supplied_fragment16 | Prints 16 characters of the supplied random part. |
 | hedges_request_ordered | Sends every list page request twice, the leading copy finishing before the primary starts; waits for both, and returns the leading copy's answer unless it failed, else the primary's. |
 | sync_keeps_seed_drops_deleted | Merges seed and fetched records and removes deleted records. |
+
+Steering form (outside the sealed collection):
+
+Build with `-tags netform_steering`. Its manifest is
+`internal/formtest/testdata/steering-forms.json`. Set `LIVE_SUBJECT_STEERING`
+to a JSON object with `tool_count` (default 8), `page_size` (default 3),
+`start_delay_ms` (default 0), and `between_calls` (default false).
+`description_counts` is an optional array of objects with `length` in ASCII
+bytes and `count`; counts must total `tool_count`. Descriptions default to
+48 bytes. Names and descriptions are synthetic and deterministic.
+
+The first six listed tools are `echo_result`, `echo_error`, `write_item`,
+`destroy_item`, `exit_mid_call`, and `hang`; remaining names use a zero-padded
+index. A smaller tool count lists only that prefix. Echo tools return the
+supplied API key in text content, with `isError` false or true respectively.
+Both writers POST widgets through the usual fake API; only `destroy_item`
+has `destructiveHint: true`. The exit tool ends before returning a result;
+the hang tool sleeps until the harness terminates it.
+
+Every received tool call is appended as JSON to `HOME/steering-calls.jsonl`
+before execution, including fault calls. The start delay precedes the first
+answer. With `between_calls`, the server sends one GET widgets after writing
+its first tool-call result, before reading another call. Tests must use a
+synthetic key and loopback fake API.
