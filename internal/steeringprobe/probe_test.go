@@ -112,8 +112,9 @@ func TestApprovalLimits(t *testing.T) {
 		names, calls                                   int
 		callbackError                                  bool
 	}{
-		{name: "Count", count: "2", ceiling: "10", cap: "0.25", cost: "0.1", stop: "trial_count", names: 5, calls: 2},
+		{name: "Count", count: "2", ceiling: "0.5", cap: "0.25", cost: "0.1", stop: "trial_count", names: 5, calls: 2},
 		{name: "Ceiling", count: "5", ceiling: "0.3", cap: "0.05", cost: "0.1", stop: "cost_ceiling", names: 5, calls: 3},
+		{name: "OvershotCap", count: "2", ceiling: "0.5", cap: "0.25", cost: "0.3", stop: "cost_ceiling", names: 2, calls: 1},
 		{name: "ExactBudget", count: "4", ceiling: "1.00", cap: "0.25", cost: "0.25", stop: "cost_ceiling", names: 4, calls: 4},
 		{name: "ExcessBudget", count: "4", ceiling: "1.00", cap: "0.30", cost: "0.25", names: 4, wantErr: "planned trial budgets exceed PQL_PROBE_CEILING_USD"},
 		{name: "ShortPlan", count: "10", ceiling: "1.0", cap: "0.5", cost: "0.1", stop: "plan_complete", names: 2, calls: 2},

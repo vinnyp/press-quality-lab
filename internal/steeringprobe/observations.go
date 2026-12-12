@@ -36,10 +36,15 @@ func ReadOnlyForwarded(data []byte, configured []string) (map[string]int, error)
 	for name := range writer {
 		delete(allowed, name)
 	}
+	subset := map[string]int{}
 	for _, name := range configured {
 		if _, ok := allowed[name]; !ok {
 			return nil, fmt.Errorf("configured tool is not declared read-only: %s", name)
 		}
+		subset[name] = 1
+	}
+	if len(configured) != 0 {
+		return subset, nil
 	}
 	return allowed, nil
 }

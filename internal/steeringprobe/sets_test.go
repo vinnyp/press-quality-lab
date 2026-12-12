@@ -225,6 +225,7 @@ func TestSteeringProbe(t *testing.T) {
 		if err != nil {
 			return nil, nil, nil, err
 		}
+		listenerCleanup := len(cleanups)
 		cleanups = append(cleanups, listener.Close)
 		configPath, names := filepath.Join(root, "mcp.json"), filepath.Join(root, "environment-names.json")
 		allowed, err := WriteMCPConfig(configPath, helper, listener.Path(), token, "probe", names, 1, 1<<20)
@@ -297,6 +298,8 @@ func TestSteeringProbe(t *testing.T) {
 				return fmt.Errorf("helper did not finish")
 			}
 		})
+		// Move the listener close after the wait registration: cleanup runs in reverse.
+		cleanups = closeBeforeWait(cleanups, listenerCleanup)
 		ready = true
 		return launch, checks, cleanup, nil
 	})

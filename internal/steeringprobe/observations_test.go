@@ -44,10 +44,14 @@ func TestObservedChecks(t *testing.T) {
 	}
 }
 func TestReadOnlyForwarded(t *testing.T) {
-	data := []byte(`{"live":{"mcp":{"tools":[{"name":"echo_result","remote_effect":"none"},{"name":"write_item","remote_effect":"writes"}]}}}`)
+	data := []byte(`{"live":{"mcp":{"tools":[{"name":"echo_result","remote_effect":"none"},{"name":"write_item","remote_effect":"writes"},{"name":"read_other","remote_effect":"none"}]}}}`)
 	allowed, err := ReadOnlyForwarded(data, []string{"echo_result"})
 	if err != nil || len(allowed) != 1 || allowed["echo_result"] != 1 {
 		t.Fatalf("allowlist %v: %v", allowed, err)
+	}
+	all, err := ReadOnlyForwarded(data, nil)
+	if err != nil || len(all) != 2 || all["read_other"] != 1 || all["echo_result"] != 1 {
+		t.Fatalf("all read-only tools %v: %v", all, err)
 	}
 	for _, row := range []struct{ name, tool, want string }{
 		{"Writer", "write_item", "configured tool is not declared read-only: write_item"},

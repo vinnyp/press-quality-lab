@@ -301,13 +301,13 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
 	"internal/steeringprobe/relay_test.go":             "dac5f145811b144460517bf7059b4a40933a290223ca2275a7599ac309270ca5",
-	"internal/steeringprobe/probe_test.go":             "e3878393e0574297d5688994ed7e38606e0b94de404c205b32747a865590f03c",
+	"internal/steeringprobe/probe_test.go":             "964da543bbc43607170b5d9a8f71703ca1239c95eba816e6bb410a763850fb6e",
 	"internal/livesubjecttest/steering_test.go":        "3a04504ebe8b93f875e43e35c62604103aeae9a6e1c698039a392ee339ee23c9",
 	"internal/steeringprobe/canaries_test.go":          "97c040e87a49b8de32f66f96d90695f5ace1f1cd822667612b4b08cb4d1249f5",
 	"internal/steeringprobe/helper_test.go":            "13081aff83bae864209a1f2cc8564660f3bfb810a4bf86ab53719cdd3b8b6ff7",
 	"internal/steeringprobe/readonly_test.go":          "7d1da6db32723e0114f648eef828224222842d1d1768b8ebc4b40b6320bf588e",
-	"internal/steeringprobe/runner_test.go":            "9de5d42f3f1a012cb2dc0924bc32cc691227276e90dc29f557077a7ebc3b39fc",
-	"internal/steeringprobe/sets_test.go":              "47ac45cf3001124a9e37e0fb2d3af82c275fc5decebc21c51b88d9a0f5b7ceaf",
+	"internal/steeringprobe/runner_test.go":            "5646fd1f91c9dff1b38c471f425b3a47be3891b2b18a3268952f3c742f94c3d1",
+	"internal/steeringprobe/sets_test.go":              "c1b90522679193945c0cc35ab0f7aba82c57d14e04f4dbd29544ac96ec89155c",
 	"internal/gateway/server_process_test.go":          "f823ea8f815a29ec52a31d5a220874722781115d77e8ab36b2b7812ba78761d6",
 	"cmd/pql/u19_j_test.go":                            "8a83c96656ffb56eff3ef5738b6a20dd1db52dd6c2209afa55bb13aab2bef021",
 	"internal/docrefs/u19_guards_test.go":              "6052ae13e2da6ff8b78a91bb0558d32f67f99df18df662b3ebe33e1e076111a0",

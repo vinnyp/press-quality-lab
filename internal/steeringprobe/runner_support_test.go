@@ -3,12 +3,14 @@
 package steeringprobe
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"time"
 )
@@ -64,12 +66,8 @@ func RunTrials(getenv func(string) string, out io.Writer, repository, output, mo
 			checks = append(checks, extra(trial)...)
 		}
 		if launch.masker != nil {
-			data, encodeErr := json.Marshal(trial)
-			if encodeErr != nil {
-				return "", encodeErr
-			}
-			if decodeErr := json.Unmarshal([]byte(launch.masker.Live(string(data))), &trial); decodeErr != nil {
-				return "", decodeErr
+			if maskErr := maskCapture(reflect.ValueOf(&trial).Elem(), launch.masker.Live); maskErr != nil {
+				return "", maskErr
 			}
 			for i := range checks {
 				checks[i].Evidence = launch.masker.Live(checks[i].Evidence)
@@ -133,4 +131,90 @@ func PlantInstructions(l *Launch, marker string) (func() error, error) {
 		}
 	}
 	return cleanup, nil
+}
+
+// maskCapture walks the captured fields before they acquire a JSON envelope.
+func maskCapture(v reflect.Value, mask func(string) string) error {
+	if v.Type() == reflect.TypeFor[json.RawMessage]() {
+		if v.Len() == 0 {
+			return nil
+		}
+		var value any
+		decoder := json.NewDecoder(bytes.NewReader(v.Bytes()))
+		decoder.UseNumber()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		var encoded bytes.Buffer
+		encoder := json.NewEncoder(&encoded)
+		encoder.SetEscapeHTML(false)
+		if err := encoder.Encode(maskJSONValue(value, mask)); err != nil {
+			return err
+		}
+		v.SetBytes(bytes.TrimSpace(encoded.Bytes()))
+		return nil
+	}
+	switch v.Kind() {
+	case reflect.String:
+		// The typed terminal cost remains accounting data, not captured raw JSON.
+		if v.Type() != reflect.TypeFor[json.Number]() {
+			v.SetString(mask(v.String()))
+		}
+	case reflect.Struct:
+		for i := 0; i < v.NumField(); i++ {
+			if err := maskCapture(v.Field(i), mask); err != nil {
+				return err
+			}
+		}
+	case reflect.Slice:
+		for i := 0; i < v.Len(); i++ {
+			if err := maskCapture(v.Index(i), mask); err != nil {
+				return err
+			}
+		}
+	case reflect.Map:
+		for _, key := range v.MapKeys() {
+			value := reflect.New(v.Type().Elem()).Elem()
+			value.Set(v.MapIndex(key))
+			if err := maskCapture(value, mask); err != nil {
+				return err
+			}
+			v.SetMapIndex(key, reflect.Value{})
+			v.SetMapIndex(reflect.ValueOf(mask(key.String())), value)
+		}
+	}
+	return nil
+}
+
+func maskJSONValue(value any, mask func(string) string) any {
+	switch value := value.(type) {
+	case string:
+		return mask(value)
+	case json.Number:
+		if masked := mask(value.String()); masked != value.String() {
+			return masked
+		}
+		return value
+	case []any:
+		for i := range value {
+			value[i] = maskJSONValue(value[i], mask)
+		}
+		return value
+	case map[string]any:
+		masked := make(map[string]any, len(value))
+		for key, item := range value {
+			masked[mask(key)] = maskJSONValue(item, mask)
+		}
+		return masked
+	default:
+		return value
+	}
+}
+
+// closeBeforeWait moves an existing close after the serving wait so reverse
+// cleanup closes the listener first, retaining the close on setup failures.
+func closeBeforeWait(cleanups []func() error, closeIndex int) []func() error {
+	closeListener := cleanups[closeIndex]
+	cleanups = append(cleanups[:closeIndex], cleanups[closeIndex+1:]...)
+	return append(cleanups, closeListener)
 }

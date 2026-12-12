@@ -59,7 +59,7 @@ func RunApproved(getenv func(string) string, out io.Writer, names []string, run 
 		if i >= count {
 			return "trial_count", nil
 		}
-		if sum.Cmp(ceiling) >= 0 {
+		if sum.Cmp(ceiling) >= 0 || new(big.Rat).Add(sum, cap).Cmp(ceiling) > 0 {
 			return "cost_ceiling", nil
 		}
 		cost, err := run(name)
