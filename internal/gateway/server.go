@@ -25,6 +25,7 @@ type ServerConfig struct {
 	CallBound                                                       time.Duration
 	Forwarded                                                       map[string]int
 	RefusalText, SubjectGoneText, PastBoundText, ResultTooLargeText string
+	SubjectFaultedText                                              string
 	MethodNotFoundText, InvalidRequestText                          string
 	ServerInfo                                                      json.RawMessage
 	Masker                                                          *livemask.Masker
@@ -38,6 +39,7 @@ const (
 	OutcomeRefusedAtCap               = "refused_at_cap"
 	OutcomePastBound                  = "past_bound"
 	OutcomeSubjectGone                = "subject_gone"
+	OutcomeSubjectFaulted             = "subject_faulted"
 	OutcomeTooLarge                   = "too_large"
 )
 
@@ -174,7 +176,7 @@ func (s *Server) CallJournal() []CallRecord {
 	return append([]CallRecord(nil), s.journal...)
 }
 
-// mask walks decoded strings, including keys, so JSON escapes cannot hide a value.
+// mask walks decoded strings, keys and numbers so JSON encoding cannot hide a value.
 func (s *Server) mask(raw json.RawMessage) (json.RawMessage, error) {
 	var v any
 	d := json.NewDecoder(bytes.NewReader(raw))
@@ -187,6 +189,10 @@ func (s *Server) mask(raw json.RawMessage) (json.RawMessage, error) {
 		switch x := v.(type) {
 		case string:
 			return s.config.Masker.Live(x)
+		case json.Number:
+			if masked := s.config.Masker.Live(string(x)); masked != string(x) {
+				return masked
+			}
 		case []any:
 			for i := range x {
 				x[i] = walk(x[i])
@@ -354,6 +360,10 @@ func (s *Server) call(connectionID, name string, arguments json.RawMessage) (res
 	}
 	if err != nil {
 		return nil, nil, err
+	}
+	if answer.Kind != "result" && answer.Kind != "error_result" && answer.Kind != "rpc_error" {
+		record.Outcome = OutcomeSubjectFaulted
+		return toolError(s.config.SubjectFaultedText)
 	}
 	if answer.Kind == "rpc_error" {
 		return nil, answer.Error, nil

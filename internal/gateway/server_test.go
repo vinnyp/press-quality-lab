@@ -51,7 +51,7 @@ func (f *fakeSubject) Call(name string, _ json.RawMessage, budget mcp.Budget, wi
 func (*fakeSubject) Close() error { return nil }
 func fixture(t *testing.T, f *fakeSubject, instructions string) *Server {
 	t.Helper()
-	config := ServerConfig{FrameBytes: 65536, ResultBytes: 4096, MaxResultSizeChars: 765, CallBound: time.Second, Forwarded: map[string]int{"echo": 2}, RefusalText: "refused", SubjectGoneText: "gone", PastBoundText: "late", ResultTooLargeText: "large", MethodNotFoundText: "unknown", InvalidRequestText: "invalid", ServerInfo: json.RawMessage(`{"name":"fixture","version":"1"}`), Masker: livemask.New([]livemask.Credential{{Value: "synthetic_key_12345678", Secret: true}}, nil)}
+	config := ServerConfig{FrameBytes: 65536, ResultBytes: 4096, MaxResultSizeChars: 765, CallBound: time.Second, Forwarded: map[string]int{"echo": 2}, RefusalText: "refused", SubjectGoneText: "gone", SubjectFaultedText: "faulted", PastBoundText: "late", ResultTooLargeText: "large", MethodNotFoundText: "unknown", InvalidRequestText: "invalid", ServerInfo: json.RawMessage(`{"name":"fixture","version":"1"}`), Masker: livemask.New([]livemask.Credential{{Value: "synthetic_key_12345678", Secret: true}}, nil)}
 	raw, err := json.Marshal(map[string]string{"instructions": instructions})
 	if err != nil {
 		t.Fatal(err)
@@ -197,6 +197,10 @@ func TestServerCallEnds(t *testing.T) {
 	}{
 		{"Exit", "gone", "subject_gone", mcp.Answer{Crashed: true}, true},
 		{"Timeout", "late", "past_bound", mcp.Answer{Timeout: true}, false},
+		{"EndedTimeout", "late", "past_bound", mcp.Answer{ServerEnded: true, EndReason: mcp.EndReason{Timeout: true}}, true},
+		{"EndedCeiling", "late", "past_bound", mcp.Answer{ServerEnded: true, EndReason: mcp.EndReason{Ceiling: true}}, true},
+		{"Faulted", "faulted", "subject_faulted", mcp.Answer{Faulted: true}, false},
+		{"UnknownKind", "faulted", "subject_faulted", mcp.Answer{Kind: "unknown"}, false},
 		{"Size", "large", "too_large", mcp.Answer{Cut: true}, false},
 		{"ResultSize", "large", "too_large", mcp.Answer{Result: json.RawMessage(`{"text":"` + strings.Repeat("x", 4096) + `"}`)}, false},
 	} {
@@ -293,5 +297,103 @@ func TestServerWindowCallbacks(t *testing.T) {
 	request(t, s, "2", "tools/call", `{"name":"outside"}`)
 	if !reflect.DeepEqual(events, []string{"echo", "open", "close"}) {
 		t.Fatalf("events = %v", events)
+	}
+}
+
+func TestServerInvalidRequests(t *testing.T) {
+	for _, row := range []struct {
+		name, id, version, params string
+		code                      int
+	}{
+		{"FractionID", "1.5", "2.0", `{"name":"echo"}`, -32600},
+		{"ObjectID", "{}", "2.0", `{"name":"echo"}`, -32600},
+		{"BoolID", "true", "2.0", `{"name":"echo"}`, -32600},
+		{"Version", "1", "1.0", `{"name":"echo"}`, -32600},
+		{"StringParams", "1", "2.0", `"echo"`, -32602},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			f := &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{}`)}}
+			s := fixture(t, f, "")
+			control := request(t, s, "1", "tools/call", `{"name":"echo"}`)
+			if string(control["result"]) != "{}" || len(f.calls) != 1 {
+				t.Fatalf("control = %v calls = %v", control, f.calls)
+			}
+			raw, err := s.respond("connection_1", []byte(fmt.Sprintf(`{"jsonrpc":%q,"id":%s,"method":"tools/call","params":%s}`, row.version, row.id, row.params)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out map[string]json.RawMessage
+			if err := json.Unmarshal(raw, &out); err != nil {
+				t.Fatal(err)
+			}
+			want := fmt.Sprintf(`{"code":%d,"message":"invalid"}`, row.code)
+			if string(out["error"]) != want || out["result"] != nil {
+				t.Fatalf("response = %s want error %s", raw, want)
+			}
+			if len(f.calls) != 1 || len(s.CallJournal()) != 1 {
+				t.Fatalf("refused request reached subject: %v journal %v", f.calls, s.CallJournal())
+			}
+		})
+	}
+}
+
+func TestServerNumericCredential(t *testing.T) {
+	for _, row := range []struct{ name, method, field, payload, want string }{
+		{"CallResult", "tools/call", "result", `{"value":482913775,"safe":7}`, `{"safe":7,"value":"*********"}`},
+		{"RPCData", "tools/call", "error", `{"code":-32000,"message":"failure","data":482913775,"safe":7}`, `{"code":-32000,"data":"*********","message":"failure","safe":7}`},
+		{"SchemaDefault", "tools/list", "result", `{"default":482913775,"safe":7}`, `{"default":"*********","safe":7}`},
+		{"Array", "tools/call", "result", `[482913775,7]`, `["*********",7]`},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			f := &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(row.payload)}}
+			if row.field == "error" {
+				f.answer = mcp.Answer{Kind: "rpc_error", Error: json.RawMessage(row.payload)}
+			}
+			if row.method == "tools/list" {
+				f.tools = []json.RawMessage{json.RawMessage(`{"name":"echo","inputSchema":` + row.payload + `}`)}
+			}
+			s := fixture(t, f, "")
+			// Rebuild the discovery snapshot with the numeric synthetic credential registered.
+			config := s.config
+			config.Masker = livemask.New([]livemask.Credential{{Value: "482913775", Secret: true}}, nil)
+			var err error
+			s, err = prepareServer(f, mcp.Answer{Kind: "result", Result: json.RawMessage(`{}`)}, config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var input, output bytes.Buffer
+			if err := gatewaywire.WriteFrame(&input, []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":%q,"params":{"name":"echo"}}`, row.method)), 65536); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Serve("numeric", bufferedStream{&input, &output}); err != nil {
+				t.Fatal(err)
+			}
+			frame, err := gatewaywire.ReadFrame(&output, 65536)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out map[string]json.RawMessage
+			if err := json.Unmarshal(frame, &out); err != nil {
+				t.Fatal(err)
+			}
+			got := out[row.field]
+			if row.method == "tools/list" {
+				var page struct {
+					Tools []struct {
+						InputSchema json.RawMessage `json:"inputSchema"`
+					} `json:"tools"`
+				}
+				if err := json.Unmarshal(got, &page); err != nil {
+					t.Fatal(err)
+				}
+				if len(page.Tools) != 1 {
+					t.Fatalf("tools = %s", got)
+				}
+				got = page.Tools[0].InputSchema
+			}
+			if string(got) != row.want || bytes.Contains(frame, []byte("482913775")) {
+				t.Fatalf("served = %s want %s; frame = %s", got, row.want, frame)
+			}
+		})
 	}
 }
