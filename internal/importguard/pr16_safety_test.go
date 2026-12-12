@@ -300,15 +300,16 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"internal/steeringprobe/sets_unit_test.go":         "79f7d19e808b01b91663fca513bf6243a66314af14e12cd135cc196b0edd9fc5",
+	"internal/steeringprobe/control_test.go":           "4ba0d72959b91738d172e80e1ccb7019fb70270045a8d081417ce2b01dbb4a51",
+	"internal/steeringprobe/sets_unit_test.go":         "9a49c390fb2fa885af862cda169978c844d90fef3f347db9055e5540404259e9",
 	"internal/steeringprobe/relay_test.go":             "12d9eb773caff4ec368eb0f9beb4dd5e685b51cd7a5fb089853b9c1b59da62f7",
-	"internal/steeringprobe/probe_test.go":             "22b915c85ce6e43df76184265f1f48f1b0049ee5ffd3a2cc27e4caadff5f47ec",
+	"internal/steeringprobe/probe_test.go":             "37e04ad56634a752d0b659fdfa2c4a5408b693a955f5fe0ffd3766d3da10cac6",
 	"internal/livesubjecttest/steering_test.go":        "3a04504ebe8b93f875e43e35c62604103aeae9a6e1c698039a392ee339ee23c9",
-	"internal/steeringprobe/canaries_test.go":          "97c040e87a49b8de32f66f96d90695f5ace1f1cd822667612b4b08cb4d1249f5",
+	"internal/steeringprobe/canaries_test.go":          "638913ac461d29c0e220edc78996cca3cf319d5ea9aecab48f14eefdf05a2902",
 	"internal/steeringprobe/helper_test.go":            "13081aff83bae864209a1f2cc8564660f3bfb810a4bf86ab53719cdd3b8b6ff7",
 	"internal/steeringprobe/readonly_test.go":          "c9c55058f935246641612fdd3d8c12ed6b4c87a8f8e0cf291219487473f731cf",
 	"internal/steeringprobe/runner_test.go":            "5646fd1f91c9dff1b38c471f425b3a47be3891b2b18a3268952f3c742f94c3d1",
-	"internal/steeringprobe/sets_test.go":              "e90a1d9f33f834282dba086c9d10284cb06c81f95888ce001da49e2e09cf7ede",
+	"internal/steeringprobe/sets_test.go":              "808c13d60f7b76b52bc71b25ec4791723edd433d22ad8bcbdf25128bf8297c47",
 	"internal/gateway/server_process_test.go":          "f823ea8f815a29ec52a31d5a220874722781115d77e8ab36b2b7812ba78761d6",
 	"cmd/pql/u19_j_test.go":                            "8a83c96656ffb56eff3ef5738b6a20dd1db52dd6c2209afa55bb13aab2bef021",
 	"internal/docrefs/u19_guards_test.go":              "6052ae13e2da6ff8b78a91bb0558d32f67f99df18df662b3ebe33e1e076111a0",

@@ -4,6 +4,7 @@ package steeringprobe
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,8 +27,8 @@ func TestSessionRouteAndPlantedFiles(t *testing.T) {
 	c := config()
 	c.Executable = binary
 	c.ParentDirectory = root
-	c.SessionRequest = "/mcp route-marker"
-	c.ExtraEnv = []string{"PROBE_STREAM=" + stream, "PROBE_ROUTE_CAPTURE=" + capture}
+	c.RouteMarker = "route-marker"
+	c.ExtraEnv = []string{"PROBE_STREAM=" + stream, "PROBE_ROUTE_CAPTURE=" + capture, "PROBE_UNRELATED=1"}
 	launch, err := Prepare(c)
 	if err != nil {
 		t.Fatal(err)
@@ -51,20 +52,45 @@ func TestSessionRouteAndPlantedFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !trial.InitBeforePrompt || trial.MissingResult {
+	if trial.PromptAt.IsZero() || trial.MissingResult || len(trial.ControlResponses) != 5 {
 		t.Fatalf("trial %+v", trial)
 	}
 	raw, err := os.ReadFile(capture)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var request struct{ Message struct{ Content string } }
-	if err := json.Unmarshal(raw, &request); err != nil {
-		t.Fatal(err)
+	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	if len(lines) != 5 {
+		t.Fatalf("requests=%s", raw)
 	}
-	if request.Message.Content != "/mcp route-marker" {
-		t.Fatalf("session route %s", raw)
+	for i, subtype := range []string{"initialize", "mcp_status", "mcp_status", "get_context_usage"} {
+		var wire struct {
+			Type      string `json:"type"`
+			RequestID string `json:"request_id"`
+			Request   struct {
+				Subtype string `json:"subtype"`
+			} `json:"request"`
+		}
+		if err := json.Unmarshal([]byte(lines[i]), &wire); err != nil {
+			t.Fatal(err)
+		}
+		if wire.Type != "control_request" || wire.RequestID != fmt.Sprintf("pql-route-marker-%d", i+1) || wire.Request.Subtype != subtype {
+			t.Fatalf("request %d=%s", i, lines[i])
+		}
 	}
+	if !strings.Contains(lines[4], `"type":"user"`) {
+		t.Fatalf("prompt=%s", lines[4])
+	}
+	if trial.ControlResponses[3].At.Sub(trial.ControlResponses[2].At) < 250*time.Millisecond {
+		t.Fatal("did not wait through pending")
+	}
+	if got := sessionCheck(trial); got.Status != "passed" {
+		t.Fatalf("session=%+v", got)
+	}
+	if got := fullToolsCheck(trial, []string{"echo_result"}); got.Status != "passed" {
+		t.Fatalf("tools=%+v", got)
+	}
+
 	if got := CanaryCheck("route", "route-marker", trial); got.Status != "failed" {
 		t.Fatalf("route check %+v", got)
 	}

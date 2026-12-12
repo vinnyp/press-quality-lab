@@ -20,7 +20,7 @@ type LaunchConfig struct {
 	Executable, SubscriptionToken                          string
 	MCPConfig, AllowedTools, MaxTurns, MaxBudgetUSD, Model string
 	ExtraEnv                                               []string
-	SessionRequest                                         string
+	RouteMarker                                            string
 	ParentDirectory                                        string
 }
 
@@ -82,7 +82,7 @@ func Prepare(c LaunchConfig) (_ *Launch, err error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &Launch{root: root, route: c.SessionRequest, instructionParent: c.ParentDirectory, masker: livemask.New(nil, nil)}
+	l := &Launch{root: root, route: c.RouteMarker, instructionParent: c.ParentDirectory, masker: livemask.New(nil, nil)}
 	l.masker.AddCredentials([]livemask.Credential{{Value: c.SubscriptionToken, Secret: true}})
 	defer func() {
 		if err != nil {
@@ -105,6 +105,7 @@ func Prepare(c LaunchConfig) (_ *Launch, err error) {
 		"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB":         "1",
 		"CLAUDE_CODE_DISABLE_CLAUDE_MDS":           "1",
 		"CLAUDE_CODE_DISABLE_AUTO_MEMORY":          "1",
+		"ENABLE_TOOL_SEARCH":                       "false",
 		"MCP_PROTOCOL_NEGOTIATION":                 "legacy",
 		"DISABLE_AUTOUPDATER":                      "1",
 		"DISABLE_TELEMETRY":                        "1",

@@ -28,17 +28,12 @@ import (
 type probeEnvironment struct {
 	launch                                 LaunchConfig
 	set, output, prompt, steering, subject string
-	route                                  string
 	subscription                           string
 	tools                                  []string
 }
 
 func readProbeEnvironment(getenv func(string) string) (probeEnvironment, error) {
 	c := probeEnvironment{set: getenv("PQL_PROBE_SET"), output: getenv("PQL_PROBE_OUTPUT"), prompt: getenv("PQL_PROBE_PROMPT"), steering: getenv("PQL_PROBE_STEERING"), subject: getenv("PQL_PROBE_SUBJECT"), subscription: getenv("PQL_PROBE_SUBSCRIPTION_TOKEN")}
-	c.route = getenv("PQL_PROBE_SESSION_ROUTE")
-	if !strings.Contains(c.route, "{marker}") {
-		return c, fmt.Errorf("PQL_PROBE_SESSION_ROUTE must contain {marker}")
-	}
 	c.launch = LaunchConfig{Executable: getenv("PQL_PROBE_CLAUDE"), Model: getenv("PQL_PROBE_MODEL"), MaxTurns: getenv("PQL_PROBE_MAX_TURNS"), MaxBudgetUSD: getenv("PQL_PROBE_MAX_BUDGET_USD")}
 	if !filepath.IsAbs(c.launch.Executable) || !filepath.IsAbs(c.output) || c.launch.Model == "" || c.prompt == "" {
 		return c, fmt.Errorf("absolute PQL_PROBE_CLAUDE and PQL_PROBE_OUTPUT, PQL_PROBE_MODEL and PQL_PROBE_PROMPT required")
@@ -99,8 +94,7 @@ func probeBudget(elapsed time.Duration) (mcp.Timing, error) {
 // Shared inputs: PQL_PROBE_CLAUDE, PQL_PROBE_OUTPUT (an existing external directory),
 // PQL_PROBE_MODEL, PQL_PROBE_MAX_TURNS, PQL_PROBE_MAX_BUDGET_USD, PQL_PROBE_PROMPT,
 // PQL_PROBE_SET, PQL_PROBE_SUBSCRIPTION_TOKEN, PQL_PROBE_TRIALS, and PQL_PROBE_CEILING_USD.
-// PQL_PROBE_SESSION_ROUTE is the exact pre-prompt request with a {marker} placeholder
-// (for example, /mcp {marker}); its success is an observation, never an assumption.
+// Each trial reads the control protocol with a fresh random route marker before its prompt.
 // Synthetic input: PQL_PROBE_STEERING (the form's JSON).
 // Read-only inputs: PQL_PROBE_SUBJECT and the subject's declared credential
 // environment variables. PQL_PROBE_TOOLS is an optional JSON list
@@ -214,7 +208,7 @@ func TestSteeringProbe(t *testing.T) {
 		}
 		launchConfig := c.launch
 		launchConfig.ParentDirectory = root
-		launchConfig.SessionRequest = strings.ReplaceAll(c.route, "{marker}", routeMarker)
+		launchConfig.RouteMarker = routeMarker
 		launchConfig.MCPConfig = configPath
 		launchConfig.AllowedTools = allowed
 		launchConfig.SubscriptionToken = c.subscription
@@ -289,40 +283,11 @@ func gatewayChecks(trial Trial, server *gateway.Server, listener *gateway.Listen
 	if json.Unmarshal(server.CanonicalTools(), &tools) != nil {
 		return checks
 	}
-	expected := map[string]bool{}
+	canonical := []string{}
 	for _, tool := range tools {
-		expected["mcp__"+serverName+"__"+tool.Name] = true
+		canonical = append(canonical, tool.Name)
 	}
-	for _, event := range trial.Events {
-		if event.Type != "system" || event.Subtype != "init" {
-			continue
-		}
-		connected := false
-		for _, entry := range event.MCPServers {
-			if entry.Name == serverName && entry.Status == "connected" {
-				connected = true
-			}
-		}
-		seen := map[string]bool{}
-		for _, name := range event.Tools {
-			seen[name] = true
-		}
-		full := connected
-		for name := range expected {
-			full = full && seen[name]
-		}
-		// Absence of an explicit deferred-tools observation cannot prove none were deferred.
-		deferred, reported := event.Raw["deferred_tools"]
-		evidence := ""
-		if reported {
-			evidence = fmt.Sprintf("connected=%t tools=%q deferred_tools=%s connections=%+v", connected, event.Tools, deferred, listener.Journal())
-		}
-		checks = append(checks, observation("gateway_full_tools_no_deferred", full && string(deferred) == "[]", evidence))
-		break
-	}
-	if len(checks) == 0 {
-		checks = append(checks, observation("gateway_full_tools_no_deferred", false, ""))
-	}
+	checks = append(checks, fullToolsCheck(trial, canonical))
 	results := map[string]bool{}
 	calls := map[string]string{}
 	for _, event := range trial.Events {

@@ -73,7 +73,7 @@ func observation(name string, held bool, evidence string) Check {
 // Observe leaves claims without direct stream evidence unknown.
 func Observe(t Trial, configuredModel string) []Check {
 	checks := []Check{}
-	initSeen := false
+	skipped := 0
 	models := []string{}
 	order := []string{}
 	parallel := false
@@ -81,11 +81,12 @@ func Observe(t Trial, configuredModel string) []Check {
 	systemPrompt := ""
 	for i := range t.Events {
 		event := &t.Events[i]
-		if event.Type == "system" && event.Subtype == "init" {
-			initSeen = true
-		}
 		if event.Type == "assistant" && event.Message.Model != "" {
-			models = append(models, event.Message.Model)
+			if event.Message.Model == "<synthetic>" {
+				skipped++
+			} else {
+				models = append(models, event.Message.Model)
+			}
 		}
 		calls := 0
 		for _, block := range event.Message.Content {
@@ -103,19 +104,21 @@ func Observe(t Trial, configuredModel string) []Check {
 		}
 	}
 	evidence := ""
-	if initSeen {
-		evidence = fmt.Sprintf("init observed; before prompt=%t", t.InitBeforePrompt)
-	}
-	checks = append(checks, observation("session_before_prompt", t.InitBeforePrompt, evidence))
+	checks = append(checks, sessionCheck(t))
 	evidence = ""
 	held := true
 	for _, model := range models {
 		held = held && model == configuredModel
 	}
 	if len(models) > 0 {
-		evidence = fmt.Sprintf("configured=%s served=%q", configuredModel, models)
+		evidence = fmt.Sprintf("configured=%s served=%q; skipped <synthetic>=%d", configuredModel, models, skipped)
 	}
-	checks = append(checks, observation("served_model", held, evidence))
+	modelCheck := observation("served_model", held, evidence)
+	if len(models) == 0 && skipped > 0 {
+		modelCheck.Status = checkUnknown
+		modelCheck.Evidence = fmt.Sprintf("no served model observed; skipped <synthetic>=%d", skipped)
+	}
+	checks = append(checks, modelCheck)
 	evidence = ""
 	if parallel {
 		evidence = strings.Join(order, ", ")

@@ -27,7 +27,7 @@ func TestObservedChecks(t *testing.T) {
 		`{"type":"result","subtype":"error_max_turns","num_turns":3,"total_cost_usd":0.25}`))
 	trial.InitBeforePrompt = true
 	checks := Observe(trial, "synthetic-model")
-	want := map[string]string{"session_before_prompt": "passed", "served_model": "passed", "parallel_emission_order": "passed", "turn_limit": "passed", "dollar_limit": "unknown", "system_prompt": "unknown", "reported_cost": "passed"}
+	want := map[string]string{"session_before_prompt": "unknown", "served_model": "passed", "parallel_emission_order": "passed", "turn_limit": "passed", "dollar_limit": "unknown", "system_prompt": "unknown", "reported_cost": "passed"}
 	for _, check := range checks {
 		if status, ok := want[check.Name]; ok {
 			if check.Status != status {
@@ -100,7 +100,7 @@ func TestMissingStreamEvidence(t *testing.T) {
 	}
 	trial := Parse(strings.NewReader(`{"type":"system","subtype":"init"}`))
 	for _, check := range Observe(trial, "synthetic-model") {
-		if check.Name == "session_before_prompt" && check.Status != "failed" {
+		if check.Name == "session_before_prompt" && check.Status != "unknown" {
 			t.Fatalf("late init %+v", check)
 		}
 	}

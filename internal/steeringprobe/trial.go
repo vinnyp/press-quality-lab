@@ -11,8 +11,7 @@ import (
 	"time"
 )
 
-// Drive sends the optional session-report request, waits for initialization or
-// its bound, sends one task prompt, then drains output.
+// Drive reads the optional control report before sending one task prompt, then drains output.
 // Launch ownership remains with the caller, which must Close it after Drive returns.
 func Drive(l *Launch, prompt string, initBound, wallBound time.Duration) (Trial, error) {
 	if initBound <= 0 || wallBound <= 0 {
@@ -33,7 +32,9 @@ func Drive(l *Launch, prompt string, initBound, wallBound time.Duration) (Trial,
 	}
 	initialized := make(chan time.Time, 1)
 	done := make(chan Trial, 1)
-	go func() { done <- readStream(stdout, initialized) }()
+	controls := make(chan ControlResponse)
+	routeDone := make(chan struct{})
+	go func() { done <- readStream(stdout, initialized, controls, routeDone) }()
 	wall := time.NewTimer(wallBound)
 	defer wall.Stop()
 	initTimer := time.NewTimer(initBound)
@@ -43,23 +44,79 @@ func Drive(l *Launch, prompt string, initBound, wallBound time.Duration) (Trial,
 	var early *Trial
 	var writeErr error
 	stopped := false
+	routeStopped := false
 	if l.route != "" {
-		written := sendUser(stdin, l.route)
-		select {
-		case writeErr = <-written:
-			if writeErr != nil {
-				writeErr = errors.Join(writeErr, l.Stop())
-				stopped = true
+		sequence := 0
+		request := func(subtype string) (ControlResponse, bool) {
+			sequence++
+			id := fmt.Sprintf("pql-%s-%d", l.route, sequence)
+			written := make(chan error, 1)
+			go func() {
+				written <- json.NewEncoder(stdin).Encode(map[string]any{"type": "control_request", "request_id": id, "request": map[string]string{"subtype": subtype}})
+			}()
+			select {
+			case writeErr = <-written:
+				if writeErr != nil {
+					return ControlResponse{}, false
+				}
+			case <-initTimer.C:
+				return ControlResponse{}, false
+			case <-wall.C:
+				timeout = true
+				return ControlResponse{}, false
+			}
+			for {
+				select {
+				case response := <-controls:
+					var envelope controlEnvelope
+					if json.Unmarshal(response.Raw, &envelope) == nil && envelope.Response.RequestID == id {
+						return response, true
+					}
+				case t := <-done:
+					early = &t
+					return ControlResponse{}, false
+				case <-initTimer.C:
+					return ControlResponse{}, false
+				case <-wall.C:
+					timeout = true
+					return ControlResponse{}, false
+				}
+			}
+		}
+		_, ok := request("initialize")
+		connected := false
+		for ok && !connected {
+			var response ControlResponse
+			response, ok = request("mcp_status")
+			connected = ok && connectedServer(response, "probe") != nil
+			if ok && !connected {
+				timer := time.NewTimer(250 * time.Millisecond)
+				select {
+				case <-timer.C:
+				case <-initTimer.C:
+					ok = false
+				case <-wall.C:
+					timeout = true
+					ok = false
+				}
+				timer.Stop()
+			}
+		}
+		if connected {
+			_, ok = request("get_context_usage")
+		}
+		close(routeDone)
+		if !connected || !ok {
+			routeStopped = true
+			writeErr = errors.Join(writeErr, l.Stop())
+			stopped = true
+			if early == nil {
 				t := <-done
 				early = &t
 			}
-		case <-wall.C:
-			timeout = true
-			writeErr = errors.Join(l.Stop(), <-written)
-			stopped = true
 		}
-	}
-	if !timeout && early == nil {
+	} else {
+		close(routeDone)
 		select {
 		case initAt = <-initialized:
 		case <-initTimer.C:
@@ -69,6 +126,7 @@ func Drive(l *Launch, prompt string, initBound, wallBound time.Duration) (Trial,
 			timeout = true
 		}
 	}
+
 	if !timeout && early == nil {
 		promptAt = time.Now()
 		written := sendUser(stdin, prompt)
@@ -124,6 +182,7 @@ func Drive(l *Launch, prompt string, initBound, wallBound time.Duration) (Trial,
 	}
 	before := !initAt.IsZero() && (promptAt.IsZero() || initAt.Before(promptAt))
 	t.Stderr, t.InitBeforePrompt, t.TimedOut = stderr.String(), before, timeout
+	t.PromptAt, t.RouteMarker, t.RouteStopped = promptAt, l.route, routeStopped
 	return t, errors.Join(writeErr, closeErr)
 }
 
