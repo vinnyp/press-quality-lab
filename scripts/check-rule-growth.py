@@ -7,6 +7,9 @@ import sys
 
 LIST = 'internal/docrefs/unmapped-rules.txt'
 LEDGER = 'internal/docrefs/rule-ledger.json'
+STEERING_LIST = 'internal/docrefs/steering-unmapped-rules.txt'
+STEERING_LEDGER = 'internal/docrefs/steering-rule-ledger.json'
+KITS = [('conformance', LIST, LEDGER), ('steering', STEERING_LIST, STEERING_LEDGER)]
 PENDING = 'internal/corpusrunner/pending.txt'
 PINS = 'internal/kitpath/legacy-pins.txt'
 RUNNER = 'internal/corpusrunner/runner_test.go'
@@ -67,8 +70,16 @@ def at_base(base, path):
 
 def main():
     base = resolve_base()
-    current = Path(LIST).read_text() if Path(LIST).exists() else None
-    problems = compare(at_base(base, LIST), current, at_base(base, LEDGER) is not None)
+    problems = []
+    for family, listing, ledger in KITS:
+        current = Path(listing).read_text() if Path(listing).exists() else None
+        base_ledger = at_base(base, ledger)
+        if family == 'steering' and base_ledger is None:
+            previous = ''
+        else:
+            previous = at_base(base, listing)
+        failures = compare(previous, current, base_ledger is not None)
+        problems += [(family + ': ' if family == 'steering' else '') + p for p in failures]
     pending = Path(PENDING).read_text() if Path(PENDING).exists() else None
     problems += compare_pending(at_base(base, PENDING), pending, at_base(base, RUNNER) is not None)
     pins = Path(PINS).read_text() if Path(PINS).exists() else None

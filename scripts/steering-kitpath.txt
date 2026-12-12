@@ -1,0 +1,1 @@
+docs/specs/steering-collection-1.0

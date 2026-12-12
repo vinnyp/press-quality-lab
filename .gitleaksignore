@@ -10,3 +10,6 @@ b2fe47abde677f568f691a8976132ad59680bec1:scripts/predict-ratchet.py:generic-api-
 15d9f69cb8ffe3ca47282e023d5acbc17966e540:docs/specs/conformance-collection-1.2/subjects/live-forms.json:generic-api-key:19
 15d9f69cb8ffe3ca47282e023d5acbc17966e540:docs/specs/conformance-collection-1.2/subjects/live-forms.json:generic-api-key:21
 15d9f69cb8ffe3ca47282e023d5acbc17966e540:docs/specs/conformance-collection-1.2/subjects/live-forms.json:generic-api-key:24
+# 79fa93b and 9b934e5 each gave a synthetic test fixture a variable name the generic rule reads as a credential name; 668d96b and a later commit on the same branch renamed both for their role in the test, and the tree no longer holds those lines.
+79fa93bd47e7db34cfd9efe9ef37d818396a8aef:internal/gateway/server_test.go:generic-api-key:114
+9b934e5c0f1311705151012409b3aaa4fc9f5d4c:internal/steeringprobe/readonly_test.go:generic-api-key:250

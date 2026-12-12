@@ -169,7 +169,7 @@ class CoverageTests(unittest.TestCase):
     def test_corpus_marker(self):
         root = Path(__file__).resolve().parents[1]
         check = (root / 'check.sh').read_text()
-        command = check.split("step live-coverage ", 1)[1].split("step collection-schemas ", 1)[0].split('\n', 1)[1]
+        command = check.split("step live-coverage ", 1)[1].split("step promotion-tests ", 1)[0].split('\n', 1)[1]
         command = command.replace('docs/specs/conformance-collection-1.2/CASES.md', str(self.kit / 'CASES.md'))
         command = command.replace('scripts/live-coverage.py', str(root / 'scripts/live-coverage.py') + ' --kit ' + str(self.kit) + ' --specs ' + str(self.specs))
         for marker, expected in [('incomplete', 0), ('complete', 1)]:

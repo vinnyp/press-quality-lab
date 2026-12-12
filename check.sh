@@ -63,7 +63,9 @@ collection_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pql-active-kit.XXXXXX")
 [[ -n "$collection_tmp" ]] || fail 'empty temporary path'
 trap 'status=$?; rm -rf "$collection_tmp"; if (( status != 0 )); then echo "CHECK FAILED at step: $STEP (exit $status)" >&2; fi' EXIT
 source scripts/kit-state.sh
-kit_state "$ROOT/$(cat scripts/kitpath.txt)" "$collection_tmp"
+while read -r family kit_path <&3; do
+mkdir "$collection_tmp/$family"
+kit_state "$ROOT/$kit_path" "$collection_tmp/$family"
 step collection-kit 'verify sealed collection kit'
 (
  cd "$COLLECTION_KIT"
@@ -103,27 +105,46 @@ if 'Corpus: complete' not in Path('CASES.md').read_text().splitlines():
 PYCODE
  fi
 )
+step collection-schemas "validate $family schemas and examples"
+if [[ "$COLLECTION_DRAFT" == 1 ]]; then
+ (
+ cd "$ROOT/$kit_path"
+ PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B runner.py --draft
+ )
+else
+ (
+ cd "$COLLECTION_KIT"
+ PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B - <<'PYCODE'
+from pathlib import Path
+import sys
+sys.path.insert(0, str(Path.cwd()))
+from common import draft
+sys.exit(draft(Path.cwd()))
+PYCODE
+ )
+fi
+step collection-controls "verify $family integrity and runner controls"
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py "$kit_path"
+step cases "run $family judge-checked cases"
+if [[ -d "$COLLECTION_KIT/cases" ]]; then
+ (
+ cd "$COLLECTION_KIT"
+ JUDGE="${ROOT//\'/\'\\\'\'}"
+ PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B runner.py --cases cases --judge "'$JUDGE/bin/pql' judge"
+ )
+else
+ echo 'no cases yet'
+fi
+if [[ "$family" == conformance ]]; then CONFORMANCE_KIT="$COLLECTION_KIT"; fi
+done 3< <(active_kits "$ROOT")
+COLLECTION_KIT="$CONFORMANCE_KIT"
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py docs/specs/conformance-collection-1.1
 step live-coverage 'report live corpus coverage and enforce complete marker'
 coverage_flag=
 if PYTHONDONTWRITEBYTECODE=1 python3 -I -B -c 'from pathlib import Path; import sys; sys.exit("Corpus: complete" not in Path("docs/specs/conformance-collection-1.2/CASES.md").read_text().splitlines())'; then
  coverage_flag=--strict
 fi
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/live-coverage.py ${coverage_flag:+"$coverage_flag"}
-step collection-schemas 'validate sealed collection schemas and examples'
-(
- cd "$COLLECTION_KIT"
- PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B - <<'PYCODE'
-from pathlib import Path
-import sys
-sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path.cwd()))
-from common import draft
-sys.exit(draft(Path.cwd()))
-PYCODE
-)
-step collection-controls 'verify sealed collection and scratch runner controls'
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py docs/specs/conformance-collection-1.1
 step promotion-tests 'test promotion validation and conformance fixtures'
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_promotion.py
 step migration-tests 'test collection migration and gate controls'
@@ -156,16 +177,6 @@ step ids-cross-check 'cross-check collection case ids and recordings'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-ids.py "$COLLECTION_KIT/cases"
 step outcomes 'cross-check collection case outcomes against recordings'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-outcomes.py "$COLLECTION_KIT" "$COLLECTION_KIT/cases"
-step cases 'run collection judge-checked cases'
-if [[ -d "$COLLECTION_KIT/cases" ]]; then
- (
-  cd "$COLLECTION_KIT"
-  JUDGE="${ROOT//\'/\'\\\'\'}"
-  PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B runner.py --cases cases --judge "'$JUDGE/bin/pql' judge"
- )
-else
- echo 'no cases yet'
-fi
 step engine-baselines 'export and independently validate engine baselines'
 (
  baseline_copies=$(mktemp -d "${TMPDIR:-/tmp}/pql-engine-baselines.XXXXXX")

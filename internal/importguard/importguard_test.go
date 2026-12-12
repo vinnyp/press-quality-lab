@@ -91,6 +91,12 @@ func dependencyProblems(packages []listedPackage, target string) []string {
 		for _, raw := range append(append([]string(nil), p.Imports...), p.Deps...) {
 			dep := packageName(raw)
 			d := strings.TrimPrefix(dep, module+"/internal/")
+			if local == "gateway" && slices.Contains([]string{"unconfined", "relay", "confine", "judge", "store", "standing"}, d) {
+				problems = append(problems, name+": forbidden gateway dependency "+dep)
+			}
+			if local == "gatewaywire" && strings.HasPrefix(dep, module+"/") && dep != module+"/internal/strictjson" {
+				problems = append(problems, name+": forbidden gatewaywire dependency "+dep)
+			}
 			if (slices.Contains([]string{"confine", "grade", "decide", "collect", "observe"}, local) && slices.Contains(footprint, d)) ||
 				(slices.Contains(footprint, local) && slices.Contains([]string{"judge", "store", "standing"}, d)) {
 				problems = append(problems, name+": forbidden footprint dependency "+dep)
@@ -384,6 +390,11 @@ func sourceProblems(root string) ([]string, error) {
 		if err != nil {
 			return err
 		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		problems = append(problems, probeSourceProblems(filepath.ToSlash(rel), string(data))...)
 		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
 		if err != nil {
 			return err
@@ -401,6 +412,9 @@ func sourceProblems(root string) ([]string, error) {
 			}
 			if filepath.ToSlash(filepath.Dir(rel)) == "cmd/pql-suite" && dep == module+"/internal/confine" && !suiteUtilityOnly(file, imp) {
 				problems = append(problems, filepath.ToSlash(rel)+": source selected outside cmd/pql")
+			}
+			if strings.HasPrefix(filepath.ToSlash(rel), "cmd/") && dep == module+"/internal/steeringprobe" {
+				problems = append(problems, filepath.ToSlash(rel)+": forbidden steering probe import")
 			}
 			if dep == "C" {
 				problems = append(problems, filepath.ToSlash(rel)+": import C")
@@ -1108,6 +1122,38 @@ func TestRelayCommandBoundaries(t *testing.T) {
 	for _, dep := range []string{"fmt", module + "/internal/relay", module + "/internal/relaywire"} {
 		p := listedPackage{ImportPath: module + "/cmd/pql-relay", Imports: []string{dep}}
 		if got := dependencyProblems([]listedPackage{p, {ImportPath: "fmt", Standard: true}}, "linux"); len(got) != 0 {
+			t.Fatal(got)
+		}
+	}
+}
+
+func TestGatewayDependencies(t *testing.T) {
+	for _, local := range []string{"gateway", "gatewaywire"} {
+		denied := []string{"unconfined", "relay", "confine", "judge", "store", "standing"}
+		if local == "gatewaywire" {
+			denied = append(denied, "gateway", "relaywire")
+		}
+		for _, dep := range denied {
+			for _, transitive := range []bool{false, true} {
+				p := listedPackage{ImportPath: module + "/internal/" + local}
+				path := module + "/internal/" + dep
+				if transitive {
+					p.Deps = []string{path}
+				} else {
+					p.Imports = []string{path}
+				}
+				want := []string{p.ImportPath + ": forbidden " + local + " dependency " + path}
+				if !transitive && (dep == "unconfined" || dep == "confine") {
+					want = append(want, p.ImportPath+": source selected outside cmd/pql")
+				}
+				slices.Sort(want)
+				if got := dependencyProblems([]listedPackage{p}, "darwin"); !reflect.DeepEqual(got, want) {
+					t.Fatalf("%s %s: got %v want %v", local, dep, got, want)
+				}
+			}
+		}
+		p := listedPackage{ImportPath: module + "/internal/" + local, Imports: []string{module + "/internal/strictjson", "io"}}
+		if got := dependencyProblems([]listedPackage{p}, "darwin"); len(got) != 0 {
 			t.Fatal(got)
 		}
 	}

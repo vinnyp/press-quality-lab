@@ -15,8 +15,18 @@ sealed_checks = check_script.split("step collection-kit ", 1)[1].split("step col
 sealed_checks = sealed_checks[sealed_checks.index("(\n") + 2:sealed_checks.rindex("\n)")]
 sealed_checks = sealed_checks.replace(' cd "$COLLECTION_KIT"\n', "", 1)
 
+if len(sys.argv) == 1:
+    result = subprocess.run(["bash", "-eu", "-c", 'source "$1"; active_kits "$2"',
+                             "kits", str(scripts / "kit-state.sh"), str(scripts.parent)],
+                            capture_output=True, text=True, check=True)
+    for entry in result.stdout.splitlines():
+        family, kit = entry.split(maxsplit=1)
+        print("checking " + family + " controls", flush=True)
+        subprocess.run([sys.executable, "-I", "-B", str(Path(__file__).resolve()), kit], check=True)
+    sys.exit(0)
+
 # The active draft is checked only through a disposable, digested copy.
-active = scripts.parent / (sys.argv[1] if len(sys.argv) > 1 else (scripts / "kitpath.txt").read_text().strip())
+active = scripts.parent / sys.argv[1]
 with tempfile.TemporaryDirectory(prefix="pql-active-controls-") as temporary:
     root = Path(temporary) / "kit"
     shutil.copytree(active, root, symlinks=True)
@@ -30,12 +40,16 @@ with tempfile.TemporaryDirectory(prefix="pql-active-controls-") as temporary:
                             env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", COLLECTION_DRAFT="0" if (active / "KIT.sha256").exists() else "1"), capture_output=True, text=True, timeout=60, check=False)
     if result.returncode:
         raise RuntimeError("active integrity: " + result.stdout + result.stderr)
-    result = subprocess.run(["uv", "run", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "runner.py", "--cases", "cases",
-                             "--judge", str(scripts.parent / "bin/pql") + " judge"], cwd=root,
+    draft = not (active / "KIT.sha256").exists() and not (active / "KIT.sha256").is_symlink()
+    runner_args = ["--draft"] if draft else ["--cases", "cases", "--judge", str(scripts.parent / "bin/pql") + " judge"]
+    result = subprocess.run(["uv", "run", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "runner.py", *runner_args], cwd=active if draft else root,
                             env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), capture_output=True, text=True, timeout=60, check=False)
     if result.returncode:
         raise RuntimeError("active runner: " + result.stdout + result.stderr)
     print("active integrity and runner passed")
+
+if active.name.startswith("steering-collection-"):
+    sys.exit(0)
 
 for mutation, message in (
     ("unchanged", ""),

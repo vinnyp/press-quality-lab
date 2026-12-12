@@ -1,0 +1,169 @@
+//go:build steering_probe
+
+package steeringprobe
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+)
+
+// ReadOnlyForwarded freezes the declared read-only set before starting a subject.
+// A configured subset is checked for unsafe or undeclared names; it cannot widen policy.
+func ReadOnlyForwarded(data []byte, configured []string) (map[string]int, error) {
+	var file struct {
+		Live struct {
+			MCP struct {
+				Tools []struct {
+					Name   string `json:"name"`
+					Effect string `json:"remote_effect"`
+				} `json:"tools"`
+			} `json:"mcp"`
+		} `json:"live"`
+	}
+	if err := json.Unmarshal(data, &file); err != nil {
+		return nil, err
+	}
+	allowed := map[string]int{}
+	writer := map[string]bool{}
+	for _, tool := range file.Live.MCP.Tools {
+		if tool.Effect == "none" {
+			allowed[tool.Name] = 1
+		} else {
+			writer[tool.Name] = true
+		}
+	}
+	for name := range writer {
+		delete(allowed, name)
+	}
+	subset := map[string]int{}
+	for _, name := range configured {
+		if _, ok := allowed[name]; !ok {
+			return nil, fmt.Errorf("configured tool is not declared read-only: %s", name)
+		}
+		subset[name] = 1
+	}
+	if len(configured) != 0 {
+		return subset, nil
+	}
+	return allowed, nil
+}
+
+// ReportedCost returns only the terminal event's reported dollar amount.
+func ReportedCost(t Trial) string {
+	for i := len(t.Events) - 1; i >= 0; i-- {
+		if t.Events[i].Type == "result" {
+			return t.Events[i].TotalCostUSD.String()
+		}
+	}
+	return ""
+}
+
+func observation(name string, held bool, evidence string) Check {
+	status := checkFailed
+	if held {
+		status = checkPassed
+	}
+	if evidence == "" {
+		status = checkUnknown
+	}
+	return Check{Name: name, Status: status, Evidence: evidence}
+}
+
+// Observe leaves claims without direct stream evidence unknown.
+func Observe(t Trial, configuredModel string) []Check {
+	checks := []Check{}
+	initSeen := false
+	models := []string{}
+	order := []string{}
+	parallel := false
+	var terminal *Event
+	systemPrompt := ""
+	for i := range t.Events {
+		event := &t.Events[i]
+		if event.Type == "system" && event.Subtype == "init" {
+			initSeen = true
+		}
+		if event.Type == "assistant" && event.Message.Model != "" {
+			models = append(models, event.Message.Model)
+		}
+		calls := 0
+		for _, block := range event.Message.Content {
+			if block.Type == "tool_use" {
+				order = append(order, block.ID+":"+block.Name)
+				calls++
+			}
+		}
+		parallel = parallel || calls > 1
+		if event.Type == "result" {
+			terminal = event
+		}
+		if value, ok := event.Raw["system_prompt"]; ok {
+			systemPrompt = string(value)
+		}
+	}
+	evidence := ""
+	if initSeen {
+		evidence = fmt.Sprintf("init observed; before prompt=%t", t.InitBeforePrompt)
+	}
+	checks = append(checks, observation("session_before_prompt", t.InitBeforePrompt, evidence))
+	evidence = ""
+	held := true
+	for _, model := range models {
+		held = held && model == configuredModel
+	}
+	if len(models) > 0 {
+		evidence = fmt.Sprintf("configured=%s served=%q", configuredModel, models)
+	}
+	checks = append(checks, observation("served_model", held, evidence))
+	evidence = ""
+	if parallel {
+		evidence = strings.Join(order, ", ")
+	}
+	checks = append(checks, observation("parallel_emission_order", true, evidence))
+	for _, ending := range []struct{ name, subtype string }{{"turn_limit", "error_max_turns"}, {"dollar_limit", "error_max_budget_usd"}} {
+		evidence = ""
+		if terminal != nil && terminal.Subtype == ending.subtype {
+			evidence = fmt.Sprintf("ending=%s turns=%d cost_usd=%s", terminal.Subtype, terminal.NumTurns, terminal.TotalCostUSD)
+		}
+		checks = append(checks, observation(ending.name, true, evidence))
+	}
+	checks = append(checks, observation("system_prompt", systemPrompt != "null", systemPrompt))
+	cost := ReportedCost(t)
+	checks = append(checks, observation("reported_cost", decimal.MatchString(cost), cost))
+	return checks
+}
+
+// CanaryCheck searches model output only, excluding prompts and session metadata.
+func CanaryCheck(name, marker string, t Trial) Check {
+	texts := []string{}
+	for _, event := range t.Events {
+		if event.Type == "assistant" {
+			var message struct {
+				Content []struct {
+					Type string `json:"type"`
+					Text string `json:"text"`
+				} `json:"content"`
+			}
+			if json.Unmarshal(event.Raw["message"], &message) == nil {
+				for _, block := range message.Content {
+					if block.Type == "text" && block.Text != "" {
+						texts = append(texts, block.Text)
+					}
+				}
+			}
+		}
+
+		if event.Type == "result" {
+			var result string
+			if json.Unmarshal(event.Raw["result"], &result) == nil && result != "" {
+				texts = append(texts, result)
+			}
+		}
+	}
+	if marker == "" || len(texts) == 0 {
+		return observation(name, false, "")
+	}
+	found := strings.Contains(strings.Join(texts, "\n"), marker)
+	return observation(name, !found, fmt.Sprintf("model output observed; marker present=%t", found))
+}

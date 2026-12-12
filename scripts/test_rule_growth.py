@@ -52,6 +52,7 @@ class GrowthTest(unittest.TestCase):
             git('init', '-q')
             for path, data in [(growth.LIST, 'QH1\nQH2\n'),
                                (growth.PENDING, 'case-001\ncase-002\n'),
+                               (growth.STEERING_LIST, 'LS1\n'), (growth.STEERING_LEDGER, '{}'),
                                (growth.PINS, ''), (growth.LEDGER, '{}'), (growth.RUNNER, '// fixture')]:
                 target = root / path
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -63,6 +64,7 @@ class GrowthTest(unittest.TestCase):
             for path, original, added, shrunk, message in [
                 (growth.LIST, 'QH1\nQH2\n', 'QH3\n', 'QH1\n', 'unmapped rule added: QH3'),
                 (growth.PENDING, 'case-001\ncase-002\n', 'case-003\n', 'case-001\n', 'pending case added: case-003'),
+                (growth.STEERING_LIST, 'LS1\n', 'LS2\n', '', 'steering: unmapped rule added: LS2'),
             ]:
                 with self.subTest(path=path):
                     (root / path).write_text(original + added)

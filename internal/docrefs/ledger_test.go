@@ -31,7 +31,11 @@ type ruleProof struct {
 // Definitions are the active Markdown's bullet followed by a bold id and dot,
 // never an inline citation. collectionDefinition is shared with root-doc checks.
 func ledgerRules(root string) (map[string]bool, error) {
-	files, err := filepath.Glob(filepath.Join(root, kitpath.Active+"/*.md"))
+	return kitLedgerRules(root, kitpath.Active, collectionDefinition, `\*\*(Q[A-Z]+[0-9]+)\b`)
+}
+
+func kitLedgerRules(root, kit string, definition *regexp.Regexp, loosePattern string) (map[string]bool, error) {
+	files, err := filepath.Glob(filepath.Join(root, kit+"/*.md"))
 	if err != nil {
 		return nil, err
 	}
@@ -42,10 +46,10 @@ func ledgerRules(root string) (map[string]bool, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, match := range regexp.MustCompile(`\*\*(Q[A-Z]+[0-9]+)\b`).FindAllStringSubmatch(string(data), -1) {
+		for _, match := range regexp.MustCompile(loosePattern).FindAllStringSubmatch(string(data), -1) {
 			loose[match[1]] = true
 		}
-		for _, match := range collectionDefinition.FindAllStringSubmatch(string(data), -1) {
+		for _, match := range definition.FindAllStringSubmatch(string(data), -1) {
 			if rules[match[1]] {
 				return nil, fmt.Errorf("duplicate rule %s", match[1])
 			}
@@ -184,7 +188,11 @@ func proofExists(root, cases, id string, p ruleProof) bool {
 		if !regexp.MustCompile(`^case-[0-9]{3,}$`).MatchString(p.Case) {
 			return false
 		}
-		for _, kit := range []string{kitpath.Active, "docs/specs/conformance-collection-1.2"} {
+		kits := []string{kitpath.Active, "docs/specs/conformance-collection-1.2"}
+		if strings.HasPrefix(id, "LS") {
+			kits = []string{kitpath.Steering}
+		}
+		for _, kit := range kits {
 			data, err := os.ReadFile(filepath.Join(root, kit, "cases", p.Case, "case.json"))
 			if err != nil {
 				continue
@@ -667,5 +675,82 @@ func TestLedgerCauseLimit(t *testing.T) {
 		if got := ledgerProblems(t.TempDir(), text, rules, mapping, nil); !reflect.DeepEqual(got, []string{id + ": invalid proof"}) {
 			t.Fatalf("unlisted cause: %v", got)
 		}
+	}
+}
+
+func TestSteeringRuleLedger(t *testing.T) {
+	root := "../.."
+	for _, kit := range kitpath.Kits {
+		if kit.Family != "steering" {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(root, kit.Path)); os.IsNotExist(err) {
+			t.Skip("steering kit is not present; ledger was not evaluated")
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		rules, err := kitLedgerRules(root, kit.Path, steeringDefinition, `\*\*(LS[0-9]+)\b`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rules) == 0 {
+			t.Fatal("no steering rules extracted")
+		}
+		data, err := os.ReadFile("steering-rule-ledger.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ledger struct {
+			Rules map[string][]ruleProof `json:"rules"`
+		}
+		if err := json.Unmarshal(data, &ledger); err != nil {
+			t.Fatal(err)
+		}
+		data, err = os.ReadFile("steering-unmapped-rules.txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		cases, err := os.ReadFile(filepath.Join(root, kit.Path, "CASES.md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ps := ledgerProblems(root, string(cases), rules, ledger.Rules, listEntries(string(data))); len(ps) != 0 {
+			t.Fatal(ps)
+		}
+	}
+}
+
+func TestSteeringLedgerRules(t *testing.T) {
+	root := t.TempDir()
+	directory := filepath.Join(root, kitpath.Steering)
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, "rules.md"), []byte("- **LS3. steering\n- **QH8. foreign\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	rules, err := kitLedgerRules(root, kitpath.Steering, steeringDefinition, `\*\*(LS[0-9]+)\b`)
+	if err != nil || !reflect.DeepEqual(rules, map[string]bool{"LS3": true}) {
+		t.Fatalf("rules %v: %v", rules, err)
+	}
+	if ps := ledgerProblems(root, "", rules, nil, map[string]bool{"LS3": true}); len(ps) != 0 {
+		t.Fatal(ps)
+	}
+	if ps := ledgerProblems(root, "", rules, nil, nil); !reflect.DeepEqual(ps, []string{"LS3: neither mapped nor listed"}) {
+		t.Fatal(ps)
+	}
+	directory = filepath.Join(directory, "cases/case-999")
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, "case.json"), []byte(`{"id":"case-999","rules":["LS3","QH8"]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	proof := ruleProof{Kind: "case", Case: "case-999"}
+	if !proofExists(root, "", "LS3", proof) {
+		t.Fatal("steering case refused")
+	}
+	if proofExists(root, "", "QH8", proof) {
+		t.Fatal("steering case satisfied conformance proof")
 	}
 }
