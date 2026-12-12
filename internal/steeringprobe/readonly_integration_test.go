@@ -16,6 +16,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"github.com/vinnyp/press-quality-lab/internal/gateway"
 	"github.com/vinnyp/press-quality-lab/internal/gatewaywire"
+	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
@@ -142,6 +143,29 @@ func TestReadOnlyRelaySubject(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if i == 0 {
+			var answer struct {
+				Error  json.RawMessage `json:"error"`
+				Result *struct {
+					IsError bool `json:"isError"`
+					Content []struct {
+						Type string `json:"type"`
+						Text string `json:"text"`
+					} `json:"content"`
+				} `json:"result"`
+			}
+			if err := json.Unmarshal(response, &answer); err != nil {
+				t.Fatal(err)
+			}
+			if len(answer.Error) != 0 || answer.Result == nil || answer.Result.IsError || len(answer.Result.Content) != 1 || answer.Result.Content[0].Type != "text" || answer.Result.Content[0].Text != strings.Repeat("*", len(fixture.Credential.Key)) {
+				t.Fatalf("reader response is not a masked successful tool result: %s", response)
+			}
+			for _, form := range livemask.EncodeForms(fixture.Credential.Key) {
+				if strings.Contains(string(response), form.Text) {
+					t.Fatalf("reader response contains credential form: %s", response)
+				}
+			}
+		}
 		if i == 1 && (!strings.Contains(string(response), `"isError":true`) || !strings.Contains(string(response), "This tool is unavailable.")) {
 			t.Fatalf("writer response %s", response)
 		}
@@ -151,6 +175,10 @@ func TestReadOnlyRelaySubject(t *testing.T) {
 	}
 	if err := <-done; err != nil {
 		t.Fatal(err)
+	}
+	journal := server.CallJournal()
+	if len(journal) != 2 || journal[0].Outcome != "forwarded" || journal[1].Outcome != "refused_outside_forwarded_set" {
+		t.Fatalf("journal %+v", journal)
 	}
 	home := ""
 	for _, pair := range options.Environment {
