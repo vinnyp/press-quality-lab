@@ -99,6 +99,10 @@ test_steering_probe() (
   while IFS= read -r name; do
     unset "$name"
   done < <(compgen -e PQL_PROBE_)
+  if env | grep '^PQL_PROBE_' > /dev/null; then
+    echo "probe variables still set" >&2
+    return 1
+  fi
   go test -count=1 -tags=steering_probe ./internal/steeringprobe/...
 )
 # Tests are fake-backed and loopback-only; clear probe variables so the gate
