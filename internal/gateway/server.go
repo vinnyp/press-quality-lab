@@ -160,6 +160,13 @@ func prepareServer(c subject, opening mcp.Answer, config ServerConfig) (*Server,
 	if err != nil {
 		return nil, err
 	}
+	listed, err := s.respond("setup", []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	if err != nil {
+		return nil, err
+	}
+	if len(listed) > int(config.FrameBytes) {
+		return nil, errors.New("gateway tool list exceeds frame bound")
+	}
 	sort.SliceStable(normalized, func(i, j int) bool {
 		return names[string(normalized[i]["name"])] < names[string(normalized[j]["name"])]
 	})
@@ -212,8 +219,13 @@ func (s *Server) mask(raw json.RawMessage) (json.RawMessage, error) {
 			}
 		case map[string]any:
 			out := make(map[string]any, len(x))
-			for k, v := range x {
-				out[s.config.Masker.Live(k)] = walk(v)
+			keys := make([]string, 0, len(x))
+			for k := range x {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				out[s.config.Masker.Live(k)] = walk(x[k])
 			}
 			return out
 		}
@@ -303,7 +315,11 @@ func (s *Server) respond(connectionID string, raw []byte) ([]byte, error) {
 			Name      string          `json:"name"`
 			Arguments json.RawMessage `json:"arguments"`
 		}
-		if err := json.Unmarshal(request.Params, &params); err != nil {
+		var fields map[string]json.RawMessage
+		paramsErr := json.Unmarshal(request.Params, &fields)
+		name := bytes.TrimSpace(fields["name"])
+		arguments := bytes.TrimSpace(fields["arguments"])
+		if err := json.Unmarshal(request.Params, &params); err != nil || paramsErr != nil || fields == nil || len(name) == 0 || name[0] != '"' || (arguments != nil && (len(arguments) == 0 || arguments[0] != '{')) {
 			response["error"] = map[string]any{"code": -32602, "message": s.config.InvalidRequestText}
 			break
 		}

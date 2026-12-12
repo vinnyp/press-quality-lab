@@ -313,6 +313,22 @@ func TestServerInvalidRequests(t *testing.T) {
 		{"BoolID", "true", "2.0", `{"name":"echo"}`, -32600},
 		{"Version", "1", "1.0", `{"name":"echo"}`, -32600},
 		{"StringParams", "1", "2.0", `"echo"`, -32602},
+		{"NullParams", "1", "2.0", `null`, -32602},
+		{"ArrayParams", "1", "2.0", `[]`, -32602},
+		{"NumberParams", "1", "2.0", `7`, -32602},
+		{"BoolParams", "1", "2.0", `true`, -32602},
+		{"MissingName", "1", "2.0", `{}`, -32602},
+		{"NullName", "1", "2.0", `{"name":null}`, -32602},
+		{"NumberName", "1", "2.0", `{"name":7}`, -32602},
+		{"BoolName", "1", "2.0", `{"name":true}`, -32602},
+		{"ArrayName", "1", "2.0", `{"name":[]}`, -32602},
+		{"ObjectName", "1", "2.0", `{"name":{}}`, -32602},
+		{"NullArguments", "1", "2.0", `{"name":"echo","arguments":null}`, -32602},
+		{"ArrayArguments", "1", "2.0", `{"name":"echo","arguments":[]}`, -32602},
+		{"StringArguments", "1", "2.0", `{"name":"echo","arguments":"x"}`, -32602},
+		{"NumberArguments", "1", "2.0", `{"name":"echo","arguments":7}`, -32602},
+		{"BoolArguments", "1", "2.0", `{"name":"echo","arguments":true}`, -32602},
+		{"MissingParams", "1", "2.0", "", -32602},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			f := &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{}`)}}
@@ -321,7 +337,11 @@ func TestServerInvalidRequests(t *testing.T) {
 			if string(control["result"]) != "{}" || len(f.calls) != 1 {
 				t.Fatalf("control = %v calls = %v", control, f.calls)
 			}
-			raw, err := s.respond("connection_1", []byte(fmt.Sprintf(`{"jsonrpc":%q,"id":%s,"method":"tools/call","params":%s}`, row.version, row.id, row.params)))
+			params := ""
+			if row.params != "" {
+				params = `,"params":` + row.params
+			}
+			raw, err := s.respond("connection_1", []byte(fmt.Sprintf(`{"jsonrpc":%q,"id":%s,"method":"tools/call"%s}`, row.version, row.id, params)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -491,5 +511,112 @@ func TestServerCallError(t *testing.T) {
 				t.Fatalf("unexpected response: %s", &output)
 			}
 		})
+	}
+}
+
+func TestServerAnswerBranches(t *testing.T) {
+	for _, row := range []struct {
+		name, kind, payload, field, want, outcome string
+		bound                                     int
+	}{
+		{"ErrorResult", "error_result", `{"isError":true,"content":[{"text":"synthetic_fixture_12345678","type":"text"}]}`, "result", `{"content":[{"text":"**************************","type":"text"}],"isError":true}`, "forwarded", 4096},
+		{"RPCSize", "rpc_error", `{"code":-32000,"message":"oversized"}`, "result", `{"content":[{"text":"large","type":"text"}],"isError":true}`, "too_large", 2},
+		{"AtLimit", "result", `{"ok":true}`, "result", `{"ok":true}`, "forwarded", 11},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			answer := mcp.Answer{Kind: row.kind, Result: json.RawMessage(row.payload)}
+			if row.kind == "rpc_error" {
+				answer.Result = nil
+				answer.Error = json.RawMessage(row.payload)
+			}
+			s := fixture(t, &fakeSubject{answer: answer}, "")
+			s.config.ResultBytes = row.bound
+			out := request(t, s, "1", "tools/call", `{"name":"echo"}`)
+			if string(out[row.field]) != row.want || out["error"] != nil {
+				t.Fatalf("response = %s want %s", out[row.field], row.want)
+			}
+			if records := s.CallJournal(); len(records) != 1 || records[0].Outcome != row.outcome {
+				t.Fatalf("journal = %+v", records)
+			}
+		})
+	}
+}
+
+func TestServerCredentialKeys(t *testing.T) {
+	for _, kind := range []string{"result", "rpc_error", "schema", "collision"} {
+		t.Run(kind, func(t *testing.T) {
+			payload := `{"synthetic_fixture_12345678":"kept"}`
+			f := &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(payload)}}
+			want := `{"**************************":"kept"}`
+			field, method := "result", "tools/call"
+			if kind == "rpc_error" {
+				f.answer = mcp.Answer{Kind: "rpc_error", Error: json.RawMessage(`{"code":-32000,"message":"failed","data":` + payload + `}`)}
+				field = "error"
+				want = `{"code":-32000,"data":` + want + `,"message":"failed"}`
+			}
+			if kind == "schema" {
+				f.tools = []json.RawMessage{json.RawMessage(`{"name":"echo","inputSchema":` + payload + `}`)}
+				method = "tools/list"
+				want = `{"tools":[{"_meta":{"anthropic/maxResultSizeChars":765},"inputSchema":` + want + `,"name":"echo"}]}`
+			}
+			for i := 0; i < 20; i++ {
+				s := fixture(t, f, "")
+				if kind == "collision" {
+					s.config.Masker = livemask.New([]livemask.Credential{{Value: "synthetic_key_a", Secret: true}, {Value: "synthetic_key_b", Secret: true}}, nil)
+					f.answer.Result = json.RawMessage(`{"synthetic_key_b":"last","synthetic_key_a":"first"}`)
+					want = `{"***************":"last"}`
+				}
+				var input, output bytes.Buffer
+				if err := gatewaywire.WriteFrame(&input, []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":%q,"params":{"name":"echo"}}`, method)), 65536); err != nil {
+					t.Fatal(err)
+				}
+				if err := s.Serve("keys", bufferedStream{&input, &output}); err != nil {
+					t.Fatal(err)
+				}
+				frame, err := gatewaywire.ReadFrame(&output, 65536)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var out map[string]json.RawMessage
+				if err := json.Unmarshal(frame, &out); err != nil {
+					t.Fatal(err)
+				}
+				if string(out[field]) != want {
+					t.Fatalf("served = %s want %s", out[field], want)
+				}
+			}
+		})
+	}
+}
+
+func TestServerToolListFrameBound(t *testing.T) {
+	f := &fakeSubject{tools: []json.RawMessage{json.RawMessage(`{"name":"echo","inputSchema":{}}`)}}
+	control := fixture(t, f, "")
+	out, err := control.respond("list", []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := control.config
+	config.FrameBytes = uint32(len(out))
+	opening := mcp.Answer{Kind: "result", Result: json.RawMessage(`{}`)}
+	if _, err := prepareServer(f, opening, config); err != nil {
+		t.Fatalf("at limit: %v", err)
+	}
+	config.FrameBytes--
+	if _, err := prepareServer(f, opening, config); err == nil || !strings.Contains(err.Error(), "tool list exceeds frame bound") {
+		t.Fatalf("oversized tool list: %v", err)
+	}
+}
+
+func TestServerRPCErrorFrameBound(t *testing.T) {
+	payload := `{"code":-32000,"message":"` + strings.Repeat("x", 200) + `"}`
+	s := fixture(t, &fakeSubject{answer: mcp.Answer{Kind: "rpc_error", Error: json.RawMessage(payload)}}, "")
+	s.config.FrameBytes = uint32(len(payload))
+	out := request(t, s, "1", "tools/call", `{"name":"echo"}`)
+	if string(out["result"]) != `{"content":[{"text":"large","type":"text"}],"isError":true}` || out["error"] != nil {
+		t.Fatalf("response = %v", out)
+	}
+	if records := s.CallJournal(); len(records) != 1 || records[0].Outcome != "too_large" {
+		t.Fatalf("journal = %+v", records)
 	}
 }

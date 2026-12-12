@@ -5,6 +5,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -175,5 +176,19 @@ func closeConnection(t *testing.T, c net.Conn) {
 	t.Helper()
 	if err := c.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
 		t.Error(err)
+	}
+}
+
+func TestListenRequiresToken(t *testing.T) {
+	control := listener(t).config
+	control.Token = ""
+	l, err := Listen("", control)
+	if l != nil {
+		if closeErr := l.Close(); closeErr != nil {
+			t.Fatal(closeErr)
+		}
+	}
+	if err == nil || !strings.Contains(err.Error(), "token required") {
+		t.Fatalf("empty token: %v", err)
 	}
 }

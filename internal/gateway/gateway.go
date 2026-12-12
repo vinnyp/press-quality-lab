@@ -54,6 +54,9 @@ type Listener struct {
 
 // Listen creates a private per-run directory beneath parent (empty uses the OS default).
 func Listen(parent string, config Config) (*Listener, error) {
+	if config.Token == "" {
+		return nil, errors.New("gateway token required")
+	}
 	if config.AcceptTimeout <= 0 || config.HelloTimeout <= 0 || config.FrameBytes == 0 {
 		return nil, errors.New("gateway bounds must be positive")
 	}
