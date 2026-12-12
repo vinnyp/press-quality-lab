@@ -59,9 +59,17 @@ func main() {
 					payload = `{"mcpServers":[{"name":"probe","status":"connected","serverInfo":{"name":"probe","version":"1"},"tools":[{"name":"echo_result","annotations":{}}]}]}`
 				}
 			case "get_context_usage":
-				payload = `{"toolSearch":{"enabled":false,"mode":"standard","reason":"not_registered"},"mcpTools":[{"name":"mcp__probe__echo_result","serverName":"probe","tokens":85,"isLoaded":false}]}`
+				payload = `{"categories":[{"name":"MCP tools","tokens":90}],"toolSearch":{"enabled":false,"mode":"standard","reason":"not_registered"},"mcpTools":[{"name":"mcp__probe__echo_result","serverName":"probe","tokens":85,"isLoaded":false}]}`
+			}
+			if request.Request.Subtype == "mcp_status" && os.Getenv("PROBE_EXIT_PENDING") == "1" {
+				if err := os.Stdin.Close(); err != nil {
+					panic(err)
+				}
 			}
 			fmt.Printf("{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":%q,\"response\":%s}}\n", request.RequestID, payload)
+			if request.Request.Subtype == "mcp_status" && os.Getenv("PROBE_EXIT_PENDING") == "1" {
+				return
+			}
 		}
 	}
 

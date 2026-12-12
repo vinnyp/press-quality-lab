@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"syscall"
 	"time"
 )
 
@@ -57,8 +58,20 @@ func Drive(l *Launch, prompt string, initBound, wallBound time.Duration) (Trial,
 			select {
 			case writeErr = <-written:
 				if writeErr != nil {
+					// A closed input pipe can precede the reader observing EOF.
+					select {
+					case t := <-done:
+						early = &t
+						writeErr = nil
+					case <-initTimer.C:
+					case <-wall.C:
+						timeout = true
+					}
 					return ControlResponse{}, false
 				}
+			case t := <-done:
+				early = &t
+				return ControlResponse{}, false
 			case <-initTimer.C:
 				return ControlResponse{}, false
 			case <-wall.C:
@@ -88,11 +101,14 @@ func Drive(l *Launch, prompt string, initBound, wallBound time.Duration) (Trial,
 		for ok && !connected {
 			var response ControlResponse
 			response, ok = request("mcp_status")
-			connected = ok && connectedServer(response, "probe") != nil
+			connected = ok && connectedServer(response, probeServerName) != nil
 			if ok && !connected {
 				timer := time.NewTimer(250 * time.Millisecond)
 				select {
 				case <-timer.C:
+				case t := <-done:
+					early = &t
+					ok = false
 				case <-initTimer.C:
 					ok = false
 				case <-wall.C:
@@ -108,7 +124,13 @@ func Drive(l *Launch, prompt string, initBound, wallBound time.Duration) (Trial,
 		close(routeDone)
 		if !connected || !ok {
 			routeStopped = true
-			writeErr = errors.Join(writeErr, l.Stop())
+			// Kill the group even after an early exit: the gateway helper may outlive Claude Code.
+			// macOS reports EPERM, not ESRCH, for a group whose members have all exited.
+			stopErr := l.Stop()
+			if early != nil && errors.Is(stopErr, syscall.EPERM) {
+				stopErr = nil
+			}
+			writeErr = errors.Join(writeErr, stopErr)
 			stopped = true
 			if early == nil {
 				t := <-done

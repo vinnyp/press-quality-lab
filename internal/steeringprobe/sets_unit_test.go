@@ -205,20 +205,20 @@ func TestGatewayChecksOffline(t *testing.T) {
 				names = tools[1:]
 			}
 			bare := []map[string]string{}
-			prefixed := []map[string]string{}
+			prefixed := []map[string]any{}
 			for _, name := range names {
 				bare = append(bare, map[string]string{"name": strings.TrimPrefix(name, "mcp__probe__")})
-				prefixed = append(prefixed, map[string]string{"name": name, "serverName": "probe"})
+				prefixed = append(prefixed, map[string]any{"name": name, "serverName": probeServerName, "tokens": 85, "isLoaded": false})
 			}
 			status, err := json.Marshal(map[string]any{"mcpServers": []any{map[string]any{"name": "probe", "status": row.status, "tools": bare}}})
 			if err != nil {
 				t.Fatal(err)
 			}
-			usage, err := json.Marshal(map[string]any{"toolSearch": map[string]any{"enabled": row.name == "DeferredTools", "mode": "standard", "reason": "not_registered"}, "mcpTools": prefixed})
+			usage, err := json.Marshal(map[string]any{"categories": []any{map[string]any{"name": "MCP tools", "tokens": 85 * len(names)}}, "toolSearch": map[string]any{"enabled": row.name == "DeferredTools", "mode": "standard", "reason": "not_registered"}, "mcpTools": prefixed})
 			if err != nil {
 				t.Fatal(err)
 			}
-			trial := Trial{PromptAt: time.Now().Add(time.Second), ControlResponses: []ControlResponse{controlFixture("status", string(status)), controlFixture("usage", string(usage))}}
+			trial := Trial{RouteMarker: "offline", PromptAt: time.Now().Add(time.Second), ControlResponses: []ControlResponse{controlFixture("pql-offline-status", string(status)), controlFixture("pql-offline-usage", string(usage))}}
 
 			if row.resultTool != "" {
 				trial.Events = append(trial.Events, Event{Message: Message{Content: []Block{{Type: "tool_use", ID: "call", Name: "mcp__" + serverName + "__" + row.resultTool}, {Type: "tool_result", ToolUseID: "call"}}}})
