@@ -13,11 +13,16 @@ import (
 
 var decimal = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?$`)
 
-func positiveDecimal(s string) (*big.Rat, error) {
+func parseDecimal(s string) (*big.Rat, bool) {
 	if !decimal.MatchString(s) {
-		return nil, fmt.Errorf("positive decimal required")
+		return nil, false
 	}
-	r, ok := new(big.Rat).SetString(s)
+	r, _ := new(big.Rat).SetString(s)
+	return r, true
+}
+
+func positiveDecimal(s string) (*big.Rat, error) {
+	r, ok := parseDecimal(s)
 	if !ok || r.Sign() <= 0 {
 		return nil, fmt.Errorf("positive decimal required")
 	}
@@ -51,12 +56,9 @@ func RunApproved(getenv func(string) string, out io.Writer, names []string, run 
 		if err != nil {
 			return "trial_error", err
 		}
-		if !decimal.MatchString(cost) {
-			return "cost_unknown", fmt.Errorf("reported cost missing or invalid")
-		}
-		value, ok := new(big.Rat).SetString(cost)
+		value, ok := parseDecimal(cost)
 		if !ok {
-			return "cost_unknown", fmt.Errorf("invalid reported cost")
+			return "cost_unknown", fmt.Errorf("reported cost missing or invalid")
 		}
 		sum.Add(sum, value)
 	}

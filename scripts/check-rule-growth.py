@@ -73,12 +73,12 @@ def main():
     problems = []
     for family, listing, ledger in KITS:
         current = Path(listing).read_text() if Path(listing).exists() else None
-        # A family introduced in this change starts with its own empty baseline.
-        if family == 'steering' and at_base(base, ledger) is None:
+        base_ledger = at_base(base, ledger)
+        if family == 'steering' and base_ledger is None:
             previous = ''
         else:
             previous = at_base(base, listing)
-        failures = compare(previous, current, at_base(base, ledger) is not None)
+        failures = compare(previous, current, base_ledger is not None)
         problems += [(family + ': ' if family == 'steering' else '') + p for p in failures]
     pending = Path(PENDING).read_text() if Path(PENDING).exists() else None
     problems += compare_pending(at_base(base, PENDING), pending, at_base(base, RUNNER) is not None)

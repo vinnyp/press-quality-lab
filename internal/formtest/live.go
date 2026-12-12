@@ -12,12 +12,14 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
+const liveManifestPath = "docs/specs/conformance-collection-1.2/subjects/live-forms.json"
+
 // BuildLive builds exactly one sealed synthetic live form after checking its
 // sources against the sealed form manifest.
 // known_good uses no tag; every other form uses netform_<form>.
 func BuildLive(t testing.TB, form string) string {
 	t.Helper()
-	return BuildLiveFromManifest(t, "docs/specs/conformance-collection-1.2/subjects/live-forms.json", form)
+	return BuildLiveFromManifest(t, liveManifestPath, form)
 }
 
 // BuildLiveFromManifest builds one synthetic live form after checking its
@@ -33,7 +35,7 @@ func BuildLiveFromManifest(t testing.TB, manifestPath, form string) string {
 }
 func buildLive(t testing.TB, root, form string) string {
 	t.Helper()
-	return buildLiveFromManifest(t, root, "docs/specs/conformance-collection-1.2/subjects/live-forms.json", form)
+	return buildLiveFromManifest(t, root, liveManifestPath, form)
 }
 func buildLiveFromManifest(t testing.TB, root, manifestPath, form string) string {
 	t.Helper()

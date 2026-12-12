@@ -15,7 +15,6 @@ sealed_checks = check_script.split("step collection-kit ", 1)[1].split("step col
 sealed_checks = sealed_checks[sealed_checks.index("(\n") + 2:sealed_checks.rindex("\n)")]
 sealed_checks = sealed_checks.replace(' cd "$COLLECTION_KIT"\n', "", 1)
 
-# With no explicit path, exercise every present active family.
 if len(sys.argv) == 1:
     result = subprocess.run(["bash", "-eu", "-c", 'source "$1"; active_kits "$2"',
                              "kits", str(scripts / "kit-state.sh"), str(scripts.parent)],
@@ -49,7 +48,6 @@ with tempfile.TemporaryDirectory(prefix="pql-active-controls-") as temporary:
         raise RuntimeError("active runner: " + result.stdout + result.stderr)
     print("active integrity and runner passed")
 
-# The remaining controls exercise the conformance recording format.
 if active.name.startswith("steering-collection-"):
     sys.exit(0)
 

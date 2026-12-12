@@ -10,6 +10,12 @@ import (
 	"strings"
 )
 
+const (
+	checkPassed  = "passed"
+	checkFailed  = "failed"
+	checkUnknown = "unknown"
+)
+
 // Check is an exploratory observation, not an engine grading verdict.
 type Check struct{ Name, Status, Evidence string }
 
@@ -43,9 +49,9 @@ func WriteReport(dir, repository string, checks []Check, trial Trial) error {
 	for i := range normalized {
 		c := &normalized[i]
 		if strings.TrimSpace(c.Evidence) == "" {
-			c.Status = "unknown"
+			c.Status = checkUnknown
 		}
-		if c.Status != "passed" && c.Status != "failed" && c.Status != "unknown" {
+		if c.Status != checkPassed && c.Status != checkFailed && c.Status != checkUnknown {
 			return fmt.Errorf("invalid check status")
 		}
 	}

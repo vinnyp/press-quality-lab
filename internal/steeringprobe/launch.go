@@ -99,8 +99,17 @@ func Prepare(c LaunchConfig) (_ *Launch, err error) {
 		return nil, err
 	}
 	env := map[string]string{
-		"HOME": filepath.Join(root, "home"), "CLAUDE_CONFIG_DIR": filepath.Join(root, "config"), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
-		"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "MCP_PROTOCOL_NEGOTIATION": "legacy", "DISABLE_AUTOUPDATER": "1", "DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+		"HOME":                                     filepath.Join(root, "home"),
+		"CLAUDE_CONFIG_DIR":                        filepath.Join(root, "config"),
+		"PATH":                                     "/usr/bin:/bin:/usr/sbin:/sbin",
+		"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB":         "1",
+		"CLAUDE_CODE_DISABLE_CLAUDE_MDS":           "1",
+		"CLAUDE_CODE_DISABLE_AUTO_MEMORY":          "1",
+		"MCP_PROTOCOL_NEGOTIATION":                 "legacy",
+		"DISABLE_AUTOUPDATER":                      "1",
+		"DISABLE_TELEMETRY":                        "1",
+		"DISABLE_ERROR_REPORTING":                  "1",
+		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
 	}
 	if c.APIKey != "" {
 		env["ANTHROPIC_API_KEY"] = c.APIKey

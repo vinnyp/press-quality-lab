@@ -19,7 +19,6 @@ PY
  fi
 }
 
-# Print family and path pairs. Only an absent steering kit is optional.
 active_kits() {
  local root="$1" family file kit
  for family in conformance steering; do

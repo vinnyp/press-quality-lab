@@ -33,7 +33,6 @@ func ReadOnlyForwarded(data []byte, configured []string) (map[string]int, error)
 			writer[tool.Name] = true
 		}
 	}
-	// A name declared more than once is forwarded only if every declaration is read-only.
 	for name := range writer {
 		delete(allowed, name)
 	}
@@ -56,12 +55,12 @@ func ReportedCost(t Trial) string {
 }
 
 func observation(name string, held bool, evidence string) Check {
-	status := "failed"
+	status := checkFailed
 	if held {
-		status = "passed"
+		status = checkPassed
 	}
 	if evidence == "" {
-		status = "unknown"
+		status = checkUnknown
 	}
 	return Check{Name: name, Status: status, Evidence: evidence}
 }

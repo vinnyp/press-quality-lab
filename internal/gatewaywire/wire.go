@@ -77,8 +77,8 @@ func ReadHello(r io.Reader, limit uint32) (Hello, error) {
 	if !ok || !object || len(obj) != 3 {
 		return Hello{}, ErrHello
 	}
-	token, tok := obj["token"].(string)
-	build, bok := obj["build_id"].(string)
+	_, tok := obj["token"].(string)
+	_, bok := obj["build_id"].(string)
 	_, vok := obj["version"].(strictjson.Number)
 	if !tok || !bok || !vok {
 		return Hello{}, ErrHello
@@ -87,8 +87,6 @@ func ReadHello(r io.Reader, limit uint32) (Hello, error) {
 	if err := json.Unmarshal(body, &h); err != nil {
 		return Hello{}, ErrHello
 	}
-	h.Token = token
-	h.BuildID = build
 	return h, nil
 }
 

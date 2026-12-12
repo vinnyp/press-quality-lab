@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"io"
+	"strings"
 	"time"
 )
 
@@ -78,9 +79,10 @@ func (t *Trial) line(line string) bool {
 func readStream(r io.Reader, init chan<- time.Time) Trial {
 	t := Trial{MissingResult: true}
 	reader := bufio.NewReader(r)
+	var raw strings.Builder
 	for {
 		line, err := reader.ReadString('\n')
-		t.RawStream += line
+		raw.WriteString(line)
 		if len(line) != 0 && t.line(line) && init != nil {
 			select {
 			case init <- time.Now():
@@ -91,6 +93,7 @@ func readStream(r io.Reader, init chan<- time.Time) Trial {
 			if err != io.EOF {
 				t.ReadError = err.Error()
 			}
+			t.RawStream = raw.String()
 			return t
 		}
 	}

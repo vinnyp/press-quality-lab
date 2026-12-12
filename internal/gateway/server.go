@@ -31,6 +31,16 @@ type ServerConfig struct {
 	Window                                                          func(string) mcp.Window
 }
 
+// Call outcomes recorded by the gateway.
+const (
+	OutcomeForwarded                  = "forwarded"
+	OutcomeRefusedOutsideForwardedSet = "refused_outside_forwarded_set"
+	OutcomeRefusedAtCap               = "refused_at_cap"
+	OutcomePastBound                  = "past_bound"
+	OutcomeSubjectGone                = "subject_gone"
+	OutcomeTooLarge                   = "too_large"
+)
+
 // CallRecord describes one arrival and its completed observations.
 type CallRecord struct {
 	Order                       uint64
@@ -105,6 +115,10 @@ func prepareServer(c subject, opening mcp.Answer, config ServerConfig) (*Server,
 	}
 	normalized := make([]map[string]json.RawMessage, 0, len(tools))
 	names := make(map[string]string, len(tools))
+	meta, err := json.Marshal(map[string]int{"anthropic/maxResultSizeChars": config.MaxResultSizeChars})
+	if err != nil {
+		return nil, err
+	}
 	for _, raw := range tools {
 		var tool map[string]json.RawMessage
 		if err := json.Unmarshal(raw, &tool); err != nil {
@@ -122,10 +136,6 @@ func prepareServer(c subject, opening mcp.Answer, config ServerConfig) (*Server,
 					return nil, err
 				}
 			}
-		}
-		meta, err := json.Marshal(map[string]int{"anthropic/maxResultSizeChars": config.MaxResultSizeChars})
-		if err != nil {
-			return nil, err
 		}
 		kept["_meta"] = meta
 		names[string(kept["name"])] = s.config.Masker.Live(name)
@@ -225,7 +235,6 @@ func (s *Server) respond(connectionID string, raw []byte) ([]byte, error) {
 	if err := json.Unmarshal(raw, &request); err != nil {
 		return nil, err
 	}
-	// Notifications have no response, including initialized.
 	if request.ID == nil {
 		return nil, nil
 	}
@@ -283,7 +292,6 @@ func (s *Server) respond(connectionID string, raw []byte) ([]byte, error) {
 		response["error"] = map[string]any{"code": -32601, "message": s.config.MethodNotFoundText}
 	}
 
-	// Mask payload fields only: request identifiers must round-trip unchanged.
 	for _, key := range []string{"result", "error"} {
 		if value, ok := response[key]; ok {
 			raw, err := json.Marshal(value)
@@ -314,15 +322,15 @@ func (s *Server) call(connectionID, name string, arguments json.RawMessage) (res
 	defer func() { record.Finished = time.Now(); s.mu.Lock(); s.journal[record.Order-1] = record; s.mu.Unlock() }()
 	cap, allowed := s.config.Forwarded[name]
 	if !allowed {
-		record.Outcome = "refused_outside_forwarded_set"
+		record.Outcome = OutcomeRefusedOutsideForwardedSet
 		return toolError(s.config.RefusalText)
 	}
 	if s.counts[name] >= cap {
-		record.Outcome = "refused_at_cap"
+		record.Outcome = OutcomeRefusedAtCap
 		return toolError(s.config.RefusalText)
 	}
 	s.counts[name]++
-	record.Outcome = "forwarded"
+	record.Outcome = OutcomeForwarded
 	var window mcp.Window
 	if s.config.Window != nil {
 		window = s.config.Window(name)
@@ -333,15 +341,15 @@ func (s *Server) call(connectionID, name string, arguments json.RawMessage) (res
 	answer, err := s.subject.Call(name, arguments, budget, window)
 	record.SubjectExited = answer.Crashed || answer.ServerEnded
 	if answer.Timeout || answer.EndReason.Timeout || answer.EndReason.Ceiling {
-		record.Outcome = "past_bound"
+		record.Outcome = OutcomePastBound
 		return toolError(s.config.PastBoundText)
 	}
 	if record.SubjectExited {
-		record.Outcome = "subject_gone"
+		record.Outcome = OutcomeSubjectGone
 		return toolError(s.config.SubjectGoneText)
 	}
 	if answer.Cut || len(answer.Result)+len(answer.Error) > s.config.ResultBytes {
-		record.Outcome = "too_large"
+		record.Outcome = OutcomeTooLarge
 		return toolError(s.config.ResultTooLargeText)
 	}
 	if err != nil {

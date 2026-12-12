@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"time"
 )
 
@@ -43,10 +44,7 @@ func Drive(l *Launch, prompt string, initBound, wallBound time.Duration) (Trial,
 	var writeErr error
 	stopped := false
 	if l.route != "" {
-		written := make(chan error, 1)
-		go func() {
-			written <- json.NewEncoder(stdin).Encode(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": l.route}})
-		}()
+		written := sendUser(stdin, l.route)
 		select {
 		case writeErr = <-written:
 			if writeErr != nil {
@@ -73,10 +71,7 @@ func Drive(l *Launch, prompt string, initBound, wallBound time.Duration) (Trial,
 	}
 	if !timeout && early == nil {
 		promptAt = time.Now()
-		written := make(chan error, 1)
-		go func() {
-			written <- json.NewEncoder(stdin).Encode(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": prompt}})
-		}()
+		written := sendUser(stdin, prompt)
 		select {
 		case writeErr = <-written:
 		case <-wall.C:
@@ -130,4 +125,12 @@ func Drive(l *Launch, prompt string, initBound, wallBound time.Duration) (Trial,
 	before := !initAt.IsZero() && (promptAt.IsZero() || initAt.Before(promptAt))
 	t.Stderr, t.InitBeforePrompt, t.TimedOut = stderr.String(), before, timeout
 	return t, errors.Join(writeErr, closeErr)
+}
+
+func sendUser(stdin io.Writer, content string) <-chan error {
+	written := make(chan error, 1)
+	go func() {
+		written <- json.NewEncoder(stdin).Encode(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}})
+	}()
+	return written
 }
