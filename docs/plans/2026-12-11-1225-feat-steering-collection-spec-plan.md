@@ -21,7 +21,7 @@ Ids in this plan carry an `S` prefix (SR, SKD, SA, SF, SAE), so the repository's
 - **Dates.** Phase 6 is due by 2027-02-13, and the milestone deadline is 2027-03-31 (engine plan §6).
 - **Execution profile.** Three pull requests (KTD1). PR1 lands groundwork that adds no package to the released `pql`. The paid probe (U5) runs on PR1's merged code. PR2 holds the amendments, both specifications, the engine build, the corpus and the seal. PR3 closes the phase. Code units are dispatched to coding workers in dedicated worktrees, gated by `./gate.sh`, and reviewed before they land on the branch.
 - **Stop conditions.** Stop and return to the owner when:
-  - the SR45 probe fails any of its checks, including when no way to read the session report before the prompt leaves the model's context untouched for both credential kinds;
+  - the SR45 probe fails any of its checks, including when no way to read the session report before the prompt leaves the model's context untouched for the subscription credential;
   - a sealed text or requirement can honestly be read two ways (`AGENTS.md`);
   - the different-model review leaves an open Blocker or Major;
   - a model or live API call would run without the owner's approval of its count and cost;
@@ -58,7 +58,7 @@ The predecessor engine ran steering through Claude Code headless. It scored set 
 - SKD3. **Tool calls run live, and trials run to the end.** Governs SR15, SR18. (session-settled: user-directed — chosen over a real server offline with a seeded store, stopping at the first call, and stub answers: realistic behaviour after the first call.)
 - SKD4. **Undeclared tools are refused but still count as called.** Governs SR7, SR15. (session-settled: user-approved — chosen over hiding write tools and letting everything through.)
 - SKD5. **Claude Code's version is recorded per trial and does not start a new pool.** Governs SR13. (session-settled: user-directed — chosen over putting the version in the framing digest and pinning one version: cheaper over time, at the cost that one verdict can span two releases.)
-- SKD6. **Either a subscription token or an API key, named by the subject file.** Governs SR8. (session-settled: user-directed — chosen over a subscription token only and an API key only.)
+- SKD6. **Either a subscription token or an API key, named by the subject file.** Governs SR8. (session-settled: user-directed — chosen over a subscription token only and an API key only.) Revised by the owner on 2026-12-12: steering 1.0 accepts a subscription token only; the API-key kind waits for a later version, because no API key was available for the SR45 probe.
 - SKD7. **Cost is stated and capped in dollars as Claude Code reports them.** Governs SR30, SR31. (session-settled: user-approved — chosen over tokens and a trial count alone.)
 - SKD8. **Upstream API errors during a trial count normally.** Governs SR21. (session-settled: user-approved — chosen over errored-and-replaced and errored only before the first call.)
 - SKD9. **R43 is amended and a minimal conformance 1.3 is sealed with steering 1.0.** Governs SR2, SR3. (session-settled: user-approved — chosen over reading a steering scope as implying live mode, and over a separate steering command, which would have meant rewording R32 and the engine plan.)
@@ -73,7 +73,7 @@ The predecessor engine ran steering through Claude Code headless. It scored set 
 - SKD18. **Harness limits are sized on the real subject as well as the synthetic one.** Governs SR18, SR45. (session-settled: user-approved — chosen over sizing on the synthetic subject alone: limits too tight for a real CLI would score harness-made reds against the agent, and fixing them later restarts every pool.)
 - SKD19. **The corpus does not reach K1 to K4.** Governs SR38. (session-settled: user-approved — chosen over adding an arm-A declaration to conformance 1.3: no steering 1.0 path runs a compare scope, and judge 1.0's own cases cover K1 to K4.)
 - SKD20. **The condition covers what the agent is served.** Governs SR14, SR24. (session-settled: user-approved — chosen over passing the subject's tool fields through with the condition unchanged: annotations and metadata keys change how Claude Code calls a tool, and the scope changes which calls are forwarded.)
-- SKD21. **One harness profile serves both credential kinds.** Governs SR10, SR18. (session-settled: user-approved — chosen over bare mode for an API key with the profile in the condition: the model sees the same context whichever credential runs it.)
+- SKD21. **One harness profile serves both credential kinds.** Governs SR10, SR18. (session-settled: user-approved — chosen over bare mode for an API key with the profile in the condition: the model sees the same context whichever credential runs it.) Revised by the owner on 2026-12-12: with SKD6 revised, 1.0 has one credential kind, so the profile serves the subscription token alone; the rule stands for any kind a later version adds.
 - SKD22. **A mismatch found before the prompt stops the run with no trial.** Governs SR23, SR30. (session-settled: user-approved — chosen over keeping the trial under its new condition: no money is spent on a trial in a pool no plan approved.)
 - SKD23. **Errors before the model's first response still spend the error budget.** Governs SR21, SR26. (session-settled: user-approved — chosen over treating them as launch failures with no index: the requirements and SAE2 stand, and the specification states that a prompt can stay at P0 until it is renamed or its condition changes.)
 
@@ -105,12 +105,12 @@ The predecessor engine ran steering through Claude Code headless. It scored set 
 
   A prompt whose sets name a tool absent from the frozen tool list stops the run before any trial, naming the prompt and the tool.
 - SR7. The subject file marks each MCP tool that is safe to run live in steering, writers included. A writer may be marked only when its effect stays within data the owner's account controls and notifies no one else, R53's first two conditions for remote-safe, and is not visible to anyone outside the owner's account. A live-safe writer classed destructive is forwarded only in a scope that includes `destructive` (R16, R56); in any other scope it gets the fixed refusal and still counts as called. The marking is steering's own and leaves collection 1.2's `remote_safe` and finding FL-2 unchanged.
-- SR8. The subject file names the model by its full model id. It also names the environment variable that holds the Claude credential, and that credential's kind: subscription token or API key.
+- SR8. The subject file names the model by its full model id. It also names the environment variable that holds the Claude credential, and that credential's kind, which in 1.0 is always a subscription token (SKD6 as revised on 2026-12-12).
 
 **Harness and isolation**
 
 - SR9. The agent under test is Claude Code, run headless as one fresh process per trial. It has no built-in tools, no session persistence and no model fallback, pql's gateway is its only MCP server, and the gateway's tools are callable without a permission prompt.
-- SR10. Each trial runs with an empty Claude Code configuration, home and working directory, created under the system's temporary directory with no ancestor holding instruction files. Its environment is built from a closed list the specification gives: the one Claude credential, the home and configuration redirects, the switches that turn off auto-update, telemetry, error reporting and other nonessential traffic, the switch that keeps Claude Code's credentials out of the processes it starts, and the switches SR45 shows are needed for every tool definition to load up front and for the subject's server to stay attached through its start. The values of those last switches are part of SR18's harness profile, and both credential kinds run under the same profile (SKD21). No user or project instructions, plugins, hooks, skills, memory or settings reach the model.
+- SR10. Each trial runs with an empty Claude Code configuration, home and working directory, created under the system's temporary directory with no ancestor holding instruction files. Its environment is built from a closed list the specification gives: the one Claude credential, the home and configuration redirects, the switches that turn off auto-update, telemetry, error reporting and other nonessential traffic, the switch that keeps Claude Code's credentials out of the processes it starts, and the switches SR45 shows are needed for every tool definition to load up front and for the subject's server to stay attached through its start. The values of those last switches are part of SR18's harness profile, and the subscription credential runs under that profile (SKD21). No user or project instructions, plugins, hooks, skills, memory or settings reach the model.
 - SR11. Isolation is proven for each trial from Claude Code's own session report, never inferred from launch flags. The proof requires the gateway to be connected with the full frozen tool list and no deferred tools, and no other MCP server, plugin, skill or tool. What the report cannot show (instructions, hooks, memory) is proven by SR10's construction and checked once by SR45. The proof passes before the prompt is sent; SR45 shows how Claude Code allows that. A failed proof stops the run; a served model or tool list that differs from the plan falls under SR23 instead. A machine with managed Claude Code policy is refused before the plan is stated.
 - SR12. The text pql sends is the declared framing followed by the authored prompt, byte for byte, and nothing else (R13, AE11). The framing is one fixed, neutral text per specification version. It names no tool, set or criterion, and authors cannot change it.
 - SR13. Every trial records Claude Code's version and, if SR45 shows Claude Code reports it, a digest of its system prompt; otherwise the record says it is unknown. Neither is part of the condition. pql runs Claude Code from an absolute path resolved before the plan is stated. The stated plan names that path, the executable's digest and version, the credential kind and any cap, and its digest covers them; a different executable at launch stops the run.
@@ -198,7 +198,7 @@ The predecessor engine ran steering through Claude Code headless. It scored set 
 **Evidence before the seal**
 
 - SR45. Before the harness profile and SR21's table are drafted, a small paid probe runs on the real Claude Code, with its count and cost approved by the owner first. It runs against the synthetic live subject with a tool list as large as the owner's chosen subject's, and includes a negative-control prompt built to be failed, which shows the harness can report not held. A few further trials run against the owner's chosen subject with read-only tools only, and the harness limits are sized from both sets of trials. It shows that:
-  - both credential kinds start an isolated session under one profile with the gateway attached, and how the session report is obtained before the prompt is sent, with a canary showing that route leaves nothing in the model's context;
+  - the subscription credential starts an isolated session under one profile with the gateway attached, and how the session report is obtained before the prompt is sent, with a canary showing that route leaves nothing in the model's context;
   - the gateway's stdio helper receives no Claude credential;
   - full tool descriptions reach the model, with no deferred tool loading;
   - the emission order of parallel calls is visible;
@@ -358,8 +358,8 @@ Enrichment kept every SR, SKD, SA, SF and SAE id. The owner's planning answers o
   - `check.sh`, the rule ledger, the rule-growth ratchet, `scripts/kit-state.sh` and `internal/kitpath` gain a steering entry beside the conformance one.
   - A draft kit (no `KIT.sha256`) gets the existing draft treatment.
 - KTD8. **The steering form of the synthetic subject is new build-tagged files plus its own form manifest.** Untagged files of `testdata/live-subject/` stay untouched, so sealed 1.2's form digests hold (`internal/formtest/live.go`). The form manifest sits under `internal/formtest/testdata/` in PR1 and moves into steering 1.0's `subjects/` folder in U9. `formtest.BuildLive` takes the manifest's path.
-- KTD9. **The probe is a test behind a build tag the gate never runs.** `internal/steeringprobe` is built with `//go:build steering_probe`. It reads its approved trial count and dollar ceiling from the environment and stops when either is reached. It writes captures outside the repository. A check whose evidence is missing reports unknown, never passed. The gate compiles the tag set but does not run it.
-- KTD10. **One harness profile for both credential kinds, never bare mode.** This instantiates SKD21 (governs SR10, SR18). The draft profile, which U5 confirms or corrects:
+- KTD9. **The probe is a test behind a build tag the gate never runs.** `internal/steeringprobe` is built with `//go:build steering_probe`. It reads its approved trial count and dollar ceiling from the environment and stops when either is reached. It writes captures outside the repository. A check whose evidence is missing reports unknown, never passed. The gate compiles the tag set but does not run it. Revised by the owner on 2026-12-12: the gate now runs the tag set's offline tests with every PQL_PROBE_ variable cleared, after a change that broke one of them passed a compile-only gate.
+- KTD10. **One harness profile for the subscription credential, never bare mode.** This instantiates SKD21 (governs SR10, SR18). The draft profile, which U5 confirms or corrects:
   - **Flags:** `-p` with stream-json input and output and `--verbose`, `--no-session-persistence`, `--strict-mcp-config` with the gateway's configuration, `--tools ""`, `--permission-mode dontAsk`, `--allowedTools` set to the gateway's prefix, `--permission-prompts none`, `--setting-sources ""`, `--max-turns`, `--max-budget-usd`, and `--model` with the full id. No `--fallback-model` is passed.
   - **Environment:** the closed SR10 list, with `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`, `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, `MCP_PROTOCOL_NEGOTIATION=legacy` and the nonessential-traffic switches. A subscription run must not carry `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN`.
   - **Model:** the served main-loop model is read from each assistant message's `model`, not from usage keys.
@@ -685,7 +685,7 @@ Waits on: nothing.
 2. Run the synthetic set:
    - the steering form with a tool list the size of the owner's chosen subject's;
    - a negative-control prompt;
-   - both credential kinds;
+   - the subscription credential (the only kind 1.0 accepts, SKD6 as revised on 2026-12-12);
    - the canaries for the pre-prompt route, the helper's environment and planted instruction files.
 3. Run the read-only set on the owner's subject through `pql-relay`, built from the tree, with the owner's credentials taken from the environment. The forwarded set is exactly the tools the owner's 1.2 subject file declares with remote effect none (R53), never the subject's own annotations. The harness refuses to start if that set holds a tool declared as a writer or not declared at all, and every other served tool gets the gateway's refusal.
 4. Record each SR45 check as passed, failed or unknown, with its evidence. Write masked captures and the summary outside the repository.
@@ -698,7 +698,7 @@ Waits on: nothing.
 - In the read-only configuration, a call to a writer is refused and never appears in the steering form's call log.
 - A build without the `steering_probe` tag has no probe relay constructor.
 
-**Verification:** the tag set compiles in `./gate.sh`; a dry run against the fake executable passes.
+**Verification:** the tag set's tests run in `./gate.sh`; a dry run against the fake executable passes.
 
 ### Between PR1 and PR2
 
@@ -717,6 +717,7 @@ Waits on: PR1 merged.
 **Approach:**
 1. State the planned count and cost to the owner and wait for approval.
 2. Run U4's synthetic set, then the read-only set.
+   On 2026-12-12 the owner approved 10 trials and a $5 total ceiling for this run ($0.50 per trial, 12 turns), under the subscription credential. Because the subject chosen for the real grade has no 1.2 live subject file yet, the owner chose another real subject that has one for the read-only trials. Its tool count also sizes the synthetic tool list. The record says the harness limits were sized on that subject, as SKD18 asks of a real subject, and phase 7 checks them again on its own subject.
 3. Record each check, the limits measured, and the observed calls and cost. Also record:
    - how Claude Code reports a model-service error it retries itself (the `system/api_retry` event);
    - whether each read tool called on the owner's subject returns data under SR14's fresh home; a failure goes to the owner;
@@ -1146,7 +1147,7 @@ Waits on: PR2 merged first.
 
 | Gate | What it proves |
 |---|---|
-| `./gate.sh` | Build, lints and every Linux test under each tag set, including compiling `steering_probe`; the import guard and both dependency lists |
+| `./gate.sh` | Build, lints and every Linux test under each tag set, including running the fake-backed `steering_probe` tests; the import guard and both dependency lists |
 | `./check.sh` | The gate, the binary, every active kit's digest or draft state, the 1.3 and steering corpora with the pending lists empty, the legacy kits' digests, the migration test, the stated-plan and record validation, and the capture guard |
 | `PQL_LIVE_CORPUS=1 go test -tags scripted ./internal/corpusrunner` | The live, replay and steering corpora through the scripted engine |
 | `SCAN_COMMITS=origin/main..HEAD ./scan.sh` | No home path, email or secret in the diff, the commit messages, the tracked captures or the attached logs |
