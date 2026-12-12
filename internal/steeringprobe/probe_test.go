@@ -59,22 +59,7 @@ func TestLaunchContract(t *testing.T) {
 			t.Fatalf("subscription leaked %s", key)
 		}
 	}
-	c := config()
-	c.SubscriptionToken = ""
-	c.APIKey = "synthetic-key"
-	c.ExtraEnv = []string{"PROFILE=synthetic"}
-	api, err := Prepare(c)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := api.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
-	if !strings.Contains(strings.Join(api.Cmd.Env, "\n"), "ANTHROPIC_API_KEY=synthetic-key") {
-		t.Fatal("missing explicit API credential")
-	}
+
 }
 func TestInstructionAncestor(t *testing.T) {
 	root := t.TempDir()
@@ -285,8 +270,7 @@ func TestPrepareRefusals(t *testing.T) {
 		name, want string
 		change     func(*LaunchConfig)
 	}{
-		{"NeitherCredential", "exactly one credential required", func(c *LaunchConfig) { c.SubscriptionToken = "" }},
-		{"BothCredentials", "exactly one credential required", func(c *LaunchConfig) { c.APIKey = "synthetic-key" }},
+		{"MissingSubscriptionToken", "subscription token required", func(c *LaunchConfig) { c.SubscriptionToken = "" }},
 		{"RelativeExecutable", "absolute executable required", func(c *LaunchConfig) { c.Executable = "claude" }},
 	}
 	for _, pair := range []string{"BROKEN", "=value", "PROFILE=value\x00"} {
@@ -324,10 +308,10 @@ func TestPrepareRefusals(t *testing.T) {
 	}
 }
 
-func TestAPIKeyExcludesOAuth(t *testing.T) {
+func TestSubscriptionExcludesOtherCredentials(t *testing.T) {
+	t.Setenv("ANTHROPIC_API_KEY", "synthetic-key")
+	t.Setenv("ANTHROPIC_AUTH_TOKEN", "synthetic-auth")
 	c := config()
-	c.SubscriptionToken = ""
-	c.APIKey = "synthetic-key"
 	launch, err := Prepare(c)
 	if err != nil {
 		t.Fatal(err)
@@ -342,11 +326,13 @@ func TestAPIKeyExcludesOAuth(t *testing.T) {
 		key, value, _ := strings.Cut(pair, "=")
 		env[key] = value
 	}
-	if env["ANTHROPIC_API_KEY"] != "synthetic-key" {
-		t.Fatal("missing explicit API credential")
+	if env["CLAUDE_CODE_OAUTH_TOKEN"] != "synthetic-token" {
+		t.Fatal("missing subscription token")
 	}
-	if _, ok := env["CLAUDE_CODE_OAUTH_TOKEN"]; ok {
-		t.Fatal("API-key launch contains OAuth token variable")
+	for _, key := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"} {
+		if _, ok := env[key]; ok {
+			t.Fatalf("child environment contains %s", key)
+		}
 	}
 }
 

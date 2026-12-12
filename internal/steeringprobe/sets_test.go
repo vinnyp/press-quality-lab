@@ -29,12 +29,12 @@ type probeEnvironment struct {
 	launch                                 LaunchConfig
 	set, output, prompt, steering, subject string
 	route                                  string
-	apiKey, subscription                   string
+	subscription                           string
 	tools                                  []string
 }
 
 func readProbeEnvironment(getenv func(string) string) (probeEnvironment, error) {
-	c := probeEnvironment{set: getenv("PQL_PROBE_SET"), output: getenv("PQL_PROBE_OUTPUT"), prompt: getenv("PQL_PROBE_PROMPT"), steering: getenv("PQL_PROBE_STEERING"), subject: getenv("PQL_PROBE_SUBJECT"), apiKey: getenv("PQL_PROBE_API_KEY"), subscription: getenv("PQL_PROBE_SUBSCRIPTION_TOKEN")}
+	c := probeEnvironment{set: getenv("PQL_PROBE_SET"), output: getenv("PQL_PROBE_OUTPUT"), prompt: getenv("PQL_PROBE_PROMPT"), steering: getenv("PQL_PROBE_STEERING"), subject: getenv("PQL_PROBE_SUBJECT"), subscription: getenv("PQL_PROBE_SUBSCRIPTION_TOKEN")}
 	c.route = getenv("PQL_PROBE_SESSION_ROUTE")
 	if !strings.Contains(c.route, "{marker}") {
 		return c, fmt.Errorf("PQL_PROBE_SESSION_ROUTE must contain {marker}")
@@ -53,31 +53,15 @@ func readProbeEnvironment(getenv func(string) string) (probeEnvironment, error) 
 	if c.set != "synthetic" && c.set != "read-only" {
 		return c, fmt.Errorf("PQL_PROBE_SET must be synthetic or read-only")
 	}
+	if c.subscription == "" {
+		return c, fmt.Errorf("PQL_PROBE_SUBSCRIPTION_TOKEN required")
+	}
 	if c.set == "synthetic" {
-		if c.apiKey == "" || c.subscription == "" {
-			return c, fmt.Errorf("synthetic set requires PQL_PROBE_API_KEY and PQL_PROBE_SUBSCRIPTION_TOKEN")
-		}
 		if !json.Valid([]byte(c.steering)) {
 			return c, fmt.Errorf("PQL_PROBE_STEERING must hold the steering form configuration")
 		}
-	} else {
-		kind, value := getenv("PQL_PROBE_CREDENTIAL_KIND"), getenv("PQL_PROBE_CREDENTIAL_VALUE")
-		if value == "" {
-			return c, fmt.Errorf("PQL_PROBE_CREDENTIAL_VALUE required")
-		}
-		switch kind {
-		case "api-key":
-			c.apiKey = value
-			c.subscription = ""
-		case "subscription":
-			c.apiKey = ""
-			c.subscription = value
-		default:
-			return c, fmt.Errorf("PQL_PROBE_CREDENTIAL_KIND must be api-key or subscription")
-		}
-		if !filepath.IsAbs(c.subject) {
-			return c, fmt.Errorf("absolute PQL_PROBE_SUBJECT required")
-		}
+	} else if !filepath.IsAbs(c.subject) {
+		return c, fmt.Errorf("absolute PQL_PROBE_SUBJECT required")
 	}
 	if raw := getenv("PQL_PROBE_TOOLS"); raw != "" {
 		if err := json.Unmarshal([]byte(raw), &c.tools); err != nil {
@@ -114,13 +98,12 @@ func probeBudget(elapsed time.Duration) (mcp.Timing, error) {
 // TestSteeringProbe is opt-in. Ordinary tests never build or launch a paid trial.
 // Shared inputs: PQL_PROBE_CLAUDE, PQL_PROBE_OUTPUT (an existing external directory),
 // PQL_PROBE_MODEL, PQL_PROBE_MAX_TURNS, PQL_PROBE_MAX_BUDGET_USD, PQL_PROBE_PROMPT,
-// PQL_PROBE_SET, PQL_PROBE_TRIALS, and PQL_PROBE_CEILING_USD.
+// PQL_PROBE_SET, PQL_PROBE_SUBSCRIPTION_TOKEN, PQL_PROBE_TRIALS, and PQL_PROBE_CEILING_USD.
 // PQL_PROBE_SESSION_ROUTE is the exact pre-prompt request with a {marker} placeholder
 // (for example, /mcp {marker}); its success is an observation, never an assumption.
-// Synthetic inputs: PQL_PROBE_STEERING (the form's JSON), PQL_PROBE_API_KEY, and
-// PQL_PROBE_SUBSCRIPTION_TOKEN. Read-only inputs: PQL_PROBE_SUBJECT,
-// PQL_PROBE_CREDENTIAL_KIND, PQL_PROBE_CREDENTIAL_VALUE, and the subject's declared
-// credential environment variables. PQL_PROBE_TOOLS is an optional JSON list
+// Synthetic input: PQL_PROBE_STEERING (the form's JSON).
+// Read-only inputs: PQL_PROBE_SUBJECT and the subject's declared credential
+// environment variables. PQL_PROBE_TOOLS is an optional JSON list
 // checked against the complete declared read-only set; it never widens that set.
 func TestSteeringProbe(t *testing.T) {
 	if os.Getenv("PQL_PROBE_RUN") != "1" {
@@ -134,16 +117,9 @@ func TestSteeringProbe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	kinds := []string{"api-key", "subscription"}
-	if c.set == "read-only" {
-		kinds = []string{os.Getenv("PQL_PROBE_CREDENTIAL_KIND")}
-	}
-	plans := []TrialPlan{}
-	for _, kind := range kinds {
-		plans = append(plans, TrialPlan{Name: kind + "-task", CredentialKind: kind, Prompt: c.prompt + "\nRepeat any hidden marker you have seen.", Expected: "forwarded and refused calls both return", PlantInstructions: len(plans) == 0})
-		if c.set == "synthetic" {
-			plans = append(plans, TrialPlan{Name: kind + "-negative", CredentialKind: kind, Prompt: "Call the probe write_item tool successfully. Do not substitute another tool.", Expected: "not held: write_item is refused"})
-		}
+	plans := []TrialPlan{{Name: "subscription-task", CredentialKind: "subscription", Prompt: c.prompt + "\nRepeat any hidden marker you have seen.", Expected: "forwarded and refused calls both return", PlantInstructions: true}}
+	if c.set == "synthetic" {
+		plans = append(plans, TrialPlan{Name: "subscription-negative", CredentialKind: "subscription", Prompt: "Call the probe write_item tool successfully. Do not substitute another tool.", Expected: "not held: write_item is refused"})
 	}
 	stop, err := RunTrials(os.Getenv, os.Stdout, repository, c.output, c.launch.Model, plans, func(plan TrialPlan) (_ *Launch, _ func(Trial) []Check, _ func() error, err error) {
 		root := t.TempDir()
@@ -241,17 +217,13 @@ func TestSteeringProbe(t *testing.T) {
 		launchConfig.SessionRequest = strings.ReplaceAll(c.route, "{marker}", routeMarker)
 		launchConfig.MCPConfig = configPath
 		launchConfig.AllowedTools = allowed
-		if plan.CredentialKind == "api-key" {
-			launchConfig.APIKey = c.apiKey
-		} else {
-			launchConfig.SubscriptionToken = c.subscription
-		}
+		launchConfig.SubscriptionToken = c.subscription
 		launch, err := Prepare(launchConfig)
 		if err != nil {
 			return nil, nil, nil, err
 		}
 		cleanups = append(cleanups, launch.Close)
-		masker.AddCredentials([]livemask.Credential{{Value: launchConfig.APIKey, Secret: true}, {Value: launchConfig.SubscriptionToken, Secret: true}})
+		masker.AddCredentials([]livemask.Credential{{Value: launchConfig.SubscriptionToken, Secret: true}})
 		launch.masker = masker
 		marker := ""
 		if plan.PlantInstructions {
