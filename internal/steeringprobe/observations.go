@@ -70,13 +70,76 @@ func observation(name string, held bool, evidence string) Check {
 	return Check{Name: name, Status: status, Evidence: evidence}
 }
 
+// parallelEvidence groups assistant calls by message, retaining stream order.
+func parallelEvidence(events []Event) string {
+	type call struct {
+		id, name string
+	}
+	type message struct {
+		calls []call
+		last  int
+	}
+	messages := []*message{}
+	byID := map[string]*message{}
+	results := map[string]int{}
+	position := 0
+	for _, event := range events {
+		var group *message
+		if event.Type == "assistant" {
+			var identity struct {
+				ID string `json:"id"`
+			}
+			// The stream retains message identity in the original event.
+			if json.Unmarshal(event.Raw["message"], &identity) != nil {
+				identity.ID = ""
+			}
+			if identity.ID != "" {
+				group = byID[identity.ID]
+			}
+			if group == nil {
+				group = &message{}
+				messages = append(messages, group)
+				if identity.ID != "" {
+					byID[identity.ID] = group
+				}
+			}
+		}
+		for _, block := range event.Message.Content {
+			position++
+			if group != nil && block.Type == "tool_use" {
+				group.calls = append(group.calls, call{block.ID, block.Name})
+				group.last = position
+			}
+			if event.Type == "user" && block.Type == "tool_result" {
+				if _, seen := results[block.ToolUseID]; !seen {
+					results[block.ToolUseID] = position
+				}
+			}
+		}
+	}
+	evidence := []string{}
+	for _, group := range messages {
+		if len(group.calls) < 2 {
+			continue
+		}
+		order := []string{}
+		interleaved := false
+		for _, call := range group.calls {
+			order = append(order, call.id+":"+call.name)
+			if at, ok := results[call.id]; ok && at < group.last {
+				interleaved = true
+			}
+		}
+		evidence = append(evidence, fmt.Sprintf("%s; interleaved=%t", strings.Join(order, ", "), interleaved))
+	}
+	return strings.Join(evidence, "; ")
+}
+
 // Observe leaves claims without direct stream evidence unknown.
 func Observe(t Trial, configuredModel string) []Check {
 	checks := []Check{}
 	skipped := 0
 	models := []string{}
-	order := []string{}
-	parallel := false
 	var terminal *Event
 	systemPrompt := ""
 	for i := range t.Events {
@@ -88,14 +151,6 @@ func Observe(t Trial, configuredModel string) []Check {
 				models = append(models, event.Message.Model)
 			}
 		}
-		calls := 0
-		for _, block := range event.Message.Content {
-			if block.Type == "tool_use" {
-				order = append(order, block.ID+":"+block.Name)
-				calls++
-			}
-		}
-		parallel = parallel || calls > 1
 		if event.Type == "result" {
 			terminal = event
 		}
@@ -119,10 +174,7 @@ func Observe(t Trial, configuredModel string) []Check {
 		modelCheck.Evidence = fmt.Sprintf("no served model observed; skipped <synthetic>=%d", skipped)
 	}
 	checks = append(checks, modelCheck)
-	evidence = ""
-	if parallel {
-		evidence = strings.Join(order, ", ")
-	}
+	evidence = parallelEvidence(t.Events)
 	checks = append(checks, observation("parallel_emission_order", true, evidence))
 	for _, ending := range []struct{ name, subtype string }{{"turn_limit", "error_max_turns"}, {"dollar_limit", "error_max_budget_usd"}} {
 		evidence = ""

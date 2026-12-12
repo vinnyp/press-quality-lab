@@ -139,3 +139,31 @@ func TestCanaryEventScope(t *testing.T) {
 		})
 	}
 }
+
+func TestParallelEmissionOrder(t *testing.T) {
+	first := `{"type":"assistant","message":{"id":"msg_A","content":[{"type":"tool_use","id":"toolu_1","name":"mcp__probe__echo_result"}]}}`
+	result := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"synthetic result"}]}}`
+	second := `{"type":"assistant","message":{"id":"msg_A","content":[{"type":"tool_use","id":"toolu_2","name":"mcp__probe__echo_error"}]}}`
+	writer := `{"type":"assistant","message":{"id":"msg_B","content":[{"type":"tool_use","id":"toolu_3","name":"mcp__probe__write_item"}]}}`
+	for _, row := range []struct {
+		name, stream, status, evidence string
+	}{
+		{"SplitInterleaved", strings.Join([]string{first, result, second, `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_2"}]}}`, writer}, "\n"), "passed", "toolu_1:mcp__probe__echo_result, toolu_2:mcp__probe__echo_error; interleaved=true"},
+		{"DifferentMessages", first + "\n" + strings.Replace(second, "msg_A", "msg_B", 1), "unknown", ""},
+		{"SingleEvent", `{"type":"assistant","message":{"id":"msg_A","content":[{"type":"tool_use","id":"toolu_1","name":"mcp__probe__echo_result"},{"type":"tool_use","id":"toolu_2","name":"mcp__probe__echo_error"}]}}` + "\n" + result, "passed", "toolu_1:mcp__probe__echo_result, toolu_2:mcp__probe__echo_error; interleaved=false"},
+		{"MissingIDsSeparate", strings.Replace(first, `"id":"msg_A",`, "", 1) + "\n" + strings.Replace(second, `"id":"msg_A",`, "", 1), "unknown", ""},
+		{"MissingIDSingleEvent", `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"mcp__probe__echo_result"},{"type":"tool_use","id":"toolu_2","name":"mcp__probe__echo_error"}]}}`, "passed", "toolu_1:mcp__probe__echo_result, toolu_2:mcp__probe__echo_error; interleaved=false"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			for _, check := range Observe(Parse(strings.NewReader(row.stream)), "synthetic-model") {
+				if check.Name == "parallel_emission_order" {
+					if check.Status != row.status || check.Evidence != row.evidence {
+						t.Fatalf("parallel = %s %q, want %s %q", check.Status, check.Evidence, row.status, row.evidence)
+					}
+					return
+				}
+			}
+			t.Fatal("parallel check missing")
+		})
+	}
+}
