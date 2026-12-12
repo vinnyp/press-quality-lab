@@ -397,3 +397,65 @@ func TestServerNumericCredential(t *testing.T) {
 		})
 	}
 }
+
+func TestServerRequiresFixedTexts(t *testing.T) {
+	control := fixture(t, &fakeSubject{}, "").config
+	opening := mcp.Answer{Kind: "result", Result: json.RawMessage(`{}`)}
+	if _, err := prepareServer(&fakeSubject{}, opening, control); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"RefusalText", "SubjectGoneText", "PastBoundText", "ResultTooLargeText", "SubjectFaultedText", "MethodNotFoundText", "InvalidRequestText"} {
+		t.Run(name, func(t *testing.T) {
+			config := control
+			reflect.ValueOf(&config).Elem().FieldByName(name).SetString("")
+			if _, err := prepareServer(&fakeSubject{}, opening, config); err == nil || !strings.Contains(err.Error(), name) {
+				t.Fatalf("empty %s: error = %v", name, err)
+			}
+		})
+	}
+}
+
+func TestServerCallFrameSize(t *testing.T) {
+	text := strings.Repeat("<&>", 100)
+	result := `{"content":[{"text":"` + text + `","type":"text"}]}`
+	whole := `{"id":1,"jsonrpc":"2.0","result":` + result + `}`
+	for _, row := range []struct {
+		name          string
+		bound         int
+		want, outcome string
+	}{
+		{"MarkupFits", len(whole), whole, "forwarded"},
+		{"EnvelopeExceeds", len(whole) - 1, `{"id":1,"jsonrpc":"2.0","result":{"content":[{"text":"large","type":"text"}],"isError":true}}`, "too_large"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			s := fixture(t, &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(result)}}, "")
+			s.config.FrameBytes = uint32(row.bound)
+			s.config.ResultBytes = row.bound
+			if len(result) >= row.bound {
+				t.Fatal("fixture must fit the result bound")
+			}
+			var input, output bytes.Buffer
+			for _, raw := range []string{`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo"}}`, `{"jsonrpc":"2.0","id":2,"method":"ping"}`} {
+				if err := gatewaywire.WriteFrame(&input, []byte(raw), s.config.FrameBytes); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := s.Serve("sizing", bufferedStream{&input, &output}); err != nil {
+				t.Fatalf("Serve: %v", err)
+			}
+			for _, want := range []string{row.want, `{"id":2,"jsonrpc":"2.0","result":{}}`} {
+				got, err := gatewaywire.ReadFrame(&output, s.config.FrameBytes)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if string(got) != want {
+					t.Fatalf("frame = %s want %s", got, want)
+				}
+			}
+			records := s.CallJournal()
+			if len(records) != 1 || records[0].Outcome != row.outcome {
+				t.Fatalf("journal = %+v", records)
+			}
+		})
+	}
+}

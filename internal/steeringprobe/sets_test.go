@@ -105,7 +105,7 @@ func buildProbe(t *testing.T, destination, target string) error {
 }
 
 func probeServerConfig(masker *livemask.Masker, forwarded map[string]int) gateway.ServerConfig {
-	return gateway.ServerConfig{FrameBytes: 1 << 20, ResultBytes: 1 << 20, MaxResultSizeChars: 65536, CallBound: 30 * time.Second, Forwarded: forwarded, Masker: masker, RefusalText: "This tool is unavailable.", SubjectGoneText: "The subject has stopped.", PastBoundText: "The tool exceeded its time limit.", ResultTooLargeText: "The tool result exceeded its size limit.", MethodNotFoundText: "This method is unavailable.", InvalidRequestText: "The request is invalid.", ServerInfo: json.RawMessage(`{"name":"probe","version":"1"}`)}
+	return gateway.ServerConfig{FrameBytes: 1 << 20, ResultBytes: 1 << 20, MaxResultSizeChars: 65536, CallBound: 30 * time.Second, Forwarded: forwarded, Masker: masker, RefusalText: "This tool is unavailable.", SubjectGoneText: "The subject has stopped.", SubjectFaultedText: "The subject returned a malformed answer.", PastBoundText: "The tool exceeded its time limit.", ResultTooLargeText: "The tool result exceeded its size limit.", MethodNotFoundText: "This method is unavailable.", InvalidRequestText: "The request is invalid.", ServerInfo: json.RawMessage(`{"name":"probe","version":"1"}`)}
 }
 func probeBudget(elapsed time.Duration) (mcp.Timing, error) {
 	return mcp.Timing{Elapsed: elapsed, Deadline: 60 * time.Second, Ceiling: 60 * time.Second, OverBudget: elapsed >= 60*time.Second}, nil

@@ -90,6 +90,19 @@ func prepareServer(c subject, opening mcp.Answer, config ServerConfig) (*Server,
 	if config.FrameBytes == 0 || config.ResultBytes <= 0 || config.CallBound <= 0 || config.Masker == nil {
 		return nil, errors.New("gateway server bounds and masker required")
 	}
+	for _, text := range []struct{ name, value string }{
+		{"RefusalText", config.RefusalText},
+		{"SubjectGoneText", config.SubjectGoneText},
+		{"PastBoundText", config.PastBoundText},
+		{"ResultTooLargeText", config.ResultTooLargeText},
+		{"SubjectFaultedText", config.SubjectFaultedText},
+		{"MethodNotFoundText", config.MethodNotFoundText},
+		{"InvalidRequestText", config.InvalidRequestText},
+	} {
+		if text.value == "" {
+			return nil, errors.New("gateway server requires " + text.name)
+		}
+	}
 	if opening.Kind != "result" || opening.Faulted || opening.Cut {
 		return nil, errors.New("gateway subject initialize failed")
 	}
@@ -206,7 +219,18 @@ func (s *Server) mask(raw json.RawMessage) (json.RawMessage, error) {
 		}
 		return v
 	}
-	return json.Marshal(walk(v))
+	return marshalServed(walk(v))
+}
+
+// marshalServed preserves markup bytes without the encoder's trailing newline.
+func marshalServed(value any) ([]byte, error) {
+	var out bytes.Buffer
+	encoder := json.NewEncoder(&out)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(value); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(out.Bytes(), []byte("\n")), nil
 }
 
 // Serve consumes framed helper requests in arrival order and never sends requests.
@@ -260,8 +284,9 @@ func (s *Server) respond(connectionID string, raw []byte) ([]byte, error) {
 	response := map[string]any{"jsonrpc": "2.0", "id": request.ID}
 	if !validID || request.JSONRPC != "2.0" {
 		response["error"] = map[string]any{"code": -32600, "message": s.config.InvalidRequestText}
-		return json.Marshal(response)
+		return marshalServed(response)
 	}
+	var callOrder uint64
 	switch request.Method {
 	case "initialize":
 		result := map[string]any{"protocolVersion": "2025-11-25", "capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": s.config.ServerInfo}
@@ -285,7 +310,7 @@ func (s *Server) respond(connectionID string, raw []byte) ([]byte, error) {
 		if params.Arguments == nil {
 			params.Arguments = json.RawMessage(`{}`)
 		}
-		result, rpcError, err := s.call(connectionID, params.Name, params.Arguments)
+		result, rpcError, err := s.call(connectionID, params.Name, params.Arguments, &callOrder)
 		if err != nil {
 			return nil, err
 		}
@@ -300,7 +325,7 @@ func (s *Server) respond(connectionID string, raw []byte) ([]byte, error) {
 
 	for _, key := range []string{"result", "error"} {
 		if value, ok := response[key]; ok {
-			raw, err := json.Marshal(value)
+			raw, err := marshalServed(value)
 			if err != nil {
 				return nil, err
 			}
@@ -311,7 +336,27 @@ func (s *Server) respond(connectionID string, raw []byte) ([]byte, error) {
 			response[key] = masked
 		}
 	}
-	return json.Marshal(response)
+	raw, err := marshalServed(response)
+	if err != nil {
+		return nil, err
+	}
+	if callOrder != 0 && len(raw) > int(s.config.FrameBytes) {
+		result, _, err := toolError(s.config.ResultTooLargeText)
+		if err != nil {
+			return nil, err
+		}
+		result, err = s.mask(result)
+		if err != nil {
+			return nil, err
+		}
+		delete(response, "error")
+		response["result"] = result
+		s.mu.Lock()
+		s.journal[callOrder-1].Outcome = OutcomeTooLarge
+		s.mu.Unlock()
+		return marshalServed(response)
+	}
+	return raw, nil
 }
 
 func toolError(text string) (json.RawMessage, json.RawMessage, error) {
@@ -319,10 +364,11 @@ func toolError(text string) (json.RawMessage, json.RawMessage, error) {
 	return raw, nil, err
 }
 
-func (s *Server) call(connectionID, name string, arguments json.RawMessage) (result, rpcError json.RawMessage, err error) {
+func (s *Server) call(connectionID, name string, arguments json.RawMessage, order *uint64) (result, rpcError json.RawMessage, err error) {
 	record := CallRecord{ConnectionID: connectionID, Tool: s.config.Masker.Live(name), Arrived: time.Now()}
 	s.mu.Lock()
 	record.Order = uint64(len(s.journal)) + 1
+	*order = record.Order
 	s.journal = append(s.journal, record)
 	s.mu.Unlock()
 	defer func() { record.Finished = time.Now(); s.mu.Lock(); s.journal[record.Order-1] = record; s.mu.Unlock() }()
