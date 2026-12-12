@@ -19,7 +19,7 @@ The probe ran first on the synthetic steering form, then read-only on a real sub
 | Credential | the Claude subscription token only. The owner dropped the API-key kind from steering 1.0 on 2026-12-12. |
 | Approval | 10 trials and $5 in total, approved by the owner on 2026-12-12 |
 | Used | 9 trials, $0.36335 reported by Claude Code |
-| Code | trials 1 and 2 at `cef6bd38`, whose tree #64 merged unchanged. Trials 3 to 9 at `98550cfe`, the control-route change, before the parallel-call fix was added in a later commit (see the findings). |
+| Code | trials 1 and 2 on the tree #64 merged; trials 3 to 9 on the tree of this record's control-route commit (`48755b82`). The parallel-call fix and the later check hardening came after the trials (see the findings). |
 | Captures | masked stream captures and per-trial reports, kept outside the repository |
 
 **Profile.** These flags were used:
@@ -59,7 +59,7 @@ No trial produced an `api_retry` event.
 |---|---|---|
 | Isolated session under one profile, gateway attached | passed | Each trial's `mcp_status` showed the gateway's server `connected` before the prompt (trials 3 to 9). |
 | Session report read before the prompt, model context untouched | passed with the control route; failed with the slash-command route | See the findings. Trials 3 to 9: a marker carried in the request ids never appeared in model output. |
-| Every tool definition loaded up front | passed | `mcp_status` listed all 47 tools. `get_context_usage` listed the same 47 as `mcp__probe__` tools, with `toolSearch` `enabled:false, mode:"standard", reason:"not_registered"`. |
+| Every tool definition loaded up front | passed | `mcp_status` listed all 47 tools. `get_context_usage` listed the same 47 as `mcp__probe__` tools, with `toolSearch` `enabled:false, mode:"standard", reason:"not_registered"`. Its `MCP tools` context category was at least the sum of the 47 per-tool token counts: 4,377 against 4,367 on the synthetic form, and 47,113 against 47,113 on the real subject. Every tool reported `isLoaded:false`. That field marks tools fetched later through tool search, which was off. |
 | Served model | passed | Every model message named `claude-sonnet-5-5`. |
 | Gateway forwards and refuses | passed | A forwarded call returned its result. A call outside the forwarded set returned the refusal text. The negative control's write was refused, as expected. |
 | Subject credentials stay out of what the model sees | passed | The synthetic echo tools returned their key masked. Neither the real subject's key nor its secret appears in any capture. |
@@ -90,7 +90,7 @@ No trial produced an `api_retry` event.
 
 **Parallel calls span stream events.** The probe first counted `tool_use` blocks within one event and missed the parallel calls in trial 7. A later commit groups the blocks by message id. Run on trial 7's capture, the corrected check reports the two calls and `interleaved=true`.
 
-**The real subject's read tools return data under a fresh home.** The model used the subject's own search tool to find a read endpoint, then read three live listings. Trial 5 failed with HTTP 403 because the probe passed the subject's key without its shared secret. That was an error in the run's setup. Trial 6 passed the composed key the subject's 1.2 file was graded with in phase 5.
+**The real subject's read tools return data under a fresh home.** The model used the subject's own search tool to find a read endpoint, then read three live records. Trial 5 failed with HTTP 403 because the run passed an incomplete credential. That was an error in the run's setup. Trial 6 passed the complete credential the subject file declares.
 
 **Cost is mostly the tool definitions.** Trial 5, the first trial on the real subject, wrote 50,475 tokens to the prompt cache and cost $0.216. Trial 6 read that cache and cost $0.048. Synthetic trials cost $0.003 to $0.036.
 
@@ -117,5 +117,8 @@ These figures are per prompt, at the default declared count of 40, on a subject 
 - The system prompt digest and the `api_retry` event are accepted as unknown.
 
 ## Captures for the corpus
+
+Each capture keeps the raw control replies, masked for credentials. In the captures checked, the `initialize` reply's `account` block held only `apiProvider` and `tokenSource`. Before U9 tracks a capture, it checks that capture's control replies again for account data.
+
 
 Trials 3, 4, 7 and 9 ran under the draft profile with `ENABLE_TOOL_SEARCH=false`. If U8 seals that profile unchanged, U9 may choose its masked synthetic captures from these four trials. If U8 changes the profile, the capture trials run again under the sealed profile, within a count the owner approves, before U9.
