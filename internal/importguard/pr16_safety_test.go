@@ -304,7 +304,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/steeringprobe/probe_test.go":             "e3878393e0574297d5688994ed7e38606e0b94de404c205b32747a865590f03c",
 	"internal/livesubjecttest/steering_test.go":        "3a04504ebe8b93f875e43e35c62604103aeae9a6e1c698039a392ee339ee23c9",
 	"internal/steeringprobe/canaries_test.go":          "97c040e87a49b8de32f66f96d90695f5ace1f1cd822667612b4b08cb4d1249f5",
-	"internal/steeringprobe/helper_test.go":            "0d325682e4d343b00b6d1fc68defe4dcb308a600f2a34eed2c4e4e2e790ddee9",
+	"internal/steeringprobe/helper_test.go":            "13081aff83bae864209a1f2cc8564660f3bfb810a4bf86ab53719cdd3b8b6ff7",
 	"internal/steeringprobe/readonly_test.go":          "283c52aecc600e9acd2852536fe793633dc3d68571a94dd7db633852d3df535a",
 	"internal/steeringprobe/runner_test.go":            "9de5d42f3f1a012cb2dc0924bc32cc691227276e90dc29f557077a7ebc3b39fc",
 	"internal/steeringprobe/sets_test.go":              "47ac45cf3001124a9e37e0fb2d3af82c275fc5decebc21c51b88d9a0f5b7ceaf",

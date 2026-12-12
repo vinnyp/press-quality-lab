@@ -62,7 +62,7 @@ func TestHelperGateway(t *testing.T) {
 	}
 	server, err := gateway.StartServer(mcp.Options{Workspace: w, Copy: copy, Args: []string{"mcp"}, Launcher: unconfined.Launcher{}, Environment: env, Revision: "2025-11-25", Budget: func(elapsed time.Duration) (mcp.Timing, error) {
 		return mcp.Timing{Elapsed: elapsed, Deadline: 10 * time.Second, Ceiling: 10 * time.Second, OverBudget: elapsed >= 10*time.Second}, nil
-	}}, gateway.ServerConfig{FrameBytes: 1 << 20, ResultBytes: 1 << 20, MaxResultSizeChars: 4096, CallBound: 10 * time.Second, Forwarded: policy, RefusalText: "This tool is unavailable.", ServerInfo: json.RawMessage(`{"name":"probe","version":"1"}`), Masker: livemask.New(nil, nil)})
+	}}, gateway.ServerConfig{FrameBytes: 1 << 20, ResultBytes: 1 << 20, MaxResultSizeChars: 4096, CallBound: 10 * time.Second, Forwarded: policy, RefusalText: "This tool is unavailable.", SubjectGoneText: "The subject has stopped.", SubjectFaultedText: "The subject returned a malformed answer.", PastBoundText: "The tool exceeded its time limit.", ResultTooLargeText: "The tool result exceeded its size limit.", MethodNotFoundText: "This method is unavailable.", InvalidRequestText: "The request is invalid.", ServerInfo: json.RawMessage(`{"name":"probe","version":"1"}`), Masker: livemask.New(nil, nil)})
 	if err != nil {
 		t.Fatal(err)
 	}
