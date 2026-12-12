@@ -144,7 +144,7 @@ func TestGatewayChecksOffline(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	listener, err := gateway.Listen("", gateway.Config{FrameBytes: 1 << 20, AcceptTimeout: time.Second, HelloTimeout: time.Second})
+	listener, err := gateway.Listen("", gateway.Config{Token: "synthetic-offline", FrameBytes: 1 << 20, AcceptTimeout: time.Second, HelloTimeout: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

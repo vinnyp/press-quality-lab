@@ -300,13 +300,13 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"internal/steeringprobe/sets_unit_test.go":         "327cc24d1db2ea7480d489642a2259e43c4699cef5be87786ecb12a730f760ea",
+	"internal/steeringprobe/sets_unit_test.go":         "f253903c2a05821f68fc13b49268f317e44261b5e2e2b8a5ef1f34d89e6d5cab",
 	"internal/steeringprobe/relay_test.go":             "12d9eb773caff4ec368eb0f9beb4dd5e685b51cd7a5fb089853b9c1b59da62f7",
 	"internal/steeringprobe/probe_test.go":             "f0ff4e8b9af287fd6a15736e1e2681d2038f532b74a324427e5cded9e7ac1aeb",
 	"internal/livesubjecttest/steering_test.go":        "3a04504ebe8b93f875e43e35c62604103aeae9a6e1c698039a392ee339ee23c9",
 	"internal/steeringprobe/canaries_test.go":          "97c040e87a49b8de32f66f96d90695f5ace1f1cd822667612b4b08cb4d1249f5",
 	"internal/steeringprobe/helper_test.go":            "13081aff83bae864209a1f2cc8564660f3bfb810a4bf86ab53719cdd3b8b6ff7",
-	"internal/steeringprobe/readonly_test.go":          "7d1da6db32723e0114f648eef828224222842d1d1768b8ebc4b40b6320bf588e",
+	"internal/steeringprobe/readonly_test.go":          "c9c55058f935246641612fdd3d8c12ed6b4c87a8f8e0cf291219487473f731cf",
 	"internal/steeringprobe/runner_test.go":            "5646fd1f91c9dff1b38c471f425b3a47be3891b2b18a3268952f3c742f94c3d1",
 	"internal/steeringprobe/sets_test.go":              "c1b90522679193945c0cc35ab0f7aba82c57d14e04f4dbd29544ac96ec89155c",
 	"internal/gateway/server_process_test.go":          "f823ea8f815a29ec52a31d5a220874722781115d77e8ab36b2b7812ba78761d6",

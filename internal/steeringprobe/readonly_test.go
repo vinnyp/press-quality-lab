@@ -247,8 +247,8 @@ func TestReadOnlySetup(t *testing.T) {
 			if !ok {
 				t.Fatal("credential fixture malformed")
 			}
-			const secret = "probe-0123456789abcdefghijklmnop"
-			t.Setenv("LIVE_SUBJECT_API_KEY", secret)
+			const supplied = "probe-0123456789abcdefghijklmnop"
+			t.Setenv("LIVE_SUBJECT_API_KEY", supplied)
 			credential["form"] = map[string]any{"prefix": "probe-", "alphabet": "alnum-lower", "length": 32}
 			switch scenario {
 			case "basic_pair":
@@ -299,7 +299,7 @@ func TestReadOnlySetup(t *testing.T) {
 					t.Fatalf("partial credential mask: %q", got)
 				}
 			case "basic_pair":
-				input := base64.StdEncoding.EncodeToString([]byte("synthetic-user:" + secret))
+				input := base64.StdEncoding.EncodeToString([]byte("synthetic-user:" + supplied))
 				want := strings.Repeat("*", 64)
 				if got := masker.Live(input); got != want {
 					t.Fatalf("Basic pair mask: %q, want %q", got, want)
