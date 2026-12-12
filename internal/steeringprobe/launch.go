@@ -17,7 +17,7 @@ import (
 
 // LaunchConfig holds the caller's executable, credential, profile and trial bounds.
 type LaunchConfig struct {
-	Executable, APIKey, SubscriptionToken                  string
+	Executable, SubscriptionToken                          string
 	MCPConfig, AllowedTools, MaxTurns, MaxBudgetUSD, Model string
 	ExtraEnv                                               []string
 	SessionRequest                                         string
@@ -75,15 +75,15 @@ func Prepare(c LaunchConfig) (_ *Launch, err error) {
 	if !filepath.IsAbs(c.Executable) {
 		return nil, fmt.Errorf("absolute executable required")
 	}
-	if (c.APIKey == "") == (c.SubscriptionToken == "") {
-		return nil, fmt.Errorf("exactly one credential required")
+	if c.SubscriptionToken == "" {
+		return nil, fmt.Errorf("subscription token required")
 	}
 	root, err := os.MkdirTemp(c.ParentDirectory, "pql-steering-probe-")
 	if err != nil {
 		return nil, err
 	}
 	l := &Launch{root: root, route: c.SessionRequest, instructionParent: c.ParentDirectory, masker: livemask.New(nil, nil)}
-	l.masker.AddCredentials([]livemask.Credential{{Value: c.APIKey, Secret: true}, {Value: c.SubscriptionToken, Secret: true}})
+	l.masker.AddCredentials([]livemask.Credential{{Value: c.SubscriptionToken, Secret: true}})
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, l.Close())
@@ -111,11 +111,7 @@ func Prepare(c LaunchConfig) (_ *Launch, err error) {
 		"DISABLE_ERROR_REPORTING":                  "1",
 		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
 	}
-	if c.APIKey != "" {
-		env["ANTHROPIC_API_KEY"] = c.APIKey
-	} else {
-		env["CLAUDE_CODE_OAUTH_TOKEN"] = c.SubscriptionToken
-	}
+	env["CLAUDE_CODE_OAUTH_TOKEN"] = c.SubscriptionToken
 	for _, pair := range c.ExtraEnv {
 		key, value, ok := strings.Cut(pair, "=")
 		if !ok || key == "" || strings.ContainsAny(pair, "\x00") {

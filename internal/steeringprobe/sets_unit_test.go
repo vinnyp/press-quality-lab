@@ -27,18 +27,16 @@ func TestReadProbeEnvironment(t *testing.T) {
 		"PQL_PROBE_OUTPUT": "/synthetic/output", "PQL_PROBE_MODEL": "synthetic-model",
 		"PQL_PROBE_PROMPT": "synthetic prompt", "PQL_PROBE_MAX_TURNS": "3",
 		"PQL_PROBE_MAX_BUDGET_USD": "0.25", "PQL_PROBE_SET": "synthetic",
-		"PQL_PROBE_API_KEY": "synthetic-key", "PQL_PROBE_SUBSCRIPTION_TOKEN": "synthetic-token",
-		"PQL_PROBE_STEERING": "{}", "PQL_PROBE_TOOLS": `["echo_result"]`,
-		"PQL_PROBE_SUBJECT":         "/synthetic/subject.json",
-		"PQL_PROBE_CREDENTIAL_KIND": "api-key", "PQL_PROBE_CREDENTIAL_VALUE": "synthetic-read-key",
+		"PQL_PROBE_SUBSCRIPTION_TOKEN": "synthetic-token",
+		"PQL_PROBE_STEERING":           "{}", "PQL_PROBE_TOOLS": `["echo_result"]`,
+		"PQL_PROBE_SUBJECT": "/synthetic/subject.json",
 	}
 	rows := []struct {
 		name, key, value, want string
 		readOnly               bool
 	}{
 		{"Synthetic", "", "", "", false},
-		{"ReadOnlyAPI", "", "", "", true},
-		{"ReadOnlySubscription", "PQL_PROBE_CREDENTIAL_KIND", "subscription", "", true},
+		{"ReadOnlySubscription", "", "", "", true},
 		{"Route", "PQL_PROBE_SESSION_ROUTE", "/mcp", "PQL_PROBE_SESSION_ROUTE must contain {marker}", false},
 		{"Executable", "PQL_PROBE_CLAUDE", "claude", "absolute PQL_PROBE_CLAUDE and PQL_PROBE_OUTPUT, PQL_PROBE_MODEL and PQL_PROBE_PROMPT required", false},
 		{"Output", "PQL_PROBE_OUTPUT", "output", "absolute PQL_PROBE_CLAUDE and PQL_PROBE_OUTPUT, PQL_PROBE_MODEL and PQL_PROBE_PROMPT required", false},
@@ -53,11 +51,10 @@ func TestReadProbeEnvironment(t *testing.T) {
 		{"NegativeBudget", "PQL_PROBE_MAX_BUDGET_USD", "-0.25", "PQL_PROBE_MAX_BUDGET_USD: positive decimal required", false},
 		{"MissingBudget", "PQL_PROBE_MAX_BUDGET_USD", "", "PQL_PROBE_MAX_BUDGET_USD: positive decimal required", false},
 		{"Set", "PQL_PROBE_SET", "other", "PQL_PROBE_SET must be synthetic or read-only", false},
-		{"APIKey", "PQL_PROBE_API_KEY", "", "synthetic set requires PQL_PROBE_API_KEY and PQL_PROBE_SUBSCRIPTION_TOKEN", false},
-		{"Subscription", "PQL_PROBE_SUBSCRIPTION_TOKEN", "", "synthetic set requires PQL_PROBE_API_KEY and PQL_PROBE_SUBSCRIPTION_TOKEN", false},
+		{"MissingSyntheticToken", "PQL_PROBE_SUBSCRIPTION_TOKEN", "", "PQL_PROBE_SUBSCRIPTION_TOKEN required", false},
+		{"MissingReadOnlyToken", "PQL_PROBE_SUBSCRIPTION_TOKEN", "", "PQL_PROBE_SUBSCRIPTION_TOKEN required", true},
+		{"APIKeyOnly", "PQL_PROBE_SUBSCRIPTION_TOKEN", "", "PQL_PROBE_SUBSCRIPTION_TOKEN required", false},
 		{"Steering", "PQL_PROBE_STEERING", "{", "PQL_PROBE_STEERING must hold the steering form configuration", false},
-		{"CredentialValue", "PQL_PROBE_CREDENTIAL_VALUE", "", "PQL_PROBE_CREDENTIAL_VALUE required", true},
-		{"CredentialKind", "PQL_PROBE_CREDENTIAL_KIND", "other", "PQL_PROBE_CREDENTIAL_KIND must be api-key or subscription", true},
 		{"Subject", "PQL_PROBE_SUBJECT", "subject.json", "absolute PQL_PROBE_SUBJECT required", true},
 		{"MalformedTools", "PQL_PROBE_TOOLS", "[", "PQL_PROBE_TOOLS: unexpected end of JSON input", false},
 		{"WrongToolsType", "PQL_PROBE_TOOLS", "{}", "PQL_PROBE_TOOLS: json: cannot unmarshal object into Go value of type []string", false},
@@ -74,6 +71,9 @@ func TestReadProbeEnvironment(t *testing.T) {
 			if row.key != "" {
 				values[row.key] = row.value
 			}
+			if row.name == "APIKeyOnly" {
+				values["PQL_PROBE_API_KEY"] = "synthetic-key"
+			}
 			got, err := readProbeEnvironment(func(k string) string { return values[k] })
 			if row.want != "" {
 				if err == nil || err.Error() != row.want {
@@ -87,16 +87,10 @@ func TestReadProbeEnvironment(t *testing.T) {
 			want := probeEnvironment{
 				launch: LaunchConfig{Executable: "/synthetic/claude", Model: "synthetic-model", MaxTurns: "3", MaxBudgetUSD: "0.25"},
 				set:    "synthetic", output: "/synthetic/output", prompt: "synthetic prompt", steering: "{}", subject: "/synthetic/subject.json",
-				route: "/mcp {marker}", apiKey: "synthetic-key", subscription: "synthetic-token", tools: []string{"echo_result"},
+				route: "/mcp {marker}", subscription: "synthetic-token", tools: []string{"echo_result"},
 			}
 			if row.readOnly {
 				want.set = "read-only"
-				want.apiKey = "synthetic-read-key"
-				want.subscription = ""
-			}
-			if row.name == "ReadOnlySubscription" {
-				want.apiKey = ""
-				want.subscription = "synthetic-read-key"
 			}
 			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("environment=%+v; want %+v", got, want)

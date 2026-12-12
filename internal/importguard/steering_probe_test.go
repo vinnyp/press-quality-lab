@@ -78,15 +78,48 @@ func TestProbeConstructorSelection(t *testing.T) {
 	}
 }
 
-func TestProbeGateCompileOnly(t *testing.T) {
+// The gate runs the probe's offline tests with every PQL_PROBE_ variable cleared,
+// so no caller environment can switch on a paid trial through the gate.
+func TestProbeGateRunsOfflineTests(t *testing.T) {
 	data, err := os.ReadFile("../../gate.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"go vet -tags=steering_probe ./...", "staticcheck -tags=steering_probe ./...", "errcheck -tags steering_probe -blank -asserts ./...", "go test -c -tags=steering_probe"} {
-		if !strings.Contains(string(data), want) {
-			t.Fatalf("probe compile-only gate missing %s", want)
+	source := string(data)
+	for _, want := range []string{"go vet -tags=steering_probe ./...", "staticcheck -tags=steering_probe ./...", "errcheck -tags steering_probe -blank -asserts ./..."} {
+		if !strings.Contains(source, want) {
+			t.Fatalf("probe gate missing %s", want)
 		}
+	}
+	const opening = "test_steering_probe() (\n"
+	start := strings.Index(source, opening)
+	if start < 0 {
+		t.Fatal("probe gate function must use a subshell body")
+	}
+	bodyStart := start + len(opening)
+	end := strings.Index(source[bodyStart:], "\n)\n")
+	if end < 0 {
+		t.Fatal("probe gate subshell body missing closing parenthesis")
+	}
+	body := source[bodyStart : bodyStart+end]
+	if !strings.Contains(body, "unset \"$name\"") {
+		t.Fatal("probe gate clearing loop missing unset")
+	}
+	checks := []struct{ text, problem string }{
+		{"done < <(compgen -e PQL_PROBE_)", "clearing loop missing or out of order"},
+		{"if env | grep '^PQL_PROBE_' > /dev/null; then\n    echo \"probe variables still set\" >&2\n    return 1\n  fi", "fail-closed check missing or before clearing loop"},
+		{"go test -count=1 -tags=steering_probe ./internal/steeringprobe/...", "go test missing or before fail-closed check"},
+	}
+	for _, check := range checks {
+		at := strings.Index(body, check.text)
+		if at < 0 {
+			t.Fatal("probe gate " + check.problem)
+		}
+		body = body[at+len(check.text):]
+	}
+	after := source[bodyStart+end+len("\n)\n"):]
+	if !strings.Contains(after, "step test-steering-probe test_steering_probe") {
+		t.Fatal("probe gate step must appear after function")
 	}
 }
 

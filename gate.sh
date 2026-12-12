@@ -95,16 +95,19 @@ done
 step vet-steering-probe go vet -tags=steering_probe ./...
 step staticcheck-steering-probe staticcheck -tags=steering_probe ./...
 step errcheck-steering-probe errcheck -tags steering_probe -blank -asserts ./...
-compile_steering_probe() {
-  local out
-  out="$(mktemp -d "${TMPDIR:-/tmp}/pql-probe-compile.XXXXXX")" || return
-  if ! go test -c -tags=steering_probe -o "$out/" ./internal/steeringprobe/...; then
-    rm -rf "$out"
+test_steering_probe() (
+  while IFS= read -r name; do
+    unset "$name"
+  done < <(compgen -e PQL_PROBE_)
+  if env | grep '^PQL_PROBE_' > /dev/null; then
+    echo "probe variables still set" >&2
     return 1
   fi
-  rm -rf "$out"
-}
-step compile-steering-probe compile_steering_probe
+  go test -count=1 -tags=steering_probe ./internal/steeringprobe/...
+)
+# Tests are fake-backed and loopback-only; clear probe variables so the gate
+# cannot enable paid trials or pass real credentials to the offline tests.
+step test-steering-probe test_steering_probe
 
 compile_evidence() {
   local tags="$1" out packages pkg index=0
