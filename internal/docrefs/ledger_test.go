@@ -685,7 +685,7 @@ func TestSteeringRuleLedger(t *testing.T) {
 			continue
 		}
 		if _, err := os.Lstat(filepath.Join(root, kit.Path)); os.IsNotExist(err) {
-			continue
+			t.Skip("steering kit is not present; ledger was not evaluated")
 		} else if err != nil {
 			t.Fatal(err)
 		}

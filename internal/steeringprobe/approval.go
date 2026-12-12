@@ -41,8 +41,18 @@ func RunApproved(getenv func(string) string, out io.Writer, names []string, run 
 	if err != nil {
 		return "", fmt.Errorf("PQL_PROBE_CEILING_USD: %w", err)
 	}
-	if _, err := fmt.Fprintf(out, "PQL_PROBE_TRIALS=%s PQL_PROBE_CEILING_USD=%s\nplanned trials: %q\n", countText, ceilingText, names); err != nil {
+	capText := getenv("PQL_PROBE_MAX_BUDGET_USD")
+	cap, err := positiveDecimal(capText)
+	if err != nil {
+		return "", fmt.Errorf("PQL_PROBE_MAX_BUDGET_USD: %w", err)
+	}
+	if _, err := fmt.Fprintf(out, "PQL_PROBE_TRIALS=%s PQL_PROBE_CEILING_USD=%s PQL_PROBE_MAX_BUDGET_USD=%s\nplanned trials: %q\n", countText, ceilingText, capText, names); err != nil {
 		return "", err
+	}
+	planned := min(count, len(names))
+	budget := new(big.Rat).Mul(cap, new(big.Rat).SetInt64(int64(planned)))
+	if budget.Cmp(ceiling) > 0 {
+		return "", fmt.Errorf("planned trial budgets exceed PQL_PROBE_CEILING_USD")
 	}
 	sum := new(big.Rat)
 	for i, name := range names {

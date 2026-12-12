@@ -5,6 +5,7 @@ package steeringprobe
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -107,29 +108,56 @@ func TestInstructionAncestor(t *testing.T) {
 }
 func TestApprovalLimits(t *testing.T) {
 	for _, tc := range []struct {
-		name, count, ceiling, cost, stop string
-		calls                            int
+		name, count, ceiling, cap, cost, stop, wantErr string
+		names, calls                                   int
+		callbackError                                  bool
 	}{
-		{"Count", "2", "10", "0.1", "trial_count", 2}, {"Ceiling", "5", "0.3", "0.1", "cost_ceiling", 3},
-		{"MissingCount", "", "1", "0", "", 0}, {"InvalidCount", "1.5", "1", "0", "", 0}, {"ZeroCount", "0", "1", "0", "", 0}, {"MissingCeiling", "1", "", "0", "", 0}, {"InvalidCeiling", "1", "NaN", "0", "", 0}, {"ZeroCeiling", "1", "0", "0", "", 0},
+		{name: "Count", count: "2", ceiling: "10", cap: "0.25", cost: "0.1", stop: "trial_count", names: 5, calls: 2},
+		{name: "Ceiling", count: "5", ceiling: "0.3", cap: "0.05", cost: "0.1", stop: "cost_ceiling", names: 5, calls: 3},
+		{name: "ExactBudget", count: "4", ceiling: "1.00", cap: "0.25", cost: "0.25", stop: "cost_ceiling", names: 4, calls: 4},
+		{name: "ExcessBudget", count: "4", ceiling: "1.00", cap: "0.30", cost: "0.25", names: 4, wantErr: "planned trial budgets exceed PQL_PROBE_CEILING_USD"},
+		{name: "ShortPlan", count: "10", ceiling: "1.0", cap: "0.5", cost: "0.1", stop: "plan_complete", names: 2, calls: 2},
+		{name: "ExactCount", count: "2", ceiling: "1", cap: "0.25", cost: "0.1", stop: "trial_count", names: 2, calls: 2},
+		{name: "MissingCost", count: "2", ceiling: "1", cap: "0.25", stop: "cost_unknown", names: 2, calls: 1, wantErr: "reported cost missing or invalid"},
+		{name: "InvalidCost", count: "2", ceiling: "1", cap: "0.25", cost: "NaN", stop: "cost_unknown", names: 2, calls: 1, wantErr: "reported cost missing or invalid"},
+		{name: "CallbackError", count: "2", ceiling: "1", cap: "0.25", stop: "trial_error", names: 2, calls: 1, callbackError: true, wantErr: "synthetic trial failure"},
+		{name: "MissingCap", count: "2", ceiling: "1", names: 2, wantErr: "PQL_PROBE_MAX_BUDGET_USD: positive decimal required"},
+		{name: "ZeroCap", count: "2", ceiling: "1", cap: "0", names: 2, wantErr: "PQL_PROBE_MAX_BUDGET_USD: positive decimal required"},
+		{name: "NegativeCap", count: "2", ceiling: "1", cap: "-0.25", names: 2, wantErr: "PQL_PROBE_MAX_BUDGET_USD: positive decimal required"},
+		{name: "InvalidCap", count: "2", ceiling: "1", cap: "NaN", names: 2, wantErr: "PQL_PROBE_MAX_BUDGET_USD: positive decimal required"},
+		{name: "MissingCount", ceiling: "1", cap: "0.25", names: 2, wantErr: "PQL_PROBE_TRIALS must be a positive integer"},
+		{name: "InvalidCount", count: "1.5", ceiling: "1", cap: "0.25", names: 2, wantErr: "PQL_PROBE_TRIALS must be a positive integer"},
+		{name: "ZeroCount", count: "0", ceiling: "1", cap: "0.25", names: 2, wantErr: "PQL_PROBE_TRIALS must be a positive integer"},
+		{name: "MissingCeiling", count: "2", cap: "0.25", names: 2, wantErr: "PQL_PROBE_CEILING_USD: positive decimal required"},
+		{name: "InvalidCeiling", count: "2", ceiling: "NaN", cap: "0.25", names: 2, wantErr: "PQL_PROBE_CEILING_USD: positive decimal required"},
+		{name: "ZeroCeiling", count: "2", ceiling: "0", cap: "0.25", names: 2, wantErr: "PQL_PROBE_CEILING_USD: positive decimal required"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out bytes.Buffer
 			calls := 0
+			names := []string{"alpha", "beta", "gamma", "delta", "epsilon"}[:tc.names]
 			stop, err := RunApproved(func(k string) string {
-				if k == "PQL_PROBE_TRIALS" {
-					return tc.count
+				return map[string]string{"PQL_PROBE_TRIALS": tc.count, "PQL_PROBE_CEILING_USD": tc.ceiling, "PQL_PROBE_MAX_BUDGET_USD": tc.cap}[k]
+			}, &out, names, func(name string) (string, error) {
+				approval := "PQL_PROBE_TRIALS=" + tc.count + " PQL_PROBE_CEILING_USD=" + tc.ceiling + " PQL_PROBE_MAX_BUDGET_USD=" + tc.cap + "\n"
+				if !strings.HasPrefix(out.String(), approval) || !strings.Contains(out.String(), "planned trials:") {
+					t.Fatal("started before approval print with all three values")
 				}
-				return tc.ceiling
-			}, &out, []string{"alpha", "beta", "gamma", "delta", "epsilon"}, func(string) (string, error) {
-				if !strings.Contains(out.String(), "planned trials:") || !strings.Contains(out.String(), "PQL_PROBE_CEILING_USD="+tc.ceiling) {
-					t.Fatal("started before approval print")
+				if name != names[calls] {
+					t.Fatalf("trial name %q want %q", name, names[calls])
 				}
 				calls++
+				if tc.callbackError {
+					return "", errors.New("synthetic trial failure")
+				}
 				return tc.cost, nil
 			})
-			if calls != tc.calls || stop != tc.stop || (err != nil) != (tc.calls == 0) {
-				t.Fatalf("calls=%d stop=%q err=%v", calls, stop, err)
+			gotErr := ""
+			if err != nil {
+				gotErr = err.Error()
+			}
+			if calls != tc.calls || stop != tc.stop || gotErr != tc.wantErr {
+				t.Fatalf("calls=%d stop=%q err=%q; want calls=%d stop=%q err=%q", calls, stop, gotErr, tc.calls, tc.stop, tc.wantErr)
 			}
 		})
 	}

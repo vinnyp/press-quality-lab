@@ -35,8 +35,11 @@ func TestRunnerReportsAndLimits(t *testing.T) {
 				if key == "PQL_PROBE_TRIALS" {
 					return row.count
 				}
+				if key == "PQL_PROBE_MAX_BUDGET_USD" {
+					return "0.25"
+				}
 				return row.ceiling
-			}, &planText, repository, output, "synthetic-model", []TrialPlan{{Name: "first", Prompt: "synthetic prompt"}, {Name: "second", Prompt: "synthetic prompt"}, {Name: "third", Prompt: "synthetic prompt"}}, func(TrialPlan) (*Launch, func(Trial) []Check, func() error, error) {
+			}, &planText, repository, output, "synthetic-model", []TrialPlan{{Name: "first", Prompt: "synthetic prompt"}, {Name: "second", Prompt: "synthetic prompt"}}, func(TrialPlan) (*Launch, func(Trial) []Check, func() error, error) {
 				if !strings.Contains(planText.String(), "planned trials:") {
 					t.Fatal("setup before printed plan")
 				}

@@ -301,12 +301,12 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
 	"internal/steeringprobe/relay_test.go":             "dac5f145811b144460517bf7059b4a40933a290223ca2275a7599ac309270ca5",
-	"internal/steeringprobe/probe_test.go":             "9463f57cc4f3dd68673ee4b75ce1748ee4f8808e1539519b498d2639a64e9ed4",
+	"internal/steeringprobe/probe_test.go":             "e3878393e0574297d5688994ed7e38606e0b94de404c205b32747a865590f03c",
 	"internal/livesubjecttest/steering_test.go":        "3a04504ebe8b93f875e43e35c62604103aeae9a6e1c698039a392ee339ee23c9",
 	"internal/steeringprobe/canaries_test.go":          "97c040e87a49b8de32f66f96d90695f5ace1f1cd822667612b4b08cb4d1249f5",
 	"internal/steeringprobe/helper_test.go":            "0d325682e4d343b00b6d1fc68defe4dcb308a600f2a34eed2c4e4e2e790ddee9",
 	"internal/steeringprobe/readonly_test.go":          "283c52aecc600e9acd2852536fe793633dc3d68571a94dd7db633852d3df535a",
-	"internal/steeringprobe/runner_test.go":            "35991ee3b77ab40058980013d82101f0d672969f9a6b82f6aaf62b3b49bce0fc",
+	"internal/steeringprobe/runner_test.go":            "9de5d42f3f1a012cb2dc0924bc32cc691227276e90dc29f557077a7ebc3b39fc",
 	"internal/steeringprobe/sets_test.go":              "aac554498318172183747d62e1da9819c36f66ed2c8ed9faee33d8d56774c705",
 	"internal/gateway/server_process_test.go":          "c023a650f1d4b63d889985cbdca7ae0434445acc4ce3cc34fe0e364b0d8611d5",
 	"cmd/pql/u19_j_test.go":                            "8a83c96656ffb56eff3ef5738b6a20dd1db52dd6c2209afa55bb13aab2bef021",
@@ -376,7 +376,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/corpusrunner/controls_test.go":           "9fca8968781716b07cdf54cf35ec912169af7973b3131459e06e4f860db70c6a",
 	"internal/corpusrunner/placeholders_test.go":       "d6220f817d185ead8625af990923242d66a012d1508f0d68466034b0ac72d27b",
 	"internal/corpusrunner/runner_test.go":             "4408cf17b6292e02aed309b5e466efcd39d1405838a0fc2be73bac024f2572b1",
-	"internal/docrefs/ledger_test.go":                  "c028dbfcccbb54233b186b1dde646bb44ebee36510e859d243ac5b161df98ff7",
+	"internal/docrefs/ledger_test.go":                  "4a62aa6492443cede19de32a2ef64928221156948bc95ce00fc6639afa3d2c4a",
 	"internal/formtest/form_test.go":                   "6edc7785aa8bc9e1e0a3d787111bb1a43bbf00d155d42251dc1fbb9b744eb5bd",
 	"internal/importguard/gate_test.go":                "cf3796e2a5283c67da7a29967077d2920569855f97b7d858ca7ac462b8921bf4",
 	"internal/importguard/importguard_test.go":         "61c04193608a0b96728974c02ff5ebd0ee4e6ee292a235974cf2ed0d67beda74",
