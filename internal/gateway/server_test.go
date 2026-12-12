@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -22,6 +23,7 @@ type fakeSubject struct {
 	tools  []json.RawMessage
 	calls  []string
 	answer mcp.Answer
+	err    error
 }
 
 func (f *fakeSubject) List() ([]json.RawMessage, mcp.Answer, error) {
@@ -46,12 +48,12 @@ func (f *fakeSubject) Call(name string, _ json.RawMessage, budget mcp.Budget, wi
 	if timing.Deadline != time.Second {
 		return mcp.Answer{}, fmt.Errorf("wrong deadline: %v", timing)
 	}
-	return f.answer, nil
+	return f.answer, f.err
 }
 func (*fakeSubject) Close() error { return nil }
 func fixture(t *testing.T, f *fakeSubject, instructions string) *Server {
 	t.Helper()
-	config := ServerConfig{FrameBytes: 65536, ResultBytes: 4096, MaxResultSizeChars: 765, CallBound: time.Second, Forwarded: map[string]int{"echo": 2}, RefusalText: "refused", SubjectGoneText: "gone", SubjectFaultedText: "faulted", PastBoundText: "late", ResultTooLargeText: "large", MethodNotFoundText: "unknown", InvalidRequestText: "invalid", ServerInfo: json.RawMessage(`{"name":"fixture","version":"1"}`), Masker: livemask.New([]livemask.Credential{{Value: "synthetic_key_12345678", Secret: true}}, nil)}
+	config := ServerConfig{FrameBytes: 65536, ResultBytes: 4096, MaxResultSizeChars: 765, CallBound: time.Second, Forwarded: map[string]int{"echo": 2}, RefusalText: "refused", SubjectGoneText: "gone", SubjectFaultedText: "faulted", PastBoundText: "late", ResultTooLargeText: "large", MethodNotFoundText: "unknown", InvalidRequestText: "invalid", ServerInfo: json.RawMessage(`{"name":"fixture","version":"1"}`), Masker: livemask.New([]livemask.Credential{{Value: "synthetic_fixture_12345678", Secret: true}}, nil)}
 	raw, err := json.Marshal(map[string]string{"instructions": instructions})
 	if err != nil {
 		t.Fatal(err)
@@ -111,10 +113,10 @@ func TestServerRefusalAndBurstCap(t *testing.T) {
 	}
 }
 func TestServerMaskingAndFrozenTools(t *testing.T) {
-	key := "synthetic_key_12345678"
-	forms := []string{key, base64.StdEncoding.EncodeToString([]byte(key)), base64.RawStdEncoding.EncodeToString([]byte(key)), base64.URLEncoding.EncodeToString([]byte(key)), base64.RawURLEncoding.EncodeToString([]byte(key)), hex.EncodeToString([]byte(key))}
+	supplied := "synthetic_fixture_12345678"
+	forms := []string{supplied, base64.StdEncoding.EncodeToString([]byte(supplied)), base64.RawStdEncoding.EncodeToString([]byte(supplied)), base64.URLEncoding.EncodeToString([]byte(supplied)), base64.RawURLEncoding.EncodeToString([]byte(supplied)), hex.EncodeToString([]byte(supplied))}
 	var percent, units strings.Builder
-	for _, b := range []byte(key) {
+	for _, b := range []byte(supplied) {
 		fmt.Fprintf(&percent, "%%%02X", b)
 		fmt.Fprintf(&units, `\u%04x`, b)
 	}
@@ -196,10 +198,11 @@ func TestServerCallEnds(t *testing.T) {
 		exited              bool
 	}{
 		{"Exit", "gone", "subject_gone", mcp.Answer{Crashed: true}, true},
-		{"Timeout", "late", "past_bound", mcp.Answer{Timeout: true}, false},
-		{"EndedTimeout", "late", "past_bound", mcp.Answer{ServerEnded: true, EndReason: mcp.EndReason{Timeout: true}}, true},
-		{"EndedCeiling", "late", "past_bound", mcp.Answer{ServerEnded: true, EndReason: mcp.EndReason{Ceiling: true}}, true},
-		{"Faulted", "faulted", "subject_faulted", mcp.Answer{Faulted: true}, false},
+		{"Timeout", "late", "past_bound", mcp.Answer{Timeout: true}, true},
+		{"EndedTimeout", "gone", "subject_gone", mcp.Answer{ServerEnded: true, EndReason: mcp.EndReason{Timeout: true}}, true},
+		{"EndedCeiling", "gone", "subject_gone", mcp.Answer{ServerEnded: true, EndReason: mcp.EndReason{Ceiling: true}}, true},
+		{"Faulted", "faulted", "subject_faulted", mcp.Answer{Kind: "result", Result: json.RawMessage(`{}`), Faulted: true}, false},
+		{"EmptyKind", "faulted", "subject_faulted", mcp.Answer{}, false},
 		{"UnknownKind", "faulted", "subject_faulted", mcp.Answer{Kind: "unknown"}, false},
 		{"Size", "large", "too_large", mcp.Answer{Cut: true}, false},
 		{"ResultSize", "large", "too_large", mcp.Answer{Result: json.RawMessage(`{"text":"` + strings.Repeat("x", 4096) + `"}`)}, false},
@@ -455,6 +458,37 @@ func TestServerCallFrameSize(t *testing.T) {
 			records := s.CallJournal()
 			if len(records) != 1 || records[0].Outcome != row.outcome {
 				t.Fatalf("journal = %+v", records)
+			}
+		})
+	}
+}
+
+func TestServerCallError(t *testing.T) {
+	for _, row := range []struct {
+		name, outcome string
+		answer        mcp.Answer
+	}{
+		{"Timeout", "past_bound", mcp.Answer{Timeout: true}},
+		{"Crash", "subject_gone", mcp.Answer{Crashed: true}},
+		{"Cut", "too_large", mcp.Answer{Cut: true}},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			failure := errors.New("synthetic teardown failure")
+			s := fixture(t, &fakeSubject{answer: row.answer, err: failure}, "")
+			var input, output bytes.Buffer
+			if err := gatewaywire.WriteFrame(&input, []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo"}}`), 65536); err != nil {
+				t.Fatal(err)
+			}
+			err := s.Serve("failure", bufferedStream{&input, &output})
+			if !errors.Is(err, failure) {
+				t.Errorf("Serve error = %v want %v", err, failure)
+			}
+			records := s.CallJournal()
+			if len(records) != 1 || records[0].Outcome != row.outcome || records[0].Finished.IsZero() {
+				t.Fatalf("journal = %+v", records)
+			}
+			if output.Len() != 0 {
+				t.Fatalf("unexpected response: %s", &output)
 			}
 		})
 	}

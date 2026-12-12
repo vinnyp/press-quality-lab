@@ -69,6 +69,9 @@ func runSubject(input io.Reader, output io.Writer) error {
 				response["result"] = map[string]any{"tools": []any{map[string]any{"name": "echo", "description": "original", "inputSchema": map[string]string{"type": "object"}, "_meta": map[string]string{"drop": "yes"}}}}
 			}
 		case "tools/call":
+			if req.Params.Name == "hang" {
+				time.Sleep(time.Minute)
+			}
 			if req.Params.Name == "zebra" {
 				return nil
 			}
@@ -99,7 +102,8 @@ func runSubject(input io.Reader, output io.Writer) error {
 		}
 	}
 }
-func TestServerSubjectProtocol(t *testing.T) {
+func startProcessServer(t *testing.T) *Server {
+	t.Helper()
 	executable, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -125,7 +129,9 @@ func TestServerSubjectProtocol(t *testing.T) {
 		return mcp.Timing{Elapsed: elapsed, Deadline: 10 * time.Second, Ceiling: 10 * time.Second, OverBudget: elapsed >= 10*time.Second}, nil
 	}}
 	config := fixture(t, &fakeSubject{}, "").config
+	config.CallBound = 10 * time.Second
 	config.Forwarded["zebra"] = 1
+	config.Forwarded["hang"] = 1
 	s, err := StartServer(options, config)
 	if err != nil {
 		t.Fatal(err)
@@ -135,6 +141,10 @@ func TestServerSubjectProtocol(t *testing.T) {
 			t.Error(err)
 		}
 	})
+	return s
+}
+func TestServerSubjectProtocol(t *testing.T) {
+	s := startProcessServer(t)
 	before := request(t, s, "1", "tools/list", `{}`)
 	if string(s.CanonicalTools()) != `[{"_meta":{"anthropic/maxResultSizeChars":765},"description":"original","inputSchema":{"type":"object"},"name":"echo"},{"_meta":{"anthropic/maxResultSizeChars":765},"inputSchema":{"type":"object"},"name":"zebra"}]` {
 		t.Fatalf("canonical tools = %s", s.CanonicalTools())
@@ -154,5 +164,24 @@ func TestServerSubjectProtocol(t *testing.T) {
 	records := s.CallJournal()
 	if len(records) != 2 || records[1].Outcome != "subject_gone" || !records[1].SubjectExited {
 		t.Fatalf("exit journal = %+v", records)
+	}
+}
+
+func TestServerSubjectTimeoutThenGone(t *testing.T) {
+	s := startProcessServer(t)
+	// The hang has its own short bound; ordinary calls retain the load-tolerant bound.
+	s.config.CallBound = 50 * time.Millisecond
+	out := request(t, s, "1", "tools/call", `{"name":"hang"}`)
+	if string(out["result"]) != `{"content":[{"text":"late","type":"text"}],"isError":true}` {
+		t.Fatalf("hang result = %s", out["result"])
+	}
+	s.config.CallBound = 10 * time.Second
+	out = request(t, s, "2", "tools/call", `{"name":"echo"}`)
+	if string(out["result"]) != `{"content":[{"text":"gone","type":"text"}],"isError":true}` {
+		t.Fatalf("later result = %s", out["result"])
+	}
+	records := s.CallJournal()
+	if len(records) != 2 || records[0].Outcome != "past_bound" || !records[0].SubjectExited || records[1].Outcome != "subject_gone" || !records[1].SubjectExited {
+		t.Fatalf("journal = %+v", records)
 	}
 }

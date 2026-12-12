@@ -391,25 +391,23 @@ func (s *Server) call(connectionID, name string, arguments json.RawMessage, orde
 		return mcp.Timing{Budget: s.config.CallBound, Deadline: s.config.CallBound, Ceiling: s.config.CallBound, Elapsed: elapsed, OverBudget: elapsed >= s.config.CallBound, AtCeiling: elapsed >= s.config.CallBound}, nil
 	}
 	answer, err := s.subject.Call(name, arguments, budget, window)
-	record.SubjectExited = answer.Crashed || answer.ServerEnded
-	if answer.Timeout || answer.EndReason.Timeout || answer.EndReason.Ceiling {
-		record.Outcome = OutcomePastBound
-		return toolError(s.config.PastBoundText)
-	}
-	if record.SubjectExited {
-		record.Outcome = OutcomeSubjectGone
-		return toolError(s.config.SubjectGoneText)
-	}
-	if answer.Cut || len(answer.Result)+len(answer.Error) > s.config.ResultBytes {
-		record.Outcome = OutcomeTooLarge
-		return toolError(s.config.ResultTooLargeText)
+	record.SubjectExited = answer.Timeout || answer.Crashed || answer.ServerEnded
+	var text string
+	switch {
+	case answer.Timeout:
+		record.Outcome, text = OutcomePastBound, s.config.PastBoundText
+	case answer.ServerEnded || answer.Crashed:
+		record.Outcome, text = OutcomeSubjectGone, s.config.SubjectGoneText
+	case answer.Cut || len(answer.Result)+len(answer.Error) > s.config.ResultBytes:
+		record.Outcome, text = OutcomeTooLarge, s.config.ResultTooLargeText
+	case answer.Faulted || (answer.Kind != "result" && answer.Kind != "error_result" && answer.Kind != "rpc_error"):
+		record.Outcome, text = OutcomeSubjectFaulted, s.config.SubjectFaultedText
 	}
 	if err != nil {
 		return nil, nil, err
 	}
-	if answer.Kind != "result" && answer.Kind != "error_result" && answer.Kind != "rpc_error" {
-		record.Outcome = OutcomeSubjectFaulted
-		return toolError(s.config.SubjectFaultedText)
+	if text != "" {
+		return toolError(text)
 	}
 	if answer.Kind == "rpc_error" {
 		return nil, answer.Error, nil
