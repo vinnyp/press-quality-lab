@@ -269,3 +269,134 @@ func TestReportEvidence(t *testing.T) {
 		t.Fatal("refused report wrote files")
 	}
 }
+
+func TestPrepareRefusals(t *testing.T) {
+	parent := t.TempDir()
+	base := config()
+	base.ParentDirectory = parent
+	launch, err := Prepare(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := launch.Close(); err != nil {
+		t.Fatal(err)
+	}
+	rows := []struct {
+		name, want string
+		change     func(*LaunchConfig)
+	}{
+		{"NeitherCredential", "exactly one credential required", func(c *LaunchConfig) { c.SubscriptionToken = "" }},
+		{"BothCredentials", "exactly one credential required", func(c *LaunchConfig) { c.APIKey = "synthetic-key" }},
+		{"RelativeExecutable", "absolute executable required", func(c *LaunchConfig) { c.Executable = "claude" }},
+	}
+	for _, pair := range []string{"BROKEN", "=value", "PROFILE=value\x00"} {
+		rows = append(rows, struct {
+			name, want string
+			change     func(*LaunchConfig)
+		}{strings.ReplaceAll(pair, "\x00", "NUL"), "invalid extra environment pair", func(c *LaunchConfig) { c.ExtraEnv = []string{pair} }})
+	}
+	for _, key := range []string{"HOME", "PATH", "CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"} {
+		rows = append(rows, struct {
+			name, want string
+			change     func(*LaunchConfig)
+		}{key, "reserved environment key " + key, func(c *LaunchConfig) { c.ExtraEnv = []string{key + "=synthetic"} }})
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			c := base
+			row.change(&c)
+			launch, err := Prepare(c)
+			if launch != nil {
+				defer func() {
+					if err := launch.Close(); err != nil {
+						t.Error(err)
+					}
+				}()
+			}
+			if err == nil || err.Error() != row.want || launch != nil {
+				t.Errorf("launch=%v error=%v; want %q", launch, err, row.want)
+			}
+			entries, err := os.ReadDir(parent)
+			if err != nil || len(entries) != 0 {
+				t.Fatalf("temporary directories left behind: %v %v", entries, err)
+			}
+		})
+	}
+}
+
+func TestAPIKeyExcludesOAuth(t *testing.T) {
+	c := config()
+	c.SubscriptionToken = ""
+	c.APIKey = "synthetic-key"
+	launch, err := Prepare(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := launch.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	env := map[string]string{}
+	for _, pair := range launch.Cmd.Env {
+		key, value, _ := strings.Cut(pair, "=")
+		env[key] = value
+	}
+	if env["ANTHROPIC_API_KEY"] != "synthetic-key" {
+		t.Fatal("missing explicit API credential")
+	}
+	if _, ok := env["CLAUDE_CODE_OAUTH_TOKEN"]; ok {
+		t.Fatal("API-key launch contains OAuth token variable")
+	}
+}
+
+func TestReportContainment(t *testing.T) {
+	parent := t.TempDir()
+	repository := filepath.Join(parent, "repo")
+	inside := filepath.Join(repository, "inside")
+	sibling := filepath.Join(parent, "repo-out")
+	for _, dir := range []string{repository, inside, sibling} {
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	alias := filepath.Join(parent, "alias")
+	if err := os.Symlink(inside, alias); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []struct{ name, dir, status, want string }{
+		{"SiblingPrefix", sibling, "passed", ""},
+		{"Inside", inside, "passed", "report directory is inside repository"},
+		{"SymlinkIntoRepository", alias, "passed", "report directory is inside repository"},
+		{"InvalidStatus", sibling, "invalid", "invalid check status"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			// Each row gets an empty destination, including the accepted sibling control.
+			for _, name := range []string{"report.json", "stream.jsonl"} {
+				path := filepath.Join(sibling, name)
+				if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+					t.Fatal(err)
+				}
+			}
+			err := WriteReport(row.dir, repository, []Check{{Name: "observed", Status: row.status, Evidence: "synthetic evidence"}}, Trial{RawStream: "synthetic stream"})
+			if row.want == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, name := range []string{"report.json", "stream.jsonl"} {
+					if _, err := os.Stat(filepath.Join(row.dir, name)); err != nil {
+						t.Fatal(err)
+					}
+				}
+			} else {
+				if err == nil || err.Error() != row.want {
+					t.Errorf("error=%v; want %q", err, row.want)
+				}
+				entries, err := os.ReadDir(row.dir)
+				if err != nil || len(entries) != 0 {
+					t.Fatalf("refused report wrote files: %v %v", entries, err)
+				}
+			}
+		})
+	}
+}

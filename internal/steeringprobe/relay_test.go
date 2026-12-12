@@ -3,9 +3,11 @@
 package steeringprobe
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
@@ -45,13 +47,37 @@ func TestProbeRelayStaging(t *testing.T) {
 	if err := os.Symlink(other, alias); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := unconfined.CheckProbeRelay(workspace, alias); err == nil {
-		t.Fatal("selected a sibling instead of the explicit relay")
-	}
-	if err := os.Chmod(binary, 0777); err != nil {
+
+	cwd, err := os.Getwd()
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := unconfined.CheckProbeRelay(workspace, binary); err == nil {
-		t.Fatal("unsafe relay permissions accepted")
+	relative, err := filepath.Rel(cwd, binary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []struct{ name, path, detail string }{
+		{"Symlink", alias, "resolved pql-relay path required"},
+		{"Relative", relative, "absolute pql-relay path required"},
+		{"WrongName", other, "absolute pql-relay path required"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			_, err := unconfined.CheckProbeRelay(workspace, row.path)
+			assertRelayRefusal(t, err, row.detail)
+		})
+	}
+	t.Run("Permissions", func(t *testing.T) {
+		if err := os.Chmod(binary, 0777); err != nil {
+			t.Fatal(err)
+		}
+		_, err = unconfined.CheckProbeRelay(workspace, binary)
+		assertRelayRefusal(t, err, "relay permissions")
+	})
+}
+func assertRelayRefusal(t *testing.T, err error, detail string) {
+	t.Helper()
+	var refusal *unconfined.RelayRefusal
+	if !errors.As(err, &refusal) || refusal.Cause != "relay_unusable" || !strings.Contains(refusal.Err.Error(), detail) {
+		t.Fatalf("relay refusal = %v; want relay_unusable %q", err, detail)
 	}
 }

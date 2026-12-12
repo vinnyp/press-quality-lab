@@ -300,8 +300,9 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"internal/steeringprobe/relay_test.go":             "dac5f145811b144460517bf7059b4a40933a290223ca2275a7599ac309270ca5",
-	"internal/steeringprobe/probe_test.go":             "964da543bbc43607170b5d9a8f71703ca1239c95eba816e6bb410a763850fb6e",
+	"internal/steeringprobe/sets_unit_test.go":         "327cc24d1db2ea7480d489642a2259e43c4699cef5be87786ecb12a730f760ea",
+	"internal/steeringprobe/relay_test.go":             "12d9eb773caff4ec368eb0f9beb4dd5e685b51cd7a5fb089853b9c1b59da62f7",
+	"internal/steeringprobe/probe_test.go":             "f0ff4e8b9af287fd6a15736e1e2681d2038f532b74a324427e5cded9e7ac1aeb",
 	"internal/livesubjecttest/steering_test.go":        "3a04504ebe8b93f875e43e35c62604103aeae9a6e1c698039a392ee339ee23c9",
 	"internal/steeringprobe/canaries_test.go":          "97c040e87a49b8de32f66f96d90695f5ace1f1cd822667612b4b08cb4d1249f5",
 	"internal/steeringprobe/helper_test.go":            "13081aff83bae864209a1f2cc8564660f3bfb810a4bf86ab53719cdd3b8b6ff7",

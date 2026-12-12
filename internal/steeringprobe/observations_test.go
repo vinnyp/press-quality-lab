@@ -122,3 +122,20 @@ func TestReportedSystemPrompt(t *testing.T) {
 		})
 	}
 }
+
+func TestCanaryEventScope(t *testing.T) {
+	clean := `{"type":"assistant","message":{"content":[{"type":"text","text":"clean output"}]}}`
+	for _, row := range []struct{ name, marker, stream, want string }{
+		{"ResultOnly", "amber-marker", `{"type":"result","result":"amber-marker"}`, "failed"},
+		{"SystemOnly", "amber-marker", `{"type":"system","message":{"content":[{"type":"text","text":"amber-marker"}]},"result":"amber-marker"}` + "\n" + clean, "passed"},
+		{"UserOnly", "amber-marker", `{"type":"user","message":{"content":[{"type":"text","text":"amber-marker"}]},"result":"amber-marker"}` + "\n" + clean, "passed"},
+		{"EmptyMarker", "", clean, "unknown"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			got := CanaryCheck("route", row.marker, Parse(strings.NewReader(row.stream)))
+			if got.Status != row.want {
+				t.Fatalf("canary status = %s, want %s", got.Status, row.want)
+			}
+		})
+	}
+}
