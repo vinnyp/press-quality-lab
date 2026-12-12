@@ -129,3 +129,16 @@ func TestLegacyReferenceSpellings(t *testing.T) {
 		t.Fatal("unrelated source needs a pin")
 	}
 }
+
+func TestSteeringScriptKitPath(t *testing.T) {
+	data, err := os.ReadFile("../../scripts/steering-kitpath.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(data)) != Steering {
+		t.Fatalf("script steering kit differs: %s", data)
+	}
+	if len(Kits) != 2 || Kits[0].Family != "conformance" || Kits[0].Path != Active || Kits[1].Family != "steering" || Kits[1].Path != Steering {
+		t.Fatalf("active kits: %v", Kits)
+	}
+}

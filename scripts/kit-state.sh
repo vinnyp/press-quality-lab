@@ -18,3 +18,14 @@ root = Path(sys.argv[1])
 PY
  fi
 }
+
+active_kits() {
+ local root="$1" family file kit
+ for family in conformance steering; do
+  file=kitpath.txt
+  if [[ "$family" == steering ]]; then file=steering-kitpath.txt; fi
+  kit=$(cat "$root/scripts/$file")
+  if [[ "$family" == steering && ! -e "$root/$kit" && ! -L "$root/$kit" ]]; then continue; fi
+  printf '%s %s\n' "$family" "$kit"
+ done
+}

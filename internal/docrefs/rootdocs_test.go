@@ -17,8 +17,9 @@ import (
 
 var rootDocuments = []string{"AGENTS.md", "CODING_STANDARDS.md", "REVIEW.md", "CONCEPTS.md"}
 var collectionDefinition = regexp.MustCompile(`(?m)^- \*\*(Q[A-Z]+[0-9]+[a-z]?)\. `)
+var steeringDefinition = regexp.MustCompile(`(?m)^- \*\*(LS[0-9]+[a-z]?)\. `)
 var judgeDefinition = regexp.MustCompile(`(?m)^- \*\*([A-Z][0-9]+[a-z]?)\.`)
-var clauseToken = regexp.MustCompile(`Q[A-Z]+[0-9]+[a-z]?|[A-Z][0-9]+[a-z]?`)
+var clauseToken = regexp.MustCompile(`LS[0-9]+[a-z]?|Q[A-Z]+[0-9]+[a-z]?|[A-Z][0-9]+[a-z]?`)
 var clauseFamily = regexp.MustCompile(`^[A-Z]+`)
 
 type clauseLocation struct {
@@ -62,6 +63,8 @@ func specificationDefinitions(fsys fs.FS, prefix string, pattern *regexp.Regexp)
 	folder := ""
 	if prefix == "conformance-collection-" {
 		folder = kitpath.Active
+	} else if prefix == "steering-collection-" && len(folders) == 0 {
+		return definitions, nil
 	} else if len(folders) == 1 {
 		folder = path.Join("docs/specs", folders[0])
 	} else {
@@ -262,6 +265,8 @@ func unresolvedActorFlows(definitions map[string]int, refs []citation) []problem
 func checkRootDocs(fsys fs.FS) ([]string, rootCounts) {
 	var counts rootCounts
 	collection, ps := specificationDefinitions(fsys, "conformance-collection-", collectionDefinition)
+	steering, more := specificationDefinitions(fsys, "steering-collection-", steeringDefinition)
+	ps = append(ps, more...)
 	judge, more := specificationDefinitions(fsys, "judge-", judgeDefinition)
 	ps = append(ps, more...)
 	families := make(map[string]bool)
@@ -301,7 +306,9 @@ func checkRootDocs(fsys fs.FS) ([]string, rootCounts) {
 		for _, c := range findClauseCitations(text) {
 			defs := judge
 			family := clauseFamily.FindString(c.id)
-			if strings.HasPrefix(family, "Q") && len(family) > 1 {
+			if family == "LS" {
+				defs = steering
+			} else if strings.HasPrefix(family, "Q") && len(family) > 1 {
 				counts.collection++
 				defs = collection
 			} else if families[family] {
@@ -551,5 +558,54 @@ func TestActiveCollectionCitations(t *testing.T) {
 	definitions, ps := specificationDefinitions(f, "conformance-collection-", collectionDefinition)
 	if len(ps) != 0 || definitions["QH8"].file != kitpath.Active+"/rules.md" {
 		t.Fatalf("active resolution: %v %v", definitions, ps)
+	}
+}
+
+func TestSteeringCitations(t *testing.T) {
+	for _, row := range []struct {
+		name, text, definitions string
+		want                    []string
+	}{
+		{"defined", "LS3", "- **LS3. steering\n", nil},
+		{"undefined", "LS12", "- **LS3. steering\n", []string{"REVIEW.md:1: LS12 is not defined in its specification; correct the cited id"}},
+		{"not_judge", "LS3", "- **LS12. steering\n", []string{"REVIEW.md:1: LS3 is not defined in its specification; correct the cited id"}},
+		{"families", "QH99 E99", "- **LS3. steering\n- **QH99. foreign\n- **E99. foreign\n", []string{"REVIEW.md:1: E99 is not defined in its specification; correct the cited id", "REVIEW.md:1: QH99 is not defined in its specification; correct the cited id"}},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			f := rootFixture()
+			f["REVIEW.md"].Data = []byte(row.text)
+			f[kitpath.Steering+"/rules.md"] = &fstest.MapFile{Data: []byte(row.definitions)}
+			f["docs/specs/judge-1.0/rules.md"].Data = append(f["docs/specs/judge-1.0/rules.md"].Data, []byte("- **S3. judge\n- **LS3. foreign\n- **QH99. foreign\n")...)
+			ps, _ := checkRootDocs(f)
+			if !reflect.DeepEqual(ps, row.want) {
+				t.Fatalf("got %v, want %v", ps, row.want)
+			}
+		})
+	}
+}
+
+func TestSteeringSpecificationDirectories(t *testing.T) {
+	for _, row := range []struct {
+		name  string
+		files map[string]string
+		text  string
+		want  []string
+	}{
+		{"absent", nil, "LS3", []string{"REVIEW.md:1: LS3 is not defined in its specification; correct the cited id"}},
+		{"errata_only", map[string]string{"docs/specs/steering-collection-1.0-errata.md": "- **LS3. editorial\n"}, "LS3", []string{"REVIEW.md:1: LS3 is not defined in its specification; correct the cited id"}},
+		{"empty", map[string]string{kitpath.Steering + "/rules.md": "no definitions\n"}, "", []string{kitpath.Steering + ":1: no clause definitions found; check definition syntax"}},
+		{"multiple", map[string]string{kitpath.Steering + "/rules.md": "- **LS3. first\n", "docs/specs/steering-collection-2.0/rules.md": "- **LS3. second\n"}, "", []string{"docs/specs:1: steering-collection root docs' ids name no version; need exactly one version directory (found 2)"}},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			f := rootFixture()
+			f["REVIEW.md"].Data = []byte(row.text)
+			for name, text := range row.files {
+				f[name] = &fstest.MapFile{Data: []byte(text)}
+			}
+			ps, _ := checkRootDocs(f)
+			if !reflect.DeepEqual(ps, row.want) {
+				t.Fatalf("got %v, want %v", ps, row.want)
+			}
+		})
 	}
 }

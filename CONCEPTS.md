@@ -79,3 +79,17 @@ A grade that runs the current checks against a live grade's recording set, match
 ### Recording set
 
 The masked, classed exchanges one complete live grade recorded, with that grade's outcomes. A replay grade reads exactly one. Recordings of a real subject stay outside the repository. Defined by `docs/specs/conformance-collection-1.2/live-and-replay.md` QL24, QL25 and QL55; see `docs/live-grading.md`.
+
+## Steering
+
+### Steering trial
+
+One authored prompt, sent with the declared framing to the agent under test running in Claude Code. Its outcome is decided by its tool calls alone (judge specification 1.0, `docs/specs/judge-1.0/rulebook.md` §9). Steering collection specification 1.0 will define how a trial is run; the plan is `docs/plans/2026-12-11-1225-feat-steering-collection-spec-plan.md`.
+
+### Steering gateway
+
+The MCP server `pql` owns and gives Claude Code as its only server in a **steering trial**. It fronts the subject's real MCP server: it forwards calls to **live-safe tools**, refuses every other call before it reaches the subject, and logs every call the agent makes.
+
+### Live-safe tool
+
+An MCP tool the subject file marks safe to run live in a **steering trial**, with the agent choosing its arguments; write tools may be marked. A call to any other tool is refused but still counts as called. It is separate from collection 1.2's `remote_safe`, which certifies a writer only with a fixed argument.
