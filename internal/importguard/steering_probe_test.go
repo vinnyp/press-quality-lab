@@ -78,14 +78,16 @@ func TestProbeConstructorSelection(t *testing.T) {
 	}
 }
 
-func TestProbeGateCompileOnly(t *testing.T) {
+// The gate runs the probe's offline tests with every PQL_PROBE_ variable cleared,
+// so no caller environment can switch on a paid trial through the gate.
+func TestProbeGateRunsOfflineTests(t *testing.T) {
 	data, err := os.ReadFile("../../gate.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"go vet -tags=steering_probe ./...", "staticcheck -tags=steering_probe ./...", "errcheck -tags steering_probe -blank -asserts ./...", "go test -c -tags=steering_probe"} {
+	for _, want := range []string{"go vet -tags=steering_probe ./...", "staticcheck -tags=steering_probe ./...", "errcheck -tags steering_probe -blank -asserts ./...", "go test -count=1 -tags=steering_probe ./internal/steeringprobe/...", "done < <(compgen -e PQL_PROBE_)\n", "unset \"$name\"", "step test-steering-probe test_steering_probe"} {
 		if !strings.Contains(string(data), want) {
-			t.Fatalf("probe compile-only gate missing %s", want)
+			t.Fatalf("probe gate missing %s", want)
 		}
 	}
 }
