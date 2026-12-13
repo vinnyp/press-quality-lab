@@ -346,7 +346,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/replay_placeholder_process_test.go":       "b12e9f6a135860a90be225a3efad27557ae229295343ea7aa6d3f80024d14a85",
 	"cmd/pql/live_front_process_test.go":               "75c70d19552e9bcb5fb641b5a51158bf049e89d6d191bac9f9fc4fbfb6f6e9bb",
 	"cmd/pql/live_adapter_test.go":                     "cd15c9a1395810589f997444ff101a44db5ef4962baee4d13c67321d93cdf33e",
-	"internal/unconfined/relay_client_test.go":         "ba862fa3fe8fd6b3b5a9edf230ebc7f1a0e173c1b6af4d460d970945e358772b",
+	"internal/unconfined/relay_client_test.go":         "150c68561b9f97e469c02c6b970ac5e790d13b8230756f9702bc7bb78110efe6",
 	"cmd/pql/privacy_linux_test.go":                    "091895663ad67b829c990c1639b0a91827c2fa514a37cb04537e75467b888743",
 	"internal/unconfined/review_process_test.go":       "b6a1244a19d2ad90beee4ee68c6b6b64c78e381856dbd7158ff865fb5443f1ce",
 	"internal/store/u10_test.go":                       "f93511acc5173c0fc2793447f9d3d54e537106b072797c4b6afe41b5219a7965",
