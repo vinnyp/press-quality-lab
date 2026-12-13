@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -335,10 +336,59 @@ func relayStub(t *testing.T) *CheckedRelay {
 func relayConfig(scenario string) relaywire.Config {
 	return relaywire.Config{Prefix: "prefix", Origin: scenario, Bounds: relaywire.Bounds{ExchangeBytes: 8}}
 }
+
+const relayCleanupTimeout = 5 * time.Second
+
 func requireGroupGone(t *testing.T, c *RelayClient) {
 	t.Helper()
-	if err := syscall.Kill(-c.process.Pid, 0); !errors.Is(err, syscall.ESRCH) {
-		t.Fatalf("group still present: %v", err)
+	deadline := time.Now().Add(relayCleanupTimeout)
+	for {
+		killErr := syscall.Kill(-c.process.Pid, 0)
+		if errors.Is(killErr, syscall.ESRCH) {
+			return
+		}
+		ended, err := throwaway.GroupEnded(c.process.Pid)
+		if err == nil && ended {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("group still running: kill=%v ended=%v observation=%v", killErr, ended, err)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func requireProcessEnded(t *testing.T, pid int) {
+	t.Helper()
+	deadline := time.Now().Add(relayCleanupTimeout)
+	for {
+		killErr := syscall.Kill(pid, 0)
+		if errors.Is(killErr, syscall.ESRCH) {
+			return
+		}
+		var state string
+		var err error
+		if runtime.GOOS == "linux" {
+			var data []byte
+			data, err = os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+			if err == nil {
+				// The command name may itself contain spaces or parentheses.
+				end := strings.LastIndexByte(string(data), ')')
+				if end >= 0 {
+					fields := strings.Fields(string(data[end+1:]))
+					if len(fields) > 0 {
+						state = fields[0]
+					}
+				}
+				if state == "Z" || state == "X" {
+					return
+				}
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("process %d still running: kill=%v state=%q observation=%v", pid, killErr, state, err)
+		}
+		time.Sleep(time.Millisecond)
 	}
 }
 func startStub(t *testing.T, scenario string) (*RelayClient, *relayMemory) {

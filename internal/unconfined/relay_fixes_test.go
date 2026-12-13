@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
@@ -170,9 +169,7 @@ func TestRelayStubbornExit(t *testing.T) {
 				}
 			}
 			requireGroupGone(t, c)
-			if err := syscall.Kill(pid, 0); !errors.Is(err, syscall.ESRCH) {
-				t.Fatalf("descendant remains: %v", err)
-			}
+			requireProcessEnded(t, pid)
 		})
 	}
 }
@@ -361,9 +358,7 @@ func TestRelayCancelHandshake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := syscall.Kill(pid, 0); !errors.Is(err, syscall.ESRCH) {
-		t.Fatalf("handshake descendant remains: %v", err)
-	}
+	requireProcessEnded(t, pid)
 }
 
 func TestRelayStderrPartialCredential(t *testing.T) {
