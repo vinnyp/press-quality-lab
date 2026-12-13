@@ -29,7 +29,7 @@ func TestGateNecessityUnitTests(t *testing.T) {
 		t.Fatalf("declarations: %v %s", err, output)
 	}
 	for _, tags := range []string{"necessity_test", "scripted,necessity_test"} {
-		want := "test-" + tags + " env GOFLAGS=-mod=readonly -tags=" + tags + " go test -count=1 ./..."
+		want := "test-" + tags + " env GOFLAGS=-mod=readonly -tags=" + tags + " go test -count=1 -timeout=20m ./..."
 		found := false
 		for _, line := range strings.Split(string(output), "\n") {
 			if line == want {

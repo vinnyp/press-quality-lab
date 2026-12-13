@@ -9,11 +9,45 @@ fail() { if [[ -n "${collection_tmp:-}" ]]; then rm -rf "$collection_tmp"; fi; t
 trap 'status=$?; if (( status != 0 )); then echo "CHECK FAILED at step: $STEP (exit $status)" >&2; fi' EXIT
 step() { STEP="$1"; echo "==> [$STEP] $2"; }
 need() { command -v "$1" >/dev/null || fail "$1 not found on PATH"; }
+PART="${CHECK_PART:-all}"
+case "$PART" in all|corpus|kits) ;; *) echo "CHECK ERROR: unknown part '$PART'" >&2; exit 2 ;; esac
+LIST_STEPS=0
+if [[ "${1:-}" == --list-steps ]]; then LIST_STEPS=1; shift; fi
+run_step() {
+ local name="$1"; shift
+ case "$name" in
+   gate) [[ "$PART" == all && "${CHECK_SKIP_GATE:-0}" != 1 ]] || return 0 ;;
+   build|collection-state|uv-deps) ;; # Shared prerequisites for kits and corpus.
+   corpus-records) [[ "$PART" != kits ]] || return 0 ;;
+   *) [[ "$PART" != corpus ]] || return 0 ;;
+ esac
+ if [[ "$LIST_STEPS" == 1 && "$name" == collection-validation ]]; then
+   printf '%s\n' collection-kit collection-schemas collection-controls cases
+   return 0
+ fi
+ if [[ "$LIST_STEPS" == 1 ]]; then printf '%s\n' "$name"; return 0; fi
+ [[ "${PQL_LIST_ONLY:-0}" != 1 ]] || { echo "list-only run tried to execute $name" >&2; exit 3; }
+ "$@"
+}
+
+check_gate() {
 step gate './gate.sh'
-./gate.sh
+env -u GATE_PART ./gate.sh
+}
+
+check_uv_deps() {
+step uv-deps 'prepare Python schema dependencies'
+need uv
+PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B -c 'import jsonschema, referencing'
+}
+
+check_build() {
 step build 'build pql'
 need go
 GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go build -o bin/pql ./cmd/pql
+}
+
+check_kit() {
 step kit 'verify sealed kit'
 need shasum
 need python3
@@ -47,6 +81,9 @@ sys.exit(bool(actual ^ expected or bad))
 PY
  shasum -a 256 -c --quiet KIT.sha256
 )
+}
+
+check_judge_cases() {
 step judge-cases 'run published judge cases'
 need uv
 (
@@ -54,18 +91,48 @@ need uv
 JUDGE="${ROOT//\'/\'\\\'\'}"
 PYTHONDONTWRITEBYTECODE=1 uv run runner.py --judge "'$JUDGE/bin/pql' judge" --cases cases
 )
+}
+
 # Preserve the sealed predecessor independently of the active kit.
-step collection-legacy-kit 'verify sealed collection 1.0 digest'
+check_collection_legacy_kit_1_0() {
+step collection-legacy-kit-1.0 'verify sealed collection 1.0 digest'
 (cd docs/specs/conformance-collection-1.0 && shasum -a 256 -c --quiet KIT.sha256)
-step collection-legacy-kit 'verify sealed collection 1.1 digest'
+}
+
+check_collection_legacy_kit_1_1() {
+step collection-legacy-kit-1.1 'verify sealed collection 1.1 digest'
 (cd docs/specs/conformance-collection-1.1 && shasum -a 256 -c --quiet KIT.sha256)
+}
+
+check_collection_state() {
+step collection-state 'prepare active collection kits'
 collection_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pql-active-kit.XXXXXX")
 [[ -n "$collection_tmp" ]] || fail 'empty temporary path'
 trap 'status=$?; rm -rf "$collection_tmp"; if (( status != 0 )); then echo "CHECK FAILED at step: $STEP (exit $status)" >&2; fi' EXIT
+kit_families=()
+kit_paths=()
+kit_roots=()
+kit_drafts=()
 source scripts/kit-state.sh
 while read -r family kit_path <&3; do
+if [[ "$PART" == corpus && "$family" != conformance ]]; then continue; fi
 mkdir "$collection_tmp/$family"
 kit_state "$ROOT/$kit_path" "$collection_tmp/$family"
+kit_families+=("$family")
+kit_paths+=("$kit_path")
+kit_roots+=("$COLLECTION_KIT")
+kit_drafts+=("$COLLECTION_DRAFT")
+if [[ "$family" == conformance ]]; then CONFORMANCE_KIT="$COLLECTION_KIT"; fi
+done 3< <(active_kits "$ROOT")
+COLLECTION_KIT="$CONFORMANCE_KIT"
+}
+
+check_collection_validation() {
+for ((kit_index=0; kit_index<${#kit_families[@]}; kit_index++)); do
+family="${kit_families[$kit_index]}"
+kit_path="${kit_paths[$kit_index]}"
+COLLECTION_KIT="${kit_roots[$kit_index]}"
+COLLECTION_DRAFT="${kit_drafts[$kit_index]}"
 step collection-kit 'verify sealed collection kit'
 (
  cd "$COLLECTION_KIT"
@@ -135,35 +202,62 @@ if [[ -d "$COLLECTION_KIT/cases" ]]; then
 else
  echo 'no cases yet'
 fi
-if [[ "$family" == conformance ]]; then CONFORMANCE_KIT="$COLLECTION_KIT"; fi
-done 3< <(active_kits "$ROOT")
+done
 COLLECTION_KIT="$CONFORMANCE_KIT"
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py docs/specs/conformance-collection-1.1
+}
+
+check_live_coverage() {
 step live-coverage 'report live corpus coverage and enforce complete marker'
 coverage_flag=
 if PYTHONDONTWRITEBYTECODE=1 python3 -I -B -c 'from pathlib import Path; import sys; sys.exit("Corpus: complete" not in Path("docs/specs/conformance-collection-1.2/CASES.md").read_text().splitlines())'; then
  coverage_flag=--strict
 fi
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/live-coverage.py ${coverage_flag:+"$coverage_flag"}
+}
+
+check_promotion_tests() {
 step promotion-tests 'test promotion validation and conformance fixtures'
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_promotion.py
+}
+
+check_migration_tests() {
 step migration-tests 'test collection migration and gate controls'
 PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_migrate_collection.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
+}
+
+check_recording_tests() {
 step recording-tests 'test synthetic recording generator and checker'
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_make_recordings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_recordings.py
+}
+
+check_engine_recording_schemas() {
 step engine-recording-schemas 'validate engine-written recording sets and plans'
 PQL_REQUIRE_RECORDING_SCHEMA=1 GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test -tags scripted ./cmd/pql -run '^(TestLiveWalkingScorecard|TestLiveWalkingScorecardEchoBaseURL|TestLiveSourceRealRelay)$' -count=1 -timeout=30m
+PQL_REQUIRE_RECORDING_SCHEMA=1 GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test -tags scripted,necessity_test ./cmd/pql -run '^(TestLiveWalkingScorecard|TestLiveWalkingScorecardEchoBaseURL|TestLiveSourceRealRelay)$' -count=1 -timeout=30m
+}
+
+check_jcs_vectors() {
 step jcs-vectors 'verify generated JCS vectors'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_generate_jcs_vectors.py
+}
+
+check_ids_tests() {
 step ids-tests 'test canonical JSON and collection check ids'
 PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_collection_ids.py
 PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_live_required.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_build_live_case.py
 PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_stated_plan.py
+}
+
+check_ratchet_prediction() {
 step ratchet-prediction 'test the ratchet-set prediction script'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_predict_ratchet.py
+}
+
+check_ratchet_prediction_file() {
 step ratchet-prediction-file 'verify committed ratchet prediction'
 (
  prediction_tmp=$(mktemp "${TMPDIR:-/tmp}/pql-prediction.XXXXXX")
@@ -171,12 +265,24 @@ step ratchet-prediction-file 'verify committed ratchet prediction'
  PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/predict-ratchet.py --built scripts/ratchet/pr17.json --out "$prediction_tmp" >/dev/null
  cmp scripts/ratchet/pr17-prediction.json "$prediction_tmp"
 )
+}
+
+check_behaviour() {
 step behaviour 'validate behaviour schemas and agreement'
 PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/check-behaviour.py "$COLLECTION_KIT"
+}
+
+check_ids_cross_check() {
 step ids-cross-check 'cross-check collection case ids and recordings'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-ids.py "$COLLECTION_KIT/cases"
+}
+
+check_outcomes() {
 step outcomes 'cross-check collection case outcomes against recordings'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-outcomes.py "$COLLECTION_KIT" "$COLLECTION_KIT/cases"
+}
+
+check_engine_baselines() {
 step engine-baselines 'export and independently validate engine baselines'
 (
  baseline_copies=$(mktemp -d "${TMPDIR:-/tmp}/pql-engine-baselines.XXXXXX")
@@ -184,10 +290,19 @@ step engine-baselines 'export and independently validate engine baselines'
  PQL_BASELINE_EXPORTS="$baseline_copies" go test -tags scripted ./internal/grade -run '^(TestPR17Anchor|TestPR17AE19|TestPR17AE31|TestPR17AE33Lifecycle|TestPR17OutsideScopeList|TestPR17AnchorFaultOutput)$' -count=1
  PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/validate-engine-baselines.py --kit "$ROOT/$BASELINE_SCHEMA_KIT" --copies "$baseline_copies"
 )
+}
+
+check_corpus_schema_controls() {
 step corpus-schema-controls 'exercise schema validation with sealed examples'
 PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_corpus_schema.py
+}
+
+check_ratchet_audit_schema() {
 step ratchet-audit-schema 'cross-check derivation audit labels'
 PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_ratchet_audit_schema.py
+}
+
+check_corpus_records() {
 step corpus-records 'run scripted corpus and validate stored copies'
 (
  corpus_copies=$(mktemp -d "${TMPDIR:-/tmp}/pql-corpus-records.XXXXXX")
@@ -195,6 +310,9 @@ step corpus-records 'run scripted corpus and validate stored copies'
  PQL_LIVE_CORPUS=1 PQL_CORPUS_COPIES="$corpus_copies" GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test -count=1 -tags scripted ./internal/corpusrunner -timeout=45m
  PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit "$COLLECTION_KIT" --pending internal/corpusrunner/pending.txt --copies "$corpus_copies"
 )
+}
+
+check_export() {
 step export 'export blind collection inputs and check for leaks'
 (
  export_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pql-export.XXXXXX")
@@ -203,7 +321,39 @@ step export 'export blind collection inputs and check for leaks'
  PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/collection-export.py --kit "$kit" --cases "$kit/cases" --out "$export_tmp/out" --map "$export_tmp/map.json"
  PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/collection-export.py --check "$export_tmp/out" --cases "$kit/cases" --kit "$kit"
 )
+}
+
+check_rule_growth() {
 step rule-growth 'check rule and pending-case ratchets'
 need python3
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-rule-growth.py
-echo 'CHECK PASSED'
+}
+
+run_step gate check_gate
+run_step build check_build
+run_step uv-deps check_uv_deps
+run_step kit check_kit
+run_step judge-cases check_judge_cases
+run_step collection-legacy-kit-1.0 check_collection_legacy_kit_1_0
+run_step collection-legacy-kit-1.1 check_collection_legacy_kit_1_1
+run_step collection-state check_collection_state
+run_step collection-validation check_collection_validation
+run_step live-coverage check_live_coverage
+run_step promotion-tests check_promotion_tests
+run_step migration-tests check_migration_tests
+run_step recording-tests check_recording_tests
+run_step engine-recording-schemas check_engine_recording_schemas
+run_step jcs-vectors check_jcs_vectors
+run_step ids-tests check_ids_tests
+run_step ratchet-prediction check_ratchet_prediction
+run_step ratchet-prediction-file check_ratchet_prediction_file
+run_step behaviour check_behaviour
+run_step ids-cross-check check_ids_cross_check
+run_step outcomes check_outcomes
+run_step engine-baselines check_engine_baselines
+run_step corpus-schema-controls check_corpus_schema_controls
+run_step ratchet-audit-schema check_ratchet_audit_schema
+run_step corpus-records check_corpus_records
+run_step export check_export
+run_step rule-growth check_rule_growth
+if [[ "$LIST_STEPS" == 0 ]]; then echo 'CHECK PASSED'; fi

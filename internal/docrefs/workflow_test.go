@@ -219,6 +219,10 @@ func ciWorkflowProblems(text string) []string {
 			if indent == 6 && strings.HasPrefix(trimmed, "- ") {
 				step++
 			}
+			fields["job."+job+".body"] = append(fields["job."+job+".body"], line)
+			if step == 0 {
+				fields["job."+job+".strategy body"] = append(fields["job."+job+".strategy body"], line)
+			}
 			if step == 1 {
 				fields["job."+job+".first step"] = append(fields["job."+job+".first step"], line)
 			}
@@ -228,6 +232,9 @@ func ciWorkflowProblems(text string) []string {
 			continue
 		}
 		value = strings.TrimSpace(value)
+		if section == "jobs" && step > 0 && indent >= 6 && strings.TrimPrefix(key, "- ") == "continue-on-error" {
+			problems = append(problems, "step continue-on-error "+job)
+		}
 		if indent == 0 {
 			switch key {
 			case "name", "on", "concurrency", "permissions", "jobs":
@@ -255,6 +262,11 @@ func ciWorkflowProblems(text string) []string {
 				step = 0
 				fields["job"] = append(fields["job"], job)
 			} else if indent == 4 {
+				switch key {
+				case "runs-on", "timeout-minutes", "strategy", "needs", "if", "steps", "concurrency", "continue-on-error", "defaults":
+				default:
+					problems = append(problems, "job key "+job)
+				}
 				fields["job."+job+"."+key] = append(fields["job."+job+"."+key], value)
 			}
 		}
@@ -280,15 +292,58 @@ func ciWorkflowProblems(text string) []string {
 			break
 		}
 	}
-	if !equal("jobs", "") || !equal("job", "gate", "cases", "scan") {
+	if !equal("jobs", "") || !equal("job", "gate-part", "cases-kits", "cases-corpus", "gate", "cases", "scan") {
 		problems = append(problems, "jobs")
+	}
+	for job, run := range map[string]string{
+		"gate-part":    `GATE_PART="${{ matrix.part }}" ./gate.sh`,
+		"cases-kits":   "CHECK_SKIP_GATE=1 CHECK_PART=kits ./check.sh",
+		"cases-corpus": "CHECK_SKIP_GATE=1 CHECK_PART=corpus ./check.sh",
+	} {
+		body := strings.Join(fields["job."+job+".body"], "\n")
+		if strings.Count(body+"\n", "      - run: "+run+"\n") != 1 {
+			problems = append(problems, "job run "+job)
+		}
 	}
 	// Exact spellings are required on purpose.
 	for _, job := range fields["job"] {
-		for _, key := range []string{"if", "concurrency", "continue-on-error", "defaults"} {
+		for _, key := range []string{"concurrency", "continue-on-error", "defaults"} {
 			if !equal("job." + job + "." + key) {
 				problems = append(problems, "job "+key+" "+job)
 			}
+		}
+		if job == "gate-part" {
+			matrix := []string{
+				"      fail-fast: false",
+				"      matrix:",
+				"        part: [lint, test, test-scripted, test-necessity_test, \"test-scripted,necessity_test\", test-steering-probe]",
+			}
+			body := fields["job."+job+".strategy body"]
+			if !equal("job."+job+".strategy", "") || !reflect.DeepEqual(body, matrix) {
+				problems = append(problems, "job strategy "+job)
+			}
+		} else if !equal("job." + job + ".strategy") {
+			problems = append(problems, "job strategy "+job)
+		}
+		aggregate := job == "gate" || job == "cases"
+		if aggregate {
+			if !equal("job."+job+".if", "always()") {
+				problems = append(problems, "job if "+job)
+			}
+			needs, result := "[gate-part]", "        env:\n          RESULT_0: ${{ needs.gate-part.result }}\n        run: '[[ \"$RESULT_0\" == success ]]'"
+			if job == "cases" {
+				needs = "[cases-kits, cases-corpus]"
+				result = "        env:\n          RESULT_0: ${{ needs.cases-kits.result }}\n          RESULT_1: ${{ needs.cases-corpus.result }}\n        run: '[[ \"$RESULT_0\" == success && \"$RESULT_1\" == success ]]'"
+			}
+			if !equal("job."+job+".needs", needs) {
+				problems = append(problems, "job needs "+job)
+			}
+			body := strings.Join(fields["job."+job+".body"], "\n")
+			if !strings.HasSuffix(body, "      - name: Require every part to succeed\n"+result) {
+				problems = append(problems, "job result "+job)
+			}
+		} else if !equal("job." + job + ".if") {
+			problems = append(problems, "job if "+job)
 		}
 		if !equal("job."+job+".first step",
 			"      - name: Refuse a draft pull request",
@@ -329,7 +384,7 @@ func TestCIWorkflowControls(t *testing.T) {
 	if got := ciWorkflowProblems(text); len(got) != 0 {
 		t.Fatal(got)
 	}
-	for _, job := range []string{"gate", "cases", "scan"} {
+	for _, job := range []string{"gate-part", "cases-kits", "cases-corpus", "gate", "cases", "scan"} {
 		start := strings.Index(text, "  "+job+":\n")
 		end := len(text)
 		if next := regexp.MustCompile("\n  [^ ]").FindStringIndex(text[start+1:]); next != nil {
@@ -337,6 +392,8 @@ func TestCIWorkflowControls(t *testing.T) {
 		}
 		body := text[start:end]
 		for _, tc := range []struct{ name, old, replacement, problem string }{
+			{"step continue-on-error", "          exit 1", "          exit 1\n        continue-on-error: true", "step continue-on-error "},
+			{"unknown_job_key", "    steps:", "    unknown: true\n    steps:", "job key "},
 			{"job defaults", "    steps:", "    defaults: {run: {shell: \"true {0}\"}}\n    steps:", "job defaults "},
 			{"job if", "    steps:", "    if: false\n    steps:", "job if "},
 			{"job concurrency", "    steps:", "    concurrency: ci\n    steps:", "job concurrency "},
@@ -348,18 +405,27 @@ func TestCIWorkflowControls(t *testing.T) {
 			{"message", "draft: not evaluated;", "draft: evaluated;", "draft refusal "},
 			{"exit", "          exit 1", "          exit 0", "draft refusal "},
 		} {
-			t.Run(job+"/"+tc.name, func(t *testing.T) {
+			t.Run(strings.NewReplacer("-", "_", " ", "_").Replace(job+"/"+tc.name), func(t *testing.T) {
 				if strings.Count(body, tc.old) != 1 {
 					t.Fatalf("mutation anchor occurs %d times", strings.Count(body, tc.old))
 				}
 				mutated := text[:start] + strings.Replace(body, tc.old, tc.replacement, 1) + text[end:]
-				if got := ciWorkflowProblems(mutated); !reflect.DeepEqual(got, []string{tc.problem + job}) {
+				want := []string{tc.problem + job}
+				if tc.name == "step continue-on-error" {
+					want = append(want, "draft refusal "+job)
+				}
+				if got := ciWorkflowProblems(mutated); !reflect.DeepEqual(got, want) {
 					t.Fatalf("got %v, want %v", got, []string{tc.problem + job})
 				}
 			})
 		}
 	}
 	for _, tc := range []struct{ name, old, replacement, problem string }{
+		{"gate command", `GATE_PART="${{ matrix.part }}" ./gate.sh`, "true", "job run gate-part"},
+		{"kits command", "CHECK_SKIP_GATE=1 CHECK_PART=kits ./check.sh", "true", "job run cases-kits"},
+		{"corpus command", "CHECK_SKIP_GATE=1 CHECK_PART=corpus ./check.sh", "true", "job run cases-corpus"},
+		{"matrix_part_absent", "part: [lint, test,", "part: [lint,", "job strategy gate-part"},
+		{"matrix_fail_fast", "fail-fast: false", "fail-fast: true", "job strategy gate-part"},
 		{"workflow defaults", "name: ci\n", "name: ci\ndefaults: {run: {shell: \"true {0}\"}}\n", "top-level key defaults"},
 		{"unknown top-level key", "name: ci\n", "name: ci\nunknown: true\n", "top-level key unknown"},
 		{"extra event", "on:\n", "on:\n  pull_request_target:\n", "events"},
@@ -385,6 +451,36 @@ func TestCIWorkflowControls(t *testing.T) {
 				t.Fatalf("got %v, want %v", got, want)
 			}
 		})
+	}
+}
+
+func TestCIAggregateControls(t *testing.T) {
+	text := ciWorkflow(t)
+	if got := ciWorkflowProblems(text); len(got) != 0 {
+		t.Fatal(got)
+	}
+	for _, job := range []string{"gate", "cases"} {
+		start := strings.Index(text, "  "+job+":\n")
+		end := len(text)
+		if next := regexp.MustCompile("\n  [^ ]").FindStringIndex(text[start+1:]); next != nil {
+			end = start + 1 + next[0]
+		}
+		body := text[start:end]
+		for _, tc := range []struct{ name, old, replacement, problem string }{
+			{"missing_always", "    if: always()\n", "", "job if "},
+			{"missing_result", "        run: '[[ ", "        run: 'true # [[ ", "job result "},
+			{"missing_needs", "    needs: [", "    needs: [] # [", "job needs "},
+		} {
+			t.Run(strings.NewReplacer("-", "_", " ", "_").Replace(job+"/"+tc.name), func(t *testing.T) {
+				if strings.Count(body, tc.old) != 1 {
+					t.Fatal("mutation anchor")
+				}
+				mutated := text[:start] + strings.Replace(body, tc.old, tc.replacement, 1) + text[end:]
+				if got := ciWorkflowProblems(mutated); !reflect.DeepEqual(got, []string{tc.problem + job}) {
+					t.Fatalf("got %v, want %v", got, []string{tc.problem + job})
+				}
+			})
+		}
 	}
 }
 
