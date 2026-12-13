@@ -232,6 +232,9 @@ func ciWorkflowProblems(text string) []string {
 			continue
 		}
 		value = strings.TrimSpace(value)
+		if section == "jobs" && step > 0 && indent >= 6 && strings.TrimPrefix(key, "- ") == "continue-on-error" {
+			problems = append(problems, "step continue-on-error "+job)
+		}
 		if indent == 0 {
 			switch key {
 			case "name", "on", "concurrency", "permissions", "jobs":
@@ -291,6 +294,16 @@ func ciWorkflowProblems(text string) []string {
 	}
 	if !equal("jobs", "") || !equal("job", "gate-part", "cases-kits", "cases-corpus", "gate", "cases", "scan") {
 		problems = append(problems, "jobs")
+	}
+	for job, run := range map[string]string{
+		"gate-part":    `GATE_PART="${{ matrix.part }}" ./gate.sh`,
+		"cases-kits":   "CHECK_SKIP_GATE=1 CHECK_PART=kits ./check.sh",
+		"cases-corpus": "CHECK_SKIP_GATE=1 CHECK_PART=corpus ./check.sh",
+	} {
+		body := strings.Join(fields["job."+job+".body"], "\n")
+		if strings.Count(body+"\n", "      - run: "+run+"\n") != 1 {
+			problems = append(problems, "job run "+job)
+		}
 	}
 	// Exact spellings are required on purpose.
 	for _, job := range fields["job"] {
@@ -379,6 +392,7 @@ func TestCIWorkflowControls(t *testing.T) {
 		}
 		body := text[start:end]
 		for _, tc := range []struct{ name, old, replacement, problem string }{
+			{"step continue-on-error", "          exit 1", "          exit 1\n        continue-on-error: true", "step continue-on-error "},
 			{"unknown_job_key", "    steps:", "    unknown: true\n    steps:", "job key "},
 			{"job defaults", "    steps:", "    defaults: {run: {shell: \"true {0}\"}}\n    steps:", "job defaults "},
 			{"job if", "    steps:", "    if: false\n    steps:", "job if "},
@@ -396,13 +410,20 @@ func TestCIWorkflowControls(t *testing.T) {
 					t.Fatalf("mutation anchor occurs %d times", strings.Count(body, tc.old))
 				}
 				mutated := text[:start] + strings.Replace(body, tc.old, tc.replacement, 1) + text[end:]
-				if got := ciWorkflowProblems(mutated); !reflect.DeepEqual(got, []string{tc.problem + job}) {
+				want := []string{tc.problem + job}
+				if tc.name == "step continue-on-error" {
+					want = append(want, "draft refusal "+job)
+				}
+				if got := ciWorkflowProblems(mutated); !reflect.DeepEqual(got, want) {
 					t.Fatalf("got %v, want %v", got, []string{tc.problem + job})
 				}
 			})
 		}
 	}
 	for _, tc := range []struct{ name, old, replacement, problem string }{
+		{"gate command", `GATE_PART="${{ matrix.part }}" ./gate.sh`, "true", "job run gate-part"},
+		{"kits command", "CHECK_SKIP_GATE=1 CHECK_PART=kits ./check.sh", "true", "job run cases-kits"},
+		{"corpus command", "CHECK_SKIP_GATE=1 CHECK_PART=corpus ./check.sh", "true", "job run cases-corpus"},
 		{"matrix_part_absent", "part: [lint, test,", "part: [lint,", "job strategy gate-part"},
 		{"matrix_fail_fast", "fail-fast: false", "fail-fast: true", "job strategy gate-part"},
 		{"workflow defaults", "name: ci\n", "name: ci\ndefaults: {run: {shell: \"true {0}\"}}\n", "top-level key defaults"},

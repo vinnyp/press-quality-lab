@@ -62,6 +62,7 @@ step() { # step <name> <cmd...>
   case "$STEP" in test|test-*) owner="$STEP" ;; esac
   [[ "$PART" == all || "$PART" == "$owner" ]] || return 0
   if [[ "$LIST_STEPS" == 1 ]]; then printf '%s\n' "$STEP"; return 0; fi
+  [[ "${PQL_LIST_ONLY:-0}" != 1 ]] || { echo "list-only run tried to execute $STEP" >&2; exit 3; }
   echo "==> [$STEP] $*"
   "$@" || fail "exit $?"
 }
@@ -156,4 +157,6 @@ done
 step darwin-amd64-build env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go build ./...
 step darwin-amd64-vet env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go vet ./...
 
-if [[ "$LIST_STEPS" == 0 ]]; then echo "GATE PASSED"; fi
+if [[ "$LIST_STEPS" == 0 ]]; then
+  if [[ "$PART" == all ]]; then echo "GATE PASSED"; else echo "GATE PASSED (part $PART)"; fi
+fi

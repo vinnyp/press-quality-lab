@@ -17,7 +17,7 @@ run_step() {
  local name="$1"; shift
  case "$name" in
    gate) [[ "$PART" == all && "${CHECK_SKIP_GATE:-0}" != 1 ]] || return 0 ;;
-   build|collection-state) ;; # Shared prerequisites for kits and corpus.
+   build|collection-state|uv-deps) ;; # Shared prerequisites for kits and corpus.
    corpus-records) [[ "$PART" != kits ]] || return 0 ;;
    *) [[ "$PART" != corpus ]] || return 0 ;;
  esac
@@ -26,12 +26,19 @@ run_step() {
    return 0
  fi
  if [[ "$LIST_STEPS" == 1 ]]; then printf '%s\n' "$name"; return 0; fi
+ [[ "${PQL_LIST_ONLY:-0}" != 1 ]] || { echo "list-only run tried to execute $name" >&2; exit 3; }
  "$@"
 }
 
 check_gate() {
 step gate './gate.sh'
-./gate.sh
+env -u GATE_PART ./gate.sh
+}
+
+check_uv_deps() {
+step uv-deps 'prepare Python schema dependencies'
+need uv
+PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B -c 'import jsonschema, referencing'
 }
 
 check_build() {
@@ -84,9 +91,9 @@ need uv
 JUDGE="${ROOT//\'/\'\\\'\'}"
 PYTHONDONTWRITEBYTECODE=1 uv run runner.py --judge "'$JUDGE/bin/pql' judge" --cases cases
 )
-# Preserve the sealed predecessor independently of the active kit.
 }
 
+# Preserve the sealed predecessor independently of the active kit.
 check_collection_legacy_kit_1_0() {
 step collection-legacy-kit-1.0 'verify sealed collection 1.0 digest'
 (cd docs/specs/conformance-collection-1.0 && shasum -a 256 -c --quiet KIT.sha256)
@@ -229,6 +236,7 @@ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -
 check_engine_recording_schemas() {
 step engine-recording-schemas 'validate engine-written recording sets and plans'
 PQL_REQUIRE_RECORDING_SCHEMA=1 GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test -tags scripted ./cmd/pql -run '^(TestLiveWalkingScorecard|TestLiveWalkingScorecardEchoBaseURL|TestLiveSourceRealRelay)$' -count=1 -timeout=30m
+PQL_REQUIRE_RECORDING_SCHEMA=1 GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test -tags scripted,necessity_test ./cmd/pql -run '^(TestLiveWalkingScorecard|TestLiveWalkingScorecardEchoBaseURL|TestLiveSourceRealRelay)$' -count=1 -timeout=30m
 }
 
 check_jcs_vectors() {
@@ -323,6 +331,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-rule-growth.py
 
 run_step gate check_gate
 run_step build check_build
+run_step uv-deps check_uv_deps
 run_step kit check_kit
 run_step judge-cases check_judge_cases
 run_step collection-legacy-kit-1.0 check_collection_legacy_kit_1_0
