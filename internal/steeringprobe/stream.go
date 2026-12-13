@@ -43,11 +43,28 @@ type Event struct {
 	Raw          map[string]json.RawMessage `json:"-"`
 }
 
+type ControlResponse struct {
+	Raw json.RawMessage
+	At  time.Time
+}
+type controlEnvelope struct {
+	Response struct {
+		Subtype   string          `json:"subtype"`
+		RequestID string          `json:"request_id"`
+		Response  json.RawMessage `json:"response"`
+		Error     string          `json:"error"`
+	} `json:"response"`
+}
+
 // Trial records stream defects as observations, including missing final results.
 type Trial struct {
 	Name, CredentialKind, ExpectedOutcome   string
 	ConfiguredModel, MaxTurns, MaxBudgetUSD string
 	Events                                  []Event
+	ControlResponses                        []ControlResponse
+	PromptAt                                time.Time
+	RouteMarker                             string
+	RouteStopped                            bool
 	InvalidLines                            []string
 	MissingResult                           bool
 	InitBeforePrompt                        bool
@@ -76,13 +93,28 @@ func (t *Trial) line(line string) bool {
 	}
 	return e.Type == "system" && e.Subtype == "init"
 }
-func readStream(r io.Reader, init chan<- time.Time) Trial {
+func readStream(r io.Reader, init chan<- time.Time, controls chan<- ControlResponse, routeDone <-chan struct{}) Trial {
 	t := Trial{MissingResult: true}
 	reader := bufio.NewReader(r)
 	var raw strings.Builder
 	for {
 		line, err := reader.ReadString('\n')
 		raw.WriteString(line)
+		if len(line) != 0 {
+			var kind struct {
+				Type string `json:"type"`
+			}
+			if json.Unmarshal([]byte(line), &kind) == nil && kind.Type == "control_response" {
+				response := ControlResponse{Raw: json.RawMessage(strings.TrimSpace(line)), At: time.Now()}
+				t.ControlResponses = append(t.ControlResponses, response)
+				if controls != nil {
+					select {
+					case controls <- response:
+					case <-routeDone:
+					}
+				}
+			}
+		}
 		if len(line) != 0 && t.line(line) && init != nil {
 			select {
 			case init <- time.Now():
@@ -100,4 +132,4 @@ func readStream(r io.Reader, init chan<- time.Time) Trial {
 }
 
 // Parse reads newline-delimited events without rejecting unknown fields.
-func Parse(r io.Reader) Trial { return readStream(r, nil) }
+func Parse(r io.Reader) Trial { return readStream(r, nil, nil, nil) }

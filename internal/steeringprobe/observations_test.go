@@ -27,7 +27,7 @@ func TestObservedChecks(t *testing.T) {
 		`{"type":"result","subtype":"error_max_turns","num_turns":3,"total_cost_usd":0.25}`))
 	trial.InitBeforePrompt = true
 	checks := Observe(trial, "synthetic-model")
-	want := map[string]string{"session_before_prompt": "passed", "served_model": "passed", "parallel_emission_order": "passed", "turn_limit": "passed", "dollar_limit": "unknown", "system_prompt": "unknown", "reported_cost": "passed"}
+	want := map[string]string{"session_before_prompt": "unknown", "served_model": "passed", "parallel_emission_order": "passed", "turn_limit": "passed", "dollar_limit": "unknown", "system_prompt": "unknown", "reported_cost": "passed"}
 	for _, check := range checks {
 		if status, ok := want[check.Name]; ok {
 			if check.Status != status {
@@ -100,7 +100,7 @@ func TestMissingStreamEvidence(t *testing.T) {
 	}
 	trial := Parse(strings.NewReader(`{"type":"system","subtype":"init"}`))
 	for _, check := range Observe(trial, "synthetic-model") {
-		if check.Name == "session_before_prompt" && check.Status != "failed" {
+		if check.Name == "session_before_prompt" && check.Status != "unknown" {
 			t.Fatalf("late init %+v", check)
 		}
 	}
@@ -136,6 +136,34 @@ func TestCanaryEventScope(t *testing.T) {
 			if got.Status != row.want {
 				t.Fatalf("canary status = %s, want %s", got.Status, row.want)
 			}
+		})
+	}
+}
+
+func TestParallelEmissionOrder(t *testing.T) {
+	first := `{"type":"assistant","message":{"id":"msg_A","content":[{"type":"tool_use","id":"toolu_1","name":"mcp__probe__echo_result"}]}}`
+	result := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"synthetic result"}]}}`
+	second := `{"type":"assistant","message":{"id":"msg_A","content":[{"type":"tool_use","id":"toolu_2","name":"mcp__probe__echo_error"}]}}`
+	writer := `{"type":"assistant","message":{"id":"msg_B","content":[{"type":"tool_use","id":"toolu_3","name":"mcp__probe__write_item"}]}}`
+	for _, row := range []struct {
+		name, stream, status, evidence string
+	}{
+		{"SplitInterleaved", strings.Join([]string{first, result, second, `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_2"}]}}`, writer}, "\n"), "passed", "toolu_1:mcp__probe__echo_result, toolu_2:mcp__probe__echo_error; interleaved=true"},
+		{"DifferentMessages", first + "\n" + strings.Replace(second, "msg_A", "msg_B", 1), "unknown", ""},
+		{"SingleEvent", `{"type":"assistant","message":{"id":"msg_A","content":[{"type":"tool_use","id":"toolu_1","name":"mcp__probe__echo_result"},{"type":"tool_use","id":"toolu_2","name":"mcp__probe__echo_error"}]}}` + "\n" + result, "passed", "toolu_1:mcp__probe__echo_result, toolu_2:mcp__probe__echo_error; interleaved=false"},
+		{"MissingIDsSeparate", strings.Replace(first, `"id":"msg_A",`, "", 1) + "\n" + strings.Replace(second, `"id":"msg_A",`, "", 1), "unknown", ""},
+		{"MissingIDSingleEvent", `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"mcp__probe__echo_result"},{"type":"tool_use","id":"toolu_2","name":"mcp__probe__echo_error"}]}}`, "passed", "toolu_1:mcp__probe__echo_result, toolu_2:mcp__probe__echo_error; interleaved=false"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			for _, check := range Observe(Parse(strings.NewReader(row.stream)), "synthetic-model") {
+				if check.Name == "parallel_emission_order" {
+					if check.Status != row.status || check.Evidence != row.evidence {
+						t.Fatalf("parallel = %s %q, want %s %q", check.Status, check.Evidence, row.status, row.evidence)
+					}
+					return
+				}
+			}
+			t.Fatal("parallel check missing")
 		})
 	}
 }

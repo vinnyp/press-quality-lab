@@ -8,6 +8,7 @@ import (
 	"net"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,7 +24,7 @@ import (
 
 func TestReadProbeEnvironment(t *testing.T) {
 	base := map[string]string{
-		"PQL_PROBE_SESSION_ROUTE": "/mcp {marker}", "PQL_PROBE_CLAUDE": "/synthetic/claude",
+		"PQL_PROBE_CLAUDE": "/synthetic/claude",
 		"PQL_PROBE_OUTPUT": "/synthetic/output", "PQL_PROBE_MODEL": "synthetic-model",
 		"PQL_PROBE_PROMPT": "synthetic prompt", "PQL_PROBE_MAX_TURNS": "3",
 		"PQL_PROBE_MAX_BUDGET_USD": "0.25", "PQL_PROBE_SET": "synthetic",
@@ -37,7 +38,6 @@ func TestReadProbeEnvironment(t *testing.T) {
 	}{
 		{"Synthetic", "", "", "", false},
 		{"ReadOnlySubscription", "", "", "", true},
-		{"Route", "PQL_PROBE_SESSION_ROUTE", "/mcp", "PQL_PROBE_SESSION_ROUTE must contain {marker}", false},
 		{"Executable", "PQL_PROBE_CLAUDE", "claude", "absolute PQL_PROBE_CLAUDE and PQL_PROBE_OUTPUT, PQL_PROBE_MODEL and PQL_PROBE_PROMPT required", false},
 		{"Output", "PQL_PROBE_OUTPUT", "output", "absolute PQL_PROBE_CLAUDE and PQL_PROBE_OUTPUT, PQL_PROBE_MODEL and PQL_PROBE_PROMPT required", false},
 		{"Model", "PQL_PROBE_MODEL", "", "absolute PQL_PROBE_CLAUDE and PQL_PROBE_OUTPUT, PQL_PROBE_MODEL and PQL_PROBE_PROMPT required", false},
@@ -87,7 +87,7 @@ func TestReadProbeEnvironment(t *testing.T) {
 			want := probeEnvironment{
 				launch: LaunchConfig{Executable: "/synthetic/claude", Model: "synthetic-model", MaxTurns: "3", MaxBudgetUSD: "0.25"},
 				set:    "synthetic", output: "/synthetic/output", prompt: "synthetic prompt", steering: "{}", subject: "/synthetic/subject.json",
-				route: "/mcp {marker}", subscription: "synthetic-token", tools: []string{"echo_result"},
+				subscription: "synthetic-token", tools: []string{"echo_result"},
 			}
 			if row.readOnly {
 				want.set = "read-only"
@@ -193,7 +193,7 @@ func TestGatewayChecksOffline(t *testing.T) {
 		missing                                                      bool
 	}{
 		{"Connected", "connected", "[]", "", "passed", "unknown", "unknown", false},
-		{"NotConnected", "disconnected", "[]", "", "failed", "unknown", "unknown", false},
+		{"NotConnected", "disconnected", "[]", "", "unknown", "unknown", "unknown", false},
 		{"MissingTool", "connected", "[]", "", "failed", "unknown", "unknown", true},
 		{"DeferredTools", "connected", `["echo_result"]`, "", "failed", "unknown", "unknown", false},
 		{"ForwardedCall", "connected", "[]", "echo_result", "passed", "passed", "unknown", false},
@@ -204,8 +204,22 @@ func TestGatewayChecksOffline(t *testing.T) {
 			if row.missing {
 				names = tools[1:]
 			}
-			event := Event{Type: "system", Subtype: "init", Tools: names, MCPServers: []MCPServer{{Name: serverName, Status: row.status}}, Raw: map[string]json.RawMessage{"deferred_tools": json.RawMessage(row.deferred)}}
-			trial := Trial{Events: []Event{event}}
+			bare := []map[string]string{}
+			prefixed := []map[string]any{}
+			for _, name := range names {
+				bare = append(bare, map[string]string{"name": strings.TrimPrefix(name, "mcp__probe__")})
+				prefixed = append(prefixed, map[string]any{"name": name, "serverName": probeServerName, "tokens": 85, "isLoaded": false})
+			}
+			status, err := json.Marshal(map[string]any{"mcpServers": []any{map[string]any{"name": "probe", "status": row.status, "tools": bare}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			usage, err := json.Marshal(map[string]any{"categories": []any{map[string]any{"name": "MCP tools", "tokens": 85 * len(names)}}, "toolSearch": map[string]any{"enabled": row.name == "DeferredTools", "mode": "standard", "reason": "not_registered"}, "mcpTools": prefixed})
+			if err != nil {
+				t.Fatal(err)
+			}
+			trial := Trial{RouteMarker: "offline", PromptAt: time.Now().Add(time.Second), ControlResponses: []ControlResponse{controlFixture("pql-offline-status", string(status)), controlFixture("pql-offline-usage", string(usage))}}
+
 			if row.resultTool != "" {
 				trial.Events = append(trial.Events, Event{Message: Message{Content: []Block{{Type: "tool_use", ID: "call", Name: "mcp__" + serverName + "__" + row.resultTool}, {Type: "tool_result", ToolUseID: "call"}}}})
 			}

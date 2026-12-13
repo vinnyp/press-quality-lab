@@ -135,6 +135,9 @@ func PlantInstructions(l *Launch, marker string) (func() error, error) {
 
 // maskCapture walks the captured fields before they acquire a JSON envelope.
 func maskCapture(v reflect.Value, mask func(string) string) error {
+	if v.Type() == reflect.TypeFor[time.Time]() {
+		return nil
+	}
 	if v.Type() == reflect.TypeFor[json.RawMessage]() {
 		if v.Len() == 0 {
 			return nil
