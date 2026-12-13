@@ -416,7 +416,7 @@ func casesBudget(text string) bool {
 		if section == "jobs" && indent == 2 {
 			job = key
 		}
-		if section == "jobs" && job == "cases" && indent == 4 && key == "timeout-minutes" {
+		if section == "jobs" && job == "cases-corpus" && indent == 4 && key == "timeout-minutes" {
 			budgets = append(budgets, strings.TrimSpace(value))
 		}
 	}
@@ -428,10 +428,10 @@ func TestU19CasesBudgetControls(t *testing.T) {
 		name, text string
 		want       bool
 	}{
-		{"Reordered", "jobs:\n  cases:\n    runs-on: ubuntu-24.04\n    # budget\n    timeout-minutes: 120\n", true},
-		{"Missing", "jobs:\n  cases:\n    runs-on: ubuntu-24.04\n", false},
-		{"OtherJob", "jobs:\n  gate:\n    timeout-minutes: 120\n  cases:\n    timeout-minutes: 60\n", false},
-		{"Nested", "jobs:\n  cases:\n    steps:\n      timeout-minutes: 120\n", false},
+		{"Reordered", "jobs:\n  cases-corpus:\n    runs-on: ubuntu-24.04\n    # budget\n    timeout-minutes: 120\n", true},
+		{"Missing", "jobs:\n  cases-corpus:\n    runs-on: ubuntu-24.04\n", false},
+		{"OtherJob", "jobs:\n  gate:\n    timeout-minutes: 120\n  cases-corpus:\n    timeout-minutes: 60\n", false},
+		{"Nested", "jobs:\n  cases-corpus:\n    steps:\n      timeout-minutes: 120\n", false},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			if got := casesBudget(row.text); got != row.want {

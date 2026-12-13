@@ -27,8 +27,16 @@ LIMIT="${GATE_TIMEOUT_SECS:-2400}"
 if [[ "${1:-}" == "--timeout" ]]; then LIMIT="${2:?--timeout needs seconds}"; shift 2; fi
 [[ "$LIMIT" =~ ^[0-9]+$ ]] || { echo "GATE ERROR: timeout must be whole seconds, got '$LIMIT'" >&2; exit 2; }
 
+PART="${GATE_PART:-all}"
+case "$PART" in
+  all|lint|test|test-scripted|test-necessity_test|test-scripted,necessity_test|test-steering-probe) ;;
+  *) echo "GATE ERROR: unknown part '$PART'" >&2; exit 2 ;;
+esac
+LIST_STEPS=0
+if [[ "${1:-}" == --list-steps ]]; then LIST_STEPS=1; shift; fi
+
 # ---- whole-script time limit: re-run ourselves under timeout(1) ----
-if [[ -z "${GATE_INNER:-}" ]]; then
+if [[ "$LIST_STEPS" == 0 && -z "${GATE_INNER:-}" ]]; then
   TO="$(command -v timeout || command -v gtimeout || true)"
   [[ -n "$TO" ]] || { echo "GATE ERROR: need timeout(1) or gtimeout(1) on PATH" >&2; exit 2; }
   rc=0
@@ -50,11 +58,16 @@ fail() { echo "GATE FAILED at step: $STEP${1:+ ($1)}" >&2; exit 1; }
 
 step() { # step <name> <cmd...>
   STEP="$1"; shift
+  local owner=lint
+  case "$STEP" in test|test-*) owner="$STEP" ;; esac
+  [[ "$PART" == all || "$PART" == "$owner" ]] || return 0
+  if [[ "$LIST_STEPS" == 1 ]]; then printf '%s\n' "$STEP"; return 0; fi
   echo "==> [$STEP] $*"
   "$@" || fail "exit $?"
 }
 
-# ---- preflight: pinned versions ----
+# ---- preflight: pinned versions (shared by every part) ----
+if [[ "$LIST_STEPS" == 0 ]]; then
 [[ "$(go env GOVERSION)" == "$PINNED_GO" ]] || fail "go is $(go env GOVERSION), need $PINNED_GO"
 check_tool() { # check_tool <binary> <module path> <version>
   local bin path got
@@ -67,6 +80,8 @@ check_tool() { # check_tool <binary> <module path> <version>
 check_tool staticcheck honnef.co/go/tools "$PINNED_STATICCHECK"
 check_tool errcheck github.com/kisielk/errcheck "$PINNED_ERRCHECK"
 check_tool exhaustive github.com/nishanths/exhaustive "$PINNED_EXHAUSTIVE"
+
+fi
 
 # ---- steps ----
 step build go build ./...
@@ -141,4 +156,4 @@ done
 step darwin-amd64-build env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go build ./...
 step darwin-amd64-vet env GOOS=darwin GOARCH=amd64 GOFLAGS=-mod=readonly go vet ./...
 
-echo "GATE PASSED"
+if [[ "$LIST_STEPS" == 0 ]]; then echo "GATE PASSED"; fi
