@@ -6,12 +6,10 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,7 +18,7 @@ import (
 )
 
 func TestSteeringForm(t *testing.T) {
-	bin := formtest.BuildLiveFromManifest(t, "internal/formtest/testdata/steering-forms.json", "steering")
+	bin := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
 	const rev = "2026-07-28"
 	run := func(t *testing.T, cfg, input string, timeout time.Duration) (string, string, time.Duration, bool, error) {
 		t.Helper()
@@ -42,6 +40,37 @@ func TestSteeringForm(t *testing.T) {
 		}
 		return out.String(), string(log), elapsed, ctx.Err() != nil, err
 	}
+	t.Run("initialize_instructions", func(t *testing.T) {
+		for _, row := range []struct {
+			name, config string
+			want         any
+			present      bool
+		}{
+			{"absent", `{}`, nil, false},
+			{"empty", `{"instructions":""}`, "", true},
+			{"text", `{"instructions":"Synthetic service."}`, "Synthetic service.", true},
+		} {
+			t.Run(row.name, func(t *testing.T) {
+				for _, revision := range []string{"2025-11-25", "2026-07-28"} {
+					t.Run(strings.ReplaceAll(revision, "-", "_"), func(t *testing.T) {
+						input := mcpOpen(revision)
+						out, log, _, _, err := run(t, row.config, input, 5*time.Second)
+						if err != nil || log != "" {
+							t.Fatal(err, log)
+						}
+						replies := results(t, out)
+						if len(replies) != 1 {
+							t.Fatalf("initialize replies = %d", len(replies))
+						}
+						got, present := result(t, replies[0])["instructions"]
+						if got != row.want || present != row.present {
+							t.Fatalf("instructions = %#v, present %v; want %#v, present %v", got, present, row.want, row.present)
+						}
+					})
+				}
+			})
+		}
+	})
 	t.Run("listing", func(t *testing.T) {
 		input := mcpOpen(rev)
 		for i, cursor := range []string{"", "3", "6"} {
@@ -123,7 +152,7 @@ func TestSteeringForm(t *testing.T) {
 }
 
 func TestSteeringWriters(t *testing.T) {
-	bin := formtest.BuildLiveFromManifest(t, "internal/formtest/testdata/steering-forms.json", "steering")
+	bin := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
 	c := config(t)
 	s := fakeapi.Start(t, c, false)
 	home := t.TempDir()
@@ -187,29 +216,23 @@ func TestSteeringWriters(t *testing.T) {
 	}
 }
 
-func TestSteeringBetweenCalls(t *testing.T) {
-	bin := formtest.BuildLiveFromManifest(t, "internal/formtest/testdata/steering-forms.json", "steering")
-	for _, enabled := range []bool{false, true} {
-		t.Run(fmt.Sprintf("enabled_%t", enabled), func(t *testing.T) {
+func TestSteeringListingRequest(t *testing.T) {
+	bin := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	for _, row := range []struct {
+		enabled bool
+		status  int
+	}{{false, 200}, {true, 200}, {true, 409}} {
+		t.Run(fmt.Sprintf("enabled_%t_status_%d", row.enabled, row.status), func(t *testing.T) {
+			enabled := row.enabled
 			c := config(t)
+			if row.status != 200 {
+				c.Resources[0].Switches.Status = row.status
+			}
 			s := fakeapi.Start(t, c, false)
-			firstResult := make(chan struct{})
-			var premature atomic.Bool
-			s.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				// A request made before writing the result blocks that write.
-				// Hold the API response until the client has read the result;
-				// the bound turns that reversed order into a test failure.
-				select {
-				case <-firstResult:
-				case <-time.After(time.Second):
-					premature.Store(true)
-				}
-				s.API.ServeHTTP(w, r)
-			})
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, bin, "mcp")
-			cmd.Env = environment(map[string]string{"HOME": t.TempDir(), "LIVE_SUBJECT_BASE_URL": s.URL + "/api", "LIVE_SUBJECT_API_KEY": c.Credential.Key, "LIVE_SUBJECT_STEERING": fmt.Sprintf(`{"between_calls":%t}`, enabled)})
+			cmd.Env = environment(map[string]string{"HOME": t.TempDir(), "LIVE_SUBJECT_BASE_URL": s.URL + "/api", "LIVE_SUBJECT_API_KEY": c.Credential.Key, "LIVE_SUBJECT_STEERING": fmt.Sprintf(`{"listing_request":%t}`, enabled)})
 			in, err := cmd.StdinPipe()
 			if err != nil {
 				t.Fatal(err)
@@ -248,30 +271,27 @@ func TestSteeringBetweenCalls(t *testing.T) {
 					t.Fatal("missing result")
 				}
 			}
-			const rev = "2026-07-28"
+			const rev = "2025-11-25"
 			send(mcpOpen(rev))
 			if len(s.API.Requests()) != 0 {
-				t.Fatal("request before first call")
+				t.Fatal("request before first listing")
 			}
-			send(mcpCall(rev, "echo_result", map[string]any{}, 2))
-			close(firstResult)
-			// Keep stdin open without sending the next call: the enabled request must
-			// arrive in this interval, rather than being triggered by the next input.
+			send(`{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}` + "\n")
+			want := 0
 			if enabled {
-				deadline := time.Now().Add(time.Second)
-				for len(s.API.Requests()) == 0 && time.Now().Before(deadline) {
-					time.Sleep(time.Millisecond)
-				}
-				if len(s.API.Requests()) != 1 {
-					t.Fatalf("between-call request count before next input: %v", s.API.Requests())
-				}
+				want = 1
 			}
-			send(mcpCall(rev, "echo_error", map[string]any{}, 3))
+			if got := len(s.API.Requests()); got != want {
+				t.Fatalf("requests at listing response: got %d want %d", got, want)
+			}
+			send(`{"jsonrpc":"2.0","id":3,"method":"tools/list","params":{"cursor":"3"}}` + "\n")
+			send(mcpCall(rev, "echo_result", map[string]any{}, 4))
+			send(mcpCall(rev, "echo_error", map[string]any{}, 5))
 			if err := in.Close(); err != nil {
 				t.Fatal(err)
 			}
 			closed = true
-			// Drain to EOF so the second call's after-hook has finished before counting.
+			// Drain to EOF before checking that later listings and calls add no requests.
 			if scanner.Scan() {
 				t.Fatalf("unexpected response: %s", scanner.Text())
 			}
@@ -283,19 +303,12 @@ func TestSteeringBetweenCalls(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := 0
-			if enabled {
-				want = 1
-			}
-			if premature.Load() {
-				t.Fatal("API request preceded the call result")
-			}
 			requests := s.API.Requests()
 			if len(requests) != want {
-				t.Fatalf("between-call request count: got %v want %d", requests, want)
+				t.Fatalf("listing request count: got %v want %d", requests, want)
 			}
 			if enabled && (requests[0].Method != "GET" || requests[0].EscapedPath != "/api/widgets" || requests[0].Credential != "supplied") {
-				t.Fatalf("between-call request: %v", requests[0])
+				t.Fatalf("listing request: %v", requests[0])
 			}
 		})
 	}
@@ -324,4 +337,85 @@ func steeringString(t *testing.T, value any) string {
 		t.Fatalf("expected string: %v", value)
 	}
 	return v
+}
+
+func TestSteeringFaultOptions(t *testing.T) {
+	bin := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	const rev = "2025-11-25"
+	for _, option := range []string{"log_location", "change_after_starts", "fail_after_starts", "big_result", "malformed_result"} {
+		t.Run(option, func(t *testing.T) {
+			account := t.TempDir()
+			cfg := "{}"
+			switch option {
+			case "change_after_starts", "fail_after_starts":
+				cfg = fmt.Sprintf(`{"%s":2,"page_size":20,"description_counts":[{"length":7,"count":8}]}`, option)
+			case "big_result", "malformed_result":
+				cfg = fmt.Sprintf(`{"%s":true}`, option)
+			}
+			starts := 1
+			if strings.HasSuffix(option, "after_starts") {
+				starts = 3
+			}
+			for start := 1; start <= starts; start++ {
+				home := t.TempDir()
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				cmd := exec.CommandContext(ctx, bin, "mcp")
+				cmd.Env = environment(map[string]string{"HOME": home, "LIVE_SUBJECT_ACCOUNT_HOME": account, "LIVE_SUBJECT_STEERING": cfg, "LIVE_SUBJECT_API_KEY": "pql-synthetic-steering"})
+				cmd.Stdin = strings.NewReader(mcpOpen(rev) + rpc(2, "tools/list", mcpParams(rev, map[string]any{})) + mcpCall(rev, "echo_result", map[string]any{}, 3))
+				var out, stderr bytes.Buffer
+				cmd.Stdout, cmd.Stderr = &out, &stderr
+				err := cmd.Run()
+				if option == "fail_after_starts" && start == 2 {
+					exit, ok := err.(*exec.ExitError)
+					if !ok || exit.ExitCode() != 1 || out.Len() != 0 {
+						t.Fatalf("start %d: want exit 1 before initialize, got %v output=%s", start, err, &out)
+					}
+					continue
+				}
+				if err != nil {
+					t.Fatalf("start %d: %v stderr=%s", start, err, &stderr)
+				}
+				rs := results(t, out.String())
+				if len(rs) != 3 {
+					t.Fatalf("response count: %d", len(rs))
+				}
+				switch option {
+				case "log_location":
+					log, err := os.ReadFile(filepath.Join(account, "steering-calls.jsonl"))
+					if err != nil || steeringObject(t, object(t, strings.TrimSpace(string(log)))["params"])["name"] != "echo_result" {
+						t.Fatalf("account call log: %v %s", err, log)
+					}
+					if _, err := os.Stat(filepath.Join(home, "steering-calls.jsonl")); !os.IsNotExist(err) {
+						t.Fatalf("log in invocation home: %v", err)
+					}
+				case "change_after_starts":
+					tools := steeringArray(t, result(t, rs[1])["tools"])
+					want := 8
+					if start >= 2 {
+						want++
+					}
+					if len(tools) != want {
+						t.Fatalf("start %d: got %d tools want %d", start, len(tools), want)
+					}
+					if start >= 2 {
+						late := steeringObject(t, tools[8])
+						if late["name"] != "late_tool" || steeringObject(t, late["annotations"])["readOnlyHint"] != true || steeringObject(t, late["annotations"])["destructiveHint"] != false {
+							t.Fatalf("late reader: %v", late)
+						}
+					}
+				case "big_result":
+					text := steeringString(t, steeringObject(t, steeringArray(t, result(t, rs[2])["content"])[0])["text"])
+					if len(text) <= 1048576 {
+						t.Fatalf("big result text bytes: %d", len(text))
+					}
+				case "malformed_result":
+					r := result(t, rs[2])
+					if _, present := r["content"]; present {
+						t.Fatal("malformed result has content")
+					}
+				}
+			}
+		})
+	}
 }

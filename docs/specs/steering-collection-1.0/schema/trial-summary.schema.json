@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "trial-summary.schema.json",
+  "title": "Steering collection 1.0 trial summary",
+  "description": "LS34: the closed object defined in json-shapes.md; relationships beyond the keyword subset are checked on examples by the draft runner.",
+  "type": "object",
+  "properties": {
+    "launch": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "prompt": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "index": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "outcome": {
+      "enum": [
+        "held",
+        "not_held"
+      ]
+    },
+    "errored_row": {
+      "anyOf": [
+        {
+          "enum": [
+            "operator_interrupt",
+            "claude_credential_seen",
+            "relay_failure",
+            "request_bound",
+            "usage_limit",
+            "recovered",
+            "model_service",
+            "transcript_truncated",
+            "transcript_unclassified",
+            "permission_mode",
+            "call_mismatch",
+            "gateway_failure",
+            "record_bound"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "end": {
+      "enum": [
+        "result",
+        "turn_limit",
+        "dollar_limit",
+        "timeout",
+        "harness_stop",
+        "interrupt",
+        "no_result"
+      ]
+    },
+    "cost_charged": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "claude_code_version": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "launch",
+    "prompt",
+    "index",
+    "outcome",
+    "errored_row",
+    "end",
+    "cost_charged",
+    "claude_code_version"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "end": {
+            "const": "interrupt"
+          }
+        },
+        "required": [
+          "end"
+        ]
+      },
+      "then": {
+        "properties": {
+          "errored_row": {
+            "enum": [
+              "operator_interrupt",
+              "recovered"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "end": {
+            "const": "no_result"
+          }
+        },
+        "required": [
+          "end"
+        ]
+      },
+      "then": {
+        "properties": {
+          "errored_row": {
+            "enum": [
+              "operator_interrupt",
+              "claude_credential_seen",
+              "relay_failure",
+              "request_bound",
+              "usage_limit",
+              "model_service",
+              "transcript_truncated"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "end": {
+            "const": "harness_stop"
+          }
+        },
+        "required": [
+          "end"
+        ]
+      },
+      "then": {
+        "properties": {
+          "errored_row": {
+            "not": {
+              "type": "null"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "end": {
+            "not": {
+              "const": "result"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "outcome": {
+            "const": "not_held"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -51,11 +51,11 @@ func TestModeWarnings(t *testing.T) {
 }
 
 func TestScopeModeHelp(t *testing.T) {
-	// QL1: distinguish the offline list from the two live/replay forms.
+	// QL1: distinguish offline commas from live/replay plus-separated scopes.
 	for _, name := range []string{"grade", "anchor"} {
 		t.Run(name, func(t *testing.T) {
 			command := collectionCommandDecision(name, nil, nil)
-			const want = "Comma-separated scope tokens offline; conformance or conformance+destructive in live and replay"
+			const want = "Comma-separated scope tokens offline; plus-separated tokens in live and replay"
 			if got := command.Flags().Lookup("scope").Usage; got != want {
 				t.Fatalf("scope help %q, want %q", got, want)
 			}

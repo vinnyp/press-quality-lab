@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/store"
@@ -63,7 +64,7 @@ func TestU18UnreadOverrunKeepsVerdicts(t *testing.T) {
 			t.Fatal(e)
 		}
 		live := subjectObject(s["live"])
-		example := costRead(t, "../../docs/specs/conformance-collection-1.2/cases/case-190/subject.json")
+		example := costRead(t, kitpath.Resolve(".", kitpath.Active)+"/cases/case-190/subject.json")
 		command := subjectObject(subjectArray(subjectObject(example["live"])["commands"])[0])
 		command["words"], command["needs_credential"], command["prints_source"] = strictjson.Array{}, false, false
 		command["calls"], command["cost_per_call"], command["store_only_args"] = strictjson.Object{"min": strictjson.Number("1"), "max": strictjson.Number("1")}, "0.25", nil

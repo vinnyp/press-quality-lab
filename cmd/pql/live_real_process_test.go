@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
+	"github.com/vinnyp/press-quality-lab/internal/rulebook"
 	"os"
 	"path/filepath"
 	"strings"
@@ -109,6 +110,7 @@ func TestLiveSourceRealScenario(t *testing.T) {
 	if mode == "sync_wire_basic" {
 		p.LiveBindings["LIVE_SUBJECT_USER"] = "pql-synthetic-user"
 	}
+	p.Plan.Scopes = []rulebook.Scope{rulebook.ConformanceScope}
 	p.Binary.Digest = fmt.Sprintf("%x", copy.Sum)
 	if mode == "recording" {
 		p.StatedPlan = strictjson.Object{"invocations": strictjson.Array{strictjson.Object{"target": strictjson.Object{"words": strictjson.Array{"list"}}, "max_calls": strictjson.Number("1"), "cost_per_call": "0.25"}}}

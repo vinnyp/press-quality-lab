@@ -4,9 +4,11 @@ package main
 
 import (
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/agent"
 	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"io"
 	"os"
@@ -135,3 +137,21 @@ func prepareGradeDependencies(o commandOptions, d *grade.Dependencies) {
 }
 
 func selectedNamedList() []byte { return scripted.NamedListBytes() }
+
+func newSteeringAgent(data []byte) (agent.Agent, error) {
+	s, e := scripted.ReadAgentScriptBytes(data)
+	if e != nil {
+		return nil, e
+	}
+	return scripted.NewAgent(s)
+}
+func configureSteeringAgent(d *grade.Dependencies) {
+	d.SteeringSampling = func(data []byte) (any, error) {
+		s, e := scripted.ReadAgentScriptBytes(data)
+		if e != nil {
+			return nil, e
+		}
+		v, _ := strictjson.Read(s.Sampling, strictjson.Bounds{Bytes: len(s.Sampling), Depth: 64, NumberChars: 128, ExponentDigits: 8}, nil)
+		return v, nil
+	}
+}

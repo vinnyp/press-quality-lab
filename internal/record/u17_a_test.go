@@ -7,12 +7,13 @@ import (
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/decide"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
 func TestU17LiveActionCells(t *testing.T) {
-	b, err := os.ReadFile("../../docs/specs/conformance-collection-1.2/live-and-replay.md")
+	b, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/live-and-replay.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +72,7 @@ func TestU17RecordBoundary(t *testing.T) {
 }
 
 func TestU17AllCauseRecordsAndActions(t *testing.T) {
-	b, err := os.ReadFile("../../docs/specs/conformance-collection-1.2/live-and-replay.md")
+	b, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/live-and-replay.md")
 	if err != nil {
 		t.Fatal(err)
 	}

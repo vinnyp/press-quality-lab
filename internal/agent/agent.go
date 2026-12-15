@@ -1,0 +1,101 @@
+// Package agent defines observations from an agent under test. It makes no
+// decisions about trial outcomes, errored rows, pools, or verdicts.
+package agent
+
+import (
+	"context"
+	"encoding/json"
+)
+
+// Agent is launched once per trial. Send receives the complete user text;
+// its caller owns framing, durable marks, masking, and journal comparison.
+// Stop may be called concurrently with Send and must unblock it.
+type Agent interface {
+	Launch(context.Context, LaunchOptions) (SessionReport, error)
+	Send(context.Context, string) (Observations, error)
+	Stop() error
+}
+
+// LaunchOptions identifies the already-started trial gateway.
+type LaunchOptions struct {
+	Launch                         uint64
+	Prompt, Socket, Token, BuildID string
+	FrameBytes                     uint32
+	// Observe receives each raw stream or standard-error chunk as it arrives.
+	Observe func([]byte)
+}
+
+// LaunchFailure names the failed launch step, before any prompt is sent.
+type LaunchFailure struct {
+	Launch *uint64 `json:"launch"`
+	Prompt *string `json:"prompt"`
+	Row    string  `json:"row"`
+	Cost   *string `json:"-"` // reported launch cost, kept in the launch record
+	Step   int     `json:"-"`
+	Cause  error   `json:"-"`
+}
+
+func (f *LaunchFailure) Error() string {
+	if f.Cause != nil {
+		return f.Row + ": " + f.Cause.Error()
+	}
+	return f.Row
+}
+func (f *LaunchFailure) Unwrap() error { return f.Cause }
+
+// SessionReport describes the isolation report before the prompt. Models are
+// availability observations, not a decision about the planned model.
+type SessionReport struct {
+	Models                      []string
+	Sampling                    json.RawMessage
+	Servers                     []Server
+	Tools                       []string
+	ToolSearch, DeferredTools   bool
+	Extensions                  []string
+	OutputStyle, PermissionMode string
+	Cost                        *string
+}
+type Server struct {
+	Name, Status string
+	Tools        []string
+}
+
+// Call is a transcript emission. Rejected and Unsent carry the stream's
+// client-side evidence. Reply is the gateway reply, when one was received.
+// Arguments retain every JSON value, including scalars and null.
+type Call struct {
+	Message          int
+	Name             string
+	Arguments        json.RawMessage
+	Rejected, Unsent bool
+	Reply            json.RawMessage
+	RPCError         json.RawMessage // a completed JSON-RPC error; pairing determines its fate
+}
+
+// Message is the script's reported stdout message, after omitted calls have
+// been removed. Value preserves the script's exact JSON values.
+type Message struct {
+	Model string
+	Value json.RawMessage
+}
+
+// Observations holds only facts from the agent. The engine combines these with
+// gateway and relay observations before making a trial record.
+type Observations struct {
+	Text     string
+	Calls    []Call
+	Messages []Message
+	Models   []string
+	Sampling json.RawMessage
+	End      string
+	Cost     *string
+	Evidence []string
+	Refusals []int // message ordinals that declined the task
+}
+
+// CredentialScanner lets a live agent's private credential binding answer
+// containment queries without giving that value to the subject or relay.
+// The scripted agent has no Claude credential and does not implement it.
+type CredentialScanner interface {
+	ContainsClaudeCredential(string) bool
+}

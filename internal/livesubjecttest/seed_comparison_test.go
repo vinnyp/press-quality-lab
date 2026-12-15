@@ -13,6 +13,7 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/fakeapi"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
 // TestSeedComparison records both observations, including differences, for U5's
@@ -22,7 +23,7 @@ func TestSeedComparison(t *testing.T) {
 	if destination == "" {
 		t.Skip("set PQL_SEED_COMPARISON to an external report file")
 	}
-	raw, err := os.ReadFile("../../docs/specs/conformance-collection-1.2/subjects/live-forms.json")
+	raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/subjects/live-forms.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,5 @@
 # Init tasks of the launcher binary for linux/amd64 (the CI runner), in order.
+# Includes the gateway and its stdio helper; neither adds an init task.
 internal/bytealg
 internal/runtime/gc/scan
 runtime

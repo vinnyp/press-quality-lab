@@ -11,6 +11,7 @@ import (
 // subjectRead is protected by Handler.mu until finished. Reservations preserve
 // refusal order even when the bodies finish in a different order.
 type subjectRead struct {
+	ctx                                       context.Context
 	finished, clean, closed, cleanBeforeClose bool
 	previous, reported                        chan struct{}
 }
@@ -28,7 +29,7 @@ func (h *Handler) reserveRefusal(r *subjectRead) {
 // that reservation is then released without emitting a refusal. A server start
 // keeps the Close snapshot because its process outlives the window.
 func (h *Handler) closeReads(s *segment) {
-	if s.inv.Tool || s.inv.Engine {
+	if s.inv.Tool || s.inv.Engine || s.inv.SteeringTool {
 		return
 	}
 	for _, r := range s.reads {
@@ -73,6 +74,9 @@ func (r *subjectReader) Read(p []byte) (int, error) {
 	}
 	// Stop may race the deadline installation. Never replace its interruption
 	// with a future deadline, even on the next read of an already buffered body.
+	if r.state.ctx != nil && r.state.ctx.Err() != nil {
+		return 0, r.state.ctx.Err()
+	}
 	if r.h.gradeCtx.Err() != nil {
 		return 0, r.h.gradeCtx.Err()
 	}
@@ -87,7 +91,11 @@ func (r *subjectReader) Read(p []byte) (int, error) {
 
 func (h *Handler) readSubject(controller *http.ResponseController, body io.Reader, whole time.Time, state *subjectRead) ([]byte, bool, error) {
 	done := make(chan struct{})
-	stop := context.AfterFunc(h.gradeCtx, func() {
+	readCtx := h.gradeCtx
+	if state.ctx != nil {
+		readCtx = state.ctx
+	}
+	stop := context.AfterFunc(readCtx, func() {
 		defer close(done)
 		if err := controller.SetReadDeadline(time.Now()); !benignDeadline(err) {
 			h.report(err)

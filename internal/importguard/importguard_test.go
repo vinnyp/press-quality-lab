@@ -91,6 +91,12 @@ func dependencyProblems(packages []listedPackage, target string) []string {
 		for _, raw := range append(append([]string(nil), p.Imports...), p.Deps...) {
 			dep := packageName(raw)
 			d := strings.TrimPrefix(dep, module+"/internal/")
+			if local == "steering" && slices.Contains([]string{"mcp", "gateway", "relay", "relaywire", "unconfined", "confine"}, d) {
+				problems = append(problems, name+": forbidden steering dependency "+dep)
+			}
+			if local == "agent" && !standard[dep] {
+				problems = append(problems, name+": nonstandard agent dependency "+dep)
+			}
 			if local == "gateway" && slices.Contains([]string{"unconfined", "relay", "confine", "judge", "store", "standing"}, d) {
 				problems = append(problems, name+": forbidden gateway dependency "+dep)
 			}
@@ -1155,6 +1161,53 @@ func TestGatewayDependencies(t *testing.T) {
 		p := listedPackage{ImportPath: module + "/internal/" + local, Imports: []string{module + "/internal/strictjson", "io"}}
 		if got := dependencyProblems([]listedPackage{p}, "darwin"); len(got) != 0 {
 			t.Fatal(got)
+		}
+	}
+}
+
+func TestAgentDependencies(t *testing.T) {
+	name := module + "/internal/agent"
+	for _, transitive := range []bool{false, true} {
+		for _, dep := range []string{"fmt", module + "/internal/strictjson", "example.invalid/other"} {
+			p := listedPackage{ImportPath: name}
+			if transitive {
+				p.Deps = []string{dep}
+			} else {
+				p.Imports = []string{dep}
+			}
+			var want []string
+			if dep != "fmt" {
+				want = []string{name + ": nonstandard agent dependency " + dep}
+			}
+			got := dependencyProblems([]listedPackage{p, {ImportPath: "fmt", Standard: true}}, "linux")
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("dependency %s transitive %t: got %v want %v", dep, transitive, got, want)
+			}
+		}
+	}
+}
+
+func TestSteeringDependencies(t *testing.T) {
+	for _, dep := range []string{"mcp", "gateway", "relay", "relaywire", "unconfined", "confine", "jcs"} {
+		for _, transitive := range []bool{false, true} {
+			p := listedPackage{ImportPath: module + "/internal/steering"}
+			path := module + "/internal/" + dep
+			if transitive {
+				p.Deps = []string{path}
+			} else {
+				p.Imports = []string{path}
+			}
+			var want []string
+			if dep != "jcs" {
+				want = []string{p.ImportPath + ": forbidden steering dependency " + path}
+			}
+			if !transitive && (dep == "unconfined" || dep == "confine") {
+				want = append(want, p.ImportPath+": source selected outside cmd/pql")
+			}
+			slices.Sort(want)
+			if got := dependencyProblems([]listedPackage{p}, "darwin"); !reflect.DeepEqual(got, want) {
+				t.Fatalf("%s transitive %t: got %v want %v", dep, transitive, got, want)
+			}
 		}
 	}
 }

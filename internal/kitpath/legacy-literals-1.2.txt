@@ -1,0 +1,9 @@
+# Sealed kit constant and digest verification.
+internal/kitpath/kitpath.go
+check.sh
+# Migration history reproduces the sealed predecessor.
+scripts/migrate-collection-1.2.py
+scripts/migrate-promotion-fixtures.py
+scripts/test_migrate_collection.py
+# Historical document and privacy controls inspect sealed artifacts.
+internal/docrefs/u19_guards_test.go

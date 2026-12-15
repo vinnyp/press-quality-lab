@@ -8,6 +8,7 @@ import (
 	"math/big"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/gatewaywire"
@@ -45,10 +46,12 @@ const (
 
 // CallRecord describes one arrival and its completed observations.
 type CallRecord struct {
+	Arguments, Result, RPCError json.RawMessage
 	Order                       uint64
 	ConnectionID, Tool, Outcome string
 	Arrived, Finished           time.Time
 	SubjectExited               bool
+	CredentialSeen              bool
 }
 
 type subject interface {
@@ -66,12 +69,20 @@ type Server struct {
 	instructions json.RawMessage
 	canonical    []byte
 	counts       map[string]int
+	declared     map[string]bool
+	forwarded    int
+	subjectGone  bool
+	stopping     atomic.Bool
 	mu           sync.Mutex
 	journal      []CallRecord
+	storedOutput [][]byte
 }
 
 // StartServer starts and lists the subject before a helper can be served.
 func StartServer(options mcp.Options, config ServerConfig) (*Server, error) {
+	if err := validateServerConfig(config); err != nil {
+		return nil, err
+	}
 	c, opening, err := mcp.Start(options)
 	if err != nil {
 		if c != nil {
@@ -79,29 +90,24 @@ func StartServer(options mcp.Options, config ServerConfig) (*Server, error) {
 		}
 		return nil, err
 	}
+	return prepareStartedServer(c, opening, config)
+}
+
+func prepareStartedServer(c subject, opening mcp.Answer, config ServerConfig) (*Server, error) {
 	s, err := prepareServer(c, opening, config)
-	if err != nil {
-		return nil, errors.Join(err, c.Close())
+	if err == nil {
+		return s, nil
 	}
-	return s, nil
+	closeErr := c.Close()
+	if !mcp.IsEngineFailure(err) {
+		return nil, &SubjectStartError{errors.Join(err, closeErr)}
+	}
+	return nil, errors.Join(err, closeErr)
 }
 
 func prepareServer(c subject, opening mcp.Answer, config ServerConfig) (*Server, error) {
-	if config.FrameBytes == 0 || config.ResultBytes <= 0 || config.CallBound <= 0 || config.Masker == nil {
-		return nil, errors.New("gateway server bounds and masker required")
-	}
-	for _, text := range []struct{ name, value string }{
-		{"RefusalText", config.RefusalText},
-		{"SubjectGoneText", config.SubjectGoneText},
-		{"PastBoundText", config.PastBoundText},
-		{"ResultTooLargeText", config.ResultTooLargeText},
-		{"SubjectFaultedText", config.SubjectFaultedText},
-		{"MethodNotFoundText", config.MethodNotFoundText},
-		{"InvalidRequestText", config.InvalidRequestText},
-	} {
-		if text.value == "" {
-			return nil, errors.New("gateway server requires " + text.name)
-		}
+	if err := validateServerConfig(config); err != nil {
+		return nil, err
 	}
 	if opening.Kind != "result" || opening.Faulted || opening.Cut {
 		return nil, errors.New("gateway subject initialize failed")
@@ -113,7 +119,10 @@ func prepareServer(c subject, opening mcp.Answer, config ServerConfig) (*Server,
 	if listing.Kind != "result" || listing.Faulted || listing.Cut {
 		return nil, errors.New("gateway subject listing failed")
 	}
-	s := &Server{config: config, subject: c, counts: map[string]int{}}
+	if len(tools) > 128 {
+		return nil, errors.New("gateway listing exceeds 128 tools")
+	}
+	s := &Server{storedOutput: [][]byte{opening.Stdout, listing.Stdout}, config: config, subject: c, counts: map[string]int{}}
 	s.config.Forwarded = make(map[string]int, len(config.Forwarded))
 	for k, v := range config.Forwarded {
 		s.config.Forwarded[k] = v
@@ -123,13 +132,17 @@ func prepareServer(c subject, opening mcp.Answer, config ServerConfig) (*Server,
 		return nil, err
 	}
 	if raw, ok := init["instructions"]; ok {
+		if len(bytes.TrimSpace(raw)) == 0 || bytes.TrimSpace(raw)[0] != '"' {
+			return nil, errors.New("invalid instructions type")
+		}
 		s.instructions, err = s.mask(raw)
 		if err != nil {
 			return nil, err
 		}
 	}
 	normalized := make([]map[string]json.RawMessage, 0, len(tools))
-	names := make(map[string]string, len(tools))
+	names := make(map[string]bool, len(tools))
+	s.declared = names
 	meta, err := json.Marshal(map[string]int{"anthropic/maxResultSizeChars": config.MaxResultSizeChars})
 	if err != nil {
 		return nil, err
@@ -140,26 +153,59 @@ func prepareServer(c subject, opening mcp.Answer, config ServerConfig) (*Server,
 			return nil, err
 		}
 		var name string
-		if err := json.Unmarshal(tool["name"], &name); err != nil {
+		if err := json.Unmarshal(tool["name"], &name); err != nil || !validToolName(name) {
+			return nil, errors.New("invalid tool name")
+		}
+		if config.Masker.ContainsCredential(name) {
+			return nil, errors.New("credential in tool name")
+		}
+		if names[name] {
+			return nil, errors.New("duplicate tool name")
+		}
+		names[name] = true
+		kept := map[string]json.RawMessage{}
+		kept["name"], err = marshalServed(name)
+		if err != nil {
 			return nil, err
 		}
-		kept := map[string]json.RawMessage{}
-		for _, key := range []string{"name", "description", "inputSchema", "annotations"} {
+		for _, key := range []string{"description", "inputSchema", "annotations"} {
 			if value, ok := tool[key]; ok {
-				kept[key], err = s.mask(value)
+				kind := byte('{')
+				if key == "description" {
+					kind = '"'
+				}
+				if len(bytes.TrimSpace(value)) == 0 || bytes.TrimSpace(value)[0] != kind {
+					return nil, errors.New("invalid " + key + " type")
+				}
+				if err := s.listingKeys(value); err != nil {
+					return nil, err
+				}
+				kept[key], err = s.maskValues(value, nil, false)
 				if err != nil {
 					return nil, err
 				}
 			}
 		}
 		kept["_meta"] = meta
-		names[string(kept["name"])] = s.config.Masker.Live(name)
 		normalized = append(normalized, kept)
 	}
-	s.tools, err = json.Marshal(normalized)
+	sort.SliceStable(normalized, func(i, j int) bool {
+		return string(normalized[i]["name"]) < string(normalized[j]["name"])
+	})
+	raw, err := marshalServed(normalized)
 	if err != nil {
 		return nil, err
 	}
+
+	value, ok := strictjson.Read(raw, strictjson.Bounds{Bytes: len(raw), Depth: len(raw), NumberChars: len(raw), ExponentDigits: len(raw)}, nil)
+	if !ok {
+		return nil, errors.New("invalid served tool list")
+	}
+	s.canonical, err = jcs.Canonical(value)
+	if err != nil {
+		return nil, err
+	}
+	s.tools = append(json.RawMessage(nil), s.canonical...)
 	listed, err := s.respond("setup", []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
 	if err != nil {
 		return nil, err
@@ -167,19 +213,52 @@ func prepareServer(c subject, opening mcp.Answer, config ServerConfig) (*Server,
 	if len(listed) > int(config.FrameBytes) {
 		return nil, errors.New("gateway tool list exceeds frame bound")
 	}
-	sort.SliceStable(normalized, func(i, j int) bool {
-		return names[string(normalized[i]["name"])] < names[string(normalized[j]["name"])]
-	})
-	raw, err := json.Marshal(normalized)
-	if err != nil {
-		return nil, err
+	return s, nil
+}
+
+func validToolName(name string) bool {
+	if len(name) < 1 || len(name) > 128 {
+		return false
 	}
-	value, ok := strictjson.Read(raw, strictjson.Bounds{Bytes: len(raw), Depth: len(raw), NumberChars: len(raw), ExponentDigits: len(raw)}, nil)
-	if !ok {
-		return nil, errors.New("invalid served tool list")
+	for i := range len(name) {
+		c := name[i]
+		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '.' || c == '/' || c == '-') {
+			return false
+		}
 	}
-	s.canonical, err = jcs.Canonical(value)
-	return s, err
+	return true
+}
+
+// listingKeys refuses credentials in keys before the value masker can alter them.
+func (s *Server) listingKeys(raw json.RawMessage) error {
+	var value any
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(&value); err != nil {
+		return err
+	}
+	var walk func(any) error
+	walk = func(value any) error {
+		switch v := value.(type) {
+		case map[string]any:
+			for key, child := range v {
+				if s.config.Masker.ContainsCredential(key) {
+					return errors.New("credential in listing key")
+				}
+				if err := walk(child); err != nil {
+					return err
+				}
+			}
+		case []any:
+			for _, child := range v {
+				if err := walk(child); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
+	return walk(value)
 }
 
 // CanonicalTools returns the sorted RFC 8785 snapshot.
@@ -189,7 +268,7 @@ func (s *Server) CanonicalTools() []byte { return append([]byte(nil), s.canonica
 func (s *Server) Instructions() json.RawMessage {
 	return append(json.RawMessage(nil), s.instructions...)
 }
-func (s *Server) Close() error { return s.subject.Close() }
+func (s *Server) Close() error { s.stopping.Store(true); return s.subject.Close() }
 func (s *Server) CallJournal() []CallRecord {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -198,6 +277,22 @@ func (s *Server) CallJournal() []CallRecord {
 
 // mask walks decoded strings, keys and numbers so JSON encoding cannot hide a value.
 func (s *Server) mask(raw json.RawMessage) (json.RawMessage, error) {
+	return s.maskObserved(raw, nil)
+}
+
+func (s *Server) maskObserved(raw json.RawMessage, seen *bool) (json.RawMessage, error) {
+	return s.maskValues(raw, seen, true)
+}
+
+func (s *Server) maskValues(raw json.RawMessage, seen *bool, maskKeys bool) (json.RawMessage, error) {
+	mask := func(value string) string {
+		credential := seen != nil && s.config.Masker.ContainsCredential(value)
+		masked := s.config.Masker.Live(value)
+		if credential {
+			*seen = true
+		}
+		return masked
+	}
 	var v any
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.UseNumber()
@@ -208,9 +303,9 @@ func (s *Server) mask(raw json.RawMessage) (json.RawMessage, error) {
 	walk = func(v any) any {
 		switch x := v.(type) {
 		case string:
-			return s.config.Masker.Live(x)
+			return mask(x)
 		case json.Number:
-			if masked := s.config.Masker.Live(string(x)); masked != string(x) {
+			if masked := mask(string(x)); masked != string(x) {
 				return masked
 			}
 		case []any:
@@ -225,7 +320,11 @@ func (s *Server) mask(raw json.RawMessage) (json.RawMessage, error) {
 			}
 			sort.Strings(keys)
 			for _, k := range keys {
-				out[s.config.Masker.Live(k)] = walk(x[k])
+				key := k
+				if maskKeys {
+					key = mask(k)
+				}
+				out[key] = walk(x[k])
 			}
 			return out
 		}
@@ -301,7 +400,7 @@ func (s *Server) respond(connectionID string, raw []byte) ([]byte, error) {
 	var callOrder uint64
 	switch request.Method {
 	case "initialize":
-		result := map[string]any{"protocolVersion": "2025-11-25", "capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": s.config.ServerInfo}
+		result := map[string]any{"protocolVersion": "2025-11-25", "capabilities": map[string]any{"tools": map[string]any{"listChanged": false}}, "serverInfo": s.config.ServerInfo}
 		if s.instructions != nil {
 			result["instructions"] = s.instructions
 		}
@@ -319,8 +418,8 @@ func (s *Server) respond(connectionID string, raw []byte) ([]byte, error) {
 		paramsErr := json.Unmarshal(request.Params, &fields)
 		name := bytes.TrimSpace(fields["name"])
 		arguments := bytes.TrimSpace(fields["arguments"])
-		if err := json.Unmarshal(request.Params, &params); err != nil || paramsErr != nil || fields == nil || len(name) == 0 || name[0] != '"' || (arguments != nil && (len(arguments) == 0 || arguments[0] != '{')) {
-			response["error"] = map[string]any{"code": -32602, "message": s.config.InvalidRequestText}
+		if err := json.Unmarshal(request.Params, &params); err != nil || paramsErr != nil || fields == nil || len(name) == 0 || name[0] != '"' || !validToolName(params.Name) || (arguments != nil && (len(arguments) == 0 || arguments[0] != '{')) {
+			response["error"] = map[string]any{"code": -32600, "message": s.config.InvalidRequestText}
 			break
 		}
 		if params.Arguments == nil {
@@ -339,13 +438,17 @@ func (s *Server) respond(connectionID string, raw []byte) ([]byte, error) {
 		response["error"] = map[string]any{"code": -32601, "message": s.config.MethodNotFoundText}
 	}
 
+	credentialSeen := false
 	for _, key := range []string{"result", "error"} {
+		if request.Method == "tools/list" || request.Method == "initialize" {
+			continue
+		}
 		if value, ok := response[key]; ok {
 			raw, err := marshalServed(value)
 			if err != nil {
 				return nil, err
 			}
-			masked, err := s.mask(raw)
+			masked, err := s.maskObserved(raw, &credentialSeen)
 			if err != nil {
 				return nil, err
 			}
@@ -370,7 +473,21 @@ func (s *Server) respond(connectionID string, raw []byte) ([]byte, error) {
 		s.mu.Lock()
 		s.journal[callOrder-1].Outcome = OutcomeTooLarge
 		s.mu.Unlock()
-		return marshalServed(response)
+		raw, err = marshalServed(response)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if callOrder != 0 {
+		s.mu.Lock()
+		s.journal[callOrder-1].CredentialSeen = (credentialSeen || s.journal[callOrder-1].CredentialSeen) && s.journal[callOrder-1].Outcome == OutcomeForwarded
+		if value, ok := response["result"].(json.RawMessage); ok {
+			s.journal[callOrder-1].Result = append(json.RawMessage(nil), value...)
+		}
+		if value, ok := response["error"].(json.RawMessage); ok {
+			s.journal[callOrder-1].RPCError = append(json.RawMessage(nil), value...)
+		}
+		s.mu.Unlock()
 	}
 	return raw, nil
 }
@@ -381,23 +498,39 @@ func toolError(text string) (json.RawMessage, json.RawMessage, error) {
 }
 
 func (s *Server) call(connectionID, name string, arguments json.RawMessage, order *uint64) (result, rpcError json.RawMessage, err error) {
+	var maskErr error
 	record := CallRecord{ConnectionID: connectionID, Tool: s.config.Masker.Live(name), Arrived: time.Now()}
 	s.mu.Lock()
 	record.Order = uint64(len(s.journal)) + 1
 	*order = record.Order
 	s.journal = append(s.journal, record)
 	s.mu.Unlock()
-	defer func() { record.Finished = time.Now(); s.mu.Lock(); s.journal[record.Order-1] = record; s.mu.Unlock() }()
+	defer func() {
+		record.Finished = time.Now()
+		s.mu.Lock()
+		s.journal[record.Order-1] = record
+		s.mu.Unlock()
+	}()
+	if !json.Valid(arguments) {
+		return nil, nil, errors.New("invalid call arguments")
+	}
+	// Retain arguments until the trial lifetime closes and all relay credentials are known.
+	record.Arguments = append(json.RawMessage(nil), arguments...)
 	cap, allowed := s.config.Forwarded[name]
-	if !allowed {
+	if !allowed || !s.declared[name] {
 		record.Outcome = OutcomeRefusedOutsideForwardedSet
 		return toolError(s.config.RefusalText)
 	}
-	if s.counts[name] >= cap {
+	if s.counts[name] >= cap || s.forwarded >= 24 {
 		record.Outcome = OutcomeRefusedAtCap
 		return toolError(s.config.RefusalText)
 	}
+	if s.subjectGone {
+		record.Outcome = OutcomeSubjectGone
+		return toolError(s.config.SubjectGoneText)
+	}
 	s.counts[name]++
+	s.forwarded++
 	record.Outcome = OutcomeForwarded
 	var window mcp.Window
 	if s.config.Window != nil {
@@ -407,26 +540,116 @@ func (s *Server) call(connectionID, name string, arguments json.RawMessage, orde
 		return mcp.Timing{Budget: s.config.CallBound, Deadline: s.config.CallBound, Ceiling: s.config.CallBound, Elapsed: elapsed, OverBudget: elapsed >= s.config.CallBound, AtCeiling: elapsed >= s.config.CallBound}, nil
 	}
 	answer, err := s.subject.Call(name, arguments, budget, window)
+	s.storedOutput = append(s.storedOutput, answer.Stdout)
+	// Explicit teardown supplies no subject answer to classify.
+	if answer.Kind == "" && s.stopping.Load() {
+		return nil, nil, err
+	}
+	if len(answer.MalformedError) > 0 {
+		// Steering converts this error response; conformance retains its fault.
+		answer.Kind, answer.Error, answer.Faulted = "rpc_error", answer.MalformedError, false
+	}
 	record.SubjectExited = answer.Timeout || answer.Crashed || answer.ServerEnded
+	s.subjectGone = record.SubjectExited
 	var text string
 	switch {
 	case answer.Timeout:
 		record.Outcome, text = OutcomePastBound, s.config.PastBoundText
 	case answer.ServerEnded || answer.Crashed:
 		record.Outcome, text = OutcomeSubjectGone, s.config.SubjectGoneText
-	case answer.Cut || len(answer.Result)+len(answer.Error) > s.config.ResultBytes:
+	case answer.Cut:
 		record.Outcome, text = OutcomeTooLarge, s.config.ResultTooLargeText
+	case err != nil && answer.Kind == "":
+		return nil, nil, err
 	case answer.Faulted || (answer.Kind != "result" && answer.Kind != "error_result" && answer.Kind != "rpc_error"):
 		record.Outcome, text = OutcomeSubjectFaulted, s.config.SubjectFaultedText
 	}
 	if err != nil {
-		return nil, nil, err
+		// A complete subject answer survives a relay-window close failure.
+		// Keep its masked evidence even though no response reaches the agent.
+		if text == "" && (answer.Kind == "result" || answer.Kind == "error_result" || answer.Kind == "rpc_error") {
+			if len(answer.Result) > 0 {
+				record.Result, maskErr = s.maskObserved(answer.Result, &record.CredentialSeen)
+			}
+			if maskErr == nil && len(answer.Error) > 0 {
+				record.RPCError, maskErr = s.maskObserved(answer.Error, &record.CredentialSeen)
+			}
+		}
+		return nil, nil, errors.Join(err, maskErr)
 	}
 	if text != "" {
 		return toolError(text)
 	}
+	var fields map[string]json.RawMessage
 	if answer.Kind == "rpc_error" {
-		return nil, answer.Error, nil
+		record.RPCError, err = s.maskObserved(answer.Error, &record.CredentialSeen)
+		if err != nil {
+			return nil, nil, err
+		}
+		var rpc map[string]json.RawMessage
+		var message string
+		if json.Unmarshal(answer.Error, &rpc) != nil || len(bytes.TrimSpace(rpc["message"])) == 0 || bytes.TrimSpace(rpc["message"])[0] != '"' || json.Unmarshal(rpc["message"], &message) != nil {
+			message = s.config.SubjectFaultedText
+		}
+		result, _, err = toolError(message)
+		if err != nil {
+			return nil, nil, err
+		}
+	} else {
+		if json.Unmarshal(answer.Result, &fields) != nil || len(bytes.TrimSpace(fields["content"])) == 0 || bytes.TrimSpace(fields["content"])[0] != '[' {
+			record.Outcome = OutcomeSubjectFaulted
+			return toolError(s.config.SubjectFaultedText)
+		}
+		shaped := map[string]json.RawMessage{"content": fields["content"]}
+		if value, ok := fields["isError"]; ok {
+			shaped["isError"] = value
+		}
+		result, err = marshalServed(shaped)
+		if err != nil {
+			return nil, nil, err
+		}
 	}
-	return answer.Result, nil, nil
+	result, err = s.maskObserved(result, &record.CredentialSeen)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err = json.Unmarshal(result, &fields); err != nil {
+		return nil, nil, err
+	}
+	rawContent := fields["content"]
+	value, ok := strictjson.Read(rawContent, strictjson.Bounds{Bytes: len(rawContent), Depth: len(rawContent), NumberChars: len(rawContent), ExponentDigits: len(rawContent)}, nil)
+	if !ok {
+		record.Outcome = OutcomeSubjectFaulted
+		return toolError(s.config.SubjectFaultedText)
+	}
+	canonical, err := jcs.Canonical(value)
+	if err != nil {
+		record.Outcome = OutcomeSubjectFaulted
+		return toolError(s.config.SubjectFaultedText)
+	}
+	if len(canonical) > s.config.ResultBytes {
+		record.Outcome = OutcomeTooLarge
+		return toolError(s.config.ResultTooLargeText)
+	}
+	return result, nil, nil
+}
+
+func validateServerConfig(config ServerConfig) error {
+	if config.FrameBytes == 0 || config.ResultBytes <= 0 || config.CallBound <= 0 || config.Masker == nil {
+		return errors.New("gateway server bounds and masker required")
+	}
+	for _, text := range []struct{ name, value string }{
+		{"RefusalText", config.RefusalText},
+		{"SubjectGoneText", config.SubjectGoneText},
+		{"PastBoundText", config.PastBoundText},
+		{"ResultTooLargeText", config.ResultTooLargeText},
+		{"SubjectFaultedText", config.SubjectFaultedText},
+		{"MethodNotFoundText", config.MethodNotFoundText},
+		{"InvalidRequestText", config.InvalidRequestText},
+	} {
+		if text.value == "" {
+			return errors.New("gateway server requires " + text.name)
+		}
+	}
+	return nil
 }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/judge"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
@@ -74,7 +75,7 @@ func TestReplayRunDivergence(t *testing.T) {
 }
 func replayWiringBaseline(t *testing.T, path, lane string) strictjson.Object {
 	t.Helper()
-	raw, err := os.ReadFile("../../docs/specs/conformance-collection-1.2/examples/baseline-01.json")
+	raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/examples/baseline-01.json")
 	if err != nil {
 		t.Fatal(err)
 	}

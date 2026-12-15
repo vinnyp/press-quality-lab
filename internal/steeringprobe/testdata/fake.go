@@ -52,14 +52,14 @@ func main() {
 			case "mcp_status":
 				count++
 				if count == 1 && os.Getenv("PROBE_UNRELATED") == "1" {
-					fmt.Println(`{"type":"control_response","response":{"subtype":"success","request_id":"unrelated","response":{"mcpServers":[{"name":"probe","status":"connected","tools":[]}]}}}`)
+					fmt.Println(`{"type":"control_response","response":{"subtype":"success","request_id":"unrelated","response":{"mcpServers":[{"name":"service","status":"connected","tools":[]}]}}}`)
 				}
-				payload = `{"mcpServers":[{"name":"probe","status":"pending"}]}`
+				payload = `{"mcpServers":[{"name":"service","status":"pending"}]}`
 				if count > 1 && os.Getenv("PROBE_PENDING") != "1" {
-					payload = `{"mcpServers":[{"name":"probe","status":"connected","serverInfo":{"name":"probe","version":"1"},"tools":[{"name":"echo_result","annotations":{}}]}]}`
+					payload = `{"mcpServers":[{"name":"service","status":"connected","serverInfo":{"name":"service","version":"1"},"tools":[{"name":"echo_result","annotations":{}}]}]}`
 				}
 			case "get_context_usage":
-				payload = `{"categories":[{"name":"MCP tools","tokens":90}],"toolSearch":{"enabled":false,"mode":"standard","reason":"not_registered"},"mcpTools":[{"name":"mcp__probe__echo_result","serverName":"probe","tokens":85,"isLoaded":false}]}`
+				payload = `{"categories":[{"name":"MCP tools","tokens":90}],"toolSearch":{"enabled":false,"mode":"standard","reason":"not_registered"},"mcpTools":[{"name":"mcp__service__echo_result","serverName":"service","tokens":85,"isLoaded":false}]}`
 			}
 			if request.Request.Subtype == "mcp_status" && os.Getenv("PROBE_EXIT_PENDING") == "1" {
 				if err := os.Stdin.Close(); err != nil {

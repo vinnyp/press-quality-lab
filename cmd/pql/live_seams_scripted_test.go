@@ -14,6 +14,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLiveScriptedSeamFlags(t *testing.T) {
@@ -77,5 +78,46 @@ func TestLiveGuardSnapshot(t *testing.T) {
 	}
 	if changes, err := guard.Changes(); err != nil || !reflect.DeepEqual(changes, []string{"config"}) {
 		t.Fatal(changes, err)
+	}
+}
+
+func TestSteeringClockSeam(t *testing.T) {
+	const fixed = "2026-12-13T00:00:00Z"
+	o := commandOptions{Mode: "live", Seams: []string{"clock=" + fixed}}
+	if err := validateLiveSeams(o); err != nil {
+		t.Fatal(err)
+	}
+	if got := steeringNow(o).UTC().Format(time.RFC3339); got != fixed {
+		t.Fatalf("steering clock = %s, want %s", got, fixed)
+	}
+	d := grade.Dependencies{}
+	prepareLiveDependencies(o, &d)
+	if d.SteeringNow == nil || d.SteeringNow().UTC().Format(time.RFC3339) != fixed {
+		t.Fatal("recovery clock did not use seam")
+	}
+	c := relaywire.Config{}
+	if err := configureLiveSeams(o, &c); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(c.Seams, []byte("clock")) {
+		t.Fatal("clock forwarded to relay")
+	}
+	if d.Now != nil {
+		t.Fatal("clock seam replaced grade clock")
+	}
+	for _, bad := range []string{"2026-12-13T00:00:00+00:00", "2026-12-13T00:00:00-00:00", "today", "2026-12-13T00:00:00.0Z", "2026-12-13T01:00:00+01:00", "2026-02-30T00:00:00Z"} {
+		if err := validateLiveSeams(commandOptions{Mode: "live", Seams: []string{"clock=" + bad}}); err == nil || !strings.Contains(err.Error(), "invalid clock seam") {
+			t.Fatalf("clock %q refusal = %v", bad, err)
+		}
+	}
+}
+
+func TestClockOffsetRefusedByCommand(t *testing.T) {
+	for _, clock := range []string{"2026-12-13T00:00:00+00:00", "2026-12-13T00:00:00-00:00"} {
+		var out, diagnostic bytes.Buffer
+		code := run([]string{"grade", "absent", "--mode", "live", "--seam", "clock=" + clock, "--json"}, strings.NewReader(""), &out, &diagnostic)
+		if code != 2 || !strings.Contains(diagnostic.String(), `"cause":"mode_usage"`) {
+			t.Fatalf("offset %s: exit=%d diagnostic=%s", clock, code, diagnostic.String())
+		}
 	}
 }

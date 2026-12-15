@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / 'docs/specs/conformance-collection-1.2'
+KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
 ORACLE = runpy.run_path(str(ROOT / 'scripts/make-recordings.py'))
 
 
@@ -49,6 +49,16 @@ class MakeRecordingsTest(unittest.TestCase):
         with mock.patch.object(masker, 'text', broken):
             with self.assertRaisesRegex(ValueError, '^unmasked value before write$'):
                 ORACLE['generate'](definition)
+
+    def test_recording_spec_version(self):
+        for declared, expected in [('1.2', '1.2'), ('1.3', '1.3'), (None, '1.3')]:
+            with self.subTest(declared=declared):
+                definition = self.definition('known-good-get')
+                definition['facts'].pop('spec_version', None)
+                if declared is not None:
+                    definition['facts']['spec_version'] = declared
+                files = ORACLE['generate'](definition)
+                self.assertEqual(json.loads(files['facts.json'])['spec_version'], expected)
 
     def test_reproducible_and_committed(self):
         definitions = sorted((KIT / 'recordings/definitions').glob('*.json'))

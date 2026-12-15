@@ -62,6 +62,8 @@ A live grade costs real calls and, at the real API, can change data. It does not
 
 Without `--approve`, the engine shows the plan on standard error and asks for the word `yes` on standard input. It accepts the answer only when standard input is a terminal. A non-interactive grade with no `--approve` is refused.
 
+A mixed scope that includes `steering` adds a `steering` block to the stated plan, a dollar cap (`--steering-cap`) and a trial store. `docs/steering.md` describes them. A released build refuses every live steering scope.
+
 The plan always carries these notices where they apply: discovery makes no API call; stop every other user of the real subject and every other write to the account during the grade; the canary bad key is sent to the real API as a failed login, which can lock the account; writers change the account's data.
 
 Facts about approval:

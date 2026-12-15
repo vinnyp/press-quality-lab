@@ -1,0 +1,5 @@
+{
+  "tool": "write",
+  "destructive": true,
+  "max_runs": 102
+}

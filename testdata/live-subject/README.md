@@ -237,23 +237,51 @@ paths come from HOME. No account database or developer home is read.
 Steering form (outside the sealed collection):
 
 Build with `-tags netform_steering`. Its manifest is
-`internal/formtest/testdata/steering-forms.json`. Set `LIVE_SUBJECT_STEERING`
+`docs/specs/steering-collection-1.0/subjects/steer-forms.json`. Set `LIVE_SUBJECT_STEERING`
 to a JSON object with `tool_count` (default 8), `page_size` (default 3),
-`start_delay_ms` (default 0), and `between_calls` (default false).
+`start_delay_ms` (default 0), `listing_request` (default false),
+`change_after_starts` and `fail_after_starts` (default 0, off), and
+`big_result` and `malformed_result` (default false).
+The optional `instructions` string is returned in the `initialize` and
+`server/discover` results;
+an absent setting omits that member, and an empty string is returned as empty.
+The steering form adds this member at its output boundary; shared MCP sources
+and conformance forms are unchanged.
 `description_counts` is an optional array of objects with `length` in ASCII
 bytes and `count`; counts must total `tool_count`. Descriptions default to
 48 bytes. Names and descriptions are synthetic and deterministic.
 
 The first six listed tools are `echo_result`, `echo_error`, `write_item`,
-`destroy_item`, `exit_mid_call`, and `hang`; remaining names use a zero-padded
-index. A smaller tool count lists only that prefix. Echo tools return the
-supplied API key in text content, with `isError` false or true respectively.
-Both writers POST widgets through the usual fake API; only `destroy_item`
-has `destructiveHint: true`. The exit tool ends before returning a result;
-the hang tool sleeps until the harness terminates it.
+`destroy_item`, `exit_mid_call`, and `hang`; remaining names are
+`synthetic_` followed by the six-digit zero-padded index (`synthetic_000006`
+is the seventh). A smaller tool count lists only that prefix. Echo tools
+return the supplied API key in text content, with `isError` false or true
+respectively. Both writers POST widgets through the usual fake API; only
+`destroy_item` has `destructiveHint: true`, and every tool but the two
+writers has `readOnlyHint: true`. The exit tool ends before returning a
+result; the hang tool sleeps until the harness terminates it. Every
+zero-padded tool returns an `isError: true` result whose text is
+`unknown tool`.
 
-Every received tool call is appended as JSON to `HOME/steering-calls.jsonl`
-before execution, including fault calls. The start delay precedes the first
-answer. With `between_calls`, the server sends one GET widgets after writing
-its first tool-call result, before reading another call. Tests must use a
-synthetic key and loopback fake API.
+With `big_result`, `echo_result` returns one text item of 1,048,577 bytes.
+With `malformed_result`, `echo_result` returns `{"isError": false}` with no
+`content`.
+
+The subject's store directory is `LIVE_SUBJECT_ACCOUNT_HOME` when that
+variable is set, and `HOME` otherwise. Every received tool call is appended
+as JSON to `steering-calls.jsonl` in that directory before execution,
+including fault calls. The start delay precedes the first answer. With
+`listing_request`, the server sends one GET widgets synchronously while handling its first
+`tools/list` request, before writing that response.
+
+Start counting runs only while `change_after_starts` or `fail_after_starts`
+is above zero. Each server start, a listing-only start included, adds one to
+the decimal count held in `steering-starts` in the store directory; the
+first start counts 1, and the count persists across runs that share the
+directory. With `fail_after_starts` n, the start whose count is n answers
+nothing and exits with an error at its first request; every other start
+serves normally. With `change_after_starts` n, every start whose count is n
+or more serves one more tool, `late_tool`, after the configured tools, with
+a 48-byte description.
+
+Tests must use a synthetic key and loopback fake API.

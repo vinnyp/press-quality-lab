@@ -202,3 +202,128 @@ func TestConfigNonBasicParts(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckpointTruncatesStragglerAndKeepsRelay(t *testing.T) {
+	config := pipeConfig("https://upstream.invalid")
+	p := startPipe(t, config)
+	ready, ok := p.next(t).(*relaywire.Ready)
+	if !ok {
+		t.Fatal("ready")
+	}
+	c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", ready.Port), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := c.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if err := c.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(c, fmt.Sprintf("POST /unregistered HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nContent-Length: 100\r\nExpect: 100-continue\r\n\r\n", ready.Port)); err != nil {
+		t.Fatal(err)
+	}
+	status := make([]byte, len("HTTP/1.1 100 Continue\r\n\r\n"))
+	if _, err := io.ReadFull(c, status); err != nil {
+		t.Fatal(err)
+	}
+	if string(status) != "HTTP/1.1 100 Continue\r\n\r\n" {
+		t.Fatalf("status %q", status)
+	}
+	p.send(t, &relaywire.Checkpoint{})
+	sawRefusal := false
+	for {
+		frame := p.next(t)
+		if f, ok := frame.(*relaywire.Refusal); ok {
+			var refusal relay.Refusal
+			if err := json.Unmarshal(f.Record, &refusal); err != nil {
+				t.Fatal(err)
+			}
+			if refusal.Rule != "QL29" || !refusal.Truncated {
+				t.Fatalf("checkpoint refusal: %+v", refusal)
+			}
+			sawRefusal = true
+		}
+		if _, ok := frame.(*relaywire.CheckpointDone); ok {
+			if !sawRefusal {
+				t.Fatal("checkpoint acknowledged before straggler report")
+			}
+			break
+		}
+		if _, ok := frame.(*relaywire.Final); ok {
+			t.Fatal("checkpoint stopped relay")
+		}
+	}
+	p.open(t, &relaywire.Open{Invocation: "later", Segment: "fedcba9876543210", Discovery: true})
+	response, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/0123456789abcdef0123456789abcdef/fedcba9876543210/items", ready.Port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.Copy(io.Discard, response.Body); err != nil {
+		t.Fatal(err)
+	}
+	if err := response.Body.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if response.StatusCode != 503 {
+		t.Fatalf("later discovery status %d", response.StatusCode)
+	}
+	p.send(t, &relaywire.Stop{})
+	if err := p.parent.Close(); err != nil {
+		t.Fatal(err)
+	}
+	sawLater := false
+	for {
+		frame := p.next(t)
+		if f, ok := frame.(*relaywire.Refusal); ok {
+			var refusal relay.Refusal
+			if err := json.Unmarshal(f.Record, &refusal); err != nil {
+				t.Fatal(err)
+			}
+			sawLater = sawLater || refusal.Invocation == "later"
+		}
+		if _, ok := frame.(*relaywire.Final); ok {
+			if !sawLater {
+				t.Fatal("relay did not read post-checkpoint request")
+			}
+			break
+		}
+	}
+}
+
+func TestCheckpointReportsDroppedPlaybacksAndUnreadableHeaders(t *testing.T) {
+	p := startPipe(t, pipeConfig("https://upstream.invalid"))
+	ready, ok := p.next(t).(*relaywire.Ready)
+	if !ok {
+		t.Fatal("ready")
+	}
+	p.send(t, &relaywire.Playback{ID: "unknown", Unmatched: true})
+	c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", ready.Port), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetDeadline(time.Now().Add(3 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	// The parser cannot receive this section within one MiB; the final counter
+	// must retain it even though no refusal can be formed.
+	if _, err := io.WriteString(c, "GET / HTTP/1.1\r\nHost: localhost\r\nX-Large: "+strings.Repeat("x", 1<<20)+"\r\n\r\n"); err != nil && !errors.Is(err, net.ErrClosed) && !errors.Is(err, syscall.ECONNRESET) && !errors.Is(err, syscall.EPIPE) {
+		t.Fatal(err)
+	}
+	if _, err := io.Copy(io.Discard, c); err != nil {
+		var ne net.Error
+		if !errors.As(err, &ne) || ne.Timeout() {
+			t.Fatal(err)
+		}
+	}
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	p.send(t, &relaywire.Checkpoint{})
+	f, ok := p.next(t).(*relaywire.CheckpointDone)
+	if !ok || f.DroppedPlaybacks != 1 || f.UnreadableHeaders != 1 {
+		t.Fatalf("final %#v", f)
+	}
+}

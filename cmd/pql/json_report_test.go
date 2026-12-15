@@ -67,7 +67,7 @@ func TestRejectedJSONReport(t *testing.T) {
 			if !ok {
 				t.Fatal("withdrawn is not an array", report)
 			}
-			if len(report) != 8 || report["report_version"] != "2" || report["host"] != "not_determined" || report["standing"] != "not_determined" || report["baseline_standing"] != nil || len(withdrawn) != 0 {
+			if len(report) != 8 || report["report_version"] != "3" || report["host"] != "not_determined" || report["standing"] != "not_determined" || report["baseline_standing"] != nil || len(withdrawn) != 0 {
 				t.Fatal(report)
 			}
 			if out.Len() != 0 {
@@ -111,7 +111,7 @@ func TestReportWriteFailure(t *testing.T) {
 
 // QE23: this test checks the clause's behavior.
 func TestDiagnosticsBeforeReport(t *testing.T) {
-	good := `{"baseline_standing":null,"host":"not_determined","report_version":"2","mode":"not_determined","live":null,"refusal":null,"standing":"not_determined","withdrawn":[]}` + "\n"
+	good := `{"baseline_standing":null,"host":"not_determined","report_version":"3","mode":"not_determined","live":null,"refusal":null,"standing":"not_determined","withdrawn":[]}` + "\n"
 	if got := diagnosticsBeforeReport("diagnostic\n" + good); got != "diagnostic\n" {
 		t.Fatal(got)
 	}

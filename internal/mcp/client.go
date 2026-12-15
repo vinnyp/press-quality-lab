@@ -3,6 +3,7 @@ package mcp
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -55,6 +56,12 @@ type Window interface {
 	Close() error
 }
 
+// A contextWindow also includes the report barrier in the call's deadline.
+// Ordinary collection windows retain their existing close semantics.
+type contextWindow interface {
+	CloseContext(context.Context) error
+}
+
 // Launcher is supplied by cmd/pql, which alone selects the unconfined source.
 // U11's Launcher implements this boundary; environment construction and budget
 // measurements likewise stay with U11 and are supplied by the caller.
@@ -99,6 +106,9 @@ type EndReason struct {
 // until a complete result, error_result or rpc_error has arrived. No field
 // chooses which observation the judge must apply.
 type Answer struct {
+	// MalformedError keeps a matched error object without a string message
+	// when it is the first protocol fault. Accepted reply fields stay empty.
+	MalformedError json.RawMessage
 	// Results keeps each result or RPC error across handshake and listing pages.
 	Results                                                    []Stream
 	Kind                                                       string
@@ -353,13 +363,40 @@ func (c *Client) Call(name string, arguments json.RawMessage, budget Budget, win
 	if !json.Valid(arguments) {
 		return a, fmt.Errorf("invalid tool arguments")
 	}
+	start := time.Now()
+	bounded, hasDeadline := window.(contextWindow)
 	if window != nil {
 		if err = window.Open(); err != nil {
 			return a, err
 		}
-		defer func() { err = errors.Join(err, window.Close()) }()
+		if !hasDeadline {
+			start = time.Now()
+		}
+		defer func() {
+			if !hasDeadline {
+				err = errors.Join(err, window.Close())
+				return
+			}
+			timing, sampleErr := budget(time.Since(start))
+			if sampleErr != nil {
+				err = errors.Join(err, sampleErr, window.Close())
+				return
+			}
+			ctx, cancel := context.WithDeadline(context.Background(), start.Add(timing.Deadline))
+			defer cancel()
+			closeErr := bounded.CloseContext(ctx)
+			a.Timing, sampleErr = budget(time.Since(start))
+			if errors.Is(closeErr, context.DeadlineExceeded) || a.Timing.OverBudget || a.Timing.AtCeiling {
+				a.Timeout = true
+				a.Kind, a.Result, a.Error, a.Message = "", nil, nil, nil
+				err = errors.Join(err, sampleErr, c.end(EndReason{Timeout: true, Ceiling: a.Timing.AtCeiling}))
+				a.EndReason = c.endReason
+				return
+			}
+			err = errors.Join(err, sampleErr, closeErr)
+		}()
 	}
-	return c.exchange("tools/call", map[string]any{"name": name, "arguments": arguments}, time.Now(), budget)
+	return c.exchange("tools/call", map[string]any{"name": name, "arguments": arguments}, start, budget)
 }
 
 func (c *Client) measure() (Timing, error) {
@@ -569,6 +606,9 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 			body, ok := obj["error"].(strictjson.Object)
 			message, messageOK := body["message"].(string)
 			if !ok || !messageOK {
+				if ok && !a.Faulted {
+					a.MalformedError = members["error"]
+				}
 				noteFault(&a, line)
 				return a, nil
 			}
@@ -993,3 +1033,19 @@ func (c *Client) readExited() ([]byte, error) {
 }
 
 func isEngineFailure(err error) bool { var e engineFailure; return errors.As(err, &e) }
+
+// IsEngineFailure identifies an engine operation that failed while exchanging
+// with a subject, rather than a protocol or subject-process observation.
+func IsEngineFailure(err error) bool { return isEngineFailure(err) }
+
+// StoredOutput returns shutdown tails and retained standard error after Close.
+func (c *Client) StoredOutput() [][]byte {
+	var output [][]byte
+	for _, stream := range c.StdoutRemainder {
+		output = append(output, stream.Bytes)
+	}
+	for _, stream := range c.StderrStarts {
+		output = append(output, stream.Bytes)
+	}
+	return output
+}

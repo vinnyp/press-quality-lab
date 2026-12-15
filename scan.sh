@@ -27,7 +27,9 @@ python3 - "$tmp" <<'PY' || fail 'home/email scan or its self-test failed (see ab
 import os, pathlib, re, sys
 scratch = pathlib.Path(sys.argv[1])
 home = re.compile(r'/Use[r]s/[^/\s]+|/ho[m]e/[^/\s]+|/roo[t](?:/|\b)|(?i:[A-Za-z]:(?:\\+|/)Use[r]s(?:\\+|/)[^\\/\s"]+)')
-email = re.compile(r'[A-Za-z0-9.!#$%&\x27*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,}')
+# Start only at the start of a local-part run: an unanchored run with no '@'
+# is retried from every position inside it, which is quadratic on a long line.
+email = re.compile(r'(?<![A-Za-z0-9.!#$%&\x27*+/=?^_`{|}~-])[A-Za-z0-9.!#$%&\x27*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,}')
 allowed = re.compile(r'(?:noreply@anthropic[.]com|[^@]+@users[.]noreply[.]github[.]com)\Z')
 # Split fixtures so the scanner does not flag its own synthetic examples.
 for case, expected in [
@@ -45,6 +47,10 @@ for case, expected in [
 ]:
     if any(not allowed.fullmatch(m.group()) for m in email.finditer(case)) != expected:
         sys.exit(f'self-test failed: {case}')
+import time
+started = time.monotonic()
+if email.search('x' * 400000 + ' ' + 'y' + '@' + 'b.io') is None or time.monotonic() - started > 2:
+    sys.exit('self-test failed: email scan of a long run is not linear')
 def scan_paths(index, working, names):
     paths = [(index / name, f'index:{name}') for name in names]
     paths.extend((working / name, f'working:{name}') for name in names

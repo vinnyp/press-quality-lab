@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / 'docs/specs/conformance-collection-1.2'
+KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
 CHECK = runpy.run_path(str(ROOT / 'scripts/check-recordings.py'))
 
 

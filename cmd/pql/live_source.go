@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -29,6 +30,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/recording"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
+	"github.com/vinnyp/press-quality-lab/internal/rulebook"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
@@ -41,38 +43,54 @@ var liveRelayBound = 130 * time.Second
 var liveOpenBound = 130 * time.Second
 
 type liveCommandSource struct {
-	summaryError     error
-	enumContext      func(time.Duration) (context.Context, context.CancelFunc)
-	keyLeaks         *keyLeakCollector
-	closeOnce        sync.Once
-	closeError       error
-	mcpReady         map[string]chan struct{}
-	mcpValues        map[string]string
-	cliValues        map[string]string
-	mcpUnattributed  map[string]bool
-	mcpSessions      map[string]*liveMCPSession
-	mcpCopy          throwaway.LiveCopy
-	writer           *recording.Writer
-	replay           *recording.Replayer
-	replaySet        *recording.ReplaySet
-	replayValues     map[string]string
-	recordingError   error
-	canaryFirst      *observe.Exchange
-	gradeID          string
-	final            livecapture.RelayStoreResult
-	accountHome      string
-	p                grade.Planned
-	process          unconfined.Source
-	copy             throwaway.LiveCopy
-	relay            *unconfined.RelayClient
-	store            *livecapture.RelayStore
-	config           relaywire.Config
-	placeCredentials func(string, map[string]string)
-	streamMasker     *record.Masker
-	mu               sync.Mutex
-	exchanges        map[string][]observe.Exchange
-	identity         chan *relaywire.EngineResult
-	summary          strictjson.Object
+	steeringRelayEnded bool
+
+	steeringReportOrder []bool // true for a refusal, false for an exchange
+
+	steeringReportObserver  func([]relaywire.Exchange, []relaywire.Refusal)
+	steeringObserverSegment string
+
+	steeringCancel    context.CancelFunc
+	requestBound      bool
+	mixed             bool
+	conformanceClosed bool
+	conformanceOnce   sync.Once
+	conformanceError  error
+	steeringStore     *livecapture.RelayStore
+	steeringExchanges []relaywire.Exchange
+	steeringRefusals  []relaywire.Refusal
+	summaryError      error
+	enumContext       func(time.Duration) (context.Context, context.CancelFunc)
+	keyLeaks          *keyLeakCollector
+	closeOnce         sync.Once
+	closeError        error
+	mcpReady          map[string]chan struct{}
+	mcpValues         map[string]string
+	cliValues         map[string]string
+	mcpUnattributed   map[string]bool
+	mcpSessions       map[string]*liveMCPSession
+	mcpCopy           throwaway.LiveCopy
+	writer            *recording.Writer
+	replay            *recording.Replayer
+	replaySet         *recording.ReplaySet
+	replayValues      map[string]string
+	recordingError    error
+	canaryFirst       *observe.Exchange
+	gradeID           string
+	final             livecapture.RelayStoreResult
+	accountHome       string
+	p                 grade.Planned
+	process           unconfined.Source
+	copy              throwaway.LiveCopy
+	relay             *unconfined.RelayClient
+	store             *livecapture.RelayStore
+	config            relaywire.Config
+	placeCredentials  func(string, map[string]string)
+	streamMasker      *record.Masker
+	mu                sync.Mutex
+	exchanges         map[string][]observe.Exchange
+	identity          chan *relaywire.EngineResult
+	summary           strictjson.Object
 }
 
 func liveObject(v any) strictjson.Object {
@@ -135,7 +153,7 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 	if checked == nil {
 		return nil, nil, &plan.Fault{Rule: "QE16", Cause: "live relay preflight copy required"}
 	}
-	s := &liveCommandSource{accountHome: liveAccountHome(o), p: p, process: unconfined.Source{Workspace: w}, exchanges: map[string][]observe.Exchange{}, identity: make(chan *relaywire.EngineResult, 1)}
+	s := &liveCommandSource{conformanceClosed: !slices.Contains(p.Plan.Scopes, rulebook.ConformanceScope), accountHome: liveAccountHome(o), p: p, process: unconfined.Source{Workspace: w}, exchanges: map[string][]observe.Exchange{}, identity: make(chan *relaywire.EngineResult, 1)}
 	var config relaywire.Config
 	var storeConfig livecapture.RelayStoreConfig
 	var err error
@@ -191,6 +209,21 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 	if err != nil {
 		return nil, nil, err
 	}
+	if s.conformanceClosed {
+		if err := s.finishStore(nil); err != nil {
+			return nil, nil, err
+		}
+	}
+	if slices.Contains(p.Plan.Scopes, rulebook.SteeringScope) {
+		s.mixed = len(p.Plan.Scopes) > 1
+		trialConfig := storeConfig
+		trialConfig.DisableSetBound = true
+		trialConfig.SteeringTransient = true
+		s.steeringStore, err = livecapture.NewRelayStore(trialConfig)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
 	lm := storeConfig.Masker
 	s.copy = p.LiveBinary
 	s.mcpCopy = s.copy
@@ -222,7 +255,11 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 	if err != nil {
 		return nil, nil, err
 	}
-	s.relay, err = unconfined.StartRelay(context.Background(), checked, s.config, time.Now(), s, &livemask.Adapter{Masker: lm})
+	startRelay := unconfined.StartRelay
+	if s.steeringStore != nil {
+		startRelay = unconfined.StartSteeringRelay
+	}
+	s.relay, err = startRelay(context.Background(), checked, s.config, time.Now(), s, &livemask.Adapter{Masker: lm})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -382,6 +419,69 @@ func (s *liveCommandSource) Controls() (observe.Controls, error) {
 	return observe.Controls{KnownFastWithin: s.process.KnownFastWithin, PrivateCopyUnchanged: true}, nil
 }
 func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
+	if f, ok := frame.(*relaywire.CheckpointDone); ok {
+		if err := s.store.Observe(&relaywire.Final{DroppedPlaybacks: f.DroppedPlaybacks, UnreadableHeaders: f.UnreadableHeaders}); err != nil {
+			return err
+		}
+		s.mu.Lock()
+		s.conformanceClosed = true
+		s.mu.Unlock()
+		return nil
+	}
+
+	var trialID string
+	switch f := frame.(type) {
+	case *relaywire.Refusal:
+		facts, err := relaywire.ParseRefusalFacts(f)
+		if err != nil {
+			return err
+		}
+		trialID = facts.Invocation
+	case *relaywire.ExchangeOpen:
+		trialID = f.Invocation
+	case *relaywire.ExchangeClose:
+		trialID = f.Invocation
+	case *relaywire.Closed:
+		trialID = f.Invocation
+	}
+	if strings.HasPrefix(trialID, "trial:") && s.steeringStore != nil {
+		return s.steeringStore.Observe(frame)
+	}
+	if f, ok := frame.(*relaywire.Fault); ok && strings.HasPrefix(f.Invocation, "trial:") {
+		s.mu.Lock()
+		if f.Cause == "recording_bound" {
+			s.requestBound = true
+		}
+		cancel := s.steeringCancel
+		s.mu.Unlock()
+		if f.Cause == "recording_bound" && cancel != nil {
+			cancel()
+		}
+		if s.steeringStore != nil {
+			return s.steeringStore.Observe(frame)
+		}
+		return nil
+	}
+
+	if f, ok := frame.(*relaywire.Exchange); ok && strings.HasPrefix(f.Invocation, "trial:") {
+		if s.steeringStore != nil {
+			if err := s.steeringStore.Observe(frame); err != nil {
+				return err
+			}
+		}
+		s.mu.Lock()
+		s.steeringExchanges = append(s.steeringExchanges, *f)
+		s.steeringReportOrder = append(s.steeringReportOrder, false)
+		observer := s.steeringReportObserver
+		segment := s.steeringObserverSegment
+		s.mu.Unlock()
+		if observer != nil && strings.HasPrefix(f.Invocation, "trial:"+segment) {
+			observer([]relaywire.Exchange{*f}, nil)
+		}
+		if s.steeringStore != nil {
+			return s.steeringStore.LearnedEnd()
+		}
+	}
 	if f, ok := frame.(*relaywire.EngineResult); ok {
 		s.mu.Lock()
 		ready := s.mcpReady[f.ID]
@@ -394,6 +494,18 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 			return nil
 		}
 	}
+	if f, ok := frame.(*relaywire.EngineResult); ok && f.ID == "identity" {
+		select {
+		case s.identity <- f:
+		default:
+		}
+	}
+	s.mu.Lock()
+	closed := s.conformanceClosed
+	s.mu.Unlock()
+	if closed {
+		return nil
+	}
 	if f, ok := frame.(*relaywire.Exchange); ok && f.Invocation == "identity" {
 		return nil
 	}
@@ -402,12 +514,6 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 	}
 	if err := s.store.Observe(frame); err != nil {
 		return err
-	}
-	if f, ok := frame.(*relaywire.EngineResult); ok && f.ID == "identity" {
-		select {
-		case s.identity <- f:
-		default:
-		}
 	}
 	if s.store.Inputs().RecordingBound {
 		s.mu.Lock()
@@ -477,6 +583,31 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 	return nil
 }
 func (s *liveCommandSource) Refusal(f *relaywire.Refusal, c unconfined.RelayRefusalContext) error {
+	s.mu.Lock()
+	var trialRefusal struct{ Invocation string }
+	if err := json.Unmarshal(f.Record, &trialRefusal); err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	if strings.HasPrefix(trialRefusal.Invocation, "trial:") {
+		s.steeringRefusals = append(s.steeringRefusals, *f)
+		s.steeringReportOrder = append(s.steeringReportOrder, true)
+		observer := s.steeringReportObserver
+		segment := s.steeringObserverSegment
+		s.mu.Unlock()
+		if observer != nil && strings.HasPrefix(trialRefusal.Invocation, "trial:"+segment) {
+			observer(nil, []relaywire.Refusal{*f})
+		}
+		if s.steeringStore != nil {
+			return s.steeringStore.Refusal(f, c)
+		}
+	} else {
+		closed := s.conformanceClosed
+		s.mu.Unlock()
+		if closed {
+			return nil
+		}
+	}
 	if err := s.store.Refusal(f, c); err != nil {
 		return err
 	}
@@ -731,13 +862,28 @@ func (s *liveCommandSource) closeRelay() error {
 	ctx, cancel := contextWithRelayBound()
 	defer cancel()
 	_, err := s.relay.Stop(ctx)
-	return errors.Join(mcpErr, s.finishStore(err))
+	var steeringErr error
+	if s.steeringStore != nil {
+		s.steeringStore.End(err)
+		_, steeringErr = s.steeringStore.Finalize()
+	}
+	if s.conformanceClosed {
+		if s.steeringRelayEnded {
+			err = steeringRelayCloseError(err, s.relay.Err())
+		}
+		return errors.Join(mcpErr, steeringErr, err)
+	}
+	return errors.Join(mcpErr, steeringErr, s.finishStore(err))
 }
 
 func (s *liveCommandSource) finishStore(err error) error {
 	s.store.End(err)
 	final, e := s.store.Finalize()
 	s.finishRecording(final, e, err)
+	// A relay end already stored as a steering run row still reaches the judge.
+	if s.steeringRelayEnded {
+		err = steeringRelayCloseError(err, s.relay.Err())
+	}
 	return errors.Join(err, e, s.store.LearnedEnd())
 }
 
@@ -784,6 +930,9 @@ func (s *liveCommandSource) LiveSummary() strictjson.Object {
 	if s.relay != nil && s.replaySet == nil {
 		observations := []grade.CallCount{}
 		for id, n := range s.relay.CallSnapshot() {
+			if strings.HasPrefix(id, "trial:") {
+				continue
+			}
 			target := strictjson.Object{"engine": "identity_check"}
 			if id != "identity" {
 				window, context := s.relay.CallWindow(id)
@@ -1081,4 +1230,103 @@ func (s *liveCommandSource) requestPolicy(f *observe.LiveFacts) {
 		f.RequestMasker = s.replay.RequestTextPolicy()
 	}
 	sort.Strings(f.PerGrade)
+}
+
+func (s *liveCommandSource) steeringReports(segment string) ([]relaywire.Exchange, []relaywire.Refusal, []bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	exchanges := []relaywire.Exchange{}
+	refusals := []relaywire.Refusal{}
+	order := []bool{}
+	xi, ri := 0, 0
+	for _, refused := range s.steeringReportOrder {
+		if refused {
+			r := s.steeringRefusals[ri]
+			ri++
+			var v struct{ Invocation string }
+			if json.Unmarshal(r.Record, &v) == nil && strings.HasPrefix(v.Invocation, "trial:"+segment) {
+				refusals = append(refusals, r)
+				order = append(order, true)
+			}
+		} else {
+			x := s.steeringExchanges[xi]
+			xi++
+			if strings.HasPrefix(x.Invocation, "trial:"+segment) {
+				exchanges = append(exchanges, x)
+				order = append(order, false)
+			}
+		}
+	}
+	return exchanges, refusals, order
+}
+
+// CloseConformance fixes conformance captures while retaining the trial relay.
+func (s *liveCommandSource) CloseConformance() error {
+	if !s.mixed {
+		return s.close()
+	}
+	s.conformanceOnce.Do(func() {
+		if err := s.CloseMCP(); err != nil {
+			s.conformanceError = err
+			return
+		}
+		ctx, cancel := contextWithRelayBound()
+		defer cancel()
+		err := s.relay.Checkpoint(ctx)
+		s.conformanceError = s.finishStore(err)
+	})
+	return s.conformanceError
+}
+
+func (s *liveCommandSource) watchSteeringReports(segment string, observer func([]relaywire.Exchange, []relaywire.Refusal)) func() {
+	var mu sync.Mutex
+	active := true
+	wrapped := func(xs []relaywire.Exchange, rs []relaywire.Refusal) {
+		mu.Lock()
+		defer mu.Unlock()
+		if active {
+			observer(xs, rs)
+		}
+	}
+	s.mu.Lock()
+	s.steeringReportObserver = wrapped
+	s.steeringObserverSegment = segment
+	s.mu.Unlock()
+	return func() {
+		s.mu.Lock()
+		s.steeringReportObserver = nil
+		s.steeringObserverSegment = ""
+		s.mu.Unlock()
+		// Wait for an observation already dispatched before discarding the scanner.
+		mu.Lock()
+		active = false
+		mu.Unlock()
+	}
+}
+
+func (s *liveCommandSource) steeringReportBarrier(ctx context.Context, segment string) error {
+	ack := "reports:" + segment
+	ready := make(chan struct{})
+	s.mu.Lock()
+	if s.mcpReady == nil {
+		s.mcpReady = map[string]chan struct{}{}
+	}
+	s.mcpReady[ack] = ready
+	s.mu.Unlock()
+	defer func() { s.mu.Lock(); delete(s.mcpReady, ack); s.mu.Unlock() }()
+	raw, err := json.Marshal(map[string]any{"segment": segment, "request": map[string]string{"method": "PQL_REPORT_BARRIER"}})
+	if err != nil {
+		return err
+	}
+	if err = s.relay.EngineRequest(relaywire.EngineRequest{ID: ack, Request: raw}); err != nil {
+		return err
+	}
+	select {
+	case <-ready:
+		return nil
+	case <-s.relay.Faulted():
+		return s.relay.Err()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }

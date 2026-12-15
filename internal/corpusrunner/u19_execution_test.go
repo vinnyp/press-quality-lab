@@ -24,6 +24,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"github.com/vinnyp/press-quality-lab/internal/fakeapi"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
+	enginestore "github.com/vinnyp/press-quality-lab/internal/store"
 )
 
 // The full real-process corpus runs once in check.sh (KTD14).
@@ -193,6 +194,15 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 		account = t.TempDir()
 	}
 	args := []string{stringField(input["request"]), subjectPath, "--mode", mode, "--json", "--scope", strings.Join(u19Strings(list(input["scope"])), "+")}
+	liveStore, err := enginestore.ApplicationSupportRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	absoluteSource, err := filepath.Abs(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	args = append(args, steeringCorpusArgs(input, absoluteSource, caseDir, filepath.Join(liveStore, "steering"))...)
 	if name, ok := input["baseline"].(string); ok {
 		args = append(args, "--baseline", filepath.Join(source, name))
 	}
@@ -206,6 +216,27 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 		s := object(v)
 		name := stringField(s["name"])
 		value := strings.ReplaceAll(stringField(s["value"]), "{ACCOUNT_HOME}", account)
+		if name == "subject-lock" {
+			st, err := enginestore.New(liveStore)
+			if err != nil {
+				t.Fatal(err)
+			}
+			lock, err := st.LockSubject(subjectPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if value == "stale" {
+				if err := lock.Close(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			defer func() {
+				if err := lock.Close(); err != nil {
+					t.Error(err)
+				}
+			}()
+			continue
+		}
 		if name == "origin-map" && api != nil {
 			value = strings.ReplaceAll(value, "127.0.0.1:0", strings.TrimPrefix(strings.TrimPrefix(api.URL, "http://"), "https://"))
 		}

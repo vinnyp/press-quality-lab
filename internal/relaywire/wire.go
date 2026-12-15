@@ -63,6 +63,9 @@ func (*Config) wireType() string { return "config" }
 
 // Open is the open protocol frame.
 type Open struct {
+	Lifetime     bool `json:"lifetime,omitempty"`
+	SteeringTool bool `json:"steering_tool,omitempty"`
+	CallLimit    int  `json:"call_limit,omitempty"`
 	// Acknowledge requests an engine-only readiness response after the window opens.
 	Acknowledge string          `json:"acknowledge,omitempty"`
 	Engine      bool            `json:"engine,omitempty"`
@@ -89,6 +92,19 @@ type Close struct {
 }
 
 func (*Close) wireType() string { return "close" }
+
+// Checkpoint closes the conformance observation interval without stopping the relay.
+type Checkpoint struct{}
+
+func (*Checkpoint) wireType() string { return "checkpoint" }
+
+// CheckpointDone acknowledges that preceding requests have been handed over.
+type CheckpointDone struct {
+	DroppedPlaybacks  uint64 `json:"dropped_playbacks"`
+	UnreadableHeaders uint64 `json:"unreadable_headers"`
+}
+
+func (*CheckpointDone) wireType() string { return "checkpoint_done" }
 
 // EngineRequest is the engine_request protocol frame.
 type EngineRequest struct {
@@ -175,14 +191,16 @@ func (*ExchangeClose) wireType() string { return "exchange_close" }
 
 // Exchange is the exchange protocol frame.
 type Exchange struct {
-	Canary      bool            `json:"canary,omitempty"`
-	Invocation  string          `json:"invocation"`
-	Position    int64           `json:"position"`
-	Class       string          `json:"class"`
-	Attribution json.RawMessage `json:"attribution"`
-	Timing      json.RawMessage `json:"timing"`
-	Request     json.RawMessage `json:"request"`
-	Response    json.RawMessage `json:"response"`
+	// CredentialSeen is parent-side evidence, never part of the pipe protocol.
+	CredentialSeen bool            `json:"-"`
+	Canary         bool            `json:"canary,omitempty"`
+	Invocation     string          `json:"invocation"`
+	Position       int64           `json:"position"`
+	Class          string          `json:"class"`
+	Attribution    json.RawMessage `json:"attribution"`
+	Timing         json.RawMessage `json:"timing"`
+	Request        json.RawMessage `json:"request"`
+	Response       json.RawMessage `json:"response"`
 }
 
 func (*Exchange) wireType() string { return "exchange" }
@@ -257,6 +275,10 @@ func (r *Reader) Read() (Frame, error) {
 	}
 	var frame Frame
 	switch tag.Type {
+	case "checkpoint":
+		frame = &Checkpoint{}
+	case "checkpoint_done":
+		frame = &CheckpointDone{}
 	case "config":
 		frame = &Config{}
 	case "open":

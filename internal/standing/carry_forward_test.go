@@ -1,6 +1,8 @@
 package standing
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+
 	"os"
 	"reflect"
 	"strings"
@@ -34,14 +36,19 @@ func TestCarryForward(t *testing.T) {
 		carry                                      bool
 		spec, manifest, subject, computation, want string
 	}{
+		{"carried_previous", true, "1.2", "4c45fbdbfb9f79cf86aea99372c163d800e0e2340d2cde907c81ed4c6450ef0d", SubjectProfileSHA256, ComputationProfileSHA256, "named"},
+		{"previous_current_manifest", true, "1.2", ActiveManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "flagged"},
+		{"previous_disabled", false, "1.2", "4c45fbdbfb9f79cf86aea99372c163d800e0e2340d2cde907c81ed4c6450ef0d", SubjectProfileSHA256, ComputationProfileSHA256, "flagged"},
+		{"previous_subject", true, "1.2", "4c45fbdbfb9f79cf86aea99372c163d800e0e2340d2cde907c81ed4c6450ef0d", strings.Repeat("0", 64), ComputationProfileSHA256, "flagged"},
+		{"previous_computation", true, "1.2", "4c45fbdbfb9f79cf86aea99372c163d800e0e2340d2cde907c81ed4c6450ef0d", SubjectProfileSHA256, strings.Repeat("0", 64), "flagged"},
 		{"carried", true, "1.1", CarryForwardManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "named"},
 		{"wrong_manifest", true, "1.1", ActiveManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "flagged"},
 		{"changed_subject", true, "1.1", CarryForwardManifestSHA256, strings.Repeat("0", 64), ComputationProfileSHA256, "flagged"},
 		{"changed_computation", true, "1.1", CarryForwardManifestSHA256, SubjectProfileSHA256, strings.Repeat("0", 64), "flagged"},
 		{"disabled", false, "1.1", CarryForwardManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "flagged"},
-		{"active_disabled", false, "1.2", ActiveManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "named"},
-		{"active", true, "1.2", ActiveManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "named"},
-		{"active_old_manifest", true, "1.2", CarryForwardManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "flagged"},
+		{"active_disabled", false, kitpath.Version, ActiveManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "named"},
+		{"active", true, kitpath.Version, ActiveManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "named"},
+		{"active_old_manifest", true, kitpath.Version, CarryForwardManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "flagged"},
 		{"older", true, "1.0", CarryForwardManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "flagged"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
@@ -79,7 +86,8 @@ func TestCorpusCarryForward(t *testing.T) {
 		{"C-test.1", true, "named", 1},
 		{"C-test.1", false, "flagged", 0},
 		{"W-test.1", true, "flagged", 0},
-		{"X-test.1", false, "named", 2},
+		{"X-test.1", true, "named", 2},
+		{"X-test.1", false, "flagged", 0},
 	} {
 		t.Run(row.release+row.want, func(t *testing.T) {
 			got, refs := list.match("macos", &row.release, row.carry)

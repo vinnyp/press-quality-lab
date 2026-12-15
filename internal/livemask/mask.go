@@ -40,6 +40,7 @@ type Masker struct {
 	computation                          *Masker
 	publicValues                         map[string]bool
 	secretValues                         map[string]bool
+	credentialValues                     map[string]bool
 	rawValues                            []*value
 	locationValues                       map[string]*value
 	matcher                              *patternMatcher
@@ -123,6 +124,7 @@ func (m *Masker) addCredentials(credentials []Credential, place bool) {
 	}
 	for _, c := range credentials {
 		for _, v := range append(append([]string{c.Value}, c.Bad...), c.Extra...) {
+			m.rememberCredential(v)
 			if c.Secret {
 				m.secretValues[v] = true
 				delete(m.publicValues, v)
@@ -237,6 +239,7 @@ func (m *Masker) AddSecret(s, prefix, alphabet string) {
 		m.secretValues = map[string]bool{}
 	}
 	m.secretValues[s] = true
+	m.rememberCredential(s)
 	delete(m.publicValues, s)
 	if v := m.add(s); v != nil {
 		v.runs = append(v.runs, partialRuns(s, prefix, alphabet)...)
@@ -275,6 +278,7 @@ func (m *Masker) locationValue(s string) *value {
 
 func (m *Masker) learnLocation(s string) {
 	if m.globalLocation(s) {
+		m.rememberCredential(s)
 		m.add(s)
 	}
 }
@@ -861,6 +865,25 @@ func (m *Masker) Live(s string) string {
 	m.discover(s)
 	out, _ := m.transform(s, true)
 	return out
+}
+
+// ContainsCredential searches placed credentials and learned response locations,
+// excluding shape discoveries, environment values and values added with AddValue.
+func (m *Masker) ContainsCredential(s string) bool {
+	m.requireOwner()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.visitCandidates(s, true, nil, func(c candidate) bool { return m.credentialValues[c.v.text] })
+}
+
+func (m *Masker) rememberCredential(value string) {
+	if value == "" {
+		return
+	}
+	if m.credentialValues == nil {
+		m.credentialValues = map[string]bool{}
+	}
+	m.credentialValues[value] = true
 }
 
 // Scan checks only stored fields, never their JSON envelope or computed ids.

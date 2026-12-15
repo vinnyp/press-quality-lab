@@ -7,13 +7,14 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/collect"
 	"github.com/vinnyp/press-quality-lab/internal/decide"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 )
 
 func TestU18LiveActionContext(t *testing.T) {
-	data, err := os.ReadFile("../../docs/specs/conformance-collection-1.2/live-and-replay.md")
+	data, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/live-and-replay.md")
 	if err != nil {
 		t.Fatal(err)
 	}

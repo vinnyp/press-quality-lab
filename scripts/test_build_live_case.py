@@ -56,6 +56,44 @@ class BuilderTests(unittest.TestCase):
         self.build()
         self.assertEqual(before, self.snapshot())
 
+    def test_report_version_and_members(self):
+        for case in self.build():
+            with self.subTest(mode=case['input']['mode']):
+                report = case['expect']['report']
+                self.assertEqual(report['report_version'], '3')
+                self.assertEqual(set(report), {'report_version', 'host', 'standing',
+                    'baseline_standing', 'withdrawn', 'mode', 'live', 'refusal'})
+                self.assertIsNotNone(report['live'])
+                self.assertEqual(set(report['live']), {'grade_id', 'summary'})
+                builder.validate(report, 'json-report.schema.json')
+
+    def test_refused_report_version_and_members(self):
+        self.spec.update(refusal={'rule': 'QL10', 'cause': 'live_declarations_missing'},
+                         outcomes={})
+        self.spec['patch'].append({'op': 'remove', 'path': '/live'})
+        case, = self.build()
+        report = case['expect']['report']
+        self.assertEqual(report, {'report_version': '3', 'host': 'not_determined',
+            'standing': 'not_determined', 'baseline_standing': None, 'withdrawn': [],
+            'mode': 'live', 'live': None,
+            'refusal': {'rule': 'QL10', 'cause': 'live_declarations_missing'}})
+
+    def test_early_steering_report_member(self):
+        self.spec.update(scope=['steering'],
+            refusal={'rule': 'QL10', 'cause': 'live_declarations_missing'}, outcomes={})
+        self.spec['patch'].append({'op': 'replace', 'path': '/live/origin',
+                                   'value': {'placeholder': 'origin'}})
+        case, = self.build()
+        report = case['expect']['report']
+        self.assertIn('steering', report)
+        self.assertIsNone(report['steering'])
+        self.assertIsNone(report['live'])
+        self.spec.update(mode='replay', recording='known-good-list', approval='not_needed',
+                         refusal={'rule': 'QL1', 'cause': 'mode_usage'})
+        case, = self.build()
+        self.assertEqual(case['expect']['report']['mode'], 'replay')
+        self.assertNotIn('steering', case['expect']['report'])
+
     def test_missing_selector(self):
         self.build()  # every negative has a successful control
         del self.spec['outcomes']['bare:bare' if 'bare:bare' in self.spec['outcomes'] else 'bare']
@@ -576,7 +614,7 @@ class BuilderTests(unittest.TestCase):
         self.assertNotEqual(baseline['lane'], 'replay/8cd60df3b4930270d4e9c0fb021f400ecdc017435dae59e8c750da77f3ad1956')
         self.assertEqual(case['kind'], 'derivation-only')
         self.assertEqual(case['expect'], {'exit_code': 2, 'rule': 'QL4', 'report': {
-            'report_version': '2', 'host': 'not_determined', 'standing': 'not_determined',
+            'report_version': '3', 'host': 'not_determined', 'standing': 'not_determined',
             'baseline_standing': None, 'withdrawn': [], 'mode': 'replay', 'live': None,
             'refusal': {'rule': 'QL4', 'cause': 'baseline_other_set'}}})
         self.assertEqual(sorted(p.name for p in (self.root / 'cases' / case['id']).iterdir()),

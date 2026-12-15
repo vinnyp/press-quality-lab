@@ -21,8 +21,8 @@ func controlFixture(id, payload string) ControlResponse {
 }
 
 func TestControlObservations(t *testing.T) {
-	status := `{"mcpServers":[{"name":"probe","status":"connected","serverInfo":{"name":"probe","version":"1"},"tools":[{"name":"echo_result","annotations":{}}]}]}`
-	usage := `{"categories":[{"name":"MCP tools","tokens":90}],"toolSearch":{"enabled":false,"mode":"standard","reason":"not_registered"},"mcpTools":[{"name":"mcp__probe__echo_result","serverName":"probe","tokens":85,"isLoaded":false}]}`
+	status := `{"mcpServers":[{"name":"service","status":"connected","serverInfo":{"name":"service","version":"1"},"tools":[{"name":"echo_result","annotations":{}}]}]}`
+	usage := `{"categories":[{"name":"MCP tools","tokens":90}],"toolSearch":{"enabled":false,"mode":"standard","reason":"not_registered"},"mcpTools":[{"name":"mcp__service__echo_result","serverName":"service","tokens":85,"isLoaded":false}]}`
 	for _, row := range []struct {
 		name, status, usage, session, tools string
 		late, noRoute                       bool
@@ -35,14 +35,14 @@ func TestControlObservations(t *testing.T) {
 		{"MissingUsage", status, "", "passed", "unknown", false, false},
 		{"ExtraStatusTool", strings.Replace(status, `"echo_result"`, `"other"`, 1), usage, "passed", "failed", false, false},
 		{"SearchEnabled", status, strings.Replace(usage, `"enabled":false`, `"enabled":true`, 1), "passed", "failed", false, false},
-		{"WrongContextTools", status, strings.Replace(usage, "mcp__probe__echo_result", "mcp__probe__other", 1), "passed", "failed", false, false},
+		{"WrongContextTools", status, strings.Replace(usage, "mcp__service__echo_result", "mcp__service__other", 1), "passed", "failed", false, false},
 		{"ErrorStatus", status, usage, "failed", "unknown", false, false},
 		{"LoadedLater", status, strings.Replace(usage, `"isLoaded":false`, `"isLoaded":true`, 1), "passed", "passed", false, false},
-		{"CategoryBelowSum", status, strings.Replace(usage, `"tokens":90`, `"tokens":84`, 1), "passed", "failed", false, false},
+		{"CategoryBelowHalf", status, strings.Replace(usage, `"tokens":90`, `"tokens":42`, 1), "passed", "failed", false, false},
 		{"CategoryZero", status, strings.ReplaceAll(strings.Replace(usage, `"tokens":90`, `"tokens":0`, 1), `"tokens":85`, `"tokens":0`), "passed", "failed", false, false},
 		{"CategoryMissing", status, strings.Replace(usage, `"categories":[{"name":"MCP tools","tokens":90}],`, "", 1), "passed", "unknown", false, false},
 		{"ToolTokensMissing", status, strings.Replace(usage, `"tokens":85,`, "", 1), "passed", "unknown", false, false},
-		{"EmptyCanonical", strings.Replace(status, `[{"name":"echo_result","annotations":{}}]`, "[]", 1), strings.Replace(usage, `[{"name":"mcp__probe__echo_result","serverName":"probe","tokens":85,"isLoaded":false}]`, "[]", 1), "passed", "unknown", false, false},
+		{"EmptyCanonical", strings.Replace(status, `[{"name":"echo_result","annotations":{}}]`, "[]", 1), strings.Replace(usage, `[{"name":"mcp__service__echo_result","serverName":"service","tokens":85,"isLoaded":false}]`, "[]", 1), "passed", "unknown", false, false},
 		{"ForeignStatus", status, usage, "failed", "unknown", false, false},
 		{"ForeignUsage", status, usage, "passed", "unknown", false, false},
 	} {
@@ -90,22 +90,22 @@ func TestControlObservations(t *testing.T) {
 }
 
 func TestControlTokenSum(t *testing.T) {
-	status := `{"mcpServers":[{"name":"probe","status":"connected","tools":[{"name":"first"},{"name":"second"}]}]}`
+	status := `{"mcpServers":[{"name":"service","status":"connected","tools":[{"name":"first"},{"name":"second"}]}]}`
 	for _, row := range []struct {
 		name     string
 		category int
 		want     string
 	}{
-		{"EqualSum", 85, "passed"}, {"BelowSum", 84, "failed"},
+		{"EqualSum", 86, "passed"}, {"ExactlyHalf", 43, "passed"}, {"BelowHalf", 42, "failed"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			usage := fmt.Sprintf(`{"categories":[{"name":"MCP tools","tokens":%d}],"toolSearch":{"enabled":false},"mcpTools":[{"name":"mcp__probe__first","serverName":"probe","tokens":40,"isLoaded":true},{"name":"mcp__probe__second","serverName":"probe","tokens":45,"isLoaded":false},{"name":"mcp__other__third","serverName":"other","tokens":100,"isLoaded":true}]}`, row.category)
+			usage := fmt.Sprintf(`{"categories":[{"name":"MCP tools","tokens":%d}],"toolSearch":{"enabled":false},"mcpTools":[{"name":"mcp__service__first","serverName":"service","tokens":40,"isLoaded":true},{"name":"mcp__service__second","serverName":"service","tokens":46,"isLoaded":false},{"name":"mcp__other__third","serverName":"other","tokens":100,"isLoaded":true}]}`, row.category)
 			trial := Trial{RouteMarker: "sum", PromptAt: time.Now().Add(time.Second), ControlResponses: []ControlResponse{controlFixture("pql-sum-1", status), controlFixture("pql-sum-2", usage)}}
 			got := fullToolsCheck(trial, []string{"first", "second"})
 			if got.Status != row.want {
 				t.Fatalf("tools=%+v want %s", got, row.want)
 			}
-			for _, evidence := range []string{"summed_tokens=85", "isLoaded_true=1", "isLoaded_false=1"} {
+			for _, evidence := range []string{"summed_tokens=86", "isLoaded_true=1", "isLoaded_false=1"} {
 				if !strings.Contains(got.Evidence, evidence) {
 					t.Fatalf("missing %s in %s", evidence, got.Evidence)
 				}

@@ -30,7 +30,7 @@ outcomes = load('outcomes_control', 'check-case-outcomes.py')
 
 class CorpusControls(unittest.TestCase):
     def testOutcomeModes(self):
-        kit = Path(__file__).resolve().parents[1] / 'docs/specs/conformance-collection-1.2'
+        kit = Path(__file__).resolve().parents[1] / (Path(__file__).with_name('kitpath.txt').read_text().strip())
         with tempfile.TemporaryDirectory(prefix='pql-outcome-modes-') as temporary:
             cases = Path(temporary) / 'cases'
             shutil.copytree(kit / 'cases/case-001', cases / 'synthetic-offline')
@@ -52,7 +52,7 @@ class CorpusControls(unittest.TestCase):
                 self.assertEqual(output.getvalue(), '1 judge-checked cases: 29 pieces compared; 0 could not derive (none); 0 outcome disagreements\n')
 
     def testCaseIdsModes(self):
-        kit = Path(__file__).resolve().parents[1] / 'docs/specs/conformance-collection-1.2'
+        kit = Path(__file__).resolve().parents[1] / (Path(__file__).with_name('kitpath.txt').read_text().strip())
         with tempfile.TemporaryDirectory(prefix='pql-id-modes-') as temporary:
             root = Path(temporary)
             cases = root / 'cases'
@@ -79,6 +79,32 @@ class CorpusControls(unittest.TestCase):
             path.write_text(json.dumps(record))
             with self.assertRaisesRegex(ValueError, '^evidence check ids must pair one-to-one with required and exist in preimages$'):
                 case_ids.check(cases)
+
+    def testPromptEvidencePairing(self):
+        record = {'required': [{'id': 'plain-check', 'kind': 'plain'},
+                               {'id': 'prompt-check', 'kind': 'prompt'}],
+                  'evidence': [{'check_id': 'plain-check'}]}
+        preimages = {'plain-check': {}, 'prompt-check': {}}
+        case_ids.check_pairing(record, preimages)
+        for evidence in ([], [{'check_id': 'plain-check'}, {'check_id': 'prompt-check'}]):
+            with self.subTest(evidence=evidence):
+                with self.assertRaisesRegex(ValueError,
+                        '^evidence check ids must pair one-to-one with required and exist in preimages$'):
+                    case_ids.check_pairing(dict(record, evidence=evidence), preimages)
+
+    def testPromptCaseUnderAnotherName(self):
+        kit = ROOT / Path(__file__).with_name('kitpath.txt').read_text().strip()
+        with tempfile.TemporaryDirectory(prefix='pql-prompt-case-') as temporary:
+            cases = Path(temporary) / 'cases'
+            shutil.copytree(kit / 'cases/case-718', cases / 'synthetic-prompt')
+            path = cases / 'synthetic-prompt/case.json'
+            case = json.loads(path.read_text())
+            case['id'] = 'synthetic-prompt'
+            path.write_text(json.dumps(case))
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                case_ids.check(cases)
+            self.assertEqual(output.getvalue(), '1 judge-checked cases cross-checked\n')
 
     def testReadCalibration(self):
         # E-38, QO7: a failed calibration prevents the read control from running.
@@ -219,7 +245,7 @@ class TwinTests(unittest.TestCase):
         self.cases = Path(self.tmp.name) / 'cases'
         self.specs = Path(self.tmp.name) / 'specs'
         self.specs.mkdir()
-        kit = ROOT / 'docs/specs/conformance-collection-1.2/cases'
+        kit = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip() + '/cases')
         for old, new in [('case-182', 'renamed-live'), ('case-183', 'renamed-replay')]:
             directory = self.cases / new
             directory.mkdir(parents=True)
@@ -245,6 +271,53 @@ class TwinTests(unittest.TestCase):
 
     def test_equal_and_allowed_fields(self):
         self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+
+    def mixed_scope_fixture(self):
+        kit = ROOT / 'docs/specs/conformance-collection-1.3/cases'
+        for old, new in [('case-719', 'renamed-live'), ('case-729', 'renamed-replay')]:
+            for filename in ('case.json', 'input.json', 'preimages.json', 'subject.json'):
+                data = json.loads((kit / old / filename).read_text())
+                if filename == 'case.json':
+                    data['id'] = new
+                    if old == 'case-719':
+                        data['input']['live']['replay_twin'] = 'renamed-replay'
+                (self.cases / new / filename).write_text(json.dumps(data))
+
+    def test_mixed_scope_exemptions(self):
+        self.mixed_scope_fixture()
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+
+    def test_mixed_scope_conformance_outcome(self):
+        self.mixed_scope_fixture()
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+        self.change('input.json', lambda d: d['evidence'][0].update(outcome='not_held'))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                         ['renamed-live / renamed-replay: record differs'])
+
+    def test_mixed_scope_other_judge_members_are_compared(self):
+        self.mixed_scope_fixture()
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+        for member, value in [('counts', {'xfail': 1, 'xpass': 0}),
+                              ('verdict', {'plain': 'changed'}), ('exit_code', 0)]:
+            with self.subTest(member=member):
+                self.mixed_scope_fixture()
+                self.change('case.json', lambda d: d['expect']['judge_output'].update(
+                    {member: value}))
+                self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                                 ['renamed-live / renamed-replay: expect differs'])
+
+    def test_conformance_scope_is_compared(self):
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+        self.change('input.json', lambda d: d.update(scope=['conformance', 'steering']))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                         ['renamed-live / renamed-replay: record differs'])
+
+    def test_conformance_prompt_difference_is_rejected(self):
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+        self.change('input.json', lambda d: d['required'].append(
+            dict(d['required'][0], id='extra-prompt', kind='prompt', dimension='steering')))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                         ['renamed-live / renamed-replay: required difference is not mode-only runbooks'])
 
     def test_scorecard_statement_exception(self):
         self.change('case.json', lambda d: d['expect']['report']['live']['statements'].extend([
@@ -322,7 +395,7 @@ class TwinTests(unittest.TestCase):
         self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
 
     def test_main_checks_twins(self):
-        kit = ROOT / 'docs/specs/conformance-collection-1.2'
+        kit = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
         shutil.copytree(kit / 'cases/case-001', self.cases / 'offline')
         self.change('case.json', lambda d: d['live_expect']['causes'].append(
             {'check_id': 'extra', 'cause': 'bypass'}))

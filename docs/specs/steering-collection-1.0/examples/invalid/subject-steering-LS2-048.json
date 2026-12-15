@@ -1,0 +1,28 @@
+{
+  "steering_version": {
+    "placeholder": "Supply the value so the plan can be stated."
+  },
+  "model": "claude-sonnet-5-5",
+  "credential": {
+    "env": "SYNTHETIC_SUBSCRIPTION",
+    "kind": "subscription"
+  },
+  "estimate": "0.1",
+  "live_safe": [
+    {
+      "tool": "list",
+      "destructive": false
+    }
+  ],
+  "prompts": [
+    {
+      "name": "find-listing",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    }
+  ]
+}

@@ -53,6 +53,8 @@ These are two **collection specifications**, one for conformance (phase 2) and o
 
 The conformance items are now specified in `docs/specs/conformance-collection-1.0/`, ratified and sealed on 2026-11-24 (`docs/specs/conformance-collection-1.0-seal.md`). It also specifies what the list above left out: how the subject and each computation are confined on macOS and how a refusal is told from the subject's own end; the self-test and the other controls the engine runs on itself; the order in which reasons a check is not measured are decided; masking and cleanup; and a scripted test entry (its QT1 to QT6) so the corpus runs without a sandbox. Version 1.1, ratified and sealed on 2026-12-01 (`docs/specs/conformance-collection-1.1-seal.md`), replaces 1.0's list of macOS versions with a proof the confinement passes on the grading machine, and records whether each grade's release is named or flagged; a release is named by a promotion to `named/list.jsonl`, not by a new version.
 
+The steering items are specified in steering collection specification 1.0, `docs/specs/steering-collection-1.0/`, written in phase 6 ([phase 6 plan](2026-12-11-1225-feat-steering-collection-spec-plan.md)). With it comes a minimal conformance collection specification 1.3, which lets live mode accept the scopes that include steering. The owner ratifies the two together, with the amendments to R43 and R62, and they are sealed together. The harness is Claude Code run headless, with the owner's Claude subscription as its only credential. The subject's tools are its MCP server's tools, which the agent reaches through a gateway inside `pql`. The harness never reports sampling settings, so steering 1.0 refuses a live compare scope.
+
 ## 4. Shape of the engine
 
 One Go module, `github.com/vinnyp/press-quality-lab`, and one binary. The command is `pql`.
@@ -62,13 +64,17 @@ One Go module, `github.com/vinnyp/press-quality-lab`, and one binary. The comman
 | `internal/judge` | Turns input bytes into output bytes and an exit code, by the rulebook. Pure: no file, clock, environment or network. | Collect anything. |
 | `internal/record` | The evidence record's types and the one builder the engine uses to write it. | Decide any outcome above a single check. |
 | `internal/subject` | Reads and creates the subject file; reports unfilled placeholders. | Run anything. |
-| `internal/collect` | Runs authored and generated checks against the subject, and steering trials against the agent under test, and reports per check or trial what it saw. | Decide requiredness, routing, rollups, comparison or verdicts. Those are the judge's. |
+| `internal/collect` | Runs authored and generated checks against the subject, and reports per check what it saw. | Decide requiredness, routing, rollups, comparison or verdicts. Those are the judge's. |
 | `internal/store` | Keeps run records and baselines. | Hold state that a family can use to change a verdict. |
 | `internal/scorecard` | Renders the judge's output for a person. | Recompute anything. |
 | `internal/relay` | Runs the loopback HTTP relay for live and replay grades, inside `pql-relay` only. It hands out the per-grade prefix and per-invocation segments, vets requests, forwards upstream, injects faults, attributes exchanges, classes them and enforces the size bounds. It serves from one of three upstreams: forward, playback or refuse. | Decide any check's outcome. Write files: it streams each exchange to `pql`, where `internal/recording` writes it. |
 | `internal/relaywire` | The frames `pql` and `pql-relay` exchange over their pipes. | Import anything beyond the standard library's encoding and I/O packages. |
 | `internal/recording` | Owns the recording-set format. It masks before writing, confirms by scan, writes the digest and completion marker, enforces permissions and the git-worktree refusal, validates a set for replay and matches requests for playback. | Talk to the network. |
 | `internal/mcp` | Runs the stdio JSON-RPC client: protocol negotiation, tool listing, one tool call at a time, result classing and teardown. | Start processes itself: it is given a launched server's pipes. |
+| `internal/agent` | The interface to the agent under test and its observation types: `Launch` returns a session report or a launch failure, `Send` returns observations, `Stop` ends the agent. Its scripted implementation lives in `internal/scripted`. | Import anything beyond the standard library. |
+| `internal/gatewaywire` | The gateway helper's hello frame and the byte framing between the helper and `pql`. | Import any `pql` package except `strictjson`. |
+| `internal/gateway` | The MCP server the agent under test calls: the per-trial freeze and normalisation of the subject's tools, forwarding and refusal, caps, per-call bounds, masking and the call journal. It reaches the subject through `mcp.Launcher` and the relay through window callbacks its caller supplies. | Import `unconfined`, `relay`, `confine`, `judge`, `store` or `standing`. |
+| `internal/steering` | Runs steering trials and reports per trial what it saw: conditions and their canonical form, pools, trial order, replacement and the errored-trial cap's certainty, the steering figures of the stated plan, and the trials in the judge's input. | Import `mcp`, `gateway`, `relay`, `relaywire`, `unconfined` or `confine`. Decide a verdict. |
 | `internal/unconfined` | Implements the live and replay collection interface. It holds the unconfined launcher, the environment built from nothing, homes, budgets with the relay's interval extension and the ceiling, the real-home guard and the known-fast control. | Import `golang.org/x/sys`. Read the real store's contents. |
 | `cmd/pql` | `judge` (standard input to standard output, the contract's form), `create`, `grade`, `anchor`, `delete-recording`. | |
 | `cmd/pql-relay` | The relay's own executable, installed beside `pql` and started by it for each live or replay grade. It alone links `net/http`, `crypto/tls` and `crypto/x509`, so `pql`, which the confinement runs as its launcher, stays free of them (phase 5 plan, LKD15). | Run without `pql`, write files, or decide anything. |
@@ -183,26 +189,33 @@ The phase 4 plan extended this phase with authored checks and a baseline attempt
 
 ### Phase 6: the steering collection specification
 
-**Status:** next.
+**Status:** in progress, under the [phase 6 plan](2026-12-11-1225-feat-steering-collection-spec-plan.md). On 2026-12-12 phase 7's slices g, h and j moved here, so phase 6 builds the scripted steering pipeline through the grade command. Phase 7 keeps slice k, and slice i is dropped for steering 1.0.
 
-1. The steering items in §3, specified in the same form and reviewed the same way, with the owner's decisions on the harness, the model, the credentials and the unit of cost.
-2. A scripted agent behind the same interface as the live one, reachable only through a test entry to the grade command that released builds reject.
-3. A steering collection corpus run through that entry: the prompt sent is the authored prompt plus the framing and nothing else; scripted trial sequences reach each of the rulebook's results; errored trials are replaced; pools change when a condition changes.
-4. Ratified by the owner and sealed as `docs/specs/steering-collection-1.0/`.
+1. The steering items in §3, specified in the same form and reviewed the same way, with the owner's decisions on the harness, the model, the credentials and the unit of cost. A paid probe of the harness came first, run on 2026-12-12 within a count and cost the owner approved (`docs/spikes/2026-12-12-steering-probe.md`).
+2. A minimal conformance collection specification 1.3 that lets live mode accept the scopes that include steering, with the amendments to R43 and R62.
+3. A scripted agent behind the same interface as the live one, reachable only through a test entry to the grade command that released builds reject.
+4. These slices, run end to end through the grade command with the scripted agent:
 
-**Done when:** the specification is sealed, the scripted agent exists behind the agent interface, and the steering corpus exists and is reviewed.
+   | Slice | Delivers | Proved by |
+   |---|---|---|
+   | g | Prompts in the subject file, the framing, the scripted agent and the test entry | AE11, AE35 |
+   | h | Trials, declared counts, replacement, storage and pooling by condition | AE12 to AE14, AE29, AE36 |
+   | j | Cost statement, approval and the budget cap | AE10, AE25 |
+
+5. A steering collection corpus run through that entry: the prompt sent is the authored prompt plus the framing and nothing else; scripted trial sequences reach each of the rulebook's results; errored trials are replaced; pools change when a condition changes.
+6. Ratified by the owner and sealed as `docs/specs/steering-collection-1.0/`, together with conformance 1.3.
+
+**Done when:** both specifications are sealed, the scripted agent exists behind the agent interface, slices g, h and j pass every steering-corpus case that the scripted agent can reach through the test entry, and a released build rejects that entry.
 
 ### Phase 7: steering in the grade command
 
+**Status:** after phase 6. Slices g, h and j moved to phase 6 on 2026-12-12. Slice i, the two-arm comparison (AE15), is dropped for steering 1.0: its harness reports no sampling settings, so a live compare can only read not-measured, and steering 1.0 refuses a live compare scope.
+
 | Slice | Delivers | Proved by |
 |---|---|---|
-| g | Prompts in the subject file, the framing, the scripted agent and the test entry | AE11, AE35 |
-| h | Trials, declared counts, replacement, storage and pooling by condition | AE12 to AE14, AE29, AE36 |
-| i | Two-arm comparison of two versions of the subject | AE15 |
-| j | Cost statement, approval and the budget cap | AE10, AE25 |
-| k | The live harness behind the agent interface | a counted, capped smoke run, its count and cost approved by the owner first |
+| k | The live harness behind the agent interface: the Claude Code driver and its transcript parser | the corpus cases sealed in phase 6 that need the driver, and a counted, capped smoke run, its count and cost approved by the owner first |
 
-**Done when:** every steering-corpus case passes through the test entry, a released build rejects that entry, and the live harness has completed its counted, capped smoke run.
+**Done when:** every steering-corpus case passes through the test entry, including the cases that need the Claude Code driver, and the live harness has completed its counted, capped smoke run.
 
 ### Phase 8: the first real steering grade
 
@@ -230,8 +243,8 @@ These are estimates. The trial showed that a build takes hours and a specificati
 | 2027-01-23 | **Halfway check**, on phase 5's warning date (it was 2027-01-25 and its earlier test, phase 3 done and a first real conformance grade, was met on 2026-12-01). On course if phase 5 is done, which it was on 2026-12-08. Otherwise the owner is told that steering's start is at risk and is offered the cut list, in this order: the replay CI lane, the MCP `bounding` check, and the replay divergence control (R85). |
 | 2027-01-30 | Phase 4 done. Reached on 2026-12-01 with the phase 4 closing pull request. |
 | 2027-01-30 | Phase 5 done: live and replay grading. Reached on 2026-12-08 with the phase 5 closing pull request. |
-| 2027-02-13 | Phase 5's stop date: if it is not done, the owner rules on its scope (the plan's LKD20); nothing closes by default. Phase 6 done. |
-| 2027-03-06 | Phase 7 done. |
+| 2027-02-13 | Phase 5's stop date: if it is not done, the owner rules on its scope (the plan's LKD20); nothing closes by default. Phase 6 done: steering 1.0 and conformance 1.3 sealed, and the scripted steering pipeline (slices g, h and j) running through the grade command. |
+| 2027-03-06 | Phase 7 done: the Claude Code driver (slice k) and its approved smoke run. |
 | 2027-03-17 | Phase 8 done: the milestone. |
 | 2027-03-31 | Deadline. Two weeks of slack. |
 

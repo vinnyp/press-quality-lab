@@ -346,7 +346,7 @@ func TestU10BaselineRules(t *testing.T) {
 			case "tier":
 				entry["tier"] = "replay"
 			case "kind":
-				entry["kind"] = "prompt"
+				entry["kind"] = "comparison"
 			case "grade":
 				standing["grade_id"] = nil
 			case "digest":
@@ -390,7 +390,7 @@ func TestU10ReplayBaselineRefusal(t *testing.T) {
 }
 
 func TestU10RecordEnvelope(t *testing.T) {
-	// QL5, QL6, QL7: every mode writes 1.2; only live/replay use standing none.
+	// QL5, QL6, QL7: every mode writes the active version; only live/replay use standing none.
 	for _, mode := range []string{"offline", "live", "replay"} {
 		live := object{"grade_id": nil, "summary": object{"recording_digest": nil}}
 		if mode == "offline" {
@@ -399,7 +399,7 @@ func TestU10RecordEnvelope(t *testing.T) {
 		standing := object{"standing": "flagged"}
 		r := Record{Mode: mode, Live: live, Standing: standing}
 		doc := r.Document()
-		if doc["record_version"] != "1.2" || doc["spec_version"] != "1.2" || doc["mode"] != mode || !(mode == "offline" && doc["live"] == nil || mode != "offline" && strictjson.EqualJSON(doc["live"], live)) {
+		if doc["record_version"] != kitpath.Version || doc["spec_version"] != kitpath.Version || doc["mode"] != mode || !(mode == "offline" && doc["live"] == nil || mode != "offline" && strictjson.EqualJSON(doc["live"], live)) {
 			t.Fatal(doc)
 		}
 		if mode == "offline" {

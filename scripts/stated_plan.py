@@ -1,6 +1,6 @@
 """Independent QL26 stated-plan builder and canonical digest mirror."""
 import argparse
-from decimal import Decimal, localcontext
+from decimal import Decimal, localcontext, ROUND_CEILING
 import hashlib
 import importlib.util
 import json
@@ -11,7 +11,7 @@ import jsonschema
 from referencing import Registry, Resource
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / "docs/specs/conformance-collection-1.2"
+KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
 _spec = importlib.util.spec_from_file_location("collection_ids", Path(__file__).with_name("collection_ids.py"))
 ids = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ids)
@@ -43,7 +43,7 @@ def decimal_text(value):
     return format(value, "f").rstrip("0").rstrip(".") if "." in format(value, "f") else format(value, "f")
 
 
-def build(subject_file, *, request, scope, nonce, binary, relay, mcp_executable=None, record_to=None, assets_directory=None):
+def build(subject_file, *, request, scope, nonce, binary, relay, mcp_executable=None, record_to=None, assets_directory=None, agent=None, agent_script=None, steering_cap=None, reported_costs=()):
     """Build from the subject and the actual copied artifacts supplied by the caller.
 
     Paths declared by the subject are resolved against assets_directory when supplied,
@@ -52,7 +52,12 @@ def build(subject_file, *, request, scope, nonce, binary, relay, mcp_executable=
     """
     with localcontext() as context:
         context.prec = 256
-        return _build(Path(subject_file), request, scope, nonce, binary, relay, mcp_executable, record_to, assets_directory)
+        scope = [name for name in ("conformance", "destructive", "steering") if name in scope]
+        document = _build(Path(subject_file), request, scope, nonce, binary, relay, mcp_executable, record_to, assets_directory)
+        if "steering" in scope:
+            subject = ids.load(Path(subject_file))
+            document["steering"] = steering_block(subject["steering"], subject["live"]["mcp"], agent, Path(agent_script).read_bytes(), steering_cap, reported_costs)
+        return validate(document)
 
 
 def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to, assets_directory):
@@ -174,7 +179,7 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
         notices.append("canary_failed_login")
     if any(r["remote_write_runs"] for r in invocations):
         notices.append("remote_writes")
-    plan = dict(plan_version="1", request=request, mode="live", scope=scope, origin=live["origin"], base_path=live["base_path"],
+    plan = dict(plan_version="2", request=request, mode="live", scope=scope, origin=live["origin"], base_path=live["base_path"],
                 credentials=[{"env": c["env"], "location": c["location"]} for c in live["credentials"]],
                 digests=dict(subject_file=ids.file_digest(path), binary=ids.file_digest(binary), relay=ids.file_digest(relay),
                              mcp_executable=ids.file_digest(mcp_executable) if mcp_executable else None,
@@ -184,16 +189,64 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
                 server_starts=dict(count=starts, max_calls=start_calls), enumerations=dict(count=enums, max_pages=pages),
                 totals=dict(calls=sum(r["max_calls"] for r in invocations) + start_calls + pages, cost=decimal_text(cost), unit=live["cost_unit"]),
                 worst_case=dict(calls=65536, cost=decimal_text(65536 * max((Decimal(e["cost_per_call"]) for e in entries.values()), default=Decimal(0)))), notices=notices)
-    return validate(plan)
+    if "conformance" not in scope:
+        for row in plan["invocations"]:
+            for field in ("invocations", "remote_write_runs", "bad_key_calls", "forwarded_retries", "forced_budget_calls", "max_calls"):
+                row[field] = 0
+            row["max_cost"] = "0"
+        plan["server_starts"] = dict(count=0, max_calls=0)
+        plan["enumerations"] = dict(count=0, max_pages=0)
+        plan["totals"] = dict(calls=0, cost="0", unit=live["cost_unit"])
+        plan["notices"] = ["stop_other_users"]
+    return plan
+
+
+def steering_block(subject, mcp, agent, script, cap, reported_costs=()):
+    """LS39 through LS42 with no frozen list: each pool is new."""
+    with localcontext() as context:
+        context.prec = max(256, len(subject["estimate"]) + 32, sum(len(cost) for cost in reported_costs) + 32)
+        model = subject["model"]
+        rows = {
+            "claude-sonnet-5-5": ("2", "2.5", "4", "0.1", "10"),
+            "claude-opus-5-5": ("4", "5", "8", "0.2", "20"),
+            "claude-haiku-5-5": ("0.5", "0.625", "1", "0.05", "2.5"),
+        }
+        price = dict(zip(("input", "cache_write_5m", "cache_write_1h", "cache_read", "output"), rows[model]))
+        price.update(model=model, output_tokens=128000, context_tokens=1000000)
+        prompts = []
+        for prompt in subject["prompts"]:
+            count = prompt.get("declared_count", 40)
+            check = {"scheme": "pql-steering-prompt-1", "prompt": prompt["name"]}
+            prompts.append(dict(name=prompt["name"], check_id=hashlib.sha256(ids.canon(check).encode()).hexdigest(),
+                                condition=None, declared_count=count, scored=0, errored=0,
+                                scored_remaining=count, replacement_max=count // 4 + 1))
+        remaining = sum(p["scored_remaining"] for p in prompts)
+        replacement = sum(p["replacement_max"] for p in prompts)
+        launches = remaining + replacement
+        per_trial = Decimal("0.5") + max(Decimal(price[k]) for k in ("input", "cache_write_5m", "cache_write_1h", "cache_read")) + Decimal(128000) * Decimal(price["output"]) / 1000000
+        expected = Decimal(subject["estimate"])
+        if reported_costs:
+            expected = (sum(map(Decimal, reported_costs)) / len(reported_costs)).quantize(Decimal("0.000001"), rounding=ROUND_CEILING)
+        return dict(steering_version="1.0", agent=agent, agent_script=hashlib.sha256(script).hexdigest(),
+                    claude_code=None, credential=None, model=model, frozen=None, forwarded=[], prompts=prompts,
+                    writers=[], trials=dict(scored_remaining=remaining, replacement_max=replacement, launches_max=launches),
+                    subject_calls_max=(launches + 1) * mcp["calls_per_start"]["max"],
+                    expected=decimal_text(remaining * expected),
+                    worst_case=decimal_text(launches * per_trial), per_trial_worst_case=decimal_text(per_trial),
+                    cap=cap, price=price)
+
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("subject", type=Path)
     parser.add_argument("--request", choices=("grade", "anchor"), default="grade")
-    parser.add_argument("--scope", choices=("conformance", "conformance,destructive"), default="conformance")
+    parser.add_argument("--scope",  default="conformance")
     for name in ("nonce", "binary", "relay"):
         parser.add_argument("--" + name, required=True)
+    parser.add_argument("--agent")
+    parser.add_argument("--agent-script")
+    parser.add_argument("--steering-cap")
     parser.add_argument("--mcp-executable")
     parser.add_argument("--record-to")
     args = vars(parser.parse_args())

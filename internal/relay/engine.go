@@ -94,6 +94,11 @@ func (h *Handler) EngineRequest(ctx context.Context, seg string, r Request) erro
 
 // EngineRequestStarted signals admission before a control-pipe Close can overtake it.
 func (h *Handler) EngineRequestStarted(ctx context.Context, seg string, r Request, started func()) (result error) {
+	// This pipe-only operation snapshots reports without closing a window or
+	// starting an upstream request. The acknowledgement follows every report.
+	if r.Method == "PQL_REPORT_BARRIER" {
+		return h.reportBarrier(ctx, seg, started)
+	}
 	defer func() {
 		if p := recover(); p != nil {
 			if p == http.ErrAbortHandler {
@@ -126,3 +131,36 @@ type discardResponse struct{ header http.Header }
 func (w discardResponse) Header() http.Header       { return w.header }
 func (discardResponse) WriteHeader(int)             {}
 func (discardResponse) Write(p []byte) (int, error) { return io.Discard.Write(p) }
+
+func (h *Handler) reportBarrier(ctx context.Context, seg string, started func()) error {
+	h.mu.Lock()
+	s := h.segments[seg]
+	if s == nil || !s.active {
+		h.mu.Unlock()
+		if started != nil {
+			started()
+		}
+		return errors.New("unknown report barrier segment")
+	}
+	pending := []chan struct{}{}
+	for done := range s.pending {
+		pending = append(pending, done)
+	}
+	if s.parent != nil {
+		for done := range s.parent.pending {
+			pending = append(pending, done)
+		}
+	}
+	h.mu.Unlock()
+	if started != nil {
+		started()
+	}
+	for _, done := range pending {
+		select {
+		case <-done:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	return nil
+}

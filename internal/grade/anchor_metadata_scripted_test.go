@@ -3,6 +3,8 @@
 package grade
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+
 	"bytes"
 	"crypto/sha256"
 	"errors"
@@ -108,7 +110,7 @@ func TestAnchorPublishedStanding(t *testing.T) {
 					t.Fatal(code, err, result, out.String())
 				}
 				saved, err := store.ReadBaseline(root, canonical)
-				if err != nil || saved["baseline_version"] != "1.2" {
+				if err != nil || saved["baseline_version"] != kitpath.Version {
 					t.Fatal(saved, err)
 				}
 			} else {

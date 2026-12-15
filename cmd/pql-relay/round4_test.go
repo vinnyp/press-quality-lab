@@ -100,6 +100,10 @@ func TestScopedFaultKeepsRelayCommandAlive(t *testing.T) {
 			break
 		}
 	}
+	p.send(t, &relaywire.Checkpoint{})
+	if _, ok := p.next(t).(*relaywire.CheckpointDone); !ok {
+		t.Fatal("reported invocation fault prevented checkpoint")
+	}
 	p.open(t, &relaywire.Open{Invocation: "two", Segment: "fedcba9876543210"})
 	p.send(t, &relaywire.Close{Invocation: "two", Segment: "fedcba9876543210"})
 	closed, ok := p.next(t).(*relaywire.Closed)

@@ -87,13 +87,22 @@ func endRecorded(groups []Process, lookup ProcessLookup, opts SweepOptions) erro
 
 // EndGroups applies the same fail-safe identity rule as the startup sweep.
 func (w *Workspace) EndGroups(report io.Writer) error {
+	return w.endGroups(report, EndGroup)
+}
+
+// EndSteeringGroups gives recorded steering groups their termination grace.
+func (w *Workspace) EndSteeringGroups(report io.Writer) error {
+	return w.endGroups(report, EndSteeringGroup)
+}
+
+func (w *Workspace) endGroups(report io.Writer, end func(int) error) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.closing = true
 	if report == nil {
 		report = os.Stderr
 	}
-	return endRecorded(w.groups, ProcessStart, SweepOptions{End: EndGroup, Report: report})
+	return endRecorded(w.groups, ProcessStart, SweepOptions{End: end, Report: report})
 }
 
 // GroupEnded observes the whole group without reaping its leader. Keeping the
@@ -179,4 +188,10 @@ func scanGroupListings(pid int, list func() ([]int, error), fields func(int) ([]
 	}
 	// Unsettled membership is not evidence that the group ended.
 	return true, nil
+}
+
+// EndSteeringGroup stops a steering group with TERM and a two-second grace.
+func EndSteeringGroup(pid int) error {
+	_, err := EndLiveGroup(pid)
+	return err
 }

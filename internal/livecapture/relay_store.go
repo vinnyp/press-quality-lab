@@ -26,6 +26,8 @@ type RelayStoreConfig struct {
 	Masker *livemask.Masker
 	// DisableSetBound is used when no recording was requested.
 	DisableSetBound bool
+	// SteeringTransient admits steering-only refusal facts.
+	SteeringTransient bool
 	// SetLimit is the caller's recording bound; zero uses QL32.
 	SetLimit                      uint64
 	Request, Response             livemask.HeaderPolicy
@@ -124,6 +126,13 @@ func (s *RelayStore) Observe(frame relaywire.Frame) error {
 	}
 	if err := s.learn(copy); err != nil {
 		return err
+	}
+	if f, ok := frame.(*relaywire.Exchange); ok {
+		seen, err := s.responseCredentialSeen(f)
+		if err != nil {
+			return err
+		}
+		f.CredentialSeen = seen
 	}
 	s.syncLearnedBound()
 	if s.learnedBound {
@@ -403,7 +412,7 @@ func (s *RelayStore) Refusal(frame *relaywire.Refusal, context RelayRefusalConte
 			}
 		}
 	}
-	if err := validateRefusalFacts(facts, context); err != nil {
+	if err := validateRefusalFacts(facts, context, s.config.SteeringTransient); err != nil {
 		return err
 	}
 	if s.finalized {

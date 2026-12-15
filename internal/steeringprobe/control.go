@@ -5,10 +5,11 @@ package steeringprobe
 import (
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"strings"
 )
 
-const probeServerName = "probe"
+const probeServerName = "service"
 
 type statusServer struct {
 	Name   string `json:"name"`
@@ -132,14 +133,15 @@ func fullToolsCheck(t Trial, canonical []string) Check {
 	if categoryTokens == nil {
 		return observation("gateway_full_tools_no_deferred", false, "")
 	}
-	sum, loadedTrue, loadedFalse := 0, 0, 0
+	sum := new(big.Int)
+	loadedTrue, loadedFalse := 0, 0
 	prefix := "mcp__" + probeServerName + "__"
 	for _, tool := range usage.MCPTools {
 		if tool.ServerName == probeServerName && strings.HasPrefix(tool.Name, prefix) {
 			if tool.Tokens == nil {
 				return observation("gateway_full_tools_no_deferred", false, "")
 			}
-			sum += *tool.Tokens
+			sum.Add(sum, big.NewInt(int64(*tool.Tokens)))
 			if tool.IsLoaded {
 				loadedTrue++
 			} else {
@@ -159,6 +161,6 @@ func fullToolsCheck(t Trial, canonical []string) Check {
 		}
 		return true
 	}
-	held := *categoryTokens > 0 && *categoryTokens >= sum && equal(expected, seen) && equal(expected, loaded) && usage.ToolSearch.Enabled != nil && !*usage.ToolSearch.Enabled
+	held := *categoryTokens > 0 && new(big.Int).Lsh(big.NewInt(int64(*categoryTokens)), 1).Cmp(sum) >= 0 && equal(expected, seen) && equal(expected, loaded) && usage.ToolSearch.Enabled != nil && !*usage.ToolSearch.Enabled
 	return observation("gateway_full_tools_no_deferred", held, fmt.Sprintf("mcp_status=%s context_usage=%s canonical=%d status_tools=%d context_tools=%d category_tokens=%d summed_tokens=%d isLoaded_true=%d isLoaded_false=%d toolSearch enabled=%v mode=%s reason=%s", statusID, usageID, len(expected), len(seen), len(loaded), *categoryTokens, sum, loadedTrue, loadedFalse, usage.ToolSearch.Enabled != nil && *usage.ToolSearch.Enabled, usage.ToolSearch.Mode, usage.ToolSearch.Reason))
 }

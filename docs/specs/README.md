@@ -40,6 +40,10 @@ errata note; a finding that changes a verdict is fixed only by a new version.
 of a real subject produced it. Like the 1.1 note, it changes nothing in the sealed folder, describes each subject
 trait generically, and is separate from the errata note.
 
+`conformance-collection-1.3/` is version 1.3 of the conformance collection specification. It makes live mode accept the steering scopes, places a prompt check for each authored prompt, and adds the `steering` members of the stated plan, the record and the report, the `--steering-cap` flag, the subject-file lock and the test entry for the scripted agent (`--agent`, `--agent-script`, `--trial-store`, in `scripted` builds only). It holds its text files, schemas, examples, census catalog, suite manifest, promotion fixtures, 725 cases and a runner. It pairs with `steering-collection-1.0/` and is a draft: it is not yet sealed, and has no `KIT.sha256`. The owner ratifies it by merging the phase 6 pull request that adds it, which seals it. The user guide is [`../steering.md`](../steering.md).
+
+`steering-collection-1.0/` is version 1.0 of the steering collection specification (rules LS0 to LS46). It defines how a live steering trial is run, isolated, observed, stored and priced: the `steering` object of the subject file, the prompt checks, the condition and the pools, the gateway and the harness profile, the scripted agent, the trial store, the steering block of the stated plan, the dollar cap and the scorecard lines. It holds its text files, schemas, examples, a synthetic subject, 220 cases (157 that the scripted agent runs in phase 6 and 63 that need the Claude Code driver, which phase 7 builds) and a runner. It governs the steering part of a run together with `conformance-collection-1.3/` and is a draft: it is not yet sealed, and has no `KIT.sha256`. A released build runs no live steering.
+
 From inside `conformance-collection-1.0/`, run its cases against a judge with:
 
     uv run --with jsonschema==4.23.0 python -I runner.py --judge "<command>" --cases cases

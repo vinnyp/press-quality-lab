@@ -49,6 +49,8 @@ type relayWindow struct{ invocation, segment, window string }
 // RelayClient owns one relay process. Abort belongs in the grade's exit funnel
 // (including its signal path); context cancellation calls it automatically.
 type RelayClient struct {
+	endGroup          func(int) error
+	checkpoint        chan struct{}
 	callCounts        map[string]uint64
 	identityRequested bool
 	callWindows       map[string]relaywire.Open
@@ -93,7 +95,15 @@ type RelayClient struct {
 func StartRelay(ctx context.Context, checked *CheckedRelay, config relaywire.Config, clock time.Time, sink RelaySink, masker RelayMasker) (*RelayClient, error) {
 	return startRelay(ctx, checked, config, clock, sink, masker, 10*time.Second)
 }
+
+// StartSteeringRelay starts the relay with steering's process-group stop rule.
+func StartSteeringRelay(ctx context.Context, checked *CheckedRelay, config relaywire.Config, clock time.Time, sink RelaySink, masker RelayMasker) (*RelayClient, error) {
+	return startRelayWithEnd(ctx, checked, config, clock, sink, masker, 10*time.Second, throwaway.EndSteeringGroup)
+}
 func startRelay(ctx context.Context, checked *CheckedRelay, config relaywire.Config, clock time.Time, sink RelaySink, masker RelayMasker, timeout time.Duration) (*RelayClient, error) {
+	return startRelayWithEnd(ctx, checked, config, clock, sink, masker, timeout, throwaway.EndGroup)
+}
+func startRelayWithEnd(ctx context.Context, checked *CheckedRelay, config relaywire.Config, clock time.Time, sink RelaySink, masker RelayMasker, timeout time.Duration, end func(int) error) (*RelayClient, error) {
 	if checked == nil || checked.workspace == nil || sink == nil || masker == nil {
 		return nil, fmt.Errorf("checked relay, sink and masker required")
 	}
@@ -131,7 +141,7 @@ func startRelay(ctx context.Context, checked *CheckedRelay, config relaywire.Con
 	if clock.IsZero() {
 		clock = time.Now()
 	}
-	c := &RelayClient{prefix: config.Prefix, process: proc, checked: checked, input: inW, output: outR, stderr: errR, writer: relaywire.NewWriter(inW, config.Bounds.ExchangeBytes), sink: sink, masker: masker, clock: clock, running: map[string]bool{}, facts: map[string]RelayFacts{}, intervals: map[relayKey]int{}, barriers: map[relayWindow]chan struct{}{}, done: make(chan struct{}), faulted: make(chan struct{}), ended: make(chan struct{}), stderrDone: make(chan struct{})}
+	c := &RelayClient{endGroup: end, prefix: config.Prefix, process: proc, checked: checked, input: inW, output: outR, stderr: errR, writer: relaywire.NewWriter(inW, config.Bounds.ExchangeBytes), sink: sink, masker: masker, clock: clock, running: map[string]bool{}, facts: map[string]RelayFacts{}, intervals: map[relayKey]int{}, barriers: map[relayWindow]chan struct{}{}, done: make(chan struct{}), faulted: make(chan struct{}), ended: make(chan struct{}), stderrDone: make(chan struct{})}
 	// The exchange-bound seam must be accompanied by the matching Bounds.ExchangeBytes;
 	// configuration owners supply both so the two frame readers share a limit.
 	go func() {
@@ -371,11 +381,24 @@ func (c *RelayClient) EndOnTimeout(err error) error {
 	return errors.Join(c.Err(), c.Abort())
 }
 
+// CloseCall waits for a steering result barrier. A call deadline does not end
+// the relay: lifetime teardown still collects its outstanding reports.
+func (c *RelayClient) CloseCall(ctx context.Context, frame relaywire.Close) error {
+	return c.closeWindow(ctx, frame, false)
+}
+
 // Close waits for this exact invocation/segment/window barrier, with every
 // preceding sink callback complete. Cancellation ends and reaps the group.
 func (c *RelayClient) Close(ctx context.Context, frame relaywire.Close) error {
+	return c.closeWindow(ctx, frame, true)
+}
+
+func (c *RelayClient) closeWindow(ctx context.Context, frame relaywire.Close, endOnTimeout bool) error {
 	if ctx.Err() != nil {
-		return c.EndOnTimeout(ctx.Err())
+		if endOnTimeout {
+			return c.EndOnTimeout(ctx.Err())
+		}
+		return ctx.Err()
 	}
 	key := relayWindow{frame.Invocation, frame.Segment, frame.Window}
 	ch := make(chan struct{})
@@ -416,7 +439,10 @@ func (c *RelayClient) Close(ctx context.Context, frame relaywire.Close) error {
 		}
 		return fmt.Errorf("relay ended before barrier")
 	case <-ctx.Done():
-		return c.EndOnTimeout(ctx.Err())
+		if endOnTimeout {
+			return c.EndOnTimeout(ctx.Err())
+		}
+		return ctx.Err()
 	}
 }
 func (c *RelayClient) read(reader *relaywire.Reader) {
@@ -466,6 +492,16 @@ func (c *RelayClient) dispatch(frame relaywire.Frame) error {
 		}
 	}
 	switch f := frame.(type) {
+	case *relaywire.CheckpointDone:
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.checkpoint == nil {
+			return fmt.Errorf("unsolicited checkpoint_done")
+		}
+		close(c.checkpoint)
+		c.checkpoint = nil
+		return nil
+
 	case *relaywire.ExchangeOpen, *relaywire.ExchangeClose:
 		return nil
 	case *relaywire.Closed:
@@ -720,7 +756,7 @@ func (c *RelayClient) Abort() error {
 			}
 			c.mu.Unlock()
 			stopErr := c.stopInputMode(true)
-			endErr := throwaway.EndGroup(c.process.Pid)
+			endErr := c.endGroup(c.process.Pid)
 			_, waitErr := c.process.Wait()
 			closeErr := c.output.Close()
 			<-c.done
@@ -831,4 +867,30 @@ func (c *RelayClient) CallWindow(id string) (relaywire.Open, RelayRefusalContext
 	context := c.refusalContexts[id]
 	context.Key = append([]byte(nil), context.Key...)
 	return c.callWindows[id], context
+}
+
+// Checkpoint waits for the conformance barrier and every preceding sink callback.
+func (c *RelayClient) Checkpoint(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return c.EndOnTimeout(err)
+	}
+	ch := make(chan struct{})
+	c.mu.Lock()
+	if c.checkpoint != nil {
+		c.mu.Unlock()
+		return fmt.Errorf("checkpoint already pending")
+	}
+	c.checkpoint = ch
+	c.mu.Unlock()
+	if err := c.send(&relaywire.Checkpoint{}); err != nil {
+		return err
+	}
+	select {
+	case <-ch:
+		return nil
+	case <-c.done:
+		return errors.Join(c.Err(), fmt.Errorf("relay ended before checkpoint"))
+	case <-ctx.Done():
+		return c.EndOnTimeout(ctx.Err())
+	}
 }

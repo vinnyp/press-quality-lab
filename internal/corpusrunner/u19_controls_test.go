@@ -81,3 +81,29 @@ func TestU19PlaceholderCredential(t *testing.T) {
 		t.Fatal("placeholder prevented the engine's declarations refusal")
 	}
 }
+
+// QT6: forward declared flags without completing or correcting invalid inputs.
+func TestSteeringCorpusFlags(t *testing.T) {
+	root := t.TempDir()
+	source, subject, live := filepath.Join(root, "cases"), filepath.Join(root, "subject"), filepath.Join(root, "live")
+	for _, row := range []struct {
+		name  string
+		input map[string]any
+		want  []string
+	}{
+		{"none", map[string]any{}, nil},
+		{"incomplete", map[string]any{"agent": "scripted", "agent_script": "subject.json"}, []string{"--agent", "scripted", "--agent-script", filepath.Join(source, "subject.json")}},
+		{"invalid_agent", map[string]any{"agent": "other"}, []string{"--agent", "other"}},
+		{"noncanonical_cap", map[string]any{"steering_cap": "1.0"}, []string{"--steering-cap", "1.0"}},
+		{"empty_cap", map[string]any{"steering_cap": ""}, []string{"--steering-cap", ""}},
+		{"trial_relative", map[string]any{"trial_store": "trials"}, []string{"--trial-store", filepath.Join(subject, "trials")}},
+		{"live_root", map[string]any{"trial_store": "{LIVE_STORE_ROOT}"}, []string{"--trial-store", live}},
+		{"live_descendant", map[string]any{"trial_store": "{LIVE_STORE_ROOT}/nested/trials"}, []string{"--trial-store", filepath.Join(live, "nested", "trials")}},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			if got := steeringCorpusArgs(row.input, source, subject, live); !reflect.DeepEqual(got, row.want) {
+				t.Fatalf("flags %v want %v", got, row.want)
+			}
+		})
+	}
+}

@@ -1,6 +1,9 @@
 package grade
 
-import "github.com/vinnyp/press-quality-lab/internal/strictjson"
+import (
+	"github.com/vinnyp/press-quality-lab/internal/store"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+)
 
 // Standing is the grade-time QR3 decision, ready for record publication.
 type Standing struct {
@@ -13,17 +16,20 @@ type Standing struct {
 
 // Result retains the immutable grade-time facts and compared baseline metadata.
 type Result struct {
-	statedPlan       strictjson.Object
-	Live             strictjson.Object
-	Mode             string
-	Refusal          strictjson.Object
-	GradeID          *string
-	RecordingDigest  *string
-	BaselineLane     string
-	Host             Host
-	Standing         Standing
-	BaselineStanding string
-	WithdrawalNote   []string
+	recovery          store.Recovery
+	Steering          strictjson.Object
+	SteeringRequested bool
+	statedPlan        strictjson.Object
+	Live              strictjson.Object
+	Mode              string
+	Refusal           strictjson.Object
+	GradeID           *string
+	RecordingDigest   *string
+	BaselineLane      string
+	Host              Host
+	Standing          Standing
+	BaselineStanding  string
+	WithdrawalNote    []string
 }
 
 // ListIdentity identifies the immutable named list used for this result.

@@ -1,0 +1,9 @@
+{
+  "name": "!\u0000",
+  "_meta": {
+    "anthropic/maxResultSizeChars": 65536
+  },
+  "description": "List synthetic items.",
+  "inputSchema": {},
+  "annotations": {}
+}

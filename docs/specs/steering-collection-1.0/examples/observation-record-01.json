@@ -1,0 +1,47 @@
+{
+  "launch": 1,
+  "prompt": "find-listing",
+  "check_id": "0000000000000000000000000000000000000000000000000000000000000000",
+  "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+  "declared_count": 40,
+  "plan_model": "claude-sonnet-5-5",
+  "index": 0,
+  "agent": "scripted",
+  "recovered": false,
+  "started": "2026-12-13T12:00:00Z",
+  "ended": "2026-12-13T12:00:00Z",
+  "tier": "scripted",
+  "outcome": "held",
+  "errored_row": null,
+  "end": "result",
+  "calls": [
+    {
+      "message": 0,
+      "name": "list",
+      "fate": "forwarded",
+      "arguments_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    }
+  ],
+  "first_call": 0,
+  "refusals": {
+    "undeclared": 0,
+    "cap": 0
+  },
+  "upstream": [],
+  "events": [],
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "sampling": null,
+  "claude_code_version": null,
+  "system_prompt": "unknown",
+  "pql_build": "synthetic-build",
+  "subject_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+  "cost_reported": "0.1",
+  "cost_charged": "0.1",
+  "transcript": {
+    "file": "transcript.jsonl",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "bytes": 0
+  }
+}

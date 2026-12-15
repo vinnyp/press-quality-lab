@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "stop.schema.json",
+  "title": "Steering collection 1.0 stop",
+  "description": "LS31: the closed object defined in json-shapes.md; relationships beyond the keyword subset are checked on examples by the draft runner.",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "enum": [
+        "completed",
+        "cap_reached",
+        "condition_changed",
+        "prompt_tool_absent",
+        "prompt_vacuous",
+        "model_changed",
+        "launch_failed",
+        "run_error",
+        "errored_in_a_row",
+        "request_bound",
+        "interrupt"
+      ]
+    },
+    "prompt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+          "allOf": [
+            {
+              "not": {
+                "pattern": "[\r\n]"
+              }
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "tool": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_./-]+$",
+          "allOf": [
+            {
+              "not": {
+                "pattern": "[\r\n]"
+              }
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "kind",
+    "prompt",
+    "tool"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "prompt_tool_absent"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "tool": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_./-]+$"
+          }
+        }
+      },
+      "else": {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "prompt_vacuous"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "prompt": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+            },
+            "tool": {
+              "type": "null"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "prompt": {
+              "type": "null"
+            },
+            "tool": {
+              "type": "null"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

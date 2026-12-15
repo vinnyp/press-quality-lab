@@ -10,7 +10,7 @@ import (
 	"strconv"
 )
 
-const serverName = "probe"
+const serverName = "service"
 
 // WriteMCPConfig uses one explicitly named helper and no credential environment.
 func WriteMCPConfig(path, helper, socket, token, build, names string, version, frameBytes uint32) (string, error) {
@@ -19,7 +19,7 @@ func WriteMCPConfig(path, helper, socket, token, build, names string, version, f
 	}
 	raw, err := json.Marshal(map[string]any{"mcpServers": map[string]any{serverName: map[string]any{
 		"command": helper,
-		"args":    []string{"--socket", socket, "--token", token, "--build", build, "--version", strconv.FormatUint(uint64(version), 10), "--environment-names", names, "--frame-bytes", strconv.FormatUint(uint64(frameBytes), 10)},
+		"args":    []string{"__pql_gateway", "--socket", socket, "--token", token, "--build", build, "--version", strconv.FormatUint(uint64(version), 10), "--environment-names", names, "--frame-bytes", strconv.FormatUint(uint64(frameBytes), 10)},
 	}}})
 	if err != nil {
 		return "", err

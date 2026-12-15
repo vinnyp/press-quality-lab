@@ -54,7 +54,7 @@ func TestReplayPlaceholderProcess(t *testing.T) {
 	if err = os.WriteFile(subjectPath, strictjson.Write(sub), 0600); err != nil {
 		t.Fatal(err)
 	}
-	set, err := filepath.Abs("../../docs/specs/conformance-collection-1.2/recordings/known-good-get")
+	set, err := filepath.Abs(kitpath.Resolve(".", kitpath.Active) + "/recordings/known-good-get")
 	if err != nil {
 		t.Fatal(err)
 	}

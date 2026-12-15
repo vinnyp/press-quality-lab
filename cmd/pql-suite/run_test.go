@@ -94,7 +94,7 @@ func TestSuiteEvidence(t *testing.T) {
 	if err := json.Unmarshal(data, &log); err != nil {
 		t.Fatal(err)
 	}
-	if log["spec_version"] != "1.2" {
+	if log["spec_version"] != kitpath.Version {
 		t.Fatalf("log version: %v", log["spec_version"])
 	}
 	for _, field := range []string{"host", "binaries", "tests", "budget_scale"} {
@@ -122,7 +122,7 @@ func TestSuiteEvidence(t *testing.T) {
 	if err := json.Unmarshal(entryData, &entry); err != nil {
 		t.Fatal(err)
 	}
-	if entry["spec_version"] != "1.2" {
+	if entry["spec_version"] != kitpath.Version {
 		t.Fatalf("entry version: %v", entry["spec_version"])
 	}
 	if entry["evidence_sha256"] != fmt.Sprintf("%x", sha256.Sum256(data)) {

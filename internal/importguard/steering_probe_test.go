@@ -20,7 +20,8 @@ func probeSourceProblems(path, source string) []string {
 	if inside && !(strings.HasPrefix(source, "//go:build steering_probe\n") || strings.HasPrefix(source, "//go:build steering_probe && !scripted\n")) {
 		return []string{path + ": steering probe build constraint required"}
 	}
-	if tagged && !inside && path != "internal/unconfined/relay_probe.go" {
+	audit := path == "cmd/pql/gateway_audit_released.go" || path == "cmd/pql/gateway_audit_testing.go" || path == "cmd/pql/gateway_audit_released_test.go" || path == "cmd/pql/gateway_audit_testing_test.go"
+	if tagged && !inside && !audit && path != "internal/unconfined/relay_probe.go" {
 		return []string{path + ": steering probe tag outside allowed paths"}
 	}
 	return nil

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +25,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/scorecard"
+	"github.com/vinnyp/press-quality-lab/internal/steering"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
@@ -38,6 +40,9 @@ const LiveWarning = "Warning: in live, the subject and the computations run unco
 const ReplayWarning = "Warning: in replay, the subject and the computations run unconfined with the user's privileges."
 
 type Options struct {
+	Agent, AgentScript, SteeringCap    string
+	steeringPlan                       plan.SteeringPlanInput
+	TrialStore                         string
 	Mode                               plan.Mode
 	RecordTo                           string
 	ReplayFrom                         string
@@ -115,7 +120,12 @@ type Dependencies struct {
 	Source                func(Planned, *throwaway.Workspace) (observe.Source, func() error, error)
 	Judge                 func([]byte) ([]byte, int)
 	ReadStoreRoot         func() (string, error)
+	ConfigureTrials       func(*store.TrialStore)
+	SteeringSampling      func([]byte) (any, error)
+	SteeringRun           func(Planned, *throwaway.Workspace, observe.LiveSource, *store.TrialStore, string, store.Recovery) (record.SteeringInput, error)
+	StopOrphan            func(store.ProcessRecord) (bool, error)
 	Now                   func() time.Time
+	SteeringNow           func() time.Time
 	StoreRoot             func() (string, error)
 	Write                 func(store.Record) error
 	Collect               func(plan.Plan, observe.Source) ([]collect.Check, error)
@@ -126,6 +136,9 @@ func UserIDs() (int, int) { return os.Getuid(), os.Geteuid() }
 func defaults(d Dependencies) Dependencies {
 	if d.Now == nil {
 		d.Now = time.Now
+	}
+	if d.SteeringNow == nil {
+		d.SteeringNow = d.Now
 	}
 	if d.CollectorWait <= 0 {
 		d.CollectorWait = 5 * time.Second
@@ -163,6 +176,27 @@ func defaults(d Dependencies) Dependencies {
 // Run has one exit funnel. No collection goroutine can escape its recovery.
 func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	code = 70
+	if o.Mode == plan.LiveMode && slices.Contains(o.Scope, "steering") {
+		if d.EndGroups == nil {
+			d.EndGroups = (*throwaway.Workspace).EndSteeringGroups
+		}
+		if d.Workspace == nil {
+			d.Workspace = throwaway.BeginSteering
+		}
+	}
+	var subjectLock *store.SubjectLock
+	var trials *store.TrialStore
+	var steeringRun *record.SteeringInput
+	var steeringPreview *record.SteeringInput
+	var steeringDeleted []int
+	defer func() {
+		if subjectLock != nil {
+			if e := subjectLock.Close(); e != nil {
+				code = 70
+				err = errors.Join(err, e)
+			}
+		}
+	}()
 	var closeRecording func() error
 	var closeSource func() error
 	var stopStartupSource bool
@@ -214,8 +248,10 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	interrupted := false
 	defer func() {
-		add := func(rule string, cause error) {
+		engineFault := code == 70 && err != nil
+		add := func(rule string, cause error, fault bool) {
 			if cause != nil {
+				engineFault = engineFault || fault
 				if decided != nil && rule != "QE20" && rule != "QH23" {
 					postJudgeFaults = append(postJudgeFaults, d.Masker.Mask(cause.Error()))
 				}
@@ -224,7 +260,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			}
 		}
 		if p := recover(); p != nil {
-			add("QE16", fmt.Errorf("engine panic: %v", p))
+			add("QE16", fmt.Errorf("engine panic: %v", p), true)
 		}
 		// Cleanup remains interruptible even when a filesystem operation blocks.
 		step := func(fn func() error) error {
@@ -239,20 +275,20 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 						os.Exit(70)
 					}
 					interrupted = true
-					add("QE16", fmt.Errorf("interrupted by %s", sig))
+					add("QE16", fmt.Errorf("interrupted by %s", sig), false)
 				}
 			}
 		}
 		// A startup refusal has started no subject. Stop its relay gracefully
 		// before ending groups, so cleanup does not manufacture a relay fault.
 		if stopStartupSource && closeSource != nil {
-			add("QE16", step(closeSource))
+			add("QE16", step(closeSource), true)
 			closeSource = nil
 		}
 		if workspace != nil {
 			if endErr := step(func() error { return d.EndGroups(workspace, d.Stderr) }); endErr != nil {
 				groupsEnded = false
-				add("QH23", endErr)
+				add("QH23", endErr, true)
 			}
 		}
 		if waitCollector != nil {
@@ -261,20 +297,20 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				if !errors.As(waitErr, &ended) {
 					groupsEnded = false
 				}
-				add("QH23", waitErr)
+				add("QH23", waitErr, true)
 			}
 		}
 		if closeSource != nil && groupsEnded {
-			add("QE16", step(closeSource))
+			add("QE16", step(closeSource), true)
 		}
 		if closeRecording != nil && groupsEnded {
-			add("QE16", step(closeRecording))
+			add("QE16", step(closeRecording), true)
 		}
 		if workspace != nil {
 			if groupsEnded {
 				if removeErr := step(func() error { return d.Remove(workspace) }); removeErr != nil {
 					groupsEnded = false
-					add("QE20", removeErr)
+					add("QE20", removeErr, true)
 				}
 			}
 			if !groupsEnded {
@@ -286,7 +322,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				if decided == nil || o.JSON {
 					_, reportErr = io.WriteString(d.Stderr, Escape(cleanup)+"\n")
 				}
-				add("QE20", reportErr)
+				add("QE20", reportErr, true)
 			}
 		}
 		select {
@@ -294,7 +330,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			if interrupted {
 				os.Exit(70)
 			}
-			add("QE16", fmt.Errorf("interrupted by %s", sig))
+			add("QE16", fmt.Errorf("interrupted by %s", sig), false)
 		default:
 		}
 		if err != nil && baselineInUse {
@@ -318,11 +354,28 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			}
 		}
 		if refreshLiveSummary != nil {
-			add("QE16", refreshLiveSummary())
+			add("QE16", refreshLiveSummary(), true)
 		}
 		if refreshGate != nil {
 			refreshGate()
 		}
+		preview := steeringRun == nil && o.PlanOnly && result.statedPlan != nil && steeringPreview != nil
+		if preview {
+			steeringRun = steeringPreview
+			stated := subjectObject(result.statedPlan["steering"])
+			if len(subjectArray(stated["writers"])) > 0 {
+				steeringRun.Disclosures = append(steeringRun.Disclosures, "writers_live")
+			}
+			for _, trial := range result.recovery.Trials {
+				steeringRun.Added = append(steeringRun.Added, record.SteeringTrial{Prompt: trial.Prompt, Observation: SteeringObservation(trial, "")})
+			}
+			for _, launch := range result.recovery.LaunchFailures {
+				if launch.Row != nil {
+					steeringRun.Failures = append(steeringRun.Failures, record.SteeringLaunchFailure{Launch: int(launch.Launch), Prompt: launch.Prompt, Row: *launch.Row})
+				}
+			}
+		}
+		result.SteeringRequested = o.Mode == plan.LiveMode && slices.Contains(o.Scope, "steering")
 		if d.Result != nil {
 			*d.Result = result
 		}
@@ -346,9 +399,45 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				printErr = scorecard.Render(record.RawWriter(out), decided, display, Escape, postJudgeFaults, notes)
 			}
 			if printErr != nil {
+				engineFault = true
 				code = 70
 				err = errors.Join(err, printErr)
 			}
+		}
+		if steeringRun != nil && !o.JSON && !engineFault {
+			member, lineErr := record.Steering(*steeringRun)
+			if preview && lineErr == nil {
+				member["stop"] = nil
+			}
+			var unrequired strictjson.Array
+			if lineErr == nil {
+				unrequired, lineErr = record.SteeringUnrequiredPools(*steeringRun)
+			}
+			if lineErr == nil {
+				var lines []string
+				lines, lineErr = scorecard.SteeringLines(scorecard.SteeringLinesInput{Record: member, Unrequired: unrequired, Deleted: steeringDeleted, Recovered: func() []int {
+					out := []int{}
+					for _, v := range steeringRun.Added {
+						if v.Observation.Recovered {
+							out = append(out, v.Observation.Launch)
+						}
+					}
+					return out
+				}()})
+				for _, line := range lines {
+					if _, e := fmt.Fprintln(record.RawWriter(out), Escape(line)); e != nil {
+						lineErr = errors.Join(lineErr, e)
+					}
+				}
+			}
+			if lineErr != nil {
+				code = 70
+				err = errors.Join(err, lineErr)
+			}
+		}
+		if e := result.recoveryLines(out, o.JSON || steeringRun != nil || engineFault); e != nil {
+			code = 70
+			err = errors.Join(err, e)
 		}
 	}()
 
@@ -425,12 +514,30 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		return 70, inputErr
 	}
 	var bindings []store.Binding
+	var steeringSampling any
 	if o.Mode.IsLive() {
-		bindings, err = liveDeclarations(o, s, d.Masker)
+		bindings, err = liveDeclarationsWithAgent(o, s, d.Masker, func() error {
+			if o.Mode == plan.LiveMode && slices.Contains(o.Scope, "steering") {
+				if o.Agent == "scripted" {
+					o.steeringPlan.Script, err = readFile(o.AgentScript, openInput)
+					if err != nil {
+						return failure(2, "LS37", "agent_script_unreadable")
+					}
+				}
+				if d.SteeringSampling != nil {
+					steeringSampling, err = d.SteeringSampling(o.steeringPlan.Script)
+					if err != nil {
+						return failure(2, "LS37", "agent_script_unreadable")
+					}
+				}
+			}
+			return nil
+		})
 		if err != nil {
 			return 2, err
 		}
 	}
+
 	if !o.Mode.IsLive() {
 		for _, setting := range subjectArray(s["offline"]) {
 			for _, v := range subjectObject(subjectObject(setting)["env"]) {
@@ -527,6 +634,81 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if o.Mode == plan.ReplayMode && replayReadErr != nil {
 		return 2, failure(2, "QL55", "recording_unreadable")
 	}
+	if o.Mode == plan.LiveMode {
+		st, e := durableStore(d)
+		if e != nil {
+			return 70, e
+		}
+		lock, e := st.LockSubject(canonical)
+		if errors.Is(e, store.ErrSubjectLocked) {
+			return 70, failure(70, "QL65", "subject_locked")
+		}
+		if e != nil {
+			return 70, e
+		}
+		subjectLock = lock
+		if o.TrialStore != "" {
+			root, resolveErr := store.ResolveSteeringPath(o.TrialStore)
+			if resolveErr != nil {
+				return 70, resolveErr
+			}
+			trials, e = st.ScriptedTrials(root, d.Masker.Live())
+		} else {
+			trials, e = st.LiveTrials(d.Masker.Live())
+		}
+		if e != nil {
+			return 70, e
+		}
+		if d.ConfigureTrials != nil {
+			d.ConfigureTrials(trials)
+		}
+		recovery, e := trials.Recover(lock.Subject, d.SteeringNow(), d.StopOrphan)
+		result.recovery = recovery
+		if e != nil {
+			return 70, e
+		}
+		if slices.Contains(o.Scope, "steering") {
+			o.steeringPlan.Agent = o.Agent
+			if o.SteeringCap != "" {
+				o.steeringPlan.Cap = o.SteeringCap
+			}
+			if d.SteeringSampling != nil {
+				snapshot, snapshotErr := ReadSteeringSnapshot(trials, lock.Subject, s, steeringSampling, o.Scope)
+				if snapshotErr != nil {
+					return 70, snapshotErr
+				}
+				steeringPreview = &record.SteeringInput{Agent: o.Agent, Tier: "live", Prompts: snapshot.Prompts, Pools: snapshot.Pools, Spent: "0"}
+				if o.Agent == "scripted" {
+					steeringPreview.Tier = "scripted"
+				}
+				state, stateErr := snapshot.planInput()
+				if stateErr != nil {
+					return 70, stateErr
+				}
+				state.Agent, state.Script, state.Cap = o.steeringPlan.Agent, o.steeringPlan.Script, o.steeringPlan.Cap
+				o.steeringPlan = state
+			}
+			launches, e := trials.Launches(lock.Subject)
+			if e != nil {
+				return 70, e
+			}
+			tier := "live"
+			if o.Agent == "scripted" {
+				tier = "scripted"
+			}
+			for _, launch := range launches {
+				if _, tombstoneErr := trials.ReadTombstone(lock.Subject, launch.Launch.Launch); tombstoneErr == nil {
+					steeringDeleted = append(steeringDeleted, int(launch.Launch.Launch))
+				} else if !errors.Is(tombstoneErr, os.ErrNotExist) {
+					return 70, tombstoneErr
+				}
+				observation := launch.Observation
+				if observation != nil && observation.Tier == tier && observation.PlanModel == subjectObject(s["steering"])["model"] && observation.CostReported != nil {
+					o.steeringPlan.ReportedCosts = append(o.steeringPlan.ReportedCosts, *observation.CostReported)
+				}
+			}
+		}
+	}
 	notRun := "not_run"
 	result.Standing.Cause = &notRun
 	launcher, launcherErr := os.Executable()
@@ -543,7 +725,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			return 2, failure(2, "QL24", "recording_location")
 		}
 	}
-	planned := Planned{RecordTo: o.RecordTo, MCPExecutable: in.MCPExecutable, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Plan: p, Subject: s, Binary: in.Binary, SeedDirectory: in.SeedDirectory, SubjectDirectory: in.SubjectDirectory, Executables: in.Executables, DeclaredFiles: in.DeclaredFiles, Host: hostValue, Launcher: launcher, Diagnostic: d.Stderr}
+	planned := Planned{SteeringScript: o.steeringPlan.Script, RecordTo: o.RecordTo, MCPExecutable: in.MCPExecutable, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Plan: p, Subject: s, Binary: in.Binary, SeedDirectory: in.SeedDirectory, SubjectDirectory: in.SubjectDirectory, Executables: in.Executables, DeclaredFiles: in.DeclaredFiles, Host: hostValue, Launcher: launcher, Diagnostic: d.Stderr}
 	buildSource := func() (observe.Source, func() error, error) {
 		if d.Source == nil {
 			return nil, nil, failure(70, "QE16", "source hook required")
@@ -601,7 +783,8 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		}
 		hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
 		live := result.Live
-		result = Result{Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
+		recovery := result.recovery
+		result = Result{Steering: result.Steering, recovery: recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
 		if o.Mode.IsLive() {
 			result.Standing.Standing = "none"
 		}
@@ -622,13 +805,29 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			return 70, err
 		}
 		addScorecardDetails(names, checks, d.Masker)
+		var steeringMember strictjson.Object
+		if steeringRun != nil {
+			part, partErr := steering.BuildJudgePart(steeringRun.Prompts, steeringRun.Pools, steeringRun.Tier)
+			if partErr != nil {
+				return 70, partErr
+			}
+			input["required"] = append(subjectArray(input["required"]), part.Required...)
+			addPromptChecks(&p, part.Required)
+			input["trials"] = part.Trials
+			input["claimed_tier"] = part.ClaimedTier
+			steeringRun.Kept = part.Kept
+			steeringMember, err = record.Steering(*steeringRun)
+			if err != nil {
+				return 70, err
+			}
+		}
 		input["baseline"], input["retired"], input["accepted_regressions"] = baselineValue(chosen), retired, accepted
 		inputBytes := strictjson.Write(input)
 		output, judgedCode, err := callJudge(d.Judge, inputBytes)
 		if err != nil {
 			return 70, err
 		}
-		result = Result{Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
+		result = Result{Steering: result.Steering, recovery: result.recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
 		if o.Mode.IsLive() {
 			result.Standing.Standing = "none"
 		}
@@ -649,14 +848,14 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if digest, ok := subjectObject(result.Live["summary"])["recording_digest"].(string); ok {
 			result.RecordingDigest = &digest
 		}
-		liveJudgeCounts(p, output, result.Live, checks)
+		liveJudgeCounts(planned.Plan, output, result.Live, checks)
 		rejected := output["outcome"] == "rejected"
 		code = judgedCode
 		if rejected || collectionFault {
 			code = 70
 		}
 
-		r := store.Record{Mode: result.Mode, Live: result.Live, Host: host, Standing: result.Standing.document(), SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
+		r := store.Record{Steering: steeringMember, Mode: result.Mode, Live: result.Live, Host: host, Standing: result.Standing.document(), SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
 		if s["seed"] != nil {
 			digest, digestErr := plan.SeedDigest(in.Seed)
 			if digestErr != nil {
@@ -827,6 +1026,31 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				}
 				return 70, e
 			}
+			if len(o.Scope) == 1 && o.Scope[0] == "steering" && d.SteeringRun != nil {
+				if e != nil {
+					return 70, e
+				}
+				collected, runErr := d.SteeringRun(planned, workspace, source, trials, canonical, result.recovery)
+				steeringRun = &collected
+				if closer != nil {
+					closeErr := closeSafely(closer)
+					closeSource = nil
+					runErr = errors.Join(runErr, closeErr)
+				}
+				if refreshLiveSummary != nil {
+					runErr = errors.Join(runErr, refreshLiveSummary())
+					refreshLiveSummary = nil
+				}
+				result.Steering = SteeringReport(collected, false)
+				if runErr != nil {
+					return 70, runErr
+				}
+				if collected.Stop.Kind == "interrupt" || collected.FrozenAfter == nil {
+					return 70, nil
+				}
+				judged, finishErr := finish(nil, observe.Controls{})
+				return judged, finishErr
+			}
 			var checks []collect.Check
 			collectErr := e
 			e = nil
@@ -840,7 +1064,14 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 					return 70, collectErr
 				}
 			}
-			if closer != nil {
+			mixedSteering := slices.Contains(o.Scope, "steering") && d.SteeringRun != nil
+			if mixedSteering && collectErr == nil {
+				checkpoint, ok := source.(interface{ CloseConformance() error })
+				if !ok {
+					return 70, failure(70, "QE16", "conformance checkpoint required")
+				}
+				e = checkpoint.CloseConformance()
+			} else if closer != nil {
 				e = closeSafely(closer)
 				closeSource = nil
 			}
@@ -888,6 +1119,21 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			liveHomeAction, guardErr = applyLiveHomeGuard(checks, guard, result.Live)
 			if guardErr != nil {
 				return 70, errors.Join(collectErr, e, guardErr)
+			}
+			if mixedSteering && endErr == nil {
+				collected, runErr := d.SteeringRun(planned, workspace, source, trials, canonical, result.recovery)
+				steeringRun = &collected
+				if closer != nil {
+					runErr = errors.Join(runErr, closeSafely(closer))
+					closeSource = nil
+				}
+				result.Steering = SteeringReport(collected, false)
+				if runErr != nil {
+					return 70, runErr
+				}
+				if collected.Stop.Kind == "interrupt" || collected.FrozenAfter == nil {
+					return 70, nil
+				}
 			}
 			judged, finishErr := finish(checks, controls)
 			if fault := errors.Join(collectErr, e, finishErr); fault != nil {
@@ -1252,11 +1498,14 @@ func completeRelayEndChecks(p plan.Plan, checks []collect.Check, cause string, c
 
 // isLiveRefusal restricts the report to the rejection points of QL59.
 func isLiveRefusal(e *Error) bool {
+	if e.Rule == "LS37" {
+		return e.Code == 2 && (e.Cause == "model_unpriced" || e.Cause == "agent_policy_managed" || e.Cause == "agent_unavailable" || e.Cause == "agent_script_unreadable")
+	}
 	if !strings.HasPrefix(e.Rule, "QL") {
 		return false
 	}
 	switch e.Cause {
-	case "unknown_mode", "mode_usage", "live_declarations_missing", "key_missing",
+	case "steering_cap_missing", "subject_locked", "unknown_mode", "mode_usage", "live_declarations_missing", "steering_declarations_missing", "key_missing",
 		"credential_form_mismatch", "identity_check", "baseline_set_gone", "baseline_other_set",
 		"recording_unreadable", "relay_unusable", "approval_declined", "approval_missing",
 		"approval_mismatch", "nonce_unknown", "nonce_expired", "nonce_consumed", "copy_changed",

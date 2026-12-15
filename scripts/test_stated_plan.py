@@ -12,7 +12,7 @@ import jsonschema
 SPEC = importlib.util.spec_from_file_location("stated_plan", Path(__file__).with_name("stated_plan.py"))
 plan = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(plan)
-EXAMPLES = Path(__file__).resolve().parents[1] / "docs/specs/conformance-collection-1.2/examples"
+EXAMPLES = Path(__file__).resolve().parents[1] / (Path(__file__).with_name('kitpath.txt').read_text().strip() + '/examples')
 
 
 def oracle(document):
@@ -36,12 +36,29 @@ class StatedPlan(unittest.TestCase):
                 for v in node:
                     restricted(v)
         paths = sorted(EXAMPLES.glob("stated-plan-*.json"))
-        self.assertEqual(len(paths), 3)
+        self.assertEqual(len(paths), 10)
         for path in paths:
             with self.subTest(example=path.name):
                 document = json.loads(path.read_text())
                 restricted(document)
                 self.assertEqual(plan.digest(document), oracle(document))
+
+    def test_steering_engine_digest_vector(self):
+        root = EXAMPLES.parent / "cases/case-718"
+        subject = json.loads((root / "subject.json").read_text())
+        second = copy.deepcopy(subject["steering"]["prompts"][0])
+        second["name"] = "another-prompt"
+        subject["steering"]["prompts"].append(second)
+        document = json.loads((root / "plan.json").read_text())
+        document["digests"]["subject_file"] = hashlib.sha256(b"synthetic subject").hexdigest()
+        document["digests"]["relay"] = "1" * 64
+        document["steering"] = plan.steering_block(subject["steering"], subject["live"]["mcp"], "scripted", b"synthetic script", "100")
+        self.assertEqual(plan.digest(document), "8fe806d26da0961406d20553bea4188e38c911fddb8ec3b32202093b5b6919de")
+        history = plan.steering_block(subject["steering"], subject["live"]["mcp"], "scripted", b"synthetic script", "100", ["0", "0", "1"])
+        self.assertEqual(history["expected"], "10.666688")
+        subject["steering"]["estimate"] = "0.1000000000000000000000000000000001"
+        exact = plan.steering_block(subject["steering"], subject["live"]["mcp"], "scripted", b"synthetic script", "100")
+        self.assertEqual(exact["expected"], "3.2000000000000000000000000000000032")
 
     def test_lr20_fields(self):
         base = self.example()

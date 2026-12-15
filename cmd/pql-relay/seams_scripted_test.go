@@ -128,3 +128,29 @@ func TestRelayStopCountsSubjectInvocations(t *testing.T) {
 		t.Fatal("stop seam did not fire")
 	}
 }
+
+func TestRelayStopCountsSteeringCalls(t *testing.T) {
+	c := pipeConfig("https://example.invalid")
+	c.Seams = json.RawMessage(`{"relay-stop":"2"}`)
+	p := startPipe(t, c)
+	p.allowedError = "relay stop seam"
+	p.next(t)
+	p.open(t, &relaywire.Open{Invocation: "lifetime", Segment: "1123456789abcdef", Server: "lifetime", Lifetime: true})
+	p.open(t, &relaywire.Open{Invocation: "first", Segment: "1123456789abcdef", Server: "lifetime", SteeringTool: true})
+	p.send(t, &relaywire.Close{Invocation: "first", Segment: "1123456789abcdef"})
+	if _, ok := p.next(t).(*relaywire.Closed); !ok {
+		t.Fatal("first call did not close")
+	}
+	p.send(t, &relaywire.Open{Invocation: "second", Segment: "1123456789abcdef", Server: "lifetime", SteeringTool: true, Acknowledge: "second_ack"})
+	if ack, ok := p.next(t).(*relaywire.EngineResult); !ok || ack.ID != "second_ack" || !ack.Handled {
+		t.Fatal("triggering steering call was not acknowledged")
+	}
+	select {
+	case f, ok := <-p.frames:
+		if ok {
+			t.Fatalf("unexpected frame after steering acknowledgement: %T", f)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("stop seam did not fire")
+	}
+}

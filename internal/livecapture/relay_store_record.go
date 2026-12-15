@@ -518,9 +518,7 @@ func planRelayRefusal(f relayStoredRefusal, cfg RelayStoreConfig, m *livemask.Ma
 		facts.BodyBytes = *wire.ScannedBodyBytes
 	}
 	p := &relayRefusalPlan{record: relayRefusalRecord{Part: "refusal", Key: json.RawMessage("null"), Rule: facts.Rule, Incomplete: facts.Incomplete}, target: relayStoredText{ref: -1}, prefix: f.context.TargetPrefix}
-	if facts.Rule != "QL29" && facts.Rule != "QL34" && facts.Rule != "QL44" {
-		return nil, fmt.Errorf("invalid refusal rule")
-	}
+
 	if !facts.Incomplete && facts.Status != 0 {
 		v := facts.Status
 		p.record.Status = &v

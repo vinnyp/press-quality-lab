@@ -185,7 +185,7 @@ func recordingProblems(tree fs.FS, names []string, floor int) []string {
 		return []string{"email pattern invalid"}
 	}
 	for _, name := range names {
-		if strings.HasPrefix(name, "docs/specs/conformance-collection-1.2/examples/") {
+		if strings.HasPrefix(name, "docs/specs/conformance-collection-1.2/examples/") || strings.HasPrefix(name, "docs/specs/conformance-collection-1.3/examples/") {
 			continue
 		}
 		data, err := fs.ReadFile(tree, name)
@@ -368,6 +368,13 @@ func TestU19TrackedRecordings(t *testing.T) {
 		t.Fatal(err)
 	}
 	names := strings.Split(strings.TrimSuffix(string(data), "\x00"), "\x00")
+	// The index still names unstaged deletions. Scan the tracked files that
+	// remain in the working tree; recordingProblems still requires facts for
+	// every set it recognises from the remaining contents.
+	names, err = existingTrackedFiles(os.DirFS("../.."), names)
+	if err != nil {
+		t.Fatal(err)
+	}
 	entries, err := os.ReadDir("../../docs/specs/conformance-collection-1.2/recordings")
 	if err != nil {
 		t.Fatal(err)
@@ -459,6 +466,52 @@ func TestU19WorkflowAllowlist(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			if got := workflowSafetyProblems("promotion.yml", strings.Replace(text, row.old, row.new, 1)); !reflect.DeepEqual(got, row.want) {
 				t.Fatalf("got %v want %v", got, row.want)
+			}
+		})
+	}
+}
+
+func existingTrackedFiles(tree fs.FS, names []string) ([]string, error) {
+	var existing []string
+	for _, name := range names {
+		if _, err := fs.Stat(tree, name); os.IsNotExist(err) {
+			continue
+		} else if err != nil {
+			return nil, err
+		}
+		existing = append(existing, name)
+	}
+	return existing, nil
+}
+
+func TestTrackedRecordingSelection(t *testing.T) {
+	pattern, err := os.ReadFile("../../scripts/check-recordings.py")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, removed := range []string{"source.go", "set/facts.json"} {
+		t.Run(removed, func(t *testing.T) {
+			tree := fstest.MapFS{
+				"scripts/check-recordings.py": {Data: pattern},
+				"source.go":                   {Data: []byte("package source")},
+				"set/facts.json":              {Data: []byte(`{"part":"facts","synthetic":{"loopback_identity":true,"synthetic_credentials":true}}`)},
+				"set/exchanges/part":          {Data: []byte(`{"part":"exchange"}`)},
+			}
+			names := []string{"source.go", "set/facts.json", "set/exchanges/part"}
+			if got := recordingProblems(tree, names, 1); len(got) != 0 {
+				t.Fatalf("positive control: %v", got)
+			}
+			delete(tree, removed)
+			selected, err := existingTrackedFiles(tree, names)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var want []string
+			if removed == "set/facts.json" {
+				want = []string{"set: synthetic facts"}
+			}
+			if got := recordingProblems(tree, selected, 1); !reflect.DeepEqual(got, want) {
+				t.Fatalf("selection: got %v want %v", got, want)
 			}
 		})
 	}

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "deletion-list.schema.json",
+  "title": "Transcript deletion list",
+  "description": "Deleted transcripts, or those a dry run would delete, sorted by launch; each digest matches the tombstone.",
+  "type": "object",
+  "properties": {
+    "dry_run": {
+      "type": "boolean"
+    },
+    "transcripts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "launch": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "allOf": [
+              {
+                "not": {
+                  "pattern": "[\r\n]"
+                }
+              }
+            ]
+          }
+        },
+        "required": [
+          "launch",
+          "sha256"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "dry_run",
+    "transcripts"
+  ],
+  "additionalProperties": false
+}

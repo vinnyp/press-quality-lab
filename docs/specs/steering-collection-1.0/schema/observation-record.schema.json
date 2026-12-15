@@ -1,0 +1,697 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "observation-record.schema.json",
+  "title": "Steering collection 1.0 observation record",
+  "description": "LS32: the closed object defined in json-shapes.md; relationships beyond the keyword subset are checked on examples by the draft runner.",
+  "type": "object",
+  "properties": {
+    "launch": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "prompt": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "check_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "condition": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "declared_count": {
+      "type": "integer",
+      "minimum": 16,
+      "maximum": 100
+    },
+    "plan_model": {
+      "type": "string",
+      "pattern": "^[a-z0-9.-]{1,64}$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "index": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "agent": {
+      "enum": [
+        "claude-code",
+        "scripted"
+      ]
+    },
+    "recovered": {
+      "type": "boolean"
+    },
+    "started": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "ended": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "tier": {
+      "enum": [
+        "live",
+        "scripted"
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "held",
+        "not_held"
+      ]
+    },
+    "errored_row": {
+      "anyOf": [
+        {
+          "enum": [
+            "operator_interrupt",
+            "claude_credential_seen",
+            "relay_failure",
+            "request_bound",
+            "usage_limit",
+            "recovered",
+            "model_service",
+            "transcript_truncated",
+            "transcript_unclassified",
+            "permission_mode",
+            "call_mismatch",
+            "gateway_failure",
+            "record_bound"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "end": {
+      "enum": [
+        "result",
+        "turn_limit",
+        "dollar_limit",
+        "timeout",
+        "harness_stop",
+        "interrupt",
+        "no_result"
+      ]
+    },
+    "calls": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "call.schema.json"
+          },
+          "maxItems": 4096
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "first_call": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "refusals": {
+      "anyOf": [
+        {
+          "$ref": "refusals.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "upstream": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "upstream.schema.json"
+          },
+          "maxItems": 4096
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "events": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "event.schema.json"
+          },
+          "maxItems": 4096
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "models": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(<synthetic>|[A-Za-z0-9._:-]{1,64})$",
+            "allOf": [
+              {
+                "not": {
+                  "pattern": "[\\r\\n]"
+                }
+              }
+            ],
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "maxItems": 4096
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sampling": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": true
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "claude_code_version": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "system_prompt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "allOf": [
+            {
+              "not": {
+                "pattern": "[\r\n]"
+              }
+            }
+          ]
+        },
+        {
+          "const": "unknown"
+        }
+      ]
+    },
+    "pql_build": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "subject_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "cost_reported": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "allOf": [
+            {
+              "not": {
+                "pattern": "[\r\n]"
+              }
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "cost_charged": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "transcript": {
+      "anyOf": [
+        {
+          "$ref": "transcript-reference.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "launch",
+    "prompt",
+    "check_id",
+    "condition",
+    "declared_count",
+    "plan_model",
+    "index",
+    "agent",
+    "recovered",
+    "started",
+    "ended",
+    "tier",
+    "outcome",
+    "errored_row",
+    "end",
+    "calls",
+    "first_call",
+    "refusals",
+    "upstream",
+    "events",
+    "models",
+    "sampling",
+    "claude_code_version",
+    "system_prompt",
+    "pql_build",
+    "subject_digest",
+    "cost_reported",
+    "cost_charged",
+    "transcript"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "recovered": {
+            "const": true
+          }
+        },
+        "required": [
+          "recovered"
+        ]
+      },
+      "then": {
+        "properties": {
+          "calls": {
+            "type": "null"
+          },
+          "first_call": {
+            "type": "null"
+          },
+          "refusals": {
+            "type": "null"
+          },
+          "upstream": {
+            "type": "null"
+          },
+          "events": {
+            "type": "null"
+          },
+          "models": {
+            "type": "null"
+          },
+          "claude_code_version": {
+            "type": "null"
+          },
+          "pql_build": {
+            "type": "null"
+          },
+          "cost_reported": {
+            "type": "null"
+          },
+          "transcript": {
+            "type": "null"
+          },
+          "end": {
+            "const": "interrupt"
+          },
+          "errored_row": {
+            "const": "recovered"
+          },
+          "system_prompt": {
+            "const": "unknown"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "calls": {
+            "not": {
+              "type": "null"
+            }
+          },
+          "refusals": {
+            "not": {
+              "type": "null"
+            }
+          },
+          "upstream": {
+            "not": {
+              "type": "null"
+            }
+          },
+          "events": {
+            "not": {
+              "type": "null"
+            }
+          },
+          "models": {
+            "not": {
+              "type": "null"
+            }
+          },
+          "pql_build": {
+            "not": {
+              "type": "null"
+            }
+          },
+          "transcript": {
+            "not": {
+              "type": "null"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "agent": {
+            "const": "scripted"
+          }
+        },
+        "required": [
+          "agent"
+        ]
+      },
+      "then": {
+        "properties": {
+          "tier": {
+            "const": "scripted"
+          },
+          "claude_code_version": {
+            "type": "null"
+          },
+          "system_prompt": {
+            "const": "unknown"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "tier": {
+            "const": "live"
+          },
+          "sampling": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "end": {
+            "const": "result"
+          }
+        },
+        "required": [
+          "end"
+        ]
+      },
+      "then": {
+        "properties": {}
+      },
+      "else": {
+        "properties": {
+          "outcome": {
+            "const": "not_held"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "calls": {
+            "type": "array",
+            "minItems": 1
+          }
+        },
+        "required": [
+          "calls"
+        ]
+      },
+      "then": {
+        "properties": {
+          "first_call": {
+            "const": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "first_call": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "end": {
+            "const": "interrupt"
+          }
+        },
+        "required": [
+          "end"
+        ]
+      },
+      "then": {
+        "properties": {
+          "errored_row": {
+            "enum": [
+              "operator_interrupt",
+              "recovered"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "end": {
+            "const": "no_result"
+          }
+        },
+        "required": [
+          "end"
+        ]
+      },
+      "then": {
+        "properties": {
+          "errored_row": {
+            "enum": [
+              "operator_interrupt",
+              "claude_credential_seen",
+              "relay_failure",
+              "request_bound",
+              "usage_limit",
+              "model_service",
+              "transcript_truncated"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "end": {
+            "const": "harness_stop"
+          }
+        },
+        "required": [
+          "end"
+        ]
+      },
+      "then": {
+        "properties": {
+          "errored_row": {
+            "not": {
+              "type": "null"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "agent": {
+            "const": "claude-code"
+          },
+          "recovered": {
+            "const": false
+          }
+        },
+        "required": [
+          "agent",
+          "recovered"
+        ]
+      },
+      "then": {
+        "properties": {
+          "claude_code_version": {
+            "not": {
+              "type": "null"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "held"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "calls": {
+            "type": "array",
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "errored_row": {
+            "const": "transcript_unclassified"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "end": {
+            "const": "harness_stop"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "end": {
+            "enum": [
+              "timeout",
+              "interrupt",
+              "no_result"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cost_reported": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

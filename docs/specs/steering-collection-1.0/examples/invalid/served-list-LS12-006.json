@@ -1,0 +1,1166 @@
+{
+  "instructions": null,
+  "tools": [
+    {
+      "name": "tool000",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool001",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool002",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool003",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool004",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool005",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool006",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool007",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool008",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool009",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool010",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool011",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool012",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool013",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool014",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool015",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool016",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool017",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool018",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool019",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool020",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool021",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool022",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool023",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool024",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool025",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool026",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool027",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool028",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool029",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool030",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool031",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool032",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool033",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool034",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool035",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool036",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool037",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool038",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool039",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool040",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool041",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool042",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool043",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool044",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool045",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool046",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool047",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool048",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool049",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool050",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool051",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool052",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool053",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool054",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool055",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool056",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool057",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool058",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool059",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool060",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool061",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool062",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool063",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool064",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool065",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool066",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool067",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool068",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool069",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool070",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool071",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool072",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool073",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool074",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool075",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool076",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool077",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool078",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool079",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool080",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool081",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool082",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool083",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool084",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool085",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool086",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool087",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool088",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool089",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool090",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool091",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool092",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool093",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool094",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool095",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool096",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool097",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool098",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool099",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool100",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool101",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool102",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool103",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool104",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool105",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool106",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool107",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool108",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool109",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool110",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool111",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool112",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool113",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool114",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool115",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool116",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool117",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool118",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool119",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool120",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool121",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool122",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool123",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool124",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool125",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool126",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool127",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "tool128",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    }
+  ]
+}

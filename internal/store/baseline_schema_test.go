@@ -112,3 +112,30 @@ func TestBaselineStandingRefusals(t *testing.T) {
 		})
 	}
 }
+
+func TestBaselineVersionPairs(t *testing.T) {
+	data, err := os.ReadFile("../../" + kitpath.Active + "/examples/baseline-01.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, version := range []string{"1.2", "1.3"} {
+		t.Run(strings.ReplaceAll(version, ".", "_"), func(t *testing.T) {
+			doc, rule := ParseBaseline(data)
+			if rule != "" {
+				t.Fatal("positive control", rule)
+			}
+			doc["baseline_version"], doc["spec_version"] = version, version
+			if _, rule = ParseBaseline(strictjson.Write(doc)); rule != "" {
+				t.Fatal("equal versions", rule)
+			}
+			other := "1.2"
+			if version == other {
+				other = "1.3"
+			}
+			doc["spec_version"] = other
+			if _, rule = ParseBaseline(strictjson.Write(doc)); rule != "QE4" {
+				t.Fatalf("mismatched versions: got %q want QE4", rule)
+			}
+		})
+	}
+}

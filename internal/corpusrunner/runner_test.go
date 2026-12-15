@@ -835,8 +835,12 @@ func caseInventory(kit string, entries []os.DirEntry) error {
 		}
 		// The live index lists each id explicitly; retired ids appear only
 		// in prose and must not enter the inventory.
-		for _, row := range regexp.MustCompile(`(?m)^\| (case-[0-9]+) \|`).FindAllStringSubmatch(string(data), -1) {
+		retired := map[string]bool{}
+		for _, row := range regexp.MustCompile(`(?m)^\| (case-[0-9]+) \| ([^|]+) \|`).FindAllStringSubmatch(string(data), -1) {
 			want[row[1]] = true
+			if strings.TrimSpace(row[2]) == "retired" {
+				retired[row[1]] = true
+			}
 		}
 		ranges := regexp.MustCompile("`case-([0-9]+)` through `case-([0-9]+)`").FindAllStringSubmatch(string(data), -1)
 		if len(ranges) == 0 {
@@ -853,6 +857,9 @@ func caseInventory(kit string, entries []os.DirEntry) error {
 			for i := first; i <= last; i++ {
 				want[fmt.Sprintf("case-%03d", i)] = true
 			}
+		}
+		for id := range retired {
+			delete(want, id)
 		}
 	}
 	got := map[string]bool{}

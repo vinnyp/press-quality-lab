@@ -1,0 +1,257 @@
+{
+  "plan_version": "2",
+  "request": "grade",
+  "mode": "live",
+  "scope": [
+    "steering"
+  ],
+  "origin": "http://127.0.0.1:1",
+  "base_path": "/api",
+  "credentials": [
+    {
+      "env": "LIVE_SUBJECT_API_KEY",
+      "location": {
+        "header": "X-API-Key",
+        "scheme": null
+      }
+    }
+  ],
+  "digests": {
+    "subject_file": "3089d890f711ae11c716b32ef0470bf7756024171d6403d879e7fa1b572415b0",
+    "binary": "0000000000000000000000000000000000000000000000000000000000000000",
+    "relay": "0000000000000000000000000000000000000000000000000000000000000000",
+    "mcp_executable": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
+    "computations": [],
+    "declared_files": []
+  },
+  "nonce": "00000000000000000000000000000000",
+  "record_to": null,
+  "invocations": [
+    {
+      "invocations": 0,
+      "remote_write_runs": 0,
+      "bad_key_calls": 0,
+      "forwarded_retries": 0,
+      "forced_budget_calls": 0,
+      "target": {
+        "words": [
+          "list"
+        ]
+      },
+      "max_calls_per_invocation": 3,
+      "calls_per_start": null,
+      "cost_per_call": "0",
+      "max_calls": 0,
+      "max_cost": "0"
+    },
+    {
+      "invocations": 0,
+      "remote_write_runs": 0,
+      "bad_key_calls": 0,
+      "forwarded_retries": 0,
+      "forced_budget_calls": 0,
+      "target": {
+        "words": [
+          "get"
+        ]
+      },
+      "max_calls_per_invocation": 1,
+      "calls_per_start": null,
+      "cost_per_call": "0",
+      "max_calls": 0,
+      "max_cost": "0"
+    },
+    {
+      "invocations": 0,
+      "remote_write_runs": 0,
+      "bad_key_calls": 0,
+      "forwarded_retries": 0,
+      "forced_budget_calls": 0,
+      "target": {
+        "words": [
+          "search"
+        ]
+      },
+      "max_calls_per_invocation": 0,
+      "calls_per_start": null,
+      "cost_per_call": "0",
+      "max_calls": 0,
+      "max_cost": "0"
+    },
+    {
+      "invocations": 0,
+      "remote_write_runs": 0,
+      "bad_key_calls": 0,
+      "forwarded_retries": 0,
+      "forced_budget_calls": 0,
+      "target": {
+        "words": [
+          "count"
+        ]
+      },
+      "max_calls_per_invocation": 0,
+      "calls_per_start": null,
+      "cost_per_call": "0",
+      "max_calls": 0,
+      "max_cost": "0"
+    },
+    {
+      "invocations": 0,
+      "remote_write_runs": 0,
+      "bad_key_calls": 0,
+      "forwarded_retries": 0,
+      "forced_budget_calls": 0,
+      "target": {
+        "words": [
+          "create"
+        ]
+      },
+      "max_calls_per_invocation": 1,
+      "calls_per_start": null,
+      "cost_per_call": "0",
+      "max_calls": 0,
+      "max_cost": "0"
+    },
+    {
+      "invocations": 0,
+      "remote_write_runs": 0,
+      "bad_key_calls": 0,
+      "forwarded_retries": 0,
+      "forced_budget_calls": 0,
+      "target": {
+        "words": [
+          "sync"
+        ]
+      },
+      "max_calls_per_invocation": 3,
+      "calls_per_start": null,
+      "cost_per_call": "0",
+      "max_calls": 0,
+      "max_cost": "0"
+    },
+    {
+      "invocations": 0,
+      "remote_write_runs": 0,
+      "bad_key_calls": 0,
+      "forwarded_retries": 0,
+      "forced_budget_calls": 0,
+      "target": {
+        "tool": "list_items"
+      },
+      "max_calls_per_invocation": 3,
+      "calls_per_start": 0,
+      "cost_per_call": "0",
+      "max_calls": 0,
+      "max_cost": "0"
+    },
+    {
+      "invocations": 0,
+      "remote_write_runs": 0,
+      "bad_key_calls": 0,
+      "forwarded_retries": 0,
+      "forced_budget_calls": 0,
+      "target": {
+        "tool": "get_item"
+      },
+      "max_calls_per_invocation": 1,
+      "calls_per_start": 0,
+      "cost_per_call": "0",
+      "max_calls": 0,
+      "max_cost": "0"
+    },
+    {
+      "invocations": 0,
+      "remote_write_runs": 0,
+      "bad_key_calls": 0,
+      "forwarded_retries": 0,
+      "forced_budget_calls": 0,
+      "target": {
+        "tool": "search_items"
+      },
+      "max_calls_per_invocation": 3,
+      "calls_per_start": 0,
+      "cost_per_call": "0",
+      "max_calls": 0,
+      "max_cost": "0"
+    },
+    {
+      "invocations": 0,
+      "remote_write_runs": 0,
+      "bad_key_calls": 0,
+      "forwarded_retries": 0,
+      "forced_budget_calls": 0,
+      "target": {
+        "tool": "create_item"
+      },
+      "max_calls_per_invocation": 1,
+      "calls_per_start": 0,
+      "cost_per_call": "0",
+      "max_calls": 0,
+      "max_cost": "0"
+    }
+  ],
+  "server_starts": {
+    "count": 0,
+    "max_calls": 0
+  },
+  "enumerations": {
+    "count": 0,
+    "max_pages": 0
+  },
+  "totals": {
+    "calls": 0,
+    "cost": "0",
+    "unit": "synthetic"
+  },
+  "worst_case": {
+    "calls": 65536,
+    "cost": "0"
+  },
+  "notices": [
+    "stop_other_users"
+  ],
+  "steering": {
+    "steering_version": "1.0",
+    "agent": "scripted",
+    "agent_script": "ca284542305d39edb0cf8196527f3e661f37bed55e30fa5737666a41e92e2d28",
+    "claude_code": null,
+    "credential": null,
+    "model": "claude-sonnet-5-5",
+    "frozen": null,
+    "forwarded": [],
+    "prompts": [
+      {
+        "name": "find-listing",
+        "check_id": "a67de18ed86abc0dd126017868e93adc8f6145c7c7e5bc7264bafc76f3adf6f8",
+        "condition": null,
+        "declared_count": 16,
+        "scored": 0,
+        "errored": 0,
+        "scored_remaining": 16,
+        "replacement_max": 5
+      }
+    ],
+    "writers": [],
+    "trials": {
+      "scored_remaining": 16,
+      "replacement_max": 5,
+      "launches_max": 21
+    },
+    "subject_calls_max": 0,
+    "expected": "1.6",
+    "worst_case": "121.38",
+    "per_trial_worst_case": "5.78",
+    "cap": null,
+    "price": {
+      "model": "claude-sonnet-5-5",
+      "input": "2",
+      "cache_write_5m": "2.5",
+      "cache_write_1h": "4",
+      "cache_read": "0.1",
+      "output": "10",
+      "output_tokens": 128000,
+      "context_tokens": 1000000
+    }
+  }
+}

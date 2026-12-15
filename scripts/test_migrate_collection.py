@@ -1,6 +1,7 @@
 """Independent schema, preservation and release-gate checks for the migration."""
 
 from collections import Counter
+import copy
 import hashlib
 import importlib.util
 import json
@@ -660,6 +661,681 @@ class Migration12Tests(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     self.assert_migration(old, changed)
 
+
+
+class Migration13Tests(unittest.TestCase):
+    source = ROOT / "docs/specs/conformance-collection-1.2"
+    kit = ROOT / "docs/specs/conformance-collection-1.3"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.scratch = tempfile.TemporaryDirectory(prefix="collection-13-migration-")
+        cls.addClassCleanup(cls.scratch.cleanup)
+        cls.target = Path(cls.scratch.name) / cls.kit.name
+        cls.run_migration()
+
+    @classmethod
+    def run_migration(cls):
+        subprocess.run([sys.executable, "-I", "-B", str(ROOT / "scripts/migrate-collection-1.3.py"),
+                        "--kit-1-2", str(cls.source), "--kit-1-3", str(cls.target)],
+                       check=True, capture_output=True)
+
+    def test_live_writer_and_budget_references(self):
+        spec = importlib.util.spec_from_file_location('collection_live_rules', self.kit / 'common.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        subject = json.loads((self.kit / 'examples/subject-file-06.json').read_text())
+        self.assertEqual(module.live_command_errors(subject), [])
+        budget = subject['live']['mcp']['output_budget']
+        declared = budget['tool']
+        budget['tool'] = 'absent'
+        self.assertEqual(module.live_command_errors(subject),
+                         ['QL48: output budget tool is not declared: absent'])
+        budget['tool'] = declared
+        writer = next(c for c in subject['live']['commands'] if c['remote_effect'] == 'writes')
+        safe = writer['remote_safe']
+        writer['remote_safe'] = None
+        self.assertEqual(module.live_command_errors(subject),
+                         ["QL12: writer remote_safe is null: ['add']"])
+        writer['remote_safe'] = safe
+        tool = next(t for t in subject['live']['mcp']['tools'] if t['remote_effect'] == 'writes')
+        tool['remote_safe'] = None
+        self.assertEqual(module.live_command_errors(subject),
+                         ['QL12: writer remote_safe is null: add_widget'])
+        tool['remote_safe'] = {'placeholder': 'safety'}
+        self.assertEqual(module.live_command_errors(subject), [])
+
+    def test_live_call_ranges(self):
+        spec = importlib.util.spec_from_file_location('call_ranges', self.kit / 'common.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        subject = json.loads((self.kit / 'examples/subject-file-06.json').read_text())
+        self.assertEqual(module.live_command_errors(subject), [])
+        placeholder = copy.deepcopy(subject)
+        placeholder['live']['mcp'] = {'placeholder': 'server declaration'}
+        self.assertEqual(module.live_command_errors(placeholder), [])
+        for field, values in [('calls', [None, {'min': 0, 'max': 1}, {'min': 65536, 'max': 65536}]),
+                              ('calls_per_start', [{'min': 0, 'max': 0}, {'min': 65536, 'max': 65536}])]:
+            for value in values:
+                planted = copy.deepcopy(subject)
+                target = planted['live']['mcp']['tools'][0] if field == 'calls' else planted['live']['mcp']
+                target[field] = value
+                self.assertEqual(module.live_command_errors(planted), [])
+        for field in ('calls', 'calls_per_start'):
+            for value in ({'max': 1}, [], {'min': 0, 'max': 1, 'extra': 0}, {'min': -1, 'max': 1}, {'min': 0, 'max': 65537},
+                          {'min': 0.5, 'max': 1}, {'min': False, 'max': 1},
+                          {'min': 0, 'max': True}, {'min': 0, 'max': 1.5},
+                          {'min': 2, 'max': 1}):
+                with self.subTest(field=field, value=value):
+                    planted = copy.deepcopy(subject)
+                    target = planted['live']['mcp']['tools'][0] if field == 'calls' else planted['live']['mcp']
+                    target[field] = value
+                    message = ('QL12: calls.min exceeds calls.max: list_widgets' if field == 'calls' and value == {'min': 2, 'max': 1}
+                               else ('QL12: invalid calls range: list_widgets' if field == 'calls'
+                                     else 'QL13: invalid calls_per_start range'))
+                    self.assertEqual(module.live_command_errors(planted), [message])
+        planted = copy.deepcopy(subject)
+        planted['live']['mcp']['tools'][0]['calls'] = {'min': 0, 'max': 0}
+        self.assertEqual(module.live_command_errors(planted), ['QL12: invalid calls range: list_widgets'])
+
+    def test_live_declaration_relationships(self):
+        spec = importlib.util.spec_from_file_location('collection_live_relationships', self.kit / 'common.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        subject = json.loads((self.kit / 'examples/subject-file-06.json').read_text())
+        self.assertEqual(module.live_command_errors(subject), [])
+        rows = [
+            ('duplicate_tool', lambda s: s['live']['mcp']['tools'].append(copy.deepcopy(s['live']['mcp']['tools'][0])),
+             ['QL12: duplicate live tool: list_widgets']),
+            ('calls_bounds', lambda s: s['live']['mcp']['tools'][0].update(calls={'min': 3, 'max': 2}),
+             ['QL12: calls.min exceeds calls.max: list_widgets']),
+            ('read_safety', lambda s: s['live']['mcp']['tools'][0].update(remote_safe=False),
+             ['QL12: read remote_safe is not null: list_widgets']),
+            ('read_grade_argument', lambda s: s['live']['mcp']['tools'][0].update(per_grade_arg={'argument': 'grade'}),
+             ['QL12: read has per_grade_arg: list_widgets']),
+            ('writer_store_arguments', lambda s: next(c for c in s['live']['commands'] if c['words'] == ['add']).update(store_only_args=[]),
+             ["QL12: writer has store_only_args: ['add']"]),
+        ]
+        for name, mutate, expected in rows:
+            with self.subTest(name=name):
+                planted = copy.deepcopy(subject)
+                mutate(planted)
+                self.assertEqual(module.live_command_errors(planted), expected)
+
+    def test_offline_live_command_references(self):
+        spec = importlib.util.spec_from_file_location("collection_13_common", self.kit / "common.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        for number in (721, 723, 732):
+            subject = json.loads((self.kit / f"cases/case-{number}/subject.json").read_bytes())
+            self.assertEqual(module.live_command_errors(subject), [])
+            entry = subject["live"]["commands"][0]
+            entry["words"] = ["undeclared"]
+            self.assertEqual(module.live_command_errors(subject),
+                             ["QL12: live command is not declared: ['undeclared']"])
+        entry["words"] = ["list"]
+        subject["live"]["commands"].append(dict(entry))
+        self.assertEqual(module.live_command_errors(subject),
+                         ["QL12: duplicate live command: ['list']"])
+
+    def test_subject_refusal_range_runner_control(self):
+        spec = importlib.util.spec_from_file_location('refused_call_range', self.kit / 'common.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory(prefix='refused-call-range-') as scratch:
+            cases = Path(scratch)
+            target = cases / 'case-999'
+            shutil.copytree(self.kit / 'cases/case-570', target)
+            path = target / 'case.json'
+            case = json.loads(path.read_text())
+            case['id'] = 'case-999'
+            path.write_text(json.dumps(case))
+            self.assertEqual(module.collection_cases(self.kit, cases, [], 1), 0)
+            case['expect']['exit_code'] = 4
+            path.write_text(json.dumps(case))
+            with self.assertRaisesRegex(module.Error, r"^case-999: QL12: invalid calls range: \['list'\]$"):
+                module.collection_cases(self.kit, cases, [], 1)
+
+    def test_offline_live_command_runner_control(self):
+        from unittest.mock import patch
+        spec = importlib.util.spec_from_file_location("collection_13_control", self.kit / "common.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory(prefix="offline-live-control-") as scratch:
+            cases = Path(scratch)
+            target = cases / "case-721"
+            shutil.copytree(self.kit / "cases/case-721", target)
+            with patch.object(module, "execute", side_effect=RuntimeError("judge reached")):
+                with self.assertRaisesRegex(RuntimeError, "^judge reached$"):
+                    module.collection_cases(self.kit, cases, [], 1)
+                path = target / "subject.json"
+                subject = json.loads(path.read_bytes())
+                subject["live"]["commands"][0]["words"] = ["undeclared"]
+                path.write_text(json.dumps(subject))
+                with self.assertRaisesRegex(module.Error,
+                        r"^case-721: QL12: live command is not declared: \['undeclared'\]$"):
+                    module.collection_cases(self.kit, cases, [], 1)
+
+    def test_derivation_live_command_runner_control(self):
+        spec = importlib.util.spec_from_file_location("collection_13_derivation_control", self.kit / "common.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory(prefix="derivation-live-control-") as scratch:
+            cases = Path(scratch)
+            target = cases / "case-900"
+            shutil.copytree(self.kit / "cases/case-723", target)
+            meta = json.loads((target / "case.json").read_bytes())
+            meta["id"] = "case-900"
+            (target / "case.json").write_text(json.dumps(meta))
+            # The derivation-only refusal is accepted before planting a QL12 defect.
+            module.collection_cases(self.kit, cases, [], 1)
+            path = target / "subject.json"
+            subject = json.loads(path.read_bytes())
+            subject["live"]["commands"][0]["words"] = ["undeclared"]
+            path.write_text(json.dumps(subject))
+            with self.assertRaisesRegex(module.Error,
+                    r"^case-900: QL12: live command is not declared: \['undeclared'\]$"):
+                module.collection_cases(self.kit, cases, [], 1)
+
+    def test_trial_timeout_seams(self):
+        schema = json.loads((self.target / "schema/case.schema.json").read_text())
+        for kind in ("live", "live_plan_only", "live_unset"):
+            seam = schema["$defs"][kind]["properties"]["seams"]["items"]
+            validator = jsonschema.Draft202012Validator(seam)
+            for value in ("1", "9", "10", "99", "100", "599", "600", "999", "1000", "1199"):
+                with self.subTest(kind=kind, valid=value):
+                    self.assertEqual(list(validator.iter_errors({"name": "trial-timeout", "value": value})), [])
+            for value in ("0", "1200", "2000", "01", "-1", "1.0", "1\n", "", " 1"):
+                with self.subTest(kind=kind, invalid=value):
+                    errors = list(validator.iter_errors({"name": "trial-timeout", "value": value}))
+                    self.assertEqual(len(errors), 1)
+                    self.assertIn(errors[0].validator, ("pattern", "not"))
+                    self.assertEqual(list(errors[0].absolute_path), ["value"])
+
+    def test_case_agent_script_control(self):
+        from unittest.mock import patch
+        spec = importlib.util.spec_from_file_location("collection_agent_control", self.kit / "common.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory(prefix="case-agent-control-") as scratch:
+            cases = Path(scratch) / "cases"
+            cases.mkdir()
+            target = cases / "case-900"
+            shutil.copytree(self.kit / "cases/case-718", target)
+            path = target / "case.json"
+            meta = json.loads(path.read_bytes())
+            meta["id"] = "case-900"
+            meta["input"]["agent_script"] = "agent.json"
+            path.write_text(json.dumps(meta))
+            (target / "agent.json").write_bytes(b"synthetic agent")
+            plan_path = target / meta["input"]["live"]["plan"]
+            plan = json.loads(plan_path.read_bytes())
+            plan["steering"]["agent_script"] = hashlib.sha256(b"synthetic agent").hexdigest()
+            plan_path.write_text(json.dumps(plan))
+            with patch.object(module, "execute", side_effect=RuntimeError("judge reached")):
+                with self.assertRaisesRegex(RuntimeError, "^judge reached$"):
+                    module.collection_cases(self.kit, cases, [], 1)
+                # The external twin passes the digest check, so only locality refuses it.
+                (cases.parent / "agent.json").write_bytes(b"synthetic agent")
+                meta["input"]["agent_script"] = "../../agent.json"
+                path.write_text(json.dumps(meta))
+                with self.assertRaisesRegex(module.Error, "^case agent script must be a filename$"):
+                    module.case_agent_script(target, meta)
+                meta["input"]["agent_script"] = "agent.json"
+                path.write_text(json.dumps(meta))
+                (target / "agent.json").write_bytes(b"changed agent")
+                with self.assertRaisesRegex(module.Error, "^case-900: agent script digest differs from plan$"):
+                    module.collection_cases(self.kit, cases, [], 1)
+
+    def assert_reproduction(self, kit):
+        expected = MigrationTests.snapshot(kit)
+        self.assertNotIn("KIT.sha256", expected)
+        actual = MigrationTests.snapshot(self.target)
+        owned = {"cases", "examples", "recordings", "named", "schema", "promotions"}
+        migrated_cases = {p.name for p in (self.source / "cases").iterdir()}
+        expected_owned = {name: data for name, data in expected.items()
+                          if Path(name).parts[0] in owned and
+                          (Path(name).parts[0] != "cases" or
+                           Path(name).parts[1] in migrated_cases)}
+        actual_owned = {name: data for name, data in actual.items()
+                        if Path(name).parts[0] in owned}
+        self.assertEqual(set(expected_owned), set(actual_owned))
+        for name, data in expected_owned.items():
+            self.assertEqual(data, actual_owned[name], name)
+        for name in MigrationTests.snapshot(self.source):
+            if name == "KIT.sha256" or name.startswith("cases/case-484/"):
+                continue
+            self.assertIn(name.replace("conformance-collection-1.2", "conformance-collection-1.3")
+                          if name.startswith("promotions/") else name, set(expected), name)
+
+    def test_carried_recording_definitions(self):
+        for definition in sorted((self.source / 'recordings/definitions').glob('*.json')):
+            relative = definition.relative_to(self.source)
+            expected = json.loads(definition.read_text())
+            expected['facts']['spec_version'] = '1.2'
+            for kit in (self.kit, self.target):
+                with self.subTest(definition=definition.name, kit=str(kit)):
+                    self.assertEqual(json.loads((kit / relative).read_text()), expected)
+
+    def test_promotion_kit_paths(self):
+        for kit in (self.kit, self.target):
+            with self.subTest(kit=kit.name):
+                paths = {p.relative_to(kit / "promotions").as_posix()
+                         for p in (kit / "promotions").rglob("*") if p.is_file()}
+                self.assertIn("trees/base/docs/specs/conformance-collection-1.3/schema/named-list.schema.json", paths)
+                self.assertFalse(any("conformance-collection-1.2" in name for name in paths),
+                                 "promotion fixtures retain predecessor kit paths")
+
+    def test_reproduction(self):
+        self.assert_reproduction(self.kit)
+        self.run_migration()
+        self.assert_reproduction(self.kit)
+
+    def test_reproduction_ownership(self):
+        with tempfile.TemporaryDirectory(prefix="collection-13-ownership-") as scratch:
+            kit = Path(scratch) / "kit"
+            shutil.copytree(self.kit, kit)
+            self.assert_reproduction(kit)
+            stray = kit / "schema/stray.json"
+            stray.write_text("{}\n")
+            with self.assertRaises(AssertionError) as caught:
+                self.assert_reproduction(kit)
+            self.assertIn("schema/stray.json", str(caught.exception))
+            stray.unlink()
+            clause = kit / "collection-rules.md"
+            original = clause.read_bytes()
+            clause.unlink()
+            with self.assertRaises(AssertionError) as caught:
+                self.assert_reproduction(kit)
+            self.assertIn("collection-rules.md", str(caught.exception))
+            clause.write_bytes(original + b"\nHand-authored draft amendment.\n")
+            self.assert_reproduction(kit)
+
+    def test_hand_authored_case_preserved(self):
+        with tempfile.TemporaryDirectory(prefix="collection-13-authored-") as scratch:
+            kit = Path(scratch) / self.kit.name
+            shutil.copytree(self.target, kit)
+            authored = kit / "cases/case-authored"
+            authored.mkdir()
+            case = authored / "case.json"
+            case.write_bytes(b'{"hand_authored": true}\n')
+            before = MigrationTests.snapshot(authored)
+            subprocess.run([sys.executable, "-I", "-B",
+                            str(ROOT / "scripts/migrate-collection-1.3.py"),
+                            "--kit-1-2", str(self.source), "--kit-1-3", str(kit)],
+                           check=True, capture_output=True)
+            self.assertEqual(before, MigrationTests.snapshot(authored))
+            self.assert_reproduction(kit)
+            migrated = kit / "cases/case-001/case.json"
+            value = json.loads(migrated.read_bytes())
+            value["input"]["scope"] = ["steering"]
+            migrated.write_text(json.dumps(value))
+            with self.assertRaises(AssertionError) as caught:
+                self.assert_reproduction(kit)
+            self.assertIn("cases/case-001/case.json", str(caught.exception))
+
+    def test_case_inventory(self):
+        old = {p.name for p in (self.source / "cases").iterdir()}
+        actual = {p.name for p in (self.kit / "cases").iterdir()}
+        self.assertIn("case-484", old)
+        self.assertNotIn("case-484", actual)
+        self.assertEqual(old - {"case-484"}, actual & old)
+        self.assertIn("retired by R43", (self.kit / "CASES.md").read_text())
+
+    def test_corpus_list(self):
+        name = "named/corpus-list.jsonl"
+        self.assertEqual((self.source / name).read_bytes(), (self.kit / name).read_bytes())
+
+    def test_judge_bytes(self):
+        for path in sorted((self.kit / "cases").glob("*/case.json")):
+            relative = path.relative_to(self.kit)
+            old = self.source / relative
+            if not old.parent.exists():
+                continue
+            with self.subTest(case=path.parent.name):
+                case = json.loads(old.read_bytes())
+                if "judge_output" in case["expect"]:
+                    self.assertEqual(Migration12Tests.judge_output_bytes(old.read_bytes()),
+                                     Migration12Tests.judge_output_bytes(path.read_bytes()))
+                for name in ("input.json", "preimages.json"):
+                    if (old.parent / name).exists():
+                        self.assertEqual((old.parent / name).read_bytes(), (path.parent / name).read_bytes())
+
+    def assert_case_fields(self, old, actual):
+        expected = json.loads(json.dumps(old))
+        def update(value):
+            if isinstance(value, dict):
+                for key, item in value.items():
+                    if key == "report_version" and item == "2":
+                        value[key] = "3"
+                    elif key == "plan_version" and item == "1":
+                        value[key] = "2"
+                    else:
+                        update(item)
+            elif isinstance(value, list):
+                for item in value:
+                    update(item)
+        update(expected)
+        self.assertEqual(expected, actual)
+
+    def test_case_fields_and_auxiliaries(self):
+        for path in sorted((self.kit / "cases").rglob("*")):
+            if not path.is_file():
+                continue
+            old = self.source / path.relative_to(self.kit)
+            if not old.parent.exists():
+                continue
+            with self.subTest(file=str(path.relative_to(self.kit))):
+                if path.name in {"case.json", "plan.json"}:
+                    self.assert_case_fields(json.loads(old.read_bytes()), json.loads(path.read_bytes()))
+                else:
+                    self.assertEqual(old.read_bytes(), path.read_bytes())
+
+    def test_unchanged_files_and_schema_fields(self):
+        for path in sorted(self.source.rglob("*")):
+            if not path.is_file():
+                continue
+            relative = path.relative_to(self.source)
+            if relative.parts[0] in {"cases", "examples", "promotions"} or str(relative) in {
+                    "KIT.sha256", "CASES.md", "collection-rules.md", "collection-contract.md", "live-and-replay.md"}:
+                continue
+            actual = (self.kit / relative).read_bytes()
+            with self.subTest(file=str(relative)):
+                if relative.parts[0] != "schema":
+                    if relative.parts[:2] == ("recordings", "definitions"):
+                        expected = json.loads(path.read_bytes())
+                        expected["facts"]["spec_version"] = "1.2"
+                        self.assertEqual(expected, json.loads(actual))
+                    elif relative.parts[0] in {"recordings", "named"}:
+                        self.assertEqual(path.read_bytes(), actual)
+                    continue
+                expected = json.loads(path.read_bytes())
+                updated = json.loads(actual)
+                def metadata(value):
+                    if isinstance(value, dict):
+                        for key, item in value.items():
+                            if key in {"title", "description"} and isinstance(item, str):
+                                value[key] = item.replace("Conformance collection 1.2", "Conformance collection 1.3")
+                            else:
+                                metadata(item)
+                    elif isinstance(value, list):
+                        for item in value:
+                            metadata(item)
+                metadata(expected)
+                changed = {
+                    "subject-file.schema.json": {"subject_file_version", "steering"},
+                    "stated-plan.schema.json": {"plan_version", "scope", "steering", "notices"},
+                    "record.schema.json": {"record_version", "spec_version", "steering"},
+                    "baseline.schema.json": {"baseline_version", "spec_version", "live_preimages"},
+                    "case.schema.json": {"input", "covers"},
+                    "json-report.schema.json": {"report_version", "refusal", "steering"},
+                }
+                if path.name in changed:
+                    for key, value in expected["properties"].items():
+                        if key not in changed[path.name]:
+                            self.assertEqual(value, updated["properties"][key], key)
+                    continue
+                if path.name == "recording-set.schema.json":
+                    expected["$defs"]["facts"]["properties"]["spec_version"] = {"enum": ["1.2", "1.3"]}
+                self.assertEqual(expected, updated)
+
+    def test_forbidden_field_detected(self):
+        name = "cases/case-001/case.json"
+        old = json.loads((self.source / name).read_bytes())
+        actual = json.loads((self.kit / name).read_bytes())
+        self.assert_case_fields(old, actual)
+        actual["input"]["verifier"] = "real"
+        self.assertNotEqual(old["input"]["verifier"], "real")
+        with self.assertRaises(AssertionError):
+            self.assert_case_fields(old, actual)
+
+    def test_version_schemas_and_examples(self):
+        schemas = {p.name: json.loads(p.read_bytes()) for p in (self.kit / "schema").glob("*.json")}
+        registry = Registry().with_resources((n, Resource.from_contents(v)) for n, v in schemas.items())
+        for name, field, value in [("record", "record_version", "1.3"),
+                                   ("record", "spec_version", "1.3"),
+                                   ("baseline", "baseline_version", "1.3"),
+                                   ("baseline", "spec_version", "1.3"),
+                                   ("json-report", "report_version", "3"),
+                                   ("stated-plan", "plan_version", "2")]:
+            prop = schemas[name + ".schema.json"]["properties"][field]
+            if name == "baseline":
+                self.assertEqual(prop["enum"], ["1.2", "1.3"])
+            else:
+                self.assertEqual(prop["const"], value)
+        self.assertEqual(schemas["recording-set.schema.json"]["$defs"]["facts"]["properties"]["spec_version"],
+                         {"enum": ["1.2", "1.3"]})
+        for path in sorted((self.source / "examples").rglob("*.json")):
+            relative = path.relative_to(self.source)
+            kind = next((name for name in schemas if path.name.startswith(name.removesuffix(".schema.json") + "-")), None)
+            if kind is None:
+                continue
+            validator_old = jsonschema.Draft202012Validator(json.loads((self.source / "schema" / kind).read_bytes()),
+                                                          registry=Registry().with_resources(
+                                                              (p.name, Resource.from_contents(json.loads(p.read_bytes())))
+                                                              for p in (self.source / "schema").glob("*.json")))
+            validator = jsonschema.Draft202012Validator(schemas[kind], registry=registry)
+            expected = json.loads(path.read_bytes())
+            actual = json.loads((self.kit / relative).read_bytes())
+            if path.name.startswith(("record-", "baseline-")):
+                for field in ("record_version", "baseline_version", "spec_version"):
+                    if expected.get(field) == "1.2":
+                        expected[field] = "1.3"
+            if str(relative) == "examples/invalid/json-report-QE23-01.json":
+                self.assertEqual(expected["report_version"], "3")
+                expected["report_version"] = "2"
+                self.assertEqual(expected, actual)
+            else:
+                self.assert_case_fields(expected, actual)
+            before = sorted((list(e.absolute_path), e.validator) for e in validator_old.iter_errors(json.loads(path.read_bytes())))
+            after = sorted((list(e.absolute_path), e.validator) for e in validator.iter_errors(json.loads((self.kit / relative).read_bytes())))
+            with self.subTest(example=str(relative)):
+                if kind == "baseline.schema.json" and any(location[:1] == ["live_preimages"] for location, _ in before):
+                    # The discriminated union wraps the original plain-branch fault.
+                    def nested(errors):
+                        for error in errors:
+                            yield (list(error.absolute_path), error.validator)
+                            yield from nested(error.context)
+                    wrapped = list(nested(validator.iter_errors(actual)))
+                    self.assertTrue(after)
+                    for fault in before:
+                        self.assertIn(fault, wrapped)
+                else:
+                    self.assertEqual(before, after)
+
+    def test_steering_schema_examples(self):
+        schemas = {p.name: json.loads(p.read_bytes()) for p in (self.kit / "schema").glob("*.json")}
+        registry = Registry().with_resources((n, Resource.from_contents(v)) for n, v in schemas.items())
+        for path in sorted((self.kit / "examples/invalid").glob("*.json")):
+            number = int(path.stem.rsplit("-", 1)[1])
+            if number < 80 or number >= (91 if path.name.startswith("baseline-") else 88):
+                continue
+            kind = path.stem.rsplit("-", 2)[0]
+            with self.subTest(example=path.name):
+                check = jsonschema.Draft202012Validator(schemas[kind + ".schema.json"], registry=registry)
+                positive = self.kit / "examples" / f"{kind}-{number:02}.json"
+                good = json.loads(positive.read_bytes())
+                bad = json.loads(path.read_bytes())
+                check.validate(good)
+                errors = list(check.iter_errors(bad))
+                faults = {(tuple(e.absolute_path), e.validator, e.message) for e in errors}
+                self.assertEqual(len(faults), 1, [e.message for e in errors])
+                expected_faults = {
+                    "subject-file": {80: ((), None), 81: ((), "required"), 82: (("steering",), "type")},
+                    "stated-plan": {80: ((), "required"), 81: (("scope",), "enum"),
+                        82: ((), None), 83: (("notices", 4), "enum"),
+                        84: (("steering",), "type"), 85: (("steering",), "type")},
+                    "record": {80: ((), "required"), 81: (("live", "approval"), "required"),
+                        82: (("live",), "oneOf"), 83: (("steering",), "type"),
+                        84: ((), None), 85: (("live", "approval"), None),
+                        86: (("live",), "oneOf"), 87: (("live",), "oneOf")},
+                    "json-report": {80: (("steering",), "type"),
+                        81: (("refusal",), "oneOf"), 82: (("refusal",), "oneOf"),
+                        83: (("refusal",), "oneOf")},
+                    "case": {80: (("input", "agent"), "type"),
+                        81: (("input", "agent_script"), "type"), 82: (("input", "trial_store"), "type"),
+                        83: (("input", "steering_cap"), "type"), 84: (("input", "live"), "oneOf"),
+                        85: (("covers", 4), "pattern"), 86: (("input", "steering_cap"), "type"),
+                        87: (("input", "steering_cap"), "type")},
+                    "baseline": {
+                        80: (("live_preimages", "0" * 64), "oneOf"),
+                        81: (("live_preimages", "0" * 64), "oneOf"),
+                        82: (("live_preimages", "0" * 64), "oneOf"),
+                        **{n: (("baseline_version",), "enum") for n in range(83, 87)},
+                        **{n: (("spec_version",), "enum") for n in range(87, 91)},
+                    },
+                }
+                self.assertEqual({(tuple(e.absolute_path), e.validator) for e in errors},
+                                 {expected_faults[kind][number]})
+                # Each negative twin changes exactly one member (or adds/removes one).
+                def differences(a, b):
+                    if isinstance(a, dict) and isinstance(b, dict):
+                        return len(a.keys() ^ b.keys()) + sum(differences(a[k], b[k]) for k in a.keys() & b.keys())
+                    return int(a != b)
+                self.assertEqual(differences(good, bad), 1)
+
+    def test_migration_preserves_existing_runner(self):
+        path = self.target / "common.py"
+        original = path.read_bytes()
+        try:
+            path.write_bytes(original + b"\n# Hand-authored draft amendment.\n")
+            expected = path.read_bytes()
+            self.run_migration()
+            self.assertEqual(path.read_bytes(), expected)
+        finally:
+            path.write_bytes(original)
+
+    def test_schema_followup_examples(self):
+        schemas = {p.name: json.loads(p.read_bytes()) for p in (self.target / "schema").glob("*.json")}
+        registry = Registry().with_resources((n, Resource.from_contents(v)) for n, v in schemas.items())
+        for kind, numbers, location, keyword in (
+            ("json-report", range(88, 89), ("steering",), "type"),
+            ("json-report", range(89, 95), ("refusal",), "oneOf"),
+            ("record", range(88, 89), ("steering",), "type"),
+            ("baseline", range(97, 98), ("live_preimages", "0" * 64), "oneOf"),
+            ("baseline", range(91, 93), ("spec_version",), "const"),
+            ("baseline", range(93, 95), ("baseline_version",), "enum"),
+            ("baseline", range(95, 97), ("spec_version",), "enum"),
+            ("case", range(88, 90), ("input", "live"), "oneOf"),
+            ("case", range(90, 124), ("covers", 0), "pattern"),
+        ):
+            check = jsonschema.Draft202012Validator(schemas[kind + ".schema.json"], registry=registry)
+            for number in numbers:
+                with self.subTest(kind=kind, number=number):
+                    good = json.loads((self.target / "examples" / f"{kind}-{number}.json").read_bytes())
+                    check.validate(good)
+                    paths = list((self.target / "examples/invalid").glob(f"{kind}-*-{number}.json"))
+                    self.assertEqual(len(paths), 1)
+                    errors = list(check.iter_errors(json.loads(paths[0].read_bytes())))
+                    self.assertEqual([(tuple(e.absolute_path), e.validator) for e in errors],
+                                     [(location, keyword)] * (2 if kind == "case" and number < 90 else 1),
+                                     [e.message for e in errors])
+
+    def test_case_mode_tags_exact(self):
+        schema = json.loads((self.target / "schema/case.schema.json").read_bytes())
+        check = jsonschema.Draft202012Validator(schema["properties"]["covers"]["items"])
+        for tag in ("offline:steering:refused", "replay:steering:refused",
+                    "replay:compare:refused", "live:compare:refused",
+                    "live:steering:refused", "live:steering:runs",
+                    "live:conformance+steering:runs",
+                    "live:conformance+destructive+steering:runs"):
+            check.validate("mode:" + tag)
+        for mode, scopes in (
+                ("offline", ("conformance", "conformance+destructive", "steering")),
+                ("replay", ("conformance", "conformance+destructive", "steering")),
+                ("live", ("conformance", "conformance+destructive", "steering",
+                          "conformance+steering", "conformance+destructive+steering", "compare"))):
+            for scope in scopes:
+                with self.subTest(mode=mode, scope=scope):
+                    self.assertFalse(check.is_valid(f"mode:{mode}:{scope}"),
+                                     "three-part mode tag accepted")
+
+    def test_case_invalid_cli_strings(self):
+        schema = json.loads((self.target / "schema/case.schema.json").read_bytes())
+        for field, values in (("agent", ("scripted", "live", "", "unknown")),
+                              ("steering_cap", ("0.25", "-1", "01", "1.0", "", "1e2")),
+                              ("agent_script", ("agent.json",)),
+                              ("trial_store", ("trials",))):
+            check = jsonschema.Draft202012Validator(schema["properties"]["input"]["properties"][field])
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    check.validate(value)
+            self.assertFalse(check.is_valid(1))
+
+    def test_schema_metadata_version(self):
+        def inspect(value):
+            if isinstance(value, dict):
+                for key, item in value.items():
+                    if key in {"title", "description"} and isinstance(item, str):
+                        self.assertNotIn("Conformance collection 1.2", item)
+                    inspect(item)
+            elif isinstance(value, list):
+                for item in value:
+                    inspect(item)
+        paths = sorted((self.target / "schema").glob("*.json"))
+        self.assertTrue(paths)
+        for path in paths:
+            with self.subTest(schema=path.name):
+                value = json.loads(path.read_bytes())
+                self.assertIn("title", value)
+                original = json.loads((self.source / "schema" / path.name).read_bytes())
+                if "Conformance collection 1.2" in original["title"]:
+                    self.assertIn("Conformance collection 1.3", value["title"])
+                    with self.assertRaises(AssertionError):
+                        inspect(original)
+                inspect(value)
+
+    def test_steering_refusal_rule_exact(self):
+        schema = json.loads((self.target / "schema/json-report.schema.json").read_bytes())
+        registry = Registry().with_resources(
+            (p.name, Resource.from_contents(json.loads(p.read_bytes())))
+            for p in (self.target / "schema").glob("*.json"))
+        check = jsonschema.Draft202012Validator(schema, registry=registry)
+        report = json.loads((self.target / "examples/json-report-89.json").read_bytes())
+        report["refusal"] = {"rule": "LS37", "cause": "agent_policy_managed"}
+        check.validate(report)
+        for rule in ("LS38", "LS370"):
+            with self.subTest(rule=rule):
+                report["refusal"]["rule"] = rule
+                errors = list(check.iter_errors(report))
+                self.assertEqual([(tuple(e.absolute_path), e.validator) for e in errors],
+                                 [(("refusal",), "oneOf")])
+                self.assertTrue(any(e.validator == "pattern" and
+                                    list(e.absolute_path) == ["refusal", "rule"]
+                                    for e in errors[0].context))
+
+    def test_steering_prompt_scheme_exact(self):
+        schema = json.loads((self.target / "schema/baseline.schema.json").read_bytes())
+        registry = Registry().with_resources(
+            (p.name, Resource.from_contents(json.loads(p.read_bytes())))
+            for p in (self.target / "schema").glob("*.json"))
+        check = jsonschema.Draft202012Validator(schema, registry=registry)
+        baseline = json.loads((self.target / "examples/baseline-11.json").read_bytes())
+        baseline["live_preimages"]["0" * 64] = {
+            "scheme": "pql-steering-prompt-1", "prompt": "find-listing"}
+        check.validate(baseline)
+        baseline["live_preimages"]["0" * 64]["scheme"] = "another-prompt-scheme"
+        errors = list(check.iter_errors(baseline))
+        self.assertEqual([(tuple(e.absolute_path), e.validator) for e in errors],
+                         [(("live_preimages", "0" * 64), "oneOf")])
+
+    def test_plain_live_preimage_unchanged(self):
+        old = json.loads((self.source / "schema/baseline.schema.json").read_bytes())
+        actual = json.loads((self.kit / "schema/baseline.schema.json").read_bytes())
+        self.assertEqual(old["$defs"]["live_preimage"], actual["$defs"]["live_preimage"])
+
+    def test_hand_edited_schema_is_not_reproduced(self):
+        path = self.target / "schema/subject-file.schema.json"
+        original = path.read_bytes()
+        try:
+            schema = json.loads(original)
+            schema["properties"]["steering"] = {"type": "array"}
+            path.write_text(json.dumps(schema))
+            with self.assertRaises(AssertionError) as caught:
+                self.assert_reproduction(self.kit)
+            self.assertIn("schema/subject-file.schema.json", str(caught.exception))
+        finally:
+            path.write_bytes(original)
 
 if __name__ == "__main__":
     unittest.main()

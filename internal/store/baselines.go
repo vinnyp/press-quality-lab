@@ -276,7 +276,7 @@ var lanePattern = regexp.MustCompile(`^(offline|live|replay/[0-9a-f]{64})$`)
 
 // BaselineLane maps the older formats to the original offline lane.
 func BaselineLane(doc strictjson.Object) string {
-	if doc["baseline_version"] != "1.2" {
+	if doc["baseline_version"] != "1.2" && doc["baseline_version"] != "1.3" {
 		return "offline"
 	}
 	lane := stringField(doc["lane"])

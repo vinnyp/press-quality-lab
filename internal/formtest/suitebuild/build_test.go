@@ -458,3 +458,29 @@ func TestRunGoEnvironment(t *testing.T) {
 		})
 	}
 }
+
+func TestSteeringCorpusBuildBoundary(t *testing.T) {
+	t.Setenv("GOFLAGS", "-mod=readonly -buildvcs=true")
+	t.Setenv("PQL_SUITE_PROVENANCE_DIR", "")
+	dir := t.TempDir()
+	positive := filepath.Join(dir, "corpus")
+	if err := buildSteeringCorpus(t.TempDir(), positive); err != nil {
+		t.Fatal(err)
+	}
+	info, err := buildinfo.ReadFile(positive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Path != "github.com/vinnyp/press-quality-lab/cmd/pql" {
+		t.Fatal("corpus build produced the wrong program", info.Path)
+	}
+	t.Setenv("PQL_SUITE_PROVENANCE_DIR", filepath.Join(dir, "provenance"))
+	refused := filepath.Join(dir, "refused")
+	err = buildSteeringCorpus(t.TempDir(), refused)
+	if err == nil || err.Error() != "steering corpus fixture cannot supply release evidence" {
+		t.Errorf("release-evidence fixture guard: %v", err)
+	}
+	if _, err := os.Stat(refused); !os.IsNotExist(err) {
+		t.Errorf("fixture binary published for release evidence: %v", err)
+	}
+}

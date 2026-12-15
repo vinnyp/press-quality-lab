@@ -20,14 +20,19 @@ import (
 )
 
 type fakeSubject struct {
-	tools  []json.RawMessage
-	calls  []string
-	answer mcp.Answer
-	err    error
+	tools    []json.RawMessage
+	calls    []string
+	answer   mcp.Answer
+	err      error
+	closeErr error
 }
 
 func (f *fakeSubject) List() ([]json.RawMessage, mcp.Answer, error) {
-	return f.tools, mcp.Answer{Kind: "result"}, nil
+	tools := f.tools
+	if tools == nil {
+		tools = []json.RawMessage{json.RawMessage(`{"name":"echo"}`)}
+	}
+	return tools, mcp.Answer{Kind: "result"}, nil
 }
 func (f *fakeSubject) Call(name string, _ json.RawMessage, budget mcp.Budget, window mcp.Window) (mcp.Answer, error) {
 	f.calls = append(f.calls, name)
@@ -50,7 +55,7 @@ func (f *fakeSubject) Call(name string, _ json.RawMessage, budget mcp.Budget, wi
 	}
 	return f.answer, f.err
 }
-func (*fakeSubject) Close() error { return nil }
+func (f *fakeSubject) Close() error { return f.closeErr }
 func fixture(t *testing.T, f *fakeSubject, instructions string) *Server {
 	t.Helper()
 	config := ServerConfig{FrameBytes: 65536, ResultBytes: 4096, MaxResultSizeChars: 765, CallBound: time.Second, Forwarded: map[string]int{"echo": 2}, RefusalText: "refused", SubjectGoneText: "gone", SubjectFaultedText: "faulted", PastBoundText: "late", ResultTooLargeText: "large", MethodNotFoundText: "unknown", InvalidRequestText: "invalid", ServerInfo: json.RawMessage(`{"name":"fixture","version":"1"}`), Masker: livemask.New([]livemask.Credential{{Value: "synthetic_fixture_12345678", Secret: true}}, nil)}
@@ -161,18 +166,84 @@ func TestServerMaskingAndFrozenTools(t *testing.T) {
 				field := "result"
 				if rpcError {
 					f.answer = mcp.Answer{Kind: "rpc_error", Error: json.RawMessage(`{"code":-32000,"message":` + string(text) + `}`)}
-					field = "error"
 				}
 				out := request(t, s, "3", "tools/call", `{"name":"echo"}`)
 				if !strings.Contains(string(out[field]), "*") || strings.Contains(string(out[field]), form) {
 					t.Fatalf("unmasked %s: %s", field, out[field])
 				}
+				journal := s.CallJournal()
+				if !journal[len(journal)-1].CredentialSeen {
+					t.Fatalf("masked %s credential was not observed", field)
+				}
 			}
 		})
 	}
 }
+func TestServerCredentialObservation(t *testing.T) {
+	for _, row := range []struct {
+		name, text string
+		rpc, want  bool
+	}{
+		{"result", "synthetic_fixture_12345678", false, true},
+		{"error", "synthetic_fixture_12345678", true, true},
+		{"clean", "ordinary result", false, false},
+		{"already_masked", "**************************", false, false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			text, err := json.Marshal(row.text)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{"content":[{"type":"text","text":` + string(text) + `}]}`)}}
+			if row.rpc {
+				f.answer = mcp.Answer{Kind: "rpc_error", Error: json.RawMessage(`{"code":-32000,"message":` + string(text) + `}`)}
+			}
+			s := fixture(t, f, "")
+			request(t, s, "1", "tools/call", `{"name":"echo","arguments":{"key":`+fmt.Sprintf("%q", strings.Join([]string{"synthetic", "fixture", "12345678"}, "_"))+`}}`)
+			journal := s.CallJournal()
+			if len(journal) != 1 || journal[0].CredentialSeen != row.want {
+				t.Fatalf("credential observation: %+v; want %v", journal, row.want)
+			}
+		})
+	}
+}
+
+func TestServerCredentialIdentity(t *testing.T) {
+	for _, row := range []struct {
+		name, credential, text string
+		learned, want          bool
+	}{
+		{"declared_mask_bytes", "********", "********", false, true},
+		{"response_credential", "issued-session-value", "issued-session-value", true, true},
+		{"unplaced_shape", "placed-value", "ghp_" + strings.Repeat("a", 36), false, false},
+		{"gateway_token", "placed-value", "gateway-token-value", false, false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			raw, err := json.Marshal(map[string]any{"content": []any{map[string]any{"type": "text", "text": row.text}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := &fakeSubject{answer: mcp.Answer{Kind: "result", Result: raw}}
+			s := fixture(t, f, "")
+			s.config.Masker = livemask.New(nil, nil)
+			if row.learned {
+				s.config.Masker.Learn(livemask.Text{Raw: row.credential, Whole: row.credential, Force: true})
+			} else {
+				s.config.Masker.AddCredentials([]livemask.Credential{{Value: row.credential, Secret: true}})
+			}
+			s.config.Masker.AddValue("gateway-token-value")
+			request(t, s, "1", "tools/call", `{"name":"echo"}`)
+			request(t, s, "2", "tools/call", `{"name":"echo"}`)
+			journal := s.CallJournal()
+			if len(journal) != 2 || journal[0].CredentialSeen != row.want || journal[1].CredentialSeen != row.want {
+				t.Fatalf("credential identity: %+v; want %v", journal, row.want)
+			}
+		})
+	}
+}
+
 func TestServerMethods(t *testing.T) {
-	s := fixture(t, &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{}`)}}, "")
+	s := fixture(t, &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{"content":[]}`)}}, "")
 	for i, method := range []string{"initialize", "notifications/initialized", "ping", "tools/list", "tools/call", "server/discover", "unknown"} {
 		out := request(t, s, fmt.Sprint(i), method, `{"name":"echo"}`)
 		if i < 5 {
@@ -201,11 +272,11 @@ func TestServerCallEnds(t *testing.T) {
 		{"Timeout", "late", "past_bound", mcp.Answer{Timeout: true}, true},
 		{"EndedTimeout", "gone", "subject_gone", mcp.Answer{ServerEnded: true, EndReason: mcp.EndReason{Timeout: true}}, true},
 		{"EndedCeiling", "gone", "subject_gone", mcp.Answer{ServerEnded: true, EndReason: mcp.EndReason{Ceiling: true}}, true},
-		{"Faulted", "faulted", "subject_faulted", mcp.Answer{Kind: "result", Result: json.RawMessage(`{}`), Faulted: true}, false},
+		{"Faulted", "faulted", "subject_faulted", mcp.Answer{Kind: "result", Result: json.RawMessage(`{"content":[]}`), Faulted: true}, false},
 		{"EmptyKind", "faulted", "subject_faulted", mcp.Answer{}, false},
 		{"UnknownKind", "faulted", "subject_faulted", mcp.Answer{Kind: "unknown"}, false},
 		{"Size", "large", "too_large", mcp.Answer{Cut: true}, false},
-		{"ResultSize", "large", "too_large", mcp.Answer{Result: json.RawMessage(`{"text":"` + strings.Repeat("x", 4096) + `"}`)}, false},
+		{"ResultSize", "large", "too_large", mcp.Answer{Kind: "result", Result: json.RawMessage(`{"content":[{"text":"` + strings.Repeat("x", 4096) + `"}]}`)}, false},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			s := fixture(t, &fakeSubject{answer: row.answer}, "")
@@ -293,7 +364,7 @@ type observedWindow struct{ events *[]string }
 func (w observedWindow) Open() error  { *w.events = append(*w.events, "open"); return nil }
 func (w observedWindow) Close() error { *w.events = append(*w.events, "close"); return nil }
 func TestServerWindowCallbacks(t *testing.T) {
-	s := fixture(t, &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{}`)}}, "")
+	s := fixture(t, &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{"content":[]}`)}}, "")
 	var events []string
 	s.config.Window = func(name string) mcp.Window { events = append(events, name); return observedWindow{&events} }
 	request(t, s, "1", "tools/call", `{"name":"echo"}`)
@@ -312,29 +383,29 @@ func TestServerInvalidRequests(t *testing.T) {
 		{"ObjectID", "{}", "2.0", `{"name":"echo"}`, -32600},
 		{"BoolID", "true", "2.0", `{"name":"echo"}`, -32600},
 		{"Version", "1", "1.0", `{"name":"echo"}`, -32600},
-		{"StringParams", "1", "2.0", `"echo"`, -32602},
-		{"NullParams", "1", "2.0", `null`, -32602},
-		{"ArrayParams", "1", "2.0", `[]`, -32602},
-		{"NumberParams", "1", "2.0", `7`, -32602},
-		{"BoolParams", "1", "2.0", `true`, -32602},
-		{"MissingName", "1", "2.0", `{}`, -32602},
-		{"NullName", "1", "2.0", `{"name":null}`, -32602},
-		{"NumberName", "1", "2.0", `{"name":7}`, -32602},
-		{"BoolName", "1", "2.0", `{"name":true}`, -32602},
-		{"ArrayName", "1", "2.0", `{"name":[]}`, -32602},
-		{"ObjectName", "1", "2.0", `{"name":{}}`, -32602},
-		{"NullArguments", "1", "2.0", `{"name":"echo","arguments":null}`, -32602},
-		{"ArrayArguments", "1", "2.0", `{"name":"echo","arguments":[]}`, -32602},
-		{"StringArguments", "1", "2.0", `{"name":"echo","arguments":"x"}`, -32602},
-		{"NumberArguments", "1", "2.0", `{"name":"echo","arguments":7}`, -32602},
-		{"BoolArguments", "1", "2.0", `{"name":"echo","arguments":true}`, -32602},
-		{"MissingParams", "1", "2.0", "", -32602},
+		{"StringParams", "1", "2.0", `"echo"`, -32600},
+		{"NullParams", "1", "2.0", `null`, -32600},
+		{"ArrayParams", "1", "2.0", `[]`, -32600},
+		{"NumberParams", "1", "2.0", `7`, -32600},
+		{"BoolParams", "1", "2.0", `true`, -32600},
+		{"MissingName", "1", "2.0", `{}`, -32600},
+		{"NullName", "1", "2.0", `{"name":null}`, -32600},
+		{"NumberName", "1", "2.0", `{"name":7}`, -32600},
+		{"BoolName", "1", "2.0", `{"name":true}`, -32600},
+		{"ArrayName", "1", "2.0", `{"name":[]}`, -32600},
+		{"ObjectName", "1", "2.0", `{"name":{}}`, -32600},
+		{"NullArguments", "1", "2.0", `{"name":"echo","arguments":null}`, -32600},
+		{"ArrayArguments", "1", "2.0", `{"name":"echo","arguments":[]}`, -32600},
+		{"StringArguments", "1", "2.0", `{"name":"echo","arguments":"x"}`, -32600},
+		{"NumberArguments", "1", "2.0", `{"name":"echo","arguments":7}`, -32600},
+		{"BoolArguments", "1", "2.0", `{"name":"echo","arguments":true}`, -32600},
+		{"MissingParams", "1", "2.0", "", -32600},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			f := &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{}`)}}
+			f := &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{"content":[]}`)}}
 			s := fixture(t, f, "")
 			control := request(t, s, "1", "tools/call", `{"name":"echo"}`)
-			if string(control["result"]) != "{}" || len(f.calls) != 1 {
+			if string(control["result"]) != `{"content":[]}` || len(f.calls) != 1 {
 				t.Fatalf("control = %v calls = %v", control, f.calls)
 			}
 			params := ""
@@ -362,14 +433,14 @@ func TestServerInvalidRequests(t *testing.T) {
 
 func TestServerNumericCredential(t *testing.T) {
 	for _, row := range []struct{ name, method, field, payload, want string }{
-		{"CallResult", "tools/call", "result", `{"value":482913775,"safe":7}`, `{"safe":7,"value":"*********"}`},
-		{"RPCData", "tools/call", "error", `{"code":-32000,"message":"failure","data":482913775,"safe":7}`, `{"code":-32000,"data":"*********","message":"failure","safe":7}`},
+		{"CallResult", "tools/call", "result", `{"content":[{"value":482913775,"safe":7}]}`, `{"content":[{"safe":7,"value":"*********"}]}`},
+		{"RPCData", "tools/call", "result", `{"code":-32000,"message":"failure","data":482913775,"safe":7}`, `{"content":[{"text":"failure","type":"text"}],"isError":true}`},
 		{"SchemaDefault", "tools/list", "result", `{"default":482913775,"safe":7}`, `{"default":"*********","safe":7}`},
-		{"Array", "tools/call", "result", `[482913775,7]`, `["*********",7]`},
+		{"Array", "tools/call", "result", `{"content":[{"values":[482913775,7]}]}`, `{"content":[{"values":["*********",7]}]}`},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			f := &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(row.payload)}}
-			if row.field == "error" {
+			if row.name == "RPCData" {
 				f.answer = mcp.Answer{Kind: "rpc_error", Error: json.RawMessage(row.payload)}
 			}
 			if row.method == "tools/list" {
@@ -489,6 +560,7 @@ func TestServerCallError(t *testing.T) {
 		answer        mcp.Answer
 	}{
 		{"Timeout", "past_bound", mcp.Answer{Timeout: true}},
+		{"TransportEnd", "forwarded", mcp.Answer{}},
 		{"Crash", "subject_gone", mcp.Answer{Crashed: true}},
 		{"Cut", "too_large", mcp.Answer{Cut: true}},
 	} {
@@ -521,7 +593,7 @@ func TestServerAnswerBranches(t *testing.T) {
 	}{
 		{"ErrorResult", "error_result", `{"isError":true,"content":[{"text":"synthetic_fixture_12345678","type":"text"}]}`, "result", `{"content":[{"text":"**************************","type":"text"}],"isError":true}`, "forwarded", 4096},
 		{"RPCSize", "rpc_error", `{"code":-32000,"message":"oversized"}`, "result", `{"content":[{"text":"large","type":"text"}],"isError":true}`, "too_large", 2},
-		{"AtLimit", "result", `{"ok":true}`, "result", `{"ok":true}`, "forwarded", 11},
+		{"AtLimit", "result", `{"content":[]}`, "result", `{"content":[]}`, "forwarded", 14},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			answer := mcp.Answer{Kind: row.kind, Result: json.RawMessage(row.payload)}
@@ -543,28 +615,26 @@ func TestServerAnswerBranches(t *testing.T) {
 }
 
 func TestServerCredentialKeys(t *testing.T) {
-	for _, kind := range []string{"result", "rpc_error", "schema", "collision"} {
+	for _, kind := range []string{"result", "rpc_error", "collision"} {
 		t.Run(kind, func(t *testing.T) {
 			payload := `{"synthetic_fixture_12345678":"kept"}`
-			f := &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(payload)}}
+			f := &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{"content":[],"extra":` + payload + `}`)}}
 			want := `{"**************************":"kept"}`
 			field, method := "result", "tools/call"
+			if kind == "result" {
+				want = `{"content":[]}`
+			}
 			if kind == "rpc_error" {
 				f.answer = mcp.Answer{Kind: "rpc_error", Error: json.RawMessage(`{"code":-32000,"message":"failed","data":` + payload + `}`)}
-				field = "error"
-				want = `{"code":-32000,"data":` + want + `,"message":"failed"}`
+				want = `{"content":[{"text":"failed","type":"text"}],"isError":true}`
 			}
-			if kind == "schema" {
-				f.tools = []json.RawMessage{json.RawMessage(`{"name":"echo","inputSchema":` + payload + `}`)}
-				method = "tools/list"
-				want = `{"tools":[{"_meta":{"anthropic/maxResultSizeChars":765},"inputSchema":` + want + `,"name":"echo"}]}`
-			}
+
 			for i := 0; i < 20; i++ {
 				s := fixture(t, f, "")
 				if kind == "collision" {
 					s.config.Masker = livemask.New([]livemask.Credential{{Value: "synthetic_key_a", Secret: true}, {Value: "synthetic_key_b", Secret: true}}, nil)
-					f.answer.Result = json.RawMessage(`{"synthetic_key_b":"last","synthetic_key_a":"first"}`)
-					want = `{"***************":"last"}`
+					f.answer.Result = json.RawMessage(`{"content":[{"synthetic_key_b":"last","synthetic_key_a":"first"}]}`)
+					want = `{"content":[{"***************":"last"}]}`
 				}
 				var input, output bytes.Buffer
 				if err := gatewaywire.WriteFrame(&input, []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":%q,"params":{"name":"echo"}}`, method)), 65536); err != nil {
@@ -618,5 +688,257 @@ func TestServerRPCErrorFrameBound(t *testing.T) {
 	}
 	if records := s.CallJournal(); len(records) != 1 || records[0].Outcome != "too_large" {
 		t.Fatalf("journal = %+v", records)
+	}
+}
+
+func TestServerKeepsCredentialWhenRelayCloseFails(t *testing.T) {
+	for _, rpcError := range []bool{false, true} {
+		t.Run(fmt.Sprintf("rpc_%t", rpcError), func(t *testing.T) {
+			// The MCP client can return a complete answer together with the
+			// deferred relay-window Close error. The answer remains evidence.
+			fault := errors.New("relay window close failed")
+			f := &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{"content":[{"type":"text","text":"synthetic_fixture_12345678"}]}`)}, err: fault}
+			if rpcError {
+				f.answer = mcp.Answer{Kind: "rpc_error", Error: json.RawMessage(`{"code":-32000,"message":"synthetic_fixture_12345678"}`)}
+			}
+			s := fixture(t, f, "")
+			out, err := s.respond("connection_1", []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo"}}`))
+			if !errors.Is(err, fault) || len(out) != 0 {
+				t.Fatalf("response %s, error %v", out, err)
+			}
+			journal := s.CallJournal()
+			if len(journal) != 1 || !journal[0].CredentialSeen {
+				t.Fatalf("complete answer lost credential evidence: %+v", journal)
+			}
+			raw := journal[0].Result
+			if rpcError {
+				raw = journal[0].RPCError
+			}
+			if len(raw) == 0 || bytes.Contains(raw, []byte("synthetic_fixture_12345678")) || !bytes.Contains(raw, []byte("*")) {
+				t.Fatalf("stored answer must be present and masked: %s", raw)
+			}
+		})
+	}
+}
+
+func TestServerProtocolAndResultShape(t *testing.T) {
+	s := fixture(t, &fakeSubject{}, "")
+	out := request(t, s, "1", "initialize", `{}`)
+	var init map[string]json.RawMessage
+	if err := json.Unmarshal(out["result"], &init); err != nil {
+		t.Fatal(err)
+	}
+	if string(init["capabilities"]) != `{"tools":{"listChanged":false}}` {
+		t.Fatalf("capabilities = %s", init["capabilities"])
+	}
+	for _, row := range []struct{ name, kind, payload, want string }{
+		{"ClosedFields", "result", `{"content":[],"isError":false,"structuredContent":{"x":1},"_meta":{"x":2},"extra":3}`, `{"content":[],"isError":false}`},
+		{"ErrorData", "rpc_error", `{"code":-32000,"message":"synthetic_fixture_12345678","data":{"x":1}}`, `{"content":[{"text":"**************************","type":"text"}],"isError":true}`},
+		{"NonStringMessage", "malformed_rpc_error", `{"code":-32000,"message":42}`, `{"content":[{"text":"faulted","type":"text"}],"isError":true}`},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			a := mcp.Answer{Kind: row.kind, Result: json.RawMessage(row.payload)}
+			if row.kind == "rpc_error" {
+				a.Result = nil
+				a.Error = json.RawMessage(row.payload)
+			}
+			if row.kind == "malformed_rpc_error" {
+				a = mcp.Answer{Faulted: true, MalformedError: json.RawMessage(row.payload)}
+			}
+			s := fixture(t, &fakeSubject{answer: a}, "")
+			out := request(t, s, "1", "tools/call", `{"name":"echo"}`)
+			if string(out["result"]) != row.want || out["error"] != nil {
+				t.Fatalf("response = %s error = %s; want %s", out["result"], out["error"], row.want)
+			}
+		})
+	}
+}
+
+func TestServerCanonicalContentBound(t *testing.T) {
+	// Numeric spelling, whitespace and escapes do not inflate canonical UTF-8 bytes.
+	for _, kind := range []string{"result", "rpc_error", "error_result"} {
+		for _, over := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s_over_%t", kind, over), func(t *testing.T) {
+				content := `[{"n":1.0,"text":"é<&>","type":"text"}]`
+				canonicalContent := `[{"n":1,"text":"é<&>","type":"text"}]`
+				payload := `{"content": [ { "n":1.0, "type":"text", "text":"\u00e9\u003c&>" } ],"data":"` + strings.Repeat("x", 5000) + `"}`
+				a := mcp.Answer{Kind: kind, Result: json.RawMessage(payload)}
+				if kind == "rpc_error" {
+					content = `[{"text":"é<&>","type":"text"}]`
+					canonicalContent = content
+					a.Result = nil
+					a.Error = json.RawMessage(`{"code":-32000,"message":"é<&>","data":"` + strings.Repeat("x", 5000) + `"}`)
+				}
+				if kind == "error_result" {
+					a.Result = json.RawMessage(strings.Replace(payload, `{"content"`, `{"isError":true,"content"`, 1))
+				}
+				s := fixture(t, &fakeSubject{answer: a}, "")
+				s.config.ResultBytes = len(canonicalContent)
+				if over {
+					s.config.ResultBytes--
+				}
+				out := request(t, s, "1", "tools/call", `{"name":"echo"}`)
+				want := `{"content":` + content + `}`
+				outcome := "forwarded"
+				if kind != "result" {
+					want = `{"content":` + content + `,"isError":true}`
+				}
+				if over {
+					want = `{"content":[{"text":"large","type":"text"}],"isError":true}`
+					outcome = "too_large"
+				}
+				if string(out["result"]) != want || out["error"] != nil {
+					t.Fatalf("response = %s error = %s; want %s", out["result"], out["error"], want)
+				}
+				if got := s.CallJournal()[0].Outcome; got != outcome {
+					t.Fatalf("outcome = %s want %s", got, outcome)
+				}
+				if kind == "rpc_error" && len(s.CallJournal()[0].RPCError) == 0 {
+					t.Fatal("error response evidence lost")
+				}
+			})
+		}
+	}
+}
+
+func TestServerCapsBeforeGone(t *testing.T) {
+	for _, row := range []struct {
+		name          string
+		cap, earlier  int
+		outcome, text string
+	}{
+		{"PerTool", 1, 0, "refused_at_cap", "refused"},
+		{"AllTools", 8, 23, "refused_at_cap", "refused"},
+		{"BelowCap", 8, 0, "subject_gone", "gone"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			f := &fakeSubject{answer: mcp.Answer{Timeout: true}}
+			s := fixture(t, f, "")
+			s.config.Forwarded["echo"] = row.cap
+			s.forwarded = row.earlier
+			request(t, s, "0", "tools/call", `{"name":"echo"}`)
+			for i := 1; i < 4; i++ {
+				out := request(t, s, fmt.Sprint(i), "tools/call", `{"name":"echo"}`)
+				want := `{"content":[{"text":"` + row.text + `","type":"text"}],"isError":true}`
+				if string(out["result"]) != want {
+					t.Fatalf("%s call %d = %s want %s", row.name, i, out["result"], want)
+				}
+				r := s.CallJournal()[i]
+				if r.Outcome != row.outcome || r.SubjectExited {
+					t.Fatalf("%s later arrival = %+v", row.name, r)
+				}
+			}
+			if len(f.calls) != 1 || s.forwarded != row.earlier+1 || s.counts["echo"] != 1 {
+				t.Fatalf("%s sent calls = %v total = %d per tool = %d", row.name, f.calls, s.forwarded, s.counts["echo"])
+			}
+		})
+	}
+}
+
+func TestServerJournalsMaskFailure(t *testing.T) {
+	s := fixture(t, &fakeSubject{}, "")
+	var order uint64
+	_, _, err := s.call("connection_1", "echo", json.RawMessage(`{"broken":`), &order)
+	if err == nil {
+		t.Fatal("invalid arguments unexpectedly masked")
+	}
+	records := s.CallJournal()
+	if len(records) != 1 || records[0].Arrived.IsZero() || records[0].Finished.IsZero() || records[0].Arguments != nil {
+		t.Fatalf("arrival lost on masking failure: %+v", records)
+	}
+}
+
+func TestServerBoundAfterMasking(t *testing.T) {
+	for _, bound := range []int{14, 15} {
+		t.Run(fmt.Sprintf("Bytes_%d", bound), func(t *testing.T) {
+			s := fixture(t, &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{"content":[482913775,7]}`)}}, "")
+			s.config.Masker = livemask.New([]livemask.Credential{{Value: "482913775", Secret: true}}, nil)
+			s.config.ResultBytes = bound
+			out := request(t, s, "1", "tools/call", `{"name":"echo"}`)
+			want := `{"content":["*********",7]}`
+			if bound == 14 {
+				want = `{"content":[{"text":"large","type":"text"}],"isError":true}`
+			}
+			if string(out["result"]) != want {
+				t.Fatalf("masked content at %d bytes = %s want %s", bound, out["result"], want)
+			}
+		})
+	}
+}
+
+func TestLiveSafeToolMustBeServed(t *testing.T) {
+	for _, present := range []bool{true, false} {
+		t.Run(fmt.Sprint(present), func(t *testing.T) {
+			f := &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{"content":[{"type":"text","text":"ok"}]}`)}}
+			if present {
+				f.tools = []json.RawMessage{json.RawMessage(`{"name":"echo","inputSchema":{"type":"object"}}`)}
+			} else {
+				f.tools = []json.RawMessage{json.RawMessage(`{"name":"other","inputSchema":{"type":"object"}}`)}
+			}
+			s := fixture(t, f, "")
+			s.config.Forwarded = map[string]int{"echo": 8}
+			out := request(t, s, "1", "tools/call", `{"name":"echo","arguments":{}}`)
+			wantOutcome, wantCalls, wantText := "refused_outside_forwarded_set", 0, "refused"
+			if present {
+				wantOutcome, wantCalls, wantText = "forwarded", 1, "ok"
+			}
+			journal := s.CallJournal()
+			if len(journal) != 1 || journal[0].Outcome != wantOutcome || len(f.calls) != wantCalls {
+				t.Fatalf("served=%v journal=%+v subject calls=%v; want outcome %s and %d calls", present, journal, f.calls, wantOutcome, wantCalls)
+			}
+			var result struct {
+				IsError bool `json:"isError"`
+				Content []struct {
+					Type string `json:"type"`
+					Text string `json:"text"`
+				} `json:"content"`
+			}
+			if err := json.Unmarshal(out["result"], &result); err != nil {
+				t.Fatal(err)
+			}
+			if result.IsError != !present || len(result.Content) != 1 || result.Content[0].Type != "text" || result.Content[0].Text != wantText {
+				t.Fatalf("served=%v result=%s; want isError=%v and text %q", present, out["result"], !present, wantText)
+			}
+		})
+	}
+}
+
+func TestListingCredentialKeysScope(t *testing.T) {
+	for _, row := range []struct {
+		name, field string
+		refused     bool
+	}{
+		{"input_schema", "inputSchema", true}, {"annotations", "annotations", true},
+		{"dropped_output_schema", "outputSchema", false}, {"dropped_meta", "_meta", false},
+		{"dropped_root", "synthetic_fixture_12345678", false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			config := fixture(t, &fakeSubject{}, "").config
+			raw := json.RawMessage(`{"name":"echo","` + row.field + `":{"synthetic_fixture_12345678":{}}}`)
+			s, err := prepareServer(&fakeSubject{tools: []json.RawMessage{raw}}, mcp.Answer{Kind: "result", Result: json.RawMessage(`{}`)}, config)
+			if row.refused {
+				if err == nil || err.Error() != "credential in listing key" {
+					t.Fatalf("kept key refusal = %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("dropped key refused: %v", err)
+			}
+			if string(s.CanonicalTools()) != `[{"_meta":{"anthropic/maxResultSizeChars":765},"name":"echo"}]` {
+				t.Fatalf("served tools = %s", s.CanonicalTools())
+			}
+		})
+	}
+}
+
+func TestSubjectPreparationCloseError(t *testing.T) {
+	listing := "invalid tool name"
+	closing := errors.New("subject close failed")
+	config := fixture(t, &fakeSubject{}, "").config
+	_, err := prepareStartedServer(&fakeSubject{tools: []json.RawMessage{json.RawMessage(`{"name":null}`)}, closeErr: closing}, mcp.Answer{Kind: "result", Result: json.RawMessage(`{}`)}, config)
+	var subject *SubjectStartError
+	if !errors.As(err, &subject) || !strings.Contains(err.Error(), listing) || !errors.Is(err, closing) {
+		t.Fatalf("subject failure with cleanup = %v; want SubjectStartError retaining both causes", err)
 	}
 }

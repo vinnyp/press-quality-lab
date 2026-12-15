@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "earlier-pool.schema.json",
+  "title": "Steering collection 1.0 earlier pool",
+  "description": "LS34: the closed object defined in json-shapes.md; relationships beyond the keyword subset are checked on examples by the draft runner.",
+  "type": "object",
+  "properties": {
+    "condition": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "counts": {
+      "$ref": "pool-counts.schema.json"
+    },
+    "judged": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "condition",
+    "sequence",
+    "counts",
+    "judged"
+  ],
+  "additionalProperties": false
+}

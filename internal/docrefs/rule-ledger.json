@@ -3863,6 +3863,18 @@
         "section": "Not expressible as a case",
         "route": "- QL63: the private half is written, kept and scored outside the repository by a separate agent, and the repository records counts only, so no case or engine test can show it. The plan records how it is written, kept and scored (LR56). Record: `docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md`."
       }
+    ],
+    "QL64": [
+      {
+        "kind": "case",
+        "case": "case-719"
+      }
+    ],
+    "QL65": [
+      {
+        "kind": "case",
+        "case": "case-713"
+      }
     ]
   }
 }

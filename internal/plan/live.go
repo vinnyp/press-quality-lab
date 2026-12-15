@@ -131,12 +131,12 @@ func buildLive(in Input) (Plan, error) {
 		return Plan{}, &Fault{"QL1", "unknown mode"}
 	}
 	for _, scope := range in.Scopes {
-		if scope != "conformance" && scope != "destructive" {
+		if scope != "conformance" && scope != "destructive" && scope != "steering" {
 			return Plan{}, &Fault{"QL1", "unsupported live scope"}
 		}
 	}
-	if in.Subject["subject_file_version"] != "1.1" {
-		return Plan{}, &Fault{"QL9", "live mode needs subject version 1.1"}
+	if in.Subject["subject_file_version"] != "1.1" && in.Subject["subject_file_version"] != "1.2" {
+		return Plan{}, &Fault{"QL9", "live mode needs subject version 1.1 or 1.2"}
 	}
 	b := &liveBuilder{in: in, live: obj(in.Subject["live"]), env: Object{}, p: Plan{input: in, SubjectDirectory: in.SubjectDirectory, Scopes: append([]rulebook.Scope(nil), in.Scopes...), Checks: []Check{}}}
 	if placeholder(in.Subject["seed"]) {
@@ -161,6 +161,10 @@ func buildLive(in Input) (Plan, error) {
 		return Plan{}, b.err
 	}
 	b.shareOnce()
+	b.prompts()
+	if b.err != nil {
+		return Plan{}, b.err
+	}
 	for i := range b.p.Checks {
 		ch := &b.p.Checks[i]
 		ex := obj(ch.Preimage["expected"])

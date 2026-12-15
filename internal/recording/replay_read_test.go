@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -13,7 +14,8 @@ import (
 	"testing"
 )
 
-const replayFixture = "../../docs/specs/conformance-collection-1.2/recordings/known-good-get"
+var replayFixture = kitpath.Resolve(".", kitpath.Active) + "/recordings/known-good-get"
+
 const replayOrigin = "http://127.0.0.1:1"
 
 func copyReplayFixture(t *testing.T) string {
@@ -125,7 +127,7 @@ func replayExchangeFile(t *testing.T, root string) string {
 }
 
 func TestReplayReadSyntheticSets(t *testing.T) {
-	base := "../../docs/specs/conformance-collection-1.2/recordings"
+	base := kitpath.Resolve(".", kitpath.Active) + "/recordings"
 	entries, err := os.ReadDir(base)
 	if err != nil {
 		t.Fatal(err)
@@ -299,7 +301,7 @@ func TestReplayReadBoundsAndUnreadable(t *testing.T) {
 }
 
 func TestReplaySchemaSource(t *testing.T) {
-	data, err := os.ReadFile("../../docs/specs/conformance-collection-1.2/schema/recording-set.schema.json")
+	data, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/schema/recording-set.schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -410,7 +412,7 @@ func TestReplayReadClassAndOrdering(t *testing.T) {
 func TestReplayReadRefusalLineBound(t *testing.T) {
 	var data []byte
 	// Find a refusal by its content, rather than assuming which example holds it.
-	paths, err := filepath.Glob("../../docs/specs/conformance-collection-1.2/examples/recording-set-*.json")
+	paths, err := filepath.Glob(kitpath.Resolve(".", kitpath.Active) + "/examples/recording-set-*.json")
 	if err != nil {
 		t.Fatal(err)
 	}

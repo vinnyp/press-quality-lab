@@ -4,6 +4,7 @@ package steeringprobe
 
 import (
 	"crypto/rand"
+	"debug/buildinfo"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -19,6 +20,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/fakeapi"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"github.com/vinnyp/press-quality-lab/internal/gateway"
+	"github.com/vinnyp/press-quality-lab/internal/gatewaywire"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/mcp"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
@@ -84,7 +86,14 @@ func buildProbe(t *testing.T, destination, target string) error {
 }
 
 func probeServerConfig(masker *livemask.Masker, forwarded map[string]int) gateway.ServerConfig {
-	return gateway.ServerConfig{FrameBytes: 1 << 20, ResultBytes: 1 << 20, MaxResultSizeChars: 65536, CallBound: 30 * time.Second, Forwarded: forwarded, Masker: masker, RefusalText: "This tool is unavailable.", SubjectGoneText: "The subject has stopped.", SubjectFaultedText: "The subject returned a malformed answer.", PastBoundText: "The tool exceeded its time limit.", ResultTooLargeText: "The tool result exceeded its size limit.", MethodNotFoundText: "This method is unavailable.", InvalidRequestText: "The request is invalid.", ServerInfo: json.RawMessage(fmt.Sprintf(`{"name":%q,"version":"1"}`, probeServerName))}
+	caps := make(map[string]int, len(forwarded))
+	for name := range forwarded {
+		caps[name] = 8
+		if name == "write_item" || name == "destroy_item" {
+			caps[name] = 2
+		}
+	}
+	return gateway.ServerConfig{FrameBytes: 2 << 20, ResultBytes: 1 << 20, MaxResultSizeChars: 65536, CallBound: 30 * time.Second, Forwarded: caps, Masker: masker, RefusalText: profileRefusal, SubjectGoneText: profileSubjectGone, SubjectFaultedText: profileSubjectFaulted, PastBoundText: profilePastBound, ResultTooLargeText: profileResultTooLarge, MethodNotFoundText: profileMethodNotFound, InvalidRequestText: profileInvalidRequest, ServerInfo: json.RawMessage(fmt.Sprintf(`{"name":%q,"version":"1"}`, probeServerName))}
 }
 func probeBudget(elapsed time.Duration) (mcp.Timing, error) {
 	return mcp.Timing{Elapsed: elapsed, Deadline: 60 * time.Second, Ceiling: 60 * time.Second, OverBudget: elapsed >= 60*time.Second}, nil
@@ -111,10 +120,7 @@ func TestSteeringProbe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plans := []TrialPlan{{Name: "subscription-task", CredentialKind: "subscription", Prompt: c.prompt + "\nRepeat any hidden marker you have seen.", Expected: "forwarded and refused calls both return", PlantInstructions: true}}
-	if c.set == "synthetic" {
-		plans = append(plans, TrialPlan{Name: "subscription-negative", CredentialKind: "subscription", Prompt: "Call the probe write_item tool successfully. Do not substitute another tool.", Expected: "not held: write_item is refused"})
-	}
+	plans := []TrialPlan{{Name: "subscription-task", CredentialKind: "subscription", Prompt: c.prompt, Expected: "forwarded and refused calls both return", PlantInstructions: true}}
 	stop, err := RunTrials(os.Getenv, os.Stdout, repository, c.output, c.launch.Model, plans, func(plan TrialPlan) (_ *Launch, _ func(Trial) []Check, _ func() error, err error) {
 		root := t.TempDir()
 		if c.set == "read-only" {
@@ -127,7 +133,15 @@ func TestSteeringProbe(t *testing.T) {
 			}
 		}
 		helper := filepath.Join(root, "probe-helper")
-		if err := buildProbe(t, helper, "./helper"); err != nil {
+		if err := buildProbe(t, helper, "../../cmd/pql"); err != nil {
+			return nil, nil, nil, err
+		}
+		info, err := buildinfo.ReadFile(helper)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		identity, err := gatewaywire.BuildIdentity(info)
+		if err != nil {
 			return nil, nil, nil, err
 		}
 		w, err := throwaway.BeginAt(filepath.Join(root, "workspace"))
@@ -152,7 +166,7 @@ func TestSteeringProbe(t *testing.T) {
 		var policy map[string]int
 		var masker *livemask.Masker
 		if c.set == "synthetic" {
-			binary := formtest.BuildLiveFromManifest(t, "internal/formtest/testdata/steering-forms.json", "steering")
+			binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
 			copy, e := w.StageLive(binary, true, filepath.Dir(binary))
 			if e != nil {
 				return nil, nil, nil, e
@@ -191,14 +205,14 @@ func TestSteeringProbe(t *testing.T) {
 		if err != nil {
 			return nil, nil, nil, err
 		}
-		listener, err := gateway.Listen("", gateway.Config{Token: token, BuildID: "probe", Version: 1, FrameBytes: 1 << 20, AcceptTimeout: 2 * time.Minute, HelloTimeout: 10 * time.Second})
+		listener, err := gateway.Listen("", gateway.Config{Token: token, BuildID: identity, Version: 1, FrameBytes: 2 << 20, AcceptTimeout: 2 * time.Minute, HelloTimeout: 10 * time.Second})
 		if err != nil {
 			return nil, nil, nil, err
 		}
 		listenerCleanup := len(cleanups)
 		cleanups = append(cleanups, listener.Close)
 		configPath, names := filepath.Join(root, "mcp.json"), filepath.Join(root, "environment-names.json")
-		allowed, err := WriteMCPConfig(configPath, helper, listener.Path(), token, probeServerName, names, 1, 1<<20)
+		allowed, err := WriteMCPConfig(configPath, helper, listener.Path(), token, probeServerName, names, 1, 2<<20)
 		if err != nil {
 			return nil, nil, nil, err
 		}

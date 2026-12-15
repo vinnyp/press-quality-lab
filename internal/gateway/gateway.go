@@ -2,6 +2,7 @@
 package gateway
 
 import (
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"net"
@@ -52,13 +53,16 @@ type Listener struct {
 	connected bool
 }
 
-// Listen creates a private per-run directory beneath parent (empty uses the OS default).
+// Listen creates a private per-run directory beneath parent (empty uses /tmp to fit Unix socket limits).
 func Listen(parent string, config Config) (*Listener, error) {
 	if config.Token == "" {
 		return nil, errors.New("gateway token required")
 	}
 	if config.AcceptTimeout <= 0 || config.HelloTimeout <= 0 || config.FrameBytes == 0 {
 		return nil, errors.New("gateway bounds must be positive")
+	}
+	if parent == "" {
+		parent = "/tmp"
 	}
 	dir, err := os.MkdirTemp(parent, "pql-gateway-")
 	if err != nil {
@@ -86,10 +90,35 @@ func (l *Listener) Journal() []Connection {
 	return append([]Connection(nil), l.journal...)
 }
 
-// Accept waits separately for connection arrival and hello. Refused connections
-// are closed; a stale trial never changes whether the current trial connected.
+// Accept waits for one connection and hello within the acceptance bound.
+// Refused connections are closed; a stale trial never changes the current trial.
 func (l *Listener) Accept() (net.Conn, error) {
-	if err := l.listener.SetDeadline(time.Now().Add(l.config.AcceptTimeout)); err != nil {
+	return l.accept(time.Now().Add(l.config.AcceptTimeout))
+}
+
+// AcceptUntil refuses bad hellos until the single step deadline. A zero deadline
+// keeps accepting for the remaining trial. Refusals are diagnostic only.
+func (l *Listener) AcceptUntil(deadline time.Time, refused func(error)) (net.Conn, error) {
+	for {
+		c, err := l.accept(deadline)
+		if err == nil {
+			return c, nil
+		}
+		var launch *LaunchError
+		if !errors.As(err, &launch) || launch.Step == "accept" {
+			return nil, err
+		}
+		if refused != nil {
+			refused(err)
+		}
+		if !deadline.IsZero() && !time.Now().Before(deadline) {
+			return nil, err
+		}
+	}
+}
+
+func (l *Listener) accept(deadline time.Time) (net.Conn, error) {
+	if err := l.listener.SetDeadline(deadline); err != nil {
 		return nil, &LaunchError{"accept", err}
 	}
 	c, err := l.listener.AcceptUnix()
@@ -105,14 +134,18 @@ func (l *Listener) Accept() (net.Conn, error) {
 		finish("refused_" + step)
 		return nil, &LaunchError{step, errors.Join(err, c.Close())}
 	}
-	if err := c.SetReadDeadline(time.Now().Add(l.config.HelloTimeout)); err != nil {
+	helloDeadline := time.Now().Add(l.config.HelloTimeout)
+	if !deadline.IsZero() && deadline.Before(helloDeadline) {
+		helloDeadline = deadline
+	}
+	if err := c.SetReadDeadline(helloDeadline); err != nil {
 		return refuse("hello", err)
 	}
 	h, err := gatewaywire.ReadHello(c, l.config.FrameBytes)
 	if err != nil {
 		return refuse("hello", err)
 	}
-	if h.Token != l.config.Token {
+	if subtle.ConstantTimeCompare([]byte(h.Token), []byte(l.config.Token)) != 1 {
 		return refuse("token", errors.New("trial token mismatch"))
 	}
 	if h.BuildID != l.config.BuildID {

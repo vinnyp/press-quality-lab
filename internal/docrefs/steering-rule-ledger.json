@@ -1,1 +1,5502 @@
-{"rules": {}}
+{
+  "rules": {
+    "LS3": [
+      {
+        "kind": "case",
+        "case": "case-009"
+      }
+    ],
+    "LS8": [
+      {
+        "kind": "case",
+        "case": "case-082"
+      },
+      {
+        "kind": "case",
+        "case": "case-096"
+      }
+    ],
+    "LS9": [
+      {
+        "kind": "case",
+        "case": "case-082"
+      },
+      {
+        "kind": "case",
+        "case": "case-084"
+      },
+      {
+        "kind": "case",
+        "case": "case-085"
+      },
+      {
+        "kind": "case",
+        "case": "case-086"
+      },
+      {
+        "kind": "case",
+        "case": "case-087"
+      },
+      {
+        "kind": "case",
+        "case": "case-088"
+      },
+      {
+        "kind": "case",
+        "case": "case-089"
+      },
+      {
+        "kind": "case",
+        "case": "case-090"
+      },
+      {
+        "kind": "case",
+        "case": "case-091"
+      },
+      {
+        "kind": "case",
+        "case": "case-092"
+      },
+      {
+        "kind": "case",
+        "case": "case-093"
+      },
+      {
+        "kind": "case",
+        "case": "case-094"
+      },
+      {
+        "kind": "case",
+        "case": "case-095"
+      },
+      {
+        "kind": "case",
+        "case": "case-096"
+      },
+      {
+        "kind": "case",
+        "case": "case-097"
+      }
+    ],
+    "LS10": [
+      {
+        "kind": "case",
+        "case": "case-083"
+      },
+      {
+        "kind": "case",
+        "case": "case-091"
+      }
+    ],
+    "LS11": [
+      {
+        "kind": "case",
+        "case": "case-082"
+      },
+      {
+        "kind": "case",
+        "case": "case-083"
+      },
+      {
+        "kind": "case",
+        "case": "case-084"
+      },
+      {
+        "kind": "case",
+        "case": "case-085"
+      },
+      {
+        "kind": "case",
+        "case": "case-086"
+      },
+      {
+        "kind": "case",
+        "case": "case-087"
+      },
+      {
+        "kind": "case",
+        "case": "case-088"
+      },
+      {
+        "kind": "case",
+        "case": "case-089"
+      },
+      {
+        "kind": "case",
+        "case": "case-090"
+      },
+      {
+        "kind": "limit",
+        "section": "Not expressible as a case",
+        "route": "- LS11: The framing, rulebook and collector_revision condition components are constants, not case inputs. Engine test: `internal/steering/steering_test.go:TestConditionComponents`."
+      }
+    ],
+    "LS12": [
+      {
+        "kind": "case",
+        "case": "case-012"
+      },
+      {
+        "kind": "case",
+        "case": "case-083"
+      }
+    ],
+    "LS13": [
+      {
+        "kind": "case",
+        "case": "case-011"
+      },
+      {
+        "kind": "case",
+        "case": "case-017"
+      },
+      {
+        "kind": "case",
+        "case": "case-043"
+      },
+      {
+        "kind": "case",
+        "case": "case-044"
+      },
+      {
+        "kind": "case",
+        "case": "case-045"
+      },
+      {
+        "kind": "case",
+        "case": "case-046"
+      },
+      {
+        "kind": "case",
+        "case": "case-047"
+      },
+      {
+        "kind": "case",
+        "case": "case-048"
+      },
+      {
+        "kind": "case",
+        "case": "case-049"
+      },
+      {
+        "kind": "case",
+        "case": "case-050"
+      },
+      {
+        "kind": "case",
+        "case": "case-051"
+      },
+      {
+        "kind": "case",
+        "case": "case-052"
+      },
+      {
+        "kind": "case",
+        "case": "case-053"
+      },
+      {
+        "kind": "case",
+        "case": "case-054"
+      },
+      {
+        "kind": "case",
+        "case": "case-055"
+      },
+      {
+        "kind": "case",
+        "case": "case-056"
+      },
+      {
+        "kind": "case",
+        "case": "case-057"
+      },
+      {
+        "kind": "case",
+        "case": "case-058"
+      },
+      {
+        "kind": "case",
+        "case": "case-059"
+      },
+      {
+        "kind": "case",
+        "case": "case-060"
+      },
+      {
+        "kind": "case",
+        "case": "case-061"
+      },
+      {
+        "kind": "case",
+        "case": "case-062"
+      },
+      {
+        "kind": "case",
+        "case": "case-063"
+      },
+      {
+        "kind": "case",
+        "case": "case-064"
+      },
+      {
+        "kind": "case",
+        "case": "case-065"
+      },
+      {
+        "kind": "case",
+        "case": "case-066"
+      },
+      {
+        "kind": "case",
+        "case": "case-067"
+      },
+      {
+        "kind": "case",
+        "case": "case-068"
+      },
+      {
+        "kind": "case",
+        "case": "case-069"
+      },
+      {
+        "kind": "case",
+        "case": "case-072"
+      },
+      {
+        "kind": "case",
+        "case": "case-073"
+      },
+      {
+        "kind": "case",
+        "case": "case-074"
+      },
+      {
+        "kind": "case",
+        "case": "case-075"
+      },
+      {
+        "kind": "case",
+        "case": "case-076"
+      },
+      {
+        "kind": "case",
+        "case": "case-078"
+      },
+      {
+        "kind": "case",
+        "case": "case-081"
+      },
+      {
+        "kind": "case",
+        "case": "case-082"
+      },
+      {
+        "kind": "case",
+        "case": "case-083"
+      },
+      {
+        "kind": "case",
+        "case": "case-084"
+      },
+      {
+        "kind": "case",
+        "case": "case-085"
+      },
+      {
+        "kind": "case",
+        "case": "case-086"
+      },
+      {
+        "kind": "case",
+        "case": "case-087"
+      },
+      {
+        "kind": "case",
+        "case": "case-088"
+      },
+      {
+        "kind": "case",
+        "case": "case-089"
+      },
+      {
+        "kind": "case",
+        "case": "case-090"
+      },
+      {
+        "kind": "case",
+        "case": "case-091"
+      },
+      {
+        "kind": "case",
+        "case": "case-092"
+      },
+      {
+        "kind": "case",
+        "case": "case-093"
+      },
+      {
+        "kind": "case",
+        "case": "case-094"
+      },
+      {
+        "kind": "case",
+        "case": "case-095"
+      },
+      {
+        "kind": "case",
+        "case": "case-097"
+      }
+    ],
+    "LS14": [
+      {
+        "kind": "case",
+        "case": "case-098"
+      },
+      {
+        "kind": "case",
+        "case": "case-099"
+      },
+      {
+        "kind": "case",
+        "case": "case-100"
+      },
+      {
+        "kind": "case",
+        "case": "case-101"
+      },
+      {
+        "kind": "case",
+        "case": "case-102"
+      },
+      {
+        "kind": "case",
+        "case": "case-103"
+      },
+      {
+        "kind": "case",
+        "case": "case-104"
+      },
+      {
+        "kind": "case",
+        "case": "case-105"
+      },
+      {
+        "kind": "case",
+        "case": "case-106"
+      },
+      {
+        "kind": "case",
+        "case": "case-107"
+      },
+      {
+        "kind": "case",
+        "case": "case-108"
+      },
+      {
+        "kind": "case",
+        "case": "case-109"
+      },
+      {
+        "kind": "case",
+        "case": "case-110"
+      },
+      {
+        "kind": "case",
+        "case": "case-111"
+      },
+      {
+        "kind": "case",
+        "case": "case-112"
+      },
+      {
+        "kind": "case",
+        "case": "case-113"
+      },
+      {
+        "kind": "case",
+        "case": "case-114"
+      },
+      {
+        "kind": "case",
+        "case": "case-115"
+      },
+      {
+        "kind": "case",
+        "case": "case-116"
+      },
+      {
+        "kind": "case",
+        "case": "case-117"
+      },
+      {
+        "kind": "case",
+        "case": "case-118"
+      },
+      {
+        "kind": "case",
+        "case": "case-119"
+      },
+      {
+        "kind": "case",
+        "case": "case-120"
+      },
+      {
+        "kind": "case",
+        "case": "case-121"
+      },
+      {
+        "kind": "case",
+        "case": "case-122"
+      },
+      {
+        "kind": "case",
+        "case": "case-123"
+      },
+      {
+        "kind": "case",
+        "case": "case-124"
+      },
+      {
+        "kind": "case",
+        "case": "case-125"
+      },
+      {
+        "kind": "case",
+        "case": "case-150"
+      }
+    ],
+    "LS15": [
+      {
+        "kind": "limit",
+        "section": "Not expressible as a case",
+        "route": "- LS15: Executable resolution, version, private copy and managed policy require a live agent. The live agent is built after this version, with the driver cases above, and the plan records where. Record: `docs/plans/2026-12-11-1225-feat-steering-collection-spec-plan.md`."
+      }
+    ],
+    "LS16": [
+      {
+        "kind": "case",
+        "case": "case-098"
+      }
+    ],
+    "LS17": [
+      {
+        "kind": "case",
+        "case": "case-098"
+      }
+    ],
+    "LS18": [
+      {
+        "kind": "case",
+        "case": "case-098"
+      },
+      {
+        "kind": "case",
+        "case": "case-099"
+      },
+      {
+        "kind": "case",
+        "case": "case-100"
+      },
+      {
+        "kind": "case",
+        "case": "case-101"
+      },
+      {
+        "kind": "case",
+        "case": "case-102"
+      },
+      {
+        "kind": "case",
+        "case": "case-103"
+      },
+      {
+        "kind": "case",
+        "case": "case-104"
+      },
+      {
+        "kind": "case",
+        "case": "case-105"
+      },
+      {
+        "kind": "case",
+        "case": "case-106"
+      },
+      {
+        "kind": "case",
+        "case": "case-107"
+      },
+      {
+        "kind": "case",
+        "case": "case-108"
+      },
+      {
+        "kind": "case",
+        "case": "case-109"
+      },
+      {
+        "kind": "case",
+        "case": "case-110"
+      },
+      {
+        "kind": "case",
+        "case": "case-111"
+      },
+      {
+        "kind": "case",
+        "case": "case-112"
+      },
+      {
+        "kind": "case",
+        "case": "case-113"
+      },
+      {
+        "kind": "case",
+        "case": "case-114"
+      },
+      {
+        "kind": "case",
+        "case": "case-115"
+      },
+      {
+        "kind": "case",
+        "case": "case-116"
+      },
+      {
+        "kind": "case",
+        "case": "case-117"
+      },
+      {
+        "kind": "case",
+        "case": "case-118"
+      },
+      {
+        "kind": "case",
+        "case": "case-119"
+      },
+      {
+        "kind": "case",
+        "case": "case-120"
+      },
+      {
+        "kind": "case",
+        "case": "case-121"
+      },
+      {
+        "kind": "case",
+        "case": "case-122"
+      },
+      {
+        "kind": "case",
+        "case": "case-123"
+      },
+      {
+        "kind": "case",
+        "case": "case-124"
+      },
+      {
+        "kind": "case",
+        "case": "case-125"
+      },
+      {
+        "kind": "case",
+        "case": "case-150"
+      }
+    ],
+    "LS19": [
+      {
+        "kind": "case",
+        "case": "case-098"
+      },
+      {
+        "kind": "case",
+        "case": "case-099"
+      },
+      {
+        "kind": "case",
+        "case": "case-100"
+      },
+      {
+        "kind": "case",
+        "case": "case-101"
+      },
+      {
+        "kind": "case",
+        "case": "case-102"
+      },
+      {
+        "kind": "case",
+        "case": "case-103"
+      },
+      {
+        "kind": "case",
+        "case": "case-104"
+      },
+      {
+        "kind": "case",
+        "case": "case-105"
+      },
+      {
+        "kind": "case",
+        "case": "case-106"
+      },
+      {
+        "kind": "case",
+        "case": "case-107"
+      },
+      {
+        "kind": "case",
+        "case": "case-108"
+      },
+      {
+        "kind": "case",
+        "case": "case-109"
+      },
+      {
+        "kind": "case",
+        "case": "case-110"
+      },
+      {
+        "kind": "case",
+        "case": "case-111"
+      },
+      {
+        "kind": "case",
+        "case": "case-112"
+      },
+      {
+        "kind": "case",
+        "case": "case-113"
+      },
+      {
+        "kind": "case",
+        "case": "case-114"
+      },
+      {
+        "kind": "case",
+        "case": "case-115"
+      },
+      {
+        "kind": "case",
+        "case": "case-116"
+      },
+      {
+        "kind": "case",
+        "case": "case-117"
+      },
+      {
+        "kind": "case",
+        "case": "case-118"
+      },
+      {
+        "kind": "case",
+        "case": "case-119"
+      },
+      {
+        "kind": "case",
+        "case": "case-120"
+      },
+      {
+        "kind": "case",
+        "case": "case-121"
+      },
+      {
+        "kind": "case",
+        "case": "case-122"
+      },
+      {
+        "kind": "case",
+        "case": "case-123"
+      },
+      {
+        "kind": "case",
+        "case": "case-124"
+      },
+      {
+        "kind": "case",
+        "case": "case-125"
+      },
+      {
+        "kind": "case",
+        "case": "case-150"
+      }
+    ],
+    "LS20": [
+      {
+        "kind": "limit",
+        "section": "Not expressible as a case",
+        "route": "- LS20: Raw protocol error replies, server/discover and request id types have no script input. Engine test: `internal/gateway/protocol_test.go:TestGatewayProtocol`."
+      }
+    ],
+    "LS21": [
+      {
+        "kind": "case",
+        "case": "case-018"
+      },
+      {
+        "kind": "case",
+        "case": "case-019"
+      },
+      {
+        "kind": "case",
+        "case": "case-020"
+      },
+      {
+        "kind": "case",
+        "case": "case-021"
+      },
+      {
+        "kind": "case",
+        "case": "case-022"
+      },
+      {
+        "kind": "case",
+        "case": "case-023"
+      },
+      {
+        "kind": "case",
+        "case": "case-024"
+      },
+      {
+        "kind": "case",
+        "case": "case-025"
+      },
+      {
+        "kind": "case",
+        "case": "case-026"
+      },
+      {
+        "kind": "case",
+        "case": "case-027"
+      },
+      {
+        "kind": "case",
+        "case": "case-028"
+      },
+      {
+        "kind": "case",
+        "case": "case-029"
+      },
+      {
+        "kind": "case",
+        "case": "case-030"
+      },
+      {
+        "kind": "case",
+        "case": "case-031"
+      },
+      {
+        "kind": "case",
+        "case": "case-032"
+      },
+      {
+        "kind": "case",
+        "case": "case-033"
+      },
+      {
+        "kind": "case",
+        "case": "case-034"
+      },
+      {
+        "kind": "case",
+        "case": "case-035"
+      },
+      {
+        "kind": "case",
+        "case": "case-036"
+      },
+      {
+        "kind": "case",
+        "case": "case-037"
+      },
+      {
+        "kind": "case",
+        "case": "case-038"
+      },
+      {
+        "kind": "case",
+        "case": "case-039"
+      },
+      {
+        "kind": "case",
+        "case": "case-040"
+      },
+      {
+        "kind": "case",
+        "case": "case-041"
+      },
+      {
+        "kind": "case",
+        "case": "case-042"
+      }
+    ],
+    "LS23": [
+      {
+        "kind": "limit",
+        "section": "Not expressible as a case",
+        "route": "- LS23: Claude credential routing cannot be exercised without a live agent credential. The live agent is built after this version, with the driver cases above, and the plan records where. Record: `docs/plans/2026-12-11-1225-feat-steering-collection-spec-plan.md`."
+      }
+    ],
+    "LS24": [
+      {
+        "kind": "case",
+        "case": "case-016"
+      },
+      {
+        "kind": "case",
+        "case": "case-071"
+      },
+      {
+        "kind": "case",
+        "case": "case-098"
+      },
+      {
+        "kind": "case",
+        "case": "case-099"
+      },
+      {
+        "kind": "case",
+        "case": "case-100"
+      },
+      {
+        "kind": "case",
+        "case": "case-101"
+      },
+      {
+        "kind": "case",
+        "case": "case-102"
+      },
+      {
+        "kind": "case",
+        "case": "case-103"
+      },
+      {
+        "kind": "case",
+        "case": "case-104"
+      },
+      {
+        "kind": "case",
+        "case": "case-105"
+      },
+      {
+        "kind": "case",
+        "case": "case-106"
+      },
+      {
+        "kind": "case",
+        "case": "case-107"
+      },
+      {
+        "kind": "case",
+        "case": "case-108"
+      },
+      {
+        "kind": "case",
+        "case": "case-109"
+      },
+      {
+        "kind": "case",
+        "case": "case-110"
+      },
+      {
+        "kind": "case",
+        "case": "case-111"
+      },
+      {
+        "kind": "case",
+        "case": "case-112"
+      },
+      {
+        "kind": "case",
+        "case": "case-113"
+      },
+      {
+        "kind": "case",
+        "case": "case-114"
+      },
+      {
+        "kind": "case",
+        "case": "case-115"
+      },
+      {
+        "kind": "case",
+        "case": "case-116"
+      },
+      {
+        "kind": "case",
+        "case": "case-117"
+      },
+      {
+        "kind": "case",
+        "case": "case-118"
+      },
+      {
+        "kind": "case",
+        "case": "case-119"
+      },
+      {
+        "kind": "case",
+        "case": "case-120"
+      },
+      {
+        "kind": "case",
+        "case": "case-121"
+      },
+      {
+        "kind": "case",
+        "case": "case-122"
+      },
+      {
+        "kind": "case",
+        "case": "case-123"
+      },
+      {
+        "kind": "case",
+        "case": "case-124"
+      },
+      {
+        "kind": "case",
+        "case": "case-125"
+      },
+      {
+        "kind": "case",
+        "case": "case-150"
+      }
+    ],
+    "LS25": [
+      {
+        "kind": "limit",
+        "section": "Not expressible as a case",
+        "route": "- LS25: An upstream exchange still open at call-window close cannot be timed by a corpus form. Engine test: `internal/relay/steering_test.go:TestRelayWindowClose`."
+      }
+    ],
+    "LS26": [
+      {
+        "kind": "case",
+        "case": "case-043"
+      },
+      {
+        "kind": "case",
+        "case": "case-044"
+      },
+      {
+        "kind": "case",
+        "case": "case-045"
+      },
+      {
+        "kind": "case",
+        "case": "case-046"
+      },
+      {
+        "kind": "case",
+        "case": "case-047"
+      },
+      {
+        "kind": "case",
+        "case": "case-048"
+      },
+      {
+        "kind": "case",
+        "case": "case-049"
+      },
+      {
+        "kind": "case",
+        "case": "case-050"
+      },
+      {
+        "kind": "case",
+        "case": "case-051"
+      },
+      {
+        "kind": "case",
+        "case": "case-052"
+      },
+      {
+        "kind": "case",
+        "case": "case-053"
+      },
+      {
+        "kind": "case",
+        "case": "case-054"
+      },
+      {
+        "kind": "case",
+        "case": "case-055"
+      },
+      {
+        "kind": "case",
+        "case": "case-056"
+      },
+      {
+        "kind": "case",
+        "case": "case-057"
+      },
+      {
+        "kind": "case",
+        "case": "case-058"
+      },
+      {
+        "kind": "case",
+        "case": "case-059"
+      },
+      {
+        "kind": "case",
+        "case": "case-060"
+      },
+      {
+        "kind": "case",
+        "case": "case-061"
+      },
+      {
+        "kind": "case",
+        "case": "case-062"
+      },
+      {
+        "kind": "case",
+        "case": "case-063"
+      },
+      {
+        "kind": "case",
+        "case": "case-064"
+      },
+      {
+        "kind": "case",
+        "case": "case-065"
+      },
+      {
+        "kind": "case",
+        "case": "case-066"
+      },
+      {
+        "kind": "case",
+        "case": "case-067"
+      },
+      {
+        "kind": "case",
+        "case": "case-068"
+      },
+      {
+        "kind": "case",
+        "case": "case-069"
+      }
+    ],
+    "LS27": [
+      {
+        "kind": "case",
+        "case": "case-018"
+      },
+      {
+        "kind": "case",
+        "case": "case-019"
+      },
+      {
+        "kind": "case",
+        "case": "case-020"
+      },
+      {
+        "kind": "case",
+        "case": "case-021"
+      },
+      {
+        "kind": "case",
+        "case": "case-022"
+      },
+      {
+        "kind": "case",
+        "case": "case-023"
+      },
+      {
+        "kind": "case",
+        "case": "case-024"
+      },
+      {
+        "kind": "case",
+        "case": "case-025"
+      },
+      {
+        "kind": "case",
+        "case": "case-026"
+      },
+      {
+        "kind": "case",
+        "case": "case-027"
+      },
+      {
+        "kind": "case",
+        "case": "case-028"
+      },
+      {
+        "kind": "case",
+        "case": "case-029"
+      },
+      {
+        "kind": "case",
+        "case": "case-030"
+      },
+      {
+        "kind": "case",
+        "case": "case-031"
+      },
+      {
+        "kind": "case",
+        "case": "case-032"
+      },
+      {
+        "kind": "case",
+        "case": "case-033"
+      },
+      {
+        "kind": "case",
+        "case": "case-034"
+      },
+      {
+        "kind": "case",
+        "case": "case-035"
+      },
+      {
+        "kind": "case",
+        "case": "case-036"
+      },
+      {
+        "kind": "case",
+        "case": "case-037"
+      },
+      {
+        "kind": "case",
+        "case": "case-038"
+      },
+      {
+        "kind": "case",
+        "case": "case-039"
+      },
+      {
+        "kind": "case",
+        "case": "case-040"
+      },
+      {
+        "kind": "case",
+        "case": "case-041"
+      },
+      {
+        "kind": "case",
+        "case": "case-042"
+      },
+      {
+        "kind": "case",
+        "case": "case-070"
+      },
+      {
+        "kind": "case",
+        "case": "case-098"
+      },
+      {
+        "kind": "case",
+        "case": "case-099"
+      },
+      {
+        "kind": "case",
+        "case": "case-100"
+      },
+      {
+        "kind": "case",
+        "case": "case-101"
+      },
+      {
+        "kind": "case",
+        "case": "case-102"
+      },
+      {
+        "kind": "case",
+        "case": "case-103"
+      },
+      {
+        "kind": "case",
+        "case": "case-104"
+      },
+      {
+        "kind": "case",
+        "case": "case-105"
+      },
+      {
+        "kind": "case",
+        "case": "case-106"
+      },
+      {
+        "kind": "case",
+        "case": "case-107"
+      },
+      {
+        "kind": "case",
+        "case": "case-108"
+      },
+      {
+        "kind": "case",
+        "case": "case-109"
+      },
+      {
+        "kind": "case",
+        "case": "case-110"
+      },
+      {
+        "kind": "case",
+        "case": "case-111"
+      },
+      {
+        "kind": "case",
+        "case": "case-112"
+      },
+      {
+        "kind": "case",
+        "case": "case-113"
+      },
+      {
+        "kind": "case",
+        "case": "case-114"
+      },
+      {
+        "kind": "case",
+        "case": "case-115"
+      },
+      {
+        "kind": "case",
+        "case": "case-116"
+      },
+      {
+        "kind": "case",
+        "case": "case-117"
+      },
+      {
+        "kind": "case",
+        "case": "case-118"
+      },
+      {
+        "kind": "case",
+        "case": "case-119"
+      },
+      {
+        "kind": "case",
+        "case": "case-120"
+      },
+      {
+        "kind": "case",
+        "case": "case-121"
+      },
+      {
+        "kind": "case",
+        "case": "case-122"
+      },
+      {
+        "kind": "case",
+        "case": "case-123"
+      },
+      {
+        "kind": "case",
+        "case": "case-124"
+      },
+      {
+        "kind": "case",
+        "case": "case-125"
+      },
+      {
+        "kind": "case",
+        "case": "case-149"
+      },
+      {
+        "kind": "case",
+        "case": "case-150"
+      }
+    ],
+    "LS28": [
+      {
+        "kind": "case",
+        "case": "case-018"
+      },
+      {
+        "kind": "case",
+        "case": "case-019"
+      },
+      {
+        "kind": "case",
+        "case": "case-020"
+      },
+      {
+        "kind": "case",
+        "case": "case-021"
+      },
+      {
+        "kind": "case",
+        "case": "case-022"
+      },
+      {
+        "kind": "case",
+        "case": "case-023"
+      },
+      {
+        "kind": "case",
+        "case": "case-024"
+      },
+      {
+        "kind": "case",
+        "case": "case-025"
+      },
+      {
+        "kind": "case",
+        "case": "case-026"
+      },
+      {
+        "kind": "case",
+        "case": "case-027"
+      },
+      {
+        "kind": "case",
+        "case": "case-028"
+      },
+      {
+        "kind": "case",
+        "case": "case-029"
+      },
+      {
+        "kind": "case",
+        "case": "case-030"
+      },
+      {
+        "kind": "case",
+        "case": "case-031"
+      },
+      {
+        "kind": "case",
+        "case": "case-032"
+      },
+      {
+        "kind": "case",
+        "case": "case-033"
+      },
+      {
+        "kind": "case",
+        "case": "case-034"
+      },
+      {
+        "kind": "case",
+        "case": "case-035"
+      },
+      {
+        "kind": "case",
+        "case": "case-036"
+      },
+      {
+        "kind": "case",
+        "case": "case-037"
+      },
+      {
+        "kind": "case",
+        "case": "case-038"
+      },
+      {
+        "kind": "case",
+        "case": "case-039"
+      },
+      {
+        "kind": "case",
+        "case": "case-040"
+      },
+      {
+        "kind": "case",
+        "case": "case-041"
+      },
+      {
+        "kind": "case",
+        "case": "case-042"
+      },
+      {
+        "kind": "case",
+        "case": "case-043"
+      },
+      {
+        "kind": "case",
+        "case": "case-044"
+      },
+      {
+        "kind": "case",
+        "case": "case-045"
+      },
+      {
+        "kind": "case",
+        "case": "case-046"
+      },
+      {
+        "kind": "case",
+        "case": "case-047"
+      },
+      {
+        "kind": "case",
+        "case": "case-048"
+      },
+      {
+        "kind": "case",
+        "case": "case-049"
+      },
+      {
+        "kind": "case",
+        "case": "case-050"
+      },
+      {
+        "kind": "case",
+        "case": "case-051"
+      },
+      {
+        "kind": "case",
+        "case": "case-052"
+      },
+      {
+        "kind": "case",
+        "case": "case-053"
+      },
+      {
+        "kind": "case",
+        "case": "case-054"
+      },
+      {
+        "kind": "case",
+        "case": "case-055"
+      },
+      {
+        "kind": "case",
+        "case": "case-056"
+      },
+      {
+        "kind": "case",
+        "case": "case-057"
+      },
+      {
+        "kind": "case",
+        "case": "case-058"
+      },
+      {
+        "kind": "case",
+        "case": "case-059"
+      },
+      {
+        "kind": "case",
+        "case": "case-060"
+      },
+      {
+        "kind": "case",
+        "case": "case-061"
+      },
+      {
+        "kind": "case",
+        "case": "case-062"
+      },
+      {
+        "kind": "case",
+        "case": "case-063"
+      },
+      {
+        "kind": "case",
+        "case": "case-064"
+      },
+      {
+        "kind": "case",
+        "case": "case-065"
+      },
+      {
+        "kind": "case",
+        "case": "case-066"
+      },
+      {
+        "kind": "case",
+        "case": "case-067"
+      },
+      {
+        "kind": "case",
+        "case": "case-068"
+      },
+      {
+        "kind": "case",
+        "case": "case-069"
+      },
+      {
+        "kind": "case",
+        "case": "case-098"
+      },
+      {
+        "kind": "case",
+        "case": "case-099"
+      },
+      {
+        "kind": "case",
+        "case": "case-100"
+      },
+      {
+        "kind": "case",
+        "case": "case-101"
+      },
+      {
+        "kind": "case",
+        "case": "case-102"
+      },
+      {
+        "kind": "case",
+        "case": "case-103"
+      },
+      {
+        "kind": "case",
+        "case": "case-104"
+      },
+      {
+        "kind": "case",
+        "case": "case-105"
+      },
+      {
+        "kind": "case",
+        "case": "case-106"
+      },
+      {
+        "kind": "case",
+        "case": "case-107"
+      },
+      {
+        "kind": "case",
+        "case": "case-108"
+      },
+      {
+        "kind": "case",
+        "case": "case-109"
+      },
+      {
+        "kind": "case",
+        "case": "case-110"
+      },
+      {
+        "kind": "case",
+        "case": "case-111"
+      },
+      {
+        "kind": "case",
+        "case": "case-112"
+      },
+      {
+        "kind": "case",
+        "case": "case-113"
+      },
+      {
+        "kind": "case",
+        "case": "case-114"
+      },
+      {
+        "kind": "case",
+        "case": "case-115"
+      },
+      {
+        "kind": "case",
+        "case": "case-116"
+      },
+      {
+        "kind": "case",
+        "case": "case-117"
+      },
+      {
+        "kind": "case",
+        "case": "case-118"
+      },
+      {
+        "kind": "case",
+        "case": "case-119"
+      },
+      {
+        "kind": "case",
+        "case": "case-120"
+      },
+      {
+        "kind": "case",
+        "case": "case-121"
+      },
+      {
+        "kind": "case",
+        "case": "case-122"
+      },
+      {
+        "kind": "case",
+        "case": "case-123"
+      },
+      {
+        "kind": "case",
+        "case": "case-124"
+      },
+      {
+        "kind": "case",
+        "case": "case-125"
+      },
+      {
+        "kind": "case",
+        "case": "case-150"
+      }
+    ],
+    "LS29": [
+      {
+        "kind": "case",
+        "case": "case-018"
+      },
+      {
+        "kind": "case",
+        "case": "case-019"
+      },
+      {
+        "kind": "case",
+        "case": "case-020"
+      },
+      {
+        "kind": "case",
+        "case": "case-021"
+      },
+      {
+        "kind": "case",
+        "case": "case-022"
+      },
+      {
+        "kind": "case",
+        "case": "case-023"
+      },
+      {
+        "kind": "case",
+        "case": "case-024"
+      },
+      {
+        "kind": "case",
+        "case": "case-025"
+      },
+      {
+        "kind": "case",
+        "case": "case-026"
+      },
+      {
+        "kind": "case",
+        "case": "case-027"
+      },
+      {
+        "kind": "case",
+        "case": "case-028"
+      },
+      {
+        "kind": "case",
+        "case": "case-029"
+      },
+      {
+        "kind": "case",
+        "case": "case-030"
+      },
+      {
+        "kind": "case",
+        "case": "case-031"
+      },
+      {
+        "kind": "case",
+        "case": "case-032"
+      },
+      {
+        "kind": "case",
+        "case": "case-033"
+      },
+      {
+        "kind": "case",
+        "case": "case-034"
+      },
+      {
+        "kind": "case",
+        "case": "case-035"
+      },
+      {
+        "kind": "case",
+        "case": "case-036"
+      },
+      {
+        "kind": "case",
+        "case": "case-037"
+      },
+      {
+        "kind": "case",
+        "case": "case-038"
+      },
+      {
+        "kind": "case",
+        "case": "case-039"
+      },
+      {
+        "kind": "case",
+        "case": "case-040"
+      },
+      {
+        "kind": "case",
+        "case": "case-041"
+      },
+      {
+        "kind": "case",
+        "case": "case-042"
+      },
+      {
+        "kind": "case",
+        "case": "case-043"
+      },
+      {
+        "kind": "case",
+        "case": "case-044"
+      },
+      {
+        "kind": "case",
+        "case": "case-045"
+      },
+      {
+        "kind": "case",
+        "case": "case-046"
+      },
+      {
+        "kind": "case",
+        "case": "case-047"
+      },
+      {
+        "kind": "case",
+        "case": "case-048"
+      },
+      {
+        "kind": "case",
+        "case": "case-049"
+      },
+      {
+        "kind": "case",
+        "case": "case-050"
+      },
+      {
+        "kind": "case",
+        "case": "case-051"
+      },
+      {
+        "kind": "case",
+        "case": "case-052"
+      },
+      {
+        "kind": "case",
+        "case": "case-053"
+      },
+      {
+        "kind": "case",
+        "case": "case-054"
+      },
+      {
+        "kind": "case",
+        "case": "case-055"
+      },
+      {
+        "kind": "case",
+        "case": "case-056"
+      },
+      {
+        "kind": "case",
+        "case": "case-057"
+      },
+      {
+        "kind": "case",
+        "case": "case-058"
+      },
+      {
+        "kind": "case",
+        "case": "case-059"
+      },
+      {
+        "kind": "case",
+        "case": "case-060"
+      },
+      {
+        "kind": "case",
+        "case": "case-061"
+      },
+      {
+        "kind": "case",
+        "case": "case-062"
+      },
+      {
+        "kind": "case",
+        "case": "case-063"
+      },
+      {
+        "kind": "case",
+        "case": "case-064"
+      },
+      {
+        "kind": "case",
+        "case": "case-065"
+      },
+      {
+        "kind": "case",
+        "case": "case-066"
+      },
+      {
+        "kind": "case",
+        "case": "case-067"
+      },
+      {
+        "kind": "case",
+        "case": "case-068"
+      },
+      {
+        "kind": "case",
+        "case": "case-069"
+      },
+      {
+        "kind": "case",
+        "case": "case-070"
+      },
+      {
+        "kind": "case",
+        "case": "case-079"
+      },
+      {
+        "kind": "case",
+        "case": "case-098"
+      },
+      {
+        "kind": "case",
+        "case": "case-099"
+      },
+      {
+        "kind": "case",
+        "case": "case-100"
+      },
+      {
+        "kind": "case",
+        "case": "case-101"
+      },
+      {
+        "kind": "case",
+        "case": "case-102"
+      },
+      {
+        "kind": "case",
+        "case": "case-103"
+      },
+      {
+        "kind": "case",
+        "case": "case-104"
+      },
+      {
+        "kind": "case",
+        "case": "case-105"
+      },
+      {
+        "kind": "case",
+        "case": "case-106"
+      },
+      {
+        "kind": "case",
+        "case": "case-107"
+      },
+      {
+        "kind": "case",
+        "case": "case-108"
+      },
+      {
+        "kind": "case",
+        "case": "case-109"
+      },
+      {
+        "kind": "case",
+        "case": "case-110"
+      },
+      {
+        "kind": "case",
+        "case": "case-111"
+      },
+      {
+        "kind": "case",
+        "case": "case-112"
+      },
+      {
+        "kind": "case",
+        "case": "case-113"
+      },
+      {
+        "kind": "case",
+        "case": "case-114"
+      },
+      {
+        "kind": "case",
+        "case": "case-115"
+      },
+      {
+        "kind": "case",
+        "case": "case-116"
+      },
+      {
+        "kind": "case",
+        "case": "case-117"
+      },
+      {
+        "kind": "case",
+        "case": "case-118"
+      },
+      {
+        "kind": "case",
+        "case": "case-119"
+      },
+      {
+        "kind": "case",
+        "case": "case-120"
+      },
+      {
+        "kind": "case",
+        "case": "case-121"
+      },
+      {
+        "kind": "case",
+        "case": "case-122"
+      },
+      {
+        "kind": "case",
+        "case": "case-123"
+      },
+      {
+        "kind": "case",
+        "case": "case-124"
+      },
+      {
+        "kind": "case",
+        "case": "case-125"
+      },
+      {
+        "kind": "case",
+        "case": "case-150"
+      }
+    ],
+    "LS30": [
+      {
+        "kind": "case",
+        "case": "case-018"
+      },
+      {
+        "kind": "case",
+        "case": "case-019"
+      },
+      {
+        "kind": "case",
+        "case": "case-020"
+      },
+      {
+        "kind": "case",
+        "case": "case-021"
+      },
+      {
+        "kind": "case",
+        "case": "case-022"
+      },
+      {
+        "kind": "case",
+        "case": "case-023"
+      },
+      {
+        "kind": "case",
+        "case": "case-024"
+      },
+      {
+        "kind": "case",
+        "case": "case-025"
+      },
+      {
+        "kind": "case",
+        "case": "case-026"
+      },
+      {
+        "kind": "case",
+        "case": "case-027"
+      },
+      {
+        "kind": "case",
+        "case": "case-028"
+      },
+      {
+        "kind": "case",
+        "case": "case-029"
+      },
+      {
+        "kind": "case",
+        "case": "case-030"
+      },
+      {
+        "kind": "case",
+        "case": "case-031"
+      },
+      {
+        "kind": "case",
+        "case": "case-032"
+      },
+      {
+        "kind": "case",
+        "case": "case-033"
+      },
+      {
+        "kind": "case",
+        "case": "case-034"
+      },
+      {
+        "kind": "case",
+        "case": "case-035"
+      },
+      {
+        "kind": "case",
+        "case": "case-036"
+      },
+      {
+        "kind": "case",
+        "case": "case-037"
+      },
+      {
+        "kind": "case",
+        "case": "case-038"
+      },
+      {
+        "kind": "case",
+        "case": "case-039"
+      },
+      {
+        "kind": "case",
+        "case": "case-040"
+      },
+      {
+        "kind": "case",
+        "case": "case-041"
+      },
+      {
+        "kind": "case",
+        "case": "case-042"
+      },
+      {
+        "kind": "case",
+        "case": "case-043"
+      },
+      {
+        "kind": "case",
+        "case": "case-044"
+      },
+      {
+        "kind": "case",
+        "case": "case-045"
+      },
+      {
+        "kind": "case",
+        "case": "case-046"
+      },
+      {
+        "kind": "case",
+        "case": "case-047"
+      },
+      {
+        "kind": "case",
+        "case": "case-048"
+      },
+      {
+        "kind": "case",
+        "case": "case-049"
+      },
+      {
+        "kind": "case",
+        "case": "case-050"
+      },
+      {
+        "kind": "case",
+        "case": "case-051"
+      },
+      {
+        "kind": "case",
+        "case": "case-052"
+      },
+      {
+        "kind": "case",
+        "case": "case-053"
+      },
+      {
+        "kind": "case",
+        "case": "case-054"
+      },
+      {
+        "kind": "case",
+        "case": "case-055"
+      },
+      {
+        "kind": "case",
+        "case": "case-056"
+      },
+      {
+        "kind": "case",
+        "case": "case-057"
+      },
+      {
+        "kind": "case",
+        "case": "case-058"
+      },
+      {
+        "kind": "case",
+        "case": "case-059"
+      },
+      {
+        "kind": "case",
+        "case": "case-060"
+      },
+      {
+        "kind": "case",
+        "case": "case-061"
+      },
+      {
+        "kind": "case",
+        "case": "case-062"
+      },
+      {
+        "kind": "case",
+        "case": "case-063"
+      },
+      {
+        "kind": "case",
+        "case": "case-064"
+      },
+      {
+        "kind": "case",
+        "case": "case-065"
+      },
+      {
+        "kind": "case",
+        "case": "case-066"
+      },
+      {
+        "kind": "case",
+        "case": "case-067"
+      },
+      {
+        "kind": "case",
+        "case": "case-068"
+      },
+      {
+        "kind": "case",
+        "case": "case-069"
+      },
+      {
+        "kind": "case",
+        "case": "case-070"
+      },
+      {
+        "kind": "case",
+        "case": "case-071"
+      },
+      {
+        "kind": "case",
+        "case": "case-098"
+      },
+      {
+        "kind": "case",
+        "case": "case-099"
+      },
+      {
+        "kind": "case",
+        "case": "case-100"
+      },
+      {
+        "kind": "case",
+        "case": "case-101"
+      },
+      {
+        "kind": "case",
+        "case": "case-102"
+      },
+      {
+        "kind": "case",
+        "case": "case-103"
+      },
+      {
+        "kind": "case",
+        "case": "case-104"
+      },
+      {
+        "kind": "case",
+        "case": "case-105"
+      },
+      {
+        "kind": "case",
+        "case": "case-106"
+      },
+      {
+        "kind": "case",
+        "case": "case-107"
+      },
+      {
+        "kind": "case",
+        "case": "case-108"
+      },
+      {
+        "kind": "case",
+        "case": "case-109"
+      },
+      {
+        "kind": "case",
+        "case": "case-110"
+      },
+      {
+        "kind": "case",
+        "case": "case-111"
+      },
+      {
+        "kind": "case",
+        "case": "case-112"
+      },
+      {
+        "kind": "case",
+        "case": "case-113"
+      },
+      {
+        "kind": "case",
+        "case": "case-114"
+      },
+      {
+        "kind": "case",
+        "case": "case-115"
+      },
+      {
+        "kind": "case",
+        "case": "case-116"
+      },
+      {
+        "kind": "case",
+        "case": "case-117"
+      },
+      {
+        "kind": "case",
+        "case": "case-118"
+      },
+      {
+        "kind": "case",
+        "case": "case-119"
+      },
+      {
+        "kind": "case",
+        "case": "case-120"
+      },
+      {
+        "kind": "case",
+        "case": "case-121"
+      },
+      {
+        "kind": "case",
+        "case": "case-122"
+      },
+      {
+        "kind": "case",
+        "case": "case-123"
+      },
+      {
+        "kind": "case",
+        "case": "case-124"
+      },
+      {
+        "kind": "case",
+        "case": "case-125"
+      },
+      {
+        "kind": "limit",
+        "section": "Not expressible as a case",
+        "route": "- LS30: No seam ends the relay before its segment opens (launch_relay). Engine test: `cmd/pql/steering_launch_test.go:TestLaunchRelayFailure`."
+      },
+      {
+        "kind": "limit",
+        "section": "Not expressible as a case",
+        "route": "- LS30: The 65,536-request bound cannot be reached within the forwarded-call caps; use a lowered bound. Engine test: `cmd/pql/steering_run_scripted_test.go:TestSteeringRunRequestBound`."
+      },
+      {
+        "kind": "case",
+        "case": "case-149"
+      },
+      {
+        "kind": "case",
+        "case": "case-150"
+      }
+    ],
+    "LS31": [
+      {
+        "kind": "case",
+        "case": "case-010"
+      },
+      {
+        "kind": "case",
+        "case": "case-011"
+      },
+      {
+        "kind": "case",
+        "case": "case-012"
+      },
+      {
+        "kind": "case",
+        "case": "case-018"
+      },
+      {
+        "kind": "case",
+        "case": "case-019"
+      },
+      {
+        "kind": "case",
+        "case": "case-020"
+      },
+      {
+        "kind": "case",
+        "case": "case-021"
+      },
+      {
+        "kind": "case",
+        "case": "case-022"
+      },
+      {
+        "kind": "case",
+        "case": "case-023"
+      },
+      {
+        "kind": "case",
+        "case": "case-024"
+      },
+      {
+        "kind": "case",
+        "case": "case-025"
+      },
+      {
+        "kind": "case",
+        "case": "case-026"
+      },
+      {
+        "kind": "case",
+        "case": "case-027"
+      },
+      {
+        "kind": "case",
+        "case": "case-028"
+      },
+      {
+        "kind": "case",
+        "case": "case-029"
+      },
+      {
+        "kind": "case",
+        "case": "case-030"
+      },
+      {
+        "kind": "case",
+        "case": "case-031"
+      },
+      {
+        "kind": "case",
+        "case": "case-032"
+      },
+      {
+        "kind": "case",
+        "case": "case-033"
+      },
+      {
+        "kind": "case",
+        "case": "case-034"
+      },
+      {
+        "kind": "case",
+        "case": "case-035"
+      },
+      {
+        "kind": "case",
+        "case": "case-036"
+      },
+      {
+        "kind": "case",
+        "case": "case-037"
+      },
+      {
+        "kind": "case",
+        "case": "case-038"
+      },
+      {
+        "kind": "case",
+        "case": "case-039"
+      },
+      {
+        "kind": "case",
+        "case": "case-040"
+      },
+      {
+        "kind": "case",
+        "case": "case-041"
+      },
+      {
+        "kind": "case",
+        "case": "case-042"
+      },
+      {
+        "kind": "case",
+        "case": "case-043"
+      },
+      {
+        "kind": "case",
+        "case": "case-044"
+      },
+      {
+        "kind": "case",
+        "case": "case-045"
+      },
+      {
+        "kind": "case",
+        "case": "case-046"
+      },
+      {
+        "kind": "case",
+        "case": "case-047"
+      },
+      {
+        "kind": "case",
+        "case": "case-048"
+      },
+      {
+        "kind": "case",
+        "case": "case-049"
+      },
+      {
+        "kind": "case",
+        "case": "case-050"
+      },
+      {
+        "kind": "case",
+        "case": "case-051"
+      },
+      {
+        "kind": "case",
+        "case": "case-052"
+      },
+      {
+        "kind": "case",
+        "case": "case-053"
+      },
+      {
+        "kind": "case",
+        "case": "case-054"
+      },
+      {
+        "kind": "case",
+        "case": "case-055"
+      },
+      {
+        "kind": "case",
+        "case": "case-056"
+      },
+      {
+        "kind": "case",
+        "case": "case-057"
+      },
+      {
+        "kind": "case",
+        "case": "case-058"
+      },
+      {
+        "kind": "case",
+        "case": "case-059"
+      },
+      {
+        "kind": "case",
+        "case": "case-060"
+      },
+      {
+        "kind": "case",
+        "case": "case-061"
+      },
+      {
+        "kind": "case",
+        "case": "case-062"
+      },
+      {
+        "kind": "case",
+        "case": "case-063"
+      },
+      {
+        "kind": "case",
+        "case": "case-064"
+      },
+      {
+        "kind": "case",
+        "case": "case-065"
+      },
+      {
+        "kind": "case",
+        "case": "case-066"
+      },
+      {
+        "kind": "case",
+        "case": "case-067"
+      },
+      {
+        "kind": "case",
+        "case": "case-068"
+      },
+      {
+        "kind": "case",
+        "case": "case-069"
+      },
+      {
+        "kind": "case",
+        "case": "case-070"
+      },
+      {
+        "kind": "case",
+        "case": "case-071"
+      },
+      {
+        "kind": "case",
+        "case": "case-072"
+      },
+      {
+        "kind": "case",
+        "case": "case-073"
+      },
+      {
+        "kind": "case",
+        "case": "case-074"
+      },
+      {
+        "kind": "case",
+        "case": "case-075"
+      },
+      {
+        "kind": "case",
+        "case": "case-076"
+      },
+      {
+        "kind": "case",
+        "case": "case-078"
+      },
+      {
+        "kind": "case",
+        "case": "case-081"
+      },
+      {
+        "kind": "case",
+        "case": "case-092"
+      },
+      {
+        "kind": "case",
+        "case": "case-093"
+      },
+      {
+        "kind": "case",
+        "case": "case-094"
+      },
+      {
+        "kind": "case",
+        "case": "case-095"
+      },
+      {
+        "kind": "case",
+        "case": "case-097"
+      },
+      {
+        "kind": "limit",
+        "section": "Not expressible as a case",
+        "route": "- LS31: The request_bound stop needs a lowered request bound rather than a corpus run. Engine test: `cmd/pql/steering_run_scripted_test.go:TestSteeringRunRequestBound`."
+      }
+    ],
+    "LS32": [
+      {
+        "kind": "case",
+        "case": "case-007"
+      },
+      {
+        "kind": "case",
+        "case": "case-016"
+      },
+      {
+        "kind": "case",
+        "case": "case-017"
+      },
+      {
+        "kind": "case",
+        "case": "case-070"
+      },
+      {
+        "kind": "case",
+        "case": "case-071"
+      },
+      {
+        "kind": "case",
+        "case": "case-072"
+      },
+      {
+        "kind": "case",
+        "case": "case-073"
+      },
+      {
+        "kind": "case",
+        "case": "case-074"
+      },
+      {
+        "kind": "case",
+        "case": "case-075"
+      },
+      {
+        "kind": "case",
+        "case": "case-076"
+      },
+      {
+        "kind": "case",
+        "case": "case-077"
+      },
+      {
+        "kind": "case",
+        "case": "case-078"
+      },
+      {
+        "kind": "case",
+        "case": "case-079"
+      },
+      {
+        "kind": "case",
+        "case": "case-080"
+      },
+      {
+        "kind": "case",
+        "case": "case-081"
+      },
+      {
+        "kind": "case",
+        "case": "case-098"
+      },
+      {
+        "kind": "case",
+        "case": "case-099"
+      },
+      {
+        "kind": "case",
+        "case": "case-100"
+      },
+      {
+        "kind": "case",
+        "case": "case-101"
+      },
+      {
+        "kind": "case",
+        "case": "case-102"
+      },
+      {
+        "kind": "case",
+        "case": "case-103"
+      },
+      {
+        "kind": "case",
+        "case": "case-104"
+      },
+      {
+        "kind": "case",
+        "case": "case-105"
+      },
+      {
+        "kind": "case",
+        "case": "case-106"
+      },
+      {
+        "kind": "case",
+        "case": "case-107"
+      },
+      {
+        "kind": "case",
+        "case": "case-108"
+      },
+      {
+        "kind": "case",
+        "case": "case-109"
+      },
+      {
+        "kind": "case",
+        "case": "case-110"
+      },
+      {
+        "kind": "case",
+        "case": "case-111"
+      },
+      {
+        "kind": "case",
+        "case": "case-112"
+      },
+      {
+        "kind": "case",
+        "case": "case-113"
+      },
+      {
+        "kind": "case",
+        "case": "case-114"
+      },
+      {
+        "kind": "case",
+        "case": "case-115"
+      },
+      {
+        "kind": "case",
+        "case": "case-116"
+      },
+      {
+        "kind": "case",
+        "case": "case-117"
+      },
+      {
+        "kind": "case",
+        "case": "case-118"
+      },
+      {
+        "kind": "case",
+        "case": "case-119"
+      },
+      {
+        "kind": "case",
+        "case": "case-120"
+      },
+      {
+        "kind": "case",
+        "case": "case-121"
+      },
+      {
+        "kind": "case",
+        "case": "case-122"
+      },
+      {
+        "kind": "case",
+        "case": "case-123"
+      },
+      {
+        "kind": "case",
+        "case": "case-124"
+      },
+      {
+        "kind": "case",
+        "case": "case-125"
+      },
+      {
+        "kind": "case",
+        "case": "case-149"
+      },
+      {
+        "kind": "case",
+        "case": "case-150"
+      }
+    ],
+    "LS33": [
+      {
+        "kind": "case",
+        "case": "case-072"
+      },
+      {
+        "kind": "case",
+        "case": "case-073"
+      },
+      {
+        "kind": "case",
+        "case": "case-074"
+      },
+      {
+        "kind": "case",
+        "case": "case-075"
+      },
+      {
+        "kind": "case",
+        "case": "case-076"
+      },
+      {
+        "kind": "case",
+        "case": "case-077"
+      },
+      {
+        "kind": "case",
+        "case": "case-078"
+      },
+      {
+        "kind": "case",
+        "case": "case-079"
+      },
+      {
+        "kind": "case",
+        "case": "case-081"
+      },
+      {
+        "kind": "limit",
+        "section": "Not expressible as a case",
+        "route": "- LS33: A live process with matching engine-formatted start time cannot be seeded by a case. Engine test: `internal/unconfined/steering_recovery_test.go:TestRecoveryStopsLiveGroup`."
+      }
+    ],
+    "LS34": [
+      {
+        "kind": "case",
+        "case": "case-043"
+      },
+      {
+        "kind": "case",
+        "case": "case-044"
+      },
+      {
+        "kind": "case",
+        "case": "case-045"
+      },
+      {
+        "kind": "case",
+        "case": "case-046"
+      },
+      {
+        "kind": "case",
+        "case": "case-047"
+      },
+      {
+        "kind": "case",
+        "case": "case-048"
+      },
+      {
+        "kind": "case",
+        "case": "case-049"
+      },
+      {
+        "kind": "case",
+        "case": "case-050"
+      },
+      {
+        "kind": "case",
+        "case": "case-051"
+      },
+      {
+        "kind": "case",
+        "case": "case-052"
+      },
+      {
+        "kind": "case",
+        "case": "case-053"
+      },
+      {
+        "kind": "case",
+        "case": "case-054"
+      },
+      {
+        "kind": "case",
+        "case": "case-055"
+      },
+      {
+        "kind": "case",
+        "case": "case-056"
+      },
+      {
+        "kind": "case",
+        "case": "case-057"
+      },
+      {
+        "kind": "case",
+        "case": "case-058"
+      },
+      {
+        "kind": "case",
+        "case": "case-059"
+      },
+      {
+        "kind": "case",
+        "case": "case-060"
+      },
+      {
+        "kind": "case",
+        "case": "case-061"
+      },
+      {
+        "kind": "case",
+        "case": "case-062"
+      },
+      {
+        "kind": "case",
+        "case": "case-063"
+      },
+      {
+        "kind": "case",
+        "case": "case-064"
+      },
+      {
+        "kind": "case",
+        "case": "case-065"
+      },
+      {
+        "kind": "case",
+        "case": "case-066"
+      },
+      {
+        "kind": "case",
+        "case": "case-067"
+      },
+      {
+        "kind": "case",
+        "case": "case-068"
+      },
+      {
+        "kind": "case",
+        "case": "case-069"
+      },
+      {
+        "kind": "case",
+        "case": "case-072"
+      },
+      {
+        "kind": "case",
+        "case": "case-073"
+      },
+      {
+        "kind": "case",
+        "case": "case-074"
+      },
+      {
+        "kind": "case",
+        "case": "case-075"
+      },
+      {
+        "kind": "case",
+        "case": "case-076"
+      },
+      {
+        "kind": "case",
+        "case": "case-078"
+      },
+      {
+        "kind": "case",
+        "case": "case-081"
+      }
+    ],
+    "LS35": [
+      {
+        "kind": "case",
+        "case": "case-001"
+      },
+      {
+        "kind": "case",
+        "case": "case-002"
+      },
+      {
+        "kind": "case",
+        "case": "case-003"
+      },
+      {
+        "kind": "case",
+        "case": "case-004"
+      },
+      {
+        "kind": "case",
+        "case": "case-005"
+      },
+      {
+        "kind": "case",
+        "case": "case-043"
+      },
+      {
+        "kind": "case",
+        "case": "case-044"
+      },
+      {
+        "kind": "case",
+        "case": "case-045"
+      },
+      {
+        "kind": "case",
+        "case": "case-046"
+      },
+      {
+        "kind": "case",
+        "case": "case-047"
+      },
+      {
+        "kind": "case",
+        "case": "case-048"
+      },
+      {
+        "kind": "case",
+        "case": "case-049"
+      },
+      {
+        "kind": "case",
+        "case": "case-050"
+      },
+      {
+        "kind": "case",
+        "case": "case-051"
+      },
+      {
+        "kind": "case",
+        "case": "case-052"
+      },
+      {
+        "kind": "case",
+        "case": "case-053"
+      },
+      {
+        "kind": "case",
+        "case": "case-054"
+      },
+      {
+        "kind": "case",
+        "case": "case-055"
+      },
+      {
+        "kind": "case",
+        "case": "case-056"
+      },
+      {
+        "kind": "case",
+        "case": "case-057"
+      },
+      {
+        "kind": "case",
+        "case": "case-058"
+      },
+      {
+        "kind": "case",
+        "case": "case-059"
+      },
+      {
+        "kind": "case",
+        "case": "case-060"
+      },
+      {
+        "kind": "case",
+        "case": "case-061"
+      },
+      {
+        "kind": "case",
+        "case": "case-062"
+      },
+      {
+        "kind": "case",
+        "case": "case-063"
+      },
+      {
+        "kind": "case",
+        "case": "case-064"
+      },
+      {
+        "kind": "case",
+        "case": "case-065"
+      },
+      {
+        "kind": "case",
+        "case": "case-066"
+      },
+      {
+        "kind": "case",
+        "case": "case-067"
+      },
+      {
+        "kind": "case",
+        "case": "case-068"
+      },
+      {
+        "kind": "case",
+        "case": "case-069"
+      }
+    ],
+    "LS36": [
+      {
+        "kind": "case",
+        "case": "case-080"
+      },
+      {
+        "kind": "case",
+        "case": "case-082"
+      },
+      {
+        "kind": "case",
+        "case": "case-084"
+      },
+      {
+        "kind": "case",
+        "case": "case-085"
+      },
+      {
+        "kind": "case",
+        "case": "case-086"
+      },
+      {
+        "kind": "case",
+        "case": "case-087"
+      },
+      {
+        "kind": "case",
+        "case": "case-088"
+      },
+      {
+        "kind": "case",
+        "case": "case-089"
+      },
+      {
+        "kind": "case",
+        "case": "case-090"
+      },
+      {
+        "kind": "case",
+        "case": "case-091"
+      }
+    ],
+    "LS37": [
+      {
+        "kind": "case",
+        "case": "case-001"
+      },
+      {
+        "kind": "case",
+        "case": "case-002"
+      },
+      {
+        "kind": "case",
+        "case": "case-003"
+      },
+      {
+        "kind": "case",
+        "case": "case-004"
+      },
+      {
+        "kind": "case",
+        "case": "case-005"
+      },
+      {
+        "kind": "limit",
+        "section": "Not expressible as a case",
+        "route": "- LS37: Managed-policy and unavailable-agent refusals require a live agent. The live agent is built after this version, with the driver cases above, and the plan records where. Record: `docs/plans/2026-12-11-1225-feat-steering-collection-spec-plan.md`."
+      }
+    ],
+    "LS39": [
+      {
+        "kind": "case",
+        "case": "case-006"
+      },
+      {
+        "kind": "case",
+        "case": "case-008"
+      }
+    ],
+    "LS40": [
+      {
+        "kind": "case",
+        "case": "case-006"
+      },
+      {
+        "kind": "case",
+        "case": "case-008"
+      }
+    ],
+    "LS42": [
+      {
+        "kind": "case",
+        "case": "case-006"
+      },
+      {
+        "kind": "case",
+        "case": "case-007"
+      }
+    ],
+    "LS43": [
+      {
+        "kind": "case",
+        "case": "case-014"
+      },
+      {
+        "kind": "case",
+        "case": "case-015"
+      },
+      {
+        "kind": "case",
+        "case": "case-018"
+      },
+      {
+        "kind": "case",
+        "case": "case-019"
+      },
+      {
+        "kind": "case",
+        "case": "case-020"
+      },
+      {
+        "kind": "case",
+        "case": "case-021"
+      },
+      {
+        "kind": "case",
+        "case": "case-022"
+      },
+      {
+        "kind": "case",
+        "case": "case-023"
+      },
+      {
+        "kind": "case",
+        "case": "case-024"
+      },
+      {
+        "kind": "case",
+        "case": "case-025"
+      },
+      {
+        "kind": "case",
+        "case": "case-026"
+      },
+      {
+        "kind": "case",
+        "case": "case-027"
+      },
+      {
+        "kind": "case",
+        "case": "case-028"
+      },
+      {
+        "kind": "case",
+        "case": "case-029"
+      },
+      {
+        "kind": "case",
+        "case": "case-030"
+      },
+      {
+        "kind": "case",
+        "case": "case-031"
+      },
+      {
+        "kind": "case",
+        "case": "case-032"
+      },
+      {
+        "kind": "case",
+        "case": "case-033"
+      },
+      {
+        "kind": "case",
+        "case": "case-034"
+      },
+      {
+        "kind": "case",
+        "case": "case-035"
+      },
+      {
+        "kind": "case",
+        "case": "case-036"
+      },
+      {
+        "kind": "case",
+        "case": "case-037"
+      },
+      {
+        "kind": "case",
+        "case": "case-038"
+      },
+      {
+        "kind": "case",
+        "case": "case-039"
+      },
+      {
+        "kind": "case",
+        "case": "case-040"
+      },
+      {
+        "kind": "case",
+        "case": "case-041"
+      },
+      {
+        "kind": "case",
+        "case": "case-042"
+      },
+      {
+        "kind": "case",
+        "case": "case-043"
+      },
+      {
+        "kind": "case",
+        "case": "case-044"
+      },
+      {
+        "kind": "case",
+        "case": "case-045"
+      },
+      {
+        "kind": "case",
+        "case": "case-046"
+      },
+      {
+        "kind": "case",
+        "case": "case-047"
+      },
+      {
+        "kind": "case",
+        "case": "case-048"
+      },
+      {
+        "kind": "case",
+        "case": "case-049"
+      },
+      {
+        "kind": "case",
+        "case": "case-050"
+      },
+      {
+        "kind": "case",
+        "case": "case-051"
+      },
+      {
+        "kind": "case",
+        "case": "case-052"
+      },
+      {
+        "kind": "case",
+        "case": "case-053"
+      },
+      {
+        "kind": "case",
+        "case": "case-054"
+      },
+      {
+        "kind": "case",
+        "case": "case-055"
+      },
+      {
+        "kind": "case",
+        "case": "case-056"
+      },
+      {
+        "kind": "case",
+        "case": "case-057"
+      },
+      {
+        "kind": "case",
+        "case": "case-058"
+      },
+      {
+        "kind": "case",
+        "case": "case-059"
+      },
+      {
+        "kind": "case",
+        "case": "case-060"
+      },
+      {
+        "kind": "case",
+        "case": "case-061"
+      },
+      {
+        "kind": "case",
+        "case": "case-062"
+      },
+      {
+        "kind": "case",
+        "case": "case-063"
+      },
+      {
+        "kind": "case",
+        "case": "case-064"
+      },
+      {
+        "kind": "case",
+        "case": "case-065"
+      },
+      {
+        "kind": "case",
+        "case": "case-066"
+      },
+      {
+        "kind": "case",
+        "case": "case-067"
+      },
+      {
+        "kind": "case",
+        "case": "case-068"
+      },
+      {
+        "kind": "case",
+        "case": "case-069"
+      },
+      {
+        "kind": "case",
+        "case": "case-072"
+      },
+      {
+        "kind": "case",
+        "case": "case-073"
+      },
+      {
+        "kind": "case",
+        "case": "case-074"
+      },
+      {
+        "kind": "case",
+        "case": "case-075"
+      },
+      {
+        "kind": "case",
+        "case": "case-076"
+      },
+      {
+        "kind": "case",
+        "case": "case-078"
+      },
+      {
+        "kind": "case",
+        "case": "case-081"
+      }
+    ],
+    "LS44": [
+      {
+        "kind": "limit",
+        "section": "Not expressible as a case",
+        "route": "- LS44: Claude credential binding requires a live agent. The live agent is built after this version, with the driver cases above, and the plan records where. Record: `docs/plans/2026-12-11-1225-feat-steering-collection-spec-plan.md`."
+      }
+    ],
+    "LS45": [
+      {
+        "kind": "case",
+        "case": "case-010"
+      },
+      {
+        "kind": "case",
+        "case": "case-011"
+      },
+      {
+        "kind": "case",
+        "case": "case-012"
+      },
+      {
+        "kind": "case",
+        "case": "case-013"
+      },
+      {
+        "kind": "case",
+        "case": "case-014"
+      },
+      {
+        "kind": "case",
+        "case": "case-016"
+      },
+      {
+        "kind": "case",
+        "case": "case-083"
+      }
+    ],
+    "LS5": [
+      {
+        "kind": "case",
+        "case": "case-001"
+      },
+      {
+        "kind": "case",
+        "case": "case-005"
+      },
+      {
+        "kind": "case",
+        "case": "case-006"
+      },
+      {
+        "kind": "case",
+        "case": "case-007"
+      },
+      {
+        "kind": "case",
+        "case": "case-008"
+      },
+      {
+        "kind": "case",
+        "case": "case-010"
+      },
+      {
+        "kind": "case",
+        "case": "case-011"
+      },
+      {
+        "kind": "case",
+        "case": "case-012"
+      },
+      {
+        "kind": "case",
+        "case": "case-013"
+      },
+      {
+        "kind": "case",
+        "case": "case-014"
+      },
+      {
+        "kind": "case",
+        "case": "case-015"
+      },
+      {
+        "kind": "case",
+        "case": "case-016"
+      },
+      {
+        "kind": "case",
+        "case": "case-017"
+      },
+      {
+        "kind": "case",
+        "case": "case-018"
+      },
+      {
+        "kind": "case",
+        "case": "case-019"
+      },
+      {
+        "kind": "case",
+        "case": "case-020"
+      },
+      {
+        "kind": "case",
+        "case": "case-021"
+      },
+      {
+        "kind": "case",
+        "case": "case-022"
+      },
+      {
+        "kind": "case",
+        "case": "case-023"
+      },
+      {
+        "kind": "case",
+        "case": "case-024"
+      },
+      {
+        "kind": "case",
+        "case": "case-025"
+      },
+      {
+        "kind": "case",
+        "case": "case-026"
+      },
+      {
+        "kind": "case",
+        "case": "case-027"
+      },
+      {
+        "kind": "case",
+        "case": "case-028"
+      },
+      {
+        "kind": "case",
+        "case": "case-029"
+      },
+      {
+        "kind": "case",
+        "case": "case-030"
+      },
+      {
+        "kind": "case",
+        "case": "case-031"
+      },
+      {
+        "kind": "case",
+        "case": "case-032"
+      },
+      {
+        "kind": "case",
+        "case": "case-033"
+      },
+      {
+        "kind": "case",
+        "case": "case-034"
+      },
+      {
+        "kind": "case",
+        "case": "case-035"
+      },
+      {
+        "kind": "case",
+        "case": "case-036"
+      },
+      {
+        "kind": "case",
+        "case": "case-037"
+      },
+      {
+        "kind": "case",
+        "case": "case-038"
+      },
+      {
+        "kind": "case",
+        "case": "case-039"
+      },
+      {
+        "kind": "case",
+        "case": "case-040"
+      },
+      {
+        "kind": "case",
+        "case": "case-041"
+      },
+      {
+        "kind": "case",
+        "case": "case-042"
+      },
+      {
+        "kind": "case",
+        "case": "case-043"
+      },
+      {
+        "kind": "case",
+        "case": "case-044"
+      },
+      {
+        "kind": "case",
+        "case": "case-045"
+      },
+      {
+        "kind": "case",
+        "case": "case-046"
+      },
+      {
+        "kind": "case",
+        "case": "case-047"
+      },
+      {
+        "kind": "case",
+        "case": "case-048"
+      },
+      {
+        "kind": "case",
+        "case": "case-049"
+      },
+      {
+        "kind": "case",
+        "case": "case-050"
+      },
+      {
+        "kind": "case",
+        "case": "case-051"
+      },
+      {
+        "kind": "case",
+        "case": "case-052"
+      },
+      {
+        "kind": "case",
+        "case": "case-053"
+      },
+      {
+        "kind": "case",
+        "case": "case-054"
+      },
+      {
+        "kind": "case",
+        "case": "case-055"
+      },
+      {
+        "kind": "case",
+        "case": "case-056"
+      },
+      {
+        "kind": "case",
+        "case": "case-057"
+      },
+      {
+        "kind": "case",
+        "case": "case-058"
+      },
+      {
+        "kind": "case",
+        "case": "case-059"
+      },
+      {
+        "kind": "case",
+        "case": "case-060"
+      },
+      {
+        "kind": "case",
+        "case": "case-061"
+      },
+      {
+        "kind": "case",
+        "case": "case-062"
+      },
+      {
+        "kind": "case",
+        "case": "case-063"
+      },
+      {
+        "kind": "case",
+        "case": "case-064"
+      },
+      {
+        "kind": "case",
+        "case": "case-065"
+      },
+      {
+        "kind": "case",
+        "case": "case-066"
+      },
+      {
+        "kind": "case",
+        "case": "case-067"
+      },
+      {
+        "kind": "case",
+        "case": "case-068"
+      },
+      {
+        "kind": "case",
+        "case": "case-069"
+      },
+      {
+        "kind": "case",
+        "case": "case-070"
+      },
+      {
+        "kind": "case",
+        "case": "case-071"
+      },
+      {
+        "kind": "case",
+        "case": "case-072"
+      },
+      {
+        "kind": "case",
+        "case": "case-073"
+      },
+      {
+        "kind": "case",
+        "case": "case-074"
+      },
+      {
+        "kind": "case",
+        "case": "case-075"
+      },
+      {
+        "kind": "case",
+        "case": "case-076"
+      },
+      {
+        "kind": "case",
+        "case": "case-077"
+      },
+      {
+        "kind": "case",
+        "case": "case-078"
+      },
+      {
+        "kind": "case",
+        "case": "case-079"
+      },
+      {
+        "kind": "case",
+        "case": "case-080"
+      },
+      {
+        "kind": "case",
+        "case": "case-081"
+      },
+      {
+        "kind": "case",
+        "case": "case-082"
+      },
+      {
+        "kind": "case",
+        "case": "case-083"
+      },
+      {
+        "kind": "case",
+        "case": "case-084"
+      },
+      {
+        "kind": "case",
+        "case": "case-085"
+      },
+      {
+        "kind": "case",
+        "case": "case-086"
+      },
+      {
+        "kind": "case",
+        "case": "case-087"
+      },
+      {
+        "kind": "case",
+        "case": "case-088"
+      },
+      {
+        "kind": "case",
+        "case": "case-089"
+      },
+      {
+        "kind": "case",
+        "case": "case-090"
+      },
+      {
+        "kind": "case",
+        "case": "case-091"
+      },
+      {
+        "kind": "case",
+        "case": "case-092"
+      },
+      {
+        "kind": "case",
+        "case": "case-093"
+      },
+      {
+        "kind": "case",
+        "case": "case-094"
+      },
+      {
+        "kind": "case",
+        "case": "case-095"
+      },
+      {
+        "kind": "case",
+        "case": "case-096"
+      },
+      {
+        "kind": "case",
+        "case": "case-097"
+      },
+      {
+        "kind": "case",
+        "case": "case-098"
+      },
+      {
+        "kind": "case",
+        "case": "case-099"
+      },
+      {
+        "kind": "case",
+        "case": "case-100"
+      },
+      {
+        "kind": "case",
+        "case": "case-101"
+      },
+      {
+        "kind": "case",
+        "case": "case-102"
+      },
+      {
+        "kind": "case",
+        "case": "case-103"
+      },
+      {
+        "kind": "case",
+        "case": "case-104"
+      },
+      {
+        "kind": "case",
+        "case": "case-105"
+      },
+      {
+        "kind": "case",
+        "case": "case-106"
+      },
+      {
+        "kind": "case",
+        "case": "case-107"
+      },
+      {
+        "kind": "case",
+        "case": "case-108"
+      },
+      {
+        "kind": "case",
+        "case": "case-109"
+      },
+      {
+        "kind": "case",
+        "case": "case-110"
+      },
+      {
+        "kind": "case",
+        "case": "case-111"
+      },
+      {
+        "kind": "case",
+        "case": "case-112"
+      },
+      {
+        "kind": "case",
+        "case": "case-113"
+      },
+      {
+        "kind": "case",
+        "case": "case-114"
+      },
+      {
+        "kind": "case",
+        "case": "case-115"
+      },
+      {
+        "kind": "case",
+        "case": "case-116"
+      },
+      {
+        "kind": "case",
+        "case": "case-117"
+      },
+      {
+        "kind": "case",
+        "case": "case-118"
+      },
+      {
+        "kind": "case",
+        "case": "case-119"
+      },
+      {
+        "kind": "case",
+        "case": "case-120"
+      },
+      {
+        "kind": "case",
+        "case": "case-121"
+      },
+      {
+        "kind": "case",
+        "case": "case-122"
+      },
+      {
+        "kind": "case",
+        "case": "case-123"
+      },
+      {
+        "kind": "case",
+        "case": "case-124"
+      },
+      {
+        "kind": "case",
+        "case": "case-125"
+      },
+      {
+        "kind": "case",
+        "case": "case-140"
+      },
+      {
+        "kind": "case",
+        "case": "case-150"
+      }
+    ],
+    "LS41": [
+      {
+        "kind": "case",
+        "case": "case-001"
+      },
+      {
+        "kind": "case",
+        "case": "case-005"
+      },
+      {
+        "kind": "case",
+        "case": "case-006"
+      },
+      {
+        "kind": "case",
+        "case": "case-007"
+      },
+      {
+        "kind": "case",
+        "case": "case-008"
+      },
+      {
+        "kind": "case",
+        "case": "case-010"
+      },
+      {
+        "kind": "case",
+        "case": "case-011"
+      },
+      {
+        "kind": "case",
+        "case": "case-012"
+      },
+      {
+        "kind": "case",
+        "case": "case-013"
+      },
+      {
+        "kind": "case",
+        "case": "case-014"
+      },
+      {
+        "kind": "case",
+        "case": "case-015"
+      },
+      {
+        "kind": "case",
+        "case": "case-016"
+      },
+      {
+        "kind": "case",
+        "case": "case-017"
+      },
+      {
+        "kind": "case",
+        "case": "case-018"
+      },
+      {
+        "kind": "case",
+        "case": "case-019"
+      },
+      {
+        "kind": "case",
+        "case": "case-020"
+      },
+      {
+        "kind": "case",
+        "case": "case-021"
+      },
+      {
+        "kind": "case",
+        "case": "case-022"
+      },
+      {
+        "kind": "case",
+        "case": "case-023"
+      },
+      {
+        "kind": "case",
+        "case": "case-024"
+      },
+      {
+        "kind": "case",
+        "case": "case-025"
+      },
+      {
+        "kind": "case",
+        "case": "case-026"
+      },
+      {
+        "kind": "case",
+        "case": "case-027"
+      },
+      {
+        "kind": "case",
+        "case": "case-028"
+      },
+      {
+        "kind": "case",
+        "case": "case-029"
+      },
+      {
+        "kind": "case",
+        "case": "case-030"
+      },
+      {
+        "kind": "case",
+        "case": "case-031"
+      },
+      {
+        "kind": "case",
+        "case": "case-032"
+      },
+      {
+        "kind": "case",
+        "case": "case-033"
+      },
+      {
+        "kind": "case",
+        "case": "case-034"
+      },
+      {
+        "kind": "case",
+        "case": "case-035"
+      },
+      {
+        "kind": "case",
+        "case": "case-036"
+      },
+      {
+        "kind": "case",
+        "case": "case-037"
+      },
+      {
+        "kind": "case",
+        "case": "case-038"
+      },
+      {
+        "kind": "case",
+        "case": "case-039"
+      },
+      {
+        "kind": "case",
+        "case": "case-040"
+      },
+      {
+        "kind": "case",
+        "case": "case-041"
+      },
+      {
+        "kind": "case",
+        "case": "case-042"
+      },
+      {
+        "kind": "case",
+        "case": "case-043"
+      },
+      {
+        "kind": "case",
+        "case": "case-044"
+      },
+      {
+        "kind": "case",
+        "case": "case-045"
+      },
+      {
+        "kind": "case",
+        "case": "case-046"
+      },
+      {
+        "kind": "case",
+        "case": "case-047"
+      },
+      {
+        "kind": "case",
+        "case": "case-048"
+      },
+      {
+        "kind": "case",
+        "case": "case-049"
+      },
+      {
+        "kind": "case",
+        "case": "case-050"
+      },
+      {
+        "kind": "case",
+        "case": "case-051"
+      },
+      {
+        "kind": "case",
+        "case": "case-052"
+      },
+      {
+        "kind": "case",
+        "case": "case-053"
+      },
+      {
+        "kind": "case",
+        "case": "case-054"
+      },
+      {
+        "kind": "case",
+        "case": "case-055"
+      },
+      {
+        "kind": "case",
+        "case": "case-056"
+      },
+      {
+        "kind": "case",
+        "case": "case-057"
+      },
+      {
+        "kind": "case",
+        "case": "case-058"
+      },
+      {
+        "kind": "case",
+        "case": "case-059"
+      },
+      {
+        "kind": "case",
+        "case": "case-060"
+      },
+      {
+        "kind": "case",
+        "case": "case-061"
+      },
+      {
+        "kind": "case",
+        "case": "case-062"
+      },
+      {
+        "kind": "case",
+        "case": "case-063"
+      },
+      {
+        "kind": "case",
+        "case": "case-064"
+      },
+      {
+        "kind": "case",
+        "case": "case-065"
+      },
+      {
+        "kind": "case",
+        "case": "case-066"
+      },
+      {
+        "kind": "case",
+        "case": "case-067"
+      },
+      {
+        "kind": "case",
+        "case": "case-068"
+      },
+      {
+        "kind": "case",
+        "case": "case-069"
+      },
+      {
+        "kind": "case",
+        "case": "case-070"
+      },
+      {
+        "kind": "case",
+        "case": "case-071"
+      },
+      {
+        "kind": "case",
+        "case": "case-072"
+      },
+      {
+        "kind": "case",
+        "case": "case-073"
+      },
+      {
+        "kind": "case",
+        "case": "case-074"
+      },
+      {
+        "kind": "case",
+        "case": "case-075"
+      },
+      {
+        "kind": "case",
+        "case": "case-076"
+      },
+      {
+        "kind": "case",
+        "case": "case-077"
+      },
+      {
+        "kind": "case",
+        "case": "case-078"
+      },
+      {
+        "kind": "case",
+        "case": "case-079"
+      },
+      {
+        "kind": "case",
+        "case": "case-080"
+      },
+      {
+        "kind": "case",
+        "case": "case-081"
+      },
+      {
+        "kind": "case",
+        "case": "case-082"
+      },
+      {
+        "kind": "case",
+        "case": "case-083"
+      },
+      {
+        "kind": "case",
+        "case": "case-084"
+      },
+      {
+        "kind": "case",
+        "case": "case-085"
+      },
+      {
+        "kind": "case",
+        "case": "case-086"
+      },
+      {
+        "kind": "case",
+        "case": "case-087"
+      },
+      {
+        "kind": "case",
+        "case": "case-088"
+      },
+      {
+        "kind": "case",
+        "case": "case-089"
+      },
+      {
+        "kind": "case",
+        "case": "case-090"
+      },
+      {
+        "kind": "case",
+        "case": "case-091"
+      },
+      {
+        "kind": "case",
+        "case": "case-092"
+      },
+      {
+        "kind": "case",
+        "case": "case-093"
+      },
+      {
+        "kind": "case",
+        "case": "case-094"
+      },
+      {
+        "kind": "case",
+        "case": "case-095"
+      },
+      {
+        "kind": "case",
+        "case": "case-096"
+      },
+      {
+        "kind": "case",
+        "case": "case-097"
+      },
+      {
+        "kind": "case",
+        "case": "case-098"
+      },
+      {
+        "kind": "case",
+        "case": "case-099"
+      },
+      {
+        "kind": "case",
+        "case": "case-100"
+      },
+      {
+        "kind": "case",
+        "case": "case-101"
+      },
+      {
+        "kind": "case",
+        "case": "case-102"
+      },
+      {
+        "kind": "case",
+        "case": "case-103"
+      },
+      {
+        "kind": "case",
+        "case": "case-104"
+      },
+      {
+        "kind": "case",
+        "case": "case-105"
+      },
+      {
+        "kind": "case",
+        "case": "case-106"
+      },
+      {
+        "kind": "case",
+        "case": "case-107"
+      },
+      {
+        "kind": "case",
+        "case": "case-108"
+      },
+      {
+        "kind": "case",
+        "case": "case-109"
+      },
+      {
+        "kind": "case",
+        "case": "case-110"
+      },
+      {
+        "kind": "case",
+        "case": "case-111"
+      },
+      {
+        "kind": "case",
+        "case": "case-112"
+      },
+      {
+        "kind": "case",
+        "case": "case-113"
+      },
+      {
+        "kind": "case",
+        "case": "case-114"
+      },
+      {
+        "kind": "case",
+        "case": "case-115"
+      },
+      {
+        "kind": "case",
+        "case": "case-116"
+      },
+      {
+        "kind": "case",
+        "case": "case-117"
+      },
+      {
+        "kind": "case",
+        "case": "case-118"
+      },
+      {
+        "kind": "case",
+        "case": "case-119"
+      },
+      {
+        "kind": "case",
+        "case": "case-120"
+      },
+      {
+        "kind": "case",
+        "case": "case-121"
+      },
+      {
+        "kind": "case",
+        "case": "case-122"
+      },
+      {
+        "kind": "case",
+        "case": "case-123"
+      },
+      {
+        "kind": "case",
+        "case": "case-124"
+      },
+      {
+        "kind": "case",
+        "case": "case-125"
+      },
+      {
+        "kind": "case",
+        "case": "case-150"
+      }
+    ],
+    "LS4": [
+      {
+        "kind": "case",
+        "case": "case-007"
+      },
+      {
+        "kind": "case",
+        "case": "case-008"
+      },
+      {
+        "kind": "case",
+        "case": "case-011"
+      },
+      {
+        "kind": "case",
+        "case": "case-013"
+      },
+      {
+        "kind": "case",
+        "case": "case-014"
+      },
+      {
+        "kind": "case",
+        "case": "case-015"
+      },
+      {
+        "kind": "case",
+        "case": "case-016"
+      },
+      {
+        "kind": "case",
+        "case": "case-017"
+      },
+      {
+        "kind": "case",
+        "case": "case-018"
+      },
+      {
+        "kind": "case",
+        "case": "case-019"
+      },
+      {
+        "kind": "case",
+        "case": "case-020"
+      },
+      {
+        "kind": "case",
+        "case": "case-021"
+      },
+      {
+        "kind": "case",
+        "case": "case-022"
+      },
+      {
+        "kind": "case",
+        "case": "case-023"
+      },
+      {
+        "kind": "case",
+        "case": "case-024"
+      },
+      {
+        "kind": "case",
+        "case": "case-025"
+      },
+      {
+        "kind": "case",
+        "case": "case-026"
+      },
+      {
+        "kind": "case",
+        "case": "case-027"
+      },
+      {
+        "kind": "case",
+        "case": "case-028"
+      },
+      {
+        "kind": "case",
+        "case": "case-029"
+      },
+      {
+        "kind": "case",
+        "case": "case-030"
+      },
+      {
+        "kind": "case",
+        "case": "case-031"
+      },
+      {
+        "kind": "case",
+        "case": "case-032"
+      },
+      {
+        "kind": "case",
+        "case": "case-033"
+      },
+      {
+        "kind": "case",
+        "case": "case-034"
+      },
+      {
+        "kind": "case",
+        "case": "case-035"
+      },
+      {
+        "kind": "case",
+        "case": "case-036"
+      },
+      {
+        "kind": "case",
+        "case": "case-037"
+      },
+      {
+        "kind": "case",
+        "case": "case-038"
+      },
+      {
+        "kind": "case",
+        "case": "case-039"
+      },
+      {
+        "kind": "case",
+        "case": "case-040"
+      },
+      {
+        "kind": "case",
+        "case": "case-041"
+      },
+      {
+        "kind": "case",
+        "case": "case-042"
+      },
+      {
+        "kind": "case",
+        "case": "case-043"
+      },
+      {
+        "kind": "case",
+        "case": "case-044"
+      },
+      {
+        "kind": "case",
+        "case": "case-045"
+      },
+      {
+        "kind": "case",
+        "case": "case-046"
+      },
+      {
+        "kind": "case",
+        "case": "case-047"
+      },
+      {
+        "kind": "case",
+        "case": "case-048"
+      },
+      {
+        "kind": "case",
+        "case": "case-049"
+      },
+      {
+        "kind": "case",
+        "case": "case-050"
+      },
+      {
+        "kind": "case",
+        "case": "case-051"
+      },
+      {
+        "kind": "case",
+        "case": "case-052"
+      },
+      {
+        "kind": "case",
+        "case": "case-053"
+      },
+      {
+        "kind": "case",
+        "case": "case-054"
+      },
+      {
+        "kind": "case",
+        "case": "case-055"
+      },
+      {
+        "kind": "case",
+        "case": "case-056"
+      },
+      {
+        "kind": "case",
+        "case": "case-057"
+      },
+      {
+        "kind": "case",
+        "case": "case-058"
+      },
+      {
+        "kind": "case",
+        "case": "case-059"
+      },
+      {
+        "kind": "case",
+        "case": "case-060"
+      },
+      {
+        "kind": "case",
+        "case": "case-061"
+      },
+      {
+        "kind": "case",
+        "case": "case-062"
+      },
+      {
+        "kind": "case",
+        "case": "case-063"
+      },
+      {
+        "kind": "case",
+        "case": "case-064"
+      },
+      {
+        "kind": "case",
+        "case": "case-065"
+      },
+      {
+        "kind": "case",
+        "case": "case-066"
+      },
+      {
+        "kind": "case",
+        "case": "case-067"
+      },
+      {
+        "kind": "case",
+        "case": "case-068"
+      },
+      {
+        "kind": "case",
+        "case": "case-069"
+      },
+      {
+        "kind": "case",
+        "case": "case-070"
+      },
+      {
+        "kind": "case",
+        "case": "case-071"
+      },
+      {
+        "kind": "case",
+        "case": "case-072"
+      },
+      {
+        "kind": "case",
+        "case": "case-073"
+      },
+      {
+        "kind": "case",
+        "case": "case-074"
+      },
+      {
+        "kind": "case",
+        "case": "case-075"
+      },
+      {
+        "kind": "case",
+        "case": "case-076"
+      },
+      {
+        "kind": "case",
+        "case": "case-077"
+      },
+      {
+        "kind": "case",
+        "case": "case-078"
+      },
+      {
+        "kind": "case",
+        "case": "case-079"
+      },
+      {
+        "kind": "case",
+        "case": "case-080"
+      },
+      {
+        "kind": "case",
+        "case": "case-081"
+      },
+      {
+        "kind": "case",
+        "case": "case-082"
+      },
+      {
+        "kind": "case",
+        "case": "case-083"
+      },
+      {
+        "kind": "case",
+        "case": "case-084"
+      },
+      {
+        "kind": "case",
+        "case": "case-085"
+      },
+      {
+        "kind": "case",
+        "case": "case-086"
+      },
+      {
+        "kind": "case",
+        "case": "case-087"
+      },
+      {
+        "kind": "case",
+        "case": "case-088"
+      },
+      {
+        "kind": "case",
+        "case": "case-089"
+      },
+      {
+        "kind": "case",
+        "case": "case-090"
+      },
+      {
+        "kind": "case",
+        "case": "case-091"
+      },
+      {
+        "kind": "case",
+        "case": "case-092"
+      },
+      {
+        "kind": "case",
+        "case": "case-093"
+      },
+      {
+        "kind": "case",
+        "case": "case-094"
+      },
+      {
+        "kind": "case",
+        "case": "case-095"
+      },
+      {
+        "kind": "case",
+        "case": "case-096"
+      },
+      {
+        "kind": "case",
+        "case": "case-097"
+      },
+      {
+        "kind": "case",
+        "case": "case-098"
+      },
+      {
+        "kind": "case",
+        "case": "case-099"
+      },
+      {
+        "kind": "case",
+        "case": "case-100"
+      },
+      {
+        "kind": "case",
+        "case": "case-101"
+      },
+      {
+        "kind": "case",
+        "case": "case-102"
+      },
+      {
+        "kind": "case",
+        "case": "case-103"
+      },
+      {
+        "kind": "case",
+        "case": "case-104"
+      },
+      {
+        "kind": "case",
+        "case": "case-105"
+      },
+      {
+        "kind": "case",
+        "case": "case-106"
+      },
+      {
+        "kind": "case",
+        "case": "case-107"
+      },
+      {
+        "kind": "case",
+        "case": "case-108"
+      },
+      {
+        "kind": "case",
+        "case": "case-109"
+      },
+      {
+        "kind": "case",
+        "case": "case-110"
+      },
+      {
+        "kind": "case",
+        "case": "case-111"
+      },
+      {
+        "kind": "case",
+        "case": "case-112"
+      },
+      {
+        "kind": "case",
+        "case": "case-113"
+      },
+      {
+        "kind": "case",
+        "case": "case-114"
+      },
+      {
+        "kind": "case",
+        "case": "case-115"
+      },
+      {
+        "kind": "case",
+        "case": "case-116"
+      },
+      {
+        "kind": "case",
+        "case": "case-117"
+      },
+      {
+        "kind": "case",
+        "case": "case-118"
+      },
+      {
+        "kind": "case",
+        "case": "case-119"
+      },
+      {
+        "kind": "case",
+        "case": "case-120"
+      },
+      {
+        "kind": "case",
+        "case": "case-121"
+      },
+      {
+        "kind": "case",
+        "case": "case-122"
+      },
+      {
+        "kind": "case",
+        "case": "case-123"
+      },
+      {
+        "kind": "case",
+        "case": "case-124"
+      },
+      {
+        "kind": "case",
+        "case": "case-125"
+      },
+      {
+        "kind": "case",
+        "case": "case-136"
+      },
+      {
+        "kind": "case",
+        "case": "case-137"
+      },
+      {
+        "kind": "case",
+        "case": "case-138"
+      },
+      {
+        "kind": "case",
+        "case": "case-139"
+      },
+      {
+        "kind": "case",
+        "case": "case-150"
+      }
+    ],
+    "LS7": [
+      {
+        "kind": "case",
+        "case": "case-010"
+      },
+      {
+        "kind": "case",
+        "case": "case-011"
+      },
+      {
+        "kind": "case",
+        "case": "case-013"
+      },
+      {
+        "kind": "case",
+        "case": "case-014"
+      },
+      {
+        "kind": "case",
+        "case": "case-015"
+      },
+      {
+        "kind": "case",
+        "case": "case-016"
+      },
+      {
+        "kind": "case",
+        "case": "case-017"
+      },
+      {
+        "kind": "case",
+        "case": "case-018"
+      },
+      {
+        "kind": "case",
+        "case": "case-019"
+      },
+      {
+        "kind": "case",
+        "case": "case-020"
+      },
+      {
+        "kind": "case",
+        "case": "case-021"
+      },
+      {
+        "kind": "case",
+        "case": "case-022"
+      },
+      {
+        "kind": "case",
+        "case": "case-023"
+      },
+      {
+        "kind": "case",
+        "case": "case-024"
+      },
+      {
+        "kind": "case",
+        "case": "case-025"
+      },
+      {
+        "kind": "case",
+        "case": "case-026"
+      },
+      {
+        "kind": "case",
+        "case": "case-027"
+      },
+      {
+        "kind": "case",
+        "case": "case-028"
+      },
+      {
+        "kind": "case",
+        "case": "case-029"
+      },
+      {
+        "kind": "case",
+        "case": "case-030"
+      },
+      {
+        "kind": "case",
+        "case": "case-031"
+      },
+      {
+        "kind": "case",
+        "case": "case-032"
+      },
+      {
+        "kind": "case",
+        "case": "case-033"
+      },
+      {
+        "kind": "case",
+        "case": "case-034"
+      },
+      {
+        "kind": "case",
+        "case": "case-035"
+      },
+      {
+        "kind": "case",
+        "case": "case-036"
+      },
+      {
+        "kind": "case",
+        "case": "case-037"
+      },
+      {
+        "kind": "case",
+        "case": "case-038"
+      },
+      {
+        "kind": "case",
+        "case": "case-039"
+      },
+      {
+        "kind": "case",
+        "case": "case-040"
+      },
+      {
+        "kind": "case",
+        "case": "case-041"
+      },
+      {
+        "kind": "case",
+        "case": "case-042"
+      },
+      {
+        "kind": "case",
+        "case": "case-043"
+      },
+      {
+        "kind": "case",
+        "case": "case-044"
+      },
+      {
+        "kind": "case",
+        "case": "case-045"
+      },
+      {
+        "kind": "case",
+        "case": "case-046"
+      },
+      {
+        "kind": "case",
+        "case": "case-047"
+      },
+      {
+        "kind": "case",
+        "case": "case-048"
+      },
+      {
+        "kind": "case",
+        "case": "case-049"
+      },
+      {
+        "kind": "case",
+        "case": "case-050"
+      },
+      {
+        "kind": "case",
+        "case": "case-051"
+      },
+      {
+        "kind": "case",
+        "case": "case-052"
+      },
+      {
+        "kind": "case",
+        "case": "case-053"
+      },
+      {
+        "kind": "case",
+        "case": "case-054"
+      },
+      {
+        "kind": "case",
+        "case": "case-055"
+      },
+      {
+        "kind": "case",
+        "case": "case-056"
+      },
+      {
+        "kind": "case",
+        "case": "case-057"
+      },
+      {
+        "kind": "case",
+        "case": "case-058"
+      },
+      {
+        "kind": "case",
+        "case": "case-059"
+      },
+      {
+        "kind": "case",
+        "case": "case-060"
+      },
+      {
+        "kind": "case",
+        "case": "case-061"
+      },
+      {
+        "kind": "case",
+        "case": "case-062"
+      },
+      {
+        "kind": "case",
+        "case": "case-063"
+      },
+      {
+        "kind": "case",
+        "case": "case-064"
+      },
+      {
+        "kind": "case",
+        "case": "case-065"
+      },
+      {
+        "kind": "case",
+        "case": "case-066"
+      },
+      {
+        "kind": "case",
+        "case": "case-067"
+      },
+      {
+        "kind": "case",
+        "case": "case-068"
+      },
+      {
+        "kind": "case",
+        "case": "case-069"
+      },
+      {
+        "kind": "case",
+        "case": "case-072"
+      },
+      {
+        "kind": "case",
+        "case": "case-073"
+      },
+      {
+        "kind": "case",
+        "case": "case-074"
+      },
+      {
+        "kind": "case",
+        "case": "case-075"
+      },
+      {
+        "kind": "case",
+        "case": "case-076"
+      },
+      {
+        "kind": "case",
+        "case": "case-077"
+      },
+      {
+        "kind": "case",
+        "case": "case-078"
+      },
+      {
+        "kind": "case",
+        "case": "case-079"
+      },
+      {
+        "kind": "case",
+        "case": "case-080"
+      },
+      {
+        "kind": "case",
+        "case": "case-081"
+      },
+      {
+        "kind": "case",
+        "case": "case-082"
+      },
+      {
+        "kind": "case",
+        "case": "case-083"
+      },
+      {
+        "kind": "case",
+        "case": "case-084"
+      },
+      {
+        "kind": "case",
+        "case": "case-085"
+      },
+      {
+        "kind": "case",
+        "case": "case-086"
+      },
+      {
+        "kind": "case",
+        "case": "case-087"
+      },
+      {
+        "kind": "case",
+        "case": "case-088"
+      },
+      {
+        "kind": "case",
+        "case": "case-089"
+      },
+      {
+        "kind": "case",
+        "case": "case-090"
+      },
+      {
+        "kind": "case",
+        "case": "case-092"
+      },
+      {
+        "kind": "case",
+        "case": "case-093"
+      },
+      {
+        "kind": "case",
+        "case": "case-094"
+      },
+      {
+        "kind": "case",
+        "case": "case-095"
+      },
+      {
+        "kind": "case",
+        "case": "case-096"
+      },
+      {
+        "kind": "case",
+        "case": "case-097"
+      },
+      {
+        "kind": "case",
+        "case": "case-098"
+      },
+      {
+        "kind": "case",
+        "case": "case-099"
+      },
+      {
+        "kind": "case",
+        "case": "case-100"
+      },
+      {
+        "kind": "case",
+        "case": "case-101"
+      },
+      {
+        "kind": "case",
+        "case": "case-102"
+      },
+      {
+        "kind": "case",
+        "case": "case-103"
+      },
+      {
+        "kind": "case",
+        "case": "case-104"
+      },
+      {
+        "kind": "case",
+        "case": "case-105"
+      },
+      {
+        "kind": "case",
+        "case": "case-106"
+      },
+      {
+        "kind": "case",
+        "case": "case-107"
+      },
+      {
+        "kind": "case",
+        "case": "case-108"
+      },
+      {
+        "kind": "case",
+        "case": "case-109"
+      },
+      {
+        "kind": "case",
+        "case": "case-110"
+      },
+      {
+        "kind": "case",
+        "case": "case-111"
+      },
+      {
+        "kind": "case",
+        "case": "case-112"
+      },
+      {
+        "kind": "case",
+        "case": "case-113"
+      },
+      {
+        "kind": "case",
+        "case": "case-114"
+      },
+      {
+        "kind": "case",
+        "case": "case-115"
+      },
+      {
+        "kind": "case",
+        "case": "case-116"
+      },
+      {
+        "kind": "case",
+        "case": "case-117"
+      },
+      {
+        "kind": "case",
+        "case": "case-118"
+      },
+      {
+        "kind": "case",
+        "case": "case-119"
+      },
+      {
+        "kind": "case",
+        "case": "case-120"
+      },
+      {
+        "kind": "case",
+        "case": "case-121"
+      },
+      {
+        "kind": "case",
+        "case": "case-122"
+      },
+      {
+        "kind": "case",
+        "case": "case-123"
+      },
+      {
+        "kind": "case",
+        "case": "case-124"
+      },
+      {
+        "kind": "case",
+        "case": "case-125"
+      },
+      {
+        "kind": "case",
+        "case": "case-150"
+      }
+    ],
+    "LS22": [
+      {
+        "kind": "case",
+        "case": "case-032"
+      },
+      {
+        "kind": "case",
+        "case": "case-033"
+      }
+    ],
+    "LS1": [
+      {
+        "kind": "case",
+        "case": "case-126"
+      },
+      {
+        "kind": "case",
+        "case": "case-127"
+      }
+    ],
+    "LS2": [
+      {
+        "kind": "case",
+        "case": "case-128"
+      },
+      {
+        "kind": "case",
+        "case": "case-129"
+      },
+      {
+        "kind": "case",
+        "case": "case-130"
+      },
+      {
+        "kind": "case",
+        "case": "case-131"
+      },
+      {
+        "kind": "case",
+        "case": "case-132"
+      },
+      {
+        "kind": "case",
+        "case": "case-133"
+      },
+      {
+        "kind": "case",
+        "case": "case-134"
+      },
+      {
+        "kind": "case",
+        "case": "case-135"
+      },
+      {
+        "kind": "case",
+        "case": "case-141"
+      }
+    ],
+    "LS6": [
+      {
+        "kind": "case",
+        "case": "case-142"
+      },
+      {
+        "kind": "case",
+        "case": "case-143"
+      },
+      {
+        "kind": "case",
+        "case": "case-144"
+      },
+      {
+        "kind": "case",
+        "case": "case-145"
+      },
+      {
+        "kind": "case",
+        "case": "case-146"
+      },
+      {
+        "kind": "case",
+        "case": "case-147"
+      }
+    ],
+    "LS38": [
+      {
+        "kind": "case",
+        "case": "case-148"
+      }
+    ],
+    "LS0": [
+      {
+        "kind": "limit",
+        "section": "Not expressible as a case",
+        "route": "- LS0: Versioning is enforced by the seal and errata process; the pairing with collection 1.3 and the collector revision are engine constants, not case inputs. Engine test: `internal/grade/steering_version_test.go:TestSteeringVersionPairing`."
+      }
+    ],
+    "LS46": [
+      {
+        "kind": "case",
+        "case": "case-080"
+      }
+    ]
+  }
+}

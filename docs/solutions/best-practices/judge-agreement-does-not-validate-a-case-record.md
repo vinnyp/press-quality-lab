@@ -1,7 +1,7 @@
 ---
 title: A case that agrees with the judge can still hold a wrong record
 date: 2026-11-24
-last_updated: 2026-12-08
+last_updated: 2026-12-13
 category: best-practices
 module: docs/specs/conformance-collection-1.0
 problem_type: best_practice
@@ -11,7 +11,8 @@ applies_when:
   - Writing or changing a judge-checked case of the conformance collection corpus
   - Writing private cases or catalogue entries in the public case format
   - Reading a green `cases` step of check.sh as evidence that the corpus is right
-tags: [corpus, test-oracle, judge, recordings, subject-file, case-mode, private-half, live-grading]
+  - Generating a kit's expected results with its own oracle script, as the steering kit's `runner.py --write-expect` does
+tags: [corpus, test-oracle, judge, recordings, subject-file, case-mode, private-half, live-grading, steering, green-twin]
 ---
 
 # A case that agrees with the judge can still hold a wrong record
@@ -47,6 +48,15 @@ So a private or separately generated case set gets the same checks as the public
 - run every case through the engine's own case harness (for live and replay cases, `TestLiveReplayCorpus` in `internal/corpusrunner`), with every comparison fatal;
 - treat any harness change needed to make a case run, such as rewriting a path or relaxing a digest, as a finding about the case until the text shows otherwise;
 - keep the private half's own runner able to do this, so a later round re-runs it.
+
+## The same gap in a generated kit (steering 1.0)
+
+The steering kit (`docs/specs/steering-collection-1.0/`) writes its cases' expected results with its own oracle, `oracle.py`, through `runner.py --write-expect`; the runner then checks each case's output against that expect and against the case's `claims`, which are written from the kit's text. During the G1 fixes of phase 6 two gaps of this kind showed up:
+
+- **A defaulted input.** The oracle built the judge's input without the run's claimed tier, and the runner filled in `scripted`. The judge sets aside trials of other tiers, so 30 live cases had expects judged as if every live trial belonged to another tier. Their claims did not state the tier's effect, every expect agreed with the oracle that wrote it, and the draft runner passed. The oracle now claims the run's tier (`test_run_claims_agent_tier` in `scripts/test_steering_oracle.py`).
+- **A cross-check that measured nothing.** What exposed the tier error was R10's green-twin check: a not-measured case names a repaired twin that must grade green, and the live twins could not. But that check had itself passed 31 twins whose seed filled the pool, so their final run launched no trial and "green" meant nothing was measured; 36 more twins were byte-identical copies forced by a rule that twins point at each other. The check now requires the twin's final run to launch a trial that is counted and held, and several cases may share one twin (`test_twin_requires_own_counted_held_trial` in `scripts/test_steering_kit.py`). The measurement-lens review of the G1 delta found the gap; rebuilding the twins exposed one more green case used as a twin whose pool was pre-filled in the same way.
+
+The rule these lead to is in `CODING_STANDARDS.md` under Tests: a script that writes expects builds every input from the case's own statement, and a check that grades a case green shows that the run measured something.
 
 ## When this applies
 

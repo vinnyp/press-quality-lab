@@ -365,15 +365,15 @@ Enrichment kept every SR, SKD, SA, SF and SAE id. The owner's planning answers o
   - **Model:** the served main-loop model is read from each assistant message's `model`, not from usage keys.
 
   Whether slash commands stay on depends on U5's finding about the pre-prompt session report. U5 found on 2026-12-12 (`docs/spikes/2026-12-12-steering-probe.md`) that a slash command's local reply stays in the model's context. The session report is therefore read through Claude Code's stream-json control protocol (`initialize`, `mcp_status` until the server is connected, `get_context_usage`), which needs no slash command. The profile adds `ENABLE_TOOL_SEARCH=false`, so every tool definition loads up front.
-- KTD11. **Pre-prompt mismatches follow SR30.** This instantiates SKD22 (governs SR23, SR30). Each trial's fresh server is listed and normalised before Claude Code starts (KTD14). The canonical form is compared with the plan's frozen list, and the session report's model with the plan's model. A difference records the new frozen list, takes no index and stops the run with its own stop kind.
+- KTD11. **Pre-prompt mismatches follow SR30.** This instantiates SKD22 (governs SR23, SR30). Each trial's fresh server is listed and normalised before Claude Code starts (KTD14). The canonical form is compared with the plan's frozen list; a difference records the new frozen list, takes no index and stops the run with `condition_changed` (harness.md step 3). After Claude Code starts, a plan model equal to none of `initialize`'s `resolvedModel` strings stops the run with `model_changed` and no trial, and records nothing new (harness.md step 8). After the prompt, `model_changed` keeps the trial under its served model's condition, at that pool's next index (LS32).
 - KTD12. **Spec defaults for gaps the requirements left open.** (session-settled: user-approved — chosen with the scope over leaving each to the specification author: each closes a path two builders would build differently.) Steering 1.0 states:
   - Trials run one at a time. Each prompt's pool is filled before the next, in the subject file's declared order (SR26, SR33).
-  - Once SR21's table makes a trial errored, `pql` stops Claude Code at once. The end kind is a harness stop, and the reported cost is charged, or the worst case without one (SR18).
+  - Once a trial or run row applies after the prompt, `pql` stops Claude Code at once, unless the trial has already ended; `call_mismatch` and `model_service` on an `api_retry` event are decided after the trial ends and stop nothing (trials.md LS30). The end kind is a harness stop, and the reported cost is charged, or the worst case without one (SR18).
   - A mixed scope runs conformance first and then steering, on separate relay segments of one relay. Steering exchanges stay out of the conformance recording set (SR2).
-  - One live run, conformance or steering, per subject-file path at a time. A lock records the holder's pid and process start time, and a lock whose holder is gone is taken over (SR27).
+  - One live run, conformance or steering, per subject-file path at a time. The lock is 1.3 QL65's exclusive non-blocking `flock`, released by the kernel when its holder exits; the recorded pid and start time are for diagnosis only (SR27; corrected 2026-12-14).
   - A run whose pools are all full still starts the subject once to check the tool list, under an approved plan (SR25, SR30).
   - The subject's traffic between tool calls is attributed to the trial's server-lifetime window, kept in the trial record and counted, not errored (SR21).
-- KTD13. **The trial observation record is the commit point.** For each trial the store writes, in order: the launch record, the prompt-sent mark, the transcript, then the observation record. Each is written by temp, fsync, rename and directory fsync, as `internal/store/store.go` writes records. Recovery runs under the lock, before any plan is stated, `--plan-only` included. A trial with a mark and no record is errored under the operator-interrupt row and charged its worst case. A launch record without a mark is a launch failure. Claude Code runs in its own process group, which the launch record names, so recovery can stop an orphaned run. Recovery's worst-case charges stay out of SR31's mean.
+- KTD13. **The trial observation record is the commit point.** For each trial the store writes, in order: the launch record, the prompt-sent mark, the transcript, then the observation record. Each is written by temp, fsync, rename and directory fsync, as `internal/store/store.go` writes records. Recovery runs under the lock, before any plan is stated, `--plan-only` included. A trial with a mark and no record is errored under `recovered`, end kind `interrupt`, and charged its worst case; it stops no run. A launch record without a mark is a `launch_interrupted` launch row, which does not stop the run when recovery wrote it (trials.md LS30, LS33). Claude Code runs in its own process group, which the launch record names, so recovery can stop an orphaned run. Recovery's worst-case charges stay out of SR31's mean.
 - KTD14. **The launch sequence is ordered, and each step waits for its peer's acknowledgement within its own bound.** For each trial, in order:
   1. Write the launch record.
   2. Open the relay segment and wait for its acknowledgement.
@@ -387,9 +387,9 @@ Enrichment kept every SR, SKD, SA, SF and SAE id. The owner's planning answers o
   10. Send the framing and the prompt.
 
   Every step's fault rows have a test in the first gateway slice: no acknowledgement, a slow acknowledgement, the peer exiting after it acknowledged, a stale helper and a second helper connection (`docs/solutions/integration-issues/cli-subject-started-before-relay-acknowledged-open.md`). A second connection with the trial's token, after Claude Code restarts a helper that exited, is journaled and errors the trial under the gateway-failure row. A connection with another trial's token is refused and logged without touching the current trial.
-- KTD15. **Two new relay window kinds, each with its own Close row and mutant test.** The lifetime window opens on the trial's segment when the subject server starts and stays active for the whole trial. A tool-call window is nested inside it: `Open` accepts a tool-call window on an active lifetime window of the same server, which today's handler refuses as a reused segment, and the handler attributes each request to the innermost active window. Traffic outside any tool-call window goes to the lifetime window. Close on a tool-call window ends attribution to that call and returns attribution to the lifetime window. Close on the lifetime window ends the segment. The lifetime window's traffic outside any tool-call window is capped at the subject's declared calls per server start (R54), which the stated maximum already counts; past the cap the relay refuses as it does in 1.2, and the trial is kept. The specification's Close table says how each row differs from conformance's server-start and tool-call rows. A test breaks each row (`docs/solutions/` learning on Close changes per window kind and mode, and #61).
+- KTD15. **Two new relay window kinds, each with its own Close row and mutant test.** The lifetime window opens on the trial's segment when the subject server starts and stays active for the whole trial. A tool-call window is nested inside it: `Open` accepts a tool-call window on an active lifetime window of the same server, which today's handler refuses as a reused segment, and the handler attributes each request to the innermost active window. Traffic outside any tool-call window goes to the lifetime window. Close on a tool-call window ends attribution to that call and returns attribution to the lifetime window. Close on the lifetime window ends the segment. The lifetime window's traffic outside any tool-call window is capped at the subject's declared calls per server start (R54), which the stated maximum already counts; past the cap the relay answers 409 and writes a refusal record, a counted `relay_refused`, and the trial is kept; this refusal is steering's own (harness.md). The specification's Close table says how each row differs from conformance's server-start and tool-call rows. A test breaks each row (`docs/solutions/` learning on Close changes per window kind and mode, and #61).
 - KTD16. **The test entry is `--agent scripted` with `--agent-script <file>`, scripted builds only.**
-  - A released build parses both flags and rejects them with exit 2 under the QT1 reading of "usage code", which steering 1.0 states (R24, R32, AE35).
+  - A released build parses the three flags `--agent`, `--agent-script` and `--trial-store` and rejects each with exit 2, `mode_usage` condition 1, rule QL58 (1.3 QL59; LS26; R24, R32, AE35). A scripted build accepts `--agent scripted` only in live mode, with both other flags and a scope that includes steering.
   - Until phase 7 builds the Claude Code driver, a released build also rejects any live steering scope with exit 2, `--plan-only` included, so no nonce is issued for a plan nothing can run.
   - A scripted run writes its pools to a store root the test entry names. The corpus always passes a temporary directory, and the live store root is refused.
 - KTD17. **Specification first, reviewed before the engine.** U7 to U9 come before U10 to U18. A review gate (G1) runs on them, before any engine unit starts, with these lenses:
@@ -467,12 +467,12 @@ stateDiagram-v2
 | Request | Released build, phase 6 | Scripted build, test entry |
 |---|---|---|
 | offline, conformance scopes | as 1.2 | as 1.2 |
-| offline, steering scopes | refused as 1.3 states | runs with the scripted agent |
+| offline, steering scopes | refused, `mode_usage`, exit 2 (QL1) | refused, `mode_usage`, exit 2 (QL1) |
 | live, conformance scopes | as 1.2 | as 1.2 |
 | live, steering scopes | exit 2 until phase 7 | runs with the scripted agent |
 | live, any compare scope | exit 2 before any plan (SR42) | exit 2 before any plan |
 | replay, steering scopes | exit 2 (SR3) | exit 2 |
-| `--agent scripted` | exit 2 (SR37) | accepted |
+| `--agent scripted` | exit 2 (SR37) | accepted only in live mode with `--agent-script`, `--trial-store` and a steering scope (QL59) |
 
 ### Output Structure
 
@@ -963,6 +963,8 @@ Then:
 
 **Verification:** the case passes under `PQL_LIVE_CORPUS=1 go test -tags scripted ./internal/corpusrunner`.
 
+**Split (2026-12-14).** The one case that lets a single trial reach the judge is a pool seeded with fifteen trials (case-018: the declared count is at least 16, and an incomplete pool is not judged). Seeding it needs the condition digests and pool files of U14 and U15. U13a, done first, runs one trial through relay, subject, gateway and agent and returns its observations (`cmd/pql/steering_trial.go`). U13b, case-018 end to end through the corpus runner, follows U15 and uses its packages rather than a parallel stand-in.
+
 ### U14. Trial journal, store, lock and recovery
 
 **Goal:** No paid trial is lost or silently rerun, and only one live run uses a subject at a time.
@@ -978,7 +980,7 @@ Then:
 **Test scenarios:**
 - Killing pql at each named point gives the recovery outcome SR27 states: before the mark, a launch failure with no index; after the mark, errored and charged its worst case.
 - A lock held by a live process refuses a second steering run and a second conformance live run on the same subject-file path.
-- A lock whose holder is gone, or whose pid now belongs to another process start, is taken over.
+- A lock whose holder is gone is free: 1.3 QL65's lock is an exclusive, non-blocking advisory `flock`, which the kernel releases when the holder exits. The recorded pid and start time are for the operator's diagnosis only; no rule reads them (corrected 2026-12-14: the earlier scenario had a pid-reuse takeover that QL65 does not state).
 - Recovery stops an orphaned process group only when its leader still has the recorded start time, and records an orphan it could not confirm.
 - Deleting a transcript changes no pool and no judge input, and the record shows the deletion.
 - An unmasked credential found by the pre-store scan stops the run under its row, and the artifact is not stored.
@@ -1004,7 +1006,7 @@ Then:
 - One errored trial at the derived minimum gives "one trial to replace", and its replacement is judged. Scripted trials in a run claiming to be live are not counted (AE14).
 - Stalls and timeouts are not held and not replaced, while a trial the harness failed to deliver is replaced (AE36).
 - A change to each condition component starts a new pool: a served annotation, the forwarded set, the model, the prompt text, a set, the framing digest, the declared count, a version and the collector revision. A Claude Code version change does not (AE29, SAE3, SAE16, SAE17).
-- Judge input over 16 MiB drops earlier pools in the stated order, and the scorecard labels them not judged.
+- A steering part over LS10's 2 MiB bound (inside judge X12's 16 MiB) drops earlier pools in the stated order, and the scorecard labels them not judged.
 - Once P0 is certain, the engine stops running that prompt. Two errored trials in a row across prompts stop the run.
 
 **Verification:** `./gate.sh` green; mutation evidence for the canonical form and the drop order.
@@ -1017,9 +1019,9 @@ Then:
 
 **Dependencies:** U15.
 
-**Files:** `internal/plan/stated.go` (the steering section, the executable's path, digest and version), `internal/plan/live.go` (mixed scope), `internal/store/approvals.go` (the cap in the approval form), `scripts/stated_plan.py`, `scripts/validate-engine-stated-plan.py`.
+**Files:** `internal/plan/stated.go` (the steering section, the executable's path, digest and version), `internal/plan/live.go` (mixed scope), `scripts/stated_plan.py`, `scripts/validate-engine-stated-plan.py`.
 
-**Approach:** Extend the stated plan with a steering section beside the conformance one. Keep `plan_version` as 1.3's schema sets it. Extend the QL27 approval form with the dollar cap, so one approval covers a mixed scope. Change `scripts/stated_plan.py` in the same commit, so the independent digest oracle and the engine agree. When U5 found that a copied executable runs, pql copies the resolved Claude Code executable into the run directory when the plan is stated, checks its digest, and launches every trial from that copy, so an update of the installed copy elsewhere does not stop an approved run (SR13).
+**Approach:** Extend the stated plan with a steering section beside the conformance one. Keep `plan_version` as 1.3's schema sets it. Keep 1.3's four-part QL27 approval: the dollar cap is stated in the plan's steering block and bound by its digest, so one approval covers a mixed scope (corrected 2026-12-14; QL27 states four parts in every scope). Change `scripts/stated_plan.py` in the same commit, so the independent digest oracle and the engine agree. When U5 found that a copied executable runs, pql copies the resolved Claude Code executable into the run directory when the plan is stated, checks its digest, and launches every trial from that copy, so an update of the installed copy elsewhere does not stop an approved run (SR13).
 
 **Test scenarios:**
 - Each writer's maximum is trials times its cap, and the API-call maximum follows SR30's formula. The Python oracle's digest equals the engine's.
@@ -1031,6 +1033,8 @@ Then:
 - A tool-list mismatch after approval records the new list and stops (SAE7).
 
 **Verification:** `./check.sh`'s stated-plan validation green.
+
+**Moved to phase 7 (2026-12-14).** Copying the resolved Claude Code executable and the two executable scenarios need a live agent; phase 6's scripted agent states `claude_code: null`, and released builds refuse live steering (KTD16). The cap check before each trial, worst-case charging and the frozen-list stops run in the trial loop, built with U17.
 
 ### U17. Grade command, test entry, refusals and report
 
@@ -1095,7 +1099,7 @@ Then:
 
 **Files:** outside every repository. The digest goes into the seal note.
 
-**Approach:** Seed mistakes across the gateway, collector, journal, plan and refusals, and write private cases. Record the catalogue's digest.
+**Approach:** Seed mistakes in what 1.3 QL63 lists for its private half (QL1's table, QL59's numbered `mode_usage` conditions and new rows, the stated plan's steering block and members by scope, the Claude credential's binding and the steering cap, recording sets made under 1.2 or 1.3, the closing of the conformance part) and in steering's gateway, collector, journal and refusals, and write private cases. A model other than the one that writes the specification and the engine writes the catalogue; its digest is recorded before the build merges, and a separately dispatched agent scores it after; the repository records counts only.
 
 **Test expectation:** none in this repository.
 
@@ -1114,7 +1118,7 @@ Then:
 **Approach:**
 1. Freeze the tested paths. Run the published suite and the launcher evidence on macOS 27.2 at that head, then the darwin scripted run over the new packages. Record each as `AGENTS.md` requires.
 2. Write both digest files.
-3. Each seal note records the ratification, the evidence, the catalogue digest, G1's outcome and the probe's record.
+3. Each seal note records the ratification, the evidence, the catalogue digest, G1's outcome and the probe's record. The steering seal note also records the re-read of LS41's price table (every value, the largest output and the context ceiling) with the date read, and that no row has a higher price set (plan-and-cost.md's two seal TODOs).
 4. The owner ratifies and merges.
 
 **Test expectation:** none. The digest check and the evidence runs are the proof.
@@ -1171,3 +1175,14 @@ Waits on: PR2 merged first.
 - Every pull request passed its review gate with no open Blocker or Major, and PR2 states its macOS evidence.
 - Every worktree and branch made for the work is removed once its work lands or is dropped.
 - No abandoned experiment, test-only helper left behind by U12, scratch file or dead code remains in any diff.
+
+## Amendments
+
+These are the changes U6 made to documents outside this plan, on 2026-12-12. The owner ratifies them together with steering 1.0 and conformance 1.3 (SR4).
+
+- **`docs/requirements.md`.** R43 now lets live mode accept `steering`, `conformance+steering` and `conformance+destructive+steering`, while replay stays conformance-only and a compare scope is still rejected as usage. In R62, "no cap and no stop for cost" now governs a run's conformance calls only; its steering trials stop at an unattended approval's dollar cap. The answer under "Settled since" on R39 and live grades now covers conformance calls, and says how a live grade's steering trials are approved and capped. The preamble lists the change with its date. The requirements digest in `internal/docrefs/docrefs_test.go` is updated, and the counts stay at 100 requirements and 60 acceptance examples.
+- **`docs/plans/2026-11-21-engine-plan.md`.**
+  - §3 says where the steering items are specified.
+  - §4 gains the four rows of KTD5, and `internal/collect`'s row no longer mentions steering trials.
+  - §5: phase 6 now builds slices g, h and j for scripted runs, and phase 7 keeps slice k. Slice i is dropped for steering 1.0.
+  - §6 restates the phase 6 and phase 7 rows for that remap.

@@ -32,3 +32,7 @@ exchanges/
 !/docs/specs/conformance-collection-1.2/recordings/**/refusals.jsonl
 !/docs/specs/conformance-collection-1.2/recordings/**/COMPLETE
 !/docs/specs/conformance-collection-1.2/recordings/**/exchanges/
+!/docs/specs/conformance-collection-1.3/recordings/**/facts.json
+!/docs/specs/conformance-collection-1.3/recordings/**/refusals.jsonl
+!/docs/specs/conformance-collection-1.3/recordings/**/COMPLETE
+!/docs/specs/conformance-collection-1.3/recordings/**/exchanges/

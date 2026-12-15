@@ -211,7 +211,7 @@ func Drive(l *Launch, prompt string, initBound, wallBound time.Duration) (Trial,
 func sendUser(stdin io.Writer, content string) <-chan error {
 	written := make(chan error, 1)
 	go func() {
-		written <- json.NewEncoder(stdin).Encode(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}})
+		written <- json.NewEncoder(stdin).Encode(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": profileFraming + "\n\n" + content}})
 	}()
 	return written
 }

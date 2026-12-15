@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "prompt-preimage.schema.json",
+  "title": "Steering prompt check identity preimage",
+  "type": "object",
+  "properties": {
+    "scheme": {
+      "const": "pql-steering-prompt-1"
+    },
+    "prompt": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+      "not": {
+        "pattern": "[\\r\\n]"
+      }
+    }
+  },
+  "required": [
+    "scheme",
+    "prompt"
+  ],
+  "additionalProperties": false
+}

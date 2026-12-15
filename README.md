@@ -50,3 +50,7 @@ Undeclared commands beyond 4,096 names or 1 MiB of names are counted but not all
 ## Live and replay grades
 
 A live grade runs the subject unconfined against its real API, after you approve its stated call count and cost. A replay grade runs the same checks against a recording of a live grade, with no call to the real API. Both run on any operating system, need `pql-relay` installed beside `pql`, and are described in [`docs/live-grading.md`](docs/live-grading.md), with what they cannot show.
+
+## Steering grades
+
+A steering grade measures whether an agent under test picks a subject's MCP tools for an authored prompt, per check, judged by the judge. A released build runs no live steering: live steering with a real agent comes in phase 7, and a released `pql` refuses every live steering scope with `mode_usage`, exit 2. A `scripted` source build runs the scripted form that the test corpus uses. See [`docs/steering.md`](docs/steering.md).

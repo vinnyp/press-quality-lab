@@ -400,6 +400,11 @@ def derive(pre, subject, recording, host):
 
 def twin_problems(cases, specs):
     """QT6 and §12: compare non-exempt expectations, never collector output."""
+    rulebook = (Path(__file__).resolve().parents[1] /
+                'docs/specs/judge-1.0/rulebook.md').read_text()
+    steering_row = next(line for line in rulebook.splitlines()
+                        if re.match(r'\s*\| Steering \|', line))
+    steering_dimensions = set(re.findall(r'`([^`]+)`', steering_row))
     mapping = load(specs / 'ids.json')
     exempt = set()
     for name, allocation in mapping.items():
@@ -418,6 +423,7 @@ def twin_problems(cases, specs):
         twin_dir = cases / twin_id
         twin = load(twin_dir / 'case.json')
         records = [load(path.parent / 'input.json'), load(twin_dir / 'input.json')]
+        mixed_scope = 'steering' in live['input']['scope']
         sets = [{r['id'] for r in record['required']} for record in records]
         exclusive_checks = sets[0] ^ sets[1]
         different_sets = sets[0] != sets[1]
@@ -429,7 +435,12 @@ def twin_problems(cases, specs):
                 books = {r['name'] for r in declaration.get('runbooks', []) if r['modes'] == [mode]}
                 books.update(r['runbook'] for r in declaration.get('modes', []) if r['modes'] == [mode])
                 preimages = load(directory / 'preimages.json')
-                exclusive.append({identifier for identifier, pre in preimages.items() if pre.get('runbook') in books})
+                allowed = {identifier for identifier, pre in preimages.items() if pre.get('runbook') in books}
+                if mixed_scope:
+                    # Judge required-check kind identifies prompts, independent of ids.
+                    record = records[len(exclusive)]
+                    allowed |= {r['id'] for r in record['required'] if r['kind'] == 'prompt'}
+                exclusive.append(allowed & exclusive_checks)
             if sets[0] - sets[1] != exclusive[0] or sets[1] - sets[0] != exclusive[1]:
                 problems.append(live['id'] + ' / ' + twin_id + ': required difference is not mode-only runbooks')
         live_baseline = (live['input']['baseline'] is not None and
@@ -442,6 +453,13 @@ def twin_problems(cases, specs):
                              ('record', 'evidence', '*', 'targets', '*'),
                              ('record', 'baseline', 'entries', '*')):
                     omitted.add('tier')
+                if mixed_scope:
+                    if route in (('record',), ('expect',), ('expect', 'report'),
+                                 ('expect', 'judge_output')):
+                        omitted |= {'scope', 'steering', 'claimed_tier'}
+                    if route in (('record', 'live', 'approval'),
+                                 ('expect', 'report', 'live', 'approval')):
+                        omitted.add('steering_cap')
                 if route == ('expect', 'report'):
                     omitted.add('mode')
                 if route in (('expect', 'report', 'live'), ('record', 'live')):
@@ -464,6 +482,10 @@ def twin_problems(cases, specs):
                         "Playback serves response headers without Content-Encoding and with a recomputed Content-Length; headers outside the kept and always-masked lists have the value pqlheader.",
                         "Replay cannot see requests holding masked values other than values the engine placed. A recording's digest proves integrity, not origin; synthetic facts guard against accident, not intent.") and not (isinstance(s, str) and re.fullmatch(
                             r'Recording date: [^;]+; digest: [^;]+; binary digest: [^;]+; MCP executable digest: [^;]+\.', s))]
+                if mixed_scope and route == ('expect', 'judge_output', 'dimensions'):
+                    rows = [r for r in rows if r['dimension'] not in steering_dimensions]
+                if mixed_scope and route == ('expect', 'judge_output', 'groups'):
+                    rows = [r for r in rows if r['group'] != 'Steering']
                 key = ('check_id' if route in (('record', 'evidence'),
                        ('live_expect', 'causes')) else 'id' if route in (('record', 'required'), ('expect', 'judge_output', 'checks')) else None)
                 if route == ('record', 'evidence', '*', 'targets'):

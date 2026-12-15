@@ -2,6 +2,7 @@ package formtest
 
 import (
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,7 +12,7 @@ import (
 
 func TestBuildLiveForms(t *testing.T) {
 	var manifest map[string]string
-	if err := json.Unmarshal(read(t, "../../docs/specs/conformance-collection-1.2/subjects/live-forms.json"), &manifest); err != nil {
+	if err := json.Unmarshal(read(t, kitpath.Resolve(".", kitpath.Active)+"/subjects/live-forms.json"), &manifest); err != nil {
 		t.Fatal(err)
 	}
 	if len(manifest) != 120 {
@@ -62,7 +63,7 @@ func TestBuildLiveChangedSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	names := []string{"go.mod", "docs/specs/conformance-collection-1.2/subjects/live-forms.json"}
+	names := []string{"go.mod", kitpath.Active + "/subjects/live-forms.json"}
 	for _, entry := range entries {
 		if strings.HasSuffix(entry.Name(), ".go") {
 			names = append(names, "testdata/live-subject/"+entry.Name())

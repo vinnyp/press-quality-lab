@@ -11,6 +11,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
+	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 	"io"
 	"strings"
 
@@ -19,6 +20,10 @@ import (
 
 // commandOptions is the parsed request handed to the pipeline.
 type commandOptions struct {
+	Agent                              string
+	AgentScript                        string
+	TrialStore                         string
+	SteeringCap                        string
 	Mode                               string
 	RecordTo                           string
 	RecordingLimit                     uint64
@@ -83,6 +88,8 @@ var collectionDependencies = func(o commandOptions) grade.Dependencies {
 	}
 	prepareGradeDependencies(o, &d)
 	prepareLiveDependencies(o, &d)
+	d.ConfigureTrials = func(trials *store.TrialStore) { configureTrialSeams(o, trials, o.Diagnostic) }
+	d.StopOrphan = func(p store.ProcessRecord) (bool, error) { return unconfined.StopOrphan(p.PGID, p.Start) }
 	return d
 }
 
@@ -130,7 +137,7 @@ func executeCollection(o commandOptions, anchor bool) error {
 	if d.Stderr == nil {
 		d.Stderr = o.Diagnostic
 	}
-	code, err := grade.Run(grade.Options{Mode: plan.Mode(o.Mode), RecordTo: o.RecordTo, ReplayFrom: o.ReplayFrom, PlanOnly: o.PlanOnly, Approve: o.Approve, ApproveSet: o.ApproveSet, SubjectFile: o.SubjectFile, BaselineSet: o.BaselineSet, RetiredSet: o.RetiredSet, AcceptSet: o.AcceptSet, Scope: o.Scope, Baseline: o.Baseline, Retired: o.Retired, Accept: o.Accept, Anchor: anchor, JSON: o.JSON, NamedListSet: o.NamedListSet, Scripted: o.Verifier == "scripted"}, d, o.Output)
+	code, err := grade.Run(grade.Options{Agent: o.Agent, AgentScript: o.AgentScript, SteeringCap: o.SteeringCap, TrialStore: o.TrialStore, Mode: plan.Mode(o.Mode), RecordTo: o.RecordTo, ReplayFrom: o.ReplayFrom, PlanOnly: o.PlanOnly, Approve: o.Approve, ApproveSet: o.ApproveSet, SubjectFile: o.SubjectFile, BaselineSet: o.BaselineSet, RetiredSet: o.RetiredSet, AcceptSet: o.AcceptSet, Scope: o.Scope, Baseline: o.Baseline, Retired: o.Retired, Accept: o.Accept, Anchor: anchor, JSON: o.JSON, NamedListSet: o.NamedListSet, Scripted: o.Verifier == "scripted"}, d, o.Output)
 	return &collectionExit{code, err}
 }
 
@@ -209,8 +216,12 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 	command.Flags().StringVar(&options.ReplayFrom, "replay-from", "", "Read a recording set for replay")
 	command.Flags().StringVar(&options.RecordTo, "record-to", "", "Write a live recording set")
 	addLiveSeamFlag(command, &options)
+	command.Flags().StringVar(&options.Agent, "agent", "", "Scripted agent (test builds only)")
+	command.Flags().StringVar(&options.AgentScript, "agent-script", "", "Scripted agent input (test builds only)")
+	command.Flags().StringVar(&options.TrialStore, "trial-store", "", "Scripted trial store (test builds only)")
+	command.Flags().StringVar(&options.SteeringCap, "steering-cap", "", "Dollar cap on steering trials")
 	command.Flags().StringVar(&options.NamedList, "named-list", "", "Named list override (refused)")
-	command.Flags().StringVar(&scope, "scope", "conformance", "Comma-separated scope tokens offline; conformance or conformance+destructive in live and replay")
+	command.Flags().StringVar(&scope, "scope", "conformance", "Comma-separated scope tokens offline; plus-separated tokens in live and replay")
 	if name == "grade" {
 		command.Flags().StringVar(&options.Baseline, "baseline", "", "Baseline file")
 	} else {
