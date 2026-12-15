@@ -38,7 +38,8 @@ env -u GATE_PART ./gate.sh
 check_uv_deps() {
 step uv-deps 'prepare Python schema dependencies'
 need uv
-PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B -c 'import jsonschema, referencing'
+# Only this step may use the network; it fetches the pinned version only.
+PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B -c 'import jsonschema, referencing'
 }
 
 check_build() {
