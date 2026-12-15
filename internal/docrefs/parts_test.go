@@ -149,7 +149,7 @@ func TestCheckPrerequisites(t *testing.T) {
 	text := string(data)
 	for _, line := range []string{
 		"env -u GATE_PART ./gate.sh",
-		"PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B -c 'import jsonschema, referencing'",
+		"PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B -c 'import jsonschema, referencing'",
 	} {
 		if !strings.Contains(text, "\n"+line+"\n") {
 			t.Errorf("missing prerequisite: %s", line)
