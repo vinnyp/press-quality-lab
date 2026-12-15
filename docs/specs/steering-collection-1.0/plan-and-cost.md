@@ -58,8 +58,8 @@
   | `claude-haiku-5-5` | `0.5` | `0.625` | `1` | `0.05` | `2.5` | `128000` | `1000000` |
 
   - A row's canonical form, which the plan's `price` holds, is `json-shapes.md` §24's price row.
-  - Each row holds the highest price set its model has at any prompt length, so its worst case is never understated: Haiku 5.5's row holds its prices for prompts over 100,000 tokens, the higher of its two sets. (TODO, seal: confirm for every row that no higher price set exists.)
-  - The table's values were read from the provider's public pricing and model pages on 2026-12-13. (TODO, seal: re-read every value, the largest output and the context ceiling included, at the seal, and record the date read in the seal note. "128K" and "1M" were read as 128,000 and 1,000,000 tokens; confirm the exact counts.)
+  - Each row holds the highest price set its model has at any prompt length, so its worst case is never understated: Haiku 5.5's row holds its prices for prompts over 100,000 tokens, the higher of its two sets. No row's model has a higher price set at any prompt length. The provider's fast mode and US-only inference are priced above the standard rates and are outside this table; LS17's environment and flags leave neither reachable in a trial.
+  - The table's values were read from the provider's public pricing and model pages on 2026-12-13 and read again, every value, on 2026-12-15, the seal's date (`steering-collection-1.0-seal.md`). The pages give the largest output as "128K tokens" and the context ceiling as "1M tokens"; the table reads them as 128,000 and 1,000,000 tokens.
   - (Informative.) The probe's model was `claude-sonnet-5-5`.
 
 - **LS42. Worst-case and expected dollars.** Every figure is an exact decimal (1.3 Terms), computed and written in shortest form.
