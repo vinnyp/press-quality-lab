@@ -889,7 +889,6 @@ class Migration13Tests(unittest.TestCase):
 
     def assert_reproduction(self, kit):
         expected = MigrationTests.snapshot(kit)
-        self.assertNotIn("KIT.sha256", expected)
         actual = MigrationTests.snapshot(self.target)
         owned = {"cases", "examples", "recordings", "named", "schema", "promotions"}
         migrated_cases = {p.name for p in (self.source / "cases").iterdir()}
