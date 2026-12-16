@@ -12,7 +12,8 @@ SPEC = importlib.util.spec_from_file_location(
 module = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(module)
 ROOT = Path(__file__).resolve().parent.parent
-CASES = ROOT / 'docs/specs/conformance-collection-1.3/cases'
+KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
+CASES = KIT / 'cases'
 PENDING = ROOT / 'internal/corpusrunner/pending.txt'
 
 
