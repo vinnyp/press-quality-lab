@@ -43,7 +43,7 @@ def expected_cases(cases, pending, shard=None):
                 raise ValueError('twin must have exactly one live owner: ' + name)
             owner = owners[0]
         if mode in ('live', 'replay'):
-            assigned = 'live-even' if int(owner.rsplit('-', 1)[1]) % 2 == 0 else 'live-odd'
+            assigned = 'live-a' if owner[-1] in '024' else 'live-b'
         else:
             assigned = 'rest'
         if assigned == shard:
@@ -97,7 +97,7 @@ def main():
     parser.add_argument('--kit', type=Path, required=True)
     parser.add_argument('--pending', type=Path, required=True)
     parser.add_argument('--copies', type=Path, required=True)
-    parser.add_argument('--shard', choices=('live-even', 'live-odd', 'rest'))
+    parser.add_argument('--shard', choices=('live-a', 'live-b', 'rest'))
     args = parser.parse_args()
     validate(args.kit, args.kit / 'cases', args.pending, args.copies, args.shard)
 

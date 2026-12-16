@@ -423,11 +423,11 @@ func casesBudget(text string) bool {
 		if section == "jobs" && indent == 2 {
 			job = key
 		}
-		if section == "jobs" && job == "cases-corpus" && indent == 4 && key == "timeout-minutes" {
+		if section == "jobs" && job == "cases-part" && indent == 4 && key == "timeout-minutes" {
 			budgets = append(budgets, strings.TrimSpace(value))
 		}
 	}
-	return reflect.DeepEqual(budgets, []string{"120"})
+	return reflect.DeepEqual(budgets, []string{"60"})
 }
 
 func TestU19CasesBudgetControls(t *testing.T) {
@@ -435,10 +435,10 @@ func TestU19CasesBudgetControls(t *testing.T) {
 		name, text string
 		want       bool
 	}{
-		{"Reordered", "jobs:\n  cases-corpus:\n    runs-on: ubuntu-24.04\n    # budget\n    timeout-minutes: 120\n", true},
-		{"Missing", "jobs:\n  cases-corpus:\n    runs-on: ubuntu-24.04\n", false},
-		{"OtherJob", "jobs:\n  gate:\n    timeout-minutes: 120\n  cases-corpus:\n    timeout-minutes: 60\n", false},
-		{"Nested", "jobs:\n  cases-corpus:\n    steps:\n      timeout-minutes: 120\n", false},
+		{"Reordered", "jobs:\n  cases-part:\n    runs-on: ubuntu-24.04\n    # budget\n    timeout-minutes: 60\n", true},
+		{"Missing", "jobs:\n  cases-part:\n    runs-on: ubuntu-24.04\n", false},
+		{"OtherJob", "jobs:\n  gate:\n    timeout-minutes: 60\n  cases-part:\n    timeout-minutes: 120\n", false},
+		{"Nested", "jobs:\n  cases-part:\n    steps:\n      timeout-minutes: 60\n", false},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			if got := casesBudget(row.text); got != row.want {

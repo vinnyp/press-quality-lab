@@ -351,8 +351,8 @@ step corpus-records 'run scripted corpus and validate stored copies'
  selection=()
  shard=()
  case "$PART" in
-  corpus-1) selection=(-run '^TestLiveReplayCorpus$/^case_[0-9]*[02468]$'); shard=(--shard live-even) ;;
-  corpus-2) selection=(-run '^TestLiveReplayCorpus$/^case_[0-9]*[13579]$'); shard=(--shard live-odd) ;;
+  corpus-1) selection=(-run '^TestLiveReplayCorpus$/^case_[0-9]*[024]$'); shard=(--shard live-a) ;;
+  corpus-2) selection=(-run '^TestLiveReplayCorpus$/^case_[0-9]*[1356789]$'); shard=(--shard live-b) ;;
   corpus-3) selection=(-skip '^TestLiveReplayCorpus$'); shard=(--shard rest) ;;
  esac
  PQL_LIVE_CORPUS=1 PQL_CORPUS_COPIES="$corpus_copies/conformance" PQL_STEERING_CORPUS_COPIES="$corpus_copies/steering" GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test -count=1 -tags scripted ./internal/corpusrunner -timeout=45m ${selection[@]+"${selection[@]}"}

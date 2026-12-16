@@ -292,13 +292,12 @@ func ciWorkflowProblems(text string) []string {
 			break
 		}
 	}
-	if !equal("jobs", "") || !equal("job", "gate-part", "cases-kits", "cases-corpus", "gate", "cases", "scan") {
+	if !equal("jobs", "") || !equal("job", "gate-part", "cases-part", "gate", "cases", "scan") {
 		problems = append(problems, "jobs")
 	}
 	for job, run := range map[string]string{
-		"gate-part":    `GATE_PART="${{ matrix.part }}" ./gate.sh`,
-		"cases-kits":   "CHECK_SKIP_GATE=1 CHECK_PART=kits ./check.sh",
-		"cases-corpus": "CHECK_SKIP_GATE=1 CHECK_PART=corpus ./check.sh",
+		"gate-part":  `GATE_PART="${{ matrix.part }}" ./gate.sh`,
+		"cases-part": `CHECK_SKIP_GATE=1 CHECK_PART="${{ matrix.part }}" ./check.sh`,
 	} {
 		body := strings.Join(fields["job."+job+".body"], "\n")
 		if strings.Count(body+"\n", "      - run: "+run+"\n") != 1 {
@@ -312,11 +311,14 @@ func ciWorkflowProblems(text string) []string {
 				problems = append(problems, "job "+key+" "+job)
 			}
 		}
-		if job == "gate-part" {
+		if job == "gate-part" || job == "cases-part" {
 			matrix := []string{
 				"      fail-fast: false",
 				"      matrix:",
 				"        part: [lint, test, test-scripted, test-necessity_test, \"test-scripted,necessity_test\", test-steering-probe]",
+			}
+			if job == "cases-part" {
+				matrix[2] = "        part: [kits-1, kits-2, corpus-1, corpus-2, corpus-3]"
 			}
 			body := fields["job."+job+".strategy body"]
 			if !equal("job."+job+".strategy", "") || !reflect.DeepEqual(body, matrix) {
@@ -332,8 +334,8 @@ func ciWorkflowProblems(text string) []string {
 			}
 			needs, result := "[gate-part]", "        env:\n          RESULT_0: ${{ needs.gate-part.result }}\n        run: '[[ \"$RESULT_0\" == success ]]'"
 			if job == "cases" {
-				needs = "[cases-kits, cases-corpus]"
-				result = "        env:\n          RESULT_0: ${{ needs.cases-kits.result }}\n          RESULT_1: ${{ needs.cases-corpus.result }}\n        run: '[[ \"$RESULT_0\" == success && \"$RESULT_1\" == success ]]'"
+				needs = "[cases-part]"
+				result = "        env:\n          RESULT_0: ${{ needs.cases-part.result }}\n        run: '[[ \"$RESULT_0\" == success ]]'"
 			}
 			if !equal("job."+job+".needs", needs) {
 				problems = append(problems, "job needs "+job)
@@ -384,7 +386,7 @@ func TestCIWorkflowControls(t *testing.T) {
 	if got := ciWorkflowProblems(text); len(got) != 0 {
 		t.Fatal(got)
 	}
-	for _, job := range []string{"gate-part", "cases-kits", "cases-corpus", "gate", "cases", "scan"} {
+	for _, job := range []string{"gate-part", "cases-part", "gate", "cases", "scan"} {
 		start := strings.Index(text, "  "+job+":\n")
 		end := len(text)
 		if next := regexp.MustCompile("\n  [^ ]").FindStringIndex(text[start+1:]); next != nil {
@@ -422,10 +424,11 @@ func TestCIWorkflowControls(t *testing.T) {
 	}
 	for _, tc := range []struct{ name, old, replacement, problem string }{
 		{"gate command", `GATE_PART="${{ matrix.part }}" ./gate.sh`, "true", "job run gate-part"},
-		{"kits command", "CHECK_SKIP_GATE=1 CHECK_PART=kits ./check.sh", "true", "job run cases-kits"},
-		{"corpus command", "CHECK_SKIP_GATE=1 CHECK_PART=corpus ./check.sh", "true", "job run cases-corpus"},
+		{"cases_command", `CHECK_SKIP_GATE=1 CHECK_PART="${{ matrix.part }}" ./check.sh`, "true", "job run cases-part"},
+		{"cases_matrix_part_absent", "part: [kits-1, kits-2,", "part: [kits-1,", "job strategy cases-part"},
 		{"matrix_part_absent", "part: [lint, test,", "part: [lint,", "job strategy gate-part"},
-		{"matrix_fail_fast", "fail-fast: false", "fail-fast: true", "job strategy gate-part"},
+		{"gate_fail_fast", "  gate-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: false", "  gate-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: true", "job strategy gate-part"},
+		{"cases_fail_fast", "  cases-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: false", "  cases-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: true", "job strategy cases-part"},
 		{"workflow defaults", "name: ci\n", "name: ci\ndefaults: {run: {shell: \"true {0}\"}}\n", "top-level key defaults"},
 		{"unknown top-level key", "name: ci\n", "name: ci\nunknown: true\n", "top-level key unknown"},
 		{"extra event", "on:\n", "on:\n  pull_request_target:\n", "events"},

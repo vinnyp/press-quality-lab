@@ -1,6 +1,7 @@
 """Shard ownership controls over the active conformance corpus."""
 import importlib.util
 import json
+import re
 from pathlib import Path
 import shutil
 import tempfile
@@ -18,38 +19,70 @@ PENDING = ROOT / 'internal/corpusrunner/pending.txt'
 class CorpusShardTests(unittest.TestCase):
     def test_partition(self):
         whole = module.expected_cases(CASES, PENDING)
-        even, odd, rest = [module.expected_cases(CASES, PENDING, shard)
-                           for shard in ('live-even', 'live-odd', 'rest')]
-        self.assertTrue(even and odd and rest)
-        self.assertEqual(even & odd, set())
-        self.assertEqual(even & rest, set())
-        self.assertEqual(odd & rest, set())
-        self.assertEqual(even | odd | rest, whole)
+        first, second, rest = [module.expected_cases(CASES, PENDING, shard)
+                               for shard in ('live-a', 'live-b', 'rest')]
+        self.assertTrue(first and second and rest)
+        self.assertEqual(first & second, set())
+        self.assertEqual(first & rest, set())
+        self.assertEqual(second & rest, set())
+        self.assertEqual(first | second | rest, whole)
+        live_count = len(first | second)
+        for shard in (first, second):
+            self.assertLessEqual(len(shard), live_count * 0.60)
+
+    def test_run_patterns_agree_with_validator(self):
+        text = (ROOT / 'check.sh').read_text()
+        patterns = []
+        for part, shard in (('corpus-1', 'live-a'), ('corpus-2', 'live-b')):
+            line, = [line for line in text.splitlines()
+                     if line.strip().startswith(part + ')')]
+            pattern = re.search(r"selection=\(-run '([^']+)'\)", line).group(1)
+            parent, subtest = pattern.split('/')
+            self.assertEqual(parent, '^TestLiveReplayCorpus$')
+            patterns.append((re.compile(subtest),
+                             module.expected_cases(CASES, PENDING, shard)))
+        expected = module.expected_cases(CASES, PENDING)
+        checked = 0
+        for path in sorted(CASES.glob('*/case.json')):
+            case = json.loads(path.read_text())
+            data = case['input']
+            if data.get('mode') not in ('live', 'replay'):
+                continue
+            if (data.get('live') or {}).get('recording') == 'twin':
+                continue
+            name = case['id']
+            matches = [bool(pattern.fullmatch(name.replace('-', '_')))
+                       for pattern, _ in patterns]
+            self.assertEqual(sum(matches), 1, name)
+            for matched, (_, selected) in zip(matches, patterns):
+                self.assertEqual(matched and name in expected, name in selected, name)
+            checked += 1
+        self.assertGreater(checked, 0)
 
     def test_real_twin_follows_owner(self):
-        even = module.expected_cases(CASES, PENDING, 'live-even')
-        self.assertIn('case-182', even)
-        self.assertIn('case-183', even)
+        first = module.expected_cases(CASES, PENDING, 'live-a')
+        self.assertIn('case-182', first)
+        self.assertIn('case-183', first)
 
     def test_twin_owner_errors(self):
         with tempfile.TemporaryDirectory(prefix='pql-corpus-shards-') as temp:
             cases = Path(temp) / 'cases'
             shutil.copytree(CASES, cases)
-            self.assertIn('case-183', module.expected_cases(cases, PENDING, 'live-even'))
+            self.assertIn('case-183', module.expected_cases(cases, PENDING, 'live-a'))
             path = cases / 'case-182/case.json'
             original = json.loads(path.read_text())
             case = json.loads(path.read_text())
             del case['input']['live']['replay_twin']
             path.write_text(json.dumps(case))
             with self.assertRaisesRegex(ValueError, '^twin must have exactly one live owner: case-183$'):
-                module.expected_cases(cases, PENDING, 'live-even')
+                module.expected_cases(cases, PENDING, 'live-a')
             path.write_text(json.dumps(original))
-            self.assertIn('case-183', module.expected_cases(cases, PENDING, 'live-even'))
+            self.assertIn('case-183', module.expected_cases(cases, PENDING, 'live-a'))
             original['id'] = 'case-999'
             (cases / 'case-999').mkdir()
             (cases / 'case-999/case.json').write_text(json.dumps(original))
             with self.assertRaisesRegex(ValueError, '^twin must have exactly one live owner: case-183$'):
-                module.expected_cases(cases, PENDING, 'live-even')
+                module.expected_cases(cases, PENDING, 'live-a')
 
 
 if __name__ == '__main__':

@@ -37,8 +37,12 @@ jobs:
           GOBIN="$HOME/.gate-tools/go/bin" go install github.com/nishanths/exhaustive/cmd/exhaustive@v0.17.1
           go mod download
       - run: GATE_PART="${{ matrix.part }}" ./gate.sh
-  cases-kits:
+  cases-part:
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [kits-1, kits-2, corpus-1, corpus-2, corpus-3]
     runs-on: ubuntu-24.04
     steps:
       - name: Refuse a draft pull request
@@ -61,36 +65,7 @@ jobs:
           GOBIN="$HOME/.gate-tools/go/bin" go install github.com/kisielk/errcheck@v1.30.0
           GOBIN="$HOME/.gate-tools/go/bin" go install github.com/nishanths/exhaustive/cmd/exhaustive@v0.17.1
           go mod download
-      - run: CHECK_SKIP_GATE=1 CHECK_PART=kits ./check.sh
-        env:
-          RULE_EVENT: ${{ github.event_name }}
-          RULE_PR_BASE: ${{ github.event.pull_request.base.sha }}
-          RULE_PUSH_BEFORE: ${{ github.event.before }}
-  cases-corpus:
-    timeout-minutes: 120
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Refuse a draft pull request
-        if: github.event_name == 'pull_request' && github.event.pull_request.draft
-        run: |
-          echo "draft: not evaluated; mark the pull request ready for review to run CI"
-          exit 1
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: .go-version
-          cache: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - name: Prepare tools and modules
-        run: |
-          GOBIN="$HOME/.gate-tools/go/bin" go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
-          GOBIN="$HOME/.gate-tools/go/bin" go install github.com/kisielk/errcheck@v1.30.0
-          GOBIN="$HOME/.gate-tools/go/bin" go install github.com/nishanths/exhaustive/cmd/exhaustive@v0.17.1
-          go mod download
-      - run: CHECK_SKIP_GATE=1 CHECK_PART=corpus ./check.sh
+      - run: CHECK_SKIP_GATE=1 CHECK_PART="${{ matrix.part }}" ./check.sh
         env:
           RULE_EVENT: ${{ github.event_name }}
           RULE_PR_BASE: ${{ github.event.pull_request.base.sha }}
@@ -111,7 +86,7 @@ jobs:
           RESULT_0: ${{ needs.gate-part.result }}
         run: '[[ "$RESULT_0" == success ]]'
   cases:
-    needs: [cases-kits, cases-corpus]
+    needs: [cases-part]
     if: always()
     timeout-minutes: 60
     runs-on: ubuntu-24.04
@@ -123,9 +98,8 @@ jobs:
           exit 1
       - name: Require every part to succeed
         env:
-          RESULT_0: ${{ needs.cases-kits.result }}
-          RESULT_1: ${{ needs.cases-corpus.result }}
-        run: '[[ "$RESULT_0" == success && "$RESULT_1" == success ]]'
+          RESULT_0: ${{ needs.cases-part.result }}
+        run: '[[ "$RESULT_0" == success ]]'
   scan:
     timeout-minutes: 60
     runs-on: ubuntu-24.04
