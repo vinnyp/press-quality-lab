@@ -314,7 +314,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/steering_callbacks_test.go":               "b13908cceed300e021d32aa4e1105bd34eb952a9074b1d26090e5372cacaaa9d",
 	"cmd/pql/steering_relay_process_test.go":           "0fb26ad71f2ae7dfae932c1a29b39a0b2b67b4e2cd20563bfb4cdd1a0c837e99",
 	"internal/scripted/agent_test.go":                  "f630fc249895866f95490819cedcef79959e9b602acab985a0689cb4e7473fe3",
-	"cmd/pql/steering_gateway_test.go":                 "3cae832ad7070404eb3a290499c44e084e8ec61f49525c142425a51c89564f99",
+	"cmd/pql/steering_gateway_test.go":                 "ca2ba8f5c6d83aee7970ddf8001848baabe11497e2b7856886fb515aa530d04c",
 	"cmd/pql/steering_helper_test.go":                  "982200dda730ad82a24931e7529e8bfd5dbbbdae84579f4c9b06233e3e51c70c",
 	"internal/steeringprobe/control_test.go":           "f6b6de26eef6813b57d32fdb2025001b756329906af4e16a2237ff880fa16d81",
 	"internal/steeringprobe/sets_unit_test.go":         "923bdae32351e4a39e964175316fb47ca2be502e2db6a66ee5d47e5fe8cbdf89",

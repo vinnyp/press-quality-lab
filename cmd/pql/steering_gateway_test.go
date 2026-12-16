@@ -2,10 +2,12 @@ package main_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -73,19 +75,50 @@ func TestSteeringGatewaySubject(t *testing.T) {
 	sink := &steeringObservations{}
 	process := startSteeringRelay(t, api.URL, sink, []relaywire.Credential{{Env: "LIVE_SUBJECT_API_KEY", Location: "header", Name: "X-API-Key", Values: []string{fixture.Credential.Key}}})
 	adapter := process.callbacks()
+	var lifetime relaywire.Close
+	var pid int
+	lifetimeClosed := false
+	originalClose := adapter.Close
+	adapter.Close = func(ctx context.Context, frame relaywire.Close) error {
+		if frame.Invocation == lifetime.Invocation && frame.Segment == lifetime.Segment {
+			lifetimeClosed = true
+			exited, err := throwaway.ProcessExited(pid)
+			if !errors.Is(err, os.ErrNotExist) && (err != nil || !exited) {
+				t.Errorf("LS25: lifetime window closed before subject server stopped: exited=%v err=%v", exited, err)
+			}
+		}
+		return originalClose(ctx, frame)
+	}
 	server, err := pql.StartSteeringGateway(pql.SteeringGatewayOptions{Subject: mcp.Options{Workspace: workspace, Copy: copy, Args: []string{"mcp"}, Revision: "2025-11-25", Budget: func(elapsed time.Duration) (mcp.Timing, error) {
 		return mcp.Timing{Elapsed: elapsed, Deadline: 10 * time.Second, Ceiling: 10 * time.Second, OverBudget: elapsed >= 10*time.Second}, nil
 	}}, Environment: unconfined.Settings{Home: home, BaseName: "LIVE_SUBJECT_BASE_URL", NeedsCredential: true, Credentials: map[string]string{"LIVE_SUBJECT_API_KEY": fixture.Credential.Key}, Declared: map[string]string{"LIVE_SUBJECT_STEERING": `{}`}}, Relay: adapter, CallsPerStart: 1, ToolCalls: map[string]int{"write_item": 1}, Server: gateway.ServerConfig{FrameBytes: 1 << 20, ResultBytes: 1 << 20, MaxResultSizeChars: 4096, CallBound: 10 * time.Second, Forwarded: map[string]int{"write_item": 1}, RefusalText: "unavailable", SubjectGoneText: "gone", SubjectFaultedText: "faulted", PastBoundText: "past bound", ResultTooLargeText: "too large", MethodNotFoundText: "unknown method", InvalidRequestText: "invalid", ServerInfo: json.RawMessage(`{"name":"service","version":"1"}`), Masker: livemask.New(nil, nil)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	lifetime := pql.SteeringLifetime(server)
 	closeServer := sync.OnceValue(server.Close)
 	defer func() {
 		if err := closeServer(); err != nil {
 			t.Error(err)
 		}
 	}()
+	lifetime = pql.SteeringLifetime(server)
+	// Observe the actual subject process on both sides of shutdown. A close
+	// callback must never see a server that could still send shutdown traffic.
+	processData, err := os.ReadFile(filepath.Join(workspace.Path(), "process.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var publication struct{ Groups []struct{ PID int } }
+	if err := json.Unmarshal(processData, &publication); err != nil {
+		t.Fatal(err)
+	}
+	if len(publication.Groups) != 1 {
+		t.Fatalf("expected one running subject: %s", processData)
+	}
+	pid = publication.Groups[0].PID
+	if exited, err := throwaway.ProcessExited(pid); err != nil || exited {
+		t.Fatalf("subject must be alive before shutdown: exited=%v err=%v", exited, err)
+	}
 	// A framed session uses the same boundary as an authenticated helper.
 	var input bytes.Buffer
 	if err := gatewaywire.WriteFrame(&input, []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"write_item","arguments":{}}}`), 1<<20); err != nil {
@@ -127,6 +160,9 @@ func TestSteeringGatewaySubject(t *testing.T) {
 	}
 	if err := closeServer(); err != nil {
 		t.Fatal(err)
+	}
+	if !lifetimeClosed {
+		t.Fatal("LS25: lifetime close was not observed")
 	}
 	sink.mu.Lock()
 	defer sink.mu.Unlock()
