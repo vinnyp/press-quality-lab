@@ -91,6 +91,18 @@ class GateControls(unittest.TestCase):
             (kit / 'KIT.sha256').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.name + '\n' for p in sorted(kit.iterdir()) if p.name != 'KIT.sha256'))
             result = run()
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            controls = subprocess.run([sys.executable, '-I', '-B', str(SCRIPTS / 'check-draft.py'), str(kit)], env=dict(os.environ, PATH=str(tools) + ':' + os.environ['PATH']), capture_output=True, text=True, check=False)
+            self.assertEqual(controls.returncode, 0, controls.stdout + controls.stderr)
+            self.assertIn('active integrity passed; steering runner runs in the cases step', controls.stdout)
+            self.assertNotIn('active integrity and runner passed', controls.stdout)
+            self.assertNotIn('steering draft evaluated', controls.stdout)
+            cases = kit / 'CASES.md'
+            data = cases.read_bytes()
+            cases.write_bytes(data[:-1] + b' ')
+            controls = subprocess.run([sys.executable, '-I', '-B', str(SCRIPTS / 'check-draft.py'), str(kit)], env=dict(os.environ, PATH=str(tools) + ':' + os.environ['PATH']), capture_output=True, text=True, check=False)
+            self.assertNotEqual(controls.returncode, 0, controls.stdout + controls.stderr)
+            self.assertIn('active integrity:', controls.stderr)
+            self.assertIn('CASES.md: FAILED', controls.stderr)
 
     def test_sealed_integrity(self):
         text = (SCRIPTS.parent / 'check.sh').read_text()

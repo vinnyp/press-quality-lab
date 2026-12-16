@@ -41,12 +41,15 @@ with tempfile.TemporaryDirectory(prefix="pql-active-controls-") as temporary:
     if result.returncode:
         raise RuntimeError("active integrity: " + result.stdout + result.stderr)
     draft = not (active / "KIT.sha256").exists() and not (active / "KIT.sha256").is_symlink()
-    runner_args = ["--draft"] if draft else ["--cases", "cases", "--judge", str(scripts.parent / "bin/pql") + " judge"]
-    result = subprocess.run(["uv", "run", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "runner.py", *runner_args], cwd=active if draft else root,
-                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), capture_output=True, text=True, timeout=900, check=False)
-    if result.returncode:
-        raise RuntimeError("active runner: " + result.stdout + result.stderr)
-    print("active integrity and runner passed")
+    if active.name.startswith("steering-collection-") and (active / "KIT.sha256").exists():
+        print("active integrity passed; steering runner runs in the cases step")
+    else:
+        runner_args = ["--draft"] if draft else ["--cases", "cases", "--judge", str(scripts.parent / "bin/pql") + " judge"]
+        result = subprocess.run(["uv", "run", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "runner.py", *runner_args], cwd=active if draft else root,
+                                env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), capture_output=True, text=True, timeout=900, check=False)
+        if result.returncode:
+            raise RuntimeError("active runner: " + result.stdout + result.stderr)
+        print("active integrity and runner passed")
 
 if active.name.startswith("steering-collection-"):
     sys.exit(0)
