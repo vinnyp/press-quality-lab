@@ -5,6 +5,7 @@ package grade
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -14,7 +15,7 @@ import (
 )
 
 func TestSteeringPlanOnlyDisclosures(t *testing.T) {
-	for _, name := range []string{"certain_P0", "outside_forwarded", "no_frozen"} {
+	for _, name := range []string{"certain_P0", "outside_forwarded", "acceptable_forwarded", "no_frozen"} {
 		t.Run(name, func(t *testing.T) {
 			o, d := steeringFaultFixture(t)
 			o.JSON = false
@@ -27,7 +28,11 @@ func TestSteeringPlanOnlyDisclosures(t *testing.T) {
 				if name == "no_frozen" {
 					return
 				}
-				if err := trials.WriteFrozen(path, store.FrozenList{Digest: "served", Served: json.RawMessage(`{"tools":[]}`)}); err != nil {
+				served := json.RawMessage(`{"tools":[]}`)
+				if name == "acceptable_forwarded" {
+					served = json.RawMessage(`{"tools":[{"name":"list_items","description":"Synthetic lookup","inputSchema":{"type":"object"}}]}`)
+				}
+				if err := trials.WriteFrozen(path, store.FrozenList{Digest: "served", Served: served}); err != nil {
 					t.Fatal(err)
 				}
 				if name != "certain_P0" {
@@ -68,7 +73,7 @@ func TestSteeringPlanOnlyDisclosures(t *testing.T) {
 			if got := strings.Contains(out.String(), "An errored trial spends the prompt's error budget"); got != want {
 				t.Fatalf("P0 disclosure=%v want=%v: %s", got, want, out.String())
 			}
-			want = name != "no_frozen"
+			want = name != "no_frozen" && name != "acceptable_forwarded"
 			if got := strings.Contains(out.String(), "None of this prompt's acceptable tools is forwarded"); got != want {
 				t.Fatalf("forwarding disclosure=%v want=%v: %s", got, want, out.String())
 			}
@@ -107,9 +112,19 @@ func TestSteeringRefusedAfterPlanPromptBeforeRecovery(t *testing.T) {
 	if code != 2 || err == nil {
 		t.Fatalf("refusal exit=%d error=%v", code, err)
 	}
-	prompt := strings.Index(out.String(), `{"check_id":`)
-	recovered := strings.Index(out.String(), "1 recovered\n")
-	if prompt < 0 || recovered < prompt {
-		t.Fatalf("prompt must precede recovery: %s", out.String())
+	got := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
+	for i, line := range got {
+		if strings.HasPrefix(line, `{"check_id":`) {
+			got = got[i:]
+			break
+		}
+	}
+	want := []string{
+		`{"check_id":"a67de18ed86abc0dd126017868e93adc8f6145c7c7e5bc7264bafc76f3adf6f8","condition":null,"declared_count":16,"earlier":[{"condition":"recovered_condition","counts":{"builds":[""],"cap_refused":0,"counted":0,"ends":{"interrupt":1},"errored":{"recovered":1},"held":0,"sequence":1,"trials":1,"versions":[]},"judged":false,"sequence":1}],"name":"find-listing","pool":{"builds":[],"cap_refused":0,"counted":0,"ends":{},"errored":{},"held":0,"sequence":null,"trials":0,"versions":[]}}`,
+		"1 recovered",
+		`{"condition":"recovered_condition","counts":{"builds":[""],"cap_refused":0,"counted":0,"ends":{"interrupt":1},"errored":{"recovered":1},"held":0,"sequence":1,"trials":1,"versions":[]},"judged":false,"sequence":1} not judged`,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("steering lines got=%q want=%q", got, want)
 	}
 }

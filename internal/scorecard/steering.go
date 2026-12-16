@@ -19,9 +19,9 @@ type SteeringLinesInput struct {
 var steeringDisclosures = []struct{ code, text string }{
 	{"sampling_unknown", "Claude Code reports no sampling settings, so every trial records sampling as unknown, and a steering baseline compares results whose sampling was unknown on both sides."},
 	{"cost_estimate", "Dollar figures are estimates at the public API's prices. Under a Claude subscription the trials are charged to the subscription's usage limits instead."},
+	{"data_to_model", "Tool results from the live account, including other people's data, are sent to Claude's model service under your subscription's terms, and the trial store keeps them until you delete them with pql steering delete-transcripts."},
 	{"writers_live", "Trials may run tools that change the live account, and tool results can carry text from other people that steers the agent toward those tools. The judge treats every trial as independent; these trials may not be."},
 	{"p0_until_renamed", "An errored trial spends the prompt's error budget, so this prompt stays not measured until its name or its condition changes."},
-	{"data_to_model", "Tool results from the live account, including other people's data, are sent to Claude's model service under your subscription's terms, and the trial store keeps them until you delete them with pql steering delete-transcripts."},
 	{"claude_code_other", "This prompt's pool was measured under other Claude Code versions than the one this run would use. A full pool is not measured again while its condition is unchanged."},
 	{"acceptable_not_forwarded", "None of this prompt's acceptable tools is forwarded, so every acceptable call is refused, and the agent's later calls also show how it reacts to the refusal."},
 }
