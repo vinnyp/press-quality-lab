@@ -5,6 +5,7 @@ package corpusrunner
 import (
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -15,6 +16,8 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/jcs"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/steering"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
@@ -168,7 +171,7 @@ func steeringSeed(t *testing.T, source, path, root string, c map[string]any, sub
 					x := "2.1.346 (Claude Code)"
 					version = &x
 				}
-				l := store.LaunchRecord{Launch: launch, SubjectFile: path, PlanDigest: zero, Prompt: name, CheckID: id, Condition: condition, DeclaredCount: count, Model: model, Sampling: sampling, SubjectDigest: subjectDigest, Index: index, WorstCase: "5.78", Agent: agent, ClaudeCode: claude, Status: "launched"}
+				l := store.LaunchRecord{Launch: launch, SubjectFile: path, PlanDigest: zero, Prompt: name, CheckID: id, Condition: condition, DeclaredCount: count, Model: model, Sampling: sampling, SubjectDigest: subjectDigest, Index: index, WorstCase: steeringSeedWorstCase(t, model), Agent: agent, ClaudeCode: claude, Status: "launched"}
 				if index == 0 {
 					sequence.Pools = append(sequence.Pools, store.PoolEntry{CheckID: id, Condition: condition, Sequence: sequence.Next})
 					sequence.Next++
@@ -177,9 +180,14 @@ func steeringSeed(t *testing.T, source, path, root string, c map[string]any, sub
 				if value, ok := group["errored_row"].(string); ok {
 					row = &value
 				}
-				cost := stringField(group["cost"])
+				var cost *string
+				charged := l.WorstCase
+				if value, ok := group["cost"].(string); ok {
+					cost = &value
+					charged = value
+				}
 				build := "synthetic"
-				observation := store.ObservationRecord{Launch: launch, Prompt: name, CheckID: id, Condition: condition, DeclaredCount: count, PlanModel: model, Index: index, Agent: agent, Started: steeringClock, Ended: steeringClock, Tier: tier, Outcome: stringField(group["outcome"]), ErroredRow: row, End: stringField(group["end"]), Calls: []store.TrialCall{}, Refusals: &store.TrialRefusals{}, Upstream: []store.TrialUpstream{}, Events: []store.TrialEvent{}, Models: []string{}, Sampling: sampling, ClaudeCodeVersion: version, SystemPrompt: "unknown", PQLBuild: &build, SubjectDigest: subjectDigest, CostReported: &cost, CostCharged: cost}
+				observation := store.ObservationRecord{Launch: launch, Prompt: name, CheckID: id, Condition: condition, DeclaredCount: count, PlanModel: model, Index: index, Agent: agent, Started: steeringClock, Ended: steeringClock, Tier: tier, Outcome: stringField(group["outcome"]), ErroredRow: row, End: stringField(group["end"]), Calls: []store.TrialCall{}, Refusals: &store.TrialRefusals{}, Upstream: []store.TrialUpstream{}, Events: []store.TrialEvent{}, Models: []string{}, Sampling: sampling, ClaudeCodeVersion: version, SystemPrompt: "unknown", PQLBuild: &build, SubjectDigest: subjectDigest, CostReported: cost, CostCharged: charged}
 				lines := []store.TranscriptLine{}
 				if group["outcome"] == "held" {
 					var tool string
@@ -247,7 +255,7 @@ func steeringSeed(t *testing.T, source, path, root string, c map[string]any, sub
 		}
 		// Existing committed rows determine the next pool index, including mixed tiers.
 		index := indices[[2]string{id, condition}]
-		l := store.LaunchRecord{Launch: launch, SubjectFile: path, PlanDigest: zero, Prompt: name, CheckID: id, Condition: condition, DeclaredCount: count, Model: stringField(section["model"]), Sampling: sampling, SubjectDigest: subjectDigest, Index: index, WorstCase: "5.78", Agent: agent, ClaudeCode: claude, Status: "launched"}
+		l := store.LaunchRecord{Launch: launch, SubjectFile: path, PlanDigest: zero, Prompt: name, CheckID: id, Condition: condition, DeclaredCount: count, Model: stringField(section["model"]), Sampling: sampling, SubjectDigest: subjectDigest, Index: index, WorstCase: steeringSeedWorstCase(t, stringField(section["model"])), Agent: agent, ClaudeCode: claude, Status: "launched"}
 		if err := st.WriteLaunch(path, l); err != nil {
 			t.Fatal(err)
 		}
@@ -374,5 +382,37 @@ func TestSteeringSeedInputs(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// steeringSeedWorstCase applies the maximal-turn formula to the engine's prices.
+func steeringSeedWorstCase(t testing.TB, model string) string {
+	t.Helper()
+	price, err := plan.SteeringPrice(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decimal := func(value any) *big.Rat {
+		r, ok := new(big.Rat).SetString(fmt.Sprint(value))
+		if !ok {
+			t.Fatalf("invalid price decimal %v", value)
+		}
+		return r
+	}
+	highest := new(big.Rat)
+	for _, key := range []string{"input", "cache_write_5m", "cache_write_1h", "cache_read"} {
+		if r := decimal(price[key]); r.Cmp(highest) > 0 {
+			highest = r
+		}
+	}
+	turn := new(big.Rat).Mul(decimal(price["context_tokens"]), highest)
+	turn.Add(turn, new(big.Rat).Mul(decimal(price["output_tokens"]), decimal(price["output"])))
+	turn.Quo(turn, big.NewRat(1000000, 1))
+	worst := turn.Add(turn, decimal(steering.Profile()["dollar_limit"]))
+	for places := 0; ; places++ {
+		text := worst.FloatString(places)
+		if decimal(text).Cmp(worst) == 0 {
+			return text
+		}
 	}
 }
