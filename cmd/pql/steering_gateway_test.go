@@ -82,9 +82,12 @@ func TestSteeringGatewaySubject(t *testing.T) {
 	adapter.Close = func(ctx context.Context, frame relaywire.Close) error {
 		if frame.Invocation == lifetime.Invocation && frame.Segment == lifetime.Segment {
 			lifetimeClosed = true
-			exited, err := throwaway.ProcessExited(pid)
-			if !errors.Is(err, os.ErrNotExist) && (err != nil || !exited) {
-				t.Errorf("LS25: lifetime window closed before subject server stopped: exited=%v err=%v", exited, err)
+			// pid is zero only when the test failed before reading it; skip, so that failure is not reported twice.
+			if pid != 0 {
+				exited, err := throwaway.ProcessExited(pid)
+				if !errors.Is(err, os.ErrNotExist) && (err != nil || !exited) {
+					t.Errorf("LS25: lifetime window closed before subject server stopped: exited=%v err=%v", exited, err)
+				}
 			}
 		}
 		return originalClose(ctx, frame)
