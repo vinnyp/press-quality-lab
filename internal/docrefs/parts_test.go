@@ -99,6 +99,33 @@ func TestGateParts(t *testing.T) {
 }
 
 func TestCheckParts(t *testing.T) {
+	data, err := os.ReadFile("../../check.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	match := regexp.MustCompile(`(?m)^case "\$PART" in ([^)]*)\) ;;`).FindStringSubmatch(string(data))
+	if match == nil {
+		t.Fatal("check part list absent")
+	}
+	var declared []string
+	for _, part := range strings.Split(match[1], "|") {
+		if part != "all" && part != "kits" && part != "corpus" {
+			declared = append(declared, part)
+		}
+	}
+	matrix := regexp.MustCompile(`(?ms)^  cases-part:\n.*?^        part: \[(.*?)\]$`).FindStringSubmatch(ciWorkflow(t))
+	if matrix == nil {
+		t.Fatal("cases matrix part list absent")
+	}
+	reader := csv.NewReader(strings.NewReader(matrix[1]))
+	reader.TrimLeadingSpace = true
+	workflowParts, err := reader.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(declared, workflowParts) {
+		t.Fatalf("check parts: script %v, workflow %v", declared, workflowParts)
+	}
 	all := listedSteps(t, "check.sh", "CHECK_PART", "all", false)
 	want := strings.Fields("gate build uv-deps kit judge-cases collection-legacy-kit-1.0 collection-legacy-kit-1.1 collection-legacy-kit-1.2 collection-state collection-kit collection-schemas collection-controls cases collection-draft live-coverage promotion-tests migration-tests recording-tests steering-captures steering-oracle engine-recording-schemas jcs-vectors ids-tests ratchet-prediction ratchet-prediction-file behaviour ids-cross-check outcomes engine-baselines corpus-schema-controls ratchet-audit-schema corpus-records export rule-growth")
 	if !reflect.DeepEqual(all, want) {
@@ -121,6 +148,43 @@ func TestCheckParts(t *testing.T) {
 	if !reflect.DeepEqual(all, union) {
 		t.Fatalf("check partition: got %v, want %v", union, all)
 	}
+	first := strings.Fields("build uv-deps kit judge-cases collection-legacy-kit-1.0 collection-legacy-kit-1.1 collection-legacy-kit-1.2 collection-state collection-kit collection-schemas collection-controls cases")
+	second := strings.Fields("build uv-deps collection-state collection-draft live-coverage promotion-tests migration-tests recording-tests steering-captures steering-oracle engine-recording-schemas jcs-vectors ids-tests ratchet-prediction ratchet-prediction-file behaviour ids-cross-check outcomes engine-baselines corpus-schema-controls ratchet-audit-schema export rule-growth")
+	seen := map[string]int{}
+	for i, part := range []string{"kits-1", "kits-2"} {
+		steps := listedSteps(t, "check.sh", "CHECK_PART", part, true)
+		expected := [][]string{first, second}[i]
+		if !reflect.DeepEqual(steps, expected) {
+			t.Fatalf("%s: got %v, want %v", part, steps, expected)
+		}
+		local := map[string]bool{}
+		for _, step := range steps {
+			if local[step] {
+				t.Fatalf("duplicate %s in %s", step, part)
+			}
+			local[step] = true
+			seen[step]++
+		}
+	}
+	for _, step := range kits {
+		count := 1
+		if step == "build" || step == "uv-deps" || step == "collection-state" {
+			count = 2
+		}
+		if seen[step] != count {
+			t.Fatalf("kits step %s count %d, want %d", step, seen[step], count)
+		}
+		delete(seen, step)
+	}
+	if len(seen) != 0 {
+		t.Fatalf("extra shard steps: %v", seen)
+	}
+	for _, part := range []string{"corpus-1", "corpus-2", "corpus-3"} {
+		if steps := listedSteps(t, "check.sh", "CHECK_PART", part, true); !reflect.DeepEqual(steps, corpus) {
+			t.Fatalf("%s: %v, want %v", part, steps, corpus)
+		}
+	}
+
 	skip := listedSteps(t, "check.sh", "CHECK_PART", "all", true)
 	if !reflect.DeepEqual(skip, want[1:]) {
 		t.Fatalf("skip gate: %v", skip)
@@ -182,5 +246,65 @@ func TestGateSuccessMessages(t *testing.T) {
 		if err != nil || string(out) != row.want {
 			t.Fatalf("%s: %v: %q, want %q", row.part, err, out, row.want)
 		}
+	}
+}
+
+func TestCheckCorpusDefaultArguments(t *testing.T) {
+	data, err := os.ReadFile("../../check.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []struct{ marker, want string }{
+		{" PQL_LIVE_CORPUS=1 PQL_CORPUS_COPIES=", "--offline --with jsonschema==4.23.0 -- go test -count=1 -tags scripted ./internal/corpusrunner -timeout=45m"},
+		{" PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py", "--offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit kit --pending internal/corpusrunner/pending.txt --copies copies/conformance"},
+	} {
+		var line string
+		for _, candidate := range strings.Split(string(data), "\n") {
+			if strings.HasPrefix(candidate, row.marker) {
+				line = candidate
+			}
+		}
+		if line == "" {
+			t.Fatalf("corpus command absent: %s", row.marker)
+		}
+		// Run the actual command with empty optional arrays, as all and corpus do.
+		// The stand-in prints arguments without building or validating anything.
+		script := "selection=(); shard=(); corpus_copies=copies; COLLECTION_KIT=kit; uv() { shift; printf '%s\\n' \"$@\"; }; " + line
+		out, err := exec.Command("bash", "-euc", script).CombinedOutput()
+		if err != nil || !reflect.DeepEqual(strings.Fields(string(out)), strings.Fields(row.want)) {
+			t.Fatalf("default corpus arguments: %v: %s, want %s", err, out, row.want)
+		}
+	}
+}
+
+// TestCheckSteeringRecordParts evaluates only the condition guarding validation.
+func TestCheckSteeringRecordParts(t *testing.T) {
+	data, err := os.ReadFile("../../check.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := regexp.MustCompile(`(?ms)^check_corpus_records\(\) \{\n(.*?)^\}`).FindStringSubmatch(string(data))
+	if block == nil {
+		t.Fatal("corpus-records block absent")
+	}
+	condition := regexp.MustCompile(`(?m)^ if (\[\[.*\]\]); then\n.*test_validate_steering_records\.py$`).FindStringSubmatch(block[1])
+	if condition == nil {
+		t.Fatal("steering records validation condition absent")
+	}
+	for _, part := range []string{"all", "corpus", "kits", "kits-1", "kits-2", "corpus-1", "corpus-2", "corpus-3"} {
+		t.Run(strings.ReplaceAll(part, "-", "_"), func(t *testing.T) {
+			cmd := exec.Command("bash", "-euc", "PART=$1; if "+condition[1]+"; then printf true; else printf false; fi", "condition", part)
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("evaluate condition: %v: %s", err, out)
+			}
+			want := "false"
+			if part == "all" || part == "corpus" || part == "corpus-3" {
+				want = "true"
+			}
+			if string(out) != want {
+				t.Fatalf("steering records validation for %s: got %s, want %s", part, out, want)
+			}
+		})
 	}
 }

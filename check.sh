@@ -10,7 +10,7 @@ trap 'status=$?; if (( status != 0 )); then echo "CHECK FAILED at step: $STEP (e
 step() { STEP="$1"; echo "==> [$STEP] $2"; }
 need() { command -v "$1" >/dev/null || fail "$1 not found on PATH"; }
 PART="${CHECK_PART:-all}"
-case "$PART" in all|corpus|kits) ;; *) echo "CHECK ERROR: unknown part '$PART'" >&2; exit 2 ;; esac
+case "$PART" in all|corpus|kits|kits-1|kits-2|corpus-1|corpus-2|corpus-3) ;; *) echo "CHECK ERROR: unknown part '$PART'" >&2; exit 2 ;; esac
 LIST_STEPS=0
 if [[ "${1:-}" == --list-steps ]]; then LIST_STEPS=1; shift; fi
 run_step() {
@@ -18,8 +18,9 @@ run_step() {
  case "$name" in
    gate) [[ "$PART" == all && "${CHECK_SKIP_GATE:-0}" != 1 ]] || return 0 ;;
    build|collection-state|uv-deps) ;; # Shared prerequisites for kits and corpus.
-   corpus-records) [[ "$PART" != kits ]] || return 0 ;;
-   *) [[ "$PART" != corpus ]] || return 0 ;;
+   corpus-records) [[ "$PART" == all || "$PART" == corpus* ]] || return 0 ;;
+   kit|judge-cases|collection-legacy-kit-*|collection-validation) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-1 ]] || return 0 ;;
+   *) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-2 ]] || return 0 ;;
  esac
  if [[ "$LIST_STEPS" == 1 && "$name" == collection-validation ]]; then
    printf '%s\n' collection-kit collection-schemas collection-controls cases
@@ -121,7 +122,7 @@ kit_roots=()
 kit_drafts=()
 source scripts/kit-state.sh
 while read -r family kit_path <&3; do
-if [[ "$PART" == corpus && "$family" != conformance ]]; then continue; fi
+if [[ "$PART" == corpus* && "$family" != conformance ]]; then continue; fi
 mkdir "$collection_tmp/$family"
 kit_state "$ROOT/$kit_path" "$collection_tmp/$family"
 kit_families+=("$family")
@@ -255,6 +256,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
 
 check_recording_tests() {
 step recording-tests 'test synthetic recording generator and checker'
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_validate_corpus_records.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_make_recordings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_recordings.py
 }
@@ -346,10 +348,19 @@ step corpus-records 'run scripted corpus and validate stored copies'
  corpus_copies=$(mktemp -d "${TMPDIR:-/tmp}/pql-corpus-records.XXXXXX")
  trap 'rm -rf "$corpus_copies"' EXIT
  mkdir -p "$corpus_copies/conformance" "$corpus_copies/steering"
- PQL_LIVE_CORPUS=1 PQL_CORPUS_COPIES="$corpus_copies/conformance" PQL_STEERING_CORPUS_COPIES="$corpus_copies/steering" GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test -count=1 -tags scripted ./internal/corpusrunner -timeout=45m
- PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit "$COLLECTION_KIT" --pending internal/corpusrunner/pending.txt --copies "$corpus_copies/conformance"
+ selection=()
+ shard=()
+ case "$PART" in
+  corpus-1) selection=(-run '^TestLiveReplayCorpus$/^case_[0-9]*[024]$'); shard=(--shard live-a) ;;
+  corpus-2) selection=(-run '^TestLiveReplayCorpus$/^case_[0-9]*[1356789]$'); shard=(--shard live-b) ;;
+  corpus-3) selection=(-skip '^TestLiveReplayCorpus$'); shard=(--shard rest) ;;
+ esac
+ PQL_LIVE_CORPUS=1 PQL_CORPUS_COPIES="$corpus_copies/conformance" PQL_STEERING_CORPUS_COPIES="$corpus_copies/steering" GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test -count=1 -tags scripted ./internal/corpusrunner -timeout=45m ${selection[@]+"${selection[@]}"}
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit "$COLLECTION_KIT" --pending internal/corpusrunner/pending.txt --copies "$corpus_copies/conformance" ${shard[@]+"${shard[@]}"}
+ if [[ "$PART" == all || "$PART" == corpus || "$PART" == corpus-3 ]]; then
  PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B -m unittest discover -s scripts -p test_validate_steering_records.py
  PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-steering-records.py --kit docs/specs/steering-collection-1.0 --pending internal/corpusrunner/steering-pending.txt --copies "$corpus_copies/steering"
+ fi
 )
 }
 
