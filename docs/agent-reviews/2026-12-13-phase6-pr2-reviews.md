@@ -596,3 +596,22 @@ Commit ids in this log name commits on the working branch. The pull request carr
 | 21 | `planRelayRefusal`'s rule allowlist removed | test | `validateRefusalFacts` guards the only path in | No change |
 
 **Residual risk.** The released Claude Code agent does not implement `agent.CredentialScanner`, so the Claude-credential scans run only in tests until phase 7's live agent. The pull request states this.
+
+## Round 18 (build): the executable-bit fix (`51a9fbf0`)
+
+The macOS evidence at `bee235b5` failed three real-verifier cases because the 1.3 kit had been copied without file modes (`conformance-collection-1.3-seal.md`). Commit `51a9fbf0` restores mode 755 on the 216 computation scripts and adds `TestCollectionKitExecutableModes`. A Claude `peer-code-reviewer`, which did not write the change, reviewed it read-only.
+
+The reviewer confirmed that 1.2 and 1.3 now have the same 218 executable paths (the 216 scripts and two promotion fixtures that were already executable), that the commit changes modes only, so no file digest moves, and that the zero-count floor stops a wrong root or an empty glob from passing.
+
+Mutations, run on the tree at `51a9fbf0` and reverted with `chmod`:
+
+- `chmod u-x` on `subjects/adds-command/computations/count-after-add.sh` in 1.3: `ComputationShebangs` fails at `modes_test.go:54` naming the file. `CopiedExecutables` passes, because the group and other execute bits are still set (finding 4).
+- `chmod a-x` on `promotions/list-mode/head-overlay/named/list.jsonl` in 1.3, which has no `#!` line: only `CopiedExecutables` fails, at `modes_test.go:93` naming the file.
+- Both reverted: the test passes.
+
+| # | Finding | Raised by | Verify | Disposition |
+|---|---|---|---|---|
+| 1 | No mutation is recorded for the new test (CODING_STANDARDS.md) | code | Confirmed: the commit message records none | Recorded above |
+| 2 | `CopiedExecutables` always compares against 1.2, not the kit the active one was copied from | code | Confirmed at `modes_test.go:66`; 1.3 is the active kit and was copied from 1.2, so it covers this pull request | Deferred: the next kit, copied from 1.3, compares against its own source. Changing the test now would change a path the macOS evidence tested |
+| 3 | The walk callbacks call `os.Lstat` instead of using the `fs.DirEntry` | code | Confirmed | Deferred, nit |
+| 4 | The owner execute bit is required in one subtest and any execute bit in the other | code | Confirmed by the first mutation | Deferred, nit: `ComputationShebangs` catches the case `CopiedExecutables` lets through |
