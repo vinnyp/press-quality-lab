@@ -114,12 +114,42 @@ func (p *steeringRelayProcess) send(f relaywire.Frame) {
 		p.t.Fatal(err)
 	}
 }
+func TestSteeringRelayNextReturnsBufferedFrameBeforeError(t *testing.T) {
+	for i := 0; i < 1000; i++ {
+		frame := &relaywire.Final{}
+		p := &steeringRelayProcess{
+			t:      t,
+			frames: make(chan relaywire.Frame, 128),
+			errors: make(chan error, 1),
+		}
+		p.frames <- frame
+		p.errors <- io.EOF
+		if got := p.next(); got != frame {
+			t.Fatalf("iteration %d: next returned %v, want buffered final frame", i, got)
+		}
+		select {
+		case err := <-p.errors:
+			if err != io.EOF {
+				t.Fatalf("iteration %d: error = %v, want EOF", i, err)
+			}
+		default:
+			t.Fatalf("iteration %d: EOF was not preserved", i)
+		}
+	}
+}
+
 func (p *steeringRelayProcess) next() relaywire.Frame {
 	p.t.Helper()
 	select {
 	case f := <-p.frames:
 		return f
 	case err := <-p.errors:
+		select {
+		case f := <-p.frames:
+			p.errors <- err
+			return f
+		default:
+		}
 		p.t.Fatalf("relay read: %v", err)
 	case <-time.After(15 * time.Second):
 		p.t.Fatal("relay report timeout")

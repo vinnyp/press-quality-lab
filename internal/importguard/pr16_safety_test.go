@@ -312,7 +312,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/store/subject_lock_test.go":              "0138c166a47760f1ce2a8e70a999276ede9144a3cb2bf5981e067adf11afd3fe",
 	"cmd/pql/steering_trial_test.go":                   "d1a4f33ffb229be7185f1dfa5d1587c2f5b2b996893157253eb5eb1c3806ce1d",
 	"cmd/pql/steering_callbacks_test.go":               "b13908cceed300e021d32aa4e1105bd34eb952a9074b1d26090e5372cacaaa9d",
-	"cmd/pql/steering_relay_process_test.go":           "0fb26ad71f2ae7dfae932c1a29b39a0b2b67b4e2cd20563bfb4cdd1a0c837e99",
+	"cmd/pql/steering_relay_process_test.go":           "313e101fc930be48c06fc0597309dcab1ce3dff678fb4ceef1d820011784c679",
 	"internal/scripted/agent_test.go":                  "f630fc249895866f95490819cedcef79959e9b602acab985a0689cb4e7473fe3",
 	"cmd/pql/steering_gateway_test.go":                 "034e3952f971b0bdd412df2f1b4b7763c0482c1704d5733bbe64a661bb99a1be",
 	"cmd/pql/steering_helper_test.go":                  "982200dda730ad82a24931e7529e8bfd5dbbbdae84579f4c9b06233e3e51c70c",
