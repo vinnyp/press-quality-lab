@@ -152,40 +152,9 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 			}
 			result.RealHomeChanged = len(paths) > 0
 		}
-		if len(liveArray(stated["writers"])) > 0 {
-			result.Disclosures = append(result.Disclosures, "writers_live")
-		}
-		for _, prompt := range result.Prompts {
-			id, e := steering.PromptID(prompt.Name)
-			if e != nil {
-				err = errors.Join(err, e)
-				continue
-			}
-			entries := []steering.Trial{}
-			for _, pool := range result.Pools {
-				if pool.CheckID == id && pool.Condition == prompt.Condition {
-					for _, v := range pool.Observations {
-						entries = append(entries, v.Trial)
-					}
-				}
-			}
-			if steering.Count(entries, prompt.Count, result.Tier).CertainP0 {
-				result.Disclosures = append(result.Disclosures, "p0_until_renamed")
-			}
-			if result.FrozenAfter != nil {
-				tools := snapshot.Forwarded
-				acceptable := []string{}
-				for _, v := range liveArray(liveObject(p.Subject["steering"])["prompts"]) {
-					v := liveObject(v)
-					if v["name"] == prompt.Name {
-						acceptable = liveStrings(liveArray(v["acceptable"]))
-					}
-				}
-				if !slices.ContainsFunc(acceptable, func(name string) bool { return slices.Contains(tools, name) }) {
-					result.Disclosures = append(result.Disclosures, "acceptable_not_forwarded")
-				}
-			}
-		}
+		var disclosureErr error
+		result.Disclosures, disclosureErr = grade.SteeringDisclosures(result, stated, liveObject(p.Subject["steering"]), snapshot.Forwarded)
+		err = errors.Join(err, disclosureErr)
 	}()
 	section := liveObject(p.Subject["steering"])
 	live := liveObject(p.Subject["live"])
@@ -235,6 +204,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 				return nil, e
 			}
 			result.FrozenAfter = &f.Digest
+			snapshot.Forwarded = steering.Forwarded(names, p.Subject, o.Scope)
 			result.Stop = steering.Stop{Kind: "condition_changed"}
 			return names, &steeringStopped{"condition_changed"}
 		}

@@ -188,6 +188,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var trials *store.TrialStore
 	var steeringRun *record.SteeringInput
 	var steeringPreview *record.SteeringInput
+	var steeringSection strictjson.Object
 	var steeringDeleted []int
 	defer func() {
 		if subjectLock != nil {
@@ -359,12 +360,15 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if refreshGate != nil {
 			refreshGate()
 		}
-		preview := steeringRun == nil && o.PlanOnly && result.statedPlan != nil && steeringPreview != nil
+		preview := steeringRun == nil && result.statedPlan != nil && steeringPreview != nil
 		if preview {
 			steeringRun = steeringPreview
 			stated := subjectObject(result.statedPlan["steering"])
-			if len(subjectArray(stated["writers"])) > 0 {
-				steeringRun.Disclosures = append(steeringRun.Disclosures, "writers_live")
+			var disclosureErr error
+			steeringRun.Disclosures, disclosureErr = SteeringDisclosures(*steeringRun, stated, steeringSection, steeringStrings(stated["forwarded"]))
+			if disclosureErr != nil {
+				code = 70
+				err = errors.Join(err, disclosureErr)
 			}
 			for _, trial := range result.recovery.Trials {
 				steeringRun.Added = append(steeringRun.Added, record.SteeringTrial{Prompt: trial.Prompt, Observation: SteeringObservation(trial, "")})
@@ -677,7 +681,12 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				if snapshotErr != nil {
 					return 70, snapshotErr
 				}
+				steeringSection = subjectObject(s["steering"])
 				steeringPreview = &record.SteeringInput{Agent: o.Agent, Tier: "live", Prompts: snapshot.Prompts, Pools: snapshot.Pools, Spent: "0"}
+				if snapshot.Frozen != nil {
+					digest := snapshot.Frozen.Digest
+					steeringPreview.FrozenBefore, steeringPreview.FrozenAfter = &digest, &digest
+				}
 				if o.Agent == "scripted" {
 					steeringPreview.Tier = "scripted"
 				}
