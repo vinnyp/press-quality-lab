@@ -1,6 +1,7 @@
 ---
 title: Get the Linux checks green on a commit before a macOS evidence run starts at it
 date: 2026-12-01
+last_updated: 2026-12-16
 category: best-practices
 module: macOS evidence
 problem_type: best_practice
@@ -10,7 +11,8 @@ applies_when:
   - A change needs a long macOS evidence run, such as the published confinement suite, at its pull request's head
   - A branch has been built and gated only on a Mac and has not yet been pushed
   - A test asserts on a build of the released binary
-tags: [macos-evidence, ci, linux, goos, cross-compile, workflow, suite]
+  - A pull request seals a kit after its macOS evidence, so the kits' sealed-mode checks run only after the evidence
+tags: [macos-evidence, ci, linux, goos, cross-compile, workflow, suite, seal, kit-digest]
 ---
 
 # Get the Linux checks green on a commit before a macOS evidence run starts at it
@@ -26,6 +28,10 @@ The branch for PR #40 was built, gated and checked locally on a Mac across more 
 Push the branch, or open the pull request as a draft, and let the Linux checks pass on a commit before starting a multi-hour macOS evidence run at that commit. Start the evidence run only on a commit whose `gate`, `cases` and `scan` jobs are green.
 
 A local `gate.sh` on a Mac does not stand in for the Linux CI. The gate builds for darwin, and vets and lints for both darwin and linux, but it runs the tests only on the host (`gate.sh`, the `darwin-*` and `linux-*` steps beside the test step). A test whose result depends on the host passes on the Mac and can still fail on the Linux runner (`.github/workflows/ci.yml`, `runs-on`).
+
+Green Linux checks on a draft kit say nothing about the same kit sealed. A pull request that seals a kit adds its `KIT.sha256` after the evidence, because the digest covers the final text. So every check that reads the real kit's digest file runs its sealed path for the first time on that commit. In #68 two did and failed, one after the other. On the seal commit, `scripts/check-draft.py` ran the steering runner with the conformance runner's arguments. It already checked a temporary copy with a generated digest, but it chose the runner's arguments from the source kit, which had no digest, so the copy never reached that branch. On the commit that fixed it, `scripts/test_migrate_collection.py` failed, because it required the 1.3 kit to hold no digest file. `check.sh` stops at its first failed step, so the first failure hid the second. Neither fix touched a tested path, so the evidence stood, but a sealed-path failure inside the engine would have forced another full run.
+
+Before the evidence run, make a throwaway commit that adds each kit's `KIT.sha256`, computed with the formula `scripts/kit-state.sh` uses for its temporary copies (that script writes only into a copy, so run the same formula on the real kit). Run `CHECK_SKIP_GATE=1 ./check.sh`, which covers both the kits and corpus parts; the corpus part also reads the kit's state, through `kit_state`. Fix each failure on the branch and run it again until it passes, then drop the throwaway commit. `CODING_STANDARDS.md` (Tests) states the rule for the checks themselves.
 
 ## Why This Matters
 
