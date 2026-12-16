@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$PWD"
-BASELINE_SCHEMA_KIT=docs/specs/conformance-collection-1.2
+BASELINE_SCHEMA_KIT=$(cat scripts/kitpath.txt)
 STEP=preflight
 # Never call fail() inside a subshell.
 fail() { if [[ -n "${collection_tmp:-}" ]]; then rm -rf "$collection_tmp"; fi; trap - EXIT; echo "CHECK FAILED at step: $STEP ($1)" >&2; exit 1; }
@@ -38,6 +38,7 @@ env -u GATE_PART ./gate.sh
 check_uv_deps() {
 step uv-deps 'prepare Python schema dependencies'
 need uv
+# Only this step may use the network; it fetches the pinned version only.
 PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B -c 'import jsonschema, referencing'
 }
 
@@ -89,7 +90,7 @@ need uv
 (
  cd docs/specs/judge-1.0
 JUDGE="${ROOT//\'/\'\\\'\'}"
-PYTHONDONTWRITEBYTECODE=1 uv run runner.py --judge "'$JUDGE/bin/pql' judge" --cases cases
+PYTHONDONTWRITEBYTECODE=1 uv run --offline runner.py --judge "'$JUDGE/bin/pql' judge" --cases cases
 )
 }
 
@@ -102,6 +103,11 @@ step collection-legacy-kit-1.0 'verify sealed collection 1.0 digest'
 check_collection_legacy_kit_1_1() {
 step collection-legacy-kit-1.1 'verify sealed collection 1.1 digest'
 (cd docs/specs/conformance-collection-1.1 && shasum -a 256 -c --quiet KIT.sha256)
+}
+
+check_collection_legacy_kit_1_2() {
+step collection-legacy-kit-1.2 'verify sealed collection 1.2 digest'
+(cd docs/specs/conformance-collection-1.2 && shasum -a 256 -c --quiet KIT.sha256)
 }
 
 check_collection_state() {
@@ -176,12 +182,12 @@ step collection-schemas "validate $family schemas and examples"
 if [[ "$COLLECTION_DRAFT" == 1 ]]; then
  (
  cd "$ROOT/$kit_path"
- PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B runner.py --draft
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B runner.py --draft
  )
 else
  (
  cd "$COLLECTION_KIT"
- PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B - <<'PYCODE'
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B - <<'PYCODE'
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path.cwd()))
@@ -193,11 +199,21 @@ fi
 step collection-controls "verify $family integrity and runner controls"
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py "$kit_path"
 step cases "run $family judge-checked cases"
-if [[ -d "$COLLECTION_KIT/cases" ]]; then
+if [[ "$family" == steering ]]; then
+ # The steering runner checks every case against its oracle and the real judge; a draft kit's run did so above.
+ if [[ "$COLLECTION_DRAFT" == 1 ]]; then
+  echo 'steering cases checked by the draft run'
+ else
+  (
+  cd "$COLLECTION_KIT"
+  PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B runner.py
+  )
+ fi
+elif [[ -d "$COLLECTION_KIT/cases" ]]; then
  (
  cd "$COLLECTION_KIT"
  JUDGE="${ROOT//\'/\'\\\'\'}"
- PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B runner.py --cases cases --judge "'$JUDGE/bin/pql' judge"
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B runner.py --cases cases --judge "'$JUDGE/bin/pql' judge"
  )
 else
  echo 'no cases yet'
@@ -207,10 +223,20 @@ COLLECTION_KIT="$CONFORMANCE_KIT"
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py docs/specs/conformance-collection-1.1
 }
 
+check_collection_draft() {
+step collection-draft 'check active conformance draft'
+if [[ "${kit_drafts[0]}" == 1 ]]; then
+ (
+ cd "$ROOT/${kit_paths[0]}"
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B runner.py --draft
+ )
+fi
+}
+
 check_live_coverage() {
 step live-coverage 'report live corpus coverage and enforce complete marker'
 coverage_flag=
-if PYTHONDONTWRITEBYTECODE=1 python3 -I -B -c 'from pathlib import Path; import sys; sys.exit("Corpus: complete" not in Path("docs/specs/conformance-collection-1.2/CASES.md").read_text().splitlines())'; then
+if PYTHONDONTWRITEBYTECODE=1 python3 -I -B -c 'from pathlib import Path; import sys; sys.exit("Corpus: complete" not in Path(sys.argv[1]).read_text().splitlines())' "$COLLECTION_KIT/CASES.md"; then
  coverage_flag=--strict
 fi
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/live-coverage.py ${coverage_flag:+"$coverage_flag"}
@@ -223,7 +249,7 @@ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -
 
 check_migration_tests() {
 step migration-tests 'test collection migration and gate controls'
-PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_migrate_collection.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_migrate_collection.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
 }
 
@@ -231,6 +257,18 @@ check_recording_tests() {
 step recording-tests 'test synthetic recording generator and checker'
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_make_recordings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_recordings.py
+}
+
+check_steering_captures() {
+step steering-captures 'check steering captures and test their guard'
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-steering-captures.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_steering_captures.py
+}
+
+check_steering_oracle() {
+step steering-oracle 'test the steering oracle against its vectors'
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_steering_oracle.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_steering_kit.py
 }
 
 check_engine_recording_schemas() {
@@ -246,10 +284,10 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_generate_jcs_vectors.py
 
 check_ids_tests() {
 step ids-tests 'test canonical JSON and collection check ids'
-PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_collection_ids.py
-PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_live_required.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_collection_ids.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_live_required.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_build_live_case.py
-PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_stated_plan.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_stated_plan.py
 }
 
 check_ratchet_prediction() {
@@ -269,7 +307,7 @@ step ratchet-prediction-file 'verify committed ratchet prediction'
 
 check_behaviour() {
 step behaviour 'validate behaviour schemas and agreement'
-PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/check-behaviour.py "$COLLECTION_KIT"
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/check-behaviour.py "$COLLECTION_KIT"
 }
 
 check_ids_cross_check() {
@@ -288,18 +326,18 @@ step engine-baselines 'export and independently validate engine baselines'
  baseline_copies=$(mktemp -d "${TMPDIR:-/tmp}/pql-engine-baselines.XXXXXX")
  trap 'rm -rf "$baseline_copies"' EXIT
  PQL_BASELINE_EXPORTS="$baseline_copies" go test -tags scripted ./internal/grade -run '^(TestPR17Anchor|TestPR17AE19|TestPR17AE31|TestPR17AE33Lifecycle|TestPR17OutsideScopeList|TestPR17AnchorFaultOutput)$' -count=1
- PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/validate-engine-baselines.py --kit "$ROOT/$BASELINE_SCHEMA_KIT" --copies "$baseline_copies"
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-engine-baselines.py --kit "$ROOT/$BASELINE_SCHEMA_KIT" --copies "$baseline_copies"
 )
 }
 
 check_corpus_schema_controls() {
 step corpus-schema-controls 'exercise schema validation with sealed examples'
-PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_corpus_schema.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_corpus_schema.py
 }
 
 check_ratchet_audit_schema() {
 step ratchet-audit-schema 'cross-check derivation audit labels'
-PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/test_ratchet_audit_schema.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_ratchet_audit_schema.py
 }
 
 check_corpus_records() {
@@ -307,8 +345,11 @@ step corpus-records 'run scripted corpus and validate stored copies'
 (
  corpus_copies=$(mktemp -d "${TMPDIR:-/tmp}/pql-corpus-records.XXXXXX")
  trap 'rm -rf "$corpus_copies"' EXIT
- PQL_LIVE_CORPUS=1 PQL_CORPUS_COPIES="$corpus_copies" GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test -count=1 -tags scripted ./internal/corpusrunner -timeout=45m
- PYTHONDONTWRITEBYTECODE=1 uv run --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit "$COLLECTION_KIT" --pending internal/corpusrunner/pending.txt --copies "$corpus_copies"
+ mkdir -p "$corpus_copies/conformance" "$corpus_copies/steering"
+ PQL_LIVE_CORPUS=1 PQL_CORPUS_COPIES="$corpus_copies/conformance" PQL_STEERING_CORPUS_COPIES="$corpus_copies/steering" GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test -count=1 -tags scripted ./internal/corpusrunner -timeout=45m
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit "$COLLECTION_KIT" --pending internal/corpusrunner/pending.txt --copies "$corpus_copies/conformance"
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B -m unittest discover -s scripts -p test_validate_steering_records.py
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-steering-records.py --kit docs/specs/steering-collection-1.0 --pending internal/corpusrunner/steering-pending.txt --copies "$corpus_copies/steering"
 )
 }
 
@@ -336,12 +377,16 @@ run_step kit check_kit
 run_step judge-cases check_judge_cases
 run_step collection-legacy-kit-1.0 check_collection_legacy_kit_1_0
 run_step collection-legacy-kit-1.1 check_collection_legacy_kit_1_1
+run_step collection-legacy-kit-1.2 check_collection_legacy_kit_1_2
 run_step collection-state check_collection_state
 run_step collection-validation check_collection_validation
+run_step collection-draft check_collection_draft
 run_step live-coverage check_live_coverage
 run_step promotion-tests check_promotion_tests
 run_step migration-tests check_migration_tests
 run_step recording-tests check_recording_tests
+run_step steering-captures check_steering_captures
+run_step steering-oracle check_steering_oracle
 run_step engine-recording-schemas check_engine_recording_schemas
 run_step jcs-vectors check_jcs_vectors
 run_step ids-tests check_ids_tests

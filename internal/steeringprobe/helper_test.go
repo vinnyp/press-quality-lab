@@ -4,6 +4,7 @@ package steeringprobe
 
 import (
 	"bufio"
+	"debug/buildinfo"
 	"encoding/json"
 	"errors"
 	"io"
@@ -17,6 +18,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/fakeapi"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"github.com/vinnyp/press-quality-lab/internal/gateway"
+	"github.com/vinnyp/press-quality-lab/internal/gatewaywire"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/mcp"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
@@ -25,11 +27,19 @@ import (
 
 func TestHelperGateway(t *testing.T) {
 	helper := filepath.Join(t.TempDir(), "probe-helper")
-	build := exec.Command("go", "build", "-tags=steering_probe", "-o", helper, "./helper")
+	build := exec.Command("go", "build", "-tags=steering_probe", "-o", helper, "../../cmd/pql")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build helper: %v %s", err, out)
 	}
-	binary := formtest.BuildLiveFromManifest(t, "internal/formtest/testdata/steering-forms.json", "steering")
+	info, err := buildinfo.ReadFile(helper)
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := gatewaywire.BuildIdentity(info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
 	w, err := throwaway.BeginAt(filepath.Join(t.TempDir(), "work"))
 	if err != nil {
 		t.Fatal(err)
@@ -62,7 +72,7 @@ func TestHelperGateway(t *testing.T) {
 	}
 	server, err := gateway.StartServer(mcp.Options{Workspace: w, Copy: copy, Args: []string{"mcp"}, Launcher: unconfined.Launcher{}, Environment: env, Revision: "2025-11-25", Budget: func(elapsed time.Duration) (mcp.Timing, error) {
 		return mcp.Timing{Elapsed: elapsed, Deadline: 10 * time.Second, Ceiling: 10 * time.Second, OverBudget: elapsed >= 10*time.Second}, nil
-	}}, gateway.ServerConfig{FrameBytes: 1 << 20, ResultBytes: 1 << 20, MaxResultSizeChars: 4096, CallBound: 10 * time.Second, Forwarded: policy, RefusalText: "This tool is unavailable.", SubjectGoneText: "The subject has stopped.", SubjectFaultedText: "The subject returned a malformed answer.", PastBoundText: "The tool exceeded its time limit.", ResultTooLargeText: "The tool result exceeded its size limit.", MethodNotFoundText: "This method is unavailable.", InvalidRequestText: "The request is invalid.", ServerInfo: json.RawMessage(`{"name":"probe","version":"1"}`), Masker: livemask.New(nil, nil)})
+	}}, gateway.ServerConfig{FrameBytes: 1 << 20, ResultBytes: 1 << 20, MaxResultSizeChars: 4096, CallBound: 10 * time.Second, Forwarded: policy, RefusalText: "This tool is unavailable.", SubjectGoneText: "The subject has stopped.", SubjectFaultedText: "The subject returned a malformed answer.", PastBoundText: "The tool exceeded its time limit.", ResultTooLargeText: "The tool result exceeded its size limit.", MethodNotFoundText: "This method is unavailable.", InvalidRequestText: "The request is invalid.", ServerInfo: json.RawMessage(`{"name":"service","version":"1"}`), Masker: livemask.New(nil, nil)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +81,7 @@ func TestHelperGateway(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	listener, err := gateway.Listen("", gateway.Config{Token: "synthetic-token", BuildID: "synthetic-build", Version: 1, FrameBytes: 1 << 20, AcceptTimeout: 10 * time.Second, HelloTimeout: 10 * time.Second})
+	listener, err := gateway.Listen("", gateway.Config{Token: "synthetic-token", BuildID: identity, Version: 1, FrameBytes: 1 << 20, AcceptTimeout: 10 * time.Second, HelloTimeout: 10 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +105,7 @@ func TestHelperGateway(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if allowed != "mcp__probe__*" {
+	if allowed != "mcp__service__*" {
 		t.Fatalf("allowed prefix %q", allowed)
 	}
 	raw, err := os.ReadFile(configPath)
@@ -114,7 +124,7 @@ func TestHelperGateway(t *testing.T) {
 	if len(config.Servers) != 1 {
 		t.Fatalf("servers %s", raw)
 	}
-	entry := config.Servers["probe"]
+	entry := config.Servers["service"]
 	child := exec.Command(entry.Command, entry.Args...)
 	child.Env = []string{"HOME=" + dir, "PATH=/usr/bin:/bin"}
 	stdin, err := child.StdinPipe()
@@ -136,15 +146,15 @@ func TestHelperGateway(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := stdin.Close(); err != nil {
-		t.Fatal(err)
-	}
 	scanner := bufio.NewScanner(stdout)
 	responses := []string{}
-	for scanner.Scan() {
+	for len(responses) < 4 && scanner.Scan() {
 		responses = append(responses, scanner.Text())
 	}
 	if err := scanner.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if err := stdin.Close(); err != nil {
 		t.Fatal(err)
 	}
 	if err := child.Wait(); err != nil {

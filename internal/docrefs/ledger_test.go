@@ -188,7 +188,7 @@ func proofExists(root, cases, id string, p ruleProof) bool {
 		if !regexp.MustCompile(`^case-[0-9]{3,}$`).MatchString(p.Case) {
 			return false
 		}
-		kits := []string{kitpath.Active, "docs/specs/conformance-collection-1.2"}
+		kits := []string{kitpath.Active}
 		if strings.HasPrefix(id, "LS") {
 			kits = []string{kitpath.Steering}
 		}
@@ -563,7 +563,7 @@ func TestRuleExtractionControls(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(directory, "rules.md"), []byte(definition), 0600); err != nil {
 			t.Fatal(err)
 		}
-		draft := filepath.Join(root, "docs/specs/conformance-collection-1.2")
+		draft := filepath.Join(root, kitpath.Active)
 		if err := os.MkdirAll(draft, 0700); err != nil {
 			t.Fatal(err)
 		}
@@ -635,7 +635,7 @@ func TestScriptLedgerControls(t *testing.T) {
 // QT6: a ledger case must exist and cite the exact clause it proves.
 func TestLedgerCaseProof(t *testing.T) {
 	root := t.TempDir()
-	directory := filepath.Join(root, "docs/specs/conformance-collection-1.2/cases/case-999")
+	directory := filepath.Join(root, kitpath.Active+"/cases/case-999")
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,18 @@
+{
+  "digest": "781743d1d4271e26bd10a8ac2705c0c8db3effdef306c96e77e0d4c27f77e55b",
+  "recorded": "2026-12-13T12:00:00Z",
+  "served": {
+    "instructions": null,
+    "tools": [
+      {
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "_meta": {
+          "anthropic/maxResultSizeChars": 65536
+        },
+        "description": "List synthetic items.",
+        "inputSchema": {},
+        "annotations": {}
+      }
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+{"script_version":"1.0","model":"claude-sonnet-5-5","sampling":null,"launches":[{"prompt":"find-listing","launch":"ok","session":null,"served_models":["claude-sonnet-5-5"],"messages":[{"model":null,"calls":[{"name":"echo_result","arguments":{}}],"rejected":[],"unsent":[],"omitted":[],"refuses":false}],"end":"no_result","cost":"0.1","evidence":null}]}

@@ -6,13 +6,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
 func TestReplaySchemaExamples(t *testing.T) {
 	root := matchObject(t, replaySchemaText)
 	for _, invalid := range []bool{false, true} {
-		base := "../../docs/specs/conformance-collection-1.2/examples"
+		base := kitpath.Resolve(".", kitpath.Active) + "/examples"
 		if invalid {
 			base += "/invalid"
 		}

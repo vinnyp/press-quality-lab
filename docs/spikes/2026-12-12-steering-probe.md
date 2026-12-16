@@ -8,7 +8,7 @@ The probe asks whether Claude Code can run a steering trial the way the steering
 
 The probe ran first on the synthetic steering form, then read-only on a real subject the owner chose. It is the paid run of plan unit U5, `docs/plans/2026-12-11-1225-feat-steering-collection-spec-plan.md`.
 
-**Status:** complete on 2026-12-12. Every SR45 check is recorded as passed, or the owner has ruled on it (see the owner rulings below). One route the plan expected to use failed. The probe found a replacement route, and the replacement passed.
+**Status:** complete on 2026-12-12. Every check this probe ran is recorded as passed, or the owner has ruled on it (see the owner rulings below). Four SR45 checks were not run here: identical listings across fresh starts of the owner's chosen grade subject, and that subject's tool-token count, ran as zero-cost probes on 2026-12-13; the framing sent byte for byte ran in the capture run of 2026-12-13 (`docs/spikes/2026-12-13-steering-captures.md`); how Claude Code treats each served field, and helper restart and stop signalling, were not run and are left to phase 7's smoke run. One route the plan expected to use failed. The probe found a replacement route, and the replacement passed.
 
 ## What ran
 

@@ -17,6 +17,15 @@ func Begin() (*Workspace, error) {
 	return BeginAt(parent)
 }
 
+// BeginSteering sweeps abandoned groups using steering's termination grace.
+func BeginSteering() (*Workspace, error) {
+	parent, err := RunParent()
+	if err != nil {
+		return nil, err
+	}
+	return beginAt(parent, EndSteeringGroup)
+}
+
 // RunParent resolves the shared parent of engine-owned per-run directories.
 func RunParent() (string, error) {
 	temp, err := filepath.EvalSymlinks(os.TempDir())
@@ -29,10 +38,14 @@ func RunParent() (string, error) {
 // BeginAt performs startup against an explicit parent, including the real sweep
 // and kernel identity publication. Tests supply a private temporary parent.
 func BeginAt(parent string) (*Workspace, error) {
+	return beginAt(parent, EndGroup)
+}
+
+func beginAt(parent string, end func(int) error) (*Workspace, error) {
 	if err := os.Mkdir(parent, 0700); err != nil && !errors.Is(err, os.ErrExist) {
 		return nil, err
 	}
-	if err := Sweep(parent, ProcessStart); err != nil {
+	if err := Sweep(parent, ProcessStart, SweepOptions{End: end}); err != nil {
 		return nil, err
 	}
 	start, err := ProcessStart(os.Getpid())

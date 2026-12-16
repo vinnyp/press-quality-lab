@@ -123,20 +123,28 @@ type Config struct {
 type Invocation struct {
 	ID, Segment, Server, Stimulus, Command    string
 	Given, NotNeeded, Discovery, Tool, Engine bool
+	Lifetime, SteeringTool                    bool
+	CallLimit                                 int
 }
 
 type segment struct {
-	fault  error
-	inv    Invocation
-	active bool
-	ctx    context.Context
-	cancel context.CancelFunc
-	wg     sync.WaitGroup
-	reads  []*subjectRead
+	parent   *segment
+	children []*segment
+	calls    int
+	fault    error
+	inv      Invocation
+	active   bool
+	ctx      context.Context
+	cancel   context.CancelFunc
+	wg       sync.WaitGroup
+	reads    []*subjectRead
+	pending  map[chan struct{}]struct{}
 }
 
 // Handler is a bare HTTP handler: no ServeMux path cleaning precedes vetting.
 type Handler struct {
+	activeRequests int
+	drained        *sync.Cond
 	sinkFault      error
 	all            sync.WaitGroup
 	stopped        bool
@@ -226,7 +234,9 @@ func NewHandler(c Config, tr http.RoundTripper, sink Sink, playback Playback) (*
 		return nil, errors.New("invalid relay bounds or dependencies")
 	}
 	gradeCtx, gradeCancel := context.WithCancel(context.Background())
-	return &Handler{gradeCtx: gradeCtx, gradeCancel: gradeCancel, cfg: c, origin: u, transport: tr, sink: sink, playback: playback, epoch: time.Now(), segments: map[string]*segment{}, derived: map[string]bool{}, canaries: map[string]int{}, canaryPending: map[string]chan struct{}{}, paceSlot: make(chan struct{}, 1), badForms: credentialForms(c.Credentials, true), wholeForms: wholeCredentialForms(c.Credentials)}, nil
+	h := &Handler{gradeCtx: gradeCtx, gradeCancel: gradeCancel, cfg: c, origin: u, transport: tr, sink: sink, playback: playback, epoch: time.Now(), segments: map[string]*segment{}, derived: map[string]bool{}, canaries: map[string]int{}, canaryPending: map[string]chan struct{}{}, paceSlot: make(chan struct{}, 1), badForms: credentialForms(c.Credentials, true), wholeForms: wholeCredentialForms(c.Credentials)}
+	h.drained = sync.NewCond(&h.mu)
+	return h, nil
 }
 
 // Ready fixes the zero of all reports at the ready report.
@@ -239,14 +249,26 @@ func (h *Handler) Open(v Invocation) error {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if old := h.segments[v.Segment]; old != nil && (old.active || old.inv.Server == "" || old.inv.Server != v.Server) {
+	old := h.segments[v.Segment]
+	if v.Lifetime && (v.Server == "" || v.Tool || v.SteeringTool || v.CallLimit < 0) {
+		return errors.New("invalid lifetime window")
+	}
+	if v.SteeringTool && (old == nil || !old.active || !old.inv.Lifetime || old.inv.Server != v.Server || v.CallLimit < 0) {
+		return errors.New("tool window requires active lifetime of same server")
+	}
+	if !v.SteeringTool && old != nil && (old.inv.Lifetime || old.parent != nil || old.active || old.inv.Server == "" || old.inv.Server != v.Server) {
 		return errors.New("relay segment already used")
 	}
 	if h.ordinals == nil {
 		h.ordinals = map[string]int64{}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	h.segments[v.Segment] = &segment{inv: v, active: true, ctx: ctx, cancel: cancel}
+	next := &segment{inv: v, active: true, ctx: ctx, cancel: cancel}
+	if v.SteeringTool {
+		next.parent = old
+		old.children = append(old.children, next)
+	}
+	h.segments[v.Segment] = next
 	return nil
 }
 
@@ -255,17 +277,44 @@ func (h *Handler) Open(v Invocation) error {
 func (h *Handler) Close(id, seg string) error {
 	h.mu.Lock()
 	s := h.segments[seg]
+	if s != nil && s.parent != nil && s.parent.inv.ID == id {
+		s = s.parent
+		h.segments[seg] = s
+	}
 	if s == nil || s.inv.ID != id || !s.active {
 		h.mu.Unlock()
 		return errors.New("unknown relay invocation")
 	}
+	var lifetimePending []chan struct{}
+	if s.inv.SteeringTool {
+		for done := range s.parent.pending {
+			lifetimePending = append(lifetimePending, done)
+		}
+	}
 	s.active = false
+	if s.inv.SteeringTool {
+		h.segments[seg] = s.parent
+	}
 	h.closeReads(s)
-	if !s.inv.Tool && !s.inv.Engine {
+	if s.inv.Lifetime {
+		for _, child := range s.children {
+			child.active = false
+			child.cancel()
+		}
+	}
+	if !s.inv.Tool && !s.inv.Engine && !s.inv.SteeringTool {
 		s.cancel()
 	}
 	h.mu.Unlock()
 	s.wg.Wait()
+	for _, done := range lifetimePending {
+		<-done
+	}
+	if s.inv.Lifetime {
+		for _, child := range s.children {
+			child.wg.Wait()
+		}
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return errors.Join(s.fault, h.sinkFault)
@@ -278,9 +327,16 @@ func (h *Handler) Stop() error {
 	h.gradeCancel()
 	all := make([]*segment, 0, len(h.segments))
 	for _, s := range h.segments {
+		if s.parent != nil {
+			s = s.parent
+		}
 		s.active = false
 		h.closeReads(s)
 		s.cancel()
+		for _, child := range s.children {
+			child.cancel()
+			all = append(all, child)
+		}
 		all = append(all, s)
 	}
 	h.mu.Unlock()
@@ -313,8 +369,16 @@ func (h *Handler) reportFor(id string, err error) {
 	h.mu.Lock()
 	h.fault = errors.Join(h.fault, err)
 	for _, s := range h.segments {
+		if s.parent != nil {
+			s = s.parent
+		}
 		if s.inv.ID == id {
 			s.fault = errors.Join(s.fault, err)
+		}
+		for _, child := range s.children {
+			if child.inv.ID == id {
+				child.fault = errors.Join(child.fault, err)
+			}
 		}
 	}
 	h.mu.Unlock()
@@ -381,7 +445,14 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		return
 	}
 	h.all.Add(1)
-	defer h.all.Done()
+	h.activeRequests++
+	defer func() {
+		h.mu.Lock()
+		h.activeRequests--
+		h.drained.Broadcast()
+		h.mu.Unlock()
+		h.all.Done()
+	}()
 	s, relative, status := h.vet(r)
 	rule := "QL29"
 	if s != nil && s.inv.Discovery {
@@ -404,17 +475,26 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 
 	running := []string{}
 	for _, v := range h.segments {
+		if v.parent != nil && v.parent.active {
+			running = append(running, v.parent.inv.ID)
+		}
 		if v.active {
 			running = append(running, v.inv.ID)
 		}
 	}
 	sort.Strings(running)
 	var id string
+	var reported chan struct{}
 	registered := s != nil && s.active
 	if s != nil {
 		id = s.inv.ID
 		if registered {
 			s.wg.Add(1)
+			reported = make(chan struct{})
+			if s.pending == nil {
+				s.pending = map[chan struct{}]struct{}{}
+			}
+			s.pending[reported] = struct{}{}
 		}
 	}
 	start := time.Since(h.epoch)
@@ -432,7 +512,7 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		openErr = h.sink.OwnInterval(id, ordinal, true, start)
 	}
 	reading := &subjectRead{}
-	if registered && status == 0 && !s.inv.Tool && !s.inv.Engine {
+	if registered && status == 0 && !s.inv.Tool && !s.inv.Engine && !s.inv.SteeringTool {
 		s.reads = append(s.reads, reading)
 	}
 	defer func() {
@@ -450,7 +530,13 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		started = nil
 	}
 	if registered {
-		defer s.wg.Done()
+		defer func() {
+			h.mu.Lock()
+			delete(s.pending, reported)
+			close(reported)
+			h.mu.Unlock()
+			s.wg.Done()
+		}()
 	}
 	setHeaderBody(r)
 	if status == 0 || registered {
@@ -515,11 +601,16 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 	var cut bool
 	var readErr error
 	if !headerCut || status != 0 {
+		if s != nil && s.inv.Lifetime {
+			reading.ctx = s.ctx
+		} else if s != nil && s.inv.SteeringTool {
+			reading.ctx = s.parent.ctx
+		}
 		raw, cut, readErr = h.readSubject(controller, r.Body, whole, reading)
 	}
 	h.mu.Lock()
 	reading.finished = true
-	serverIncomplete := s != nil && s.inv.Server != "" && !s.inv.Tool && !s.inv.Engine && reading.closed && !reading.cleanBeforeClose
+	serverIncomplete := s != nil && s.inv.Server != "" && !s.inv.Tool && !s.inv.Engine && !s.inv.SteeringTool && reading.closed && !reading.cleanBeforeClose
 	if status == 0 && (readErr != nil || serverIncomplete) {
 		h.reserveRefusal(reading)
 	}
@@ -720,6 +811,19 @@ func (h *Handler) serveHTTP(w http.ResponseWriter, r *http.Request, started func
 		e.Class = Classify(ci)
 		respond(403, []byte("pql: credential not supplied by the engine"))
 		return
+	}
+	if s.inv.Lifetime || s.inv.SteeringTool {
+		h.mu.Lock()
+		s.calls++
+		over := s.calls > s.inv.CallLimit
+		h.mu.Unlock()
+		if over {
+			suppressExchange = true
+			req.Target = r.RequestURI
+			h.reportFor(id, h.sink.Refusal(Refusal{Invocation: id, Rule: "LS25", Status: 409, Request: req, Server: s.inv.Server}))
+			w.WriteHeader(409)
+			return
+		}
 	}
 	h.mu.Lock()
 	identified := h.identified
@@ -1062,4 +1166,21 @@ func (h *Handler) paceExchange(ctx context.Context, e *Exchange) error {
 	e.Own = end - start
 	h.reportFor(e.Invocation, h.sink.OwnInterval(e.Invocation, e.Ordinal, false, end))
 	return err
+}
+
+// Checkpoint cuts pending request reads and acknowledges after their reports.
+// Requests admitted while it drains see the cancelled read context too.
+func (h *Handler) Checkpoint(acknowledge func(uint64) error) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.gradeCancel()
+	for h.activeRequests != 0 {
+		h.drained.Wait()
+	}
+	h.gradeCtx, h.gradeCancel = context.WithCancel(context.Background())
+	if h.sinkFault != nil {
+		return h.sinkFault
+	}
+	// Hold admission through the acknowledgement: later requests belong to steering.
+	return acknowledge(h.unreadable)
 }

@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "event.schema.json",
+  "title": "Steering collection 1.0 event",
+  "description": "LS30: the closed object defined in json-shapes.md; relationships beyond the keyword subset are checked on examples by the draft runner.",
+  "type": "object",
+  "properties": {
+    "row": {
+      "enum": [
+        "subject_error",
+        "subject_gone",
+        "subject_hang",
+        "subject_faulted",
+        "upstream_failure",
+        "relay_refused",
+        "exchange_bound",
+        "subject_credential_seen",
+        "gateway_refusal",
+        "model_refusal"
+      ]
+    },
+    "call": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "row",
+    "call"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "row": {
+            "const": "subject_hang"
+          }
+        },
+        "required": [
+          "row"
+        ]
+      },
+      "then": {
+        "properties": {
+          "call": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "row": {
+            "const": "subject_faulted"
+          }
+        },
+        "required": [
+          "row"
+        ]
+      },
+      "then": {
+        "properties": {
+          "call": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "row": {
+            "const": "gateway_refusal"
+          }
+        },
+        "required": [
+          "row"
+        ]
+      },
+      "then": {
+        "properties": {
+          "call": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "row": {
+            "const": "model_refusal"
+          }
+        },
+        "required": [
+          "row"
+        ]
+      },
+      "then": {
+        "properties": {
+          "call": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

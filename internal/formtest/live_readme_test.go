@@ -2,6 +2,7 @@ package formtest
 
 import (
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"regexp"
 	"slices"
 	"testing"
@@ -10,7 +11,7 @@ import (
 // TestLiveFormsDocumented ties the README inventory to the sealed manifest.
 func TestLiveFormsDocumented(t *testing.T) {
 	var manifest map[string]string
-	if err := json.Unmarshal(read(t, "../../docs/specs/conformance-collection-1.2/subjects/live-forms.json"), &manifest); err != nil {
+	if err := json.Unmarshal(read(t, kitpath.Resolve(".", kitpath.Active)+"/subjects/live-forms.json"), &manifest); err != nil {
 		t.Fatal(err)
 	}
 	documented := liveREADMEForms(string(read(t, "../../testdata/live-subject/README.md")))

@@ -39,3 +39,21 @@ func TestU18ReleaseSeamRefusal(t *testing.T) {
 		})
 	}
 }
+
+func TestReleaseClockSeamRefusal(t *testing.T) {
+	saved := runGrade
+	t.Cleanup(func() { runGrade = saved })
+	called := false
+	runGrade = func(commandOptions) error { called = true; return nil }
+	var out, diagnostic bytes.Buffer
+	args := []string{"grade", "absent", "--mode", "live", "--json"}
+	if code := run(args, strings.NewReader(""), &out, &diagnostic); code != 0 || !called {
+		t.Fatalf("control: %d %s", code, diagnostic.String())
+	}
+	called = false
+	diagnostic.Reset()
+	code := run(append(args, "--seam", "clock=2026-12-13T00:00:00Z"), strings.NewReader(""), &out, &diagnostic)
+	if code != 2 || called || !strings.Contains(diagnostic.String(), `"rule":"QL58"`) {
+		t.Fatalf("released clock seam: code=%d called=%v diagnostic=%s", code, called, diagnostic.String())
+	}
+}

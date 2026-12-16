@@ -21,6 +21,7 @@ import (
 // release. The runner pin query reads GOVERSION without building a binary.
 var suiteBuildExemptions = map[string]string{
 	"internal/importguard/TestToolMutations":                  "Linux gate control compiles deliberately invalid throwaway modules.",
+	"cmd/pql/TestSteeringRunRequestBound":                     "Engine control lowers the relay request limit; it is not release evidence.",
 	"cmd/pql-suite/goVersion":                                 "Runner pin query reads go env GOVERSION without building.",
 	"internal/confine/TestMacOSEnvironmentDescriptorProbe":    "Engine knockout overlays the descriptor environment probe.",
 	"internal/confine/TestMacOSSelfTestWrongOutput":           "Engine knockout overlays a self-test's output.",
@@ -277,6 +278,7 @@ func TestSuiteBuildExemptionsOutsideManifest(t *testing.T) {
 	// this control's coverage along with the implementation table.
 	expected := map[string]string{
 		"internal/importguard/TestToolMutations":                  "Linux gate control compiles deliberately invalid throwaway modules.",
+		"cmd/pql/TestSteeringRunRequestBound":                     "Engine control lowers the relay request limit; it is not release evidence.",
 		"cmd/pql-suite/goVersion":                                 "Runner pin query reads go env GOVERSION without building.",
 		"internal/confine/TestMacOSEnvironmentDescriptorProbe":    "Engine knockout overlays the descriptor environment probe.",
 		"internal/confine/TestMacOSSelfTestWrongOutput":           "Engine knockout overlays a self-test's output.",

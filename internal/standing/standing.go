@@ -22,7 +22,9 @@ const (
 	CarryForwardManifestSHA256 = "ccf749cff326aa344a62df4a705694dee8bf8eeb81a95002c8ef08de936b6ff1"
 )
 
-const ActiveManifestSHA256 = "4c45fbdbfb9f79cf86aea99372c163d800e0e2340d2cde907c81ed4c6450ef0d"
+const ActiveManifestSHA256 = "8ab3ca4271693d6d2658a9bec142a191b636edefdc95bdf6048ec550930e4c72"
+
+const Collection12ManifestSHA256 = "4c45fbdbfb9f79cf86aea99372c163d800e0e2340d2cde907c81ed4c6450ef0d"
 
 // Identity identifies exactly the bytes parsed, including their final LF.
 type Identity struct {
@@ -245,5 +247,6 @@ func matchesVersion(e Entry, carryForward bool) bool {
 	if e.SpecVersion == kitpath.Version {
 		return e.ManifestSHA256 == ActiveManifestSHA256
 	}
-	return carryForward && e.SpecVersion == kitpath.Collection11Version && e.ManifestSHA256 == CarryForwardManifestSHA256
+	return carryForward && ((e.SpecVersion == kitpath.Collection11Version && e.ManifestSHA256 == CarryForwardManifestSHA256) ||
+		(e.SpecVersion == kitpath.Collection12Version && e.ManifestSHA256 == Collection12ManifestSHA256))
 }

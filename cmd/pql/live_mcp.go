@@ -429,7 +429,7 @@ func (s *liveCommandSource) openReady(frame relaywire.Open, recording unconfined
 	case <-ready:
 		return nil
 	case <-s.relay.Faulted():
-		return s.relay.Err()
+		return steeringOpenError(frame, ready, s.relay.Err())
 	case <-ctx.Done():
 		return s.relay.EndOnTimeout(ctx.Err())
 	}

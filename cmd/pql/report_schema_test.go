@@ -234,7 +234,7 @@ func reportSchemaError(t *testing.T, value any) error {
 func TestReportSchemaRefusals(t *testing.T) {
 	for _, name := range []string{"Duplicate", "Digest", "Extra", "Host"} {
 		t.Run(name, func(t *testing.T) {
-			raw := []byte(`{"report_version":"2","mode":"offline","live":null,"refusal":null,"host":{"os_version":"release","os_build":null,"arch":null},"standing":"not_determined","baseline_standing":null,"withdrawn":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}`)
+			raw := []byte(`{"report_version":"3","mode":"offline","live":null,"refusal":null,"host":{"os_version":"release","os_build":null,"arch":null},"standing":"not_determined","baseline_standing":null,"withdrawn":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}`)
 			var value map[string]any
 			if err := json.Unmarshal(raw, &value); err != nil {
 				t.Fatal(err)

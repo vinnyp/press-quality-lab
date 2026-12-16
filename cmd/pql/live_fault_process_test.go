@@ -23,6 +23,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
+	"github.com/vinnyp/press-quality-lab/internal/rulebook"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
@@ -122,7 +123,7 @@ func liveFaultRelayHelper() {
 // Both companion and engine are identical, so the real build check still runs.
 func TestLiveSourceRelayFaults(t *testing.T) {
 	binary := liveFaultFixture(t)
-	for _, mode := range []string{"open_ready", "mcp_relaunch", "control", "end", "noack", "end_after_ack", "scoped", "unscoped", "stop", "hang", "stream"} {
+	for _, mode := range []string{"steering_only", "mixed_scope", "open_ready", "mcp_relaunch", "control", "end", "noack", "end_after_ack", "scoped", "unscoped", "stop", "hang", "stream"} {
 		t.Run(mode, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 			defer cancel()
@@ -208,6 +209,13 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 	if mode == "open_ready" {
 		liveObject(p.Subject["live"])["base_path"] = "/open_ready" + marker
 	}
+	p.Plan.Scopes = []rulebook.Scope{rulebook.ConformanceScope}
+	if mode == "steering_only" {
+		p.Plan.Scopes = []rulebook.Scope{rulebook.SteeringScope}
+	}
+	if mode == "mixed_scope" {
+		p.Plan.Scopes = []rulebook.Scope{rulebook.ConformanceScope, rulebook.SteeringScope}
+	}
 	p.Binary.Digest = fmt.Sprintf("%x", copy.Sum)
 	checked, err := unconfined.CheckRelay(w)
 	if err != nil {
@@ -220,6 +228,34 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 	s, ok := src.(*liveCommandSource)
 	if !ok {
 		t.Fatalf("live source is %T", src)
+	}
+	if mode == "steering_only" || mode == "mixed_scope" {
+		f := &relaywire.Refusal{Record: []byte(`{"rule":"QL29","invocation":"","status":409,"request":{"method":"GET","target":"/unknown","headers":{},"body":""}}`)}
+		if err := s.Observe(f); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Refusal(f, unconfined.RelayRefusalContext{}); err != nil {
+			t.Fatal(err)
+		}
+		if err := closeSource(); err != nil {
+			t.Fatal(err)
+		}
+		want := uint64(0)
+		if mode == "mixed_scope" {
+			want = 1
+		}
+		if s.final.RefusalsCount != want || uint64(len(s.final.Refusals)) != want {
+			t.Fatalf("unattributed conformance refusals: count=%d kept=%d want=%d", s.final.RefusalsCount, len(s.final.Refusals), want)
+		}
+		summary := s.LiveSummary()
+		refusals, ok := summary["refusals"].(strictjson.Array)
+		if !ok {
+			t.Fatal("missing live summary refusal list")
+		}
+		if got := len(refusals); uint64(got) != want {
+			t.Fatalf("unattributed summary refusal: %v want count=%d", summary, want)
+		}
+		return
 	}
 	if mode == "control" {
 		// Inspect the duration passed by the real enumeration invocation;

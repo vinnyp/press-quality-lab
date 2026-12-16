@@ -3,6 +3,7 @@ package corpusrunner
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
@@ -126,4 +127,30 @@ func twinSeams(seams []any) []any {
 		}
 	}
 	return out
+}
+
+// steeringCorpusArgs preserves explicit test-entry fields, including incomplete
+// and invalid entries, so the engine decides their refusal.
+func steeringCorpusArgs(input map[string]any, source, subjectDirectory, liveRoot string) []string {
+	var args []string
+	for _, field := range []string{"agent", "agent_script", "trial_store", "steering_cap"} {
+		value, present := input[field].(string)
+		if !present {
+			continue
+		}
+		switch field {
+		case "agent_script":
+			if !filepath.IsAbs(value) {
+				value = filepath.Join(source, value)
+			}
+		case "trial_store":
+			if value == "{LIVE_STORE_ROOT}" || strings.HasPrefix(value, "{LIVE_STORE_ROOT}/") {
+				value = liveRoot + strings.TrimPrefix(value, "{LIVE_STORE_ROOT}")
+			} else if !filepath.IsAbs(value) {
+				value = filepath.Join(subjectDirectory, value)
+			}
+		}
+		args = append(args, "--"+strings.ReplaceAll(field, "_", "-"), value)
+	}
+	return args
 }

@@ -1,13 +1,15 @@
-"""Prepare answer-free KTD3 inputs and compare independently derived answers."""
+"""Prepare answer-free collection inputs and compare independently derived answers."""
 import argparse
 import base64
 import copy
 import json
+import shutil
 from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / 'docs/specs/conformance-collection-1.2'
+KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
+STEERING_KIT = ROOT / 'docs/specs/steering-collection-1.0'
 MISSING = '<missing>'
 
 
@@ -126,23 +128,121 @@ def compare(path):
     return int(differing != 0)
 
 
+STEERING_README = """# Independent steering derivation
+
+Derive each answer from the kit text only:
+`docs/specs/steering-collection-1.0/*.md` except `CASES.md`, its schemas,
+`testdata/live-subject/README.md`, judge 1.0's rulebook and contract, and
+collection 1.3's text except its `CASES.md`.
+Never consult `oracle.py`, `runner.py`, `common.py`, either `CASES.md`, or
+any case's committed files. Use only these answer-free packets for case inputs.
+
+Each case directory contains its input files, a case.json without answers
+or answer-bearing annotations, and questions.json with step numbers and
+claim paths. Steps are numbered from 1. Paths use identifier keys, dotted
+keys, numeric array indexes, and bracketed JSON-string keys (including
+keys containing dots or slashes).
+
+Write answers.json in this form:
+`{"case-NNN": [{"step": 1, "path": "...", "value": null, "basis": "LSn …"}]}`.
+Use the actual derived JSON value. For an answer the text does not decide,
+use `{"value": "undecided", "basis": "…"}` in that answer's step/path row.
+"""
+
+
+def steering_cases():
+    return {p.parent.name: p.parent for p in
+            sorted((STEERING_KIT / 'cases').glob('case-*/case.json'))}
+
+
+def steering_packets(destination, start, end):
+    selected = [p for name, p in steering_cases().items()
+                if start <= int(name[5:]) <= end]
+    if not selected:
+        raise ValueError('no cases selected')
+    destination.mkdir(parents=True, exist_ok=True)
+    with (destination / 'README.md').open('x') as output:
+        output.write(STEERING_README)
+    for source in selected:
+        case = load(source / 'case.json')
+        questions = [dict(step=c['step'], path=c['path']) for c in case['claims']]
+        for key in ('claims', 'summary', 'covers', 'rules', 'twin'):
+            case.pop(key, None)
+        for step in case['steps']:
+            step.pop('expect', None)
+        target = destination / source.name
+        target.mkdir()
+        for path in sorted(source.rglob('*')):
+            if path.is_file() and path != source / 'case.json':
+                copied = target / path.relative_to(source)
+                copied.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, copied)
+        for name, value in (('case.json', case), ('questions.json', questions)):
+            with (target / name).open('x') as output:
+                output.write(json.dumps(value, indent=2) + '\n')
+    print(f'wrote {len(selected)} packets')
+    return 0
+
+
+def steering_compare(path):
+    inventory, answers = steering_cases(), load(path)
+    totals = dict(agreements=0, disagreements=0, undecided=0, missing=0)
+    for name in sorted(inventory.keys() | answers.keys()):
+        expected = load(inventory[name] / 'case.json')['claims'] if name in inventory else []
+        rows = {}
+        for row in answers.get(name, []):
+            key = (row['step'], row['path'])
+            if key in rows:
+                raise ValueError('duplicate answer: ' + name + ' ' + str(key))
+            rows[key] = row
+        for claim in expected:
+            key = (claim['step'], claim['path'])
+            row = rows.pop(key, None)
+            if row is None or 'value' not in row:
+                category = 'missing'
+            elif row['value'] == 'undecided':
+                category = 'undecided'
+            elif json.dumps(row['value'], sort_keys=True) == json.dumps(claim['value'], sort_keys=True):
+                category = 'agreements'
+            else:
+                category = 'disagreements'
+            totals[category] += 1
+            label = {'agreements': 'agreement', 'disagreements': 'disagreement'}.get(category, category)
+            detail = '' if row is None else (
+                f" committed={json.dumps(claim['value'], sort_keys=True)}"
+                f" derived={json.dumps(row.get('value', MISSING), sort_keys=True)}"
+                f" basis={json.dumps(row.get('basis', ''))}")
+            print(f"{name}: {label} step={key[0]} path={key[1]}{detail}")
+        for (step, claim_path), row in rows.items():
+            totals['disagreements'] += 1
+            print(f"{name}: disagreement step={step} path={claim_path} committed={json.dumps(MISSING)}"
+                  f" derived={json.dumps(row.get('value', MISSING))} basis={json.dumps(row.get('basis', ''))}")
+    print('totals: ' + ' '.join(f'{key}={value}' for key, value in totals.items()))
+    return int(any(totals[key] for key in ('disagreements', 'undecided', 'missing')))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
     pack = commands.add_parser('packets')
     pack.add_argument('--out', required=True, type=Path)
-    pack.add_argument('--from', dest='start', type=int, default=182)
+    pack.add_argument('--from', dest='start', type=int, default=None)
     pack.add_argument('--to', dest='end', type=int, default=sys.maxsize)
     diff = commands.add_parser('compare')
     diff.add_argument('derived', type=Path)
+    for command in (pack, diff):
+        command.add_argument('--kit', choices=('live', 'steering'), default='live')
     args = parser.parse_args()
     try:
         if args.command == 'compare':
-            return compare(args.derived)
+            return steering_compare(args.derived) if args.kit == 'steering' else compare(args.derived)
         destination = args.out.resolve()
         if destination.is_relative_to(ROOT.resolve()):
             raise ValueError('packet directory must be outside the repository')
-        selected = [p for name, p in cases().items() if args.start <= int(name[5:]) <= args.end]
+        start = args.start if args.start is not None else (1 if args.kit == 'steering' else 182)
+        if args.kit == 'steering':
+            return steering_packets(destination, start, args.end)
+        selected = [p for name, p in cases().items() if start <= int(name[5:]) <= args.end]
         if not selected:
             raise ValueError('no cases selected')
         packets = [(p.name, packet(p)) for p in selected]

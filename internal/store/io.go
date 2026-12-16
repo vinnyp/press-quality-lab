@@ -1,6 +1,9 @@
 package store
 
-import "os"
+import (
+	"errors"
+	"os"
+)
 
 // fileIO keeps filesystem faults local to a store instance.
 type privateFile interface {
@@ -42,4 +45,27 @@ func (f *fileIO) move(from, to string) error {
 		return f.rename(from, to)
 	}
 	return os.Rename(from, to)
+}
+
+// durableWrite publishes whole bytes using the record store's durability order.
+// A failed write may leave a private temporary file for diagnosis.
+func durableWrite(io *fileIO, dir, prefix, path string, data []byte) (string, error) {
+	f, err := io.temporary(dir, prefix)
+	if err != nil {
+		return "", err
+	}
+	if err = f.Chmod(0600); err == nil {
+		_, err = f.Write(data)
+	}
+	if err == nil {
+		err = f.Sync()
+	}
+	err = errors.Join(err, f.Close())
+	if err != nil {
+		return "", err
+	}
+	if err = io.move(f.Name(), path); err != nil {
+		return "", err
+	}
+	return path, io.sync(dir)
 }

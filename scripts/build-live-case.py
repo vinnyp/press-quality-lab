@@ -16,7 +16,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / 'docs/specs/conformance-collection-1.2'
+KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
 SPECS = ROOT / 'scripts/live-cases'
 PROFILES = ROOT / 'scripts/live-profiles'
 ASSETS = ROOT / 'testdata/live-subject/assets'
@@ -31,6 +31,7 @@ def module(name):
 
 required = module('live_required')
 plans = module('stated_plan')
+collection = module('migrate-collection-1.3')
 ids = required.ids
 
 
@@ -274,7 +275,7 @@ def make_baseline(spec, subject, rows, document, binary, destination, mapping):
     else:
         raise ValueError('unknown baseline kind')
     keys = {e['check_id'] for e in baseline['entries']}
-    result = dict(baseline_version='1.2', spec_version='1.2', rulebook_version='1.0',
+    result = dict(baseline_version=KIT.name.rsplit('-', 1)[1], spec_version=KIT.name.rsplit('-', 1)[1], rulebook_version='1.0',
         subject_file_digest=hashlib.sha256((json.dumps(subject, indent=2, ensure_ascii=False) + '\n').encode()).hexdigest(), subject_file_path='subject.json', created_at='2026-12-03T00:00:00Z',
         baseline=baseline, standings=standings, lane=lane,
         preimages={k: v for k, v in preimages.items() if k in keys},
@@ -592,8 +593,10 @@ def build_derivation(spec, case_id, binary, directory, subject):
     if identity_sent and summary:
         summary['cost_report'] = dict(calls=[dict(target=dict(engine='identity_check'), calls=1, cost='0')],
             total_calls=1, total_cost='0', overruns=[], bypass_counted=False)
-    report = dict(report_version='2', host='not_determined' if standing == 'not_determined' else dict(os_version=None, os_build=None, arch=None), standing=standing, baseline_standing=None,
+    report = dict(report_version=collection.report_version('2'), host='not_determined' if standing == 'not_determined' else dict(os_version=None, os_build=None, arch=None), standing=standing, baseline_standing=None,
         withdrawn=[], mode=spec['mode'], live=dict(grade_id=None, summary=summary) if plan else None, refusal=refusal)
+    if spec['mode'] == 'live' and 'steering' in spec['scope'] and plan is None:
+        report['steering'] = None
     live = dict(fixture=spec['fixture'], switches=spec['switches'], plan='plan.json' if plan else None,
         approval=spec['approval'] if plan else 'not_needed', recording=spec.get('recording') if spec['mode'] == 'replay' else None,
         replay_twin=None, seams=([dict(name='origin-map', value=subject['live']['origin'] + '=127.0.0.1:0')]
@@ -698,7 +701,7 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
         summary['recording_digest'] = None
         summary['complete'] = False
     host = dict(os_version=None, os_build=None, arch=None)
-    report = dict(report_version='2', host=host, standing='none', baseline_standing=None, withdrawn=[], mode=mode,
+    report = dict(report_version=collection.report_version('2'), host=host, standing='none', baseline_standing=None, withdrawn=[], mode=mode,
         live=dict(grade_id='0' * 32 if mode == 'live' and not spec['refusal'] else None, summary=summary), refusal=spec['refusal'])
     expect = dict(exit_code=output['exit_code'], judge_output=output, host=host, standing='none', baseline_standing=None, report=report, machine_facts=True)
     if baseline:

@@ -1,6 +1,7 @@
 package decide
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -263,7 +264,7 @@ func TestSyncSeedCopyScope(t *testing.T) {
 }
 
 func TestSyncCorpusDecisionBoundary(t *testing.T) {
-	paths, err := filepath.Glob("../../docs/specs/conformance-collection-1.2/cases/*/preimages.json")
+	paths, err := filepath.Glob(kitpath.Resolve(".", kitpath.Active) + "/cases/*/preimages.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,1 +1,1 @@
-docs/specs/conformance-collection-1.2
+docs/specs/conformance-collection-1.3

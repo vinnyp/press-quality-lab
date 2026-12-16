@@ -41,7 +41,7 @@ func TestLaunchContract(t *testing.T) {
 		}
 		env[k] = v
 	}
-	expected := map[string]string{"ENABLE_TOOL_SEARCH": "false", "HOME": filepath.Join(l.root, "home"), "CLAUDE_CONFIG_DIR": filepath.Join(l.root, "config"), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "CLAUDE_CODE_OAUTH_TOKEN": "synthetic-token", "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "MCP_PROTOCOL_NEGOTIATION": "legacy", "DISABLE_AUTOUPDATER": "1", "DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
+	expected := map[string]string{"CLAUDE_CODE_MAX_RETRIES": "2", "ENABLE_TOOL_SEARCH": "false", "HOME": filepath.Join(l.root, "home"), "CLAUDE_CONFIG_DIR": filepath.Join(l.root, "config"), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "CLAUDE_CODE_OAUTH_TOKEN": "synthetic-token", "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "MCP_PROTOCOL_NEGOTIATION": "legacy", "DISABLE_AUTOUPDATER": "1", "DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
 	if !reflect.DeepEqual(env, expected) {
 		t.Fatalf("environment got %v want %v", env, expected)
 	}
@@ -279,7 +279,7 @@ func TestPrepareRefusals(t *testing.T) {
 			change     func(*LaunchConfig)
 		}{strings.ReplaceAll(pair, "\x00", "NUL"), "invalid extra environment pair", func(c *LaunchConfig) { c.ExtraEnv = []string{pair} }})
 	}
-	for _, key := range []string{"HOME", "PATH", "CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"} {
+	for _, key := range []string{"CLAUDE_CODE_MAX_RETRIES", "HOME", "PATH", "CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"} {
 		rows = append(rows, struct {
 			name, want string
 			change     func(*LaunchConfig)

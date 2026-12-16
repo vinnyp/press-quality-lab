@@ -50,6 +50,13 @@ func baselineValue(doc strictjson.Object) any {
 	}
 	return doc["baseline"]
 }
+func addPromptChecks(p *plan.Plan, required strictjson.Array) {
+	for _, v := range required {
+		check := subjectObject(v)
+		p.Checks = append(p.Checks, plan.Check{ID: stringValue(check["id"]), Preimage: strictjson.Object{"scheme": "pql-steering-prompt-1", "prompt": check["record"]}, Required: check})
+	}
+}
+
 func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object, path, digest string, now time.Time, result Result) (strictjson.Object, error) {
 	timestamp := now.UTC().Truncate(time.Second)
 	if old != nil {
@@ -87,7 +94,7 @@ func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object,
 		}
 		preimages[id] = pre
 	}
-	doc := strictjson.Object{"baseline_version": "1.2", "spec_version": "1.2", "lane": "offline", "live_preimages": strictjson.Object{}, "rulebook_version": output["rulebook_version"], "subject_file_path": path, "subject_file_digest": digest, "created_at": timestamp.Format("2006-01-02T15:04:05Z"), "preimages": preimages, "baseline": subjectObject(output["anchor"])["baseline"]}
+	doc := strictjson.Object{"baseline_version": "1.3", "spec_version": "1.3", "lane": "offline", "live_preimages": strictjson.Object{}, "rulebook_version": output["rulebook_version"], "subject_file_path": path, "subject_file_digest": digest, "created_at": timestamp.Format("2006-01-02T15:04:05Z"), "preimages": preimages, "baseline": subjectObject(output["anchor"])["baseline"]}
 	if liveMode {
 		lane := "live"
 		if result.Mode == "replay" {
@@ -111,7 +118,7 @@ func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object,
 		id := stringValue(subjectObject(v)["check_id"])
 		if measured[id] {
 			standings[id] = result.entryStanding()
-		} else if old["baseline_version"] == "1.1" || old["baseline_version"] == "1.2" {
+		} else if old["baseline_version"] == "1.1" || old["baseline_version"] == "1.2" || old["baseline_version"] == "1.3" {
 			standings[id] = subjectObject(old["standings"])[id]
 		} else {
 			standings[id] = "made_under_1_0"

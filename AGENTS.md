@@ -14,7 +14,11 @@ A measurement engine for agent-facing command-line tools, written in Go. The REA
   - `internal/livemask` and `internal/credentialtext`: masking and the forms a credential value is searched in, in memory;
   - `internal/unconfined`: starting approved subjects with no confinement; `internal/mcp`: the stream boundary for MCP server exchanges;
   - `internal/fakeapi`: fixture-driven upstreams for synthetic live tests; `internal/livesubjecttest`: drives the synthetic live subject, `testdata/live-subject`, from the gate.
-- `docs/live-grading.md`: the user guide to live and replay grades.
+- Steering grades (steering collection specification 1.0, `docs/specs/steering-collection-1.0/`, paired with conformance collection 1.3, `docs/specs/conformance-collection-1.3/`; plan `docs/plans/2026-12-11-1225-feat-steering-collection-spec-plan.md`) added these packages under `internal/`. Both kits are drafts until the owner seals them. The user guide is `docs/steering.md`:
+  - `internal/steering`: conditions, pool counts, scheduling and judge input, with no I/O; `internal/agent`: the observations an agent under test returns;
+  - `internal/gateway`: the parent-side listener and launch handshake for the MCP gateway; `internal/gatewaywire`: the helper's hello and length-prefixed messages;
+  - `internal/steeringprobe`: the approved exploratory probe of Claude Code's behavior, built only with the `steering_probe` tag.
+- `docs/live-grading.md`: the user guide to live and replay grades. `docs/steering.md`: the user guide to steering grades.
 - `docs/solutions/`: documented solutions to past problems (bugs, best practices, workflow patterns), organized by category with YAML frontmatter (`module`, `tags`, `problem_type`).
 - `CODING_STANDARDS.md`: the rules code here follows, including the code rules below. Read it before writing or reviewing code, and update it when a change adds or retires a rule.
 - `REVIEW.md`: how review works here, the severity of a finding and the evidence it needs. Read it before reviewing a change or acting on a finding. It repeats the claim-to-verify rule under Review; change both together.

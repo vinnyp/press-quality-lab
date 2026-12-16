@@ -2,6 +2,7 @@ package livecapture
 
 import (
 	"encoding/json"
+	"strings"
 
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
@@ -76,4 +77,37 @@ func (s *RelayStore) learn(frame relaywire.Frame) error {
 		m.LearnText(f.Error)
 	}
 	return nil
+}
+
+// A short response credential is masked only at its declared location, so it
+// cannot be found by the masker's learned-value search elsewhere.
+func (s *RelayStore) responseCredentialSeen(f *relaywire.Exchange) (bool, error) {
+	var response *relayStoreMessage
+	if err := json.Unmarshal(f.Response, &response); err != nil {
+		return false, err
+	}
+	if response == nil {
+		return false, nil
+	}
+	for name, values := range response.Headers {
+		for _, declared := range s.config.Response.ResponseCredentials {
+			if strings.EqualFold(name, declared) {
+				for _, value := range values {
+					if value != "" {
+						return true, nil
+					}
+				}
+			}
+		}
+	}
+	locations, err := livemask.ResponseLocationSpans(string(response.Body), s.config.ResponseParts)
+	if err != nil {
+		return false, err
+	}
+	for _, location := range locations {
+		if location.Value != "" {
+			return true, nil
+		}
+	}
+	return false, nil
 }

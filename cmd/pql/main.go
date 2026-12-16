@@ -69,7 +69,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 			jsonReport = true
 		}
 	}
-	if len(args) > 0 && args[0] == "delete-recording" {
+	if len(args) > 0 && (args[0] == "delete-recording" || args[0] == "steering") {
 		jsonReport = false
 	}
 	if malformedJSON {
@@ -163,7 +163,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 			return encoder.Encode(subject.Create(args[0]))
 		},
 	}
-	root.AddCommand(createCmd, judgeCmd, deleteRecordingCommand(&jsonReport), collectionCommandDecision("grade", &result, &jsonReport, masker), collectionCommandDecision("anchor", &result, &jsonReport, masker))
+	root.AddCommand(createCmd, judgeCmd, deleteRecordingCommand(&jsonReport), steeringCommand(), collectionCommandDecision("grade", &result, &jsonReport, masker), collectionCommandDecision("anchor", &result, &jsonReport, masker))
 	root.SetHelpCommand(&cobra.Command{
 		Use: "help [command]", Short: "Help about any command",
 		Args: func(_ *cobra.Command, args []string) error {

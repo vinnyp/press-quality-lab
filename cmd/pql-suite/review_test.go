@@ -382,7 +382,7 @@ print("accepted one promotion")
 	for _, mutant := range []bool{false, true} {
 		data := entry
 		if mutant {
-			data = bytes.ReplaceAll(entry, []byte(`"spec_version":"1.2"`), []byte(`"spec_version":"wrong"`))
+			data = bytes.ReplaceAll(entry, []byte(`"spec_version":"`+kitpath.Version+`"`), []byte(`"spec_version":"wrong"`))
 			if bytes.Equal(data, entry) {
 				t.Fatal("mutation did not apply")
 			}

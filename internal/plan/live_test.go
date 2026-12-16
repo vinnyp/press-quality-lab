@@ -118,6 +118,9 @@ func TestLiveCorpus(t *testing.T) {
 		ids++
 		t.Run(strings.ReplaceAll(filepath.Base(source), "-", ""), func(t *testing.T) {
 			in := liveInput(t, source, meta)
+			// The corpus supplies this synthetic current-condition snapshot;
+			// its plan-only document separately exercises an absent frozen list.
+			in.SteeringConditions = map[string]string{"find-listing": "36c09f50557530e4649ad024c9998b5fee96d948ee45e1bd465a238f54c1ab0b"}
 			got, e := Build(in)
 			if e != nil {
 				t.Fatal(e)
@@ -167,7 +170,7 @@ func TestLiveCorpus(t *testing.T) {
 				expectedKeys[liveCanonical(t, v)] = true
 			}
 			for _, ch := range got.Checks {
-				if !store.LivePreimageValid(ch.Preimage) {
+				if ch.Required["kind"] != "prompt" && !store.LivePreimageValid(ch.Preimage) {
 					t.Error("preimage envelope refused")
 				}
 				for _, k := range ch.Keys {
@@ -218,7 +221,13 @@ func TestLiveCorpus(t *testing.T) {
 				return
 			}
 			wantPlan := liveJSON(t, filepath.Join(source, planPath))
-			doc, e := got.StatedPlan(StatedInput{Request: text(obj(meta["input"])["request"]), Nonce: text(wantPlan["nonce"]), SubjectBytes: liveRead(t, filepath.Join(source, text(obj(meta["input"])["subject_file"]))), BinaryDigest: text(obj(wantPlan["digests"])["binary"]), RelayDigest: text(obj(wantPlan["digests"])["relay"]), MCPDigest: obj(wantPlan["digests"])["mcp_executable"], RecordTo: wantPlan["record_to"]})
+			steeringInput := SteeringPlanInput{}
+			if args := obj(meta["input"]); args["agent"] != nil {
+				steeringInput.Agent = text(args["agent"])
+				steeringInput.Script = liveRead(t, filepath.Join(source, text(args["agent_script"])))
+				steeringInput.Cap = args["steering_cap"]
+			}
+			doc, e := got.StatedPlan(StatedInput{Steering: steeringInput, Request: text(obj(meta["input"])["request"]), Nonce: text(wantPlan["nonce"]), SubjectBytes: liveRead(t, filepath.Join(source, text(obj(meta["input"])["subject_file"]))), BinaryDigest: text(obj(wantPlan["digests"])["binary"]), RelayDigest: text(obj(wantPlan["digests"])["relay"]), MCPDigest: obj(wantPlan["digests"])["mcp_executable"], RecordTo: wantPlan["record_to"]})
 			if e != nil {
 				t.Fatal(e)
 			}
@@ -228,7 +237,9 @@ func TestLiveCorpus(t *testing.T) {
 			}
 		})
 	}
-	if ids != 492 || plans != 240 {
+	// Collection 1.3 adds seven live/replay identity cases and four plans:
+	// three steering scope cells and the version 1.2 conformance control.
+	if ids != 499 || plans != 244 {
 		t.Fatalf("corpus inventory: ids=%d plans=%d", ids, plans)
 	}
 	if ids == 0 {
@@ -453,7 +464,7 @@ func TestModeAndAbsencePlacement(t *testing.T) {
 		bad := in
 		bad.Mode = mode
 		if mode == LiveMode {
-			bad.Scopes = []rulebook.Scope{rulebook.SteeringScope}
+			bad.Scopes = []rulebook.Scope{rulebook.CompareScope}
 		}
 		_, e := Build(bad)
 		f, ok := e.(*Fault)

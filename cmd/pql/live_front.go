@@ -8,12 +8,16 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/recording"
+	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 	"io"
 	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -30,13 +34,33 @@ func validateLiveFlags(cmd *cobra.Command, o commandOptions, scope string, resul
 		}
 		return refuse(64, "QL1", "unknown_mode")
 	}
+	steering := slices.Contains(strings.FieldsFunc(scope, func(r rune) bool { return r == '+' || r == ',' }), "steering")
+	if result != nil {
+		result.SteeringRequested = o.Mode == "live" && steering
+	}
+	if (o.Mode == "offline" || o.Mode == "replay") && cmd.Flags().Changed("steering-cap") {
+		return refuse(2, "QL1", "mode_usage")
+	}
 	if o.Mode == "offline" {
+		if scriptedSteeringFlags() {
+			for _, flag := range []string{"agent", "agent-script", "trial-store"} {
+				if cmd.Flags().Changed(flag) {
+					return refuse(2, "QL1", "mode_usage")
+				}
+			}
+		}
+		if steering {
+			return refuse(2, "QL1", "mode_usage")
+		}
 		if cmd.Flags().Changed("plan-only") || cmd.Flags().Changed("approve") || cmd.Flags().Changed("seam") || cmd.Flags().Changed("record-to") || cmd.Flags().Changed("replay-from") {
 			return refuse(2, "QL1", "mode_usage")
 		}
+		if err := validateSteeringFlags(cmd, o, steering); err != nil {
+			return refuse(2, "QL58", "mode_usage")
+		}
 		return validateLiveSeams(o)
 	}
-	if scope != "conformance" && scope != "conformance+destructive" {
+	if scope != "conformance" && scope != "conformance+destructive" && !(o.Mode == "live" && (scope == "steering" || scope == "conformance+steering" || scope == "conformance+destructive+steering")) {
 		return refuse(2, "QL1", "mode_usage")
 	}
 	for _, flag := range []string{"verifier", "host", "behaviour", "named-list"} {
@@ -46,6 +70,13 @@ func validateLiveFlags(cmd *cobra.Command, o commandOptions, scope string, resul
 	}
 	if o.Mode == "live" && cmd.Flags().Changed("replay-from") {
 		return refuse(2, "QL1", "mode_usage")
+	}
+	if scriptedSteeringFlags() && o.Mode == "replay" {
+		for _, flag := range []string{"agent", "agent-script", "trial-store"} {
+			if cmd.Flags().Changed(flag) {
+				return refuse(2, "QL1", "mode_usage")
+			}
+		}
 	}
 	if o.Mode == "replay" {
 		for _, flag := range []string{"plan-only", "approve", "record-to"} {
@@ -62,6 +93,19 @@ func validateLiveFlags(cmd *cobra.Command, o commandOptions, scope string, resul
 		}
 	}
 	if err := validateLiveSeams(o); err != nil {
+		return refuse(2, "QL58", "mode_usage")
+	}
+	if err := validateSteeringFlags(cmd, o, steering); err != nil {
+		return refuse(2, "QL58", "mode_usage")
+	}
+	if o.Mode == "live" && steering && o.Agent != "scripted" {
+		return refuse(2, "QL1", "mode_usage")
+	}
+	validCap, capErr := regexp.MatchString(`^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$`, o.SteeringCap)
+	if cmd.Flags().Changed("steering-cap") && (!steering || capErr != nil || !validCap) {
+		return refuse(2, "QL58", "mode_usage")
+	}
+	if scope == "steering" && cmd.Flags().Changed("record-to") {
 		return refuse(2, "QL58", "mode_usage")
 	}
 	if o.Mode == "replay" && o.ReplayFrom == "" {
@@ -82,6 +126,15 @@ func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 			return &grade.Error{Code: 2, Rule: "QL24", Cause: "recording_location"}
 		}
 		return nil
+	}
+	configureSteeringAgent(d)
+	configureSteeringClock(o, d)
+	d.SteeringRun = func(p grade.Planned, w *throwaway.Workspace, source observe.LiveSource, trials *store.TrialStore, path string, recovery store.Recovery) (record.SteeringInput, error) {
+		command, ok := source.(*liveCommandSource)
+		if !ok {
+			return record.SteeringInput{}, fmt.Errorf("steering source required")
+		}
+		return runSteering(o, p, w, command, trials, path, recovery, func() (grade.LiveHomeGuard, error) { return d.LiveGuard(p.Subject) })
 	}
 	var replaySet *recording.ReplaySet
 	d.ReadReplay = func(path, origin, base string) (*grade.ReplaySet, error) {
@@ -177,4 +230,46 @@ func livePreflightError(err error) error {
 		return errors.Join(&grade.Error{Code: 70, Rule: "QL29", Cause: "relay_unusable"}, err)
 	}
 	return err
+}
+
+// validateSteeringFlags applies the first three numbered usage conditions.
+func validateSteeringFlags(cmd *cobra.Command, o commandOptions, steering bool) error {
+	agent, script, trials := cmd.Flags().Changed("agent"), cmd.Flags().Changed("agent-script"), cmd.Flags().Changed("trial-store")
+	if !scriptedSteeringFlags() {
+		if agent || script || trials {
+			return errors.New("scripted flags unavailable")
+		}
+		return nil
+	}
+	if agent || script || trials {
+		if !steering || !agent || o.Agent != "scripted" || !script || !trials {
+			return errors.New("incomplete scripted entry")
+		}
+		root, err := store.ApplicationSupportRoot()
+		if err != nil {
+			return err
+		}
+		live, err := resolveSteeringPath(filepath.Join(root, "steering"))
+		if err != nil {
+			return err
+		}
+		target, err := resolveSteeringPath(o.TrialStore)
+		if err != nil {
+			return err
+		}
+		inside, err := store.SteeringPathInside(live, target)
+		if err != nil {
+			return err
+		}
+		if inside {
+			return errors.New("scripted store overlaps live store")
+		}
+	}
+	return nil
+}
+
+// Resolve the entire path as an ancestor, so final links and link/.. keep
+// their filesystem meaning before the missing suffix is normalized.
+func resolveSteeringPath(path string) (string, error) {
+	return store.ResolveSteeringPath(path)
 }

@@ -8,6 +8,7 @@ import (
 	"io"
 	"math/big"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -33,9 +34,14 @@ func unfilled(v any) bool {
 // liveDeclarations reads credentials once, in declaration order, before any plan
 // is stated. Only names and causes can escape this function on refusal.
 func liveDeclarations(o Options, s subject.File, masker *record.Masker) ([]store.Binding, error) {
+	return liveDeclarationsWithAgent(o, s, masker, nil)
+}
+
+// The steering-agent row follows declarations and precedes credential refusals.
+func liveDeclarationsWithAgent(o Options, s subject.File, masker *record.Masker, checkAgent func() error) ([]store.Binding, error) {
 	refuse := func(rule, cause string) ([]store.Binding, error) { return nil, failure(2, rule, cause) }
 	l := subjectObject(s["live"])
-	if s["subject_file_version"] != "1.1" {
+	if s["subject_file_version"] != "1.1" && s["subject_file_version"] != "1.2" {
 		return refuse("QL9", "live_declarations_missing")
 	}
 	for _, name := range []string{"base_url", "origin", "base_path"} {
@@ -71,6 +77,19 @@ func liveDeclarations(o Options, s subject.File, masker *record.Masker) ([]store
 		}
 		if unfilled(c["cost_per_call"]) {
 			return refuse("QL26", "live_declarations_missing")
+		}
+	}
+	if slices.Contains(o.Scope, "steering") {
+		if s["subject_file_version"] == "1.1" || s["steering"] == nil || l["mcp"] == "none" || unfilled(l["mcp"]) {
+			return refuse("QL9", "steering_declarations_missing")
+		}
+		if _, err := plan.SteeringPrice(stringValue(subjectObject(s["steering"])["model"])); err != nil {
+			return refuse("LS37", "model_unpriced")
+		}
+	}
+	if checkAgent != nil {
+		if err := checkAgent(); err != nil {
+			return nil, err
 		}
 	}
 	bindings := []store.Binding{}
@@ -202,7 +221,7 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 		if in.MCPExecutable != nil {
 			mcp = in.MCPExecutable.Digest
 		}
-		doc, err = p.StatedPlan(plan.StatedInput{Request: request, Nonce: nonce, SubjectBytes: subjectBytes, BinaryDigest: in.Binary.Digest, RelayDigest: relayDigest, MCPDigest: mcp, RecordTo: recordingTarget(o.RecordTo)})
+		doc, err = p.StatedPlan(plan.StatedInput{Steering: o.steeringPlan, Request: request, Nonce: nonce, SubjectBytes: subjectBytes, BinaryDigest: in.Binary.Digest, RelayDigest: relayDigest, MCPDigest: mcp, RecordTo: recordingTarget(o.RecordTo)})
 		if err != nil {
 			return "", err
 		}
@@ -267,7 +286,9 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	// Check the named nonce before sweeping: an expired pending nonce
 	// must report nonce_expired on this run, then become unknown.
 	var approvalErr error
-	if !o.PlanOnly && !missing {
+	if !o.PlanOnly && !interactive && slices.Contains(o.Scope, "steering") && o.SteeringCap == "" {
+		approvalErr = failure(2, "QL27", "steering_cap_missing")
+	} else if !o.PlanOnly && !missing {
 		switch {
 		case o.Approve == "" && !o.ApproveSet:
 			approvalErr = failure(2, "QL27", "approval_missing")
@@ -351,9 +372,12 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	if d.LiveGuard == nil {
 		return 70, failure(70, "QE16", "live home guard hook required")
 	}
-	guard, err := d.LiveGuard(in.Subject)
-	if err != nil {
-		return 70, err
+	var guard LiveHomeGuard
+	if len(o.Scope) != 1 || o.Scope[0] != "steering" {
+		guard, err = d.LiveGuard(in.Subject)
+		if err != nil {
+			return 70, err
+		}
 	}
 	if d.LiveRecordingLocation != nil {
 		values := map[string]string{}
@@ -374,6 +398,9 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	result.Live["approval"] = strictjson.Object{"kind": "digest", "plan_digest": digest, "nonce_sha256": store.NonceDigest(nonce)}
 	if o.Approve == "" {
 		subjectObject(result.Live["approval"])["kind"] = "interactive"
+	}
+	if slices.Contains(o.Scope, "steering") {
+		subjectObject(result.Live["approval"])["steering_cap"] = subjectObject(doc["steering"])["cap"]
 	}
 	result.Live["causes"] = strictjson.Array{}
 	result.Live["statements"] = strictjson.Array{"This grade ran without filesystem confinement; the home was set by environment only.", "Traffic bypassing the base URL was not observed, except by the declared bypass signals."}

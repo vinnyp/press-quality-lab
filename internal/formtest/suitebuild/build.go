@@ -298,3 +298,27 @@ func dedupEnv(env []string) []string {
 	}
 	return result
 }
+
+// BuildSteeringCorpus builds the scripted corpus fixture without source overlays.
+// It cannot participate in a promotion suite or produce release provenance.
+func BuildSteeringCorpus(t testing.TB, out string) {
+	t.Helper()
+	if err := buildSteeringCorpus(t.TempDir(), out); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func buildSteeringCorpus(dir, out string) error {
+	if os.Getenv("PQL_SUITE_PROVENANCE_DIR") != "" {
+		return fmt.Errorf("steering corpus fixture cannot supply release evidence")
+	}
+	root, err := repository()
+	if err != nil {
+		return err
+	}
+	output, err := runGo(root, nil, "build", "-tags", "scripted", "-o", out, "./cmd/pql")
+	if err != nil {
+		return fmt.Errorf("build corpus clock: %w: %s", err, output)
+	}
+	return nil
+}

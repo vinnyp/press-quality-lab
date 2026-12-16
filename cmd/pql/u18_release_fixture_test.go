@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
@@ -19,7 +20,7 @@ import (
 func U18ReleaseSubject(t *testing.T, origin string) string {
 	t.Helper()
 	path, _ := frontHookSubject(t)
-	raw, err := os.ReadFile("../../docs/specs/conformance-collection-1.2/cases/case-190/subject.json")
+	raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/cases/case-190/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,6 +156,30 @@ func U18ReleaseBinary(t *testing.T, tags string) string {
 			t.Fatalf("overlay: %v %s", err, out)
 		}
 	}
+	// Include new source files as well as edits: workers leave additions unstaged.
+	additions := exec.Command("git", "ls-files", "--others", "--exclude-standard", "-z", "--", "*.go")
+	additions.Dir = "../.."
+	names, err := additions.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range bytes.Split(names, []byte{0}) {
+		if len(name) == 0 {
+			continue
+		}
+		rel := string(name)
+		data, err := os.ReadFile(filepath.Join("../..", rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		target := filepath.Join(dir, rel)
+		if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(target, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, args := range [][]string{{"-C", dir, "init", "-q"}, {"-C", dir, "add", "-A"}, {"-C", dir, "-c", "user.name=Synthetic Builder", "-c", "user.email=builder@users.noreply.github.com", "-c", "maintenance.auto=false", "-c", "gc.auto=0", "commit", "-qm", "test: release fixture"}} {
 		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
 			t.Fatalf("scratch git: %v %s", err, out)
@@ -188,7 +213,7 @@ func U18ReleaseAnchorSubject(t *testing.T, origin string) string {
 	if e != nil {
 		t.Fatal(e)
 	}
-	fixture, err := os.ReadFile("../../docs/specs/conformance-collection-1.2/cases/case-630/subject.json")
+	fixture, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/cases/case-630/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}

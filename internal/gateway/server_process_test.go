@@ -42,8 +42,12 @@ func runSubject(input io.Reader, output io.Writer) error {
 			ID     json.RawMessage `json:"id"`
 			Method string          `json:"method"`
 			Params struct {
-				Cursor string `json:"cursor"`
-				Name   string `json:"name"`
+				Cursor    string `json:"cursor"`
+				Name      string `json:"name"`
+				Arguments struct {
+					RPCError bool            `json:"rpc_error"`
+					Message  json.RawMessage `json:"message"`
+				} `json:"arguments"`
 			} `json:"params"`
 			Error struct {
 				Code int `json:"code"`
@@ -64,11 +68,19 @@ func runSubject(input io.Reader, output io.Writer) error {
 			response["result"] = map[string]any{"protocolVersion": "2025-11-25", "capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": map[string]string{"name": "synthetic", "version": "1"}, "instructions": "synthetic_key_12345678"}
 		case "tools/list":
 			if req.Params.Cursor == "" {
-				response["result"] = map[string]any{"tools": []any{map[string]any{"name": "zebra", "inputSchema": map[string]string{"type": "object"}}}, "nextCursor": "second"}
+				response["result"] = map[string]any{"tools": []any{map[string]any{"name": "zebra", "inputSchema": map[string]string{"type": "object"}}, map[string]any{"name": "hang"}}, "nextCursor": "second"}
 			} else {
 				response["result"] = map[string]any{"tools": []any{map[string]any{"name": "echo", "description": "original", "inputSchema": map[string]string{"type": "object"}, "_meta": map[string]string{"drop": "yes"}}}}
 			}
 		case "tools/call":
+			if req.Params.Arguments.RPCError {
+				rpc := map[string]any{"code": -32000, "data": map[string]any{"ignored": true}}
+				if req.Params.Arguments.Message != nil {
+					rpc["message"] = req.Params.Arguments.Message
+				}
+				response["error"] = rpc
+				break
+			}
 			if req.Params.Name == "hang" {
 				time.Sleep(time.Minute)
 			}
@@ -146,7 +158,7 @@ func startProcessServer(t *testing.T) *Server {
 func TestServerSubjectProtocol(t *testing.T) {
 	s := startProcessServer(t)
 	before := request(t, s, "1", "tools/list", `{}`)
-	if string(s.CanonicalTools()) != `[{"_meta":{"anthropic/maxResultSizeChars":765},"description":"original","inputSchema":{"type":"object"},"name":"echo"},{"_meta":{"anthropic/maxResultSizeChars":765},"inputSchema":{"type":"object"},"name":"zebra"}]` {
+	if string(s.CanonicalTools()) != `[{"_meta":{"anthropic/maxResultSizeChars":765},"description":"original","inputSchema":{"type":"object"},"name":"echo"},{"_meta":{"anthropic/maxResultSizeChars":765},"name":"hang"},{"_meta":{"anthropic/maxResultSizeChars":765},"inputSchema":{"type":"object"},"name":"zebra"}]` {
 		t.Fatalf("canonical tools = %s", s.CanonicalTools())
 	}
 	out := request(t, s, "2", "tools/call", `{"name":"echo"}`)
@@ -181,7 +193,29 @@ func TestServerSubjectTimeoutThenGone(t *testing.T) {
 		t.Fatalf("later result = %s", out["result"])
 	}
 	records := s.CallJournal()
-	if len(records) != 2 || records[0].Outcome != "past_bound" || !records[0].SubjectExited || records[1].Outcome != "subject_gone" || !records[1].SubjectExited {
+	if len(records) != 2 || records[0].Outcome != "past_bound" || !records[0].SubjectExited || records[1].Outcome != "subject_gone" || records[1].SubjectExited {
 		t.Fatalf("journal = %+v", records)
+	}
+}
+
+func TestServerSubjectRPCErrorMessages(t *testing.T) {
+	for _, row := range []struct{ name, arguments, text string }{
+		{"String", `{"rpc_error":true,"message":"ordinary"}`, "ordinary"},
+		{"Number", `{"rpc_error":true,"message":42}`, "faulted"},
+		{"Null", `{"rpc_error":true,"message":null}`, "faulted"},
+		{"Missing", `{"rpc_error":true}`, "faulted"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			s := startProcessServer(t)
+			out := request(t, s, "1", "tools/call", `{"name":"echo","arguments":`+row.arguments+`}`)
+			want := `{"content":[{"text":"` + row.text + `","type":"text"}],"isError":true}`
+			if string(out["result"]) != want || out["error"] != nil {
+				t.Fatalf("response = %s error = %s want %s", out["result"], out["error"], want)
+			}
+			journal := s.CallJournal()
+			if len(journal) != 1 || journal[0].Outcome != "forwarded" || len(journal[0].RPCError) == 0 {
+				t.Fatalf("error response must remain forwarded with RPC error evidence: %+v", journal)
+			}
+		})
 	}
 }

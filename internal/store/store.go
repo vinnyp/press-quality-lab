@@ -86,6 +86,7 @@ func ApplicationSupportRoot() (string, error) {
 // Host must contain the actual host facts supplied by the caller (KTD8).
 // SubjectFilePath must be the canonical absolute subject-file path.
 type Record struct {
+	Steering        strictjson.Object
 	Mode            string
 	Live            strictjson.Object
 	Standing        strictjson.Object
@@ -121,9 +122,9 @@ func (r Record) Document() strictjson.Object {
 	if r.DisplaySubjectFilePath != nil {
 		path = *r.DisplaySubjectFilePath
 	}
-	return strictjson.Object{
-		"record_version":       "1.2",
-		"spec_version":         "1.2",
+	doc := strictjson.Object{
+		"record_version":       "1.3",
+		"spec_version":         "1.3",
 		"mode":                 r.mode(),
 		"live":                 r.live(),
 		"host":                 r.Host,
@@ -142,6 +143,10 @@ func (r Record) Document() strictjson.Object {
 		"offline_settings":     nonnil(r.OfflineSettings),
 		"bookkeeping_excluded": nonnil(r.BookkeepingExcluded),
 	}
+	if r.Steering != nil {
+		doc["steering"] = r.Steering
+	}
+	return doc
 }
 
 // Write serializes with the contract writer and publishes by rename. The path
@@ -168,27 +173,8 @@ func (s *Store) Write(r Record) (path string, err error) {
 		return "", err
 	}
 	data := strictjson.Write(r.Document())
-	f, err := s.io.temporary(dir, ".record-")
-	if err != nil {
-		return "", err
-	}
-	// A failed write can leave a private temporary file for diagnosis. It is
-	// never named as a record or consulted for a verdict.
-	if err = f.Chmod(0600); err == nil {
-		_, err = f.Write(data)
-	}
-	if err == nil {
-		err = f.Sync()
-	}
-	err = errors.Join(err, f.Close())
-	if err != nil {
-		return "", err
-	}
 	path = filepath.Join(dir, fmt.Sprintf("%x.json", sha256.Sum256(data)))
-	if err = s.io.move(f.Name(), path); err != nil {
-		return "", err
-	}
-	return path, s.io.sync(dir)
+	return durableWrite(s.io, dir, ".record-", path, data)
 }
 
 // Workspace creates and atomically publishes a run through its sole owner.
@@ -233,4 +219,16 @@ func (r Record) standing() any {
 		return "none"
 	}
 	return r.Standing
+}
+
+// ResolveSteeringPath resolves links even when the final directories do not exist.
+func ResolveSteeringPath(path string) (string, error) {
+	if path == "" {
+		path = "."
+	}
+	resolved, err := throwaway.ResolveRecordingTarget(path + "/.")
+	if err != nil {
+		return "", err
+	}
+	return filepath.Clean(resolved), nil
 }

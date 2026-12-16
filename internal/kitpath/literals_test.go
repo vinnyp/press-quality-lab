@@ -10,7 +10,7 @@ import (
 	"testing/fstest"
 )
 
-func legacyLiterals(fsys fs.FS, allowed map[string]bool) ([]string, error) {
+func legacyLiterals(fsys fs.FS, allowed map[string]bool, version string) ([]string, error) {
 	var problems []string
 	err := fs.WalkDir(fsys, ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -31,7 +31,7 @@ func legacyLiterals(fsys fs.FS, allowed map[string]bool) ([]string, error) {
 		if err != nil {
 			return err
 		}
-		if strings.Contains(string(data), "conformance-collection-"+"1.1") && !allowed[name] {
+		if strings.Contains(string(data), "conformance-collection-"+version) && !allowed[name] {
 			problems = append(problems, name)
 		}
 		return nil
@@ -40,7 +40,15 @@ func legacyLiterals(fsys fs.FS, allowed map[string]bool) ([]string, error) {
 }
 
 func TestLegacyKitLiterals(t *testing.T) {
-	data, err := os.ReadFile("legacy-literals.txt")
+	for _, version := range []string{"1.1", "1.2"} {
+		t.Run(version, func(t *testing.T) {
+			testLegacyKitLiterals(t, version)
+		})
+	}
+}
+
+func testLegacyKitLiterals(t *testing.T, version string) {
+	data, err := os.ReadFile(map[string]string{"1.1": "legacy-literals.txt", "1.2": "legacy-literals-1.2.txt"}[version])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +58,7 @@ func TestLegacyKitLiterals(t *testing.T) {
 			allowed[line] = true
 		}
 	}
-	problems, err := legacyLiterals(os.DirFS("../.."), allowed)
+	problems, err := legacyLiterals(os.DirFS("../.."), allowed, version)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,6 +68,14 @@ func TestLegacyKitLiterals(t *testing.T) {
 }
 
 func TestLegacyKitLiteralControls(t *testing.T) {
+	for _, version := range []string{"1.1", "1.2"} {
+		t.Run(version, func(t *testing.T) {
+			testLegacyKitLiteralControls(t, version)
+		})
+	}
+}
+
+func testLegacyKitLiteralControls(t *testing.T, version string) {
 	for _, row := range []struct {
 		name    string
 		allowed bool
@@ -68,8 +84,8 @@ func TestLegacyKitLiteralControls(t *testing.T) {
 		{"new", false, []string{"sample.go"}}, {"legacy", true, nil},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			source := fstest.MapFS{"sample.go": &fstest.MapFile{Data: []byte("conformance-collection-" + "1.1")}}
-			got, err := legacyLiterals(source, map[string]bool{"sample.go": row.allowed})
+			source := fstest.MapFS{"sample.go": &fstest.MapFile{Data: []byte("conformance-collection-" + version)}}
+			got, err := legacyLiterals(source, map[string]bool{"sample.go": row.allowed}, version)
 			if err != nil || !reflect.DeepEqual(got, row.want) {
 				t.Fatalf("got %v, %v; want %v", got, err, row.want)
 			}

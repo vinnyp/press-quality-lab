@@ -46,8 +46,8 @@ func relayMethod(method string) bool {
 	return true
 }
 
-func validateRefusalFacts(facts *relayRefusalFacts, context RelayRefusalContext) error {
-	if facts.Rule != "QL29" && facts.Rule != "QL34" && facts.Rule != "QL44" {
+func validateRefusalFacts(facts *relayRefusalFacts, context RelayRefusalContext, transient bool) error {
+	if facts.Rule != "QL29" && facts.Rule != "QL34" && facts.Rule != "QL44" && !(transient && facts.Rule == "LS25") {
 		return fmt.Errorf("invalid refusal rule")
 	}
 	if facts.Incomplete {

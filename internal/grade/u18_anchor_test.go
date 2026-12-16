@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
@@ -39,7 +40,7 @@ func TestU18DeletedReplayBaselineReport(t *testing.T) {
 	code, err = Run(o, d, io.Discard)
 	assertFailure(t, code, err, 2, "QL25", "baseline_set_gone")
 	report := r.Report()
-	if report["report_version"] != "2" || report["mode"] != "replay" || report["standing"] != "not_determined" || !reflect.DeepEqual(report["refusal"], strictjson.Object{"rule": "QL25", "cause": "baseline_set_gone"}) {
+	if report["report_version"] != "3" || report["mode"] != "replay" || report["standing"] != "not_determined" || !reflect.DeepEqual(report["refusal"], strictjson.Object{"rule": "QL25", "cause": "baseline_set_gone"}) {
 		t.Fatal(report)
 	}
 }
@@ -50,7 +51,7 @@ func TestU18OfflineNamedReplayBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../../docs/specs/conformance-collection-1.2/cases/case-472/baseline.json")
+	raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/cases/case-472/baseline.json")
 	if err != nil {
 		t.Fatal(err)
 	}

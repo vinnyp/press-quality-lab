@@ -31,7 +31,7 @@ func TestU10CarriedStanding(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		if next["baseline_version"] != "1.2" || next["lane"] != "offline" || len(subjectObject(next["live_preimages"])) != 0 {
+		if next["baseline_version"] != kitpath.Version || next["lane"] != "offline" || len(subjectObject(next["live_preimages"])) != 0 {
 			t.Fatal(next)
 		}
 		if !reflect.DeepEqual(next["standings"], standings) {
@@ -49,7 +49,7 @@ func TestU10Report(t *testing.T) {
 		if want == "" {
 			want = "not_determined"
 		}
-		if len(report) != 8 || report["report_version"] != "2" || report["mode"] != want || report["live"] != nil || report["refusal"] != nil {
+		if len(report) != 8 || report["report_version"] != "3" || report["mode"] != want || report["live"] != nil || report["refusal"] != nil {
 			t.Fatal(report)
 		}
 		r.Refusal = strictjson.Object{"rule": "QL27", "cause": "nonce_expired"}

@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-profile.schema.json",
+  "title": "Steering collection 1.0 harness profile",
+  "description": "LS16: the closed object defined in json-shapes.md; relationships beyond the keyword subset are checked on examples by the draft runner.",
+  "type": "object",
+  "properties": {
+    "server_name": {
+      "const": "service"
+    },
+    "protocol": {
+      "const": "2025-11-25"
+    },
+    "turn_limit": {
+      "const": 12
+    },
+    "trial_timeout_seconds": {
+      "const": 1200
+    },
+    "dollar_limit": {
+      "const": "0.5"
+    },
+    "per_tool_cap_read": {
+      "const": 8
+    },
+    "per_tool_cap_write": {
+      "const": 2
+    },
+    "all_tools_cap": {
+      "const": 24
+    },
+    "call_bound_seconds": {
+      "const": 30
+    },
+    "result_size_chars": {
+      "const": 65536
+    },
+    "result_bytes": {
+      "const": 1048576
+    },
+    "frame_bytes": {
+      "const": 2097152
+    },
+    "max_retries": {
+      "const": 2
+    },
+    "hello_seconds": {
+      "const": 30
+    },
+    "connect_seconds": {
+      "const": 30
+    },
+    "status_poll_ms": {
+      "const": 250
+    },
+    "arguments": {
+      "const": [
+        "-p",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--no-session-persistence",
+        "--strict-mcp-config",
+        "--mcp-config",
+        "{mcp_config}",
+        "--tools",
+        "",
+        "--allowedTools",
+        "mcp__service__*",
+        "--setting-sources",
+        "",
+        "--max-turns",
+        "12",
+        "--max-budget-usd",
+        "0.5",
+        "--model",
+        "{model}"
+      ]
+    },
+    "environment": {
+      "const": {
+        "HOME": "{home}",
+        "CLAUDE_CONFIG_DIR": "{config}",
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        "CLAUDE_CODE_OAUTH_TOKEN": "{credential}",
+        "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1",
+        "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+        "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+        "ENABLE_TOOL_SEARCH": "false",
+        "MCP_PROTOCOL_NEGOTIATION": "legacy",
+        "CLAUDE_CODE_MAX_RETRIES": "2",
+        "DISABLE_AUTOUPDATER": "1",
+        "DISABLE_TELEMETRY": "1",
+        "DISABLE_ERROR_REPORTING": "1",
+        "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"
+      }
+    }
+  },
+  "required": [
+    "server_name",
+    "protocol",
+    "turn_limit",
+    "trial_timeout_seconds",
+    "dollar_limit",
+    "per_tool_cap_read",
+    "per_tool_cap_write",
+    "all_tools_cap",
+    "call_bound_seconds",
+    "result_size_chars",
+    "result_bytes",
+    "frame_bytes",
+    "max_retries",
+    "hello_seconds",
+    "connect_seconds",
+    "status_poll_ms",
+    "arguments",
+    "environment"
+  ],
+  "additionalProperties": false
+}

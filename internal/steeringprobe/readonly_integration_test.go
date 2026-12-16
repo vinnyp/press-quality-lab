@@ -16,6 +16,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"github.com/vinnyp/press-quality-lab/internal/gateway"
 	"github.com/vinnyp/press-quality-lab/internal/gatewaywire"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
@@ -29,7 +30,7 @@ func TestReadOnlyRelaySubject(t *testing.T) {
 	api := fakeapi.Start(t, fixture, false)
 	t.Setenv("LIVE_SUBJECT_API_KEY", fixture.Credential.Key)
 	root := t.TempDir()
-	binary := formtest.BuildLiveFromManifest(t, "internal/formtest/testdata/steering-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
 	bytes, err := os.ReadFile(binary)
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +38,7 @@ func TestReadOnlyRelaySubject(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "subject"), bytes, 0700); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../../docs/specs/conformance-collection-1.2/cases/case-419/subject.json")
+	raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/cases/case-419/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +53,7 @@ func TestReadOnlyRelaySubject(t *testing.T) {
 	}
 	live["origin"] = api.URL
 	live["store_env"] = "SYNTHETIC_STORE"
-	live["env"] = map[string]any{"LIVE_SUBJECT_STEERING": `{"tool_count":8,"page_size":3,"between_calls":true}`}
+	live["env"] = map[string]any{"LIVE_SUBJECT_STEERING": `{"tool_count":8,"page_size":3,"listing_request":true}`}
 	live["runbooks"], live["modes"] = []any{}, []any{}
 	mcpConfig, ok := live["mcp"].(map[string]any)
 	if !ok {
@@ -166,7 +167,7 @@ func TestReadOnlyRelaySubject(t *testing.T) {
 				}
 			}
 		}
-		if i == 1 && (!strings.Contains(string(response), `"isError":true`) || !strings.Contains(string(response), "This tool is unavailable.")) {
+		if i == 1 && (!strings.Contains(string(response), `"isError":true`) || !strings.Contains(string(response), "This tool is unavailable in this session.")) {
 			t.Fatalf("writer response %s", response)
 		}
 	}

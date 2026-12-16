@@ -1,0 +1,45 @@
+{
+  "steering_version": "1.0",
+  "agent": "scripted",
+  "agent_script": "0000000000000000000000000000000000000000000000000000000000000000",
+  "claude_code": null,
+  "credential": null,
+  "model": "claude-sonnet-5-5",
+  "frozen": "0000000000000000000000000000000000000000000000000000000000000000",
+  "forwarded": [
+    "list"
+  ],
+  "prompts": [
+    {
+      "name": "find-listing",
+      "check_id": "a67de18ed86abc0dd126017868e93adc8f6145c7c7e5bc7264bafc76f3adf6f8",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    }
+  ],
+  "writers": [],
+  "trials": {
+    "scored_remaining": 40,
+    "replacement_max": 11,
+    "launches_max": 51
+  },
+  "subject_calls_max": 0,
+  "expected": "4",
+  "worst_case": "294.78",
+  "per_trial_worst_case": "5.78",
+  "cap": null,
+  "price": {
+    "model": "claude-sonnet-5-5",
+    "input": "2",
+    "cache_write_5m": "!\u0000",
+    "cache_write_1h": "4",
+    "cache_read": "0.1",
+    "output": "10",
+    "output_tokens": 128000,
+    "context_tokens": 1000000
+  }
+}

@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / 'docs/specs/conformance-collection-1.2'
+KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
 # U5 approach steps 3, 5 and 7, plan lines 911, 913-918 and 920-925:
 # docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md
 PLAN_ITEMS = (
@@ -80,14 +80,14 @@ def entries(text):
         head = entry.split(':', 1)[0]
         rules = re.findall(r'\bQ[A-Z][0-9]+\b', head)
         tags = [t for t in re.findall(r'`([^`]+)`', entry)
-                if re.fullmatch(r'(?:route|credit|encoding|help|predicate|order|cause|family|refusal|term):[^\s`]+', t)]
+                if re.fullmatch(r'(?:route|credit|encoding|help|predicate|order|cause|family|refusal|term|usage):[^\s`]+', t)]
         yield ([] if tags else rules), tags
 
 
 def uncovered(kit=KIT, specs=ROOT / 'scripts/live-cases'):
     schema = json.loads((kit / 'schema/case.schema.json').read_text())
     pattern = schema['properties']['covers']['items']['pattern']
-    tokens = {s.replace('\\.', '.') for s in pattern.removeprefix('^(?:').removesuffix(')$').split('|')}
+    tokens = {re.sub(r'\\(.)', r'\1', s) for s in pattern.removeprefix('^(?:').removesuffix(')$').split('|')}
     cases = [json.loads(p.read_text()) for p in (kit / 'cases').glob('*/case.json')]
     covered = {t for c in cases for t in c['covers']}
     live = (kit / 'live-and-replay.md').read_text()

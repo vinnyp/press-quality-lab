@@ -211,7 +211,7 @@ func (c *keyLeakCollector) result() observe.KeyLeakFacts {
 // KeyLeakEvidence drains the final relay requests before the grade-wide probe
 // is resolved. Closing is idempotent for the grade's later cleanup checkpoint.
 func (s *liveCommandSource) KeyLeakEvidence() (observe.KeyLeakFacts, error) {
-	err := s.close()
+	err := s.CloseConformance()
 	if s.keyLeaks == nil {
 		return observe.KeyLeakFacts{}, err
 	}

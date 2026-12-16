@@ -10,9 +10,10 @@ import (
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
-const liveManifestPath = "docs/specs/conformance-collection-1.2/subjects/live-forms.json"
+var liveManifestPath = kitpath.Active + "/subjects/live-forms.json"
 
 // BuildLive builds exactly one sealed synthetic live form after checking its
 // sources against the sealed form manifest.

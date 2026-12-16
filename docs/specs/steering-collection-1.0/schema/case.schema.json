@@ -1,0 +1,1100 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^case-[0-9]{3}$"
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^LS[1-9][0-9]*$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "covers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "twin": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^case-[0-9]{3}$"
+        }
+      ]
+    },
+    "phase": {
+      "enum": [
+        6,
+        7
+      ]
+    },
+    "fixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fake_api": {
+          "type": "string",
+          "minLength": 1
+        },
+        "switches": {
+          "$ref": "#/$defs/switches"
+        },
+        "form_config": {
+          "type": "object",
+          "description": "Value written to LIVE_SUBJECT_STEERING in the subject file live.env for server starts."
+        }
+      },
+      "required": [
+        "fake_api",
+        "switches",
+        "form_config"
+      ]
+    },
+    "seed": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/seed"
+        }
+      ]
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      },
+      "minItems": 1
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "step": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "path := key (\".\" key | \"[\" digits \"]\" | \"[\" JSON-string \"]\")*. key is an ASCII identifier ([A-Za-z_][A-Za-z0-9_]*); digits is one or more decimal digits. JSON-string object keys address dots and slashes, for example store[\"launches/1/record.json\"].calls[0].fate. The entire path must match."
+          },
+          "value": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        "required": [
+          "step",
+          "path",
+          "value"
+        ]
+      },
+      "minItems": 1
+    },
+    "twin_pool": {
+      "const": "repaired",
+      "description": "The stated repair changes a component of the case condition."
+    }
+  },
+  "required": [
+    "id",
+    "rules",
+    "summary",
+    "covers",
+    "twin",
+    "phase",
+    "fixture",
+    "seed",
+    "steps",
+    "claims"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "case.schema.json",
+  "$defs": {
+    "seam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "value"
+      ],
+      "properties": {
+        "name": {
+          "enum": [
+            "tls-root",
+            "tls-verify-fail",
+            "exchange-bound",
+            "relay-stop",
+            "account-home",
+            "known-fast",
+            "origin-map",
+            "subject-lock",
+            "live-agent",
+            "trial-timeout",
+            "clock"
+          ]
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      },
+      "if": {
+        "properties": {
+          "name": {
+            "const": "subject-lock"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "enum": [
+              "held",
+              "stale"
+            ]
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "live-agent"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "const": "none"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "value"
+            ],
+            "properties": {
+              "name": {
+                "const": "trial-timeout"
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "value"
+            ],
+            "properties": {
+              "name": {
+                "const": "trial-timeout"
+              },
+              "value": {
+                "type": "string",
+                "pattern": "^([1-9][0-9]{0,2}|1[01][0-9]{2})$",
+                "not": {
+                  "pattern": "[\\r\\n]"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "clock"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "pattern": "^(?:[0-9]{4}-(?:(?:01|03|05|07|08|10|12)-(?:0[1-9]|[12][0-9]|3[01])|(?:04|06|09|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8]))|(?:[0-9]{2}(?:0[48]|[2468][048]|[13579][26])|(?:[02468][048]|[13579][26])00)-02-29)T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$",
+                "not": {
+                  "pattern": "[\\r\\n]"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "switches": {
+      "type": "array",
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {
+        "oneOf": [
+          {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+          },
+          {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 64,
+            "additionalProperties": true,
+            "description": "An inline switch object, of the shape testdata/fake-api/switches.json's entries have; the fake API validates it (QT6)."
+          }
+        ]
+      },
+      "description": "Switch names from testdata/fake-api/switches.json, or inline switch objects, merged in order (QT6)."
+    },
+    "edit": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "subject_file": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+              "not": {
+                "pattern": "[\\r\\n]"
+              }
+            }
+          },
+          "required": [
+            "subject_file"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "script": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+              "not": {
+                "pattern": "[\\r\\n]"
+              }
+            }
+          },
+          "required": [
+            "script"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "form_config": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "form_config"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "store": {
+              "const": "seed"
+            }
+          },
+          "required": [
+            "store"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "store": {
+              "const": "delete_transcript"
+            },
+            "launch": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "store",
+            "launch"
+          ]
+        }
+      ]
+    },
+    "trigger": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "enum": [
+            "INT",
+            "KILL"
+          ]
+        },
+        "when": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "file"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "call_log": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "call_log"
+              ]
+            }
+          ]
+        },
+        "then_kill_group": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "signal",
+        "when"
+      ]
+    },
+    "seed_trial": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repeat": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "outcome": {
+          "enum": [
+            "held",
+            "not_held"
+          ]
+        },
+        "end": {
+          "enum": [
+            "result",
+            "turn_limit",
+            "dollar_limit",
+            "timeout",
+            "no_result",
+            "harness_stop",
+            "interrupt"
+          ]
+        },
+        "cost": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$",
+              "not": {
+                "pattern": "[\\r\\n]"
+              }
+            }
+          ]
+        },
+        "errored_row": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "tier": {
+          "enum": [
+            "live",
+            "scripted"
+          ]
+        }
+      },
+      "required": [
+        "repeat",
+        "outcome",
+        "end",
+        "cost"
+      ]
+    },
+    "seed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "frozen": {
+          "const": "current"
+        },
+        "pools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "prompt": {
+                "type": "string",
+                "minLength": 1
+              },
+              "condition": {
+                "oneOf": [
+                  {
+                    "const": "current"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "edit": {
+                        "$ref": "#/$defs/edit"
+                      }
+                    },
+                    "required": [
+                      "edit"
+                    ]
+                  }
+                ]
+              },
+              "trials": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/seed_trial"
+                }
+              }
+            },
+            "required": [
+              "prompt",
+              "condition",
+              "trials"
+            ]
+          }
+        },
+        "crash": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "after": {
+                "enum": [
+                  "launch",
+                  "process",
+                  "sent",
+                  "transcript"
+                ]
+              },
+              "prompt": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pid_alive_start": {
+                "enum": [
+                  "differs",
+                  "dead"
+                ]
+              }
+            },
+            "required": [
+              "after",
+              "prompt"
+            ]
+          }
+        }
+      },
+      "required": []
+    },
+    "value": {
+      "anyOf": [
+        {
+          "type": [
+            "null",
+            "boolean",
+            "number",
+            "string"
+          ]
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        {
+          "type": "object",
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "time"
+                ],
+                "maxProperties": 1
+              },
+              {
+                "required": [
+                  "digest"
+                ],
+                "maxProperties": 1
+              },
+              {
+                "required": [
+                  "build"
+                ],
+                "maxProperties": 1
+              },
+              {
+                "required": [
+                  "path"
+                ],
+                "maxProperties": 1
+              },
+              {
+                "required": [
+                  "bytes"
+                ],
+                "maxProperties": 1
+              },
+              {
+                "required": [
+                  "digest",
+                  "launch"
+                ],
+                "maxProperties": 2
+              },
+              {
+                "required": [
+                  "bytes",
+                  "launch"
+                ],
+                "maxProperties": 2
+              }
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          },
+          "properties": {
+            "condition": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "check_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "cost": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "cost_reported": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "cost_charged": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "spent": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "outcome": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "end": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "errored_row": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "index": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "declared_count": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "counted": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "held": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "sequence": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "cap_refused": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "time": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "time"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "digest": {
+              "enum": [
+                "subject",
+                "plan"
+              ]
+            }
+          },
+          "required": [
+            "digest"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "digest": {
+              "const": "transcript"
+            },
+            "launch": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "digest",
+            "launch"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "build": {
+              "const": "pql"
+            }
+          },
+          "required": [
+            "build"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "const": "subject_file"
+            }
+          },
+          "required": [
+            "path"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "bytes": {
+              "const": "transcript"
+            },
+            "launch": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "bytes",
+            "launch"
+          ]
+        }
+      ]
+    },
+    "expect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "exit_code": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4,
+                    5,
+                    6,
+                    64,
+                    70
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "signal"
+                  ],
+                  "properties": {
+                    "signal": {
+                      "const": "KILL"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "$ref": "#/$defs/canonical_digest"
+            }
+          ]
+        },
+        "report": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/value"
+            },
+            {
+              "$ref": "#/$defs/canonical_digest"
+            }
+          ]
+        },
+        "plan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/value"
+            },
+            {
+              "$ref": "#/$defs/canonical_digest"
+            }
+          ]
+        },
+        "judge_input": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/value"
+            },
+            {
+              "$ref": "#/$defs/canonical_digest"
+            }
+          ]
+        },
+        "judge_output": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/value"
+            },
+            {
+              "$ref": "#/$defs/canonical_digest"
+            }
+          ]
+        },
+        "record_steering": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/value"
+            },
+            {
+              "$ref": "#/$defs/canonical_digest"
+            }
+          ]
+        },
+        "store": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/value"
+              }
+            },
+            {
+              "$ref": "#/$defs/canonical_digest"
+            }
+          ]
+        },
+        "call_log": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            {
+              "$ref": "#/$defs/canonical_digest"
+            }
+          ]
+        },
+        "scorecard": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            {
+              "$ref": "#/$defs/canonical_digest"
+            }
+          ]
+        }
+      },
+      "required": [
+        "exit_code",
+        "report",
+        "plan",
+        "judge_input",
+        "judge_output",
+        "record_steering",
+        "store",
+        "call_log",
+        "scorecard"
+      ]
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "enum": [
+            "plan_only",
+            "grade",
+            "refused"
+          ]
+        },
+        "request": {
+          "enum": [
+            "grade",
+            "anchor"
+          ]
+        },
+        "scope": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "conformance",
+              "destructive",
+              "steering"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "contains": {
+            "const": "steering"
+          }
+        },
+        "subject_file": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
+        },
+        "script": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+              "not": {
+                "pattern": "[\\r\\n]"
+              }
+            }
+          ]
+        },
+        "steering_cap": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$",
+              "not": {
+                "pattern": "[\\r\\n]"
+              }
+            }
+          ]
+        },
+        "approval": {
+          "enum": [
+            "digest",
+            "missing",
+            "mismatch",
+            "not_needed"
+          ]
+        },
+        "seams": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/seam"
+          },
+          "maxItems": 16
+        },
+        "flags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "edits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/edit"
+          }
+        },
+        "trigger": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/trigger"
+            }
+          ]
+        },
+        "expect": {
+          "$ref": "#/$defs/expect"
+        }
+      },
+      "required": [
+        "run",
+        "request",
+        "scope",
+        "subject_file",
+        "script",
+        "steering_cap",
+        "approval",
+        "seams",
+        "edits",
+        "trigger",
+        "expect"
+      ]
+    },
+    "canonical_digest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canonical_sha256",
+        "bytes"
+      ],
+      "properties": {
+        "canonical_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 262145
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "twin_pool"
+        ]
+      },
+      "then": {
+        "properties": {
+          "twin": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

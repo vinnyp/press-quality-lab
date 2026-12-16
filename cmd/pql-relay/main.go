@@ -142,10 +142,14 @@ func run(input io.Reader, output io.Writer) (result error) {
 		}
 		switch f := frame.(type) {
 		case *relaywire.Open:
-			if !f.Engine && (f.Server == "" || f.Tool) {
+			stopForSteering := false
+			if !f.Engine && (f.Server == "" || f.Tool || f.SteeringTool) {
 				starts++
 				if seamStop(config, starts) {
-					return errors.New("relay stop seam")
+					if !f.SteeringTool {
+						return errors.New("relay stop seam")
+					}
+					stopForSteering = true
 				}
 			}
 			var stimulus string
@@ -154,13 +158,16 @@ func run(input io.Reader, output io.Writer) (result error) {
 					return err
 				}
 			}
-			if err := handler.Open(relay.Invocation{Engine: f.Engine, ID: f.Invocation, Segment: f.Segment, Server: f.Server, Stimulus: stimulus, Given: f.Given, NotNeeded: f.NotNeeded, Discovery: f.Discovery, Tool: f.Tool, Command: f.Command}); err != nil {
+			if err := handler.Open(relay.Invocation{Lifetime: f.Lifetime, SteeringTool: f.SteeringTool, CallLimit: f.CallLimit, Engine: f.Engine, ID: f.Invocation, Segment: f.Segment, Server: f.Server, Stimulus: stimulus, Given: f.Given, NotNeeded: f.NotNeeded, Discovery: f.Discovery, Tool: f.Tool, Command: f.Command}); err != nil {
 				return err
 			}
 			if f.Acknowledge != "" {
 				if err := session.send(&relaywire.EngineResult{ID: f.Acknowledge, Handled: true}); err != nil {
 					return err
 				}
+			}
+			if stopForSteering {
+				return errors.New("relay stop seam")
 			}
 		case *relaywire.Close:
 			pending.Add(1)
@@ -220,6 +227,16 @@ func run(input io.Reader, output io.Writer) (result error) {
 			<-started
 		case *relaywire.Playback:
 			if err := session.playback(f); err != nil {
+				return err
+			}
+		case *relaywire.Checkpoint:
+			pending.Wait()
+			if err := handler.Checkpoint(func(unreadable uint64) error {
+				session.waitingMu.Lock()
+				dropped := session.dropped
+				session.waitingMu.Unlock()
+				return session.send(&relaywire.CheckpointDone{DroppedPlaybacks: dropped, UnreadableHeaders: unreadable})
+			}); err != nil {
 				return err
 			}
 		case *relaywire.Stop:

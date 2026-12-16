@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/mcp"
 	"github.com/vinnyp/press-quality-lab/internal/relay"
@@ -227,7 +228,7 @@ func readOnlySetup(raw []byte) (readOnlyFile, map[string]string, *livemask.Maske
 func TestReadOnlySetup(t *testing.T) {
 	for _, scenario := range []string{"form", "basic_pair", "environment", "pacing", "response_credentials"} {
 		t.Run(scenario, func(t *testing.T) {
-			raw, err := os.ReadFile("../../docs/specs/conformance-collection-1.2/cases/case-419/subject.json")
+			raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/cases/case-419/subject.json")
 			if err != nil {
 				t.Fatal(err)
 			}

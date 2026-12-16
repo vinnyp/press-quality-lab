@@ -130,5 +130,107 @@ class BlindTests(unittest.TestCase):
             self.assertEqual(len(run(changed)[1]), 4)
 
 
+class SteeringTests(unittest.TestCase):
+    def test_packets_without_answers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / 'packets'
+            with patch('sys.argv', ['blind-derive.py', 'packets', '--kit', 'steering',
+                                    '--out', str(destination), '--from', '1', '--to', '150']), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(blind.main(), 0)
+            self.assertEqual(len(list(destination.glob('case-*'))), 150)
+            readme = (destination / 'README.md').read_text()
+            for text in ('oracle.py', 'runner.py', 'common.py', 'CASES.md', 'answers.json',
+                         'judge', '1.3', 'undecided', 'kit text only'):
+                self.assertIn(text, readme)
+            for source in sorted((blind.STEERING_KIT / 'cases').glob('case-*')):
+                if int(source.name[5:]) > 150:
+                    continue
+                case = json.loads((source / 'case.json').read_text())
+                target = destination / source.name
+                packet = json.loads((target / 'case.json').read_text())
+                expected = copy.deepcopy(case)
+                for key in ('claims', 'summary', 'covers', 'rules', 'twin'):
+                    expected.pop(key, None)
+                self.assertNotIn('twin', packet)
+                for step in expected['steps']:
+                    step.pop('expect')
+                self.assertEqual(packet, expected)
+                self.assertEqual(json.loads((target / 'questions.json').read_text()),
+                                 [{'step': c['step'], 'path': c['path']} for c in case['claims']])
+                inputs = ''
+                for path in source.rglob('*'):
+                    if path.is_file() and path.name != 'case.json':
+                        self.assertEqual((target / path.relative_to(source)).read_bytes(), path.read_bytes())
+                        inputs += path.read_text()
+                # Compare complete JSON values, allowing values already in inputs
+                # or in the retained case setup and question paths.
+                allowed = inputs + json.dumps(expected) + json.dumps(
+                    [{'step': c['step'], 'path': c['path']} for c in case['claims']])
+                published = ''.join(p.read_text() for p in target.rglob('*') if p.is_file())
+                def values(value):
+                    yield json.dumps(value, sort_keys=True)
+                    if isinstance(value, dict):
+                        for child in value.values():
+                            yield from values(child)
+                    elif isinstance(value, list):
+                        for child in value:
+                            yield from values(child)
+                answers = [s['expect'] for s in case['steps']] + [c['value'] for c in case['claims']]
+                for answer in answers:
+                    for token in values(answer):
+                        if token not in allowed:
+                            self.assertNotIn(token, published, source.name)
+
+    def compare_answers(self, rows):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            (directory / 'case.json').write_text(json.dumps({'claims': [
+                {'step': 1, 'path': 'report.items[0]["a.b/c"]', 'value': {'count': 7}},
+                {'step': 2, 'path': 'plan', 'value': None}]}))
+            answers = directory / 'answers.json'
+            answers.write_text(json.dumps({'case-999': rows}))
+            output = io.StringIO()
+            with patch.object(blind, 'steering_cases', return_value={'case-999': directory}), contextlib.redirect_stdout(output):
+                with patch('sys.argv', ['blind-derive.py', 'compare', '--kit', 'steering', str(answers)]):
+                    code = blind.main()
+            return code, output.getvalue()
+
+    def rows(self):
+        return [{'step': 1, 'path': 'report.items[0]["a.b/c"]', 'value': {'count': 7}, 'basis': 'LS5 text'},
+                {'step': 2, 'path': 'plan', 'value': None, 'basis': 'LS37 text'}]
+
+    def test_compare_agree(self):
+        code, output = self.compare_answers(self.rows())
+        self.assertEqual(code, 0)
+        self.assertEqual(output.count('agreement step='), 2)
+        self.assertIn('totals: agreements=2 disagreements=0 undecided=0 missing=0', output)
+
+    def test_compare_disagree(self):
+        rows = self.rows()
+        rows[0]['value'] = {'count': 8}
+        code, output = self.compare_answers(rows)
+        self.assertEqual(code, 1)
+        self.assertIn('disagreement step=1 path=report.items[0]["a.b/c"] committed={"count": 7} derived={"count": 8} basis="LS5 text"', output)
+        self.assertIn('totals: agreements=1 disagreements=1 undecided=0 missing=0', output)
+
+    def test_compare_missing(self):
+        code, output = self.compare_answers(self.rows()[:1])
+        self.assertEqual(code, 1)
+        self.assertIn('missing step=2 path=plan', output)
+        self.assertIn('totals: agreements=1 disagreements=0 undecided=0 missing=1', output)
+        code, output = self.compare_answers([])
+        self.assertEqual(code, 1)
+        self.assertIn('totals: agreements=0 disagreements=0 undecided=0 missing=2', output)
+
+    def test_compare_undecided(self):
+        rows = self.rows()
+        rows[0]['value'] = 'undecided'
+        code, output = self.compare_answers(rows)
+        self.assertEqual(code, 1)
+        self.assertIn('undecided step=1', output)
+        self.assertIn('basis="LS5 text"', output)
+        self.assertIn('totals: agreements=1 disagreements=0 undecided=1 missing=0', output)
+
+
 if __name__ == '__main__':
     unittest.main()

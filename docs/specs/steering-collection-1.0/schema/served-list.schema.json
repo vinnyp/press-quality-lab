@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "served-list.schema.json",
+  "title": "Steering collection 1.0 served list",
+  "description": "LS12: the closed object defined in json-shapes.md; relationships beyond the keyword subset are checked on examples by the draft runner.",
+  "type": "object",
+  "properties": {
+    "instructions": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "$ref": "served-tool.schema.json"
+      },
+      "maxItems": 128
+    }
+  },
+  "required": [
+    "instructions",
+    "tools"
+  ],
+  "additionalProperties": false
+}

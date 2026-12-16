@@ -8,6 +8,10 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	// The killed journal helper uses only its parent's temporary directory.
+	if os.Getenv("PQL_TRIAL_KILL_HELPER") == "1" {
+		os.Exit(m.Run())
+	}
 	if len(os.Args) == 2 && os.Args[1] == "__pql_live_fast" {
 		os.Exit(0)
 	}

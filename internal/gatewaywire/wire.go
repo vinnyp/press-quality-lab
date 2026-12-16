@@ -2,10 +2,13 @@
 package gatewaywire
 
 import (
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
+	"runtime/debug"
 
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
@@ -104,4 +107,26 @@ func CopyFrames(w io.Writer, r io.Reader, limit uint32) error {
 			return err
 		}
 	}
+}
+
+// BuildIdentity identifies the module and build settings checked at the relay
+// boundary. It is derived from executable metadata, never a helper argument.
+func BuildIdentity(info *debug.BuildInfo) (string, error) {
+	settings := map[string]string{}
+	for _, setting := range info.Settings {
+		switch setting.Key {
+		case "vcs.revision", "vcs.modified", "-tags", "CGO_ENABLED", "GOOS", "GOARCH":
+			settings[setting.Key] = setting.Value
+		}
+	}
+	raw, err := json.Marshal(struct {
+		Module   string            `json:"module"`
+		Version  string            `json:"version"`
+		Settings map[string]string `json:"settings"`
+	}{info.Main.Path, info.Main.Version, settings})
+	if err != nil {
+		return "", err
+	}
+	digest := sha256.Sum256(raw)
+	return hex.EncodeToString(digest[:]), nil
 }

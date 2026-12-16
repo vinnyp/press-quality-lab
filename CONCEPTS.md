@@ -58,6 +58,10 @@ A small program the confinement evidence runs to observe the sandbox's decision 
 
 The least a check must have evaluated before its result counts: below the floor the check fails, so a check that found nothing to look at never reports a pass.
 
+### Green twin
+
+The repaired counterpart of a corpus case whose verdict is not measured: the same setup with the defect removed, which must grade green. It shows the not-measured verdict comes from the defect and not from a setup that can never be measured. A twin counts only if its own run measured something; one that grades green while measuring nothing proves no more than the case it repairs. Several not-measured cases may share one twin when it is the repair of each.
+
 ### Spec-caused verdict
 
 A verdict that is wrong or unreachable for a real subject while the engine follows the sealed text faithfully. It is recorded as a finding, never worked around in the engine, and is not an engine bug.
@@ -84,11 +88,19 @@ The masked, classed exchanges one complete live grade recorded, with that grade'
 
 ### Steering trial
 
-One authored prompt, sent with the declared framing to the agent under test running in Claude Code. Its outcome is decided by its tool calls alone (judge specification 1.0, `docs/specs/judge-1.0/rulebook.md` §9). Steering collection specification 1.0 will define how a trial is run; the plan is `docs/plans/2026-12-11-1225-feat-steering-collection-spec-plan.md`.
+One authored prompt sent once to the agent under test. Its outcome, `held` or `not_held`, is decided by its tool calls alone: the first relevant call must be to an acceptable tool and no call may be to a forbidden one (judge specification 1.0, `docs/specs/judge-1.0/rulebook.md` §9; steering 1.0 LS27, LS28). Trials run one at a time, and a trial begins when its prompt-sent mark is stored (LS13, LS32).
 
 ### Steering gateway
 
-The MCP server `pql` owns and gives Claude Code as its only server in a **steering trial**. It fronts the subject's real MCP server: it forwards calls to **live-safe tools**, refuses every other call before it reaches the subject, and logs every call the agent makes.
+The MCP server `pql` owns and gives Claude Code as its only server in a **steering trial** (LS20). It fronts the subject's real MCP server: it forwards calls to **live-safe tools**, refuses every other call before it reaches the subject, caps forwarded calls per tool and per trial, and logs every call the agent makes (LS21).
+
+### Harness profile
+
+The closed set of values a **steering trial** runs under: the server name, the turn limit, the trial timeout, the dollar limit, the per-tool and total call caps and the result size bounds. It has no author override, and its canonical object is part of every **condition** (LS16, LS11).
+
+### Condition
+
+The digest that fixes what a steering prompt check measures: the served tool list, the forwarded set, the model, the prompt's text and sets, the framing, the **harness profile**, the declared count, the rulebook and the collector revision (LS11). A pool is the trials of one prompt check under one condition; a changed condition starts a new pool and the old one becomes an earlier pool (LS13, judge W3).
 
 ### Live-safe tool
 

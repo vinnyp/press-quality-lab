@@ -945,3 +945,66 @@ func TestRelayDeclaredRawHeaderFinalPass(t *testing.T) {
 		t.Fatal("declared header not masked")
 	}
 }
+
+func TestSteeringCallDeadlineKeepsRelay(t *testing.T) {
+	c, _ := startStub(t, "good")
+	if err := c.Open(relaywire.Open{Invocation: "one"}, RelayRefusalContext{Key: refusalKey}); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+	err := c.CloseCall(ctx, relaywire.Close{Invocation: "one"})
+	if !errors.Is(err, context.DeadlineExceeded) || c.Err() != nil {
+		t.Fatalf("call deadline ended relay: close=%v relay=%v", err, c.Err())
+	}
+	if err := c.Close(context.Background(), relaywire.Close{Invocation: "one"}); err != nil {
+		t.Fatalf("late report barrier unavailable: %v", err)
+	}
+}
+
+func TestSteeringCallBarrierKeepsLateReport(t *testing.T) {
+	gate := filepath.Join(t.TempDir(), "release")
+	config := relayConfig("good")
+	config.BasePath = gate
+	sink := &relayMemory{observed: make(chan struct{})}
+	seen := sink.observed
+	c, err := startRelay(context.Background(), relayStub(t), config, time.Now(), sink, relayTestMask{}, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := c.Abort(); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := c.Open(relaywire.Open{Invocation: "one", Segment: "segment"}, RelayRefusalContext{Key: refusalKey}); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	result := make(chan error, 1)
+	go func() { result <- c.CloseCall(ctx, relaywire.Close{Invocation: "one", Segment: "segment"}) }()
+	<-seen
+	c.mu.Lock()
+	ack := c.barriers[relayWindow{"one", "segment", ""}]
+	c.mu.Unlock()
+	cancel()
+	err = <-result
+	// Publish the late report even on failure so the helper can finish normally.
+	if writeErr := os.WriteFile(gate, nil, 0600); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if !errors.Is(err, context.Canceled) || c.Err() != nil {
+		t.Fatalf("pending call deadline ended relay: close=%v relay=%v", err, c.Err())
+	}
+	select {
+	case <-ack:
+	case <-time.After(5 * time.Second):
+		t.Fatal("late close acknowledgement missing")
+	}
+	sink.mu.Lock()
+	defer sink.mu.Unlock()
+	if len(sink.recorded) != 2 {
+		t.Fatalf("late exchange not retained: %d records", len(sink.recorded))
+	}
+}

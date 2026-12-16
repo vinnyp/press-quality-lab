@@ -105,6 +105,7 @@ func Prepare(c LaunchConfig) (_ *Launch, err error) {
 		"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB":         "1",
 		"CLAUDE_CODE_DISABLE_CLAUDE_MDS":           "1",
 		"CLAUDE_CODE_DISABLE_AUTO_MEMORY":          "1",
+		"CLAUDE_CODE_MAX_RETRIES":                  "2",
 		"ENABLE_TOOL_SEARCH":                       "false",
 		"MCP_PROTOCOL_NEGOTIATION":                 "legacy",
 		"DISABLE_AUTOUPDATER":                      "1",

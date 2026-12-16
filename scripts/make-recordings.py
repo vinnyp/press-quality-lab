@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, quote, quote_plus, unquote, urlsplit
 from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / 'docs/specs/conformance-collection-1.2'
+KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
 IDENTITY_PATH = '/.well-known/pql-fake-api-identity'
 IDENTITY = 'pql-fake-api-identity-1'
 
@@ -412,7 +412,7 @@ def generate(definition):
     if api.answer({'method': 'GET', 'target': IDENTITY_PATH, 'headers': []}) != (200, [], IDENTITY.encode()):
         raise ValueError('identity check failed')
     masker = Masker(credentials)
-    facts = dict(definition['facts'], part='facts', recording_version='1', spec_version='1.2',
+    facts = dict(definition['facts'], part='facts', recording_version='1', spec_version=definition['facts'].get('spec_version', KIT.name.rsplit('-', 1)[1]),
                  origin=origin, base_path=config.get('base_path', '/api'),
                  synthetic={'loopback_identity': True, 'synthetic_credentials': True})
     # QL55: declared and computed fields are neither masked nor scanned.

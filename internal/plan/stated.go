@@ -12,6 +12,7 @@ import (
 // StatedInput supplies the immutable copies and approval inputs. It performs no
 // filesystem work, generates no nonce, and never reads a credential value.
 type StatedInput struct {
+	Steering                  SteeringPlanInput
 	Request, Nonce            string
 	SubjectBytes              []byte
 	BinaryDigest, RelayDigest string
@@ -277,7 +278,7 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 		entries = append(entries, Object{"target": target, "invocations": number(count), "remote_write_runs": number(runs), "max_calls_per_invocation": number(maximum), "calls_per_start": perStart, "bad_key_calls": number(bad), "forwarded_retries": number(retries), "forced_budget_calls": number(forced), "cost_per_call": price, "max_calls": number(calls), "max_cost": decimalText(entryCost)})
 	}
 	starts := 0
-	if m != nil && !placeholder(m) {
+	if m != nil && !placeholder(m) && p.input.includes("availability") {
 		starts = 1
 		if output := obj(m["output_budget"]); output != nil && !placeholder(output) {
 			c := liveTool(s, output["tool"])
@@ -313,18 +314,39 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 	}
 	total += pages
 	cost.Add(cost, costTimes(text(liveCommand(s, arr(sync["command"]))["cost_per_call"]), pages))
-	notices := Array{"discovery_no_upstream", "stop_other_users"}
+	notices := Array{}
+	if p.input.includes("availability") {
+		notices = append(notices, "discovery_no_upstream")
+	}
+	notices = append(notices, "stop_other_users")
 	if canaryNotice {
 		notices = append(notices, "canary_failed_login")
 	}
 	if writeNotice {
 		notices = append(notices, "remote_writes")
 	}
-	scope := Array{"conformance"}
+	scope := Array{}
+	if p.input.includes("availability") {
+		scope = append(scope, "conformance")
+	}
 	if p.input.includes("destructive-guard") {
 		scope = append(scope, "destructive")
 	}
-	return Object{"plan_version": "1", "request": in.Request, "mode": "live", "scope": scope, "origin": live["origin"], "base_path": live["base_path"], "credentials": creds, "digests": Object{"subject_file": hash(in.SubjectBytes), "binary": in.BinaryDigest, "relay": in.RelayDigest, "mcp_executable": in.MCPDigest, "seed": seed, "computations": computations, "declared_files": declared}, "nonce": in.Nonce, "record_to": in.RecordTo, "invocations": entries, "server_starts": Object{"count": number(starts), "max_calls": number(serverCalls)}, "enumerations": Object{"count": number(enumerations), "max_pages": number(pages)}, "totals": Object{"calls": number(total), "cost": decimalText(cost), "unit": live["cost_unit"]}, "worst_case": Object{"calls": number(65536), "cost": decimalText(costTimes(highest, 65536))}, "notices": notices}, nil
+	document := Object{"plan_version": "2", "request": in.Request, "mode": "live", "scope": scope, "origin": live["origin"], "base_path": live["base_path"], "credentials": creds, "digests": Object{"subject_file": hash(in.SubjectBytes), "binary": in.BinaryDigest, "relay": in.RelayDigest, "mcp_executable": in.MCPDigest, "seed": seed, "computations": computations, "declared_files": declared}, "nonce": in.Nonce, "record_to": in.RecordTo, "invocations": entries, "server_starts": Object{"count": number(starts), "max_calls": number(serverCalls)}, "enumerations": Object{"count": number(enumerations), "max_pages": number(pages)}, "totals": Object{"calls": number(total), "cost": decimalText(cost), "unit": live["cost_unit"]}, "worst_case": Object{"calls": number(65536), "cost": decimalText(costTimes(highest, 65536))}, "notices": notices}
+	if p.input.includes("steering") {
+		scope = append(scope, "steering")
+		document["scope"] = scope
+		block, err := p.statedSteering(in.Steering)
+		if err != nil {
+			return nil, err
+		}
+		document["steering"] = block
+		if len(arr(block["writers"])) > 0 && !writeNotice {
+			notices = append(notices, "remote_writes")
+		}
+		document["notices"] = notices
+	}
+	return document, nil
 }
 
 // PlanDigest is the approval digest of the whole canonical document, nonce included.

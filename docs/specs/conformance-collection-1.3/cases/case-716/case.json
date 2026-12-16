@@ -1,0 +1,75 @@
+{
+  "id": "case-716",
+  "rules": [
+    "QL58",
+    "QL59",
+    "QL60",
+    "QT6"
+  ],
+  "kind": "derivation-only",
+  "expect": {
+    "exit_code": 2,
+    "rule": "QL58",
+    "report": {
+      "report_version": "3",
+      "host": "not_determined",
+      "standing": "not_determined",
+      "baseline_standing": null,
+      "withdrawn": [],
+      "mode": "live",
+      "live": null,
+      "refusal": {
+        "rule": "QL58",
+        "cause": "mode_usage"
+      },
+      "steering": null
+    }
+  },
+  "twin": null,
+  "input": {
+    "subject_file": "subject.json",
+    "request": "grade",
+    "scope": [
+      "steering"
+    ],
+    "form": "known_good",
+    "baseline": null,
+    "fixtures": [],
+    "verifier": null,
+    "host": null,
+    "mode": "live",
+    "live": {
+      "fixture": "default",
+      "switches": [],
+      "plan": null,
+      "approval": "not_needed",
+      "recording": null,
+      "replay_twin": null,
+      "seams": [
+        {
+          "name": "origin-map",
+          "value": "http://127.0.0.1:1=127.0.0.1:0"
+        }
+      ]
+    },
+    "agent": "scripted",
+    "agent_script": "agent.json",
+    "trial_store": "{LIVE_STORE_ROOT}",
+    "steering_cap": "100"
+  },
+  "named_check": null,
+  "invocations": [],
+  "covers": [
+    "usage:3",
+    "refusal:mode_usage"
+  ],
+  "live_expect": {
+    "causes": [],
+    "plan_digest_matches": null,
+    "observed_calls": 0,
+    "refusal": {
+      "rule": "QL58",
+      "cause": "mode_usage"
+    }
+  }
+}

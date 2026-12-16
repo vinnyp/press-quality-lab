@@ -383,6 +383,11 @@ func checkCorpus(root string) ([]string, []string) {
 		fail("read live-and-replay.md: %v", err)
 	}
 	expected := corpusTags(texts["credit-and-routes.md"], texts["collection-rules.md"], texts["collection-contract.md"])
+	// QT6 extends coverage to offline steering refusals in collection 1.3.
+	if strings.Contains(texts["collection-contract.md"], "mode:<mode>:<scope>:<outcome>") {
+		expected["mode:offline:steering:refused"] = true
+		expected["refusal:mode_usage"] = true
+	}
 	complete := false
 	notExpressible := map[string]bool{}
 	forbiddenTags := map[string]bool{}

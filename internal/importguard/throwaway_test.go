@@ -57,6 +57,10 @@ func filesystemProblems(path string, source any) ([]string, error) {
 		if filepath.ToSlash(path) == "store/baselines.go" && pkg == "os" && (name == "Lstat" || name == "Open" || name == "OpenFile" || name == "ReadFile" || name == "Remove") {
 			return false
 		}
+		// The trial reader owns durable artifacts and transcript deletion, not workspaces.
+		if filepath.ToSlash(path) == "store/trials_read.go" && pkg == "os" && (name == "ReadFile" || name == "Remove") {
+			return false
+		}
 		if filepath.ToSlash(path) == "grade/inputs.go" && pkg == "os" && (name == "Open" || name == "OpenFile" || name == "OpenRoot") {
 			return false
 		}
@@ -237,6 +241,35 @@ func TestGatewayFilesystemException(t *testing.T) {
 	} {
 		t.Run(strings.NewReplacer("/", "_", ".", "_").Replace(row.path)+"_"+row.call, func(t *testing.T) {
 			got, err := filesystemProblems(row.path, fmt.Sprintf("package gateway\nimport \"os\"\nvar call=os.%s\n", row.call))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var want []string
+			if !row.allowed {
+				want = []string{row.path + ": forbidden os." + row.call}
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("got %v want %v", got, want)
+			}
+		})
+	}
+}
+
+func TestTrialStoreFilesystemException(t *testing.T) {
+	for _, row := range []struct {
+		name, path, call string
+		allowed          bool
+	}{
+		{"read_trial", "store/trials_read.go", "ReadFile", true},
+		{"delete_transcript", "store/trials_read.go", "Remove", true},
+		{"no_recursive_removal", "store/trials_read.go", "RemoveAll", false},
+		{"no_open", "store/trials_read.go", "Open", false},
+		{"no_chmod", "store/trials_read.go", "Chmod", false},
+		{"other_reader", "store/other.go", "ReadFile", false},
+		{"other_remover", "store/other.go", "Remove", false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			got, err := filesystemProblems(row.path, fmt.Sprintf("package store\nimport \"os\"\nvar operation=os.%s\n", row.call))
 			if err != nil {
 				t.Fatal(err)
 			}

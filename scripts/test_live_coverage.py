@@ -42,6 +42,25 @@ class CoverageTests(unittest.TestCase):
     def result(self, **changes):
         self.assertEqual(coverage.uncovered(self.kit, self.specs), dict(self.empty, **changes))
 
+    def test_escaped_literal_tokens(self):
+        tokens = ['mode:live:conformance+steering:runs',
+                  'literal:a.b*c?d(e)[f]{g}^h$i\\j']
+        pattern = r'^(?:mode:live:conformance\+steering:runs|literal:a\.b\*c\?d\(e\)\[f\]\{g\}\^h\$i\\j)$'
+        self.write('schema/case.schema.json', {'properties': {'covers': {'items': {'pattern': pattern}}}})
+        self.write('cases/one/case.json', {'covers': tokens, 'rules': ['QL1']})
+        self.result()
+        self.write('cases/one/case.json', {'covers': [], 'rules': ['QL1']})
+        self.result(covers=sorted(tokens))
+
+    def test_usage_exemptions(self):
+        self.write('schema/case.schema.json', {'properties': {'covers': {'items': {
+            'pattern': '^(?:usage:1|usage:6)$'}}}})
+        self.write('cases/one/case.json', {'covers': [], 'rules': ['QL1', 'QL2']})
+        self.text('CASES.md', '## Not expressible as a case\n- QL59 (`usage:1`): `TestU19ReadRefusal`.\n- QL59 (`usage:6`): `TestU19ReadRefusal`.\n')
+        self.result()
+        self.text('CASES.md', '## Not expressible as a case\n- QL59 (`usage:1`): `TestU19ReadRefusal`.\n')
+        self.result(covers=['usage:6'])
+
     def test_subject_only(self):
         self.result()
         self.text('CASES.md', '## Not expressible as a case\n- `QL1`: see QL2. `TestU19ReadRefusal`.\n')
@@ -170,7 +189,7 @@ class CoverageTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         check = (root / 'check.sh').read_text()
         command = check.split("step live-coverage ", 1)[1].split("\n}\n", 1)[0].split('\n', 1)[1]
-        command = command.replace('docs/specs/conformance-collection-1.2/CASES.md', str(self.kit / 'CASES.md'))
+        command = 'COLLECTION_KIT=' + str(self.kit) + '\n' + command
         command = command.replace('scripts/live-coverage.py', str(root / 'scripts/live-coverage.py') + ' --kit ' + str(self.kit) + ' --specs ' + str(self.specs))
         for marker, expected in [('incomplete', 0), ('complete', 1)]:
             self.text('CASES.md', 'Corpus: ' + marker + '\n')

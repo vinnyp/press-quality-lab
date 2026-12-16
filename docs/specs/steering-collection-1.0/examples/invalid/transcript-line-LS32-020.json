@@ -1,0 +1,12 @@
+{
+  "seq": 0,
+  "channel": "journal",
+  "value": {
+    "order": 0,
+    "connection": 9007199254740992,
+    "name": "list",
+    "arguments": {},
+    "outcome": "forwarded",
+    "window": 1
+  }
+}

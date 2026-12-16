@@ -258,10 +258,10 @@ func ParseBaseline(data []byte) (strictjson.Object, string) {
 	if o["baseline_version"] == "1.1" {
 		schema = baseline11Shape
 	}
-	if o["baseline_version"] == "1.2" {
+	if o["baseline_version"] == "1.2" || o["baseline_version"] == "1.3" {
 		schema = baseline12Shape
 	}
-	if !schema.valid(o) {
+	if !schema.valid(o) || o["baseline_version"] != o["spec_version"] {
 		if schema.invalidPlaceholder(o) {
 			return nil, "QS5"
 		}
@@ -274,10 +274,10 @@ func ParseBaseline(data []byte) (strictjson.Object, string) {
 		}
 		return nil, "QE4"
 	}
-	if (o["baseline_version"] == "1.1" || o["baseline_version"] == "1.2") && !validStandings(o) {
+	if (o["baseline_version"] == "1.1" || o["baseline_version"] == "1.2" || o["baseline_version"] == "1.3") && !validStandings(o) {
 		return nil, "QE4"
 	}
-	if o["baseline_version"] == "1.2" && !validLane(o) {
+	if (o["baseline_version"] == "1.2" || o["baseline_version"] == "1.3") && !validLane(o) {
 		return nil, "QE4"
 	}
 	for _, v := range obj(o["preimages"]) {
@@ -395,10 +395,16 @@ func validStandings(doc object) bool {
 	return true
 }
 
-// LivePreimageValid validates QL3's preimage envelope for the 1.2 baseline
-// reader. Offline preimages retain preimageShape and its original scheme.
+// LivePreimageValid validates live check and steering prompt preimages.
+// Offline preimages retain preimageShape and its original scheme.
 // Family parameter semantics are fixed by placement, not by this envelope.
 func LivePreimageValid(v object) bool {
+	if v["scheme"] == "pql-steering-prompt-1" {
+		name := str()
+		name.min, name.max = 1, 64
+		name.pattern = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
+		return fields(map[string]*shape{"scheme": enum("pql-steering-prompt-1"), "prompt": name}).valid(v)
+	}
 	plain := preimageShape()
 	f := map[string]*shape{}
 	for k, s := range plain.fields {
@@ -462,7 +468,7 @@ func LivePreimageValid(v object) bool {
 
 func newBaseline12Shape() *shape {
 	s := newBaseline11Shape()
-	s.fields["baseline_version"], s.fields["spec_version"] = enum("1.2"), enum("1.2")
+	s.fields["baseline_version"], s.fields["spec_version"] = enum("1.2 1.3"), enum("1.2 1.3")
 	lane := str()
 	lane.pattern = regexp.MustCompile(`^(offline|live|replay/[0-9a-f]{64})$`)
 	s.fields["lane"] = lane
@@ -507,7 +513,8 @@ func validLane(doc object) bool {
 	for _, v := range entries {
 		e := obj(v)
 		standing := obj(obj(doc["standings"])[stringField(e["check_id"])])
-		if e["kind"] != "plain" || e["tier"] != tier || standing["standing"] != "none" {
+		prompt := tier == "live" && e["kind"] == "prompt"
+		if (e["kind"] != "plain" && !prompt) || e["tier"] != tier || standing["standing"] != "none" {
 			return false
 		}
 		if tier == "replay" && (standing["grade_id"] != nil || standing["recording_digest"] != nil) {

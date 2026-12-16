@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/grade"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/livecapture"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
@@ -86,7 +87,7 @@ func TestReplayPolicy(t *testing.T) {
 	}
 }
 func TestReplaySealedSetPlayback(t *testing.T) {
-	set, err := recording.ReadReplay("../../docs/specs/conformance-collection-1.2/recordings/known-good-get", "http://127.0.0.1:1", "/api")
+	set, err := recording.ReadReplay(kitpath.Resolve(".", kitpath.Active)+"/recordings/known-good-get", "http://127.0.0.1:1", "/api")
 	if err != nil || set.Unusable != "" {
 		t.Fatalf("sealed set=%+v %v", set, err)
 	}

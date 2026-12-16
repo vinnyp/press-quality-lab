@@ -26,7 +26,7 @@ func TestLiveKitSubjects(t *testing.T) {
 				}
 				if strings.HasPrefix(pattern, "cases/") {
 					v, ok := strictjson.Read(data, strictjson.Bounds{Bytes: 16 << 20, Depth: 64, NumberChars: 32, ExponentDigits: 4}, nil)
-					if !ok || obj(v)["subject_file_version"] != "1.1" {
+					if !ok || (obj(v)["subject_file_version"] != "1.1" && obj(v)["subject_file_version"] != "1.2") {
 						return
 					}
 				}

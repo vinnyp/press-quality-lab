@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/spf13/cobra"
+	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func addLiveSeamFlag(cmd *cobra.Command, o *commandOptions) {
@@ -28,7 +30,25 @@ func parseLiveSeams(o commandOptions) (map[string]string, error) {
 			return nil, fmt.Errorf("invalid seam")
 		}
 		switch name {
+		case "clock":
+			t, err := time.Parse(time.RFC3339, value)
+			utc := t.UTC().Format(time.RFC3339)
+			if err != nil || value != utc {
+				return nil, fmt.Errorf("invalid clock seam")
+			}
+		case "trial-store-fault":
+			if value != "scan" && value != "transcript" && value != "launch" && value != "sent" && value != "pools" && value != "observation" {
+				return nil, fmt.Errorf("invalid trial store fault")
+			}
+		case "trial-kill-point":
+			if !validTrialKillPoint(value) {
+				return nil, fmt.Errorf("invalid trial kill point")
+			}
 		case "tls-root", "account-home":
+		case "live-agent":
+			if value != "none" {
+				return nil, fmt.Errorf("invalid live agent seam")
+			}
 		case "tls-verify-fail":
 			if value != "true" {
 				return nil, fmt.Errorf("invalid TLS seam")
@@ -85,8 +105,12 @@ func configureLiveSeams(o commandOptions, c *relaywire.Config) error {
 	if err != nil {
 		return err
 	}
+	delete(m, "clock")
+	delete(m, "trial-kill-point")
+	delete(m, "trial-store-fault")
 	delete(m, "account-home")
 	delete(m, "known-fast")
+	delete(m, "live-agent")
 	if path := m["tls-root"]; path != "" {
 		b, err := os.ReadFile(path)
 		if err != nil {
@@ -101,4 +125,24 @@ func configureLiveSeams(o commandOptions, c *relaywire.Config) error {
 func liveKnownFastOver(o commandOptions) bool {
 	m, err := parseLiveSeams(o)
 	return err == nil && m["known-fast"] == "over"
+}
+
+func scriptedSteeringFlags() bool { return true }
+
+func steeringNow(o commandOptions) time.Time {
+	m, err := parseLiveSeams(o)
+	if err == nil && m["clock"] != "" {
+		t, err := time.Parse(time.RFC3339, m["clock"])
+		if err == nil {
+			return t
+		}
+	}
+	return time.Now()
+}
+
+func configureSteeringClock(o commandOptions, d *grade.Dependencies) {
+	m, err := parseLiveSeams(o)
+	if err == nil && m["clock"] != "" {
+		d.SteeringNow = func() time.Time { return steeringNow(o) }
+	}
 }

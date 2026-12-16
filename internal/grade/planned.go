@@ -30,8 +30,10 @@ type Executable struct{ Path, Digest string }
 // Planned carries resolved inputs across the planning/collection boundary.
 // Empty paths represent absent inputs, including a placeholder binary.
 type Planned struct {
-	StatedPlan strictjson.Object
-	RecordTo   string
+	// SteeringScript contains the bytes covered by the stated plan.
+	SteeringScript []byte
+	StatedPlan     strictjson.Object
+	RecordTo       string
 	// LiveBindings and LiveBinary are validated before approval consumption.
 	SubjectFileDigest string
 	MCPExecutable     *Executable

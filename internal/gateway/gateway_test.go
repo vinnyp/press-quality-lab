@@ -5,6 +5,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -162,7 +163,11 @@ func TestLaunchFaults(t *testing.T) {
 }
 
 func TestPrivateDirectory(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
 	l := listener(t)
+	if filepath.Dir(l.Directory()) != "/tmp" {
+		t.Fatalf("socket directory parent = %s", filepath.Dir(l.Directory()))
+	}
 	info, err := os.Stat(l.Directory())
 	if err != nil {
 		t.Fatal(err)
@@ -190,5 +195,74 @@ func TestListenRequiresToken(t *testing.T) {
 	}
 	if err == nil || !strings.Contains(err.Error(), "token required") {
 		t.Fatalf("empty token: %v", err)
+	}
+}
+
+func TestAcceptUntilRefusedHello(t *testing.T) {
+	for _, name := range []string{"wrong_token", "other_trial_token", "wrong_build"} {
+		t.Run(name, func(t *testing.T) {
+			l := listener(t)
+			good := gatewaywire.Hello{Token: "synthetic_current", BuildID: "build_a", Version: 1}
+			bad := good
+			want := "token"
+			switch name {
+			case "wrong_token":
+				bad.Token = "synthetic_unknown"
+			case "other_trial_token":
+				bad.Token = "synthetic_other_trial"
+			case "wrong_build":
+				bad.BuildID = "build_b"
+				want = "build"
+			}
+			helper(t, l, &bad)
+			peer := helper(t, l, &good)
+			var refusals []string
+			c, err := l.AcceptUntil(time.Now().Add(time.Second), func(err error) {
+				var launch *LaunchError
+				if !errors.As(err, &launch) {
+					t.Fatalf("refusal: %v", err)
+				}
+				refusals = append(refusals, launch.Step)
+			})
+			if err != nil {
+				t.Fatalf("real helper not accepted after %s: %v", name, err)
+			}
+			defer closeConnection(t, c)
+			if len(refusals) != 1 || refusals[0] != want {
+				t.Fatalf("refusals = %v, want [%s]", refusals, want)
+			}
+			if err := peer.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := peer.Write([]byte("ok")); err != nil {
+				t.Fatal(err)
+			}
+			b := make([]byte, 2)
+			if _, err := io.ReadFull(c, b); err != nil || string(b) != "ok" {
+				t.Fatalf("helper stream = %q, %v", b, err)
+			}
+			files, err := os.ReadDir(l.Directory())
+			if err != nil || len(files) != 1 || files[0].Name() != "helper.sock" {
+				t.Fatalf("refusal created store file: %v, %v", files, err)
+			}
+		})
+	}
+}
+
+func TestAcceptUntilSingleDeadline(t *testing.T) {
+	l := listener(t)
+	l.config.HelloTimeout = time.Second
+	started := time.Now()
+	done := make(chan error, 1)
+	go func() { _, err := l.AcceptUntil(started.Add(time.Second), nil); done <- err }()
+	time.Sleep(700 * time.Millisecond)
+	helper(t, l, nil)
+	err := <-done
+	var launch *LaunchError
+	if !errors.As(err, &launch) || launch.Step != "hello" {
+		t.Fatalf("hello bound: %v", err)
+	}
+	if elapsed := time.Since(started); elapsed > 1400*time.Millisecond {
+		t.Fatalf("accept and hello bounds stacked: %v", elapsed)
 	}
 }

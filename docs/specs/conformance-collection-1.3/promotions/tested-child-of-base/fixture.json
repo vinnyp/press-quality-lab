@@ -1,0 +1,1 @@
+{"commits":[{"name":"base","tree":"base","parent":null},{"name":"tested","tree":"empty","parent":"base"},{"name":"head","tree":"head-overlay","parent":"tested"}],"base":"base","head":"head","tested":"tested","expect":{"result":"refused","refusal":"QR12:tested_ancestor"}}

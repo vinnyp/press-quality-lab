@@ -47,6 +47,8 @@ type Input struct {
 	FileDigests      map[string]string
 	Baseline         bool
 	Anchor           bool
+	// SteeringConditions is the caller-recovered frozen-list snapshot, by prompt name.
+	SteeringConditions map[string]string
 }
 
 // Check holds a required entry, its preimage and subject invocation keys.

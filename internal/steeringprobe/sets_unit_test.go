@@ -101,7 +101,7 @@ func TestReadProbeEnvironment(t *testing.T) {
 
 func TestGatewayChecksOffline(t *testing.T) {
 	root := t.TempDir()
-	binary := formtest.BuildLiveFromManifest(t, "internal/formtest/testdata/steering-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
 	workspace, err := throwaway.BeginAt(filepath.Join(root, "workspace"))
 	if err != nil {
 		t.Fatal(err)
@@ -207,10 +207,10 @@ func TestGatewayChecksOffline(t *testing.T) {
 			bare := []map[string]string{}
 			prefixed := []map[string]any{}
 			for _, name := range names {
-				bare = append(bare, map[string]string{"name": strings.TrimPrefix(name, "mcp__probe__")})
+				bare = append(bare, map[string]string{"name": strings.TrimPrefix(name, "mcp__service__")})
 				prefixed = append(prefixed, map[string]any{"name": name, "serverName": probeServerName, "tokens": 85, "isLoaded": false})
 			}
-			status, err := json.Marshal(map[string]any{"mcpServers": []any{map[string]any{"name": "probe", "status": row.status, "tools": bare}}})
+			status, err := json.Marshal(map[string]any{"mcpServers": []any{map[string]any{"name": "service", "status": row.status, "tools": bare}}})
 			if err != nil {
 				t.Fatal(err)
 			}

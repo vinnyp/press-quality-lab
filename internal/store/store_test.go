@@ -1,6 +1,8 @@
 package store
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+
 	"errors"
 	"os"
 	"path/filepath"
@@ -49,7 +51,7 @@ func TestModesAndRejectedRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, field := range []string{`"judge_rejected":true`, `"judge_input":{"invalid":true}`, `"record_version":"1.2"`, `"spec_version":"1.2"`, `"host":{"arch":"test_arch","os_build":"test_build","os_version":"test_os"}`, `"subject_file_path":"/synthetic/subject.json"`, `"subject_file_digest":"0000000000000000000000000000000000000000000000000000000000000000"`, `"binary_digest":null`, `"seed_digest":null`, `"request":"grade"`, `"scope":["conformance"]`, `"exit_code":70`, `"judge_output":{"rejected":true}`, `"next_actions":[]`, `"offline_settings":[]`, `"bookkeeping_excluded":[]`} {
+	for _, field := range []string{`"judge_rejected":true`, `"judge_input":{"invalid":true}`, `"record_version":"` + kitpath.Version + `"`, `"spec_version":"` + kitpath.Version + `"`, `"host":{"arch":"test_arch","os_build":"test_build","os_version":"test_os"}`, `"subject_file_path":"/synthetic/subject.json"`, `"subject_file_digest":"0000000000000000000000000000000000000000000000000000000000000000"`, `"binary_digest":null`, `"seed_digest":null`, `"request":"grade"`, `"scope":["conformance"]`, `"exit_code":70`, `"judge_output":{"rejected":true}`, `"next_actions":[]`, `"offline_settings":[]`, `"bookkeeping_excluded":[]`} {
 		if !strings.Contains(string(data), field) {
 			t.Errorf("missing %s in %s", field, data)
 		}

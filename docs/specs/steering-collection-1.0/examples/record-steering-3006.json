@@ -1,0 +1,49 @@
+{
+  "steering_version": "1.0",
+  "agent": "scripted",
+  "frozen": {
+    "before": "0000000000000000000000000000000000000000000000000000000000000000",
+    "after": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "prompts": [
+    {
+      "name": "find-listing",
+      "check_id": "a67de18ed86abc0dd126017868e93adc8f6145c7c7e5bc7264bafc76f3adf6f8",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "pool": {
+        "sequence": 1,
+        "trials": 51,
+        "counted": 40,
+        "held": 40,
+        "errored": {
+          "operator_interrupt": 11
+        },
+        "ends": {
+          "result": 40,
+          "interrupt": 11
+        },
+        "cap_refused": 0,
+        "builds": [
+          "0000000000000000000000000000000000000000000000000000000000000000"
+        ],
+        "versions": []
+      },
+      "earlier": []
+    }
+  ],
+  "trials": [],
+  "launch_failures": [],
+  "spent": "0",
+  "cap": null,
+  "stop": {
+    "kind": "cap_reached",
+    "prompt": null,
+    "tool": null
+  },
+  "complete": false,
+  "real_home_changed": false,
+  "disclosures": [
+    "p0_until_renamed"
+  ]
+}

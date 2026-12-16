@@ -127,7 +127,7 @@ def streams(value, path=()):
 
 
 def check_pairing(record, preimages):
-    required = [entry["id"] for entry in record["required"]]
+    required = [entry["id"] for entry in record["required"] if entry["kind"] == "plain"]
     evidence = [entry["check_id"] for entry in record["evidence"]]
     if (len(evidence) != len(set(evidence)) or sorted(evidence) != sorted(required)
             or any(digest not in preimages for digest in evidence)):

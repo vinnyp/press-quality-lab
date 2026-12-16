@@ -247,7 +247,7 @@ func TestLiveFrontDeclarations(t *testing.T) {
 			code, err = Run(o, d, io.Discard)
 			assertFailure(t, code, err, 2, row.rule, row.cause)
 			if row.name == "key" {
-				want := strictjson.Object{"report_version": "2", "mode": "live", "live": nil, "refusal": strictjson.Object{"rule": "QL11", "cause": "key_missing"}, "host": "not_determined", "standing": "not_determined", "baseline_standing": nil, "withdrawn": strictjson.Array{}}
+				want := strictjson.Object{"report_version": "3", "mode": "live", "live": nil, "refusal": strictjson.Object{"rule": "QL11", "cause": "key_missing"}, "host": "not_determined", "standing": "not_determined", "baseline_standing": nil, "withdrawn": strictjson.Array{}}
 				if !reflect.DeepEqual(result.Report(), want) {
 					t.Fatalf("report=%v; want %v", result.Report(), want)
 				}
@@ -368,7 +368,7 @@ func TestLiveFrontMissingApprovalState(t *testing.T) {
 	}
 	code, err := Run(o, d, io.Discard)
 	assertFailure(t, code, err, 2, "QL27", "approval_missing")
-	want := strictjson.Object{"report_version": "2", "mode": "live", "refusal": strictjson.Object{"rule": "QL27", "cause": "approval_missing"},
+	want := strictjson.Object{"report_version": "3", "mode": "live", "refusal": strictjson.Object{"rule": "QL27", "cause": "approval_missing"},
 		"host": strictjson.Object{"os_version": "synthetic", "os_build": "build", "arch": "arch"}, "standing": "none", "baseline_standing": nil, "withdrawn": strictjson.Array{}}
 	report := r.Report()
 	// TestU18ApprovalRefusalPlan checks the stated plan carried here.
@@ -510,4 +510,64 @@ func TestU19MissingApprovalPlan(t *testing.T) {
 	o.Approve = approval
 	code, err = Run(o, d, io.Discard)
 	assertFailure(t, code, err, 70, "QE16", "live source hook required")
+}
+
+func TestLiveFrontSubjectVersion(t *testing.T) {
+	o, d, _ := frontFixture(t)
+	data, err := os.ReadFile(o.SubjectFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, failure := subject.Parse(data)
+	if failure != nil {
+		t.Fatal(failure)
+	}
+	s["subject_file_version"] = "1.2"
+	if err := os.WriteFile(o.SubjectFile, strictjson.Write(s), 0600); err != nil {
+		t.Fatal(err)
+	}
+	doc, _ := frontPlan(t, o, d)
+	if doc["plan_version"] != "2" {
+		t.Fatalf("plan version: %v", doc["plan_version"])
+	}
+}
+
+func TestSteeringRejectedReport(t *testing.T) {
+	for _, mode := range []plan.Mode{plan.OfflineMode, plan.LiveMode, plan.ReplayMode} {
+		t.Run(string(mode), func(t *testing.T) {
+			o, d, result := frontFixture(t)
+			o.Mode = mode
+			data, err := os.ReadFile(o.SubjectFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s, parseErr := subject.Parse(data)
+			if parseErr != nil {
+				t.Fatal(parseErr)
+			}
+			s["subject_file_version"] = "1.2"
+			s["steering"] = strictjson.Object{
+				"steering_version": "1.0", "model": "claude-sonnet-5-5",
+				"credential": strictjson.Object{"env": "SYNTHETIC_SUBSCRIPTION", "kind": "subscription"},
+				"estimate":   "0", "live_safe": strictjson.Array{},
+				"prompts": strictjson.Array{strictjson.Object{"name": "list", "text": "List items.", "acceptable": strictjson.Array{"list_items"}, "forbidden": strictjson.Array{}}},
+			}
+			if _, failure := subject.Parse(strictjson.Write(s)); failure != nil {
+				t.Fatal("valid control", failure)
+			}
+			subjectObject(s["steering"])["estimate"] = "101"
+			if err := os.WriteFile(o.SubjectFile, strictjson.Write(s), 0600); err != nil {
+				t.Fatal(err)
+			}
+			code, err := Run(o, d, io.Discard)
+			assertFailure(t, code, err, 2, "QS2", "invalid subject file")
+			report := result.Report()
+			if refusal, exists := report["refusal"]; !exists || refusal != nil {
+				t.Fatalf("refusal must be present and null: %v", report)
+			}
+			if report["host"] != "not_determined" || report["standing"] != "not_determined" {
+				t.Fatalf("rejection must precede host facts: %v", report)
+			}
+		})
+	}
 }

@@ -38,6 +38,8 @@ iter
 unicode
 unicode/utf8
 bytes
+strings
+bufio
 internal/oserror
 syscall
 time
@@ -48,7 +50,6 @@ crypto
 internal/bisect
 internal/godebug
 crypto/internal/fips140deps/godebug
-strings
 crypto/internal/fips140
 crypto/internal/fips140/alias
 crypto/internal/fips140deps/byteorder
@@ -107,9 +108,8 @@ encoding/base32
 encoding/binary
 encoding/json/v2
 encoding/json
-bufio
-encoding/csv
 flag
+encoding/csv
 vendor/golang.org/x/net/dns/dnsmessage
 internal/nettrace
 weak
@@ -128,12 +128,14 @@ net/url
 text/template/parse
 text/template
 github.com/spf13/cobra
+github.com/vinnyp/press-quality-lab/internal/agent
 github.com/vinnyp/press-quality-lab/internal/strictjson
 github.com/vinnyp/press-quality-lab/internal/jcs
 github.com/vinnyp/press-quality-lab/internal/credentialtext
 github.com/vinnyp/press-quality-lab/internal/livemask
 github.com/vinnyp/press-quality-lab/internal/observe
 github.com/vinnyp/press-quality-lab/internal/rulebook
+github.com/vinnyp/press-quality-lab/internal/steering
 github.com/vinnyp/press-quality-lab/internal/subject
 github.com/vinnyp/press-quality-lab/internal/plan
 github.com/vinnyp/press-quality-lab/internal/decide
@@ -149,9 +151,11 @@ os/signal
 os/user
 github.com/vinnyp/press-quality-lab/internal/grade
 github.com/vinnyp/press-quality-lab/internal/confine
+github.com/vinnyp/press-quality-lab/internal/gatewaywire
+github.com/vinnyp/press-quality-lab/internal/mcp
+github.com/vinnyp/press-quality-lab/internal/gateway
 github.com/vinnyp/press-quality-lab/internal/relaywire
 github.com/vinnyp/press-quality-lab/internal/livecapture
-github.com/vinnyp/press-quality-lab/internal/mcp
 github.com/vinnyp/press-quality-lab/internal/recording
 github.com/vinnyp/press-quality-lab/internal/kitpath
 embed

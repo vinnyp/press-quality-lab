@@ -37,7 +37,17 @@ func (r Result) Report() strictjson.Object {
 	if r.Standing.Standing == "none" {
 		standing = "none"
 	}
-	return strictjson.Object{"report_version": "2", "mode": mode, "live": liveReportValue(r.Live), "refusal": refusal, "host": host, "standing": standing, "baseline_standing": baseline, "withdrawn": withdrawn}
+	report := strictjson.Object{"report_version": "3", "mode": mode, "live": liveReportValue(r.Live), "refusal": refusal, "host": host, "standing": standing, "baseline_standing": baseline, "withdrawn": withdrawn}
+	if r.Mode == "live" && r.SteeringRequested {
+		report["steering"] = nil
+		if steering := r.recoveryReport(); steering != nil {
+			report["steering"] = steering
+		}
+		if r.Steering != nil {
+			report["steering"] = r.Steering
+		}
+	}
+	return report
 }
 
 // rejectionNotes implements QE23's text before any scorecard is available.
