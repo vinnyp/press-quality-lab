@@ -73,6 +73,12 @@ func TestU19CheckRunsCorpus(t *testing.T) {
 	if !strings.Contains(string(raw), "PQL_LIVE_CORPUS=1") || !strings.Contains(string(raw), "-timeout=45m") {
 		t.Fatal("check.sh must run the full live corpus with an explicit timeout")
 	}
+	for _, selection := range []string{"-run '^TestLiveReplayCorpus$/^case_[0-9]*[02468]$'", "-run '^TestLiveReplayCorpus$/^case_[0-9]*[13579]$'", "-skip '^TestLiveReplayCorpus$'"} {
+		if !strings.Contains(string(raw), selection) {
+			t.Errorf("missing corpus shard selection: %s", selection)
+		}
+	}
+
 }
 
 func TestU19PlaceholderCredential(t *testing.T) {

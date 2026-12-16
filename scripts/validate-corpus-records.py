@@ -11,27 +11,49 @@ def pending_entries(pending):
             if line.strip() and not line.strip().startswith('#')}
 
 
-def expected_cases(cases, pending):
+def expected_cases(cases, pending, shard=None):
     excluded = pending_entries(pending)
     expected = set()
     found = set()
+    documents = {}
     for directory in sorted(cases.iterdir()):
         case = json.loads((directory / 'case.json').read_text())
         if case['id'] != directory.name:
             raise ValueError('case id mismatch: ' + directory.name)
         found.add(case['id'])
+        documents[case['id']] = case
         if (case['kind'] == 'judge-checked' and (case['input']['verifier'] == 'scripted'
                     or case['input'].get('mode') in ('live', 'replay'))
                 and case['id'] not in excluded):
             expected.add(case['id'])
     if excluded - found:
         raise ValueError('unknown pending cases')
-    return expected
+    if shard is None:
+        return expected
+    selected = set()
+    for name in expected:
+        case = documents[name]
+        mode = case['input'].get('mode')
+        owner = name
+        if mode == 'replay' and (case['input'].get('live') or {}).get('recording') == 'twin':
+            owners = [other['id'] for other in documents.values()
+                      if other['input'].get('mode') == 'live'
+                      and (other['input'].get('live') or {}).get('replay_twin') == name]
+            if len(owners) != 1:
+                raise ValueError('twin must have exactly one live owner: ' + name)
+            owner = owners[0]
+        if mode in ('live', 'replay'):
+            assigned = 'live-even' if int(owner.rsplit('-', 1)[1]) % 2 == 0 else 'live-odd'
+        else:
+            assigned = 'rest'
+        if assigned == shard:
+            selected.add(name)
+    return selected
 
 
-def validate(kit, cases, pending, copies):
+def validate(kit, cases, pending, copies, shard=None):
     # Import only in validation, so count controls run with plain isolated Python.
-    expected = expected_cases(cases, pending)
+    expected = expected_cases(cases, pending, shard)
     wanted = {name + '.record.json' for name in expected}
     actual = {p.name for p in copies.iterdir()}
     # Baselines are validated only when a real path stores one.
@@ -75,8 +97,9 @@ def main():
     parser.add_argument('--kit', type=Path, required=True)
     parser.add_argument('--pending', type=Path, required=True)
     parser.add_argument('--copies', type=Path, required=True)
+    parser.add_argument('--shard', choices=('live-even', 'live-odd', 'rest'))
     args = parser.parse_args()
-    validate(args.kit, args.kit / 'cases', args.pending, args.copies)
+    validate(args.kit, args.kit / 'cases', args.pending, args.copies, args.shard)
 
 
 if __name__ == '__main__':

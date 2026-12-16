@@ -121,6 +121,43 @@ func TestCheckParts(t *testing.T) {
 	if !reflect.DeepEqual(all, union) {
 		t.Fatalf("check partition: got %v, want %v", union, all)
 	}
+	first := strings.Fields("build uv-deps kit judge-cases collection-legacy-kit-1.0 collection-legacy-kit-1.1 collection-legacy-kit-1.2 collection-state collection-kit collection-schemas collection-controls cases")
+	second := strings.Fields("build uv-deps collection-state collection-draft live-coverage promotion-tests migration-tests recording-tests steering-captures steering-oracle engine-recording-schemas jcs-vectors ids-tests ratchet-prediction ratchet-prediction-file behaviour ids-cross-check outcomes engine-baselines corpus-schema-controls ratchet-audit-schema export rule-growth")
+	seen := map[string]int{}
+	for i, part := range []string{"kits-1", "kits-2"} {
+		steps := listedSteps(t, "check.sh", "CHECK_PART", part, true)
+		expected := [][]string{first, second}[i]
+		if !reflect.DeepEqual(steps, expected) {
+			t.Fatalf("%s: got %v, want %v", part, steps, expected)
+		}
+		local := map[string]bool{}
+		for _, step := range steps {
+			if local[step] {
+				t.Fatalf("duplicate %s in %s", step, part)
+			}
+			local[step] = true
+			seen[step]++
+		}
+	}
+	for _, step := range kits {
+		count := 1
+		if step == "build" || step == "uv-deps" || step == "collection-state" {
+			count = 2
+		}
+		if seen[step] != count {
+			t.Fatalf("kits step %s count %d, want %d", step, seen[step], count)
+		}
+		delete(seen, step)
+	}
+	if len(seen) != 0 {
+		t.Fatalf("extra shard steps: %v", seen)
+	}
+	for _, part := range []string{"corpus-1", "corpus-2", "corpus-3"} {
+		if steps := listedSteps(t, "check.sh", "CHECK_PART", part, true); !reflect.DeepEqual(steps, corpus) {
+			t.Fatalf("%s: %v, want %v", part, steps, corpus)
+		}
+	}
+
 	skip := listedSteps(t, "check.sh", "CHECK_PART", "all", true)
 	if !reflect.DeepEqual(skip, want[1:]) {
 		t.Fatalf("skip gate: %v", skip)
@@ -181,6 +218,34 @@ func TestGateSuccessMessages(t *testing.T) {
 		out, err := cmd.CombinedOutput()
 		if err != nil || string(out) != row.want {
 			t.Fatalf("%s: %v: %q, want %q", row.part, err, out, row.want)
+		}
+	}
+}
+
+func TestCheckCorpusDefaultArguments(t *testing.T) {
+	data, err := os.ReadFile("../../check.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []struct{ marker, want string }{
+		{" PQL_LIVE_CORPUS=1 PQL_CORPUS_COPIES=", "--offline --with jsonschema==4.23.0 -- go test -count=1 -tags scripted ./internal/corpusrunner -timeout=45m"},
+		{" PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py", "--offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit kit --pending internal/corpusrunner/pending.txt --copies copies/conformance"},
+	} {
+		var line string
+		for _, candidate := range strings.Split(string(data), "\n") {
+			if strings.HasPrefix(candidate, row.marker) {
+				line = candidate
+			}
+		}
+		if line == "" {
+			t.Fatalf("corpus command absent: %s", row.marker)
+		}
+		// Run the actual command with empty optional arrays, as all and corpus do.
+		// The stand-in prints arguments without building or validating anything.
+		script := "selection=(); shard=(); corpus_copies=copies; COLLECTION_KIT=kit; uv() { shift; printf '%s\\n' \"$@\"; }; " + line
+		out, err := exec.Command("bash", "-euc", script).CombinedOutput()
+		if err != nil || !reflect.DeepEqual(strings.Fields(string(out)), strings.Fields(row.want)) {
+			t.Fatalf("default corpus arguments: %v: %s, want %s", err, out, row.want)
 		}
 	}
 }
