@@ -48,6 +48,14 @@ func (l *TrialLog) PromptSent() error {
 	return nil
 }
 
+// AcceptCall permits launch calls and calls while the trial is running.
+// Every end, including the agent's own end, withholds later calls.
+func (l *TrialLog) AcceptCall() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.phase != "ended"
+}
+
 // Stop is closed exactly once when evidence stops a running trial.
 func (l *TrialLog) Stop() <-chan struct{} { return l.stop }
 

@@ -99,7 +99,7 @@ func TestSteeringReportScenario(t *testing.T) {
 	defer func() {
 		stopCtx, stopCancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer stopCancel()
-		if _, err := source.relay.Stop(stopCtx); err != nil {
+		if _, err := source.relay.Stop(stopCtx); err != nil && scenario != "relay_between" {
 			t.Error(err)
 		}
 	}()
@@ -110,6 +110,35 @@ func TestSteeringReportScenario(t *testing.T) {
 	case <-source.identity:
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
+	}
+	if scenario == "relay_between" {
+		o := loggedTrialOptions(t)
+		o.WatchCauses = source.watchSteeringCauses
+		stopped := make(chan struct{})
+		var once sync.Once
+		a := &loggedTrialAgent{stop: func() error { once.Do(func() { close(stopped) }); return nil }}
+		a.send = func() (agent.Observations, error) {
+			endCtx, endCancel := context.WithCancel(context.Background())
+			endCancel()
+			if _, err := source.relay.Stop(endCtx); err == nil {
+				t.Error("ended relay has no error")
+			}
+			select {
+			case <-stopped:
+			case <-ctx.Done():
+				t.Error("relay end did not stop the idle trial")
+			}
+			return agent.Observations{End: "result"}, nil
+		}
+		trial, err := runSteeringTrial(ctx, a, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertLoggedTrial(t, trial, "harness_stop", "relay_failure", false, nil)
+		if len(trial.Journal) != 0 {
+			t.Fatalf("idle trial sent a call: %+v", trial.Journal)
+		}
+		return
 	}
 	copy, err := w.StageLive(os.Getenv("PQL_REPORT_SUBJECT"), true, filepath.Dir(os.Getenv("PQL_REPORT_SUBJECT")))
 	if err != nil {

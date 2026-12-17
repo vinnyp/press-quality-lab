@@ -296,39 +296,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 		started := ""
 		promptSent := false
 		trialContext, cancelTrial := context.WithCancel(ctx)
-		trial, e := runSteeringTrial(trialContext, a.Agent, steeringTrialOptions{WatchCauses: func(report func(string)) func() {
-			var causeMu sync.Mutex
-			active := true
-			observeCause := func(row string) {
-				causeMu.Lock()
-				defer causeMu.Unlock()
-				if active {
-					report(row)
-				}
-			}
-			source.mu.Lock()
-			source.steeringEvidence = observeCause
-			source.mu.Unlock()
-			done, joined := make(chan struct{}), make(chan struct{})
-			go func() {
-				defer close(joined)
-				select {
-				case <-source.relay.Faulted():
-					report("relay_failure")
-				case <-done:
-				}
-			}()
-			return func() {
-				source.mu.Lock()
-				source.steeringEvidence = nil
-				source.mu.Unlock()
-				close(done)
-				<-joined
-				causeMu.Lock()
-				active = false
-				causeMu.Unlock()
-			}
-		}, RelayEnded: func() bool {
+		trial, e := runSteeringTrial(trialContext, a.Agent, steeringTrialOptions{WatchCauses: source.watchSteeringCauses, RelayEnded: func() bool {
 			ended := source.relay.Err() != nil
 			if ended {
 				source.steeringRelayEnded = true
@@ -373,7 +341,9 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 		}
 
 		if e != nil {
-			if errors.As(e, &stopped) {
+			var failure *agent.LaunchFailure
+			if !errors.As(e, &failure) && errors.As(e, &stopped) {
+				result.Stop.Kind = stopped.kind
 				launch.Status = "stopped"
 				launch.Stop = &stopped.kind
 				launch.Cost = trial.Session.Cost
@@ -382,7 +352,6 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 					totalSpent.Add(totalSpent, charge)
 				}
 			} else {
-				var failure *agent.LaunchFailure
 				if !errors.As(e, &failure) {
 					return result, e
 				}
@@ -504,4 +473,39 @@ func steeringTrialCost(snapshot steering.TrialSnapshot, decision steering.TrialD
 		return nil, worst
 	}
 	return reported, *reported
+}
+
+// watchSteeringCauses observes asynchronous run causes until the trial joins it.
+func (s *liveCommandSource) watchSteeringCauses(report func(string)) func() {
+	var causeMu sync.Mutex
+	active := true
+	observeCause := func(row string) {
+		causeMu.Lock()
+		defer causeMu.Unlock()
+		if active {
+			report(row)
+		}
+	}
+	s.mu.Lock()
+	s.steeringEvidence = observeCause
+	s.mu.Unlock()
+	done, joined := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(joined)
+		select {
+		case <-s.relay.Faulted():
+			report("relay_failure")
+		case <-done:
+		}
+	}()
+	return func() {
+		s.mu.Lock()
+		s.steeringEvidence = nil
+		s.mu.Unlock()
+		close(done)
+		<-joined
+		causeMu.Lock()
+		active = false
+		causeMu.Unlock()
+	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -508,5 +509,405 @@ func TestSteeringLoggedPromptMarkFailure(t *testing.T) {
 	var engine *steeringEngineFault
 	if !errors.Is(err, fault) || !errors.As(err, &engine) || sent || trial.Snapshot.End != "" || trial.Snapshot.Cost != nil || len(trial.Snapshot.Evidence) != 0 {
 		t.Fatalf("mark failure began trial: err=%v sent=%v snapshot=%+v", err, sent, trial.Snapshot)
+	}
+}
+
+func TestSteeringLoggedInterruptWinsCancelledSend(t *testing.T) {
+	base := loggedTrialOptions(t)
+	for i := 0; i < 100; i++ {
+		ctx, cancel := context.WithCancel(context.Background())
+		a := &loggedTrialAgent{send: func() (agent.Observations, error) {
+			cancel()
+			<-ctx.Done()
+			return agent.Observations{}, ctx.Err()
+		}}
+		trial, _ := runSteeringTrial(ctx, a, base)
+		cancel()
+		if trial.Snapshot.End != "interrupt" {
+			t.Fatalf("iteration %d: %+v", i, trial.Snapshot)
+		}
+	}
+}
+
+func TestSteeringLoggedUnknownEvidenceEngineFault(t *testing.T) {
+	o := loggedTrialOptions(t)
+	a := &loggedTrialAgent{send: func() (agent.Observations, error) {
+		return agent.Observations{End: "result", Evidence: []string{"unknown"}}, nil
+	}}
+	_, err := runSteeringTrial(context.Background(), a, o)
+	var engine *steeringEngineFault
+	if !errors.As(err, &engine) {
+		t.Fatalf("unknown evidence lost: %v", err)
+	}
+}
+
+func TestSteeringLoggedLaunchTeardownDoesNotChooseRow(t *testing.T) {
+	o := loggedTrialOptions(t)
+	o.BeforeSend = func(agent.SessionReport) error { return &steeringStopped{"model_changed"} }
+	a := &loggedTrialAgent{}
+	a.stop = func() error {
+		// A malformed frame during teardown is an effect of the failed launch.
+		writeErr := gatewaywire.WriteFrame(a.connection, []byte(`bad`), a.options.FrameBytes)
+		return errors.Join(writeErr, steeringCloseErrors(a.connection.Close()))
+	}
+	_, err := runSteeringTrial(context.Background(), a, o)
+	var failed *agent.LaunchFailure
+	var stopped *steeringStopped
+	if errors.As(err, &failed) || !errors.As(err, &stopped) {
+		t.Fatalf("teardown chose launch row: %v", err)
+	}
+}
+
+func TestSteeringLoggedBeforePromptCauses(t *testing.T) {
+	base := loggedTrialOptions(t)
+	for _, row := range []string{"request_bound", "gateway_failure", "relay_failure"} {
+		t.Run(row, func(t *testing.T) {
+			o := base
+			var report func(string)
+			o.WatchCauses = func(f func(string)) func() { report = f; return func() {} }
+			o.BeforeSend = func(agent.SessionReport) error { report(row); return nil }
+			sent := false
+			a := &loggedTrialAgent{send: func() (agent.Observations, error) { sent = true; return agent.Observations{End: "result"}, nil }}
+			_, err := runSteeringTrial(context.Background(), a, o)
+			var failed *agent.LaunchFailure
+			want := "launch_helper"
+			if row == "relay_failure" {
+				want = "launch_relay"
+			}
+			if sent || !errors.As(err, &failed) || failed.Row != want || failed.Cause == nil {
+				t.Fatalf("before prompt %s: sent=%v err=%v", row, sent, err)
+			}
+			var checkCause func(error)
+			checkCause = func(e error) {
+				if f, ok := e.(*agent.LaunchFailure); ok && f.Cause == nil {
+					t.Fatal("launch failure has nil cause")
+				}
+				if joined, ok := e.(interface{ Unwrap() []error }); ok {
+					for _, child := range joined.Unwrap() {
+						checkCause(child)
+					}
+				}
+				if wrapped, ok := e.(interface{ Unwrap() error }); ok {
+					checkCause(wrapped.Unwrap())
+				}
+			}
+			checkCause(err)
+			if row == "request_bound" && !strings.Contains(failed.Cause.Error(), "request bound was reached before the prompt") {
+				t.Fatalf("missing bound cause: %v", failed.Cause)
+			}
+		})
+	}
+}
+
+func TestSteeringLoggedUnexpectedErrorNotClean(t *testing.T) {
+	o := loggedTrialOptions(t)
+	fault := errors.New("synthetic post prompt fault")
+	a := &loggedTrialAgent{send: func() (agent.Observations, error) {
+		return agent.Observations{End: "result"}, fault
+	}}
+	trial, err := runSteeringTrial(context.Background(), a, o)
+	if !errors.Is(err, fault) {
+		t.Fatalf("post prompt error lost: %v", err)
+	}
+	assertLoggedTrial(t, trial, "result", "gateway_failure", true, nil)
+}
+
+func loggedCall(t *testing.T, a *loggedTrialAgent) {
+	t.Helper()
+	if err := gatewaywire.WriteFrame(a.connection, []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo_result","arguments":{}}}`), a.options.FrameBytes); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSteeringLoggedWithheldAfterStop(t *testing.T) {
+	base := loggedTrialOptions(t)
+	for _, ownEnd := range []bool{false, true} {
+		name := "evidence"
+		if ownEnd {
+			name = "agent_end"
+		}
+		t.Run(name, func(t *testing.T) {
+			o := base
+			o.Gateway.Server.Forwarded = map[string]int{"echo_result": 8}
+			var report func(string)
+			o.WatchCauses = func(f func(string)) func() { report = f; return func() {} }
+			var requests atomic.Int32
+			o.Gateway.Relay.OpenReady = func(f relaywire.Open) error {
+				if f.SteeringTool {
+					requests.Add(1)
+				}
+				return nil
+			}
+			a := &loggedTrialAgent{}
+			var once sync.Once
+			withheld := func() {
+				loggedCall(t, a)
+				if err := a.connection.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+					t.Error(err)
+				}
+				response, err := gatewaywire.ReadFrame(a.connection, a.options.FrameBytes)
+				if len(response) != 0 || err == nil {
+					t.Errorf("withheld call returned %s error=%v", response, err)
+				}
+			}
+			a.stop = func() error {
+				if ownEnd {
+					once.Do(withheld)
+				}
+				return nil
+			}
+			a.send = func() (agent.Observations, error) {
+				loggedCall(t, a)
+				if _, err := gatewaywire.ReadFrame(a.connection, a.options.FrameBytes); err != nil {
+					return agent.Observations{}, err
+				}
+				if !ownEnd {
+					report("request_bound")
+					withheld()
+				}
+				return agent.Observations{End: "result"}, nil
+			}
+			trial, err := runSteeringTrial(context.Background(), a, o)
+			if err != nil || len(trial.Journal) != 1 || requests.Load() != 1 {
+				t.Fatalf("withheld call journal=%+v requests=%d err=%v", trial.Journal, requests.Load(), err)
+			}
+			if ownEnd && len(trial.Snapshot.Evidence) != 0 {
+				t.Fatalf("withheld alone added evidence: %+v", trial.Snapshot)
+			}
+		})
+	}
+}
+
+func TestSteeringLoggedCompletion(t *testing.T) {
+	base := loggedTrialOptions(t)
+	for _, credential := range []bool{false, true} {
+		name := "evidence_during_call"
+		if credential {
+			name = "credential_result"
+		}
+		t.Run(name, func(t *testing.T) {
+			o := base
+			var report func(string)
+			o.WatchCauses = func(f func(string)) func() { report = f; return func() {} }
+			if credential {
+				o.Gateway.Environment.Declared = map[string]string{"LIVE_SUBJECT_STEERING": "{}", "LIVE_SUBJECT_API_KEY": "synthetic-Claude-value"}
+				o.CredentialSeen = func(s string) bool { return strings.Contains(s, "synthetic-Claude-value") }
+			}
+			closed := make(chan struct{})
+			o.Gateway.Relay.CloseCall = func(context.Context, relaywire.Close) error {
+				if !credential {
+					report("request_bound")
+				}
+				close(closed)
+				return nil
+			}
+			a := &loggedTrialAgent{stop: func() error { return nil }}
+			a.send = func() (agent.Observations, error) {
+				loggedCall(t, a)
+				if err := a.connection.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+					return agent.Observations{}, err
+				}
+				response, err := gatewaywire.ReadFrame(a.connection, a.options.FrameBytes)
+				if len(response) != 0 || err == nil {
+					t.Errorf("stopped call returned %s err=%v", response, err)
+				}
+				return agent.Observations{End: "result"}, nil
+			}
+			trial, _ := runSteeringTrial(context.Background(), a, o)
+			select {
+			case <-closed:
+			default:
+				t.Fatal("call never completed its window")
+			}
+			if len(trial.Journal) != 1 || trial.Journal[0].Outcome != "forwarded" {
+				t.Fatalf("in flight entry lost: %+v", trial.Journal)
+			}
+			row := "request_bound"
+			if credential {
+				row = "claude_credential_seen"
+			}
+			assertLoggedTrial(t, trial, "harness_stop", row, false, nil)
+		})
+	}
+}
+
+func TestSteeringLoggedReconnectBeforeSocketClose(t *testing.T) {
+	log := steering.NewTrialLog()
+	if err := log.PromptSent(); err != nil {
+		t.Fatal(err)
+	}
+	reported, release := make(chan struct{}), make(chan struct{})
+	listener, err := gateway.Listen("", gateway.Config{Token: "synthetic_token", BuildID: "synthetic_build", Version: 1, FrameBytes: 4096, AcceptTimeout: time.Second, HelloTimeout: time.Second, OnReconnect: steeringReconnect(func(row string) {
+		if err := log.ReportEvidence(row); err != nil {
+			t.Error(err)
+		}
+		close(reported)
+		<-release
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := steeringCloseErrors(listener.Close()); err != nil {
+			t.Error(err)
+		}
+	}()
+	var releaseOnce sync.Once
+	defer releaseOnce.Do(func() { close(release) })
+	accept := make(chan error, 1)
+	go func() {
+		c, err := listener.Accept()
+		if err != nil {
+			accept <- err
+			return
+		}
+		closeErr := c.Close()
+		_, err = listener.Accept()
+		accept <- errors.Join(closeErr, err)
+	}()
+	hello := func() net.Conn {
+		t.Helper()
+		c, err := net.DialTimeout("unix", listener.Path(), time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := c.Close(); err != nil {
+				t.Error(err)
+			}
+		})
+		if err := gatewaywire.WriteHello(c, gatewaywire.Hello{Token: "synthetic_token", BuildID: "synthetic_build", Version: 1}, 4096); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	first := hello()
+	if err := first.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	var b [1]byte
+	if _, err := first.Read(b[:]); !errors.Is(err, io.EOF) {
+		t.Fatalf("first accept: %v", err)
+	}
+	second := hello()
+	select {
+	case <-reported:
+	case <-time.After(5 * time.Second):
+		t.Fatal("second helper was not reported")
+	}
+	if s := log.Snapshot(); s.End != "harness_stop" || len(s.Evidence) != 1 || s.Evidence[0].Row != "gateway_failure" || s.Evidence[0].AfterEnd {
+		t.Fatalf("second helper not logged: %+v", s)
+	}
+	if err := second.SetReadDeadline(time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	_, err = second.Read(b[:])
+	var timeout net.Error
+	if !errors.As(err, &timeout) || !timeout.Timeout() {
+		t.Fatalf("socket closed before row: %v", err)
+	}
+	releaseOnce.Do(func() { close(release) })
+	var reconnect *gateway.HarnessError
+	if err := <-accept; !errors.As(err, &reconnect) {
+		t.Fatalf("second helper accept: %v", err)
+	}
+}
+
+func TestSteeringLoggedWithheldJoinedFailure(t *testing.T) {
+	fault := errors.New("synthetic independent serving failure")
+	for _, e := range []error{&gateway.WithheldError{}, errors.Join(&gateway.WithheldError{}, fault), fmt.Errorf("wrapped: %w", errors.Join(&gateway.WithheldError{}, fault))} {
+		got := steeringServeError(e)
+		if errors.Is(e, fault) != errors.Is(got, fault) {
+			t.Fatalf("independent failure lost: %v", got)
+		}
+		var withheld *gateway.WithheldError
+		if errors.As(got, &withheld) {
+			t.Fatalf("withheld escaped filtering: %v", got)
+		}
+	}
+}
+
+func TestSteeringLoggedDrainActiveCall(t *testing.T) {
+	o := loggedTrialOptions(t)
+	var report func(string)
+	o.WatchCauses = func(f func(string)) func() { report = f; return func() {} }
+	stopped, finish := make(chan struct{}), make(chan struct{})
+	var stops atomic.Int32
+	a := &loggedTrialAgent{stop: func() error {
+		switch stops.Add(1) {
+		case 1:
+			close(stopped)
+		case 2:
+			close(finish)
+		}
+		return nil
+	}}
+	o.Gateway.Relay.CloseCall = func(context.Context, relaywire.Close) error {
+		report("request_bound")
+		<-finish // Teardown has begun; the active call still owns its bound.
+		return nil
+	}
+	a.send = func() (agent.Observations, error) {
+		loggedCall(t, a)
+		<-stopped
+		return agent.Observations{End: "result"}, nil
+	}
+	trial, err := runSteeringTrial(context.Background(), a, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(trial.Journal) != 1 || trial.Journal[0].Outcome != "forwarded" || len(trial.Journal[0].Result) == 0 {
+		t.Fatalf("active call did not finish: %+v", trial.Journal)
+	}
+	assertLoggedTrial(t, trial, "harness_stop", "request_bound", false, nil)
+}
+
+func TestSteeringLoggedLaunchTeardownKeepsEvidence(t *testing.T) {
+	base := loggedTrialOptions(t)
+	for _, row := range []string{"operator_interrupt", "relay_failure", "claude_credential_seen"} {
+		t.Run(row, func(t *testing.T) {
+			o := base
+			var report func(string)
+			o.WatchCauses = func(f func(string)) func() { report = f; return func() {} }
+			o.BeforeSend = func(agent.SessionReport) error { return &steeringStopped{"model_changed"} }
+			a := &loggedTrialAgent{}
+			a.stop = func() error { report(row); return steeringCloseErrors(a.connection.Close()) }
+			_, err := runSteeringTrial(context.Background(), a, o)
+			var failed *agent.LaunchFailure
+			want := map[string]string{"operator_interrupt": "launch_interrupted", "relay_failure": "launch_relay", "claude_credential_seen": "launch_isolation"}[row]
+			if !errors.As(err, &failed) || failed.Row != want || failed.Cause == nil {
+				t.Fatalf("late launch evidence lost: %v", err)
+			}
+		})
+	}
+}
+
+// A stop closes the agent's connection, so errors that follow it are its effect.
+// record_bound is the last row of LS30's table: any added row would outrank it.
+func TestSteeringLoggedStopKeepsItsCause(t *testing.T) {
+	o := loggedTrialOptions(t)
+	var report func(string)
+	o.WatchCauses = func(f func(string)) func() { report = f; return func() {} }
+	fault := errors.New("synthetic connection broken by the stop")
+	stopped := make(chan struct{})
+	var once sync.Once
+	a := &loggedTrialAgent{}
+	a.stop = func() error {
+		writeErr := gatewaywire.WriteFrame(a.connection, []byte(`bad`), a.options.FrameBytes)
+		once.Do(func() { close(stopped) })
+		return errors.Join(steeringCloseErrors(writeErr, a.connection.Close()), fault)
+	}
+	a.send = func() (agent.Observations, error) {
+		report("record_bound")
+		<-stopped
+		return agent.Observations{}, fault
+	}
+	trial, err := runSteeringTrial(context.Background(), a, o)
+	if !errors.Is(err, fault) {
+		t.Fatalf("stop error lost: %v", err)
+	}
+	assertLoggedTrial(t, trial, "harness_stop", "record_bound", false, nil)
+	if len(trial.Snapshot.Evidence) != 1 {
+		t.Fatalf("the stop's own effects added a row: %+v", trial.Snapshot.Evidence)
 	}
 }

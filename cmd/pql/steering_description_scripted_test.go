@@ -22,13 +22,20 @@ type descriptionTestAgent struct {
 	mu            sync.Mutex
 	trialContext  context.Context
 	completed     bool
+	launchObserve func([]byte)
 }
 
 func (a *descriptionTestAgent) Launch(ctx context.Context, o agent.LaunchOptions) (agent.SessionReport, error) {
 	if o.BuildID != a.identity {
 		return agent.SessionReport{}, &agent.LaunchFailure{Row: "launch_helper", Cause: errors.New("description build identity was not passed to listener")}
 	}
-	return a.Agent.Launch(ctx, o)
+	report, err := a.Agent.Launch(ctx, o)
+	if err == nil && os.Getenv("PQL_TEST_LAUNCH_PRECEDENCE") == "1" {
+		// Model discovery stops the launch; shutdown then reveals a credential.
+		report.Models = []string{"other-model"}
+		a.launchObserve = o.Observe
+	}
+	return report, err
 }
 
 func (a *descriptionTestAgent) Send(ctx context.Context, text string) (agent.Observations, error) {
@@ -45,6 +52,9 @@ func (a *descriptionTestAgent) Stop() error {
 	a.completed = false
 	a.mu.Unlock()
 	err := a.Agent.Stop()
+	if a.launchObserve != nil {
+		a.launchObserve([]byte("synthetic-Claude-credential"))
+	}
 	if a.lateInterrupt && completed {
 		signalErr := syscall.Kill(os.Getpid(), syscall.SIGINT)
 		err = errors.Join(err, signalErr)
@@ -53,6 +63,10 @@ func (a *descriptionTestAgent) Stop() error {
 		}
 	}
 	return err
+}
+
+func (a *descriptionTestAgent) ContainsClaudeCredential(text string) bool {
+	return os.Getenv("PQL_TEST_LAUNCH_PRECEDENCE") == "1" && strings.Contains(text, "synthetic-Claude-credential")
 }
 
 func TestSteeringDescriptionProcess(t *testing.T) {

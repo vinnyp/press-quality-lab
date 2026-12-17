@@ -391,7 +391,7 @@ func TestSteeringTrial(t *testing.T) {
 				return
 			}
 			if scenario == "credential_generated_message" {
-				if !slices.ContainsFunc(trial.Snapshot.Evidence, func(e steeringdecision.RowEvidence) bool { return e.Row == "claude_credential_seen" }) || trial.Snapshot.End != "harness_stop" {
+				if !slices.ContainsFunc(trial.Snapshot.Evidence, func(e steeringdecision.RowEvidence) bool { return e.Row == "claude_credential_seen" }) || trial.Snapshot.End != "harness_stop" || len(trial.Journal) != 0 {
 					t.Fatalf("generated credential did not stop trial: error=%v observations=%+v journal=%+v", err, trial.Observations, trial.Journal)
 				}
 				return

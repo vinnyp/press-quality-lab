@@ -238,3 +238,30 @@ func TestTrialInterruptKeepsEndPastBound(t *testing.T) {
 		t.Fatalf("decision=%+v", d)
 	}
 }
+
+func TestTrialLogCallArrival(t *testing.T) {
+	for _, evidence := range []bool{false, true} {
+		l := steering.NewTrialLog()
+		if !l.AcceptCall() {
+			t.Fatal("launch call withheld")
+		}
+		if err := l.PromptSent(); err != nil {
+			t.Fatal(err)
+		}
+		if !l.AcceptCall() {
+			t.Fatal("running call withheld")
+		}
+		if evidence {
+			if err := l.ReportEvidence("request_bound"); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			if err := l.AgentEnd("result", nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if l.AcceptCall() {
+			t.Fatalf("ended trial accepted call, evidence=%v", evidence)
+		}
+	}
+}
