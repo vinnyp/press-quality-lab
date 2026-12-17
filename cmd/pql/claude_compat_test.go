@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,7 +54,94 @@ type claudeReport struct {
 	ConnectionsAfterKill                                         int
 	Service                                                      string
 	ConfigEntries                                                []string
+	TokenEchoed                                                  bool `json:"token_echoed"`
+	TokenChannels                                                []string
+	DeliveredSettings                                            []claudeSetting
 }
+type claudeSettingMember struct {
+	Name    string
+	Members []string
+}
+type claudeSetting struct {
+	File    string
+	Size    int64
+	State   string
+	Members []string
+	Objects []claudeSettingMember
+}
+
+func claudeDeliveredSettings(directory, credential, token string) ([]claudeSetting, error) {
+	var settings []claudeSetting
+	safe := regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,63}$`)
+	secrets := livemask.New([]livemask.Credential{{Value: credential, Secret: true}, {Value: token, Secret: true}}, nil)
+	err := filepath.WalkDir(directory, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return errors.New("settings walk failed")
+		}
+		if entry.IsDir() || (entry.Name() != "remote-settings.json" && entry.Name() != "policy-limits.json") {
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return errors.New("settings stat failed")
+		}
+		row := claudeSetting{File: entry.Name(), Size: info.Size(), State: "not_an_object"}
+		if !info.Mode().IsRegular() {
+			settings = append(settings, row)
+			return nil
+		}
+		file, err := os.Open(path)
+		if err != nil {
+			return errors.New("settings open failed")
+		}
+		raw, readErr := io.ReadAll(io.LimitReader(file, 1048576))
+		if errors.Join(readErr, file.Close()) != nil {
+			return errors.New("settings read failed")
+		}
+		var object map[string]json.RawMessage
+		if info.Size() <= 1048576 && json.Unmarshal(raw, &object) == nil && object != nil {
+			row.State = "object"
+			remaining := 64
+			name := func(key string) string {
+				if !safe.MatchString(key) || secrets.ContainsCredential(key) {
+					return "other"
+				}
+				return key
+			}
+			keys := func(object map[string]json.RawMessage) []string {
+				var names []string
+				for key := range object {
+					names = append(names, key)
+				}
+				sort.Strings(names)
+				return names
+			}
+			for _, key := range keys(object) {
+				if remaining == 0 {
+					break
+				}
+				remaining--
+				row.Members = append(row.Members, name(key))
+				var child map[string]json.RawMessage
+				if json.Unmarshal(object[key], &child) == nil && child != nil {
+					member := claudeSettingMember{Name: name(key)}
+					for _, key := range keys(child) {
+						if remaining == 0 {
+							break
+						}
+						remaining--
+						member.Members = append(member.Members, name(key))
+					}
+					row.Objects = append(row.Objects, member)
+				}
+			}
+		}
+		settings = append(settings, row)
+		return nil
+	})
+	return settings, err
+}
+
 type claudeInputs struct {
 	Executable, Credential, Scenario, Counter, Raw string
 	Helper, Subject                                string
@@ -65,6 +153,8 @@ type claudeInputs struct {
 type claudeCapture struct {
 	mu                sync.Mutex
 	masker            *livemask.Masker
+	tokenMasker       *livemask.Masker
+	tokenHit          bool
 	pending, tail     []byte
 	lines             chan []byte
 	hit, overflow     bool
@@ -90,6 +180,9 @@ func (c *claudeCapture) Write(p []byte) (int, error) {
 	combined := append(append([]byte(nil), c.tail...), p...)
 	if c.masker.ContainsCredential(string(combined)) {
 		c.hit = true
+	}
+	if c.tokenMasker != nil && c.tokenMasker.ContainsCredential(string(combined)) {
+		c.tokenHit = true
 	}
 	keep := 65536
 	if len(combined) > keep {
@@ -160,6 +253,31 @@ func (c *claudeCapture) state() (bool, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.hit, c.overflow
+}
+func claudeMaskJSON(value any, masker *livemask.Masker) any {
+	switch value := value.(type) {
+	case string:
+		return masker.Live(value)
+	case json.Number:
+		masked := masker.Live(string(value))
+		if masked != string(value) {
+			return masked
+		}
+		return value
+	case []any:
+		for i := range value {
+			value[i] = claudeMaskJSON(value[i], masker)
+		}
+		return value
+	case map[string]any:
+		masked := make(map[string]any, len(value))
+		for key, item := range value {
+			masked[masker.Live(key)] = claudeMaskJSON(item, masker)
+		}
+		return masked
+	default:
+		return value
+	}
 }
 func claudeRandom() (string, error) {
 	var b [16]byte
@@ -490,7 +608,7 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 	stdout, stderr := newClaudeCapture(in.Credential, 2097152), newClaudeCapture(in.Credential, 2097152)
 	stderr.stderr = true
 	for _, capture := range []*claudeCapture{stdout, stderr} {
-		capture.masker = livemask.New([]livemask.Credential{{Value: in.Credential, Secret: true}, {Value: token, Secret: true}}, nil)
+		capture.tokenMasker = livemask.New([]livemask.Credential{{Value: token, Secret: true}}, nil)
 	}
 	rawReplies := stdout.replies
 	child.Stdout = stdout
@@ -529,6 +647,14 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 			}
 			time.Sleep(10 * time.Millisecond)
 		}
+		settings, settingsErr := claudeDeliveredSettings(config, in.Credential, token)
+		report.DeliveredSettings = settings
+		for _, setting := range settings {
+			if setting.File == "remote-settings.json" {
+				report.RemoteSettings = true
+			}
+		}
+		err = errors.Join(err, settingsErr)
 		report.ExitCode = child.ProcessState.ExitCode()
 		if state, ok := child.ProcessState.Sys().(syscall.WaitStatus); ok && state.Signaled() {
 			report.Signal = state.Signal().String()
@@ -567,6 +693,10 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 			capture *claudeCapture
 		}{{"stdout", stdout}, {"stderr", stderr}} {
 			hit, overflow := channel.capture.state()
+			if channel.capture.tokenHit {
+				report.TokenEchoed = true
+				report.TokenChannels = append(report.TokenChannels, channel.name)
+			}
 			if hit {
 				clean = false
 				err = errors.Join(err, fmt.Errorf("credential in %s", channel.name))
@@ -580,8 +710,29 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 		if clean && in.Raw != "" {
 			rawReplies["stdout.txt"] = append(append([]byte(nil), stdout.retained...), stdout.pending...)
 			rawReplies["stderr.txt"] = stderr.retained
-			for _, raw := range rawReplies {
-				if stdout.masker.ContainsCredential(string(raw)) {
+			masker := livemask.New([]livemask.Credential{{Value: in.Credential, Secret: true}, {Value: token, Secret: true}}, nil)
+			for name, raw := range rawReplies {
+				if strings.HasSuffix(name, ".json") {
+					var value any
+					decoder := json.NewDecoder(bytes.NewReader(raw))
+					decoder.UseNumber()
+					if decodeErr := decoder.Decode(&value); decodeErr != nil {
+						err = errors.Join(err, errors.New("raw evidence decode failed"))
+						return
+					}
+					var encoded bytes.Buffer
+					encoder := json.NewEncoder(&encoded)
+					encoder.SetEscapeHTML(false)
+					if encodeErr := encoder.Encode(claudeMaskJSON(value, masker)); encodeErr != nil {
+						err = errors.Join(err, errors.New("raw evidence encode failed"))
+						return
+					}
+					raw = encoded.Bytes()
+				} else {
+					raw = []byte(masker.Live(string(raw)))
+				}
+				rawReplies[name] = raw
+				if masker.ContainsCredential(string(raw)) {
 					clean = false
 				}
 			}
@@ -833,17 +984,6 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 		}
 		report.ConfigEntries = append(report.ConfigEntries, entry.Name())
 	}
-	if e = filepath.WalkDir(config, func(path string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if entry.Name() == "remote-settings.json" {
-			report.RemoteSettings = true
-		}
-		return nil
-	}); e != nil {
-		return report, e
-	}
 
 	return report, nil
 }
@@ -880,6 +1020,7 @@ func TestClaudeCompatibility(t *testing.T) {
 		t.Logf("%s %s held=%t", row.Reply, row.Path, row.Held)
 	}
 	t.Logf("exit=%d signal=%s duration=%s killed=%t still_running=%t reconnected=%t group_gone=%t remote_settings=%t files=%q", report.ExitCode, report.Signal, report.EndDuration, report.Killed, report.StillRunning, report.Reconnected, report.GroupGone, report.RemoteSettings, report.ConfigEntries)
+	t.Logf("token_echoed=%t channels=%q delivered_settings=%+v", report.TokenEchoed, report.TokenChannels, report.DeliveredSettings)
 	t.Logf("service=%s helper_same_group=%t helper_left=%t connections_after_kill=%d stderr_truncated=%t", report.Service, report.HelperSameGroup, report.HelperLeft, report.ConnectionsAfterKill, report.StderrTruncated)
 	if err != nil {
 		t.Fatal(err)
@@ -888,6 +1029,7 @@ func TestClaudeCompatibility(t *testing.T) {
 
 type claudeBehavior struct {
 	RefusedBefore                                                     bool
+	DeliveredSettings, TokenStderr                                    bool
 	SocketMark                                                        string
 	ExtraHelper, Stray                                                bool
 	TokenOutput, StdoutCredential, CredentialAfterNoise, ControlNoise bool
@@ -1121,12 +1263,58 @@ func TestClaudeOffline(t *testing.T) {
 		})
 	}
 
+	t.Run("TrialToken", func(t *testing.T) {
+		in := setup(t, claudeBehavior{TokenOutput: true})
+		in.Raw = t.TempDir()
+		report, err := runClaudeCompatibility(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := json.Marshal(report)
+		if err != nil || !bytes.Contains(raw, []byte(`"TokenChannels":["stdout"]`)) || !report.TokenEchoed {
+			t.Fatal("token echo not reported")
+		}
+		output, err := os.ReadFile(filepath.Join(in.Raw, "stdout.txt"))
+		if err != nil || string(output) != "********************************\n" {
+			t.Fatal("stdout token not masked")
+		}
+		status, err := os.ReadFile(filepath.Join(in.Raw, "mcp_status.json"))
+		if err != nil || !bytes.Contains(status, []byte(`"config"`)) || !bytes.Contains(status, []byte(`"--token","********************************"`)) {
+			t.Fatal("configuration token not masked")
+		}
+	})
+	t.Run("TrialTokenStderr", func(t *testing.T) {
+		in := setup(t, claudeBehavior{TokenStderr: true})
+		in.Raw = t.TempDir()
+		report, err := runClaudeCompatibility(in)
+		if err != nil || !report.TokenEchoed || strings.Join(report.TokenChannels, ",") != "stdout,stderr" {
+			t.Fatalf("token channels: %v", err)
+		}
+		raw, err := os.ReadFile(filepath.Join(in.Raw, "stderr.txt"))
+		if err != nil || string(raw) != "********************************\n" {
+			t.Fatal("stderr token not masked")
+		}
+	})
+	t.Run("DeliveredSettings", func(t *testing.T) {
+		for _, fail := range []bool{false, true} {
+			in := setup(t, claudeBehavior{Reply: "initialize", Field: "commands", Value: []any{map[string]any{"builtin": !fail}}, DeliveredSettings: true})
+			report, err := runClaudeCompatibility(in)
+			if (err != nil) != fail {
+				t.Fatalf("failure=%t: %v", fail, err)
+			}
+			raw, err := json.Marshal(report)
+			if err != nil || !bytes.Contains(raw, []byte(`"DeliveredSettings"`)) || !bytes.Contains(raw, []byte(`"Size":79`)) || !bytes.Contains(raw, []byte(`"Size":2`)) || !bytes.Contains(raw, []byte(`"Members":["Allowed","other"]`)) || !bytes.Contains(raw, []byte(`"Members":["Child"]`)) || !bytes.Contains(raw, []byte(`"State":"not_an_object"`)) || bytes.Contains(raw, []byte("private_setting_value")) {
+				t.Fatal("settings metadata missing or value disclosed")
+			}
+		}
+	})
+
 	for _, row := range []struct {
 		name    string
 		b       claudeBehavior
 		channel string
 	}{
-		{"TrialToken", claudeBehavior{TokenOutput: true}, "stdout"},
+		{"BothValues", claudeBehavior{TokenOutput: true, Reply: "mcp_status", Field: "credential", Value: "synthetic-compat-credential-value"}, "stdout"},
 		{"StdoutSecret", claudeBehavior{StdoutCredential: true}, "stdout"},
 		{"TruncatedSecret", claudeBehavior{Noise: 1100000, CredentialAfterNoise: true}, "stderr"},
 	} {
@@ -1365,4 +1553,55 @@ func TestClaudeOffline(t *testing.T) {
 			t.Fatal("skip started executable")
 		}
 	})
+}
+
+func TestClaudeSettingsBounds(t *testing.T) {
+	for _, row := range []struct {
+		name, body, state string
+		count             int
+	}{
+		{"EmptyObject", "{}", "object", 0},
+		{"Null", "null", "not_an_object", 0},
+		{"ExactLimit", `{}` + strings.Repeat(" ", 1048574), "object", 0},
+		{"NestedLimit", "", "object", 1},
+		{"NestedNames", `{"Allowed":{"Good":1,"bad-key":"private_setting_value"}}`, "object", 1},
+		{"Trailing", "{} {}", "not_an_object", 0},
+		{"Oversize", `{}` + strings.Repeat(" ", 1048576), "not_an_object", 0},
+		{"Names", `{"` + strings.Repeat("a", 64) + `":{},"` + strings.Repeat("b", 65) + `":{},"0bad":{},"_bad":{}}`, "object", 4},
+		{"Limit", "", "object", 64},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			directory := t.TempDir()
+			body := row.body
+			if row.name == "Limit" || row.name == "NestedLimit" {
+				var entries []string
+				for i := 0; i < 80; i++ {
+					entries = append(entries, fmt.Sprintf(`"Key%d":0`, i))
+				}
+				body = "{" + strings.Join(entries, ",") + "}"
+				if row.name == "NestedLimit" {
+					body = `{"Allowed":` + body + `}`
+				}
+			}
+			if err := os.WriteFile(filepath.Join(directory, "remote-settings.json"), []byte(body), 0600); err != nil {
+				t.Fatal(err)
+			}
+			got, err := claudeDeliveredSettings(directory, "synthetic_credential", "synthetic_token")
+			if err != nil || len(got) != 1 {
+				t.Fatalf("settings: %v", err)
+			}
+			if got[0].Size != int64(len(body)) || got[0].State != row.state || len(got[0].Members) != row.count {
+				t.Fatal("metadata or bound differs")
+			}
+			if row.name == "NestedLimit" && (len(got[0].Objects) != 1 || len(got[0].Objects[0].Members) != 63) {
+				t.Fatal("nested names exceed shared bound")
+			}
+			if row.name == "NestedNames" && (len(got[0].Objects) != 1 || strings.Join(got[0].Objects[0].Members, ",") != "Good,other") {
+				t.Fatal("unsafe nested names")
+			}
+			if row.name == "Names" && strings.Join(got[0].Members, ",") != "other,other,"+strings.Repeat("a", 64)+",other" {
+				t.Fatal("unsafe member names")
+			}
+		})
+	}
 }

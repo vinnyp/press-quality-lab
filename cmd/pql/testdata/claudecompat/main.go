@@ -18,6 +18,7 @@ import (
 
 type behavior struct {
 	RefusedBefore                                                     bool
+	DeliveredSettings, TokenStderr                                    bool
 	SocketMark                                                        string
 	ExtraHelper, Stray                                                bool
 	TokenOutput, StdoutCredential, CredentialAfterNoise, ControlNoise bool
@@ -57,6 +58,17 @@ func run() error {
 	var b behavior
 	if err = json.Unmarshal(raw, &b); err != nil {
 		return err
+	}
+	if b.DeliveredSettings {
+		directory := filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "nested")
+		if err = os.MkdirAll(directory, 0700); err != nil {
+			return err
+		}
+		for name, body := range map[string]string{"remote-settings.json": `{"Allowed":{"Child":"private_setting_value"},"bad-key":"private_setting_value"}`, "policy-limits.json": `[]`} {
+			if err = os.WriteFile(filepath.Join(directory, name), []byte(body), 0600); err != nil {
+				return err
+			}
+		}
 	}
 	if b.IgnoreTerm {
 		signal.Ignore(syscall.SIGTERM)
@@ -124,6 +136,15 @@ func run() error {
 			return err
 		}
 		go func() { _ = extra.Wait() }()
+	}
+	if b.TokenStderr {
+		for i, arg := range s.Args {
+			if arg == "--token" && i+1 < len(s.Args) {
+				if _, err = fmt.Fprintln(os.Stderr, s.Args[i+1]); err != nil {
+					return err
+				}
+			}
+		}
 	}
 	if b.TokenOutput {
 		for i, arg := range s.Args {
@@ -256,7 +277,7 @@ func run() error {
 			if statusCalls > 1 && b.PostStatus != "" {
 				status = b.PostStatus
 			}
-			body = map[string]any{"mcpServers": []any{map[string]any{"name": "service", "status": status, "tools": tools}}}
+			body = map[string]any{"mcpServers": []any{map[string]any{"name": "service", "status": status, "tools": tools, "config": map[string]any{"type": "stdio", "command": s.Command, "args": s.Args}}}}
 			if status == "" {
 				body["mcpServers"] = []any{}
 			}
