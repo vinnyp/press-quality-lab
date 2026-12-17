@@ -62,6 +62,9 @@ func (a *descriptionTestAgent) Stop() error {
 			<-ctx.Done()
 		}
 	}
+	if os.Getenv("PQL_TEST_STOP_UNCERTAIN") == "1" && completed {
+		return errors.Join(err, &agent.StopError{Cause: errors.New("synthetic stop unconfirmed")})
+	}
 	return err
 }
 

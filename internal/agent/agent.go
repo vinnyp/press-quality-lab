@@ -22,6 +22,10 @@ type LaunchOptions struct {
 	Launch                         uint64
 	Prompt, Socket, Token, BuildID string
 	FrameBytes                     uint32
+	// End fixes the trial end and cost once, before stopping the process or
+	// closing its connection. Report evidence found earlier through Observe
+	// first. Send must still return the complete observations.
+	End func(end string, cost *string)
 	// Observe receives each raw stream or standard-error chunk as it arrives.
 	Observe func([]byte)
 }

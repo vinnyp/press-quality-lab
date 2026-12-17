@@ -200,12 +200,16 @@ func TestSteeringLoggedAgentEndEvidence(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			assertLoggedTrial(t, trial, "result", row, true, &cost)
+			end := "result"
+			if row == "transcript_unclassified" {
+				end = "harness_stop"
+			}
+			assertLoggedTrial(t, trial, end, row, true, &cost)
 			facts, err := steeringTrialFacts(trial, nil, nil, nil, livemask.New(nil, nil))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if facts.End != "result" || len(facts.Evidence) != 1 || !facts.Evidence[0].AfterEnd {
+			if facts.End != end || len(facts.Evidence) != 1 || !facts.Evidence[0].AfterEnd {
 				t.Fatalf("facts rebuilt the end: %+v", facts)
 			}
 		})
@@ -375,7 +379,7 @@ func TestSteeringLoggedHelperWriteAfterEnd(t *testing.T) {
 	if !errors.Is(err, fault) {
 		t.Fatalf("helper write error=%v", err)
 	}
-	assertLoggedTrial(t, trial, "result", "gateway_failure", true, &cost)
+	assertEndedWithoutRows(t, trial, "result", &cost)
 }
 
 func TestSteeringLoggedSecondHelper(t *testing.T) {
@@ -495,7 +499,11 @@ func TestSteeringLoggedSendError(t *testing.T) {
 				end = "result"
 				reported = &cost
 			}
-			assertLoggedTrial(t, trial, end, "gateway_failure", result, reported)
+			if result {
+				assertEndedWithoutRows(t, trial, end, reported)
+			} else {
+				assertLoggedTrial(t, trial, end, "gateway_failure", false, reported)
+			}
 		})
 	}
 }
@@ -603,7 +611,7 @@ func TestSteeringLoggedBeforePromptCauses(t *testing.T) {
 	}
 }
 
-func TestSteeringLoggedUnexpectedErrorNotClean(t *testing.T) {
+func TestSteeringLoggedUnexpectedErrorDiagnostic(t *testing.T) {
 	o := loggedTrialOptions(t)
 	fault := errors.New("synthetic post prompt fault")
 	a := &loggedTrialAgent{send: func() (agent.Observations, error) {
@@ -613,7 +621,7 @@ func TestSteeringLoggedUnexpectedErrorNotClean(t *testing.T) {
 	if !errors.Is(err, fault) {
 		t.Fatalf("post prompt error lost: %v", err)
 	}
-	assertLoggedTrial(t, trial, "result", "gateway_failure", true, nil)
+	assertEndedWithoutRows(t, trial, "result", nil)
 }
 
 func loggedCall(t *testing.T, a *loggedTrialAgent) {

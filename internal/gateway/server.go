@@ -359,6 +359,14 @@ func marshalServed(value any) ([]byte, error) {
 	return bytes.TrimSuffix(out.Bytes(), []byte("\n")), nil
 }
 
+// RequestError distinguishes failure to serve a complete request from loss of
+// the helper transport. Its cause may itself include a connection error from
+// another component, such as the relay.
+type RequestError struct{ Cause error }
+
+func (e *RequestError) Error() string { return "serve gateway request: " + e.Cause.Error() }
+func (e *RequestError) Unwrap() error { return e.Cause }
+
 // Serve consumes framed helper requests in arrival order and never sends requests.
 func (s *Server) Serve(connectionID string, stream io.ReadWriter) error {
 	for {
@@ -371,7 +379,7 @@ func (s *Server) Serve(connectionID string, stream io.ReadWriter) error {
 		}
 		response, err := s.respond(connectionID, raw)
 		if err != nil {
-			return err
+			return &RequestError{Cause: err}
 		}
 		if response != nil {
 			if err := gatewaywire.WriteFrame(stream, response, s.config.FrameBytes); err != nil {

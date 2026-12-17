@@ -236,7 +236,7 @@ func TestSteeringLoggedStopError(t *testing.T) {
 					t.Fatalf("natural snapshot: %+v", trial.Snapshot)
 				}
 			case "ordinary":
-				assertLoggedTrial(t, trial, "result", "gateway_failure", true, &cost)
+				assertEndedWithoutRows(t, trial, "result", &cost)
 			}
 		})
 	}

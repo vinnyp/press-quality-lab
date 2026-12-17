@@ -116,14 +116,14 @@ func (l *TrialLog) ReportEvidence(row string) error {
 func (l *TrialLog) AgentEnd(end string, cost *string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if !slices.Contains([]string{"result", "turn_limit", "dollar_limit", "timeout", "harness_stop", "interrupt", "no_result"}, end) {
+		return fmt.Errorf("unknown trial end %q", end)
+	}
 	if l.phase == "ended" {
 		return nil
 	}
 	if l.phase != "running" {
 		return ErrBeforePrompt
-	}
-	if !slices.Contains([]string{"result", "turn_limit", "dollar_limit", "timeout", "harness_stop", "interrupt", "no_result"}, end) {
-		return fmt.Errorf("unknown trial end %q", end)
 	}
 	l.phase = "ended"
 	l.end = end

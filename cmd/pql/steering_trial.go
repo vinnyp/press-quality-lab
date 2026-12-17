@@ -8,8 +8,10 @@ import (
 	"io"
 	"net"
 	"os"
+	"slices"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/agent"
@@ -85,6 +87,10 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 				launchRows = append(launchRows, "launch_helper")
 			case "claude_credential_seen":
 				launchRows = append(launchRows, "launch_isolation")
+			case "api_retry":
+				// Retry evidence only applies after the prompt.
+			default:
+				observationErr = errors.Join(observationErr, &steeringEngineFault{fmt.Errorf("trial evidence %q before prompt has no launch row", row)})
 			}
 		} else {
 			if e != nil {
@@ -101,16 +107,41 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		}
 	}
 	report := func(row string) { observeMu.Lock(); defer observeMu.Unlock(); reportLocked(row) }
-	// A stopped agent breaks its own connection. Once evidence has stopped the
-	// trial, such an error is no row of its own and must not outrank the cause.
+	// Agent teardown errors have no independent evidence once an end is fixed.
 	transportFailedLocked := func() {
-		select {
-		case <-log.Stop():
-		default:
+		if log.Snapshot().End == "" {
 			reportLocked("gateway_failure")
 		}
 	}
 	transportFailed := func() { observeMu.Lock(); defer observeMu.Unlock(); transportFailedLocked() }
+	// Once evidence has stopped the trial, a serve failure is no row of its own:
+	// pql broke the exchange, and the row could outrank the cause.
+	serveFailed := func(serveErr error) {
+		observeMu.Lock()
+		defer observeMu.Unlock()
+		select {
+		case <-log.Stop():
+			return
+		default:
+		}
+		if log.Snapshot().End != "" {
+			serveErr = steeringEndedServeError(serveErr)
+		} else {
+			serveErr = steeringServeError(serveErr)
+		}
+		if serveErr != nil {
+			reportLocked("gateway_failure")
+		}
+	}
+	endLocked := func(end string, cost *string) {
+		if promptSent.Load() && ctx.Err() != nil && log.Snapshot().End == "" {
+			reportLocked("operator_interrupt")
+		}
+		if endErr := log.AgentEnd(end, cost); endErr != nil {
+			observationErr = errors.Join(observationErr, &steeringEngineFault{endErr})
+		}
+	}
+	o.Launch.End = func(end string, cost *string) { observeMu.Lock(); defer observeMu.Unlock(); endLocked(end, cost) }
 	var unwatch func()
 	finishStop, stopped := make(chan struct{}), make(chan struct{})
 	var stopErr error
@@ -152,12 +183,10 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			transportFailedLocked()
 		}
 		err = errors.Join(err, stopErr, observationErr)
-		if promptSent.Load() && err != nil && len(log.Snapshot().Evidence) == 0 {
-			if !isSteeringEngineFault(err) && steeringServeError(err) != nil {
-				reportLocked("gateway_failure")
-			}
-		}
 		trial.Snapshot = log.Snapshot()
+		if (trial.Snapshot.End == "harness_stop" || trial.Snapshot.End == "interrupt") && len(trial.Snapshot.Evidence) == 0 {
+			err = errors.Join(err, &steeringEngineFault{fmt.Errorf("trial end %q has no evidence row", trial.Snapshot.End)})
+		}
 		if trial.Snapshot.End == "" {
 			if isSteeringEngineFault(err) {
 				return
@@ -382,10 +411,10 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		}
 		go func() {
 			serveErr := server.Serve("connection_1", c)
-			serveErr = steeringServeError(serveErr)
 			if serveErr != nil && (promptSent.Load() || !tearingDown.Load()) {
-				transportFailed()
+				serveFailed(serveErr)
 			}
+			serveErr = steeringServeError(serveErr)
 			done <- errors.Join(serveErr, steeringCloseErrors(c.Close()))
 		}()
 		_, monitorErr := listener.AcceptUntil(time.Time{}, refuse)
@@ -409,8 +438,11 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		serveErr := <-done
 		err = errors.Join(err, reconnectErr)
 		serveErr = steeringServeError(serveErr)
-		if promptSent.Load() && (errors.Join(closeErr, serveErr) != nil || stopErr != nil && !isSteeringEngineFault(stopErr)) {
-			transportFailed()
+		if promptSent.Load() {
+			serveFailed(serveErr)
+			if closeErr != nil || stopErr != nil && !isSteeringEngineFault(stopErr) {
+				transportFailed()
+			}
 		}
 		err = errors.Join(err, stopErr, closeErr, serveErr)
 		var failure *agent.LaunchFailure
@@ -509,14 +541,17 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	if end == "" {
 		end = "no_result"
 	}
+	if slices.Contains(trial.Observations.Evidence, "transcript_unclassified") {
+		end = "harness_stop"
+	}
 	// A transport error without an agent result stops the running trial. A
 	// completed result, even alongside a later error, is committed first.
-	if err != nil && unwritten == nil && end != "result" && end != "turn_limit" && end != "dollar_limit" {
+	if err != nil && unwritten == nil && end != "result" && end != "turn_limit" && end != "dollar_limit" && end != "timeout" {
 		if !isSteeringEngineFault(err) {
 			transportFailedLocked()
 		}
 	}
-	err = errors.Join(err, log.AgentEnd(end, cost))
+	endLocked(end, cost)
 
 	for _, row := range trial.Observations.Evidence {
 		reportLocked(row)
@@ -566,6 +601,13 @@ func steeringServeError(err error) error {
 		}
 		return errors.Join(kept...)
 	}
+	if request, ok := err.(*gateway.RequestError); ok {
+		cause := steeringWithoutWithheld(request.Cause)
+		if cause == nil {
+			return nil
+		}
+		return &gateway.RequestError{Cause: cause}
+	}
 	var withheld *gateway.WithheldError
 	if errors.As(err, &withheld) {
 		if wrapped, ok := err.(interface{ Unwrap() error }); ok {
@@ -582,4 +624,56 @@ func steeringServeError(err error) error {
 // steeringReconnect records the second helper before the listener closes it.
 func steeringReconnect(report func(string)) func(net.Conn) {
 	return func(net.Conn) { report("gateway_failure") }
+}
+
+// steeringEndedServeError removes only helper transport loss after the trial's
+// end. A request failure remains evidence even if its cause resembles EOF.
+func steeringEndedServeError(err error) error {
+	if err == nil {
+		return nil
+	}
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		var kept []error
+		for _, child := range joined.Unwrap() {
+			kept = append(kept, steeringEndedServeError(child))
+		}
+		return errors.Join(kept...)
+	}
+	if request, ok := err.(*gateway.RequestError); ok {
+		cause := steeringWithoutWithheld(request.Cause)
+		if cause == nil {
+			return nil
+		}
+		return &gateway.RequestError{Cause: cause}
+	}
+	if errors.Is(err, net.ErrClosed) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, syscall.EPIPE) || errors.Is(err, syscall.ECONNRESET) {
+		return nil
+	}
+	if wrapped, ok := err.(interface{ Unwrap() error }); ok {
+		return steeringEndedServeError(wrapped.Unwrap())
+	}
+	return steeringWithoutWithheld(err)
+}
+
+// steeringWithoutWithheld removes policy withholding and keeps an error that
+// holds none exactly as it is.
+func steeringWithoutWithheld(err error) error {
+	var withheld *gateway.WithheldError
+	if !errors.As(err, &withheld) {
+		return err
+	}
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		var kept []error
+		for _, child := range joined.Unwrap() {
+			kept = append(kept, steeringWithoutWithheld(child))
+		}
+		return errors.Join(kept...)
+	}
+	if _, ok := err.(*gateway.WithheldError); ok {
+		return nil
+	}
+	if wrapped, ok := err.(interface{ Unwrap() error }); ok {
+		return steeringWithoutWithheld(wrapped.Unwrap())
+	}
+	return err
 }
