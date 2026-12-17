@@ -334,3 +334,66 @@ func TestLaunchUnknownBesideRelay(t *testing.T) {
 		t.Fatalf("refusal=%s %s %v", row, stop, err)
 	}
 }
+
+func TestTrialLogAcceptOpenedCall(t *testing.T) {
+	rows := []string{"operator_interrupt", "claude_credential_seen", "relay_failure", "request_bound", "usage_limit", "model_service", "transcript_truncated", "transcript_unclassified", "permission_mode", "gateway_failure", "record_bound", "api_retry", "call_mismatch", "recovered"}
+	for _, row := range rows {
+		t.Run(row, func(t *testing.T) {
+			l := steering.NewTrialLog()
+			if !l.AcceptOpenedCall() {
+				t.Fatal("launch call withheld")
+			}
+			if err := l.PromptSent(); err != nil {
+				t.Fatal(err)
+			}
+			if !l.AcceptOpenedCall() {
+				t.Fatal("running call withheld")
+			}
+			err := l.ReportEvidence(row)
+			rejected := row == "call_mismatch" || row == "recovered"
+			if (err != nil) != rejected {
+				t.Fatalf("row error: %v", err)
+			}
+			want := row == "relay_failure" || row == "api_retry" || rejected
+			if l.AcceptOpenedCall() != want {
+				t.Fatalf("row %s opened acceptance=%v", row, l.AcceptOpenedCall())
+			}
+			if row != "relay_failure" {
+				if err := l.ReportEvidence("relay_failure"); err != nil {
+					t.Fatal(err)
+				}
+				want = row == "api_retry" || rejected
+				if l.AcceptOpenedCall() != want {
+					t.Fatal("late relay_failure changed stopping row")
+				}
+			} else {
+				if err := l.ReportEvidence("claude_credential_seen"); err != nil {
+					t.Fatal(err)
+				}
+				if !l.AcceptOpenedCall() {
+					t.Fatal("later row changed relay stop")
+				}
+			}
+			if l.AcceptCall() {
+				t.Fatal("arrival allowed after end")
+			}
+		})
+	}
+	for _, end := range []string{"result", "turn_limit", "dollar_limit", "timeout", "harness_stop", "interrupt", "no_result"} {
+		t.Run(end, func(t *testing.T) {
+			l := steering.NewTrialLog()
+			if err := l.PromptSent(); err != nil {
+				t.Fatal(err)
+			}
+			if err := l.AgentEnd(end, nil); err != nil {
+				t.Fatal(err)
+			}
+			if err := l.ReportEvidence("relay_failure"); err != nil {
+				t.Fatal(err)
+			}
+			if l.AcceptOpenedCall() {
+				t.Fatal("agent end allowed opened call")
+			}
+		})
+	}
+}

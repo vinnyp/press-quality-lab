@@ -539,6 +539,9 @@ func (s *Server) call(connectionID, name string, arguments json.RawMessage, orde
 	s.journal = append(s.journal, record)
 	s.mu.Unlock()
 	defer func() {
+		if *order == 0 {
+			return
+		}
 		record.Finished = time.Now()
 		s.mu.Lock()
 		s.journal[record.Order-1] = record
@@ -573,6 +576,18 @@ func (s *Server) call(connectionID, name string, arguments json.RawMessage, orde
 		return mcp.Timing{Budget: s.config.CallBound, Deadline: s.config.CallBound, Ceiling: s.config.CallBound, Elapsed: elapsed, OverBudget: elapsed >= s.config.CallBound, AtCeiling: elapsed >= s.config.CallBound}, nil
 	}
 	answer, err := s.subject.Call(name, arguments, budget, window)
+	var withheld *WithheldError
+	if errors.As(err, &withheld) {
+		// The window withheld the call before the subject write. Undo provisional
+		// state so neither caps nor journal order include a call never sent.
+		s.counts[name]--
+		s.forwarded--
+		s.mu.Lock()
+		s.journal = s.journal[:record.Order-1]
+		s.mu.Unlock()
+		*order = 0
+		return nil, nil, err
+	}
 	s.storedOutput = append(s.storedOutput, answer.Stdout)
 	// Explicit teardown supplies no subject answer to classify.
 	if answer.Kind == "" && s.stopping.Load() {

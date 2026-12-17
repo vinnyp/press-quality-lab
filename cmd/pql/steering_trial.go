@@ -61,7 +61,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	var observeMu sync.Mutex
 	var observationErr error
 	var launchRows []string
-	failure := func(row string, step int, cause error) *agent.LaunchFailure {
+	launchFailure := func(row string, step int, cause error) *agent.LaunchFailure {
 		launch, prompt := o.Launch.Launch, o.Launch.Prompt
 		return &agent.LaunchFailure{Launch: &launch, Prompt: &prompt, Row: row, Step: step, Cause: cause, Cost: trial.Session.Cost}
 	}
@@ -114,6 +114,14 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	var unwatch func()
 	finishStop, stopped := make(chan struct{}), make(chan struct{})
 	var stopErr error
+	stopAgent := func() error {
+		stopErr := a.Stop()
+		var uncertain *agent.StopError
+		if errors.As(stopErr, &uncertain) {
+			return &steeringEngineFault{stopErr}
+		}
+		return stopErr
+	}
 	go func() {
 		defer close(stopped)
 		select {
@@ -126,7 +134,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			}
 		}
 		if a != nil {
-			stopErr = a.Stop()
+			stopErr = stopAgent()
 		}
 	}()
 	defer func() {
@@ -140,7 +148,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		if o.RelayEnded != nil && o.RelayEnded() && promptSent.Load() {
 			reportLocked("relay_failure")
 		}
-		if stopErr != nil && promptSent.Load() {
+		if stopErr != nil && !isSteeringEngineFault(stopErr) && promptSent.Load() {
 			transportFailedLocked()
 		}
 		err = errors.Join(err, stopErr, observationErr)
@@ -177,7 +185,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 				if failed != nil && row == failed.Row {
 					step = failed.Step
 				}
-				failed = failure(row, step, err)
+				failed = launchFailure(row, step, err)
 				failed.Cost = cost
 				err = failed
 			}
@@ -215,11 +223,20 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		}
 		return openErr
 	}
-	o.Gateway.Server.OnArrival = func(string, json.RawMessage) bool { return log.AcceptCall() }
+	o.Gateway.AcceptOpenedCall = log.AcceptOpenedCall
+	o.Gateway.Server.OnArrival = func(_ string, arguments json.RawMessage) bool {
+		observeMu.Lock()
+		defer observeMu.Unlock()
+		if o.CredentialSeen != nil && o.CredentialSeen(string(arguments)) {
+			reportLocked("claude_credential_seen")
+			return false
+		}
+		return log.AcceptCall()
+	}
 	o.Gateway.Server.OnComplete = func(call gateway.CallRecord) bool {
 		if o.CredentialSeen != nil {
 			observeMu.Lock()
-			for _, raw := range []json.RawMessage{call.Arguments, call.Result, call.RPCError} {
+			for _, raw := range []json.RawMessage{call.Result, call.RPCError} {
 				if o.CredentialSeen(string(raw)) {
 					reportLocked("claude_credential_seen")
 					break
@@ -235,11 +252,11 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			return trial, err
 		}
 		if relayFailed {
-			return trial, failure("launch_relay", 2, err)
+			return trial, launchFailure("launch_relay", 2, err)
 		}
 		var subject *gateway.SubjectStartError
 		if errors.As(err, &subject) {
-			return trial, failure("launch_subject", 3, err)
+			return trial, launchFailure("launch_subject", 3, err)
 		}
 		return trial, err
 	}
@@ -382,7 +399,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	}()
 	defer func() {
 		tearingDown.Store(true)
-		stopErr := a.Stop()
+		stopErr := stopAgent()
 		closeErr := steeringCloseErrors(listener.Close())
 		<-accepted
 		if connection != nil {
@@ -392,7 +409,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		serveErr := <-done
 		err = errors.Join(err, reconnectErr)
 		serveErr = steeringServeError(serveErr)
-		if promptSent.Load() && errors.Join(stopErr, closeErr, serveErr) != nil {
+		if promptSent.Load() && (errors.Join(closeErr, serveErr) != nil || stopErr != nil && !isSteeringEngineFault(stopErr)) {
 			transportFailed()
 		}
 		err = errors.Join(err, stopErr, closeErr, serveErr)
@@ -412,7 +429,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	select {
 	case <-monitor:
 		if reconnectErr != nil {
-			return trial, failure("launch_helper", 6, reconnectErr)
+			return trial, launchFailure("launch_helper", 6, reconnectErr)
 		}
 	default:
 	}
@@ -421,7 +438,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	}
 	if o.ReportBarrier != nil {
 		if barrierErr := o.ReportBarrier(launchContext, server.lifetime.Segment); barrierErr != nil {
-			return trial, failure("launch_isolation", 8, barrierErr)
+			return trial, launchFailure("launch_isolation", 8, barrierErr)
 		}
 	}
 	if o.CredentialSeen != nil && o.BeforePromptReports != nil {
@@ -435,7 +452,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		}
 	}
 	if credentialBefore.Load() {
-		return trial, failure("launch_isolation", 8, errors.New("claude credential before prompt"))
+		return trial, launchFailure("launch_isolation", 8, errors.New("claude credential before prompt"))
 	}
 	if o.BeforeSend != nil {
 		if err = o.BeforeSend(trial.Session); err != nil {
@@ -449,7 +466,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	}
 	if credentialBefore.Load() {
 		observeMu.Unlock()
-		return trial, failure("launch_isolation", 8, errors.New("claude credential before prompt"))
+		return trial, launchFailure("launch_isolation", 8, errors.New("claude credential before prompt"))
 	}
 	addCurrentLaunchRows()
 	if row, _, decideErr := steering.DecideLaunch(launchRows, nil); decideErr != nil || row != "" {
@@ -457,7 +474,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		if decideErr != nil {
 			return trial, decideErr
 		}
-		return trial, failure(row, 0, errors.Join(ctx.Err(), errors.New("launch evidence reported before prompt: "+row)))
+		return trial, launchFailure(row, 0, errors.Join(ctx.Err(), errors.New("launch evidence reported before prompt: "+row)))
 	}
 	if o.StorePromptSent != nil {
 		if markErr := o.StorePromptSent(); markErr != nil {

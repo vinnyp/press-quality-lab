@@ -232,3 +232,68 @@ func TestReconnectReportedBeforeClose(t *testing.T) {
 		t.Fatalf("journal %+v", got)
 	}
 }
+
+// callbackSubject mirrors the MCP boundary: opening precedes the subject write.
+type callbackSubject struct{ *fakeSubject }
+
+func (f callbackSubject) Call(name string, args json.RawMessage, budget mcp.Budget, window mcp.Window) (mcp.Answer, error) {
+	if window != nil {
+		if err := window.Open(); err != nil {
+			return mcp.Answer{}, err
+		}
+		defer func() {
+			if err := window.Close(); err != nil {
+				panic(err)
+			}
+		}()
+	}
+	return f.fakeSubject.Call(name, args, budget, nil)
+}
+
+type withheldWindow struct{ err error }
+
+func (w withheldWindow) Open() error { return w.err }
+func (withheldWindow) Close() error  { return nil }
+
+func TestGatewayOpenWithheldRestoresState(t *testing.T) {
+	for _, closeFailed := range []bool{false, true} {
+		name := "closed"
+		if closeFailed {
+			name = "close_failed"
+		}
+		t.Run(name, func(t *testing.T) {
+			f := &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{"content":[]}`)}}
+			s := fixture(t, f, "")
+			s.subject = callbackSubject{f}
+			s.config.Forwarded["echo"] = 1
+			complete := 0
+			s.config.OnComplete = func(CallRecord) bool { complete++; return true }
+			fault := errors.New("synthetic close failure")
+			s.config.Window = func(string) mcp.Window {
+				err := error(&WithheldError{})
+				if closeFailed {
+					err = errors.Join(err, fault)
+				}
+				return withheldWindow{err}
+			}
+			_, out, stream := callbackStream(t, "echo")
+			err := s.Serve("c", stream)
+			requireWithheld(t, err)
+			if errors.Is(err, fault) != closeFailed {
+				t.Fatalf("close error lost: %v", err)
+			}
+			if len(s.CallJournal()) != 0 || s.forwarded != 0 || s.counts["echo"] != 0 || complete != 0 || len(f.calls) != 0 || out.Len() != 0 {
+				t.Fatalf("withheld open changed state: journal=%+v count=%d total=%d complete=%d calls=%v", s.CallJournal(), s.counts["echo"], s.forwarded, complete, f.calls)
+			}
+			s.config.Window = nil
+			_, _, stream = callbackStream(t, "echo")
+			if err := s.Serve("c", stream); err != nil {
+				t.Fatal(err)
+			}
+			journal := s.CallJournal()
+			if len(f.calls) != 1 || complete != 1 || len(journal) != 1 || journal[0].Order != 1 || journal[0].Outcome != "forwarded" {
+				t.Fatalf("cap or order consumed: %+v calls=%v", journal, f.calls)
+			}
+		})
+	}
+}

@@ -22,12 +22,13 @@ type steeringRelay struct {
 }
 
 type steeringGatewayOptions struct {
-	Subject       mcp.Options
-	Environment   unconfined.Settings
-	Server        gateway.ServerConfig
-	Relay         steeringRelay
-	CallsPerStart int
-	ToolCalls     map[string]int
+	Subject          mcp.Options
+	Environment      unconfined.Settings
+	Server           gateway.ServerConfig
+	Relay            steeringRelay
+	CallsPerStart    int
+	ToolCalls        map[string]int
+	AcceptOpenedCall func() bool
 }
 
 type steeringGateway struct {
@@ -37,11 +38,20 @@ type steeringGateway struct {
 }
 
 type steeringWindow struct {
-	relay steeringRelay
-	frame relaywire.Open
+	relay            steeringRelay
+	frame            relaywire.Open
+	acceptOpenedCall func() bool
 }
 
-func (w *steeringWindow) Open() error { return w.relay.OpenReady(w.frame) }
+func (w *steeringWindow) Open() error {
+	if err := w.relay.OpenReady(w.frame); err != nil {
+		return err
+	}
+	if w.acceptOpenedCall != nil && !w.acceptOpenedCall() {
+		return errors.Join(&gateway.WithheldError{}, w.Close())
+	}
+	return nil
+}
 func (w *steeringWindow) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -85,7 +95,7 @@ func startSteeringGateway(o steeringGatewayOptions) (*steeringGateway, error) {
 	var order uint64
 	o.Server.Window = func(name string) mcp.Window {
 		order++
-		return &steeringWindow{relay: o.Relay, frame: relaywire.Open{Invocation: fmt.Sprintf("%s:call:%d", id, order), Segment: segment, Server: id, SteeringTool: true, CallLimit: o.ToolCalls[name], Given: o.Environment.NeedsCredential}}
+		return &steeringWindow{relay: o.Relay, acceptOpenedCall: o.AcceptOpenedCall, frame: relaywire.Open{Invocation: fmt.Sprintf("%s:call:%d", id, order), Segment: segment, Server: id, SteeringTool: true, CallLimit: o.ToolCalls[name], Given: o.Environment.NeedsCredential}}
 	}
 	server, err := gateway.StartServer(o.Subject, o.Server)
 	if err != nil {

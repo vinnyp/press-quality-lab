@@ -29,6 +29,7 @@ type TrialLog struct {
 	mu       sync.Mutex
 	phase    string
 	end      string
+	stopRow  string
 	cost     *string
 	evidence []RowEvidence
 	stop     chan struct{}
@@ -54,6 +55,16 @@ func (l *TrialLog) AcceptCall() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.phase != "ended"
+}
+
+// AcceptOpenedCall rechecks a call after its relay window is acknowledged.
+// Only the call already acknowledged when relay_failure stopped the trial may
+// still reach the subject. Later evidence does not change the stopping row;
+// new arrivals must still use AcceptCall.
+func (l *TrialLog) AcceptOpenedCall() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.phase != "ended" || l.stopRow == "relay_failure"
 }
 
 // Stop is closed exactly once when evidence stops a running trial.
@@ -88,6 +99,7 @@ func (l *TrialLog) ReportEvidence(row string) error {
 		l.evidence = append(l.evidence, RowEvidence{Row: row, AfterEnd: after})
 	}
 	if !after {
+		l.stopRow = row
 		l.end = "harness_stop"
 		if row == "operator_interrupt" {
 			l.end = "interrupt"
