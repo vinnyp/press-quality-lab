@@ -14,6 +14,12 @@ A rule that needs changing gets a new version in a new folder, ratified by the o
 
 The dated note kept beside a sealed specification's folder, holding editorial corrections and the owner's readings of that version without editing the folder.
 
+### Kit oracle
+
+Code shipped inside a sealed specification's folder that computes each case's expected result from the specification's text, independently of the engine. Every case is compared against it.
+
+It explains the rules and does not bind: where it and a binding clause differ, the clause is right and the difference is a kit defect to report. Before a reading is called two-way, the whole binding text on the input is read and checked against what the oracle computes for it.
+
 ### Findings note
 
 The public note kept beside a sealed specification's folder, recording where that version gives a wrong or unreachable verdict for a real subject, or leaves a natural subject file or computation without a diagnosis. It describes each subject trait generically and never names the subject. Unlike an errata note, it changes nothing; a verdict-changing finding is fixed only by a new version.

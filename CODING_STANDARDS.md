@@ -1,11 +1,12 @@
 # Coding standards
 
-The rules code in this repository follows. Code review checks every change against them. Anything a lint, a test or a CI check already enforces is not repeated here; `gate.sh`, `check.sh` and `scan.sh` own those. Some rules are also in `AGENTS.md`, so every agent loads them: both rules under Specifications, and the opening sentences of "Test the rules" and "A check that could not evaluate its subject" under Tests. The judge rule is also quoted in `CONCEPTS.md`. Change every copy together.
+The rules code in this repository follows. Code review checks every change against them. Anything a lint, a test or a CI check already enforces is not repeated here; `gate.sh`, `check.sh` and `scan.sh` own those. Some rules are also in `AGENTS.md`, so every agent loads them: the first two rules under Specifications, and the opening sentences of "Test the rules" and "A check that could not evaluate its subject" under Tests. The judge rule is also quoted in `CONCEPTS.md`. Change every copy together.
 
 ## Specifications
 
 - Build from the specification's text, for every input its schemas allow. The cases are examples of the rules, not the rules.
 - The judge decides every verdict. Code that collects evidence reports what it saw for one check or one trial and nothing above that: no requiredness, no rollups, no comparison, no verdict.
+- Where a sealed kit carries code that computes its cases' expected values, such as steering 1.0's oracle, that code explains the rules and does not bind; the texts the kit's "What binds" names do. Before calling a reading two-way, asking the owner to rule on one, or changing an existing test's expected value for a kit rule, read every binding clause on the input, its JSON-shapes section included, and check what the oracle computes for the same input. When the whole binding text settles the input and the oracle computes the same, the reading is not two-way; when the text still reads two ways, report it even if the oracle computes one of the readings. When the oracle and the binding text differ, report the difference as a kit defect, as for any disagreement in a specification; the oracle does not settle it. Hazard, from phase 6: a question to the owner quoted only one LS36 sentence and got a ruling that a plan-only run judges no earlier pool; LS36's next clause and `docs/specs/steering-collection-1.0/json-shapes.md` §23 tie an earlier pool's `judged` to LS10 in every run, the oracle computes the same, and the ruling was withdrawn. See `docs/specs/steering-collection-1.0-errata.md`, E-2.
 
 ## Tests
 
