@@ -66,7 +66,7 @@ func (a *descriptionTestAgent) Stop() error {
 }
 
 func (a *descriptionTestAgent) ContainsClaudeCredential(text string) bool {
-	return os.Getenv("PQL_TEST_LAUNCH_PRECEDENCE") == "1" && strings.Contains(text, "synthetic-Claude-credential")
+	return os.Getenv("PQL_TEST_LAUNCH_PRECEDENCE") == "1" && strings.Contains(text, "synthetic-Claude-credential") || os.Getenv("PQL_TEST_CHANGED_LIST_FAILURE") == "1" && strings.Contains(text, `"late_tool"`)
 }
 
 func TestSteeringDescriptionProcess(t *testing.T) {

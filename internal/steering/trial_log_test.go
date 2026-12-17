@@ -2,6 +2,7 @@ package steering_test
 
 import (
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 
@@ -174,8 +175,8 @@ func TestLaunchRowOrder(t *testing.T) {
 	if err != nil || row != "" || stop != "" {
 		t.Fatal(row, stop, err)
 	}
-	if _, _, err = steering.DecideLaunch([]string{"unknown"}, func() bool { t.Error("model check read despite unknown row"); return true }); err == nil {
-		t.Fatal("unknown accepted")
+	if _, _, err = steering.DecideLaunch([]string{"unknown"}, func() bool { t.Error("model check read despite unknown row"); return true }); err == nil || err.Error() != `unknown launch row "unknown"` || errors.Is(err, steering.ErrBeforePrompt) {
+		t.Fatalf("unknown refusal=%v", err)
 	}
 }
 
@@ -202,8 +203,8 @@ func TestTrialLogRejectsDecidedRows(t *testing.T) {
 		if err := l.PromptSent(); err != nil {
 			t.Fatal(err)
 		}
-		if err := l.ReportEvidence(row); err == nil {
-			t.Fatalf("%s accepted", row)
+		if err := l.ReportEvidence(row); err == nil || err.Error() != fmt.Sprintf("trial row %q cannot be reported", row) || errors.Is(err, steering.ErrBeforePrompt) {
+			t.Fatalf("%s refusal=%v", row, err)
 		}
 		if s := l.Snapshot(); s.End != "" || len(s.Evidence) != 0 {
 			t.Fatalf("%s changed the trial: %+v", row, s)
@@ -263,5 +264,73 @@ func TestTrialLogCallArrival(t *testing.T) {
 		if l.AcceptCall() {
 			t.Fatalf("ended trial accepted call, evidence=%v", evidence)
 		}
+	}
+}
+
+func TestTrialLogGuards(t *testing.T) {
+	t.Run("second_prompt", func(t *testing.T) {
+		l := steering.NewTrialLog()
+		if err := l.PromptSent(); err != nil {
+			t.Fatal(err)
+		}
+		if err := l.PromptSent(); err == nil || err.Error() != "prompt already marked" {
+			t.Fatalf("second prompt=%v", err)
+		}
+	})
+	t.Run("unknown_end", func(t *testing.T) {
+		l := steering.NewTrialLog()
+		if err := l.PromptSent(); err != nil {
+			t.Fatal(err)
+		}
+		if err := l.AgentEnd("unknown", nil); err == nil || err.Error() != `unknown trial end "unknown"` || errors.Is(err, steering.ErrBeforePrompt) {
+			t.Fatalf("unknown end=%v", err)
+		}
+		if s := l.Snapshot(); s.End != "" || !l.AcceptCall() {
+			t.Fatalf("unknown ended trial: %+v", s)
+		}
+		if err := l.AgentEnd("result", nil); err != nil {
+			t.Fatal(err)
+		}
+		if s := l.Snapshot(); s.End != "result" {
+			t.Fatalf("control=%+v", s)
+		}
+	})
+	t.Run("before_prompt", func(t *testing.T) {
+		l := steering.NewTrialLog()
+		if err := l.AgentEnd("result", nil); !errors.Is(err, steering.ErrBeforePrompt) {
+			t.Fatalf("before prompt=%v", err)
+		}
+		if err := l.PromptSent(); err != nil {
+			t.Fatal(err)
+		}
+		if err := l.AgentEnd("result", nil); err != nil {
+			t.Fatal(err)
+		}
+		if s := l.Snapshot(); s.End != "result" {
+			t.Fatalf("control=%+v", s)
+		}
+	})
+	t.Run("running_interrupt", func(t *testing.T) {
+		l := steering.NewTrialLog()
+		if err := l.PromptSent(); err != nil {
+			t.Fatal(err)
+		}
+		if err := l.ReportEvidence("operator_interrupt"); err != nil {
+			t.Fatal(err)
+		}
+		if s := l.Snapshot(); s.End != "interrupt" || len(s.Evidence) != 1 || s.Evidence[0].AfterEnd {
+			t.Fatalf("interrupt=%+v", s)
+		}
+	})
+}
+
+func TestLaunchUnknownBesideRelay(t *testing.T) {
+	row, stop, err := steering.DecideLaunch([]string{"launch_relay"}, nil)
+	if err != nil || row != "launch_relay" || stop != "" {
+		t.Fatalf("control=%s %s %v", row, stop, err)
+	}
+	row, stop, err = steering.DecideLaunch([]string{"launch_relay", "unknown"}, nil)
+	if err == nil || err.Error() != `unknown launch row "unknown"` || errors.Is(err, steering.ErrBeforePrompt) || row != "" || stop != "" {
+		t.Fatalf("refusal=%s %s %v", row, stop, err)
 	}
 }

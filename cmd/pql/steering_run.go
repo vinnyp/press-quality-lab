@@ -182,6 +182,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 			return mcp.Timing{Elapsed: elapsed, Deadline: seconds, Ceiling: seconds, OverBudget: elapsed >= seconds}, nil
 		}}, Environment: settings, CallsPerStart: liveNumber(liveObject(m["calls_per_start"])["max"]), Relay: source.steeringRelayCallbacks(unconfined.RelayRefusalContext{Key: json.RawMessage(`{"kind":"server_start","family":"mcp","runbook":null,"occurrence":1}`), TargetPrefix: "/" + source.config.Prefix}), Server: gateway.ServerConfig{FrameBytes: 2097152, ResultBytes: 1048576, MaxResultSizeChars: 65536, CallBound: 30 * time.Second, Forwarded: forwarded, RefusalText: text("refusal"), SubjectGoneText: text("subject_gone"), SubjectFaultedText: text("subject_faulted"), PastBoundText: text("past_bound"), ResultTooLargeText: text("result_too_large"), MethodNotFoundText: text("method_not_found"), InvalidRequestText: text("invalid_request"), ServerInfo: json.RawMessage(`{"name":"service","version":"1"}`), Masker: source.streamMasker.Live()}}, nil
 	}
+	frozenRecorded := false
 	checkList := func(server *steeringGateway) ([]string, error) {
 		f, names, e := steeringServed(server, steeringNow(o))
 		if e != nil {
@@ -191,6 +192,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 			if e = trials.WriteFrozen(path, f); e != nil {
 				return nil, e
 			}
+			frozenRecorded = true
 			result.FrozenAfter = &f.Digest
 			snapshot.Forwarded = steering.Forwarded(names, p.Subject, o.Scope)
 			result.Stop = steering.Stop{Kind: "condition_changed"}
@@ -444,12 +446,12 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 			return result, e
 		}
 		result.Pools = snapshot.Pools
-		result.Stop.Kind = steering.TrialEndStop(launched, steering.ServedModel(launch.Model, observation.Models) != launch.Model)
+		result.Stop.Kind = steeringRunTrialEndStop(ctx, launched, steering.ServedModel(launch.Model, observation.Models) != launch.Model)
 		if result.Stop.Kind != "" {
 			break
 		}
 	}
-	if result.Stop.Kind == "condition_changed" {
+	if frozenRecorded {
 		snapshot, err = grade.ReadSteeringSnapshot(trials, path, p.Subject, sampling, o.Scope)
 		if err != nil {
 			return result, err
@@ -506,4 +508,11 @@ func (s *liveCommandSource) watchSteeringCauses(report func(string)) func() {
 		active = false
 		causeMu.Unlock()
 	}
+}
+
+func steeringRunTrialEndStop(ctx context.Context, launched []steering.Trial, modelChanged bool) string {
+	if ctx.Err() != nil {
+		return "interrupt"
+	}
+	return steering.TrialEndStop(launched, modelChanged)
 }
