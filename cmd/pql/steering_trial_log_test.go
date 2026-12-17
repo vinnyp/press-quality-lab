@@ -165,7 +165,11 @@ func TestSteeringLoggedTrialEnd(t *testing.T) {
 					end = "result"
 					wantCost = &cost
 				}
-				assertLoggedTrial(t, trial, end, []steering.RowEvidence{{Row: row, AfterEnd: late}}, wantCost)
+				if late && row == "operator_interrupt" {
+					assertEndedWithoutRows(t, trial, end, wantCost)
+				} else {
+					assertLoggedTrial(t, trial, end, []steering.RowEvidence{{Row: row, AfterEnd: late}}, wantCost)
+				}
 				facts, factErr := steeringTrialFacts(trial, nil, nil, nil, livemask.New(nil, nil))
 				if factErr != nil || facts.End != end {
 					t.Fatalf("snapshot end changed after trial: %+v %v", facts, factErr)
@@ -274,7 +278,7 @@ func TestSteeringLoggedConcurrentCauses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if trial.Snapshot.End != "harness_stop" || trial.Snapshot.Cost != nil || len(trial.Snapshot.Evidence) != 2 || a.evidenceStops.Load() != 1 || a.totalStops.Load() < 1 {
+	if trial.Snapshot.End != "harness_stop" || trial.Snapshot.Cost != nil || len(trial.Snapshot.Evidence) != 2 || a.evidenceStops.Load() != 1 || a.totalStops.Load() != 2 {
 		t.Fatalf("concurrent causes: %+v stops=%d", trial.Snapshot, a.evidenceStops.Load())
 	}
 }

@@ -109,11 +109,23 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			launchRows = append(launchRows, "launch_relay")
 		}
 	}
-	report := func(row string) { observeMu.Lock(); defer observeMu.Unlock(); reportLocked(row) }
+	report := func(row string) {
+		observeMu.Lock()
+		defer observeMu.Unlock()
+		if row == "operator_interrupt" && log.Snapshot().End != "" {
+			return
+		}
+		reportLocked(row)
+	}
 	// Agent, gateway and subject transport errors stop a trial without an end.
 	transportFailedLocked := func() {
 		if log.Snapshot().End == "" {
-			reportLocked("gateway_failure")
+			if ctx.Err() != nil {
+				// Cancellation closes transports too; its row owns that stop.
+				reportLocked("operator_interrupt")
+			} else {
+				reportLocked("gateway_failure")
+			}
 		}
 	}
 	// Once evidence has stopped the trial, a serve failure is no row of its own:
@@ -190,7 +202,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 					supported = supported || evidence.Row == "operator_interrupt"
 				} else {
 					// LS30: model_service from api_retry keeps the agent's end.
-					supported = supported || evidence.Row != "model_service" || directModelService
+					supported = supported || (!evidence.AfterEnd || slices.Contains(trial.Observations.Evidence, evidence.Row)) && (evidence.Row != "model_service" || directModelService)
 				}
 			}
 			if !supported {
@@ -431,6 +443,11 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		}
 		go func() {
 			serveErr := server.Serve("connection_1", c)
+			if promptSent.Load() && !tearingDown.Load() {
+				observeMu.Lock()
+				transportFailedLocked()
+				observeMu.Unlock()
+			}
 			if serveErr != nil && (promptSent.Load() || !tearingDown.Load()) {
 				serveFailed(serveErr)
 			}
@@ -540,7 +557,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	trial.Observations, err = a.Send(ctx, steeringFraming+"\n\n"+liveString(o.Prompt["text"]))
 	observeMu.Lock()
 	defer observeMu.Unlock()
-	if err != nil && ctx.Err() != nil {
+	if err != nil && ctx.Err() != nil && log.Snapshot().End == "" {
 		reportLocked("operator_interrupt")
 	}
 	// A synthetic model is stop evidence from the message, before the agent end.

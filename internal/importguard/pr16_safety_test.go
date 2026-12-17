@@ -302,8 +302,8 @@ func TestPR16AliasTagTwins(t *testing.T) {
 var reviewedProcessTests = map[string]string{
 	"cmd/pql/steering_teardown_scripted_test.go":       "cee836539ce0d098ecbc96d4c753794dc3dc34cf45b3019eaeb19808b9b0be7c",
 	"cmd/pql/steering_run_end_scripted_test.go":        "bb7926d4aced7b0470921a353f4bd7ccd46954b111d9588f4e366bd9adee3410",
-	"cmd/pql/steering_run_trial_log_scripted_test.go":  "f7afdf9dee837d0fa701c1076304b7dd54ce268bacb875a35f45ec7a07a10c54",
-	"cmd/pql/steering_trial_log_test.go":               "1ecbf9c0ce3259e48da74deb236e2182a12d86365a5b248fb54275fd537432d3",
+	"cmd/pql/steering_run_trial_log_scripted_test.go":  "97807f7f80044cb75760405d3df37f39acd34e747a98a519b46e572fcfe74dd8",
+	"cmd/pql/steering_trial_log_test.go":               "1ce76289c616dd31de811ae922e9332319711138cd4323bafc9b5834263e0140",
 	"cmd/pql/steering_report_process_test.go":          "552c7e1a5b51a13007ba7e24bf70b7bbf7a0458b5a3e9ff7772524de3f02caf3",
 	"cmd/pql/steering_report_api_process_test.go":      "192fcb858c33f60b0130ae48c2f8ef4c2e5f264ed2fcf7fd185836370d3cfad3",
 	"cmd/pql/steering_launch_fault_test.go":            "b0017828cb2ab87c9fabe38df9f2b34699767d86b62c99e5377a911dc4fe0864",

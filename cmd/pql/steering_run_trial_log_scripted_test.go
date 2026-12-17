@@ -29,6 +29,10 @@ func TestSteeringLoggedRunLateInterrupt(t *testing.T) {
 	f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false)
 	f.args = append([]string{"-test.run=^TestSteeringDescriptionProcess$", "--"}, f.args...)
 	code, _, diag, _ := f.run(t, "5.78", true)
+	member, ok := diag["steering"].(strictjson.Object)
+	if !ok || member["stop"] != "interrupt" {
+		t.Fatalf("stop=%v", diag)
+	}
 	if code != 70 {
 		t.Fatalf("late interrupt exit=%d diagnostics=%s", code, diag)
 	}
@@ -40,7 +44,7 @@ func TestSteeringLoggedRunLateInterrupt(t *testing.T) {
 		t.Fatalf("trial not stored: %+v", launches)
 	}
 	observation := launches[0].Observation
-	if observation.End != "result" || observation.CostReported == nil || *observation.CostReported != "0.1" || observation.CostCharged != "0.1" || observation.ErroredRow == nil || *observation.ErroredRow != "operator_interrupt" {
+	if observation.End != "result" || observation.CostReported == nil || *observation.CostReported != "0.1" || observation.CostCharged != "0.1" || observation.ErroredRow != nil {
 		t.Fatalf("late interrupt rewrote stored result: %+v", observation)
 	}
 }

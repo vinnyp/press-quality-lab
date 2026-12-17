@@ -508,6 +508,7 @@ func steeringTrialDiagnostic(out io.Writer, masker *record.Masker, credentialSee
 		text = withheld
 	} else {
 		text = grade.Escape(masker.Mask(text))
+		// Defence in depth: masking only writes asterisks.
 		if credentialSeen != nil && credentialSeen(text) {
 			text = withheld
 		}
