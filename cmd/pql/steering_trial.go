@@ -133,6 +133,11 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	serveFailed := func(serveErr error) {
 		observeMu.Lock()
 		defer observeMu.Unlock()
+		serveErr = steeringInvocationError(serveErr)
+		if isSteeringEngineFault(serveErr) {
+			observationErr = errors.Join(observationErr, serveErr)
+			return
+		}
 		select {
 		case <-log.Stop():
 			return
@@ -332,10 +337,14 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		}
 	}()
 	defer func() {
-		closeErr := server.Close()
+		closeErr := steeringInvocationError(server.Close())
 		var invocationFault *relaywire.InvocationFault
-		if promptSent.Load() && errors.As(closeErr, &invocationFault) {
-			serveFailed(closeErr)
+		if promptSent.Load() && !isSteeringEngineFault(closeErr) && errors.As(closeErr, &invocationFault) {
+			if invocationFault.Cause == "recording_bound" {
+				report("request_bound")
+			} else {
+				serveFailed(closeErr)
+			}
 		}
 		if o.RelayEnded != nil && o.RelayEnded() && promptSent.Load() {
 			report("relay_failure")
@@ -443,7 +452,8 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		}
 		go func() {
 			serveErr := server.Serve("connection_1", c)
-			if promptSent.Load() && !tearingDown.Load() {
+			// An engine fault is no evidence of a lost helper.
+			if promptSent.Load() && !tearingDown.Load() && !isSteeringEngineFault(steeringInvocationError(serveErr)) {
 				observeMu.Lock()
 				transportFailedLocked()
 				observeMu.Unlock()
@@ -716,4 +726,13 @@ func steeringWithoutWithheld(err error) error {
 func steeringCloseAfterInterrupt(interrupted <-chan struct{}, closeSubject func() error) error {
 	<-interrupted
 	return closeSubject()
+}
+
+// An unknown close means the engine and relay disagree about an open window.
+func steeringInvocationError(err error) error {
+	var fault *relaywire.InvocationFault
+	if errors.As(err, &fault) && fault.Cause == "unknown relay invocation" {
+		return &steeringEngineFault{err}
+	}
+	return err
 }

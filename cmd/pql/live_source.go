@@ -450,8 +450,15 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 		s.mu.Lock()
 		report := s.steeringEvidence
 		s.mu.Unlock()
-		if f.Cause == "recording_bound" && report != nil {
-			report("request_bound")
+		if f.Cause == "unknown relay invocation" {
+			return &steeringEngineFault{&relaywire.InvocationFault{Invocation: f.Invocation, Cause: f.Cause}}
+		}
+		if report != nil {
+			if f.Cause == "recording_bound" {
+				report("request_bound")
+			} else {
+				report("gateway_failure")
+			}
 		}
 		if s.steeringStore != nil {
 			return s.steeringStore.Observe(frame)

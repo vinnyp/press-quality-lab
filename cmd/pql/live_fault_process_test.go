@@ -71,6 +71,13 @@ func liveFaultRelayHelper() {
 		}
 		switch f := f.(type) {
 		case *relaywire.EngineRequest:
+			if strings.HasPrefix(c.BasePath, "/trial_") && strings.HasPrefix(f.ID, "trial:") {
+				cause := "synthetic report failure"
+				if c.BasePath == "/trial_bound" {
+					cause = "recording_bound"
+				}
+				write(&relaywire.Fault{Invocation: f.ID, Cause: cause})
+			}
 			write(&relaywire.EngineResult{ID: f.ID, Handled: true})
 		case *relaywire.Open:
 			opens++
@@ -112,6 +119,15 @@ func liveFaultRelayHelper() {
 				closed := &relaywire.Closed{Invocation: f.Invocation, Segment: f.Segment, Window: f.Window}
 				if (c.BasePath == "/scoped" || c.BasePath == "/mcp_relaunch") && opens == 1 {
 					closed.Error = "synthetic_handover"
+				}
+				if strings.HasPrefix(c.BasePath, "/trial_") {
+					closed.Error = "synthetic report failure"
+					if c.BasePath == "/trial_bound" {
+						closed.Error = "recording_bound"
+					}
+					if c.BasePath == "/trial_unknown" {
+						closed.Error = "unknown relay invocation"
+					}
 				}
 				write(closed)
 			}
