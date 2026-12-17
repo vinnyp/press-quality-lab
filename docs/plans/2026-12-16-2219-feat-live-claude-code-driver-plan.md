@@ -634,17 +634,19 @@ Waits on: PR1, needed before this group can start, because a failed check ends t
 
 **Dependencies:** U6.
 
-**Files:** create `internal/steering/trial_log.go`, `internal/steering/launch_row.go` and their tests; change `cmd/pql/steering_run.go`, `cmd/pql/steering_trial.go`, `cmd/pql/steering_decision.go`.
+**Files:** create `internal/steering/trial_log.go`, `internal/steering/launch_row.go` and their tests; change `internal/steering/decision.go`, `cmd/pql/steering_run.go`, `cmd/pql/steering_trial.go`, `cmd/pql/steering_decision.go`.
 
 **Approach:**
 1. Put the state machine in `internal/steering` with no I/O. The scripted agent uses it too.
 2. Route interrupts, the request bound, gateway errors and relay faults through the one stop entry.
-3. Record whether evidence came before or after the end, instead of the fixed values in `cmd/pql/steering_decision.go`.
+3. Record for each row whether its evidence came before or after the end. Today six rows share one flag, `record_bound` is always taken as before the end, and `cmd/pql/steering_decision.go` sets fixed values.
 4. Do not call the agent's stop while holding the lock its output callback takes.
 
 **Test scenarios:**
 - After a `result`, each of these leaves the end and the cost unchanged: a gateway error, a second helper, a relay fault, an interrupt, the request bound and a failed write.
 - A Claude credential seen after the end adds its run row and changes nothing else.
+- A row seen before the end and another seen after it keep their own timing, for each pair of rows that shared the flag.
+- An upstream report read after a `result` that passes the 4,096 bound gives `record_bound` and keeps the end `result`, as `json-shapes.md` §20 says.
 - A failed prompt write ends the trial as `no_result`, charged the worst case.
 - For every pair of launch failures, the row returned is the earlier one in LS30's table.
 - Two stops at the same moment signal once, under the race detector.
@@ -759,17 +761,18 @@ Waits on: PR2, needed before this group can start, because the driver uses its t
 
 **Dependencies:** U10.
 
-**Files:** `internal/grade/grade.go`, `internal/grade/live_front.go`, `internal/store/trials.go`, `internal/store/approvals.go`, `cmd/pql/steering_run.go` and their tests.
+**Files:** `internal/grade/grade.go`, `internal/grade/live_front.go`, `internal/livemask/recording_field.go`, `internal/store/trials.go`, `internal/store/approvals.go`, `cmd/pql/steering_run.go`, `internal/gateway/journal_arguments_test.go` and the tests beside each.
 
 **Approach:**
-1. Give the store and the terminal output the new masker, and leave the gateway's as it is.
-2. Mask stored call arguments with the store's masker.
+1. Create a second masker that holds the Claude credential only. The store and the terminal output apply both maskers. The gateway and the relay keep the subject's, which goes on learning the credentials the API issues and each trial's helper token.
+2. Mask stored text and call arguments with asterisks, as QL23 asks outside a recording set. Keep the spans the store's scan needs. The store writes `pqlmasked` and a number today.
 3. Keep the credential out of the copy that fills the subject's bindings, the synthetic-value check and the recording check.
 
 **Test scenarios:**
 - The value appears in none of: the subject's environment, the relay's configuration and exchanges, the helper's environment, the store, the scorecard and both output streams.
 - The value in a tool result gives `claude_credential_seen`, not `subject_credential_seen`.
-- Every full form QL23 lists is masked in a stored file, and a partial run is not.
+- Every full form QL23 lists is masked in a stored file with asterisks of the same length, and a partial run is not.
+- A credential the API issued during the run and a trial's helper token are masked in the stored transcript and in the arguments' digest.
 - The four plan and grade combinations of set, changed, unset and empty give LS44's results.
 - A run against a loopback API with a Claude credential that is not a synthetic value is accepted.
 
@@ -849,16 +852,20 @@ Waits on: PR2, needed before this group can start, because the driver uses its t
 
 **Approach:**
 1. Remove the phase 7 skip. List the five special cases as pending, and let the pending check accept phase 7.
-2. Give each case its own `PATH` and the live store under its temporary home. Plan against a copy of the store, so planning does not repair a seeded crash early.
-3. Replace control ids in the output as DR7 says, after checking them.
-4. For case 115, compare everything except the fields DR7 lists. Choose the case by its edit, not its number.
-5. Give case 148 the `live-agent=none` seam.
+2. Give each case its own `PATH`, the Claude credential variable its subject file names, and the live store under its temporary home. Seed and read trials there, because a live run cannot name another trial store.
+3. Plan in that same home. Save the store's `steering` directory before planning and restore it after, so planning does not repair a seeded crash early and the pending approval stays where the run looks for it.
+4. Replace the live values `corpus-inputs.md` lists under "Live-driver values" with their stand-ins, in the output only: Claude Code's path and digest in the plan and the launch records, and each process record's group and start. Seeded records keep their own values.
+5. Replace control ids in the output as DR7 says, after checking them.
+6. For case 115, compare everything except the fields DR7 lists. Choose the case by its edit, not its number.
+7. Give case 148 the `live-agent=none` seam.
 
 **Patterns to follow:** the seeded launch records in `internal/corpusrunner/steering_seed_test.go`, which already name a Claude Code copy.
 
 **Test scenarios:**
 - A repeated, badly formed or unmatched control id fails the case before replacement.
 - A changed byte elsewhere in a transcript still fails the case after replacement.
+- A live path, digest, group or start that is not the actual value is reported, not replaced.
+- A seeded crash is still there for the run to recover after planning, and the run accepts the plan's approval.
 - With case 115's exception in place, a change to any other field still fails it.
 - An engine test stops a trial at its 4,097th call while calls are in progress.
 - Case 148 without the seam fails.
@@ -880,15 +887,16 @@ Waits on: PR3, needed before this group can start, because its cases run the dri
 
 **Dependencies:** U14.
 
-**Files:** `internal/formtest/suitebuild/build.go`; create `internal/corpusrunner/testdata/live-subject-overlay/`; change `internal/corpusrunner/steering_walking_test.go`, `internal/corpusrunner/steering-pending.txt`.
+**Files:** `internal/formtest/suitebuild/build.go`; create `internal/corpusrunner/testdata/live-subject-overlay/`; change `internal/corpusrunner/steering_walking_test.go`, `internal/corpusrunner/steering-pending.txt` and, for any new test that starts a process, `internal/importguard/pr16_safety_test.go`.
 
 **Approach:**
 1. Add a build helper that takes one extra file for a package. Check the sealed sources' digest as today.
 2. The extra file wraps the subject's existing hooks for a second upstream call, an oversized error and an issued session credential.
-3. For cases 238 and 244, declare the issuing response part in the runner's temporary subject file.
+3. For cases 238 and 244, declare the issuing response part in the runner's temporary subject file. The runner's API issues `synthetic-issued-session` on the request the subject sends before its first listing. It holds that reply until the call has started, so the request begins before the call and is reported after it. The subject alone cannot do this. The wrapper around the API lives in the corpus runner, not in `internal/fakeapi`.
 
 **Test scenarios:**
 - Each of the five cases passes, and fails when its extra behaviour is turned off.
+- The API's held reply has a time limit, and reaching it fails the case with a message that says so.
 - A changed byte in the sealed subject still fails its digest check when the helper is used.
 - The pending list is empty, and the runner fails if any driver case is skipped.
 
@@ -927,10 +935,12 @@ Waits on: PR3, needed before this group can start, because its cases run the dri
 
 **Files:** `internal/grade/grade.go`, `internal/grade/live_recovery.go`, `internal/grade/steering_grade_regression_test.go`.
 
-**Approach:** Classify the refusal before deciding whether the run is an engine fault.
+**Approach:**
+1. Classify the refusal before deciding whether the run is an engine fault.
+2. Keep the cause of a QL21 `plan.Fault` in `classify`. It keeps the cause for QE16 only today, so a `copy_changed` from `cmd/pql/live_source.go` reads as an engine fault.
 
 **Test scenarios:**
-- **Covers DAE11.** A changed copy gives exit 70 with steering lines.
+- **Covers DAE11.** A changed copy gives exit 70 with steering lines, whether `cmd/pql/live_front.go` or `cmd/pql/live_source.go` finds it.
 - A QL59 refusal after recovery and before the plan gives recovery's lines only.
 - A bundle that cannot be copied gives exit 70 with no lines.
 - The existing engine-fault tests still pass unchanged.

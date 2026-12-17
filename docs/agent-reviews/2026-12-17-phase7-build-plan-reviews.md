@@ -4,7 +4,7 @@
 
 **Reviewers:** five Claude reviewers (coherence, feasibility, scope, security, adversarial) and one different-model pass, peer-staff-software-engineer-reviewer on agy (gemini-4-neon-high), rc 0. This is the different-model plan review `AGENTS.md` asks for before the phase is built.
 
-**Follow-up:** one more Claude reviewer read U4, U7 and U11 to U17 against the code, without being told what the other model had found. Where it raised the same problem, the fix was applied. Where only the other model raised it, the fix waits for the owner, although each was confirmed in the code.
+**Follow-up:** one more Claude reviewer read U4, U7 and U11 to U17 against the code, without being told what the other model had found. Where it raised the same problem, the fix was applied. Where only the other model raised it, the fix went to the owner, although each was confirmed in the code.
 
 The repository-state comparison around the round was clean.
 
@@ -27,11 +27,11 @@ The repository-state comparison around the round was clean.
 | 13 | The compatibility test runs in every `go test` step, so the gate must clear its variable before all of them | agy, follow-up | Confirmed. agy's further claim, that `TestGateExecutionControls` would fail, does not hold when the variable is cleared at the top | U4 step 1 |
 | 14 | The fake Claude Code does not answer `--version`, and the scripted build would still ask the live agent's script for its sampling | follow-up | Confirmed | U13 step 2, U12 step 4 |
 
-## Proposed, waiting for the owner
+## Applied with the owner's approval
 
-Only the other model raised these. Each was confirmed in the code.
+Only the other model raised these. Each was confirmed in the code, and the owner approved all seven on 2026-12-17.
 
-| # | Finding | Verify | Proposed change |
+| # | Finding | Verify | Change |
 |---|---|---|---|
 | P1 | The trial store masks a secret as `pqlmasked` and a number. QL23 asks for asterisks outside a recording set | `internal/store/trials.go` calls `RecordingField`. 30 sealed case files hold runs of asterisks and none holds `pqlmasked` | U11: mask with asterisks in the trial store, and keep the spans its scan needs |
 | P2 | With a separate masker, the store would miss values learned during a run: credentials the subject's API issues, and each trial's helper token | `cmd/pql/live_source.go` and `cmd/pql/steering_trial.go` add those to the subject's masker only | U11: the store applies both maskers, the subject's and the Claude credential's, with a test for each kind of value |
