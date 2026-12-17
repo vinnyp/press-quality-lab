@@ -1,0 +1,242 @@
+package throwaway
+
+import (
+	"crypto/sha256"
+	"errors"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+)
+
+func claudeFixture(t *testing.T) (string, string, *Workspace) {
+	t.Helper()
+	source := filepath.Join(t.TempDir(), "Native.app")
+	executable := filepath.Join(source, "Contents/MacOS/claude")
+	claudeWrite(t, executable, "native", 0751)
+	claudeWrite(t, filepath.Join(source, "Contents/Info.plist"), "plist", 0640)
+	w, err := Create(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := w.Remove(); err != nil {
+			t.Error(err)
+		}
+	})
+	return source, executable, w
+}
+func TestClaudeBundleCopy(t *testing.T) {
+	source, executable, w := claudeFixture(t)
+	claudeWrite(t, filepath.Join(source, "Contents/Resources/data"), "resource", 0440)
+	claudeLink(t, "../Resources/data", filepath.Join(source, "Contents/MacOS/inner"))
+	locked := filepath.Join(source, "Contents/Resources")
+	if err := os.Chmod(locked, 0550); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(locked, 0700); err != nil && !errors.Is(err, os.ErrNotExist) {
+			t.Error(err)
+		}
+	})
+	var recorded []string
+	w.PathCreated = func(path string) { recorded = append(recorded, path) }
+	c, bundle, err := w.StageClaude(executable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(bundle) != "Native.app" || c.Path != filepath.Join(bundle, "Contents/MacOS/claude") {
+		t.Fatal(c, bundle)
+	}
+	if len(recorded) < 2 || recorded[len(recorded)-1] != c.Path {
+		t.Fatal(recorded)
+	}
+	data, err := os.ReadFile(c.Path)
+	if err != nil || string(data) != "native" || c.Sum != sha256.Sum256([]byte("native")) {
+		t.Fatal(string(data), c.Sum, err)
+	}
+	for _, row := range []struct {
+		path string
+		mode os.FileMode
+	}{
+		{"Contents/MacOS/claude", 0751}, {"Contents/Info.plist", 0640}, {"Contents/Resources", 0550}, {"Contents/Resources/data", 0440},
+	} {
+		info, err := os.Stat(filepath.Join(bundle, row.path))
+		if err != nil || info.Mode().Perm() != row.mode {
+			t.Fatal(row, info, err)
+		}
+	}
+	target, err := os.Readlink(filepath.Join(bundle, "Contents/MacOS/inner"))
+	if err != nil || target != "../Resources/data" {
+		t.Fatal(target, err)
+	}
+	if err := os.Chmod(locked, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(source); err != nil {
+		t.Fatal(err)
+	}
+	changed, err := c.Changed()
+	if err != nil || changed {
+		t.Fatal(changed, err)
+	}
+	claudeWrite(t, c.Path, "Native", 0751)
+	changed, err = c.Changed()
+	if err != nil || !changed {
+		t.Fatal(changed, err)
+	}
+	if err := w.Remove(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(w.Path()); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+}
+func TestClaudeBundleRejectsEntries(t *testing.T) {
+	for _, kind := range []string{"RelativeEscape", "AbsoluteOut", "AbsoluteIn", "Dangling", "Pipe", "Socket"} {
+		t.Run(kind, func(t *testing.T) {
+			source, executable, w := claudeFixture(t)
+			if _, _, err := w.StageClaude(executable); err != nil {
+				t.Fatal("positive control", err)
+			}
+			entry := filepath.Join(source, "Contents/bad")
+			outside := filepath.Join(t.TempDir(), "outside")
+			claudeWrite(t, outside, "outside", 0600)
+			reason := ""
+			switch kind {
+			case "RelativeEscape":
+				claudeWrite(t, filepath.Join(filepath.Dir(source), "outside"), "outside", 0600)
+				claudeLink(t, "../../outside", entry)
+				reason = "escaping"
+			case "AbsoluteOut":
+				claudeLink(t, outside, entry)
+				reason = "absolute"
+			case "AbsoluteIn":
+				claudeLink(t, executable, entry)
+				reason = "absolute"
+			case "Dangling":
+				claudeLink(t, "missing", entry)
+				reason = "dangling"
+			case "Pipe":
+				if err := syscall.Mkfifo(entry, 0600); err != nil {
+					t.Fatal(err)
+				}
+				reason = "unsupported"
+			case "Socket":
+				short, err := os.MkdirTemp("/tmp", "pql-sock-")
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() {
+					if err := os.RemoveAll(short); err != nil {
+						t.Error(err)
+					}
+				})
+				socket := filepath.Join(short, "s")
+				listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: socket, Net: "unix"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				listener.SetUnlinkOnClose(false)
+				if err := os.Rename(socket, entry); err != nil {
+					t.Fatal(err)
+				}
+				defer func() {
+					if err := listener.Close(); err != nil {
+						t.Error(err)
+					}
+				}()
+				reason = "unsupported"
+			}
+			_, _, err := w.StageClaude(executable)
+			var rejected *ClaudeBundleEntryError
+			if !errors.As(err, &rejected) || rejected.Entry != "Contents/bad" || !strings.Contains(rejected.Reason, reason) {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+func TestClaudeStandalone(t *testing.T) {
+	for _, layout := range []string{"Plain", "MissingPlist"} {
+		t.Run(layout, func(t *testing.T) {
+			parent := t.TempDir()
+			executable := filepath.Join(parent, "claude")
+			if layout == "MissingPlist" {
+				executable = filepath.Join(parent, "Native.app/Contents/MacOS/claude")
+			}
+			claudeWrite(t, executable, "native", 0711)
+			w, err := Create(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if err := w.Remove(); err != nil {
+					t.Error(err)
+				}
+			}()
+			c, bundle, err := w.StageClaude(executable)
+			if err != nil || bundle != "" || filepath.Base(c.Path) != "claude" {
+				t.Fatal(c, bundle, err)
+			}
+			entries, err := os.ReadDir(filepath.Dir(c.Path))
+			if err != nil || len(entries) != 1 || entries[0].Name() != "claude" {
+				t.Fatal(entries, err)
+			}
+			if c.Sum != sha256.Sum256([]byte("native")) {
+				t.Fatal(c.Sum)
+			}
+		})
+	}
+}
+func TestClaudeBundleFileSwap(t *testing.T) {
+	source, executable, w := claudeFixture(t)
+	if _, _, err := w.StageClaude(executable); err != nil {
+		t.Fatal("positive control", err)
+	}
+	outside := filepath.Join(t.TempDir(), "outside")
+	claudeWrite(t, outside, "foreign", 0600)
+	swapped := false
+	c, _, err := w.stageClaude(executable, func(relative string) {
+		if relative != "Contents/MacOS/claude" {
+			return
+		}
+		swapped = true
+		if err := os.Rename(executable, executable+".old"); err != nil {
+			t.Fatal(err)
+		}
+		claudeLink(t, outside, executable)
+	})
+	var rejected *ClaudeBundleEntryError
+	if !swapped || !errors.As(err, &rejected) || rejected.Entry != "Contents/MacOS/claude" {
+		t.Fatal(swapped, c, err)
+	}
+	if _, err := os.Stat(c.Path); c.Path != "" && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("published raced copy", err)
+	}
+	data, err := os.ReadFile(outside)
+	if err != nil || string(data) != "foreign" {
+		t.Fatal(string(data), err)
+	}
+	if _, err := os.Stat(source); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestClaudeBundleSameFileLinkSwap(t *testing.T) {
+	_, executable, w := claudeFixture(t)
+	_, _, err := w.stageClaude(executable, func(relative string) {
+		if relative != "Contents/MacOS/claude" {
+			return
+		}
+		if err := os.Rename(executable, executable+".old"); err != nil {
+			t.Fatal(err)
+		}
+		claudeLink(t, "claude.old", executable)
+	})
+	var rejected *ClaudeBundleEntryError
+	if !errors.As(err, &rejected) || rejected.Entry != "Contents/MacOS/claude" {
+		t.Fatal(err)
+	}
+}
