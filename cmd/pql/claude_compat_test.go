@@ -37,6 +37,49 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
+func claudeGroupSignal(pid int, signal syscall.Signal, kill func(int, syscall.Signal) error) error {
+	err := kill(-pid, signal)
+	if errors.Is(err, syscall.ESRCH) || errors.Is(err, syscall.EPERM) {
+		return nil
+	}
+	return err
+}
+
+func TestClaudeGroupSignal(t *testing.T) {
+	for _, fault := range []error{nil, syscall.ESRCH, syscall.EPERM} {
+		if err := claudeGroupSignal(123, syscall.SIGKILL, func(pid int, signal syscall.Signal) error {
+			if pid != -123 || signal != syscall.SIGKILL {
+				t.Fatal("wrong group signal")
+			}
+			return fault
+		}); err != nil {
+			t.Fatalf("ending group refused: %v", err)
+		}
+	}
+	if err := claudeGroupSignal(123, syscall.SIGTERM, func(int, syscall.Signal) error { return syscall.EINVAL }); !errors.Is(err, syscall.EINVAL) {
+		t.Fatal("unexpected signal error lost")
+	}
+}
+
+func TestClaudeGroupEnd(t *testing.T) {
+	calls := 0
+	kill := func(int, syscall.Signal) error { calls++; return syscall.EPERM }
+	ended := func(int) (bool, error) { return calls == 2, nil }
+	if err := claudeEndGroupWith(123, time.Second, kill, ended); err != nil || calls != 2 {
+		t.Fatalf("kill not repeated: %v calls=%d", err, calls)
+	}
+	calls = 0
+	if err := claudeEndGroupWith(123, 0, kill, func(int) (bool, error) { return false, nil }); err == nil || err.Error() != "process group survived" {
+		t.Fatalf("live group accepted: %v", err)
+	}
+	if calls != 0 {
+		t.Fatal("signal after bound")
+	}
+	if err := claudeEndGroupWith(123, time.Second, kill, func(int) (bool, error) { return true, nil }); err != nil || calls != 0 {
+		t.Fatal("ended group signalled")
+	}
+}
+
 type claudeBounds struct{ Launch, Close, Watch, Term time.Duration }
 
 func claudeDefaultBounds() claudeBounds {
@@ -51,6 +94,7 @@ type claudeReport struct {
 	EndDuration                                                  time.Duration
 	Killed, StillRunning, Reconnected, RemoteSettings, GroupGone bool
 	HelperSameGroup, HelperLeft, StderrTruncated                 bool
+	StdoutTruncated                                              bool
 	ConnectionsAfterKill                                         int
 	Service                                                      string
 	ConfigEntries                                                []string
@@ -145,11 +189,20 @@ func claudeDeliveredSettings(directory, credential, token string) ([]claudeSetti
 type claudeInputs struct {
 	Executable, Credential, Scenario, Counter, Raw string
 	Helper, Subject                                string
+	PolicyRoot                                     string
+	Prepare                                        func(root string) error
 	Bounds                                         claudeBounds
+	BeforeLaunch                                   func(copy string) error
 }
 
-// claudeCapture scans every byte. Stderr retains a bounded prefix; stdout
-// separates diagnostics from requested control replies without blocking its writer.
+const (
+	claudeVersionCapture  = 4096
+	claudeControlCapture  = 67108864
+	claudeRetainedCapture = 1048576
+)
+
+// claudeCapture scans every byte and retains bounded diagnostics separately from
+// requested control replies without blocking its writer.
 type claudeCapture struct {
 	mu                sync.Mutex
 	masker            *livemask.Masker
@@ -173,7 +226,7 @@ func (c *claudeCapture) Write(p []byte) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	n := len(p)
-	if c.limit == 4096 && len(c.tail)+n > 4096 {
+	if c.limit == claudeVersionCapture && len(c.tail)+n > claudeVersionCapture {
 		c.overflow = true
 	}
 	// Retain enough overlap to scan an encoded credential across write boundaries.
@@ -190,13 +243,7 @@ func (c *claudeCapture) Write(p []byte) (int, error) {
 	}
 	c.tail = append(c.tail[:0], combined...)
 	if c.stderr {
-		room := 1048576 - len(c.retained)
-		if len(p) > room {
-			c.truncated = true
-			c.retained = append(c.retained, p[:room]...)
-		} else {
-			c.retained = append(c.retained, p...)
-		}
+		c.retain(p)
 		return n, nil
 	}
 	for len(p) > 0 {
@@ -217,11 +264,10 @@ func (c *claudeCapture) Write(p []byte) (int, error) {
 					}
 				}
 				control := json.Unmarshal(line, &kind) == nil && kind.Type == "control_response"
-				if c.limit != 4096 && !control {
-					c.retained = append(c.retained, line...)
-					c.retained = append(c.retained, '\n')
+				if c.limit != claudeVersionCapture && !control {
+					c.retain(append(line, '\n'))
 				} else {
-					if c.limit != 4096 {
+					if c.limit != claudeVersionCapture {
 						subtype, known := c.requests[kind.Response.ID]
 						if known {
 							c.replies[subtype+".json"] = line
@@ -235,7 +281,7 @@ func (c *claudeCapture) Write(p []byte) (int, error) {
 					select {
 					case c.lines <- line:
 					default:
-						if c.limit == 4096 {
+						if c.limit == claudeVersionCapture {
 							c.overflow = true
 						}
 					}
@@ -248,6 +294,39 @@ func (c *claudeCapture) Write(p []byte) (int, error) {
 		}
 	}
 	return n, nil
+}
+func (c *claudeCapture) retain(p []byte) {
+	room := claudeRetainedCapture - len(c.retained)
+	if len(p) > room {
+		c.truncated = true
+		p = p[:room]
+	}
+	c.retained = append(c.retained, p...)
+}
+
+type claudeCaptureSnapshot struct {
+	hit, overflow, tokenHit, truncated bool
+	tail, retained                     []byte
+	replies                            map[string][]byte
+}
+
+func (c *claudeCapture) snapshot() claudeCaptureSnapshot {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := claudeCaptureSnapshot{hit: c.hit, overflow: c.overflow, tokenHit: c.tokenHit, truncated: c.truncated, tail: bytes.Clone(c.tail), retained: bytes.Clone(c.retained), replies: map[string][]byte{}}
+	if !c.stderr {
+		room := claudeRetainedCapture - len(out.retained)
+		pending := c.pending
+		if len(pending) > room {
+			out.truncated = true
+			pending = pending[:room]
+		}
+		out.retained = append(out.retained, pending...)
+	}
+	for name, raw := range c.replies {
+		out.replies[name] = bytes.Clone(raw)
+	}
+	return out
 }
 func (c *claudeCapture) state() (bool, bool) {
 	c.mu.Lock()
@@ -432,6 +511,84 @@ func claudeHelpers(socket string, child int, helperOnly bool, roots ...string) (
 	return found, nil
 }
 
+// claudeEndGroup checks before signalling and repeats until the bounded end check holds.
+func claudeEndGroup(pid int, bound time.Duration) error {
+	return claudeEndGroupWith(pid, bound, syscall.Kill, throwaway.GroupEnded)
+}
+func claudeEndGroupWith(pid int, bound time.Duration, kill func(int, syscall.Signal) error, ended func(int) (bool, error)) error {
+	until := time.Now().Add(bound)
+	for {
+		gone, err := ended(pid)
+		if err != nil {
+			return errors.New("group check failed")
+		}
+		if gone {
+			return nil
+		}
+		if !time.Now().Before(until) {
+			return errors.New("process group survived")
+		}
+		if err := claudeGroupSignal(pid, syscall.SIGKILL, kill); err != nil {
+			return errors.New("group kill failed")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+func claudeVersion(executable string, environment []string, credential string) (value string, err error) {
+	versionOut, versionErr := newClaudeCapture(credential, claudeVersionCapture), newClaudeCapture(credential, claudeVersionCapture)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	version := exec.CommandContext(ctx, executable, "--version")
+	version.Env = environment
+	version.Stdout = versionOut
+	version.Stderr = versionErr
+	version.WaitDelay = time.Second
+	version.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	var cleanupMu sync.Mutex
+	ended := false
+	cleanup := func() error {
+		cleanupMu.Lock()
+		defer cleanupMu.Unlock()
+		if ended {
+			return nil
+		}
+		cleanupErr := claudeEndGroup(version.Process.Pid, 2*time.Second)
+		if cleanupErr == nil {
+			ended = true
+		}
+		return cleanupErr
+	}
+	version.Cancel = cleanup
+	if e := version.Start(); e != nil {
+		return "", errors.New("version start failed")
+	}
+	defer func() { err = errors.Join(err, cleanup()) }()
+
+	if e := version.Wait(); e != nil {
+		return "", errors.New("version failed")
+	}
+	outSnapshot, errSnapshot := versionOut.snapshot(), versionErr.snapshot()
+	if outSnapshot.hit || outSnapshot.overflow {
+		return "", errors.New("version stdout refused")
+	}
+	if errSnapshot.hit || errSnapshot.overflow {
+		return "", errors.New("version stderr refused")
+	}
+	if len(outSnapshot.tail)+len(errSnapshot.tail) > claudeVersionCapture {
+		return "", errors.New("version output exceeded bound")
+	}
+	select {
+	case line := <-versionOut.lines:
+		if !regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+ \(Claude Code\)$`).Match(line) {
+			return "", errors.New("version line malformed")
+		}
+		value = string(line)
+	default:
+		return "", errors.New("version line missing")
+	}
+	return value, nil
+}
+
 // runClaudeCompatibility performs one counted launch, with no prompt or model
 // request. All returned text is locally selected metadata, never reply values.
 func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
@@ -440,6 +597,9 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 	default:
 		return report, errors.New("unknown scenario")
 	}
+	if strings.ContainsAny(in.Credential, "\"\\<>&") || strings.IndexFunc(in.Credential, func(r rune) bool { return r < 0x20 || r == 0x2028 || r == 0x2029 }) >= 0 {
+		return report, errors.New("credential requires JSON escaping")
+	}
 	if in.Credential == "" {
 		return report, errors.New("credential missing")
 	}
@@ -447,7 +607,11 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 	if e != nil {
 		return report, errors.New("policy user unavailable")
 	}
-	present, _, e := throwaway.ClaudeManagedPolicy(runtime.GOOS, "/", current.Username)
+	policyRoot := in.PolicyRoot
+	if policyRoot == "" {
+		policyRoot = "/"
+	}
+	present, _, e := throwaway.ClaudeManagedPolicy(runtime.GOOS, policyRoot, current.Username)
 	if e != nil || present {
 		return report, errors.New("managed policy present or unreadable")
 	}
@@ -469,6 +633,20 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 		return report, errors.New("Claude copy failed")
 	}
 	report.SHA256 = fmt.Sprintf("%x", copied.Sum)
+	if in.Prepare != nil {
+		if e = in.Prepare(root); e != nil {
+			return report, e
+		}
+	}
+	for _, name := range []string{"home", "config", "work"} {
+		if e = os.Mkdir(filepath.Join(root, name), 0700); e != nil {
+			return report, e
+		}
+	}
+	work, config := filepath.Join(root, "work"), filepath.Join(root, "config")
+	if e = claudeCheckAncestors(work); e != nil {
+		return report, e
+	}
 	versionHome := filepath.Join(root, "version")
 	if e = os.Mkdir(versionHome, 0700); e != nil {
 		return report, e
@@ -477,60 +655,9 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 	if e != nil {
 		return report, e
 	}
-	versionOut, versionErr := newClaudeCapture(in.Credential, 4096), newClaudeCapture(in.Credential, 4096)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	version := exec.CommandContext(ctx, copied.Path, "--version")
-	version.Env = versionEnv
-	version.Stdout = versionOut
-	version.Stderr = versionErr
-	version.WaitDelay = time.Second
-	version.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	version.Cancel = func() error { return syscall.Kill(-version.Process.Pid, syscall.SIGKILL) }
-	if e = version.Start(); e != nil {
-		return report, errors.New("version start failed")
-	}
-	defer func() {
-		if killErr := syscall.Kill(-version.Process.Pid, syscall.SIGKILL); killErr != nil && !errors.Is(killErr, syscall.ESRCH) {
-			err = errors.Join(err, errors.New("version group cleanup failed"))
-		}
-		until := time.Now().Add(2 * time.Second)
-		for {
-			gone, checkErr := throwaway.GroupEnded(version.Process.Pid)
-			if checkErr != nil {
-				err = errors.Join(err, errors.New("version group check failed"))
-				break
-			}
-			if gone {
-				break
-			}
-			if time.Now().After(until) {
-				err = errors.Join(err, errors.New("version group survived"))
-				break
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
-	}()
-	if e = version.Wait(); e != nil {
-		return report, errors.New("version failed")
-	}
-	if hit, overflow := versionOut.state(); hit || overflow {
-		return report, errors.New("version stdout refused")
-	}
-	if hit, overflow := versionErr.state(); hit || overflow {
-		return report, errors.New("version stderr refused")
-	}
-	if len(versionOut.tail)+len(versionErr.tail) > 4096 {
-		return report, errors.New("version output exceeded bound")
-	}
-	select {
-	case line := <-versionOut.lines:
-		if !regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+ \(Claude Code\)$`).Match(line) {
-			return report, errors.New("version line malformed")
-		}
-		report.Version = string(line)
-	default:
-		return report, errors.New("version line missing")
+	report.Version, e = claudeVersion(copied.Path, versionEnv, in.Credential)
+	if e != nil {
+		return report, e
 	}
 	server, e := claudeSubject(workspace, in.Subject)
 	if e != nil {
@@ -551,15 +678,7 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 			return report, e
 		}
 	}
-	for _, name := range []string{"home", "config", "work"} {
-		if e = os.Mkdir(filepath.Join(root, name), 0700); e != nil {
-			return report, e
-		}
-	}
-	work, config := filepath.Join(root, "work"), filepath.Join(root, "config")
-	if e = claudeCheckAncestors(work); e != nil {
-		return report, e
-	}
+
 	token, e := claudeRandom()
 	if e != nil {
 		return report, e
@@ -594,6 +713,11 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 	if e != nil {
 		return report, e
 	}
+	if in.BeforeLaunch != nil {
+		if e = in.BeforeLaunch(copied.Path); e != nil {
+			return report, e
+		}
+	}
 	changed, e := copied.Changed()
 	if e != nil || changed {
 		return report, errors.New("Claude copy changed")
@@ -616,12 +740,11 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 			err = errors.Join(err, errors.New("input cleanup failed"))
 		}
 	}()
-	stdout, stderr := newClaudeCapture(in.Credential, 2097152), newClaudeCapture(in.Credential, 2097152)
+	stdout, stderr := newClaudeCapture(in.Credential, claudeControlCapture), newClaudeCapture(in.Credential, claudeControlCapture)
 	stderr.stderr = true
 	for _, capture := range []*claudeCapture{stdout, stderr} {
 		capture.tokenMasker = livemask.New([]livemask.Credential{{Value: token, Secret: true}}, nil)
 	}
-	rawReplies := stdout.replies
 	child.Stdout = stdout
 	child.Stderr = stderr
 	resolvedRoot, e := filepath.EvalSymlinks(root)
@@ -655,31 +778,24 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 	var waitErr error
 	go func() { waitErr = child.Wait(); close(done) }()
 	defer func() {
-		if killErr := syscall.Kill(-report.PID, syscall.SIGKILL); killErr != nil && !errors.Is(killErr, syscall.ESRCH) {
-			err = errors.Join(err, errors.New("group kill failed"))
-		}
-		<-done
-		var exit *exec.ExitError
-		if waitErr != nil && !errors.As(waitErr, &exit) {
-			err = errors.Join(err, errors.New("process wait failed"))
-		}
-		deadline := time.Now().Add(2 * time.Second)
-		for {
-			gone, checkErr := throwaway.GroupEnded(report.PID)
-			if checkErr != nil {
-				err = errors.Join(err, errors.New("group check failed"))
-				break
-			}
-			if gone {
+		if !report.GroupGone {
+			if endErr := claudeEndGroup(report.PID, 2*time.Second); endErr != nil {
+				err = errors.Join(err, endErr)
+			} else {
 				report.GroupGone = true
-				break
 			}
-			if time.Now().After(deadline) {
-				err = errors.Join(err, errors.New("process group survived"))
-				break
-			}
-			time.Sleep(10 * time.Millisecond)
 		}
+		select {
+		case <-done:
+			var exit *exec.ExitError
+			if waitErr != nil && !errors.As(waitErr, &exit) {
+				err = errors.Join(err, errors.New("process wait failed"))
+			}
+		case <-time.After(2 * time.Second):
+			err = errors.Join(err, errors.New("process reap timeout"))
+			return
+		}
+
 		settings, settingsErr := claudeDeliveredSettings(config, in.Credential, token)
 		report.DeliveredSettings = settings
 		for _, setting := range settings {
@@ -720,12 +836,14 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 				time.Sleep(10 * time.Millisecond)
 			}
 		}
+		outSnapshot, errSnapshot := stdout.snapshot(), stderr.snapshot()
+		rawReplies := outSnapshot.replies
 		clean := true
 		for _, channel := range []struct {
 			name    string
-			capture *claudeCapture
-		}{{"stdout", stdout}, {"stderr", stderr}} {
-			hit, overflow := channel.capture.state()
+			capture claudeCaptureSnapshot
+		}{{"stdout", outSnapshot}, {"stderr", errSnapshot}} {
+			hit, overflow := channel.capture.hit, channel.capture.overflow
 			if channel.capture.tokenHit {
 				report.TokenEchoed = true
 				report.TokenChannels = append(report.TokenChannels, channel.name)
@@ -739,10 +857,11 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 				err = errors.Join(err, fmt.Errorf("%s exceeded bound", channel.name))
 			}
 		}
-		report.StderrTruncated = stderr.truncated
+		report.StderrTruncated = errSnapshot.truncated
+		report.StdoutTruncated = outSnapshot.truncated
 		if clean && in.Raw != "" {
-			rawReplies["stdout.txt"] = append(append([]byte(nil), stdout.retained...), stdout.pending...)
-			rawReplies["stderr.txt"] = stderr.retained
+			rawReplies["stdout.txt"] = outSnapshot.retained
+			rawReplies["stderr.txt"] = errSnapshot.retained
 			masker := livemask.New([]livemask.Credential{{Value: in.Credential, Secret: true}, {Value: token, Secret: true}}, nil)
 			for name, raw := range rawReplies {
 				if strings.HasSuffix(name, ".json") {
@@ -964,8 +1083,8 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 				return false
 			}
 			if gone {
-				<-done
-				return true
+				report.GroupGone = true
+				return wait(time.Until(until))
 			}
 			if time.Now().After(until) {
 				return false
@@ -975,15 +1094,20 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 	}
 	term := func() error {
 		ending = time.Now()
-		if signalErr := syscall.Kill(-report.PID, syscall.SIGTERM); signalErr != nil && !errors.Is(signalErr, syscall.ESRCH) {
+		if signalErr := claudeGroupSignal(report.PID, syscall.SIGTERM, syscall.Kill); signalErr != nil {
 			return errors.New("TERM failed")
 		}
 		if !waitGroup(in.Bounds.Term) {
 			report.Killed = true
-			if killErr := syscall.Kill(-report.PID, syscall.SIGKILL); killErr != nil && !errors.Is(killErr, syscall.ESRCH) {
-				return errors.New("KILL failed")
+			if !report.GroupGone {
+				if endErr := claudeEndGroup(report.PID, 2*time.Second); endErr != nil {
+					return endErr
+				}
 			}
-			<-done
+			report.GroupGone = true
+			if !wait(2 * time.Second) {
+				return errors.New("process reap timeout")
+			}
 		}
 		return nil
 	}
@@ -995,10 +1119,15 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 		}
 		if !waitGroup(in.Bounds.Close) {
 			report.Killed = true
-			if killErr := syscall.Kill(-report.PID, syscall.SIGKILL); killErr != nil && !errors.Is(killErr, syscall.ESRCH) {
-				err = errors.Join(err, errors.New("group kill failed"))
+			if !report.GroupGone {
+				if endErr := claudeEndGroup(report.PID, 2*time.Second); endErr != nil {
+					return report, endErr
+				}
 			}
-			<-done
+			report.GroupGone = true
+			if !wait(2 * time.Second) {
+				return report, errors.New("process reap timeout")
+			}
 		}
 	case "kill_helper":
 		before := len(listener.Journal())
@@ -1094,7 +1223,61 @@ type claudeBehavior struct {
 	Reply, Field                                                      string
 	Value                                                             any
 	IgnoreTerm, Never                                                 bool
+	StartMark                                                         string
+	StatusMark                                                        string
 	Stderr, Mark, Counter                                             string
+}
+
+func TestClaudeCaptureSplitCredential(t *testing.T) {
+	for _, name := range []string{"Stdout", "Stderr"} {
+		t.Run(name, func(t *testing.T) {
+			c := newClaudeCapture("synthetic_split_credential", 67108864)
+			c.stderr = name == "Stderr"
+			for _, part := range []string{"synthetic_split_", "credential"} {
+				if _, err := c.Write([]byte(part)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if hit, _ := c.state(); !hit {
+				t.Fatal("split credential missed")
+			}
+		})
+	}
+}
+
+func TestClaudeCaptureOutputBounds(t *testing.T) {
+	c := newClaudeCapture("synthetic_bound_credential", 67108864)
+	if _, err := c.Write([]byte(strings.Repeat("x", 1048576) + "\nextra\n")); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.retained) != 1048576 || !c.truncated {
+		t.Fatal("stdout retention unbounded")
+	}
+}
+
+func TestClaudeCaptureSnapshot(t *testing.T) {
+	c := newClaudeCapture("synthetic_snapshot_credential", claudeControlCapture)
+	c.requests["request"] = "initialize"
+	c.active = "request"
+	line := []byte(`{"type":"control_response","response":{"request_id":"request","response":{"large":"` + strings.Repeat("a", 2097152) + `"}}}` + "\n")
+	if _, err := c.Write(line); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Write([]byte("notice\npartial")); err != nil {
+		t.Fatal(err)
+	}
+	snap := c.snapshot()
+	if snap.overflow || c.limit != 67108864 || len(snap.replies["initialize.json"]) != len(line)-1 || string(snap.retained) != "notice\npartial" {
+		t.Fatal("large control reply or diagnostics lost")
+	}
+	snap.tail[0] = 'z'
+	snap.retained[0] = 'z'
+	snap.replies["initialize.json"][0] = 'z'
+	delete(snap.replies, "initialize.json")
+	next := c.snapshot()
+	if next.tail[0] == 'z' || string(next.retained) != "notice\npartial" || next.replies["initialize.json"][0] != '{' {
+		t.Fatal("snapshot aliases capture")
+	}
 }
 
 func TestClaudeCaptureControlDrain(t *testing.T) {
@@ -1154,6 +1337,68 @@ func TestClaudeOffline(t *testing.T) {
 		}
 		return claudeInputs{Executable: executable, Credential: "synthetic-compat-credential-value", Scenario: "term", Counter: filepath.Join(root, "count"), Helper: helper, Subject: subject, Bounds: claudeBounds{time.Second, time.Second, 100 * time.Millisecond, 2 * time.Second}}
 	}
+	for _, name := range []string{"ManagedPolicy", "Ancestor", "ChangedCopy", "EscapedCredential"} {
+		t.Run(name, func(t *testing.T) {
+			mark := filepath.Join(t.TempDir(), "started")
+			startMark := filepath.Join(t.TempDir(), "any_start")
+			in := setup(t, claudeBehavior{Mark: mark, StartMark: startMark})
+			in.PolicyRoot = t.TempDir()
+			good, err := runClaudeCompatibility(in)
+			if err != nil || good.Count != 1 || good.PID == 0 {
+				t.Fatalf("positive control: %v", err)
+			}
+			if err := os.Remove(mark); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Remove(startMark); err != nil {
+				t.Fatal(err)
+			}
+			want := ""
+			switch name {
+			case "ManagedPolicy":
+				base := "etc/claude-code"
+				if runtime.GOOS == "darwin" {
+					base = "Library/Application Support/ClaudeCode"
+				}
+				path := filepath.Join(in.PolicyRoot, base, "managed-settings.json")
+				if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte("{}"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				want = "managed policy present or unreadable"
+			case "Ancestor":
+				in.Prepare = func(root string) error {
+					return os.WriteFile(filepath.Join(root, "CLAUDE.md"), []byte("instruction"), 0600)
+				}
+				want = "instruction entry in working directory ancestry"
+			case "ChangedCopy":
+				in.BeforeLaunch = func(copy string) error { return os.WriteFile(copy, []byte("changed"), 0700) }
+				want = "Claude copy changed"
+			case "EscapedCredential":
+				in.Credential = "synthetic<credential"
+				want = "credential requires JSON escaping"
+			}
+			report, err := runClaudeCompatibility(in)
+			if err == nil || err.Error() != want || report.Count != 0 || report.PID != 0 {
+				t.Fatalf("preflight refusal: %v", err)
+			}
+			if _, err := os.Stat(mark); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("refused executable started")
+			}
+			if name != "ChangedCopy" {
+				if _, err := os.Stat(startMark); !errors.Is(err, os.ErrNotExist) {
+					t.Fatal("preflight started version executable")
+				}
+			}
+			raw, err := os.ReadFile(in.Counter)
+			if err != nil || string(raw) != "1\n" {
+				t.Fatal("refusal moved counter")
+			}
+		})
+	}
+
 	checkRows := func(t *testing.T, report claudeReport, failed string) {
 		t.Helper()
 		want := []string{"commands", "output_style", "current_permission_mode", "models", "mcpServers", "toolSearch.enabled", "mcpTools", "tools", "categories", "agents", "memoryFiles", "mcpInstructions"}
@@ -1292,19 +1537,27 @@ func TestClaudeOffline(t *testing.T) {
 		{"ValidStatus", claudeBehavior{PostStatus: "auth_required-pending"}, ""},
 	} {
 		t.Run(row.name, func(t *testing.T) {
+			if row.name == "FailedService" {
+				row.b.StatusMark = filepath.Join(t.TempDir(), "statuses")
+			}
 			in := setup(t, row.b)
 			in.Raw = t.TempDir()
 			if row.name == "SeparateHelper" || row.name == "Restart" || row.name == "StatusWord" || row.name == "UnsafeStatus" || row.name == "LongStatus" || row.name == "ValidStatus" || row.name == "RefusedBefore" {
 				in.Scenario = "kill_helper"
 				in.Bounds.Watch = 600 * time.Millisecond
 			}
-			start := time.Now()
+			if row.name == "DelayedService" {
+				in.Bounds.Launch = 3 * time.Second
+			}
 			report, err := runClaudeCompatibility(in)
 			if row.want == "" && err != nil || row.want != "" && (err == nil || !strings.Contains(err.Error(), row.want)) {
 				t.Fatalf("unexpected outcome: %v", err)
 			}
-			if row.name == "FailedService" && time.Since(start) > 800*time.Millisecond {
-				t.Fatal("failed service kept polling")
+			if row.name == "FailedService" {
+				raw, readErr := os.ReadFile(row.b.StatusMark)
+				if readErr != nil || string(raw) != "1" {
+					t.Fatal("failed service kept polling")
+				}
 			}
 			if row.name == "PendingService" && len(report.Rows) != 12 {
 				t.Fatal("timeout rows missing")

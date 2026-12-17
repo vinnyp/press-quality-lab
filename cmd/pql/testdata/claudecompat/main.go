@@ -34,6 +34,8 @@ type behavior struct {
 	Reply, Field                                                      string
 	Value                                                             any
 	IgnoreTerm, Never                                                 bool
+	StartMark                                                         string
+	StatusMark                                                        string
 	Stderr, Mark, Counter                                             string
 }
 
@@ -47,10 +49,7 @@ func run() error {
 		time.Sleep(10 * time.Second)
 		return nil
 	}
-	if len(os.Args) == 2 && os.Args[1] == "--version" {
-		_, err := fmt.Println("0.0.0 (Claude Code)")
-		return err
-	}
+
 	executable, err := os.Executable()
 	if err != nil {
 		return err
@@ -61,6 +60,15 @@ func run() error {
 	}
 	var b behavior
 	if err = json.Unmarshal(raw, &b); err != nil {
+		return err
+	}
+	if b.StartMark != "" {
+		if err = os.WriteFile(b.StartMark, []byte("started"), 0600); err != nil {
+			return err
+		}
+	}
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		_, err := fmt.Println("0.0.0 (Claude Code)")
 		return err
 	}
 	if b.DeliveredSettings {
@@ -315,6 +323,11 @@ func run() error {
 		case "mcp_status":
 			status := "connected"
 			statusCalls++
+			if b.StatusMark != "" {
+				if err = os.WriteFile(b.StatusMark, []byte(fmt.Sprint(statusCalls)), 0600); err != nil {
+					return err
+				}
+			}
 
 			select {
 			case <-dead:
