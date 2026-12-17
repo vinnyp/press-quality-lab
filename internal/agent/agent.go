@@ -24,7 +24,8 @@ type LaunchOptions struct {
 	FrameBytes                     uint32
 	// End fixes the trial end and cost once, before stopping the process or
 	// closing its connection. Report evidence found earlier through Observe
-	// first. Send must still return the complete observations.
+	// first. It is valid only after the prompt has been sent; calling it during
+	// Launch is an engine fault. Send must still return the complete observations.
 	End func(end string, cost *string)
 	// Observe receives each raw stream or standard-error chunk as it arrives.
 	Observe func([]byte)

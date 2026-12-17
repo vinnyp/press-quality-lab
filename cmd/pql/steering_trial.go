@@ -110,13 +110,12 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		}
 	}
 	report := func(row string) { observeMu.Lock(); defer observeMu.Unlock(); reportLocked(row) }
-	// Agent teardown errors have no independent evidence once an end is fixed.
+	// Agent, gateway and subject transport errors stop a trial without an end.
 	transportFailedLocked := func() {
 		if log.Snapshot().End == "" {
 			reportLocked("gateway_failure")
 		}
 	}
-	transportFailed := func() { observeMu.Lock(); defer observeMu.Unlock(); transportFailedLocked() }
 	// Once evidence has stopped the trial, a serve failure is no row of its own:
 	// pql broke the exchange, and the row could outrank the cause.
 	serveFailed := func(serveErr error) {
@@ -181,9 +180,6 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		defer observeMu.Unlock()
 		if o.RelayEnded != nil && o.RelayEnded() && promptSent.Load() {
 			reportLocked("relay_failure")
-		}
-		if stopErr != nil && !isSteeringEngineFault(stopErr) && promptSent.Load() {
-			transportFailedLocked()
 		}
 		err = errors.Join(err, stopErr, observationErr)
 		trial.Snapshot = log.Snapshot()
@@ -320,16 +316,14 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	defer func() {
 		if !cancelClose() {
 			closeErr := <-closedOnCancel
-			if closeErr != nil && promptSent.Load() {
-				transportFailed()
-			}
 			err = errors.Join(err, closeErr)
 		}
 	}()
 	defer func() {
 		closeErr := server.Close()
-		if closeErr != nil && promptSent.Load() {
-			transportFailed()
+		var invocationFault *relaywire.InvocationFault
+		if promptSent.Load() && errors.As(closeErr, &invocationFault) {
+			serveFailed(closeErr)
 		}
 		if o.RelayEnded != nil && o.RelayEnded() && promptSent.Load() {
 			report("relay_failure")
@@ -466,9 +460,6 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		serveErr = steeringServeError(serveErr)
 		if promptSent.Load() {
 			serveFailed(serveErr)
-			if closeErr != nil || stopErr != nil && !isSteeringEngineFault(stopErr) {
-				transportFailed()
-			}
 		}
 		err = errors.Join(err, stopErr, closeErr, serveErr)
 		var failure *agent.LaunchFailure

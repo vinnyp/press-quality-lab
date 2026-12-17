@@ -62,6 +62,9 @@ func (a *descriptionTestAgent) Stop() error {
 			<-ctx.Done()
 		}
 	}
+	if os.Getenv("PQL_TEST_STOP_CREDENTIAL") == "1" && completed {
+		return errors.Join(err, errors.New("synthetic-Claude-credential"))
+	}
 	if os.Getenv("PQL_TEST_STOP_ORDINARY") == "1" && completed {
 		return errors.Join(err, errors.New("synthetic ordinary stop failure"))
 	}
@@ -72,7 +75,7 @@ func (a *descriptionTestAgent) Stop() error {
 }
 
 func (a *descriptionTestAgent) ContainsClaudeCredential(text string) bool {
-	return os.Getenv("PQL_TEST_LAUNCH_PRECEDENCE") == "1" && strings.Contains(text, "synthetic-Claude-credential") || os.Getenv("PQL_TEST_CHANGED_LIST_FAILURE") == "1" && strings.Contains(text, `"late_tool"`)
+	return (os.Getenv("PQL_TEST_STOP_CREDENTIAL") == "1" || os.Getenv("PQL_TEST_LAUNCH_PRECEDENCE") == "1") && strings.Contains(text, "synthetic-Claude-credential") || os.Getenv("PQL_TEST_CHANGED_LIST_FAILURE") == "1" && strings.Contains(text, `"late_tool"`)
 }
 
 func TestSteeringDescriptionProcess(t *testing.T) {

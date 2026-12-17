@@ -311,7 +311,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 			return result, e
 		}
 		if promptSent {
-			steeringTrialDiagnostic(o.Diagnostic, source.streamMasker, e)
+			steeringTrialDiagnostic(o.Diagnostic, source.streamMasker, credentialSeen, e)
 			e = nil
 		}
 
@@ -495,14 +495,24 @@ func steeringRunTrialEndStop(ctx context.Context, launched []steering.Trial, mod
 // steeringTrialDiagnostic keeps collection errors visible when their trial is
 // still scored. Subject text is masked before control characters are escaped.
 // A diagnostic that cannot be written does not cost the trial its record.
-func steeringTrialDiagnostic(out io.Writer, masker *record.Masker, err error) {
+func steeringTrialDiagnostic(out io.Writer, masker *record.Masker, credentialSeen func(string) bool, err error) {
 	if err == nil {
 		return
 	}
 	if out == nil {
 		out = os.Stderr
 	}
-	if _, writeErr := fmt.Fprintf(out, "pql: steering trial: %s\n", grade.Escape(masker.Mask(err.Error()))); writeErr != nil {
+	text := err.Error()
+	withheld := "error text withheld: it holds the Claude credential"
+	if credentialSeen != nil && credentialSeen(text) {
+		text = withheld
+	} else {
+		text = grade.Escape(masker.Mask(text))
+		if credentialSeen != nil && credentialSeen(text) {
+			text = withheld
+		}
+	}
+	if _, writeErr := fmt.Fprintf(out, "pql: steering trial: %s\n", text); writeErr != nil {
 		return
 	}
 }

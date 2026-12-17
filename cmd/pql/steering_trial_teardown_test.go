@@ -228,7 +228,7 @@ func TestSteeringTeardownDiagnostic(t *testing.T) {
 	masker := record.NewMasker(nil, []string{"synthetic-credential-value"})
 	fault := errors.New("synthetic-credential-value\nforged\r\x1b[31m\x00")
 	var out bytes.Buffer
-	steeringTrialDiagnostic(&out, masker, fault)
+	steeringTrialDiagnostic(&out, masker, nil, fault)
 	got := out.String()
 	if !strings.HasPrefix(got, "pql: steering trial: ") || !strings.Contains(got, "forged") || strings.Count(got, "\n") != 1 || !strings.HasSuffix(got, "\n") {
 		t.Fatalf("diagnostic framing: %q", got)
@@ -237,12 +237,12 @@ func TestSteeringTeardownDiagnostic(t *testing.T) {
 		t.Fatalf("unmasked or unescaped diagnostic")
 	}
 	out.Reset()
-	steeringTrialDiagnostic(&out, masker, nil)
+	steeringTrialDiagnostic(&out, masker, nil, nil)
 	if out.Len() != 0 {
 		t.Fatal("nil error wrote a diagnostic")
 	}
 	writer := &teardownFailedWriter{}
-	steeringTrialDiagnostic(writer, masker, fault)
+	steeringTrialDiagnostic(writer, masker, nil, fault)
 	if writer.calls != 1 || fault.Error() != "synthetic-credential-value\nforged\r\x1b[31m\x00" {
 		t.Fatal("failed write changed error or retried")
 	}
@@ -457,6 +457,81 @@ func TestSteeringTeardownTransportFailures(t *testing.T) {
 					assertEndedWithoutRows(t, trial, "turn_limit", nil)
 				} else {
 					assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: "gateway_failure", AfterEnd: false}}, nil)
+				}
+			})
+		}
+	}
+}
+
+func TestSteeringTeardownClaudeDiagnostic(t *testing.T) {
+	for _, row := range []struct {
+		name, text, value string
+		masker            *record.Masker
+	}{
+		{"plain", "Stop failed: synthetic-Claude-credential", "synthetic-Claude-credential", record.NewMasker(nil, nil)},
+		{"raw_masked", "Stop failed: synthetic-Claude-credential", "synthetic-Claude-credential", record.NewMasker(nil, []string{"synthetic-Claude-credential"})},
+		{"joined", "Stop failed: synthetic-Claude-credential", "synthetic-Claude-credential", record.NewMasker(nil, nil)},
+		{"masked", "Stop failed: synthetic-subject-value", "***********************", record.NewMasker(nil, []string{"synthetic-subject-value"})},
+		{"escaped", "Stop failed: line\nnext", `line\u{000a}next`, record.NewMasker(nil, nil)},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			fault := errors.New(row.text)
+			if row.name == "joined" {
+				fault = errors.Join(errors.New("other failure"), fault)
+			}
+			var out bytes.Buffer
+			steeringTrialDiagnostic(&out, row.masker, func(text string) bool { return strings.Contains(text, row.value) }, fault)
+			if out.String() != "pql: steering trial: error text withheld: it holds the Claude credential\n" {
+				t.Fatal("credential diagnostic was not withheld")
+			}
+		})
+	}
+}
+
+func TestSteeringTeardownLifetimeFault(t *testing.T) {
+	base := loggedTrialOptions(t)
+	for _, kind := range []string{"fault", "joined", "ordinary"} {
+		for _, stopped := range []bool{false, true} {
+			phase := "agent_end"
+			if stopped {
+				phase = "evidence_end"
+			}
+			t.Run(kind+"_"+phase, func(t *testing.T) {
+				o := base
+				var report func(string)
+				o.WatchCauses = func(f func(string)) func() { report = f; return func() {} }
+				var fault error = &relaywire.InvocationFault{Invocation: "lifetime", Cause: "synthetic report failure"}
+				if kind == "joined" {
+					fault = errors.Join(errors.New("other failure"), fault)
+				}
+				if kind == "ordinary" {
+					fault = errors.New("synthetic ordinary close failure")
+				}
+				o.Gateway.Relay.Close = func(context.Context, relaywire.Close) error { return fault }
+
+				a := &loggedTrialAgent{}
+				cost := "0.125"
+				a.send = func() (agent.Observations, error) {
+					if stopped {
+						report("record_bound")
+					} else {
+						a.options.End("turn_limit", &cost)
+					}
+					return agent.Observations{End: "result", Cost: &cost}, nil
+				}
+				trial, err := runSteeringTrial(context.Background(), a, o)
+				if !errors.Is(err, fault) {
+					t.Fatal("close failure lost")
+				}
+				if stopped {
+					assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: "record_bound", AfterEnd: false}}, nil)
+					if len(trial.Snapshot.Evidence) != 1 {
+						t.Fatalf("extra evidence: %+v", trial.Snapshot)
+					}
+				} else if kind == "ordinary" {
+					assertEndedWithoutRows(t, trial, "turn_limit", &cost)
+				} else {
+					assertLoggedTrial(t, trial, "turn_limit", []steering.RowEvidence{{Row: "gateway_failure", AfterEnd: true}}, &cost)
 				}
 			})
 		}
