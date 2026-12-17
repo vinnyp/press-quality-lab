@@ -31,7 +31,22 @@ type ServerConfig struct {
 	ServerInfo                                                      json.RawMessage
 	Masker                                                          *livemask.Masker
 	Window                                                          func(string) mcp.Window
+
+	// OnArrival runs once for each well-formed tools/call, with its name and
+	// arguments as they arrived, before the call is journaled, counted or
+	// forwarded. False withholds the call. Nil lets every call go ahead.
+	// respond waits for it and does not hold mu.
+	OnArrival func(string, json.RawMessage) bool
+	// OnComplete runs once for each journaled call, a failed one included, with
+	// a copy of its final entry. False keeps the response from the agent. Nil
+	// returns every response. respond waits for it and does not hold mu.
+	OnComplete func(CallRecord) bool
 }
+
+// WithheldError reports a call or response withheld by caller policy.
+type WithheldError struct{}
+
+func (*WithheldError) Error() string { return "gateway call withheld" }
 
 // Call outcomes recorded by the gateway.
 const (
@@ -61,7 +76,7 @@ type subject interface {
 }
 
 // Server owns one subject and a frozen, masked discovery snapshot.
-// Serve is called once, after the helper's hello has been accepted.
+// Serve calls must be serialized, after the helper's hello has been accepted.
 type Server struct {
 	config       ServerConfig
 	subject      subject
@@ -366,7 +381,23 @@ func (s *Server) Serve(connectionID string, stream io.ReadWriter) error {
 	}
 }
 
-func (s *Server) respond(connectionID string, raw []byte) ([]byte, error) {
+func (s *Server) respond(connectionID string, raw []byte) (reply []byte, respondErr error) {
+	var callOrder uint64
+	defer func() {
+		if callOrder == 0 || s.config.OnComplete == nil {
+			return
+		}
+		s.mu.Lock()
+		record := s.journal[callOrder-1]
+		record.Arguments = append(json.RawMessage(nil), record.Arguments...)
+		record.Result = append(json.RawMessage(nil), record.Result...)
+		record.RPCError = append(json.RawMessage(nil), record.RPCError...)
+		s.mu.Unlock()
+		if !s.config.OnComplete(record) {
+			reply = nil
+			respondErr = errors.Join(respondErr, &WithheldError{})
+		}
+	}()
 	var request struct {
 		JSONRPC string          `json:"jsonrpc"`
 		ID      json.RawMessage `json:"id"`
@@ -397,7 +428,6 @@ func (s *Server) respond(connectionID string, raw []byte) ([]byte, error) {
 		response["error"] = map[string]any{"code": -32600, "message": s.config.InvalidRequestText}
 		return marshalServed(response)
 	}
-	var callOrder uint64
 	switch request.Method {
 	case "initialize":
 		result := map[string]any{"protocolVersion": "2025-11-25", "capabilities": map[string]any{"tools": map[string]any{"listChanged": false}}, "serverInfo": s.config.ServerInfo}
@@ -421,6 +451,9 @@ func (s *Server) respond(connectionID string, raw []byte) ([]byte, error) {
 		if err := json.Unmarshal(request.Params, &params); err != nil || paramsErr != nil || fields == nil || len(name) == 0 || name[0] != '"' || !validToolName(params.Name) || (arguments != nil && (len(arguments) == 0 || arguments[0] != '{')) {
 			response["error"] = map[string]any{"code": -32600, "message": s.config.InvalidRequestText}
 			break
+		}
+		if s.config.OnArrival != nil && !s.config.OnArrival(params.Name, append(json.RawMessage(nil), params.Arguments...)) {
+			return nil, &WithheldError{}
 		}
 		if params.Arguments == nil {
 			params.Arguments = json.RawMessage(`{}`)
