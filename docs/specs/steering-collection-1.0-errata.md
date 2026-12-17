@@ -30,3 +30,27 @@ Before pull request #75, the engine computed LS10's kept set only just before th
 Earlier the same day the owner had ruled, on a question that quoted only LS36, that a plan-only run judges no earlier pool. Once LS36's other clause, §23 and the oracle were put to the owner, the owner withdrew that ruling on 2026-12-16 and ruled that `judged` follows LS10 in every run, as the oracle computes. The private case's expected result is again the one the oracle gives, and the kit's own checks find no difference between them.
 
 **A store no run makes.** A store that holds pools but no frozen list cannot come from a run (LS31, LS40); engine tests build one by hand. On such a store the oracle builds no prompt checks, so besides the earlier-pool lines it lists every stored pool in §21's form as not judged. LS7 puts one prompt check for each prompt of the file in every live steering run's required set, and the engine follows LS7, listing only pools of prompts no longer in the file. No case reaches this input, so the difference changes no case. It is recorded here and was reported to the owner with the pull request that adds this entry, not settled in the engine.
+
+## 2026-12-17
+
+The entries below record the owner's readings of 2026-12-17 for five inputs that the sealed text does not decide on its own. Phase 7's second pull request found them while building the trial loop. Each entry names the input, the readings and the one the engine follows.
+
+### E-3. A relay fault on a trial's segment outside a tool call
+
+A request on the trial's relay segment can fail inside the relay itself: the relay could not build the upstream request, or could not hand over the exchange's report. The relay keeps running, so `relay_failure` (the relay ends, or sends a message `pql` cannot read) does not apply. The subject sees an answer the API never gave. Inside a tool-call window such a fault fails the gateway's call and is `gateway_failure`; in the lifetime window (LS25), outside every call, LS30 names no row. The readings were `gateway_failure`, no row, or a run-level fault after conformance 1.3 QL36. The owner chose `gateway_failure`: the gateway's subject was not served as the API would serve it. Like any trial row after the prompt, it stops the trial at once when `pql` learns of the fault (LS30, "Stop at once").
+
+### E-4. The stop kind when `request_bound` and an earlier run-level row hold together
+
+LS31's order puts `request_bound` before `run_error`. LS30's row order puts `claude_credential_seen` and `relay_failure` before `request_bound`, and the kit's oracle derives the stop from the trial's errored row alone (`errored_row` and `trial_stop` in `oracle.py`), so a trial holding `relay_failure` and `request_bound` stops the run as `run_error`. The owner chose the oracle's reading: LS31's order applies to the stop kinds of the trial's errored row. The engine follows the oracle.
+
+### E-5. An operator interrupt after a trial has its end
+
+LS30 gives `operator_interrupt` for "an operator interrupt reaching `pql` during the trial". An interrupt can arrive after the agent has reported its end, while `pql` is still stopping Claude Code and the subject's server. The readings were that teardown is part of the trial, so the trial is errored, or that it is not. The owner chose the second: a trial whose end is fixed keeps that end and is stored, and the run stops with the stop kind `interrupt` (LS31). An interrupt before the end is `operator_interrupt` as before.
+
+### E-6. A helper that disconnects before the trial's end
+
+The gateway's helper can close its connection cleanly during a trial and not connect again. Claude Code then has no tools for the rest of the trial. LS24 makes a second connection `gateway_failure`, and LS30's `gateway_failure` covers a gateway that fails to serve a request; neither names a connection that simply ends. The readings were no row, so the trial is scored on what the agent did without its tools, or `gateway_failure`. The owner chose `gateway_failure`: the agent lost its tools for a reason on the harness side. A connection the agent closes after reporting its end is teardown and adds no row.
+
+### E-7. A tool call before the prompt-sent mark
+
+LS24 step 7 serves `initialize` and `tools/list` during a launch. LS21 forwards "every other call" without naming a phase, and LS30's `launch_helper` lists other evidence (no correct hello, a refused environment, a second connection). The owner chose LS24's reading: a `tools/call` that arrives before the prompt-sent mark is not sent to the subject, and the launch fails at step 7 as `launch_helper`. No prompt is sent.
