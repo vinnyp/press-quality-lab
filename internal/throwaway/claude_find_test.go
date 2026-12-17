@@ -30,7 +30,7 @@ func claudeLink(t *testing.T, target, path string) {
 }
 
 func TestClaudeFind(t *testing.T) {
-	for _, kind := range []string{"Missing", "NonExecutable", "Directory", "Script", "Native", "Link", "Chain"} {
+	for _, kind := range []string{"Missing", "NonExecutable", "Directory", "Pipe", "Script", "Native", "Link", "Chain"} {
 		t.Run(kind, func(t *testing.T) {
 			first, second := t.TempDir(), t.TempDir()
 			native := filepath.Join(second, "claude")
@@ -41,6 +41,10 @@ func TestClaudeFind(t *testing.T) {
 				claudeWrite(t, candidate, "native", 0600)
 			case "Directory":
 				if err := os.Mkdir(candidate, 0700); err != nil {
+					t.Fatal(err)
+				}
+			case "Pipe":
+				if err := syscall.Mkfifo(candidate, 0700); err != nil {
 					t.Fatal(err)
 				}
 			case "Script":
@@ -54,6 +58,13 @@ func TestClaudeFind(t *testing.T) {
 				claudeLink(t, "middle", candidate)
 			}
 			got, err := FindClaude(strings.Join([]string{"", "relative", first, second}, string(os.PathListSeparator)))
+			if kind == "Pipe" {
+				var unavailable *ClaudeUnavailable
+				if !errors.As(err, &unavailable) || unavailable.Reason != "not a regular file" {
+					t.Fatal(got, err)
+				}
+				return
+			}
 			if kind == "Script" {
 				var unavailable *ClaudeUnavailable
 				if !errors.As(err, &unavailable) || !strings.Contains(unavailable.Reason, "script") {

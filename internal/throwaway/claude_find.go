@@ -23,7 +23,7 @@ func FindClaude(pathValue string) (string, error) {
 		}
 		candidate := filepath.Join(directory, "claude")
 		info, err := os.Stat(candidate)
-		if err != nil || info.IsDir() {
+		if err != nil || info.IsDir() || info.Mode().Perm()&0111 == 0 {
 			continue
 		}
 		if err := syscall.Access(candidate, 1); err != nil {

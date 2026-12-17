@@ -1,7 +1,6 @@
 package throwaway
 
 import (
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -67,19 +66,20 @@ func (w *Workspace) stageClaude(executable string, beforeOpen func(string)) (c L
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	if bundle != "" {
-		err = copyClaudeEntry(root, root, ".", directory, ".", relative, &c.Sum, beforeOpen)
+		err = copyClaudeEntry(root, root, ".", directory, ".", beforeOpen)
 	} else {
-		err = copyClaudeEntry(root, root, relative, filepath.Join(directory, relative), relative, relative, &c.Sum, beforeOpen)
+		err = copyClaudeEntry(root, root, relative, filepath.Join(directory, relative), relative, beforeOpen)
 	}
 	if err != nil {
 		return c, copiedBundle, err
 	}
 	c.Path = filepath.Join(directory, relative)
 	w.RecordPath(c.Path)
+	c.Sum, err = DigestClaude(c.Path)
 	return c, copiedBundle, err
 }
 
-func copyClaudeEntry(bundleRoot, parent *os.Root, name, destination, relative, executable string, sum *[32]byte, beforeOpen func(string)) (err error) {
+func copyClaudeEntry(bundleRoot, parent *os.Root, name, destination, relative string, beforeOpen func(string)) (err error) {
 	reject := func(reason string) error { return &ClaudeBundleEntryError{relative, reason} }
 	info, err := parent.Lstat(name)
 	if err != nil {
@@ -93,8 +93,9 @@ func copyClaudeEntry(bundleRoot, parent *os.Root, name, destination, relative, e
 		if filepath.IsAbs(target) {
 			return reject("absolute link leaves bundle")
 		}
-		if _, err := bundleRoot.Stat(filepath.Dir(relative) + string(filepath.Separator) + target); err != nil {
-			return reject("dangling or escaping link: " + err.Error())
+		linkPath := filepath.Dir(relative) + string(filepath.Separator) + target
+		if _, err := bundleRoot.Stat(linkPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return reject("escaping or unreadable link: " + err.Error())
 		}
 		return os.Symlink(target, destination)
 	}
@@ -144,7 +145,7 @@ func copyClaudeEntry(bundleRoot, parent *os.Root, name, destination, relative, e
 			return err
 		}
 		for _, entry := range entries {
-			if err := copyClaudeEntry(bundleRoot, child, entry.Name(), filepath.Join(destination, entry.Name()), filepath.Join(relative, entry.Name()), executable, sum, beforeOpen); err != nil {
+			if err := copyClaudeEntry(bundleRoot, child, entry.Name(), filepath.Join(destination, entry.Name()), filepath.Join(relative, entry.Name()), beforeOpen); err != nil {
 				return err
 			}
 		}
@@ -157,10 +158,6 @@ func copyClaudeEntry(bundleRoot, parent *os.Root, name, destination, relative, e
 	if err != nil {
 		return err
 	}
-	h := sha256.New()
-	_, copyErr := io.Copy(io.MultiWriter(out, h), in)
-	if relative == executable {
-		copy(sum[:], h.Sum(nil))
-	}
+	_, copyErr := io.Copy(out, in)
 	return errors.Join(copyErr, out.Chmod(info.Mode().Perm()), out.Close())
 }

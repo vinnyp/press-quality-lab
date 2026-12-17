@@ -164,19 +164,19 @@ func toolNames(value any, served []string, prefixed bool) bool {
 	return len(names) == 0
 }
 
-func tokenCount(value any) (*big.Int, bool) {
+func tokenCount(value any) (*big.Rat, bool) {
 	n, ok := value.(strictjson.Number)
 	if !ok {
 		return nil, false
 	}
 	r, ok := new(big.Rat).SetString(string(n))
-	if !ok || r.Sign() < 0 || !r.IsInt() {
+	if !ok || r.Sign() < 0 {
 		return nil, false
 	}
-	return new(big.Int).Set(r.Num()), true
+	return r, true
 }
 func loadedTokens(context strictjson.Object) bool {
-	sum := new(big.Int)
+	sum := new(big.Rat)
 	if !objectEntries(context["mcpTools"], func(o strictjson.Object) bool {
 		n, ok := tokenCount(o["tokens"])
 		if ok {
@@ -187,7 +187,7 @@ func loadedTokens(context strictjson.Object) bool {
 		return false
 	}
 	count := 0
-	category := new(big.Int)
+	category := new(big.Rat)
 	valid := objectEntries(context["categories"], func(o strictjson.Object) bool {
 		switch o["id"] {
 		case "system_prompt", "messages", "autocompact_buffer", "free_space":
@@ -203,7 +203,7 @@ func loadedTokens(context strictjson.Object) bool {
 			return false
 		}
 	})
-	return valid && count == 1 && new(big.Int).Mul(category, big.NewInt(100)).Cmp(new(big.Int).Mul(sum, big.NewInt(95))) >= 0
+	return valid && count == 1 && new(big.Rat).Mul(category, big.NewRat(100, 1)).Cmp(new(big.Rat).Mul(sum, big.NewRat(95, 1))) >= 0
 }
 
 // MCPServiceStatus reads the service status without conflating polling states.

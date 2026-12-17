@@ -1,6 +1,7 @@
 package importguard
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"strings"
@@ -77,17 +78,19 @@ func TestGateClaudeCompatibilityDisabled(t *testing.T) {
 	if err := command.Run(); err != nil {
 		t.Fatalf("gate did not clear compatibility opt in before work: %v", err)
 	}
+	// A readonly inherited shell variable cannot be cleared: refuse before work.
+	readonly := exec.Command("bash", "-c", "readonly PQL_CLAUDE_COMPAT=term\n"+script)
+	readonly.Env = []string{"PATH=/usr/bin:/bin"}
+	output, err := readonly.CombinedOutput()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 2 || !strings.Contains(string(output), "GATE ERROR: could not clear Claude compatibility opt in") {
+		t.Fatalf("wrong gate refusal: %v %s", err, output)
+	}
 	clear := strings.Index(string(source), "unset PQL_CLAUDE_COMPAT")
 	guard := strings.Index(string(source), `if [[ "${PQL_CLAUDE_COMPAT+x}" == x ]]`)
 	rerun := strings.Index(string(source), "# ---- whole-script time limit")
 	firstStep := strings.Index(string(source), "\nstep ")
 	if clear < 0 || guard < clear || guard > boundary || clear > rerun || firstStep >= 0 && clear > firstStep {
 		t.Fatal("compatibility clearing and refusal must precede gate work")
-	}
-	// A readonly inherited shell variable cannot be cleared: refuse before work.
-	readonly := exec.Command("bash", "-c", "readonly PQL_CLAUDE_COMPAT=term\n"+script)
-	readonly.Env = []string{"PATH=/usr/bin:/bin"}
-	if err := readonly.Run(); err == nil {
-		t.Fatal("gate accepted uncleared compatibility opt in")
 	}
 }

@@ -259,7 +259,7 @@ func TestIsolationTokenThreshold(t *testing.T) {
 	for _, row := range []struct {
 		name, sum, count string
 		held             bool
-	}{{"Exact95", "200", "190", true}, {"Below95", "200", "189", false}, {"RoundedUp", "201", "191", true}, {"RoundedDown", "201", "190", false}, {"HugePass", "200000000000000000000000000000000000000", "190000000000000000000000000000000000000", true}, {"HugeWrap", "18446744073709551616", "0", false}, {"HugeFail", "200000000000000000000000000000000000000", "189999999999999999999999999999999999999", false}, {"Zero", "0", "0", true}, {"IntegralDecimal", "2e2", "190.0", true}, {"NegativeTool", "-1", "200", false}, {"FractionTool", "1.5", "200", false}, {"NegativeCategory", "200", "-1", false}, {"FractionCategory", "200", "190.5", false}} {
+	}{{"Exact95", "200", "190", true}, {"Below95", "200", "189", false}, {"RoundedUp", "201", "191", true}, {"RoundedDown", "201", "190", false}, {"HugePass", "200000000000000000000000000000000000000", "190000000000000000000000000000000000000", true}, {"HugeWrap", "18446744073709551616", "0", false}, {"HugeFail", "200000000000000000000000000000000000000", "189999999999999999999999999999999999999", false}, {"Zero", "0", "0", true}, {"IntegralDecimal", "2e2", "190.0", true}, {"NegativeTool", "-1", "200", false}, {"FractionTool", "1.5", "200", true}, {"NegativeCategory", "200", "-1", false}, {"FractionCategory", "200", "190.5", true}, {"FractionBelow", "200", "189.999", false}, {"DecimalExact", "0.1", "0.285", true}, {"DecimalBelow", "0.1", "0.2849", false}} {
 		t.Run(row.name, func(t *testing.T) {
 			i, s, c := passingIsolation(t)
 			tools, ok := c["mcpTools"].(strictjson.Array)
@@ -276,6 +276,9 @@ func TestIsolationTokenThreshold(t *testing.T) {
 			}
 			first["tokens"] = strictjson.Number(row.sum)
 			second["tokens"] = strictjson.Number("0")
+			if strings.HasPrefix(row.name, "Decimal") {
+				second["tokens"] = strictjson.Number("0.2")
+			}
 			c["categories"] = strictjson.Array{strictjson.Object{"id": "mcp_tools", "tokens": strictjson.Number(row.count)}}
 			var failed []string
 			if !row.held {

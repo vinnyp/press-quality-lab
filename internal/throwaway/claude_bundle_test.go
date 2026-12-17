@@ -95,7 +95,7 @@ func TestClaudeBundleCopy(t *testing.T) {
 	}
 }
 func TestClaudeBundleRejectsEntries(t *testing.T) {
-	for _, kind := range []string{"RelativeEscape", "AbsoluteOut", "AbsoluteIn", "Dangling", "Pipe", "Socket"} {
+	for _, kind := range []string{"RelativeEscape", "AbsoluteOut", "AbsoluteIn", "MissingOutside", "MissingThroughLink", "Pipe", "Socket"} {
 		t.Run(kind, func(t *testing.T) {
 			source, executable, w := claudeFixture(t)
 			if _, _, err := w.StageClaude(executable); err != nil {
@@ -116,9 +116,13 @@ func TestClaudeBundleRejectsEntries(t *testing.T) {
 			case "AbsoluteIn":
 				claudeLink(t, executable, entry)
 				reason = "absolute"
-			case "Dangling":
-				claudeLink(t, "missing", entry)
-				reason = "dangling"
+			case "MissingThroughLink":
+				claudeLink(t, "..", filepath.Join(source, "Contents/up"))
+				claudeLink(t, "up/../missing", entry)
+				reason = "escaping"
+			case "MissingOutside":
+				claudeLink(t, "../../missing", entry)
+				reason = "escaping"
 			case "Pipe":
 				if err := syscall.Mkfifo(entry, 0600); err != nil {
 					t.Fatal(err)
@@ -269,5 +273,66 @@ func TestClaudeBundleLinkThroughLink(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(bundle, "Contents/a/b/c/bad")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("escaping link copied", err)
+	}
+}
+
+func TestClaudeBundleDanglingKept(t *testing.T) {
+	source, executable, w := claudeFixture(t)
+	claudeLink(t, "missing", filepath.Join(source, "Contents/inner"))
+	_, bundle, err := w.StageClaude(executable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := os.Readlink(filepath.Join(bundle, "Contents/inner"))
+	if err != nil || target != "missing" {
+		t.Fatal(target, err)
+	}
+}
+func TestClaudeCopyRequiresDigest(t *testing.T) {
+	for _, kind := range []string{"Missing", "BundleLink", "StandaloneLink", "Case"} {
+		t.Run(kind, func(t *testing.T) {
+			_, executable, w := claudeFixture(t)
+			if _, _, err := w.StageClaude(executable); err != nil {
+				t.Fatal("positive control", err)
+			}
+			switch kind {
+			case "Missing":
+				if err := os.Remove(executable); err != nil {
+					t.Fatal(err)
+				}
+			case "BundleLink", "StandaloneLink":
+				if kind == "StandaloneLink" {
+					executable = filepath.Join(t.TempDir(), "claude")
+					claudeWrite(t, executable, "native", 0700)
+				}
+				if err := os.Rename(executable, executable+".old"); err != nil {
+					t.Fatal(err)
+				}
+				claudeLink(t, "claude.old", executable)
+			case "Case":
+				executable = filepath.Join(filepath.Dir(executable), "CLAUDE")
+				if _, err := os.Stat(executable); errors.Is(err, os.ErrNotExist) {
+					t.Skip("case sensitive filesystem")
+				} else if err != nil {
+					t.Fatal(err)
+				}
+			}
+			c, _, err := w.StageClaude(executable)
+			if kind == "Case" {
+				if err != nil || c.Sum != sha256.Sum256([]byte("native")) {
+					t.Fatal(c, err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatal("accepted copy without regular executable digest", c)
+			}
+			if kind == "Missing" && !errors.Is(err, os.ErrNotExist) {
+				t.Fatal(err)
+			}
+			if kind != "Missing" && !strings.Contains(err.Error(), "symbolic link") && !strings.Contains(err.Error(), "too many levels") {
+				t.Fatal(err)
+			}
+		})
 	}
 }

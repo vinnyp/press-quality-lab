@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 )
 
 // ClaudeManagedPolicy checks LS15's machine and user policy locations.
@@ -15,7 +16,7 @@ func ClaudeManagedPolicy(system, root, user string) (bool, string, error) {
 	var locations []string
 	switch system {
 	case "darwin":
-		if user == "" || filepath.Base(user) != user || user == "." || user == ".." {
+		if user == "" || strings.Contains(user, "/") || filepath.Base(user) != user || user == "." || user == ".." {
 			return false, "", fmt.Errorf("macOS policy check requires a user name")
 		}
 		base = "/Library/Application Support/ClaudeCode"
@@ -31,13 +32,13 @@ func ClaudeManagedPolicy(system, root, user string) (bool, string, error) {
 		if err == nil {
 			return true, location, nil
 		}
-		if !errors.Is(err, os.ErrNotExist) {
+		if !(errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)) {
 			return false, "", err
 		}
 	}
 	directory := base + "/managed-settings.d"
 	entries, err := os.ReadDir(filepath.Join(root, directory))
-	if errors.Is(err, os.ErrNotExist) {
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
 		return false, "", nil
 	}
 	if err != nil {
@@ -50,7 +51,7 @@ func ClaudeManagedPolicy(system, root, user string) (bool, string, error) {
 		}
 		location := directory + "/" + name
 		info, err := os.Stat(filepath.Join(root, location))
-		if errors.Is(err, os.ErrNotExist) {
+		if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
 			continue
 		}
 		if err != nil {

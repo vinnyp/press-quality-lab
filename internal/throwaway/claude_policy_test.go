@@ -1,9 +1,11 @@
 package throwaway
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -68,7 +70,36 @@ func TestClaudePolicyUnreadable(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	if _, _, err := ClaudeManagedPolicy("linux", root, ""); err == nil {
+	if _, _, err := ClaudeManagedPolicy("linux", root, ""); !errors.Is(err, os.ErrPermission) {
 		t.Fatal("unreadable policy accepted")
+	}
+}
+
+func TestClaudePolicyFolderFile(t *testing.T) {
+	for _, row := range []struct{ name, system, location string }{
+		{"LinuxBase", "linux", "etc/claude-code"},
+		{"LinuxDropins", "linux", "etc/claude-code/managed-settings.d"},
+		{"DarwinBase", "darwin", "Library/Application Support/ClaudeCode"},
+		{"DarwinDropins", "darwin", "Library/Application Support/ClaudeCode/managed-settings.d"},
+		{"DarwinPreferences", "darwin", "Library/Managed Preferences"},
+		{"DarwinUser", "darwin", "Library/Managed Preferences/tester"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			root := t.TempDir()
+			claudeWrite(t, filepath.Join(root, row.location), "regular file", 0600)
+			found, where, err := ClaudeManagedPolicy(row.system, root, "tester")
+			if err != nil || found || where != "" {
+				t.Fatal(found, where, err)
+			}
+		})
+	}
+}
+func TestClaudePolicyUserSlash(t *testing.T) {
+	for i, user := range []string{"/", "a/b"} {
+		t.Run(fmt.Sprintf("User%d", i), func(t *testing.T) {
+			if _, _, err := ClaudeManagedPolicy("darwin", t.TempDir(), user); err == nil || !strings.Contains(err.Error(), "user name") {
+				t.Fatal(err)
+			}
+		})
 	}
 }
