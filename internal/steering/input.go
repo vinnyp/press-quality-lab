@@ -66,6 +66,17 @@ type JudgePart struct {
 // BuildJudgePart measures each canonical check and trial separately and drops
 // whole earlier pools, in global sequence order, to meet LS10's 2 MiB bound.
 func BuildJudgePart(prompts []Prompt, pools []Pool, tier string) (JudgePart, error) {
+	result, err := BuildBoundedPart(prompts, pools, tier)
+	if err == nil && result.Bytes > 2<<20 {
+		err = fmt.Errorf("LS10: current steering pools exceed size bound")
+	}
+	return result, err
+}
+
+// BuildBoundedPart computes the retained pools for both judge input and reports.
+// Current pools remain present even when they alone exceed the input bound.
+// Canonical encoding failures are returned in every run.
+func BuildBoundedPart(prompts []Prompt, pools []Pool, tier string) (JudgePart, error) {
 	result := JudgePart{Required: strictjson.Array{}, Trials: strictjson.Array{}, ClaimedTier: tier, Kept: map[PoolKey]bool{}}
 	current := map[string]string{}
 	for _, prompt := range prompts {
@@ -112,9 +123,6 @@ func BuildJudgePart(prompts []Prompt, pools []Pool, tier string) (JudgePart, err
 		}
 		result.Kept[pool.PoolKey] = false
 		result.Bytes -= sizes[pool.PoolKey]
-	}
-	if result.Bytes > 2<<20 {
-		return result, fmt.Errorf("LS10: current steering pools exceed size bound")
 	}
 	for _, pool := range ordered {
 		if result.Kept[pool.PoolKey] {

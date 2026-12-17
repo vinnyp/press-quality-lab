@@ -146,3 +146,41 @@ func TestJudgePartStoredValuesAndOrder(t *testing.T) {
 		t.Fatal("prompt absent")
 	}
 }
+
+func TestBoundedPartKeptPools(t *testing.T) {
+	for _, name := range []string{"fits", "oldest_first", "current_over_bound"} {
+		t.Run(name, func(t *testing.T) {
+			current := inputPool(t, "current", 1, 1)
+			oldest := inputPool(t, "oldest", 2, 1)
+			newer := inputPool(t, "newer", 3, 1)
+			if name == "oldest_first" {
+				oldest.Observations[0].Framing = strings.Repeat("x", 2<<20)
+			}
+			if name == "current_over_bound" {
+				current.Observations[0].Framing = strings.Repeat("x", 2<<20)
+			}
+			prompts := []Prompt{{"find-listing", current.Condition, 16}}
+			pools := []Pool{newer, oldest, current}
+			part, err := BuildBoundedPart(prompts, pools, "live")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !part.Kept[current.PoolKey] {
+				t.Fatal("current pool was dropped")
+			}
+			wantOldest, wantNewer := name == "fits", name != "current_over_bound"
+			if part.Kept[oldest.PoolKey] != wantOldest || part.Kept[newer.PoolKey] != wantNewer {
+				t.Fatalf("earlier kept oldest=%v newer=%v want %v %v", part.Kept[oldest.PoolKey], part.Kept[newer.PoolKey], wantOldest, wantNewer)
+			}
+			if name == "current_over_bound" {
+				if part.Bytes <= 2<<20 || len(part.Trials) != 1 {
+					t.Fatal("oversized current pool lost")
+				}
+				_, err = BuildJudgePart(prompts, pools, "live")
+				if err == nil || !strings.Contains(err.Error(), "current steering pools exceed size bound") {
+					t.Fatalf("judge bound error=%v", err)
+				}
+			}
+		})
+	}
+}
