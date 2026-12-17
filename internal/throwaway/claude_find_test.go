@@ -30,7 +30,7 @@ func claudeLink(t *testing.T, target, path string) {
 }
 
 func TestClaudeFind(t *testing.T) {
-	for _, kind := range []string{"Missing", "NonExecutable", "Directory", "Pipe", "Script", "Native", "Link", "Chain"} {
+	for _, kind := range []string{"Missing", "NonExecutable", "Directory", "Pipe", "Script", "Empty", "OneByte", "Native", "Link", "Chain"} {
 		t.Run(kind, func(t *testing.T) {
 			first, second := t.TempDir(), t.TempDir()
 			native := filepath.Join(second, "claude")
@@ -49,6 +49,10 @@ func TestClaudeFind(t *testing.T) {
 				}
 			case "Script":
 				claudeWrite(t, candidate, "#!/bin/sh", 0700)
+			case "Empty":
+				claudeWrite(t, candidate, "", 0700)
+			case "OneByte":
+				claudeWrite(t, candidate, "#", 0700)
 			case "Native":
 				claudeWrite(t, candidate, "first", 0700)
 			case "Link":
@@ -73,7 +77,7 @@ func TestClaudeFind(t *testing.T) {
 				return
 			}
 			want := native
-			if kind == "Native" {
+			if kind == "Native" || kind == "Empty" || kind == "OneByte" {
 				want = candidate
 			}
 			want, resolveErr := filepath.EvalSymlinks(want)
@@ -87,7 +91,7 @@ func TestClaudeFind(t *testing.T) {
 	}
 	_, err := FindClaude(t.TempDir())
 	var unavailable *ClaudeUnavailable
-	if !errors.As(err, &unavailable) {
+	if !errors.As(err, &unavailable) || unavailable.Reason != "no executable claude on PATH" {
 		t.Fatal(err)
 	}
 }

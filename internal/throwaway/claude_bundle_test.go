@@ -163,12 +163,20 @@ func TestClaudeBundleRejectsEntries(t *testing.T) {
 	}
 }
 func TestClaudeStandalone(t *testing.T) {
-	for _, layout := range []string{"Plain", "MissingPlist"} {
+	for _, layout := range []string{"Plain", "MissingPlist", "NoAppSuffix", "WrongContents"} {
 		t.Run(layout, func(t *testing.T) {
 			parent := t.TempDir()
 			executable := filepath.Join(parent, "claude")
 			if layout == "MissingPlist" {
 				executable = filepath.Join(parent, "Native.app/Contents/MacOS/claude")
+			}
+			if layout == "NoAppSuffix" {
+				executable = filepath.Join(parent, "Native/Contents/MacOS/claude")
+				claudeWrite(t, filepath.Join(parent, "Native/Contents/Info.plist"), "plist", 0600)
+			}
+			if layout == "WrongContents" {
+				executable = filepath.Join(parent, "Native.app/Other/MacOS/claude")
+				claudeWrite(t, filepath.Join(parent, "Native.app/Other/Info.plist"), "plist", 0600)
 			}
 			claudeWrite(t, executable, "native", 0711)
 			w, err := Create(t.TempDir())
@@ -202,7 +210,7 @@ func TestClaudeBundleFileSwap(t *testing.T) {
 	outside := filepath.Join(t.TempDir(), "outside")
 	claudeWrite(t, outside, "foreign", 0600)
 	swapped := false
-	c, _, err := w.stageClaude(executable, func(relative string) {
+	c, bundle, err := w.stageClaude(executable, func(relative string) {
 		if relative != "Contents/MacOS/claude" {
 			return
 		}
@@ -218,6 +226,9 @@ func TestClaudeBundleFileSwap(t *testing.T) {
 	}
 	if _, err := os.Stat(c.Path); c.Path != "" && !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("published raced copy", err)
+	}
+	if _, err := os.Lstat(filepath.Join(bundle, "Contents/MacOS/claude")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("published raced executable", err)
 	}
 	data, err := os.ReadFile(outside)
 	if err != nil || string(data) != "foreign" {
@@ -334,5 +345,78 @@ func TestClaudeCopyRequiresDigest(t *testing.T) {
 				t.Fatal(err)
 			}
 		})
+	}
+}
+
+func TestClaudeBundleMovingLinks(t *testing.T) {
+	source, executable, w := claudeFixture(t)
+	claudeWrite(t, filepath.Join(source, "a/b/file"), "inside", 0600)
+	claudeLink(t, "a/b", filepath.Join(source, "z_hop"))
+	claudeLink(t, "z_hop/../../Contents/Info.plist", filepath.Join(source, "early"))
+	claudeWrite(t, filepath.Join(source, "f_trigger"), "f_trigger", 0600)
+	if _, _, err := w.StageClaude(executable); err != nil {
+		t.Fatal("positive control", err)
+	}
+	changed := false
+	_, _, err := w.stageClaude(executable, func(relative string) {
+		if relative != "f_trigger" {
+			return
+		}
+		changed = true
+		if err := os.Remove(filepath.Join(source, "z_hop")); err != nil {
+			t.Fatal(err)
+		}
+		claudeLink(t, ".", filepath.Join(source, "z_hop"))
+	})
+	var rejected *ClaudeBundleEntryError
+	if !changed || !errors.As(err, &rejected) || rejected.Entry != "early" || !strings.Contains(rejected.Reason, "escaping") {
+		t.Fatal(changed, err)
+	}
+}
+
+func TestClaudeBundleRegularFileSwap(t *testing.T) {
+	_, executable, w := claudeFixture(t)
+	if _, _, err := w.StageClaude(executable); err != nil {
+		t.Fatal("positive control", err)
+	}
+	_, bundle, err := w.stageClaude(executable, func(relative string) {
+		if relative != "Contents/MacOS/claude" {
+			return
+		}
+		if err := os.Rename(executable, executable+".old"); err != nil {
+			t.Fatal(err)
+		}
+		claudeWrite(t, executable, "replacement", 0751)
+	})
+	var rejected *ClaudeBundleEntryError
+	if !errors.As(err, &rejected) || rejected.Entry != "Contents/MacOS/claude" || rejected.Reason != "entry changed before open" {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(bundle, "Contents/MacOS/claude")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("published replacement", err)
+	}
+}
+
+func TestClaudeBundleDirectorySwap(t *testing.T) {
+	source, executable, w := claudeFixture(t)
+	if _, _, err := w.StageClaude(executable); err != nil {
+		t.Fatal("positive control", err)
+	}
+	_, bundle, err := w.stageClaudeWithDirectoryOpen(executable, nil, func(relative string) {
+		if relative != "Contents/MacOS" {
+			return
+		}
+		directory := filepath.Join(source, relative)
+		if err := os.Rename(directory, directory+".old"); err != nil {
+			t.Fatal(err)
+		}
+		claudeWrite(t, filepath.Join(directory, "claude"), "replacement", 0751)
+	})
+	var rejected *ClaudeBundleEntryError
+	if !errors.As(err, &rejected) || rejected.Entry != "Contents/MacOS" || rejected.Reason != "directory changed before open" {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(bundle, "Contents/MacOS/claude")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("published replacement", err)
 	}
 }

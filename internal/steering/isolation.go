@@ -169,6 +169,12 @@ func tokenCount(value any) (*big.Rat, bool) {
 	if !ok {
 		return nil, false
 	}
+	if exponent := strings.IndexAny(string(n), "eE"); exponent >= 0 {
+		digits := strings.TrimPrefix(strings.TrimPrefix(string(n)[exponent+1:], "+"), "-")
+		if len(digits) > 4 {
+			return nil, false
+		}
+	}
 	r, ok := new(big.Rat).SetString(string(n))
 	if !ok || r.Sign() < 0 {
 		return nil, false

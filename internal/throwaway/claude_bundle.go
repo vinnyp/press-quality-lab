@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 )
@@ -40,7 +42,11 @@ func (w *Workspace) StageClaude(executable string) (LiveCopy, string, error) {
 	return w.stageClaude(executable, nil)
 }
 
-func (w *Workspace) stageClaude(executable string, beforeOpen func(string)) (c LiveCopy, copiedBundle string, err error) {
+func (w *Workspace) stageClaude(executable string, beforeOpen func(string)) (LiveCopy, string, error) {
+	return w.stageClaudeWithDirectoryOpen(executable, beforeOpen, nil)
+}
+
+func (w *Workspace) stageClaudeWithDirectoryOpen(executable string, beforeOpen, beforeDirectoryOpen func(string)) (c LiveCopy, copiedBundle string, err error) {
 	bundle, err := ClaudeBundle(executable)
 	if err != nil {
 		return c, "", err
@@ -66,12 +72,17 @@ func (w *Workspace) stageClaude(executable string, beforeOpen func(string)) (c L
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	if bundle != "" {
-		err = copyClaudeEntry(root, root, ".", directory, ".", beforeOpen)
+		err = copyClaudeEntry(root, root, ".", directory, ".", beforeOpen, beforeDirectoryOpen)
 	} else {
-		err = copyClaudeEntry(root, root, relative, filepath.Join(directory, relative), relative, beforeOpen)
+		err = copyClaudeEntry(root, root, relative, filepath.Join(directory, relative), relative, beforeOpen, beforeDirectoryOpen)
 	}
 	if err != nil {
 		return c, copiedBundle, err
+	}
+	if bundle != "" {
+		if err := checkClaudeBundleLinks(directory); err != nil {
+			return c, copiedBundle, err
+		}
 	}
 	c.Path = filepath.Join(directory, relative)
 	w.RecordPath(c.Path)
@@ -79,7 +90,7 @@ func (w *Workspace) stageClaude(executable string, beforeOpen func(string)) (c L
 	return c, copiedBundle, err
 }
 
-func copyClaudeEntry(bundleRoot, parent *os.Root, name, destination, relative string, beforeOpen func(string)) (err error) {
+func copyClaudeEntry(bundleRoot, parent *os.Root, name, destination, relative string, beforeOpen, beforeDirectoryOpen func(string)) (err error) {
 	reject := func(reason string) error { return &ClaudeBundleEntryError{relative, reason} }
 	info, err := parent.Lstat(name)
 	if err != nil {
@@ -90,12 +101,8 @@ func copyClaudeEntry(bundleRoot, parent *os.Root, name, destination, relative st
 		if err != nil {
 			return reject(err.Error())
 		}
-		if filepath.IsAbs(target) {
-			return reject("absolute link leaves bundle")
-		}
-		linkPath := filepath.Dir(relative) + string(filepath.Separator) + target
-		if _, err := bundleRoot.Stat(linkPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return reject("escaping or unreadable link: " + err.Error())
+		if err := checkClaudeLink(bundleRoot, relative, target); err != nil {
+			return err
 		}
 		return os.Symlink(target, destination)
 	}
@@ -131,6 +138,9 @@ func copyClaudeEntry(bundleRoot, parent *os.Root, name, destination, relative st
 			return err
 		}
 		// Check that the rooted directory is the same directory we opened.
+		if beforeDirectoryOpen != nil {
+			beforeDirectoryOpen(relative)
+		}
 		child, err := parent.OpenRoot(name)
 		if err != nil {
 			return err
@@ -144,8 +154,9 @@ func copyClaudeEntry(bundleRoot, parent *os.Root, name, destination, relative st
 		if err != nil {
 			return err
 		}
+		slices.SortFunc(entries, func(a, b os.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
 		for _, entry := range entries {
-			if err := copyClaudeEntry(bundleRoot, child, entry.Name(), filepath.Join(destination, entry.Name()), filepath.Join(relative, entry.Name()), beforeOpen); err != nil {
+			if err := copyClaudeEntry(bundleRoot, child, entry.Name(), filepath.Join(destination, entry.Name()), filepath.Join(relative, entry.Name()), beforeOpen, beforeDirectoryOpen); err != nil {
 				return err
 			}
 		}
@@ -160,4 +171,38 @@ func copyClaudeEntry(bundleRoot, parent *os.Root, name, destination, relative st
 	}
 	_, copyErr := io.Copy(out, in)
 	return errors.Join(copyErr, out.Chmod(info.Mode().Perm()), out.Close())
+}
+
+func checkClaudeLink(root *os.Root, relative, target string) error {
+	reject := func(reason string) error { return &ClaudeBundleEntryError{relative, reason} }
+	if filepath.IsAbs(target) {
+		return reject("absolute link leaves bundle")
+	}
+	linkPath := filepath.Dir(relative) + string(filepath.Separator) + target
+	if _, err := root.Stat(linkPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return reject("escaping or unreadable link: " + err.Error())
+	}
+	return nil
+}
+
+func checkClaudeBundleLinks(directory string) (err error) {
+	root, err := os.OpenRoot(directory)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	return fs.WalkDir(root.FS(), ".", func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.Type()&os.ModeSymlink == 0 {
+			return nil
+		}
+		relative := filepath.FromSlash(path)
+		target, err := root.Readlink(relative)
+		if err != nil {
+			return &ClaudeBundleEntryError{relative, err.Error()}
+		}
+		return checkClaudeLink(root, relative, target)
+	})
 }

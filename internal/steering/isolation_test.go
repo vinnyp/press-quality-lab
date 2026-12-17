@@ -2,6 +2,7 @@ package steering
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -94,11 +95,11 @@ func TestIsolationMissingAndWrongTypes(t *testing.T) {
 	i, s, c := passingIsolation(t)
 	assertProof(t, i, s, c, nil)
 	for _, path := range proofPaths() {
-		if path == "tools" {
-			continue
-		}
 		t.Run(strings.ReplaceAll(path, ".", "_"), func(t *testing.T) {
 			for _, missing := range []bool{true, false} {
+				if path == "tools" && missing {
+					continue
+				}
 				i, s, c := passingIsolation(t)
 				o := c
 				key := path
@@ -124,6 +125,9 @@ func TestIsolationMissingAndWrongTypes(t *testing.T) {
 			}
 		})
 	}
+	i, s, c = passingIsolation(t)
+	c["tools"] = nil
+	assertProof(t, i, s, c, nil, "tools")
 	rows := IsolationProof(nil, nil, nil, nil, nil)
 	if len(rows) != 12 {
 		t.Fatal("row count")
@@ -259,7 +263,7 @@ func TestIsolationTokenThreshold(t *testing.T) {
 	for _, row := range []struct {
 		name, sum, count string
 		held             bool
-	}{{"Exact95", "200", "190", true}, {"Below95", "200", "189", false}, {"RoundedUp", "201", "191", true}, {"RoundedDown", "201", "190", false}, {"HugePass", "200000000000000000000000000000000000000", "190000000000000000000000000000000000000", true}, {"HugeWrap", "18446744073709551616", "0", false}, {"HugeFail", "200000000000000000000000000000000000000", "189999999999999999999999999999999999999", false}, {"Zero", "0", "0", true}, {"IntegralDecimal", "2e2", "190.0", true}, {"NegativeTool", "-1", "200", false}, {"FractionTool", "1.5", "200", true}, {"NegativeCategory", "200", "-1", false}, {"FractionCategory", "200", "190.5", true}, {"FractionBelow", "200", "189.999", false}, {"DecimalExact", "0.1", "0.285", true}, {"DecimalBelow", "0.1", "0.2849", false}} {
+	}{{"Exact95", "200", "190", true}, {"Below95", "200", "189", false}, {"RoundedUp", "201", "191", true}, {"RoundedDown", "201", "190", false}, {"HugePass", "200000000000000000000000000000000000000", "190000000000000000000000000000000000000", true}, {"HugeWrap", "18446744073709551616", "0", false}, {"HugeFail", "200000000000000000000000000000000000000", "189999999999999999999999999999999999999", false}, {"Zero", "0", "0", true}, {"IntegralDecimal", "2e2", "190.0", true}, {"SmallExponent", "1e3", "950", true}, {"FourExponentDigits", "1e0003", "950", true}, {"FourLargeExponent", "1e9999", "1e9999", true}, {"HugeUpperExponent", "1E999999", "1E999999", false}, {"SignedExponent", "1e+0003", "950", true}, {"NegativeExponent", "1e-0003", "0.00095", true}, {"LongSignedExponent", "1e-00000", "1", false}, {"HugeExponent", "1e999999", "1e999999", false}, {"LongZeroExponent", "1e00000", "1", false}, {"CategoryHugeExponent", "200", "1e999999", false}, {"NegativeTool", "-1", "200", false}, {"FractionTool", "1.5", "200", true}, {"NegativeCategory", "200", "-1", false}, {"FractionCategory", "200", "190.5", true}, {"FractionBelow", "200", "189.999", false}, {"DecimalExact", "0.1", "0.285", true}, {"DecimalBelow", "0.1", "0.2849", false}} {
 		t.Run(row.name, func(t *testing.T) {
 			i, s, c := passingIsolation(t)
 			tools, ok := c["mcpTools"].(strictjson.Array)
@@ -467,6 +471,8 @@ func TestControlReplyBounds(t *testing.T) {
 	}{
 		{"LargeReply", `"` + strings.Repeat("x", 2097153) + `"`, true},
 		{"DeepIgnored", strings.Repeat("[", 200) + "0" + strings.Repeat("]", 200), true},
+		{"DepthAtLimit", strings.Repeat("[", 510) + "0" + strings.Repeat("]", 510), true},
+		{"DepthPastLimit", strings.Repeat("[", 511) + "0" + strings.Repeat("]", 511), false},
 		{"NumberAtLimit", strings.Repeat("1", 4096), true},
 		{"NumberPastLimit", strings.Repeat("1", 4097), false},
 		{"ExponentAtLimit", "1e000001", true},
@@ -482,5 +488,61 @@ func TestControlReplyBounds(t *testing.T) {
 				t.Fatalf("number bound not enforced: %v", err)
 			}
 		})
+	}
+}
+
+func TestIsolationManyHugeExponents(t *testing.T) {
+	i, s, c := passingIsolation(t)
+	assertProof(t, i, s, c, nil)
+	names := make([]string, 2000)
+	tools := make(strictjson.Array, 2000)
+	statusTools := make(strictjson.Array, 2000)
+	for n := range names {
+		names[n] = fmt.Sprintf("tool%d", n)
+		tools[n] = strictjson.Object{"name": "mcp__service__" + names[n], "serverName": "service", "tokens": strictjson.Number("100")}
+		statusTools[n] = strictjson.Object{"name": names[n]}
+	}
+	c["mcpTools"] = tools
+	s["mcpServers"] = strictjson.Array{strictjson.Object{"name": "service", "status": "connected", "tools": statusTools}}
+	for _, huge := range []bool{false, true} {
+		token, category := "100", "200000"
+		if huge {
+			token, category = "1e999999", "2000e999999"
+		}
+		for _, value := range tools {
+			tool, ok := value.(strictjson.Object)
+			if !ok {
+				t.Fatal("tool fixture")
+			}
+			tool["tokens"] = strictjson.Number(token)
+		}
+		c["categories"] = strictjson.Array{strictjson.Object{"id": "mcp_tools", "tokens": strictjson.Number(category)}}
+		// The huge number is valid JSON and must reach the token-count check.
+		wire := `{"type":"control_response","response":{"subtype":"success","request_id":"` + controlID + `","response":` + string(strictjson.Write(c)) + `}}`
+		body, err := ControlReply([]byte(wire), controlID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows := IsolationProof(i, s, body, names, nil)
+		if len(rows) != 12 {
+			t.Fatal(rows)
+		}
+		for n, row := range rows {
+			path := proofPaths()[n]
+			reply := "get_context_usage"
+			if n < 4 {
+				reply = "initialize"
+			} else if n == 4 {
+				reply = "mcp_status"
+			}
+			want := IsolationRow{Reply: reply, Path: path, Held: true}
+			if huge && path == "categories" {
+				want.Held = false
+				want.Reason = "missing, malformed, or disallowed categories"
+			}
+			if row != want {
+				t.Fatalf("huge %v: %+v want %+v", huge, row, want)
+			}
+		}
 	}
 }

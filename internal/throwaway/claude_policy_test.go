@@ -95,11 +95,42 @@ func TestClaudePolicyFolderFile(t *testing.T) {
 	}
 }
 func TestClaudePolicyUserSlash(t *testing.T) {
-	for i, user := range []string{"/", "a/b"} {
+	for i, user := range []string{"", ".", "..", "../other", "a/b", "/"} {
 		t.Run(fmt.Sprintf("User%d", i), func(t *testing.T) {
 			if _, _, err := ClaudeManagedPolicy("darwin", t.TempDir(), user); err == nil || !strings.Contains(err.Error(), "user name") {
 				t.Fatal(err)
 			}
 		})
+	}
+}
+
+func TestClaudePolicyUnsupported(t *testing.T) {
+	if _, _, err := ClaudeManagedPolicy("unsupported", t.TempDir(), "tester"); err == nil || !strings.Contains(err.Error(), "unsupported policy operating system") {
+		t.Fatal(err)
+	}
+}
+func TestClaudePolicyDarwinDropins(t *testing.T) {
+	root := t.TempDir()
+	directory := filepath.Join(root, "Library/Application Support/ClaudeCode/managed-settings.d")
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	claudeLink(t, "missing", filepath.Join(directory, "dangling.json"))
+	if found, where, err := ClaudeManagedPolicy("darwin", root, "tester"); err != nil || found || where != "" {
+		t.Fatal(found, where, err)
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("root bypasses permissions")
+	}
+	if err := os.Chmod(directory, 0000); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := os.Chmod(directory, 0700); err != nil {
+			t.Error(err)
+		}
+	}()
+	if _, _, err := ClaudeManagedPolicy("darwin", root, "tester"); !errors.Is(err, os.ErrPermission) {
+		t.Fatal(err)
 	}
 }
