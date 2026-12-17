@@ -81,29 +81,35 @@ A driver that copied only the executable would fail every launch on a current ma
   - the stored process record, the Claude Code version and the `claude_code_other` disclosure: LS32, LS36;
   - the stated plan's `claude_code` and `credential` members: LS39;
   - the Claude credential's routing, masking and approval binding: LS23, LS44;
-  - the 1.3 rules that name the agent: QL7, QL11, QL21, QL26, QL27 and QL59.
+  - the model it starts, its stop kinds, recovery of a Claude Code process a crashed run left behind, and its refusal causes: LS5, LS31, LS33, LS37;
+  - the 1.3 rules that name the agent: QL1, QL2, QL7, QL11, QL21, QL26, QL27 and QL59, and QL58's `live-agent` and `trial-timeout` seams.
+
+  The list is a guide. The first sentence governs.
 - DR4. When the resolved executable sits inside a macOS app bundle, `pql` copies the whole bundle and runs the copied executable. The plan states the installed executable's path and digest, and the launch record states the copy's, as LS15 and LS39 say.
   - An executable is inside a bundle when its resolved path is `<name>.app/Contents/MacOS/<file>` and `<name>.app/Contents/Info.plist` exists.
-  - The copy keeps file modes and the links that stay inside the bundle. A link that leaves the bundle, or a file that is not a regular file, a directory or a link, fails the run before any trial.
+  - The copy keeps file modes and the links that stay inside the bundle. A bundle that cannot be copied is an engine fault: exit 70 before the nonce is consumed, with no refusal cause and no steering lines, and standard error names the reason. A link that leaves the bundle, or a file that is not a regular file, a directory or a link, is such a bundle.
   - The digest identifies the executable only, not the rest of the bundle, and the user guide says so.
   - Detection and copying are tested on Linux with a synthetic bundle-shaped directory. The macOS run shows only that the system accepts the copy.
-- DR5. Dated entries in the steering 1.0 errata note record the owner's reading of LS15 with its evidence, and how the corpus runner runs the six cases DR7 names.
+- DR5. Dated entries in the steering 1.0 errata note record the owner's reading of LS15 with its evidence, and every departure DR7 makes from the corpus as sealed, with the owner's rulings of 2026-12-16.
 - DR6. A released build runs a live scope that includes steering, and refuses one before the plan only for the causes the sealed specifications list. Its plan reads the subject's stored tool list and trials, which a released build does not do today.
 - DR7. All 64 phase-7 cases of the steering corpus pass through the test entry in continuous integration on Linux, and the corpus runner skips no case. No sealed file changes.
   - The runner gains the fake Claude Code executable that `corpus-inputs.md` describes.
   - Cases 238, 239, 241, 243 and 244 need behaviour the sealed synthetic subject does not have: a second upstream call, an oversized error, or a session credential issued by its API. The runner supplies it from test code. A case that cannot run that way goes to the owner.
+  - Cases 238 and 244 expect a credential to be masked that their subject files do not declare. The runner declares the response part that issues it in its temporary copy of the file, and the call's result in case 244 holds no credential. (Owner, 2026-12-16.)
+  - 41 cases expect a stored transcript with the capture's fixed control request ids, while LS18 makes each id fresh and random. The runner first checks that every stored id has LS18's form, is used once and matches its request. It then puts the capture's id in its place, in the output only, and recomputes the transcript's digest and byte count. (Owner, 2026-12-16.)
+  - Case 115 expects 4,096 calls to be handled after LS30 says `pql` stops Claude Code at once. The engine follows LS30. The runner compares the case's errored row, end kind, charge, stop and exit code, and leaves out the call log, the cap-refusal count and the store digest. An engine test covers the 4,096 bound. (Owner, 2026-12-16.)
   - Case 148 expects a build with no live agent. The runner gives it 1.3's `live-agent=none` seam, which exists for that state.
 - DR20. Each rule `CASES.md` leaves to the live agent (LS15, LS16, LS17, LS23, LS37 and LS44) has an engine test that fails when the rule is broken, the managed-policy refusal and a copy changed before the run included.
-- DR21. The driver leaves `pql`'s frozen macOS dependency list unchanged, because QL61 ties a change to evidence gathered before 1.3's seal. If the driver cannot fit, the phase stops for the owner's ruling.
+- DR21. The driver leaves `pql`'s frozen macOS dependency list unchanged, because QL61 ties a change to evidence gathered before 1.3's seal. No new package enters `pql`, the list's order does not change, and neither does the import guard's forbidden list. If the driver cannot fit, the phase stops for the owner's ruling.
 
 **The smoke runs**
 
-- DR8. The first smoke run uses the synthetic subject and the fake API, with one read prompt and one write prompt at 16 declared trials each. Both prompts' tools reach the fake API through the relay. If no trial forwards a write, the write limits are reported as not observed and the owner rules on whether to run again.
+- DR8. The first smoke run uses the synthetic subject and the fake API, with one read prompt and one write prompt at 16 declared trials each. Both prompts' tools reach the fake API through the relay, and the write tool is marked live-safe with `destructive` `false`, because LS4 forwards no other write tool in this scope. If no trial forwards a write, the write limits are reported as not observed and the owner rules on whether to run again.
 - DR9. The second smoke run uses the owner's chosen subject with only read-only tools marked live-safe and one prompt at 16 declared trials. From the plan stated after DR22's setup run, the owner first approves the prompt, the tools the agent can call with their declared effects, and `subject_calls_max`, the most calls the run can make to the subject's API.
 - DR22. Each smoke run follows one setup run on the same subject file, with `--steering-cap 0`. LS45 makes the first run record the subject's tool list and stop with `condition_changed` before any trial, and LS43 lets no trial start at a cap of `0`, so a setup run makes no model call. It starts the subject's server once, within the subject's declared `calls_per_start`. The owner approved one setup run for each subject on 2026-12-16. A setup run is not a smoke run.
-- DR10. The owner's approval of 2026-12-16 covers one run each of DR8 and DR9 on `claude-sonnet-5-5`: at most 63 trials in all, replacements included, and a cap of $15 for each run. LS43 charges a trial that reports no cost its worst case of $5.78, so a run survives one such trial and up to $3.44 of other charges. Any other run, a rerun after a defect or after `cap_reached` included, needs a new approval. The plan-only run behind each approval has the Claude credential set, so the approval is bound to it (LS44).
+- DR10. The two setup runs and the two smoke runs use the scope `steering` alone, so none of them runs a conformance check. The owner's approval of 2026-12-16 covers one run each of DR8 and DR9 on `claude-sonnet-5-5`: at most 63 trials in all, replacements included, and a cap of $15 for each run. LS43 charges a trial that reports no cost its worst case of $5.78, so a run survives one such trial and up to $3.44 of other charges. Any other run, a rerun after a defect or after `cap_reached` included, needs a new approval. The plan-only run behind each approval has the Claude credential set, so the approval is bound to it (LS44).
 - DR11. Each smoke run uses a released build at a commit on `main` and the real Claude Code. The public record states its counts, reported cost and Claude Code version. For the chosen subject it gives figures for the run as a whole, and never its name, tool names, tool count, prompt, call arguments, results or any local path. Evidence shown to the owner from that run stays outside the repository.
-- DR12. The smoke record compares the measured turns, wall time, call latency and result sizes, write calls included, with the limits of LS16, over every launched trial, errored ones included. Call latency comes from the timestamps in Claude Code's stream. A limit no trial reached is reported as not contradicted in that many trials, with the largest value seen. Write figures come from the fake API on loopback, so latency of a real write is reported as not observed.
+- DR12. The smoke record compares the measured turns, wall time, call latency and result sizes, write calls included, with the limits of LS16, over every launched trial, errored ones included. Call latency comes from the timestamps in Claude Code's stream, so it includes Claude Code's own overhead and is reported as an upper bound. A limit no trial reached is reported as not contradicted in that many trials, with the largest value seen. Write figures come from the fake API on loopback, so latency of a real write is reported as not observed.
 - DR13. The smoke record lists each item phase 6 left to the live agent as confirmed, contradicted or not observed, and says whether the evidence came from a trial or from DR1's starts. What counts as confirmed is written down before the first smoke run. An item that nothing reached does not keep the phase open. The items are:
   - how Claude Code treats each field the gateway serves;
   - helper restart and stop signalling;
@@ -114,7 +120,7 @@ A driver that copied only the executable would fail every launch on a current ma
 
 **Carried from phase 6**
 
-- DR16. A run refused under QL59 with exit 70 after its plan is stated, as a changed Claude Code copy is, writes LS36's steering lines to its scorecard, as LS34 says. An engine fault still writes none.
+- DR16. A run refused under QL59 with exit 70 after its plan is stated, as a changed Claude Code copy is, writes LS36's steering lines to its scorecard, as LS34 says. A QL59 refusal after recovery but before the plan writes recovery's lines. An engine fault, meaning an exit 70 that is not a refusal of QL59's table, still writes none.
 - DR17. A scorer that did not build the driver scores the catalogued mistakes M66 to M70 against the merged driver. A survivor goes back to the builder as a rule id only. Each of the five is caught, or the owner accepts it by id.
 
 **Documents**
@@ -166,6 +172,7 @@ flowchart TB
 - DAE9. **Covers DR22.** Given a subject file with no stored tool list, when its setup run is approved with a cap of `0`, then the run stores the list and stops with `condition_changed`, no trial and no model call, and the next plan states the full `subject_calls_max`.
 - DAE10. **Covers DR6, DR20.** Given a machine with a managed Claude Code settings file, when the owner asks for a live steering plan, then `pql` refuses with `agent_policy_managed`, exit 2, and issues no approval.
 - DAE11. **Covers DR16.** Given an approved plan, when the copy's digest differs from the plan's before the nonce is consumed, then `pql` refuses with `copy_changed`, exit 70, and its scorecard holds the steering lines.
+- DAE12. **Covers DR4.** Given a synthetic bundle holding a link to a file outside it, when an approved run copies the bundle, then the run ends with exit 70, no refusal cause and no trial, the nonce is not consumed, and standard error names the link.
 
 ### Success Criteria
 
@@ -195,7 +202,7 @@ flowchart TB
 - The chosen subject's file already runs live conformance grades. It needs the subject-file version that holds a `steering` object before DR9, and stays outside this repository.
 - Dollar figures are estimates at public API prices. The expected cost is about $1.20 for DR8 and $0.85 for DR9, projected from the phase 6 probe.
 - The chosen subject's API calls in DR9 are paid for by the owner's account with that service. The plan stated after the setup run gives their maximum.
-- Not yet tested: that macOS refuses a copied bundle whose `Info.plist` or signature files changed after the copy. DR1's check tests it with `--version`.
+- Not yet tested: that macOS refuses a copied bundle whose `Info.plist` or signature files changed after the copy. DR1's check tests it with `--version`, which starts no session and is not one of its five starts.
 - Evidence for DR4 needs macOS, so it comes from a run on the owner's machine, stated as `AGENTS.md` requires.
 
 ### Outstanding Questions
@@ -204,7 +211,7 @@ flowchart TB
 
 - Whether the driver takes over code from `internal/steeringprobe`, which the import guard bars `cmd/` from importing, and whether that package stays once the driver exists.
 - Where the driver's code lives, given DR21.
-- How the fake API is served for DR8, since today only Go tests start it, and which synthetic form and scope give both prompts a tool that reaches it.
+- How the fake API is served for DR8, since today only Go tests start it, and which synthetic form gives both prompts a tool that reaches it.
 - Whether the scorer also reruns the 47 private cases against the merged driver.
 
 ### Sources / Research
