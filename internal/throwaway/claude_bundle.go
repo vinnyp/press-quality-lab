@@ -93,7 +93,7 @@ func copyClaudeEntry(bundleRoot, parent *os.Root, name, destination, relative, e
 		if filepath.IsAbs(target) {
 			return reject("absolute link leaves bundle")
 		}
-		if _, err := bundleRoot.Stat(filepath.Join(filepath.Dir(relative), target)); err != nil {
+		if _, err := bundleRoot.Stat(filepath.Dir(relative) + string(filepath.Separator) + target); err != nil {
 			return reject("dangling or escaping link: " + err.Error())
 		}
 		return os.Symlink(target, destination)

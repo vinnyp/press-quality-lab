@@ -240,3 +240,34 @@ func TestClaudeBundleSameFileLinkSwap(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestClaudeBundleLinkThroughLink(t *testing.T) {
+	source, executable, w := claudeFixture(t)
+	dir := filepath.Join(source, "Contents/a/b/c")
+	claudeWrite(t, filepath.Join(dir, "file"), "inside", 0600)
+	claudeWrite(t, filepath.Join(source, "Contents/a/b/out"), "text_target", 0600)
+	claudeWrite(t, filepath.Join(filepath.Dir(source), "out"), "outside", 0600)
+	claudeLink(t, "../../..", filepath.Join(dir, "up"))
+	claudeLink(t, "up/a/b/c/file", filepath.Join(dir, "good"))
+	_, bundle, err := w.StageClaude(executable)
+	if err != nil {
+		t.Fatal("positive control", err)
+	}
+	target, err := os.Readlink(filepath.Join(bundle, "Contents/a/b/c/good"))
+	if err != nil || target != "up/a/b/c/file" {
+		t.Fatal(target, err)
+	}
+	data, err := os.ReadFile(filepath.Join(bundle, "Contents/a/b/c/good"))
+	if err != nil || string(data) != "inside" {
+		t.Fatal(string(data), err)
+	}
+	claudeLink(t, "up/../../out", filepath.Join(dir, "bad"))
+	_, bundle, err = w.StageClaude(executable)
+	var rejected *ClaudeBundleEntryError
+	if !errors.As(err, &rejected) || rejected.Entry != "Contents/a/b/c/bad" || !strings.Contains(rejected.Reason, "escaping") {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(bundle, "Contents/a/b/c/bad")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("escaping link copied", err)
+	}
+}
