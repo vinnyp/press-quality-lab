@@ -5,7 +5,6 @@ package main
 import (
 	"fmt"
 	"github.com/spf13/cobra"
-	"github.com/vinnyp/press-quality-lab/internal/agent"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 	"time"
@@ -29,8 +28,8 @@ func liveKnownFastOver(commandOptions) bool { return false }
 
 func scriptedSteeringFlags() bool { return false }
 
-func newSteeringAgent([]byte) (agent.Agent, error) {
-	return nil, fmt.Errorf("steering agent unavailable")
+func newSteeringAgent([]byte) (steeringAgentDescription, error) {
+	return steeringAgentDescription{}, fmt.Errorf("steering agent unavailable")
 }
 func configureSteeringAgent(*grade.Dependencies) {}
 

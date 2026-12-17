@@ -81,39 +81,26 @@ type steeringStopped struct{ kind string }
 
 func (s *steeringStopped) Error() string { return s.kind }
 
+var steeringAgentFactory = newSteeringAgent
+
 func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, source *liveCommandSource, trials *store.TrialStore, path string, recovery store.Recovery, homeGuard func() (grade.LiveHomeGuard, error)) (result record.SteeringInput, err error) {
 	ctx, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
 	defer stopSignals()
 	data := p.SteeringScript
-	a, err := newSteeringAgent(data)
+	a, err := steeringAgentFactory(data)
 	if err != nil {
 		return result, err
 	}
 	var credentialSeen func(string) bool
-	if scanner, ok := a.(agent.CredentialScanner); ok {
+	if scanner, ok := a.Agent.(agent.CredentialScanner); ok {
 		credentialSeen = scanner.ContainsClaudeCredential
 	}
-	var script struct {
-		Sampling json.RawMessage
-		Launches []struct {
-			Messages []struct {
-				Calls            []json.RawMessage
-				Rejected, Unsent []int
-			}
-		}
-	}
-	if err = json.Unmarshal(data, &script); err != nil {
-		return result, err
-	}
-	sampling, ok := strictjson.Read(script.Sampling, strictjson.Bounds{Bytes: len(script.Sampling), Depth: 64, NumberChars: 128, ExponentDigits: 8}, nil)
-	if !ok {
-		return result, fmt.Errorf("invalid sampling")
-	}
+	sampling := a.Sampling
 	snapshot, err := grade.ReadSteeringSnapshot(trials, path, p.Subject, sampling, o.Scope)
 	if err != nil {
 		return result, err
 	}
-	result = record.SteeringInput{Agent: o.Agent, Tier: "scripted", Prompts: snapshot.Prompts, Pools: snapshot.Pools, Spent: "0", Disclosures: []string{}}
+	result = record.SteeringInput{Agent: a.Name, Tier: a.Tier, Prompts: snapshot.Prompts, Pools: snapshot.Pools, Spent: "0", Disclosures: []string{}}
 	if snapshot.Frozen != nil {
 		digest := snapshot.Frozen.Digest
 		result.FrozenBefore = &digest
@@ -269,11 +256,11 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 		}
 		maximum, _ := new(big.Rat).SetString(worst)
 		wouldSpend := new(big.Rat).Add(ownSpent, maximum)
-		result.Stop.Kind = steering.BeforeLaunchStop(pools, "scripted", hasCap && wouldSpend.Cmp(cap) > 0)
+		result.Stop.Kind = steering.BeforeLaunchStop(pools, a.Tier, hasCap && wouldSpend.Cmp(cap) > 0)
 		if result.Stop.Kind != "" {
 			break
 		}
-		name := steering.NextPrompt(pools, "scripted")
+		name := steering.NextPrompt(pools, a.Tier)
 		position := slices.IndexFunc(snapshot.Prompts, func(p steering.Prompt) bool { return p.Name == name })
 		prompt := snapshot.Prompts[position]
 		promptObject := liveObject(liveArray(section["prompts"])[position])
@@ -291,7 +278,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 		if e != nil {
 			return result, e
 		}
-		launch := store.LaunchRecord{Launch: snapshot.NextLaunch, SubjectFile: path, PlanDigest: digest, Prompt: name, CheckID: id, Condition: prompt.Condition, DeclaredCount: uint64(prompt.Count), Model: liveString(section["model"]), Sampling: script.Sampling, SubjectDigest: fmt.Sprintf("%x", source.mcpCopy.Sum), Index: uint64(index), WorstCase: worst, Agent: o.Agent, Status: "launched"}
+		launch := store.LaunchRecord{Launch: snapshot.NextLaunch, SubjectFile: path, PlanDigest: digest, Prompt: name, CheckID: id, Condition: prompt.Condition, DeclaredCount: uint64(prompt.Count), Model: liveString(section["model"]), Sampling: a.RawSampling, SubjectDigest: fmt.Sprintf("%x", source.mcpCopy.Sum), Index: uint64(index), WorstCase: worst, Agent: a.Name, ClaudeCode: a.ClaudeCode, Status: "launched"}
 		if guard == nil {
 			guard, e = homeGuard()
 			if e != nil {
@@ -311,7 +298,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 		source.mu.Lock()
 		source.steeringCancel = cancelTrial
 		source.mu.Unlock()
-		trial, e := runSteeringTrial(trialContext, a, steeringTrialOptions{Gateway: options, Launch: agent.LaunchOptions{Launch: launch.Launch, Prompt: name, BuildID: "pql"}, Prompt: promptObject, Steering: section, Live: live, BeforeAgent: func(server *steeringGateway) error { _, e := checkList(server); return e }, BeforeSend: func(session agent.SessionReport) error {
+		trial, e := runSteeringTrial(trialContext, a.Agent, steeringTrialOptions{Gateway: options, Launch: agent.LaunchOptions{Launch: launch.Launch, Prompt: name, BuildID: a.BuildID}, Prompt: promptObject, Steering: section, Live: live, BeforeAgent: func(server *steeringGateway) error { _, e := checkList(server); return e }, BeforeSend: func(session agent.SessionReport) error {
 			if !slices.Contains(session.Models, launch.Model) {
 				result.Stop.Kind = "model_changed"
 				return &steeringStopped{"model_changed"}
@@ -407,7 +394,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 		charge, _ := new(big.Rat).SetString(charged)
 		ownSpent.Add(ownSpent, charge)
 		totalSpent.Add(totalSpent, charge)
-		observation := store.ObservationRecord{Launch: launch.Launch, Prompt: name, CheckID: id, Condition: prompt.Condition, DeclaredCount: launch.DeclaredCount, PlanModel: launch.Model, Index: uint64(index), Agent: o.Agent, Started: started, Ended: steeringNow(o).UTC().Format(time.RFC3339), Tier: "scripted", Outcome: decision.Outcome, ErroredRow: decision.ErroredRow, End: decision.End, Calls: []store.TrialCall{}, FirstCall: decision.FirstCall, Refusals: &store.TrialRefusals{Undeclared: decision.Refusals.Undeclared, Cap: decision.Refusals.Cap}, Upstream: []store.TrialUpstream{}, Events: []store.TrialEvent{}, Models: facts.Models, Sampling: script.Sampling, SystemPrompt: "unknown", SubjectDigest: launch.SubjectDigest, CostReported: trial.Observations.Cost, CostCharged: charged}
+		observation := store.ObservationRecord{Launch: launch.Launch, Prompt: name, CheckID: id, Condition: prompt.Condition, DeclaredCount: launch.DeclaredCount, PlanModel: launch.Model, Index: uint64(index), Agent: a.Name, Started: started, Ended: steeringNow(o).UTC().Format(time.RFC3339), Tier: a.Tier, Outcome: decision.Outcome, ErroredRow: decision.ErroredRow, End: decision.End, Calls: []store.TrialCall{}, FirstCall: decision.FirstCall, Refusals: &store.TrialRefusals{Undeclared: decision.Refusals.Undeclared, Cap: decision.Refusals.Cap}, Upstream: []store.TrialUpstream{}, Events: []store.TrialEvent{}, Models: facts.Models, Sampling: a.RawSampling, ClaudeCodeVersion: a.ClaudeCodeVersion, SystemPrompt: "unknown", SubjectDigest: launch.SubjectDigest, CostReported: trial.Observations.Cost, CostCharged: charged}
 		servedModel := steering.ServedModel(launch.Model, observation.Models)
 		if servedModel != launch.Model {
 			condition, e := (steering.Condition{Served: snapshot.Frozen.Digest, Forwarded: snapshot.Forwarded, Model: servedModel, Sampling: sampling, Text: liveString(promptObject["text"]), Acceptable: promptTools[position].Acceptable, Forbidden: promptTools[position].Forbidden, Framing: snapshot.Framing, DeclaredCount: prompt.Count, Rulebook: "1.0", CollectorRevision: 1}).Digest()
@@ -448,51 +435,9 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 		for _, v := range decision.Events {
 			observation.Events = append(observation.Events, store.TrialEvent{Row: v.Row, Call: v.Call})
 		}
-		text, e := json.Marshal(struct {
-			Text string `json:"text"`
-		}{trial.Observations.Text})
+		lines, e := a.Transcript(trialOrdinal, trial)
 		if e != nil {
 			return result, e
-		}
-		lines := []store.TranscriptLine{{Seq: 0, Channel: "stdin", Value: text}}
-		journalIndex := 0
-		window := 0
-		gone := false
-		for mi, message := range trial.Observations.Messages {
-			lines = append(lines, store.TranscriptLine{Seq: uint64(len(lines)), Channel: "stdout", Value: message.Value})
-			input := script.Launches[trialOrdinal].Messages[mi]
-			for ci := range input.Calls {
-				if slices.Contains(input.Rejected, ci) || slices.Contains(input.Unsent, ci) || journalIndex >= len(trial.Journal) {
-					continue
-				}
-				arrival := trial.Journal[journalIndex]
-				fate := arrival.Outcome
-				switch fate {
-				case gateway.OutcomeRefusedOutsideForwardedSet:
-					fate = "undeclared"
-				case gateway.OutcomeRefusedAtCap:
-					fate = "cap"
-				}
-				var ordinal any
-				if fate != "undeclared" && fate != "cap" && !gone {
-					window++
-					ordinal = window
-				}
-				gone = gone || arrival.SubjectExited
-				raw, e := json.Marshal(struct {
-					Order      int             `json:"order"`
-					Connection int             `json:"connection"`
-					Name       string          `json:"name"`
-					Arguments  json.RawMessage `json:"arguments"`
-					Outcome    string          `json:"outcome"`
-					Window     any             `json:"window"`
-				}{journalIndex, 0, arrival.Tool, arrival.Arguments, fate, ordinal})
-				if e != nil {
-					return result, e
-				}
-				lines = append(lines, store.TranscriptLine{Seq: uint64(len(lines)), Channel: "journal", Value: raw})
-				journalIndex++
-			}
 		}
 		trialOrdinal++
 		store.BoundTrialEntries(&observation)
