@@ -132,7 +132,7 @@ The rule works when the agent writes its line before it makes the call. The fake
 | Claude Code does not restart its helper in normal use | DR1's check | trials would error as `gateway_failure`; the owner rules |
 | The order in which Claude Code writes a line and makes its call | smoke 1 | recorded, no change |
 
-**One question for the owner.** LS16 lists the helper's arguments as socket, token, build id and frame bound. LS17 also makes the helper refuse the declared credential variable, so it needs that name; the existing `--credential-env` flag supplies it. An errata line may be wanted.
+**One question for the owner, answered.** LS16 lists the helper's arguments as socket, token, build id and frame bound. LS17 also makes the helper refuse the declared credential variable, so it needs that name; the existing `--credential-env` flag supplies it. The owner ruled on 2026-12-16 to keep the flag and add a line to the steering 1.0 errata.
 
 ## Participation
 
