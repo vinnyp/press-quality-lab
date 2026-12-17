@@ -397,7 +397,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/corpusrunner/runner_test.go":             "a9f4f0a58478f2b69605aa7176f3d12bf3d69f40f916976d5e62383f81837143",
 	"internal/docrefs/ledger_test.go":                  "0a51678c0030e33e0ecb5adddd0f01659a2f34df03d3c6f3a0251ecdd7800238",
 	"internal/formtest/form_test.go":                   "6edc7785aa8bc9e1e0a3d787111bb1a43bbf00d155d42251dc1fbb9b744eb5bd",
-	"internal/importguard/gate_test.go":                "c2c8755ec59627d74d646936cb3025adaee78f1346e579839ff5d13b37223f55",
+	"internal/importguard/gate_test.go":                "ab20297e182712d294742c31feb3b90dcae5b6c697e01063d29bb60d86b4f184",
 	"internal/importguard/importguard_test.go":         "7d6edb1ae60a75c025dd461f61b72ed3ed41cb3241407a4de598aa28226fc630",
 	"internal/judge/review_round3_test.go":             "d797481a7e9cba8096944408c1e67a008026a4bfecbff702caac90d390635e7e",
 	"internal/confine/fix1_darwin_arm64_test.go":       "ac8f1f7174ec8a72ed8a70cf33d79fa6009a0cf804df2cc438e1408ed7e499de",
@@ -409,6 +409,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/throwaway/abandoned_test.go":             "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
 	"internal/throwaway/races_test.go":                 "80294b7b84968e95d0f1e5ec9f256efa5611c84845017885c6745d1a16ba334a",
 	"internal/throwaway/selftest_decoy_darwin_test.go": "80d8e4c79c0713457c49d29c4a0f87be7e1cd5b7dfd8ddf80ca9a73df2f6a6e7",
+	"cmd/pql/claude_compat_test.go":                    "b0f1cd310183b4b3f0af97d656bb34f09545ead301853e463b02345bc1c5a8fb",
 }
 
 func processTestDigest(data []byte) (string, bool, error) {

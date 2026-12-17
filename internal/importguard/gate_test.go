@@ -59,3 +59,35 @@ func TestGateDarwinAMD64(t *testing.T) {
 		}
 	}
 }
+
+func TestGateClaudeCompatibilityDisabled(t *testing.T) {
+	source, err := os.ReadFile("../../gate.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Execute only the preamble. The first external command, timeout re-run,
+	// and first step are all later than this environment boundary.
+	boundary := strings.Index(string(source), "PINNED_GO=")
+	if boundary < 0 {
+		t.Fatal("gate preamble boundary missing")
+	}
+	script := string(source[:boundary]) + "\n[[ \"${PQL_CLAUDE_COMPAT+x}\" != x ]] || exit 91\n"
+	command := exec.Command("bash", "-c", script)
+	command.Env = []string{"PATH=/usr/bin:/bin", "PQL_CLAUDE_COMPAT=term"}
+	if err := command.Run(); err != nil {
+		t.Fatalf("gate did not clear compatibility opt in before work: %v", err)
+	}
+	clear := strings.Index(string(source), "unset PQL_CLAUDE_COMPAT")
+	guard := strings.Index(string(source), `if [[ "${PQL_CLAUDE_COMPAT+x}" == x ]]`)
+	rerun := strings.Index(string(source), "# ---- whole-script time limit")
+	firstStep := strings.Index(string(source), "\nstep ")
+	if clear < 0 || guard < clear || guard > boundary || clear > rerun || firstStep >= 0 && clear > firstStep {
+		t.Fatal("compatibility clearing and refusal must precede gate work")
+	}
+	// A readonly inherited shell variable cannot be cleared: refuse before work.
+	readonly := exec.Command("bash", "-c", "readonly PQL_CLAUDE_COMPAT=term\n"+script)
+	readonly.Env = []string{"PATH=/usr/bin:/bin"}
+	if err := readonly.Run(); err == nil {
+		t.Fatal("gate accepted uncleared compatibility opt in")
+	}
+}

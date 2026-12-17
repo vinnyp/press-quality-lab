@@ -11,6 +11,12 @@
 # and (if the project has dependencies) `go mod download` once. The gate itself
 # runs with GOPROXY=off and GOFLAGS=-mod=readonly, so a missing dependency fails
 # loudly instead of reaching for the network.
+unset PQL_CLAUDE_COMPAT || true
+if [[ "${PQL_CLAUDE_COMPAT+x}" == x ]]; then
+  echo "GATE ERROR: could not clear Claude compatibility opt in" >&2
+  exit 2
+fi
+
 set -euo pipefail
 
 PINNED_GO="go$(cat "$(dirname "$0")/.go-version")"
