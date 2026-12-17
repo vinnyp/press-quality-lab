@@ -1,0 +1,240 @@
+package steering_test
+
+import (
+	"errors"
+	"sync"
+	"testing"
+
+	"github.com/vinnyp/press-quality-lab/internal/steering"
+)
+
+func TestTrialLogLateEvidence(t *testing.T) {
+	for _, row := range []string{"gateway_failure", "relay_failure", "operator_interrupt", "request_bound", "claude_credential_seen"} {
+		t.Run(row, func(t *testing.T) {
+			l := steering.NewTrialLog()
+			if err := l.PromptSent(); err != nil {
+				t.Fatal(err)
+			}
+			cost := "0.25"
+			if err := l.AgentEnd("result", &cost); err != nil {
+				t.Fatal(err)
+			}
+			if err := l.ReportEvidence(row); err != nil {
+				t.Fatal(err)
+			}
+			s := l.Snapshot()
+			if s.End != "result" || s.Cost == nil || *s.Cost != "0.25" || len(s.Evidence) != 1 || !s.Evidence[0].AfterEnd {
+				t.Fatalf("snapshot=%+v", s)
+			}
+		})
+	}
+}
+
+func TestTrialLogSecondEnd(t *testing.T) {
+	l := steering.NewTrialLog()
+	if err := l.ReportEvidence("gateway_failure"); !errors.Is(err, steering.ErrBeforePrompt) {
+		t.Fatalf("launch error=%v", err)
+	}
+	if err := l.PromptSent(); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.ReportEvidence("gateway_failure"); err != nil {
+		t.Fatal(err)
+	}
+	cost := "0.25"
+	if err := l.AgentEnd("result", &cost); err != nil {
+		t.Fatal(err)
+	}
+	s := l.Snapshot()
+	if s.End != "harness_stop" || s.Cost != nil {
+		t.Fatalf("snapshot=%+v", s)
+	}
+	select {
+	case <-l.Stop():
+	default:
+		t.Fatal("stop not closed")
+	}
+}
+
+func TestTrialLogRetry(t *testing.T) {
+	l := steering.NewTrialLog()
+	if err := l.PromptSent(); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.ReportEvidence("api_retry"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-l.Stop():
+		t.Fatal("retry stopped trial")
+	default:
+	}
+	if err := l.AgentEnd("result", nil); err != nil {
+		t.Fatal(err)
+	}
+	s := l.Snapshot()
+	if s.End != "result" || len(s.Evidence) != 1 || s.Evidence[0].Row != "model_service" || !s.Evidence[0].AfterEnd {
+		t.Fatalf("snapshot=%+v", s)
+	}
+}
+
+func TestTrialLogRowTiming(t *testing.T) {
+	rows := []string{"claude_credential_seen", "usage_limit", "model_service", "transcript_truncated", "transcript_unclassified", "permission_mode"}
+	for _, before := range rows {
+		for _, after := range rows {
+			if before == after {
+				continue
+			}
+			t.Run(before+"_"+after, func(t *testing.T) {
+				l := steering.NewTrialLog()
+				if err := l.PromptSent(); err != nil {
+					t.Fatal(err)
+				}
+				if err := l.ReportEvidence(before); err != nil {
+					t.Fatal(err)
+				}
+				if err := l.ReportEvidence(after); err != nil {
+					t.Fatal(err)
+				}
+				s := l.Snapshot()
+				if len(s.Evidence) != 2 || s.Evidence[0].AfterEnd || !s.Evidence[1].AfterEnd {
+					t.Fatalf("snapshot=%+v", s)
+				}
+				f := decisionFacts("echo_result")
+				f.End = s.End
+				f.Evidence = s.Evidence
+				d := decide(t, f)
+				if d.ErrorAfterEnd != (errorRow(d) == after) {
+					t.Fatalf("decision=%+v", d)
+				}
+				if err := l.ReportEvidence(before); err != nil {
+					t.Fatal(err)
+				}
+				if l.Snapshot().Evidence[0].AfterEnd {
+					t.Fatal("lost earlier evidence")
+				}
+			})
+		}
+	}
+}
+
+func TestTrialLogConcurrent(t *testing.T) {
+	l := steering.NewTrialLog()
+	if err := l.PromptSent(); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for i := 0; i < 100; i++ {
+		wg.Go(func() {
+			if err := l.ReportEvidence("gateway_failure"); err != nil {
+				t.Error(err)
+			}
+		})
+		wg.Go(func() {
+			cost := "0.25"
+			if err := l.AgentEnd("result", &cost); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	s := l.Snapshot()
+	if s.End != "result" && s.End != "harness_stop" {
+		t.Fatalf("end=%s", s.End)
+	}
+	if (s.End == "result") != (s.Cost != nil) {
+		t.Fatalf("snapshot=%+v", s)
+	}
+	if s.End == "harness_stop" {
+		select {
+		case <-l.Stop():
+		default:
+			t.Fatal("missing stop")
+		}
+	}
+}
+
+func TestLaunchRowOrder(t *testing.T) {
+	rows := []string{"launch_interrupted", "launch_relay", "launch_subject", "launch_agent", "launch_helper", "launch_isolation"}
+	for i, a := range rows {
+		for _, b := range rows[i:] {
+			for _, input := range [][]string{{a, b}, {b, a}} {
+				row, stop, err := steering.DecideLaunch(input, func() bool { t.Error("model check read despite launch row"); return true })
+				if err != nil || row != a || stop != "" {
+					t.Fatalf("input=%v row=%s stop=%s err=%v", input, row, stop, err)
+				}
+			}
+		}
+	}
+	row, stop, err := steering.DecideLaunch(nil, func() bool { return true })
+	if err != nil || row != "" || stop != "model_changed" {
+		t.Fatal(row, stop, err)
+	}
+	row, stop, err = steering.DecideLaunch(nil, func() bool { return false })
+	if err != nil || row != "" || stop != "" {
+		t.Fatal(row, stop, err)
+	}
+	if _, _, err = steering.DecideLaunch([]string{"unknown"}, func() bool { t.Error("model check read despite unknown row"); return true }); err == nil {
+		t.Fatal("unknown accepted")
+	}
+}
+
+func TestTrialLateReportBound(t *testing.T) {
+	for _, late := range []bool{false, true} {
+		f := decisionFacts("echo_result")
+		for i := 0; i < 4097; i++ {
+			f.Traffic = append(f.Traffic, steering.Traffic{Class: "remote-failed", AfterEnd: late})
+		}
+		d := decide(t, f)
+		want := "harness_stop"
+		if late {
+			want = "result"
+		}
+		if errorRow(d) != "record_bound" || d.End != want || d.ErrorAfterEnd != late {
+			t.Fatalf("late=%t decision=%+v", late, d)
+		}
+	}
+}
+
+func TestTrialLogRejectsDecidedRows(t *testing.T) {
+	for _, row := range []string{"call_mismatch", "recovered", "unknown"} {
+		l := steering.NewTrialLog()
+		if err := l.PromptSent(); err != nil {
+			t.Fatal(err)
+		}
+		if err := l.ReportEvidence(row); err == nil {
+			t.Fatalf("%s accepted", row)
+		}
+		if s := l.Snapshot(); s.End != "" || len(s.Evidence) != 0 {
+			t.Fatalf("%s changed the trial: %+v", row, s)
+		}
+	}
+}
+
+func TestTrialLogCostByEnd(t *testing.T) {
+	for end, reported := range map[string]bool{"result": true, "turn_limit": true, "dollar_limit": true, "harness_stop": true, "timeout": false, "no_result": false, "interrupt": false} {
+		l := steering.NewTrialLog()
+		if err := l.PromptSent(); err != nil {
+			t.Fatal(err)
+		}
+		cost := "0.25"
+		if err := l.AgentEnd(end, &cost); err != nil {
+			t.Fatal(err)
+		}
+		if s := l.Snapshot(); s.End != end || (s.Cost != nil) != reported {
+			t.Fatalf("%s: %+v", end, s)
+		}
+	}
+}
+
+func TestTrialInterruptKeepsEndPastBound(t *testing.T) {
+	f := decisionFacts("echo_result")
+	f.End = "interrupt"
+	f.Evidence = []steering.RowEvidence{{Row: "operator_interrupt"}}
+	for range 4097 {
+		f.Traffic = append(f.Traffic, steering.Traffic{Class: "remote-failed"})
+	}
+	if d := decide(t, f); errorRow(d) != "operator_interrupt" || d.End != "interrupt" {
+		t.Fatalf("decision=%+v", d)
+	}
+}

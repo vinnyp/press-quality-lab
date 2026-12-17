@@ -16,7 +16,7 @@ import (
 // steeringTrialFacts adapts a completed trial after the final relay report and
 // credential learning barrier. The caller supplies the final trial masker.
 func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string, masker *livemask.Masker) (steering.TrialFacts, error) {
-	f := steering.TrialFacts{Served: served, Acceptable: acceptable, Forbidden: forbidden, End: t.Observations.End, Models: steeringModels(t.Observations.Models), ModelRefusals: len(t.Observations.Refusals), AfterEnd: t.CredentialAfterEnd}
+	f := steering.TrialFacts{Served: served, Acceptable: acceptable, Forbidden: forbidden, End: t.Observations.End, Models: steeringModels(t.Observations.Models), ModelRefusals: len(t.Observations.Refusals)}
 	for _, c := range t.Observations.Calls {
 		args, err := steeringArguments(c.Arguments, masker)
 		if err != nil {
@@ -121,41 +121,49 @@ func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string,
 		}
 		f.Traffic = traffic
 	}
+	// Preserve the scripted agent's existing end-evidence timing until the
+	// trial loop supplies the locked log.
 	for _, e := range t.Observations.Evidence {
+		row := e
+		after := false
 		switch e {
 		case "api_retry":
-			f.APIRetry = true
-		case "model_service":
-			f.ErrorSuccess = true
-			f.AfterEnd = true
-		case "usage_limit":
-			f.UsageRejected = true
-			f.AfterEnd = true
-		case "transcript_truncated":
-			f.Truncated = true
-			f.AfterEnd = true
-		case "transcript_unclassified":
-			f.Unclassified = true
-			f.AfterEnd = true
-		case "permission_mode":
-			f.PermissionDenied = true
-		case "gateway_failure":
-			f.GatewayFailed = true
-		case "record_bound":
-			f.RecordBound = true
+			row = "model_service"
+			after = true
+		case "model_service", "usage_limit", "transcript_truncated", "transcript_unclassified":
+			after = true
 		case "claude_credential_seen":
-			f.ClaudeCredential = true
-		case "relay_failure":
-			f.RelayFailed = true
-		case "operator_interrupt":
-			f.Interrupt = true
-		case "request_bound":
-			f.RequestBound = true
+			after = t.CredentialAfterEnd
 		}
+		f.Evidence = append(f.Evidence, steering.RowEvidence{Row: row, AfterEnd: after})
 	}
 	for _, model := range f.Models {
 		if model == "<synthetic>" {
-			f.SyntheticMessage = true
+			f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "model_service"})
+		}
+	}
+	// Previously DecideTrial assigned these ends from the selected row.
+	for _, row := range []string{"operator_interrupt", "claude_credential_seen", "relay_failure", "request_bound", "usage_limit", "model_service", "transcript_truncated", "transcript_unclassified", "permission_mode", "gateway_failure", "record_bound"} {
+		found, before := false, false
+		for _, e := range f.Evidence {
+			if e.Row == row {
+				found = true
+				before = before || !e.AfterEnd
+			}
+		}
+		if found {
+			if before {
+				f.End = "harness_stop"
+				if row == "operator_interrupt" {
+					f.End = "interrupt"
+				}
+			}
+			break
+		}
+	}
+	for _, e := range f.Evidence {
+		if e.Row == "transcript_unclassified" && f.End != "interrupt" {
+			f.End = "harness_stop"
 		}
 	}
 	return f, nil
