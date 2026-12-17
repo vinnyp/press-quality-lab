@@ -534,6 +534,8 @@ Waits on: nothing.
 2. Read LS15's policy locations under a root a test can replace.
 3. Walk the bundle through a rooted directory handle. Return a distinct error that names the entry DR4 rejects.
 
+**Patterns to follow:** `LiveCopy` and its `Changed` check in `internal/throwaway/live.go`.
+
 **Test scenarios:**
 - A missing, non-executable, directory or `#!` `claude` is rejected, and a link to a native file resolves.
 - Each managed-policy path on macOS and Linux is found under the test root. A dotfile and a `.txt` file in `managed-settings.d` are not.
@@ -663,6 +665,8 @@ Waits on: PR1, needed before this group can start, because a failed check ends t
 3. Report a second helper before closing its socket.
 4. Stop the trial when the relay client reports a fault, not at the next call.
 
+**Patterns to follow:** how `cmd/pql/steering_gateway.go` already passes the gateway a window callback.
+
 **Test scenarios:**
 - A call withheld on arrival leaves no journal entry, no count and no request at the subject.
 - Two calls are queued and the first result stops the trial. The second is withheld.
@@ -725,6 +729,8 @@ Waits on: PR2, needed before this group can start, because the driver uses its t
 6. Move U4's check onto this launch path.
 
 **Execution note:** Build the test process first. It must be able to exit, hang, flood, ignore TERM and leave a child holding the pipe.
+
+**Patterns to follow:** `Launcher.StartInDirectory` in `internal/unconfined/unconfined.go`, the bounded drain in `internal/unconfined/process.go`, and `RecordGroup` in `internal/throwaway/groups.go`.
 
 **Test scenarios:**
 - **Covers DAE3.** The copy's bytes change between two launches. The second gives `launch_agent` and starts nothing.
@@ -837,6 +843,8 @@ Waits on: PR2, needed before this group can start, because the driver uses its t
 3. Replace control ids in the output as DR7 says, after checking them.
 4. For case 115, compare everything except the fields DR7 lists. Choose the case by its edit, not its number.
 5. Give case 148 the `live-agent=none` seam.
+
+**Patterns to follow:** the seeded launch records in `internal/corpusrunner/steering_seed_test.go`, which already name a Claude Code copy.
 
 **Test scenarios:**
 - A repeated, badly formed or unmatched control id fails the case before replacement.
