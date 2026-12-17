@@ -6,18 +6,30 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
+	"time"
 )
 
 type behavior struct {
-	Reply, Field          string
-	Value                 any
-	IgnoreTerm, Never     bool
-	Stderr, Mark, Counter string
+	RefusedBefore                                                     bool
+	SocketMark                                                        string
+	ExtraHelper, Stray                                                bool
+	TokenOutput, StdoutCredential, CredentialAfterNoise, ControlNoise bool
+	Statuses                                                          []string
+	Restart, SeparateGroup                                            bool
+	Noise                                                             int
+	ExitAfter                                                         string
+	PostStatus                                                        string
+	Reply, Field                                                      string
+	Value                                                             any
+	IgnoreTerm, Never                                                 bool
+	Stderr, Mark, Counter                                             string
 }
 
 func main() {
@@ -26,6 +38,10 @@ func main() {
 	}
 }
 func run() error {
+	if len(os.Args) > 1 && (os.Args[1] == "__pql_gateway" || os.Args[1] == "__compat_wait") {
+		time.Sleep(10 * time.Second)
+		return nil
+	}
 	if len(os.Args) == 2 && os.Args[1] == "--version" {
 		_, err := fmt.Println("0.0.0 (Claude Code)")
 		return err
@@ -82,7 +98,51 @@ func run() error {
 		return err
 	}
 	s := config.Servers["service"]
+	if b.SocketMark != "" {
+		for i, arg := range s.Args {
+			if arg == "--socket" && i+1 < len(s.Args) {
+				if err = os.WriteFile(b.SocketMark, []byte(s.Args[i+1]), 0600); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if b.ExtraHelper || b.Stray {
+		mode := "__pql_gateway"
+		if b.Stray {
+			mode = "__compat_wait"
+		}
+		socket := ""
+		for i, arg := range s.Args {
+			if arg == "--socket" && i+1 < len(s.Args) {
+				socket = s.Args[i+1]
+			}
+		}
+		extra := exec.Command(executable, mode, "--socket", socket)
+		extra.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		if err = extra.Start(); err != nil {
+			return err
+		}
+		go func() { _ = extra.Wait() }()
+	}
+	if b.TokenOutput {
+		for i, arg := range s.Args {
+			if arg == "--token" && i+1 < len(s.Args) {
+				if _, err = fmt.Fprintln(os.Stdout, s.Args[i+1]); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if b.StdoutCredential {
+		if _, err = fmt.Fprintln(os.Stdout, os.Getenv("CLAUDE_CODE_OAUTH_TOKEN")); err != nil {
+			return err
+		}
+	}
 	helper := exec.Command(s.Command, s.Args...)
+	if b.SeparateGroup {
+		helper.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	}
 	helper.Env = []string{"PATH=/usr/bin:/bin:/usr/sbin:/sbin"}
 	input, err := helper.StdinPipe()
 	if err != nil {
@@ -97,7 +157,17 @@ func run() error {
 		return err
 	}
 	dead := make(chan struct{})
-	go func() { _ = helper.Wait(); close(dead) }()
+	go func() {
+		_ = helper.Wait()
+		close(dead)
+		if b.Restart {
+			replacement := exec.Command(s.Command, s.Args...)
+			replacement.Env = []string{"PATH=/usr/bin:/bin"}
+			if replacement.Start() == nil {
+				_ = replacement.Wait()
+			}
+		}
+	}()
 	defer func() { _ = input.Close(); _ = helper.Process.Kill(); <-dead }()
 	enc, dec := json.NewEncoder(input), json.NewDecoder(output)
 	call := func(id int, method string) (map[string]any, error) {
@@ -136,6 +206,7 @@ func run() error {
 		tools = append(tools, map[string]any{"name": name})
 		mcpTools = append(mcpTools, map[string]any{"name": "mcp__service__" + name, "serverName": "service", "tokens": 100})
 	}
+	statusCalls := 0
 	scanner := bufio.NewScanner(os.Stdin)
 	writer := json.NewEncoder(os.Stdout)
 	for scanner.Scan() {
@@ -168,12 +239,27 @@ func run() error {
 			body = map[string]any{"commands": []any{map[string]any{"builtin": true}}, "output_style": "default", "current_permission_mode": "default", "models": []any{map[string]any{"resolvedModel": "claude-sonnet-5-5"}}}
 		case "mcp_status":
 			status := "connected"
+			statusCalls++
+
 			select {
 			case <-dead:
 				status = "failed"
 			default:
 			}
+			if len(b.Statuses) > 0 {
+				i := statusCalls - 1
+				if i >= len(b.Statuses) {
+					i = len(b.Statuses) - 1
+				}
+				status = b.Statuses[i]
+			}
+			if statusCalls > 1 && b.PostStatus != "" {
+				status = b.PostStatus
+			}
 			body = map[string]any{"mcpServers": []any{map[string]any{"name": "service", "status": status, "tools": tools}}}
+			if status == "" {
+				body["mcpServers"] = []any{}
+			}
 		case "get_context_usage":
 			instructions := []any{}
 			if initialization["instructions"] != nil {
@@ -183,12 +269,55 @@ func run() error {
 		default:
 			return fmt.Errorf("unknown control")
 		}
+		if b.ExitAfter == request.Request.Subtype {
+			return nil
+		}
 		if b.Reply == request.Request.Subtype {
 			body[b.Field] = b.Value
+		}
+		if request.Request.Subtype == "get_context_usage" && b.Noise > 0 {
+			if _, err = fmt.Fprint(os.Stderr, strings.Repeat("x\n", b.Noise/2)); err != nil {
+				return err
+			}
+			if b.CredentialAfterNoise {
+				if _, err = fmt.Fprintln(os.Stderr, os.Getenv("CLAUDE_CODE_OAUTH_TOKEN")); err != nil {
+					return err
+				}
+			}
+			if _, err = fmt.Fprint(os.Stdout, strings.Repeat("notice\n", 100)); err != nil {
+				return err
+			}
+		}
+		if request.Request.Subtype == "get_context_usage" && b.RefusedBefore {
+			for i, arg := range s.Args {
+				if arg == "--socket" && i+1 < len(s.Args) {
+					conn, dialErr := net.DialUnix("unix", nil, &net.UnixAddr{Name: s.Args[i+1], Net: "unix"})
+					if dialErr != nil {
+						return dialErr
+					}
+					if err = conn.CloseWrite(); err != nil {
+						return err
+					}
+					if _, err = io.Copy(io.Discard, conn); err != nil {
+						return err
+					}
+					if err = conn.Close(); err != nil {
+						return err
+					}
+				}
+			}
 		}
 		if err = writer.Encode(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": request.RequestID, "response": body}}); err != nil {
 			return err
 		}
+		if request.Request.Subtype == "get_context_usage" && b.ControlNoise {
+			for i := 0; i < 100; i++ {
+				if err = writer.Encode(map[string]any{"type": "control_response", "response": map[string]any{"request_id": "unrequested"}}); err != nil {
+					return err
+				}
+			}
+		}
+
 	}
 	return scanner.Err()
 }

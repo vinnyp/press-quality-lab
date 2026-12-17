@@ -49,6 +49,8 @@ type claudeReport struct {
 	Signal                                                       string
 	EndDuration                                                  time.Duration
 	Killed, StillRunning, Reconnected, RemoteSettings, GroupGone bool
+	HelperSameGroup, HelperLeft, StderrTruncated                 bool
+	ConnectionsAfterKill                                         int
 	Service                                                      string
 	ConfigEntries                                                []string
 }
@@ -58,19 +60,24 @@ type claudeInputs struct {
 	Bounds                                         claudeBounds
 }
 
-// claudeCapture drains every byte while retaining at most one bounded line and
-// a bounded queue of control replies. Overflow fails closed without blocking.
+// claudeCapture scans every byte. Stderr retains a bounded prefix; stdout
+// separates diagnostics from requested control replies without blocking its writer.
 type claudeCapture struct {
-	mu            sync.Mutex
-	masker        *livemask.Masker
-	pending, tail []byte
-	lines         chan []byte
-	hit, overflow bool
-	limit         int
+	mu                sync.Mutex
+	masker            *livemask.Masker
+	pending, tail     []byte
+	lines             chan []byte
+	hit, overflow     bool
+	limit             int
+	stderr, truncated bool
+	requests          map[string]string
+	replies           map[string][]byte
+	active            string
+	retained          []byte
 }
 
 func newClaudeCapture(credential string, limit int) *claudeCapture {
-	return &claudeCapture{masker: livemask.New([]livemask.Credential{{Value: credential, Secret: true}}, nil), lines: make(chan []byte, 32), limit: limit}
+	return &claudeCapture{masker: livemask.New([]livemask.Credential{{Value: credential, Secret: true}}, nil), lines: make(chan []byte, 32), limit: limit, requests: map[string]string{}, replies: map[string][]byte{}}
 }
 func (c *claudeCapture) Write(p []byte) (int, error) {
 	c.mu.Lock()
@@ -89,6 +96,16 @@ func (c *claudeCapture) Write(p []byte) (int, error) {
 		combined = combined[len(combined)-keep:]
 	}
 	c.tail = append(c.tail[:0], combined...)
+	if c.stderr {
+		room := 1048576 - len(c.retained)
+		if len(p) > room {
+			c.truncated = true
+			c.retained = append(c.retained, p[:room]...)
+		} else {
+			c.retained = append(c.retained, p...)
+		}
+		return n, nil
+	}
 	for len(p) > 0 {
 		part, rest, found := bytes.Cut(p, []byte{'\n'})
 		if len(c.pending)+len(part) > c.limit {
@@ -100,10 +117,35 @@ func (c *claudeCapture) Write(p []byte) (int, error) {
 		if found {
 			if !c.overflow {
 				line := append([]byte(nil), c.pending...)
-				select {
-				case c.lines <- line:
-				default:
-					c.overflow = true
+				var kind struct {
+					Type     string
+					Response struct {
+						ID string `json:"request_id"`
+					}
+				}
+				control := json.Unmarshal(line, &kind) == nil && kind.Type == "control_response"
+				if c.limit != 4096 && !control {
+					c.retained = append(c.retained, line...)
+					c.retained = append(c.retained, '\n')
+				} else {
+					if c.limit != 4096 {
+						subtype, known := c.requests[kind.Response.ID]
+						if known {
+							c.replies[subtype+".json"] = line
+						}
+						if !known || kind.Response.ID != c.active {
+							c.pending = nil
+							p = rest
+							continue
+						}
+					}
+					select {
+					case c.lines <- line:
+					default:
+						if c.limit == 4096 {
+							c.overflow = true
+						}
+					}
 				}
 			}
 			c.pending = nil
@@ -155,6 +197,13 @@ func claudeRawDirectory(directory string) error {
 	}
 	if relative == "." || relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 		return errors.New("raw directory inside repository")
+	}
+	entries, err := os.ReadDir(resolved)
+	if err != nil {
+		return errors.New("raw directory unavailable")
+	}
+	if len(entries) != 0 {
+		return errors.New("raw directory not empty")
 	}
 	return nil
 }
@@ -219,6 +268,39 @@ func claudeSubject(workspace *throwaway.Workspace, executable string) (*gateway.
 	return gateway.StartServer(mcp.Options{Workspace: workspace, Copy: copied, Args: []string{"mcp"}, Launcher: claudeLauncher{}, Environment: []string{"HOME=" + home, "PATH=/usr/bin:/bin", "LIVE_SUBJECT_STEERING={}"}, Revision: "2025-11-25", Budget: func(elapsed time.Duration) (mcp.Timing, error) {
 		return mcp.Timing{Elapsed: elapsed, Deadline: 10 * time.Second, Ceiling: 10 * time.Second, OverBudget: elapsed >= 10*time.Second}, nil
 	}}, gateway.ServerConfig{FrameBytes: 2097152, ResultBytes: 1048576, MaxResultSizeChars: 65536, CallBound: 30 * time.Second, Forwarded: map[string]int{}, RefusalText: "unavailable", SubjectGoneText: "gone", PastBoundText: "bound", ResultTooLargeText: "large", SubjectFaultedText: "faulted", MethodNotFoundText: "method", InvalidRequestText: "invalid", ServerInfo: json.RawMessage(`{"name":"service","version":"1"}`), Masker: livemask.New(nil, nil)})
+}
+
+type claudeProcess struct{ pid, group int }
+
+func claudeHelpers(socket string, child int, helperOnly bool) ([]claudeProcess, error) {
+	listing, err := exec.Command("ps", "-axww", "-o", "pid=,pgid=,args=").Output()
+	if err != nil {
+		return nil, errors.New("helper lookup failed")
+	}
+	var found []claudeProcess
+	for _, line := range strings.Split(string(listing), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 3 {
+			continue
+		}
+		pid, e1 := strconv.Atoi(fields[0])
+		group, e2 := strconv.Atoi(fields[1])
+		if e1 != nil || e2 != nil {
+			return nil, errors.New("helper process listing malformed")
+		}
+		if pid == os.Getpid() || pid == child {
+			continue
+		}
+		socketArg, helperArg := false, false
+		for _, arg := range fields[2:] {
+			socketArg = socketArg || arg == socket
+			helperArg = helperArg || arg == "__pql_gateway"
+		}
+		if socketArg && (!helperOnly || helperArg) {
+			found = append(found, claudeProcess{pid, group})
+		}
+	}
+	return found, nil
 }
 
 // runClaudeCompatibility performs one counted launch, with no prompt or model
@@ -406,6 +488,11 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 		}
 	}()
 	stdout, stderr := newClaudeCapture(in.Credential, 2097152), newClaudeCapture(in.Credential, 2097152)
+	stderr.stderr = true
+	for _, capture := range []*claudeCapture{stdout, stderr} {
+		capture.masker = livemask.New([]livemask.Credential{{Value: in.Credential, Secret: true}, {Value: token, Secret: true}}, nil)
+	}
+	rawReplies := stdout.replies
 	child.Stdout = stdout
 	child.Stderr = stderr
 	started := time.Now()
@@ -446,12 +533,42 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 		if state, ok := child.ProcessState.Sys().(syscall.WaitStatus); ok && state.Signaled() {
 			report.Signal = state.Signal().String()
 		}
+		left, lookupErr := claudeHelpers(listener.Path(), report.PID, false)
+		if lookupErr != nil {
+			err = errors.Join(err, lookupErr)
+		}
+		if len(left) > 0 {
+			report.HelperLeft = true
+			err = errors.Join(err, fmt.Errorf("helper left behind count=%d", len(left)))
+			for _, process := range left {
+				if killErr := syscall.Kill(process.pid, syscall.SIGKILL); killErr != nil && !errors.Is(killErr, syscall.ESRCH) {
+					err = errors.Join(err, errors.New("left helper kill failed"))
+				}
+			}
+		}
+		until := time.Now().Add(2 * time.Second)
+		for len(left) > 0 {
+			left, lookupErr = claudeHelpers(listener.Path(), report.PID, false)
+			if lookupErr != nil {
+				err = errors.Join(err, lookupErr)
+				break
+			}
+			if time.Now().After(until) {
+				err = errors.Join(err, errors.New("socket process survived cleanup"))
+				break
+			}
+			if len(left) > 0 {
+				time.Sleep(10 * time.Millisecond)
+			}
+		}
+		clean := true
 		for _, channel := range []struct {
 			name    string
 			capture *claudeCapture
 		}{{"stdout", stdout}, {"stderr", stderr}} {
 			hit, overflow := channel.capture.state()
 			if hit {
+				clean = false
 				err = errors.Join(err, fmt.Errorf("credential in %s", channel.name))
 				report.Version = ""
 			}
@@ -459,6 +576,36 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 				err = errors.Join(err, fmt.Errorf("%s exceeded bound", channel.name))
 			}
 		}
+		report.StderrTruncated = stderr.truncated
+		if clean && in.Raw != "" {
+			rawReplies["stdout.txt"] = append(append([]byte(nil), stdout.retained...), stdout.pending...)
+			rawReplies["stderr.txt"] = stderr.retained
+			for _, raw := range rawReplies {
+				if stdout.masker.ContainsCredential(string(raw)) {
+					clean = false
+				}
+			}
+			if !clean {
+				err = errors.Join(err, errors.New("credential in raw evidence"))
+				return
+			}
+			for _, name := range []string{"initialize.json", "mcp_status.json", "get_context_usage.json", "stdout.txt", "stderr.txt"} {
+				raw, ok := rawReplies[name]
+				if !ok {
+					continue
+				}
+				file, openErr := os.OpenFile(filepath.Join(in.Raw, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+				if openErr != nil {
+					err = errors.Join(err, errors.New("raw evidence write failed"))
+					continue
+				}
+				_, writeErr := file.Write(raw)
+				if errors.Join(writeErr, file.Close()) != nil {
+					err = errors.Join(err, errors.New("raw evidence write failed"))
+				}
+			}
+		}
+
 	}()
 	deadline := started.Add(in.Bounds.Launch)
 	connection, e := listener.AcceptUntil(deadline, nil)
@@ -499,7 +646,6 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 		}
 	}()
 	defer func() { err = errors.Join(err, closeListener()); <-accepted }()
-	rawReplies := map[string][]byte{}
 	request := func(subtype string, until time.Time) (strictjson.Object, error) {
 		id, randomErr := claudeRandom()
 		if randomErr != nil {
@@ -509,6 +655,11 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 		if wireErr != nil {
 			return nil, wireErr
 		}
+		stdout.mu.Lock()
+		stdout.requests["pql-"+id] = subtype
+		stdout.active = "pql-" + id
+		stdout.mu.Unlock()
+		defer func() { stdout.mu.Lock(); stdout.active = ""; stdout.mu.Unlock() }()
 		if _, writeErr := input.Write(wire); writeErr != nil {
 			return nil, errors.New("control write failed")
 		}
@@ -525,7 +676,6 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 				if replyErr != nil {
 					return nil, replyErr
 				}
-				rawReplies[subtype] = line
 				return body, nil
 			case <-timer.C:
 				return nil, errors.New("control reply timeout")
@@ -545,12 +695,19 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 		return report, e
 	}
 	for {
-		status, e = request("mcp_status", deadline)
-		if e != nil {
-			return report, e
+		if !time.Now().Before(deadline) {
+			return report, errors.New("connection timeout")
 		}
+		nextStatus, requestErr := request("mcp_status", deadline)
+		if requestErr != nil {
+			if !time.Now().Before(deadline) {
+				return report, errors.New("connection timeout")
+			}
+			return report, requestErr
+		}
+		status = nextStatus
 		state, ok := steering.MCPServiceStatus(status)
-		if !ok || state == "connected" || state == "failed" {
+		if ok && (state == "connected" || state == "failed") {
 			break
 		}
 		remaining := time.Until(deadline)
@@ -577,7 +734,16 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 	if proofFailed {
 		return report, errors.New("isolation proof failed")
 	}
-	ending := time.Now()
+
+	helpers, lookupErr := claudeHelpers(listener.Path(), report.PID, true)
+	if lookupErr != nil {
+		return report, lookupErr
+	}
+	if len(helpers) != 1 {
+		return report, fmt.Errorf("helper match count=%d", len(helpers))
+	}
+	report.HelperSameGroup = helpers[0].group == report.PID
+	var ending time.Time
 	wait := func(bound time.Duration) bool {
 		timer := time.NewTimer(bound)
 		defer timer.Stop()
@@ -606,6 +772,7 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 		}
 	}
 	term := func() error {
+		ending = time.Now()
 		if signalErr := syscall.Kill(-report.PID, syscall.SIGTERM); signalErr != nil && !errors.Is(signalErr, syscall.ESRCH) {
 			return errors.New("TERM failed")
 		}
@@ -620,6 +787,7 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 	}
 	switch in.Scenario {
 	case "close_input":
+		ending = time.Now()
 		if e = input.Close(); e != nil {
 			return report, e
 		}
@@ -631,41 +799,19 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 			<-done
 		}
 	case "kill_helper":
-		listing, psErr := exec.Command("ps", "-axo", "pid=,pgid=,args=").Output()
-		if psErr != nil {
-			return report, errors.New("helper lookup failed")
-		}
-		found := false
-		for _, line := range strings.Split(string(listing), "\n") {
-			fields := strings.Fields(line)
-			if len(fields) < 3 {
-				continue
-			}
-			pid, pidErr := strconv.Atoi(fields[0])
-			group, groupErr := strconv.Atoi(fields[1])
-			if pidErr != nil || groupErr != nil {
-				return report, errors.New("helper process listing malformed")
-			}
-			if group == report.PID && pid != report.PID && strings.Contains(line, listener.Path()) {
-				if e = syscall.Kill(pid, syscall.SIGKILL); e != nil {
-					return report, errors.New("helper kill failed")
-				}
-				found = true
-			}
-		}
-		if !found {
-			return report, errors.New("helper not found")
+		before := len(listener.Journal())
+		if e = syscall.Kill(helpers[0].pid, syscall.SIGKILL); e != nil {
+			return report, errors.New("helper kill failed")
 		}
 		report.StillRunning = !wait(in.Bounds.Watch)
-		report.Reconnected = len(listener.Journal()) > 1
+		report.ConnectionsAfterKill = len(listener.Journal()) - before
+		report.Reconnected = report.ConnectionsAfterKill > 0
 		status, e = request("mcp_status", time.Now().Add(in.Bounds.Launch))
 		if e != nil {
 			return report, e
 		}
 		report.Service, _ = steering.MCPServiceStatus(status)
-		switch report.Service {
-		case "connected", "failed":
-		default:
+		if !regexp.MustCompile(`^[a-z][a-z_-]{0,31}$`).MatchString(report.Service) {
 			report.Service = "other"
 		}
 		if e = term(); e != nil {
@@ -698,24 +844,7 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 	}); e != nil {
 		return report, e
 	}
-	for _, capture := range []*claudeCapture{stdout, stderr} {
-		hit, overflow := capture.state()
-		if hit || overflow {
-			return report, errors.New("stream scan failed")
-		}
-	}
-	if in.Raw != "" {
-		for name, raw := range rawReplies {
-			file, openErr := os.OpenFile(filepath.Join(in.Raw, name+".json"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-			if openErr != nil {
-				return report, errors.New("raw reply write failed")
-			}
-			_, writeErr := file.Write(raw)
-			if e = errors.Join(writeErr, file.Close()); e != nil {
-				return report, errors.New("raw reply write failed")
-			}
-		}
-	}
+
 	return report, nil
 }
 
@@ -751,17 +880,44 @@ func TestClaudeCompatibility(t *testing.T) {
 		t.Logf("%s %s held=%t", row.Reply, row.Path, row.Held)
 	}
 	t.Logf("exit=%d signal=%s duration=%s killed=%t still_running=%t reconnected=%t group_gone=%t remote_settings=%t files=%q", report.ExitCode, report.Signal, report.EndDuration, report.Killed, report.StillRunning, report.Reconnected, report.GroupGone, report.RemoteSettings, report.ConfigEntries)
-	t.Logf("service_connected=%t service_failed=%t", report.Service == "connected", report.Service == "failed")
+	t.Logf("service=%s helper_same_group=%t helper_left=%t connections_after_kill=%d stderr_truncated=%t", report.Service, report.HelperSameGroup, report.HelperLeft, report.ConnectionsAfterKill, report.StderrTruncated)
 	if err != nil {
 		t.Fatal(err)
 	}
 }
 
 type claudeBehavior struct {
-	Reply, Field          string
-	Value                 any
-	IgnoreTerm, Never     bool
-	Stderr, Mark, Counter string
+	RefusedBefore                                                     bool
+	SocketMark                                                        string
+	ExtraHelper, Stray                                                bool
+	TokenOutput, StdoutCredential, CredentialAfterNoise, ControlNoise bool
+	Statuses                                                          []string
+	Restart, SeparateGroup                                            bool
+	Noise                                                             int
+	ExitAfter                                                         string
+	PostStatus                                                        string
+	Reply, Field                                                      string
+	Value                                                             any
+	IgnoreTerm, Never                                                 bool
+	Stderr, Mark, Counter                                             string
+}
+
+func TestClaudeCaptureControlDrain(t *testing.T) {
+	capture := newClaudeCapture("synthetic-drain-credential", 2097152)
+	capture.requests["request"] = "initialize"
+	capture.active = "request"
+	line := []byte(`{"type":"control_response","response":{"request_id":"request","subtype":"success","response":{}}}` + "\n")
+	for i := 0; i < 100; i++ {
+		if _, err := capture.Write(line); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if hit, overflow := capture.state(); hit || overflow {
+		t.Fatal("control queue failed instead of draining")
+	}
+	if string(capture.replies["initialize.json"]) != strings.TrimSuffix(string(line), "\n") {
+		t.Fatal("last control reply missing")
+	}
 }
 
 func TestClaudeCompatibilityBounds(t *testing.T) {
@@ -830,6 +986,9 @@ func TestClaudeOffline(t *testing.T) {
 				t.Fatal(err)
 			}
 			checkRows(t, report, "")
+			if !report.HelperSameGroup {
+				t.Fatal("helper group report missing")
+			}
 			if report.Count != 1 || report.Killed {
 				t.Fatalf("count=%d killed=%t", report.Count, report.Killed)
 			}
@@ -851,12 +1010,191 @@ func TestClaudeOffline(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			in := setup(t, claudeBehavior{Reply: row.reply, Field: row.field, Value: row.value})
 			report, err := runClaudeCompatibility(in)
+			if row.name == "Status" {
+				if err == nil || !strings.Contains(err.Error(), "connection timeout") || len(report.Rows) != 12 {
+					t.Fatalf("expected status timeout: %v", err)
+				}
+				return
+			}
 			if err == nil || !strings.Contains(err.Error(), "isolation proof failed") {
 				t.Fatalf("expected proof refusal: %v", err)
 			}
 			checkRows(t, report, row.path)
 		})
 	}
+
+	for _, row := range []struct {
+		name string
+		b    claudeBehavior
+		want string
+	}{
+		{"DelayedService", claudeBehavior{Statuses: []string{"", "", "connected"}}, ""},
+		{"PendingService", claudeBehavior{Statuses: []string{"pending"}}, "connection timeout"},
+		{"FailedService", claudeBehavior{Statuses: []string{"failed"}}, "isolation proof failed"},
+		{"FailureEvidence", claudeBehavior{Reply: "initialize", Field: "output_style", Value: "changed", Stderr: "diagnostic"}, "isolation proof failed"},
+		{"EarlyEvidence", claudeBehavior{ExitAfter: "initialize", Stderr: "diagnostic"}, "exited"},
+		{"Noise", claudeBehavior{Noise: 1100000}, ""},
+		{"ControlNoise", claudeBehavior{ControlNoise: true}, ""},
+		{"SeparateHelper", claudeBehavior{SeparateGroup: true}, ""},
+		{"Restart", claudeBehavior{Restart: true}, ""},
+		{"RefusedBefore", claudeBehavior{RefusedBefore: true}, ""},
+		{"StatusWord", claudeBehavior{PostStatus: "pending"}, ""},
+		{"UnsafeStatus", claudeBehavior{PostStatus: "account@example.invalid"}, ""},
+		{"LongStatus", claudeBehavior{PostStatus: strings.Repeat("a", 33)}, ""},
+		{"ValidStatus", claudeBehavior{PostStatus: "auth_required-pending"}, ""},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			in := setup(t, row.b)
+			in.Raw = t.TempDir()
+			if row.name == "SeparateHelper" || row.name == "Restart" || row.name == "StatusWord" || row.name == "UnsafeStatus" || row.name == "LongStatus" || row.name == "ValidStatus" || row.name == "RefusedBefore" {
+				in.Scenario = "kill_helper"
+				in.Bounds.Watch = 600 * time.Millisecond
+			}
+			start := time.Now()
+			report, err := runClaudeCompatibility(in)
+			if row.want == "" && err != nil || row.want != "" && (err == nil || !strings.Contains(err.Error(), row.want)) {
+				t.Fatalf("unexpected outcome: %v", err)
+			}
+			if row.name == "FailedService" && time.Since(start) > 800*time.Millisecond {
+				t.Fatal("failed service kept polling")
+			}
+			if row.name == "PendingService" && len(report.Rows) != 12 {
+				t.Fatal("timeout rows missing")
+			}
+			if (row.name == "UnsafeStatus" || row.name == "LongStatus") && report.Service != "other" {
+				t.Fatal("unsafe status escaped")
+			}
+			if row.name == "ValidStatus" && report.Service != "auth_required-pending" {
+				t.Fatal("valid status lost")
+			}
+			if row.name == "StatusWord" && report.Service != "pending" {
+				t.Fatal("status word lost")
+			}
+			if in.Scenario == "kill_helper" && report.EndDuration >= in.Bounds.Watch {
+				t.Fatal("end duration includes watch")
+			}
+			if row.name == "RefusedBefore" && (report.Reconnected || report.ConnectionsAfterKill != 0) {
+				t.Fatal("old refusal counted after kill")
+			}
+			if row.name == "Restart" && (!report.Reconnected || report.ConnectionsAfterKill != 1) {
+				t.Fatal("new connection not reported")
+			}
+			if row.name == "Noise" {
+				raw, readErr := os.ReadFile(filepath.Join(in.Raw, "stderr.txt"))
+				if readErr != nil || len(raw) != 1048576 || !report.StderrTruncated || !bytes.Equal(raw, bytes.Repeat([]byte("x\n"), 524288)) {
+					t.Fatal("stderr truncation wrong")
+				}
+				raw, readErr = os.ReadFile(filepath.Join(in.Raw, "stdout.txt"))
+				if readErr != nil || string(raw) != strings.Repeat("notice\n", 100) {
+					t.Fatal("stdout lines lost")
+				}
+			}
+			if row.name == "SeparateHelper" && report.HelperSameGroup {
+				t.Fatal("separate group reported as shared")
+			}
+			files, readErr := os.ReadDir(in.Raw)
+			if readErr != nil || len(files) < 2 {
+				t.Fatal("failure evidence missing")
+			}
+			for _, name := range []string{"stdout.txt", "stderr.txt"} {
+				info, statErr := os.Stat(filepath.Join(in.Raw, name))
+				if statErr != nil || info.Mode().Perm() != 0600 {
+					t.Fatal("evidence file missing or unsafe mode")
+				}
+			}
+			if row.name == "PendingService" || row.name == "DelayedService" {
+				raw, readErr := os.ReadFile(filepath.Join(in.Raw, "mcp_status.json"))
+				word := "pending"
+				if row.name == "DelayedService" {
+					word = "connected"
+				}
+				if readErr != nil || !bytes.Contains(raw, []byte(`"status":"`+word+`"`)) {
+					t.Fatal("last status evidence lost")
+				}
+			}
+			if row.name == "FailureEvidence" {
+				raw, readErr := os.ReadFile(filepath.Join(in.Raw, "stderr.txt"))
+				if readErr != nil || string(raw) != "diagnostic\n" {
+					t.Fatal("stderr evidence lost")
+				}
+			}
+		})
+	}
+
+	for _, row := range []struct {
+		name    string
+		b       claudeBehavior
+		channel string
+	}{
+		{"TrialToken", claudeBehavior{TokenOutput: true}, "stdout"},
+		{"StdoutSecret", claudeBehavior{StdoutCredential: true}, "stdout"},
+		{"TruncatedSecret", claudeBehavior{Noise: 1100000, CredentialAfterNoise: true}, "stderr"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			in := setup(t, row.b)
+			in.Raw = t.TempDir()
+			report, err := runClaudeCompatibility(in)
+			if err == nil || !strings.Contains(err.Error(), "credential in "+row.channel) {
+				t.Fatalf("scan failed: %v", err)
+			}
+			files, readErr := os.ReadDir(in.Raw)
+			if readErr != nil || len(files) != 0 {
+				t.Fatal("secret evidence published")
+			}
+			raw, encodeErr := json.Marshal(report)
+			if encodeErr != nil || bytes.Contains(raw, []byte(in.Credential)) {
+				t.Fatal("secret in report")
+			}
+		})
+	}
+
+	for _, row := range []struct {
+		name string
+		b    claudeBehavior
+		want string
+	}{
+		{"HelperCount", claudeBehavior{ExtraHelper: true}, "helper match count=2"},
+		{"HelperLeft", claudeBehavior{Stray: true}, "helper left behind count=1"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			row.b.SocketMark = filepath.Join(t.TempDir(), "socket")
+			in := setup(t, row.b)
+			in.Raw = t.TempDir()
+			report, err := runClaudeCompatibility(in)
+			socket, readErr := os.ReadFile(row.b.SocketMark)
+			if readErr != nil {
+				t.Fatal(readErr)
+			}
+			left, lookupErr := claudeHelpers(string(socket), report.PID, false)
+			defer func() {
+				for _, process := range left {
+					if killErr := syscall.Kill(process.pid, syscall.SIGKILL); killErr != nil && !errors.Is(killErr, syscall.ESRCH) {
+						t.Error("test helper cleanup failed")
+					}
+				}
+			}()
+			if lookupErr != nil || len(left) != 0 {
+				t.Errorf("socket process left after cleanup count=%d", len(left))
+			}
+			if err == nil || !strings.Contains(err.Error(), row.want) || !report.HelperLeft {
+				t.Fatalf("helper refusal: %v left=%t", err, report.HelperLeft)
+			}
+			if raw, readErr := os.ReadFile(filepath.Join(in.Raw, "get_context_usage.json")); readErr != nil || !json.Valid(raw) {
+				t.Fatal("scenario failure evidence missing")
+			}
+		})
+	}
+	t.Run("RawNonempty", func(t *testing.T) {
+		in := setup(t, claudeBehavior{})
+		in.Raw = t.TempDir()
+		if err := os.WriteFile(filepath.Join(in.Raw, "existing"), []byte("held"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		report, err := runClaudeCompatibility(in)
+		if err == nil || !strings.Contains(err.Error(), "not empty") || report.Count != 0 || report.PID != 0 {
+			t.Fatalf("preflight: %v", err)
+		}
+	})
 	t.Run("Counter", func(t *testing.T) {
 		mark := filepath.Join(t.TempDir(), "mark")
 		in := setup(t, claudeBehavior{Mark: mark})
@@ -937,6 +1275,7 @@ func TestClaudeOffline(t *testing.T) {
 	})
 	t.Run("Never", func(t *testing.T) {
 		in := setup(t, claudeBehavior{Never: true})
+		in.Raw = t.TempDir()
 		started := time.Now()
 		report, err := runClaudeCompatibility(in)
 		if err == nil || !strings.Contains(err.Error(), "control reply timeout") {
@@ -944,6 +1283,10 @@ func TestClaudeOffline(t *testing.T) {
 		}
 		if time.Since(started) > 3*time.Second || !report.GroupGone {
 			t.Fatal("timeout not bounded or group survived")
+		}
+		files, readErr := os.ReadDir(in.Raw)
+		if readErr != nil || len(files) != 2 {
+			t.Fatal("timeout evidence missing")
 		}
 	})
 	t.Run("RawExternal", func(t *testing.T) {
@@ -955,7 +1298,7 @@ func TestClaudeOffline(t *testing.T) {
 		}
 		checkRows(t, report, "")
 		files, err := os.ReadDir(in.Raw)
-		if err != nil || len(files) != 3 {
+		if err != nil || len(files) != 5 {
 			t.Fatal("raw reply file set")
 		}
 		for _, name := range []string{"initialize.json", "mcp_status.json", "get_context_usage.json"} {
