@@ -14,9 +14,13 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/vinnyp/press-quality-lab/internal/gatewaywire"
 )
 
 type behavior struct {
+	ReconnectAt, RefusedHello, ChildMark                              string
+	Detached                                                          bool
 	RefusedBefore                                                     bool
 	DeliveredSettings, TokenStderr                                    bool
 	SocketMark                                                        string
@@ -137,6 +141,21 @@ func run() error {
 		}
 		go func() { _ = extra.Wait() }()
 	}
+	if b.Detached {
+		cwd, err := os.Getwd()
+		if err != nil {
+			return err
+		}
+		extra := exec.Command(executable, "__compat_wait", filepath.Dir(cwd))
+		extra.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		if err = extra.Start(); err != nil {
+			return err
+		}
+		go func() { _ = extra.Wait() }()
+		if err = os.WriteFile(b.ChildMark, []byte(fmt.Sprint(extra.Process.Pid)), 0600); err != nil {
+			return err
+		}
+	}
 	if b.TokenStderr {
 		for i, arg := range s.Args {
 			if arg == "--token" && i+1 < len(s.Args) {
@@ -227,6 +246,38 @@ func run() error {
 		tools = append(tools, map[string]any{"name": name})
 		mcpTools = append(mcpTools, map[string]any{"name": "mcp__service__" + name, "serverName": "service", "tokens": 100})
 	}
+	reconnect := func() {
+		args := append([]string(nil), s.Args...)
+		if b.RefusedHello != "" {
+			values := map[string]string{}
+			for i := 0; i+1 < len(args); i++ {
+				values[args[i]] = args[i+1]
+			}
+			hello := gatewaywire.Hello{Token: values["--token"], BuildID: values["--build"], Version: 1}
+			if b.RefusedHello == "token" {
+				hello.Token = "wrong"
+			} else {
+				hello.BuildID = "wrong"
+			}
+			conn, err := net.Dial("unix", values["--socket"])
+			if err != nil {
+				return
+			}
+			defer func() { _ = conn.Close() }()
+			_ = conn.SetDeadline(time.Now().Add(time.Second))
+			_ = gatewaywire.WriteHello(conn, hello, 2097152)
+			_, _ = io.Copy(io.Discard, conn)
+			return
+		}
+		replacement := exec.Command(s.Command, args...)
+		replacement.Env = []string{"PATH=/usr/bin:/bin"}
+		_ = replacement.Run()
+	}
+	if b.ReconnectAt == "term" {
+		signals := make(chan os.Signal, 1)
+		signal.Notify(signals, syscall.SIGTERM)
+		go func() { <-signals; reconnect(); os.Exit(0) }()
+	}
 	statusCalls := 0
 	scanner := bufio.NewScanner(os.Stdin)
 	writer := json.NewEncoder(os.Stdout)
@@ -250,6 +301,9 @@ func run() error {
 		request.Request.Subtype = wire.Request.Subtype
 		if request.Type != "control_request" {
 			return fmt.Errorf("non control input")
+		}
+		if request.Request.Subtype == "initialize" && b.ReconnectAt == "before" {
+			reconnect()
 		}
 		if b.Never {
 			continue
@@ -339,6 +393,9 @@ func run() error {
 			}
 		}
 
+	}
+	if b.ReconnectAt == "close_input" {
+		reconnect()
 	}
 	return scanner.Err()
 }

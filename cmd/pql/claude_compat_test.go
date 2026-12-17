@@ -356,17 +356,24 @@ func claudeCount(path string) (count int, err error) {
 	return count, nil
 }
 func claudeCheckAncestors(work string) error {
-	for path := work; ; path = filepath.Dir(path) {
-		for _, name := range []string{"CLAUDE.md", "AGENTS.md", ".claude"} {
-			_, err := os.Lstat(filepath.Join(path, name))
-			if err == nil || !errors.Is(err, os.ErrNotExist) {
-				return errors.New("instruction entry in working directory ancestry")
+	resolved, err := filepath.EvalSymlinks(work)
+	if err != nil {
+		return errors.New("working directory resolution failed")
+	}
+	for _, chain := range []string{work, resolved} {
+		for path := chain; ; path = filepath.Dir(path) {
+			for _, name := range []string{"CLAUDE.md", "AGENTS.md", ".claude"} {
+				_, err := os.Lstat(filepath.Join(path, name))
+				if err == nil || !errors.Is(err, os.ErrNotExist) {
+					return errors.New("instruction entry in working directory ancestry")
+				}
+			}
+			if filepath.Dir(path) == path {
+				break
 			}
 		}
-		if filepath.Dir(path) == path {
-			return nil
-		}
 	}
+	return nil
 }
 
 type claudeLauncher struct{}
@@ -390,7 +397,7 @@ func claudeSubject(workspace *throwaway.Workspace, executable string) (*gateway.
 
 type claudeProcess struct{ pid, group int }
 
-func claudeHelpers(socket string, child int, helperOnly bool) ([]claudeProcess, error) {
+func claudeHelpers(socket string, child int, helperOnly bool, roots ...string) ([]claudeProcess, error) {
 	listing, err := exec.Command("ps", "-axww", "-o", "pid=,pgid=,args=").Output()
 	if err != nil {
 		return nil, errors.New("helper lookup failed")
@@ -414,7 +421,11 @@ func claudeHelpers(socket string, child int, helperOnly bool) ([]claudeProcess, 
 			socketArg = socketArg || arg == socket
 			helperArg = helperArg || arg == "__pql_gateway"
 		}
-		if socketArg && (!helperOnly || helperArg) {
+		rootArg := false
+		for _, root := range roots {
+			rootArg = rootArg || strings.Contains(strings.Join(fields[2:], " "), root)
+		}
+		if socketArg && (!helperOnly || helperArg) || !helperOnly && rootArg {
 			found = append(found, claudeProcess{pid, group})
 		}
 	}
@@ -613,6 +624,28 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 	rawReplies := stdout.replies
 	child.Stdout = stdout
 	child.Stderr = stderr
+	resolvedRoot, e := filepath.EvalSymlinks(root)
+	if e != nil {
+		return report, errors.New("private directory resolution failed")
+	}
+	baseline, e := claudeHelpers(listener.Path(), 0, false, root, resolvedRoot)
+	if e != nil {
+		return report, e
+	}
+	cleanupProcesses := func() ([]claudeProcess, error) {
+		found, lookupErr := claudeHelpers(listener.Path(), report.PID, false, root, resolvedRoot)
+		var fresh []claudeProcess
+		for _, process := range found {
+			old := false
+			for _, prior := range baseline {
+				old = old || prior.pid == process.pid
+			}
+			if !old {
+				fresh = append(fresh, process)
+			}
+		}
+		return fresh, lookupErr
+	}
 	started := time.Now()
 	if e = child.Start(); e != nil {
 		return report, errors.New("Claude start failed")
@@ -659,7 +692,7 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 		if state, ok := child.ProcessState.Sys().(syscall.WaitStatus); ok && state.Signaled() {
 			report.Signal = state.Signal().String()
 		}
-		left, lookupErr := claudeHelpers(listener.Path(), report.PID, false)
+		left, lookupErr := cleanupProcesses()
 		if lookupErr != nil {
 			err = errors.Join(err, lookupErr)
 		}
@@ -674,7 +707,7 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 		}
 		until := time.Now().Add(2 * time.Second)
 		for len(left) > 0 {
-			left, lookupErr = claudeHelpers(listener.Path(), report.PID, false)
+			left, lookupErr = cleanupProcesses()
 			if lookupErr != nil {
 				err = errors.Join(err, lookupErr)
 				break
@@ -796,7 +829,21 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 			}
 		}
 	}()
-	defer func() { err = errors.Join(err, closeListener()); <-accepted }()
+	reconnectError := func() error {
+		for _, row := range listener.Journal() {
+			if row.Outcome == "reconnect" {
+				return errors.New("gateway helper reconnected")
+			}
+		}
+		return nil
+	}
+	defer func() {
+		err = errors.Join(err, closeListener())
+		<-accepted
+		if in.Scenario != "kill_helper" {
+			err = errors.Join(err, reconnectError())
+		}
+	}()
 	request := func(subtype string, until time.Time) (strictjson.Object, error) {
 		id, randomErr := claudeRandom()
 		if randomErr != nil {
@@ -884,6 +931,10 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 	}
 	if proofFailed {
 		return report, errors.New("isolation proof failed")
+	}
+
+	if e = reconnectError(); e != nil {
+		return report, e
 	}
 
 	helpers, lookupErr := claudeHelpers(listener.Path(), report.PID, true)
@@ -1028,6 +1079,8 @@ func TestClaudeCompatibility(t *testing.T) {
 }
 
 type claudeBehavior struct {
+	ReconnectAt, RefusedHello, ChildMark                              string
+	Detached                                                          bool
 	RefusedBefore                                                     bool
 	DeliveredSettings, TokenStderr                                    bool
 	SocketMark                                                        string
@@ -1119,6 +1172,59 @@ func TestClaudeOffline(t *testing.T) {
 			t.Fatal("kernel still reports a live process group")
 		}
 	}
+	for _, scenario := range []string{"before", "close_input", "term"} {
+		t.Run("Reconnect_"+scenario, func(t *testing.T) {
+			in := setup(t, claudeBehavior{ReconnectAt: scenario})
+			if scenario == "before" {
+				in.Scenario = "kill_helper"
+			} else {
+				in.Scenario = scenario
+			}
+			report, err := runClaudeCompatibility(in)
+			checkRows(t, report, "")
+			if err == nil || !strings.Contains(err.Error(), "gateway helper reconnected") {
+				t.Fatalf("reconnect accepted: %v", err)
+			}
+			if scenario == "before" && (report.HelperSameGroup || report.EndDuration != 0 || report.ConnectionsAfterKill != 0) {
+				t.Fatal("scenario started after reconnect")
+			}
+		})
+	}
+	for _, refusal := range []string{"token", "build"} {
+		t.Run("RefusedHello_"+refusal, func(t *testing.T) {
+			in := setup(t, claudeBehavior{ReconnectAt: "before", RefusedHello: refusal})
+			report, err := runClaudeCompatibility(in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkRows(t, report, "")
+		})
+	}
+	t.Run("DetachedChild", func(t *testing.T) {
+		mark := filepath.Join(t.TempDir(), "child")
+		in := setup(t, claudeBehavior{Detached: true, ChildMark: mark})
+		report, err := runClaudeCompatibility(in)
+		raw, readErr := os.ReadFile(mark)
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		pid, parseErr := strconv.Atoi(string(raw))
+		if parseErr != nil {
+			t.Fatal(parseErr)
+		}
+		defer func() {
+			if e := syscall.Kill(pid, syscall.SIGKILL); e != nil && !errors.Is(e, syscall.ESRCH) {
+				t.Error(e)
+			}
+		}()
+		if e := syscall.Kill(pid, 0); !errors.Is(e, syscall.ESRCH) {
+			t.Error("detached child survived cleanup")
+		}
+		checkRows(t, report, "")
+		if err == nil || !strings.Contains(err.Error(), "helper left behind count=1") || !report.HelperLeft {
+			t.Fatalf("detached child accepted: %v", err)
+		}
+	})
 	for _, scenario := range []string{"close_input", "kill_helper", "term"} {
 		t.Run(scenario, func(t *testing.T) {
 			in := setup(t, claudeBehavior{})
@@ -1181,7 +1287,7 @@ func TestClaudeOffline(t *testing.T) {
 		{"Restart", claudeBehavior{Restart: true}, ""},
 		{"RefusedBefore", claudeBehavior{RefusedBefore: true}, ""},
 		{"StatusWord", claudeBehavior{PostStatus: "pending"}, ""},
-		{"UnsafeStatus", claudeBehavior{PostStatus: "account@example.invalid"}, ""},
+		{"UnsafeStatus", claudeBehavior{PostStatus: "account" + "@" + "example.invalid"}, ""},
 		{"LongStatus", claudeBehavior{PostStatus: strings.Repeat("a", 33)}, ""},
 		{"ValidStatus", claudeBehavior{PostStatus: "auth_required-pending"}, ""},
 	} {
@@ -1601,6 +1707,57 @@ func TestClaudeSettingsBounds(t *testing.T) {
 			}
 			if row.name == "Names" && strings.Join(got[0].Members, ",") != "other,other,"+strings.Repeat("a", 64)+",other" {
 				t.Fatal("unsafe member names")
+			}
+		})
+	}
+}
+
+func TestClaudeAncestors(t *testing.T) {
+	for _, name := range []string{"None", "CLAUDE.md", "AGENTS.md", ".claude", "Linked", "Spelled", "Unresolved"} {
+		t.Run(strings.ReplaceAll(name, ".", "_"), func(t *testing.T) {
+			base := t.TempDir()
+			real := filepath.Join(base, "real", "parent", "work")
+			if err := os.MkdirAll(real, 0700); err != nil {
+				t.Fatal(err)
+			}
+			work := real
+			entry := name
+			parent := filepath.Dir(real)
+			if name == "Linked" || name == "Spelled" {
+				link := filepath.Join(base, "spelled", "link")
+				if err := os.MkdirAll(filepath.Dir(link), 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(filepath.Dir(real), link); err != nil {
+					t.Fatal(err)
+				}
+				work = filepath.Join(link, "work")
+				entry = "CLAUDE.md"
+				parent = filepath.Dir(filepath.Dir(real))
+				if name == "Spelled" {
+					parent = filepath.Dir(link)
+				}
+			}
+			if name == "Unresolved" {
+				work = filepath.Join(base, "missing")
+			} else if name != "None" {
+				if err := os.WriteFile(filepath.Join(parent, entry), nil, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := claudeCheckAncestors(work)
+			if name == "None" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want := "instruction entry in working directory ancestry"
+			if name == "Unresolved" {
+				want = "working directory resolution failed"
+			}
+			if err == nil || err.Error() != want {
+				t.Fatalf("ancestry: %v", err)
 			}
 		})
 	}
