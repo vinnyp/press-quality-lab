@@ -34,13 +34,16 @@ func ControlRequest(id, subtype string) ([]byte, error) {
 	return strictjson.Write(strictjson.Object{"type": "control_request", "request_id": id, "request": strictjson.Object{"subtype": subtype}}), nil
 }
 
+// controlReplyMaxBytes is the stream bound from steering collection 1.0 trials.md.
+const controlReplyMaxBytes = 67108864
+
 // ControlReply reads one successful reply and returns its B object. Errors never
 // include values from a reply, which may contain account information.
 func ControlReply(line []byte, expectedID string) (strictjson.Object, error) {
 	if !ValidControlID(expectedID) {
 		return nil, fmt.Errorf("invalid expected request_id")
 	}
-	value, ok := strictjson.Read(line, strictjson.Bounds{Bytes: 2097152, Depth: 128, NumberChars: 4096, ExponentDigits: 6}, nil)
+	value, ok := strictjson.Read(line, strictjson.Bounds{Bytes: controlReplyMaxBytes, Depth: 512, NumberChars: 4096, ExponentDigits: 6}, nil)
 	root, object := value.(strictjson.Object)
 	if !ok || !object {
 		return nil, fmt.Errorf("reply is not one JSON object")

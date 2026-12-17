@@ -455,3 +455,29 @@ func TestSealedCaptureIsolation(t *testing.T) {
 		t.Fatalf("ordinary capture count %d want 10", ordinary)
 	}
 }
+
+func TestControlReplyBounds(t *testing.T) {
+	prefix := `{"type":"control_response","response":{"subtype":"success","request_id":"pql-0123456789abcdef0123456789abcdef","response":{"models":[]},"ignored":`
+	for _, row := range []struct {
+		name, value string
+		accepted    bool
+	}{
+		{"LargeReply", `"` + strings.Repeat("x", 2097153) + `"`, true},
+		{"DeepIgnored", strings.Repeat("[", 200) + "0" + strings.Repeat("]", 200), true},
+		{"NumberAtLimit", strings.Repeat("1", 4096), true},
+		{"NumberPastLimit", strings.Repeat("1", 4097), false},
+		{"ExponentAtLimit", "1e000001", true},
+		{"ExponentPastLimit", "1e0000001", false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			body, err := ControlReply([]byte(prefix+row.value+"}}"), controlID)
+			if row.accepted {
+				if err != nil || !reflect.DeepEqual(body, strictjson.Object{"models": strictjson.Array{}}) {
+					t.Fatalf("reply refused or changed: %v", err)
+				}
+			} else if err == nil || err.Error() != "reply is not one JSON object" {
+				t.Fatalf("number bound not enforced: %v", err)
+			}
+		})
+	}
+}

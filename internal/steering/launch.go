@@ -92,5 +92,5 @@ func MCPConfig(command string, arguments []string) ([]byte, error) {
 	for _, a := range arguments {
 		args = append(args, a)
 	}
-	return strictjson.Write(strictjson.Object{"mcpServers": strictjson.Object{"service": strictjson.Object{"type": "stdio", "command": command, "args": args}}}), nil
+	return strictjson.Write(strictjson.Object{"mcpServers": strictjson.Object{"service": strictjson.Object{"command": command, "args": args}}}), nil
 }

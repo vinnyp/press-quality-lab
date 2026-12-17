@@ -80,12 +80,12 @@ func TestEnvironmentProfileNames(t *testing.T) {
 
 func TestMCPConfig(t *testing.T) {
 	got, err := MCPConfig("/run/pql", []string{"__pql_gateway", "a\"b", ""})
-	want := "{\"mcpServers\":{\"service\":{\"args\":[\"__pql_gateway\",\"a\\\"b\",\"\"],\"command\":\"/run/pql\",\"type\":\"stdio\"}}}\n"
+	want := "{\"mcpServers\":{\"service\":{\"args\":[\"__pql_gateway\",\"a\\\"b\",\"\"],\"command\":\"/run/pql\"}}}\n"
 	if err != nil || string(got) != want {
 		t.Fatalf("configuration %s: %v", got, err)
 	}
 	got, err = MCPConfig("/run/pql", nil)
-	if err != nil || string(got) != "{\"mcpServers\":{\"service\":{\"args\":[],\"command\":\"/run/pql\",\"type\":\"stdio\"}}}\n" {
+	if err != nil || string(got) != "{\"mcpServers\":{\"service\":{\"args\":[],\"command\":\"/run/pql\"}}}\n" {
 		t.Fatalf("empty arguments %s: %v", got, err)
 	}
 	for _, command := range []string{"", "pql", "./pql"} {
