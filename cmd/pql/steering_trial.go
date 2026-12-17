@@ -62,6 +62,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	log := steering.NewTrialLog()
 	var observeMu sync.Mutex
 	var observationErr error
+	var directModelService bool
 	var launchRows []string
 	launchFailure := func(row string, step int, cause error) *agent.LaunchFailure {
 		launch, prompt := o.Launch.Launch, o.Launch.Prompt
@@ -95,6 +96,8 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		} else {
 			if e != nil {
 				observationErr = errors.Join(observationErr, &steeringEngineFault{e})
+			} else if row == "model_service" {
+				directModelService = true
 			}
 		}
 	}
@@ -184,8 +187,19 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		}
 		err = errors.Join(err, stopErr, observationErr)
 		trial.Snapshot = log.Snapshot()
-		if (trial.Snapshot.End == "harness_stop" || trial.Snapshot.End == "interrupt") && len(trial.Snapshot.Evidence) == 0 {
-			err = errors.Join(err, &steeringEngineFault{fmt.Errorf("trial end %q has no evidence row", trial.Snapshot.End)})
+		if trial.Snapshot.End == "harness_stop" || trial.Snapshot.End == "interrupt" {
+			supported := false
+			for _, evidence := range trial.Snapshot.Evidence {
+				if trial.Snapshot.End == "interrupt" {
+					supported = supported || evidence.Row == "operator_interrupt"
+				} else {
+					// LS30: model_service from api_retry keeps the agent's end.
+					supported = supported || evidence.Row != "model_service" || directModelService
+				}
+			}
+			if !supported {
+				err = errors.Join(err, &steeringEngineFault{fmt.Errorf("trial end %q has no supporting evidence row", trial.Snapshot.End)})
+			}
 		}
 		if trial.Snapshot.End == "" {
 			if isSteeringEngineFault(err) {
