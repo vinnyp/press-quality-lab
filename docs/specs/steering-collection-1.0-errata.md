@@ -54,3 +54,15 @@ The gateway's helper can close its connection cleanly during a trial and not con
 ### E-7. A tool call before the prompt-sent mark
 
 LS24 step 7 serves `initialize` and `tools/list` during a launch. LS21 forwards "every other call" without naming a phase, and LS30's `launch_helper` lists other evidence (no correct hello, a refused environment, a second connection). The owner chose LS24's reading: a `tools/call` that arrives before the prompt-sent mark is not sent to the subject, and the launch fails at step 7 as `launch_helper`. No prompt is sent.
+
+### E-8. A helper that closes as Claude Code exits
+
+Claude Code can exit on its own with no final result while its gateway helper, its child, closes its connection at the same moment. E-6 makes a helper lost before the trial's end `gateway_failure`; LS30 makes an exit with no result the end kind `no_result`, row `transcript_truncated`. The owner chose Claude Code's own exit: when the helper's connection ends before the trial's end, `pql` waits up to 5 seconds for Claude Code's own end. If Claude Code reports an end or exits in that time, that end and its rows decide the trial. Only a helper lost while Claude Code is still running after the wait is `gateway_failure` under E-6.
+
+### E-9. A helper that disconnects during the launch
+
+A helper can send a correct hello and then close its connection before the prompt-sent mark. Claude Code would then receive the prompt with no tools. The owner chose E-6's reasoning: the launch fails at LS24 step 6 or 7 as `launch_helper`, and no prompt is sent.
+
+### E-10. A relay fault during the launch
+
+E-3 decides a relay fault on the trial's segment after the prompt. Before it, LS30 has three launch rows that could apply. The owner chose the row of the LS24 step in progress when the fault arrives: `launch_relay` during step 2, `launch_subject` during step 3, and `launch_helper` from step 4 until the prompt-sent mark.
