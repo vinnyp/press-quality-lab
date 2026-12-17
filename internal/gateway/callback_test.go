@@ -147,7 +147,7 @@ func TestRefusalsReachBothCallbacks(t *testing.T) {
 }
 
 func TestCompletionFinalRecords(t *testing.T) {
-	for _, row := range []string{"frame", "credential", "failed", "failed_withheld"} {
+	for _, row := range []string{"frame", "credential", "failed", "failed_withheld", "rpc_error"} {
 		t.Run(row, func(t *testing.T) {
 			fault := errors.New("window close failed")
 			f := &fakeSubject{answer: mcp.Answer{Kind: "result", Result: json.RawMessage(`{"content":[{"type":"text","text":"synthetic_fixture_12345678"}]}`)}}
@@ -158,6 +158,18 @@ func TestCompletionFinalRecords(t *testing.T) {
 			}
 			if row == "failed" || row == "failed_withheld" {
 				f.err = fault
+			}
+			if row == "rpc_error" {
+				f.answer = mcp.Answer{Kind: "rpc_error", Error: json.RawMessage(`{"code":-32602,"message":"invalid arguments"}`)}
+			}
+			arrivals := 0
+			s.config.OnArrival = func(_ string, args json.RawMessage) bool {
+				arrivals++
+				if string(args) != `{ "x": 1 }` {
+					t.Fatalf("arrival arguments %s", args)
+				}
+				args[0] = '!'
+				return true
 			}
 			seen := 0
 			var observed CallRecord
@@ -174,10 +186,17 @@ func TestCompletionFinalRecords(t *testing.T) {
 			if row == "failed_withheld" {
 				requireWithheld(t, err)
 			}
-			if seen != 1 || !reflect.DeepEqual(observed, s.CallJournal()[0]) || observed.Finished.IsZero() {
+			if arrivals != 1 || seen != 1 || !reflect.DeepEqual(observed, s.CallJournal()[0]) || observed.Finished.IsZero() {
 				t.Fatalf("completion not final: %+v", observed)
 			}
-			if row == "frame" {
+			if string(observed.Arguments) != `{ "x": 1 }` {
+				t.Fatalf("arrival callback changed journal arguments: %s", observed.Arguments)
+			}
+			if row == "rpc_error" {
+				if observed.Outcome != "forwarded" || string(observed.RPCError) != `{"code":-32602,"message":"invalid arguments"}` {
+					t.Fatalf("RPC error record %+v", observed)
+				}
+			} else if row == "frame" {
 				if observed.Outcome != "too_large" || string(observed.Result) != `{"content":[{"text":"large","type":"text"}],"isError":true}` {
 					t.Fatalf("frame result %+v", observed)
 				}
@@ -185,9 +204,19 @@ func TestCompletionFinalRecords(t *testing.T) {
 				t.Fatalf("credential record %+v", observed)
 			}
 			// Mutating the callback's byte slices must not mutate the journal.
-			observed.Result[0] = '!'
-			if s.CallJournal()[0].Result[0] != '{' {
-				t.Fatal("callback record aliases journal")
+			// Copy the bytes: a CallRecord copy still shares its slices.
+			journal := s.CallJournal()[0]
+			before := []string{string(journal.Arguments), string(journal.Result), string(journal.RPCError)}
+			observed.Arguments[0] = '!'
+			if len(observed.Result) != 0 {
+				observed.Result[0] = '!'
+			}
+			if len(observed.RPCError) != 0 {
+				observed.RPCError[0] = '!'
+			}
+			journal = s.CallJournal()[0]
+			if after := []string{string(journal.Arguments), string(journal.Result), string(journal.RPCError)}; !reflect.DeepEqual(after, before) {
+				t.Fatalf("callback record aliases journal: %q, was %q", after, before)
 			}
 		})
 	}
