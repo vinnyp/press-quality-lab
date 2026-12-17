@@ -433,7 +433,11 @@ func TestSteeringLoggedSecondHelper(t *testing.T) {
 				}
 				return agent.Observations{End: "result", Cost: &cost}, nil
 			}
-			trial, _ := runSteeringTrial(context.Background(), a, o)
+			trial, err := runSteeringTrial(context.Background(), a, o)
+			var reconnect *gateway.HarnessError
+			if !errors.As(err, &reconnect) {
+				t.Fatalf("second helper error lost: %v", err)
+			}
 			end := "harness_stop"
 			var reported *string
 			if late {
@@ -521,10 +525,10 @@ func TestSteeringLoggedInterruptWinsCancelledSend(t *testing.T) {
 			<-ctx.Done()
 			return agent.Observations{}, ctx.Err()
 		}}
-		trial, _ := runSteeringTrial(ctx, a, base)
+		trial, err := runSteeringTrial(ctx, a, base)
 		cancel()
-		if trial.Snapshot.End != "interrupt" {
-			t.Fatalf("iteration %d: %+v", i, trial.Snapshot)
+		if trial.Snapshot.End != "interrupt" || !errors.Is(err, context.Canceled) {
+			t.Fatalf("iteration %d: %+v err=%v", i, trial.Snapshot, err)
 		}
 	}
 }
@@ -713,7 +717,10 @@ func TestSteeringLoggedCompletion(t *testing.T) {
 				}
 				return agent.Observations{End: "result"}, nil
 			}
-			trial, _ := runSteeringTrial(context.Background(), a, o)
+			trial, err := runSteeringTrial(context.Background(), a, o)
+			if err != nil {
+				t.Fatal(err)
+			}
 			select {
 			case <-closed:
 			default:

@@ -225,8 +225,11 @@ func DecideTrial(f TrialFacts) (TrialDecision, error) {
 	for _, e := range events {
 		d.Events = append(d.Events, e.CountedEvent)
 	}
-	bounded := len(d.Calls) > 4096 || len(d.Upstream) > 4096 || len(d.Events) > 4096 || len(f.Models) > 4096
-	beforeBound := len(d.Calls) > 4096 || len(d.Upstream)-lateUpstream > 4096 || len(d.Events)-lateEvents > 4096 || len(f.Models) > 4096
+	pastBound := func(upstream, events int) bool {
+		return len(d.Calls) > 4096 || upstream > 4096 || events > 4096 || len(f.Models) > 4096
+	}
+	bounded := pastBound(len(d.Upstream), len(d.Events))
+	beforeBound := pastBound(len(d.Upstream)-lateUpstream, len(d.Events)-lateEvents)
 	evidence := map[string]bool{}
 	add := func(row string, after bool) {
 		if old, ok := evidence[row]; !ok || old {
@@ -253,7 +256,7 @@ func DecideTrial(f TrialFacts) (TrialDecision, error) {
 			d.ErroredRow = &row
 			d.ErrorAfterEnd = after
 			d.ErrorLevel = "trial"
-			if slices.Contains([]string{"operator_interrupt", "claude_credential_seen", "relay_failure", "request_bound", "usage_limit"}, row) {
+			if slices.Contains(runLevelRows, row) {
 				d.ErrorLevel = "run"
 			}
 			break

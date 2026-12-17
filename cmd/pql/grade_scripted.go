@@ -150,7 +150,7 @@ func newSteeringAgent(data []byte) (steeringAgentDescription, error) {
 	if err != nil {
 		return steeringAgentDescription{}, err
 	}
-	sampling, ok := strictjson.Read(s.Sampling, strictjson.Bounds{Bytes: len(s.Sampling), Depth: 64, NumberChars: 128, ExponentDigits: 8}, nil)
+	sampling, ok := readScriptedSampling(s)
 	if !ok {
 		return steeringAgentDescription{}, errors.New("invalid sampling")
 	}
@@ -159,13 +159,18 @@ func newSteeringAgent(data []byte) (steeringAgentDescription, error) {
 	}}
 	return description, nil
 }
+
+func readScriptedSampling(s *scripted.AgentScript) (any, bool) {
+	return strictjson.Read(s.Sampling, strictjson.Bounds{Bytes: len(s.Sampling), Depth: 64, NumberChars: 128, ExponentDigits: 8}, nil)
+}
+
 func configureSteeringAgent(d *grade.Dependencies) {
 	d.SteeringSampling = func(data []byte) (any, error) {
 		s, e := scripted.ReadAgentScriptBytes(data)
 		if e != nil {
 			return nil, e
 		}
-		v, _ := strictjson.Read(s.Sampling, strictjson.Bounds{Bytes: len(s.Sampling), Depth: 64, NumberChars: 128, ExponentDigits: 8}, nil)
+		v, _ := readScriptedSampling(s)
 		return v, nil
 	}
 }

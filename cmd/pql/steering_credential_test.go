@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
-	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 	"net"
 	"testing"
 )
@@ -113,11 +112,11 @@ func TestSteeringCloseKeepsRealError(t *testing.T) {
 }
 
 func TestSteeringScanFaultSurvivesRelayCleanup(t *testing.T) {
-	relay := &unconfined.RelayClient{}
+	relayFault := errors.New("synthetic relay fault")
 	_, scanErr := steeringReportCredential([]relaywire.Exchange{{Request: json.RawMessage(`{"body":false}`)}}, nil, func(string) bool { return false })
-	err := steeringRelayCloseError(scanErr, relay.Err())
+	err := steeringRelayCloseError(errors.Join(scanErr, relayFault), relayFault)
 	var engine *steeringEngineFault
-	if !errors.As(err, &engine) || !errors.Is(err, scanErr) {
+	if !errors.As(err, &engine) || !errors.Is(err, scanErr) || errors.Is(err, relayFault) {
 		t.Fatalf("relay cleanup consumed engine scan fault: %v", err)
 	}
 }

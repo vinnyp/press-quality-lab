@@ -61,6 +61,10 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	var observeMu sync.Mutex
 	var observationErr error
 	var launchRows []string
+	failure := func(row string, step int, cause error) *agent.LaunchFailure {
+		launch, prompt := o.Launch.Launch, o.Launch.Prompt
+		return &agent.LaunchFailure{Launch: &launch, Prompt: &prompt, Row: row, Step: step, Cause: cause, Cost: trial.Session.Cost}
+	}
 	reportLocked := func(row string) {
 		if promptSent.Load() && ctx.Err() != nil && log.Snapshot().End == "" {
 			if e := log.ReportEvidence("operator_interrupt"); e != nil {
@@ -86,6 +90,14 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			if e != nil {
 				observationErr = errors.Join(observationErr, &steeringEngineFault{e})
 			}
+		}
+	}
+	addCurrentLaunchRows := func() {
+		if ctx.Err() != nil {
+			launchRows = append(launchRows, "launch_interrupted")
+		}
+		if o.RelayEnded != nil && o.RelayEnded() {
+			launchRows = append(launchRows, "launch_relay")
 		}
 	}
 	report := func(row string) { observeMu.Lock(); defer observeMu.Unlock(); reportLocked(row) }
@@ -133,23 +145,16 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		}
 		err = errors.Join(err, stopErr, observationErr)
 		if promptSent.Load() && err != nil && len(log.Snapshot().Evidence) == 0 {
-			var engine *steeringEngineFault
-			if !errors.As(err, &engine) && steeringServeError(err) != nil {
+			if !isSteeringEngineFault(err) && steeringServeError(err) != nil {
 				reportLocked("gateway_failure")
 			}
 		}
 		trial.Snapshot = log.Snapshot()
 		if trial.Snapshot.End == "" {
-			var engine *steeringEngineFault
-			if errors.As(err, &engine) {
+			if isSteeringEngineFault(err) {
 				return
 			}
-			if ctx.Err() != nil {
-				launchRows = append(launchRows, "launch_interrupted")
-			}
-			if o.RelayEnded != nil && o.RelayEnded() {
-				launchRows = append(launchRows, "launch_relay")
-			}
+			addCurrentLaunchRows()
 			var failed *agent.LaunchFailure
 			if errors.As(err, &failed) {
 				launchRows = append(launchRows, failed.Row)
@@ -172,8 +177,9 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 				if failed != nil && row == failed.Row {
 					step = failed.Step
 				}
-				launch, prompt := o.Launch.Launch, o.Launch.Prompt
-				err = &agent.LaunchFailure{Launch: &launch, Prompt: &prompt, Row: row, Step: step, Cost: cost, Cause: err}
+				failed = failure(row, step, err)
+				failed.Cost = cost
+				err = failed
 			}
 		}
 	}()
@@ -187,10 +193,6 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			<-interrupted
 		}
 	}()
-	failure := func(row string, step int, cause error) *agent.LaunchFailure {
-		launch, prompt := o.Launch.Launch, o.Launch.Prompt
-		return &agent.LaunchFailure{Launch: &launch, Prompt: &prompt, Row: row, Step: step, Cause: cause, Cost: trial.Session.Cost}
-	}
 	// Forwarded is the run's frozen selection; only exchange bounds are read here.
 	o.Gateway.ToolCalls = map[string]int{}
 	mcpSection := liveObject(o.Live["mcp"])
@@ -229,8 +231,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	}
 	server, err := startSteeringGateway(o.Gateway)
 	if err != nil {
-		var engine *steeringEngineFault
-		if errors.As(err, &engine) {
+		if isSteeringEngineFault(err) {
 			return trial, err
 		}
 		if relayFailed {
@@ -450,12 +451,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		observeMu.Unlock()
 		return trial, failure("launch_isolation", 8, errors.New("claude credential before prompt"))
 	}
-	if ctx.Err() != nil {
-		launchRows = append(launchRows, "launch_interrupted")
-	}
-	if o.RelayEnded != nil && o.RelayEnded() {
-		launchRows = append(launchRows, "launch_relay")
-	}
+	addCurrentLaunchRows()
 	if row, _, decideErr := steering.DecideLaunch(launchRows, nil); decideErr != nil || row != "" {
 		observeMu.Unlock()
 		if decideErr != nil {
@@ -499,8 +495,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	// A transport error without an agent result stops the running trial. A
 	// completed result, even alongside a later error, is committed first.
 	if err != nil && unwritten == nil && end != "result" && end != "turn_limit" && end != "dollar_limit" {
-		var engine *steeringEngineFault
-		if !errors.As(err, &engine) {
+		if !isSteeringEngineFault(err) {
 			transportFailedLocked()
 		}
 	}

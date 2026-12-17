@@ -57,8 +57,8 @@ func TestSteeringLoggedRunLaunchFailureWinsStop(t *testing.T) {
 	f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false)
 	f.args = append([]string{"-test.run=^TestSteeringDescriptionProcess$", "--"}, f.args...)
 	_, out, diag, _ := f.run(t, "5.78", true)
-	member := diag["steering"].(strictjson.Object)
-	if member["stop"] != "launch_failed" || member["launch_failures"] != strictjson.Number("1") {
+	member, ok := diag["steering"].(strictjson.Object)
+	if !ok || member["stop"] != "launch_failed" || member["launch_failures"] != strictjson.Number("1") {
 		t.Fatalf("launch failure lost to model stop: %s %s", out, diag)
 	}
 	launches, err := f.trials.Launches(f.path)

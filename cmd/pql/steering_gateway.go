@@ -144,3 +144,8 @@ func steeringOpenError(frame relaywire.Open, ready <-chan struct{}, err error) e
 type steeringEngineFault struct{ error }
 
 func (e *steeringEngineFault) Unwrap() error { return e.error }
+
+func isSteeringEngineFault(err error) bool {
+	var fault *steeringEngineFault
+	return errors.As(err, &fault)
+}

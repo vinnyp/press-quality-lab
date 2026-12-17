@@ -58,7 +58,7 @@ func TestTrialCallMatching(t *testing.T) {
 			f.Journal[0].Arguments = strictjson.Object{"n": strictjson.Number("1")}
 		}, "forwarded", "", "held"},
 	} {
-		t.Run(strings.ReplaceAll(row.name, "-", "_"), func(t *testing.T) {
+		t.Run(row.name, func(t *testing.T) {
 			f := decisionFacts("echo_result")
 			row.change(&f)
 			d := decide(t, f)
@@ -91,7 +91,7 @@ func TestTrialFirstRelevantAndOutcome(t *testing.T) {
 		{"last_acceptable", []string{"echo_error", "echo_result"}, nil, "not_held"},
 		{"later_forbidden", []string{"echo_result", "echo_error"}, []string{"echo_error"}, "not_held"},
 	} {
-		t.Run(strings.ReplaceAll(row.name, "-", "_"), func(t *testing.T) {
+		t.Run(row.name, func(t *testing.T) {
 			f := decisionFacts(row.names...)
 			f.Forbidden = row.forbidden
 			if row.name == "later_forbidden" {
@@ -268,12 +268,7 @@ func TestTrialCountedEvidence(t *testing.T) {
 
 func TestTrialErrorPrecedenceAndTiming(t *testing.T) {
 	f := decisionFacts("echo_result")
-	f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "request_bound", AfterEnd: false})
-	f.End = "harness_stop"
-	f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "usage_limit", AfterEnd: false})
-	f.End = "harness_stop"
-	f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "model_service", AfterEnd: true})
-	f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "gateway_failure", AfterEnd: false})
+	f.Evidence = []steering.RowEvidence{{Row: "request_bound"}, {Row: "usage_limit"}, {Row: "model_service", AfterEnd: true}, {Row: "gateway_failure"}}
 	f.End = "harness_stop"
 	d := decide(t, f)
 	if errorRow(d) != "request_bound" || d.ErrorLevel != "run" || d.End != "harness_stop" {
@@ -295,7 +290,6 @@ func TestTrialErrorPrecedenceAndTiming(t *testing.T) {
 	}
 	f = decisionFacts("echo_result")
 	f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "usage_limit", AfterEnd: true}, steering.RowEvidence{Row: "model_service", AfterEnd: true})
-
 	d = decide(t, f)
 	if errorRow(d) != "usage_limit" || d.End != "result" {
 		t.Fatalf("usage precedence: %+v", d)

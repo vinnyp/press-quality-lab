@@ -72,7 +72,6 @@ func (l *TrialLog) ReportEvidence(row string) error {
 	if retry {
 		row = "model_service"
 	}
-	// Pairing and recovery decide these two rows; nothing reports them as evidence.
 	if !slices.Contains(trialRowOrder, row) || row == "call_mismatch" || row == "recovered" {
 		return fmt.Errorf("trial row %q cannot be reported", row)
 	}
@@ -135,4 +134,8 @@ func (l *TrialLog) Snapshot() TrialSnapshot {
 	return s
 }
 
-var trialRowOrder = []string{"operator_interrupt", "claude_credential_seen", "relay_failure", "request_bound", "usage_limit", "recovered", "model_service", "transcript_truncated", "transcript_unclassified", "permission_mode", "call_mismatch", "gateway_failure", "record_bound"}
+// runLevelRows are the rows that end the whole run. They come first in the
+// order that picks a trial's row.
+var runLevelRows = []string{"operator_interrupt", "claude_credential_seen", "relay_failure", "request_bound", "usage_limit"}
+
+var trialRowOrder = append(slices.Clone(runLevelRows), "recovered", "model_service", "transcript_truncated", "transcript_unclassified", "permission_mode", "call_mismatch", "gateway_failure", "record_bound")

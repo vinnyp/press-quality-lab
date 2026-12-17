@@ -205,8 +205,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 	server, err := startSteeringGateway(options)
 	if err != nil {
 		var subject *gateway.SubjectStartError
-		var engine *steeringEngineFault
-		if errors.As(err, &engine) || !errors.As(err, &subject) {
+		if isSteeringEngineFault(err) || !errors.As(err, &subject) {
 			return result, err
 		}
 		result.Failures = append(result.Failures, record.SteeringLaunchFailure{Row: "launch_subject"})
@@ -332,8 +331,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 			return e
 		}, CredentialSeen: credentialSeen, BeforePromptReports: source.steeringReports, ReportBarrier: source.steeringReportBarrier, WatchReports: source.watchSteeringReports, Reports: source.steeringReports})
 		cancelTrial()
-		var engine *steeringEngineFault
-		if errors.As(e, &engine) {
+		if isSteeringEngineFault(e) {
 			return result, e
 		}
 		if promptSent {
