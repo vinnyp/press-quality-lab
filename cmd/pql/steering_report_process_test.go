@@ -24,6 +24,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/mcp"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 	"github.com/vinnyp/press-quality-lab/internal/scripted"
+	"github.com/vinnyp/press-quality-lab/internal/steering"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
@@ -193,8 +194,8 @@ func TestSteeringReportScenario(t *testing.T) {
 		if !errors.As(err, &launch) || launch.Row != "launch_isolation" || trial.Observations.End != "" {
 			t.Fatalf("in-flight pre-prompt report: error=%v observations=%+v", err, trial.Observations)
 		}
-	} else if err != nil || !slices.Contains(trial.Observations.Evidence, "claude_credential_seen") || trial.Observations.End != "harness_stop" || trial.CredentialAfterEnd {
-		t.Fatalf("arriving report did not stop agent: error=%v observations=%+v after_end=%v", err, trial.Observations, trial.CredentialAfterEnd)
+	} else if err != nil || !slices.ContainsFunc(trial.Snapshot.Evidence, func(e steering.RowEvidence) bool { return e.Row == "claude_credential_seen" && !e.AfterEnd }) || trial.Observations.End != "harness_stop" {
+		t.Fatalf("arriving report did not stop agent: error=%v observations=%+v after_end=%v", err, trial.Observations, trial.Snapshot.Evidence)
 	}
 	select {
 	case err := <-requestDone:

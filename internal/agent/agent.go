@@ -99,3 +99,10 @@ type Observations struct {
 type CredentialScanner interface {
 	ContainsClaudeCredential(string) bool
 }
+
+// PromptWriteError reports a user prompt that could not be written to the agent.
+// No result or reported trial cost can be attributed to that prompt.
+type PromptWriteError struct{ Cause error }
+
+func (e *PromptWriteError) Error() string { return "write agent prompt: " + e.Cause.Error() }
+func (e *PromptWriteError) Unwrap() error { return e.Cause }

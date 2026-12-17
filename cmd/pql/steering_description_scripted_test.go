@@ -10,12 +10,18 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
+	"syscall"
 	"testing"
 )
 
 type descriptionTestAgent struct {
 	agent.Agent
-	identity string
+	identity      string
+	lateInterrupt bool
+	mu            sync.Mutex
+	trialContext  context.Context
+	completed     bool
 }
 
 func (a *descriptionTestAgent) Launch(ctx context.Context, o agent.LaunchOptions) (agent.SessionReport, error) {
@@ -23,6 +29,30 @@ func (a *descriptionTestAgent) Launch(ctx context.Context, o agent.LaunchOptions
 		return agent.SessionReport{}, &agent.LaunchFailure{Row: "launch_helper", Cause: errors.New("description build identity was not passed to listener")}
 	}
 	return a.Agent.Launch(ctx, o)
+}
+
+func (a *descriptionTestAgent) Send(ctx context.Context, text string) (agent.Observations, error) {
+	observation, err := a.Agent.Send(ctx, text)
+	a.mu.Lock()
+	a.trialContext = ctx
+	a.completed = observation.End == "result"
+	a.mu.Unlock()
+	return observation, err
+}
+func (a *descriptionTestAgent) Stop() error {
+	a.mu.Lock()
+	ctx, completed := a.trialContext, a.completed
+	a.completed = false
+	a.mu.Unlock()
+	err := a.Agent.Stop()
+	if a.lateInterrupt && completed {
+		signalErr := syscall.Kill(os.Getpid(), syscall.SIGINT)
+		err = errors.Join(err, signalErr)
+		if signalErr == nil {
+			<-ctx.Done()
+		}
+	}
+	return err
 }
 
 func TestSteeringDescriptionProcess(t *testing.T) {
@@ -41,7 +71,7 @@ func TestSteeringDescriptionProcess(t *testing.T) {
 		if err != nil {
 			return description, err
 		}
-		description.Agent = &descriptionTestAgent{Agent: description.Agent, identity: description.BuildID}
+		description.Agent = &descriptionTestAgent{Agent: description.Agent, identity: description.BuildID, lateInterrupt: os.Getenv("PQL_TEST_LATE_INTERRUPT") == "1"}
 		version := "2.1.346 (Claude Code)"
 		description.ClaudeCodeVersion = &version
 		description.ClaudeCode = &store.ClaudeCodeCopy{Path: "/synthetic/claude", Digest: strings.Repeat("a", 64)}

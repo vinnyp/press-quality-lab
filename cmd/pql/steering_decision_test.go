@@ -19,7 +19,7 @@ import (
 func TestSteeringUnjournaledTranscript(t *testing.T) {
 	// A completed non-error tool_result with no gateway arrival is neither
 	// rejected nor unsent. The script cannot emit this stream shape.
-	trial := pql.SteeringTrial{Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "mcp__service__echo_result", Arguments: json.RawMessage(`{}`), Reply: json.RawMessage(`{"isError":false,"content":[]}`)}}}}
+	trial := pql.SteeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "mcp__service__echo_result", Arguments: json.RawMessage(`{}`), Reply: json.RawMessage(`{"isError":false,"content":[]}`)}}}}
 	f, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, livemask.New(nil, nil))
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +36,7 @@ func TestSteeringUnjournaledTranscript(t *testing.T) {
 func TestSteeringFinalMaskAndWindow(t *testing.T) {
 	m := livemask.New(nil, nil)
 	m.AddValue("synthetic&value123")
-	trial := pql.SteeringTrial{Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo_result", Arguments: json.RawMessage(`{"key":"synthetic&value123"}`)}}}, Journal: []gateway.CallRecord{{Tool: "echo_result", Outcome: gateway.OutcomeForwarded, Arguments: json.RawMessage(`{"key":"synthetic&value123"}`), Result: json.RawMessage(`{"isError":true}`)}}, Exchanges: []relaywire.Exchange{{Invocation: "trial:segment:call:1", Class: "remote-failed", Response: json.RawMessage(`{"status":500}`), Attribution: json.RawMessage(`{"closed":"completed"}`)}}}
+	trial := pql.SteeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo_result", Arguments: json.RawMessage(`{"key":"synthetic&value123"}`)}}}, Journal: []gateway.CallRecord{{Tool: "echo_result", Outcome: gateway.OutcomeForwarded, Arguments: json.RawMessage(`{"key":"synthetic&value123"}`), Result: json.RawMessage(`{"isError":true}`)}}, Exchanges: []relaywire.Exchange{{Invocation: "trial:segment:call:1", Class: "remote-failed", Response: json.RawMessage(`{"status":500}`), Attribution: json.RawMessage(`{"closed":"completed"}`)}}}
 	f, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, m)
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestSteeringMaskedArgumentValues(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			m := livemask.New(nil, nil)
 			m.AddValue(row.value)
-			trial := pql.SteeringTrial{Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo_result", Arguments: json.RawMessage(row.arguments), Unsent: true}}}}
+			trial := pql.SteeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo_result", Arguments: json.RawMessage(row.arguments), Unsent: true}}}}
 			f, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, m)
 			if err != nil {
 				t.Fatal(err)
@@ -93,7 +93,7 @@ func TestSteeringCredentialEvent(t *testing.T) {
 			if row.subjectError {
 				result = json.RawMessage(`{"isError":true}`)
 			}
-			trial := pql.SteeringTrial{Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo_result", Arguments: json.RawMessage(`{}`)}}}, Journal: []gateway.CallRecord{{Tool: "echo_result", Arguments: json.RawMessage(`{}`), Result: result, Outcome: gateway.OutcomeForwarded, CredentialSeen: row.seen}}}
+			trial := pql.SteeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo_result", Arguments: json.RawMessage(`{}`)}}}, Journal: []gateway.CallRecord{{Tool: "echo_result", Arguments: json.RawMessage(`{}`), Result: result, Outcome: gateway.OutcomeForwarded, CredentialSeen: row.seen}}}
 			facts, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, livemask.New(nil, nil))
 			if err != nil {
 				t.Fatal(err)
@@ -137,7 +137,7 @@ func TestSteeringRelayCredentialEvent(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			trial := pql.SteeringTrial{Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo_result", Arguments: json.RawMessage(`{}`)}}}, Journal: []gateway.CallRecord{{Tool: "echo_result", Arguments: json.RawMessage(`{}`), Result: json.RawMessage(`{"content":[],"isError":false}`), Outcome: gateway.OutcomeForwarded}}, Exchanges: []relaywire.Exchange{{Invocation: row.invocation, Class: "answered", Request: json.RawMessage(`{"target":"/items?key=synthetic-issued-session"}`), Response: raw, Attribution: json.RawMessage(`{"closed":"completed"}`)}}}
+			trial := pql.SteeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo_result", Arguments: json.RawMessage(`{}`)}}}, Journal: []gateway.CallRecord{{Tool: "echo_result", Arguments: json.RawMessage(`{}`), Result: json.RawMessage(`{"content":[],"isError":false}`), Outcome: gateway.OutcomeForwarded}}, Exchanges: []relaywire.Exchange{{Invocation: row.invocation, Class: "answered", Request: json.RawMessage(`{"target":"/items?key=synthetic-issued-session"}`), Response: raw, Attribution: json.RawMessage(`{"closed":"completed"}`)}}}
 			facts, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, m)
 			if err != nil {
 				t.Fatal(err)

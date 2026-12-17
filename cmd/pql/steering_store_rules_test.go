@@ -29,7 +29,7 @@ func TestSteeringStoreArgumentDigest(t *testing.T) {
 			if !strings.HasPrefix(value, "sk-ant-") {
 				m.AddValue(value)
 			}
-			trial := steeringTrial{Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo", Arguments: raw}}}, Journal: []gateway.CallRecord{{Tool: "echo", Arguments: raw, Outcome: gateway.OutcomeForwarded}}}
+			trial := steeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo", Arguments: raw}}}, Journal: []gateway.CallRecord{{Tool: "echo", Arguments: raw, Outcome: gateway.OutcomeForwarded}}}
 			facts, err := steeringTrialFacts(trial, []string{"echo"}, []string{"echo"}, nil, m)
 			if err != nil {
 				t.Fatal(err)
@@ -67,7 +67,7 @@ func TestSteeringStoreArgumentDigest(t *testing.T) {
 
 func TestSteeringServedModelNormalization(t *testing.T) {
 	models := []string{"", strings.Repeat("a", 65), "bad/model", "é", "<synthetic>", "Model._:-09", strings.Repeat("a", 64)}
-	f, err := steeringTrialFacts(steeringTrial{Observations: agent.Observations{Models: models}}, nil, nil, nil, livemask.New(nil, nil))
+	f, err := steeringTrialFacts(steeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{Models: models}}, nil, nil, nil, livemask.New(nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestSteeringInterleavedRelayEvents(t *testing.T) {
 	exchange("trial:other:call:1", 503)
 	xs, rs, order := source.steeringReports("segment")
 	raw := json.RawMessage(`{}`)
-	trial := steeringTrial{Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo", Arguments: raw}}}, Journal: []gateway.CallRecord{{Tool: "echo", Arguments: raw, Outcome: gateway.OutcomeForwarded}}, Exchanges: xs, Refusals: rs, ReportOrder: order}
+	trial := steeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo", Arguments: raw}}}, Journal: []gateway.CallRecord{{Tool: "echo", Arguments: raw, Outcome: gateway.OutcomeForwarded}}, Exchanges: xs, Refusals: rs, ReportOrder: order}
 	facts, err := steeringTrialFacts(trial, []string{"echo"}, []string{"echo"}, nil, livemask.New(nil, nil))
 	if err != nil {
 		t.Fatal(err)

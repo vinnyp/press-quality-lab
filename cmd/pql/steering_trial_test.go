@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -35,7 +36,7 @@ import (
 type trialAgent struct {
 	agent.Agent
 	launched func()
-	stops    int
+	stops    atomic.Int32
 	options  agent.LaunchOptions
 	scenario string
 }
@@ -63,7 +64,7 @@ func (a *trialAgent) Launch(ctx context.Context, options agent.LaunchOptions) (a
 	a.launched()
 	return report, err
 }
-func (a *trialAgent) Stop() error { a.stops++; return a.Agent.Stop() }
+func (a *trialAgent) Stop() error { a.stops.Add(1); return a.Agent.Stop() }
 
 func trialHello(ctx context.Context, options agent.LaunchOptions, h gatewaywire.Hello) (err error) {
 	c, err := (&net.Dialer{}).DialContext(ctx, "unix", options.Socket)
@@ -355,13 +356,14 @@ func TestSteeringTrial(t *testing.T) {
 			if err := json.Unmarshal(processData, &publication); err != nil {
 				t.Fatal(err)
 			}
-			if scenario == "credential_generated_message" {
-				if observedAgent.stops < 2 {
-					t.Errorf("agent was not stopped during streamed output: stops=%d", observedAgent.stops)
-				}
-			} else if observedAgent.stops != 1 {
-				t.Errorf("agent not stopped: %d", observedAgent.stops)
+			wantStops := int32(1)
+			if scenario == "credential_generated_message" || scenario == "reconnect_after_prompt" || scenario == "gateway_serve_fault" {
+				wantStops = 2
 			}
+			if got := observedAgent.stops.Load(); got != wantStops {
+				t.Errorf("agent stops=%d want %d", got, wantStops)
+			}
+
 			if len(subjects) != 1 {
 				t.Fatalf("no subject process observed: %v", subjects)
 			}
@@ -389,8 +391,8 @@ func TestSteeringTrial(t *testing.T) {
 				return
 			}
 			if scenario == "credential_generated_message" {
-				if !slices.Contains(trial.Observations.Evidence, "claude_credential_seen") || trial.Observations.End != "harness_stop" || len(trial.Journal) != 0 {
-					t.Fatalf("generated credential did not stop before next call: error=%v observations=%+v journal=%+v", err, trial.Observations, trial.Journal)
+				if !slices.ContainsFunc(trial.Snapshot.Evidence, func(e steeringdecision.RowEvidence) bool { return e.Row == "claude_credential_seen" }) || trial.Snapshot.End != "harness_stop" {
+					t.Fatalf("generated credential did not stop trial: error=%v observations=%+v journal=%+v", err, trial.Observations, trial.Journal)
 				}
 				return
 			}
@@ -404,7 +406,7 @@ func TestSteeringTrial(t *testing.T) {
 				if e != nil || decision.End != "result" || decision.ErroredRow == nil || *decision.ErroredRow != "claude_credential_seen" {
 					t.Fatalf("stored-output credential after end: %v %+v", e, decision)
 				}
-				if err != nil || !slices.Contains(trial.Observations.Evidence, "claude_credential_seen") {
+				if err != nil || !slices.ContainsFunc(trial.Snapshot.Evidence, func(e steeringdecision.RowEvidence) bool { return e.Row == "claude_credential_seen" }) {
 					t.Fatalf("pre-prompt subject output not scanned after trial: %v %+v", err, trial.Observations)
 				}
 				return

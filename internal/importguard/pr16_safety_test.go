@@ -300,8 +300,10 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"cmd/pql/steering_credential_test.go":              "9f53f1bc171377b0feee5c8f2af508a555b85f1da0ce2d05a95a1057f97640f7",
-	"cmd/pql/steering_report_process_test.go":          "eb3fd24f90a9cf8c081fa86cfdc790973bfe480e394c6820edb8054492ba758d",
+	"cmd/pql/steering_run_trial_log_scripted_test.go":  "f5f4fa70b91b8ff762ab4c524d2d5fcd881a0b3d901c52f8017aa95d2b71dd1e",
+	"cmd/pql/steering_trial_log_test.go":               "952e9331bdf747cb7ec292d648677d0d2c443b2ed04e5eb464db9b4e2a852768",
+	"cmd/pql/steering_credential_test.go":              "ca38568fb7ac34adfc9a9d3ee488a7a142d64bedd020773cef288c2155598aaf",
+	"cmd/pql/steering_report_process_test.go":          "f03364019bc2d3f8f025978e4e830b45954b1ed050652633e842c699e5903121",
 	"cmd/pql/steering_report_api_process_test.go":      "cef8d00b68e9e4588e6271a17d1b90ee63302cc80e4171bfc533054757351386",
 	"cmd/pql/steering_launch_fault_test.go":            "b0017828cb2ab87c9fabe38df9f2b34699767d86b62c99e5377a911dc4fe0864",
 	"internal/unconfined/steering_recovery_test.go":    "acda76304a860d031bc7f91e9cfcf5b748bfd5eb1a7ab52287d11a01fc39747c",
@@ -310,7 +312,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/steering_refusal_process_test.go":         "e29fb2af7cb79a9ab4c1bbc0b4b48ca2d8c7241ed8419f38529e999e767f4531",
 	"cmd/pql/trial_seams_scripted_test.go":             "c4e6c4e8b3cb6ec7847ecef24e16f47f87969ee7a4a799fc8b8c6f944505c959",
 	"internal/store/subject_lock_test.go":              "0138c166a47760f1ce2a8e70a999276ede9144a3cb2bf5981e067adf11afd3fe",
-	"cmd/pql/steering_trial_test.go":                   "d1a4f33ffb229be7185f1dfa5d1587c2f5b2b996893157253eb5eb1c3806ce1d",
+	"cmd/pql/steering_trial_test.go":                   "a0047f217bee621a2a80f3c9af861630bc5bdf99bf51c74e63d4e9d5c412a763",
 	"cmd/pql/steering_callbacks_test.go":               "b13908cceed300e021d32aa4e1105bd34eb952a9074b1d26090e5372cacaaa9d",
 	"cmd/pql/steering_relay_process_test.go":           "313e101fc930be48c06fc0597309dcab1ce3dff678fb4ceef1d820011784c679",
 	"internal/scripted/agent_test.go":                  "f630fc249895866f95490819cedcef79959e9b602acab985a0689cb4e7473fe3",
