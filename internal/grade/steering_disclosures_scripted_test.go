@@ -15,7 +15,7 @@ import (
 )
 
 func TestSteeringPlanOnlyDisclosures(t *testing.T) {
-	for _, name := range []string{"certain_P0", "outside_forwarded", "acceptable_forwarded", "no_frozen", "earlier_pool"} {
+	for _, name := range []string{"certain_P0", "outside_forwarded", "acceptable_forwarded", "no_frozen", "earlier_pool", "no_frozen_earlier_pool"} {
 		t.Run(name, func(t *testing.T) {
 			o, d := steeringFaultFixture(t)
 			o.JSON = false
@@ -32,10 +32,12 @@ func TestSteeringPlanOnlyDisclosures(t *testing.T) {
 				if name == "acceptable_forwarded" {
 					served = json.RawMessage(`{"tools":[{"name":"list_items","description":"Synthetic lookup","inputSchema":{"type":"object"}}]}`)
 				}
-				if err := trials.WriteFrozen(path, store.FrozenList{Digest: "served", Served: served}); err != nil {
-					t.Fatal(err)
+				if name != "no_frozen_earlier_pool" {
+					if err := trials.WriteFrozen(path, store.FrozenList{Digest: "served", Served: served}); err != nil {
+						t.Fatal(err)
+					}
 				}
-				if name != "certain_P0" && name != "earlier_pool" {
+				if name != "certain_P0" && name != "earlier_pool" && name != "no_frozen_earlier_pool" {
 					return
 				}
 				s, e := subject.Parse(mustReadSteeringPlan(t, o.SubjectFile))
@@ -52,7 +54,7 @@ func TestSteeringPlanOnlyDisclosures(t *testing.T) {
 					t.Fatal(err)
 				}
 				condition := p.Condition
-				if name == "earlier_pool" {
+				if name == "earlier_pool" || name == "no_frozen_earlier_pool" {
 					condition = "earlier_condition"
 				}
 				if err := trials.WritePools(path, store.PoolSequence{Pools: []store.PoolEntry{{CheckID: id, Condition: condition, Sequence: 1}}}); err != nil {
@@ -81,11 +83,17 @@ func TestSteeringPlanOnlyDisclosures(t *testing.T) {
 					t.Fatalf("fitting earlier pool labelled not judged: %s", out.String())
 				}
 			}
+			if name == "no_frozen_earlier_pool" {
+				want := `"condition":"earlier_condition","counts":{"builds":[""],"cap_refused":0,"counted":0,"ends":{"result":5},"errored":{"model_service":5},"held":0,"sequence":1,"trials":5,"versions":[]},"judged":false,"sequence":1}`
+				if !strings.Contains(out.String(), want) || !strings.Contains(out.String(), "{"+want+" not judged") {
+					t.Fatalf("pool without frozen list must be not judged: %s", out.String())
+				}
+			}
 			want := name == "certain_P0"
 			if got := strings.Contains(out.String(), "An errored trial spends the prompt's error budget"); got != want {
 				t.Fatalf("P0 disclosure=%v want=%v: %s", got, want, out.String())
 			}
-			want = name != "no_frozen" && name != "acceptable_forwarded"
+			want = name != "no_frozen" && name != "no_frozen_earlier_pool" && name != "acceptable_forwarded"
 			if got := strings.Contains(out.String(), "None of this prompt's acceptable tools is forwarded"); got != want {
 				t.Fatalf("forwarding disclosure=%v want=%v: %s", got, want, out.String())
 			}
@@ -132,8 +140,9 @@ func TestSteeringRefusedAfterPlanPromptBeforeRecovery(t *testing.T) {
 		}
 	}
 	want := []string{
-		`{"check_id":"a67de18ed86abc0dd126017868e93adc8f6145c7c7e5bc7264bafc76f3adf6f8","condition":null,"declared_count":16,"earlier":[{"condition":"recovered_condition","counts":{"builds":[""],"cap_refused":0,"counted":0,"ends":{"interrupt":1},"errored":{"recovered":1},"held":0,"sequence":1,"trials":1,"versions":[]},"judged":true,"sequence":1}],"name":"find-listing","pool":{"builds":[],"cap_refused":0,"counted":0,"ends":{},"errored":{},"held":0,"sequence":null,"trials":0,"versions":[]}}`,
+		`{"check_id":"a67de18ed86abc0dd126017868e93adc8f6145c7c7e5bc7264bafc76f3adf6f8","condition":null,"declared_count":16,"earlier":[{"condition":"recovered_condition","counts":{"builds":[""],"cap_refused":0,"counted":0,"ends":{"interrupt":1},"errored":{"recovered":1},"held":0,"sequence":1,"trials":1,"versions":[]},"judged":false,"sequence":1}],"name":"find-listing","pool":{"builds":[],"cap_refused":0,"counted":0,"ends":{},"errored":{},"held":0,"sequence":null,"trials":0,"versions":[]}}`,
 		"1 recovered",
+		`{"condition":"recovered_condition","counts":{"builds":[""],"cap_refused":0,"counted":0,"ends":{"interrupt":1},"errored":{"recovered":1},"held":0,"sequence":1,"trials":1,"versions":[]},"judged":false,"sequence":1} not judged`,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("steering lines got=%q want=%q", got, want)

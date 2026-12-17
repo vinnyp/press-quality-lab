@@ -411,9 +411,15 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if steeringRun != nil && !o.JSON && !engineFault {
 			var lineErr error
 			if steeringRun.Kept == nil {
-				var part steering.JudgePart
-				part, lineErr = steering.BuildBoundedPart(steeringRun.Prompts, steeringRun.Pools, steeringRun.Tier)
-				steeringRun.Kept = part.Kept
+				if steeringRun.FrozenAfter == nil {
+					steeringRun.Kept = map[steering.PoolKey]bool{}
+				} else {
+					var part steering.JudgePart
+					part, lineErr = steering.BuildBoundedPart(steeringRun.Prompts, steeringRun.Pools, steeringRun.Tier)
+					if lineErr == nil {
+						steeringRun.Kept = part.Kept
+					}
+				}
 			}
 			var member strictjson.Object
 			if lineErr == nil {
