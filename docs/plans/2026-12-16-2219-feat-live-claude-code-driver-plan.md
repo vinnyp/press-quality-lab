@@ -411,7 +411,7 @@ flowchart TB
 
 ### Assumptions
 
-- A copied bundle can run a full session. Only `--version` has been shown. U5 settles it before any driver code exists.
+- A copied bundle can run a full session. Only `--version` has been shown. U5 settles it before the trial loop changes or the Claude Code process is built.
 - Claude Code writes a tool call's line before it sends the call, as the phase 6 captures suggest. If it does not, the transcript still records the order `pql` saw. Smoke 1 reports it.
 - The synthetic bundle needs no signature on Linux. Running the corpus on macOS may need an ad hoc one.
 
@@ -432,6 +432,7 @@ flowchart TB
 | A descendant keeps a pipe open or survives the stop | U10's tests | Bounded drain; a survivor is named in the guide |
 | `pql` dies between the process start and its record | Not tested; a few system calls wide | Accepted. The process has no prompt and loses its input |
 | `corpus-3` runs out of time | CI timing in PR3 | It takes 8 of 60 minutes today. Cases 118, 226 and 228 add about 3 minutes of waiting. Split the shard only if it passes 45 |
+| Claude Code updates itself between U5 and the smoke runs | U22's checklist | The smoke runs use the bundle U5 checked, kept outside the repository |
 | One failed launch uses up a smoke approval | The setup run's checklist (U22) | Check the credential, version and disk space first. A rerun needs a new approval (DR10) |
 
 ### Considered and not built
@@ -532,7 +533,7 @@ Waits on: nothing.
 **Approach:**
 1. Walk `PATH` by hand, resolve links, and require a regular executable file that does not begin with `#!`.
 2. Read LS15's policy locations under a root a test can replace.
-3. Walk the bundle through a rooted directory handle. Return a distinct error that names the entry DR4 rejects.
+3. Walk the bundle through a rooted directory handle. Return a distinct error that names the entry DR4 rejects. A link with an absolute target counts as leaving the bundle, even when it points inside the installed one, because the copy would then run the installed files.
 
 **Patterns to follow:** `LiveCopy` and its `Changed` check in `internal/throwaway/live.go`.
 
@@ -540,11 +541,11 @@ Waits on: nothing.
 - A missing, non-executable, directory or `#!` `claude` is rejected, and a link to a native file resolves.
 - Each managed-policy path on macOS and Linux is found under the test root. A dotfile and a `.txt` file in `managed-settings.d` are not.
 - A bundle with an inner link keeps modes and the link.
-- **Covers DAE12.** A link that leaves the bundle fails with an error naming the link. A named pipe fails the same way.
+- **Covers DAE12's error text; U12 covers the rest.** A link that leaves the bundle fails with an error naming the link. A named pipe and an absolute link into the installed bundle fail the same way.
 - A file laid out like a bundle but with no `Info.plist` is copied alone.
 - A source file swapped for a link during the copy is not followed.
 
-**Verification:** The tests pass on Linux with a synthetic bundle, and the dependency list is unchanged.
+**Verification:** The tests pass on Linux with a synthetic bundle, breaking any one LS15 rule fails a test that names it, and the dependency list is unchanged.
 
 ### U4. Compatibility check
 
@@ -557,7 +558,7 @@ Waits on: nothing.
 **Files:** create `cmd/pql/claude_compat_test.go`; change `gate.sh`, `internal/importguard/gate_test.go` and `internal/importguard/pr16_safety_test.go`.
 
 **Approach:**
-1. Skip unless one environment variable opts in. The gate clears that variable and confirms it is gone, as it does for the probe's.
+1. Skip unless one environment variable opts in. The gate clears that variable and confirms it is gone at the top of `gate.sh`, before any step, because this test runs in every `go test` step and not in one of its own.
 2. Use U2's renderer and proof, U3's copy, the real helper and the gateway's listener with the synthetic subject's tool list.
 3. Write the start count before each start.
 4. Report each row, the exit status, the time from TERM to exit, what closing standard input does with no prompt, and whether the fresh configuration directory gained a `remote-settings.json`.
@@ -589,6 +590,7 @@ Waits on: nothing.
 3. Start 3: TERM after the proof. Two starts stay spare.
 4. Check LS15's policy locations against the current documentation.
 5. Record organisation-delivered settings as the limit the sealed text already states, with what the starts showed.
+6. Keep one copy of the checked bundle outside the repository and record its version and executable digest. The smoke runs use it.
 
 **Test expectation:** none -- this is an approved live check with no prompt.
 
@@ -777,18 +779,21 @@ Waits on: PR2, needed before this group can start, because the driver uses its t
 
 **Goal:** A live steering plan names the real Claude Code, refuses what LS37 lists, and stores what ran.
 
-**Requirements:** DR3, DR4, DR6, DR20; DAE5, DAE10, DAE11; KTD1, KTD12, KTD18.
+**Requirements:** DR3, DR4, DR6, DR20; DAE5, DAE10, DAE11, DAE12; KTD1, KTD12, KTD18.
 
 **Dependencies:** U3, U10, U11.
 
-**Files:** `internal/grade/live_front.go`, `internal/grade/grade.go`, `internal/plan/stated.go`, `internal/plan/stated_steering.go`, `cmd/pql/live_front.go`, `cmd/pql/live_seams_scripted.go`, `cmd/pql/live_seams_released.go` and their tests.
+**Files:** `internal/grade/live_front.go`, `internal/grade/grade.go`, `internal/grade/presentation.go`, `internal/plan/stated.go`, `internal/plan/stated_steering.go`, `cmd/pql/grade.go`, `cmd/pql/live_front.go`, `cmd/pql/live_seams_scripted.go`, `cmd/pql/live_seams_released.go` and their tests.
 
 **Approach:**
 1. Check policy, then the executable and its `--version`, through a hook `cmd/pql` supplies, because `internal/grade` may not import `internal/unconfined`.
-2. Fill the plan's `claude_code` and `credential` members and add the two live notices case 098 expects.
+2. Fill the plan's `claude_code` and `credential` members. Add `steering_trials_spend` and `steering_data_to_model` after `remote_writes`, because QL26 fixes the order. `internal/plan/stated.go` adds `remote_writes` last today.
 3. Copy Claude Code after the approval is verified and before the nonce is consumed.
-4. Do not read an agent script for the live agent.
+4. Do not read an agent script for the live agent, or ask one for its sampling.
 5. In the scripted build, accept no agent as `claude-code` and honour `live-agent=none`. The released build still refuses.
+6. Write the two disclosures no code has today:
+   - QL7's scorecard sentence that Claude Code ran unconfined with the user's credential, and its shorter first sentence for the scope `steering` alone, which applies to the scripted agent too;
+   - QL45's addition to the warning printed before a live run.
 
 **Test scenarios:**
 - **Covers DAE5.** No `claude` on `PATH` gives `agent_unavailable`, exit 2.
@@ -796,8 +801,10 @@ Waits on: PR2, needed before this group can start, because the driver uses its t
 - When two causes apply, the one LS37 lists first is reported, for each neighbouring pair.
 - `--version` that exits non-zero, prints nothing, prints too much or hangs gives `agent_unavailable`.
 - `--version` runs without the Claude credential.
-- A copy whose digest differs from the plan gives `copy_changed`, exit 70, and the nonce is still usable.
-- A bundle that cannot be copied gives exit 70 with no cause, and the nonce is still usable.
+- **Covers DAE11's refusal; U17 covers its steering lines.** A copy whose digest differs from the plan gives `copy_changed`, exit 70, and the nonce is still usable.
+- **Covers DAE12.** A bundle that cannot be copied gives exit 70 with no cause, and the nonce is still usable.
+- A live plan with a writer lists `remote_writes` before the two live notices.
+- The scorecard and the warning match QL7 and QL45 for `steering` and `conformance+steering`, under the live and the scripted agent.
 - The stored launch record names the copy, and the plan names the installed file.
 - The released build still refuses with `mode_usage`.
 
@@ -811,19 +818,22 @@ Waits on: PR2, needed before this group can start, because the driver uses its t
 
 **Dependencies:** U2.
 
-**Files:** create `internal/corpusrunner/testdata/fake-claude/`; change `cmd/pql/live_seams_scripted.go` for the `trial-timeout` seam; add tests beside each.
+**Files:** create `internal/corpusrunner/testdata/fake-claude/`; change `cmd/pql/live_seams_scripted.go`, `cmd/pql/steering_run.go` and `cmd/pql/source_release_test.go` for the `trial-timeout` seam; add tests beside each.
 
 **Approach:**
 1. Install it as an app bundle linked as `claude` on the case's `PATH`.
-2. Reject any argument or variable outside its own tables, and exit non-zero.
+2. Answer `--version` with the version the case names. Reject any other argument or variable outside its own tables, and exit non-zero.
 3. Write each stream line before making the calls in it, through the real helper.
 4. Log each control request id with its subtype, for the runner's check.
+5. Read the capture's path from the bundle's resource file, so a test can supply its own capture.
+6. Pass `trial-timeout` to the trial timer, and remove it from the seams sent to `pql-relay`, which refuses a name it does not know. Add it to the seam list `cmd/pql/source_release_test.go` pins.
 
 **Test scenarios:**
 - One added, missing or reordered argument, and one added or missing variable, each makes it exit non-zero.
 - Each edit kind `corpus-inputs.md` lists changes the replay as described.
 - A second copy of the bundle behaves the same as the first.
 - The `trial-timeout` seam accepts 1 and 1199 and refuses 0 and 1200. The released build has no such seam.
+- With `trial-timeout=1` the relay starts, and a trial that hangs ends with the end kind `timeout` after about 1 second.
 
 **Verification:** Its tables cite LS16 and LS17, and no file of the renderer is imported.
 
@@ -1011,6 +1021,7 @@ Waits on: PR4, needed before this group can start, because scoring runs against 
 2. The API appends each request, redacted, to its own log.
 3. The script pairs stream calls, journal lines and API requests. It also recomputes errored rows, costs and DR12's figures.
 4. It has a mode for a subject with no API log, for smoke 2.
+5. Write a capture for the rehearsal, its stream and its control replies, for the ordinary subject's served tools. The sealed captures list the steering form's tools, so LS18's proof would refuse them here.
 
 **Execution note:** The script's author did not work on U6 to U16 and does not read the driver's code.
 
@@ -1020,7 +1031,7 @@ Waits on: PR4, needed before this group can start, because scoring runs against 
 - A missing log or an unreadable transcript is an error, never a clean result.
 - The API keeps its port and its log across two client runs.
 
-**Verification:** A whole run against the fake Claude Code, through the released binary, compares clean.
+**Verification:** A whole run against the fake Claude Code with the rehearsal capture, through the released binary, compares clean. It calls `get_item` and `create_item`.
 
 ### U22. Smoke criteria and checklist
 
@@ -1038,7 +1049,11 @@ Waits on: PR4, needed before this group can start, because scoring runs against 
    - calls that arrive before their line;
    - a helper that exits without a restart, which reads as `rejected`;
    - the time from TERM to exit.
-3. Write the checklist for each run: credential set, version unchanged since U5, free disk space, API still on its port, no credential notice.
+3. Write the checklist for each run:
+   - the credential is set, and the plan-only run printed no credential notice;
+   - the bundle U5 kept comes first on `PATH`, and the plan names its version and digest;
+   - the owner confirms the subscription has room for the run's most trials, and no other session is using it heavily;
+   - there is free disk space, and the API is still on its port.
 
 **Test expectation:** none -- documents only.
 
@@ -1084,7 +1099,7 @@ Waits on: PR5, needed before this group can start, because the runs use its merg
 1. Before the first plan, rerun U22's checklist.
 2. After the setup run, show the owner the second plan, the prompt, the tools with their effects, and `subject_calls_max`. Include the subject file itself, because the plan omits the prompt's text.
 3. Run once, after the owner approves.
-4. Keep everything that names the subject outside the repository.
+4. Keep everything that names the subject outside the repository, the comparison script's output included. None of it goes into a review brief, a review log or a pull request, or to another model provider. The person or agent that checks the run works from the files on the owner's machine.
 
 **Test expectation:** none -- an approved paid run.
 
@@ -1102,7 +1117,7 @@ Waits on: PR5, needed before this group can start, because the runs use its merg
 
 **Approach:**
 1. Record the phase's result, the scoring counts and the smoke figures in the engine plan.
-2. Ask the owner whether to delete the chosen subject's transcripts, and carry it out.
+2. Ask the owner whether to delete the chosen subject's transcripts, and carry it out. Delete the bundle copy U5 kept.
 3. Delete the probe package, its build tag, its gate steps, its CI part and the tests that require them. Keep the audit files the scripted build uses, without the old tag.
 
 **Test scenarios:**
@@ -1120,9 +1135,9 @@ Waits on: PR5, needed before this group can start, because the runs use its merg
 | `./gate.sh` | every pull request | Build, lints, unit tests in every tag set, the import guard and the frozen dependency list |
 | `./check.sh` | every pull request | The sealed digests, the published cases and record validation |
 | `PQL_LIVE_CORPUS=1 go test -tags scripted ./internal/corpusrunner` | PR2 to PR6 | The steering corpus: phase 6 cases unchanged in PR2, 59 driver cases in PR3, all 64 from PR4 |
-| Race detector, 20 repeats, on `internal/gateway`, `internal/unconfined` and the trial tests in `cmd/pql` | PR2, PR3 | Stops, drains and group kills hold under repeated runs |
+| Race detector, 20 repeats, on `internal/gateway`, `internal/unconfined` and the trial tests in `cmd/pql` | PR2, PR3 | Stops, drains and group kills hold under repeated runs. `gate.sh` turns cgo off and CI has no race run, so this is a separate run with `CGO_ENABLED=1`, and the pull request states its command and result |
 | `SCAN_COMMITS=origin/main..HEAD ./scan.sh` | every pull request | No home path, email or secret in the files or commits |
-| Mutation evidence | U2, U7 to U12, U14, U17 | Each guarded rule has a mutant that fails for the stated reason, recorded in the review log |
+| Mutation evidence | U2, U3, U7 to U12, U14, U17 | Each guarded rule has a mutant that fails for the stated reason, recorded in the review log |
 | macOS run at the final head, after Linux is green | PR1, PR3, PR4 | A real bundle is copied and starts, and the process tests hold, stated as `AGENTS.md` requires |
 | Compatibility check | PR1, once | DR1's rows on the installed version |
 | Comparison script and a non-builder's sign-off | U23, U24 | What `pql` stored matches the stream, the journal and, for smoke 1, the API's log |
@@ -1143,5 +1158,5 @@ A check that could not run its subject is reported as not run, never as a pass.
 - Private scoring is recorded as counts only.
 - The errata, the guide, `AGENTS.md`, `README.md` and the engine plan describe what was built.
 - `internal/steeringprobe` is gone. No abandoned attempt, test-only leftover or dead code remains in any diff.
-- Raw replies from U5 are deleted, and the owner has decided what happens to the chosen subject's transcripts.
+- The raw replies and the bundle copy from U5 are deleted, and the owner has decided what happens to the chosen subject's transcripts.
 - Each branch and worktree is removed when its pull request closes.
