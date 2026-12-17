@@ -256,7 +256,7 @@ func DecideTrial(f TrialFacts) (TrialDecision, error) {
 			d.ErroredRow = &row
 			d.ErrorAfterEnd = after
 			d.ErrorLevel = "trial"
-			if slices.Contains(runLevelRows, row) {
+			if slices.Contains(trialRowOrder[:runLevelRowCount], row) {
 				d.ErrorLevel = "run"
 			}
 			break

@@ -49,12 +49,12 @@ func (l *TrialLog) PromptSent() error {
 	return nil
 }
 
-// AcceptCall permits launch calls and calls while the trial is running.
+// AcceptCall permits calls only while the trial is running.
 // Every end, including the agent's own end, withholds later calls.
 func (l *TrialLog) AcceptCall() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.phase != "ended"
+	return l.phase == "running"
 }
 
 // AcceptOpenedCall rechecks a call after its relay window is acknowledged.
@@ -64,7 +64,7 @@ func (l *TrialLog) AcceptCall() bool {
 func (l *TrialLog) AcceptOpenedCall() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.phase != "ended" || l.stopRow == "relay_failure"
+	return l.phase == "running" || l.stopRow == "relay_failure"
 }
 
 // Stop is closed exactly once when evidence stops a running trial.
@@ -146,8 +146,7 @@ func (l *TrialLog) Snapshot() TrialSnapshot {
 	return s
 }
 
-// runLevelRows are the rows that end the whole run. They come first in the
-// order that picks a trial's row.
-var runLevelRows = []string{"operator_interrupt", "claude_credential_seen", "relay_failure", "request_bound", "usage_limit"}
+// runLevelRowCount counts the leading rows that end the whole run.
+const runLevelRowCount = 5
 
-var trialRowOrder = append(slices.Clone(runLevelRows), "recovered", "model_service", "transcript_truncated", "transcript_unclassified", "permission_mode", "call_mismatch", "gateway_failure", "record_bound")
+var trialRowOrder = []string{"operator_interrupt", "claude_credential_seen", "relay_failure", "request_bound", "usage_limit", "recovered", "model_service", "transcript_truncated", "transcript_unclassified", "permission_mode", "call_mismatch", "gateway_failure", "record_bound"}

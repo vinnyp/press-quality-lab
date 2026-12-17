@@ -243,8 +243,8 @@ func TestTrialInterruptKeepsEndPastBound(t *testing.T) {
 func TestTrialLogCallArrival(t *testing.T) {
 	for _, evidence := range []bool{false, true} {
 		l := steering.NewTrialLog()
-		if !l.AcceptCall() {
-			t.Fatal("launch call withheld")
+		if l.AcceptCall() {
+			t.Fatal("launch call accepted")
 		}
 		if err := l.PromptSent(); err != nil {
 			t.Fatal(err)
@@ -340,8 +340,8 @@ func TestTrialLogAcceptOpenedCall(t *testing.T) {
 	for _, row := range rows {
 		t.Run(row, func(t *testing.T) {
 			l := steering.NewTrialLog()
-			if !l.AcceptOpenedCall() {
-				t.Fatal("launch call withheld")
+			if l.AcceptOpenedCall() {
+				t.Fatal("launch call accepted")
 			}
 			if err := l.PromptSent(); err != nil {
 				t.Fatal(err)

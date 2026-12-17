@@ -599,7 +599,7 @@ func (s *Server) call(connectionID, name string, arguments json.RawMessage, orde
 	s.storedOutput = append(s.storedOutput, answer.Stdout)
 	// Explicit teardown supplies no subject answer to classify.
 	if answer.Kind == "" && s.stopping.Load() {
-		return nil, nil, err
+		return nil, nil, errors.Join(&WithheldError{}, err)
 	}
 	if len(answer.MalformedError) > 0 {
 		// Steering converts this error response; conformance retains its fault.

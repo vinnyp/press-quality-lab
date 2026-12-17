@@ -191,7 +191,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 		}
 		if snapshot.Frozen == nil || f.Digest != snapshot.Frozen.Digest {
 			if e = trials.WriteFrozen(path, f); e != nil {
-				return nil, e
+				return nil, &steeringEngineFault{e}
 			}
 			frozenRecorded = true
 			result.FrozenAfter = &f.Digest
@@ -297,6 +297,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 		}
 		started := ""
 		promptSent := false
+		commit := steeringPromptCommit{trials: trials, path: path, launch: launch, now: func() time.Time { return steeringNow(o) }, started: &started, sent: &promptSent, stop: &result.Stop}
 		trialContext, cancelTrial := context.WithCancel(ctx)
 		trial, e := runSteeringTrial(trialContext, a.Agent, steeringTrialOptions{WatchCauses: source.watchSteeringCauses, RelayEnded: func() bool {
 			ended := source.relay.Err() != nil
@@ -304,35 +305,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 				source.steeringRelayEnded = true
 			}
 			return ended
-		}, Gateway: options, Launch: agent.LaunchOptions{Launch: launch.Launch, Prompt: name, BuildID: a.BuildID}, Prompt: promptObject, Steering: section, Live: live, BeforeAgent: func(server *steeringGateway) error { _, e := checkList(server); return e }, BeforeSend: func(session agent.SessionReport) error {
-			if !slices.Contains(session.Models, launch.Model) {
-				result.Stop.Kind = "model_changed"
-				return &steeringStopped{"model_changed"}
-			}
-			sequence, e := trials.ReadPools(path)
-			if errors.Is(e, os.ErrNotExist) {
-				sequence = store.PoolSequence{Next: 1, Pools: []store.PoolEntry{}}
-			} else if e != nil {
-				return e
-			}
-			found := false
-			for _, pool := range sequence.Pools {
-				found = found || pool.CheckID == id && pool.Condition == prompt.Condition
-			}
-			if !found {
-				sequence.Pools = append(sequence.Pools, store.PoolEntry{CheckID: id, Condition: prompt.Condition, Sequence: sequence.Next})
-				sequence.Next++
-				if e = trials.WritePools(path, sequence); e != nil {
-					return e
-				}
-			}
-			return nil
-		}, StorePromptSent: func() error {
-			started = steeringNow(o).UTC().Format(time.RFC3339)
-			e = trials.WritePromptSent(path, store.PromptSent{Launch: launch.Launch, Index: uint64(index), Sent: started})
-			promptSent = e == nil
-			return e
-		}, CredentialSeen: credentialSeen, BeforePromptReports: source.steeringReports, ReportBarrier: source.steeringReportBarrier, WatchReports: source.watchSteeringReports, Reports: source.steeringReports})
+		}, Gateway: options, Launch: agent.LaunchOptions{Launch: launch.Launch, Prompt: name, BuildID: a.BuildID}, Prompt: promptObject, Steering: section, Live: live, BeforeAgent: func(server *steeringGateway) error { _, e := checkList(server); return e }, BeforeSend: commit.BeforeSend, StorePromptSent: commit.StorePromptSent, CredentialSeen: credentialSeen, BeforePromptReports: source.steeringReports, ReportBarrier: source.steeringReportBarrier, WatchReports: source.watchSteeringReports, Reports: source.steeringReports})
 		cancelTrial()
 		if isSteeringEngineFault(e) {
 			return result, e
@@ -532,4 +505,50 @@ func steeringTrialDiagnostic(out io.Writer, masker *record.Masker, err error) {
 	if _, writeErr := fmt.Fprintf(out, "pql: steering trial: %s\n", grade.Escape(masker.Mask(err.Error()))); writeErr != nil {
 		return
 	}
+}
+
+// steeringPromptCommit keeps pool allocation with the durable prompt mark.
+type steeringPromptCommit struct {
+	trials  *store.TrialStore
+	path    string
+	launch  store.LaunchRecord
+	now     func() time.Time
+	started *string
+	sent    *bool
+	stop    *steering.Stop
+}
+
+func (c *steeringPromptCommit) BeforeSend(session agent.SessionReport) error {
+	if !slices.Contains(session.Models, c.launch.Model) {
+		c.stop.Kind = "model_changed"
+		return &steeringStopped{"model_changed"}
+	}
+	return nil
+}
+
+func (c *steeringPromptCommit) StorePromptSent() error {
+	sequence, err := c.trials.ReadPools(c.path)
+	if errors.Is(err, os.ErrNotExist) {
+		sequence = store.PoolSequence{Next: 1, Pools: []store.PoolEntry{}}
+	} else if err != nil {
+		return &steeringEngineFault{err}
+	}
+	found := false
+	for _, pool := range sequence.Pools {
+		found = found || pool.CheckID == c.launch.CheckID && pool.Condition == c.launch.Condition
+	}
+	if !found {
+		sequence.Pools = append(sequence.Pools, store.PoolEntry{CheckID: c.launch.CheckID, Condition: c.launch.Condition, Sequence: sequence.Next})
+		sequence.Next++
+		if err := c.trials.WritePools(c.path, sequence); err != nil {
+			return &steeringEngineFault{err}
+		}
+	}
+	*c.started = c.now().UTC().Format(time.RFC3339)
+	err = c.trials.WritePromptSent(c.path, store.PromptSent{Launch: c.launch.Launch, Index: c.launch.Index, Sent: *c.started})
+	*c.sent = err == nil
+	if err != nil {
+		return &steeringEngineFault{err}
+	}
+	return nil
 }

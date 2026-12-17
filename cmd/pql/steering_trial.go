@@ -253,25 +253,35 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		return openErr
 	}
 	o.Gateway.AcceptOpenedCall = log.AcceptOpenedCall
-	o.Gateway.Server.OnArrival = func(_ string, arguments json.RawMessage) bool {
+	o.Gateway.Server.OnArrival = func(name string, arguments json.RawMessage) bool {
 		observeMu.Lock()
 		defer observeMu.Unlock()
-		if o.CredentialSeen != nil && o.CredentialSeen(string(arguments)) {
+		seen, scanErr := steeringJSONCredential(arguments, o.CredentialSeen)
+		if scanErr != nil {
+			observationErr = errors.Join(observationErr, &steeringEngineFault{scanErr})
+			return false
+		}
+		if seen || o.CredentialSeen != nil && o.CredentialSeen(name) {
 			reportLocked("claude_credential_seen")
+			return false
+		}
+		if !promptSent.Load() {
+			reportLocked("gateway_failure")
 			return false
 		}
 		return log.AcceptCall()
 	}
 	o.Gateway.Server.OnComplete = func(call gateway.CallRecord) bool {
-		if o.CredentialSeen != nil {
-			observeMu.Lock()
-			for _, raw := range []json.RawMessage{call.Result, call.RPCError} {
-				if o.CredentialSeen(string(raw)) {
-					reportLocked("claude_credential_seen")
-					break
-				}
-			}
-			observeMu.Unlock()
+		observeMu.Lock()
+		defer observeMu.Unlock()
+		seen, scanErr := steeringCallCredential(call, o.CredentialSeen)
+		if scanErr != nil {
+			observationErr = errors.Join(observationErr, &steeringEngineFault{scanErr})
+			return false
+		}
+		if seen {
+			reportLocked("claude_credential_seen")
+			return false
 		}
 		return log.AcceptCall()
 	}
@@ -290,7 +300,9 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		return trial, err
 	}
 	closedOnCancel := make(chan error, 1)
-	cancelClose := context.AfterFunc(ctx, func() { closedOnCancel <- server.Server.Close() })
+	cancelClose := context.AfterFunc(ctx, func() {
+		closedOnCancel <- steeringCloseAfterInterrupt(interrupted, server.Server.Close)
+	})
 	defer func() {
 		if !cancelClose() {
 			closeErr := <-closedOnCancel
@@ -676,4 +688,10 @@ func steeringWithoutWithheld(err error) error {
 		return steeringWithoutWithheld(wrapped.Unwrap())
 	}
 	return err
+}
+
+// steeringCloseAfterInterrupt orders cancellation evidence before subject teardown.
+func steeringCloseAfterInterrupt(interrupted <-chan struct{}, closeSubject func() error) error {
+	<-interrupted
+	return closeSubject()
 }
