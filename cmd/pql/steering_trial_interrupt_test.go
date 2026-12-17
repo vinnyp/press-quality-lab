@@ -11,6 +11,7 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/agent"
 	"github.com/vinnyp/press-quality-lab/internal/gatewaywire"
+	"github.com/vinnyp/press-quality-lab/internal/steering"
 )
 
 func TestSteeringTrialAgentLimits(t *testing.T) {
@@ -83,7 +84,7 @@ func TestSteeringTrialInterruptActiveCall(t *testing.T) {
 	if len(trial.Journal) != 1 || trial.Journal[0].Tool != "hang" {
 		t.Fatalf("journal=%+v", trial.Journal)
 	}
-	assertLoggedTrial(t, trial, "interrupt", "operator_interrupt", false, nil)
+	assertLoggedTrial(t, trial, "interrupt", []steering.RowEvidence{{Row: "operator_interrupt", AfterEnd: false}}, nil)
 }
 
 // delayedInterruptContext keeps AfterFunc callbacks pending so another report
@@ -126,8 +127,5 @@ func TestSteeringTrialInterruptBeforeOtherReport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertLoggedTrial(t, trial, "interrupt", "operator_interrupt", false, nil)
-	if len(trial.Snapshot.Evidence) != 2 || trial.Snapshot.Evidence[0].Row != "operator_interrupt" || trial.Snapshot.Evidence[1].Row != "request_bound" || !trial.Snapshot.Evidence[1].AfterEnd {
-		t.Fatalf("evidence=%+v", trial.Snapshot.Evidence)
-	}
+	assertLoggedTrial(t, trial, "interrupt", []steering.RowEvidence{{Row: "operator_interrupt"}, {Row: "request_bound", AfterEnd: true}}, nil)
 }

@@ -81,8 +81,8 @@ func TestTrialLogRetry(t *testing.T) {
 
 func TestTrialLogRowTiming(t *testing.T) {
 	rows := []string{"claude_credential_seen", "usage_limit", "model_service", "transcript_truncated", "transcript_unclassified", "permission_mode"}
-	for _, before := range rows {
-		for _, after := range rows {
+	for i, before := range rows {
+		for j, after := range rows {
 			if before == after {
 				continue
 			}
@@ -105,7 +105,11 @@ func TestTrialLogRowTiming(t *testing.T) {
 				f.End = s.End
 				f.Evidence = s.Evidence
 				d := decide(t, f)
-				if d.ErrorAfterEnd != (errorRow(d) == after) {
+				want := before
+				if j < i {
+					want = after
+				}
+				if errorRow(d) != want || d.ErrorAfterEnd != (j < i) {
 					t.Fatalf("decision=%+v", d)
 				}
 				if err := l.ReportEvidence(before); err != nil {
@@ -395,5 +399,46 @@ func TestTrialLogAcceptOpenedCall(t *testing.T) {
 				t.Fatal("agent end allowed opened call")
 			}
 		})
+	}
+}
+
+// The winners and their losing peers are literal entries from LS30's table.
+func TestTrialRowPairOrder(t *testing.T) {
+	pairs := []struct {
+		want  string
+		peers []string
+	}{
+		{"operator_interrupt", []string{"claude_credential_seen", "relay_failure", "request_bound", "usage_limit", "recovered", "model_service", "transcript_truncated", "transcript_unclassified", "permission_mode", "call_mismatch", "gateway_failure", "record_bound"}},
+		{"claude_credential_seen", []string{"relay_failure", "request_bound", "usage_limit", "recovered", "model_service", "transcript_truncated", "transcript_unclassified", "permission_mode", "call_mismatch", "gateway_failure", "record_bound"}},
+		{"relay_failure", []string{"request_bound", "usage_limit", "recovered", "model_service", "transcript_truncated", "transcript_unclassified", "permission_mode", "call_mismatch", "gateway_failure", "record_bound"}},
+		{"request_bound", []string{"usage_limit", "recovered", "model_service", "transcript_truncated", "transcript_unclassified", "permission_mode", "call_mismatch", "gateway_failure", "record_bound"}},
+		{"usage_limit", []string{"recovered", "model_service", "transcript_truncated", "transcript_unclassified", "permission_mode", "call_mismatch", "gateway_failure", "record_bound"}},
+		{"recovered", []string{"model_service", "transcript_truncated", "transcript_unclassified", "permission_mode", "call_mismatch", "gateway_failure", "record_bound"}},
+		{"model_service", []string{"transcript_truncated", "transcript_unclassified", "permission_mode", "call_mismatch", "gateway_failure", "record_bound"}},
+		{"transcript_truncated", []string{"transcript_unclassified", "permission_mode", "call_mismatch", "gateway_failure", "record_bound"}},
+		{"transcript_unclassified", []string{"permission_mode", "call_mismatch", "gateway_failure", "record_bound"}},
+		{"permission_mode", []string{"call_mismatch", "gateway_failure", "record_bound"}},
+		{"call_mismatch", []string{"gateway_failure", "record_bound"}},
+		{"gateway_failure", []string{"record_bound"}},
+	}
+	for _, pair := range pairs {
+		for _, peer := range pair.peers {
+			for _, reverse := range []bool{false, true} {
+				for _, late := range []bool{false, true} {
+					t.Run(fmt.Sprintf("%s_%s_reverse_%t_late_%t", pair.want, peer, reverse, late), func(t *testing.T) {
+						first, second := pair.want, peer
+						if reverse {
+							first, second = second, first
+						}
+						f := decisionFacts("echo_result")
+						f.Evidence = []steering.RowEvidence{{Row: first}, {Row: second, AfterEnd: late}}
+						d := decide(t, f)
+						if errorRow(d) != pair.want || d.ErrorAfterEnd != (reverse && late) {
+							t.Fatalf("evidence=%+v decision=%+v want=%s", f.Evidence, d, pair.want)
+						}
+					})
+				}
+			}
+		}
 	}
 }

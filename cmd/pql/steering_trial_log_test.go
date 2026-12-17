@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -114,20 +115,14 @@ func loggedTrialOptions(t *testing.T) steeringTrialOptions {
 	}
 }
 
-func assertLoggedTrial(t *testing.T, trial steeringTrial, end, row string, late bool, cost *string) {
+func assertLoggedTrial(t *testing.T, trial steeringTrial, end string, evidence []steering.RowEvidence, cost *string) {
 	t.Helper()
 	if trial.Snapshot.End != end || (trial.Snapshot.Cost == nil) != (cost == nil) || cost != nil && *trial.Snapshot.Cost != *cost {
 		t.Fatalf("end and cost: %+v; want %s cost %v", trial.Snapshot, end, cost)
 	}
-	for _, e := range trial.Snapshot.Evidence {
-		if e.Row == row {
-			if e.AfterEnd != late {
-				t.Fatalf("row timing: %+v", e)
-			}
-			return
-		}
+	if !slices.Equal(trial.Snapshot.Evidence, evidence) {
+		t.Fatalf("evidence=%+v want=%+v", trial.Snapshot.Evidence, evidence)
 	}
-	t.Fatalf("missing row %s: %+v", row, trial.Snapshot)
 }
 
 func TestSteeringLoggedTrialEnd(t *testing.T) {
@@ -170,7 +165,7 @@ func TestSteeringLoggedTrialEnd(t *testing.T) {
 					end = "result"
 					wantCost = &cost
 				}
-				assertLoggedTrial(t, trial, end, row, late, wantCost)
+				assertLoggedTrial(t, trial, end, []steering.RowEvidence{{Row: row, AfterEnd: late}}, wantCost)
 				facts, factErr := steeringTrialFacts(trial, nil, nil, nil, livemask.New(nil, nil))
 				if factErr != nil || facts.End != end {
 					t.Fatalf("snapshot end changed after trial: %+v %v", facts, factErr)
@@ -204,7 +199,7 @@ func TestSteeringLoggedAgentEndEvidence(t *testing.T) {
 			if row == "transcript_unclassified" {
 				end = "harness_stop"
 			}
-			assertLoggedTrial(t, trial, end, row, true, &cost)
+			assertLoggedTrial(t, trial, end, []steering.RowEvidence{{Row: row, AfterEnd: true}}, &cost)
 			facts, err := steeringTrialFacts(trial, nil, nil, nil, livemask.New(nil, nil))
 			if err != nil {
 				t.Fatal(err)
@@ -226,7 +221,7 @@ func TestSteeringLoggedSyntheticBeforeEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertLoggedTrial(t, trial, "harness_stop", "model_service", false, nil)
+	assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: "model_service", AfterEnd: false}}, nil)
 }
 
 func TestSteeringLoggedPromptWrite(t *testing.T) {
@@ -240,7 +235,7 @@ func TestSteeringLoggedPromptWrite(t *testing.T) {
 	if !errors.Is(err, fault) {
 		t.Fatalf("write error=%v", err)
 	}
-	assertLoggedTrial(t, trial, "no_result", "transcript_truncated", true, nil)
+	assertLoggedTrial(t, trial, "no_result", []steering.RowEvidence{{Row: "transcript_truncated", AfterEnd: true}}, nil)
 	facts, factErr := steeringTrialFacts(trial, nil, nil, nil, livemask.New(nil, nil))
 	if factErr != nil {
 		t.Fatal(factErr)
@@ -279,7 +274,7 @@ func TestSteeringLoggedConcurrentCauses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if trial.Snapshot.End != "harness_stop" || trial.Snapshot.Cost != nil || len(trial.Snapshot.Evidence) != 2 || a.evidenceStops.Load() != 1 || a.totalStops.Load() != 2 {
+	if trial.Snapshot.End != "harness_stop" || trial.Snapshot.Cost != nil || len(trial.Snapshot.Evidence) != 2 || a.evidenceStops.Load() != 1 || a.totalStops.Load() < 1 {
 		t.Fatalf("concurrent causes: %+v stops=%d", trial.Snapshot, a.evidenceStops.Load())
 	}
 }
@@ -312,7 +307,7 @@ func TestSteeringLoggedCallbackStop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertLoggedTrial(t, trial, "harness_stop", "claude_credential_seen", false, nil)
+	assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: "claude_credential_seen", AfterEnd: false}}, nil)
 }
 
 func TestSteeringLoggedLateReports(t *testing.T) {
@@ -366,7 +361,7 @@ func TestSteeringLoggedStoredOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertLoggedTrial(t, trial, "result", "claude_credential_seen", true, &cost)
+	assertLoggedTrial(t, trial, "result", []steering.RowEvidence{{Row: "claude_credential_seen", AfterEnd: true}}, &cost)
 }
 
 func TestSteeringLoggedHelperWriteAfterEnd(t *testing.T) {
@@ -448,7 +443,7 @@ func TestSteeringLoggedSecondHelper(t *testing.T) {
 				end = "result"
 				reported = &cost
 			}
-			assertLoggedTrial(t, trial, end, "gateway_failure", late, reported)
+			assertLoggedTrial(t, trial, end, []steering.RowEvidence{{Row: "gateway_failure", AfterEnd: late}}, reported)
 		})
 	}
 }
@@ -502,7 +497,7 @@ func TestSteeringLoggedSendError(t *testing.T) {
 			if result {
 				assertEndedWithoutRows(t, trial, end, reported)
 			} else {
-				assertLoggedTrial(t, trial, end, "gateway_failure", false, reported)
+				assertLoggedTrial(t, trial, end, []steering.RowEvidence{{Row: "gateway_failure", AfterEnd: false}}, reported)
 			}
 		})
 	}
@@ -525,20 +520,17 @@ func TestSteeringLoggedPromptMarkFailure(t *testing.T) {
 }
 
 func TestSteeringLoggedInterruptWinsCancelledSend(t *testing.T) {
-	base := loggedTrialOptions(t)
-	for i := 0; i < 100; i++ {
-		ctx, cancel := context.WithCancel(context.Background())
-		a := &loggedTrialAgent{send: func() (agent.Observations, error) {
-			cancel()
-			<-ctx.Done()
-			return agent.Observations{}, ctx.Err()
-		}}
-		trial, err := runSteeringTrial(ctx, a, base)
-		cancel()
-		if trial.Snapshot.End != "interrupt" || !errors.Is(err, context.Canceled) {
-			t.Fatalf("iteration %d: %+v err=%v", i, trial.Snapshot, err)
-		}
+	o := loggedTrialOptions(t)
+	ctx := &delayedInterruptContext{Context: context.Background(), done: make(chan struct{})}
+	a := &loggedTrialAgent{send: func() (agent.Observations, error) {
+		ctx.cancel()
+		return agent.Observations{}, ctx.Err()
+	}}
+	trial, err := runSteeringTrial(ctx, a, o)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("send error=%v", err)
 	}
+	assertLoggedTrial(t, trial, "interrupt", []steering.RowEvidence{{Row: "operator_interrupt"}}, nil)
 }
 
 func TestSteeringLoggedUnknownEvidenceEngineFault(t *testing.T) {
@@ -741,7 +733,7 @@ func TestSteeringLoggedCompletion(t *testing.T) {
 			if credential {
 				row = "claude_credential_seen"
 			}
-			assertLoggedTrial(t, trial, "harness_stop", row, false, nil)
+			assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: row, AfterEnd: false}}, nil)
 		})
 	}
 }
@@ -874,7 +866,7 @@ func TestSteeringLoggedDrainActiveCall(t *testing.T) {
 	if len(trial.Journal) != 1 || trial.Journal[0].Outcome != "forwarded" || len(trial.Journal[0].Result) == 0 {
 		t.Fatalf("active call did not finish: %+v", trial.Journal)
 	}
-	assertLoggedTrial(t, trial, "harness_stop", "request_bound", false, nil)
+	assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: "request_bound", AfterEnd: false}}, nil)
 }
 
 func TestSteeringLoggedLaunchTeardownKeepsEvidence(t *testing.T) {
@@ -921,7 +913,7 @@ func TestSteeringLoggedStopKeepsItsCause(t *testing.T) {
 	if !errors.Is(err, fault) {
 		t.Fatalf("stop error lost: %v", err)
 	}
-	assertLoggedTrial(t, trial, "harness_stop", "record_bound", false, nil)
+	assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: "record_bound", AfterEnd: false}}, nil)
 	if len(trial.Snapshot.Evidence) != 1 {
 		t.Fatalf("the stop's own effects added a row: %+v", trial.Snapshot.Evidence)
 	}

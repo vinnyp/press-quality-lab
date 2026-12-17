@@ -13,6 +13,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/agent"
 	"github.com/vinnyp/press-quality-lab/internal/gateway"
 	"github.com/vinnyp/press-quality-lab/internal/gatewaywire"
+	"github.com/vinnyp/press-quality-lab/internal/steering"
 )
 
 func TestSteeringCredentialValues(t *testing.T) {
@@ -84,7 +85,7 @@ func TestSteeringLoggedEscapedArrival(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					assertLoggedTrial(t, trial, "harness_stop", "claude_credential_seen", false, nil)
+					assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: "claude_credential_seen", AfterEnd: false}}, nil)
 				}
 			})
 		}
@@ -122,7 +123,7 @@ func TestSteeringLoggedCredentialName(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				assertLoggedTrial(t, trial, "harness_stop", "claude_credential_seen", false, nil)
+				assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: "claude_credential_seen", AfterEnd: false}}, nil)
 			}
 		})
 	}
@@ -174,10 +175,10 @@ func TestSteeringLoggedResultCredential(t *testing.T) {
 	if len(trial.Journal) != 1 || trial.Journal[0].Outcome != "forwarded" || len(trial.Journal[0].Result) == 0 {
 		t.Fatalf("journal=%+v", trial.Journal)
 	}
-	assertLoggedTrial(t, trial, "harness_stop", "claude_credential_seen", false, nil)
+	assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: "claude_credential_seen", AfterEnd: false}}, nil)
 }
 
-func TestSteeringTrialInterruptRecordsBeforeClose(t *testing.T) {
+func TestSteeringCloseAfterInterruptRecordsBeforeClose(t *testing.T) {
 	for range 100 {
 		interrupted := make(chan struct{})
 		done := make(chan error, 1)

@@ -98,7 +98,7 @@ func TestSteeringTeardownInterruptBeforeEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertLoggedTrial(t, trial, "interrupt", "operator_interrupt", false, nil)
+	assertLoggedTrial(t, trial, "interrupt", []steering.RowEvidence{{Row: "operator_interrupt", AfterEnd: false}}, nil)
 }
 
 func TestSteeringTeardownGatewayFailures(t *testing.T) {
@@ -154,14 +154,14 @@ func TestSteeringTeardownGatewayFailures(t *testing.T) {
 					}
 				}
 				if phase == "before" {
-					assertLoggedTrial(t, trial, "harness_stop", "gateway_failure", false, nil)
+					assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: "gateway_failure", AfterEnd: false}}, nil)
 				} else if phase == "evidence_end" {
-					assertLoggedTrial(t, trial, "harness_stop", "record_bound", false, nil)
+					assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: "record_bound", AfterEnd: false}}, nil)
 					if len(trial.Snapshot.Evidence) != 1 {
 						t.Fatalf("stop effects added evidence: %+v error=%v", trial.Snapshot, err)
 					}
 				} else if kind == "malformed_frame" {
-					assertLoggedTrial(t, trial, "turn_limit", "gateway_failure", true, nil)
+					assertLoggedTrial(t, trial, "turn_limit", []steering.RowEvidence{{Row: "gateway_failure", AfterEnd: true}}, nil)
 				} else {
 					assertEndedWithoutRows(t, trial, "turn_limit", nil)
 				}
@@ -392,11 +392,11 @@ func TestSteeringTeardownRelayRequestFailure(t *testing.T) {
 			}
 			switch phase {
 			case "before":
-				assertLoggedTrial(t, trial, "harness_stop", "gateway_failure", false, nil)
+				assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: "gateway_failure", AfterEnd: false}}, nil)
 			case "agent_end":
-				assertLoggedTrial(t, trial, "turn_limit", "gateway_failure", true, nil)
+				assertLoggedTrial(t, trial, "turn_limit", []steering.RowEvidence{{Row: "gateway_failure", AfterEnd: true}}, nil)
 			case "evidence_end":
-				assertLoggedTrial(t, trial, "harness_stop", "record_bound", false, nil)
+				assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: "record_bound", AfterEnd: false}}, nil)
 				if len(trial.Snapshot.Evidence) != 1 {
 					t.Fatalf("extra evidence: %+v", trial.Snapshot)
 				}
@@ -456,7 +456,7 @@ func TestSteeringTeardownTransportFailures(t *testing.T) {
 				if ended {
 					assertEndedWithoutRows(t, trial, "turn_limit", nil)
 				} else {
-					assertLoggedTrial(t, trial, "harness_stop", "gateway_failure", false, nil)
+					assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: "gateway_failure", AfterEnd: false}}, nil)
 				}
 			})
 		}

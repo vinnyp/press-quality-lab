@@ -134,7 +134,7 @@ func TestSteeringReportScenario(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		assertLoggedTrial(t, trial, "harness_stop", "relay_failure", false, nil)
+		assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: "relay_failure", AfterEnd: false}}, nil)
 		if len(trial.Journal) != 0 {
 			t.Fatalf("idle trial sent a call: %+v", trial.Journal)
 		}

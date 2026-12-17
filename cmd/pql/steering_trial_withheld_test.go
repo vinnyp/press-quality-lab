@@ -13,6 +13,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/agent"
 	"github.com/vinnyp/press-quality-lab/internal/gatewaywire"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
+	"github.com/vinnyp/press-quality-lab/internal/steering"
 )
 
 func withheldTrialCall(a *loggedTrialAgent, arguments string) error {
@@ -100,7 +101,7 @@ func TestSteeringLoggedArrivalCredential(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				assertLoggedTrial(t, trial, "harness_stop", "claude_credential_seen", false, nil)
+				assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: "claude_credential_seen", AfterEnd: false}}, nil)
 				if len(trial.Snapshot.Evidence) != 1 {
 					t.Fatalf("extra evidence: %+v", trial.Snapshot)
 				}
@@ -223,7 +224,7 @@ func TestSteeringLoggedStopError(t *testing.T) {
 			}
 			switch phase {
 			case "evidence":
-				assertLoggedTrial(t, trial, "harness_stop", "record_bound", false, nil)
+				assertLoggedTrial(t, trial, "harness_stop", []steering.RowEvidence{{Row: "record_bound", AfterEnd: false}}, nil)
 				if len(trial.Snapshot.Evidence) != 1 {
 					t.Fatalf("extra evidence: %+v", trial.Snapshot)
 				}
