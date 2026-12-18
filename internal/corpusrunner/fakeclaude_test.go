@@ -54,7 +54,7 @@ func fakeClaudePrograms(t *testing.T) (string, string) {
 }
 
 // installFakeClaude creates the reusable corpus bundle and PATH entry.
-func installFakeClaude(t *testing.T, dir, capture string, edits []string, version, log string) string {
+func installFakeClaude(t *testing.T, dir, capture string, edits []string, version, log string, credentials ...string) string {
 	t.Helper()
 	binary, _ := fakeClaudePrograms(t)
 	contents := filepath.Join(dir, "Claude.app", "Contents")
@@ -65,7 +65,11 @@ func installFakeClaude(t *testing.T, dir, capture string, edits []string, versio
 	}
 	copyFakeFile(t, binary, filepath.Join(contents, "MacOS", "claude"), 0700)
 	writeFakeFile(t, filepath.Join(contents, "Info.plist"), []byte(`<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>claude</string></dict></plist>`), 0600)
-	data, err := json.Marshal(map[string]any{"capture": capture, "edits": edits, "version": version, "control_log": log})
+	credential := "synthetic-claude-credential"
+	if len(credentials) > 0 {
+		credential = credentials[0]
+	}
+	data, err := json.Marshal(map[string]any{"credential": credential, "capture": capture, "edits": edits, "version": version, "control_log": log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +195,7 @@ func TestFakeClaudeGuards(t *testing.T) {
 		}
 	}
 	run(t, args, environment, "")
-	for _, name := range []string{"added_argument", "missing_argument", "reordered_argument", "added_variable", "missing_variable", "fixed_variable", "empty_variable"} {
+	for _, name := range []string{"added_argument", "missing_argument", "reordered_argument", "added_variable", "missing_variable", "fixed_variable", "empty_variable", "wrong_credential"} {
 		t.Run(name, func(t *testing.T) {
 			a := append([]string{}, args...)
 			e := append([]string{}, environment...)
@@ -215,6 +219,9 @@ func TestFakeClaudeGuards(t *testing.T) {
 			case "fixed_variable":
 				e[7] = "ENABLE_TOOL_SEARCH=true"
 				want = "environment value differs for ENABLE_TOOL_SEARCH"
+			case "wrong_credential":
+				e[3] = "CLAUDE_CODE_OAUTH_TOKEN=synthetic-wrong-credential"
+				want = "environment value differs for CLAUDE_CODE_OAUTH_TOKEN"
 			case "empty_variable":
 				e[0] = "HOME="
 				want = "environment value differs for HOME"
@@ -1163,4 +1170,24 @@ func fakeValue[T any](t *testing.T, value any) T {
 		t.Fatalf("unexpected capture field type %T", value)
 	}
 	return result
+}
+
+func TestFakeClaudeConfiguredCredential(t *testing.T) {
+	dir := t.TempDir()
+	bin := installFakeClaude(t, dir, fakeCapture(t, "t06-no-call"), nil, "version", filepath.Join(dir, "control"), "synthetic-approved-alternative")
+	args, environment := fakeLaunch(t, dir)
+	environment[3] = "CLAUDE_CODE_OAUTH_TOKEN=synthetic-approved-alternative"
+	run := func() ([]byte, error) {
+		cmd := fakeCommand(t, bin, args, environment)
+		cmd.Stdin = strings.NewReader("{\"type\":\"user\"}\n")
+		return cmd.CombinedOutput()
+	}
+	if _, err := run(); err != nil {
+		t.Fatalf("approved credential refused: %v", err)
+	}
+	environment[3] = "CLAUDE_CODE_OAUTH_TOKEN=synthetic-claude-credential"
+	out, err := run()
+	if err == nil || !strings.Contains(string(out), "environment value differs for CLAUDE_CODE_OAUTH_TOKEN") {
+		t.Fatal("unapproved credential was not refused")
+	}
 }

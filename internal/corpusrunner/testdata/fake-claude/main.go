@@ -15,6 +15,7 @@ import (
 )
 
 type configuration struct {
+	Credential string   `json:"credential"`
 	Capture    string   `json:"capture"`
 	Edits      []string `json:"edits"`
 	Version    string   `json:"version"`
@@ -90,7 +91,10 @@ func run() (code int, resultErr error) {
 	if err != nil {
 		return 0, err
 	}
-	if err = environment(); err != nil {
+	if config.Credential == "" {
+		config.Credential = "synthetic-claude-credential"
+	}
+	if err = environment(config.Credential); err != nil {
 		return 0, err
 	}
 	var meta disposition
@@ -199,8 +203,8 @@ func arguments(args []string) (string, error) {
 var credentials = []string{"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"}
 
 // LS17 is a closed environment, constructed once per launch.
-func environment() error {
-	expected := map[string]string{"HOME": "", "CLAUDE_CONFIG_DIR": "", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "CLAUDE_CODE_OAUTH_TOKEN": "", "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "ENABLE_TOOL_SEARCH": "false", "MCP_PROTOCOL_NEGOTIATION": "legacy", "CLAUDE_CODE_MAX_RETRIES": "2", "DISABLE_AUTOUPDATER": "1", "DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
+func environment(credential string) error {
+	expected := map[string]string{"HOME": "", "CLAUDE_CONFIG_DIR": "", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "CLAUDE_CODE_OAUTH_TOKEN": credential, "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "ENABLE_TOOL_SEARCH": "false", "MCP_PROTOCOL_NEGOTIATION": "legacy", "CLAUDE_CODE_MAX_RETRIES": "2", "DISABLE_AUTOUPDATER": "1", "DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
 	seen := map[string]bool{}
 	for _, entry := range os.Environ() {
 		key, value, _ := strings.Cut(entry, "=")

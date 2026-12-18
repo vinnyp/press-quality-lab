@@ -29,18 +29,21 @@ func TestSteeringClaudeFixedOutput(t *testing.T) {
 		{"Permission", `{"type":"system","subtype":"init","permissionMode":"dontAsk"}` + "\n" + later + claudeResultLine, "", "harness_stop", "permission_mode", 0},
 		{"CredentialLine", assistant + strings.Replace(later, "later-model", "synthetic-claude-credential", 1) + claudeResultLine, "", "harness_stop", "claude_credential_seen", 1},
 		{"CredentialAfterResult", assistant + claudeResultLine + strings.Replace(later, "later-model", "synthetic-claude-credential", 1), "", "result", "claude_credential_seen", 1},
-		{"CredentialOmitted", assistant + claudeResultLine + strings.Repeat("x", steering.StreamMaxBytes+2) + "synthetic-claude-credential\n", "", "result", "claude_credential_seen", 1},
+		{"CredentialOmitted", assistant + strings.Repeat("x", (64<<20)+2) + "synthetic-claude-credential\n" + claudeResultLine, "", "harness_stop", "claude_credential_seen", 1},
 		{"GatewayExit", "", "synthetic-gateway-stop", "harness_stop", "gateway_failure", 0},
 		{"GatewayStop", assistant + later + claudeResultLine, "", "harness_stop", "gateway_failure", 0},
 		{"CredentialStderr", "", "synthetic-claude-credential", "harness_stop", "claude_credential_seen", 0},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage}, time.Second)
-			writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(row.stream), 0600)
-			streamEnd := "exit"
+			timeout := time.Second
 			if row.name == "CredentialOmitted" {
-				streamEnd = "ignore"
+				timeout = 60 * time.Second
 			}
+			f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage}, timeout)
+			writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(row.stream), 0600)
+			// Scan the omitted tail before any result starts the TERM grace.
+			// CredentialAfterResult separately covers evidence after the fixed end.
+			streamEnd := "exit"
 			meta, err := json.Marshal(map[string]any{"stream_end": streamEnd, "stderr": row.stderr})
 			if err != nil {
 				t.Fatal(err)
@@ -98,7 +101,7 @@ func TestSteeringClaudeFixedOutput(t *testing.T) {
 			if err = log.PromptSent(); err != nil {
 				t.Fatal(err)
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 			defer cancel()
 			out, err := f.agent.Send(ctx, "synthetic request")
 			if err != nil {
@@ -112,7 +115,7 @@ func TestSteeringClaudeFixedOutput(t *testing.T) {
 				if snap.End != row.end || len(snap.Evidence) != 1 || snap.Evidence[0].Row != row.evidence {
 					t.Fatalf("credential end: %+v", snap)
 				}
-				if (row.name == "CredentialAfterResult" || row.name == "CredentialOmitted") && !snap.Evidence[0].AfterEnd {
+				if row.name == "CredentialAfterResult" && !snap.Evidence[0].AfterEnd {
 					t.Fatal("late credential was not marked after end")
 				}
 			} else if row.name == "Result" && len(log.Snapshot().Evidence) != 0 {

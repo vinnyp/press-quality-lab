@@ -300,9 +300,10 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
+	"cmd/pql/steering_credential_wiring_test.go":           "f85a29cc1af2041d4a3387087e62fe9b0d4362f7258bbd93fbb2260422ed4b4d",
 	"cmd/pql/steering_process_fault_test.go":               "83c479bef344c6cbd0150965a9f0de7fc1b036320b8ca499fb9a28f36d706acd",
 	"cmd/pql/steering_launch_scan_test.go":                 "a82d6e0d6ef3248b3fb7b727082f07782f41d17dcd0a86f7879f80071df69f6e",
-	"cmd/pql/steering_fixed_end_test.go":                   "dc36ee74d5aa7b99cdeb65b4aaa19cb724ad6fbbe1cd7735bed2164096ceb152",
+	"cmd/pql/steering_fixed_end_test.go":                   "148aa732b655c9038940344eb0ed56c7d5341a6368be62bbe443530db86b4adb",
 	"internal/corpusrunner/steering_object_driver_test.go": "1c04d9ee385783718abba571f59e0fa3cfb267eee39a696a3b6997dcfbb4daaa",
 	"internal/corpusrunner/steering_live_values_test.go":   "cb1f24aa85c7bd8eaecca250216129b2b689eed24ac49b31818faba043fa30d9",
 
@@ -412,7 +413,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/pipeline_test.go":                         "bc44963fd59f1df091aa243cb5082a62a43668c5bd54f0143bcfb9cd249017e9",
 	"internal/collectionkit/subject_test.go":           "f9e09bea4140a44de80e551df9430222661482ad905ef8eb406cde32773968b8",
 	"internal/corpusrunner/controls_test.go":           "9fca8968781716b07cdf54cf35ec912169af7973b3131459e06e4f860db70c6a",
-	"internal/corpusrunner/fakeclaude_test.go":         "92f25dfdba2911119f0fd02ad7589c554a4d031b5b2424e1ec4b01d459067e1a",
+	"internal/corpusrunner/fakeclaude_test.go":         "695f3c03bd48fcfd46ae73ae9da87375874b28588b919724fc9e39762552a7c1",
 	"internal/corpusrunner/placeholders_test.go":       "d6220f817d185ead8625af990923242d66a012d1508f0d68466034b0ac72d27b",
 	"internal/corpusrunner/runner_test.go":             "a9f4f0a58478f2b69605aa7176f3d12bf3d69f40f916976d5e62383f81837143",
 	"internal/docrefs/ledger_test.go":                  "0a51678c0030e33e0ecb5adddd0f01659a2f34df03d3c6f3a0251ecdd7800238",

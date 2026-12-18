@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -43,8 +44,10 @@ func run() error {
 		return err
 	}
 	var meta struct {
-		StreamEnd string `json:"stream_end"`
-		Stderr    string `json:"stderr"`
+		StreamEnd   string `json:"stream_end"`
+		Stderr      string `json:"stderr"`
+		StderrSplit bool   `json:"stderr_split"`
+		Trial       bool   `json:"trial"`
 	}
 	data, err = os.ReadFile(filepath.Join(config.Capture, "meta.json"))
 	if err != nil {
@@ -61,7 +64,7 @@ func run() error {
 	if meta.StreamEnd == "term" || meta.StreamEnd == "term_output" {
 		signal.Notify(signals, syscall.SIGTERM)
 	}
-	if meta.StreamEnd == "ignore" {
+	if meta.StreamEnd == "ignore" || meta.StreamEnd == "ignore_exit" {
 		signal.Ignore(syscall.SIGTERM)
 	}
 	controls, err := os.Open(filepath.Join(config.Capture, "control.jsonl"))
@@ -70,7 +73,7 @@ func run() error {
 	}
 	defer controls.Close()
 	var connection net.Conn
-	if meta.StreamEnd == "call" || meta.StreamEnd == "call_split" {
+	if meta.StreamEnd == "call" || meta.StreamEnd == "call_split" || meta.Trial {
 		connection, err = connectGateway()
 		if err != nil {
 			return err
@@ -99,7 +102,19 @@ func run() error {
 			if err = input.Err(); err != nil {
 				return err
 			}
-			if _, err = io.WriteString(os.Stderr, meta.Stderr); err != nil {
+			if meta.StderrSplit {
+				half := len(meta.Stderr) / 2
+				if i := strings.IndexByte(meta.Stderr, '\n'); i >= 0 {
+					half = i + 1
+				}
+				if _, err = io.WriteString(os.Stderr, meta.Stderr[:half]); err != nil {
+					return err
+				}
+				time.Sleep(100 * time.Millisecond)
+				if _, err = io.WriteString(os.Stderr, meta.Stderr[half:]); err != nil {
+					return err
+				}
+			} else if _, err = io.WriteString(os.Stderr, meta.Stderr); err != nil {
 				return err
 			}
 			stream, e := os.ReadFile(filepath.Join(config.Capture, "stream.jsonl"))
@@ -127,7 +142,7 @@ func run() error {
 			} else if _, err = os.Stdout.Write(stream); err != nil {
 				return err
 			}
-			if connection != nil {
+			if connection != nil && !meta.Trial {
 				if err = gatewaywire.WriteFrame(connection, []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo_result","arguments":{}}}`), 2097152); err != nil {
 					return err
 				}

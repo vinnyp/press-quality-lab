@@ -488,3 +488,13 @@ func TestStreamLineEnd(t *testing.T) {
 		t.Fatalf("stop end %+v", got)
 	}
 }
+
+// LS30 excludes model_service when usage_limit is present.
+func TestStreamUsageExcludesModelService(t *testing.T) {
+	s := NewStream(nil)
+	streamFeed(s, `{"type":"assistant","message":{"id":"a","model":"<synthetic>","content":[]}}`)
+	streamFeed(s, `{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}`)
+	if got := s.Finish("no_result"); !reflect.DeepEqual(got.Evidence, []string{"usage_limit"}) {
+		t.Fatalf("evidence=%v", got.Evidence)
+	}
+}
