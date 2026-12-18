@@ -7,6 +7,12 @@ import re
 import sys
 
 
+# These cases need a special subject that a later change supplies.
+SPECIAL_SUBJECT_CASES = frozenset({
+    'case-238', 'case-239', 'case-241', 'case-243', 'case-244',
+})
+
+
 def pending_entries(path):
     entries = set()
     for line in path.read_text().splitlines():
@@ -21,19 +27,21 @@ def pending_entries(path):
 
 def inventory(kit, pending):
     cases = {}
+    phase_seven = set()
     for path in sorted((kit / 'cases').glob('*/case.json')):
         case = json.loads(path.read_text())
         if case['id'] != path.parent.name:
             raise ValueError('case id mismatch: ' + path.parent.name)
-        if case['phase'] == 6:
-            cases[case['id']] = case['steps']
-        elif case['phase'] != 7:
+        if case['phase'] not in (6, 7):
             raise ValueError('unknown phase: ' + case['id'])
+        cases[case['id']] = case['steps']
+        if case['phase'] == 7:
+            phase_seven.add(case['id'])
     if not cases:
-        raise ValueError('no phase-6 cases found')
-    unknown = pending - cases.keys()
-    if unknown:
-        raise ValueError('pending cases are not phase 6: ' + ', '.join(sorted(unknown)))
+        raise ValueError('no cases found')
+    invalid = pending - (phase_seven & SPECIAL_SUBJECT_CASES)
+    if invalid:
+        raise ValueError('invalid pending cases: ' + ', '.join(sorted(invalid)))
     return cases
 
 
