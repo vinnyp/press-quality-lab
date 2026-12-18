@@ -19,6 +19,7 @@ func TestLiveSteeringTranscriptStrictJSON(t *testing.T) {
 		{"Null", `null`, false},
 		{"DepthLimit", strings.Repeat("[", 9999) + "0" + strings.Repeat("]", 9999), false},
 		{"DepthOver", strings.Repeat("[", 10000) + "0" + strings.Repeat("]", 10000), true},
+		{"DepthOverOne", strings.Repeat("[", 10001) + "0" + strings.Repeat("]", 10001), true},
 		{"Deep", strings.Repeat("[", 20000) + "0" + strings.Repeat("]", 20000), true},
 		{"InexactInteger", `9007199254740993`, true},
 		{"Overflow", `1e400`, true},

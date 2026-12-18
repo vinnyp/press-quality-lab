@@ -300,10 +300,10 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"cmd/pql/steering_credential_wiring_test.go":           "aeb8c1f576b14ac253386f144acc6726b4da6310cc6fb0466571c5ae15df5aac",
-	"cmd/pql/steering_process_fault_test.go":               "ef040fdcdcd8e903954fea4bf64203ca798b3312fcde7afadce0f5afa9742f41",
-	"cmd/pql/steering_launch_scan_test.go":                 "288450ad68d6545cc82c89509d3a7de8e90c1090e302ad2a0525043a0cdb1c96",
-	"cmd/pql/steering_fixed_end_test.go":                   "f5c0483ca2a33f93f44957c80fe3336f4fcfbdec3936f98c6218a62c53bd7e4d",
+	"cmd/pql/steering_credential_wiring_test.go":           "d5a4c71957d473cfc4285781db4924b3434be8067a78e76f5ddd0b152b66fbf2",
+	"cmd/pql/steering_process_fault_test.go":               "660b96a335a9b057f440693af95da085a0f6813f43eb1ba61d89c85b250b81a7",
+	"cmd/pql/steering_launch_scan_test.go":                 "f94ee9756af1fdced2650dc42072eb0eecd99783c4a23f237201577f7e00e1ea",
+	"cmd/pql/steering_fixed_end_test.go":                   "8553ac692ce2cd9a52f297b2312cbd82f62f185c657e3c928d855975a96ec51b",
 	"internal/corpusrunner/steering_object_driver_test.go": "1c04d9ee385783718abba571f59e0fa3cfb267eee39a696a3b6997dcfbb4daaa",
 	"internal/corpusrunner/steering_live_values_test.go":   "cb1f24aa85c7bd8eaecca250216129b2b689eed24ac49b31818faba043fa30d9",
 
@@ -312,7 +312,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/steering_live_grade_scripted_test.go":     "c2d91c858d9028817110eeb5f8aac2f387c7b3c157ef318940ecc080de244629",
 	"cmd/pql/claude_plan_test.go":                      "661b6c80bd3b8c3837ba51760753c041ab99f72dca8c65320cd90fbf894eb669",
 	"cmd/pql/steering_stream_bound_test.go":            "7d19f834f678605c8137e1d7b40af3a322d42dbe6c75f127560e9f5d1d71e52c",
-	"cmd/pql/steering_claude_test.go":                  "b8ba580a57b71fda65fb32ee53a10c2dde9e85b9e1c6d179cde10d86c7315b3b",
+	"cmd/pql/steering_claude_test.go":                  "b83c74976f0edef82b0a07757c67722694ef4d15a3d7cf4879bdb613ef59894a",
 	"cmd/pql/steering_process_record_test.go":          "6df0f5a7ba9ab41b386f2f631764e6faeb0c559324c8ecc0a27e6c06d8fdcee0",
 	"internal/unconfined/claude_test.go":               "938d64d699095ceac2458e86855deb5b89a85dd002a2b8d7f6084a3537bf6910",
 	"cmd/pql/detach_run_test.go":                       "812bd1486e8a32854200dce24bc243a073535dbad0498345fdc89991e9fe8824",

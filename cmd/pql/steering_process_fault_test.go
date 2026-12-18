@@ -31,7 +31,7 @@ func TestSteeringClaudeProcessFault(t *testing.T) {
 			t.Cleanup(func() { p.Stop(); p.Wait() })
 			done := make(chan struct{})
 			cleanup := &claudeCleanup{request: make(chan struct{}), done: make(chan struct{})}
-			a := &steeringClaude{process: p, processDone: done, cleanup: cleanup, timeout: time.Second, stopBound: 12 * time.Second}
+			a := &steeringClaude{process: p, processDone: done, cleanup: cleanup, timeout: time.Second, stopBound: claudeStopBound}
 			// Use the real waiter and cleanup path with a reader's closed-pipe error.
 			cause := &os.PathError{Op: "read", Path: "synthetic stdout pipe", Err: os.ErrClosed}
 			go a.waitProcess(p, func() unconfined.ClaudeResult {
@@ -173,7 +173,20 @@ func TestSteeringClaudeLaunchReaderFault(t *testing.T) {
 		f.agent.mu.Lock()
 		p := f.agent.process
 		f.agent.mu.Unlock()
-		field := reflect.ValueOf(p).Elem().FieldByName("stdout").Elem().FieldByName("file")
+		if p == nil {
+			t.Fatal("process is nil")
+		}
+		stdout := reflect.ValueOf(p).Elem().FieldByName("stdout")
+		if !stdout.IsValid() || stdout.Kind() != reflect.Pointer || stdout.IsNil() {
+			t.Fatalf("stdout field missing, not a pointer, or nil")
+		}
+		if stdout.Elem().Kind() != reflect.Struct {
+			t.Fatalf("stdout target is not a struct")
+		}
+		field := stdout.Elem().FieldByName("file")
+		if !field.IsValid() || field.Kind() != reflect.Pointer || field.Type() != reflect.TypeFor[*os.File]() || field.IsNil() || !field.CanAddr() {
+			t.Fatalf("file field missing, not an addressable *os.File, or nil")
+		}
 		file := *(**os.File)(unsafe.Pointer(field.UnsafeAddr()))
 		if err := file.Close(); err != nil {
 			return err

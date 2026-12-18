@@ -99,6 +99,9 @@ func TestSteeringClaudeCredentialWiring(t *testing.T) {
 			if name == "Unterminated" && time.Since(started) > 10*time.Second {
 				t.Fatal("unterminated credential waited for the trial timeout")
 			}
+			if name == "OmittedBeforeResult" && trial.Snapshot.End != "harness_stop" {
+				t.Fatalf("omitted credential end: %+v", trial.Snapshot)
+			}
 			found := false
 			for _, e := range trial.Snapshot.Evidence {
 				if e.Row == "claude_credential_seen" {

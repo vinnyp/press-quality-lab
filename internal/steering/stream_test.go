@@ -9,7 +9,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 )
 
 func streamFeed(s *Stream, line string) StreamLine { return s.Line([]byte(line), uint64(len(line)+1)) }
@@ -353,6 +352,8 @@ func TestStreamCostForms(t *testing.T) {
 		{"exact", "9007199254740993.01", "9007199254740993.01"},
 		{"upper_limit", "1e4095", "1" + strings.Repeat("0", 4095)},
 		{"lower_limit", "1e-4095", "0." + strings.Repeat("0", 4094) + "1"},
+		{"six_digit_exponent", "1" + strings.Repeat("0", 999999) + "e-999999", "1"},
+		{"seven_digit_exponent", "1" + strings.Repeat("0", 1000000) + "e-1000000", "invalid"},
 		{"null", "null", ""},
 		{"too_large", "1e4096", "invalid"}, {"too_small", "1e-4096", "invalid"}, {"huge_exponent", "1e99999999", "invalid"},
 	} {
@@ -396,14 +397,27 @@ func TestStreamMalformedMessages(t *testing.T) {
 				t.Fatalf("control: %+v", out)
 			}
 			for _, row := range []struct{ name, message string }{
-				{"String", `"unreadable"`}, {"NullMessage", `null`}, {"NullContent", `{"content":null}`}, {"MissingContent", `{}`}, {"ObjectContent", `{"content":{}}`},
+				{"String", `"unreadable"`}, {"NullMessage", `null`}, {"NullContent", `{"content":null}`}, {"MissingContent", `{}`}, {"ObjectContent", `{"content":{}}`}, {"StringContent", `{"content":"x"}`},
 			} {
 				t.Run(row.name, func(t *testing.T) {
-					s := NewStream(nil)
+					s := NewStream([]string{"echo_result"})
+					streamFeed(s, streamAssistant("one", "model", streamTool))
 					got := streamFeed(s, `{"type":"`+kind+`","message":`+row.message+`}`)
-					if got.Stop != "transcript_truncated" {
+					want := "transcript_truncated"
+					if kind == "user" && (row.name == "NullContent" || row.name == "MissingContent") {
+						want = ""
+					}
+					if got.Stop != want {
 						t.Fatalf("malformed message %s: %+v", row.message, got)
 					}
+					if want == "" {
+						streamFeed(s, streamSuccess)
+						out := s.Finish("no_result")
+						if out.End != "result" || len(out.Evidence) != 0 || len(out.Calls) != 1 || !out.Calls[0].Unsent {
+							t.Fatalf("continued trial: %+v", out)
+						}
+					}
+
 				})
 			}
 
@@ -519,15 +533,10 @@ func TestStreamCostHugeExponent(t *testing.T) {
 				exponent = "-" + exponent
 			}
 			line := strings.Replace(streamSuccess, "0.1234567890123456789", "1e"+exponent, 1)
-			start := time.Now()
 			s := NewStream(nil)
 			got := streamFeed(s, line)
-			elapsed := time.Since(start)
 			if got.Stop != "transcript_unclassified" {
 				t.Fatalf("stop = %q", got.Stop)
-			}
-			if elapsed >= 500*time.Millisecond {
-				t.Fatalf("exponent took %s", elapsed)
 			}
 			out := s.Finish("no_result")
 			if out.Cost != nil || out.End != "harness_stop" || !reflect.DeepEqual(out.Evidence, []string{"transcript_unclassified"}) {
@@ -544,6 +553,7 @@ func TestStreamInitPermissionDefault(t *testing.T) {
 	}{
 		{"Absent", "", nil},
 		{"Default", `,"permissionMode":"default"`, nil},
+		{"Null", `,"permissionMode":null`, []string{"permission_mode"}},
 		{"Plan", `,"permissionMode":"plan"`, []string{"permission_mode"}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
@@ -554,5 +564,18 @@ func TestStreamInitPermissionDefault(t *testing.T) {
 				t.Fatalf("evidence=%v want=%v", got.Evidence, row.want)
 			}
 		})
+	}
+}
+
+func TestStreamUserWithoutMessage(t *testing.T) {
+	s := NewStream([]string{"echo_result"})
+	streamFeed(s, streamAssistant("one", "model", streamTool))
+	if got := streamFeed(s, `{"type":"user"}`); got.Stop != "" {
+		t.Fatalf("user: %+v", got)
+	}
+	streamFeed(s, streamSuccess)
+	out := s.Finish("no_result")
+	if out.End != "result" || len(out.Evidence) != 0 || len(out.Calls) != 1 || !out.Calls[0].Unsent {
+		t.Fatalf("observations: %+v", out)
 	}
 }

@@ -356,7 +356,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 			}
 			break
 		}
-		facts, e := steeringTrialFacts(trial, names, promptTools[position].Acceptable, promptTools[position].Forbidden, source.streamMasker.Live(), trials.MaskArguments)
+		facts, e := steeringRunTrialFacts(trial, names, promptTools[position].Acceptable, promptTools[position].Forbidden, source, trials)
 		if e != nil {
 			return result, e
 		}
@@ -583,4 +583,8 @@ func (c *steeringPromptCommit) StorePromptSent() error {
 		return &steeringEngineFault{err}
 	}
 	return nil
+}
+
+func steeringRunTrialFacts(trial steeringTrial, served, acceptable, forbidden []string, source *liveCommandSource, trials *store.TrialStore) (steering.TrialFacts, error) {
+	return steeringTrialFacts(trial, served, acceptable, forbidden, source.streamMasker.Live(), trials.MaskArguments)
 }

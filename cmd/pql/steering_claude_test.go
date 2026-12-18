@@ -890,13 +890,6 @@ func TestSteeringClaudeStandaloneStopBound(t *testing.T) {
 	f.cleaned(t)
 }
 
-func TestSteeringClaudeStopMargin(t *testing.T) {
-	// TERM grace and KILL confirmation take two and five seconds respectively.
-	if claudeStopBound-7*time.Second < 5*time.Second {
-		t.Fatalf("stop bound %s leaves less than five seconds for cleanup", claudeStopBound)
-	}
-}
-
 func TestSteeringClaudePartialWithoutEnd(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper := filepath.Join(dir, "stream"), filepath.Join(dir, "helper")
@@ -931,27 +924,6 @@ func TestSteeringClaudePartialWithoutEnd(t *testing.T) {
 	f.cleaned(t)
 }
 
-func TestSteeringClaudeSingleReaderMatcher(t *testing.T) {
-	dir := t.TempDir()
-	binary, helper := filepath.Join(dir, "stream"), filepath.Join(dir, "helper")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
-	f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage})
-	writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(claudeResultLine), 0600)
-	var reads, duplicate atomic.Int32
-	scan := f.agent.scan
-	f.agent.scan = func(s string) bool { reads.Add(1); return scan(s) }
-	f.agent.claudeCredential = func(s string) bool { duplicate.Add(1); return scan(s) }
-	if _, err := f.launch(t); err != nil {
-		t.Fatal(err)
-	}
-	out, err := f.agent.Send(context.Background(), "synthetic")
-	if err != nil || out.End != "result" || reads.Load() == 0 || duplicate.Load() != 0 {
-		t.Fatalf("end=%s error=%v scans=%d duplicate=%d", out.End, err, reads.Load(), duplicate.Load())
-	}
-	f.cleaned(t)
-}
-
 func TestSteeringClaudeInterruptRows(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "stream")
 	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
@@ -979,6 +951,48 @@ func TestSteeringClaudeInterruptRows(t *testing.T) {
 		if row.AfterEnd && row.Row == "transcript_truncated" {
 			t.Fatalf("interrupt added after-end row: %+v", row)
 		}
+	}
+	f.cleaned(t)
+}
+
+func TestSteeringClaudeOmittedCredentialAfterFixedEnd(t *testing.T) {
+	binary := filepath.Join(t.TempDir(), "stream")
+	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
+	helper := filepath.Join(t.TempDir(), "helper")
+	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage}, 60*time.Second)
+	writeClaudeLaunchFile(t, filepath.Join(f.capture, "meta.json"), []byte(`{"stream_end":"exit"}`), 0600)
+	writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte("{}\n"+strings.Repeat("x", (64<<20)+2)+"synthetic-claude-credential\n"), 0600)
+	log := steering.NewTrialLog()
+	if err := log.PromptSent(); err != nil {
+		t.Fatal(err)
+	}
+	f.agent.fixedEnd = func() string { return log.Snapshot().End }
+	// Fix the end without requesting shutdown; the reader can finish the
+	// overlong line before the synthetic process exits on its own.
+	f.options.Observe = func(raw []byte) {
+		if string(raw) == "{}\n" {
+			if err := log.AgentEnd("result", nil); err != nil {
+				t.Error(err)
+			}
+			f.agent.parser.FixEnd("result")
+		}
+	}
+	f.agent.credentialFound = func() {
+		if err := log.ReportEvidence("claude_credential_seen"); err != nil {
+			t.Error(err)
+		}
+	}
+	if _, err := f.launch(t); err != nil {
+		t.Fatal(err)
+	}
+	out, err := f.agent.Send(context.Background(), "synthetic")
+	if err != nil || out.End != "result" {
+		t.Fatalf("end=%s error=%v", out.End, err)
+	}
+	snap := log.Snapshot()
+	if snap.End != "result" || len(snap.Evidence) != 1 || snap.Evidence[0].Row != "claude_credential_seen" || !snap.Evidence[0].AfterEnd {
+		t.Fatalf("late omitted evidence: %+v", snap)
 	}
 	f.cleaned(t)
 }

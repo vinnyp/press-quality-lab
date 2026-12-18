@@ -237,6 +237,9 @@ func (s *Stream) assistant(raw json.RawMessage, added *StreamLine, rows map[stri
 }
 
 func (s *Stream) user(raw json.RawMessage, rows map[string]bool) {
+	if len(raw) == 0 {
+		return
+	}
 	var message struct {
 		Content json.RawMessage `json:"content"`
 	}
@@ -245,7 +248,14 @@ func (s *Stream) user(raw json.RawMessage, rows map[string]bool) {
 		ID    string          `json:"tool_use_id"`
 		Error json.RawMessage `json:"is_error"`
 	}
-	if json.Unmarshal(raw, &message) != nil || len(message.Content) == 0 || message.Content[0] != '[' || json.Unmarshal(message.Content, &content) != nil {
+	if json.Unmarshal(raw, &message) != nil || bytes.Equal(raw, []byte("null")) {
+		rows["transcript_truncated"] = true
+		return
+	}
+	if len(message.Content) == 0 || bytes.Equal(message.Content, []byte("null")) {
+		return
+	}
+	if message.Content[0] != '[' || json.Unmarshal(message.Content, &content) != nil {
 		rows["transcript_truncated"] = true
 		return
 	}

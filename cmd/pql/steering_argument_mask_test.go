@@ -11,6 +11,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/agent"
 	"github.com/vinnyp/press-quality-lab/internal/gateway"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
+	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/steering"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 )
@@ -72,7 +73,9 @@ func TestSteeringClaudeArgumentDigest(t *testing.T) {
 			}
 			trial.Arrivals = []steeringArrival{{Channel: "stdout", Text: `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"call_one","content":[{"type":"text","text":"` + row.masked + `"}]}]}}`}}
 			trial.Journal[0].Result = json.RawMessage(`{"content":[{"type":"text","text":` + string(resultText) + `}]}`)
-			facts, err := steeringTrialFacts(trial, []string{"echo"}, []string{"echo"}, nil, m, s.MaskArguments)
+			source := &liveCommandSource{streamMasker: record.NewMasker(nil, nil)}
+			source.streamMasker.SetLive(m)
+			facts, err := steeringRunTrialFacts(trial, []string{"echo"}, []string{"echo"}, nil, source, s)
 			if err != nil {
 				t.Fatal(err)
 			}
