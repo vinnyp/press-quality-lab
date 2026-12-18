@@ -2,6 +2,9 @@ package grade
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"io"
 	"os"
 	"path/filepath"
@@ -38,6 +41,24 @@ func claudeCredentialFixture(t *testing.T) (Options, Dependencies) {
 		t.Fatal(err)
 	}
 	o.Scope, o.Agent, o.SteeringCap = []string{"conformance", "steering"}, "claude-code", "100"
+
+	bundle := filepath.Join(t.TempDir(), "Synthetic.app", "Contents")
+	installed := filepath.Join(bundle, "MacOS", "claude")
+	if err := os.MkdirAll(filepath.Dir(installed), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Info.plist", "resource"} {
+		if err := os.WriteFile(filepath.Join(bundle, name), []byte("synthetic bundle resource"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	data := []byte("synthetic native executable fixture")
+	if err := os.WriteFile(installed, data, 0700); err != nil {
+		t.Fatal(err)
+	}
+	d.SteeringPreflight = func() (plan.Object, error) {
+		return plan.Object{"path": installed, "digest": fmt.Sprintf("%x", sha256.Sum256(data)), "version": "2.1.346"}, nil
+	}
 	return o, d
 }
 

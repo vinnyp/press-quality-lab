@@ -392,6 +392,20 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	if err = stageLiveInputs(w, in, copies); err != nil {
 		return 70, err
 	}
+	if slices.Contains(o.Scope, "steering") && o.Agent != "scripted" {
+		installed := o.steeringPlan.ClaudeCode
+		copy, _, copyErr := w.StageClaude(stringValue(installed["path"]))
+		if copyErr != nil {
+			return 70, copyErr
+		}
+		digest := fmt.Sprintf("%x", copy.Sum)
+		if digest != stringValue(installed["digest"]) {
+			return 70, failure(70, "QL21", "copy_changed")
+		}
+		if d.SteeringCopy != nil {
+			d.SteeringCopy(store.ClaudeCodeCopy{Path: copy.Path, Digest: digest})
+		}
+	}
 	changed, err := relayChanged()
 	if err != nil || changed {
 		return 70, failure(70, "QL21", "copy_changed")

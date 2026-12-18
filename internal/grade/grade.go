@@ -122,6 +122,10 @@ type Dependencies struct {
 	Judge                 func([]byte) ([]byte, int)
 	ReadStoreRoot         func() (string, error)
 	ConfigureTrials       func(*store.TrialStore)
+	// SteeringPreflight checks LS37 and returns the installed executable identity.
+	SteeringPreflight func() (plan.Object, error)
+	// SteeringCopy hands the approved private copy to the live agent constructor.
+	SteeringCopy func(store.ClaudeCodeCopy)
 	// SteeringCredential hands the value only to the live agent constructor.
 	SteeringCredential func(string)
 	SteeringSampling   func([]byte) (any, error)
@@ -540,6 +544,13 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if o.Mode.IsLive() {
 		bindings, err = liveDeclarationsWithCredentials(o, s, d.Masker, func() error {
 			if o.Mode == plan.LiveMode && slices.Contains(o.Scope, "steering") {
+				if o.Agent != "scripted" {
+					if d.SteeringPreflight == nil {
+						return failure(2, "LS37", "agent_unavailable")
+					}
+					o.steeringPlan.ClaudeCode, err = d.SteeringPreflight()
+					return err
+				}
 				if o.Agent == "scripted" {
 					o.steeringPlan.Script, err = readFile(o.AgentScript, openInput)
 					if err != nil {
@@ -718,6 +729,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				if stateErr != nil {
 					return 70, stateErr
 				}
+				state.ClaudeCode = o.steeringPlan.ClaudeCode
 				state.Agent, state.Script, state.Cap = o.steeringPlan.Agent, o.steeringPlan.Script, o.steeringPlan.Cap
 				o.steeringPlan = state
 			}

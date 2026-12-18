@@ -10,6 +10,7 @@ import (
 // SteeringPlanInput is the recovered steering snapshot. A nil Frozen means
 // every pool is new; Conditions and Pools describe the frozen list otherwise.
 type SteeringPlanInput struct {
+	ClaudeCode    Object
 	Agent         string
 	Script        []byte
 	Cap           any
@@ -109,11 +110,15 @@ func (p Plan) statedSteering(in SteeringPlanInput) (Object, error) {
 	expected.Mul(expected, new(big.Rat).SetInt64(int64(remaining)))
 	turn := new(big.Rat).Add(decimal(text(price["cache_write_1h"])), new(big.Rat).Mul(decimal(text(price["output"])), big.NewRat(128000, 1000000)))
 	perTrial := new(big.Rat).Add(decimal("0.5"), turn)
-	var script any
+	var script, claudeCode, credential any
+	if in.Agent == "claude-code" {
+		claudeCode = in.ClaudeCode
+		credential = s["credential"]
+	}
 	if in.Agent == "scripted" {
 		script = hash(in.Script)
 	}
-	return Object{"steering_version": "1.0", "agent": in.Agent, "agent_script": script, "claude_code": nil, "credential": nil, "model": s["model"], "frozen": in.Frozen, "forwarded": forwarded, "prompts": prompts, "writers": writers, "trials": Object{"scored_remaining": number(remaining), "replacement_max": number(replacement), "launches_max": number(launches)}, "subject_calls_max": number(calls), "expected": decimalText(expected), "worst_case": decimalText(new(big.Rat).Mul(perTrial, new(big.Rat).SetInt64(int64(launches)))), "per_trial_worst_case": decimalText(perTrial), "cap": in.Cap, "price": price}, nil
+	return Object{"steering_version": "1.0", "agent": in.Agent, "agent_script": script, "claude_code": claudeCode, "credential": credential, "model": s["model"], "frozen": in.Frozen, "forwarded": forwarded, "prompts": prompts, "writers": writers, "trials": Object{"scored_remaining": number(remaining), "replacement_max": number(replacement), "launches_max": number(launches)}, "subject_calls_max": number(calls), "expected": decimalText(expected), "worst_case": decimalText(new(big.Rat).Mul(perTrial, new(big.Rat).SetInt64(int64(launches)))), "per_trial_worst_case": decimalText(perTrial), "cap": in.Cap, "price": price}, nil
 }
 
 // prompts places LS7 checks after conformance checks once the caller supplies
