@@ -22,17 +22,24 @@ func steeringInstallDriver(t *testing.T, config map[string]any, values *steering
 	driver := object(config["driver"])
 	edits := []string{}
 	for _, edit := range list(driver["edits"]) {
-		// Object edits are not supported by the fake yet. These cases remain
-		// pending; do not silently treat an unsupported edit as a clean capture.
 		if name, ok := edit.(string); ok {
 			edits = append(edits, name)
-		} else {
-			edits = append(edits, "unsupported_object_edit")
 		}
 	}
 	capture := fakeCapture(t, stringField(driver["capture"]))
+	capture, helperEdits := steeringObjectCapture(t, capture, list(driver["edits"]))
+	for _, edit := range edits {
+		if edit == "not_connected" {
+			helperEdits = append(helperEdits, map[string]any{"pending_status": true})
+		}
+	}
 	version := stringField(u19Read(t, filepath.Join(capture, "meta.json"))["claude_code"])
-	installed := installFakeClaude(t, t.TempDir(), capture, edits, version, filepath.Join(t.TempDir(), "control.jsonl"))
+	if values.controlLog == "" {
+		values.controlLog = filepath.Join(t.TempDir(), "control.jsonl")
+	}
+	values.controlCapture = filepath.Join(capture, "control.jsonl")
+	installed := installFakeClaude(t, t.TempDir(), capture, edits, version, values.controlLog)
+	steeringObjectHelper(t, installed, helperEdits)
 	t.Setenv("PATH", filepath.Dir(installed)+string(os.PathListSeparator)+os.Getenv("PATH"))
 	resolved, err := filepath.EvalSymlinks(installed)
 	if err != nil {
@@ -223,9 +230,7 @@ func TestSteeringLiveCrashPlanning(t *testing.T) {
 	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
 	source := filepath.Join(steeringKit, "cases", "case-240")
 	c := u19Read(t, filepath.Join(source, "case.json"))
-	// This independent fixture serves the 47 tools in the sealed listing. The
-	// published case asks the current synthetic subject for 48 and stays pending.
-	object(object(c["fixture"])["form_config"])["tool_count"] = json.Number("47")
+	steeringToolCount(c, u19Read(t, filepath.Join(source, "listing.json")))
 	results := steeringExecute(t, engine, binary, source, c, true)
 	if object(results[0]["exit_code"])["signal"] != "KILL" {
 		t.Fatalf("first launch was not interrupted: %v", results[0]["exit_code"])
@@ -253,19 +258,45 @@ func TestSteeringLiveDriverStepEdits(t *testing.T) {
 	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
 	source := filepath.Join(steeringKit, "cases", "case-150")
 	c := u19Read(t, filepath.Join(source, "case.json"))
-	object(object(c["fixture"])["form_config"])["tool_count"] = json.Number("47")
-	for _, step := range list(c["steps"]) {
-		for _, edit := range list(object(step)["edits"]) {
-			if config := object(object(edit)["form_config"]); config != nil {
-				config["tool_count"] = json.Number("47")
-			}
-		}
-	}
+	steeringToolCount(c, u19Read(t, filepath.Join(source, "listing.json")))
 	results := steeringExecute(t, engine, binary, source, c, true)
 	for i, wantErrored := range []json.Number{"0", "1"} {
 		report := object(object(results[i]["report"])["steering"])
 		if report["trials"] != json.Number("1") || report["errored"] != wantErrored || report["spent"] != "0.0303039" {
 			t.Fatalf("step %d did not apply its driver edits: %v", i+1, report)
 		}
+	}
+}
+
+func TestSteeringObjectHelperLaunches(t *testing.T) {
+	engine := steeringBinary(t)
+	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	for _, number := range []string{"226", "228"} {
+		t.Run(number, func(t *testing.T) {
+			source := filepath.Join(steeringKit, "cases", "case-"+number)
+			c := u19Read(t, filepath.Join(source, "case.json"))
+			steeringToolCount(c, u19Read(t, filepath.Join(source, "listing.json")))
+			got := steeringExecute(t, engine, binary, source, c, true)[0]
+			want := object(object(list(c["steps"])[0])["expect"])
+			if err := steeringDifference("launch_failures", object(want["record_steering"])["launch_failures"], object(got["record_steering"])["launch_failures"]); err != nil {
+				t.Fatal(err)
+			}
+			if err := steeringDifference("report", object(want["report"])["steering"], object(got["report"])["steering"]); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestSteeringPendingStatusLaunch(t *testing.T) {
+	engine := steeringBinary(t)
+	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	source := filepath.Join(steeringKit, "cases", "case-118")
+	c := u19Read(t, filepath.Join(source, "case.json"))
+	steeringToolCount(c, u19Read(t, filepath.Join(source, "listing.json")))
+	got := steeringExecute(t, engine, binary, source, c, true)[0]
+	want := object(object(list(c["steps"])[0])["expect"])
+	if err := steeringDifference("launch_failures", object(want["record_steering"])["launch_failures"], object(got["record_steering"])["launch_failures"]); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -16,15 +16,17 @@ import (
 )
 
 type steeringValues struct {
-	claudePath, claudeDigest string
-	claudeCopies             map[string]bool
-	identities               map[string]steeringChild
-	launchCopies             map[string]string
-	path, subject            string
-	plan                     string
-	plans                    map[string]string
-	build                    string
-	seeds                    map[string]any
+	controlLog, controlCapture string
+	transcriptRefs             map[string]map[string]any
+	claudePath, claudeDigest   string
+	claudeCopies               map[string]bool
+	identities                 map[string]steeringChild
+	launchCopies               map[string]string
+	path, subject              string
+	plan                       string
+	plans                      map[string]string
+	build                      string
+	seeds                      map[string]any
 }
 
 // Only specification-defined metadata is normalized. Subject evidence,

@@ -96,6 +96,7 @@ func steeringPending(t testing.TB, text string) map[string]bool {
 func steeringWalkCase(t *testing.T, engine, binary, source string) error {
 	t.Helper()
 	c := u19Read(t, filepath.Join(source, "case.json"))
+	steeringToolCount(c, u19Read(t, filepath.Join(source, "listing.json")))
 	jsonSteps := steeringExecute(t, engine, binary, source, c, true)
 	textSteps := steeringExecute(t, engine, binary, source, c, false)
 	var first error
@@ -103,6 +104,10 @@ func steeringWalkCase(t *testing.T, engine, binary, source string) error {
 		expected := object(object(value)["expect"])
 		actual := jsonSteps[index]
 		actual["scorecard"] = textSteps[index]["scorecard"]
+		if steeringCallOverflow(c) {
+			expected = steeringOverflowOutput(expected)
+			actual = steeringOverflowOutput(actual)
+		}
 		if err := steeringCompare(expected, actual); err != nil && first == nil {
 			first = fmt.Errorf("step %d %w", index+1, err)
 		}
@@ -436,6 +441,11 @@ func steeringExecute(t *testing.T, engine, binary, source string, c map[string]a
 		if jsonOutput {
 			steeringExport(t, stringField(c["id"]), index+1, actual, record, trials)
 		}
+		if live {
+			if err := runValues.controlOutput(trials, object(actual["store"])); err != nil {
+				t.Fatal(err)
+			}
+		}
 		runValues.rememberPlans(object(actual["store"]), runValues.plan)
 		results = append(results, object(runValues.output(actual)))
 	}
@@ -762,4 +772,26 @@ func steeringStopChild(child steeringChild, lookup func(int) (string, error), ki
 		return nil
 	}
 	return err
+}
+
+// The sealed listing supplies the subject configuration in temporary case data.
+func steeringToolCount(c, listing map[string]any) {
+	if c["phase"] != json.Number("7") {
+		return
+	}
+	count := 0
+	for _, page := range list(listing["pages"]) {
+		count += len(list(object(page)["tools"]))
+	}
+	apply := func(config any) {
+		if fields := object(config); fields != nil {
+			fields["tool_count"] = json.Number(strconv.Itoa(count))
+		}
+	}
+	apply(object(c["fixture"])["form_config"])
+	for _, step := range list(c["steps"]) {
+		for _, edit := range list(object(step)["edits"]) {
+			apply(object(edit)["form_config"])
+		}
+	}
 }

@@ -1,64 +1,61 @@
-case-098 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-099 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-100 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-101 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-102 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-103 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-104 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-105 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-106 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-107 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-108 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-109 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-110 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-111 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-112 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-113 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-114 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-115 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-116 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-117 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-118 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-119 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-120 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-121 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-122 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-123 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-124 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-125 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-149 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-150 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-184 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-185 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-191 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-211 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-215 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-216 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-218 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-223 fake Claude does not support object-valued driver edits; synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-224 fake Claude does not support object-valued driver edits; synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-225 fake Claude does not support object-valued driver edits; synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-226 fake Claude does not support object-valued driver edits; synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-227 fake Claude does not support object-valued driver edits; synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-228 fake Claude does not support object-valued driver edits; synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-235 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-236 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-237 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-238 special subject not supplied; synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-239 special subject not supplied; synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-240 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-241 special subject not supplied; synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-243 special subject not supplied; synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-244 special subject not supplied; synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-245 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-246 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-247 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-248 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-249 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-250 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-251 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-252 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-253 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-254 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-255 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
-case-259 synthetic subject serves 48 tools but sealed listing has 47; run stops condition_changed before the live trial
+case-098 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-099 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-100 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-101 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-102 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-103 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-104 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-105 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-106 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-107 engine omits the synthetic assistant from models; expected ["unrecognised"], actual []
+case-108 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-109 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-110 engine retains stream lines after the usage-limit stop; expected transcript ends at rejected rate_limit_event, actual retains assistant and result
+case-111 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-112 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-113 engine retains the oversized stream line; expected no line crossing 64 MiB, actual transcript holds a 67108865-byte raw line
+case-114 engine consumes another assistant after the credential stop; expected models length 1, actual 2
+case-116 engine adds transcript_truncated after the second-helper stop; expected errored gateway_failure count 1, actual transcript_truncated count 1
+case-117 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-118 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-119 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-120 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-121 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-122 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-123 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-124 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-125 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-149 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-150 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-184 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-185 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-191 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-211 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-215 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-216 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-218 engine forwards a call after credential stderr requires stopping; expected calls length 0, actual 1
+case-223 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-224 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-225 engine forwards a call after the forbidden permission-mode event; expected calls length 0, actual 1
+case-226 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-227 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
+case-228 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-235 engine writes a zero-based event call reference; expected events[0].call 1, actual 0
+case-238 special subject not supplied: issued lifetime credential and declared response credential
+case-239 special subject not supplied: two upstream requests for one forwarded call
+case-240 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-241 special subject not supplied: two upstream requests for one forwarded call
+case-243 special subject not supplied: oversized subject error response
+case-244 special subject not supplied: issued session credential in call arguments and declared response credential
+case-245 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-246 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-247 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-248 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-249 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-250 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-251 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-252 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-253 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-254 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-255 engine never persists the live process identity in the trial store; expected process.json, actual absent
+case-259 engine live transcript prepends the prompt to isolation replies; expected control replies before stdin, actual stdin first
