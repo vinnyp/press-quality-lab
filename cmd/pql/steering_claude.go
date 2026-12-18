@@ -22,6 +22,9 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 )
 
+// Allow TERM grace, KILL confirmation, then pipe draining and workspace cleanup.
+const claudeStopBound = 2*time.Second + 5*time.Second + time.Second
+
 type steeringClaude struct {
 	copy                       store.ClaudeCodeCopy
 	model, command, credential string
@@ -154,28 +157,29 @@ func (a *steeringClaude) Send(ctx context.Context, text string) (out agent.Obser
 	case <-done:
 	case <-timer.C:
 		fallback = "timeout"
-		p.Stop()
+		if e := p.Drain(); e != nil {
+			return out, &steeringEngineFault{e}
+		}
+		a.outputMu.Lock()
+		a.establishEnd("timeout", nil, p)
+		a.outputMu.Unlock()
 	case <-ctx.Done():
 		p.Stop()
-		return out, ctx.Err()
 	}
 	select {
 	case <-done:
 	case <-ctx.Done():
 		p.Stop()
-		return out, ctx.Err()
-	}
-	if ctx.Err() != nil {
-		return out, ctx.Err()
+		<-done
 	}
 	a.outputMu.Lock()
 	defer a.outputMu.Unlock()
-	if a.end == "" {
+	if a.end == "" && ctx.Err() == nil {
 		a.establishEnd(fallback, nil, p)
 	}
 	out = a.parser.Finish(fallback)
 	out.Text, out.Sampling = text, json.RawMessage("null")
-	return out, nil
+	return out, ctx.Err()
 }
 
 func (a *steeringClaude) endFixedLocked() bool {
@@ -223,7 +227,7 @@ func (a *steeringClaude) Stop() error {
 	}
 	a.mu.Unlock()
 	p.Stop()
-	timer := time.NewTimer(2500 * time.Millisecond)
+	timer := time.NewTimer(claudeStopBound)
 	defer timer.Stop()
 	select {
 	case <-cleanup.done:

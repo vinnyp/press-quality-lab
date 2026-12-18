@@ -54,7 +54,7 @@ func run() error {
 		return err
 	}
 	signals := make(chan os.Signal, 1)
-	if meta.StreamEnd == "term" {
+	if meta.StreamEnd == "term" || meta.StreamEnd == "term_output" {
 		signal.Notify(signals, syscall.SIGTERM)
 	}
 	if meta.StreamEnd == "ignore" {
@@ -101,6 +101,9 @@ func run() error {
 			stream, e := os.ReadFile(filepath.Join(config.Capture, "stream.jsonl"))
 			if e != nil {
 				return e
+			}
+			if meta.StreamEnd == "term_output" {
+				<-signals
 			}
 			if meta.StreamEnd == "call_split" {
 				half := len(stream) / 2
