@@ -430,7 +430,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/throwaway/abandoned_test.go":             "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
 	"internal/throwaway/races_test.go":                 "80294b7b84968e95d0f1e5ec9f256efa5611c84845017885c6745d1a16ba334a",
 	"internal/throwaway/selftest_decoy_darwin_test.go": "80d8e4c79c0713457c49d29c4a0f87be7e1cd5b7dfd8ddf80ca9a73df2f6a6e7",
-	"cmd/pql/claude_compat_test.go":                    "73d4fd328ea56c439181244c79a8a1ef0be89aae9db7ef764999c5edccf79f6e",
+	"cmd/pql/claude_compat_test.go":                    "a3a7cba0aa34a4e9e0e8211e5532532de3d69f513e209a064d28d927f05659ee",
 }
 
 func processTestDigest(data []byte) (string, bool, error) {

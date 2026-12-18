@@ -1584,6 +1584,12 @@ func TestClaudeOffline(t *testing.T) {
 			if row.name == "DelayedService" {
 				in.Bounds.Launch = 3 * time.Second
 			}
+			if row.name == "Noise" {
+				// The driver scans each of the 550,000 stderr lines once: about 45 ms
+				// without -race, about 650 ms more under it. The row measured 1.0-1.1 s
+				// without -race and 2.3-2.5 s under it on macOS, so 6 s leaves margin.
+				in.Bounds.Launch = 6 * time.Second
+			}
 			report, err := runClaudeCompatibility(in)
 			if row.want == "" && err != nil || row.want != "" && (err == nil || !strings.Contains(err.Error(), row.want)) {
 				t.Fatalf("unexpected outcome: %v", err)
