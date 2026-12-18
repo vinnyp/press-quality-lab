@@ -310,7 +310,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 				source.steeringRelayEnded = true
 			}
 			return ended
-		}, Gateway: options, Launch: agent.LaunchOptions{Launch: launch.Launch, Prompt: name, BuildID: a.BuildID}, Prompt: promptObject, Steering: section, Live: live, BeforeAgent: func(server *steeringGateway) error { _, e := checkList(server); return e }, BeforeSend: commit.BeforeSend, StorePromptSent: commit.StorePromptSent, CredentialSeen: credentialSeen, BeforePromptReports: source.steeringReports, ReportBarrier: source.steeringReportBarrier, WatchReports: source.watchSteeringReports, Reports: source.steeringReports})
+		}, Gateway: options, Launch: agent.LaunchOptions{Launch: launch.Launch, Prompt: name, BuildID: a.BuildID, Started: commit.StoreProcess}, Prompt: promptObject, Steering: section, Live: live, BeforeAgent: func(server *steeringGateway) error { _, e := checkList(server); return e }, BeforeSend: commit.BeforeSend, StorePromptSent: commit.StorePromptSent, CredentialSeen: credentialSeen, BeforePromptReports: source.steeringReports, ReportBarrier: source.steeringReportBarrier, WatchReports: source.watchSteeringReports, Reports: source.steeringReports})
 		cancelTrial()
 		if isSteeringEngineFault(e) {
 			// A relay client's fault reads only "relay_fault"; name the engine fault it carries.
@@ -546,6 +546,14 @@ func (c *steeringPromptCommit) BeforeSend(session agent.SessionReport) error {
 	if !slices.Contains(session.Models, c.launch.Model) {
 		c.stop.Kind = "model_changed"
 		return &steeringStopped{"model_changed"}
+	}
+	return nil
+}
+
+// StoreProcess persists LS32’s live identity before a prompt can take an index.
+func (c *steeringPromptCommit) StoreProcess(pgid int, start string) error {
+	if err := c.trials.WriteProcess(c.path, c.launch.Launch, store.ProcessRecord{PGID: uint64(pgid), Start: start}); err != nil {
+		return &steeringEngineFault{err}
 	}
 	return nil
 }

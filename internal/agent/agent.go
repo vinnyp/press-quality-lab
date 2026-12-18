@@ -22,6 +22,9 @@ type LaunchOptions struct {
 	Launch                         uint64
 	Prompt, Socket, Token, BuildID string
 	FrameBytes                     uint32
+	// Started records the live process identity before launch checks continue.
+	// Scripted agents do not call it. An error aborts the launch.
+	Started func(pgid int, start string) error
 	// Hello closes only after the trial helper hello is accepted at LS24 step 6.
 	Hello <-chan struct{}
 	// Served holds the served tool names in order.

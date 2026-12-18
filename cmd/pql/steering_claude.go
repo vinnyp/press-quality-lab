@@ -441,6 +441,11 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 	a.mu.Lock()
 	a.recorded = true
 	a.mu.Unlock()
+	if o.Started != nil {
+		if err := o.Started(process.PID, start); err != nil {
+			return report, &steeringEngineFault{err}
+		}
+	}
 	finish := func(helper, isolation bool, step int, cause error) error {
 		if drainErr := process.Drain(); drainErr != nil {
 			isolation = true
