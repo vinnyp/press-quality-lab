@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/vinnyp/press-quality-lab/internal/jcs"
-	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/steering"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 
@@ -132,7 +131,7 @@ func liveSteeringTranscript(_ int, trial steeringTrial) ([]store.TranscriptLine,
 // steeringEventCalls uses tool-result identities to attach journal evidence to
 // the emission that received it. LS27 fate pairing remains a separate multiset
 // operation, including client-rejected emissions.
-func steeringEventCalls(trial steeringTrial, facts *steering.TrialFacts, masker *livemask.Masker) error {
+func steeringEventCalls(trial steeringTrial, facts *steering.TrialFacts, masker func(json.RawMessage) ([]byte, error)) error {
 	type block struct {
 		Type      string          `json:"type"`
 		ID        string          `json:"id"`

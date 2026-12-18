@@ -356,7 +356,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 			}
 			break
 		}
-		facts, e := steeringTrialFacts(trial, names, promptTools[position].Acceptable, promptTools[position].Forbidden, source.streamMasker.Live())
+		facts, e := steeringTrialFacts(trial, names, promptTools[position].Acceptable, promptTools[position].Forbidden, source.streamMasker.Live(), trials.MaskArguments)
 		if e != nil {
 			return result, e
 		}

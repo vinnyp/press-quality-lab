@@ -209,6 +209,11 @@ func MaskTrialArguments(masker *livemask.Masker, raw json.RawMessage) ([]byte, e
 	return s.prepare("arguments", raw)
 }
 
+// MaskArguments uses the same masking and confirmation as stored transcript lines.
+func (s *TrialStore) MaskArguments(raw json.RawMessage) ([]byte, error) {
+	return s.prepare("arguments", raw)
+}
+
 // EncodeTrialFile masks and scan-confirms a typed artifact before encoding it.
 // This also serves components and the deletion list, which is command output,
 // not an extra file in the path directory.

@@ -15,10 +15,14 @@ import (
 
 // steeringTrialFacts adapts a completed trial after the final relay report and
 // credential learning barrier. The caller supplies the final trial masker.
-func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string, masker *livemask.Masker) (steering.TrialFacts, error) {
+func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string, masker *livemask.Masker, argumentMaskers ...func(json.RawMessage) ([]byte, error)) (steering.TrialFacts, error) {
+	maskArguments := func(raw json.RawMessage) ([]byte, error) { return store.MaskTrialArguments(masker, raw) }
+	if len(argumentMaskers) > 0 {
+		maskArguments = argumentMaskers[0]
+	}
 	f := steering.TrialFacts{Served: served, Acceptable: acceptable, Forbidden: forbidden, End: t.Snapshot.End, Evidence: t.Snapshot.Evidence, Models: steeringModels(t.Observations.Models), ModelRefusals: len(t.Observations.Refusals)}
 	for _, c := range t.Observations.Calls {
-		args, err := steeringArguments(c.Arguments, masker)
+		args, err := steeringArguments(c.Arguments, maskArguments)
 		if err != nil {
 			return f, err
 		}
@@ -31,7 +35,7 @@ func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string,
 	var window uint64
 	gone := false
 	for i, a := range t.Journal {
-		args, err := steeringArguments(a.Arguments, masker)
+		args, err := steeringArguments(a.Arguments, maskArguments)
 		if err != nil {
 			return f, err
 		}
@@ -58,7 +62,7 @@ func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string,
 
 		f.Journal = append(f.Journal, steering.Arrival{Name: a.Tool, Arguments: args, Fate: fate, SubjectError: (fate == "forwarded" && result.IsError) || len(a.RPCError) > 0, SubjectExited: a.SubjectExited, CredentialSeen: a.CredentialSeen})
 	}
-	if err := steeringEventCalls(t, &f, masker); err != nil {
+	if err := steeringEventCalls(t, &f, maskArguments); err != nil {
 		return f, err
 	}
 	owner := func(invocation string) *uint64 {
@@ -131,8 +135,8 @@ func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string,
 	return f, nil
 }
 
-func steeringArguments(raw json.RawMessage, masker *livemask.Masker) (any, error) {
-	masked, err := store.MaskTrialArguments(masker, raw)
+func steeringArguments(raw json.RawMessage, masker func(json.RawMessage) ([]byte, error)) (any, error) {
+	masked, err := masker(raw)
 	if err != nil {
 		return nil, err
 	}

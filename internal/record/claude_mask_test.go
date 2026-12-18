@@ -3,6 +3,7 @@ package record
 import (
 	"bytes"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"io"
 	"strings"
 	"testing"
@@ -155,5 +156,41 @@ func TestClaudeTerminalEncodingValues(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestClaudeRecordNumericCredentials(t *testing.T) {
+	for _, claude := range []bool{false, true} {
+		name := "Subject"
+		if claude {
+			name = "Claude"
+		}
+		t.Run(name, func(t *testing.T) {
+			m := NewMasker(nil, nil)
+			if claude {
+				m.SetClaudeCredential(livemask.NewClaudeCredential("9876543210123456789"))
+			} else {
+				live := livemask.New(nil, nil)
+				live.AddValue("9876543210123456789")
+				m.SetLive(live)
+			}
+			doc := Object{"evidence": Array{Object{
+				"expected": Object{"value": Array{strictjson.Number("9876543210123456789"), strictjson.Number("42")}},
+				"observed": Object{"value": Array{strictjson.Number("9876543210123456789"), strictjson.Number("42")}},
+			}}}
+			maskText(doc, m)
+			for _, field := range []string{"expected", "observed"} {
+				values := array(object(object(array(doc["evidence"])[0])[field])["value"])
+				if len(values) != 2 {
+					t.Fatalf("%s evidence values missing", field)
+				}
+				if values[0] != "*******************" {
+					t.Errorf("%s numeric credential was not a masked string", field)
+				}
+				if values[1] != strictjson.Number("42") {
+					t.Errorf("%s changed an unrelated number", field)
+				}
+			}
+		})
 	}
 }

@@ -203,3 +203,20 @@ func TestClaudeStoredEncodingValues(t *testing.T) {
 		}
 	}
 }
+
+func TestClaudeMaskArgumentsConfirmation(t *testing.T) {
+	s := trialStoreForTest(t)
+	s.SetClaudeCredential(livemask.NewClaudeCredential("synthetic_claude"))
+	raw := json.RawMessage(`{"value":"synthetic_claude"}`)
+	got, err := s.MaskArguments(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != `{"value":"****************"}` {
+		t.Fatal("arguments did not use Claude masking")
+	}
+	s.maskValue = func(raw string) (string, []livemask.Span) { return raw, nil }
+	if _, err := s.MaskArguments(raw); err == nil {
+		t.Fatal("unconfirmed argument masking accepted")
+	}
+}

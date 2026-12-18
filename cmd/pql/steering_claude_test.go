@@ -306,7 +306,12 @@ func TestSteeringClaudeLaunch(t *testing.T) {
 		if f.agent.overlap != 162 {
 			t.Fatalf("scan overlap=%d, want 162", f.agent.overlap)
 		}
-		for _, value := range []string{"synthetic-claude-credential", "c3ludGhldGljLWNsYXVkZS1jcmVkZW50aWFs", "73796e7468657469632d636c617564652d63726564656e7469616c"} {
+		for _, value := range []string{
+			"synthetic-claude-credential",
+			// QL23 full encoded forms.
+			"c3ludGhldGljLWNsYXVkZS1jcmVkZW50aWFs",
+			hex.EncodeToString([]byte("synthetic-claude-credential")),
+		} {
 			if !f.agent.ContainsClaudeCredential(value) {
 				t.Fatal("credential form missed")
 			}
