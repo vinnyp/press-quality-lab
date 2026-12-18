@@ -493,19 +493,30 @@ func Normalize(n Number) string {
 	s := string(n)
 	negative := strings.HasPrefix(s, "-")
 	s = strings.TrimPrefix(s, "-")
-	exponent := new(big.Int)
+	exponentText := ""
 	if p := strings.IndexAny(s, "eE"); p >= 0 {
-		exponent.SetString(strings.TrimPrefix(s[p+1:], "+"), 10)
+		exponentText = s[p+1:]
 		s = s[:p]
 	}
+	fractionalDigits := 0
 	if p := strings.IndexByte(s, '.'); p >= 0 {
-		exponent.Sub(exponent, big.NewInt(int64(len(s)-p-1)))
+		fractionalDigits = len(s) - p - 1
 		s = s[:p] + s[p+1:]
 	}
 	s = strings.TrimLeft(s, "0")
 	if s == "" {
 		return "0"
 	}
+	exponent := new(big.Int)
+	exponentNegative := strings.HasPrefix(exponentText, "-")
+	exponentText = strings.TrimLeft(strings.TrimLeft(exponentText, "+-"), "0")
+	if exponentText != "" {
+		exponent.SetString(exponentText, 10)
+		if exponentNegative {
+			exponent.Neg(exponent)
+		}
+	}
+	exponent.Sub(exponent, big.NewInt(int64(fractionalDigits)))
 	digits := strings.TrimRight(s, "0")
 	exponent.Add(exponent, big.NewInt(int64(len(s)-len(digits))))
 	if negative {

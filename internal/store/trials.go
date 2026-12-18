@@ -202,13 +202,6 @@ func (s *TrialStore) prepare(kind string, v any) ([]byte, error) {
 	return jcs.Canonical(parsed)
 }
 
-// MaskTrialArguments applies the transcript store's masking to arguments after
-// the trial's last relay report. The returned JSON is canonical and scan-confirmed.
-func MaskTrialArguments(masker *livemask.Masker, raw json.RawMessage) ([]byte, error) {
-	s := &TrialStore{masker: masker}
-	return s.prepare("arguments", raw)
-}
-
 // MaskArguments uses the same masking and confirmation as stored transcript lines.
 func (s *TrialStore) MaskArguments(raw json.RawMessage) ([]byte, error) {
 	return s.prepare("arguments", raw)

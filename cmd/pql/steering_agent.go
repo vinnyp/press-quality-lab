@@ -58,8 +58,8 @@ func (a steeringLiveAgent) description(o commandOptions, p grade.Planned, w *thr
 }
 
 func liveSteeringTranscript(_ int, trial steeringTrial) ([]store.TranscriptLine, error) {
-	// Match encoding/json's nesting limit and bound recursive parsing of stream lines.
-	const transcriptJSONDepth = 10000
+	// Leave one level for TranscriptLine so encoding/json can read the stored line.
+	const transcriptJSONDepth = 9999
 	prompt, err := json.Marshal(struct {
 		Text string `json:"text"`
 	}{trial.Observations.Text})

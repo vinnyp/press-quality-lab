@@ -5,6 +5,7 @@ import (
 	"go/build"
 	"strings"
 	"testing"
+	"time"
 )
 
 func testBounds() Bounds {
@@ -297,4 +298,43 @@ func TestInvalidComparison(t *testing.T) {
 		}
 	}()
 	EqualJSON(float64(1), float64(1))
+}
+
+func TestNormalizeOrdinaryNumbers(t *testing.T) {
+	for _, row := range []struct{ raw, want string }{
+		{"0", "0"}, {"-0", "0"}, {"1e2", "1e2"}, {"1E+2", "1e2"}, {"100e-2", "1e0"}, {"0.0001e4", "1e0"}, {"1.5", "15e-1"}, {"1e400", "1e400"}, {"1e-400", "1e-400"}, {"9007199254740993", "9007199254740993e0"},
+	} {
+		if got := Normalize(Number(row.raw)); got != row.want {
+			t.Errorf("%s: %s want %s", row.raw, got, row.want)
+		}
+	}
+}
+func TestNormalizeLongExponent(t *testing.T) {
+	for _, row := range []struct{ name, raw, want string }{
+		{"Zero", "0e" + strings.Repeat("9", 2<<20), "0"},
+		{"LeadingZeros", "1e+" + strings.Repeat("0", 2<<20) + "2", "1e2"},
+		{"NegativeLeadingZeros", "1e-" + strings.Repeat("0", 2<<20) + "2", "1e-2"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			start := time.Now()
+			got := Normalize(Number(row.raw))
+			// Repeat padded exponents to distinguish scanning their zeros from parsing
+			// them as arbitrary precision integers, with margin for slower machines.
+			if row.name != "Zero" {
+				for range 128 {
+					if Normalize(Number(row.raw)) != row.want {
+						t.Fatal("wrong repeated normalization")
+					}
+				}
+			}
+			elapsed := time.Since(start)
+			if got != row.want {
+				t.Fatal("wrong normalization")
+			}
+			if elapsed >= 500*time.Millisecond {
+				t.Fatalf("normalization took %s", elapsed)
+			}
+			t.Log(elapsed)
+		})
+	}
 }

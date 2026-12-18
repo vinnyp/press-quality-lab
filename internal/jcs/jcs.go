@@ -164,6 +164,16 @@ func number(n strictjson.Number) (string, error) {
 	if err != nil || math.IsInf(f, 0) || math.IsNaN(f) {
 		return "", fmt.Errorf("number outside binary64: %q", raw)
 	}
+	if f == 0 {
+		mantissa, _, _ := strings.Cut(strings.ToLower(raw), "e")
+		if strings.ContainsAny(mantissa, "123456789") {
+			return "", fmt.Errorf("number does not round-trip through binary64: %q", raw)
+		}
+		return "0", nil
+	}
+	// A finite nonzero binary64 value bounds the decimal exponent by its mantissa
+	// length plus the binary64 range. Its significant exponent digits are therefore
+	// small even when the input pads the exponent with arbitrarily many zeros.
 	result := "0"
 	if f != 0 {
 		format := byte('e')

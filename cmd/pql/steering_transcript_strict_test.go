@@ -17,6 +17,8 @@ func TestLiveSteeringTranscriptStrictJSON(t *testing.T) {
 	}{
 		{"Object", `{"a":1}`, false},
 		{"Null", `null`, false},
+		{"DepthLimit", strings.Repeat("[", 9999) + "0" + strings.Repeat("]", 9999), false},
+		{"DepthOver", strings.Repeat("[", 10000) + "0" + strings.Repeat("]", 10000), true},
 		{"Deep", strings.Repeat("[", 20000) + "0" + strings.Repeat("]", 20000), true},
 		{"InexactInteger", `9007199254740993`, true},
 		{"Overflow", `1e400`, true},
@@ -59,6 +61,9 @@ func TestLiveSteeringTranscriptStrictJSON(t *testing.T) {
 			}
 			if len(stored) != 1 || (stored[0].Raw != nil) != row.raw {
 				t.Fatalf("stored representation: %+v", stored)
+			}
+			if row.name == "DepthLimit" && string(stored[0].Value) != row.text {
+				t.Fatal("value line changed")
 			}
 			if row.raw && *stored[0].Raw != row.text {
 				t.Fatal("raw line changed")

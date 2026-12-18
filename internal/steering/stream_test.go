@@ -395,13 +395,18 @@ func TestStreamMalformedMessages(t *testing.T) {
 			if out := s.Finish("timeout"); len(out.Evidence) != 0 {
 				t.Fatalf("control: %+v", out)
 			}
-			for _, message := range []string{`"unreadable"`, `null`} {
-				s = NewStream(nil)
-				got := streamFeed(s, `{"type":"`+kind+`","message":`+message+`}`)
-				if got.Stop != "transcript_truncated" {
-					t.Fatalf("malformed message %s: %+v", message, got)
-				}
+			for _, row := range []struct{ name, message string }{
+				{"String", `"unreadable"`}, {"NullMessage", `null`}, {"NullContent", `{"content":null}`}, {"MissingContent", `{}`}, {"ObjectContent", `{"content":{}}`},
+			} {
+				t.Run(row.name, func(t *testing.T) {
+					s := NewStream(nil)
+					got := streamFeed(s, `{"type":"`+kind+`","message":`+row.message+`}`)
+					if got.Stop != "transcript_truncated" {
+						t.Fatalf("malformed message %s: %+v", row.message, got)
+					}
+				})
 			}
+
 		})
 	}
 }

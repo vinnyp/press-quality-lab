@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/jcs"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -173,5 +174,41 @@ func TestAliasedSlices(t *testing.T) {
 	b, err := jcs.Canonical(x)
 	if err != nil || string(b) != "[null,[null]]" {
 		t.Fatalf("canonical=%s error=%v", b, err)
+	}
+}
+
+func TestCanonicalOrdinaryNumbers(t *testing.T) {
+	for _, row := range []struct{ raw, want, fault string }{
+		{"0", "0", ""}, {"-0", "0", ""}, {"1e2", "100", ""}, {"1E+2", "100", ""}, {"100e-2", "1", ""}, {"0.0001e4", "1", ""}, {"1.5", "1.5", ""}, {"1e400", "", "number outside binary64:"}, {"1e-400", "", "number does not round-trip through binary64:"}, {"9007199254740993", "", "number does not round-trip through binary64:"},
+	} {
+		got, err := jcs.Canonical(strictjson.Number(row.raw))
+		if row.fault != "" {
+			if err == nil || !strings.HasPrefix(err.Error(), row.fault) {
+				t.Fatalf("%s: %v", row.raw, err)
+			}
+		} else if err != nil || string(got) != row.want {
+			t.Fatalf("%s: %s %v", row.raw, got, err)
+		}
+	}
+}
+func TestCanonicalLongExponent(t *testing.T) {
+	for _, row := range []struct{ name, prefix, want string }{{"Zero", "0e", "0"}, {"Underflow", "1e-", ""}} {
+		t.Run(row.name, func(t *testing.T) {
+			raw := row.prefix + strings.Repeat("9", 2<<20)
+			start := time.Now()
+			got, err := jcs.Canonical(strictjson.Number(raw))
+			elapsed := time.Since(start)
+			if row.want == "" {
+				if err == nil || !strings.HasPrefix(err.Error(), "number does not round-trip through binary64:") {
+					t.Fatal("wrong underflow error")
+				}
+			} else if err != nil || string(got) != row.want {
+				t.Fatal("wrong zero result")
+			}
+			if elapsed >= 500*time.Millisecond {
+				t.Fatalf("canonicalization took %s", elapsed)
+			}
+			t.Log(elapsed)
+		})
 	}
 }

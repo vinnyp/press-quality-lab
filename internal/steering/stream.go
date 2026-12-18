@@ -160,11 +160,16 @@ func streamModel(model string) string {
 
 func (s *Stream) assistant(raw json.RawMessage, added *StreamLine, rows map[string]bool) {
 	var message struct {
-		ID      string            `json:"id"`
-		Model   string            `json:"model"`
-		Content []json.RawMessage `json:"content"`
+		ID      string          `json:"id"`
+		Model   string          `json:"model"`
+		Content json.RawMessage `json:"content"`
 	}
 	if json.Unmarshal(raw, &message) != nil || bytes.Equal(raw, []byte("null")) {
+		rows["transcript_truncated"] = true
+		return
+	}
+	var content []json.RawMessage
+	if len(message.Content) == 0 || message.Content[0] != '[' || json.Unmarshal(message.Content, &content) != nil {
 		rows["transcript_truncated"] = true
 		return
 	}
@@ -190,7 +195,7 @@ func (s *Stream) assistant(raw json.RawMessage, added *StreamLine, rows map[stri
 		if json.Unmarshal(s.observations.Messages[ordinal].Value, &joined) == nil {
 			var blocks []json.RawMessage
 			if json.Unmarshal(joined["content"], &blocks) == nil {
-				blocks = append(blocks, message.Content...)
+				blocks = append(blocks, content...)
 				content, err := json.Marshal(blocks)
 				if err == nil {
 					joined["content"] = content
@@ -202,7 +207,7 @@ func (s *Stream) assistant(raw json.RawMessage, added *StreamLine, rows map[stri
 			}
 		}
 	}
-	for _, rawBlock := range message.Content {
+	for _, rawBlock := range content {
 		var block struct {
 			Type  string          `json:"type"`
 			ID    string          `json:"id"`
@@ -233,17 +238,18 @@ func (s *Stream) assistant(raw json.RawMessage, added *StreamLine, rows map[stri
 
 func (s *Stream) user(raw json.RawMessage, rows map[string]bool) {
 	var message struct {
-		Content []struct {
-			Type  string          `json:"type"`
-			ID    string          `json:"tool_use_id"`
-			Error json.RawMessage `json:"is_error"`
-		} `json:"content"`
+		Content json.RawMessage `json:"content"`
 	}
-	if json.Unmarshal(raw, &message) != nil || bytes.Equal(raw, []byte("null")) {
+	var content []struct {
+		Type  string          `json:"type"`
+		ID    string          `json:"tool_use_id"`
+		Error json.RawMessage `json:"is_error"`
+	}
+	if json.Unmarshal(raw, &message) != nil || len(message.Content) == 0 || message.Content[0] != '[' || json.Unmarshal(message.Content, &content) != nil {
 		rows["transcript_truncated"] = true
 		return
 	}
-	for _, block := range message.Content {
+	for _, block := range content {
 		if block.Type == "tool_result" {
 			s.results[block.ID] = s.results[block.ID] || bytes.Equal(block.Error, []byte("true"))
 		}
