@@ -69,6 +69,22 @@ func main() {
 				time.Sleep(time.Second)
 			}
 		}
+	case "bounded":
+		for _, w := range []*os.File{os.Stdout, os.Stderr} {
+			for range 128 {
+				fmt.Fprint(w, strings.Repeat("x", 32768))
+			}
+			fmt.Fprint(w, "synthetic-")
+			// Wait for the parent to observe the prefix before finishing it.
+			var ack [1]byte
+			if _, err := os.Stdin.Read(ack[:]); err != nil {
+				os.Exit(4)
+			}
+			fmt.Fprint(w, "credential")
+			if w == os.Stdout {
+				fmt.Fprint(w, "\nnext\n"+strings.Repeat("z", 100))
+			}
+		}
 	case "hang":
 		for {
 			time.Sleep(time.Second)

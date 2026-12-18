@@ -21,6 +21,8 @@ type claudeReader struct {
 	mu            sync.Mutex
 	deadline      time.Time
 	pending, kept []byte
+	line          []byte
+	lineBytes     int
 	err           error
 }
 
@@ -72,25 +74,56 @@ func (r *claudeReader) consume(data []byte) {
 		n := min(len(data), r.options.StderrLimit-len(r.kept))
 		r.kept = append(r.kept, data[:n]...)
 	}
-	r.pending = append(r.pending, data...)
-	for {
-		i := bytes.IndexByte(r.pending, '\n')
-		if i < 0 {
-			break
+	for len(data) > 0 {
+		i := bytes.IndexByte(data, '\n')
+		n := len(data)
+		if i >= 0 {
+			n = i + 1
 		}
-		line := r.pending[:i+1]
-		r.scan(line)
-		if r.channel == "stdout" && r.options.Line != nil {
-			r.options.Line(bytes.Clone(line), len(line))
+		part := data[:n]
+		if r.channel == "stdout" {
+			r.line = append(r.line, part[:min(len(part), r.options.LineLimit-len(r.line))]...)
 		}
-		r.pending = r.pending[i+1:]
-	}
-	// Keep the whole incomplete line: the supplied scanner may match an
-	// arbitrarily long credential or a transformed spelling of one.
-	if len(r.pending) > 0 {
-		r.scan(r.pending)
+		r.lineBytes += n
+		// A complete retained line is scanned whole. Otherwise only the new
+		// bytes and the bounded suffix of the previous read are needed.
+		if i >= 0 && r.channel == "stdout" && r.lineBytes == len(r.line) {
+			r.scan(r.line)
+		} else if i >= 0 && r.lineBytes == n {
+			r.scan(part)
+		} else {
+			window := make([]byte, 0, len(r.pending)+n)
+			window = append(window, r.pending...)
+			window = append(window, part...)
+			r.scan(window)
+		}
+		if i >= 0 {
+			r.deliver()
+		} else {
+			if r.pending == nil {
+				r.pending = make([]byte, 0, r.options.ScanOverlap)
+			}
+			if n >= r.options.ScanOverlap {
+				r.pending = append(r.pending[:0], part[n-r.options.ScanOverlap:]...)
+			} else {
+				keep := min(len(r.pending), r.options.ScanOverlap-n)
+				copy(r.pending, r.pending[len(r.pending)-keep:])
+				r.pending = append(r.pending[:keep], part...)
+			}
+		}
+		data = data[n:]
 	}
 }
+
+func (r *claudeReader) deliver() {
+	if r.channel == "stdout" && r.options.Line != nil {
+		r.options.Line(bytes.Clone(r.line), r.lineBytes)
+	}
+	r.line = r.line[:0]
+	r.pending = r.pending[:0]
+	r.lineBytes = 0
+}
+
 func (r *claudeReader) scan(data []byte) {
 	if r.options.Scan != nil && r.options.Scan(data) && r.options.Found != nil {
 		r.options.Found(r.channel)
@@ -137,11 +170,8 @@ func (r *claudeReader) run() {
 		} else if !errors.Is(err, io.EOF) {
 			r.err = errors.Join(r.err, err)
 		}
-		if len(r.pending) > 0 {
-			r.scan(r.pending)
-			if r.channel == "stdout" && r.options.Line != nil {
-				r.options.Line(bytes.Clone(r.pending), len(r.pending))
-			}
+		if r.lineBytes > 0 {
+			r.deliver()
 		}
 		return
 	}

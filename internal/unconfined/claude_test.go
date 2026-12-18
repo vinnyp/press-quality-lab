@@ -22,7 +22,7 @@ func claudeStart(t *testing.T, path string, args ...string) (*ClaudeProcess, cha
 	t.Helper()
 	lines := make(chan string, 256)
 	found := make(chan string, 256)
-	p, err := StartClaude(ClaudeOptions{Path: path, Directory: t.TempDir(), Args: args, Environment: []string{}, StderrLimit: 8,
+	p, err := StartClaude(ClaudeOptions{ScanOverlap: 20, LineLimit: 65536, Path: path, Directory: t.TempDir(), Args: args, Environment: []string{}, StderrLimit: 8,
 		Line: func(b []byte, n int) {
 			if len(b) != n {
 				panic("incorrect byte count")
@@ -162,7 +162,7 @@ func TestClaudeHeldPipe(t *testing.T) {
 func TestClaudeLaunchContract(t *testing.T) {
 	t.Setenv("PQL_PROCESS_FOREIGN", "foreign")
 	directory := t.TempDir()
-	p, err := StartClaude(ClaudeOptions{Path: claudeHelper(t), Directory: directory, Args: []string{"contract", "exact", directory}, Environment: []string{"PQL_PROCESS_EXACT=given"}})
+	p, err := StartClaude(ClaudeOptions{ScanOverlap: 20, LineLimit: 65536, Path: claudeHelper(t), Directory: directory, Args: []string{"contract", "exact", directory}, Environment: []string{"PQL_PROCESS_EXACT=given"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestClaudeFloodStop(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			ready := make(chan struct{})
 			var once sync.Once
-			p, err := StartClaude(ClaudeOptions{Path: path, Directory: t.TempDir(), Args: []string{mode}, StderrLimit: 8, Scan: func([]byte) bool { once.Do(func() { close(ready) }); return false }})
+			p, err := StartClaude(ClaudeOptions{ScanOverlap: 20, LineLimit: 65536, Path: path, Directory: t.TempDir(), Args: []string{mode}, StderrLimit: 8, Scan: func([]byte) bool { once.Do(func() { close(ready) }); return false }})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -218,4 +218,139 @@ func TestClaudeScansAfterStop(t *testing.T) {
 		t.Fatalf("scanned channels %v", seen)
 	}
 	claudeLine(t, lines, "synthetic-credential\n")
+}
+
+func TestClaudeReaderBounds(t *testing.T) {
+	for _, channel := range []string{"stdout", "stderr"} {
+		t.Run(channel, func(t *testing.T) {
+			var scanned, largest, matches int
+			var lines []string
+			var counts []int
+			r := newClaudeReader(nil, channel, ClaudeOptions{ScanOverlap: 20, LineLimit: 24, StderrLimit: 8,
+				Scan: func(b []byte) bool {
+					scanned += len(b)
+					largest = max(largest, len(b))
+					return bytes.Contains(b, []byte("synthetic-credential"))
+				},
+				Found: func(string) { matches++ },
+				Line:  func(b []byte, n int) { lines = append(lines, string(b)); counts = append(counts, n) },
+			})
+			chunk := bytes.Repeat([]byte("x"), 32768)
+			for range 128 {
+				r.consume(chunk)
+				if len(r.pending) > 20 || cap(r.pending) > 20 || len(r.kept) > 8 {
+					t.Fatalf("held pending=%d capacity=%d kept=%d", len(r.pending), cap(r.pending), len(r.kept))
+				}
+			}
+			r.consume([]byte("synthetic-"))
+			r.consume([]byte("credential"))
+			if matches != 1 || largest > 32768+20 || scanned > 128*(32768+20)+100 {
+				t.Fatalf("matches=%d largest=%d scanned=%d", matches, largest, scanned)
+			}
+			r.consume([]byte("\nnext\n"))
+			if channel == "stdout" && (!reflect.DeepEqual(lines, []string{string(bytes.Repeat([]byte("x"), 24)), "next\n"}) || !reflect.DeepEqual(counts, []int{4194325, 5})) {
+				t.Fatalf("lines=%q counts=%v", lines, counts)
+			}
+			if channel == "stderr" && len(lines) != 0 {
+				t.Fatal("stderr delivered lines")
+			}
+		})
+	}
+}
+
+func TestClaudeReaderOptionValidation(t *testing.T) {
+	path := claudeHelper(t)
+	base := ClaudeOptions{Path: path, Directory: t.TempDir(), Args: []string{"exit", "0"}, ScanOverlap: 20, LineLimit: 24}
+	p, err := StartClaude(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := p.Wait(); r.Err != nil || r.State.ExitCode() != 0 {
+		t.Fatalf("control %+v", r)
+	}
+	for _, row := range []struct {
+		name           string
+		overlap, limit int
+		want           string
+	}{
+		{"ZeroOverlap", 0, 24, "scan overlap must be positive"},
+		{"NegativeOverlap", -1, 24, "scan overlap must be positive"},
+		{"ZeroLimit", 20, 0, "line limit must be positive"},
+		{"NegativeLimit", 20, -1, "line limit must be positive"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			o := base
+			o.ScanOverlap, o.LineLimit = row.overlap, row.limit
+			p, err := StartClaude(o)
+			if p != nil {
+				p.Stop()
+				p.Wait()
+			}
+			if err == nil || err.Error() != row.want {
+				t.Fatalf("error %v want %q", err, row.want)
+			}
+		})
+	}
+}
+
+func TestClaudeBoundedProcess(t *testing.T) {
+	var mu sync.Mutex
+	var lines []string
+	var counts []int
+	var scanned, largest int
+	seen := map[string]bool{}
+	prefixes := make(chan struct{}, 2)
+	p, err := StartClaude(ClaudeOptions{Path: claudeHelper(t), Directory: t.TempDir(), Args: []string{"bounded"}, ScanOverlap: 20, LineLimit: 24, StderrLimit: 8,
+		Scan: func(b []byte) bool {
+			mu.Lock()
+			defer mu.Unlock()
+			scanned += len(b)
+			largest = max(largest, len(b))
+			if bytes.HasSuffix(b, []byte("synthetic-")) {
+				prefixes <- struct{}{}
+			}
+			return bytes.Contains(b, []byte("synthetic-credential"))
+		},
+		Found: func(c string) { mu.Lock(); defer mu.Unlock(); seen[c] = true },
+		Line:  func(b []byte, n int) { lines = append(lines, string(b)); counts = append(counts, n) },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { p.Stop(); p.Wait() })
+	for range 2 {
+		select {
+		case <-prefixes:
+			if _, err := p.Input.Write([]byte("a")); err != nil {
+				t.Fatal(err)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("missing split prefix")
+		}
+	}
+	r := p.Wait()
+	if r.Err != nil || r.State.ExitCode() != 0 {
+		t.Fatalf("process %+v", r)
+	}
+	if !reflect.DeepEqual(seen, map[string]bool{"stdout": true, "stderr": true}) || largest > 32788 || scanned > 2*4194304+100000 {
+		t.Fatalf("seen=%v largest=%d scanned=%d", seen, largest, scanned)
+	}
+	if string(r.Stderr) != "xxxxxxxx" || len(p.stderr.pending) > 20 || cap(p.stderr.pending) > 20 || len(p.stderr.line) != 0 {
+		t.Fatalf("stderr held=%d capacity=%d line=%d kept=%q", len(p.stderr.pending), cap(p.stderr.pending), len(p.stderr.line), r.Stderr)
+	}
+	if !reflect.DeepEqual(lines, []string{string(bytes.Repeat([]byte("x"), 24)), "next\n", string(bytes.Repeat([]byte("z"), 24))}) || !reflect.DeepEqual(counts, []int{4194325, 5, 100}) {
+		t.Fatalf("lines=%q counts=%v", lines, counts)
+	}
+}
+
+func TestClaudeCompleteLineScanning(t *testing.T) {
+	var scans []string
+	r := newClaudeReader(nil, "stdout", ClaudeOptions{ScanOverlap: 3, LineLimit: 100,
+		Scan: func(b []byte) bool { scans = append(scans, string(b)); return false },
+	})
+	r.consume([]byte("abcdef"))
+	r.consume([]byte("ghi\nsecond\nlast"))
+	if !reflect.DeepEqual(scans, []string{"abcdef", "abcdefghi\n", "second\n", "last"}) {
+		t.Fatalf("scans %q", scans)
+	}
 }

@@ -18,9 +18,14 @@ type ClaudeOptions struct {
 	Path, Directory   string
 	Args, Environment []string
 	StderrLimit       int
-	Line              func([]byte, int)
-	Scan              func([]byte) bool
-	Found             func(string)
+	// ScanOverlap is the longest byte string Scan can match. It must be positive.
+	ScanOverlap int
+	// LineLimit bounds retained stdout bytes per line. Line receives the full
+	// byte count, including the ending, even when bytes are omitted. It must be positive.
+	LineLimit int
+	Line      func([]byte, int)
+	Scan      func([]byte) bool
+	Found     func(string)
 }
 
 // ClaudeProcess owns its input, two readers and the group termination owner.
@@ -48,6 +53,12 @@ type ClaudeResult struct {
 
 // StartClaude starts an executable through the checked unconfined launcher.
 func StartClaude(o ClaudeOptions) (*ClaudeProcess, error) {
+	if o.ScanOverlap <= 0 {
+		return nil, fmt.Errorf("scan overlap must be positive")
+	}
+	if o.LineLimit <= 0 {
+		return nil, fmt.Errorf("line limit must be positive")
+	}
 	if o.StderrLimit < 0 {
 		return nil, fmt.Errorf("negative stderr limit")
 	}
