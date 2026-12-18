@@ -536,10 +536,11 @@ func adjustedExponent(text string, adjustment int64) string {
 	// The long exponent normally dominates the adjustment. Comparing magnitudes
 	// also covers an int64 sum overflowing on a theoretically enormous input.
 	subtract := negative != (adjustment < 0)
+	adjustmentMagnitude := uint64(adjustment)
 	if adjustment < 0 {
-		adjustment = -adjustment
+		adjustmentMagnitude = uint64(-(adjustment + 1)) + 1
 	}
-	small := strconv.FormatInt(adjustment, 10)
+	small := strconv.FormatUint(adjustmentMagnitude, 10)
 	if len(text) < len(small) || (len(text) == len(small) && text < small) {
 		text, small = small, text
 		if subtract {

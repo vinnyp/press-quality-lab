@@ -588,3 +588,64 @@ func TestStreamUserWithoutMessage(t *testing.T) {
 		t.Fatalf("observations: %+v", out)
 	}
 }
+
+func TestStreamRepeatedChunksLinear(t *testing.T) {
+	const chunks = 200000
+	// Measured locally: 200,000 chunks plus Finish took 296 ms. The old
+	// algorithm exceeded 10 s at only 8,201 chunks; 10 s leaves ample margin
+	// without waiting for its full quadratic run.
+	const bound = 10 * time.Second
+	line := []byte(`{"type":"assistant","message":{"id":"one","model":"model","extra":"<&","content":[{"type":"text","text":"<&"}]}}`)
+	s := NewStream(nil)
+	start := time.Now()
+	for i := range chunks {
+		if got := s.Line(line, uint64(len(line)+1)); got.Stop != "" {
+			t.Fatalf("chunk %d: %s", i, got.Stop)
+		}
+		// Check during parsing so a quadratic regression fails without finishing it.
+		if i%100 == 0 && time.Since(start) >= bound {
+			t.Fatalf("parsing exceeded %s after %d chunks", bound, i+1)
+		}
+	}
+	out := s.Finish("timeout")
+	elapsed := time.Since(start)
+	if elapsed >= bound {
+		t.Fatalf("parsing and finishing took %s", elapsed)
+	}
+	// Independently spell the sorted object and HTML escapes produced by the old
+	// map-and-RawMessage marshaling algorithm; no production encoder supplies it.
+	want := `{"content":[` + strings.TrimSuffix(strings.Repeat(`{"type":"text","text":"\u003c\u0026"},`, chunks), ",") + `],"extra":"\u003c\u0026","id":"one","model":"model"}`
+	if len(out.Messages) != 1 || string(out.Messages[0].Value) != want {
+		t.Fatal("merged message differs from expected bytes")
+	}
+	t.Logf("parsed and finished %d chunks in %s", chunks, elapsed)
+}
+
+func TestStreamMergedMessageBytes(t *testing.T) {
+	for _, row := range []struct{ name, first, want string }{
+		{"Single", `{"id":"a", "model":"model", "content":[]}`, `{"id":"a", "model":"model", "content":[]}`},
+		{"Capitalized", `{"id":"a","model":"model","Content":[]}`, `{"id":"a","model":"model","Content":[]}`},
+		{"NullExact", `{"id":"a","model":"model","content":null,"Content":[]}`, `{"Content":[],"content":[{"type":"text","text":"second"}],"id":"a","model":"model"}`},
+		{"InvalidExact", `{"id":"a","model":"model","content":{},"Content":[]}`, `{"id":"a","model":"model","content":{},"Content":[]}`},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			s := NewStream(nil)
+			streamFeed(s, `{"type":"assistant","message":`+row.first+`}`)
+			if row.name != "Single" {
+				streamFeed(s, streamAssistant("a", "other", `{"type":"text","text":"second"}`))
+			}
+			out := s.Finish("timeout")
+			if len(out.Messages) != 1 || string(out.Messages[0].Value) != row.want {
+				t.Fatalf("message bytes: %+v", out.Messages)
+			}
+		})
+	}
+	s := NewStream(nil)
+	streamFeed(s, streamAssistant("a", "model", `{"type":"text","text":"first"}`))
+	first := s.Finish("timeout")
+	streamFeed(s, streamAssistant("a", "other", `{"type":"text","text":"second"}`))
+	second := s.Finish("timeout")
+	if string(first.Messages[0].Value) != `{"id":"a","model":"model","content":[{"type":"text","text":"first"}]}` || string(second.Messages[0].Value) != `{"content":[{"type":"text","text":"first"},{"type":"text","text":"second"}],"id":"a","model":"model"}` {
+		t.Fatal("finished snapshots lost original or updated bytes")
+	}
+}

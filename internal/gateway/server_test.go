@@ -942,3 +942,35 @@ func TestSubjectPreparationCloseError(t *testing.T) {
 		t.Fatalf("subject failure with cleanup = %v; want SubjectStartError retaining both causes", err)
 	}
 }
+
+// Measured locally: the 2 MiB id took 8 ms, versus 2.224 s with the old
+// integer conversion. One second leaves substantial machine-speed margin.
+func TestServerIntegerIDLinear(t *testing.T) {
+	s := fixture(t, &fakeSubject{}, "")
+	for _, row := range []struct {
+		name, id string
+		valid    bool
+	}{
+		{"Large", strings.Repeat("9", 2<<20), true},
+		{"Fraction", "1.0", false},
+		{"Exponent", "1e3", false},
+		{"NegativeZero", "-0", true},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			start := time.Now()
+			out := request(t, s, row.id, "ping", `{}`)
+			elapsed := time.Since(start)
+			if row.valid {
+				if string(out["result"]) != `{}` || out["error"] != nil {
+					t.Fatal("integer id not answered")
+				}
+			} else if string(out["error"]) != `{"code":-32600,"message":"invalid"}` || out["result"] != nil {
+				t.Fatalf("invalid id response: %s", out["error"])
+			}
+			if elapsed >= time.Second {
+				t.Fatalf("id response took %s", elapsed)
+			}
+			t.Log(elapsed)
+		})
+	}
+}

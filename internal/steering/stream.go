@@ -25,6 +25,7 @@ const ServiceToolPrefix = "mcp__service__"
 type Stream struct {
 	served       map[string]bool
 	messages     map[string]int
+	contents     []streamContent
 	ids          []string
 	results      map[string]bool
 	rows         map[string]bool
@@ -33,6 +34,13 @@ type Stream struct {
 	dropped      bool
 	frozen       bool
 	observations agent.Observations
+}
+
+// streamContent retains blocks until a finished observation needs their encoding.
+type streamContent struct {
+	fields map[string]json.RawMessage
+	blocks []json.RawMessage
+	dirty  bool
 }
 
 // StreamLine holds additions from one completely parsed line. Stop is the first
@@ -190,21 +198,22 @@ func (s *Stream) assistant(raw json.RawMessage, added *StreamLine, rows map[stri
 			added.Models = append(added.Models, model)
 		}
 		s.observations.Messages = append(s.observations.Messages, agent.Message{Model: model, Value: raw})
+		s.contents = append(s.contents, streamContent{blocks: content})
 	} else {
-		var joined map[string]json.RawMessage
-		if json.Unmarshal(s.observations.Messages[ordinal].Value, &joined) == nil {
+		joined := &s.contents[ordinal]
+		if joined.fields == nil {
+			// Read the exact content key as the original merge did, even when
+			// the struct decoder accepted a differently cased field name.
+			var fields map[string]json.RawMessage
 			var blocks []json.RawMessage
-			if json.Unmarshal(joined["content"], &blocks) == nil {
-				blocks = append(blocks, content...)
-				encodedBlocks, err := json.Marshal(blocks)
-				if err == nil {
-					joined["content"] = encodedBlocks
-					value, err := json.Marshal(joined)
-					if err == nil {
-						s.observations.Messages[ordinal].Value = value
-					}
-				}
+			if json.Unmarshal(s.observations.Messages[ordinal].Value, &fields) == nil && json.Unmarshal(fields["content"], &blocks) == nil {
+				joined.fields = fields
+				joined.blocks = blocks
 			}
+		}
+		if joined.fields != nil {
+			joined.blocks = append(joined.blocks, content...)
+			joined.dirty = true
 		}
 	}
 	for _, rawBlock := range content {
@@ -324,6 +333,23 @@ func (s *Stream) Finish(end string) agent.Observations {
 	}
 	if s.retry && !s.rows["usage_limit"] {
 		s.rows["model_service"] = true
+	}
+	for i := range s.contents {
+		joined := &s.contents[i]
+		if !joined.dirty {
+			continue
+		}
+		blocks, err := json.Marshal(joined.blocks)
+		if err != nil {
+			continue
+		}
+		joined.fields["content"] = blocks
+		value, err := json.Marshal(joined.fields)
+		if err != nil {
+			continue
+		}
+		s.observations.Messages[i].Value = value
+		joined.dirty = false
 	}
 	out := s.observations
 	out.Calls = append([]agent.Call(nil), out.Calls...)

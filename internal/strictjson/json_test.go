@@ -3,6 +3,7 @@ package strictjson
 import (
 	"bytes"
 	"go/build"
+	"math"
 	"math/big"
 	"strconv"
 	"strings"
@@ -419,6 +420,7 @@ func TestAdjustedExponentOverflow(t *testing.T) {
 		adjustment     int64
 		want           string
 	}{
+		{"MinimumAdjustment", "-999999999999999999", math.MinInt64, "-10223372036854775807"},
 		{"PositiveOverflow", "999999999999999999", 9223372036854775807, "10223372036854775806"},
 		{"NegativeOverflow", "-999999999999999999", -9223372036854775807, "-10223372036854775806"},
 		{"PositiveBoundary", "1", 9223372036854775806, "9223372036854775807"},
