@@ -88,8 +88,8 @@ func startSteeringGateway(o steeringGatewayOptions) (*steeringGateway, error) {
 			if closeErr := closeLifetime(); closeErr != nil && !steeringRelayGone(closeErr) {
 				return nil, &steeringEngineFault{errors.Join(opened.error, closeErr)}
 			}
-			// A relay that has ended has closed every window; its end is already
-			// reported by the launch row or the held fault.
+			// A relay that has ended has closed every window; the launch row, the
+			// held fault or the run-level relay end reports it.
 			return nil, opened.error
 		}
 		return nil, err
@@ -108,10 +108,11 @@ func startSteeringGateway(o steeringGatewayOptions) (*steeringGateway, error) {
 	}
 	server, err := gateway.StartServer(o.Subject, o.Server)
 	if err != nil {
-		closeErr := closeLifetime()
-		if closeErr != nil {
+		if closeErr := closeLifetime(); closeErr != nil && !steeringRelayGone(closeErr) {
 			return nil, &steeringEngineFault{errors.Join(err, closeErr)}
 		}
+		// A relay that has ended has closed every window; the run-level relay
+		// end reports it.
 		return nil, err
 	}
 	return &steeringGateway{Server: server, relay: o.Relay, lifetime: lifetime}, nil
