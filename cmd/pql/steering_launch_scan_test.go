@@ -27,7 +27,7 @@ func TestClaudeLaunchScan(t *testing.T) {
 	t.Run("TokenAndEnvironment", func(t *testing.T) {
 		f := newClaudeLaunchFixture(t, binary, helper, "serve", controls)
 		f.agent.arguments = []string{"__pql_gateway"}
-		f.options.Token = "0123456789abcdef0123456789abcdef"
+		f.options.Token = strings.Repeat("0123456789abcdef", 2)
 		writeClaudeLaunchFile(t, filepath.Join(f.capture, "meta.json"), []byte(`{"stream_end":"echo_launch"}`), 0600)
 		subject := livemask.New([]livemask.Credential{{Value: f.options.Token, Secret: true}, {Value: "synthetic-live-env-value", Secret: true}}, nil)
 		// The artifact matcher includes these values; the reader must not use it.

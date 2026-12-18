@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/store"
@@ -16,6 +17,9 @@ func TestLiveSteeringTranscriptStrictJSON(t *testing.T) {
 	}{
 		{"Object", `{"a":1}`, false},
 		{"Null", `null`, false},
+		{"Deep", strings.Repeat("[", 20000) + "0" + strings.Repeat("]", 20000), true},
+		{"InexactInteger", `9007199254740993`, true},
+		{"Overflow", `1e400`, true},
 		{"SurrogatePair", `"\ud800\udc00"`, false},
 		{"DuplicateKey", `{"a":1,"a":2}`, true},
 		{"LoneSurrogate", `"\ud800"`, true},
@@ -35,7 +39,7 @@ func TestLiveSteeringTranscriptStrictJSON(t *testing.T) {
 				want.Value = json.RawMessage(row.text)
 			}
 			if !reflect.DeepEqual(lines[0], want) {
-				t.Errorf("wrong transcript representation: %+v", lines[0])
+				t.Errorf("wrong transcript representation: raw=%v", lines[0].Raw != nil)
 			}
 			trials, err := store.NewTrialStore(filepath.Join(t.TempDir(), "trials"), "", nil)
 			if err != nil {

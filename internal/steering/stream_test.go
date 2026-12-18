@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func streamFeed(s *Stream, line string) StreamLine { return s.Line([]byte(line), uint64(len(line)+1)) }
@@ -496,5 +497,35 @@ func TestStreamUsageExcludesModelService(t *testing.T) {
 	streamFeed(s, `{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}`)
 	if got := s.Finish("no_result"); !reflect.DeepEqual(got.Evidence, []string{"usage_limit"}) {
 		t.Fatalf("evidence=%v", got.Evidence)
+	}
+}
+
+func TestStreamCostHugeExponent(t *testing.T) {
+	control := NewStream(nil)
+	if got := streamFeed(control, strings.Replace(streamSuccess, "0.1234567890123456789", "1e+000001", 1)); got.Stop != "" {
+		t.Fatalf("control: %+v", got)
+	}
+	for _, sign := range []string{"Positive", "Negative"} {
+		t.Run(sign, func(t *testing.T) {
+			exponent := strings.Repeat("9", 2<<20)
+			if sign == "Negative" {
+				exponent = "-" + exponent
+			}
+			line := strings.Replace(streamSuccess, "0.1234567890123456789", "1e"+exponent, 1)
+			start := time.Now()
+			s := NewStream(nil)
+			got := streamFeed(s, line)
+			elapsed := time.Since(start)
+			if got.Stop != "transcript_unclassified" {
+				t.Fatalf("stop = %q", got.Stop)
+			}
+			if elapsed >= 500*time.Millisecond {
+				t.Fatalf("exponent took %s", elapsed)
+			}
+			out := s.Finish("no_result")
+			if out.Cost != nil || out.End != "harness_stop" || !reflect.DeepEqual(out.Evidence, []string{"transcript_unclassified"}) {
+				t.Fatalf("result: %+v", out)
+			}
+		})
 	}
 }

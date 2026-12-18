@@ -58,6 +58,8 @@ func (a steeringLiveAgent) description(o commandOptions, p grade.Planned, w *thr
 }
 
 func liveSteeringTranscript(_ int, trial steeringTrial) ([]store.TranscriptLine, error) {
+	// Match encoding/json's nesting limit and bound recursive parsing of stream lines.
+	const transcriptJSONDepth = 10000
 	prompt, err := json.Marshal(struct {
 		Text string `json:"text"`
 	}{trial.Observations.Text})
@@ -123,7 +125,11 @@ func liveSteeringTranscript(_ int, trial steeringTrial) ([]store.TranscriptLine,
 			}
 		} else {
 			data := []byte(arrival.Text)
-			_, valid := strictjson.Read(data, strictjson.Bounds{Bytes: len(data), Depth: len(data) + 1, NumberChars: len(data), ExponentDigits: len(data)}, nil)
+			value, valid := strictjson.Read(data, strictjson.Bounds{Bytes: len(data), Depth: transcriptJSONDepth, NumberChars: len(data), ExponentDigits: len(data)}, nil)
+			if valid {
+				_, canonicalErr := jcs.Canonical(value)
+				valid = canonicalErr == nil
+			}
 			if arrival.Channel == "stdout" && valid {
 				line.Value = json.RawMessage(data)
 			} else {

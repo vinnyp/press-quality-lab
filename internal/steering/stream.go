@@ -364,6 +364,10 @@ func streamCost(raw json.RawMessage) (string, bool) {
 	digits = strings.TrimRight(digits, "0")
 	var shift big.Int
 	if hasExponent {
+		exponentDigits := strings.TrimLeft(strings.TrimLeft(exponent, "+-"), "0")
+		if len(exponentDigits) > 6 {
+			return "", false
+		}
 		if _, ok := shift.SetString(exponent, 10); !ok {
 			return "", false
 		}

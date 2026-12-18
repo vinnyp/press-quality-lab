@@ -300,9 +300,9 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"cmd/pql/steering_credential_wiring_test.go":           "f85a29cc1af2041d4a3387087e62fe9b0d4362f7258bbd93fbb2260422ed4b4d",
+	"cmd/pql/steering_credential_wiring_test.go":           "adf343caa852c39849962d69ced0b8eeff974ed4f2f331551120c20f2be0af86",
 	"cmd/pql/steering_process_fault_test.go":               "83c479bef344c6cbd0150965a9f0de7fc1b036320b8ca499fb9a28f36d706acd",
-	"cmd/pql/steering_launch_scan_test.go":                 "a82d6e0d6ef3248b3fb7b727082f07782f41d17dcd0a86f7879f80071df69f6e",
+	"cmd/pql/steering_launch_scan_test.go":                 "6c4763573baaad2e5d0cc98d6e4864f91853535f74f9818ef3de8d9c79d62326",
 	"cmd/pql/steering_fixed_end_test.go":                   "148aa732b655c9038940344eb0ed56c7d5341a6368be62bbe443530db86b4adb",
 	"internal/corpusrunner/steering_object_driver_test.go": "1c04d9ee385783718abba571f59e0fa3cfb267eee39a696a3b6997dcfbb4daaa",
 	"internal/corpusrunner/steering_live_values_test.go":   "cb1f24aa85c7bd8eaecca250216129b2b689eed24ac49b31818faba043fa30d9",

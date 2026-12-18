@@ -18,7 +18,7 @@ func TestSteeringClaudeCredentialWiring(t *testing.T) {
 	dir := t.TempDir()
 	binary := filepath.Join(dir, "stream")
 	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
-	for _, name := range []string{"SplitStderr", "OmittedBeforeResult", "OmittedAfterResult"} {
+	for _, name := range []string{"SplitStderr", "OmittedBeforeResult", "CredentialAfterResult"} {
 		t.Run(name, func(t *testing.T) {
 			o := loggedTrialOptions(t)
 			f := newClaudeLaunchFixture(t, binary, binary, "serve", nil, 60*time.Second)
@@ -39,9 +39,10 @@ func TestSteeringClaudeCredentialWiring(t *testing.T) {
 				if name == "OmittedBeforeResult" {
 					stream = line + stream
 				} else {
-					// Keep TERM from cutting off the fake before it writes the tail.
-					meta["stream_end"] = "ignore_exit"
-					stream += line
+					// The omitted-tail row writes its credential before any result.
+					// This row independently checks evidence after the fixed end,
+					// without requiring 64 MiB to fit in the TERM grace.
+					stream += "synthetic-claude-credential\n"
 				}
 			}
 			raw, err := json.Marshal(meta)
@@ -94,7 +95,7 @@ func TestSteeringClaudeCredentialWiring(t *testing.T) {
 			for _, e := range trial.Snapshot.Evidence {
 				if e.Row == "claude_credential_seen" {
 					found = true
-					if name == "OmittedAfterResult" && (!e.AfterEnd || trial.Snapshot.End != "result") {
+					if name == "CredentialAfterResult" && (!e.AfterEnd || trial.Snapshot.End != "result") {
 						t.Fatalf("late credential changed fixed end: %+v", trial.Snapshot)
 					}
 					if name == "OmittedBeforeResult" && (e.AfterEnd || trial.Snapshot.End != "harness_stop") {
