@@ -32,7 +32,7 @@ func TestStreamRows(t *testing.T) {
 		{"negative_cost", streamSuccess, strings.Replace(streamSuccess, "0.1234567890123456789", "-1", 1), "transcript_unclassified"},
 		{"string_cost", streamSuccess, strings.Replace(streamSuccess, "0.1234567890123456789", `"1"`, 1), "transcript_unclassified"},
 		{"boolean_cost", streamSuccess, strings.Replace(streamSuccess, "0.1234567890123456789", "true", 1), "transcript_unclassified"},
-		{"null_cost", streamSuccess, strings.Replace(streamSuccess, "0.1234567890123456789", "null", 1), "transcript_unclassified"},
+
 		{"init_mode", `{"type":"system","subtype":"init","permissionMode":"default"}`, `{"type":"system","subtype":"init","permissionMode":"dontAsk"}`, "permission_mode"},
 		{"denial", `{"type":"result","subtype":"success","is_error":false,"permission_denials":[{"tool_name":"other"}]}`, `{"type":"result","subtype":"success","is_error":false,"permission_denials":[{"tool_name":"mcp__service__other"}]}`, "permission_mode"},
 		{"denial_shape", `{"type":"result","subtype":"success","is_error":false,"permission_denials":[]}`, `{"type":"result","subtype":"success","is_error":false,"permission_denials":{}}`, "transcript_unclassified"},
@@ -346,13 +346,78 @@ func TestStreamWholeLineBound(t *testing.T) {
 }
 
 func TestStreamCostForms(t *testing.T) {
-	for _, cost := range []string{"0", "-0", "-0e99", "1e9999", "1.2300e-5"} {
-		s := NewStream(nil)
-		got := streamFeed(s, strings.Replace(streamSuccess, "0.1234567890123456789", cost, 1))
-		out := s.Finish("no_result")
-		if got.Stop != "" || out.Cost == nil || *out.Cost != cost {
-			t.Fatalf("cost %s: %+v %+v", cost, got, out)
-		}
+	for _, tc := range []struct{ name, cost, want string }{
+		{"zero", "0", "0"}, {"negative_zero", "-0", "0"}, {"zero_exponent", "-0e99", "0"},
+		{"fraction", "1.2300e-5", "0.0000123"}, {"trailing", "0.10", "0.1"},
+		{"exact", "9007199254740993.01", "9007199254740993.01"},
+		{"upper_limit", "1e4095", "1" + strings.Repeat("0", 4095)},
+		{"lower_limit", "1e-4095", "0." + strings.Repeat("0", 4094) + "1"},
+		{"null", "null", ""},
+		{"too_large", "1e4096", "invalid"}, {"too_small", "1e-4096", "invalid"}, {"huge_exponent", "1e99999999", "invalid"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewStream(nil)
+			got := streamFeed(s, strings.Replace(streamSuccess, "0.1234567890123456789", tc.cost, 1))
+			out := s.Finish("no_result")
+			if tc.want == "invalid" {
+				if got.Stop != "transcript_unclassified" || out.Cost != nil {
+					t.Fatalf("unreadable cost: %+v %+v", got, out)
+				}
+			} else if tc.want == "" {
+				if got.Stop != "" || out.Cost != nil {
+					t.Fatalf("absent cost: %+v %+v", got, out)
+				}
+			} else if got.Stop != "" || out.Cost == nil || *out.Cost != tc.want {
+				t.Fatalf("cost: %+v %+v", got, out)
+			}
+		})
+	}
+}
+
+func TestStreamGroupedCalls(t *testing.T) {
+	s := NewStream([]string{"echo_result"})
+	streamFeed(s, streamAssistant("A", "model", `{"type":"text","text":"hello"}`))
+	streamFeed(s, streamAssistant("B", "model", strings.Replace(streamTool, `"id":"a"`, `"id":"b"`, 1)))
+	streamFeed(s, streamAssistant("A", "model", streamTool))
+	streamFeed(s, `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","is_error":true}]}}`)
+	out := s.Finish("timeout")
+	if len(out.Calls) != 2 || out.Calls[0].Message != 0 || out.Calls[1].Message != 1 || !out.Calls[0].Rejected || out.Calls[0].Unsent || !out.Calls[1].Unsent || out.Calls[1].Rejected {
+		t.Fatalf("grouped calls: %+v", out.Calls)
+	}
+}
+
+func TestStreamMalformedMessages(t *testing.T) {
+	for _, kind := range []string{"assistant", "user"} {
+		t.Run(kind, func(t *testing.T) {
+			s := NewStream(nil)
+			streamFeed(s, `{"type":"`+kind+`","message":{"content":[]}}`)
+			if out := s.Finish("timeout"); len(out.Evidence) != 0 {
+				t.Fatalf("control: %+v", out)
+			}
+			s = NewStream(nil)
+			got := streamFeed(s, `{"type":"`+kind+`","message":"unreadable"}`)
+			if got.Stop != "transcript_truncated" {
+				t.Fatalf("malformed message: %+v", got)
+			}
+		})
+	}
+}
+
+func TestStreamDenialValidation(t *testing.T) {
+	for _, tc := range []struct {
+		name, denials string
+		want          []string
+	}{
+		{"readable", `[{"tool_name":"mcp__service__echo_result"}]`, []string{"transcript_unclassified", "permission_mode"}},
+		{"mixed", `[{"tool_name":"mcp__service__echo_result"},null]`, []string{"transcript_unclassified"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewStream(nil)
+			streamFeed(s, `{"type":"result","subtype":"success","is_error":true,"total_cost_usd":-1,"permission_denials":`+tc.denials+`}`)
+			if out := s.Finish("no_result"); !reflect.DeepEqual(out.Evidence, tc.want) {
+				t.Fatalf("rows: %v", out.Evidence)
+			}
+		})
 	}
 }
 
@@ -397,7 +462,7 @@ func TestStreamOverlappingResultRows(t *testing.T) {
 	s := NewStream(nil)
 	got := streamFeed(s, `{"type":"result","subtype":"success","is_error":true,"total_cost_usd":-1}`)
 	out := s.Finish("no_result")
-	if got.Stop != "model_service" || out.End != "harness_stop" || out.Cost != nil || !reflect.DeepEqual(out.Evidence, []string{"model_service", "transcript_unclassified"}) {
+	if got.Stop != "transcript_unclassified" || out.End != "harness_stop" || out.Cost != nil || !reflect.DeepEqual(out.Evidence, []string{"transcript_unclassified"}) {
 		t.Fatalf("stop %s end %s cost %v rows %v", got.Stop, out.End, out.Cost, out.Evidence)
 	}
 }

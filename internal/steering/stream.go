@@ -2,7 +2,10 @@ package steering
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
+	"math/big"
+	"slices"
 	"strings"
 
 	"github.com/vinnyp/press-quality-lab/internal/agent"
@@ -75,7 +78,7 @@ func (s *Stream) Line(line []byte, byteCount uint64) StreamLine {
 			case "assistant":
 				s.assistant(event["message"], &added, immediate)
 			case "user":
-				s.user(event["message"])
+				s.user(event["message"], immediate)
 			case "system":
 				switch streamString(event["subtype"]) {
 				case "api_retry":
@@ -161,7 +164,8 @@ func (s *Stream) assistant(raw json.RawMessage, added *StreamLine, rows map[stri
 		Model   string            `json:"model"`
 		Content []json.RawMessage `json:"content"`
 	}
-	if json.Unmarshal(raw, &message) != nil {
+	if json.Unmarshal(raw, &message) != nil || bytes.Equal(raw, []byte("null")) {
+		rows["transcript_truncated"] = true
 		return
 	}
 	ordinal, exists := s.messages[message.ID]
@@ -227,7 +231,7 @@ func (s *Stream) assistant(raw json.RawMessage, added *StreamLine, rows map[stri
 	}
 }
 
-func (s *Stream) user(raw json.RawMessage) {
+func (s *Stream) user(raw json.RawMessage, rows map[string]bool) {
 	var message struct {
 		Content []struct {
 			Type  string          `json:"type"`
@@ -235,7 +239,8 @@ func (s *Stream) user(raw json.RawMessage) {
 			Error json.RawMessage `json:"is_error"`
 		} `json:"content"`
 	}
-	if json.Unmarshal(raw, &message) != nil {
+	if json.Unmarshal(raw, &message) != nil || bytes.Equal(raw, []byte("null")) {
+		rows["transcript_truncated"] = true
 		return
 	}
 	for _, block := range message.Content {
@@ -248,17 +253,14 @@ func (s *Stream) user(raw json.RawMessage) {
 func (s *Stream) result(event map[string]json.RawMessage, rows map[string]bool) {
 	end := map[string]string{"success": "result", "error_max_turns": "turn_limit", "error_max_budget_usd": "dollar_limit"}[streamString(event["subtype"])]
 	isError := bytes.Equal(event["is_error"], []byte("true"))
-	if isError && end == "result" {
-		rows["model_service"] = true
-	}
+
 	valid := end != "" && (isError || bytes.Equal(event["is_error"], []byte("false")))
 	var cost *string
-	if raw, ok := event["total_cost_usd"]; ok {
-		var number json.Number
-		if len(raw) == 0 || raw[0] == '"' || json.Unmarshal(raw, &number) != nil || number.String() == "" || raw[0] == '-' && strings.Trim(strings.FieldsFunc(string(raw[1:]), func(c rune) bool { return c == 'e' || c == 'E' })[0], "0.") != "" {
+	if raw, ok := event["total_cost_usd"]; ok && !bytes.Equal(raw, []byte("null")) {
+		value, readable := streamCost(raw)
+		if !readable {
 			valid = false
 		} else {
-			value := number.String()
 			cost = &value
 		}
 	}
@@ -267,11 +269,15 @@ func (s *Stream) result(event map[string]json.RawMessage, rows map[string]bool) 
 		if len(raw) == 0 || raw[0] != '[' || json.Unmarshal(raw, &denials) != nil {
 			valid = false
 		} else {
+			objects := true
 			for _, denial := range denials {
 				if denial == nil {
+					objects = false
 					valid = false
 				}
-				if strings.HasPrefix(streamString(denial["tool_name"]), ServiceToolPrefix) {
+			}
+			for _, denial := range denials {
+				if objects && strings.HasPrefix(streamString(denial["tool_name"]), ServiceToolPrefix) {
 					rows["permission_mode"] = true
 				}
 			}
@@ -280,6 +286,9 @@ func (s *Stream) result(event map[string]json.RawMessage, rows map[string]bool) 
 	if !valid {
 		rows["transcript_unclassified"] = true
 		return
+	}
+	if isError && end == "result" {
+		rows["model_service"] = true
 	}
 	if s.observations.End == "" {
 		s.observations.End = end
@@ -308,6 +317,8 @@ func (s *Stream) Finish(end string) agent.Observations {
 		out.Calls[i].Unsent = !exists
 		out.Calls[i].Arguments = bytes.Clone(out.Calls[i].Arguments)
 	}
+	// Pair result identities before sorting so their fates travel with each call.
+	slices.SortStableFunc(out.Calls, func(a, b agent.Call) int { return cmp.Compare(a.Message, b.Message) })
 	out.Messages = append([]agent.Message(nil), out.Messages...)
 	for i := range out.Messages {
 		out.Messages[i].Value = bytes.Clone(out.Messages[i].Value)
@@ -323,4 +334,63 @@ func (s *Stream) Finish(end string) agent.Observations {
 		}
 	}
 	return out
+}
+
+// streamCost normalizes the exact JSON decimal without a floating point roundtrip.
+// The normalized form may hold at most 4096 digits, counting the zero before a
+// decimal point. Check the size before allocating exponent-expanded digits.
+func streamCost(raw json.RawMessage) (string, bool) {
+	var number json.Number
+	if len(raw) == 0 || raw[0] == '"' || json.Unmarshal(raw, &number) != nil || number.String() == "" {
+		return "", false
+	}
+	text := number.String()
+	negative := strings.HasPrefix(text, "-")
+	text = strings.TrimPrefix(text, "-")
+	mantissa, exponent, hasExponent := strings.Cut(strings.ToLower(text), "e")
+	digits := strings.ReplaceAll(mantissa, ".", "")
+	digits = strings.TrimLeft(digits, "0")
+	if digits == "" {
+		return "0", true
+	}
+	if negative {
+		return "", false
+	}
+	places := 0
+	if point := strings.IndexByte(mantissa, '.'); point >= 0 {
+		places = len(mantissa) - point - 1
+	}
+	trailing := len(digits) - len(strings.TrimRight(digits, "0"))
+	digits = strings.TrimRight(digits, "0")
+	var shift big.Int
+	if hasExponent {
+		if _, ok := shift.SetString(exponent, 10); !ok {
+			return "", false
+		}
+	}
+	shift.Add(&shift, big.NewInt(int64(trailing-places)))
+	if !shift.IsInt64() {
+		return "", false
+	}
+	power := shift.Int64()
+	if power > 4096 || power < -4096 {
+		return "", false
+	}
+	point := int64(len(digits)) + power
+	count := int64(len(digits))
+	if power >= 0 {
+		count = point
+	} else if point <= 0 {
+		count = 1 - power
+	}
+	if count > 4096 {
+		return "", false
+	}
+	if power >= 0 {
+		return digits + strings.Repeat("0", int(power)), true
+	}
+	if point <= 0 {
+		return "0." + strings.Repeat("0", int(-point)) + digits, true
+	}
+	return digits[:int(point)] + "." + digits[int(point):], true
 }
