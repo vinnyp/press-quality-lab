@@ -115,6 +115,31 @@ func TestClaudeLaunchScan(t *testing.T) {
 			t.Fatal("stderr tail was not bounded or did not retain the ending")
 		}
 	})
+	t.Run("CredentialAcrossTailCut", func(t *testing.T) {
+		f := newClaudeLaunchFixture(t, binary, helper, "serve", controls)
+		credential := "synthetic-claude-credential"
+		// The last 4096 bytes begin five bytes into the credential.
+		stderr := strings.Repeat("x", 5000) + credential + strings.Repeat("z", 4096-(len(credential)-5)-11) + "tail-detail"
+		meta, err := json.Marshal(map[string]string{"stream_end": "launch_stderr", "stderr": stderr})
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeClaudeLaunchFile(t, filepath.Join(f.capture, "meta.json"), meta, 0600)
+		f.options.Hello = make(chan struct{})
+		_, err = f.launch(t)
+		if err == nil {
+			t.Fatal("launch unexpectedly passed")
+		}
+		_, tail, ok := strings.Cut(err.Error(), "claude code stderr: ")
+		if !ok || len(tail) != 4096 || !strings.HasSuffix(tail, "tail-detail") {
+			t.Fatal("bounded diagnostic tail missing")
+		}
+		for i := 0; i+8 <= len(credential); i++ {
+			if strings.Contains(tail, credential[i:i+8]) {
+				t.Fatal("diagnostic tail contains a credential fragment")
+			}
+		}
+	})
 	t.Run("ReaderBeforePromptMark", func(t *testing.T) {
 		f := newClaudeLaunchFixture(t, binary, helper, "serve", controls)
 		writeClaudeLaunchFile(t, filepath.Join(f.capture, "meta.json"), []byte(`{"stream_end":"before_prompt"}`), 0600)

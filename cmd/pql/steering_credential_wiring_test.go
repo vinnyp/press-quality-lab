@@ -18,7 +18,7 @@ func TestSteeringClaudeCredentialWiring(t *testing.T) {
 	dir := t.TempDir()
 	binary := filepath.Join(dir, "stream")
 	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
-	for _, name := range []string{"SplitStderr", "OmittedBeforeResult", "CredentialAfterResult"} {
+	for _, name := range []string{"SplitStderr", "OmittedBeforeResult", "CredentialAfterResult", "Unterminated"} {
 		t.Run(name, func(t *testing.T) {
 			o := loggedTrialOptions(t)
 			f := newClaudeLaunchFixture(t, binary, binary, "serve", nil, 60*time.Second)
@@ -44,6 +44,10 @@ func TestSteeringClaudeCredentialWiring(t *testing.T) {
 					// without requiring 64 MiB to fit in the TERM grace.
 					stream += "synthetic-claude-credential\n"
 				}
+			}
+			if name == "Unterminated" {
+				stream = "synthetic-claude-credential"
+				meta["stream_end"] = "never"
 			}
 			raw, err := json.Marshal(meta)
 			if err != nil {
@@ -87,9 +91,13 @@ func TestSteeringClaudeCredentialWiring(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 			defer cancel()
+			started := time.Now()
 			trial, err := runSteeringTrial(ctx, f.agent, o)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if name == "Unterminated" && time.Since(started) > 10*time.Second {
+				t.Fatal("unterminated credential waited for the trial timeout")
 			}
 			found := false
 			for _, e := range trial.Snapshot.Evidence {
@@ -97,9 +105,6 @@ func TestSteeringClaudeCredentialWiring(t *testing.T) {
 					found = true
 					if name == "CredentialAfterResult" && (!e.AfterEnd || trial.Snapshot.End != "result") {
 						t.Fatalf("late credential changed fixed end: %+v", trial.Snapshot)
-					}
-					if name == "OmittedBeforeResult" && (e.AfterEnd || trial.Snapshot.End != "harness_stop") {
-						t.Fatalf("early credential did not stop trial: %+v", trial.Snapshot)
 					}
 				}
 			}

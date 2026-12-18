@@ -5,8 +5,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/vinnyp/press-quality-lab/internal/agent"
 	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
@@ -29,7 +31,7 @@ func TestSteeringClaudeProcessFault(t *testing.T) {
 			t.Cleanup(func() { p.Stop(); p.Wait() })
 			done := make(chan struct{})
 			cleanup := &claudeCleanup{request: make(chan struct{}), done: make(chan struct{})}
-			a := &steeringClaude{process: p, processDone: done, cleanup: cleanup, timeout: time.Second}
+			a := &steeringClaude{process: p, processDone: done, cleanup: cleanup, timeout: time.Second, stopBound: 12 * time.Second}
 			// Use the real waiter and cleanup path with a reader's closed-pipe error.
 			cause := &os.PathError{Op: "read", Path: "synthetic stdout pipe", Err: os.ErrClosed}
 			go a.waitProcess(p, func() unconfined.ClaudeResult {
@@ -73,6 +75,7 @@ func TestSteeringClaudeInterruptWaitBound(t *testing.T) {
 	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage})
 	writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(claudeResultLine), 0600)
+	f.agent.stopBound = 200 * time.Millisecond
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	f.options.End = func(string, *string) { cancel() }
@@ -111,7 +114,7 @@ func TestSteeringClaudeInterruptWaitBound(t *testing.T) {
 		if got.out.Text != "synthetic request" || got.out.End != "result" || got.out.Cost == nil || *got.out.Cost != "0.125" {
 			t.Fatalf("finished observations lost: %+v", got.out)
 		}
-	case <-time.After(claudeStopBound + 2*time.Second):
+	case <-time.After(5 * f.agent.stopBound):
 		close(held)
 		close(stalledCleanup.done)
 		<-returned
@@ -155,4 +158,41 @@ func TestSteeringClaudeCleanupGroupFault(t *testing.T) {
 	if !isSteeringEngineFault(err) || !errors.Is(err, cause) || !errors.As(err, &stop) {
 		t.Fatalf("uncertain group hid process fault: %v", err)
 	}
+}
+
+// Closing the actual read end injects a pipe fault without replacing Launch's
+// waiter. Reflection is confined to this test because the pipe is private to
+// unconfined and production has no reader-fault injection interface.
+func TestSteeringClaudeLaunchReaderFault(t *testing.T) {
+	binary := filepath.Join(t.TempDir(), "stream")
+	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
+	f := newClaudeLaunchFixture(t, binary, binary, "serve", nil, 20*time.Second)
+	writeClaudeLaunchFile(t, filepath.Join(f.capture, "meta.json"), []byte(`{"trial":true,"stream_end":"never"}`), 0600)
+	o := loggedTrialOptions(t)
+	o.BeforeSend = func(agent.SessionReport) error {
+		f.agent.mu.Lock()
+		p := f.agent.process
+		f.agent.mu.Unlock()
+		field := reflect.ValueOf(p).Elem().FieldByName("stdout").Elem().FieldByName("file")
+		file := *(**os.File)(unsafe.Pointer(field.UnsafeAddr()))
+		if err := file.Close(); err != nil {
+			return err
+		}
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_, err := runSteeringTrial(ctx, trialClaude{f.agent, f.capture}, o)
+	if !isSteeringEngineFault(err) || !errors.Is(err, os.ErrClosed) {
+		t.Fatalf("Launch reader fault did not end trial as engine fault: %v", err)
+	}
+	if !isSteeringEngineFault(f.agent.cleanup.resultErr) {
+		t.Error("Launch waiter lost reader fault")
+	}
+	f.cleaned(t)
+	// The fault is intentionally retained for repeated Stop callers. The
+	// fixture's cleanup has already been exercised and must not report it anew.
+	f.agent.mu.Lock()
+	f.agent.cleanup = nil
+	f.agent.mu.Unlock()
 }

@@ -395,10 +395,12 @@ func TestStreamMalformedMessages(t *testing.T) {
 			if out := s.Finish("timeout"); len(out.Evidence) != 0 {
 				t.Fatalf("control: %+v", out)
 			}
-			s = NewStream(nil)
-			got := streamFeed(s, `{"type":"`+kind+`","message":"unreadable"}`)
-			if got.Stop != "transcript_truncated" {
-				t.Fatalf("malformed message: %+v", got)
+			for _, message := range []string{`"unreadable"`, `null`} {
+				s = NewStream(nil)
+				got := streamFeed(s, `{"type":"`+kind+`","message":`+message+`}`)
+				if got.Stop != "transcript_truncated" {
+					t.Fatalf("malformed message %s: %+v", message, got)
+				}
 			}
 		})
 	}

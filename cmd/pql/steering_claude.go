@@ -48,6 +48,7 @@ type steeringClaude struct {
 	ended                      chan struct{}
 	end                        string
 	timeout                    time.Duration
+	stopBound                  time.Duration
 	streamObserve              func(string, []byte)
 	controlObserve             func(string, string)
 	fixedEnd                   func() string
@@ -74,7 +75,7 @@ func newSteeringClaude(copy store.ClaudeCodeCopy, model, command string, argumen
 	for _, form := range livemask.EncodeForms(credential) {
 		overlap = max(overlap, len(form.Text))
 	}
-	return &steeringClaude{timeout: timeout, copy: copy, model: model, command: command, arguments: append([]string(nil), arguments...), credential: credential, credentialEnv: credentialEnv, workspace: workspace, claudeCredential: matcher.ContainsCredential, scan: matcher.ContainsCredential, overlap: overlap}
+	return &steeringClaude{stopBound: claudeStopBound, timeout: timeout, copy: copy, model: model, command: command, arguments: append([]string(nil), arguments...), credential: credential, credentialEnv: credentialEnv, workspace: workspace, claudeCredential: matcher.ContainsCredential, scan: matcher.ContainsCredential, overlap: overlap}
 }
 
 func (a *steeringClaude) ContainsClaudeCredential(s string) bool { return a.claudeCredential(s) }
@@ -178,7 +179,7 @@ func (a *steeringClaude) Send(ctx context.Context, text string) (out agent.Obser
 	case <-done:
 	case <-ctx.Done():
 		p.Stop()
-		stopTimer := time.NewTimer(claudeStopBound)
+		stopTimer := time.NewTimer(a.stopBound)
 		defer stopTimer.Stop()
 		select {
 		case <-done:
@@ -262,7 +263,7 @@ func (a *steeringClaude) Stop() error {
 	}
 	a.mu.Unlock()
 	p.Stop()
-	timer := time.NewTimer(claudeStopBound)
+	timer := time.NewTimer(a.stopBound)
 	defer timer.Stop()
 	select {
 	case <-cleanup.done:
