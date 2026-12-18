@@ -30,7 +30,7 @@ func TestSteeringClaudeCredentialWiring(t *testing.T) {
 				// recognize it across writes; the stderr window must do so.
 				credential := "synthetic-claude\ncredential"
 				a := f.agent
-				*a = *newSteeringClaude(a.copy, a.model, a.command, a.arguments, credential, a.credentialEnv, a.workspace, nil, 60*time.Second)
+				*a = *newSteeringClaude(a.copy, a.model, a.command, a.arguments, credential, a.credentialEnv, a.workspace, 60*time.Second)
 				meta["stderr"] = credential
 				meta["stderr_split"] = true
 			} else {
@@ -106,7 +106,7 @@ func TestSteeringClaudeCredentialWiring(t *testing.T) {
 			if !found {
 				t.Fatalf("credential evidence missing: %+v", trial.Snapshot)
 			}
-			facts, err := steeringTrialFacts(trial, nil, nil, nil, livemask.New(nil, nil))
+			facts, err := steeringTrialFacts(trial, nil, nil, nil, livemask.New(nil, nil), trialArgumentMasker(t, livemask.New(nil, nil)))
 			if err != nil {
 				t.Fatal(err)
 			}

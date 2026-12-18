@@ -30,7 +30,7 @@ func TestSteeringStoreArgumentDigest(t *testing.T) {
 				m.AddValue(value)
 			}
 			trial := steeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo", Arguments: raw}}}, Journal: []gateway.CallRecord{{Tool: "echo", Arguments: raw, Outcome: gateway.OutcomeForwarded}}}
-			facts, err := steeringTrialFacts(trial, []string{"echo"}, []string{"echo"}, nil, m)
+			facts, err := steeringTrialFacts(trial, []string{"echo"}, []string{"echo"}, nil, m, trialArgumentMasker(t, m))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -71,7 +71,7 @@ func TestSteeringStoreArgumentDigest(t *testing.T) {
 
 func TestSteeringServedModelNormalization(t *testing.T) {
 	models := []string{"", strings.Repeat("a", 65), "bad/model", "é", "<synthetic>", "Model._:-09", strings.Repeat("a", 64)}
-	f, err := steeringTrialFacts(steeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{Models: models}}, nil, nil, nil, livemask.New(nil, nil))
+	f, err := steeringTrialFacts(steeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{Models: models}}, nil, nil, nil, livemask.New(nil, nil), trialArgumentMasker(t, livemask.New(nil, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestSteeringInterleavedRelayEvents(t *testing.T) {
 	xs, rs, order := source.steeringReports("segment")
 	raw := json.RawMessage(`{}`)
 	trial := steeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo", Arguments: raw}}}, Journal: []gateway.CallRecord{{Tool: "echo", Arguments: raw, Outcome: gateway.OutcomeForwarded}}, Exchanges: xs, Refusals: rs, ReportOrder: order}
-	facts, err := steeringTrialFacts(trial, []string{"echo"}, []string{"echo"}, nil, livemask.New(nil, nil))
+	facts, err := steeringTrialFacts(trial, []string{"echo"}, []string{"echo"}, nil, livemask.New(nil, nil), trialArgumentMasker(t, livemask.New(nil, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

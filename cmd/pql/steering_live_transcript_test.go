@@ -81,7 +81,10 @@ func TestLiveClaudeCredentialScannerScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := newSteeringClaude(store.ClaudeCodeCopy{}, "", "", nil, "synthetic-claude-key", "SYNTHETIC_DECLARED_CLAUDE", nil, trials.ContainsCredential, 0)
+	if !trials.ContainsCredential("synthetic-subject-key") {
+		t.Fatal("fixture subject credential missing")
+	}
+	a := newSteeringClaude(store.ClaudeCodeCopy{}, "", "", nil, "synthetic-claude-key", "SYNTHETIC_DECLARED_CLAUDE", nil, 0)
 	if a.scan("synthetic-subject-key") || !a.scan("synthetic-claude-key") {
 		t.Fatal("reader scanner must match only the Claude credential")
 	}

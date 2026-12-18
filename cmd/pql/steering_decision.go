@@ -9,17 +9,12 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/gateway"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/steering"
-	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
 // steeringTrialFacts adapts a completed trial after the final relay report and
 // credential learning barrier. The caller supplies the final trial masker.
-func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string, masker *livemask.Masker, argumentMaskers ...func(json.RawMessage) ([]byte, error)) (steering.TrialFacts, error) {
-	maskArguments := func(raw json.RawMessage) ([]byte, error) { return store.MaskTrialArguments(masker, raw) }
-	if len(argumentMaskers) > 0 {
-		maskArguments = argumentMaskers[0]
-	}
+func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string, masker *livemask.Masker, maskArguments func(json.RawMessage) ([]byte, error)) (steering.TrialFacts, error) {
 	f := steering.TrialFacts{Served: served, Acceptable: acceptable, Forbidden: forbidden, End: t.Snapshot.End, Evidence: t.Snapshot.Evidence, Models: steeringModels(t.Observations.Models), ModelRefusals: len(t.Observations.Refusals)}
 	for _, c := range t.Observations.Calls {
 		args, err := steeringArguments(c.Arguments, maskArguments)

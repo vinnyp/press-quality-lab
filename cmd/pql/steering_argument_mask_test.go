@@ -90,3 +90,14 @@ func TestSteeringClaudeArgumentDigest(t *testing.T) {
 		})
 	}
 }
+
+// trialArgumentMasker gives decision fixtures the same credential-aware path as storage.
+func trialArgumentMasker(t *testing.T, m *livemask.Masker) func(json.RawMessage) ([]byte, error) {
+	t.Helper()
+	s, err := store.NewTrialStore(filepath.Join(t.TempDir(), "trials"), "", m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.SetClaudeCredential(livemask.NewClaudeCredential("synthetic-claude-credential"))
+	return s.MaskArguments
+}

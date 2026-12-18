@@ -43,7 +43,7 @@ func TestSteeringTrialTokenArguments(t *testing.T) {
 	if string(request.Params.Arguments) != arguments {
 		t.Fatal("subject arguments changed")
 	}
-	facts, err := steeringTrialFacts(trial, []string{"echo_result"}, nil, nil, o.Gateway.Server.Masker)
+	facts, err := steeringTrialFacts(trial, []string{"echo_result"}, nil, nil, o.Gateway.Server.Masker, trialArgumentMasker(t, o.Gateway.Server.Masker))
 	if err != nil {
 		t.Fatal(err)
 	}

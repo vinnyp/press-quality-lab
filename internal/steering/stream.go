@@ -84,7 +84,7 @@ func (s *Stream) Line(line []byte, byteCount uint64) StreamLine {
 				case "api_retry":
 					s.retry = true
 				case "init":
-					if streamString(event["permissionMode"]) != "default" {
+					if mode, present := event["permissionMode"]; present && streamString(mode) != "default" {
 						immediate["permission_mode"] = true
 					}
 				}
@@ -337,8 +337,9 @@ func (s *Stream) Finish(end string) agent.Observations {
 }
 
 // streamCost normalizes the exact JSON decimal without a floating point roundtrip.
-// The normalized form may hold at most 4096 digits, counting the zero before a
-// decimal point. Check the size before allocating exponent-expanded digits.
+// The engine bounds the normalized form to 4096 digits; the specification sets no
+// digit bound. Count the zero before a decimal point, and check the size before
+// allocating exponent-expanded digits.
 func streamCost(raw json.RawMessage) (string, bool) {
 	var number json.Number
 	if len(raw) == 0 || raw[0] == '"' || json.Unmarshal(raw, &number) != nil || number.String() == "" {
@@ -377,9 +378,6 @@ func streamCost(raw json.RawMessage) (string, bool) {
 		return "", false
 	}
 	power := shift.Int64()
-	if power > 4096 || power < -4096 {
-		return "", false
-	}
 	point := int64(len(digits)) + power
 	count := int64(len(digits))
 	if power >= 0 {

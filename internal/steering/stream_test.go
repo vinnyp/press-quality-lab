@@ -529,3 +529,23 @@ func TestStreamCostHugeExponent(t *testing.T) {
 		})
 	}
 }
+
+func TestStreamInitPermissionDefault(t *testing.T) {
+	for _, row := range []struct {
+		name, field string
+		want        []string
+	}{
+		{"Absent", "", nil},
+		{"Default", `,"permissionMode":"default"`, nil},
+		{"Plan", `,"permissionMode":"plan"`, []string{"permission_mode"}},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			s := NewStream(nil)
+			streamFeed(s, `{"type":"system","subtype":"init"`+row.field+`}`)
+			got := s.Finish("timeout")
+			if !reflect.DeepEqual(got.Evidence, row.want) {
+				t.Fatalf("evidence=%v want=%v", got.Evidence, row.want)
+			}
+		})
+	}
+}

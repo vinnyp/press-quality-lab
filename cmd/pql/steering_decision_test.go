@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"path/filepath"
 	"testing"
 
 	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
@@ -14,13 +15,14 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 	"github.com/vinnyp/press-quality-lab/internal/steering"
+	"github.com/vinnyp/press-quality-lab/internal/store"
 )
 
 func TestSteeringUnjournaledTranscript(t *testing.T) {
 	// A completed non-error tool_result with no gateway arrival is neither
 	// rejected nor unsent. The script cannot emit this stream shape.
 	trial := pql.SteeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "mcp__service__echo_result", Arguments: json.RawMessage(`{}`), Reply: json.RawMessage(`{"isError":false,"content":[]}`)}}}}
-	f, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, livemask.New(nil, nil))
+	f, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, livemask.New(nil, nil), trialArgumentMasker(t, livemask.New(nil, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +39,7 @@ func TestSteeringFinalMaskAndWindow(t *testing.T) {
 	m := livemask.New(nil, nil)
 	m.AddValue("synthetic&value123")
 	trial := pql.SteeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo_result", Arguments: json.RawMessage(`{"key":"synthetic&value123"}`)}}}, Journal: []gateway.CallRecord{{Tool: "echo_result", Outcome: gateway.OutcomeForwarded, Arguments: json.RawMessage(`{"key":"synthetic&value123"}`), Result: json.RawMessage(`{"isError":true}`)}}, Exchanges: []relaywire.Exchange{{Invocation: "trial:segment:call:1", Class: "remote-failed", Response: json.RawMessage(`{"status":500}`), Attribution: json.RawMessage(`{"closed":"completed"}`)}}}
-	f, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, m)
+	f, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, m, trialArgumentMasker(t, m))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +64,7 @@ func TestSteeringMaskedArgumentValues(t *testing.T) {
 			m := livemask.New(nil, nil)
 			m.AddValue(row.value)
 			trial := pql.SteeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo_result", Arguments: json.RawMessage(row.arguments), Unsent: true}}}}
-			f, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, m)
+			f, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, m, trialArgumentMasker(t, m))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -94,7 +96,7 @@ func TestSteeringCredentialEvent(t *testing.T) {
 				result = json.RawMessage(`{"isError":true}`)
 			}
 			trial := pql.SteeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo_result", Arguments: json.RawMessage(`{}`)}}}, Journal: []gateway.CallRecord{{Tool: "echo_result", Arguments: json.RawMessage(`{}`), Result: result, Outcome: gateway.OutcomeForwarded, CredentialSeen: row.seen}}}
-			facts, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, livemask.New(nil, nil))
+			facts, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, livemask.New(nil, nil), trialArgumentMasker(t, livemask.New(nil, nil)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -138,7 +140,7 @@ func TestSteeringRelayCredentialEvent(t *testing.T) {
 				t.Fatal(err)
 			}
 			trial := pql.SteeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{End: "result", Calls: []agent.Call{{Name: "echo_result", Arguments: json.RawMessage(`{}`)}}}, Journal: []gateway.CallRecord{{Tool: "echo_result", Arguments: json.RawMessage(`{}`), Result: json.RawMessage(`{"content":[],"isError":false}`), Outcome: gateway.OutcomeForwarded}}, Exchanges: []relaywire.Exchange{{Invocation: row.invocation, Class: "answered", Request: json.RawMessage(`{"target":"/items?key=synthetic-issued-session"}`), Response: raw, Attribution: json.RawMessage(`{"closed":"completed"}`)}}}
-			facts, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, m)
+			facts, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, m, trialArgumentMasker(t, m))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -185,7 +187,7 @@ func TestSteeringEventEmissionPosition(t *testing.T) {
 }`), &trial); err != nil {
 		t.Fatal(err)
 	}
-	facts, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, livemask.New(nil, nil))
+	facts, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, livemask.New(nil, nil), trialArgumentMasker(t, livemask.New(nil, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,4 +209,14 @@ func TestSteeringEventEmissionPosition(t *testing.T) {
 	if len(decision.Upstream) != 1 || decision.Upstream[0].Call == nil || *decision.Upstream[0].Call != 1 {
 		t.Fatalf("upstream = %+v; want emission position 1", decision.Upstream)
 	}
+}
+
+func trialArgumentMasker(t *testing.T, m *livemask.Masker) func(json.RawMessage) ([]byte, error) {
+	t.Helper()
+	s, err := store.NewTrialStore(filepath.Join(t.TempDir(), "trials"), "", m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.SetClaudeCredential(livemask.NewClaudeCredential("synthetic-claude-credential"))
+	return s.MaskArguments
 }

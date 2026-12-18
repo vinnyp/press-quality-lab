@@ -22,8 +22,9 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 )
 
-// Allow TERM grace, KILL confirmation, then pipe draining and workspace cleanup.
-const claudeStopBound = 2*time.Second + 5*time.Second + time.Second
+// Allow TERM grace and KILL confirmation, plus five seconds for group-ended
+// scans, pipe draining, store fsync and trial directory removal.
+const claudeStopBound = 2*time.Second + 5*time.Second + 5*time.Second
 
 type steeringClaude struct {
 	copy                       store.ClaudeCodeCopy
@@ -67,7 +68,7 @@ var _ agent.Agent = (*steeringClaude)(nil)
 var _ agent.OutputDrainer = (*steeringClaude)(nil)
 var _ agent.CredentialScanner = (*steeringClaude)(nil)
 
-func newSteeringClaude(copy store.ClaudeCodeCopy, model, command string, arguments []string, credential, credentialEnv string, workspace *throwaway.Workspace, _ func(string) bool, timeout time.Duration) *steeringClaude {
+func newSteeringClaude(copy store.ClaudeCodeCopy, model, command string, arguments []string, credential, credentialEnv string, workspace *throwaway.Workspace, timeout time.Duration) *steeringClaude {
 	matcher := livemask.New([]livemask.Credential{{Value: credential, Secret: true}}, nil)
 	overlap := 1
 	for _, form := range livemask.EncodeForms(credential) {
@@ -204,6 +205,9 @@ func (a *steeringClaude) Send(ctx context.Context, text string) (out agent.Obser
 	}
 	if a.end == "" && ctx.Err() == nil {
 		a.establishEnd(fallback, nil, p)
+	}
+	if ctx.Err() != nil {
+		fallback = "interrupt"
 	}
 	out = a.parser.Finish(fallback)
 	out.Text, out.Sampling = text, json.RawMessage("null")
@@ -430,10 +434,11 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 		Path: a.copy.Path, Directory: trial.Work, Args: args, Environment: environment,
 		StderrLimit: 1048576, ScanOverlap: a.overlap, LineLimit: steering.StreamMaxBytes + 1,
 		Scan: func(raw []byte) bool {
-			if a.claudeCredential(string(raw)) {
+			seen := a.scan(string(raw))
+			if seen {
 				claudeSeen.Store(true)
 			}
-			return a.scan(string(raw))
+			return seen
 		},
 		Chunk: func(channel string, raw []byte) {
 			if channel == "stderr" {
@@ -447,6 +452,7 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 					a.streamObserve("stderr", raw)
 				}
 				if o.Observe != nil {
+					// Preserve matches spanning stderr line endings, which Scan splits.
 					window := append(stderrSuffix, raw...)
 					o.Observe(raw)
 					if a.claudeCredential(string(window)) && a.credentialFound != nil {
@@ -475,7 +481,10 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 				return
 			}
 			line := a.parser.Line(nil, uint64(count))
-			if a.streamStop != nil {
+			if line.End == "" {
+				return
+			}
+			if line.Stop != "" && a.streamStop != nil {
 				a.streamStop(line.Stop)
 			}
 			a.mu.Lock()

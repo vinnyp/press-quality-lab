@@ -53,7 +53,7 @@ func (a steeringLiveAgent) description(o commandOptions, p grade.Planned, w *thr
 	}
 	section := liveObject(p.StatedPlan["steering"])
 	version := liveString(liveObject(section["claude_code"])["version"])
-	driver := newSteeringClaude(a.copy, liveString(section["model"]), command, []string{"__pql_gateway"}, a.credential, liveString(liveObject(section["credential"])["env"]), w, nil, steeringTrialTimeout(o))
+	driver := newSteeringClaude(a.copy, liveString(section["model"]), command, []string{"__pql_gateway"}, a.credential, liveString(liveObject(section["credential"])["env"]), w, steeringTrialTimeout(o))
 	return steeringAgentDescription{Agent: driver, Name: "claude-code", Tier: "live", RawSampling: json.RawMessage("null"), ClaudeCodeVersion: &version, ClaudeCode: &a.copy, BuildID: identity, Transcript: liveSteeringTranscript}, nil
 }
 

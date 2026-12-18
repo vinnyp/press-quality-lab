@@ -28,7 +28,7 @@ func TestSteeringInterleavedEventCalls(t *testing.T) {
 		{Tool: "other", Arguments: json.RawMessage(`{}`), Result: json.RawMessage(`{"content":"B","isError":true}`), Outcome: "forwarded"},
 		{Tool: "good", Arguments: json.RawMessage(`{}`), Result: json.RawMessage(`{"content":"A","isError":false}`), Outcome: "forwarded", CredentialSeen: true},
 	}
-	facts, err := steeringTrialFacts(trial, []string{"good", "other"}, []string{"good"}, nil, livemask.New(nil, nil))
+	facts, err := steeringTrialFacts(trial, []string{"good", "other"}, []string{"good"}, nil, livemask.New(nil, nil), trialArgumentMasker(t, livemask.New(nil, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

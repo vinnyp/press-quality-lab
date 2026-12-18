@@ -398,7 +398,7 @@ func TestSteeringTrial(t *testing.T) {
 			}
 			if scenario == "credential_subject_start_output" || scenario == "credential_relay_after" || scenario == "credential_subject_and_relay_after" {
 
-				facts, e := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, livemask.New(nil, nil))
+				facts, e := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, livemask.New(nil, nil), trialArgumentMasker(t, livemask.New(nil, nil)))
 				if e != nil {
 					t.Fatal(e)
 				}
@@ -491,7 +491,7 @@ func TestSteeringTrial(t *testing.T) {
 			if scenario == "not_held" {
 				acceptable = []string{"echo_error"}
 			}
-			facts, err := pql.SteeringTrialFacts(trial, []string{"echo_result", "echo_error", "write_item"}, acceptable, nil, options.Server.Masker)
+			facts, err := pql.SteeringTrialFacts(trial, []string{"echo_result", "echo_error", "write_item"}, acceptable, nil, options.Server.Masker, trialArgumentMasker(t, options.Server.Masker))
 			if err != nil {
 				t.Fatal(err)
 			}

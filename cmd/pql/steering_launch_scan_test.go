@@ -34,7 +34,7 @@ func TestClaudeLaunchScan(t *testing.T) {
 		if !subject.ContainsCredential(f.options.Token) {
 			t.Fatal("fixture matcher missing token")
 		}
-		scoped := newSteeringClaude(f.agent.copy, f.agent.model, f.agent.command, f.agent.arguments, f.agent.credential, f.agent.credentialEnv, f.agent.workspace, subject.ContainsCredential, f.agent.timeout)
+		scoped := newSteeringClaude(f.agent.copy, f.agent.model, f.agent.command, f.agent.arguments, f.agent.credential, f.agent.credentialEnv, f.agent.workspace, f.agent.timeout)
 		f.agent.scan = scoped.scan
 		var echoed bool
 		f.options.Observe = func(raw []byte) {

@@ -35,7 +35,7 @@ func TestClaudeToolResultUsesClaudeRow(t *testing.T) {
 	if !found || len(trial.Journal) != 1 || trial.Journal[0].CredentialSeen {
 		t.Fatal("Claude result was classified as subject credential or not observed")
 	}
-	facts, err := steeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, subject)
+	facts, err := steeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, subject, trialArgumentMasker(t, subject))
 	if err != nil {
 		t.Fatal(err)
 	}

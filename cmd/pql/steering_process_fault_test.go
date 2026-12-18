@@ -111,7 +111,7 @@ func TestSteeringClaudeInterruptWaitBound(t *testing.T) {
 		if got.out.Text != "synthetic request" || got.out.End != "result" || got.out.Cost == nil || *got.out.Cost != "0.125" {
 			t.Fatalf("finished observations lost: %+v", got.out)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(claudeStopBound + 2*time.Second):
 		close(held)
 		close(stalledCleanup.done)
 		<-returned

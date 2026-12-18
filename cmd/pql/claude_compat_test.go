@@ -742,7 +742,7 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 	}
 	started := time.Now()
 	hello := make(chan struct{})
-	driver := newSteeringClaude(store.ClaudeCodeCopy{Path: copied.Path, Digest: report.SHA256}, "claude-sonnet-5-5", in.Helper, []string{"__pql_gateway"}, in.Credential, "CLAUDE_CODE_OAUTH_TOKEN", workspace, nil, 1200*time.Second)
+	driver := newSteeringClaude(store.ClaudeCodeCopy{Path: copied.Path, Digest: report.SHA256}, "claude-sonnet-5-5", in.Helper, []string{"__pql_gateway"}, in.Credential, "CLAUDE_CODE_OAUTH_TOKEN", workspace, 1200*time.Second)
 	var settingsMu sync.Mutex
 	var delivered []claudeSetting
 	driver.streamObserve = func(channel string, raw []byte) {
