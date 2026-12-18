@@ -125,3 +125,9 @@ type StopError struct{ Cause error }
 
 func (e *StopError) Error() string { return "stop agent: " + e.Cause.Error() }
 func (e *StopError) Unwrap() error { return e.Cause }
+
+// OutputDrainer lets a gateway consume waiting agent output before deciding
+// whether to forward a call. Drain is bounded and must precede the trial lock.
+type OutputDrainer interface {
+	Drain() error
+}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -31,58 +32,216 @@ type steeringClaude struct {
 	overlap                    int
 	mu                         sync.Mutex
 	process                    *unconfined.ClaudeProcess
+	processDone                <-chan struct{}
+	cleanup                    *claudeCleanup
 	processPID                 int // retained after reaping for group cleanup evidence
 	trial                      *throwaway.ClaudeTrial
 	recorded                   bool
+	outputMu                   sync.Mutex
+	parser                     *steering.Stream
+	options                    agent.LaunchOptions
+	ended                      chan struct{}
+	end                        string
+	timeout                    time.Duration
+}
+
+// claudeCleanup is owned by the waiter. Closing request asks for cleanup after
+// reaping, even when a Stop caller has already reached its bound.
+type claudeCleanup struct {
+	request chan struct{}
+	done    chan struct{}
+	err     error
 }
 
 var _ agent.Agent = (*steeringClaude)(nil)
+var _ agent.OutputDrainer = (*steeringClaude)(nil)
 var _ agent.CredentialScanner = (*steeringClaude)(nil)
 
-func newSteeringClaude(copy store.ClaudeCodeCopy, model, command string, arguments []string, credential string, workspace *throwaway.Workspace, scanner func(string) bool) *steeringClaude {
+func newSteeringClaude(copy store.ClaudeCodeCopy, model, command string, arguments []string, credential string, workspace *throwaway.Workspace, scanner func(string) bool, timeout time.Duration) *steeringClaude {
 	matcher := livemask.New([]livemask.Credential{{Value: credential, Secret: true}}, nil)
 	overlap := 1
 	for _, form := range livemask.EncodeForms(credential) {
 		overlap = max(overlap, len(form.Text))
 	}
-	return &steeringClaude{copy: copy, model: model, command: command, arguments: append([]string(nil), arguments...), credential: credential, workspace: workspace, scan: func(s string) bool { return matcher.ContainsCredential(s) || scanner != nil && scanner(s) }, overlap: overlap}
+	return &steeringClaude{timeout: timeout, copy: copy, model: model, command: command, arguments: append([]string(nil), arguments...), credential: credential, workspace: workspace, scan: func(s string) bool { return matcher.ContainsCredential(s) || scanner != nil && scanner(s) }, overlap: overlap}
 }
 
 func (a *steeringClaude) ContainsClaudeCredential(s string) bool { return a.scan(s) }
 
-func (a *steeringClaude) Send(context.Context, string) (agent.Observations, error) {
-	return agent.Observations{}, errors.New("live Claude Code Send is not built yet")
+// Drain establishes a barrier on the process reader before the gateway asks
+// the trial log whether a call can proceed.
+func (a *steeringClaude) Drain() error {
+	a.mu.Lock()
+	p := a.process
+	a.mu.Unlock()
+	if p == nil {
+		return nil
+	}
+	return p.Drain()
 }
 
-// Stop is repeatable; the process owner alone signals and reaps the group.
-func (a *steeringClaude) Stop() (err error) {
+func (a *steeringClaude) Send(ctx context.Context, text string) (out agent.Observations, err error) {
+	a.mu.Lock()
+	p := a.process
+	done := a.processDone
+	a.mu.Unlock()
+	if p == nil {
+		return out, &agent.PromptWriteError{Cause: errors.New("claude code is not running")}
+	}
+	defer func() { err = errors.Join(err, a.Stop()) }()
+	if ctx.Err() != nil {
+		p.Stop()
+		return out, ctx.Err()
+	}
+	wire, marshalErr := json.Marshal(struct {
+		Type    string `json:"type"`
+		Message struct {
+			Role    string `json:"role"`
+			Content string `json:"content"`
+		} `json:"message"`
+	}{Type: "user", Message: struct {
+		Role    string `json:"role"`
+		Content string `json:"content"`
+	}{Role: "user", Content: text}})
+	if marshalErr != nil {
+		return out, &agent.PromptWriteError{Cause: marshalErr}
+	}
+	a.outputMu.Lock()
+	a.parser = steering.NewStream(a.options.Served)
+	a.ended = make(chan struct{})
+	a.end = ""
+	ended := a.ended
+	a.outputMu.Unlock()
+	// Bound the prompt write too; cancellation closes the pipe through the owner.
+	writeCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go func() {
+		<-writeCtx.Done()
+		if ctx.Err() != nil {
+			p.Stop()
+		}
+	}()
+	deadline := time.Now().Add(a.timeout)
+	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
+		deadline = d
+	}
+	if e := p.Input.SetWriteDeadline(deadline); e != nil {
+		return out, &agent.PromptWriteError{Cause: e}
+	}
+	if _, e := p.Input.Write(append(wire, '\n')); e != nil {
+		if ctx.Err() != nil {
+			return out, ctx.Err()
+		}
+		return out, &agent.PromptWriteError{Cause: e}
+	}
+	if e := p.CloseInput(); e != nil {
+		return out, &agent.PromptWriteError{Cause: e}
+	}
+	timer := time.NewTimer(a.timeout)
+	defer timer.Stop()
+	fallback := "no_result"
+	select {
+	case <-ended:
+	case <-done:
+	case <-timer.C:
+		// The owner drains to EOF, bounded even when a descendant holds a pipe.
+		fallback = "timeout"
+		p.Stop()
+	case <-ctx.Done():
+		p.Stop()
+		return out, ctx.Err()
+	}
+	select {
+	case <-done:
+	case <-ctx.Done():
+		p.Stop()
+		return out, ctx.Err()
+	}
+	if ctx.Err() != nil {
+		return out, ctx.Err()
+	}
+	a.outputMu.Lock()
+	defer a.outputMu.Unlock()
+	if a.end == "" {
+		a.establishEnd(fallback, nil, p)
+	}
+	out = a.parser.Finish(fallback)
+	out.Text, out.Sampling = text, json.RawMessage("null")
+	return out, nil
+}
+
+// establishEnd runs under outputMu, before the process is asked to stop.
+func (a *steeringClaude) establishEnd(end string, cost *string, p *unconfined.ClaudeProcess) {
+	if a.end != "" {
+		return
+	}
+	a.end = end
+	if a.options.End != nil {
+		a.options.End(end, cost)
+	}
+	close(a.ended)
+	p.Stop()
+}
+
+// Stop is repeatable; no caller holds the state lock while the owner reaps.
+func (a *steeringClaude) Stop() error {
+	a.mu.Lock()
+	p, cleanup := a.process, a.cleanup
+	if p == nil {
+		defer a.mu.Unlock()
+		if a.trial != nil {
+			if err := a.trial.Remove(); err != nil {
+				return &steeringEngineFault{err}
+			}
+			a.trial = nil
+		}
+		return nil
+	}
+	select {
+	case <-cleanup.request:
+	default:
+		close(cleanup.request)
+	}
+	a.mu.Unlock()
+	p.Stop()
+	timer := time.NewTimer(2500 * time.Millisecond)
+	defer timer.Stop()
+	select {
+	case <-cleanup.done:
+		return cleanup.err
+	case <-timer.C:
+		return &agent.StopError{Cause: errors.New("claude code stop bound reached")}
+	}
+}
+
+func (a *steeringClaude) cleanupProcess(p *unconfined.ClaudeProcess, result unconfined.ClaudeResult) error {
+	if result.GroupMayBeRunning {
+		return &agent.StopError{Cause: errors.New("claude code group may still be running")}
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.process != nil {
-		a.process.Stop()
-		result := a.process.Wait()
-		if result.GroupMayBeRunning {
-			return &agent.StopError{Cause: errors.New("claude code group may still be running")}
-		}
-		if a.recorded {
-			if forgetErr := a.workspace.ForgetGroup(a.process.PID); forgetErr != nil {
-				err = errors.Join(err, &steeringEngineFault{forgetErr})
-			} else {
-				a.recorded = false
-			}
-		}
-		if !a.recorded {
-			a.process = nil
+	if a.process != p {
+		return nil
+	}
+	var cleanupErr error
+	if a.recorded {
+		if err := a.workspace.ForgetGroup(p.PID); err != nil {
+			cleanupErr = errors.Join(cleanupErr, &steeringEngineFault{err})
+		} else {
+			a.recorded = false
 		}
 	}
 	if a.trial != nil {
-		if removeErr := a.trial.Remove(); removeErr != nil {
-			err = errors.Join(err, &steeringEngineFault{removeErr})
+		if err := a.trial.Remove(); err != nil {
+			cleanupErr = errors.Join(cleanupErr, &steeringEngineFault{err})
 		} else {
 			a.trial = nil
 		}
 	}
-	return err
+	if !a.recorded && a.trial == nil {
+		a.process = nil
+	}
+	return cleanupErr
 }
 
 // claudeLaunchRow combines the evidence in LS30 order, before cleanup can cause
@@ -111,6 +270,9 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 		return report, &steeringEngineFault{errors.New("claude code launch already active")}
 	}
 	a.mu.Unlock()
+	a.outputMu.Lock()
+	a.options, a.parser = o, nil
+	a.outputMu.Unlock()
 	fail := func(row string, step int, cause error) error {
 		a.mu.Lock()
 		process := a.process
@@ -166,11 +328,15 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 	process, err := unconfined.StartClaude(unconfined.ClaudeOptions{
 		Path: a.copy.Path, Directory: trial.Work, Args: args, Environment: environment,
 		StderrLimit: 1048576, ScanOverlap: a.overlap, LineLimit: 67108865,
-		Scan: func(raw []byte) bool {
-			if o.Observe != nil {
-				o.Observe(raw)
+		Scan: func(raw []byte) bool { return a.scan(string(raw)) },
+		Chunk: func(channel string, raw []byte) {
+			if channel == "stderr" {
+				a.outputMu.Lock()
+				defer a.outputMu.Unlock()
+				if o.Observe != nil {
+					o.Observe(raw)
+				}
 			}
-			return a.scan(string(raw))
 		},
 		Found: func(string) {
 			credentialSeen.Store(true)
@@ -180,6 +346,23 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 			}
 		},
 		Line: func(raw []byte, count int) {
+			a.outputMu.Lock()
+			defer a.outputMu.Unlock()
+			if o.Observe != nil {
+				o.Observe(raw)
+			}
+			if a.parser != nil {
+				line := a.parser.Line(bytes.TrimSuffix(bytes.TrimSuffix(raw, []byte("\n")), []byte("\r")), uint64(count))
+				if line.End != "" {
+					a.mu.Lock()
+					p := a.process
+					a.mu.Unlock()
+					if p != nil {
+						a.establishEnd(line.End, line.Cost, p)
+					}
+				}
+				return
+			}
 			if count > 67108864 {
 				overflow.Store(true)
 				select {
@@ -210,11 +393,20 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 	launchCtx, cancel := context.WithDeadline(ctx, started.Add(30*time.Second))
 	defer cancel()
 	a.mu.Lock()
+	done := make(chan struct{})
+	cleanup := &claudeCleanup{request: make(chan struct{}), done: make(chan struct{})}
+	a.cleanup = cleanup
+	a.processDone = done
 	a.process = process
 	a.processPID = process.PID
 	a.mu.Unlock()
-	done := make(chan struct{})
-	go func() { process.Wait(); close(done) }()
+	go func() {
+		result := process.Wait()
+		close(done)
+		<-cleanup.request
+		cleanup.err = a.cleanupProcess(process, result)
+		close(cleanup.done)
+	}()
 	start, recordErr := throwaway.ProcessStart(process.PID)
 	if recordErr == nil {
 		recordErr = a.workspace.RecordGroup(throwaway.Process{PID: process.PID, StartTime: start})

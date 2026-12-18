@@ -3,8 +3,11 @@ package unconfined
 import (
 	"bytes"
 	"fmt"
+	"io"
+	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -352,5 +355,67 @@ func TestClaudeCompleteLineScanning(t *testing.T) {
 	r.consume([]byte("ghi\nsecond\nlast"))
 	if !reflect.DeepEqual(scans, []string{"abcdef", "abcdefghi\n", "second\n", "last"}) {
 		t.Fatalf("scans %q", scans)
+	}
+}
+
+func TestClaudeRawChunks(t *testing.T) {
+	for _, channel := range []string{"stdout", "stderr"} {
+		t.Run(channel, func(t *testing.T) {
+			read, write, err := os.Pipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var chunks [][]byte
+			scanned := 0
+			r := newClaudeReader(read, channel, ClaudeOptions{ScanOverlap: 20, LineLimit: 24, StderrLimit: 8,
+				Chunk: func(c string, b []byte) {
+					if c != channel {
+						t.Errorf("channel %q", c)
+					}
+					chunks = append(chunks, b)
+				},
+				Scan: func([]byte) bool {
+					if len(chunks) == 0 {
+						t.Error("scan before chunk")
+					}
+					scanned++
+					return false
+				},
+			})
+			go r.run()
+			want := strings.Repeat("x", 65536) + "\nlast"
+			if _, err = io.WriteString(write, want); err != nil {
+				t.Fatal(err)
+			}
+			if err = write.Close(); err != nil {
+				t.Fatal(err)
+			}
+			<-r.done
+			if r.err != nil || string(bytes.Join(chunks, nil)) != want || scanned == 0 {
+				t.Fatalf("raw chunks lost bytes or reordered: error=%v chunks=%d", r.err, len(chunks))
+			}
+			if channel == "stderr" && string(r.kept) != "xxxxxxxx" {
+				t.Fatal("stderr bound changed")
+			}
+		})
+	}
+}
+
+func TestClaudeRawChunkOwnership(t *testing.T) {
+	for _, channel := range []string{"stdout", "stderr"} {
+		t.Run(channel, func(t *testing.T) {
+			raw := []byte("original\n")
+			var kept []byte
+			var scanned []byte
+			r := newClaudeReader(nil, channel, ClaudeOptions{ScanOverlap: 4, LineLimit: 100, StderrLimit: 100,
+				Chunk: func(_ string, b []byte) { kept = b; b[0] = 'X' },
+				Scan:  func(b []byte) bool { scanned = append(scanned, b...); return false },
+			})
+			r.consume(raw)
+			raw[1] = 'Y'
+			if string(kept) != "Xriginal\n" || string(scanned) != "original\n" {
+				t.Fatal("chunk aliases the reader bytes")
+			}
+		})
 	}
 }

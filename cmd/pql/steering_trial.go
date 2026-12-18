@@ -365,6 +365,14 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	}
 	o.Gateway.AcceptOpenedCall = log.AcceptOpenedCall
 	o.Gateway.Server.OnArrival = func(name string, arguments json.RawMessage) bool {
+		if drainer, ok := a.(agent.OutputDrainer); ok {
+			if drainErr := drainer.Drain(); drainErr != nil {
+				observeMu.Lock()
+				observeErrorLocked(&steeringEngineFault{drainErr})
+				observeMu.Unlock()
+				return false
+			}
+		}
 		observeMu.Lock()
 		defer observeMu.Unlock()
 		seen, scanErr := steeringJSONCredential(arguments, o.CredentialSeen)

@@ -23,9 +23,12 @@ type ClaudeOptions struct {
 	// LineLimit bounds retained stdout bytes per line. Line receives the full
 	// byte count, including the ending, even when bytes are omitted. It must be positive.
 	LineLimit int
-	Line      func([]byte, int)
-	Scan      func([]byte) bool
-	Found     func(string)
+	// Chunk receives a copy of each raw read before scanning or line splitting.
+	// Calls are ordered within each channel and may overlap across channels.
+	Chunk func(channel string, data []byte)
+	Line  func([]byte, int)
+	Scan  func([]byte) bool
+	Found func(string)
 }
 
 // ClaudeProcess owns its input, two readers and the group termination owner.
@@ -100,8 +103,11 @@ func (p *ClaudeProcess) CloseInput() error {
 }
 
 // Drain waits for the stdout reader to consume currently available complete
-// lines. It never delivers an incomplete line. Callbacks must return promptly.
-func (p *ClaudeProcess) Drain() error { return p.stdout.drain() }
+// lines, allowing a short bound for an incomplete line's ending. It also
+// drains waiting stderr. Callbacks must return promptly.
+func (p *ClaudeProcess) Drain() error {
+	return errors.Join(p.stderr.drain(), p.stdout.drain())
+}
 
 // Wait returns after reaping and bounded pipe draining. It may be called again.
 func (p *ClaudeProcess) Wait() ClaudeResult {

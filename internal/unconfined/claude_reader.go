@@ -70,6 +70,9 @@ func (r *claudeReader) read(until time.Time) (int, error) {
 	return n, err
 }
 func (r *claudeReader) consume(data []byte) {
+	if r.options.Chunk != nil {
+		r.options.Chunk(r.channel, bytes.Clone(data))
+	}
 	if r.channel == "stderr" {
 		n := min(len(data), r.options.StderrLimit-len(r.kept))
 		r.kept = append(r.kept, data[:n]...)
@@ -151,7 +154,16 @@ func (r *claudeReader) run() {
 		var err error
 		for {
 			_, err = r.read(until)
-			if ack == nil || err != nil || time.Now().After(drainEnd) {
+			if ack == nil || !time.Now().Before(drainEnd) {
+				break
+			}
+			if errors.Is(err, os.ErrDeadlineExceeded) && r.channel == "stdout" && r.lineBytes > 0 {
+				// A call can arrive between two writes of the same line.
+				// Give its ending a short fixed bound before forwarding.
+				until = minTime(drainEnd, time.Now().Add(time.Millisecond))
+				continue
+			}
+			if err != nil {
 				break
 			}
 		}
@@ -175,4 +187,11 @@ func (r *claudeReader) run() {
 		}
 		return
 	}
+}
+
+func minTime(a, b time.Time) time.Time {
+	if a.Before(b) {
+		return a
+	}
+	return b
 }

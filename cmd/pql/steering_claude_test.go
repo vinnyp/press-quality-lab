@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -9,7 +10,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -30,7 +34,7 @@ type claudeLaunchFixture struct {
 	options                       agent.LaunchOptions
 }
 
-func newClaudeLaunchFixture(t *testing.T, binary, helper, mode string, controls []string) claudeLaunchFixture {
+func newClaudeLaunchFixture(t *testing.T, binary, helper, mode string, controls []string, timeouts ...time.Duration) claudeLaunchFixture {
 	t.Helper()
 	base := t.TempDir()
 	if err := os.Chmod(base, 0700); err != nil {
@@ -84,7 +88,11 @@ func newClaudeLaunchFixture(t *testing.T, binary, helper, mode string, controls 
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := newSteeringClaude(store.ClaudeCodeCopy{Path: copy.Path, Digest: hex.EncodeToString(copy.Sum[:])}, "synthetic-model", helper, []string{mark, mode}, "synthetic-claude-credential", workspace, nil)
+	timeout := steeringTrialTimeout(commandOptions{})
+	if len(timeouts) > 0 {
+		timeout = timeouts[0]
+	}
+	a := newSteeringClaude(store.ClaudeCodeCopy{Path: copy.Path, Digest: hex.EncodeToString(copy.Sum[:])}, "synthetic-model", helper, []string{mark, mode}, "synthetic-claude-credential", workspace, nil, timeout)
 	t.Cleanup(func() {
 		if err := a.Stop(); err != nil {
 			t.Error(err)
@@ -306,8 +314,440 @@ func TestSteeringClaudeLaunch(t *testing.T) {
 		if f.agent.ContainsClaudeCredential("ordinary text") {
 			t.Fatal("ordinary text matched")
 		}
-		if _, err := f.agent.Send(context.Background(), "prompt"); err == nil || !strings.Contains(err.Error(), "not built yet") {
-			t.Fatal("Send placeholder missing")
+		if _, err := f.agent.Send(context.Background(), "prompt"); err == nil || !strings.Contains(err.Error(), "not running") {
+			t.Fatal("Send accepted without launch")
 		}
 	})
+}
+
+const claudeResultLine = `{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.125}` + "\n"
+
+func TestSteeringClaudeSend(t *testing.T) {
+	dir := t.TempDir()
+	binary, helper, streamBinary := filepath.Join(dir, "fake-claude"), filepath.Join(dir, "helper"), filepath.Join(dir, "stream")
+	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
+	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", streamBinary)
+	for _, row := range []struct {
+		name, mode, stream, end string
+		custom                  bool
+	}{
+		{"BufferedResult", "exit", claudeResultLine, "result", false},
+		{"ResultStopsWithoutExit", "never", claudeResultLine, "result", false},
+		{"NoResult", "exit", "", "no_result", false},
+		{"Timeout", "never", "", "timeout", false},
+		{"PromptEOF", "exit", claudeResultLine, "result", true},
+		{"RawStderr", "exit", claudeResultLine, "result", true},
+		{"SplitLine", "split", claudeResultLine, "result", true},
+		{"IgnoreTERM", "ignore", claudeResultLine, "result", true},
+		{"HeldPipe", "held", "", "no_result", true},
+		{"ImmediateRow", "never", `{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}` + "\n", "harness_stop", false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			executable := binary
+			if row.custom {
+				executable = streamBinary
+			}
+			timeout := time.Second
+			if row.name == "Timeout" && scriptedSteeringFlags() {
+				timeout = steeringTrialTimeout(commandOptions{Mode: "live", Seams: []string{"trial-timeout=1"}})
+				if timeout != time.Second {
+					t.Fatal("trial timeout seam differs from one second")
+				}
+			}
+			f := newClaudeLaunchFixture(t, executable, helper, "serve", []string{launchInitialize, launchStatus, launchUsage}, timeout)
+			writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(row.stream), 0600)
+			stderr := ""
+			if row.name == "RawStderr" {
+				stderr = strings.Repeat("z", 100000)
+			}
+			meta, err := json.Marshal(map[string]any{"stream_end": row.mode, "exit_code": 0, "stderr": stderr})
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeClaudeLaunchFile(t, filepath.Join(f.capture, "meta.json"), meta, 0600)
+			var ends atomic.Int32
+			var observedMu sync.Mutex
+			var observed []byte
+			f.options.Observe = func(raw []byte) { observedMu.Lock(); defer observedMu.Unlock(); observed = append(observed, raw...) }
+			f.options.End = func(end string, cost *string) {
+				ends.Add(1)
+				if end != row.end {
+					t.Errorf("end=%s want=%s", end, row.end)
+				}
+				if end == "result" && (cost == nil || *cost != "0.125") {
+					t.Errorf("result cost=%v", cost)
+				}
+				f.agent.mu.Lock()
+				p := f.agent.process
+				f.agent.mu.Unlock()
+				if row.name == "ResultStopsWithoutExit" || row.name == "IgnoreTERM" {
+					time.Sleep(30 * time.Millisecond)
+					exited, e := throwaway.ProcessExited(p.PID)
+					if e != nil || exited {
+						t.Errorf("End after process stopped: exited=%v error=%v", exited, e)
+					}
+				}
+				observedMu.Lock()
+				defer observedMu.Unlock()
+				if row.stream != "" && !strings.Contains(string(observed), row.stream) {
+					t.Error("End before Observe")
+				}
+			}
+			if _, err = f.launch(t); err != nil {
+				t.Fatal(err)
+			}
+			start := time.Now()
+			if row.name == "HeldPipe" {
+				defer func() { time.Sleep(max(0, time.Until(start.Add(2300*time.Millisecond)))) }()
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			out, err := f.agent.Send(ctx, "frame\n\nsynthetic <request>")
+			elapsed := time.Since(start)
+			if err != nil || out.End != row.end || ends.Load() != 1 {
+				t.Fatalf("end=%s callbacks=%d error=%v", out.End, ends.Load(), err)
+			}
+			if out.Text != "frame\n\nsynthetic <request>" || string(out.Sampling) != "null" {
+				t.Error("prompt text or sampling missing")
+			}
+			if row.end == "result" && (out.Cost == nil || *out.Cost != "0.125") {
+				t.Fatal("cost lost")
+			}
+			if row.name == "Timeout" && (elapsed < 900*time.Millisecond || elapsed > 1800*time.Millisecond) {
+				t.Fatalf("timeout took %s", elapsed)
+			}
+			if row.name == "IgnoreTERM" && (elapsed < 1900*time.Millisecond || elapsed > 3*time.Second) {
+				t.Fatalf("TERM bound took %s", elapsed)
+			}
+			if row.name == "HeldPipe" && elapsed > 500*time.Millisecond {
+				t.Fatalf("held pipe took %s", elapsed)
+			}
+			f.cleaned(t)
+			observedMu.Lock()
+			if row.name == "RawStderr" && strings.Count(string(observed), "z") != 100000 {
+				t.Error("stderr chunk lost or observed repeatedly")
+			}
+			if strings.Count(string(observed), `"type":"result"`) != strings.Count(row.stream, `"type":"result"`) {
+				t.Error("raw line observed repeatedly")
+			}
+			observedMu.Unlock()
+			if row.custom {
+				raw, e := os.ReadFile(f.log + ".prompt")
+				var prompt struct {
+					Type    string                         `json:"type"`
+					Message struct{ Role, Content string } `json:"message"`
+				}
+				if e != nil || json.Unmarshal(raw, &prompt) != nil || prompt.Type != "user" || prompt.Message.Role != "user" || prompt.Message.Content != "frame\n\nsynthetic <request>" || strings.Count(string(raw), "\n") != 1 {
+					t.Fatal("prompt framing differs or EOF not received")
+				}
+			}
+		})
+	}
+}
+
+func TestSteeringClaudeSendConcurrentStop(t *testing.T) {
+	dir := t.TempDir()
+	binary, helper := filepath.Join(dir, "fake-claude"), filepath.Join(dir, "helper")
+	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
+	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	for _, cancelled := range []bool{false, true} {
+		name := "Stop"
+		if cancelled {
+			name = "Cancel"
+		}
+		t.Run(name, func(t *testing.T) {
+			f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage})
+			writeClaudeLaunchFile(t, filepath.Join(f.capture, "meta.json"), []byte(`{"stream_end":"never","exit_code":0,"stderr":""}`), 0600)
+			ready := make(chan struct{})
+			f.options.Observe = func(raw []byte) {
+				if strings.Contains(string(raw), `"ready"`) {
+					close(ready)
+				}
+			}
+			writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte("{\"type\":\"ready\"}\n"), 0600)
+			if _, err := f.launch(t); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			done := make(chan error, 1)
+			go func() { _, err := f.agent.Send(ctx, "synthetic"); done <- err }()
+			select {
+			case <-ready:
+			case <-time.After(3 * time.Second):
+				t.Fatal("prompt did not reach process")
+			}
+			start := time.Now()
+			if cancelled {
+				cancel()
+			} else {
+				var wg sync.WaitGroup
+				for range 100 {
+					wg.Go(func() {
+						if err := f.agent.Stop(); err != nil {
+							t.Error(err)
+						}
+					})
+				}
+				wg.Wait()
+			}
+			select {
+			case err := <-done:
+				if cancelled && !errors.Is(err, context.Canceled) || !cancelled && err != nil {
+					t.Fatalf("Send error=%v", err)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatal("Send remained blocked")
+			}
+			if time.Since(start) > 2500*time.Millisecond {
+				t.Fatal("Stop exceeded owner bound")
+			}
+			f.cleaned(t)
+		})
+	}
+}
+
+func TestSteeringClaudePromptFailure(t *testing.T) {
+	dir := t.TempDir()
+	binary, helper := filepath.Join(dir, "fake-claude"), filepath.Join(dir, "helper")
+	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
+	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage})
+	if _, err := f.launch(t); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.agent.process.CloseInput(); err != nil {
+		t.Fatal(err)
+	}
+	_, err := f.agent.Send(context.Background(), "synthetic")
+	var write *agent.PromptWriteError
+	if !errors.As(err, &write) {
+		t.Fatalf("prompt error=%v", err)
+	}
+	f.cleaned(t)
+}
+
+func TestSteeringClaudeTimeoutBufferedResult(t *testing.T) {
+	dir := t.TempDir()
+	binary, helper := filepath.Join(dir, "fake-claude"), filepath.Join(dir, "helper")
+	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
+	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage})
+	f.agent.timeout = time.Second
+	scan := f.agent.scan
+	f.agent.scan = func(s string) bool {
+		if strings.Contains(s, `"type":"result"`) {
+			time.Sleep(1100 * time.Millisecond)
+		}
+		return scan(s)
+	}
+	writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(claudeResultLine), 0600)
+	writeClaudeLaunchFile(t, filepath.Join(f.capture, "meta.json"), []byte(`{"stream_end":"never","exit_code":0,"stderr":""}`), 0600)
+	if _, err := f.launch(t); err != nil {
+		t.Fatal(err)
+	}
+	out, err := f.agent.Send(context.Background(), "synthetic")
+	if err != nil || out.End != "result" || out.Cost == nil || *out.Cost != "0.125" {
+		t.Fatalf("buffered result lost: %+v error=%v", out, err)
+	}
+	f.cleaned(t)
+}
+
+type trialClaude struct {
+	*steeringClaude
+	capture string
+}
+
+func (a trialClaude) Launch(ctx context.Context, o agent.LaunchOptions) (agent.SessionReport, error) {
+	var tools, mcpTools []map[string]any
+	for _, name := range o.Served {
+		tools = append(tools, map[string]any{"name": name})
+		mcpTools = append(mcpTools, map[string]any{"name": "mcp__service__" + name, "serverName": "service", "tokens": 100})
+	}
+	instructions := []any{}
+	if o.Instructions != nil {
+		instructions = append(instructions, map[string]any{"serverName": "service"})
+	}
+	status := map[string]any{"mcpServers": []any{map[string]any{"name": "service", "status": "connected", "tools": tools}}}
+	usage := map[string]any{"toolSearch": map[string]any{"enabled": false}, "mcpTools": mcpTools, "categories": []any{map[string]any{"id": "mcp_tools", "tokens": 100 * len(tools)}}, "agents": []any{}, "memoryFiles": []any{}, "mcpInstructions": instructions}
+	var replies strings.Builder
+	for i, body := range []any{json.RawMessage(launchInitialize), status, usage} {
+		raw, e := json.Marshal(map[string]any{"request": []string{"initialize", "mcp_status", "get_context_usage"}[i], "response": map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "response": body}}})
+		if e != nil {
+			return agent.SessionReport{}, e
+		}
+		replies.Write(raw)
+		replies.WriteByte('\n')
+	}
+	if e := os.WriteFile(filepath.Join(a.capture, "control.jsonl"), []byte(replies.String()), 0600); e != nil {
+		return agent.SessionReport{}, e
+	}
+	a.arguments = []string{"__pql_gateway", "--socket", o.Socket, "--token", o.Token, "--build", o.BuildID, "--frame-bytes", "2097152"}
+	return a.steeringClaude.Launch(ctx, o)
+}
+
+func TestSteeringClaudeArrivalDrain(t *testing.T) {
+	dir := t.TempDir()
+	binary := filepath.Join(dir, "stream")
+	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
+	for _, mode := range []string{"call", "call_split"} {
+		for _, stopping := range []bool{false, true} {
+			name := mode + "_forward"
+			if stopping {
+				name = mode + "_stop"
+			}
+			t.Run(name, func(t *testing.T) {
+				o := loggedTrialOptions(t)
+				subjectLog := withheldSubjectLog(t, &o)
+				controls := []string{launchInitialize, strings.ReplaceAll(launchStatus, "read", "echo_result"), strings.ReplaceAll(launchUsage, "read", "echo_result")}
+				f := newClaudeLaunchFixture(t, binary, binary, "serve", controls)
+				stream := `{"type":"assistant","message":{"id":"m","model":"synthetic-model","content":[{"type":"tool_use","id":"c","name":"mcp__service__echo_result","input":{}}]}}` + "\n"
+				if stopping {
+					stream = strings.ReplaceAll(stream, `"synthetic-model"`, `"<synthetic>"`)
+				}
+				writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(stream), 0600)
+				meta, err := json.Marshal(map[string]any{"stream_end": mode})
+				if err != nil {
+					t.Fatal(err)
+				}
+				writeClaudeLaunchFile(t, filepath.Join(f.capture, "meta.json"), meta, 0600)
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				trial, err := runSteeringTrial(ctx, trialClaude{f.agent, f.capture}, o)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want := 1
+				if stopping {
+					want = 0
+					if trial.Snapshot.End != "harness_stop" {
+						t.Fatalf("end=%s", trial.Snapshot.End)
+					}
+				}
+				assertWithheldSubjectCalls(t, subjectLog, want)
+				if len(trial.Journal) != want {
+					t.Fatalf("journal has %d entries, want %d", len(trial.Journal), want)
+				}
+				f.cleaned(t)
+			})
+		}
+	}
+}
+
+func TestSteeringClaudeOversizedObservation(t *testing.T) {
+	dir := t.TempDir()
+	binary, helper := filepath.Join(dir, "fake-claude"), filepath.Join(dir, "helper")
+	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
+	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage})
+	stream := `{"type":"system","padding":"` + strings.Repeat("x", 67108864) + `"}` + "\n"
+	writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(stream), 0600)
+	var observed atomic.Int64
+	f.options.Observe = func(raw []byte) {
+		if bytes.HasPrefix(raw, []byte(`{"type":"system"`)) {
+			observed.Add(int64(len(raw)))
+		}
+	}
+	if _, err := f.launch(t); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := f.agent.Send(ctx, "synthetic")
+	if err != nil || out.End != "harness_stop" || observed.Load() != 67108865 || !slices.Contains(out.Evidence, "transcript_truncated") {
+		t.Fatalf("oversized line: end=%s bytes=%d evidence=%v error=%v", out.End, observed.Load(), out.Evidence, err)
+	}
+	f.cleaned(t)
+}
+
+func TestSteeringClaudeLateCredential(t *testing.T) {
+	dir := t.TempDir()
+	binary := filepath.Join(dir, "stream")
+	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
+	f := newClaudeLaunchFixture(t, binary, binary, "serve", []string{launchInitialize, launchStatus, launchUsage})
+	writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(claudeResultLine), 0600)
+	writeClaudeLaunchFile(t, filepath.Join(f.capture, "meta.json"), []byte(`{"stream_end":"term"}`), 0600)
+	var found atomic.Int32
+	scan := f.agent.scan
+	f.agent.scan = func(s string) bool {
+		seen := scan(s)
+		if seen {
+			found.Add(1)
+		}
+		return seen
+	}
+	if _, err := f.launch(t); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := f.agent.Send(ctx, "synthetic")
+	if err != nil || out.End != "result" || found.Load() < 2 {
+		t.Fatalf("late scans=%d end=%s error=%v", found.Load(), out.End, err)
+	}
+	f.cleaned(t)
+}
+
+func TestSteeringClaudeEndDuringStop(t *testing.T) {
+	dir := t.TempDir()
+	binary, helper := filepath.Join(dir, "fake-claude"), filepath.Join(dir, "helper")
+	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
+	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage})
+	writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(claudeResultLine), 0600)
+	ready, release := make(chan struct{}), make(chan struct{})
+	var releaseOnce sync.Once
+	defer releaseOnce.Do(func() { close(release) })
+	scan := f.agent.scan
+	f.agent.scan = func(s string) bool {
+		if strings.Contains(s, `"type":"result"`) {
+			close(ready)
+			<-release
+		}
+		return scan(s)
+	}
+	var ends atomic.Int32
+	f.options.End = func(end string, _ *string) {
+		if end != "result" {
+			t.Errorf("end=%s", end)
+		}
+		ends.Add(1)
+	}
+	if _, err := f.launch(t); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	sendDone, stopDone := make(chan error, 1), make(chan error, 1)
+	go func() { _, err := f.agent.Send(ctx, "synthetic"); sendDone <- err }()
+	select {
+	case <-ready:
+	case <-ctx.Done():
+		t.Fatal("no result read")
+	}
+	go func() { stopDone <- f.agent.Stop() }()
+	// Keep the line on the reader until the process owner has received Stop.
+	until := time.Now().Add(time.Second)
+	for {
+		exited, err := throwaway.ProcessExited(f.agent.processPID)
+		if errors.Is(err, os.ErrNotExist) || err == nil && exited {
+			break
+		}
+		if err != nil || time.Now().After(until) {
+			t.Fatal("Stop did not reach owner")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	releaseOnce.Do(func() { close(release) })
+	if err := <-stopDone; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-sendDone; err != nil {
+		t.Fatal(err)
+	}
+	if ends.Load() != 1 {
+		t.Fatalf("end callbacks=%d", ends.Load())
+	}
+	f.cleaned(t)
 }
