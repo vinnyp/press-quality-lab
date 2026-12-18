@@ -67,6 +67,7 @@ func liveSteeringTranscript(_ int, trial steeringTrial) ([]store.TranscriptLine,
 	lines := []store.TranscriptLine{}
 	var streamBytes uint64
 	dropped := false
+	promptSent := false
 	window := 0
 	gone := false
 	windows := make(map[uint64]any)
@@ -82,7 +83,10 @@ func liveSteeringTranscript(_ int, trial steeringTrial) ([]store.TranscriptLine,
 		gone = gone || call.SubjectExited
 	}
 	for _, arrival := range trial.Arrivals {
-		if arrival.Channel == "stdout" {
+		if arrival.Channel == "stdin" {
+			promptSent = true
+		}
+		if arrival.Channel == "stdout" && promptSent {
 			if dropped || arrival.Bytes > steering.StreamMaxBytes-streamBytes {
 				dropped = true
 				continue

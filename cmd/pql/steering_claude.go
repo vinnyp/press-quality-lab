@@ -412,12 +412,13 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 	if err != nil {
 		return report, &steeringEngineFault{err}
 	}
-	var credentialSeen, overflow, launchComplete, claudeSeen atomic.Bool
+	var credentialSeen, launchComplete, claudeSeen atomic.Bool
 	var replyMu sync.Mutex
 	var active bool
 	var reply []byte
 	var stderrSuffix []byte
 	var retainCredentialLine bool
+	var streamBytes uint64
 	ready := make(chan struct{}, 1)
 	notifyReady := func() {
 		select {
@@ -467,6 +468,23 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 			}
 			notifyReady()
 		},
+		Partial: func(count int) {
+			a.outputMu.Lock()
+			defer a.outputMu.Unlock()
+			if a.parser == nil || a.endFixedLocked() || uint64(count) <= steering.StreamMaxBytes-streamBytes {
+				return
+			}
+			line := a.parser.Line(nil, uint64(count))
+			if a.streamStop != nil {
+				a.streamStop(line.Stop)
+			}
+			a.mu.Lock()
+			p := a.process
+			a.mu.Unlock()
+			if p != nil {
+				a.establishEnd(line.End, nil, p)
+			}
+		},
 		Line: func(raw []byte, count int) {
 			a.outputMu.Lock()
 			defer a.outputMu.Unlock()
@@ -488,6 +506,7 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 						return
 					}
 				}
+				streamBytes += uint64(count)
 				line := a.parser.Line(bytes.TrimSuffix(bytes.TrimSuffix(raw, []byte("\n")), []byte("\r")), uint64(count))
 				if line.Stop != "" && line.End == "harness_stop" && a.streamStop != nil {
 					a.streamStop(line.Stop)
@@ -503,11 +522,6 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 				if line.Stop != "" && line.End != "harness_stop" && a.streamStop != nil {
 					a.streamStop(line.Stop)
 				}
-				return
-			}
-			if count > steering.StreamMaxBytes {
-				overflow.Store(true)
-				notifyReady()
 				return
 			}
 			var kind struct{ Type string }
@@ -563,7 +577,7 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 		if helper {
 			rows = append(rows, "launch_helper")
 		}
-		if isolation || credentialSeen.Load() || overflow.Load() || launchCtx.Err() != nil && !helper {
+		if isolation || credentialSeen.Load() || launchCtx.Err() != nil && !helper {
 			rows = append(rows, "launch_isolation")
 		}
 		row, rowErr := claudeLaunchRow(launchCtx, process, rows)
@@ -615,7 +629,7 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 			if raw != nil {
 				return steering.ControlReply(raw, id)
 			}
-			if overflow.Load() || credentialSeen.Load() {
+			if credentialSeen.Load() {
 				return nil, errors.New("launch output refused")
 			}
 			select {

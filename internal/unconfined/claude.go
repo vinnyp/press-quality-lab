@@ -26,9 +26,12 @@ type ClaudeOptions struct {
 	// Chunk receives a copy of each raw read before scanning or line splitting.
 	// Calls are ordered within each channel and may overlap across channels.
 	Chunk func(channel string, data []byte)
-	Line  func([]byte, int)
-	Scan  func([]byte) bool
-	Found func(string)
+	// Partial receives the running byte count of an unfinished stdout line,
+	// after scanning each read. It may request Stop; scanning continues.
+	Partial func(int)
+	Line    func([]byte, int)
+	Scan    func([]byte) bool
+	Found   func(string)
 }
 
 // ClaudeProcess owns its input, two readers and the group termination owner.

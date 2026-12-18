@@ -33,8 +33,8 @@ func TestLiveTranscriptPromptArrival(t *testing.T) {
 func TestLiveTranscriptStreamBound(t *testing.T) {
 	for _, first := range []uint64{67108864, 67108863} {
 		trial := steeringTrial{Arrivals: []steeringArrival{
-			{Channel: "stdout", Text: `{}`, Bytes: first},
 			{Channel: "stdin"},
+			{Channel: "stdout", Text: `{}`, Bytes: first},
 			{Channel: "stdout", Text: `[]`, Bytes: 2},
 			{Channel: "stdout", Text: `0`, Bytes: 1},
 			{Channel: "stderr", Text: "diagnostic"},
@@ -43,7 +43,7 @@ func TestLiveTranscriptStreamBound(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(lines) != 3 || lines[0].Channel != "stdout" || string(lines[0].Value) != `{}` || lines[1].Channel != "stdin" || lines[2].Channel != "stderr" {
+		if len(lines) != 3 || lines[1].Channel != "stdout" || string(lines[1].Value) != `{}` || lines[0].Channel != "stdin" || lines[2].Channel != "stderr" {
 			t.Fatalf("kept lines: %+v", lines)
 		}
 		for i := range lines {
@@ -52,9 +52,9 @@ func TestLiveTranscriptStreamBound(t *testing.T) {
 			}
 		}
 	}
-	trial := steeringTrial{Arrivals: []steeringArrival{{Channel: "stdout", Text: "oversized", Bytes: 67108865}}}
+	trial := steeringTrial{Arrivals: []steeringArrival{{Channel: "stdin"}, {Channel: "stdout", Text: "oversized", Bytes: 67108865}}}
 	lines, err := liveSteeringTranscript(1, trial)
-	if err != nil || len(lines) != 0 {
+	if err != nil || len(lines) != 1 || lines[0].Channel != "stdin" {
 		t.Fatalf("oversized line retained: %v %v", lines, err)
 	}
 }

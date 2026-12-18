@@ -103,6 +103,9 @@ func (r *claudeReader) consume(data []byte) {
 		if i >= 0 {
 			r.deliver()
 		} else {
+			if r.channel == "stdout" && r.options.Partial != nil {
+				r.options.Partial(r.lineBytes)
+			}
 			if r.pending == nil {
 				r.pending = make([]byte, 0, r.options.ScanOverlap)
 			}
