@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -70,20 +71,29 @@ func TestTrialRelayFaultBetweenReads(t *testing.T) {
 
 func TestSteeringStepTwoClosesLifetime(t *testing.T) {
 	base := loggedTrialOptions(t)
-	for _, kind := range []string{"launch_row", "engine_fault"} {
+	for _, kind := range []string{"launch_row", "engine_fault", "relay_ended", "relay_engine_fault", "close_fails"} {
 		t.Run(kind, func(t *testing.T) {
 			o := base
 			var report func(string)
 			o.WatchCauses = func(f func(string)) func() { report = f; return func() {} }
 			fault := &steeringEngineFault{errors.New("synthetic step two fault")}
-			var held error
+			relayFault := &relaywire.ClientFault{Err: fault}
+			relayEnd := &relaywire.ClientFault{Err: errors.New("synthetic relay exit")}
+			var held, ended error
 			o.RelayError = func() error { return held }
+			o.RelayEnded = func() bool { return ended != nil }
 			var opened relaywire.Open
 			o.Gateway.Relay.OpenReady = func(frame relaywire.Open) error {
 				opened = frame
-				if kind == "engine_fault" {
+				switch kind {
+				case "engine_fault":
 					held = fault
-				} else {
+				case "relay_ended":
+					// The relay ends right after acknowledging the open.
+					ended = relayEnd
+				case "relay_engine_fault":
+					ended, held = relayFault, relayFault
+				default:
 					report("gateway_failure")
 				}
 				return nil
@@ -95,6 +105,12 @@ func TestSteeringStepTwoClosesLifetime(t *testing.T) {
 					t.Errorf("close=%+v open=%+v", frame, opened)
 				}
 				report("api_retry") // Close can synchronously deliver a report under observeMu.
+				switch kind {
+				case "relay_ended", "relay_engine_fault":
+					return ended // The real client answers every call with its end.
+				case "close_fails":
+					return errors.New("synthetic close timeout")
+				}
 				return nil
 			}
 			a := &heldLaunchAgent{}
@@ -106,12 +122,22 @@ func TestSteeringStepTwoClosesLifetime(t *testing.T) {
 				t.Errorf("continued launch: launches=%d snapshot=%+v", a.launches, trial.Snapshot)
 			}
 			var launch *agent.LaunchFailure
-			if kind == "engine_fault" {
+			switch kind {
+			case "engine_fault", "relay_engine_fault":
 				if !errors.Is(err, fault) || errors.As(err, &launch) {
 					t.Errorf("error=%v want engine fault", err)
 				}
-			} else if !errors.As(err, &launch) || launch.Row != "launch_relay" || launch.Step != 2 {
-				t.Errorf("error=%v launch=%+v", err, launch)
+				if n := strings.Count(err.Error(), "relay_fault"); kind == "relay_engine_fault" && n != 1 {
+					t.Errorf("relay_fault appears %d times: %v", n, err)
+				}
+			case "close_fails":
+				if !isSteeringEngineFault(err) || !strings.Contains(err.Error(), "synthetic close timeout") {
+					t.Errorf("error=%v want engine fault holding the failed close", err)
+				}
+			default:
+				if isSteeringEngineFault(err) || !errors.As(err, &launch) || launch.Row != "launch_relay" || launch.Step != 2 {
+					t.Errorf("error=%v launch=%+v", err, launch)
+				}
 			}
 		})
 	}

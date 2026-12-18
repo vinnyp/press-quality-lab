@@ -85,9 +85,11 @@ func startSteeringGateway(o steeringGatewayOptions) (*steeringGateway, error) {
 	if err := o.Relay.OpenReady(relaywire.Open{Invocation: id, Segment: segment, Server: id, Lifetime: true, CallLimit: o.CallsPerStart, Given: o.Environment.NeedsCredential}); err != nil {
 		var opened *steeringOpenedLifetimeError
 		if errors.As(err, &opened) {
-			if closeErr := closeLifetime(); closeErr != nil {
+			if closeErr := closeLifetime(); closeErr != nil && !steeringRelayGone(closeErr) {
 				return nil, &steeringEngineFault{errors.Join(opened.error, closeErr)}
 			}
+			// A relay that has ended has closed every window; its end is already
+			// reported by the launch row or the held fault.
 			return nil, opened.error
 		}
 		return nil, err
@@ -172,3 +174,10 @@ func isSteeringEngineFault(err error) bool {
 type steeringOpenedLifetimeError struct{ error }
 
 func (e *steeringOpenedLifetimeError) Unwrap() error { return e.error }
+
+// steeringRelayGone reports a close that failed only because the relay had ended.
+func steeringRelayGone(err error) bool {
+	var fault *relaywire.ClientFault
+	var end *relaywire.ClientEnd
+	return errors.As(err, &fault) || errors.As(err, &end)
+}
