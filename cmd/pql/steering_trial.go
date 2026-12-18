@@ -148,7 +148,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			reportEvidenceLocked(row)
 		}
 	}
-	addLaunchRowsLocked := func() {
+	addLaunchRowsLocked := func(ended bool) {
 		// Launch returns its own failed step after stopping its helper.
 		// That cleanup is no independent helper failure.
 		if helperClosedBeforePrompt && !agentLaunchFailed {
@@ -157,13 +157,14 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		if ctx.Err() != nil {
 			launchRows = append(launchRows, "launch_interrupted")
 		}
-		if o.RelayEnded != nil && o.RelayEnded() {
+		if ended {
 			launchRows = append(launchRows, "launch_relay")
 		}
 	}
 	addCurrentLaunchRows := func() {
+		ended := o.RelayEnded != nil && o.RelayEnded()
 		if !holdRelayFaultLocked() {
-			addLaunchRowsLocked()
+			addLaunchRowsLocked(ended)
 		}
 	}
 	report := func(row string) {
@@ -259,8 +260,9 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		<-stopped
 		observeMu.Lock()
 		defer observeMu.Unlock()
+		ended := o.RelayEnded != nil && o.RelayEnded()
 		relayFaultHeld := holdRelayFaultLocked()
-		if o.RelayEnded != nil && o.RelayEnded() && promptSent.Load() && !relayFaultHeld && !isSteeringEngineFault(observationErr) {
+		if ended && promptSent.Load() && !relayFaultHeld && !isSteeringEngineFault(observationErr) {
 			reportEvidenceLocked("relay_failure")
 		}
 		err = steeringJoinUnseen(errors.Join(err, stopErr), observationErr)
@@ -284,7 +286,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 				return
 			}
 			if !relayFaultHeld {
-				addLaunchRowsLocked()
+				addLaunchRowsLocked(ended)
 			}
 			var failed *agent.LaunchFailure
 			if errors.As(err, &failed) {
@@ -348,14 +350,14 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			defer observeMu.Unlock()
 			addCurrentLaunchRows()
 			if isSteeringEngineFault(observationErr) {
-				return observationErr
+				return &steeringOpenedLifetimeError{observationErr}
 			}
 			row, _, decideErr := steering.DecideLaunch(launchRows, nil)
 			if decideErr != nil {
-				return decideErr
+				return &steeringOpenedLifetimeError{decideErr}
 			}
 			if row != "" {
-				return launchFailure(row, 2, errors.New("launch evidence reported before subject start: "+row))
+				return &steeringOpenedLifetimeError{launchFailure(row, 2, errors.New("launch evidence reported before subject start: "+row))}
 			}
 			launchStep = 3
 		}
@@ -656,7 +658,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		return trial, err
 	}
 	trial.Session, err = a.Launch(launchContext, o.Launch)
-	// A plain Launch error is an engine fault and must not be hidden behind launch_helper.
+	// A plain Launch error is reported as itself and is not hidden behind launch_helper.
 	agentLaunchFailed = err != nil
 	if err != nil {
 		return trial, err

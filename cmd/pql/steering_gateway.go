@@ -77,13 +77,20 @@ func startSteeringGateway(o steeringGatewayOptions) (*steeringGateway, error) {
 	segment := token[:16]
 	id := "trial:" + segment
 	lifetime := relaywire.Close{Invocation: id, Segment: segment}
-	if err := o.Relay.OpenReady(relaywire.Open{Invocation: id, Segment: segment, Server: id, Lifetime: true, CallLimit: o.CallsPerStart, Given: o.Environment.NeedsCredential}); err != nil {
-		return nil, err
-	}
 	closeLifetime := func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		return o.Relay.Close(ctx, lifetime)
+	}
+	if err := o.Relay.OpenReady(relaywire.Open{Invocation: id, Segment: segment, Server: id, Lifetime: true, CallLimit: o.CallsPerStart, Given: o.Environment.NeedsCredential}); err != nil {
+		var opened *steeringOpenedLifetimeError
+		if errors.As(err, &opened) {
+			if closeErr := closeLifetime(); closeErr != nil {
+				return nil, &steeringEngineFault{errors.Join(opened.error, closeErr)}
+			}
+			return nil, opened.error
+		}
+		return nil, err
 	}
 	o.Environment.BaseURL = o.Relay.BaseURL(segment)
 	env, err := unconfined.Environment(o.Environment)
@@ -159,3 +166,9 @@ func isSteeringEngineFault(err error) bool {
 	var fault *steeringEngineFault
 	return errors.As(err, &fault)
 }
+
+// steeringOpenedLifetimeError requests cleanup after an acknowledged open is rejected.
+// The caller closes the window after the observation lock has been released.
+type steeringOpenedLifetimeError struct{ error }
+
+func (e *steeringOpenedLifetimeError) Unwrap() error { return e.error }

@@ -93,7 +93,13 @@ func TestTrialEngineRelayBeforePrompt(t *testing.T) {
 			a := &loggedTrialAgent{}
 			a.launch = func() error {
 				if order == "before_agent" || order == "open_ready" || order == "between_checks" {
-					t.Error("Claude Code started after a relay engine fault at step 3")
+					step := 3
+					if order == "open_ready" {
+						step = 2
+					} else if order == "between_checks" {
+						step = 4
+					}
+					t.Errorf("Claude Code started after a relay engine fault at step %d", step)
 				}
 				if order != "before_send" {
 					failed.Store(true)
