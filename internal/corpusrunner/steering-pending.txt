@@ -1,10 +1,3 @@
-case-107 engine omits the synthetic assistant from models; expected ["unrecognised"], actual []
-case-110 engine retains stream lines after the usage-limit stop; expected transcript ends at rejected rate_limit_event, actual retains assistant and result
-case-114 engine consumes another assistant after the credential stop; expected models length 1, actual 2
-case-116 engine adds transcript_truncated after the second-helper stop; expected errored gateway_failure count 1, actual transcript_truncated count 1
-case-218 engine forwards a call after credential stderr requires stopping; expected calls length 0, actual 1
-case-225 engine forwards a call after the forbidden permission-mode event; expected calls length 0, actual 1
-case-235 engine writes a zero-based event call reference; expected events[0].call 1, actual 0
 case-238 special subject not supplied: issued lifetime credential and declared response credential
 case-239 special subject not supplied: two upstream requests for one forwarded call
 case-241 special subject not supplied: two upstream requests for one forwarded call
