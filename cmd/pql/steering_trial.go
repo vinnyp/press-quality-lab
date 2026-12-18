@@ -434,6 +434,27 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			return trial, err
 		}
 	}
+	// LS24 runs each step in order; held launch evidence stops the launch
+	// before a later step can start the agent or incur its reported cost.
+	checkLaunchRows := func() error {
+		observeMu.Lock()
+		defer observeMu.Unlock()
+		if isSteeringEngineFault(observationErr) {
+			return observationErr
+		}
+		addCurrentLaunchRows()
+		row, _, decideErr := steering.DecideLaunch(launchRows, nil)
+		if decideErr != nil {
+			return decideErr
+		}
+		if row != "" {
+			return launchFailure(row, 0, errors.New("launch evidence reported before agent start: "+row))
+		}
+		return nil
+	}
+	if err = checkLaunchRows(); err != nil {
+		return trial, err
+	}
 	observeMu.Lock()
 	launchStep = 4
 	observeMu.Unlock()
@@ -589,6 +610,9 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	o.Launch.Socket, o.Launch.Token, o.Launch.FrameBytes = listener.Path(), token, o.Gateway.Server.FrameBytes
 	launchContext, cancelLaunch := context.WithDeadline(ctx, deadline)
 	defer cancelLaunch()
+	if err = checkLaunchRows(); err != nil {
+		return trial, err
+	}
 	trial.Session, err = a.Launch(launchContext, o.Launch)
 	agentLaunchFailed = err != nil
 	if err != nil {
