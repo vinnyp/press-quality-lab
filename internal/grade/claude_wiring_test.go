@@ -20,7 +20,10 @@ func TestClaudeCredentialWriterInstallation(t *testing.T) {
 	d.Stderr = &diagnostic
 	d.SteeringCredential = func(string) {
 		for _, writer := range []io.Writer{d.Masker.Writer(&output), d.Masker.Writer(&diagnostic)} {
-			stream := writer.(*record.MaskingWriter)
+			stream, ok := writer.(*record.MaskingWriter)
+			if !ok {
+				t.Fatalf("writer is %T, not a masking writer", writer)
+			}
 			if _, err := io.WriteString(stream, "field="+value+"\n"); err != nil {
 				t.Fatal(err)
 			}
