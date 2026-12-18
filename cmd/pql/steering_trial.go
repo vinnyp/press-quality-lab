@@ -69,7 +69,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	engineStop := make(chan struct{})
 	var engineStopOnce sync.Once
 	observeErrorLocked := func(e error) {
-		observationErr = steeringTrialErrors(observationErr, e)
+		observationErr = errors.Join(observationErr, e)
 		if isSteeringEngineFault(e) {
 			engineStopOnce.Do(func() { close(engineStop) })
 		}
@@ -114,7 +114,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 				launchRows = append(launchRows, "launch_relay")
 			case "request_bound":
 				// The launch record has no value of its own for a request bound.
-				launchRows = append(launchRows, launchFaultRow())
+				launchRows = append(launchRows, "launch_helper")
 				observeErrorLocked(errors.New("grade's request bound was reached before the prompt"))
 			case "gateway_failure":
 				launchRows = append(launchRows, launchFaultRow())
@@ -242,7 +242,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		if o.RelayEnded != nil && o.RelayEnded() && promptSent.Load() {
 			reportLocked("relay_failure")
 		}
-		err = steeringTrialErrors(err, stopErr, observationErr)
+		err = errors.Join(err, stopErr, observationErr)
 		trial.Snapshot = log.Snapshot()
 		if trial.Snapshot.End == "harness_stop" || trial.Snapshot.End == "interrupt" {
 			supported := false
@@ -381,7 +381,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	defer func() {
 		if !cancelClose() {
 			closeErr := <-closedOnCancel
-			err = steeringTrialErrors(err, closeErr)
+			err = errors.Join(err, closeErr)
 		}
 	}()
 	defer func() {
@@ -402,7 +402,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			failure.Cause = errors.Join(failure.Cause, closeErr)
 			err = failure
 		} else {
-			err = steeringTrialErrors(err, closeErr)
+			err = errors.Join(err, closeErr)
 		}
 		if o.CredentialSeen != nil {
 			for _, raw := range server.StoredOutput() {
@@ -579,7 +579,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		if promptSent.Load() {
 			serveFailed(serveErr)
 		}
-		err = steeringTrialErrors(err, stopErr, closeErr, serveErr)
+		err = errors.Join(err, stopErr, closeErr, serveErr)
 		var failure *agent.LaunchFailure
 		if errors.As(err, &failure) {
 			failure.Cause = errors.Join(failure.Cause, stopErr, closeErr, serveErr)
@@ -847,36 +847,4 @@ func steeringInvocationError(err error) error {
 		return &steeringEngineFault{err}
 	}
 	return err
-}
-
-// steeringTrialErrors keeps a shared fault once when Send and teardown return it.
-func steeringTrialErrors(errs ...error) error {
-	var result error
-	var unseen func(error) (error, bool)
-	unseen = func(e error) (error, bool) {
-		if e == nil {
-			return nil, false
-		}
-		if errors.Is(result, e) {
-			return nil, true
-		}
-		if joined, ok := e.(interface{ Unwrap() []error }); ok {
-			var kept []error
-			changed := false
-			for _, child := range joined.Unwrap() {
-				next, removed := unseen(child)
-				kept = append(kept, next)
-				changed = changed || removed
-			}
-			if changed {
-				return errors.Join(kept...), true
-			}
-		}
-		return e, false
-	}
-	for _, e := range errs {
-		next, _ := unseen(e)
-		result = errors.Join(result, next)
-	}
-	return result
 }

@@ -61,8 +61,8 @@ Claude Code can exit on its own with no final result while its gateway helper, i
 
 ### E-9. A helper that disconnects during the launch
 
-A helper can send a correct hello and then close its connection before the prompt-sent mark. Claude Code would then receive the prompt with no tools. The owner chose E-6's reasoning: the launch fails at LS24 step 6 or 7 as `launch_helper`, and no prompt is sent.
+A helper can send a correct hello and then close its connection before the prompt-sent mark. Claude Code would then receive the prompt with no tools. The owner chose E-6's reasoning: the launch fails at LS24 step 6 or 7 as `launch_helper`, and no prompt is sent. When Claude Code's own launch fails with a row of its own, that row is recorded and the helper's close adds nothing: `pql` cannot tell a helper that closed first from one the driver closed while cleaning up its failed launch (owner, 2026-12-17).
 
 ### E-10. A relay fault during the launch
 
-E-3 decides a relay fault on the trial's segment after the prompt. Before it, LS30 has three launch rows that could apply. The owner chose the row of the LS24 step in progress when the fault arrives: `launch_relay` during step 2, `launch_subject` during step 3, and `launch_helper` from step 4 until the prompt-sent mark.
+E-3 decides a relay fault on the trial's segment after the prompt. Before it, LS30 has three launch rows that could apply. The owner chose the row of the LS24 step in progress when the fault arrives: `launch_relay` during step 2, `launch_subject` during step 3, and `launch_helper` from step 4 until the prompt-sent mark. The grade's request bound is not a relay fault in this sense: reached before the mark, it stays `launch_helper` at every step.
