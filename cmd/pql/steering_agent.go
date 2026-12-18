@@ -117,11 +117,15 @@ func liveSteeringTranscript(_ int, trial steeringTrial) ([]store.TranscriptLine,
 			if line.Value == nil {
 				continue
 			}
-		} else if arrival.Channel == "stdout" && json.Valid([]byte(arrival.Text)) {
-			line.Value = json.RawMessage(arrival.Text)
 		} else {
-			text := arrival.Text
-			line.Raw = &text
+			data := []byte(arrival.Text)
+			_, valid := strictjson.Read(data, strictjson.Bounds{Bytes: len(data), Depth: len(data) + 1, NumberChars: len(data), ExponentDigits: len(data)}, nil)
+			if arrival.Channel == "stdout" && valid {
+				line.Value = json.RawMessage(data)
+			} else {
+				text := arrival.Text
+				line.Raw = &text
+			}
 		}
 		lines = append(lines, line)
 	}
