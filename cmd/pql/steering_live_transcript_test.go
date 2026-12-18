@@ -82,8 +82,8 @@ func TestLiveClaudeCredentialScannerScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := newSteeringClaude(store.ClaudeCodeCopy{}, "", "", nil, "synthetic-claude-key", "SYNTHETIC_DECLARED_CLAUDE", nil, trials.ContainsCredential, 0)
-	if !a.scan("synthetic-subject-key") || !a.scan("synthetic-claude-key") {
-		t.Fatal("artifact scanner lost a binding")
+	if a.scan("synthetic-subject-key") || !a.scan("synthetic-claude-key") {
+		t.Fatal("reader scanner must match only the Claude credential")
 	}
 	if a.ContainsClaudeCredential("synthetic-subject-key") {
 		t.Fatal("subject binding reported as Claude binding")

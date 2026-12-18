@@ -301,6 +301,7 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
 	"cmd/pql/steering_process_fault_test.go":               "83c479bef344c6cbd0150965a9f0de7fc1b036320b8ca499fb9a28f36d706acd",
+	"cmd/pql/steering_launch_scan_test.go":                 "a82d6e0d6ef3248b3fb7b727082f07782f41d17dcd0a86f7879f80071df69f6e",
 	"cmd/pql/steering_fixed_end_test.go":                   "dc36ee74d5aa7b99cdeb65b4aaa19cb724ad6fbbe1cd7735bed2164096ceb152",
 	"internal/corpusrunner/steering_object_driver_test.go": "1c04d9ee385783718abba571f59e0fa3cfb267eee39a696a3b6997dcfbb4daaa",
 	"internal/corpusrunner/steering_live_values_test.go":   "cb1f24aa85c7bd8eaecca250216129b2b689eed24ac49b31818faba043fa30d9",

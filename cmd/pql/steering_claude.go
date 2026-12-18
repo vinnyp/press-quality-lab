@@ -67,13 +67,13 @@ var _ agent.Agent = (*steeringClaude)(nil)
 var _ agent.OutputDrainer = (*steeringClaude)(nil)
 var _ agent.CredentialScanner = (*steeringClaude)(nil)
 
-func newSteeringClaude(copy store.ClaudeCodeCopy, model, command string, arguments []string, credential, credentialEnv string, workspace *throwaway.Workspace, scanner func(string) bool, timeout time.Duration) *steeringClaude {
+func newSteeringClaude(copy store.ClaudeCodeCopy, model, command string, arguments []string, credential, credentialEnv string, workspace *throwaway.Workspace, _ func(string) bool, timeout time.Duration) *steeringClaude {
 	matcher := livemask.New([]livemask.Credential{{Value: credential, Secret: true}}, nil)
 	overlap := 1
 	for _, form := range livemask.EncodeForms(credential) {
 		overlap = max(overlap, len(form.Text))
 	}
-	return &steeringClaude{timeout: timeout, copy: copy, model: model, command: command, arguments: append([]string(nil), arguments...), credential: credential, credentialEnv: credentialEnv, workspace: workspace, claudeCredential: matcher.ContainsCredential, scan: func(s string) bool { return matcher.ContainsCredential(s) || scanner != nil && scanner(s) }, overlap: overlap}
+	return &steeringClaude{timeout: timeout, copy: copy, model: model, command: command, arguments: append([]string(nil), arguments...), credential: credential, credentialEnv: credentialEnv, workspace: workspace, claudeCredential: matcher.ContainsCredential, scan: matcher.ContainsCredential, overlap: overlap}
 }
 
 func (a *steeringClaude) ContainsClaudeCredential(s string) bool { return a.claudeCredential(s) }
@@ -346,9 +346,33 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 		row = chosen
 		return &agent.LaunchFailure{Launch: &launch, Prompt: &prompt, Row: row, Step: step, Cause: cause}
 	}
+	var diagnosticMu sync.Mutex
+	var diagnosticTail []byte
 	defer func() {
 		if err != nil {
+			a.mu.Lock()
+			p := a.process
+			a.mu.Unlock()
 			err = errors.Join(err, a.Stop())
+			if p != nil {
+				select {
+				case <-a.processDone:
+					diagnosticMu.Lock()
+					tail := bytes.Clone(diagnosticTail)
+					diagnosticMu.Unlock()
+					if len(tail) != 0 {
+						masked, _ := livemask.MaskArtifact(string(tail), livemask.NewClaudeCredential(a.credential))
+						masked = masked[max(0, len(masked)-4096):]
+						var failure *agent.LaunchFailure
+						if errors.As(err, &failure) {
+							failure.Cause = fmt.Errorf("%w; claude code stderr: %s", failure.Cause, masked)
+						} else {
+							err = fmt.Errorf("%w; claude code stderr: %s", err, masked)
+						}
+					}
+				default:
+				}
+			}
 		}
 	}()
 	arguments := a.arguments
@@ -367,11 +391,17 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 	a.trial = trial
 	a.mu.Unlock()
 	entry, err := throwaway.CheckClaudeAncestors(trial.Work)
-	if err != nil || entry != "" {
+	if err != nil {
+		return report, fail("launch_agent", 5, fmt.Errorf("instruction ancestry refused: %w", err))
+	}
+	if entry != "" {
 		return report, fail("launch_agent", 5, errors.New("instruction ancestry refused"))
 	}
 	sum, err := throwaway.DigestClaude(a.copy.Path)
-	if err != nil || hex.EncodeToString(sum[:]) != a.copy.Digest {
+	if err != nil {
+		return report, fail("launch_agent", 5, fmt.Errorf("claude code copy digest: %w", err))
+	}
+	if hex.EncodeToString(sum[:]) != a.copy.Digest {
 		return report, fail("launch_agent", 5, errors.New("claude code copy changed"))
 	}
 	args, err := steering.LaunchArguments(trial.MCPConfig, a.model)
@@ -387,7 +417,7 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 	var active bool
 	var reply []byte
 	var stderrSuffix []byte
-	var pendingClaude bool
+	var retainCredentialLine bool
 	ready := make(chan struct{}, 1)
 	notifyReady := func() {
 		select {
@@ -406,6 +436,10 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 		},
 		Chunk: func(channel string, raw []byte) {
 			if channel == "stderr" {
+				diagnosticMu.Lock()
+				diagnosticTail = append(diagnosticTail, raw...)
+				diagnosticTail = bytes.Clone(diagnosticTail[max(0, len(diagnosticTail)-4096-a.overlap):])
+				diagnosticMu.Unlock()
 				a.outputMu.Lock()
 				defer a.outputMu.Unlock()
 				if a.streamObserve != nil && !a.endFixedLocked() {
@@ -423,14 +457,11 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 		},
 		Found: func(channel string) {
 			credentialSeen.Store(true)
-			if channel == "stdout" && launchComplete.Load() && claudeSeen.Load() {
+			if launchComplete.Load() && claudeSeen.Load() {
 				a.outputMu.Lock()
-				if a.endFixedLocked() {
-					if a.credentialFound != nil {
-						a.credentialFound()
-					}
-				} else {
-					pendingClaude = true
+				retainCredentialLine = retainCredentialLine || channel == "stdout" && !a.endFixedLocked()
+				if a.credentialFound != nil {
+					a.credentialFound()
 				}
 				a.outputMu.Unlock()
 			}
@@ -439,18 +470,14 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 		Line: func(raw []byte, count int) {
 			a.outputMu.Lock()
 			defer a.outputMu.Unlock()
-			if a.streamObserve != nil && !a.endFixedLocked() {
+			if a.streamObserve != nil && (!a.endFixedLocked() || retainCredentialLine) {
 				a.streamObserve("stdout", raw)
 			}
+			retainCredentialLine = false
 			if o.Observe != nil {
 				o.Observe(raw)
 			}
-			if pendingClaude {
-				pendingClaude = false
-				if a.credentialFound != nil {
-					a.credentialFound()
-				}
-			}
+
 			if a.endFixedLocked() {
 				return
 			}
@@ -496,7 +523,7 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 		},
 	})
 	if err != nil {
-		return report, fail("launch_agent", 5, errors.New("claude code start failed"))
+		return report, fail("launch_agent", 5, fmt.Errorf("claude code start failed: %w", err))
 	}
 	started := time.Now()
 	launchCtx, cancel := context.WithDeadline(ctx, started.Add(30*time.Second))
@@ -655,10 +682,8 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 	report.OutputStyle, report.PermissionMode = "default", "default"
 	report.Tools = append([]string(nil), o.Served...)
 	report.Servers = []agent.Server{{Name: "service", Status: "connected", Tools: append([]string(nil), o.Served...)}}
+	launchComplete.Store(true)
 	err = finish(false, false, 8, errors.New("claude code launch evidence refused"))
-	if err == nil {
-		launchComplete.Store(true)
-	}
 	return report, err
 }
 

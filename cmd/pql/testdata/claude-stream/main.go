@@ -53,6 +53,10 @@ func run() error {
 	if err = json.Unmarshal(data, &meta); err != nil {
 		return err
 	}
+	if meta.StreamEnd == "launch_stderr" {
+		_, err := io.WriteString(os.Stderr, meta.Stderr)
+		return err
+	}
 	signals := make(chan os.Signal, 1)
 	if meta.StreamEnd == "term" || meta.StreamEnd == "term_output" {
 		signal.Notify(signals, syscall.SIGTERM)
@@ -167,9 +171,37 @@ func run() error {
 			return err
 		}
 		response := reply.Response["response"].(map[string]any)
+		if meta.StreamEnd == "echo_launch" && response["response"].(map[string]any)["mcpServers"] != nil {
+			var path string
+			for i, arg := range os.Args {
+				if arg == "--mcp-config" && i+1 < len(os.Args) {
+					path = os.Args[i+1]
+				}
+			}
+			raw, readErr := os.ReadFile(path)
+			if readErr != nil {
+				return readErr
+			}
+			response["response"].(map[string]any)["echo"] = string(raw) + " synthetic-live-env-value"
+		}
 		response["request_id"] = request.ID
 		if err = json.NewEncoder(os.Stdout).Encode(reply.Response); err != nil {
 			return err
+		}
+		if meta.StreamEnd == "before_prompt" && response["response"].(map[string]any)["toolSearch"] != nil {
+			until := time.Now().Add(5 * time.Second)
+			for {
+				if _, statErr := os.Stat(config.ControlLog + ".release"); statErr == nil {
+					break
+				}
+				if time.Now().After(until) {
+					return fmt.Errorf("release bound reached")
+				}
+				time.Sleep(time.Millisecond)
+			}
+			if _, err = io.WriteString(os.Stdout, "synthetic-claude-credential"); err != nil {
+				return err
+			}
 		}
 	}
 	return input.Err()
