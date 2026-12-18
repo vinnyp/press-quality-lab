@@ -99,3 +99,7 @@ These change how the test runner feeds or compares a case, never what the engine
 ### E-16. The synthetic subject's tool count in the phase-7 cases (2026-12-18)
 
 Each of the 64 phase-7 cases sets `form_config.tool_count` to 48, while its `listing.json` and the capture it replays hold 47 tools, the last `synthetic_000046`. The oracle cuts the listing down to `tool_count` and never extends it, so it computes every expected value from 47 tools; a subject serving 48 would make every case stop with `condition_changed`. The owner chose the listing: in its temporary copy of each phase-7 case, the corpus runner sets the subject's tool count to the number of tools the case's listing holds, in the fixture and in any step edit that sets `form_config`.
+
+### E-17. What the 64 MiB stream bound counts (2026-12-18)
+
+LS32 counts "the stream's bytes" toward the 64 MiB bound without saying where the count starts, and LS18 calls a control reply a stream line, so the launch's control replies could count. The oracle counts only the stream after the prompt-sent mark (LS24 step 9): it keeps the control replies apart and starts its count at zero with the first line after the prompt. The owner chose the oracle's reading: the bound counts the stream from the prompt-sent mark on, each line with its line ending, and the control replies count toward neither the bound nor the transcript's stream bytes.
