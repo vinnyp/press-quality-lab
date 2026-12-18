@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func streamFeed(s *Stream, line string) StreamLine { return s.Line([]byte(line), uint64(len(line)+1)) }
@@ -534,10 +535,18 @@ func TestStreamCostHugeExponent(t *testing.T) {
 			}
 			line := strings.Replace(streamSuccess, "0.1234567890123456789", "1e"+exponent, 1)
 			s := NewStream(nil)
+			start := time.Now()
 			got := streamFeed(s, line)
+			elapsed := time.Since(start)
 			if got.Stop != "transcript_unclassified" {
 				t.Fatalf("stop = %q", got.Stop)
 			}
+			// Parsing before rejecting this exponent measured 3.86 s. The 500 ms
+			// bound leaves ample margin above the guarded path (under 20 ms).
+			if elapsed >= 500*time.Millisecond {
+				t.Fatalf("huge exponent took %s", elapsed)
+			}
+			t.Log(elapsed)
 			out := s.Finish("no_result")
 			if out.Cost != nil || out.End != "harness_stop" || !reflect.DeepEqual(out.Evidence, []string{"transcript_unclassified"}) {
 				t.Fatalf("result: %+v", out)

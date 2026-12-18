@@ -196,9 +196,9 @@ func (s *Stream) assistant(raw json.RawMessage, added *StreamLine, rows map[stri
 			var blocks []json.RawMessage
 			if json.Unmarshal(joined["content"], &blocks) == nil {
 				blocks = append(blocks, content...)
-				content, err := json.Marshal(blocks)
+				encodedBlocks, err := json.Marshal(blocks)
 				if err == nil {
-					joined["content"] = content
+					joined["content"] = encodedBlocks
 					value, err := json.Marshal(joined)
 					if err == nil {
 						s.observations.Messages[ordinal].Value = value
