@@ -21,6 +21,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/collect"
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/judge"
+	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
@@ -193,6 +194,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	var subjectLock *store.SubjectLock
 	var trials *store.TrialStore
+	var claudeMasker *livemask.Masker
 	var steeringRun *record.SteeringInput
 	var steeringPreview *record.SteeringInput
 	var steeringSection strictjson.Object
@@ -567,6 +569,10 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			return nil
 		}, func() error {
 			o.claudeBinding, err = readClaudeCredential(o, s)
+			if err == nil && o.claudeBinding.Env != "" {
+				claudeMasker = livemask.NewClaudeCredential(o.claudeBinding.Value)
+				d.Masker.SetClaudeCredential(claudeMasker)
+			}
 			return err
 		})
 		if err != nil {
@@ -698,6 +704,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if e != nil {
 			return 70, e
 		}
+		trials.SetClaudeCredential(claudeMasker)
 		if d.ConfigureTrials != nil {
 			d.ConfigureTrials(trials)
 		}

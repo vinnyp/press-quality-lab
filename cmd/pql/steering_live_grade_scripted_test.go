@@ -16,7 +16,17 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
-func TestLiveClaudeSteeringGrade(t *testing.T) {
+func TestLiveClaudeSteeringGrade(t *testing.T) { liveClaudeSteeringGrade(t, "") }
+
+func TestLiveClaudeSteeringCredentialMask(t *testing.T) {
+	for _, mode := range []string{"credential_result", "credential_stderr"} {
+		t.Run(mode, func(t *testing.T) { liveClaudeSteeringGrade(t, mode) })
+	}
+}
+
+func liveClaudeSteeringGrade(t *testing.T, mode string) {
+	t.Helper()
+	credentialOutput := mode != ""
 	engine := walkingBinary(t)
 	subject := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, subject, []int{0}, 0, false)
@@ -70,7 +80,11 @@ func TestLiveClaudeSteeringGrade(t *testing.T) {
 	meta["stderr"] = "synthetic first line\nsynthetic second line\nsynthetic final fragment"
 	steeringWrite(t, filepath.Join(capture, "meta.json"), meta)
 	write(filepath.Join(contents, "Info.plist"), []byte(`<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>claude</string></dict></plist>`))
-	config, err := json.Marshal(map[string]any{"capture": capture, "version": "2.1.346 (Claude Code)", "control_log": filepath.Join(dir, "controls")})
+	edits := []string{}
+	if credentialOutput {
+		edits = []string{mode}
+	}
+	config, err := json.Marshal(map[string]any{"edits": edits, "capture": capture, "version": "2.1.346 (Claude Code)", "control_log": filepath.Join(dir, "controls")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +135,7 @@ func TestLiveClaudeSteeringGrade(t *testing.T) {
 	}() || checked["version"] != "2.1.346 (Claude Code)" || section["agent"] != "claude-code" || section["agent_script"] != nil {
 		t.Fatal("plan does not name installed live agent")
 	}
-	code, _, diag := walkingProcess(t, engine, append(approved, "--json")...)
+	code, output, diag := walkingProcess(t, engine, append(approved, "--json")...)
 	if code == 70 || code == 2 {
 		t.Fatalf("grade refused or faulted: exit %d %s", code, diag)
 	}
@@ -135,7 +149,7 @@ func TestLiveClaudeSteeringGrade(t *testing.T) {
 	launch := steeringRead(t, launches[0])
 	copy := liveObject(launch["claude_code"])
 	if launch["agent"] != "claude-code" || launch["status"] != "launched" || copy["path"] == installed || !strings.Contains(liveString(copy["path"]), "pql-run-") || copy["digest"] != checked["digest"] {
-		t.Fatalf("launch did not retain approved private copy")
+		t.Fatalf("launch did not retain approved private copy: status=%v agent=%v digest_equal=%v", launch["status"], launch["agent"], copy["digest"] == checked["digest"])
 	}
 	observations, err := trials.ReadPools(f.path)
 	if err != nil || len(observations.Pools) != 1 {
@@ -146,7 +160,11 @@ func TestLiveClaudeSteeringGrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	observation := steeringJSON(t, raw)
-	if observation["tier"] != "live" || observation["claude_code_version"] != "2.1.346 (Claude Code)" || observation["outcome"] != "held" || observation["errored_row"] != nil || observation["end"] != "result" {
+	wantOutcome, wantEnd := "held", "result"
+	if credentialOutput {
+		wantOutcome, wantEnd = "not_held", "harness_stop"
+	}
+	if observation["tier"] != "live" || observation["claude_code_version"] != "2.1.346 (Claude Code)" || observation["outcome"] != wantOutcome || (!credentialOutput && observation["errored_row"] != nil) || (credentialOutput && observation["errored_row"] != "claude_credential_seen") || observation["end"] != wantEnd {
 		t.Fatalf("trial not held: %s", strictjson.Write(observation))
 	}
 	transcript, err := os.ReadFile(filepath.Join(filepath.Dir(launches[0]), "transcript.jsonl"))
@@ -179,13 +197,68 @@ func TestLiveClaudeSteeringGrade(t *testing.T) {
 			}
 		}
 	}
-	if len(channels) < 4 || channels[0] != "stdin" || !strings.Contains(strings.Join(channels, ","), "journal") || !strings.Contains(strings.Join(channels, ","), "stderr") {
+	if (mode != "credential_stderr" && (len(channels) < 4 || journal < 0)) || len(channels) < 2 || !strings.Contains(strings.Join(channels, ","), "stdin") || !strings.Contains(strings.Join(channels, ","), "stderr") {
 		t.Fatalf("missing transcript channels: %v", channels)
 	}
-	if strings.Join(stderr, "|") != "synthetic first line|synthetic second line|synthetic final fragment" {
-		t.Fatalf("stderr lines: %v", stderr)
+	wantStderr := "synthetic first line|synthetic second line|synthetic final fragment"
+	if mode == "credential_stderr" {
+		wantStderr += "***************************"
 	}
-	if toolUse < 0 || journal <= toolUse || toolResult <= journal {
+	if strings.Join(stderr, "|") != wantStderr {
+		t.Fatal("stderr lines differ")
+	}
+	if credentialOutput {
+		if mode == "credential_result" && !bytes.Contains(transcript, []byte(`"content":"***************************"`)) {
+			t.Fatal("tool result missing length preserving mask")
+		}
+		inspect := func(name string, data []byte) {
+			t.Helper()
+			for _, form := range []string{
+				"synthetic-claude-credential",
+				"73796e7468657469632d636c617564652d63726564656e7469616c",
+				"73796E7468657469632D636C617564652D63726564656E7469616C",
+				"%73%79%6E%74%68%65%74%69%63%2D%63%6C%61%75%64%65%2D%63%72%65%64%65%6E%74%69%61%6C",
+				"%73%79%6e%74%68%65%74%69%63%2d%63%6c%61%75%64%65%2d%63%72%65%64%65%6e%74%69%61%6c",
+				"\\u0073\\u0079\\u006e\\u0074\\u0068\\u0065\\u0074\\u0069\\u0063\\u002d\\u0063\\u006c\\u0061\\u0075\\u0064\\u0065\\u002d\\u0063\\u0072\\u0065\\u0064\\u0065\\u006e\\u0074\\u0069\\u0061\\u006c",
+				"\\u0073\\u0079\\u006E\\u0074\\u0068\\u0065\\u0074\\u0069\\u0063\\u002D\\u0063\\u006C\\u0061\\u0075\\u0064\\u0065\\u002D\\u0063\\u0072\\u0065\\u0064\\u0065\\u006E\\u0074\\u0069\\u0061\\u006C",
+				"c3ludGhldGljLWNsYXVkZS1jcmVkZW50aWFs",
+				"N5bnRoZXRpYy1jbGF1ZGUtY3JlZGVudGlhb",
+				"zeW50aGV0aWMtY2xhdWRlLWNyZWRlbnRpYW",
+			} {
+				if bytes.Contains(data, []byte(form)) {
+					t.Errorf("credential form in %s", name)
+				}
+			}
+		}
+		if len(output) == 0 || len(diag) == 0 {
+			t.Fatal("missing command streams")
+		}
+		inspect("stdout", []byte(output))
+		inspect("stderr", []byte(diag))
+		count := 0
+		err := filepath.WalkDir(filepath.Join(root, "steering"), func(path string, entry os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if entry.IsDir() {
+				return nil
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			count++
+			inspect(entry.Name(), data)
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if count < 4 {
+			t.Fatal("missing trial artifacts")
+		}
+	}
+	if mode != "credential_stderr" && (toolUse < 0 || journal <= toolUse || toolResult <= journal) {
 		t.Fatalf("arrival order tool use=%d journal=%d result=%d", toolUse, journal, toolResult)
 	}
 
