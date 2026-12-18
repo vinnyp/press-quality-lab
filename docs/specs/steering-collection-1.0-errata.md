@@ -103,3 +103,11 @@ Each of the 64 phase-7 cases sets `form_config.tool_count` to 48, while its `lis
 ### E-17. What the 64 MiB stream bound counts (2026-12-18)
 
 LS32 counts "the stream's bytes" toward the 64 MiB bound without saying where the count starts, and LS18 calls a control reply a stream line, so the launch's control replies could count. The oracle counts only the stream after the prompt-sent mark (LS24 step 9): it keeps the control replies apart and starts its count at zero with the first line after the prompt. The owner chose the oracle's reading: the bound counts the stream from the prompt-sent mark on, each line with its line ending, and the control replies count toward neither the bound nor the transcript's stream bytes.
+
+### E-18. An `assistant` or `user` event `pql` cannot read (2026-12-18)
+
+LS30 gives `transcript_truncated` for a stream line that is not one JSON object, and says nothing of an `assistant` or `user` event that is one but whose `message` is not an object or whose `message.content` is not an array. The oracle does not settle it: it fails on such an event. The owner chose to fail closed: the trial errors as `transcript_truncated` and `pql` stops Claude Code, so no call is classified from a message `pql` could not read.
+
+### E-19. A stdout line the store cannot hold as a value (2026-12-18)
+
+json-shapes §22 stores a stdout line as `value` or `raw`. A line can be one JSON object to the stream parser, which reads it as the oracle does, yet hold something the store's canonical form cannot carry: a duplicate key, a lone surrogate, a number outside binary64, or nesting deeper than 10,000 levels. The owner accepted the split: the parser still reads such a line as an object, and the transcript keeps it as `raw`, its masked text.
