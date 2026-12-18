@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,6 +25,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/fakeapi"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
+	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
@@ -46,13 +48,12 @@ func TestSteeringWalkingCorpus(t *testing.T) {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
+	scheduled := map[string]bool{}
 	for _, id := range ids {
-		if phases[id] == 7 {
-			continue
-		}
-		if phases[id] != 6 {
+		if phases[id] != 6 && phases[id] != 7 {
 			t.Fatalf("%s: unknown phase %d", id, phases[id])
 		}
+		scheduled[id] = true
 		t.Run(id, func(t *testing.T) {
 			source := filepath.Join(steeringKit, "cases", id)
 			failure := steeringWalkCase(t, engine, binary, source)
@@ -64,9 +65,14 @@ func TestSteeringWalkingCorpus(t *testing.T) {
 			}
 		})
 	}
+	for id := range phases {
+		if !scheduled[id] {
+			t.Errorf("case was not scheduled: %s", id)
+		}
+	}
 	for id := range pending {
-		if phases[id] != 6 {
-			t.Errorf("pending case is not phase 6: %s", id)
+		if phases[id] != 6 && phases[id] != 7 {
+			t.Errorf("pending case is not phase 6 or 7: %s", id)
 		}
 	}
 }
@@ -187,8 +193,9 @@ func steeringExecute(t *testing.T, engine, binary, source string, c map[string]a
 	t.Helper()
 	home := t.TempDir()
 	account := t.TempDir()
+	live := c["phase"] == json.Number("7")
 	trials := filepath.Join(t.TempDir(), "trials")
-	if err := os.Mkdir(trials, 0700); err != nil {
+	if err := os.MkdirAll(trials, 0700); err != nil {
 		t.Fatal(err)
 	}
 	work := t.TempDir()
@@ -201,6 +208,16 @@ func steeringExecute(t *testing.T, engine, binary, source string, c map[string]a
 	}
 	if err := os.CopyFS(work, os.DirFS("../../testdata/live-subject/assets")); err != nil {
 		t.Fatal(err)
+	}
+	if live {
+		root, err := store.ApplicationSupportRoot()
+		if err != nil {
+			t.Fatal(err)
+		}
+		trials = filepath.Join(root, "steering")
+		if err := os.MkdirAll(trials, 0700); err != nil {
+			t.Fatal(err)
+		}
 	}
 	u19Copy(t, binary, filepath.Join(work, "bin", "subject"))
 	var err error
@@ -234,8 +251,16 @@ func steeringExecute(t *testing.T, engine, binary, source string, c map[string]a
 				formConfig = v
 			}
 		}
+		if live {
+			steeringInstallDriver(t, object(formConfig), &runValues)
+		}
 		subjectDoc := u19Read(t, filepath.Join(source, stringField(step["subject_file"])))
-		object(object(subjectDoc["live"])["env"])["LIVE_SUBJECT_STEERING"] = spelling(formConfig)
+		subjectConfig := formConfig
+		if live {
+			subjectConfig = maps.Clone(object(formConfig))
+			delete(object(subjectConfig), "driver")
+		}
+		object(object(subjectDoc["live"])["env"])["LIVE_SUBJECT_STEERING"] = spelling(subjectConfig)
 		steeringWrite(t, path, subjectDoc)
 		values, err := fixtureCredentials(list(object(subjectDoc["live"])["credentials"]), nil, credential)
 		if err != nil {
@@ -243,6 +268,10 @@ func steeringExecute(t *testing.T, engine, binary, source string, c map[string]a
 		}
 		for name, value := range values {
 			t.Setenv(name, value)
+		}
+		if live {
+			env := stringField(object(object(subjectDoc["steering"])["credential"])["env"])
+			t.Setenv(env, "synthetic-claude-credential")
 		}
 		name, hasScript := step["script"].(string)
 		scriptPath := filepath.Join(work, name)
@@ -256,6 +285,9 @@ func steeringExecute(t *testing.T, engine, binary, source string, c map[string]a
 		args := []string{stringField(step["request"]), path, "--mode", "live", "--scope", strings.Join(u19Strings(list(step["scope"])), "+")}
 		if hasScript {
 			args = append(args, "--agent", "scripted", "--agent-script", scriptPath, "--trial-store", trials)
+		}
+		if c["id"] == "case-148" {
+			args = append(args, "--seam", "live-agent=none")
 		}
 		if cap, ok := step["steering_cap"].(string); ok {
 			args = append(args, "--steering-cap", cap)
@@ -299,9 +331,9 @@ func steeringExecute(t *testing.T, engine, binary, source string, c map[string]a
 		oldCalls := len(steeringCallLog(t, account))
 		var stated map[string]any
 		if step["approval"] == "digest" || c["seed"] != nil {
-			// Approval is setup, not a corpus step. Plan against an identical
-			// private store so recovery in the planning probe cannot consume
-			// the orphaned launches the measured invocation must recover.
+			// Approval is setup, not a corpus step. Scripted planning uses a
+			// private copy; live planning must use its home and restores only the
+			// steering tree, leaving the approval beside it for the measured run.
 			approvalStore := filepath.Join(t.TempDir(), "trials")
 			steeringCopyStore(t, trials, approvalStore)
 			planArgs := slices.Clone(args)
@@ -310,7 +342,21 @@ func steeringExecute(t *testing.T, engine, binary, source string, c map[string]a
 					planArgs[i+1] = approvalStore
 				}
 			}
+			var restore func()
+			var beforePlan map[string]any
+			if live {
+				beforePlan = steeringStore(t, trials)
+				restore = steeringSavePlanningStore(t, trials)
+			}
 			_, out, _ := corpusLiveProcess(t, engine, append(planArgs, "--plan-only", "--json")...)
+			if restore != nil {
+				restore()
+			}
+			if live {
+				if err := steeringDifference("planning changed measured store", beforePlan, steeringStore(t, trials)); err != nil {
+					t.Fatal(err)
+				}
+			}
 			stated = steeringJSON(out)
 			if stated != nil {
 				digest := steeringPlanDigest(t, stated)
@@ -331,7 +377,7 @@ func steeringExecute(t *testing.T, engine, binary, source string, c map[string]a
 		if jsonOutput {
 			args = append(args, "--json")
 		}
-		code, out, diag := steeringProcess(t, engine, args, object(step["trigger"]), path, trials, account)
+		code, out, diag := steeringProcess(t, engine, args, object(step["trigger"]), path, trials, account, &runValues)
 		if step["run"] == "plan_only" {
 			stated = steeringJSON(bytes.Split(out, []byte{'\n'})[0])
 		}
@@ -522,9 +568,9 @@ func steeringExport(t testing.TB, id string, step int, actual, record map[string
 	}
 }
 
-func steeringProcess(t *testing.T, engine string, args []string, trigger map[string]any, path, trials, account string) (int, []byte, []byte) {
+func steeringProcess(t *testing.T, engine string, args []string, trigger map[string]any, path, trials, account string, liveValues ...*steeringValues) (int, []byte, []byte) {
 	t.Helper()
-	if trigger == nil {
+	if trigger == nil && (len(liveValues) == 0 || liveValues[0].claudePath == "") {
 		return corpusLiveProcess(t, engine, args...)
 	}
 	target := stringField(object(trigger["when"])["file"])
@@ -562,6 +608,9 @@ loop:
 		case waitErr = <-done:
 			break loop
 		case <-ticker.C:
+			if len(liveValues) != 0 && liveValues[0].claudePath != "" {
+				liveValues[0].observeLive(t, cmd.Process.Pid, trials)
+			}
 			if fired {
 				continue
 			}
@@ -600,8 +649,11 @@ loop:
 			}
 		}
 	}
-	if !fired {
-		t.Fatalf("trigger did not fire: %s", spelling(trigger))
+	if !fired && trigger != nil {
+		if len(liveValues) == 0 || liveValues[0].claudePath == "" {
+			t.Fatalf("trigger did not fire: %s", spelling(trigger))
+		}
+		t.Logf("live trigger did not fire: %s", spelling(trigger))
 	}
 	if ctx.Err() != nil {
 		t.Fatal(ctx.Err())

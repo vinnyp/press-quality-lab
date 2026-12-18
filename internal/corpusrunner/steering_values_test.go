@@ -5,20 +5,26 @@ package corpusrunner
 import (
 	"crypto/sha256"
 	"debug/buildinfo"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
 
 type steeringValues struct {
-	path, subject string
-	plan          string
-	plans         map[string]string
-	build         string
-	seeds         map[string]any
+	claudePath, claudeDigest string
+	claudeCopies             map[string]bool
+	identities               map[string]steeringChild
+	launchCopies             map[string]string
+	path, subject            string
+	plan                     string
+	plans                    map[string]string
+	build                    string
+	seeds                    map[string]any
 }
 
 // Only specification-defined metadata is normalized. Subject evidence,
@@ -29,6 +35,17 @@ func (v steeringValues) output(value any) any {
 		return value
 	}
 	out := maps.Clone(doc)
+	if plan := object(doc["plan"]); plan != nil && v.claudePath != "" {
+		plan = maps.Clone(plan)
+		if section := object(plan["steering"]); section != nil {
+			section = maps.Clone(section)
+			if claude, ok := section["claude_code"]; ok {
+				section["claude_code"] = v.claudeOutput(claude, v.claudePath)
+			}
+			plan["steering"] = section
+		}
+		out["plan"] = plan
+	}
 	if item, ok := doc["store"]; ok {
 		out["store"] = v.storeOutput(item)
 	}
@@ -73,6 +90,27 @@ func (v steeringValues) storeOutput(value any) any {
 			mapped = "unmapped_namespace/" + name
 		}
 		kind := filepath.Base(name)
+		if v.claudePath != "" && v.seeds[name] == nil {
+			if fields := object(item); fields != nil {
+				fields = maps.Clone(fields)
+				if kind == "launch.json" {
+					if claude, ok := fields["claude_code"]; ok {
+						fields["claude_code"] = v.claudeOutput(claude, v.launchCopies[name])
+					}
+				}
+				if kind == "process.json" {
+					identity := v.identities[name]
+					start := identity.start
+					if identity.pid == 0 || fmt.Sprint(fields["pgid"]) != strconv.Itoa(identity.pid) {
+						fields["pgid"] = map[string]any{"unmapped_run_value": fields["pgid"]}
+					} else {
+						fields["pgid"] = json.Number("1")
+					}
+					fields["start"] = steeringRunValue(fields["start"], start, "synthetic-live")
+				}
+				item = fields
+			}
+		}
 		if fields := object(item); fields != nil && (kind == "launch.json" || kind == "observation.json") {
 			fields = maps.Clone(fields)
 			for member, current := range fields {
