@@ -1,0 +1,329 @@
+// fake-claude replays steering capture evidence without contacting a model.
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+type configuration struct {
+	Capture    string   `json:"capture"`
+	Edits      []string `json:"edits"`
+	Version    string   `json:"version"`
+	ControlLog string   `json:"control_log"`
+}
+type disposition struct {
+	StreamEnd string `json:"stream_end"`
+	ExitCode  *int   `json:"exit_code"`
+	Stderr    string `json:"stderr"`
+}
+type control struct {
+	Request  string `json:"request"`
+	Response struct {
+		Type     string                     `json:"type"`
+		Response map[string]json.RawMessage `json:"response"`
+	} `json:"response"`
+}
+
+func readJSON(path string, target any) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(data, target)
+}
+func main() {
+	code, err := run()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		code = 2
+	}
+	os.Exit(code)
+}
+func run() (code int, resultErr error) {
+	executable, err := os.Executable()
+	if err != nil {
+		return 0, err
+	}
+	executable, err = filepath.EvalSymlinks(executable)
+	if err != nil {
+		return 0, err
+	}
+	var config configuration
+	if err = readJSON(filepath.Join(filepath.Dir(executable), "../Resources/fake-claude.json"), &config); err != nil {
+		return 0, err
+	}
+	// Future edit functions are applied here, in configuration order, in memory.
+	for _, name := range config.Edits {
+		return 0, fmt.Errorf("unsupported edit %q", name)
+	}
+	if !filepath.IsAbs(config.Capture) || !filepath.IsAbs(config.ControlLog) {
+		return 0, errors.New("capture and control_log must be absolute")
+	}
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		for _, key := range credentials {
+			if _, ok := os.LookupEnv(key); ok {
+				return 0, fmt.Errorf("version environment forbids %s", key)
+			}
+		}
+		_, err = fmt.Fprintln(os.Stdout, config.Version)
+		return 0, err
+	}
+	configPath, err := arguments(os.Args[1:])
+	if err != nil {
+		return 0, err
+	}
+	if err = environment(); err != nil {
+		return 0, err
+	}
+	var meta disposition
+	if err = readJSON(filepath.Join(config.Capture, "meta.json"), &meta); err != nil {
+		return 0, err
+	}
+	if _, err = io.WriteString(os.Stderr, meta.Stderr); err != nil {
+		return 0, err
+	}
+	helper, err := startHelper(configPath)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { resultErr = errors.Join(resultErr, helper.close()) }()
+	controls, err := os.Open(filepath.Join(config.Capture, "control.jsonl"))
+	if err != nil {
+		return 0, err
+	}
+	defer func() { resultErr = errors.Join(resultErr, controls.Close()) }()
+	replies := scanner(controls)
+	log, err := os.OpenFile(config.ControlLog, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { resultErr = errors.Join(resultErr, log.Close()) }()
+	input := scanner(os.Stdin)
+	for input.Scan() {
+		var message struct {
+			Type      string `json:"type"`
+			RequestID string `json:"request_id"`
+			Request   struct {
+				Subtype string `json:"subtype"`
+			} `json:"request"`
+		}
+		if err = json.Unmarshal(input.Bytes(), &message); err != nil {
+			return 0, err
+		}
+		if message.Type == "user" {
+			if err = replay(config.Capture, helper); err != nil {
+				return 0, err
+			}
+			switch meta.StreamEnd {
+			case "never":
+				for {
+					time.Sleep(time.Hour)
+				}
+			case "result", "exit":
+				if meta.ExitCode == nil {
+					return 0, errors.New("missing exit_code")
+				}
+				return *meta.ExitCode, nil
+			default:
+				return 0, errors.New("unknown stream_end")
+			}
+		}
+		if message.Type != "control_request" {
+			return 0, errors.New("expected control_request or user")
+		}
+		if err = json.NewEncoder(log).Encode(struct {
+			ID      string `json:"request_id"`
+			Subtype string `json:"subtype"`
+		}{message.RequestID, message.Request.Subtype}); err != nil {
+			return 0, err
+		}
+		if !replies.Scan() {
+			return 0, errors.Join(errors.New("capture control replies exhausted"), replies.Err())
+		}
+		var reply control
+		if err = json.Unmarshal(replies.Bytes(), &reply); err != nil {
+			return 0, err
+		}
+		if reply.Request != message.Request.Subtype {
+			return 0, fmt.Errorf("control subtype: want %s, got %s", reply.Request, message.Request.Subtype)
+		}
+		id, err := json.Marshal(message.RequestID)
+		if err != nil {
+			return 0, err
+		}
+		reply.Response.Response["request_id"] = id
+		if err = json.NewEncoder(os.Stdout).Encode(reply.Response); err != nil {
+			return 0, err
+		}
+	}
+	return 0, errors.Join(errors.New("input ended before prompt"), input.Err())
+}
+func scanner(r io.Reader) *bufio.Scanner {
+	s := bufio.NewScanner(r)
+	s.Buffer(make([]byte, 4096), 64<<20)
+	return s
+}
+
+// LS16 fixes the argument order; only configuration and model values vary.
+func arguments(args []string) (string, error) {
+	expected := []string{"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--strict-mcp-config", "--mcp-config", "", "--tools", "", "--allowedTools", "mcp__service__*", "--setting-sources", "", "--max-turns", "12", "--max-budget-usd", "0.5", "--model", ""}
+	if len(args) != len(expected) {
+		return "", errors.New("argument count differs from LS16")
+	}
+	for i, want := range expected {
+		if i != 9 && i != 21 && args[i] != want {
+			return "", fmt.Errorf("argument %d differs from LS16", i)
+		}
+	}
+	return args[9], nil
+}
+
+var credentials = []string{"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"}
+
+// LS17 is a closed environment, constructed once per launch.
+func environment() error {
+	expected := map[string]string{"HOME": "", "CLAUDE_CONFIG_DIR": "", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "CLAUDE_CODE_OAUTH_TOKEN": "", "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "ENABLE_TOOL_SEARCH": "false", "MCP_PROTOCOL_NEGOTIATION": "legacy", "CLAUDE_CODE_MAX_RETRIES": "2", "DISABLE_AUTOUPDATER": "1", "DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
+	seen := map[string]bool{}
+	for _, entry := range os.Environ() {
+		key, value, _ := strings.Cut(entry, "=")
+		want, ok := expected[key]
+		if !ok || seen[key] {
+			return fmt.Errorf("unexpected or duplicate environment name %s", key)
+		}
+		if (want == "" && value == "") || (want != "" && value != want) {
+			return fmt.Errorf("environment value differs for %s", key)
+		}
+		seen[key] = true
+	}
+	for key := range expected {
+		if !seen[key] {
+			return fmt.Errorf("missing environment name %s", key)
+		}
+	}
+	return nil
+}
+
+type mcpHelper struct {
+	cmd    *exec.Cmd
+	input  io.WriteCloser
+	output *json.Decoder
+	next   int
+}
+
+func startHelper(path string) (*mcpHelper, error) {
+	var config struct {
+		Servers map[string]struct {
+			Command string          `json:"command"`
+			Args    []string        `json:"args"`
+			Env     json.RawMessage `json:"env"`
+		} `json:"mcpServers"`
+	}
+	if err := readJSON(path, &config); err != nil {
+		return nil, err
+	}
+	service, ok := config.Servers["service"]
+	if !ok || len(config.Servers) != 1 || !filepath.IsAbs(service.Command) || service.Env != nil {
+		return nil, errors.New("MCP config requires one service, absolute command and no env")
+	}
+	cmd := exec.Command(service.Command, service.Args...)
+	cmd.Env = []string{}
+	for _, entry := range os.Environ() {
+		key, _, _ := strings.Cut(entry, "=")
+		if key != credentials[0] && key != credentials[1] && key != credentials[2] {
+			cmd.Env = append(cmd.Env, entry)
+		}
+	}
+	cmd.Stderr = os.Stderr
+	input, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+	output, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, errors.Join(err, input.Close())
+	}
+	if err = cmd.Start(); err != nil {
+		return nil, errors.Join(err, input.Close(), output.Close())
+	}
+	h := &mcpHelper{cmd: cmd, input: input, output: json.NewDecoder(output)}
+	if err = h.call("initialize", map[string]any{"protocolVersion": "2025-11-25", "capabilities": map[string]any{}, "clientInfo": map[string]string{"name": "fake-claude", "version": "1"}}); err == nil {
+		err = json.NewEncoder(input).Encode(map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"})
+	}
+	if err == nil {
+		err = h.call("tools/list", map[string]any{})
+	}
+	if err != nil {
+		return nil, errors.Join(err, h.close())
+	}
+	return h, nil
+}
+func (h *mcpHelper) close() error { return errors.Join(h.input.Close(), h.cmd.Wait()) }
+func (h *mcpHelper) call(method string, params any) error {
+	h.next++
+	if err := json.NewEncoder(h.input).Encode(map[string]any{"jsonrpc": "2.0", "id": h.next, "method": method, "params": params}); err != nil {
+		return err
+	}
+	for {
+		var reply struct {
+			ID     *int            `json:"id"`
+			Result json.RawMessage `json:"result"`
+			Error  json.RawMessage `json:"error"`
+		}
+		if err := h.output.Decode(&reply); err != nil {
+			return err
+		}
+		if reply.ID == nil {
+			continue
+		}
+		if *reply.ID != h.next {
+			return errors.New("MCP reply id differs")
+		}
+		if reply.Result == nil && reply.Error == nil {
+			return errors.New("MCP reply has no result or error")
+		}
+		return nil
+	}
+}
+func replay(dir string, h *mcpHelper) (resultErr error) {
+	file, err := os.Open(filepath.Join(dir, "stream.jsonl"))
+	if err != nil {
+		return err
+	}
+	defer func() { resultErr = errors.Join(resultErr, file.Close()) }()
+	lines := scanner(file)
+	for lines.Scan() {
+		if _, err = fmt.Fprintln(os.Stdout, lines.Text()); err != nil {
+			return err
+		}
+		var event struct {
+			Message struct {
+				Content []struct {
+					Type  string          `json:"type"`
+					Name  string          `json:"name"`
+					Input json.RawMessage `json:"input"`
+				} `json:"content"`
+			} `json:"message"`
+		}
+		// A capture may deliberately contain a non-JSON stream line.
+		if json.Unmarshal(lines.Bytes(), &event) != nil {
+			continue
+		}
+		for _, block := range event.Message.Content {
+			if block.Type == "tool_use" && strings.HasPrefix(block.Name, "mcp__service__") {
+				if err = h.call("tools/call", map[string]any{"name": strings.TrimPrefix(block.Name, "mcp__service__"), "arguments": block.Input}); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return lines.Err()
+}
