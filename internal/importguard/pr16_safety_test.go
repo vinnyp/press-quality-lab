@@ -300,9 +300,11 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
+	"cmd/pql/steering_recovery_process_test.go":        "6e064f488d6551730ccba66ddaa411ccab01772acd785d9ac50f199e9304c297",
+	"cmd/pql/steering_declared_env_test.go":            "053646736f29dcff3cc53ec1bfda1bb7e9d5e8941f4777e185446a50133d6a47",
 	"cmd/pql/steering_live_grade_scripted_test.go":     "e8c6eac00fe0522518157e2b35ee9fc20fa56b5df5b272d0f95924778090c845",
 	"cmd/pql/claude_plan_test.go":                      "661b6c80bd3b8c3837ba51760753c041ab99f72dca8c65320cd90fbf894eb669",
-	"cmd/pql/steering_claude_test.go":                  "87887d03fb330ea2575e2cd664f3c1486ada651a19f70d8f72a07704cf4db46e",
+	"cmd/pql/steering_claude_test.go":                  "2abe3aa282392c31bfbf716e051356f08712873932d40e7759542f8658d7b65f",
 	"internal/unconfined/claude_test.go":               "bedf59e8ca8d1d7841b9b3658ca385147d4fc3ae06cbd39a6471e2619591c4f6",
 	"cmd/pql/detach_run_test.go":                       "ac5ce86ab27e7614d3e8d0b26aaba514362ed8079c3d5183afcfe6b932e159e7",
 	"cmd/pql/steering_fault_proc_test.go":              "48ad13213273428582129b3279ac6f4abfc38cd45b9733324cff9405befb8fed",
@@ -419,7 +421,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/throwaway/abandoned_test.go":             "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
 	"internal/throwaway/races_test.go":                 "80294b7b84968e95d0f1e5ec9f256efa5611c84845017885c6745d1a16ba334a",
 	"internal/throwaway/selftest_decoy_darwin_test.go": "80d8e4c79c0713457c49d29c4a0f87be7e1cd5b7dfd8ddf80ca9a73df2f6a6e7",
-	"cmd/pql/claude_compat_test.go":                    "9c4cf9a9e98bc823c66745ddada08832c6dcbc9b3c8cc21c07306f06c65b9b5d",
+	"cmd/pql/claude_compat_test.go":                    "4a2157dea16db14bb2840a8e80a6b92f61588fb083bf132e3ef7559c4b75299f",
 }
 
 func processTestDigest(data []byte) (string, bool, error) {

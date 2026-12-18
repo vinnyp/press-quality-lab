@@ -80,7 +80,7 @@ func TestLiveClaudeCredentialScannerScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := newSteeringClaude(store.ClaudeCodeCopy{}, "", "", nil, "synthetic-claude-key", nil, trials.ContainsCredential, 0)
+	a := newSteeringClaude(store.ClaudeCodeCopy{}, "", "", nil, "synthetic-claude-key", "SYNTHETIC_DECLARED_CLAUDE", nil, trials.ContainsCredential, 0)
 	if !a.scan("synthetic-subject-key") || !a.scan("synthetic-claude-key") {
 		t.Fatal("artifact scanner lost a binding")
 	}

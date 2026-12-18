@@ -92,7 +92,7 @@ func newClaudeLaunchFixture(t *testing.T, binary, helper, mode string, controls 
 	if len(timeouts) > 0 {
 		timeout = timeouts[0]
 	}
-	a := newSteeringClaude(store.ClaudeCodeCopy{Path: copy.Path, Digest: hex.EncodeToString(copy.Sum[:])}, "synthetic-model", helper, []string{mark, mode}, "synthetic-claude-credential", workspace, nil, timeout)
+	a := newSteeringClaude(store.ClaudeCodeCopy{Path: copy.Path, Digest: hex.EncodeToString(copy.Sum[:])}, "synthetic-model", helper, []string{mark, mode}, "synthetic-claude-credential", "SYNTHETIC_DECLARED_CLAUDE", workspace, nil, timeout)
 	t.Cleanup(func() {
 		if err := a.Stop(); err != nil {
 			t.Error(err)

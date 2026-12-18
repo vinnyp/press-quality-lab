@@ -27,6 +27,7 @@ import (
 type steeringClaude struct {
 	copy                       store.ClaudeCodeCopy
 	model, command, credential string
+	credentialEnv              string
 	arguments                  []string
 	workspace                  *throwaway.Workspace
 	scan                       func(string) bool
@@ -46,6 +47,7 @@ type steeringClaude struct {
 	end                        string
 	timeout                    time.Duration
 	streamObserve              func(string, []byte)
+	controlObserve             func(string, string)
 }
 
 // claudeCleanup is owned by the waiter. Closing request asks for cleanup after
@@ -60,13 +62,13 @@ var _ agent.Agent = (*steeringClaude)(nil)
 var _ agent.OutputDrainer = (*steeringClaude)(nil)
 var _ agent.CredentialScanner = (*steeringClaude)(nil)
 
-func newSteeringClaude(copy store.ClaudeCodeCopy, model, command string, arguments []string, credential string, workspace *throwaway.Workspace, scanner func(string) bool, timeout time.Duration) *steeringClaude {
+func newSteeringClaude(copy store.ClaudeCodeCopy, model, command string, arguments []string, credential, credentialEnv string, workspace *throwaway.Workspace, scanner func(string) bool, timeout time.Duration) *steeringClaude {
 	matcher := livemask.New([]livemask.Credential{{Value: credential, Secret: true}}, nil)
 	overlap := 1
 	for _, form := range livemask.EncodeForms(credential) {
 		overlap = max(overlap, len(form.Text))
 	}
-	return &steeringClaude{timeout: timeout, copy: copy, model: model, command: command, arguments: append([]string(nil), arguments...), credential: credential, workspace: workspace, claudeCredential: matcher.ContainsCredential, scan: func(s string) bool { return matcher.ContainsCredential(s) || scanner != nil && scanner(s) }, overlap: overlap}
+	return &steeringClaude{timeout: timeout, copy: copy, model: model, command: command, arguments: append([]string(nil), arguments...), credential: credential, credentialEnv: credentialEnv, workspace: workspace, claudeCredential: matcher.ContainsCredential, scan: func(s string) bool { return matcher.ContainsCredential(s) || scanner != nil && scanner(s) }, overlap: overlap}
 }
 
 func (a *steeringClaude) ContainsClaudeCredential(s string) bool { return a.claudeCredential(s) }
@@ -298,7 +300,7 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 	}()
 	arguments := a.arguments
 	if len(arguments) == 1 && arguments[0] == "__pql_gateway" {
-		arguments = append(append([]string(nil), arguments...), "--socket", o.Socket, "--token", o.Token, "--build", o.BuildID, "--frame-bytes", strconv.FormatUint(uint64(o.FrameBytes), 10), "--credential-env", "CLAUDE_CODE_OAUTH_TOKEN")
+		arguments = append(append([]string(nil), arguments...), "--socket", o.Socket, "--token", o.Token, "--build", o.BuildID, "--frame-bytes", strconv.FormatUint(uint64(o.FrameBytes), 10), "--credential-env", a.credentialEnv)
 	}
 	configuration, err := steering.MCPConfig(a.command, arguments)
 	if err != nil {
@@ -482,6 +484,9 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 		defer func() { replyMu.Lock(); active = false; reply = nil; replyMu.Unlock() }()
 		if e = process.Input.SetWriteDeadline(deadlineOf(launchCtx)); e != nil {
 			return nil, e
+		}
+		if a.controlObserve != nil {
+			a.controlObserve(id, subtype)
 		}
 		if _, e = process.Input.Write(wire); e != nil {
 			return nil, errors.New("control request write failed")
