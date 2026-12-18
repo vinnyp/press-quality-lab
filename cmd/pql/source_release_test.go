@@ -98,7 +98,7 @@ func TestCollectionTestAPIBoundary(t *testing.T) {
 			pkg, function string
 			seams         []string
 		}{
-			{"cmd/pql", "parseLiveSeams", []string{"account-home", "clock", "exchange-bound", "known-fast", "live-agent", "origin-map", "relay-stop", "tls-root", "tls-verify-fail", "trial-kill-point", "trial-store-fault"}},
+			{"cmd/pql", "parseLiveSeams", []string{"account-home", "clock", "exchange-bound", "known-fast", "live-agent", "origin-map", "relay-stop", "tls-root", "tls-verify-fail", "trial-kill-point", "trial-store-fault", "trial-timeout"}},
 			{"cmd/pql-relay", "checkSeams", []string{"exchange-bound", "origin-map", "relay-stop", "tls-root", "tls-verify-fail"}},
 		} {
 			env := liveBoundaryEnvironment()

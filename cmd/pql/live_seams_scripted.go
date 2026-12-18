@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
+	"github.com/vinnyp/press-quality-lab/internal/steering"
 	"net/netip"
 	"net/url"
 	"os"
@@ -35,6 +36,11 @@ func parseLiveSeams(o commandOptions) (map[string]string, error) {
 			utc := t.UTC().Format(time.RFC3339)
 			if err != nil || value != utc {
 				return nil, fmt.Errorf("invalid clock seam")
+			}
+		case "trial-timeout":
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 1 || n >= 1200 || strconv.Itoa(n) != value {
+				return nil, fmt.Errorf("invalid trial timeout seam")
 			}
 		case "trial-store-fault":
 			if value != "scan" && value != "transcript" && value != "launch" && value != "sent" && value != "pools" && value != "observation" {
@@ -106,6 +112,7 @@ func configureLiveSeams(o commandOptions, c *relaywire.Config) error {
 		return err
 	}
 	delete(m, "clock")
+	delete(m, "trial-timeout")
 	delete(m, "trial-kill-point")
 	delete(m, "trial-store-fault")
 	delete(m, "account-home")
@@ -145,4 +152,16 @@ func configureSteeringClock(o commandOptions, d *grade.Dependencies) {
 	if err == nil && m["clock"] != "" {
 		d.SteeringNow = func() time.Time { return steeringNow(o) }
 	}
+}
+
+func steeringTrialTimeout(o commandOptions) time.Duration {
+	value := fmt.Sprint(steering.Profile()["trial_timeout_seconds"])
+	if m, err := parseLiveSeams(o); err == nil && m["trial-timeout"] != "" {
+		value = m["trial-timeout"]
+	}
+	timeout, err := time.ParseDuration(value + "s")
+	if err != nil {
+		panic(err)
+	}
+	return timeout
 }

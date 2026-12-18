@@ -121,3 +121,62 @@ func TestClockOffsetRefusedByCommand(t *testing.T) {
 		}
 	}
 }
+
+func TestTrialTimeoutSeamParsing(t *testing.T) {
+	for _, value := range []string{"1", "1199"} {
+		m, err := parseLiveSeams(commandOptions{Mode: "live", Seams: []string{"trial-timeout=" + value}})
+		if err != nil || m["trial-timeout"] != value {
+			t.Fatalf("value %q: seams=%v error=%v", value, m, err)
+		}
+	}
+	for _, row := range []struct{ name, value, fault string }{
+		{"Zero", "0", "invalid trial timeout seam"},
+		{"ProfileLimit", "1200", "invalid trial timeout seam"},
+		{"Negative", "-1", "invalid trial timeout seam"},
+		{"Plus", "+5", "invalid trial timeout seam"},
+		{"LeadingZero", "01", "invalid trial timeout seam"},
+		{"NonNumber", "abc", "invalid trial timeout seam"},
+		{"Empty", "", "invalid seam"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			_, err := parseLiveSeams(commandOptions{Mode: "live", Seams: []string{"trial-timeout=" + row.value}})
+			if err == nil || err.Error() != row.fault {
+				t.Fatalf("value %q: error=%v, want %s", row.value, err, row.fault)
+			}
+		})
+	}
+}
+
+func TestTrialTimeoutRelaySeams(t *testing.T) {
+	c := relaywire.Config{}
+	o := commandOptions{Mode: "live", Seams: []string{"trial-timeout=1", "exchange-bound=64", "relay-stop=1", "tls-verify-fail=true"}}
+	if err := configureLiveSeams(o, &c); err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]string
+	if err := json.Unmarshal(c.Seams, &got); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"exchange-bound": "64", "relay-stop": "1", "tls-verify-fail": "true"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("relay seams=%v, want %v", got, want)
+	}
+}
+
+func TestSteeringTrialTimeout(t *testing.T) {
+	for _, row := range []struct {
+		name  string
+		seams []string
+		want  time.Duration
+	}{
+		{"Default", nil, 1200 * time.Second},
+		{"OneSecond", []string{"trial-timeout=1"}, time.Second},
+		{"UpperLimit", []string{"trial-timeout=1199"}, 1199 * time.Second},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			if got := steeringTrialTimeout(commandOptions{Mode: "live", Seams: row.seams}); got != row.want {
+				t.Fatalf("timeout=%s, want %s", got, row.want)
+			}
+		})
+	}
+}
