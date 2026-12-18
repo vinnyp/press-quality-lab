@@ -162,3 +162,49 @@ func TestSteeringRelayCredentialEvent(t *testing.T) {
 		})
 	}
 }
+
+func TestSteeringEventEmissionPosition(t *testing.T) {
+	// LS27 pairs the rejected first emission with the only journal entry for
+	// fate, but section 22 attaches evidence to the call whose result it is.
+	var trial pql.SteeringTrial
+	if err := json.Unmarshal([]byte(`{
+ "Snapshot":{"End":"result"},
+ "Observations":{
+  "Messages":[{"Value":{"id":"message_a","content":[
+   {"type":"tool_use","id":"rejected","name":"mcp__service__echo_result","input":{}},
+   {"type":"tool_use","id":"sent","name":"mcp__service__echo_result","input":{}}]}}],
+  "Calls":[{"Message":0,"Name":"echo_result","Arguments":{},"Rejected":true},
+           {"Message":0,"Name":"echo_result","Arguments":{}}]},
+ "Arrivals":[
+  {"Channel":"stdout","Text":"{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"id\":\"rejected\"},{\"type\":\"tool_use\",\"id\":\"sent\"}]}}"},
+  {"Channel":"journal","Order":1},
+  {"Channel":"stdout","Text":"{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"rejected\",\"is_error\":true}]}}"},
+  {"Channel":"stdout","Text":"{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"sent\",\"content\":[]}]}}"}],
+ "Journal":[{"Order":1,"Tool":"echo_result","Arguments":{},"Outcome":"forwarded","Result":{"isError":false,"content":[]},"CredentialSeen":true}],
+ "Exchanges":[{"Invocation":"trial:segment:call:1","Class":"remote-failed","Response":{"status":500},"Attribution":{"closed":"completed"}}]
+}`), &trial); err != nil {
+		t.Fatal(err)
+	}
+	facts, err := pql.SteeringTrialFacts(trial, []string{"echo_result"}, []string{"echo_result"}, nil, livemask.New(nil, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	decision, err := steering.DecideTrial(facts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(decision.Calls) != 2 || decision.Calls[0].Fate != "forwarded" || decision.Calls[1].Fate != "unjournaled" {
+		t.Fatalf("fate pairing changed: %+v", decision.Calls)
+	}
+	if len(decision.Events) != 2 || decision.Events[0].Row != "upstream_failure" || decision.Events[1].Row != "subject_credential_seen" {
+		t.Fatalf("events = %+v", decision.Events)
+	}
+	for _, event := range decision.Events {
+		if event.Call == nil || *event.Call != 1 {
+			t.Fatalf("event %s call = %v; want emission position 1", event.Row, event.Call)
+		}
+	}
+	if len(decision.Upstream) != 1 || decision.Upstream[0].Call == nil || *decision.Upstream[0].Call != 1 {
+		t.Fatalf("upstream = %+v; want emission position 1", decision.Upstream)
+	}
+}

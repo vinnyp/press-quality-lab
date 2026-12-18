@@ -58,6 +58,9 @@ func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string,
 
 		f.Journal = append(f.Journal, steering.Arrival{Name: a.Tool, Arguments: args, Fate: fate, SubjectError: (fate == "forwarded" && result.IsError) || len(a.RPCError) > 0, SubjectExited: a.SubjectExited, CredentialSeen: a.CredentialSeen})
 	}
+	if err := steeringEventCalls(t, &f, masker); err != nil {
+		return f, err
+	}
 	owner := func(invocation string) *uint64 {
 		_, n, ok := strings.Cut(invocation, ":call:")
 		if !ok {

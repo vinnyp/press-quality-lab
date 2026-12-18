@@ -6,6 +6,11 @@ import (
 	"os"
 	"runtime/debug"
 
+	"github.com/vinnyp/press-quality-lab/internal/jcs"
+	"github.com/vinnyp/press-quality-lab/internal/livemask"
+	"github.com/vinnyp/press-quality-lab/internal/steering"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+
 	"github.com/vinnyp/press-quality-lab/internal/agent"
 	"github.com/vinnyp/press-quality-lab/internal/gatewaywire"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
@@ -121,4 +126,97 @@ func liveSteeringTranscript(_ int, trial steeringTrial) ([]store.TranscriptLine,
 		lines = append(lines, line)
 	}
 	return lines, nil
+}
+
+// steeringEventCalls uses tool-result identities to attach journal evidence to
+// the emission that received it. LS27 fate pairing remains a separate multiset
+// operation, including client-rejected emissions.
+func steeringEventCalls(trial steeringTrial, facts *steering.TrialFacts, masker *livemask.Masker) error {
+	type block struct {
+		Type      string          `json:"type"`
+		ID        string          `json:"id"`
+		Name      string          `json:"name"`
+		ToolUseID string          `json:"tool_use_id"`
+		Content   json.RawMessage `json:"content"`
+		IsError   bool            `json:"is_error"`
+	}
+	type message struct {
+		Content []block `json:"content"`
+	}
+	positions := map[string]uint64{}
+	var position uint64
+	for _, m := range trial.Observations.Messages {
+		var value message
+		if json.Unmarshal(m.Value, &value) != nil {
+			continue
+		}
+		for _, b := range value.Content {
+			if b.Type != "tool_use" {
+				continue
+			}
+			for _, name := range facts.Served {
+				if b.Name == "mcp__service__"+name {
+					positions[b.ID] = position
+					position++
+					break
+				}
+			}
+		}
+	}
+	key := func(call steering.Emission, content json.RawMessage, isError bool) (string, error) {
+		if len(content) == 0 {
+			content = json.RawMessage("null")
+		}
+		value, err := steeringArguments(content, masker)
+		if err != nil {
+			return "", err
+		}
+		return jcs.Digest(strictjson.Array{call.Name, call.Arguments, value, isError})
+	}
+	replies := map[string][]uint64{}
+	for _, arrival := range trial.Arrivals {
+		if arrival.Channel != "stdout" {
+			continue
+		}
+		var event struct {
+			Type    string  `json:"type"`
+			Message message `json:"message"`
+		}
+		if json.Unmarshal([]byte(arrival.Text), &event) != nil || event.Type != "user" {
+			continue
+		}
+		for _, b := range event.Message.Content {
+			index, ok := positions[b.ToolUseID]
+			if b.Type != "tool_result" || !ok || index >= uint64(len(facts.Calls)) {
+				continue
+			}
+			digest, err := key(facts.Calls[index], b.Content, b.IsError)
+			if err != nil {
+				return err
+			}
+			replies[digest] = append(replies[digest], index)
+		}
+	}
+	for i, entry := range trial.Journal {
+		if len(entry.Result) == 0 {
+			continue
+		}
+		var result struct {
+			Content json.RawMessage `json:"content"`
+			IsError bool            `json:"isError"`
+		}
+		if err := json.Unmarshal(entry.Result, &result); err != nil {
+			return err
+		}
+		digest, err := key(steering.Emission{Name: entry.Tool, Arguments: facts.Journal[i].Arguments}, result.Content, result.IsError)
+		if err != nil {
+			return err
+		}
+		if queue := replies[digest]; len(queue) > 0 {
+			index := queue[0]
+			facts.Journal[i].EventCall = &index
+			replies[digest] = queue[1:]
+		}
+	}
+	return nil
 }
