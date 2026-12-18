@@ -106,10 +106,11 @@ LS32 counts "the stream's bytes" toward the 64 MiB bound without saying where th
 
 ### E-18. An `assistant` or `user` event `pql` cannot read (2026-12-18)
 
-LS30 gives `transcript_truncated` for a stream line that is not one JSON object, and says nothing of an `assistant` or `user` event that is one but whose `message` or `message.content` has another shape. The owner's rulings follow the oracle where it reads such an event and fail closed where it fails:
+LS30 gives `transcript_truncated` for a stream line that is not one JSON object, and says nothing of an `assistant` or `user` event that is one but whose `message` or `message.content` has another shape. The owner's rulings follow the oracle where it reads such an event as one with tool results, and otherwise fail closed:
 
-- An `assistant` event whose `message` is not an object, or whose `message.content` is absent, null or not an array, errors the trial as `transcript_truncated` and `pql` stops Claude Code, so no call is classified from a message `pql` could not read. The oracle fails on each of these.
+- An `assistant` event whose `message` is not an object, or whose `message.content` is absent, null or not an array, errors the trial as `transcript_truncated` and `pql` stops Claude Code, so no call is classified from a message `pql` could not read.
 - A `user` event with no `message`, or whose `message.content` is absent or null, yields no tool results and the trial goes on, as the oracle's pass over `user` events reads it. Any other `user` event whose `message` is not an object or whose `message.content` is not an array errors the trial as above.
+- The oracle fails on most of these shapes but reads a few as an event with no blocks: a `user` event whose `message.content` is a number, a boolean, an empty string or an empty object, and an `assistant` event whose `message.content` is an empty string or an empty object. `pql` fails these closed too, a deliberate departure the owner chose for shapes Claude Code does not send.
 
 ### E-19. A stdout line the store cannot hold as a value (2026-12-18)
 
@@ -117,4 +118,4 @@ json-shapes §22 stores a stdout line as `value` or `raw`. A line can be one JSO
 
 ### E-20. The engine's bound on a reported cost (2026-12-18)
 
-LS29 and the oracle accept any non-negative number as a `result` event's cost. `pql` reads the cost as an exact decimal and bounds the work: a cost whose normalized form needs more than 4,096 digits, or whose exponent has more than 6 significant digits, is a cost `pql` cannot classify (E-13), so the trial records `transcript_unclassified`. The owner kept both bounds. A cost Claude Code reports never comes near either.
+LS29 and the oracle accept any non-negative number as a `result` event's cost. `pql` reads the cost as an exact decimal and bounds the work: a cost whose normalized form needs more than 4,096 digits, or which is non-zero and has an exponent of more than 6 significant digits, is a cost `pql` cannot classify (E-13), so the trial records `transcript_unclassified`. The owner kept both bounds. A cost Claude Code reports never comes near either.
