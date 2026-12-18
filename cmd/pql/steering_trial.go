@@ -97,15 +97,20 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		launch, prompt := o.Launch.Launch, o.Launch.Prompt
 		return &agent.LaunchFailure{Launch: &launch, Prompt: &prompt, Row: row, Step: step, Cause: cause, Cost: trial.Session.Cost}
 	}
-	reportLocked := func(row string) {
-		if o.RelayError != nil {
-			if relayErr := o.RelayError(); isSteeringEngineFault(relayErr) {
-				if !errors.Is(observationErr, relayErr) {
-					observeErrorLocked(relayErr)
-				}
-				return
-			}
+	holdRelayFaultLocked := func() bool {
+		if o.RelayError == nil {
+			return false
 		}
+		relayErr := o.RelayError()
+		if !isSteeringEngineFault(relayErr) {
+			return false
+		}
+		if !errors.Is(observationErr, relayErr) {
+			observeErrorLocked(relayErr)
+		}
+		return true
+	}
+	reportEvidenceLocked := func(row string) {
 		if promptSent.Load() && ctx.Err() != nil && log.Snapshot().End == "" {
 			if e := log.ReportEvidence("operator_interrupt"); e != nil {
 				observeErrorLocked(&steeringEngineFault{e})
@@ -138,15 +143,12 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			}
 		}
 	}
-	addCurrentLaunchRows := func() {
-		if o.RelayError != nil {
-			if relayErr := o.RelayError(); isSteeringEngineFault(relayErr) {
-				if !errors.Is(observationErr, relayErr) {
-					observeErrorLocked(relayErr)
-				}
-				return
-			}
+	reportLocked := func(row string) {
+		if !holdRelayFaultLocked() {
+			reportEvidenceLocked(row)
 		}
+	}
+	addLaunchRowsLocked := func() {
 		// Launch returns its own failed step after stopping its helper.
 		// That cleanup is no independent helper failure.
 		if helperClosedBeforePrompt && !agentLaunchFailed {
@@ -157,6 +159,11 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		}
 		if o.RelayEnded != nil && o.RelayEnded() {
 			launchRows = append(launchRows, "launch_relay")
+		}
+	}
+	addCurrentLaunchRows := func() {
+		if !holdRelayFaultLocked() {
+			addLaunchRowsLocked()
 		}
 	}
 	report := func(row string) {
@@ -252,17 +259,11 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		<-stopped
 		observeMu.Lock()
 		defer observeMu.Unlock()
-		if o.RelayError != nil {
-			if relayErr := o.RelayError(); isSteeringEngineFault(relayErr) {
-				if !errors.Is(observationErr, relayErr) {
-					observeErrorLocked(relayErr)
-				}
-			}
+		relayFaultHeld := holdRelayFaultLocked()
+		if o.RelayEnded != nil && o.RelayEnded() && promptSent.Load() && !relayFaultHeld && !isSteeringEngineFault(observationErr) {
+			reportEvidenceLocked("relay_failure")
 		}
-		if o.RelayEnded != nil && o.RelayEnded() && promptSent.Load() && !isSteeringEngineFault(observationErr) {
-			reportLocked("relay_failure")
-		}
-		err = errors.Join(err, stopErr, observationErr)
+		err = steeringJoinUnseen(errors.Join(err, stopErr), observationErr)
 		trial.Snapshot = log.Snapshot()
 		if trial.Snapshot.End == "harness_stop" || trial.Snapshot.End == "interrupt" {
 			supported := false
@@ -282,7 +283,9 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			if isSteeringEngineFault(err) {
 				return
 			}
-			addCurrentLaunchRows()
+			if !relayFaultHeld {
+				addLaunchRowsLocked()
+			}
 			var failed *agent.LaunchFailure
 			if errors.As(err, &failed) {
 				launchRows = append(launchRows, failed.Row)
@@ -342,8 +345,19 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			relayFailed = true
 		} else if frame.Lifetime {
 			observeMu.Lock()
+			defer observeMu.Unlock()
+			addCurrentLaunchRows()
+			if isSteeringEngineFault(observationErr) {
+				return observationErr
+			}
+			row, _, decideErr := steering.DecideLaunch(launchRows, nil)
+			if decideErr != nil {
+				return decideErr
+			}
+			if row != "" {
+				return launchFailure(row, 2, errors.New("launch evidence reported before subject start: "+row))
+			}
 			launchStep = 3
-			observeMu.Unlock()
 		}
 		return openErr
 	}
@@ -460,7 +474,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		observeMu.Lock()
 		defer observeMu.Unlock()
 		// The second check, before Claude Code starts, also catches a relay
-		// engine fault; recording it here skips the listener's setup.
+		// engine fault; the first skips listener setup, the second Claude Code's start.
 		addCurrentLaunchRows()
 		if isSteeringEngineFault(observationErr) {
 			return errSteeringFaultHeld
@@ -642,6 +656,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		return trial, err
 	}
 	trial.Session, err = a.Launch(launchContext, o.Launch)
+	// A plain Launch error is an engine fault and must not be hidden behind launch_helper.
 	agentLaunchFailed = err != nil
 	if err != nil {
 		return trial, err
@@ -899,4 +914,18 @@ func steeringInvocationError(err error) error {
 		return &steeringEngineFault{err}
 	}
 	return err
+}
+
+// steeringJoinUnseen adds held faults only when the final error lacks them.
+func steeringJoinUnseen(err, held error) error {
+	if held == nil || errors.Is(err, held) {
+		return err
+	}
+	if joined, ok := held.(interface{ Unwrap() []error }); ok {
+		for _, child := range joined.Unwrap() {
+			err = steeringJoinUnseen(err, child)
+		}
+		return err
+	}
+	return errors.Join(err, held)
 }

@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/agent"
+	"github.com/vinnyp/press-quality-lab/internal/mcp"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 )
 
@@ -39,6 +41,12 @@ func TestSteeringHeldLaunchRows(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			o := base
 			watching := false
+			subjectStarted := false
+			budget := o.Gateway.Subject.Budget
+			o.Gateway.Subject.Budget = func(d time.Duration) (mcp.Timing, error) {
+				subjectStarted = true
+				return budget(d)
+			}
 			o.WatchReports = func(string, func([]relaywire.Exchange, []relaywire.Refusal)) func() {
 				watching = true
 				return func() {}
@@ -66,7 +74,7 @@ func TestSteeringHeldLaunchRows(t *testing.T) {
 			a.send = func() (agent.Observations, error) { sent = true; return agent.Observations{End: "result"}, nil }
 			trial, err := runSteeringTrial(context.Background(), a, o)
 			if row.cause == "" {
-				if err != nil || a.launches != 1 || !sent || !marked || trial.Snapshot.End != "result" {
+				if !subjectStarted || err != nil || a.launches != 1 || !sent || !marked || trial.Snapshot.End != "result" {
 					t.Fatalf("control: launches=%d sent=%t marked=%t end=%s error=%v", a.launches, sent, marked, trial.Snapshot.End, err)
 				}
 				return
@@ -75,6 +83,12 @@ func TestSteeringHeldLaunchRows(t *testing.T) {
 			if !errors.As(err, &failure) || failure.Row != row.want {
 				t.Fatalf("launch failure=%+v error=%v want=%s", failure, err, row.want)
 			}
+			if row.step == 2 && subjectStarted {
+				t.Error("step 2 failure started the subject server")
+			}
+			if row.step == 2 && failure.Step != 2 {
+				t.Errorf("failure step=%d want=2", failure.Step)
+			}
 			if row.step < 4 && watching {
 				t.Error("held row continued beyond step 3")
 			}
@@ -82,5 +96,21 @@ func TestSteeringHeldLaunchRows(t *testing.T) {
 				t.Fatalf("held row continued launch: launches=%d sent=%t marked=%t end=%s failure_cost=%v session_cost=%v", a.launches, sent, marked, trial.Snapshot.End, failure.Cost, trial.Session.Cost)
 			}
 		})
+	}
+}
+
+func TestSteeringHeldLifetimeEngineFault(t *testing.T) {
+	o := loggedTrialOptions(t)
+	started := false
+	budget := o.Gateway.Subject.Budget
+	o.Gateway.Subject.Budget = func(d time.Duration) (mcp.Timing, error) { started = true; return budget(d) }
+	cause := &steeringEngineFault{errors.New("synthetic lifetime engine fault")}
+	var held error
+	o.RelayError = func() error { return held }
+	o.Gateway.Relay.OpenReady = func(relaywire.Open) error { held = cause; return nil }
+	_, err := runSteeringTrial(context.Background(), &heldLaunchAgent{}, o)
+	var failure *agent.LaunchFailure
+	if !errors.Is(err, cause) || errors.As(err, &failure) || started {
+		t.Fatalf("error=%v launch_failure=%v subject_started=%t", err, failure, started)
 	}
 }

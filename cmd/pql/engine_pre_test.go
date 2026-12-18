@@ -51,7 +51,7 @@ func TestTrialEngineFaultDuringLaunch(t *testing.T) {
 
 func TestTrialEngineRelayBeforePrompt(t *testing.T) {
 	base := loggedTrialOptions(t)
-	for _, order := range []string{"before_agent", "watcher_first", "body_first", "before_send", "defer_only"} {
+	for _, order := range []string{"before_agent", "watcher_first", "body_first", "before_send", "defer_only", "open_ready", "between_checks"} {
 		t.Run(order, func(t *testing.T) {
 			o := base
 			fault := &relaywire.ClientFault{Err: &steeringEngineFault{errors.New("synthetic relay engine fault")}}
@@ -72,6 +72,19 @@ func TestTrialEngineRelayBeforePrompt(t *testing.T) {
 				}
 				return nil
 			}
+			o.Gateway.Relay.Close = func(context.Context, relaywire.Close) error { return o.RelayError() }
+			o.Gateway.Relay.OpenReady = func(relaywire.Open) error {
+				if order == "open_ready" {
+					failed.Store(true)
+				}
+				return o.RelayError()
+			}
+			if order == "between_checks" {
+				o.WatchReports = func(string, func([]relaywire.Exchange, []relaywire.Refusal)) func() {
+					failed.Store(true)
+					return func() {}
+				}
+			}
 			marks, sends := 0, 0
 			o.StorePromptSent = func() error { marks++; return nil }
 			if order == "before_agent" {
@@ -79,7 +92,7 @@ func TestTrialEngineRelayBeforePrompt(t *testing.T) {
 			}
 			a := &loggedTrialAgent{}
 			a.launch = func() error {
-				if order == "before_agent" {
+				if order == "before_agent" || order == "open_ready" || order == "between_checks" {
 					t.Error("Claude Code started after a relay engine fault at step 3")
 				}
 				if order != "before_send" {
@@ -145,5 +158,29 @@ func TestTrialEngineRelayReportGuard(t *testing.T) {
 	trial, err := runSteeringTrial(context.Background(), a, o)
 	if !errors.Is(err, fault) || trial.Snapshot.End != "" || len(trial.Snapshot.Evidence) != 0 || a.evidenceStops.Load() == 0 {
 		t.Fatalf("snapshot=%+v stops=%d error=%v", trial.Snapshot, a.evidenceStops.Load(), err)
+	}
+}
+
+func TestTrialEngineRelayDeferSingleRead(t *testing.T) {
+	o := loggedTrialOptions(t)
+	finalizing, reads := false, 0
+	fault := &relaywire.ClientFault{Err: &steeringEngineFault{errors.New("synthetic relay engine fault")}}
+	o.Gateway.Relay.Close = func(context.Context, relaywire.Close) error { finalizing = true; return nil }
+	o.RelayError = func() error {
+		if !finalizing {
+			return nil
+		}
+		reads++
+		if reads > 1 {
+			return fault
+		}
+		return nil
+	}
+	o.RelayEnded = func() bool { return false }
+	launchErr := errors.New("synthetic launch failure")
+	a := &loggedTrialAgent{launch: func() error { return launchErr }}
+	trial, err := runSteeringTrial(context.Background(), a, o)
+	if reads != 1 || !errors.Is(err, launchErr) || errors.Is(err, fault) || trial.Snapshot.End != "" || len(trial.Snapshot.Evidence) != 0 {
+		t.Fatalf("reads=%d snapshot=%+v error=%v", reads, trial.Snapshot, err)
 	}
 }
