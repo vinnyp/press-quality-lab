@@ -176,3 +176,27 @@ func TestSteeringControlReplyOrder(t *testing.T) {
 		t.Fatalf("reply matched another request: %s %v", got, err)
 	}
 }
+
+func TestSteeringAbsentLiveAgentContent(t *testing.T) {
+	raw, err := os.ReadFile("../../docs/specs/steering-collection-1.0/cases/case-148/case.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []struct {
+		name   string
+		script any
+		want   bool
+	}{
+		{"renamed", nil, true}, {"scripted", "script.json", false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			c := steeringJSON(raw)
+			c["id"] = "renamed_example"
+			step := object(list(c["steps"])[0])
+			step["script"] = row.script
+			if steeringNeedsAbsentLiveAgent(step) != row.want {
+				t.Fatal("incorrect absent live agent treatment")
+			}
+		})
+	}
+}

@@ -149,8 +149,17 @@ func TestClaudeConcurrentStop(t *testing.T) {
 }
 func TestClaudeHeldPipe(t *testing.T) {
 	path := claudeHelper(t)
+	p, lines, _ := claudeStart(t, path, "child")
+	select {
+	case line := <-lines:
+		var pid int
+		if _, err := fmt.Sscanf(line, "%d", &pid); err != nil || pid <= 0 {
+			t.Fatal("invalid held child pid")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("missing held child pid")
+	}
 	start := time.Now()
-	p, _, _ := claudeStart(t, path, "child")
 	r := p.Wait()
 	if time.Since(start) > 500*time.Millisecond {
 		t.Fatal("held pipe exceeded drain bound")

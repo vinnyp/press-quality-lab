@@ -291,7 +291,7 @@ func steeringExecute(t *testing.T, engine, binary, source string, c map[string]a
 		if hasScript {
 			args = append(args, "--agent", "scripted", "--agent-script", scriptPath, "--trial-store", trials)
 		}
-		if c["id"] == "case-148" {
+		if steeringNeedsAbsentLiveAgent(step) {
 			args = append(args, "--seam", "live-agent=none")
 		}
 		if cap, ok := step["steering_cap"].(string); ok {
@@ -794,4 +794,16 @@ func steeringToolCount(c, listing map[string]any) {
 			apply(object(edit)["form_config"])
 		}
 	}
+}
+
+func steeringNeedsAbsentLiveAgent(step map[string]any) bool {
+	refusal := object(object(object(step["expect"])["report"])["refusal"])
+	_, hasScript := step["script"]
+	steeringScope := false
+	for _, scope := range list(step["scope"]) {
+		if scope == "steering" {
+			steeringScope = true
+		}
+	}
+	return hasScript && step["script"] == nil && step["request"] == "grade" && steeringScope && refusal["rule"] == "QL1" && refusal["cause"] == "mode_usage"
 }

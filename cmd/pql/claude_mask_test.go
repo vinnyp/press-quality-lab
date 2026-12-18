@@ -2,9 +2,11 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/record"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"io"
 	"strings"
 	"testing"
@@ -107,6 +109,80 @@ func TestClaudeEngineErrorBeforeEscape(t *testing.T) {
 		code := run([]string{"grade", "synthetic.json"}, strings.NewReader(""), &out, &diagnostic)
 		if code != 70 || diagnostic.String() != "pql: fault=***************************\n" {
 			t.Fatal("engine error escaped before Claude masking")
+		}
+	}
+}
+
+// Literal QL23 forms, calculated independently from the UTF-8 inputs.
+var claudeEncodingRows = []struct {
+	value string
+	forms []string
+}{
+	{"synthetic&<>\\u0041", []string{"synthetic&<>\\u0041", "c3ludGhldGljJjw+XHUwMDQx", "c3ludGhldGljJjw-XHUwMDQx", "73796e746865746963263c3e5c7530303431", "73796E746865746963263C3E5C7530303431", "%73%79%6E%74%68%65%74%69%63%26%3C%3E%5C%75%30%30%34%31", "%73%79%6e%74%68%65%74%69%63%26%3c%3e%5c%75%30%30%34%31", "synthetic%26%3C%3E%5Cu0041", "synthetic%26%3c%3e%5cu0041", "\\u0073\\u0079\\u006E\\u0074\\u0068\\u0065\\u0074\\u0069\\u0063\\u0026\\u003C\\u003E\\u005C\\u0075\\u0030\\u0030\\u0034\\u0031", "\\u0073\\u0079\\u006e\\u0074\\u0068\\u0065\\u0074\\u0069\\u0063\\u0026\\u003c\\u003e\\u005c\\u0075\\u0030\\u0030\\u0034\\u0031", "N5bnRoZXRpYyY8Plx1MDA0M", "zeW50aGV0aWMmPD5cdTAwND"}},
+	{"9876543210123456789", []string{"9876543210123456789", "OTg3NjU0MzIxMDEyMzQ1Njc4OQ==", "OTg3NjU0MzIxMDEyMzQ1Njc4OQ", "39383736353433323130313233343536373839", "%39%38%37%36%35%34%33%32%31%30%31%32%33%34%35%36%37%38%39", "\\u0039\\u0038\\u0037\\u0036\\u0035\\u0034\\u0033\\u0032\\u0031\\u0030\\u0031\\u0032\\u0033\\u0034\\u0035\\u0036\\u0037\\u0038\\u0039", "OTg3NjU0MzIxMDEyMzQ1Njc4O", "k4NzY1NDMyMTAxMjM0NTY3OD", "5ODc2NTQzMjEwMTIzNDU2Nzg5"}},
+}
+
+func TestClaudeErrorAndStreamsEncodingValues(t *testing.T) {
+	original := runGrade
+	t.Cleanup(func() { runGrade = original })
+	for _, row := range claudeEncodingRows {
+		for i, form := range row.forms {
+			runGrade = func(o commandOptions) error {
+				o.Masker.SetLive(livemask.New(nil, nil))
+				o.Masker.SetClaudeCredential(livemask.NewClaudeCredential(row.value))
+				for _, w := range []io.Writer{o.Output, o.Diagnostic} {
+					if _, err := io.WriteString(w, "field="+form+"\n"); err != nil {
+						return err
+					}
+				}
+				return errors.New("fault=" + form)
+			}
+			var out, diagnostic bytes.Buffer
+			code := run([]string{"grade", "synthetic.json"}, strings.NewReader(""), &out, &diagnostic)
+			stars := strings.Repeat("*", len(form))
+			if code != 70 || out.String() != "field="+stars+"\n" || diagnostic.String() != "field="+stars+"\npql: fault="+stars+"\n" {
+				t.Fatalf("error and stream form %d", i)
+			}
+			m := record.NewMasker(nil, nil)
+			m.SetClaudeCredential(livemask.NewClaudeCredential(row.value))
+			diagnostic.Reset()
+			steeringTrialDiagnostic(&diagnostic, m, func(s string) bool { return strings.Contains(s, form) }, errors.New("fault="+form))
+			if diagnostic.String() != "pql: steering trial: fault="+stars+"\n" {
+				t.Fatalf("trial diagnostic form %d", i)
+			}
+		}
+	}
+}
+
+func TestClaudeReportEncodingValues(t *testing.T) {
+	original := runGrade
+	t.Cleanup(func() { runGrade = original })
+	for _, row := range claudeEncodingRows {
+		for _, form := range row.forms {
+			runGrade = func(o commandOptions) error {
+				o.Masker.SetClaudeCredential(livemask.NewClaudeCredential(row.value))
+				var value any = form
+				if form == "9876543210123456789" {
+					value = strictjson.Number(form)
+				}
+				o.Result.Refusal = strictjson.Object{"rule": "QL1", "cause": value}
+				return nil
+			}
+			var out, diagnostic bytes.Buffer
+			if code := run([]string{"grade", "synthetic.json", "--json"}, strings.NewReader(""), &out, &diagnostic); code != 0 {
+				t.Fatal("report command failed")
+			}
+			var report struct {
+				Refusal struct {
+					Cause string `json:"cause"`
+				} `json:"refusal"`
+			}
+			if err := json.Unmarshal(diagnostic.Bytes(), &report); err != nil {
+				t.Fatal(err)
+			}
+			if report.Refusal.Cause != strings.Repeat("*", len(form)) {
+				t.Fatal("report credential survived")
+			}
 		}
 	}
 }

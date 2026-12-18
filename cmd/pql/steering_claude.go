@@ -343,11 +343,12 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 	if err != nil {
 		return report, &steeringEngineFault{err}
 	}
-	var credentialSeen, overflow atomic.Bool
+	var credentialSeen, overflow, launchComplete, claudeSeen atomic.Bool
 	var replyMu sync.Mutex
 	var active bool
 	var reply []byte
 	var stderrSuffix []byte
+	var pendingClaude bool
 	ready := make(chan struct{}, 1)
 	notifyReady := func() {
 		select {
@@ -358,7 +359,12 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 	process, err := unconfined.StartClaude(unconfined.ClaudeOptions{
 		Path: a.copy.Path, Directory: trial.Work, Args: args, Environment: environment,
 		StderrLimit: 1048576, ScanOverlap: a.overlap, LineLimit: steering.StreamMaxBytes + 1,
-		Scan: func(raw []byte) bool { return a.scan(string(raw)) },
+		Scan: func(raw []byte) bool {
+			if a.claudeCredential(string(raw)) {
+				claudeSeen.Store(true)
+			}
+			return a.scan(string(raw))
+		},
 		Chunk: func(channel string, raw []byte) {
 			if channel == "stderr" {
 				a.outputMu.Lock()
@@ -376,21 +382,38 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 				}
 			}
 		},
-		Found: func(string) {
+		Found: func(channel string) {
 			credentialSeen.Store(true)
+			if channel == "stdout" && launchComplete.Load() && claudeSeen.Load() {
+				a.outputMu.Lock()
+				if a.endFixedLocked() {
+					if a.credentialFound != nil {
+						a.credentialFound()
+					}
+				} else {
+					pendingClaude = true
+				}
+				a.outputMu.Unlock()
+			}
 			notifyReady()
 		},
 		Line: func(raw []byte, count int) {
 			a.outputMu.Lock()
 			defer a.outputMu.Unlock()
-			if a.endFixedLocked() {
-				return
-			}
-			if a.streamObserve != nil {
+			if a.streamObserve != nil && !a.endFixedLocked() {
 				a.streamObserve("stdout", raw)
 			}
 			if o.Observe != nil {
 				o.Observe(raw)
+			}
+			if pendingClaude {
+				pendingClaude = false
+				if a.credentialFound != nil {
+					a.credentialFound()
+				}
+			}
+			if a.endFixedLocked() {
+				return
 			}
 			if a.parser != nil {
 				if a.fixedEnd != nil {
@@ -599,7 +622,11 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 	report.OutputStyle, report.PermissionMode = "default", "default"
 	report.Tools = append([]string(nil), o.Served...)
 	report.Servers = []agent.Server{{Name: "service", Status: "connected", Tools: append([]string(nil), o.Served...)}}
-	return report, finish(false, false, 8, errors.New("claude code launch evidence refused"))
+	err = finish(false, false, 8, errors.New("claude code launch evidence refused"))
+	if err == nil {
+		launchComplete.Store(true)
+	}
+	return report, err
 }
 
 func deadlineOf(ctx context.Context) time.Time { deadline, _ := ctx.Deadline(); return deadline }

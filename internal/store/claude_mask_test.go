@@ -149,3 +149,57 @@ func claudeTestJSON(t *testing.T, value string) json.RawMessage {
 	}
 	return raw
 }
+
+// Literal QL23 forms, calculated independently from the UTF-8 inputs.
+var claudeEncodingRows = []struct {
+	value string
+	forms []string
+}{
+	{"synthetic&<>\\u0041", []string{"synthetic&<>\\u0041", "c3ludGhldGljJjw+XHUwMDQx", "c3ludGhldGljJjw-XHUwMDQx", "73796e746865746963263c3e5c7530303431", "73796E746865746963263C3E5C7530303431", "%73%79%6E%74%68%65%74%69%63%26%3C%3E%5C%75%30%30%34%31", "%73%79%6e%74%68%65%74%69%63%26%3c%3e%5c%75%30%30%34%31", "synthetic%26%3C%3E%5Cu0041", "synthetic%26%3c%3e%5cu0041", "\\u0073\\u0079\\u006E\\u0074\\u0068\\u0065\\u0074\\u0069\\u0063\\u0026\\u003C\\u003E\\u005C\\u0075\\u0030\\u0030\\u0034\\u0031", "\\u0073\\u0079\\u006e\\u0074\\u0068\\u0065\\u0074\\u0069\\u0063\\u0026\\u003c\\u003e\\u005c\\u0075\\u0030\\u0030\\u0034\\u0031", "N5bnRoZXRpYyY8Plx1MDA0M", "zeW50aGV0aWMmPD5cdTAwND"}},
+	{"9876543210123456789", []string{"9876543210123456789", "OTg3NjU0MzIxMDEyMzQ1Njc4OQ==", "OTg3NjU0MzIxMDEyMzQ1Njc4OQ", "39383736353433323130313233343536373839", "%39%38%37%36%35%34%33%32%31%30%31%32%33%34%35%36%37%38%39", "\\u0039\\u0038\\u0037\\u0036\\u0035\\u0034\\u0033\\u0032\\u0031\\u0030\\u0031\\u0032\\u0033\\u0034\\u0035\\u0036\\u0037\\u0038\\u0039", "OTg3NjU0MzIxMDEyMzQ1Njc4O", "k4NzY1NDMyMTAxMjM0NTY3OD", "5ODc2NTQzMjEwMTIzNDU2Nzg5"}},
+}
+
+func TestClaudeStoredEncodingValues(t *testing.T) {
+	for _, row := range claudeEncodingRows {
+		s := trialStoreForTest(t)
+		s.SetClaudeCredential(livemask.NewClaudeCredential(row.value))
+		const subject = "/synthetic/subject.json"
+		for _, form := range row.forms {
+			raw := claudeTestJSON(t, form)
+			if form == "9876543210123456789" {
+				raw = json.RawMessage(form)
+			}
+			if err := s.WriteLaunch(subject, LaunchRecord{Launch: 1, Model: form, Sampling: raw}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.WriteTranscript(subject, 1, []TranscriptLine{{Channel: "stdout", Value: raw}}); err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"launch.json", "transcript.jsonl"} {
+				data, err := os.ReadFile(filepath.Join(s.launchDir(subject, 1), name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				var doc map[string]any
+				if err := json.Unmarshal(data, &doc); err != nil {
+					t.Fatal(err)
+				}
+				field := "value"
+				if name == "launch.json" {
+					field = "sampling"
+				}
+				if doc[field] != strings.Repeat("*", len(form)) {
+					t.Fatal("masked JSON value missing")
+				}
+				if name == "launch.json" && doc["model"] != strings.Repeat("*", len(form)) {
+					t.Fatal("masked trial field missing")
+				}
+				for _, forbidden := range row.forms {
+					if bytes.Contains(data, []byte(forbidden)) {
+						t.Fatal("encoded stored value survived")
+					}
+				}
+			}
+		}
+	}
+}

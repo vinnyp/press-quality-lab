@@ -3,6 +3,7 @@ package record
 import (
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"io"
 	"sort"
 	"strings"
@@ -209,7 +210,61 @@ func (m *Masker) transform(s string, final bool) (string, string) {
 	out, _ := livemask.MaskArtifact(coveredText(s[:end], covered, replacementBytes), m.ClaudeCredential())
 	return out, s[end:]
 }
-func (m *Masker) Mask(s string) string { out, _ := m.transform(s, true); return out }
+
+// Mask also accepts complete structured artifacts from the command report funnel.
+// Decode them before masking so escaped strings and numeric credentials remain JSON.
+func (m *Masker) Mask(s string) string {
+	trimmed := strings.TrimSpace(s)
+	if m.ClaudeCredential() != nil && len(trimmed) > 0 && (trimmed[0] == '{' || trimmed[0] == '[') {
+		parsed, ok := strictjson.Read([]byte(s), strictjson.Bounds{Bytes: len(s), Depth: len(s) + 1, NumberChars: len(s), ExponentDigits: len(s)}, nil)
+		if ok {
+			changed := false
+			mask := func(raw string) string { out, _ := m.transform(raw, true); changed = changed || out != raw; return out }
+			var walk func(any) any
+			walk = func(v any) any {
+				switch x := v.(type) {
+				case string:
+					return mask(x)
+				case strictjson.Number:
+					out := mask(string(x))
+					if out != string(x) {
+						return out
+					}
+					return x
+				case strictjson.Array:
+					for i := range x {
+						x[i] = walk(x[i])
+					}
+					return x
+				case strictjson.Object:
+					keys := make([]string, 0, len(x))
+					for k := range x {
+						keys = append(keys, k)
+					}
+					sort.Strings(keys)
+					out := strictjson.Object{}
+					for _, k := range keys {
+						out[mask(k)] = walk(x[k])
+					}
+					return out
+				default:
+					return v
+				}
+			}
+			parsed = walk(parsed)
+			if changed {
+				out := string(strictjson.AppendValue(nil, parsed))
+				if strings.HasSuffix(s, "\n") {
+					out += "\n"
+				}
+				return out
+			}
+			return s
+		}
+	}
+	out, _ := m.transform(s, true)
+	return out
+}
 
 // MaskingWriter retains trailing context across write boundaries.
 // A caller must flush at the process's exit funnel.

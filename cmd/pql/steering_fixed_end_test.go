@@ -28,6 +28,8 @@ func TestSteeringClaudeFixedOutput(t *testing.T) {
 		{"Usage", assistant + `{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}` + "\n" + later + claudeResultLine, "", "harness_stop", "usage_limit", 1},
 		{"Permission", `{"type":"system","subtype":"init","permissionMode":"dontAsk"}` + "\n" + later + claudeResultLine, "", "harness_stop", "permission_mode", 0},
 		{"CredentialLine", assistant + strings.Replace(later, "later-model", "synthetic-claude-credential", 1) + claudeResultLine, "", "harness_stop", "claude_credential_seen", 1},
+		{"CredentialAfterResult", assistant + claudeResultLine + strings.Replace(later, "later-model", "synthetic-claude-credential", 1), "", "result", "claude_credential_seen", 1},
+		{"CredentialOmitted", assistant + claudeResultLine + strings.Repeat("x", steering.StreamMaxBytes+2) + "synthetic-claude-credential\n", "", "result", "claude_credential_seen", 1},
 		{"GatewayExit", "", "synthetic-gateway-stop", "harness_stop", "gateway_failure", 0},
 		{"GatewayStop", assistant + later + claudeResultLine, "", "harness_stop", "gateway_failure", 0},
 		{"CredentialStderr", "", "synthetic-claude-credential", "harness_stop", "claude_credential_seen", 0},
@@ -35,7 +37,11 @@ func TestSteeringClaudeFixedOutput(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage}, time.Second)
 			writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(row.stream), 0600)
-			meta, err := json.Marshal(map[string]any{"stream_end": "exit", "stderr": row.stderr})
+			streamEnd := "exit"
+			if row.name == "CredentialOmitted" {
+				streamEnd = "ignore"
+			}
+			meta, err := json.Marshal(map[string]any{"stream_end": streamEnd, "stderr": row.stderr})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -52,7 +58,11 @@ func TestSteeringClaudeFixedOutput(t *testing.T) {
 					t.Error(e)
 				}
 			}
+			observedCredential := 0
 			f.options.Observe = func(raw []byte) {
+				if strings.Contains(string(raw), "synthetic-claude-credential") {
+					observedCredential++
+				}
 				if row.name == "GatewayExit" && strings.Contains(string(raw), "synthetic-gateway-stop") {
 					if e := log.ReportEvidence("gateway_failure"); e != nil {
 						t.Error(e)
@@ -84,6 +94,7 @@ func TestSteeringClaudeFixedOutput(t *testing.T) {
 				t.Fatal(err)
 			}
 			lines = nil
+			observedCredential = 0
 			if err = log.PromptSent(); err != nil {
 				t.Fatal(err)
 			}
@@ -97,11 +108,20 @@ func TestSteeringClaudeFixedOutput(t *testing.T) {
 				t.Fatalf("end=%s models=%v calls=%v", out.End, out.Models, out.Calls)
 			}
 			if row.evidence == "claude_credential_seen" || row.evidence == "gateway_failure" {
-				if snap := log.Snapshot(); snap.End != "harness_stop" || len(snap.Evidence) != 1 || snap.Evidence[0].Row != row.evidence {
+				snap := log.Snapshot()
+				if snap.End != row.end || len(snap.Evidence) != 1 || snap.Evidence[0].Row != row.evidence {
 					t.Fatalf("credential end: %+v", snap)
 				}
+				if (row.name == "CredentialAfterResult" || row.name == "CredentialOmitted") && !snap.Evidence[0].AfterEnd {
+					t.Fatal("late credential was not marked after end")
+				}
+			} else if row.name == "Result" && len(log.Snapshot().Evidence) != 0 {
+				t.Fatal("control reported credential")
 			} else if strings.Join(out.Evidence, ",") != row.evidence {
 				t.Fatalf("rows=%v", out.Evidence)
+			}
+			if row.name == "CredentialAfterResult" && observedCredential != 1 {
+				t.Fatal("late stdout line was not observed")
 			}
 			if row.name == "Usage" || row.name == "Permission" {
 				snap := log.Snapshot()
@@ -120,7 +140,7 @@ func TestSteeringClaudeFixedOutput(t *testing.T) {
 			if row.name == "Usage" && (len(lines) != 2 || !strings.Contains(lines[1], "rate_limit_event")) {
 				t.Fatalf("usage boundary lines=%v", lines)
 			}
-			if row.name == "CredentialLine" && len(lines) != 2 {
+			if (row.name == "CredentialLine" || row.name == "CredentialAfterResult" || row.name == "CredentialOmitted") && len(lines) != 2 {
 				t.Fatalf("credential boundary retained %d lines", len(lines))
 			}
 			f.cleaned(t)
