@@ -106,8 +106,15 @@ LS32 counts "the stream's bytes" toward the 64 MiB bound without saying where th
 
 ### E-18. An `assistant` or `user` event `pql` cannot read (2026-12-18)
 
-LS30 gives `transcript_truncated` for a stream line that is not one JSON object, and says nothing of an `assistant` or `user` event that is one but whose `message` is not an object or whose `message.content` is not an array. The oracle does not settle it: it fails on such an event. The owner chose to fail closed: the trial errors as `transcript_truncated` and `pql` stops Claude Code, so no call is classified from a message `pql` could not read.
+LS30 gives `transcript_truncated` for a stream line that is not one JSON object, and says nothing of an `assistant` or `user` event that is one but whose `message` or `message.content` has another shape. The owner's rulings follow the oracle where it reads such an event and fail closed where it fails:
+
+- An `assistant` event whose `message` is not an object, or whose `message.content` is absent, null or not an array, errors the trial as `transcript_truncated` and `pql` stops Claude Code, so no call is classified from a message `pql` could not read. The oracle fails on each of these.
+- A `user` event with no `message`, or whose `message.content` is absent or null, yields no tool results and the trial goes on, as the oracle's pass over `user` events reads it. Any other `user` event whose `message` is not an object or whose `message.content` is not an array errors the trial as above.
 
 ### E-19. A stdout line the store cannot hold as a value (2026-12-18)
 
-json-shapes §22 stores a stdout line as `value` or `raw`. A line can be one JSON object to the stream parser, which reads it as the oracle does, yet hold something the store's canonical form cannot carry: a duplicate key, a lone surrogate, a number outside binary64, or nesting deeper than 10,000 levels. The owner accepted the split: the parser still reads such a line as an object, and the transcript keeps it as `raw`, its masked text.
+json-shapes §22 stores a stdout line as `value` or `raw`. A line can be one JSON object to the stream parser, which reads it as the oracle does, yet hold something the store's canonical form cannot carry: a duplicate key, a lone surrogate, a number outside binary64, or nesting deeper than 9,999 levels, since the stored transcript line wraps the value in one more level and a reader of the store stops at 10,000. The owner accepted the split: the parser still reads such a line as an object, and the transcript keeps it as `raw`, its masked text.
+
+### E-20. The engine's bound on a reported cost (2026-12-18)
+
+LS29 and the oracle accept any non-negative number as a `result` event's cost. `pql` reads the cost as an exact decimal and bounds the work: a cost whose normalized form needs more than 4,096 digits, or whose exponent has more than 6 significant digits, is a cost `pql` cannot classify (E-13), so the trial records `transcript_unclassified`. The owner kept both bounds. A cost Claude Code reports never comes near either.
