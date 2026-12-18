@@ -1,0 +1,138 @@
+package unconfined
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"sync"
+	"time"
+
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
+)
+
+// ClaudeOptions describes a process only; Args excludes argv[0]. Environment is
+// exact, including when empty. Callbacks run on the readers and must return
+// promptly; they may call Stop, but must not call Drain or Wait. Scan and Found
+// can run concurrently for the two channels.
+type ClaudeOptions struct {
+	Path, Directory   string
+	Args, Environment []string
+	StderrLimit       int
+	Line              func([]byte, int)
+	Scan              func([]byte) bool
+	Found             func(string)
+}
+
+// ClaudeProcess owns its input, two readers and the group termination owner.
+// The caller may write Input until Wait returns; CloseInput ends its input.
+type ClaudeProcess struct {
+	Input          *os.File
+	PID            int
+	stop           chan struct{}
+	done           chan struct{}
+	once           sync.Once
+	inputOnce      sync.Once
+	inputErr       error
+	stdout, stderr *claudeReader
+	result         ClaudeResult
+}
+
+// ClaudeResult reports observed process and pipe facts without a trial verdict.
+type ClaudeResult struct {
+	State             *os.ProcessState
+	StopRequested     bool
+	GroupMayBeRunning bool
+	Stderr            []byte
+	Err               error
+}
+
+// StartClaude starts an executable through the checked unconfined launcher.
+func StartClaude(o ClaudeOptions) (*ClaudeProcess, error) {
+	if o.StderrLimit < 0 {
+		return nil, fmt.Errorf("negative stderr limit")
+	}
+	var files []*os.File
+	for range 3 {
+		r, w, err := os.Pipe()
+		if err != nil {
+			for _, f := range files {
+				err = errors.Join(err, f.Close())
+			}
+			return nil, err
+		}
+		files = append(files, r, w)
+	}
+	proc, err := (Launcher{}).StartInDirectory(o.Path, o.Directory, append([]string{o.Path}, o.Args...), append([]string{}, o.Environment...), []*os.File{files[0], files[3], files[5]})
+	if err != nil {
+		for _, f := range files {
+			err = errors.Join(err, f.Close())
+		}
+		return nil, err
+	}
+	closeErr := errors.Join(files[0].Close(), files[3].Close(), files[5].Close())
+	p := &ClaudeProcess{Input: files[1], PID: proc.Pid, stop: make(chan struct{}), done: make(chan struct{})}
+	p.stdout = newClaudeReader(files[2], "stdout", o)
+	p.stderr = newClaudeReader(files[4], "stderr", o)
+	go p.stdout.run()
+	go p.stderr.run()
+	go p.own(proc, closeErr)
+	return p, nil
+}
+
+// Stop records and requests a stop without waiting for a reader or owner.
+func (p *ClaudeProcess) Stop() { p.once.Do(func() { close(p.stop) }) }
+
+// CloseInput is safe to repeat, including concurrently with process cleanup.
+func (p *ClaudeProcess) CloseInput() error {
+	p.inputOnce.Do(func() { p.inputErr = p.Input.Close() })
+	return p.inputErr
+}
+
+// Drain waits for the stdout reader to consume currently available complete
+// lines. It never delivers an incomplete line. Callbacks must return promptly.
+func (p *ClaudeProcess) Drain() error { return p.stdout.drain() }
+
+// Wait returns after reaping and bounded pipe draining. It may be called again.
+func (p *ClaudeProcess) Wait() ClaudeResult {
+	<-p.done
+	r := p.result
+	r.Stderr = append([]byte(nil), r.Stderr...)
+	return r
+}
+
+func (p *ClaudeProcess) own(proc *os.Process, launchErr error) {
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
+	err := launchErr
+	waiting := true
+	for waiting {
+		select {
+		case <-p.stop:
+			waiting = false
+		case <-ticker.C:
+			exited, e := throwaway.ProcessExited(proc.Pid)
+			err = errors.Join(err, e)
+			if exited || e != nil {
+				waiting = false
+			}
+		}
+	}
+	_, endErr := throwaway.EndLiveGroup(proc.Pid)
+	ended, groupErr := throwaway.GroupEnded(proc.Pid)
+	state, waitErr := proc.Wait()
+	// Match process.go's drain bound, including escaped children holding a pipe.
+	deadline := time.Now().Add(100 * time.Millisecond)
+	outDeadlineErr := p.stdout.end(deadline)
+	errDeadlineErr := p.stderr.end(deadline)
+	inputErr := p.CloseInput()
+	<-p.stdout.done
+	<-p.stderr.done
+	requested := false
+	select {
+	case <-p.stop:
+		requested = true
+	default:
+	}
+	p.result = ClaudeResult{State: state, StopRequested: requested, GroupMayBeRunning: !ended || groupErr != nil, Stderr: p.stderr.kept, Err: errors.Join(err, endErr, groupErr, waitErr, inputErr, outDeadlineErr, errDeadlineErr, p.stdout.err, p.stderr.err)}
+	close(p.done)
+}

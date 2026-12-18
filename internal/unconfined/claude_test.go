@@ -1,0 +1,221 @@
+package unconfined
+
+import (
+	"bytes"
+	"fmt"
+	"path/filepath"
+	"reflect"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
+)
+
+func claudeHelper(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "process")
+	suitebuild.Build(t, "internal/unconfined/testdata/claude-process", "", path)
+	return path
+}
+func claudeStart(t *testing.T, path string, args ...string) (*ClaudeProcess, chan string, chan string) {
+	t.Helper()
+	lines := make(chan string, 256)
+	found := make(chan string, 256)
+	p, err := StartClaude(ClaudeOptions{Path: path, Directory: t.TempDir(), Args: args, Environment: []string{}, StderrLimit: 8,
+		Line: func(b []byte, n int) {
+			if len(b) != n {
+				panic("incorrect byte count")
+			}
+			lines <- string(b)
+		},
+		Scan: func(b []byte) bool { return bytes.Contains(b, []byte("synthetic-credential")) }, Found: func(c string) { found <- c }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		p.Stop()
+		r := p.Wait()
+		if r.Err != nil || r.GroupMayBeRunning {
+			t.Errorf("cleanup: %+v", r)
+		}
+	})
+	return p, lines, found
+}
+func claudeLine(t *testing.T, ch <-chan string, want string) {
+	t.Helper()
+	select {
+	case got := <-ch:
+		if got != want {
+			t.Fatalf("line %q want %q", got, want)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("missing line")
+	}
+}
+func claudeWrite(t *testing.T, p *ClaudeProcess, s string) {
+	t.Helper()
+	if _, err := fmt.Fprintln(p.Input, s); err != nil {
+		t.Fatal(err)
+	}
+}
+func claudeDrain(t *testing.T, p *ClaudeProcess) {
+	t.Helper()
+	start := time.Now()
+	if err := p.Drain(); err != nil {
+		t.Fatal(err)
+	}
+	if time.Since(start) > 100*time.Millisecond {
+		t.Fatal("drain exceeded 100 ms")
+	}
+}
+func TestClaudeLinesAndExit(t *testing.T) {
+	p, lines, _ := claudeStart(t, claudeHelper(t), "exit", "7")
+	r := p.Wait()
+	if r.State == nil || r.State.ExitCode() != 7 {
+		t.Fatalf("exit %+v", r)
+	}
+	for _, s := range []string{"first\r\n", "second\n", "last"} {
+		claudeLine(t, lines, s)
+	}
+	if len(lines) != 0 {
+		t.Fatal("extra lines")
+	}
+}
+func TestClaudeSplitAndDrain(t *testing.T) {
+	p, lines, found := claudeStart(t, claudeHelper(t), "interactive")
+	claudeLine(t, lines, "ready\n")
+	claudeDrain(t, p)
+	claudeWrite(t, p, "split")
+	// stderr witnesses that the partial stdout write has completed.
+	claudeLine(t, found, "stderr")
+	claudeDrain(t, p)
+	if len(lines) != 0 {
+		t.Fatal("partial line delivered")
+	}
+	claudeLine(t, lines, "partial\n")
+	claudeDrain(t, p)
+	if len(lines) != 0 {
+		t.Fatal("line delivered twice")
+	}
+	claudeWrite(t, p, "line")
+	time.Sleep(20 * time.Millisecond)
+	claudeDrain(t, p)
+	claudeLine(t, lines, "line\n")
+}
+func TestClaudeCredentialAndStderrBound(t *testing.T) {
+	path := claudeHelper(t)
+	for _, mode := range []string{"out", "err", "overflow"} {
+		t.Run(mode, func(t *testing.T) {
+			p, lines, found := claudeStart(t, path, "interactive")
+			claudeLine(t, lines, "ready\n")
+			claudeWrite(t, p, mode)
+			channel := "stderr"
+			if mode == "out" {
+				channel = "stdout"
+			}
+			claudeLine(t, found, channel)
+			claudeWrite(t, p, "quit")
+			r := p.Wait()
+			if mode == "overflow" && !reflect.DeepEqual(r.Stderr, []byte("xxxxxxxx")) {
+				t.Fatalf("stderr %q", r.Stderr)
+			}
+		})
+	}
+}
+func TestClaudeConcurrentStop(t *testing.T) {
+	p, lines, _ := claudeStart(t, claudeHelper(t), "ignore")
+	claudeLine(t, lines, "ready\n")
+	start := time.Now()
+	var wg sync.WaitGroup
+	for range 100 {
+		wg.Go(p.Stop)
+	}
+	wg.Wait()
+	if time.Since(start) > 100*time.Millisecond {
+		t.Fatal("Stop waited for process cleanup")
+	}
+	r := p.Wait()
+	elapsed := time.Since(start)
+	if elapsed < 1900*time.Millisecond || elapsed > 4*time.Second {
+		t.Fatalf("TERM grace %s", elapsed)
+	}
+	if !r.StopRequested || r.GroupMayBeRunning || r.State == nil || r.State.ExitCode() != -1 {
+		t.Fatalf("stop %+v", r)
+	}
+}
+func TestClaudeHeldPipe(t *testing.T) {
+	path := claudeHelper(t)
+	start := time.Now()
+	p, _, _ := claudeStart(t, path, "child")
+	r := p.Wait()
+	if time.Since(start) > 500*time.Millisecond {
+		t.Fatal("held pipe exceeded drain bound")
+	}
+	if r.State.ExitCode() != 0 {
+		t.Fatalf("exit %+v", r)
+	}
+	// The escaped helper has a fixed lifetime; leave none running on return.
+	time.Sleep(2100 * time.Millisecond)
+}
+
+func TestClaudeLaunchContract(t *testing.T) {
+	t.Setenv("PQL_PROCESS_FOREIGN", "foreign")
+	directory := t.TempDir()
+	p, err := StartClaude(ClaudeOptions{Path: claudeHelper(t), Directory: directory, Args: []string{"contract", "exact", directory}, Environment: []string{"PQL_PROCESS_EXACT=given"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { p.Stop(); p.Wait() })
+	r := p.Wait()
+	if r.Err != nil || r.State.ExitCode() != 0 {
+		t.Fatalf("launch contract %+v", r)
+	}
+}
+
+func TestClaudeFloodStop(t *testing.T) {
+	path := claudeHelper(t)
+	for _, mode := range []string{"flood_out", "flood_err"} {
+		t.Run(mode, func(t *testing.T) {
+			ready := make(chan struct{})
+			var once sync.Once
+			p, err := StartClaude(ClaudeOptions{Path: path, Directory: t.TempDir(), Args: []string{mode}, StderrLimit: 8, Scan: func([]byte) bool { once.Do(func() { close(ready) }); return false }})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { p.Stop(); p.Wait() })
+			select {
+			case <-ready:
+			case <-time.After(3 * time.Second):
+				t.Fatal("no flood output")
+			}
+			claudeDrain(t, p)
+			p.Stop()
+			r := p.Wait()
+			if r.Err != nil || r.GroupMayBeRunning {
+				t.Fatalf("flood cleanup %+v", r)
+			}
+			if mode == "flood_err" && string(r.Stderr) != "xxxxxxxx" {
+				t.Fatalf("stderr %q", r.Stderr)
+			}
+		})
+	}
+}
+
+func TestClaudeScansAfterStop(t *testing.T) {
+	p, lines, found := claudeStart(t, claudeHelper(t), "term")
+	claudeLine(t, lines, "ready\n")
+	p.Stop()
+	r := p.Wait()
+	if r.Err != nil || !r.StopRequested || r.State.ExitCode() != 0 {
+		t.Fatalf("TERM output %+v", r)
+	}
+	seen := map[string]bool{}
+	for len(found) > 0 {
+		seen[<-found] = true
+	}
+	if !reflect.DeepEqual(seen, map[string]bool{"stdout": true, "stderr": true}) {
+		t.Fatalf("scanned channels %v", seen)
+	}
+	claudeLine(t, lines, "synthetic-credential\n")
+}
