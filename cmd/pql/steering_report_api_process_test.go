@@ -30,7 +30,7 @@ func TestSteeringArrivingReports(t *testing.T) {
 	}
 	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
 	subject := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
-	for _, scenario := range []string{"before", "exchange_after", "refusal_after"} {
+	for _, scenario := range []string{"before", "exchange_after", "refusal_after", "relay_between"} {
 		t.Run(scenario, func(t *testing.T) {
 			work := t.TempDir()
 			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

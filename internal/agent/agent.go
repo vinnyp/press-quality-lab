@@ -9,7 +9,8 @@ import (
 
 // Agent is launched once per trial. Send receives the complete user text;
 // its caller owns framing, durable marks, masking, and journal comparison.
-// Stop may be called concurrently with Send and must unblock it.
+// Stop may be called more than once, concurrently with Send, and must unblock it.
+// It returns a StopError when the agent may still be running.
 type Agent interface {
 	Launch(context.Context, LaunchOptions) (SessionReport, error)
 	Send(context.Context, string) (Observations, error)
@@ -21,6 +22,11 @@ type LaunchOptions struct {
 	Launch                         uint64
 	Prompt, Socket, Token, BuildID string
 	FrameBytes                     uint32
+	// End fixes the trial end and cost once, before stopping the process or
+	// closing its connection. Report evidence found earlier through Observe
+	// first. It is valid only after the prompt has been sent; calling it during
+	// Launch is an engine fault. Send must still return the complete observations.
+	End func(end string, cost *string)
 	// Observe receives each raw stream or standard-error chunk as it arrives.
 	Observe func([]byte)
 }
@@ -99,3 +105,17 @@ type Observations struct {
 type CredentialScanner interface {
 	ContainsClaudeCredential(string) bool
 }
+
+// PromptWriteError reports a user prompt that could not be written to the agent.
+// No result or reported trial cost can be attributed to that prompt.
+type PromptWriteError struct{ Cause error }
+
+func (e *PromptWriteError) Error() string { return "write agent prompt: " + e.Cause.Error() }
+func (e *PromptWriteError) Unwrap() error { return e.Cause }
+
+// StopError reports a stop that could not confirm the agent has stopped.
+// The agent may still be running and spending money.
+type StopError struct{ Cause error }
+
+func (e *StopError) Error() string { return "stop agent: " + e.Cause.Error() }
+func (e *StopError) Unwrap() error { return e.Cause }

@@ -16,7 +16,7 @@ import (
 // steeringTrialFacts adapts a completed trial after the final relay report and
 // credential learning barrier. The caller supplies the final trial masker.
 func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string, masker *livemask.Masker) (steering.TrialFacts, error) {
-	f := steering.TrialFacts{Served: served, Acceptable: acceptable, Forbidden: forbidden, End: t.Observations.End, Models: steeringModels(t.Observations.Models), ModelRefusals: len(t.Observations.Refusals), AfterEnd: t.CredentialAfterEnd}
+	f := steering.TrialFacts{Served: served, Acceptable: acceptable, Forbidden: forbidden, End: t.Snapshot.End, Evidence: t.Snapshot.Evidence, Models: steeringModels(t.Observations.Models), ModelRefusals: len(t.Observations.Refusals)}
 	for _, c := range t.Observations.Calls {
 		args, err := steeringArguments(c.Arguments, masker)
 		if err != nil {
@@ -121,43 +121,10 @@ func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string,
 		}
 		f.Traffic = traffic
 	}
-	for _, e := range t.Observations.Evidence {
-		switch e {
-		case "api_retry":
-			f.APIRetry = true
-		case "model_service":
-			f.ErrorSuccess = true
-			f.AfterEnd = true
-		case "usage_limit":
-			f.UsageRejected = true
-			f.AfterEnd = true
-		case "transcript_truncated":
-			f.Truncated = true
-			f.AfterEnd = true
-		case "transcript_unclassified":
-			f.Unclassified = true
-			f.AfterEnd = true
-		case "permission_mode":
-			f.PermissionDenied = true
-		case "gateway_failure":
-			f.GatewayFailed = true
-		case "record_bound":
-			f.RecordBound = true
-		case "claude_credential_seen":
-			f.ClaudeCredential = true
-		case "relay_failure":
-			f.RelayFailed = true
-		case "operator_interrupt":
-			f.Interrupt = true
-		case "request_bound":
-			f.RequestBound = true
-		}
+	for i := max(0, len(f.Traffic)-t.LateReports); i < len(f.Traffic); i++ {
+		f.Traffic[i].AfterEnd = true
 	}
-	for _, model := range f.Models {
-		if model == "<synthetic>" {
-			f.SyntheticMessage = true
-		}
-	}
+
 	return f, nil
 }
 

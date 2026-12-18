@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -84,7 +85,11 @@ func TestServerShutdownPreservesForwarded(t *testing.T) {
 	s := fixture(t, f.fakeSubject, "")
 	s.subject = f
 	f.server = s
-	request(t, s, "1", "tools/call", `{"name":"echo"}`)
+	raw, err := s.respond("connection_1", []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo"}}`))
+	var withheld *WithheldError
+	if !errors.As(err, &withheld) || raw != nil {
+		t.Fatalf("shutdown reply=%s error=%v", raw, err)
+	}
 	if got := s.CallJournal()[0].Outcome; got != "forwarded" {
 		t.Fatalf("shutdown fate = %s want forwarded", got)
 	}

@@ -107,7 +107,7 @@ func TestTrialFirstRelevantAndOutcome(t *testing.T) {
 		})
 	}
 	f := decisionFacts("echo_result")
-	f.APIRetry = true
+	f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "model_service", AfterEnd: true})
 	d := decide(t, f)
 	if errorRow(d) != "model_service" || !d.ErrorAfterEnd || d.Outcome != "held" || d.End != "result" {
 		t.Fatalf("errored outcome required by LS28: %+v", d)
@@ -122,19 +122,46 @@ func TestTrialCaseRowsAndEnds(t *testing.T) {
 		after                   bool
 		change                  func(*steering.TrialFacts)
 	}{
-		{"case-070", "operator_interrupt", "interrupt", "run", false, func(f *steering.TrialFacts) { f.Interrupt = true }},
-		{"case-218", "claude_credential_seen", "harness_stop", "run", false, func(f *steering.TrialFacts) { f.ClaudeCredential = true }},
-		{"case-052", "relay_failure", "harness_stop", "run", false, func(f *steering.TrialFacts) { f.RelayFailed = true }},
-		{"case-051", "usage_limit", "result", "run", true, func(f *steering.TrialFacts) { f.UsageRejected = true; f.AfterEnd = true }},
+		{"case-070", "operator_interrupt", "interrupt", "run", false, func(f *steering.TrialFacts) {
+			f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "operator_interrupt", AfterEnd: false})
+			f.End = "interrupt"
+		}},
+		{"case-218", "claude_credential_seen", "harness_stop", "run", false, func(f *steering.TrialFacts) {
+			f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "claude_credential_seen", AfterEnd: false})
+			f.End = "harness_stop"
+		}},
+		{"case-052", "relay_failure", "harness_stop", "run", false, func(f *steering.TrialFacts) {
+			f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "relay_failure", AfterEnd: false})
+			f.End = "harness_stop"
+		}},
+		{"case-051", "usage_limit", "result", "run", true, func(f *steering.TrialFacts) {
+			f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "usage_limit", AfterEnd: true})
+		}},
 		{"case-072", "recovered", "interrupt", "trial", true, func(f *steering.TrialFacts) { f.Recovered = true }},
-		{"case-048", "model_service", "result", "trial", true, func(f *steering.TrialFacts) { f.ErrorSuccess = true; f.AfterEnd = true }},
-		{"case-049", "model_service", "turn_limit", "trial", true, func(f *steering.TrialFacts) { f.APIRetry = true; f.End = "turn_limit" }},
+		{"case-048", "model_service", "result", "trial", true, func(f *steering.TrialFacts) {
+			f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "model_service", AfterEnd: true})
+		}},
+		{"case-049", "model_service", "turn_limit", "trial", true, func(f *steering.TrialFacts) {
+			f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "model_service", AfterEnd: true})
+			f.End = "turn_limit"
+		}},
 		{"case-046", "transcript_truncated", "no_result", "trial", true, func(f *steering.TrialFacts) { f.End = "no_result" }},
-		{"case-050", "transcript_truncated", "result", "trial", true, func(f *steering.TrialFacts) { f.Truncated = true; f.AfterEnd = true }},
-		{"case-047", "transcript_unclassified", "harness_stop", "trial", true, func(f *steering.TrialFacts) { f.Unclassified = true; f.AfterEnd = true }},
-		{"case-225", "permission_mode", "harness_stop", "trial", false, func(f *steering.TrialFacts) { f.PermissionDenied = true }},
+		{"case-050", "transcript_truncated", "result", "trial", true, func(f *steering.TrialFacts) {
+			f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "transcript_truncated", AfterEnd: true})
+		}},
+		{"case-047", "transcript_unclassified", "harness_stop", "trial", true, func(f *steering.TrialFacts) {
+			f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "transcript_unclassified", AfterEnd: true})
+			f.End = "harness_stop"
+		}},
+		{"case-225", "permission_mode", "harness_stop", "trial", false, func(f *steering.TrialFacts) {
+			f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "permission_mode", AfterEnd: false})
+			f.End = "harness_stop"
+		}},
 		{"case-024", "call_mismatch", "result", "trial", true, func(f *steering.TrialFacts) { f.Calls = nil }},
-		{"case-116", "gateway_failure", "harness_stop", "trial", false, func(f *steering.TrialFacts) { f.GatewayFailed = true }},
+		{"case-116", "gateway_failure", "harness_stop", "trial", false, func(f *steering.TrialFacts) {
+			f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "gateway_failure", AfterEnd: false})
+			f.End = "harness_stop"
+		}},
 		{"case-115", "record_bound", "harness_stop", "trial", false, func(f *steering.TrialFacts) {
 			for len(f.Calls) < 4097 {
 				f.Calls = append(f.Calls, steering.Emission{Name: "echo_result", Arguments: strictjson.Object{}, Unsent: true})
@@ -146,7 +173,7 @@ func TestTrialCaseRowsAndEnds(t *testing.T) {
 		{"case-045", "", "timeout", "", false, func(f *steering.TrialFacts) { f.End = "timeout" }},
 	}
 	for _, row := range rows {
-		t.Run(row.caseID+"/"+row.row, func(t *testing.T) {
+		t.Run(strings.ReplaceAll(row.caseID, "-", "_")+"_"+row.row, func(t *testing.T) {
 			// Confirm the cited case still declares the row/end this test models.
 			data, err := os.ReadFile("../../docs/specs/steering-collection-1.0/cases/" + row.caseID + "/case.json")
 			if err != nil {
@@ -205,7 +232,7 @@ func TestTrialCountedEvidence(t *testing.T) {
 		{"case-039", func(f *steering.TrialFacts) { f.Traffic = []steering.Traffic{{Bound: true}} }, "exchange_bound"},
 		{"case-040", func(f *steering.TrialFacts) { f.ModelRefusals = 1 }, "model_refusal"},
 	} {
-		t.Run(row.name, func(t *testing.T) {
+		t.Run(strings.ReplaceAll(row.name, "-", "_"), func(t *testing.T) {
 			f := decisionFacts("echo_result")
 			row.change(&f)
 			d := decide(t, f)
@@ -218,7 +245,7 @@ func TestTrialCountedEvidence(t *testing.T) {
 			}
 		})
 	}
-	t.Run("case-036", func(t *testing.T) {
+	t.Run("case_036", func(t *testing.T) {
 		f := decisionFacts("echo_result")
 		for _, x := range []struct {
 			class  string
@@ -241,30 +268,28 @@ func TestTrialCountedEvidence(t *testing.T) {
 
 func TestTrialErrorPrecedenceAndTiming(t *testing.T) {
 	f := decisionFacts("echo_result")
-	f.RequestBound = true
-	f.UsageRejected = true
-	f.APIRetry = true
-	f.GatewayFailed = true
+	f.Evidence = []steering.RowEvidence{{Row: "request_bound"}, {Row: "usage_limit"}, {Row: "model_service", AfterEnd: true}, {Row: "gateway_failure"}}
+	f.End = "harness_stop"
 	d := decide(t, f)
 	if errorRow(d) != "request_bound" || d.ErrorLevel != "run" || d.End != "harness_stop" {
 		t.Fatalf("request bound: %+v", d)
 	}
-	f.Interrupt = true
+	f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "operator_interrupt", AfterEnd: false})
+	f.End = "interrupt"
 	d = decide(t, f)
 	if errorRow(d) != "operator_interrupt" || d.End != "interrupt" {
 		t.Fatalf("interrupt: %+v", d)
 	}
 	f = decisionFacts("echo_result")
-	f.APIRetry = true
-	f.SyntheticMessage = true
+	f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "model_service", AfterEnd: true})
+	f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "model_service", AfterEnd: false})
+	f.End = "harness_stop"
 	d = decide(t, f)
 	if errorRow(d) != "model_service" || d.ErrorAfterEnd || d.End != "harness_stop" {
 		t.Fatalf("synthetic message must stop immediately: %+v", d)
 	}
 	f = decisionFacts("echo_result")
-	f.UsageRejected = true
-	f.ErrorSuccess = true
-	f.AfterEnd = true
+	f.Evidence = append(f.Evidence, steering.RowEvidence{Row: "usage_limit", AfterEnd: true}, steering.RowEvidence{Row: "model_service", AfterEnd: true})
 	d = decide(t, f)
 	if errorRow(d) != "usage_limit" || d.End != "result" {
 		t.Fatalf("usage precedence: %+v", d)

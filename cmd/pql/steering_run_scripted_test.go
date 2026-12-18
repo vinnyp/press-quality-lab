@@ -21,6 +21,7 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/fakeapi"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/jcs"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
@@ -1092,5 +1093,55 @@ func TestSteeringPromptTimestampAfterLaunch(t *testing.T) {
 	earliest := info.ModTime().Add(1500 * time.Millisecond).UTC().Truncate(time.Second)
 	if sent.Before(earliest) || got.Observation.Started != got.Sent.Sent {
 		t.Fatalf("prompt timestamp taken before launch finished: sent=%s started=%s earliest=%s", got.Sent.Sent, got.Observation.Started, earliest.Format(time.RFC3339))
+	}
+}
+
+func TestSteeringLiveDescription(t *testing.T) {
+	t.Setenv("GOFLAGS", "-mod=readonly -buildvcs=true")
+	engine := walkingBinary(t)
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := suitebuild.CompileTest(root, "cmd/pql", "scripted", engine, nil); err != nil {
+		t.Fatal(err)
+	}
+	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	f := newSteeringRunFixture(t, engine, binary, []int{16}, 0, false)
+	f.args = append([]string{"-test.run=^TestSteeringDescriptionProcess$", "--"}, f.args...)
+	script := steeringRead(t, f.script)
+	script["sampling"] = nil
+	steeringWrite(t, f.script, script)
+	code, out, _, _ := f.run(t, "5.78", true)
+	if code == 70 {
+		t.Fatalf("run failed: %s", out)
+	}
+	launches, err := f.trials.Launches(f.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(launches) != 17 {
+		t.Fatalf("live tier must ignore 16 scripted trials, got %d launches", len(launches))
+	}
+	for _, entry := range launches[16:] {
+		if entry.Observation == nil {
+			t.Fatalf("missing observation: %+v", entry)
+		}
+		o := entry.Observation
+		if o.Tier != "live" || o.Agent != "claude-code" {
+			t.Fatalf("live identity: %+v", o)
+		}
+		if o.ClaudeCodeVersion == nil || *o.ClaudeCodeVersion != "2.1.346 (Claude Code)" {
+			t.Fatalf("stored version: %+v", o.ClaudeCodeVersion)
+		}
+		if entry.Launch.ClaudeCode == nil || entry.Launch.ClaudeCode.Path != "/synthetic/claude" || entry.Launch.ClaudeCode.Digest != strings.Repeat("a", 64) {
+			t.Fatalf("stored copy: %+v", entry.Launch.ClaudeCode)
+		}
+		if string(entry.Launch.Sampling) != "null" || string(o.Sampling) != "null" {
+			t.Fatalf("sampling launch=%s observation=%s", entry.Launch.Sampling, o.Sampling)
+		}
+		if o.Condition != "34e347f4c01a717e0a91ac5acadba31893947e393354f9d9f6bedfbf0cffc4b0" {
+			t.Fatalf("null sampling condition: %s", o.Condition)
+		}
 	}
 }

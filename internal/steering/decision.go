@@ -31,22 +31,21 @@ type Traffic struct {
 	Class                          string
 	Status                         *uint64
 	Refused, Bound, CredentialSeen bool
+	// AfterEnd says the relay report was read after the locked trial end.
+	AfterEnd bool
 }
 
-// TrialFacts holds observations, not errored-row decisions. AfterEnd describes
-// evidence first available after the agent ended, including scripted end evidence.
+// TrialFacts holds observations and each errored row's evidence timing.
 type TrialFacts struct {
-	Served, Acceptable, Forbidden                                         []string
-	Calls                                                                 []Emission
-	Journal                                                               []Arrival
-	Traffic                                                               []Traffic
-	Models                                                                []string
-	ModelRefusals                                                         int
-	End                                                                   string
-	Interrupt, ClaudeCredential, RelayFailed, RequestBound, UsageRejected bool
-	Recovered, SyntheticMessage, ErrorSuccess, APIRetry                   bool
-	Truncated, Unclassified, PermissionDenied, GatewayFailed, RecordBound bool
-	AfterEnd                                                              bool
+	Served, Acceptable, Forbidden []string
+	Calls                         []Emission
+	Journal                       []Arrival
+	Traffic                       []Traffic
+	Models                        []string
+	ModelRefusals                 int
+	End                           string
+	Recovered                     bool
+	Evidence                      []RowEvidence
 }
 
 type DecidedCall struct {
@@ -137,7 +136,12 @@ func DecideTrial(f TrialFacts) (TrialDecision, error) {
 	}
 	events := []orderedEvent{}
 	exchangeEvents := false
+	lateEvent := false
+	lateEvents, lateUpstream := 0, 0
 	event := func(row string, call *uint64) {
+		if lateEvent {
+			lateEvents++
+		}
 		rank := slices.Index(eventOrder, row)
 		// Exchange events retain receive order within a call's exchange group.
 		if exchangeEvents {
@@ -174,6 +178,7 @@ func DecideTrial(f TrialFacts) (TrialDecision, error) {
 	}
 	exchangeEvents = true
 	for _, x := range f.Traffic {
+		lateEvent = x.AfterEnd
 		var call *uint64
 		if x.Journal != nil {
 			if index, ok := paired[int(*x.Journal)]; ok {
@@ -182,6 +187,9 @@ func DecideTrial(f TrialFacts) (TrialDecision, error) {
 		}
 		failed := x.Class == "remote-failed" || x.Class == "remote-refused" || (x.Class == "answered" && x.Status != nil && *x.Status >= 400 && *x.Status <= 499)
 		if failed {
+			if x.AfterEnd {
+				lateUpstream++
+			}
 			d.Upstream = append(d.Upstream, UpstreamError{call, x.Class, x.Status})
 			event("upstream_failure", call)
 		}
@@ -196,6 +204,7 @@ func DecideTrial(f TrialFacts) (TrialDecision, error) {
 		}
 	}
 	exchangeEvents = false
+	lateEvent = false
 	for range f.ModelRefusals {
 		event("model_refusal", nil)
 	}
@@ -216,41 +225,46 @@ func DecideTrial(f TrialFacts) (TrialDecision, error) {
 	for _, e := range events {
 		d.Events = append(d.Events, e.CountedEvent)
 	}
-	bounded := len(d.Calls) > 4096 || len(d.Upstream) > 4096 || len(d.Events) > 4096 || len(f.Models) > 4096
-	rows := []struct {
-		name, level    string
-		applies, after bool
-	}{
-		{"operator_interrupt", "run", f.Interrupt, false},
-		{"claude_credential_seen", "run", f.ClaudeCredential, f.AfterEnd},
-		{"relay_failure", "run", f.RelayFailed, false},
-		{"request_bound", "run", f.RequestBound, false},
-		{"usage_limit", "run", f.UsageRejected, f.AfterEnd},
-		{"recovered", "trial", f.Recovered, true},
-		{"model_service", "trial", !f.UsageRejected && (f.SyntheticMessage || f.ErrorSuccess || f.APIRetry), f.AfterEnd || (!f.SyntheticMessage && !f.ErrorSuccess && f.APIRetry)},
-		{"transcript_truncated", "trial", f.Truncated || f.End == "no_result", f.AfterEnd || f.End == "no_result"},
-		{"transcript_unclassified", "trial", f.Unclassified, f.AfterEnd},
-		{"permission_mode", "trial", f.PermissionDenied, f.AfterEnd},
-		{"call_mismatch", "trial", mismatch, true},
-		{"gateway_failure", "trial", f.GatewayFailed, false},
-		{"record_bound", "trial", f.RecordBound || bounded, false},
+	pastBound := func(upstream, events int) bool {
+		return len(d.Calls) > 4096 || upstream > 4096 || events > 4096 || len(f.Models) > 4096
 	}
-	for _, r := range rows {
-		if r.applies {
-			row := r.name
+	bounded := pastBound(len(d.Upstream), len(d.Events))
+	beforeBound := pastBound(len(d.Upstream)-lateUpstream, len(d.Events)-lateEvents)
+	evidence := map[string]bool{}
+	add := func(row string, after bool) {
+		if old, ok := evidence[row]; !ok || old {
+			evidence[row] = after
+		}
+	}
+	for _, e := range f.Evidence {
+		add(e.Row, e.AfterEnd)
+	}
+	if f.Recovered {
+		add("recovered", true)
+	}
+	if f.End == "no_result" {
+		add("transcript_truncated", true)
+	}
+	if mismatch {
+		add("call_mismatch", true)
+	}
+	if bounded {
+		add("record_bound", !beforeBound)
+	}
+	for _, row := range trialRowOrder {
+		if after, ok := evidence[row]; ok {
 			d.ErroredRow = &row
-			d.ErrorLevel = r.level
-			d.ErrorAfterEnd = r.after
+			d.ErrorAfterEnd = after
+			d.ErrorLevel = "trial"
+			if slices.Contains(trialRowOrder[:runLevelRowCount], row) {
+				d.ErrorLevel = "run"
+			}
 			break
 		}
 	}
-	if f.Interrupt || f.Recovered {
+	if f.Recovered {
 		d.End = "interrupt"
-	} else if d.ErroredRow != nil && !d.ErrorAfterEnd {
-		d.End = "harness_stop"
-	}
-	// An unclassifiable result always has harness_stop, even when learned at end.
-	if f.Unclassified && !f.Interrupt && !f.Recovered {
+	} else if beforeBound && d.End != "interrupt" {
 		d.End = "harness_stop"
 	}
 	if d.End == "result" && len(d.Calls) > 0 && slices.Contains(f.Acceptable, d.Calls[0].Name) {

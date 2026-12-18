@@ -50,8 +50,7 @@ type liveCommandSource struct {
 	steeringReportObserver  func([]relaywire.Exchange, []relaywire.Refusal)
 	steeringObserverSegment string
 
-	steeringCancel    context.CancelFunc
-	requestBound      bool
+	steeringEvidence  func(string)
 	mixed             bool
 	conformanceClosed bool
 	conformanceOnce   sync.Once
@@ -449,13 +448,17 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 	}
 	if f, ok := frame.(*relaywire.Fault); ok && strings.HasPrefix(f.Invocation, "trial:") {
 		s.mu.Lock()
-		if f.Cause == "recording_bound" {
-			s.requestBound = true
-		}
-		cancel := s.steeringCancel
+		report := s.steeringEvidence
 		s.mu.Unlock()
-		if f.Cause == "recording_bound" && cancel != nil {
-			cancel()
+		if f.Cause == "unknown relay invocation" {
+			return &steeringEngineFault{&relaywire.InvocationFault{Invocation: f.Invocation, Cause: f.Cause}}
+		}
+		if report != nil {
+			if f.Cause == "recording_bound" {
+				report("request_bound")
+			} else {
+				report("gateway_failure")
+			}
 		}
 		if s.steeringStore != nil {
 			return s.steeringStore.Observe(frame)

@@ -49,6 +49,8 @@ type Input struct {
 	Anchor           bool
 	// SteeringConditions is the caller-recovered frozen-list snapshot, by prompt name.
 	SteeringConditions map[string]string
+	// SteeringAgent picks the tier whose trials count toward the prompts' pools.
+	SteeringAgent string
 }
 
 // Check holds a required entry, its preimage and subject invocation keys.

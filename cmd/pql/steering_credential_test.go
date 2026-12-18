@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
-	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 	"net"
 	"testing"
 )
@@ -112,15 +111,12 @@ func TestSteeringCloseKeepsRealError(t *testing.T) {
 	}
 }
 
-func TestSteeringScanFaultSurvivesRunClassification(t *testing.T) {
-	source := &liveCommandSource{relay: &unconfined.RelayClient{}}
-	for _, sent := range []bool{false, true} {
-		trial := steeringTrial{}
-		_, scanErr := steeringReportCredential([]relaywire.Exchange{{Request: json.RawMessage(`{"body":false}`)}}, nil, func(string) bool { return false })
-		err := steeringTrialError(scanErr, sent, &trial, source)
-		var engine *steeringEngineFault
-		if !errors.As(err, &engine) || trial.Observations.End != "" || len(trial.Observations.Evidence) != 0 {
-			t.Fatalf("scan fault consumed as trial evidence: sent=%v error=%v observations=%+v", sent, err, trial.Observations)
-		}
+func TestSteeringScanFaultSurvivesRelayCleanup(t *testing.T) {
+	relayFault := errors.New("synthetic relay fault")
+	_, scanErr := steeringReportCredential([]relaywire.Exchange{{Request: json.RawMessage(`{"body":false}`)}}, nil, func(string) bool { return false })
+	err := steeringRelayCloseError(errors.Join(scanErr, relayFault), relayFault)
+	var engine *steeringEngineFault
+	if !errors.As(err, &engine) || !errors.Is(err, scanErr) || errors.Is(err, relayFault) {
+		t.Fatalf("relay cleanup consumed engine scan fault: %v", err)
 	}
 }

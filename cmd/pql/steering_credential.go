@@ -3,52 +3,76 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/vinnyp/press-quality-lab/internal/agent"
-	"github.com/vinnyp/press-quality-lab/internal/relaywire"
+	"errors"
+	"io"
 	"strconv"
+
+	"github.com/vinnyp/press-quality-lab/internal/agent"
+	"github.com/vinnyp/press-quality-lab/internal/gateway"
+	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 )
+
+// steeringJSONCredential scans the wire spelling and every decoded string,
+// object key and number. Invalid JSON is an error, never a clean scan.
+func steeringJSONCredential(raw json.RawMessage, seen func(string) bool) (bool, error) {
+	if len(raw) == 0 {
+		return false, nil
+	}
+	if !json.Valid(raw) {
+		return false, errors.New("invalid credential scan JSON")
+	}
+	if seen == nil {
+		return false, nil
+	}
+	if seen(string(raw)) {
+		return true, nil
+	}
+	return steeringTokenCredential(raw, seen)
+}
+
+// steeringTokenCredential reads tokens, not a decoded map: a map keeps only the
+// last of two equal keys, and the other value still crosses the gateway.
+func steeringTokenCredential(raw json.RawMessage, seen func(string) bool) (bool, error) {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	for {
+		token, err := decoder.Token()
+		if errors.Is(err, io.EOF) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		switch value := token.(type) {
+		case string:
+			if seen(value) {
+				return true, nil
+			}
+		case json.Number:
+			if seen(string(value)) {
+				return true, nil
+			}
+		}
+	}
+}
 
 // Relay bodies are byte strings encoded as base64 in the pipe protocol. Scan
 // their decoded bytes as well as each decoded JSON string in the envelopes.
 func steeringExchangeCredential(exchanges []relaywire.Exchange, seen func(string) bool) (bool, error) {
-	var scan func(any) bool
-	scan = func(value any) bool {
-		switch v := value.(type) {
-		case string:
-			return seen(v)
-		case json.Number:
-			return seen(string(v))
-		case []any:
-			for _, x := range v {
-				if scan(x) {
-					return true
-				}
-			}
-		case map[string]any:
-			for k, x := range v {
-				if seen(k) || scan(x) {
-					return true
-				}
-			}
-		}
-		return false
-	}
 	for _, x := range exchanges {
 		for _, raw := range []json.RawMessage{x.Request, x.Response} {
 			if len(raw) == 0 {
 				continue
 			}
-			var envelope any
-			decoder := json.NewDecoder(bytes.NewReader(raw))
-			decoder.UseNumber()
-			if err := decoder.Decode(&envelope); err != nil {
-				return false, err
-			}
 			var body struct{ Body []byte }
 			if err := json.Unmarshal(raw, &body); err != nil {
 				return false, err
 			}
-			if scan(envelope) || seen(string(body.Body)) {
+			found, err := steeringTokenCredential(raw, seen)
+			if err != nil || found {
+				return found, err
+			}
+			if seen(string(body.Body)) {
 				return true, nil
 			}
 		}
@@ -105,4 +129,15 @@ func steeringReportCredential(exchanges []relaywire.Exchange, refusals []relaywi
 		found = found || hit || seen(string(r.Record)) || seen(string(v.RawHeaders))
 	}
 	return found, nil
+}
+
+// steeringCallCredential scans both forms of a completed subject answer.
+func steeringCallCredential(call gateway.CallRecord, seen func(string) bool) (bool, error) {
+	for _, raw := range []json.RawMessage{call.Result, call.RPCError} {
+		found, err := steeringJSONCredential(raw, seen)
+		if err != nil || found {
+			return found, err
+		}
+	}
+	return false, nil
 }

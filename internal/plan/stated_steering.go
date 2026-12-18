@@ -42,10 +42,7 @@ func (p Plan) statedSteering(in SteeringPlanInput) (Object, error) {
 	}
 	prompts, writers, forwarded := Array{}, Array{}, Array{}
 	remaining, replacement := 0, 0
-	tier := "live"
-	if in.Agent == "scripted" {
-		tier = "scripted"
-	}
+	tier := steeringTier(in.Agent)
 	for _, value := range arr(s["prompts"]) {
 		prompt := obj(value)
 		name := text(prompt["name"])
@@ -135,7 +132,7 @@ func (b *liveBuilder) prompts() {
 		name := text(prompt["name"])
 		prompts = append(prompts, steering.Prompt{Name: name, Condition: b.in.SteeringConditions[name], Count: count})
 	}
-	part, err := steering.BuildJudgePart(prompts, nil, "scripted")
+	part, err := steering.BuildJudgePart(prompts, nil, steeringTier(b.in.SteeringAgent))
 	if err != nil {
 		b.err = err
 		return
@@ -150,4 +147,11 @@ func (b *liveBuilder) prompts() {
 			ID: text(required["id"]), Required: required,
 			Preimage: Object{"scheme": "pql-steering-prompt-1", "prompt": name}})
 	}
+}
+
+func steeringTier(agent string) string {
+	if agent == "scripted" {
+		return "scripted"
+	}
+	return "live"
 }

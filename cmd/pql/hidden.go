@@ -10,7 +10,6 @@ import (
 	"io"
 	"net"
 	"os"
-	"runtime/debug"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -162,11 +161,7 @@ func gatewayHelper(args []string, input io.Reader, output io.Writer) (err error)
 			return err
 		}
 	}
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return errors.New("helper build metadata unavailable")
-	}
-	identity, err := gatewaywire.BuildIdentity(info)
+	identity, err := steeringHelperIdentity()
 	if err != nil {
 		return err
 	}

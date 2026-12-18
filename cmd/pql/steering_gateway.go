@@ -22,12 +22,13 @@ type steeringRelay struct {
 }
 
 type steeringGatewayOptions struct {
-	Subject       mcp.Options
-	Environment   unconfined.Settings
-	Server        gateway.ServerConfig
-	Relay         steeringRelay
-	CallsPerStart int
-	ToolCalls     map[string]int
+	Subject          mcp.Options
+	Environment      unconfined.Settings
+	Server           gateway.ServerConfig
+	Relay            steeringRelay
+	CallsPerStart    int
+	ToolCalls        map[string]int
+	AcceptOpenedCall func() bool
 }
 
 type steeringGateway struct {
@@ -37,11 +38,20 @@ type steeringGateway struct {
 }
 
 type steeringWindow struct {
-	relay steeringRelay
-	frame relaywire.Open
+	relay            steeringRelay
+	frame            relaywire.Open
+	acceptOpenedCall func() bool
 }
 
-func (w *steeringWindow) Open() error { return w.relay.OpenReady(w.frame) }
+func (w *steeringWindow) Open() error {
+	if err := w.relay.OpenReady(w.frame); err != nil {
+		return err
+	}
+	if w.acceptOpenedCall != nil && !w.acceptOpenedCall() {
+		return errors.Join(&gateway.WithheldError{}, w.Close())
+	}
+	return nil
+}
 func (w *steeringWindow) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -67,13 +77,22 @@ func startSteeringGateway(o steeringGatewayOptions) (*steeringGateway, error) {
 	segment := token[:16]
 	id := "trial:" + segment
 	lifetime := relaywire.Close{Invocation: id, Segment: segment}
-	if err := o.Relay.OpenReady(relaywire.Open{Invocation: id, Segment: segment, Server: id, Lifetime: true, CallLimit: o.CallsPerStart, Given: o.Environment.NeedsCredential}); err != nil {
-		return nil, err
-	}
 	closeLifetime := func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		return o.Relay.Close(ctx, lifetime)
+	}
+	if err := o.Relay.OpenReady(relaywire.Open{Invocation: id, Segment: segment, Server: id, Lifetime: true, CallLimit: o.CallsPerStart, Given: o.Environment.NeedsCredential}); err != nil {
+		var opened *steeringOpenedLifetimeError
+		if errors.As(err, &opened) {
+			if closeErr := closeLifetime(); closeErr != nil && !steeringRelayGone(closeErr) {
+				return nil, &steeringEngineFault{errors.Join(opened.error, closeErr)}
+			}
+			// A relay that has ended has closed every window; the launch row, the
+			// held fault or the run-level relay end reports it.
+			return nil, opened.error
+		}
+		return nil, err
 	}
 	o.Environment.BaseURL = o.Relay.BaseURL(segment)
 	env, err := unconfined.Environment(o.Environment)
@@ -85,14 +104,15 @@ func startSteeringGateway(o steeringGatewayOptions) (*steeringGateway, error) {
 	var order uint64
 	o.Server.Window = func(name string) mcp.Window {
 		order++
-		return &steeringWindow{relay: o.Relay, frame: relaywire.Open{Invocation: fmt.Sprintf("%s:call:%d", id, order), Segment: segment, Server: id, SteeringTool: true, CallLimit: o.ToolCalls[name], Given: o.Environment.NeedsCredential}}
+		return &steeringWindow{relay: o.Relay, acceptOpenedCall: o.AcceptOpenedCall, frame: relaywire.Open{Invocation: fmt.Sprintf("%s:call:%d", id, order), Segment: segment, Server: id, SteeringTool: true, CallLimit: o.ToolCalls[name], Given: o.Environment.NeedsCredential}}
 	}
 	server, err := gateway.StartServer(o.Subject, o.Server)
 	if err != nil {
-		closeErr := closeLifetime()
-		if closeErr != nil {
+		if closeErr := closeLifetime(); closeErr != nil && !steeringRelayGone(closeErr) {
 			return nil, &steeringEngineFault{errors.Join(err, closeErr)}
 		}
+		// A relay that has ended has closed every window; the run-level relay
+		// end reports it.
 		return nil, err
 	}
 	return &steeringGateway{Server: server, relay: o.Relay, lifetime: lifetime}, nil
@@ -144,3 +164,21 @@ func steeringOpenError(frame relaywire.Open, ready <-chan struct{}, err error) e
 type steeringEngineFault struct{ error }
 
 func (e *steeringEngineFault) Unwrap() error { return e.error }
+
+func isSteeringEngineFault(err error) bool {
+	var fault *steeringEngineFault
+	return errors.As(err, &fault)
+}
+
+// steeringOpenedLifetimeError requests cleanup after an acknowledged open is rejected.
+// The caller closes the window after the observation lock has been released.
+type steeringOpenedLifetimeError struct{ error }
+
+func (e *steeringOpenedLifetimeError) Unwrap() error { return e.error }
+
+// steeringRelayGone reports a close that failed only because the relay had ended.
+func steeringRelayGone(err error) bool {
+	var fault *relaywire.ClientFault
+	var end *relaywire.ClientEnd
+	return errors.As(err, &fault) || errors.As(err, &end)
+}

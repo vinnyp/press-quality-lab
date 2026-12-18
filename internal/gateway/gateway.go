@@ -19,6 +19,11 @@ type Config struct {
 	Token, BuildID              string
 	Version, FrameBytes         uint32
 	AcceptTimeout, HelloTimeout time.Duration
+
+	// OnReconnect reports a second helper of this trial before its socket is
+	// closed. The listener still owns the socket and waits for the callback.
+	// Nil reports nothing.
+	OnReconnect func(net.Conn)
 }
 
 // LaunchError identifies the launch step or identity field that failed.
@@ -159,6 +164,9 @@ func (l *Listener) accept(deadline time.Time) (net.Conn, error) {
 	}
 	if l.connected {
 		finish("reconnect")
+		if l.config.OnReconnect != nil {
+			l.config.OnReconnect(c)
+		}
 		if err := c.Close(); err != nil {
 			return nil, errors.Join(&HarnessError{}, err)
 		}

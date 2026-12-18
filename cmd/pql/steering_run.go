@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math/big"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -81,39 +83,26 @@ type steeringStopped struct{ kind string }
 
 func (s *steeringStopped) Error() string { return s.kind }
 
+var steeringAgentFactory = newSteeringAgent
+
 func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, source *liveCommandSource, trials *store.TrialStore, path string, recovery store.Recovery, homeGuard func() (grade.LiveHomeGuard, error)) (result record.SteeringInput, err error) {
 	ctx, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
 	defer stopSignals()
 	data := p.SteeringScript
-	a, err := newSteeringAgent(data)
+	a, err := steeringAgentFactory(data)
 	if err != nil {
 		return result, err
 	}
 	var credentialSeen func(string) bool
-	if scanner, ok := a.(agent.CredentialScanner); ok {
+	if scanner, ok := a.Agent.(agent.CredentialScanner); ok {
 		credentialSeen = scanner.ContainsClaudeCredential
 	}
-	var script struct {
-		Sampling json.RawMessage
-		Launches []struct {
-			Messages []struct {
-				Calls            []json.RawMessage
-				Rejected, Unsent []int
-			}
-		}
-	}
-	if err = json.Unmarshal(data, &script); err != nil {
-		return result, err
-	}
-	sampling, ok := strictjson.Read(script.Sampling, strictjson.Bounds{Bytes: len(script.Sampling), Depth: 64, NumberChars: 128, ExponentDigits: 8}, nil)
-	if !ok {
-		return result, fmt.Errorf("invalid sampling")
-	}
+	sampling := a.Sampling
 	snapshot, err := grade.ReadSteeringSnapshot(trials, path, p.Subject, sampling, o.Scope)
 	if err != nil {
 		return result, err
 	}
-	result = record.SteeringInput{Agent: o.Agent, Tier: "scripted", Prompts: snapshot.Prompts, Pools: snapshot.Pools, Spent: "0", Disclosures: []string{}}
+	result = record.SteeringInput{Agent: a.Name, Tier: a.Tier, Prompts: snapshot.Prompts, Pools: snapshot.Pools, Spent: "0", Disclosures: []string{}}
 	if snapshot.Frozen != nil {
 		digest := snapshot.Frozen.Digest
 		result.FrozenBefore = &digest
@@ -194,6 +183,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 			return mcp.Timing{Elapsed: elapsed, Deadline: seconds, Ceiling: seconds, OverBudget: elapsed >= seconds}, nil
 		}}, Environment: settings, CallsPerStart: liveNumber(liveObject(m["calls_per_start"])["max"]), Relay: source.steeringRelayCallbacks(unconfined.RelayRefusalContext{Key: json.RawMessage(`{"kind":"server_start","family":"mcp","runbook":null,"occurrence":1}`), TargetPrefix: "/" + source.config.Prefix}), Server: gateway.ServerConfig{FrameBytes: 2097152, ResultBytes: 1048576, MaxResultSizeChars: 65536, CallBound: 30 * time.Second, Forwarded: forwarded, RefusalText: text("refusal"), SubjectGoneText: text("subject_gone"), SubjectFaultedText: text("subject_faulted"), PastBoundText: text("past_bound"), ResultTooLargeText: text("result_too_large"), MethodNotFoundText: text("method_not_found"), InvalidRequestText: text("invalid_request"), ServerInfo: json.RawMessage(`{"name":"service","version":"1"}`), Masker: source.streamMasker.Live()}}, nil
 	}
+	frozenRecorded := false
 	checkList := func(server *steeringGateway) ([]string, error) {
 		f, names, e := steeringServed(server, steeringNow(o))
 		if e != nil {
@@ -201,8 +191,9 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 		}
 		if snapshot.Frozen == nil || f.Digest != snapshot.Frozen.Digest {
 			if e = trials.WriteFrozen(path, f); e != nil {
-				return nil, e
+				return nil, &steeringEngineFault{e}
 			}
+			frozenRecorded = true
 			result.FrozenAfter = &f.Digest
 			snapshot.Forwarded = steering.Forwarded(names, p.Subject, o.Scope)
 			result.Stop = steering.Stop{Kind: "condition_changed"}
@@ -217,8 +208,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 	server, err := startSteeringGateway(options)
 	if err != nil {
 		var subject *gateway.SubjectStartError
-		var engine *steeringEngineFault
-		if errors.As(err, &engine) || !errors.As(err, &subject) {
+		if isSteeringEngineFault(err) || !errors.As(err, &subject) {
 			return result, err
 		}
 		result.Failures = append(result.Failures, record.SteeringLaunchFailure{Row: "launch_subject"})
@@ -269,11 +259,11 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 		}
 		maximum, _ := new(big.Rat).SetString(worst)
 		wouldSpend := new(big.Rat).Add(ownSpent, maximum)
-		result.Stop.Kind = steering.BeforeLaunchStop(pools, "scripted", hasCap && wouldSpend.Cmp(cap) > 0)
+		result.Stop.Kind = steering.BeforeLaunchStop(pools, a.Tier, hasCap && wouldSpend.Cmp(cap) > 0)
 		if result.Stop.Kind != "" {
 			break
 		}
-		name := steering.NextPrompt(pools, "scripted")
+		name := steering.NextPrompt(pools, a.Tier)
 		position := slices.IndexFunc(snapshot.Prompts, func(p steering.Prompt) bool { return p.Name == name })
 		prompt := snapshot.Prompts[position]
 		promptObject := liveObject(liveArray(section["prompts"])[position])
@@ -291,7 +281,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 		if e != nil {
 			return result, e
 		}
-		launch := store.LaunchRecord{Launch: snapshot.NextLaunch, SubjectFile: path, PlanDigest: digest, Prompt: name, CheckID: id, Condition: prompt.Condition, DeclaredCount: uint64(prompt.Count), Model: liveString(section["model"]), Sampling: script.Sampling, SubjectDigest: fmt.Sprintf("%x", source.mcpCopy.Sum), Index: uint64(index), WorstCase: worst, Agent: o.Agent, Status: "launched"}
+		launch := store.LaunchRecord{Launch: snapshot.NextLaunch, SubjectFile: path, PlanDigest: digest, Prompt: name, CheckID: id, Condition: prompt.Condition, DeclaredCount: uint64(prompt.Count), Model: liveString(section["model"]), Sampling: a.RawSampling, SubjectDigest: fmt.Sprintf("%x", source.mcpCopy.Sum), Index: uint64(index), WorstCase: worst, Agent: a.Name, ClaudeCode: a.ClaudeCode, Status: "launched"}
 		if guard == nil {
 			guard, e = homeGuard()
 			if e != nil {
@@ -307,63 +297,33 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 		}
 		started := ""
 		promptSent := false
+		commit := steeringPromptCommit{trials: trials, path: path, launch: launch, now: func() time.Time { return steeringNow(o) }, started: &started, sent: &promptSent, stop: &result.Stop}
 		trialContext, cancelTrial := context.WithCancel(ctx)
-		source.mu.Lock()
-		source.steeringCancel = cancelTrial
-		source.mu.Unlock()
-		trial, e := runSteeringTrial(trialContext, a, steeringTrialOptions{Gateway: options, Launch: agent.LaunchOptions{Launch: launch.Launch, Prompt: name, BuildID: "pql"}, Prompt: promptObject, Steering: section, Live: live, BeforeAgent: func(server *steeringGateway) error { _, e := checkList(server); return e }, BeforeSend: func(session agent.SessionReport) error {
-			if !slices.Contains(session.Models, launch.Model) {
-				result.Stop.Kind = "model_changed"
-				return &steeringStopped{"model_changed"}
+		trial, e := runSteeringTrial(trialContext, a.Agent, steeringTrialOptions{WatchCauses: source.watchSteeringCauses, RelayError: source.relay.Err, RelayEnded: func() bool {
+			ended := source.relay.Err() != nil
+			if ended {
+				source.steeringRelayEnded = true
 			}
-			sequence, e := trials.ReadPools(path)
-			if errors.Is(e, os.ErrNotExist) {
-				sequence = store.PoolSequence{Next: 1, Pools: []store.PoolEntry{}}
-			} else if e != nil {
-				return e
-			}
-			found := false
-			for _, pool := range sequence.Pools {
-				found = found || pool.CheckID == id && pool.Condition == prompt.Condition
-			}
-			if !found {
-				sequence.Pools = append(sequence.Pools, store.PoolEntry{CheckID: id, Condition: prompt.Condition, Sequence: sequence.Next})
-				sequence.Next++
-				if e = trials.WritePools(path, sequence); e != nil {
-					return e
-				}
-			}
-			return nil
-		}, StorePromptSent: func() error {
-			started = steeringNow(o).UTC().Format(time.RFC3339)
-			e = trials.WritePromptSent(path, store.PromptSent{Launch: launch.Launch, Index: uint64(index), Sent: started})
-			promptSent = e == nil
-			return e
-		}, CredentialSeen: credentialSeen, BeforePromptReports: source.steeringReports, ReportBarrier: source.steeringReportBarrier, WatchReports: source.watchSteeringReports, Reports: source.steeringReports})
+			return ended
+		}, Gateway: options, Launch: agent.LaunchOptions{Launch: launch.Launch, Prompt: name, BuildID: a.BuildID}, Prompt: promptObject, Steering: section, Live: live, BeforeAgent: func(server *steeringGateway) error { _, e := checkList(server); return e }, BeforeSend: commit.BeforeSend, StorePromptSent: commit.StorePromptSent, CredentialSeen: credentialSeen, BeforePromptReports: source.steeringReports, ReportBarrier: source.steeringReportBarrier, WatchReports: source.watchSteeringReports, Reports: source.steeringReports})
 		cancelTrial()
-		source.mu.Lock()
-		source.steeringCancel = nil
-		requestBound := source.requestBound
-		source.mu.Unlock()
-		if requestBound && promptSent {
-			trial.Observations.End = "harness_stop"
-			trial.Observations.Cost = nil
-			trial.Observations.Evidence = append(trial.Observations.Evidence, "request_bound")
+		if isSteeringEngineFault(e) {
+			// A relay client's fault reads only "relay_fault"; name the engine fault it carries.
+			var fault *steeringEngineFault
+			if errors.As(e, &fault) && !strings.Contains(e.Error(), fault.Error()) {
+				e = errors.Join(fault, e)
+			}
+			return result, e
+		}
+		if promptSent {
+			steeringTrialDiagnostic(o.Diagnostic, source.streamMasker, credentialSeen, e)
 			e = nil
 		}
-		if ctx.Err() != nil {
-			if promptSent {
-				trial.Observations.End = "interrupt"
-				trial.Observations.Cost = nil
-				trial.Observations.Evidence = append(trial.Observations.Evidence, "operator_interrupt")
-				e = nil
-			} else {
-				e = &agent.LaunchFailure{Row: "launch_interrupted", Cause: ctx.Err()}
-			}
-		}
-		e = steeringTrialError(e, promptSent, &trial, source)
+
 		if e != nil {
-			if errors.As(e, &stopped) {
+			var failure *agent.LaunchFailure
+			if !errors.As(e, &failure) && errors.As(e, &stopped) {
+				result.Stop.Kind = stopped.kind
 				launch.Status = "stopped"
 				launch.Stop = &stopped.kind
 				launch.Cost = trial.Session.Cost
@@ -372,7 +332,6 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 					totalSpent.Add(totalSpent, charge)
 				}
 			} else {
-				var failure *agent.LaunchFailure
 				if !errors.As(e, &failure) {
 					return result, e
 				}
@@ -400,14 +359,11 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 		if e != nil {
 			return result, e
 		}
-		charged := worst
-		if trial.Observations.Cost != nil {
-			charged = *trial.Observations.Cost
-		}
+		reported, charged := steeringTrialCost(trial.Snapshot, decision, worst)
 		charge, _ := new(big.Rat).SetString(charged)
 		ownSpent.Add(ownSpent, charge)
 		totalSpent.Add(totalSpent, charge)
-		observation := store.ObservationRecord{Launch: launch.Launch, Prompt: name, CheckID: id, Condition: prompt.Condition, DeclaredCount: launch.DeclaredCount, PlanModel: launch.Model, Index: uint64(index), Agent: o.Agent, Started: started, Ended: steeringNow(o).UTC().Format(time.RFC3339), Tier: "scripted", Outcome: decision.Outcome, ErroredRow: decision.ErroredRow, End: decision.End, Calls: []store.TrialCall{}, FirstCall: decision.FirstCall, Refusals: &store.TrialRefusals{Undeclared: decision.Refusals.Undeclared, Cap: decision.Refusals.Cap}, Upstream: []store.TrialUpstream{}, Events: []store.TrialEvent{}, Models: facts.Models, Sampling: script.Sampling, SystemPrompt: "unknown", SubjectDigest: launch.SubjectDigest, CostReported: trial.Observations.Cost, CostCharged: charged}
+		observation := store.ObservationRecord{Launch: launch.Launch, Prompt: name, CheckID: id, Condition: prompt.Condition, DeclaredCount: launch.DeclaredCount, PlanModel: launch.Model, Index: uint64(index), Agent: a.Name, Started: started, Ended: steeringNow(o).UTC().Format(time.RFC3339), Tier: a.Tier, Outcome: decision.Outcome, ErroredRow: decision.ErroredRow, End: decision.End, Calls: []store.TrialCall{}, FirstCall: decision.FirstCall, Refusals: &store.TrialRefusals{Undeclared: decision.Refusals.Undeclared, Cap: decision.Refusals.Cap}, Upstream: []store.TrialUpstream{}, Events: []store.TrialEvent{}, Models: facts.Models, Sampling: a.RawSampling, ClaudeCodeVersion: a.ClaudeCodeVersion, SystemPrompt: "unknown", SubjectDigest: launch.SubjectDigest, CostReported: reported, CostCharged: charged}
 		servedModel := steering.ServedModel(launch.Model, observation.Models)
 		if servedModel != launch.Model {
 			condition, e := (steering.Condition{Served: snapshot.Frozen.Digest, Forwarded: snapshot.Forwarded, Model: servedModel, Sampling: sampling, Text: liveString(promptObject["text"]), Acceptable: promptTools[position].Acceptable, Forbidden: promptTools[position].Forbidden, Framing: snapshot.Framing, DeclaredCount: prompt.Count, Rulebook: "1.0", CollectorRevision: 1}).Digest()
@@ -448,51 +404,9 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 		for _, v := range decision.Events {
 			observation.Events = append(observation.Events, store.TrialEvent{Row: v.Row, Call: v.Call})
 		}
-		text, e := json.Marshal(struct {
-			Text string `json:"text"`
-		}{trial.Observations.Text})
+		lines, e := a.Transcript(trialOrdinal, trial)
 		if e != nil {
 			return result, e
-		}
-		lines := []store.TranscriptLine{{Seq: 0, Channel: "stdin", Value: text}}
-		journalIndex := 0
-		window := 0
-		gone := false
-		for mi, message := range trial.Observations.Messages {
-			lines = append(lines, store.TranscriptLine{Seq: uint64(len(lines)), Channel: "stdout", Value: message.Value})
-			input := script.Launches[trialOrdinal].Messages[mi]
-			for ci := range input.Calls {
-				if slices.Contains(input.Rejected, ci) || slices.Contains(input.Unsent, ci) || journalIndex >= len(trial.Journal) {
-					continue
-				}
-				arrival := trial.Journal[journalIndex]
-				fate := arrival.Outcome
-				switch fate {
-				case gateway.OutcomeRefusedOutsideForwardedSet:
-					fate = "undeclared"
-				case gateway.OutcomeRefusedAtCap:
-					fate = "cap"
-				}
-				var ordinal any
-				if fate != "undeclared" && fate != "cap" && !gone {
-					window++
-					ordinal = window
-				}
-				gone = gone || arrival.SubjectExited
-				raw, e := json.Marshal(struct {
-					Order      int             `json:"order"`
-					Connection int             `json:"connection"`
-					Name       string          `json:"name"`
-					Arguments  json.RawMessage `json:"arguments"`
-					Outcome    string          `json:"outcome"`
-					Window     any             `json:"window"`
-				}{journalIndex, 0, arrival.Tool, arrival.Arguments, fate, ordinal})
-				if e != nil {
-					return result, e
-				}
-				lines = append(lines, store.TranscriptLine{Seq: uint64(len(lines)), Channel: "journal", Value: raw})
-				journalIndex++
-			}
 		}
 		trialOrdinal++
 		store.BoundTrialEntries(&observation)
@@ -512,12 +426,12 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 			return result, e
 		}
 		result.Pools = snapshot.Pools
-		result.Stop.Kind = steering.TrialEndStop(launched, steering.ServedModel(launch.Model, observation.Models) != launch.Model)
+		result.Stop.Kind = steeringRunTrialEndStop(ctx, launched, steering.ServedModel(launch.Model, observation.Models) != launch.Model)
 		if result.Stop.Kind != "" {
 			break
 		}
 	}
-	if result.Stop.Kind == "condition_changed" {
+	if frozenRecorded {
 		snapshot, err = grade.ReadSteeringSnapshot(trials, path, p.Subject, sampling, o.Scope)
 		if err != nil {
 			return result, err
@@ -528,19 +442,129 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 	return result, nil
 }
 
-func steeringTrialError(err error, promptSent bool, trial *steeringTrial, source *liveCommandSource) error {
-	var engine *steeringEngineFault
-	if errors.As(err, &engine) {
-		return err
+// A bound found by the decision can stop an otherwise completed trial. Its
+// reported cost does not belong to that stop; LS29 charges the worst case.
+func steeringTrialCost(snapshot steering.TrialSnapshot, decision steering.TrialDecision, worst string) (*string, string) {
+	reported := snapshot.Cost
+	if decision.End == "harness_stop" && snapshot.End != "harness_stop" {
+		reported = nil
 	}
-	if err != nil && promptSent {
-		trial.Observations.End = "harness_stop"
-		trial.Observations.Evidence = append(trial.Observations.Evidence, "gateway_failure")
-		if source.relay.Err() != nil {
-			trial.Observations.Evidence = append(trial.Observations.Evidence, "relay_failure")
-			source.steeringRelayEnded = true
+	if reported == nil {
+		return nil, worst
+	}
+	return reported, *reported
+}
+
+// watchSteeringCauses observes asynchronous run causes until the trial joins it.
+func (s *liveCommandSource) watchSteeringCauses(report func(string)) func() {
+	var causeMu sync.Mutex
+	active := true
+	observeCause := func(row string) {
+		causeMu.Lock()
+		defer causeMu.Unlock()
+		if active {
+			report(row)
 		}
-		return nil
 	}
-	return err
+	s.mu.Lock()
+	s.steeringEvidence = observeCause
+	s.mu.Unlock()
+	done, joined := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(joined)
+		select {
+		case <-s.relay.Faulted():
+			report("relay_failure")
+		case <-done:
+		}
+	}()
+	return func() {
+		s.mu.Lock()
+		s.steeringEvidence = nil
+		s.mu.Unlock()
+		close(done)
+		<-joined
+		causeMu.Lock()
+		active = false
+		causeMu.Unlock()
+	}
+}
+
+func steeringRunTrialEndStop(ctx context.Context, launched []steering.Trial, modelChanged bool) string {
+	if ctx.Err() != nil {
+		return "interrupt"
+	}
+	return steering.TrialEndStop(launched, modelChanged)
+}
+
+// steeringTrialDiagnostic keeps collection errors visible when their trial is
+// still scored. Subject text is masked before control characters are escaped.
+// A diagnostic that cannot be written does not cost the trial its record.
+func steeringTrialDiagnostic(out io.Writer, masker *record.Masker, credentialSeen func(string) bool, err error) {
+	if err == nil {
+		return
+	}
+	if out == nil {
+		out = os.Stderr
+	}
+	text := err.Error()
+	withheld := "error text withheld: it holds the Claude credential"
+	if credentialSeen != nil && credentialSeen(text) {
+		text = withheld
+	} else {
+		text = grade.Escape(masker.Mask(text))
+		// Defence in depth: masking only writes asterisks.
+		if credentialSeen != nil && credentialSeen(text) {
+			text = withheld
+		}
+	}
+	if _, writeErr := fmt.Fprintf(out, "pql: steering trial: %s\n", text); writeErr != nil {
+		return
+	}
+}
+
+// steeringPromptCommit keeps pool allocation with the durable prompt mark.
+type steeringPromptCommit struct {
+	trials  *store.TrialStore
+	path    string
+	launch  store.LaunchRecord
+	now     func() time.Time
+	started *string
+	sent    *bool
+	stop    *steering.Stop
+}
+
+func (c *steeringPromptCommit) BeforeSend(session agent.SessionReport) error {
+	if !slices.Contains(session.Models, c.launch.Model) {
+		c.stop.Kind = "model_changed"
+		return &steeringStopped{"model_changed"}
+	}
+	return nil
+}
+
+func (c *steeringPromptCommit) StorePromptSent() error {
+	sequence, err := c.trials.ReadPools(c.path)
+	if errors.Is(err, os.ErrNotExist) {
+		sequence = store.PoolSequence{Next: 1, Pools: []store.PoolEntry{}}
+	} else if err != nil {
+		return &steeringEngineFault{err}
+	}
+	found := false
+	for _, pool := range sequence.Pools {
+		found = found || pool.CheckID == c.launch.CheckID && pool.Condition == c.launch.Condition
+	}
+	if !found {
+		sequence.Pools = append(sequence.Pools, store.PoolEntry{CheckID: c.launch.CheckID, Condition: c.launch.Condition, Sequence: sequence.Next})
+		sequence.Next++
+		if err := c.trials.WritePools(c.path, sequence); err != nil {
+			return &steeringEngineFault{err}
+		}
+	}
+	*c.started = c.now().UTC().Format(time.RFC3339)
+	err = c.trials.WritePromptSent(c.path, store.PromptSent{Launch: c.launch.Launch, Index: c.launch.Index, Sent: *c.started})
+	*c.sent = err == nil
+	if err != nil {
+		return &steeringEngineFault{err}
+	}
+	return nil
 }

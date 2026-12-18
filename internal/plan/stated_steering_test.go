@@ -200,3 +200,23 @@ func TestSteeringPromptPlacement(t *testing.T) {
 		})
 	}
 }
+
+func TestSteeringLivePlanCounts(t *testing.T) {
+	s := liveJSON(t, "../../docs/specs/steering-collection-1.0/cases/case-018/subject.json")
+	p, err := Build(Input{Mode: LiveMode, Subject: s, Scopes: []rulebook.Scope{rulebook.SteeringScope}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	trials := []steering.Trial{}
+	for range 16 {
+		trials = append(trials, steering.Trial{Tier: "scripted", Outcome: "held", End: "result"})
+	}
+	trials = append(trials, steering.Trial{Tier: "live", Outcome: "held", End: "result"})
+	got, err := p.statedSteering(SteeringPlanInput{Agent: "claude-code", Frozen: strings.Repeat("a", 64), Conditions: map[string]string{"find-listing": strings.Repeat("b", 64)}, Pools: map[string][]steering.Trial{"find-listing": trials}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if liveCanonical(t, got["trials"]) != `{"launches_max":20,"replacement_max":5,"scored_remaining":15}` {
+		t.Fatal(got)
+	}
+}
