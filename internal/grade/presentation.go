@@ -60,7 +60,15 @@ func (r Result) rejectionNotes() []string {
 
 func (r Result) standingNotes() []string {
 	if r.Mode == "live" || r.Mode == "replay" {
-		notes := []string{"This grade ran without confinement. The subject and its computations ran with your privileges, in a fresh home set by environment only."}
+		subject := "The subject and its computations ran"
+		if scope := subjectArray(r.statedPlan["scope"]); len(scope) == 1 && scope[0] == "steering" {
+			subject = "The subject ran"
+		}
+		note := "This grade ran without confinement. " + subject + " with your privileges, in a fresh home set by environment only."
+		if r.Mode == "live" && r.SteeringRequested && subjectObject(r.statedPlan["steering"])["agent"] == "claude-code" {
+			note += " Claude Code also ran unconfined, with your Claude credential, once for each trial."
+		}
+		notes := []string{note}
 		if r.BaselineLane != "" {
 			notes = append(notes, "Baseline lane: "+r.BaselineLane+".")
 		}
