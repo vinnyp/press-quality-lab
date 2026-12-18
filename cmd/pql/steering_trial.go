@@ -549,6 +549,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	}
 	var connection net.Conn
 	accepted := make(chan struct{})
+	hello := make(chan struct{})
 	done := make(chan error, 1)
 	monitor := make(chan struct{})
 	var reconnectErr error
@@ -563,6 +564,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			close(monitor)
 			return
 		}
+		close(hello)
 		go func() {
 			serveErr := server.Serve("connection_1", c)
 			// An engine fault is no evidence of a lost helper. Record launch closure
@@ -657,6 +659,17 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		}
 		return trial, err
 	}
+	frozen, names, servedErr := steeringServed(server, time.Now())
+	if servedErr != nil {
+		return trial, &steeringEngineFault{servedErr}
+	}
+	var served struct {
+		Instructions any `json:"instructions"`
+	}
+	if err = json.Unmarshal(frozen.Served, &served); err != nil {
+		return trial, &steeringEngineFault{err}
+	}
+	o.Launch.Hello, o.Launch.Served, o.Launch.Instructions = hello, names, served.Instructions
 	trial.Session, err = a.Launch(launchContext, o.Launch)
 	// A plain Launch error is reported as itself and is not hidden behind launch_helper.
 	agentLaunchFailed = err != nil

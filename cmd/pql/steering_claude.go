@@ -1,0 +1,364 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/vinnyp/press-quality-lab/internal/agent"
+	"github.com/vinnyp/press-quality-lab/internal/livemask"
+	"github.com/vinnyp/press-quality-lab/internal/steering"
+	"github.com/vinnyp/press-quality-lab/internal/store"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
+	"github.com/vinnyp/press-quality-lab/internal/unconfined"
+)
+
+// steeringClaude owns one live process at a time. The credential stays in memory.
+type steeringClaude struct {
+	copy                       store.ClaudeCodeCopy
+	model, command, credential string
+	arguments                  []string
+	workspace                  *throwaway.Workspace
+	scan                       func(string) bool
+	overlap                    int
+	mu                         sync.Mutex
+	process                    *unconfined.ClaudeProcess
+	processPID                 int // retained after reaping for group cleanup evidence
+	trial                      *throwaway.ClaudeTrial
+	recorded                   bool
+}
+
+var _ agent.Agent = (*steeringClaude)(nil)
+var _ agent.CredentialScanner = (*steeringClaude)(nil)
+
+func newSteeringClaude(copy store.ClaudeCodeCopy, model, command string, arguments []string, credential string, workspace *throwaway.Workspace, scanner func(string) bool) *steeringClaude {
+	matcher := livemask.New([]livemask.Credential{{Value: credential, Secret: true}}, nil)
+	overlap := 1
+	for _, form := range livemask.EncodeForms(credential) {
+		overlap = max(overlap, len(form.Text))
+	}
+	return &steeringClaude{copy: copy, model: model, command: command, arguments: append([]string(nil), arguments...), credential: credential, workspace: workspace, scan: func(s string) bool { return matcher.ContainsCredential(s) || scanner != nil && scanner(s) }, overlap: overlap}
+}
+
+func (a *steeringClaude) ContainsClaudeCredential(s string) bool { return a.scan(s) }
+
+func (a *steeringClaude) Send(context.Context, string) (agent.Observations, error) {
+	return agent.Observations{}, errors.New("live Claude Code Send is not built yet")
+}
+
+// Stop is repeatable; the process owner alone signals and reaps the group.
+func (a *steeringClaude) Stop() (err error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.process != nil {
+		a.process.Stop()
+		result := a.process.Wait()
+		if result.GroupMayBeRunning {
+			return &agent.StopError{Cause: errors.New("claude code group may still be running")}
+		}
+		if a.recorded {
+			if forgetErr := a.workspace.ForgetGroup(a.process.PID); forgetErr != nil {
+				err = errors.Join(err, &steeringEngineFault{forgetErr})
+			} else {
+				a.recorded = false
+			}
+		}
+		if !a.recorded {
+			a.process = nil
+		}
+	}
+	if a.trial != nil {
+		if removeErr := a.trial.Remove(); removeErr != nil {
+			err = errors.Join(err, &steeringEngineFault{removeErr})
+		} else {
+			a.trial = nil
+		}
+	}
+	return err
+}
+
+// claudeLaunchRow combines the evidence in LS30 order, before cleanup can cause
+// an exit of its own. ProcessExited also observes an exit not yet reaped.
+func claudeLaunchRow(ctx context.Context, p *unconfined.ClaudeProcess, rows []string) (string, error) {
+	if errors.Is(ctx.Err(), context.Canceled) {
+		rows = append(rows, "launch_interrupted")
+	}
+	if p != nil {
+		exited, err := throwaway.ProcessExited(p.PID)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", &steeringEngineFault{err}
+		}
+		if exited || errors.Is(err, os.ErrNotExist) {
+			rows = append(rows, "launch_agent")
+		}
+	}
+	row, _, err := steering.DecideLaunch(rows, nil)
+	return row, err
+}
+
+func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (report agent.SessionReport, err error) {
+	a.mu.Lock()
+	if a.process != nil || a.trial != nil {
+		a.mu.Unlock()
+		return report, &steeringEngineFault{errors.New("claude code launch already active")}
+	}
+	a.mu.Unlock()
+	fail := func(row string, step int, cause error) error {
+		a.mu.Lock()
+		process := a.process
+		a.mu.Unlock()
+		chosen, choiceErr := claudeLaunchRow(ctx, process, []string{row})
+		if choiceErr != nil {
+			return choiceErr
+		}
+		if chosen == "launch_agent" || chosen == "launch_interrupted" {
+			step = 5
+		}
+		launch, prompt := o.Launch, o.Prompt
+		row = chosen
+		return &agent.LaunchFailure{Launch: &launch, Prompt: &prompt, Row: row, Step: step, Cause: cause}
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, a.Stop())
+		}
+	}()
+	configuration, err := steering.MCPConfig(a.command, a.arguments)
+	if err != nil {
+		return report, &steeringEngineFault{err}
+	}
+	trial, err := a.workspace.ClaudeTrial(fmt.Sprintf("claude-trial-%d", o.Launch), configuration)
+	if err != nil {
+		return report, &steeringEngineFault{err}
+	}
+	a.mu.Lock()
+	a.trial = trial
+	a.mu.Unlock()
+	entry, err := throwaway.CheckClaudeAncestors(trial.Work)
+	if err != nil || entry != "" {
+		return report, fail("launch_agent", 5, errors.New("instruction ancestry refused"))
+	}
+	sum, err := throwaway.DigestClaude(a.copy.Path)
+	if err != nil || hex.EncodeToString(sum[:]) != a.copy.Digest {
+		return report, fail("launch_agent", 5, errors.New("claude code copy changed"))
+	}
+	args, err := steering.LaunchArguments(trial.MCPConfig, a.model)
+	if err != nil {
+		return report, &steeringEngineFault{err}
+	}
+	environment, err := steering.LaunchEnvironment(trial.Home, trial.Config, a.credential)
+	if err != nil {
+		return report, &steeringEngineFault{err}
+	}
+	var credentialSeen, overflow atomic.Bool
+	var replyMu sync.Mutex
+	var active bool
+	var reply []byte
+	ready := make(chan struct{}, 1)
+	process, err := unconfined.StartClaude(unconfined.ClaudeOptions{
+		Path: a.copy.Path, Directory: trial.Work, Args: args, Environment: environment,
+		StderrLimit: 1048576, ScanOverlap: a.overlap, LineLimit: 67108865,
+		Scan: func(raw []byte) bool {
+			if o.Observe != nil {
+				o.Observe(raw)
+			}
+			return a.scan(string(raw))
+		},
+		Found: func(string) {
+			credentialSeen.Store(true)
+			select {
+			case ready <- struct{}{}:
+			default:
+			}
+		},
+		Line: func(raw []byte, count int) {
+			if count > 67108864 {
+				overflow.Store(true)
+				select {
+				case ready <- struct{}{}:
+				default:
+				}
+				return
+			}
+			var kind struct{ Type string }
+			if json.Unmarshal(raw, &kind) != nil || kind.Type != "control_response" {
+				return
+			}
+			replyMu.Lock()
+			if active && reply == nil {
+				reply = raw
+				select {
+				case ready <- struct{}{}:
+				default:
+				}
+			}
+			replyMu.Unlock()
+		},
+	})
+	if err != nil {
+		return report, fail("launch_agent", 5, errors.New("claude code start failed"))
+	}
+	started := time.Now()
+	launchCtx, cancel := context.WithDeadline(ctx, started.Add(30*time.Second))
+	defer cancel()
+	a.mu.Lock()
+	a.process = process
+	a.processPID = process.PID
+	a.mu.Unlock()
+	done := make(chan struct{})
+	go func() { process.Wait(); close(done) }()
+	start, recordErr := throwaway.ProcessStart(process.PID)
+	if recordErr == nil {
+		recordErr = a.workspace.RecordGroup(throwaway.Process{PID: process.PID, StartTime: start})
+	}
+	if errors.Is(recordErr, os.ErrNotExist) {
+		return report, fail("launch_agent", 5, errors.New("claude code exited before process record"))
+	}
+	if recordErr != nil {
+		return report, &steeringEngineFault{errors.New("record Claude Code process group failed")}
+	}
+	a.mu.Lock()
+	a.recorded = true
+	a.mu.Unlock()
+	finish := func(helper, isolation bool, step int, cause error) error {
+		if drainErr := process.Drain(); drainErr != nil {
+			isolation = true
+		}
+		rows := []string{}
+		if helper {
+			rows = append(rows, "launch_helper")
+		}
+		if isolation || credentialSeen.Load() || overflow.Load() || launchCtx.Err() != nil && !helper {
+			rows = append(rows, "launch_isolation")
+		}
+		row, rowErr := claudeLaunchRow(launchCtx, process, rows)
+		if rowErr != nil {
+			return rowErr
+		}
+		if row == "" {
+			return nil
+		}
+		if row == "launch_agent" {
+			step = 5
+		}
+		if row == "launch_interrupted" {
+			step = 5
+		}
+		return fail(row, step, cause)
+	}
+	select {
+	case <-o.Hello:
+	case <-done:
+		return report, fail("launch_agent", 5, errors.New("claude code exited before helper hello"))
+	case <-launchCtx.Done():
+		return report, finish(true, false, 6, errors.New("helper hello bound reached"))
+	}
+	request := func(subtype string) (strictjson.Object, error) {
+		var random [16]byte
+		if _, e := rand.Read(random[:]); e != nil {
+			return nil, &steeringEngineFault{e}
+		}
+		id := "pql-" + hex.EncodeToString(random[:])
+		wire, e := steering.ControlRequest(id, subtype)
+		if e != nil {
+			return nil, &steeringEngineFault{e}
+		}
+		replyMu.Lock()
+		active, reply = true, nil
+		replyMu.Unlock()
+		defer func() { replyMu.Lock(); active = false; reply = nil; replyMu.Unlock() }()
+		if e = process.Input.SetWriteDeadline(deadlineOf(launchCtx)); e != nil {
+			return nil, e
+		}
+		if _, e = process.Input.Write(wire); e != nil {
+			return nil, errors.New("control request write failed")
+		}
+		for {
+			replyMu.Lock()
+			raw := reply
+			replyMu.Unlock()
+			if raw != nil {
+				return steering.ControlReply(raw, id)
+			}
+			if overflow.Load() || credentialSeen.Load() {
+				return nil, errors.New("launch output refused")
+			}
+			select {
+			case <-ready:
+			case <-done:
+				return nil, errors.New("claude code exited during control exchange")
+			case <-launchCtx.Done():
+				return nil, errors.New("control reply bound reached")
+			}
+		}
+	}
+	initialize, e := request("initialize")
+	if e != nil {
+		if isSteeringEngineFault(e) {
+			return report, e
+		}
+		return report, finish(false, true, 8, e)
+	}
+	var status strictjson.Object
+	for {
+		status, e = request("mcp_status")
+		if e != nil {
+			break
+		}
+		state, ok := steering.MCPServiceStatus(status)
+		if ok && (state == "connected" || state == "failed") {
+			break
+		}
+		timer := time.NewTimer(250 * time.Millisecond)
+		select {
+		case <-timer.C:
+		case <-done:
+			e = errors.New("claude code exited during status polling")
+		case <-launchCtx.Done():
+			e = errors.New("connection bound reached")
+		}
+		timer.Stop()
+		if e != nil {
+			break
+		}
+	}
+	if e != nil {
+		if isSteeringEngineFault(e) {
+			return report, e
+		}
+		return report, finish(false, true, 8, e)
+	}
+	if state, _ := steering.MCPServiceStatus(status); state == "failed" {
+		return report, finish(false, true, 8, errors.New("service connection failed"))
+	}
+	usage, e := request("get_context_usage")
+	if e != nil {
+		if isSteeringEngineFault(e) {
+			return report, e
+		}
+		return report, finish(false, true, 8, e)
+	}
+	for _, row := range steering.IsolationProof(initialize, status, usage, o.Served, o.Instructions) {
+		if !row.Held {
+			return report, finish(false, true, 8, errors.New("isolation proof failed"))
+		}
+	}
+	report.Sampling = json.RawMessage("null")
+	for _, model := range liveArray(initialize["models"]) {
+		report.Models = append(report.Models, liveString(liveObject(model)["resolvedModel"]))
+	}
+	report.OutputStyle, report.PermissionMode = "default", "default"
+	report.Tools = append([]string(nil), o.Served...)
+	report.Servers = []agent.Server{{Name: "service", Status: "connected", Tools: append([]string(nil), o.Served...)}}
+	return report, finish(false, false, 8, errors.New("claude code launch evidence refused"))
+}
+
+func deadlineOf(ctx context.Context) time.Time { deadline, _ := ctx.Deadline(); return deadline }

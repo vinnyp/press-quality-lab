@@ -22,6 +22,12 @@ type LaunchOptions struct {
 	Launch                         uint64
 	Prompt, Socket, Token, BuildID string
 	FrameBytes                     uint32
+	// Hello closes only after the trial helper hello is accepted at LS24 step 6.
+	Hello <-chan struct{}
+	// Served holds the served tool names in order.
+	Served []string
+	// Instructions is the served initialize instructions, decoded as string or nil.
+	Instructions any
 	// End fixes the trial end and cost once, before stopping the process or
 	// closing its connection. Report evidence found earlier through Observe
 	// first. It is valid only after the prompt has been sent; calling it during
