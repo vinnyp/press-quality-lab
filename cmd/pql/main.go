@@ -96,7 +96,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 	}()
 	errorText := func(err error) string {
 		if masked, ok := err.(interface{ MaskedText() string }); ok {
-			return masked.MaskedText()
+			return masker.Mask(masked.MaskedText())
 		}
 		return masker.Mask(err.Error())
 	}

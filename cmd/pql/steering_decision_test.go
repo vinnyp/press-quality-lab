@@ -45,7 +45,7 @@ func TestSteeringFinalMaskAndWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Calls) != 1 || d.Calls[0].ArgumentsSHA256 != "7329b519408a2de9f65c070b8027fabf410d76935bc39a6f3e1eb9fadf202302" {
+	if len(d.Calls) != 1 || d.Calls[0].ArgumentsSHA256 != "df9a66b6db3b152bb0e06cfc78cac219ce7c0dcaac36646759e6eac3108865b7" {
 		t.Fatalf("masked arguments: %+v", d.Calls)
 	}
 	if d.ErroredRow != nil || d.Outcome != "held" || len(d.Events) != 2 || d.Events[0].Row != "subject_error" || d.Events[1].Row != "upstream_failure" || d.Upstream[0].Call == nil || *d.Upstream[0].Call != 0 || *d.Upstream[0].Status != 500 {
@@ -55,8 +55,8 @@ func TestSteeringFinalMaskAndWindow(t *testing.T) {
 
 func TestSteeringMaskedArgumentValues(t *testing.T) {
 	for _, row := range []struct{ name, value, arguments, canonical string }{
-		{"escaped_string", `synthetic<&>\value123`, `{"v":"synthetic<\u0026>\\value123"}`, `{"v":"pqlmasked00000001"}`},
-		{"numeric", "123456789", `{"v":123456789}`, `{"v":"pqlmasked00000001"}`},
+		{"escaped_string", `synthetic<&>\value123`, `{"v":"synthetic<\u0026>\\value123"}`, `{"v":"*********************"}`},
+		{"numeric", "123456789", `{"v":123456789}`, `{"v":"*********"}`},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			m := livemask.New(nil, nil)

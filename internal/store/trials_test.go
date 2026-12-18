@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
@@ -122,7 +123,7 @@ func TestTrialCredentialScan(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !bytes.Contains(data, []byte("pqlmasked00000001")) || bytes.Contains(data, []byte(secret)) {
+			if !bytes.Contains(data, []byte(strings.Repeat("*", len(secret)))) || bytes.Contains(data, []byte(secret)) {
 				t.Fatalf("masked artifact: %s", data)
 			}
 		})
@@ -189,7 +190,7 @@ func TestTrialMaskingValues(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !bytes.Contains(encoded, []byte(`"value":`)) || !bytes.Contains(encoded, []byte(`"nested":`)) || !bytes.Contains(encoded, []byte("pqlmasked00000001")) || bytes.Contains(encoded, []byte(secret)) {
+			if !bytes.Contains(encoded, []byte(`"value":`)) || !bytes.Contains(encoded, []byte(`"nested":`)) || !bytes.Contains(encoded, []byte(strings.Repeat("*", len(secret)))) || bytes.Contains(encoded, []byte(secret)) {
 				t.Fatalf("mask: %s", encoded)
 			}
 		})
@@ -199,7 +200,7 @@ func TestTrialMaskingValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(encoded) != `{"channel":"stdout","seq":0,"value":"pqlmasked00000001"}` {
+	if string(encoded) != `{"channel":"stdout","seq":0,"value":"***************************"}` {
 		t.Fatalf("Anthropic shape: %s", encoded)
 	}
 }

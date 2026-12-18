@@ -508,6 +508,9 @@ func steeringTrialDiagnostic(out io.Writer, masker *record.Masker, credentialSee
 		out = os.Stderr
 	}
 	text := err.Error()
+	if masker.ClaudeCredential() != nil {
+		text = masker.Mask(text)
+	}
 	withheld := "error text withheld: it holds the Claude credential"
 	if credentialSeen != nil && credentialSeen(text) {
 		text = withheld

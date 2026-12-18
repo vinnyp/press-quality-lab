@@ -45,6 +45,9 @@ func shapes() []compiledShape {
 	return compiledShapes
 }
 func (m *Masker) discover(s string) {
+	if m.fullOnly {
+		return
+	}
 	if m.learnedEnd {
 		return
 	}

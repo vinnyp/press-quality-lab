@@ -25,6 +25,7 @@ type replacement struct {
 // It never changes its caller's raw evidence.
 type Masker struct {
 	live       *livemask.Masker
+	claude     *livemask.Masker
 	mu         sync.RWMutex
 	forms      []replacement
 	index      [256][]replacement
@@ -124,6 +125,13 @@ func (m *Masker) coverage(s string, covered, replacementBytes []byte, final bool
 			}
 		}
 	}
+	shapeSpans, _ := livemask.ArtifactSpans(s)
+	for _, span := range shapeSpans {
+		mark(span.Start, span.End)
+	}
+	if !final {
+		end = min(end, livemask.ArtifactTail(s))
+	}
 	start, stop := -1, 0
 	for _, match := range matches {
 		if match.r.canary {
@@ -189,7 +197,8 @@ func (m *Masker) Live() *livemask.Masker {
 // transform masks a complete value or the safe prefix of a recorded head.
 func (m *Masker) transform(s string, final bool) (string, string) {
 	if live := m.Live(); live != nil {
-		return live.Live(s), ""
+		out, _ := livemask.MaskArtifact(s, live, m.ClaudeCredential())
+		return out, ""
 	}
 	end, covered, replacementBytes := m.coverage(s, nil, nil, final)
 	// A cut head has no continuation to inspect. Keep already masked bytes,
@@ -197,7 +206,8 @@ func (m *Masker) transform(s string, final bool) (string, string) {
 	for end < len(s) && covered[end] != 0 {
 		end++
 	}
-	return coveredText(s[:end], covered, replacementBytes), s[end:]
+	out, _ := livemask.MaskArtifact(coveredText(s[:end], covered, replacementBytes), m.ClaudeCredential())
+	return out, s[end:]
 }
 func (m *Masker) Mask(s string) string { out, _ := m.transform(s, true); return out }
 
@@ -232,7 +242,7 @@ func (w *MaskingWriter) Write(p []byte) (int, error) {
 	if w.err != nil {
 		return 0, w.err
 	}
-	if live := w.masker.Live(); live != nil {
+	if live := w.masker.Live(); live != nil || w.masker.ClaudeCredential() != nil {
 		if w.pending != "" {
 			w.livePending = append([]byte(w.pending), w.livePending...)
 			w.pending = ""
@@ -263,7 +273,7 @@ func (w *MaskingWriter) Flush() error {
 	if w.err != nil {
 		return w.err
 	}
-	if live := w.masker.Live(); live != nil {
+	if live := w.masker.Live(); live != nil || w.masker.ClaudeCredential() != nil {
 		if w.pending != "" {
 			w.livePending = append([]byte(w.pending), w.livePending...)
 			w.pending = ""
@@ -320,7 +330,7 @@ func (m *Masker) FlushWriters() {
 	for _, w := range writers {
 		w.mu.Lock()
 		if w.err == nil {
-			if live := w.masker.Live(); live != nil {
+			if live := w.masker.Live(); live != nil || w.masker.ClaudeCredential() != nil {
 				w.err = w.writeLive(live, false)
 			}
 		}
@@ -333,7 +343,17 @@ func (w *MaskingWriter) writeLive(live *livemask.Masker, final bool) error {
 		return nil
 	}
 	text := string(w.livePending)
-	spans, longest := live.StreamSpans(text)
+	spans, longest := livemask.ArtifactSpans(text, live, w.masker.ClaudeCredential())
+	if live == nil {
+		_, covered, replacements := w.masker.coverage(text, w.covered, w.replacementBytes, final)
+		w.covered, w.replacementBytes = covered, replacements
+		w.masker.mu.RLock()
+		for _, form := range w.masker.forms {
+			longest = max(longest, len(form.from))
+		}
+		w.masker.mu.RUnlock()
+	}
+
 	w.covered = append(w.covered, make([]byte, len(text)-len(w.covered))...)
 	w.replacementBytes = append(w.replacementBytes, make([]byte, len(text)-len(w.replacementBytes))...)
 	for _, span := range spans {
@@ -352,6 +372,7 @@ func (w *MaskingWriter) writeLive(live *livemask.Masker, final bool) error {
 	if strings.ContainsAny(text[lineEnd:], " \t\r\f\v\x1b") {
 		end = lineEnd
 	}
+	end = min(end, w.masker.ClaudeCredential().CredentialTail(text))
 	if final {
 		end = len(text)
 	}
@@ -365,4 +386,24 @@ func (w *MaskingWriter) writeLive(live *livemask.Masker, final bool) error {
 	w.covered = append([]byte(nil), w.covered[end:]...)
 	w.replacementBytes = append([]byte(nil), w.replacementBytes[end:]...)
 	return nil
+}
+
+// SetClaudeCredential installs the independent Claude masker without exposing it
+// through Live, which is shared with the gateway and relay.
+func (m *Masker) SetClaudeCredential(claude *livemask.Masker) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.claude = claude
+}
+
+func (m *Masker) ClaudeCredential() *livemask.Masker {
+	if m == nil {
+		return nil
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.claude
 }

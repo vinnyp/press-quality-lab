@@ -1,0 +1,143 @@
+package record
+
+import (
+	"bytes"
+	"github.com/vinnyp/press-quality-lab/internal/livemask"
+	"io"
+	"strings"
+	"testing"
+)
+
+const claudeTestValue = "synthetic /?+value_1234567890AbC"
+
+// Literal spellings of the full forms in QL23, including all byte offsets.
+var claudeTestForms = []string{
+	"synthetic /?+value_1234567890AbC",
+	"c3ludGhldGljIC8/K3ZhbHVlXzEyMzQ1Njc4OTBBYkM=",
+	"c3ludGhldGljIC8/K3ZhbHVlXzEyMzQ1Njc4OTBBYkM",
+	"c3ludGhldGljIC8_K3ZhbHVlXzEyMzQ1Njc4OTBBYkM=",
+	"c3ludGhldGljIC8_K3ZhbHVlXzEyMzQ1Njc4OTBBYkM",
+	"73796e746865746963202f3f2b76616c75655f31323334353637383930416243",
+	"73796E746865746963202F3F2B76616C75655F31323334353637383930416243",
+	"%73%79%6E%74%68%65%74%69%63%20%2F%3F%2B%76%61%6C%75%65%5F%31%32%33%34%35%36%37%38%39%30%41%62%43",
+	"%73%79%6e%74%68%65%74%69%63%20%2f%3f%2b%76%61%6c%75%65%5f%31%32%33%34%35%36%37%38%39%30%41%62%43",
+	"synthetic%20%2F%3F%2Bvalue_1234567890AbC",
+	"synthetic%20%2f%3f%2bvalue_1234567890AbC",
+	"synthetic+%2F%3F%2Bvalue_1234567890AbC",
+	"synthetic+%2f%3f%2bvalue_1234567890AbC",
+	"\\u0073\\u0079\\u006E\\u0074\\u0068\\u0065\\u0074\\u0069\\u0063\\u0020\\u002F\\u003F\\u002B\\u0076\\u0061\\u006C\\u0075\\u0065\\u005F\\u0031\\u0032\\u0033\\u0034\\u0035\\u0036\\u0037\\u0038\\u0039\\u0030\\u0041\\u0062\\u0043",
+	"\\u0073\\u0079\\u006e\\u0074\\u0068\\u0065\\u0074\\u0069\\u0063\\u0020\\u002f\\u003f\\u002b\\u0076\\u0061\\u006c\\u0075\\u0065\\u005f\\u0031\\u0032\\u0033\\u0034\\u0035\\u0036\\u0037\\u0038\\u0039\\u0030\\u0041\\u0062\\u0043",
+	"synthetic \\/?+value_1234567890AbC",
+	"c3ludGhldGljIC8/K3ZhbHVlXzEyMzQ1Njc4OTBBYk",
+	"N5bnRoZXRpYyAvPyt2YWx1ZV8xMjM0NTY3ODkwQWJD",
+	"zeW50aGV0aWMgLz8rdmFsdWVfMTIzNDU2Nzg5MEFiQ",
+	"c3ludGhldGljIC8_K3ZhbHVlXzEyMzQ1Njc4OTBBYk",
+	"N5bnRoZXRpYyAvPyt2YWx1ZV8xMjM0NTY3ODkwQWJD",
+	"zeW50aGV0aWMgLz8rdmFsdWVfMTIzNDU2Nzg5MEFiQ",
+}
+
+func TestClaudeTerminalFullForms(t *testing.T) {
+	m := NewMasker(nil, nil)
+	subject := livemask.New(nil, nil)
+	m.SetLive(subject)
+	m.SetClaudeCredential(livemask.NewClaudeCredential(claudeTestValue))
+	if m.Live() != subject {
+		t.Fatal("subject masker replaced")
+	}
+	for i, form := range claudeTestForms {
+		if m.Mask("field="+form) != "field="+strings.Repeat("*", len(form)) {
+			t.Fatalf("complete form %d", i)
+		}
+		for split := 0; split <= len(form); split++ {
+			for range 2 {
+				var out bytes.Buffer
+				w := m.Writer(&out)
+				for _, part := range []string{"field=" + form[:split], form[split:] + "\n"} {
+					if _, err := io.WriteString(w, part); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if err := w.Flush(); err != nil {
+					t.Fatal(err)
+				}
+				if out.String() != "field="+strings.Repeat("*", len(form))+"\n" {
+					t.Fatalf("stream form %d split %d", i, split)
+				}
+			}
+		}
+	}
+	if n, _ := subject.ValueTotals(); n != 0 {
+		t.Fatal("Claude value entered subject masker")
+	}
+}
+func TestClaudeTerminalShapeBoundary(t *testing.T) {
+	for _, live := range []bool{false, true} {
+		for _, length := range []int{19, 20, 40} {
+			for split := 0; split <= 7+length; split++ {
+				m := NewMasker(nil, nil)
+				if live {
+					m.SetLive(livemask.New(nil, nil))
+				}
+				value := "sk-ant-" + strings.Repeat("a", length)
+				want := value
+				if length >= 20 {
+					want = strings.Repeat("*", len(value))
+				}
+				if m.Mask(value) != want {
+					t.Fatalf("complete shape %d", length)
+				}
+				var out bytes.Buffer
+				w := m.Writer(&out)
+				for _, part := range []string{value[:split], value[split:] + "\n"} {
+					if _, err := io.WriteString(w, part); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if err := w.Flush(); err != nil {
+					t.Fatal(err)
+				}
+				if out.String() != want+"\n" {
+					t.Fatalf("stream shape %d split %d live %v", length, split, live)
+				}
+			}
+		}
+	}
+}
+
+func TestClaudeTerminalShapePrefixRetention(t *testing.T) {
+	m := NewMasker(nil, nil)
+	var out bytes.Buffer
+	w := m.Writer(&out)
+	for _, part := range []string{"sk-ant-abcdefghijklmnopqrs", "t\n"} {
+		if _, err := io.WriteString(w, part); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != "***************************\n" {
+		t.Fatal("shape suffix released before threshold")
+	}
+}
+
+func TestClaudeTerminalNormalizedSplit(t *testing.T) {
+	for _, removed := range []string{" ", "\t", "\n", "\r\n", "\f", "\v", "\x1b[31m", "\x1bX"} {
+		m := NewMasker(nil, nil)
+		m.SetLive(livemask.New(nil, nil))
+		m.SetClaudeCredential(livemask.NewClaudeCredential("synthetic_Claude_value"))
+		var out bytes.Buffer
+		w := m.Writer(&out)
+		for _, part := range []string{"field=synthetic_" + removed, "Claude_value\n"} {
+			if _, err := io.WriteString(w, part); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := w.Flush(); err != nil {
+			t.Fatal(err)
+		}
+		if out.String() != "field="+strings.Repeat("*", 22+len(removed))+"\n" {
+			t.Fatal("normalized Claude form leaked across writes")
+		}
+	}
+}

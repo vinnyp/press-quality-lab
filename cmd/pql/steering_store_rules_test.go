@@ -19,7 +19,7 @@ import (
 
 func TestSteeringStoreArgumentDigest(t *testing.T) {
 	for _, value := range []string{"sk-ant-" + strings.Repeat("x", 24), "synthetic-late-response"} {
-		t.Run(value[:7], func(t *testing.T) {
+		t.Run(strings.ReplaceAll(value[:7], "-", "_"), func(t *testing.T) {
 			m := livemask.New(nil, nil)
 			raw, err := json.Marshal(map[string]string{"v": value})
 			if err != nil {
@@ -55,8 +55,12 @@ func TestSteeringStoreArgumentDigest(t *testing.T) {
 			if err := json.Unmarshal(encoded, &line); err != nil {
 				t.Fatal(err)
 			}
-			// Store ordinals are the durable spelling, not live-output stars.
-			want := sha256.Sum256([]byte(`{"v":"pqlmasked00000001"}`))
+			// Outside a recording set, QL23 requires asterisks in durable fields.
+			masked := `{"v":"*******************************"}`
+			if value == "synthetic-late-response" {
+				masked = `{"v":"***********************"}`
+			}
+			want := sha256.Sum256([]byte(masked))
 			actual := sha256.Sum256(line.Value)
 			if actual != want || len(d.Calls) != 1 || d.Calls[0].ArgumentsSHA256 != hex.EncodeToString(want[:]) {
 				t.Fatalf("argument digest differs from stored journal: calls=%+v stored=%s", d.Calls, line.Value)
