@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -28,9 +29,16 @@ var errSteeringFaultHeld = errors.New("engine fault held")
 
 const steeringFraming = "The request below comes from a user of this service. Use the tools available in this session to handle it."
 
+// steeringArrival retains one stream line or a journal arrival in the shared order.
+type steeringArrival struct {
+	Channel, Text string
+	Order         uint64
+}
+
 // steeringTrial holds collection evidence only. The steering package derives
 // observation members; the judge decides prompt verdicts.
 type steeringTrial struct {
+	Arrivals     []steeringArrival
 	Session      agent.SessionReport
 	Observations agent.Observations
 	Journal      []gateway.CallRecord
@@ -68,6 +76,35 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	var tearingDown atomic.Bool
 	log := steering.NewTrialLog()
 	var observeMu sync.Mutex
+	if live, ok := a.(*steeringClaude); ok {
+		var stderr string
+		live.streamObserve = func(channel string, raw []byte) {
+			observeMu.Lock()
+			defer observeMu.Unlock()
+			if channel == "stderr" {
+				stderr += string(raw)
+				for {
+					line, rest, found := strings.Cut(stderr, "\n")
+					if !found {
+						break
+					}
+					trial.Arrivals = append(trial.Arrivals, steeringArrival{Channel: channel, Text: strings.TrimSuffix(line, "\r")})
+					stderr = rest
+				}
+			} else {
+				trial.Arrivals = append(trial.Arrivals, steeringArrival{Channel: channel, Text: strings.TrimSuffix(strings.TrimSuffix(string(raw), "\n"), "\r")})
+			}
+		}
+		defer func() {
+			observeMu.Lock()
+			defer observeMu.Unlock()
+			if stderr != "" {
+				trial.Arrivals = append(trial.Arrivals, steeringArrival{Channel: "stderr", Text: stderr})
+			}
+			live.streamObserve = nil
+		}()
+	}
+	journalOrder := uint64(1)
 	var observationErr error
 	engineStop := make(chan struct{})
 	var engineStopOnce sync.Once
@@ -388,7 +425,10 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			reportLocked("gateway_failure")
 			return false
 		}
-		return log.AcceptCall()
+		accepted := log.AcceptCall()
+		trial.Arrivals = append(trial.Arrivals, steeringArrival{Channel: "journal", Order: journalOrder})
+		journalOrder++
+		return accepted
 	}
 	o.Gateway.Server.OnComplete = func(call gateway.CallRecord) bool {
 		observeMu.Lock()

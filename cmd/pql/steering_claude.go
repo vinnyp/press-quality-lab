@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -29,6 +30,7 @@ type steeringClaude struct {
 	arguments                  []string
 	workspace                  *throwaway.Workspace
 	scan                       func(string) bool
+	claudeCredential           func(string) bool
 	overlap                    int
 	mu                         sync.Mutex
 	process                    *unconfined.ClaudeProcess
@@ -43,6 +45,7 @@ type steeringClaude struct {
 	ended                      chan struct{}
 	end                        string
 	timeout                    time.Duration
+	streamObserve              func(string, []byte)
 }
 
 // claudeCleanup is owned by the waiter. Closing request asks for cleanup after
@@ -63,10 +66,10 @@ func newSteeringClaude(copy store.ClaudeCodeCopy, model, command string, argumen
 	for _, form := range livemask.EncodeForms(credential) {
 		overlap = max(overlap, len(form.Text))
 	}
-	return &steeringClaude{timeout: timeout, copy: copy, model: model, command: command, arguments: append([]string(nil), arguments...), credential: credential, workspace: workspace, scan: func(s string) bool { return matcher.ContainsCredential(s) || scanner != nil && scanner(s) }, overlap: overlap}
+	return &steeringClaude{timeout: timeout, copy: copy, model: model, command: command, arguments: append([]string(nil), arguments...), credential: credential, workspace: workspace, claudeCredential: matcher.ContainsCredential, scan: func(s string) bool { return matcher.ContainsCredential(s) || scanner != nil && scanner(s) }, overlap: overlap}
 }
 
-func (a *steeringClaude) ContainsClaudeCredential(s string) bool { return a.scan(s) }
+func (a *steeringClaude) ContainsClaudeCredential(s string) bool { return a.claudeCredential(s) }
 
 // Drain establishes a barrier on the process reader before the gateway asks
 // the trial log whether a call can proceed.
@@ -293,7 +296,11 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 			err = errors.Join(err, a.Stop())
 		}
 	}()
-	configuration, err := steering.MCPConfig(a.command, a.arguments)
+	arguments := a.arguments
+	if len(arguments) == 1 && arguments[0] == "__pql_gateway" {
+		arguments = append(append([]string(nil), arguments...), "--socket", o.Socket, "--token", o.Token, "--build", o.BuildID, "--frame-bytes", strconv.FormatUint(uint64(o.FrameBytes), 10), "--credential-env", "CLAUDE_CODE_OAUTH_TOKEN")
+	}
+	configuration, err := steering.MCPConfig(a.command, arguments)
 	if err != nil {
 		return report, &steeringEngineFault{err}
 	}
@@ -333,6 +340,9 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 			if channel == "stderr" {
 				a.outputMu.Lock()
 				defer a.outputMu.Unlock()
+				if a.streamObserve != nil {
+					a.streamObserve("stderr", raw)
+				}
 				if o.Observe != nil {
 					o.Observe(raw)
 				}
@@ -348,6 +358,9 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 		Line: func(raw []byte, count int) {
 			a.outputMu.Lock()
 			defer a.outputMu.Unlock()
+			if a.streamObserve != nil {
+				a.streamObserve("stdout", raw)
+			}
 			if o.Observe != nil {
 				o.Observe(raw)
 			}

@@ -147,6 +147,11 @@ func (s *TrialStore) masked(raw string) (string, []livemask.Span) {
 	return livemask.MaskArtifact(raw, s.masker, s.claude)
 }
 
+// ContainsCredential reports the artifact scanner's result for one unmasked string.
+func (s *TrialStore) ContainsCredential(text string) bool {
+	return livemask.ScanArtifact(livemask.Result{Texts: []string{text}}, s.masker, s.claude)
+}
+
 func (s *TrialStore) prepare(kind string, v any) ([]byte, error) {
 	parsed, err := trialJSON(v)
 	if err != nil {

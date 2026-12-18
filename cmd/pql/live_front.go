@@ -138,13 +138,16 @@ func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 		return checkClaudeCode(os.Getenv("PATH"), machineClaudePolicy)
 	}
 	configureSteeringAgent(d)
+	var liveAgent steeringLiveAgent
+	d.SteeringCredential = func(value string) { liveAgent.credential = value }
+	d.SteeringCopy = func(copy store.ClaudeCodeCopy) { liveAgent.copy = copy }
 	configureSteeringClock(o, d)
 	d.SteeringRun = func(p grade.Planned, w *throwaway.Workspace, source observe.LiveSource, trials *store.TrialStore, path string, recovery store.Recovery) (record.SteeringInput, error) {
 		command, ok := source.(*liveCommandSource)
 		if !ok {
 			return record.SteeringInput{}, fmt.Errorf("steering source required")
 		}
-		return runSteering(o, p, w, command, trials, path, recovery, func() (grade.LiveHomeGuard, error) { return d.LiveGuard(p.Subject) })
+		return runSteering(o, p, w, command, trials, path, recovery, func() (grade.LiveHomeGuard, error) { return d.LiveGuard(p.Subject) }, liveAgent)
 	}
 	var replaySet *recording.ReplaySet
 	d.ReadReplay = func(path, origin, base string) (*grade.ReplaySet, error) {

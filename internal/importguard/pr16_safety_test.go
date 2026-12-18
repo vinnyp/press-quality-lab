@@ -300,6 +300,7 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
+	"cmd/pql/steering_live_grade_scripted_test.go":     "e8c6eac00fe0522518157e2b35ee9fc20fa56b5df5b272d0f95924778090c845",
 	"cmd/pql/claude_plan_test.go":                      "661b6c80bd3b8c3837ba51760753c041ab99f72dca8c65320cd90fbf894eb669",
 	"cmd/pql/steering_claude_test.go":                  "87887d03fb330ea2575e2cd664f3c1486ada651a19f70d8f72a07704cf4db46e",
 	"internal/unconfined/claude_test.go":               "bedf59e8ca8d1d7841b9b3658ca385147d4fc3ae06cbd39a6471e2619591c4f6",

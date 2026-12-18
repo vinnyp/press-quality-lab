@@ -13,6 +13,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -94,6 +95,9 @@ var collectionDependencies = func(o commandOptions) grade.Dependencies {
 }
 
 func executeCollection(o commandOptions, anchor bool) error {
+	if o.Mode == "live" && slices.Contains(o.Scope, "steering") && o.Agent == "" {
+		o.Agent = "claude-code"
+	}
 	if o.Diagnostic != nil {
 		if _, err := io.WriteString(o.Diagnostic, grade.ComputationWarning+"\n"); err != nil {
 			return err
@@ -102,6 +106,9 @@ func executeCollection(o commandOptions, anchor bool) error {
 		switch o.Mode {
 		case "live":
 			warning = grade.LiveWarning
+			if slices.Contains(o.Scope, "steering") && o.Agent != "scripted" {
+				warning = strings.TrimSuffix(warning, ".") + " and Claude Code runs unconfined with your Claude credential, once for each trial."
+			}
 		case "replay":
 			warning = grade.ReplayWarning
 		}
