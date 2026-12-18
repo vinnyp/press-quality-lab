@@ -2,6 +2,7 @@ package unconfined
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
 func claudeHelper(t *testing.T) string {
@@ -164,7 +166,7 @@ func TestClaudeHeldPipe(t *testing.T) {
 	if time.Since(start) > 500*time.Millisecond {
 		t.Fatal("held pipe exceeded drain bound")
 	}
-	if r.State.ExitCode() != 0 {
+	if r.Err != nil || r.State.ExitCode() != 0 {
 		t.Fatalf("exit %+v", r)
 	}
 	// The escaped helper has a fixed lifetime; leave none running on return.
@@ -426,5 +428,148 @@ func TestClaudeRawChunkOwnership(t *testing.T) {
 				t.Fatal("chunk aliases the reader bytes")
 			}
 		})
+	}
+}
+
+func TestClaudeOwnerUnendedGroup(t *testing.T) {
+	for _, failed := range []bool{false, true} {
+		name := "Live"
+		if failed {
+			name = "Unknown"
+		}
+		t.Run(name, func(t *testing.T) {
+			input, writer, err := os.Pipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if err := input.Close(); err != nil {
+					t.Error(err)
+				}
+			}()
+			p := &ClaudeProcess{Input: writer, stop: make(chan struct{}), done: make(chan struct{})}
+			p.Stop()
+			for _, channel := range []string{"stdout", "stderr"} {
+				r, w, err := os.Pipe()
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() {
+					if err := w.Close(); err != nil {
+						t.Error(err)
+					}
+				}()
+				reader := newClaudeReader(r, channel, ClaudeOptions{ScanOverlap: 1, LineLimit: 1})
+				if channel == "stdout" {
+					p.stdout = reader
+				} else {
+					p.stderr = reader
+				}
+				go reader.run()
+			}
+			release := make(chan struct{})
+			defer close(release)
+			waited := make(chan struct{}, 1)
+			ops := claudeProcessOps{
+				exited: func(int) (bool, error) { return false, nil },
+				end:    func(int) (bool, error) { return true, nil },
+				ended: func(int) (bool, error) {
+					if failed {
+						return true, errors.New("synthetic group query failure")
+					}
+					return false, nil
+				},
+				wait: func() (*os.ProcessState, error) { waited <- struct{}{}; <-release; return nil, nil },
+			}
+			go p.ownWith(&os.Process{Pid: 123}, nil, ops)
+			select {
+			case <-p.done:
+				if !p.Wait().GroupMayBeRunning {
+					t.Fatal("unconfirmed group reported ended")
+				}
+			case <-waited:
+				t.Fatal("owner waited on an unconfirmed leader")
+			case <-time.After(time.Second):
+				t.Fatal("owner exceeded bound")
+			}
+		})
+	}
+}
+
+func TestClaudeReaderFault(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reader := newClaudeReader(r, "stdout", ClaudeOptions{ScanOverlap: 1, LineLimit: 1})
+	reader.run()
+	if !errors.Is(reader.err, os.ErrClosed) {
+		t.Fatalf("reader fault lost: %v", reader.err)
+	}
+	input, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := input.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	stderrRead, stderrWrite, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := stderrWrite.Close(); err != nil {
+		t.Fatal(err)
+	}
+	stderr := newClaudeReader(stderrRead, "stderr", ClaudeOptions{ScanOverlap: 1, LineLimit: 1})
+	go stderr.run()
+	p := &ClaudeProcess{Input: writer, stdout: reader, stderr: stderr, stop: make(chan struct{}), done: make(chan struct{})}
+	p.ownWith(&os.Process{Pid: 123}, nil, claudeProcessOps{
+		exited: func(int) (bool, error) { return true, nil },
+		end:    func(int) (bool, error) { return false, nil },
+		ended:  func(int) (bool, error) { return true, nil },
+		wait:   func() (*os.ProcessState, error) { return nil, nil },
+	})
+	if result := p.Wait(); !errors.Is(result.Err, os.ErrClosed) {
+		t.Fatalf("owner lost reader fault: %+v", result)
+	}
+}
+
+func TestClaudeIdentityBeforeReap(t *testing.T) {
+	p, err := startClaude(ClaudeOptions{Path: claudeHelper(t), Directory: t.TempDir(), Args: []string{"exit", "0"}, ScanOverlap: 1, LineLimit: 100}, func(pid int) (string, error) {
+		// Wait for an exit rather than assuming a process startup duration.
+		deadline := time.Now().Add(3 * time.Second)
+		for {
+			exited, err := throwaway.ProcessExited(pid)
+			if err != nil {
+				return "", err
+			}
+			if exited {
+				break
+			}
+			if time.Now().After(deadline) {
+				return "", errors.New("synthetic leader did not exit")
+			}
+			time.Sleep(time.Millisecond)
+		}
+		time.Sleep(100 * time.Millisecond)
+		return throwaway.ProcessStart(pid)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { p.Stop(); p.Wait() })
+	if p.StartErr != nil || p.StartTime == "" {
+		t.Fatalf("identity lost before owner started: %q %v", p.StartTime, p.StartErr)
+	}
+	if r := p.Wait(); r.Err != nil || r.State.ExitCode() != 0 {
+		t.Fatalf("exit %+v", r)
 	}
 }

@@ -36,6 +36,8 @@ type ClaudeOptions struct {
 type ClaudeProcess struct {
 	Input          *os.File
 	PID            int
+	StartTime      string
+	StartErr       error
 	stop           chan struct{}
 	done           chan struct{}
 	once           sync.Once
@@ -56,6 +58,10 @@ type ClaudeResult struct {
 
 // StartClaude starts an executable through the checked unconfined launcher.
 func StartClaude(o ClaudeOptions) (*ClaudeProcess, error) {
+	return startClaude(o, throwaway.ProcessStart)
+}
+
+func startClaude(o ClaudeOptions, processStart func(int) (string, error)) (*ClaudeProcess, error) {
 	if o.ScanOverlap <= 0 {
 		return nil, fmt.Errorf("scan overlap must be positive")
 	}
@@ -83,8 +89,9 @@ func StartClaude(o ClaudeOptions) (*ClaudeProcess, error) {
 		}
 		return nil, err
 	}
+	start, startErr := processStart(proc.Pid)
 	closeErr := errors.Join(files[0].Close(), files[3].Close(), files[5].Close())
-	p := &ClaudeProcess{Input: files[1], PID: proc.Pid, stop: make(chan struct{}), done: make(chan struct{})}
+	p := &ClaudeProcess{Input: files[1], PID: proc.Pid, StartTime: start, StartErr: startErr, stop: make(chan struct{}), done: make(chan struct{})}
 	p.stdout = newClaudeReader(files[2], "stdout", o)
 	p.stderr = newClaudeReader(files[4], "stderr", o)
 	go p.stdout.run()
@@ -118,6 +125,18 @@ func (p *ClaudeProcess) Wait() ClaudeResult {
 }
 
 func (p *ClaudeProcess) own(proc *os.Process, launchErr error) {
+	p.ownWith(proc, launchErr, claudeProcessOps{throwaway.ProcessExited, throwaway.EndLiveGroup, throwaway.GroupEnded, proc.Wait})
+}
+
+// claudeProcessOps keeps fault and non-ending process tests off real processes.
+type claudeProcessOps struct {
+	exited func(int) (bool, error)
+	end    func(int) (bool, error)
+	ended  func(int) (bool, error)
+	wait   func() (*os.ProcessState, error)
+}
+
+func (p *ClaudeProcess) ownWith(proc *os.Process, launchErr error, ops claudeProcessOps) {
 	ticker := time.NewTicker(time.Millisecond)
 	defer ticker.Stop()
 	err := launchErr
@@ -127,16 +146,20 @@ func (p *ClaudeProcess) own(proc *os.Process, launchErr error) {
 		case <-p.stop:
 			waiting = false
 		case <-ticker.C:
-			exited, e := throwaway.ProcessExited(proc.Pid)
+			exited, e := ops.exited(proc.Pid)
 			err = errors.Join(err, e)
 			if exited || e != nil {
 				waiting = false
 			}
 		}
 	}
-	_, endErr := throwaway.EndLiveGroup(proc.Pid)
-	ended, groupErr := throwaway.GroupEnded(proc.Pid)
-	state, waitErr := proc.Wait()
+	_, endErr := ops.end(proc.Pid)
+	ended, groupErr := ops.ended(proc.Pid)
+	var state *os.ProcessState
+	var waitErr error
+	if ended && groupErr == nil {
+		state, waitErr = ops.wait()
+	}
 	// Match process.go's drain bound, including escaped children holding a pipe.
 	deadline := time.Now().Add(100 * time.Millisecond)
 	outDeadlineErr := p.stdout.end(deadline)

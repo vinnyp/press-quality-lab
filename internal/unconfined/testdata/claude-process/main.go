@@ -14,6 +14,22 @@ import (
 func main() {
 	mode := os.Args[1]
 	switch mode {
+	case "result", "result_child":
+		scanner := bufio.NewScanner(os.Stdin)
+		if !scanner.Scan() {
+			os.Exit(5)
+		}
+		if mode == "result_child" {
+			child, err := os.StartProcess(os.Args[0], []string{os.Args[0], "hold"}, &os.ProcAttr{Env: []string{}, Files: []*os.File{os.Stdin, os.Stdout, os.Stderr}, Sys: &syscall.SysProcAttr{Setsid: true}})
+			if err != nil {
+				os.Exit(2)
+			}
+			if err := child.Release(); err != nil {
+				os.Exit(3)
+			}
+		}
+		fmt.Println(`{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.125}`)
+
 	case "contract":
 		_, foreign := os.LookupEnv("PQL_PROCESS_FOREIGN")
 		here, err := os.Stat(".")

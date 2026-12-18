@@ -78,7 +78,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	var observeMu sync.Mutex
 	if live, ok := a.(*steeringClaude); ok {
 		live.fixedEnd = func() string { return log.Snapshot().End }
-		defer func() { live.fixedEnd = nil }()
+		defer live.clearCallbacks(func() { live.fixedEnd = nil })
 		var stderr string
 		live.streamObserve = func(channel string, raw []byte) {
 			observeMu.Lock()
@@ -97,14 +97,14 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 				trial.Arrivals = append(trial.Arrivals, steeringArrival{Channel: channel, Text: strings.TrimSuffix(strings.TrimSuffix(string(raw), "\n"), "\r"), Bytes: uint64(len(raw))})
 			}
 		}
-		defer func() {
+		defer live.clearCallbacks(func() {
 			observeMu.Lock()
 			defer observeMu.Unlock()
 			if stderr != "" {
 				trial.Arrivals = append(trial.Arrivals, steeringArrival{Channel: "stderr", Text: stderr})
 			}
 			live.streamObserve = nil
-		}()
+		})
 	}
 	journalOrder := uint64(1)
 	var observationErr error
@@ -265,7 +265,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	if live, ok := a.(*steeringClaude); ok {
 		live.credentialFound = func() { report("claude_credential_seen") }
 		live.streamStop = report
-		defer func() { live.credentialFound, live.streamStop = nil, nil }()
+		defer live.clearCallbacks(func() { live.credentialFound, live.streamStop = nil, nil })
 	}
 	o.Launch.End = func(end string, cost *string) { observeMu.Lock(); defer observeMu.Unlock(); endLocked(end, cost) }
 	var unwatch func()

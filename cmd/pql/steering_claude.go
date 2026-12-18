@@ -57,9 +57,10 @@ type steeringClaude struct {
 // claudeCleanup is owned by the waiter. Closing request asks for cleanup after
 // reaping, even when a Stop caller has already reached its bound.
 type claudeCleanup struct {
-	request chan struct{}
-	done    chan struct{}
-	err     error
+	request   chan struct{}
+	done      chan struct{}
+	err       error
+	resultErr error
 }
 
 var _ agent.Agent = (*steeringClaude)(nil)
@@ -93,11 +94,17 @@ func (a *steeringClaude) Send(ctx context.Context, text string) (out agent.Obser
 	a.mu.Lock()
 	p := a.process
 	done := a.processDone
+	cleanup := a.cleanup
 	a.mu.Unlock()
 	if p == nil {
 		return out, &agent.PromptWriteError{Cause: errors.New("claude code is not running")}
 	}
-	defer func() { err = errors.Join(err, a.Stop()) }()
+	stopWaitExpired := false
+	defer func() {
+		if !stopWaitExpired {
+			err = errors.Join(err, a.Stop())
+		}
+	}()
 	if ctx.Err() != nil {
 		p.Stop()
 		return out, ctx.Err()
@@ -170,16 +177,37 @@ func (a *steeringClaude) Send(ctx context.Context, text string) (out agent.Obser
 	case <-done:
 	case <-ctx.Done():
 		p.Stop()
-		<-done
+		stopTimer := time.NewTimer(claudeStopBound)
+		defer stopTimer.Stop()
+		select {
+		case <-done:
+		case <-stopTimer.C:
+			stopWaitExpired = true
+			// The waiter still owns cleanup; do not spend a second stop bound.
+			a.mu.Lock()
+			select {
+			case <-cleanup.request:
+			default:
+				close(cleanup.request)
+			}
+			a.mu.Unlock()
+			err = &steeringEngineFault{errors.New("claude code interrupt stop bound reached")}
+		}
+	}
+	if err == nil && cleanup != nil {
+		err = cleanup.resultErr
 	}
 	a.outputMu.Lock()
 	defer a.outputMu.Unlock()
+	if err != nil && ctx.Err() == nil {
+		return out, err
+	}
 	if a.end == "" && ctx.Err() == nil {
 		a.establishEnd(fallback, nil, p)
 	}
 	out = a.parser.Finish(fallback)
 	out.Text, out.Sampling = text, json.RawMessage("null")
-	return out, ctx.Err()
+	return out, errors.Join(err, ctx.Err())
 }
 
 func (a *steeringClaude) endFixedLocked() bool {
@@ -218,6 +246,9 @@ func (a *steeringClaude) Stop() error {
 			}
 			a.trial = nil
 		}
+		if cleanup != nil {
+			return cleanup.resultErr
+		}
 		return nil
 	}
 	select {
@@ -238,15 +269,19 @@ func (a *steeringClaude) Stop() error {
 }
 
 func (a *steeringClaude) cleanupProcess(p *unconfined.ClaudeProcess, result unconfined.ClaudeResult) error {
+	var processErr error
+	if result.Err != nil {
+		processErr = &steeringEngineFault{result.Err}
+	}
 	if result.GroupMayBeRunning {
-		return &agent.StopError{Cause: errors.New("claude code group may still be running")}
+		return errors.Join(processErr, &agent.StopError{Cause: errors.New("claude code group may still be running")})
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.process != p {
-		return nil
+		return processErr
 	}
-	var cleanupErr error
+	cleanupErr := processErr
 	if a.recorded {
 		if err := a.workspace.ForgetGroup(p.PID); err != nil {
 			cleanupErr = errors.Join(cleanupErr, &steeringEngineFault{err})
@@ -474,14 +509,8 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 	a.process = process
 	a.processPID = process.PID
 	a.mu.Unlock()
-	go func() {
-		result := process.Wait()
-		close(done)
-		<-cleanup.request
-		cleanup.err = a.cleanupProcess(process, result)
-		close(cleanup.done)
-	}()
-	start, recordErr := throwaway.ProcessStart(process.PID)
+	go a.waitProcess(process, process.Wait, done, cleanup)
+	start, recordErr := process.StartTime, process.StartErr
 	if recordErr == nil {
 		recordErr = a.workspace.RecordGroup(throwaway.Process{PID: process.PID, StartTime: start})
 	}
@@ -634,3 +663,21 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 }
 
 func deadlineOf(ctx context.Context) time.Time { deadline, _ := ctx.Deadline(); return deadline }
+
+// clearCallbacks waits for any reader using the callbacks before clearing them.
+func (a *steeringClaude) clearCallbacks(clear func()) {
+	a.outputMu.Lock()
+	defer a.outputMu.Unlock()
+	clear()
+}
+
+func (a *steeringClaude) waitProcess(process *unconfined.ClaudeProcess, wait func() unconfined.ClaudeResult, done chan struct{}, cleanup *claudeCleanup) {
+	result := wait()
+	if result.Err != nil {
+		cleanup.resultErr = &steeringEngineFault{result.Err}
+	}
+	close(done)
+	<-cleanup.request
+	cleanup.err = a.cleanupProcess(process, result)
+	close(cleanup.done)
+}

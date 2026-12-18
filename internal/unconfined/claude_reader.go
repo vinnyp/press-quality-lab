@@ -177,6 +177,8 @@ func (r *claudeReader) run() {
 			if !ended {
 				continue
 			}
+			// A post-reap drain deadline means an escaped child held the pipe;
+			// that is Claude Code behaviour, not an engine reader fault.
 		} else if err == nil {
 			continue
 		} else if !errors.Is(err, io.EOF) {
