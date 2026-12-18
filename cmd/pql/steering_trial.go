@@ -39,6 +39,7 @@ type steeringTrial struct {
 type steeringTrialOptions struct {
 	WatchCauses    func(func(string)) func()
 	RelayEnded     func() bool
+	RelayError     func() error
 	Gateway        steeringGatewayOptions
 	Launch         agent.LaunchOptions
 	Prompt         strictjson.Object
@@ -62,6 +63,14 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	log := steering.NewTrialLog()
 	var observeMu sync.Mutex
 	var observationErr error
+	engineStop := make(chan struct{})
+	var engineStopOnce sync.Once
+	observeErrorLocked := func(e error) {
+		observationErr = steeringTrialErrors(observationErr, e)
+		if isSteeringEngineFault(e) {
+			engineStopOnce.Do(func() { close(engineStop) })
+		}
+	}
 	var directModelService bool
 	var launchRows []string
 	launchFailure := func(row string, step int, cause error) *agent.LaunchFailure {
@@ -69,9 +78,15 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		return &agent.LaunchFailure{Launch: &launch, Prompt: &prompt, Row: row, Step: step, Cause: cause, Cost: trial.Session.Cost}
 	}
 	reportLocked := func(row string) {
+		if o.RelayError != nil {
+			if relayErr := o.RelayError(); isSteeringEngineFault(relayErr) {
+				observeErrorLocked(relayErr)
+				return
+			}
+		}
 		if promptSent.Load() && ctx.Err() != nil && log.Snapshot().End == "" {
 			if e := log.ReportEvidence("operator_interrupt"); e != nil {
-				observationErr = errors.Join(observationErr, &steeringEngineFault{e})
+				observeErrorLocked(&steeringEngineFault{e})
 			}
 		}
 		if e := log.ReportEvidence(row); errors.Is(e, steering.ErrBeforePrompt) {
@@ -83,7 +98,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			case "request_bound":
 				// The launch record has no value of its own for a request bound.
 				launchRows = append(launchRows, "launch_helper")
-				observationErr = errors.Join(observationErr, errors.New("grade's request bound was reached before the prompt"))
+				observeErrorLocked(errors.New("grade's request bound was reached before the prompt"))
 			case "gateway_failure":
 				launchRows = append(launchRows, "launch_helper")
 			case "claude_credential_seen":
@@ -91,11 +106,11 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			case "api_retry":
 				// Retry evidence only applies after the prompt.
 			default:
-				observationErr = errors.Join(observationErr, &steeringEngineFault{fmt.Errorf("trial evidence %q before prompt has no launch row", row)})
+				observeErrorLocked(&steeringEngineFault{fmt.Errorf("trial evidence %q before prompt has no launch row", row)})
 			}
 		} else {
 			if e != nil {
-				observationErr = errors.Join(observationErr, &steeringEngineFault{e})
+				observeErrorLocked(&steeringEngineFault{e})
 			} else if row == "model_service" {
 				directModelService = true
 			}
@@ -119,7 +134,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	}
 	// Agent, gateway and subject transport errors stop a trial without an end.
 	transportFailedLocked := func() {
-		if log.Snapshot().End == "" {
+		if log.Snapshot().End == "" && !isSteeringEngineFault(observationErr) {
 			if ctx.Err() != nil {
 				// Cancellation closes transports too; its row owns that stop.
 				reportLocked("operator_interrupt")
@@ -135,7 +150,10 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		defer observeMu.Unlock()
 		serveErr = steeringInvocationError(serveErr)
 		if isSteeringEngineFault(serveErr) {
-			observationErr = errors.Join(observationErr, serveErr)
+			observeErrorLocked(serveErr)
+			return
+		}
+		if isSteeringEngineFault(observationErr) {
 			return
 		}
 		select {
@@ -157,7 +175,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			reportLocked("operator_interrupt")
 		}
 		if endErr := log.AgentEnd(end, cost); endErr != nil {
-			observationErr = errors.Join(observationErr, &steeringEngineFault{endErr})
+			observeErrorLocked(&steeringEngineFault{endErr})
 		}
 	}
 	o.Launch.End = func(end string, cost *string) { observeMu.Lock(); defer observeMu.Unlock(); endLocked(end, cost) }
@@ -176,9 +194,11 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		defer close(stopped)
 		select {
 		case <-log.Stop():
+		case <-engineStop:
 		case <-finishStop:
 			select {
 			case <-log.Stop():
+			case <-engineStop:
 			default:
 				return
 			}
@@ -198,7 +218,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		if o.RelayEnded != nil && o.RelayEnded() && promptSent.Load() {
 			reportLocked("relay_failure")
 		}
-		err = errors.Join(err, stopErr, observationErr)
+		err = steeringTrialErrors(err, stopErr, observationErr)
 		trial.Snapshot = log.Snapshot()
 		if trial.Snapshot.End == "harness_stop" || trial.Snapshot.End == "interrupt" {
 			supported := false
@@ -285,7 +305,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		defer observeMu.Unlock()
 		seen, scanErr := steeringJSONCredential(arguments, o.CredentialSeen)
 		if scanErr != nil {
-			observationErr = errors.Join(observationErr, &steeringEngineFault{scanErr})
+			observeErrorLocked(&steeringEngineFault{scanErr})
 			return false
 		}
 		if seen || o.CredentialSeen != nil && o.CredentialSeen(name) {
@@ -303,7 +323,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		defer observeMu.Unlock()
 		seen, scanErr := steeringCallCredential(call, o.CredentialSeen)
 		if scanErr != nil {
-			observationErr = errors.Join(observationErr, &steeringEngineFault{scanErr})
+			observeErrorLocked(&steeringEngineFault{scanErr})
 			return false
 		}
 		if seen {
@@ -333,7 +353,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	defer func() {
 		if !cancelClose() {
 			closeErr := <-closedOnCancel
-			err = errors.Join(err, closeErr)
+			err = steeringTrialErrors(err, closeErr)
 		}
 	}()
 	defer func() {
@@ -354,7 +374,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			failure.Cause = errors.Join(failure.Cause, closeErr)
 			err = failure
 		} else {
-			err = errors.Join(err, closeErr)
+			err = steeringTrialErrors(err, closeErr)
 		}
 		if o.CredentialSeen != nil {
 			for _, raw := range server.StoredOutput() {
@@ -389,8 +409,8 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	var credentialBefore atomic.Bool
 	observeCredentialLocked := func(scan func() (bool, error)) {
 		seen, scanErr := scan()
-		observationErr = errors.Join(observationErr, scanErr)
-		if scanErr != nil && promptSent.Load() {
+		observeErrorLocked(scanErr)
+		if scanErr != nil && promptSent.Load() && !isSteeringEngineFault(scanErr) {
 			reportLocked("gateway_failure")
 		}
 		if seen && !promptSent.Load() {
@@ -453,13 +473,20 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		go func() {
 			serveErr := server.Serve("connection_1", c)
 			// An engine fault is no evidence of a lost helper.
+			// After the prompt the body always reaches its end before teardown, so !tearingDown.Load() cannot be reached by a test.
 			if promptSent.Load() && !tearingDown.Load() && !isSteeringEngineFault(steeringInvocationError(serveErr)) {
 				observeMu.Lock()
-				transportFailedLocked()
+				if !isSteeringEngineFault(observationErr) {
+					transportFailedLocked()
+				}
 				observeMu.Unlock()
 			}
 			if serveErr != nil && (promptSent.Load() || !tearingDown.Load()) {
 				serveFailed(serveErr)
+			}
+			if isSteeringEngineFault(steeringInvocationError(serveErr)) {
+				// serveFailed owns this fault through observationErr.
+				serveErr = nil
 			}
 			serveErr = steeringServeError(serveErr)
 			done <- errors.Join(serveErr, steeringCloseErrors(c.Close()))
@@ -488,7 +515,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		if promptSent.Load() {
 			serveFailed(serveErr)
 		}
-		err = errors.Join(err, stopErr, closeErr, serveErr)
+		err = steeringTrialErrors(err, stopErr, closeErr, serveErr)
 		var failure *agent.LaunchFailure
 		if errors.As(err, &failure) {
 			failure.Cause = errors.Join(failure.Cause, stopErr, closeErr, serveErr)
@@ -538,7 +565,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	observeMu.Lock()
 	if observationErr != nil {
 		observeMu.Unlock()
-		return trial, observationErr
+		return trial, nil // The observation defer returns the fault once.
 	}
 	if credentialBefore.Load() {
 		observeMu.Unlock()
@@ -567,6 +594,9 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	trial.Observations, err = a.Send(ctx, steeringFraming+"\n\n"+liveString(o.Prompt["text"]))
 	observeMu.Lock()
 	defer observeMu.Unlock()
+	if isSteeringEngineFault(observationErr) || isSteeringEngineFault(err) {
+		return trial, err
+	}
 	if err != nil && ctx.Err() != nil && log.Snapshot().End == "" {
 		reportLocked("operator_interrupt")
 	}
@@ -730,9 +760,44 @@ func steeringCloseAfterInterrupt(interrupted <-chan struct{}, closeSubject func(
 
 // An unknown close means the engine and relay disagree about an open window.
 func steeringInvocationError(err error) error {
+	if isSteeringEngineFault(err) {
+		return err
+	}
 	var fault *relaywire.InvocationFault
 	if errors.As(err, &fault) && fault.Cause == "unknown relay invocation" {
 		return &steeringEngineFault{err}
 	}
 	return err
+}
+
+// steeringTrialErrors keeps a shared fault once when Send and teardown return it.
+func steeringTrialErrors(errs ...error) error {
+	var result error
+	var unseen func(error) (error, bool)
+	unseen = func(e error) (error, bool) {
+		if e == nil {
+			return nil, false
+		}
+		if errors.Is(result, e) {
+			return nil, true
+		}
+		if joined, ok := e.(interface{ Unwrap() []error }); ok {
+			var kept []error
+			changed := false
+			for _, child := range joined.Unwrap() {
+				next, removed := unseen(child)
+				kept = append(kept, next)
+				changed = changed || removed
+			}
+			if changed {
+				return errors.Join(kept...), true
+			}
+		}
+		return e, false
+	}
+	for _, e := range errs {
+		next, _ := unseen(e)
+		result = errors.Join(result, next)
+	}
+	return result
 }

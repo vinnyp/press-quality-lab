@@ -129,6 +129,9 @@ func liveFaultRelayHelper() {
 						closed.Error = "unknown relay invocation"
 					}
 				}
+				if c.BasePath == "/detached_unknown" && f.Window == "detached" {
+					closed.Error = "unknown relay invocation"
+				}
 				write(closed)
 			}
 		}

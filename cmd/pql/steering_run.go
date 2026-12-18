@@ -299,7 +299,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 		promptSent := false
 		commit := steeringPromptCommit{trials: trials, path: path, launch: launch, now: func() time.Time { return steeringNow(o) }, started: &started, sent: &promptSent, stop: &result.Stop}
 		trialContext, cancelTrial := context.WithCancel(ctx)
-		trial, e := runSteeringTrial(trialContext, a.Agent, steeringTrialOptions{WatchCauses: source.watchSteeringCauses, RelayEnded: func() bool {
+		trial, e := runSteeringTrial(trialContext, a.Agent, steeringTrialOptions{WatchCauses: source.watchSteeringCauses, RelayError: source.relay.Err, RelayEnded: func() bool {
 			ended := source.relay.Err() != nil
 			if ended {
 				source.steeringRelayEnded = true
@@ -308,6 +308,11 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 		}, Gateway: options, Launch: agent.LaunchOptions{Launch: launch.Launch, Prompt: name, BuildID: a.BuildID}, Prompt: promptObject, Steering: section, Live: live, BeforeAgent: func(server *steeringGateway) error { _, e := checkList(server); return e }, BeforeSend: commit.BeforeSend, StorePromptSent: commit.StorePromptSent, CredentialSeen: credentialSeen, BeforePromptReports: source.steeringReports, ReportBarrier: source.steeringReportBarrier, WatchReports: source.watchSteeringReports, Reports: source.steeringReports})
 		cancelTrial()
 		if isSteeringEngineFault(e) {
+			// A relay client's fault reads only "relay_fault"; name the engine fault it carries.
+			var fault *steeringEngineFault
+			if errors.As(e, &fault) && !strings.Contains(e.Error(), fault.Error()) {
+				e = errors.Join(fault, e)
+			}
 			return result, e
 		}
 		if promptSent {
