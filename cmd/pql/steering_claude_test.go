@@ -369,6 +369,15 @@ func TestSteeringClaudeSend(t *testing.T) {
 			var ends atomic.Int32
 			var observedMu sync.Mutex
 			var observed []byte
+			var channels []string
+			f.agent.streamObserve = func(channel string, raw []byte) {
+				observedMu.Lock()
+				defer observedMu.Unlock()
+				channels = append(channels, channel)
+				if channel == "stdin" && string(raw) != "frame\n\nsynthetic <request>" {
+					t.Error("prompt arrival lost text")
+				}
+			}
 			f.options.Observe = func(raw []byte) { observedMu.Lock(); defer observedMu.Unlock(); observed = append(observed, raw...) }
 			f.options.End = func(end string, cost *string) {
 				ends.Add(1)
@@ -425,6 +434,13 @@ func TestSteeringClaudeSend(t *testing.T) {
 			}
 			f.cleaned(t)
 			observedMu.Lock()
+			promptAt := slices.Index(channels, "stdin")
+			if promptAt < 3 || slices.Contains(channels[promptAt+1:], "stdin") {
+				t.Errorf("prompt arrival missing, repeated, or before controls: %v", channels)
+			}
+			if row.stream != "" && (promptAt < 0 || !slices.Contains(channels[promptAt+1:], "stdout")) {
+				t.Errorf("stream output did not follow prompt: %v", channels)
+			}
 			if row.name == "RawStderr" && strings.Count(string(observed), "z") != 100000 {
 				t.Error("stderr chunk lost or observed repeatedly")
 			}

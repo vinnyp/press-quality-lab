@@ -133,12 +133,18 @@ func (a *steeringClaude) Send(ctx context.Context, text string) (out agent.Obser
 	if e := p.Input.SetWriteDeadline(deadline); e != nil {
 		return out, &agent.PromptWriteError{Cause: e}
 	}
+	a.outputMu.Lock()
 	if _, e := p.Input.Write(append(wire, '\n')); e != nil {
+		a.outputMu.Unlock()
 		if ctx.Err() != nil {
 			return out, ctx.Err()
 		}
 		return out, &agent.PromptWriteError{Cause: e}
 	}
+	if a.streamObserve != nil {
+		a.streamObserve("stdin", []byte(text))
+	}
+	a.outputMu.Unlock()
 	if e := p.CloseInput(); e != nil {
 		return out, &agent.PromptWriteError{Cause: e}
 	}

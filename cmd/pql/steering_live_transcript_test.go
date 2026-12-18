@@ -16,6 +16,7 @@ func TestLiveSteeringTranscript(t *testing.T) {
 	trial := steeringTrial{
 		Observations: agent.Observations{Text: "Use the tools."},
 		Arrivals: []steeringArrival{
+			{Channel: "stdin", Text: "Use the tools."},
 			{Channel: "stdout", Text: `{"type":"assistant"}`},
 			{Channel: "journal", Order: 1},
 			{Channel: "stderr", Text: "warning"},

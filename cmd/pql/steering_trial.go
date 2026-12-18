@@ -33,6 +33,7 @@ const steeringFraming = "The request below comes from a user of this service. Us
 type steeringArrival struct {
 	Channel, Text string
 	Order         uint64
+	Bytes         uint64
 }
 
 // steeringTrial holds collection evidence only. The steering package derives
@@ -92,7 +93,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 					stderr = rest
 				}
 			} else {
-				trial.Arrivals = append(trial.Arrivals, steeringArrival{Channel: channel, Text: strings.TrimSuffix(strings.TrimSuffix(string(raw), "\n"), "\r")})
+				trial.Arrivals = append(trial.Arrivals, steeringArrival{Channel: channel, Text: strings.TrimSuffix(strings.TrimSuffix(string(raw), "\n"), "\r"), Bytes: uint64(len(raw))})
 			}
 		}
 		defer func() {

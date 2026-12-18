@@ -155,12 +155,12 @@ func (s *Stream) assistant(raw json.RawMessage, added *StreamLine, rows map[stri
 			rows["model_service"] = true
 		} else {
 			model = streamModel(model)
-			if len(s.observations.Models) == 4096 {
-				rows["record_bound"] = true
-			} else {
-				s.observations.Models = append(s.observations.Models, model)
-				added.Models = append(added.Models, model)
-			}
+		}
+		if len(s.observations.Models) == 4096 {
+			rows["record_bound"] = true
+		} else {
+			s.observations.Models = append(s.observations.Models, model)
+			added.Models = append(added.Models, model)
 		}
 		s.observations.Messages = append(s.observations.Messages, agent.Message{Model: model, Value: bytes.Clone(raw)})
 	} else {

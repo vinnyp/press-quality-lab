@@ -113,7 +113,7 @@ func TestStreamModels(t *testing.T) {
 	}
 	s := NewStream(nil)
 	got := streamFeed(s, streamAssistant("one", "<synthetic>", ""))
-	if len(got.Models) != 0 || len(s.Finish("no_result").Models) != 0 {
+	if !reflect.DeepEqual(got.Models, []string{"<synthetic>"}) || !reflect.DeepEqual(s.Finish("no_result").Models, []string{"<synthetic>"}) {
 		t.Fatal("synthetic served model")
 	}
 }
@@ -388,7 +388,7 @@ func TestStreamWholeLineRows(t *testing.T) {
 	blocks := strings.TrimSuffix(strings.Repeat(streamTool+",", 4097), ",")
 	got := streamFeed(s, streamAssistant("one", "<synthetic>", blocks))
 	out := s.Finish("no_result")
-	if got.Stop != "model_service" || len(got.Calls) != 4096 || len(got.Models) != 0 || len(out.Calls) != 4096 || !reflect.DeepEqual(out.Evidence, []string{"model_service", "record_bound"}) {
+	if got.Stop != "model_service" || len(got.Calls) != 4096 || !reflect.DeepEqual(got.Models, []string{"<synthetic>"}) || len(out.Calls) != 4096 || !reflect.DeepEqual(out.Evidence, []string{"model_service", "record_bound"}) {
 		t.Fatalf("whole line calls %d retained %d stop %s rows %v", len(got.Calls), len(out.Calls), got.Stop, out.Evidence)
 	}
 }
