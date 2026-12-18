@@ -212,3 +212,40 @@ func TestCanonicalLongExponent(t *testing.T) {
 		})
 	}
 }
+
+func TestCanonicalSaturatedExponent(t *testing.T) {
+	for _, row := range []struct{ name, prefix string }{
+		{"Integer", "1" + strings.Repeat("0", 10000) + "e-10000"},
+		{"Fraction", "0." + strings.Repeat("0", 9999) + "1e+10000"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			raw := row.prefix + strings.Repeat("9", 2000000)
+			start := time.Now()
+			got, err := jcs.Canonical(strictjson.Number(raw))
+			elapsed := time.Since(start)
+			if got != nil || err == nil || !strings.HasPrefix(err.Error(), "number does not round-trip through binary64:") {
+				t.Fatal("wrong round trip refusal")
+			}
+			// A generous bound leaves margin above the expected tens of milliseconds.
+			if elapsed >= 750*time.Millisecond {
+				t.Fatalf("canonicalization took %s", elapsed)
+			}
+			t.Log(elapsed)
+		})
+	}
+}
+
+func TestCanonicalZeroExponentAllocations(t *testing.T) {
+	raw := strictjson.Number("0E+" + strings.Repeat("0", 2000000))
+	allocations := testing.AllocsPerRun(5, func() {
+		got, err := jcs.Canonical(raw)
+		if err != nil || string(got) != "0" {
+			t.Fatal("wrong zero result")
+		}
+	})
+	t.Logf("allocations: %v", allocations)
+	// Five allocations cover validation and output; copying the exponent adds one.
+	if allocations > 5 {
+		t.Fatalf("zero exponent copied: %v allocations", allocations)
+	}
+}
