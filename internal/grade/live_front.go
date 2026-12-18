@@ -39,6 +39,10 @@ func liveDeclarations(o Options, s subject.File, masker *record.Masker) ([]store
 
 // The steering-agent row follows declarations and precedes credential refusals.
 func liveDeclarationsWithAgent(o Options, s subject.File, masker *record.Masker, checkAgent func() error) ([]store.Binding, error) {
+	return liveDeclarationsWithCredentials(o, s, masker, checkAgent, nil)
+}
+
+func liveDeclarationsWithCredentials(o Options, s subject.File, masker *record.Masker, checkAgent, checkClaude func() error) ([]store.Binding, error) {
 	refuse := func(rule, cause string) ([]store.Binding, error) { return nil, failure(2, rule, cause) }
 	l := subjectObject(s["live"])
 	if s["subject_file_version"] != "1.1" && s["subject_file_version"] != "1.2" {
@@ -126,6 +130,11 @@ func liveDeclarationsWithAgent(o Options, s subject.File, masker *record.Masker,
 			}
 		}
 	}
+	if checkClaude != nil {
+		if err := checkClaude(); err != nil {
+			return nil, err
+		}
+	}
 	for i, b := range bindings {
 		c := subjectObject(credentials[i])
 		if b.Value != "" && c["secret"] == true && !credentialMatches(b.Value, subjectObject(c["form"])) {
@@ -140,6 +149,19 @@ func liveDeclarationsWithAgent(o Options, s subject.File, masker *record.Masker,
 		}
 	}
 	return bindings, nil
+}
+
+// readClaudeCredential keeps LS44's credential separate from live.credentials.
+func readClaudeCredential(o Options, s subject.File) (store.Binding, error) {
+	if o.Mode != plan.LiveMode || !slices.Contains(o.Scope, "steering") || o.Agent == "scripted" {
+		return store.Binding{}, nil
+	}
+	name := stringValue(subjectObject(subjectObject(s["steering"])["credential"])["env"])
+	value := os.Getenv(name)
+	if !o.PlanOnly && value == "" {
+		return store.Binding{}, failure(2, "QL11", "key_missing")
+	}
+	return store.Binding{Env: name, Value: value}, nil
 }
 
 func credentialMatches(value string, form strictjson.Object) bool {
@@ -210,6 +232,11 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	if err != nil {
 		return 70, err
 	}
+	// Approval-only credentials never enter the subject or recording bindings.
+	approvalBindings := append([]store.Binding(nil), bindings...)
+	if o.claudeBinding.Env != "" {
+		approvalBindings = append(approvalBindings, o.claudeBinding)
+	}
 	var doc strictjson.Object
 	var digest string
 	build := func(nonce string) (string, error) {
@@ -233,7 +260,7 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	missing := o.Approve == "" && !o.ApproveSet
 	interactive := missing && d.LiveConfirm != nil
 	if o.PlanOnly || interactive {
-		nonce, err = st.IssueApproval(d.Now(), bindings, build)
+		nonce, err = st.IssueApproval(d.Now(), approvalBindings, build)
 		if err != nil {
 			return 70, err
 		}
@@ -302,7 +329,7 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 			if !approvalHex(parts[0], 64) || !approvalHex(parts[3], 32) || !ok || !cok || !approvalDecimal(parts[1], false) || !approvalDecimal(parts[2], true) || calls.Cmp(plannedCalls) != 0 || cost.Cmp(plannedCost) != 0 {
 				approvalErr = failure(2, "QL27", "approval_mismatch")
 			} else {
-				approvalErr = st.VerifyApproval(nonce, approved, digest, d.Now(), bindings)
+				approvalErr = st.VerifyApproval(nonce, approved, digest, d.Now(), approvalBindings)
 			}
 		}
 	}
@@ -344,7 +371,7 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 			return 70, e
 		}
 		if !yes {
-			if err := st.ConsumeApproval(nonce, digest, digest, d.Now(), bindings); err != nil {
+			if err := st.ConsumeApproval(nonce, digest, digest, d.Now(), approvalBindings); err != nil {
 				return 70, err
 			}
 			return 2, failure(2, "QL27", "approval_declined")
@@ -358,7 +385,7 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 		}
 		return 70, err
 	}
-	if err = st.VerifyApproval(nonce, approved, digest, d.Now(), bindings); err != nil {
+	if err = st.VerifyApproval(nonce, approved, digest, d.Now(), approvalBindings); err != nil {
 		return approvalError(err)
 	}
 	copies := map[string]throwaway.LiveCopy{}
@@ -388,7 +415,7 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 			return 2, err
 		}
 	}
-	if err = st.ConsumeApproval(nonce, approved, digest, d.Now(), bindings); err != nil {
+	if err = st.ConsumeApproval(nonce, approved, digest, d.Now(), approvalBindings); err != nil {
 		return approvalError(err)
 	}
 	changed, err = relayChanged()

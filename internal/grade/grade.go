@@ -42,6 +42,7 @@ const ReplayWarning = "Warning: in replay, the subject and the computations run 
 type Options struct {
 	Agent, AgentScript, SteeringCap    string
 	steeringPlan                       plan.SteeringPlanInput
+	claudeBinding                      store.Binding
 	TrialStore                         string
 	Mode                               plan.Mode
 	RecordTo                           string
@@ -121,14 +122,16 @@ type Dependencies struct {
 	Judge                 func([]byte) ([]byte, int)
 	ReadStoreRoot         func() (string, error)
 	ConfigureTrials       func(*store.TrialStore)
-	SteeringSampling      func([]byte) (any, error)
-	SteeringRun           func(Planned, *throwaway.Workspace, observe.LiveSource, *store.TrialStore, string, store.Recovery) (record.SteeringInput, error)
-	StopOrphan            func(store.ProcessRecord) (bool, error)
-	Now                   func() time.Time
-	SteeringNow           func() time.Time
-	StoreRoot             func() (string, error)
-	Write                 func(store.Record) error
-	Collect               func(plan.Plan, observe.Source) ([]collect.Check, error)
+	// SteeringCredential hands the value only to the live agent constructor.
+	SteeringCredential func(string)
+	SteeringSampling   func([]byte) (any, error)
+	SteeringRun        func(Planned, *throwaway.Workspace, observe.LiveSource, *store.TrialStore, string, store.Recovery) (record.SteeringInput, error)
+	StopOrphan         func(store.ProcessRecord) (bool, error)
+	Now                func() time.Time
+	SteeringNow        func() time.Time
+	StoreRoot          func() (string, error)
+	Write              func(store.Record) error
+	Collect            func(plan.Plan, observe.Source) ([]collect.Check, error)
 }
 
 func UserIDs() (int, int) { return os.Getuid(), os.Geteuid() }
@@ -535,7 +538,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var bindings []store.Binding
 	var steeringSampling any
 	if o.Mode.IsLive() {
-		bindings, err = liveDeclarationsWithAgent(o, s, d.Masker, func() error {
+		bindings, err = liveDeclarationsWithCredentials(o, s, d.Masker, func() error {
 			if o.Mode == plan.LiveMode && slices.Contains(o.Scope, "steering") {
 				if o.Agent == "scripted" {
 					o.steeringPlan.Script, err = readFile(o.AgentScript, openInput)
@@ -551,9 +554,15 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				}
 			}
 			return nil
+		}, func() error {
+			o.claudeBinding, err = readClaudeCredential(o, s)
+			return err
 		})
 		if err != nil {
 			return 2, err
+		}
+		if o.claudeBinding.Env != "" && d.SteeringCredential != nil {
+			d.SteeringCredential(o.claudeBinding.Value)
 		}
 	}
 
