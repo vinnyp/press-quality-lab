@@ -22,7 +22,7 @@ func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string,
 		if err != nil {
 			return f, err
 		}
-		name := strings.TrimPrefix(c.Name, "mcp__service__")
+		name := strings.TrimPrefix(c.Name, steering.ServiceToolPrefix)
 		f.Calls = append(f.Calls, steering.Emission{Message: uint64(c.Message), Name: name, Arguments: args, Rejected: c.Rejected, Unsent: c.Unsent})
 	}
 	// Window ordinals count only calls actually sent to the subject. A refusal

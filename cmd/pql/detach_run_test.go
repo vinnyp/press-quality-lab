@@ -99,10 +99,10 @@ func TestSteeringDetachedScenario(t *testing.T) {
 	}
 	defer func() { steeringAgentFactory = old }()
 	// First run records discovery; the next run reaches the trial.
-	if _, err := runSteering(commandOptions{}, p, w, source, trials, path, store.Recovery{}, func() (grade.LiveHomeGuard, error) { return detachedHomeGuard{}, nil }); err != nil {
+	if _, err := runSteering(commandOptions{}, p, w, source, trials, path, store.Recovery{}, func() (grade.LiveHomeGuard, error) { return detachedHomeGuard{}, nil }, nil); err != nil {
 		t.Fatal(err)
 	}
-	result, err := runSteering(commandOptions{}, p, w, source, trials, path, store.Recovery{}, func() (grade.LiveHomeGuard, error) { return detachedHomeGuard{}, nil })
+	result, err := runSteering(commandOptions{}, p, w, source, trials, path, store.Recovery{}, func() (grade.LiveHomeGuard, error) { return detachedHomeGuard{}, nil }, nil)
 	if !isSteeringEngineFault(err) {
 		t.Errorf("detached close lost engine fault: %v", err)
 	}

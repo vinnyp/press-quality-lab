@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"runtime/debug"
+	"strings"
 
 	"github.com/vinnyp/press-quality-lab/internal/jcs"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
@@ -37,7 +38,6 @@ func steeringHelperIdentity() (string, error) {
 	return gatewaywire.BuildIdentity(info)
 }
 
-// steeringLiveAgent retains the private binding and approved copy for this run.
 type steeringLiveAgent struct {
 	credential string
 	copy       store.ClaudeCodeCopy
@@ -71,7 +71,11 @@ func liveSteeringTranscript(_ int, trial steeringTrial) ([]store.TranscriptLine,
 	window := 0
 	gone := false
 	windows := make(map[uint64]any)
-	for _, call := range trial.Journal {
+	first := make(map[uint64]int)
+	for i, call := range trial.Journal {
+		if _, ok := first[call.Order]; !ok {
+			first[call.Order] = i
+		}
 		if call.Outcome != "refused_outside_forwarded_set" && call.Outcome != "refused_at_cap" && !gone {
 			window++
 			windows[call.Order] = window
@@ -80,7 +84,7 @@ func liveSteeringTranscript(_ int, trial steeringTrial) ([]store.TranscriptLine,
 	}
 	for _, arrival := range trial.Arrivals {
 		if arrival.Channel == "stdout" {
-			if dropped || arrival.Bytes > 67108864-streamBytes {
+			if dropped || arrival.Bytes > steering.StreamMaxBytes-streamBytes {
 				dropped = true
 				continue
 			}
@@ -90,10 +94,8 @@ func liveSteeringTranscript(_ int, trial steeringTrial) ([]store.TranscriptLine,
 		if arrival.Channel == "stdin" {
 			line.Value = prompt
 		} else if arrival.Channel == "journal" {
-			for _, call := range trial.Journal {
-				if call.Order != arrival.Order {
-					continue
-				}
+			if i, ok := first[arrival.Order]; ok {
+				call := trial.Journal[i]
 				fate := call.Outcome
 				switch fate {
 				case "refused_outside_forwarded_set":
@@ -112,7 +114,6 @@ func liveSteeringTranscript(_ int, trial steeringTrial) ([]store.TranscriptLine,
 				if err != nil {
 					return nil, err
 				}
-				break
 			}
 			if line.Value == nil {
 				continue
@@ -143,6 +144,10 @@ func steeringEventCalls(trial steeringTrial, facts *steering.TrialFacts, masker 
 	type message struct {
 		Content []block `json:"content"`
 	}
+	served := make(map[string]bool, len(facts.Served))
+	for _, name := range facts.Served {
+		served[name] = true
+	}
 	positions := map[string]uint64{}
 	var position uint64
 	for _, m := range trial.Observations.Messages {
@@ -154,12 +159,9 @@ func steeringEventCalls(trial steeringTrial, facts *steering.TrialFacts, masker 
 			if b.Type != "tool_use" {
 				continue
 			}
-			for _, name := range facts.Served {
-				if b.Name == "mcp__service__"+name {
-					positions[b.ID] = position
-					position++
-					break
-				}
+			if name, ok := strings.CutPrefix(b.Name, steering.ServiceToolPrefix); ok && served[name] {
+				positions[b.ID] = position
+				position++
 			}
 		}
 	}
@@ -174,27 +176,29 @@ func steeringEventCalls(trial steeringTrial, facts *steering.TrialFacts, masker 
 		return jcs.Digest(strictjson.Array{call.Name, call.Arguments, value, isError})
 	}
 	replies := map[string][]uint64{}
-	for _, arrival := range trial.Arrivals {
-		if arrival.Channel != "stdout" {
-			continue
-		}
-		var event struct {
-			Type    string  `json:"type"`
-			Message message `json:"message"`
-		}
-		if json.Unmarshal([]byte(arrival.Text), &event) != nil || event.Type != "user" {
-			continue
-		}
-		for _, b := range event.Message.Content {
-			index, ok := positions[b.ToolUseID]
-			if b.Type != "tool_result" || !ok || index >= uint64(len(facts.Calls)) {
+	if len(positions) != 0 {
+		for _, arrival := range trial.Arrivals {
+			if arrival.Channel != "stdout" {
 				continue
 			}
-			digest, err := key(facts.Calls[index], b.Content, b.IsError)
-			if err != nil {
-				return err
+			var event struct {
+				Type    string  `json:"type"`
+				Message message `json:"message"`
 			}
-			replies[digest] = append(replies[digest], index)
+			if json.Unmarshal([]byte(arrival.Text), &event) != nil || event.Type != "user" {
+				continue
+			}
+			for _, b := range event.Message.Content {
+				index, ok := positions[b.ToolUseID]
+				if b.Type != "tool_result" || !ok || index >= uint64(len(facts.Calls)) {
+					continue
+				}
+				digest, err := key(facts.Calls[index], b.Content, b.IsError)
+				if err != nil {
+					return err
+				}
+				replies[digest] = append(replies[digest], index)
+			}
 		}
 	}
 	for i, entry := range trial.Journal {

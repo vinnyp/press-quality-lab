@@ -29,7 +29,6 @@ var errSteeringFaultHeld = errors.New("engine fault held")
 
 const steeringFraming = "The request below comes from a user of this service. Use the tools available in this session to handle it."
 
-// steeringArrival retains one stream line or a journal arrival in the shared order.
 type steeringArrival struct {
 	Channel, Text string
 	Order         uint64
@@ -269,7 +268,6 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		defer func() { live.credentialFound, live.streamStop = nil, nil }()
 	}
 	o.Launch.End = func(end string, cost *string) { observeMu.Lock(); defer observeMu.Unlock(); endLocked(end, cost) }
-
 	var unwatch func()
 	finishStop, stopped := make(chan struct{}), make(chan struct{})
 	var stopErr error

@@ -85,13 +85,13 @@ func (s *steeringStopped) Error() string { return s.kind }
 
 var steeringAgentFactory = newSteeringAgent
 
-func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, source *liveCommandSource, trials *store.TrialStore, path string, recovery store.Recovery, homeGuard func() (grade.LiveHomeGuard, error), liveAgent ...steeringLiveAgent) (result record.SteeringInput, err error) {
+func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, source *liveCommandSource, trials *store.TrialStore, path string, recovery store.Recovery, homeGuard func() (grade.LiveHomeGuard, error), liveAgent *steeringLiveAgent) (result record.SteeringInput, err error) {
 	ctx, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
 	defer stopSignals()
 	data := p.SteeringScript
 	var a steeringAgentDescription
-	if o.Agent != "scripted" && len(liveAgent) != 0 {
-		a, err = liveAgent[0].description(o, p, w, trials)
+	if o.Agent != "scripted" && liveAgent != nil {
+		a, err = liveAgent.description(o, p, w, trials)
 	} else {
 		a, err = steeringAgentFactory(data)
 	}

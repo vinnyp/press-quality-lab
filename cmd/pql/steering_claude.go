@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -23,7 +22,6 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 )
 
-// steeringClaude owns one live process at a time. The credential stays in memory.
 type steeringClaude struct {
 	copy                       store.ClaudeCodeCopy
 	model, command, credential string
@@ -101,16 +99,14 @@ func (a *steeringClaude) Send(ctx context.Context, text string) (out agent.Obser
 		p.Stop()
 		return out, ctx.Err()
 	}
-	wire, marshalErr := json.Marshal(struct {
-		Type    string `json:"type"`
-		Message struct {
-			Role    string `json:"role"`
-			Content string `json:"content"`
-		} `json:"message"`
-	}{Type: "user", Message: struct {
+	type promptMessage struct {
 		Role    string `json:"role"`
 		Content string `json:"content"`
-	}{Role: "user", Content: text}})
+	}
+	wire, marshalErr := json.Marshal(struct {
+		Type    string        `json:"type"`
+		Message promptMessage `json:"message"`
+	}{Type: "user", Message: promptMessage{Role: "user", Content: text}})
 	if marshalErr != nil {
 		return out, &agent.PromptWriteError{Cause: marshalErr}
 	}
@@ -120,7 +116,6 @@ func (a *steeringClaude) Send(ctx context.Context, text string) (out agent.Obser
 	a.end = ""
 	ended := a.ended
 	a.outputMu.Unlock()
-	// Bound the prompt write too; cancellation closes the pipe through the owner.
 	writeCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	go func() {
@@ -158,7 +153,6 @@ func (a *steeringClaude) Send(ctx context.Context, text string) (out agent.Obser
 	case <-ended:
 	case <-done:
 	case <-timer.C:
-		// The owner drains to EOF, bounded even when a descendant holds a pipe.
 		fallback = "timeout"
 		p.Stop()
 	case <-ctx.Done():
@@ -184,6 +178,10 @@ func (a *steeringClaude) Send(ctx context.Context, text string) (out agent.Obser
 	return out, nil
 }
 
+func (a *steeringClaude) endFixedLocked() bool {
+	return a.end != "" || a.fixedEnd != nil && a.fixedEnd() != ""
+}
+
 // establishEnd runs under outputMu, before the process is asked to stop.
 func (a *steeringClaude) establishEnd(end string, cost *string, p *unconfined.ClaudeProcess) {
 	if a.end != "" {
@@ -205,7 +203,6 @@ func (a *steeringClaude) establishEnd(end string, cost *string, p *unconfined.Cl
 	p.Stop()
 }
 
-// Stop is repeatable; no caller holds the state lock while the owner reaps.
 func (a *steeringClaude) Stop() error {
 	a.mu.Lock()
 	p, cleanup := a.process, a.cleanup
@@ -352,15 +349,21 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 	var reply []byte
 	var stderrSuffix []byte
 	ready := make(chan struct{}, 1)
+	notifyReady := func() {
+		select {
+		case ready <- struct{}{}:
+		default:
+		}
+	}
 	process, err := unconfined.StartClaude(unconfined.ClaudeOptions{
 		Path: a.copy.Path, Directory: trial.Work, Args: args, Environment: environment,
-		StderrLimit: 1048576, ScanOverlap: a.overlap, LineLimit: 67108865,
+		StderrLimit: 1048576, ScanOverlap: a.overlap, LineLimit: steering.StreamMaxBytes + 1,
 		Scan: func(raw []byte) bool { return a.scan(string(raw)) },
 		Chunk: func(channel string, raw []byte) {
 			if channel == "stderr" {
 				a.outputMu.Lock()
 				defer a.outputMu.Unlock()
-				if a.streamObserve != nil && a.end == "" && (a.fixedEnd == nil || a.fixedEnd() == "") {
+				if a.streamObserve != nil && !a.endFixedLocked() {
 					a.streamObserve("stderr", raw)
 				}
 				if o.Observe != nil {
@@ -375,15 +378,12 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 		},
 		Found: func(string) {
 			credentialSeen.Store(true)
-			select {
-			case ready <- struct{}{}:
-			default:
-			}
+			notifyReady()
 		},
 		Line: func(raw []byte, count int) {
 			a.outputMu.Lock()
 			defer a.outputMu.Unlock()
-			if a.end != "" || a.fixedEnd != nil && a.fixedEnd() != "" {
+			if a.endFixedLocked() {
 				return
 			}
 			if a.streamObserve != nil {
@@ -416,12 +416,9 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 				}
 				return
 			}
-			if count > 67108864 {
+			if count > steering.StreamMaxBytes {
 				overflow.Store(true)
-				select {
-				case ready <- struct{}{}:
-				default:
-				}
+				notifyReady()
 				return
 			}
 			var kind struct{ Type string }
@@ -431,10 +428,7 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 			replyMu.Lock()
 			if active && reply == nil {
 				reply = raw
-				select {
-				case ready <- struct{}{}:
-				default:
-				}
+				notifyReady()
 			}
 			replyMu.Unlock()
 		},
@@ -496,10 +490,7 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 		if row == "" {
 			return nil
 		}
-		if row == "launch_agent" {
-			step = 5
-		}
-		if row == "launch_interrupted" {
+		if row == "launch_agent" || row == "launch_interrupted" {
 			step = 5
 		}
 		return fail(row, step, cause)
@@ -512,11 +503,11 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 		return report, finish(true, false, 6, errors.New("helper hello bound reached"))
 	}
 	request := func(subtype string) (strictjson.Object, error) {
-		var random [16]byte
-		if _, e := rand.Read(random[:]); e != nil {
+		token, e := liveToken()
+		if e != nil {
 			return nil, &steeringEngineFault{e}
 		}
-		id := "pql-" + hex.EncodeToString(random[:])
+		id := "pql-" + token
 		wire, e := steering.ControlRequest(id, subtype)
 		if e != nil {
 			return nil, &steeringEngineFault{e}
@@ -553,12 +544,15 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 			}
 		}
 	}
+	requestFailure := func(e error) error {
+		if isSteeringEngineFault(e) {
+			return e
+		}
+		return finish(false, true, 8, e)
+	}
 	initialize, e := request("initialize")
 	if e != nil {
-		if isSteeringEngineFault(e) {
-			return report, e
-		}
-		return report, finish(false, true, 8, e)
+		return report, requestFailure(e)
 	}
 	var status strictjson.Object
 	for {
@@ -584,20 +578,14 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 		}
 	}
 	if e != nil {
-		if isSteeringEngineFault(e) {
-			return report, e
-		}
-		return report, finish(false, true, 8, e)
+		return report, requestFailure(e)
 	}
 	if state, _ := steering.MCPServiceStatus(status); state == "failed" {
 		return report, finish(false, true, 8, errors.New("service connection failed"))
 	}
 	usage, e := request("get_context_usage")
 	if e != nil {
-		if isSteeringEngineFault(e) {
-			return report, e
-		}
-		return report, finish(false, true, 8, e)
+		return report, requestFailure(e)
 	}
 	for _, row := range steering.IsolationProof(initialize, status, usage, o.Served, o.Instructions) {
 		if !row.Held {
