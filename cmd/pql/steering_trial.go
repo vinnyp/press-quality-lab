@@ -78,6 +78,8 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	log := steering.NewTrialLog()
 	var observeMu sync.Mutex
 	if live, ok := a.(*steeringClaude); ok {
+		live.fixedEnd = func() string { return log.Snapshot().End }
+		defer func() { live.fixedEnd = nil }()
 		var stderr string
 		live.streamObserve = func(channel string, raw []byte) {
 			observeMu.Lock()
@@ -261,7 +263,13 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			endOnce.Do(func() { close(agentEnded) })
 		}
 	}
+	if live, ok := a.(*steeringClaude); ok {
+		live.credentialFound = func() { report("claude_credential_seen") }
+		live.streamStop = report
+		defer func() { live.credentialFound, live.streamStop = nil, nil }()
+	}
 	o.Launch.End = func(end string, cost *string) { observeMu.Lock(); defer observeMu.Unlock(); endLocked(end, cost) }
+
 	var unwatch func()
 	finishStop, stopped := make(chan struct{}), make(chan struct{})
 	var stopErr error
@@ -413,6 +421,9 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		}
 		observeMu.Lock()
 		defer observeMu.Unlock()
+		if promptSent.Load() && !log.AcceptCall() {
+			return false
+		}
 		seen, scanErr := steeringJSONCredential(arguments, o.CredentialSeen)
 		if scanErr != nil {
 			observeErrorLocked(&steeringEngineFault{scanErr})

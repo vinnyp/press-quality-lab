@@ -22,6 +22,7 @@ type Stream struct {
 	retry        bool
 	size         uint64
 	dropped      bool
+	frozen       bool
 	observations agent.Observations
 }
 
@@ -52,7 +53,7 @@ func (s *Stream) Line(line []byte, byteCount uint64) StreamLine {
 	var added StreamLine
 	ended := s.observations.End != ""
 	immediate := make(map[string]bool)
-	if s.dropped {
+	if s.dropped || s.frozen {
 		return added
 	}
 	if byteCount > 67108864-s.size {
@@ -115,6 +116,17 @@ func (s *Stream) Line(line []byte, byteCount uint64) StreamLine {
 		}
 	}
 	return added
+}
+
+// FixEnd freezes the stream at an externally established trial end.
+func (s *Stream) FixEnd(end string) {
+	if end == "" {
+		return
+	}
+	s.frozen = true
+	if s.observations.End == "" {
+		s.observations.End = end
+	}
 }
 
 func streamString(raw json.RawMessage) string {

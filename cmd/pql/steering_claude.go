@@ -48,6 +48,9 @@ type steeringClaude struct {
 	timeout                    time.Duration
 	streamObserve              func(string, []byte)
 	controlObserve             func(string, string)
+	fixedEnd                   func() string
+	credentialFound            func()
+	streamStop                 func(string)
 }
 
 // claudeCleanup is owned by the waiter. Closing request asks for cleanup after
@@ -186,7 +189,15 @@ func (a *steeringClaude) establishEnd(end string, cost *string, p *unconfined.Cl
 	if a.end != "" {
 		return
 	}
+	if a.fixedEnd != nil {
+		if fixed := a.fixedEnd(); fixed != "" {
+			end, cost = fixed, nil
+		}
+	}
 	a.end = end
+	if a.parser != nil {
+		a.parser.FixEnd(end)
+	}
 	if a.options.End != nil {
 		a.options.End(end, cost)
 	}
@@ -282,7 +293,7 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 	}
 	a.mu.Unlock()
 	a.outputMu.Lock()
-	a.options, a.parser = o, nil
+	a.options, a.parser, a.end = o, nil, ""
 	a.outputMu.Unlock()
 	fail := func(row string, step int, cause error) error {
 		a.mu.Lock()
@@ -339,6 +350,7 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 	var replyMu sync.Mutex
 	var active bool
 	var reply []byte
+	var stderrSuffix []byte
 	ready := make(chan struct{}, 1)
 	process, err := unconfined.StartClaude(unconfined.ClaudeOptions{
 		Path: a.copy.Path, Directory: trial.Work, Args: args, Environment: environment,
@@ -348,11 +360,16 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 			if channel == "stderr" {
 				a.outputMu.Lock()
 				defer a.outputMu.Unlock()
-				if a.streamObserve != nil {
+				if a.streamObserve != nil && a.end == "" && (a.fixedEnd == nil || a.fixedEnd() == "") {
 					a.streamObserve("stderr", raw)
 				}
 				if o.Observe != nil {
+					window := append(stderrSuffix, raw...)
 					o.Observe(raw)
+					if a.claudeCredential(string(window)) && a.credentialFound != nil {
+						a.credentialFound()
+					}
+					stderrSuffix = bytes.Clone(window[max(0, len(window)-a.overlap):])
 				}
 			}
 		},
@@ -366,6 +383,9 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 		Line: func(raw []byte, count int) {
 			a.outputMu.Lock()
 			defer a.outputMu.Unlock()
+			if a.end != "" || a.fixedEnd != nil && a.fixedEnd() != "" {
+				return
+			}
 			if a.streamObserve != nil {
 				a.streamObserve("stdout", raw)
 			}
@@ -373,7 +393,16 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 				o.Observe(raw)
 			}
 			if a.parser != nil {
+				if a.fixedEnd != nil {
+					if end := a.fixedEnd(); end != "" {
+						a.parser.FixEnd(end)
+						return
+					}
+				}
 				line := a.parser.Line(bytes.TrimSuffix(bytes.TrimSuffix(raw, []byte("\n")), []byte("\r")), uint64(count))
+				if line.Stop != "" && line.End == "harness_stop" && a.streamStop != nil {
+					a.streamStop(line.Stop)
+				}
 				if line.End != "" {
 					a.mu.Lock()
 					p := a.process
@@ -381,6 +410,9 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 					if p != nil {
 						a.establishEnd(line.End, line.Cost, p)
 					}
+				}
+				if line.Stop != "" && line.End != "harness_stop" && a.streamStop != nil {
+					a.streamStop(line.Stop)
 				}
 				return
 			}
