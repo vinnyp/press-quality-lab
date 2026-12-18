@@ -64,20 +64,44 @@ func TestSteeringRelayFaultStopsTrial(t *testing.T) {
 }
 
 func TestSteeringRelayFaultBeforePrompt(t *testing.T) {
-	o := loggedTrialOptions(t)
-	source := &liveCommandSource{}
-	o.WatchCauses = func(report func(string)) func() { source.steeringEvidence = report; return func() {} }
-	a := &loggedTrialAgent{send: func() (agent.Observations, error) {
-		t.Error("prompt was sent")
-		return agent.Observations{End: "result"}, nil
-	}}
-	a.launch = func() error {
-		return source.Observe(&relaywire.Fault{Invocation: "trial:synthetic", Cause: "synthetic report failure"})
-	}
-	trial, err := runSteeringTrial(context.Background(), a, o)
-	var failure *agent.LaunchFailure
-	if !errors.As(err, &failure) || failure.Row != "launch_helper" || trial.Snapshot.End != "" {
-		t.Fatalf("launch=%+v error=%v snapshot=%+v", failure, err, trial.Snapshot)
+	base := loggedTrialOptions(t)
+	for _, step := range []string{"relay", "subject", "subject_list", "helper"} {
+		t.Run(step, func(t *testing.T) {
+			o := base
+			source := &liveCommandSource{}
+			o.WatchCauses = func(report func(string)) func() { source.steeringEvidence = report; return func() {} }
+			fault := func() error {
+				return source.Observe(&relaywire.Fault{Invocation: "trial:synthetic", Cause: "synthetic report failure"})
+			}
+			a := &loggedTrialAgent{send: func() (agent.Observations, error) {
+				t.Error("prompt was sent")
+				return agent.Observations{End: "result"}, nil
+			}}
+			switch step {
+			case "relay":
+				o.Gateway.Relay.OpenReady = func(relaywire.Open) error { return fault() }
+			case "subject":
+				o.Gateway.Relay.BaseURL = func(string) string {
+					if err := fault(); err != nil {
+						t.Error(err)
+					}
+					return "http://127.0.0.1:1"
+				}
+			case "subject_list":
+				o.BeforeAgent = func(*steeringGateway) error { return fault() }
+			case "helper":
+				a.launch = fault
+			}
+			trial, err := runSteeringTrial(context.Background(), a, o)
+			var failure *agent.LaunchFailure
+			want := "launch_" + step
+			if step == "subject_list" {
+				want = "launch_subject"
+			}
+			if !errors.As(err, &failure) || failure.Row != want || trial.Snapshot.End != "" {
+				t.Fatalf("launch=%+v error=%v snapshot=%+v", failure, err, trial.Snapshot)
+			}
+		})
 	}
 }
 

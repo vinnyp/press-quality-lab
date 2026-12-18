@@ -21,6 +21,8 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
+const steeringHelperExitWait = 5 * time.Second
+
 const steeringFraming = "The request below comes from a user of this service. Use the tools available in this session to handle it."
 
 // steeringTrial holds collection evidence only. The steering package derives
@@ -37,13 +39,14 @@ type steeringTrial struct {
 }
 
 type steeringTrialOptions struct {
-	WatchCauses    func(func(string)) func()
-	RelayEnded     func() bool
-	RelayError     func() error
-	Gateway        steeringGatewayOptions
-	Launch         agent.LaunchOptions
-	Prompt         strictjson.Object
-	Steering, Live strictjson.Object
+	HelperCloseWait func(time.Duration) (<-chan time.Time, func())
+	WatchCauses     func(func(string)) func()
+	RelayEnded      func() bool
+	RelayError      func() error
+	Gateway         steeringGatewayOptions
+	Launch          agent.LaunchOptions
+	Prompt          strictjson.Object
+	Steering, Live  strictjson.Object
 	// Reports returns this trial's segment after the close report barrier.
 	BeforeAgent         func(*steeringGateway) error
 	BeforeSend          func(agent.SessionReport) error
@@ -73,6 +76,20 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	}
 	var directModelService bool
 	var launchRows []string
+	var helperClosedBeforePrompt, agentLaunchFailed bool
+	launchStep := 2
+	agentEnded := make(chan struct{})
+	var endOnce sync.Once
+	launchFaultRow := func() string {
+		switch launchStep {
+		case 2:
+			return "launch_relay"
+		case 3:
+			return "launch_subject"
+		default:
+			return "launch_helper"
+		}
+	}
 	launchFailure := func(row string, step int, cause error) *agent.LaunchFailure {
 		launch, prompt := o.Launch.Launch, o.Launch.Prompt
 		return &agent.LaunchFailure{Launch: &launch, Prompt: &prompt, Row: row, Step: step, Cause: cause, Cost: trial.Session.Cost}
@@ -97,10 +114,10 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 				launchRows = append(launchRows, "launch_relay")
 			case "request_bound":
 				// The launch record has no value of its own for a request bound.
-				launchRows = append(launchRows, "launch_helper")
+				launchRows = append(launchRows, launchFaultRow())
 				observeErrorLocked(errors.New("grade's request bound was reached before the prompt"))
 			case "gateway_failure":
-				launchRows = append(launchRows, "launch_helper")
+				launchRows = append(launchRows, launchFaultRow())
 			case "claude_credential_seen":
 				launchRows = append(launchRows, "launch_isolation")
 			case "api_retry":
@@ -117,6 +134,11 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		}
 	}
 	addCurrentLaunchRows := func() {
+		// Launch returns its own failed step after stopping its helper.
+		// That cleanup is no independent helper failure.
+		if helperClosedBeforePrompt && !agentLaunchFailed {
+			launchRows = append(launchRows, "launch_helper")
+		}
 		if ctx.Err() != nil {
 			launchRows = append(launchRows, "launch_interrupted")
 		}
@@ -176,6 +198,8 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		}
 		if endErr := log.AgentEnd(end, cost); endErr != nil {
 			observeErrorLocked(&steeringEngineFault{endErr})
+		} else {
+			endOnce.Do(func() { close(agentEnded) })
 		}
 	}
 	o.Launch.End = func(end string, cost *string) { observeMu.Lock(); defer observeMu.Unlock(); endLocked(end, cost) }
@@ -296,6 +320,10 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		openErr := openReady(frame)
 		if openErr != nil {
 			relayFailed = true
+		} else if frame.Lifetime {
+			observeMu.Lock()
+			launchStep = 3
+			observeMu.Unlock()
 		}
 		return openErr
 	}
@@ -406,6 +434,9 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			return trial, err
 		}
 	}
+	observeMu.Lock()
+	launchStep = 4
+	observeMu.Unlock()
 	var credentialBefore atomic.Bool
 	observeCredentialLocked := func(scan func() (bool, error)) {
 		seen, scanErr := scan()
@@ -472,14 +503,46 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		}
 		go func() {
 			serveErr := server.Serve("connection_1", c)
-			// An engine fault is no evidence of a lost helper.
-			// After the prompt the body always reaches its end before teardown, so !tearingDown.Load() cannot be reached by a test.
-			if promptSent.Load() && !tearingDown.Load() && !isSteeringEngineFault(steeringInvocationError(serveErr)) {
-				observeMu.Lock()
-				if !isSteeringEngineFault(observationErr) {
-					transportFailedLocked()
+			// An engine fault is no evidence of a lost helper. Record launch closure
+			// under the same lock as the prompt mark.
+			// After the prompt, the helper may be closing as its agent exits.
+			observeMu.Lock()
+			waitForEnd := false
+			// Policy withholding ends Serve without a helper disconnect.
+			helperClosed := serveErr == nil || steeringWithoutWithheld(serveErr) != nil
+			// After the prompt the body always reaches its end before teardown, so
+			// the tearingDown check cannot be reached by a test.
+			if helperClosed && !tearingDown.Load() && !isSteeringEngineFault(steeringInvocationError(serveErr)) && !isSteeringEngineFault(observationErr) {
+				if !promptSent.Load() {
+					helperClosedBeforePrompt = true
+				} else {
+					waitForEnd = log.Snapshot().End == "" && steeringEndedServeError(serveErr) == nil
 				}
-				observeMu.Unlock()
+			}
+			observeMu.Unlock()
+			if waitForEnd {
+				wait := o.HelperCloseWait
+				if wait == nil {
+					wait = func(d time.Duration) (<-chan time.Time, func()) {
+						timer := time.NewTimer(d)
+						return timer.C, func() { timer.Stop() }
+					}
+				}
+				expired, cancelWait := wait(steeringHelperExitWait)
+				select {
+				case <-agentEnded:
+				case <-log.Stop():
+				case <-engineStop:
+				case <-ctx.Done():
+					observeMu.Lock()
+					transportFailedLocked()
+					observeMu.Unlock()
+				case <-expired:
+					observeMu.Lock()
+					transportFailedLocked()
+					observeMu.Unlock()
+				}
+				cancelWait()
 			}
 			if serveErr != nil && (promptSent.Load() || !tearingDown.Load()) {
 				serveFailed(serveErr)
@@ -502,6 +565,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	}()
 	defer func() {
 		tearingDown.Store(true)
+		endOnce.Do(func() { close(agentEnded) })
 		stopErr := stopAgent()
 		closeErr := steeringCloseErrors(listener.Close())
 		<-accepted
@@ -526,6 +590,7 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	launchContext, cancelLaunch := context.WithDeadline(ctx, deadline)
 	defer cancelLaunch()
 	trial.Session, err = a.Launch(launchContext, o.Launch)
+	agentLaunchFailed = err != nil
 	if err != nil {
 		return trial, err
 	}
@@ -557,11 +622,6 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	if credentialBefore.Load() {
 		return trial, launchFailure("launch_isolation", 8, errors.New("claude credential before prompt"))
 	}
-	if o.BeforeSend != nil {
-		if err = o.BeforeSend(trial.Session); err != nil {
-			return trial, err
-		}
-	}
 	observeMu.Lock()
 	if observationErr != nil {
 		observeMu.Unlock()
@@ -578,6 +638,25 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			return trial, decideErr
 		}
 		return trial, launchFailure(row, 0, errors.Join(ctx.Err(), errors.New("launch evidence reported before prompt: "+row)))
+	}
+	observeMu.Unlock()
+	if o.BeforeSend != nil {
+		if err = o.BeforeSend(trial.Session); err != nil {
+			return trial, err
+		}
+	}
+	observeMu.Lock()
+	if observationErr != nil {
+		observeMu.Unlock()
+		return trial, nil // The observation defer returns the fault once.
+	}
+	addCurrentLaunchRows()
+	if row, _, decideErr := steering.DecideLaunch(launchRows, nil); decideErr != nil || row != "" {
+		observeMu.Unlock()
+		if decideErr != nil {
+			return trial, decideErr
+		}
+		return trial, launchFailure(row, 0, errors.New("launch evidence reported before prompt: "+row))
 	}
 	if o.StorePromptSent != nil {
 		if markErr := o.StorePromptSent(); markErr != nil {

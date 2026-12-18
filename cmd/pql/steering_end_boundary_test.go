@@ -49,6 +49,11 @@ func TestSteeringHelperCloseBoundary(t *testing.T) {
 	base := loggedTrialOptions(t)
 	for _, phase := range []string{"before_end", "after_end", "teardown", "interrupt_close"} {
 		t.Run(phase, func(t *testing.T) {
+			o := base
+			o.HelperCloseWait = func(time.Duration) (<-chan time.Time, func()) {
+				timer := time.NewTimer(10 * time.Millisecond)
+				return timer.C, func() { timer.Stop() }
+			}
 			ctx := &delayedInterruptContext{Context: context.Background(), done: make(chan struct{})}
 			stopped := make(chan struct{})
 			var once sync.Once
@@ -92,7 +97,7 @@ func TestSteeringHelperCloseBoundary(t *testing.T) {
 				}
 				return agent.Observations{End: "result"}, nil
 			}
-			trial, err := runSteeringTrial(ctx, a, base)
+			trial, err := runSteeringTrial(ctx, a, o)
 			if err != nil {
 				t.Fatal(err)
 			}
