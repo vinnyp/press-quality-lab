@@ -61,9 +61,14 @@ func run() (code int, resultErr error) {
 	if err = readJSON(filepath.Join(filepath.Dir(executable), "../Resources/fake-claude.json"), &config); err != nil {
 		return 0, err
 	}
-	// Future edit functions are applied here, in configuration order, in memory.
+	// Reject unknown edits even for the version-only invocation.
 	for _, name := range config.Edits {
-		return 0, fmt.Errorf("unsupported edit %q", name)
+		if !knownEdit(name) {
+			return 0, fmt.Errorf("unsupported edit %q", name)
+		}
+		if name == "newer_version" {
+			config.Version = "2.1.347 (Claude Code)"
+		}
 	}
 	if !filepath.IsAbs(config.Capture) || !filepath.IsAbs(config.ControlLog) {
 		return 0, errors.New("capture and control_log must be absolute")
@@ -75,6 +80,10 @@ func run() (code int, resultErr error) {
 			}
 		}
 		_, err = fmt.Fprintln(os.Stdout, config.Version)
+		return 0, err
+	}
+	capture, err := loadCapture(config.Capture, config.Edits)
+	if err != nil {
 		return 0, err
 	}
 	configPath, err := arguments(os.Args[1:])
@@ -96,12 +105,7 @@ func run() (code int, resultErr error) {
 		return 0, err
 	}
 	defer func() { resultErr = errors.Join(resultErr, helper.close()) }()
-	controls, err := os.Open(filepath.Join(config.Capture, "control.jsonl"))
-	if err != nil {
-		return 0, err
-	}
-	defer func() { resultErr = errors.Join(resultErr, controls.Close()) }()
-	replies := scanner(controls)
+	replyIndex := 0
 	log, err := os.OpenFile(config.ControlLog, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
 	if err != nil {
 		return 0, err
@@ -120,7 +124,14 @@ func run() (code int, resultErr error) {
 			return 0, err
 		}
 		if message.Type == "user" {
-			if err = replay(config.Capture, helper); err != nil {
+			if capture.secondHelper {
+				second, startErr := startHelper(configPath)
+				if startErr != nil {
+					return 0, startErr
+				}
+				defer func() { resultErr = errors.Join(resultErr, second.close()) }()
+			}
+			if err = replay(capture, helper); err != nil {
 				return 0, err
 			}
 			switch meta.StreamEnd {
@@ -146,13 +157,11 @@ func run() (code int, resultErr error) {
 		}{message.RequestID, message.Request.Subtype}); err != nil {
 			return 0, err
 		}
-		if !replies.Scan() {
-			return 0, errors.Join(errors.New("capture control replies exhausted"), replies.Err())
+		if replyIndex >= len(capture.controls) {
+			return 0, errors.New("capture control replies exhausted")
 		}
-		var reply control
-		if err = json.Unmarshal(replies.Bytes(), &reply); err != nil {
-			return 0, err
-		}
+		reply := capture.controls[replyIndex]
+		replyIndex++
 		if reply.Request != message.Request.Subtype {
 			return 0, fmt.Errorf("control subtype: want %s, got %s", reply.Request, message.Request.Subtype)
 		}
@@ -293,37 +302,36 @@ func (h *mcpHelper) call(method string, params any) error {
 		return nil
 	}
 }
-func replay(dir string, h *mcpHelper) (resultErr error) {
-	file, err := os.Open(filepath.Join(dir, "stream.jsonl"))
-	if err != nil {
-		return err
-	}
-	defer func() { resultErr = errors.Join(resultErr, file.Close()) }()
-	lines := scanner(file)
-	for lines.Scan() {
-		if _, err = fmt.Fprintln(os.Stdout, lines.Text()); err != nil {
+func replay(c *capture, h *mcpHelper) error {
+	for i, raw := range c.stream {
+		if i == 0 && c.stderr {
+			if _, err := io.WriteString(os.Stderr, "synthetic-claude-credential"); err != nil {
+				return err
+			}
+		}
+		if _, err := os.Stdout.Write(append(raw[:len(raw):len(raw)], '\n')); err != nil {
 			return err
 		}
 		var event struct {
 			Message struct {
 				Content []struct {
 					Type  string          `json:"type"`
+					ID    string          `json:"id"`
 					Name  string          `json:"name"`
 					Input json.RawMessage `json:"input"`
 				} `json:"content"`
 			} `json:"message"`
 		}
-		// A capture may deliberately contain a non-JSON stream line.
-		if json.Unmarshal(lines.Bytes(), &event) != nil {
+		if json.Unmarshal(raw, &event) != nil {
 			continue
 		}
 		for _, block := range event.Message.Content {
-			if block.Type == "tool_use" && strings.HasPrefix(block.Name, "mcp__service__") {
-				if err = h.call("tools/call", map[string]any{"name": strings.TrimPrefix(block.Name, "mcp__service__"), "arguments": block.Input}); err != nil {
+			if block.Type == "tool_use" && strings.HasPrefix(block.Name, "mcp__service__") && !c.unjournaled[block.ID] {
+				if err := h.call("tools/call", map[string]any{"name": strings.TrimPrefix(block.Name, "mcp__service__"), "arguments": block.Input}); err != nil {
 					return err
 				}
 			}
 		}
 	}
-	return lines.Err()
+	return nil
 }

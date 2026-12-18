@@ -154,18 +154,18 @@ func TestFakeClaudeVersion(t *testing.T) {
 		})
 	}
 }
-func TestFakeClaudeEdits(t *testing.T) {
-	for _, edits := range [][]string{nil, {"extra_server"}} {
-		dir := t.TempDir()
-		bin := installFakeClaude(t, dir, fakeCapture(t, "t01-task"), edits, "version", filepath.Join(dir, "control"))
-		out, err := fakeCommand(t, bin, []string{"--version"}, []string{}).CombinedOutput()
-		if len(edits) == 0 {
-			if err != nil || string(out) != "version\n" {
-				t.Fatalf("positive control: %q %v", out, err)
-			}
-		} else if err == nil || !strings.Contains(string(out), `unsupported edit "extra_server"`) {
-			t.Fatalf("edit refusal: %q %v", out, err)
-		}
+func TestFakeClaudeUnknownEdit(t *testing.T) {
+	positiveDir := t.TempDir()
+	positive := installFakeClaude(t, positiveDir, fakeCapture(t, "t01-task"), nil, "version", filepath.Join(positiveDir, "control"))
+	out, err := fakeCommand(t, positive, []string{"--version"}, []string{}).Output()
+	if err != nil || string(out) != "version\n" {
+		t.Fatal("unknown edit positive control failed")
+	}
+	dir := t.TempDir()
+	bin := installFakeClaude(t, dir, fakeCapture(t, "t01-task"), []string{"unknown_edit"}, "version", filepath.Join(dir, "control"))
+	out, err = fakeCommand(t, bin, []string{"--version"}, []string{}).CombinedOutput()
+	if err == nil || !strings.Contains(string(out), `unsupported edit "unknown_edit"`) {
+		t.Fatal("unknown edit was not refused")
 	}
 }
 
@@ -586,4 +586,581 @@ func waitFakeCall(t *testing.T, path string, count int) {
 		time.Sleep(time.Millisecond)
 	}
 	t.Fatal("helper tool call missing")
+}
+
+// Expected fields below are taken from corpus-inputs.md and the sealed capture,
+// independently of the fake executable's edit dispatch and encoders.
+type fakeEditRun struct {
+	controls      []map[string]any
+	stream        [][]byte
+	stderr        []byte
+	calls         []map[string]any
+	overflowBytes int64
+}
+
+func readFakeObject(t *testing.T, data []byte) map[string]any {
+	t.Helper()
+	var value map[string]any
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	if err := dec.Decode(&value); err != nil {
+		t.Fatal(err)
+	}
+	return value
+}
+func fakeCaptureLines(t *testing.T, name string) [][]byte {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(fakeCapture(t, "t01-task"), name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bytes.Split(bytes.TrimSuffix(data, []byte("\n")), []byte("\n"))
+}
+func runFakeEdit(t *testing.T, edits []string, overflow bool) fakeEditRun {
+	t.Helper()
+	dir := t.TempDir()
+	bin := installFakeClaude(t, dir, fakeCapture(t, "t01-task"), edits, "2.1.346 (Claude Code)", filepath.Join(dir, "control"))
+	args, environment := fakeLaunch(t, dir)
+	releases := 1
+	for _, edit := range edits {
+		switch edit {
+		case "tool_uses":
+			releases = 4097
+		case "unjournaled_tool_use", "unjournaled_error", "unjournaled_unsent", "identical_rejected_first":
+			if releases < 2 {
+				releases = 2
+			}
+		}
+	}
+	for i := 1; i <= releases; i++ {
+		writeFakeFile(t, filepath.Join(dir, fmt.Sprintf("release_%d", i)), nil, 0600)
+	}
+	cmd := fakeCommand(t, bin, args, environment)
+	var input bytes.Buffer
+	for i, line := range fakeCaptureLines(t, "control.jsonl") {
+		request := fakeValue[string](t, readFakeObject(t, line)["request"])
+		if err := json.NewEncoder(&input).Encode(map[string]any{"type": "control_request", "request_id": fmt.Sprintf("pql-%032x", i+1), "request": map[string]string{"subtype": request}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	input.WriteString("{\"type\":\"user\"}\n")
+	cmd.Stdin = &input
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waited := false
+	t.Cleanup(func() {
+		if !waited {
+			if err := cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+				t.Error(err)
+			}
+			if err := cmd.Wait(); err != nil {
+				var exit *exec.ExitError
+				if !errors.As(err, &exit) {
+					t.Error(err)
+				}
+			}
+		}
+	})
+	reader := bufio.NewReaderSize(stdout, 32768)
+	var got fakeEditRun
+	for range fakeCaptureLines(t, "control.jsonl") {
+		line, err := reader.ReadBytes('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		got.controls = append(got.controls, readFakeObject(t, line))
+	}
+	if overflow {
+		// Count one line in bounded chunks; never retain a second large copy.
+		for {
+			chunk, err := reader.ReadSlice('\n')
+			got.overflowBytes += int64(len(chunk))
+			if err == bufio.ErrBufferFull {
+				continue
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			break
+		}
+		if _, err := reader.ReadByte(); err != io.EOF {
+			t.Fatal("overflow stream has extra bytes")
+		}
+	} else {
+		for {
+			line, err := reader.ReadBytes('\n')
+			if err == io.EOF {
+				if len(line) != 0 {
+					t.Fatal("unterminated stream")
+				}
+				break
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			got.stream = append(got.stream, bytes.TrimSuffix(line, []byte("\n")))
+		}
+	}
+	err = cmd.Wait()
+	waited = true
+	if err != nil {
+		t.Fatal("fake edit run failed", err)
+	}
+	got.stderr = stderr.Bytes()
+	calls, err := os.ReadFile(filepath.Join(dir, "calls.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range bytes.Split(bytes.TrimSpace(calls), []byte("\n")) {
+		got.calls = append(got.calls, readFakeObject(t, line))
+	}
+	return got
+}
+func fakeReplyBody(t *testing.T, reply map[string]any) map[string]any {
+	return fakeValue[map[string]any](t, fakeValue[map[string]any](t, reply["response"])["response"])
+}
+func fakeBlocks(t *testing.T, value map[string]any) []any {
+	message, ok := value["message"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	blocks, ok := message["content"].([]any)
+	if !ok {
+		return nil
+	}
+	return blocks
+}
+func TestFakeClaudeControlEdits(t *testing.T) {
+	baseline := runFakeEdit(t, nil, false)
+	capture := fakeCaptureLines(t, "control.jsonl")
+	for i, line := range capture {
+		expected := fakeValue[map[string]any](t, readFakeObject(t, line)["response"])
+		fakeValue[map[string]any](t, expected["response"])["request_id"] = fmt.Sprintf("pql-%032x", i+1)
+		if !reflect.DeepEqual(baseline.controls[i], expected) {
+			t.Fatal("baseline control differs from capture")
+		}
+	}
+	for _, row := range []struct {
+		name   string
+		index  int
+		change func(map[string]any)
+	}{
+		{"extra_server", 2, func(b map[string]any) {
+			servers := fakeValue[[]any](t, b["mcpServers"])
+			b["mcpServers"] = append(servers, servers[0])
+		}},
+		{"not_connected", 2, func(b map[string]any) {
+			fakeValue[map[string]any](t, fakeValue[[]any](t, b["mcpServers"])[0])["status"] = "pending"
+		}},
+		{"tool_mismatch", 2, func(b map[string]any) {
+			server := fakeValue[map[string]any](t, fakeValue[[]any](t, b["mcpServers"])[0])
+			tools := fakeValue[[]any](t, server["tools"])
+			server["tools"] = tools[:len(tools)-1]
+		}},
+		{"nonbuiltin_command", 0, func(b map[string]any) {
+			fakeValue[map[string]any](t, fakeValue[[]any](t, b["commands"])[0])["builtin"] = false
+		}},
+		{"output_style", 0, func(b map[string]any) { b["output_style"] = "custom" }},
+		{"control_permission_mode", 0, func(b map[string]any) { b["current_permission_mode"] = "dontAsk" }},
+		{"credential_control", 0, func(b map[string]any) { b["credential"] = "synthetic-claude-credential" }},
+		{"model_absent", 0, func(b map[string]any) { b["models"] = []any{} }},
+		{"extra_mcp_tool", 3, func(b map[string]any) {
+			tools := fakeValue[[]any](t, b["mcpTools"])
+			extra := map[string]any{}
+			for k, v := range fakeValue[map[string]any](t, tools[0]) {
+				extra[k] = v
+			}
+			extra["name"] = "mcp__service__not_served"
+			extra["tokens"] = json.Number("0")
+			b["mcpTools"] = append(tools, extra)
+		}},
+		{"missing_mcp_tool", 3, func(b map[string]any) { b["mcpTools"] = fakeValue[[]any](t, b["mcpTools"])[1:] }},
+		{"builtin_tools", 3, func(b map[string]any) { b["tools"] = []any{map[string]any{"name": "Read"}} }},
+		{"unknown_category", 3, func(b map[string]any) {
+			b["categories"] = append(fakeValue[[]any](t, b["categories"]), map[string]any{"id": "other", "tokens": json.Number("0")})
+		}},
+		{"context_agents", 3, func(b map[string]any) { b["agents"] = []any{map[string]any{"name": "synthetic-agent"}} }},
+		{"foreign_instructions", 3, func(b map[string]any) { b["mcpInstructions"] = []any{map[string]any{"serverName": "other"}} }},
+		{"unexpected_instructions", 3, func(b map[string]any) { b["mcpInstructions"] = []any{map[string]any{"serverName": "service"}} }},
+		{"tool_search", 3, func(b map[string]any) { fakeValue[map[string]any](t, b["toolSearch"])["enabled"] = true }},
+		{"deferred_tools", 3, func(b map[string]any) {
+			fakeValue[map[string]any](t, fakeValue[[]any](t, b["categories"])[1])["tokens"] = json.Number("1")
+		}},
+		// The capture has a token sum of 4342: ceil(0.95 * 4342) - 1 = 4124.
+		{"token_sum", 3, func(b map[string]any) {
+			fakeValue[map[string]any](t, fakeValue[[]any](t, b["categories"])[1])["tokens"] = json.Number("4124")
+		}},
+		{"extension", 3, func(b map[string]any) {
+			b["memoryFiles"] = append(fakeValue[[]any](t, b["memoryFiles"]), map[string]any{"path": "/synthetic/instruction"})
+		}},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			got := runFakeEdit(t, []string{row.name}, false)
+			for i, line := range capture {
+				expected := fakeValue[map[string]any](t, readFakeObject(t, line)["response"])
+				fakeValue[map[string]any](t, expected["response"])["request_id"] = fmt.Sprintf("pql-%032x", i+1)
+				if i == row.index {
+					row.change(fakeReplyBody(t, expected))
+				}
+				if !reflect.DeepEqual(got.controls[i], expected) {
+					t.Fatalf("control %d differs from specified edit", i)
+				}
+			}
+			if reflect.DeepEqual(got.controls, baseline.controls) {
+				t.Fatal("edit did not change control")
+			}
+			if !reflect.DeepEqual(got.stream, baseline.stream) || !bytes.Equal(got.stderr, baseline.stderr) || !reflect.DeepEqual(got.calls, baseline.calls) {
+				t.Fatal("control edit changed stream, stderr or journal")
+			}
+		})
+	}
+}
+
+func TestFakeClaudeStreamEdits(t *testing.T) {
+	baseline := runFakeEdit(t, nil, false)
+	captured := fakeCaptureLines(t, "stream.jsonl")
+	if !reflect.DeepEqual(baseline.stream, captured) {
+		t.Fatal("baseline stream differs from capture bytes")
+	}
+	for _, name := range []string{"credential_result", "credential_stderr", "permission_denial", "error_over_limit", "echoed_session", "lifetime_token", "double_upstream", "newer_version", "second_helper", "unjournaled_tool_use", "unjournaled_error", "unjournaled_unsent", "identical_rejected_first"} {
+		t.Run(name, func(t *testing.T) {
+			got := runFakeEdit(t, []string{name}, false)
+			if !reflect.DeepEqual(got.controls, baseline.controls) {
+				t.Fatal("stream edit changed controls")
+			}
+			expected := append([][]byte{}, captured...)
+			changed := map[int]bool{}
+			switch name {
+			case "credential_result", "error_over_limit", "lifetime_token":
+				value := readFakeObject(t, expected[5])
+				block := fakeValue[map[string]any](t, fakeBlocks(t, value)[0])
+				switch name {
+				case "credential_result":
+					block["content"] = "synthetic-claude-credential"
+				case "error_over_limit":
+					block["content"] = []any{map[string]any{"type": "text", "text": "The tool's result was too large to return."}}
+					block["is_error"] = true
+				case "lifetime_token":
+					block["content"] = []any{map[string]any{"type": "text", "text": "synthetic-issued-session"}}
+				}
+				expected[5] = mustFakeJSON(t, value)
+				changed[5] = true
+			case "echoed_session":
+				value := readFakeObject(t, expected[4])
+				fakeValue[map[string]any](t, fakeBlocks(t, value)[0])["input"] = map[string]any{"token": "synthetic-issued-session"}
+				expected[4] = mustFakeJSON(t, value)
+				changed[4] = true
+			case "permission_denial":
+				value := readFakeObject(t, expected[8])
+				value["permission_denials"] = []any{map[string]any{"tool_name": "mcp__service__echo_result"}}
+				expected[8] = mustFakeJSON(t, value)
+				changed[8] = true
+			case "unjournaled_tool_use", "unjournaled_error", "unjournaled_unsent", "identical_rejected_first":
+				value := readFakeObject(t, expected[4])
+				blocks := fakeBlocks(t, value)
+				extra := map[string]any{"type": "tool_use", "id": "toolu_synthetic_0001_extra", "name": "mcp__service__echo_result", "input": map[string]any{}, "caller": map[string]any{"type": "direct"}}
+				if name == "identical_rejected_first" {
+					extra["id"] = "toolu_synthetic_0001_rejected"
+					blocks = append([]any{extra}, blocks...)
+				} else {
+					blocks = append(blocks, extra)
+				}
+				fakeValue[map[string]any](t, value["message"])["content"] = blocks
+				expected[4] = mustFakeJSON(t, value)
+				changed[4] = true
+				if name != "unjournaled_unsent" {
+					result := mustFakeJSON(t, map[string]any{"type": "user", "message": map[string]any{"content": []any{map[string]any{"type": "tool_result", "tool_use_id": extra["id"], "is_error": name != "unjournaled_tool_use", "content": []any{}}}}})
+					expected = append(expected[:5], append([][]byte{result}, expected[5:]...)...)
+					changed[5] = true
+				}
+			}
+			if len(got.stream) != len(expected) {
+				t.Fatal("stream line count differs")
+			}
+			for i, line := range expected {
+				if changed[i] {
+					if !reflect.DeepEqual(readFakeObject(t, got.stream[i]), readFakeObject(t, line)) {
+						t.Fatalf("edited line %d differs", i)
+					}
+				} else if !bytes.Equal(got.stream[i], line) {
+					t.Fatalf("untouched line %d changed bytes", i)
+				}
+			}
+			wantStderr := baseline.stderr
+			if name == "credential_stderr" {
+				wantStderr = append(append([]byte{}, wantStderr...), []byte("synthetic-claude-credential")...)
+			}
+			if !bytes.Equal(got.stderr, wantStderr) {
+				t.Fatal("stderr differs")
+			}
+			if name == "second_helper" {
+				if len(got.calls) != 7 {
+					t.Fatal("second helper did not negotiate")
+				}
+				want := []string{"initialize", "notifications/initialized", "tools/list", "initialize", "notifications/initialized", "tools/list", "tools/call"}
+				for i, call := range got.calls {
+					if call["method"] != want[i] {
+						t.Fatal("second helper order differs")
+					}
+				}
+			} else {
+				expectedCalls := baseline.calls
+				if name == "echoed_session" {
+					expectedCalls = make([]map[string]any, len(baseline.calls))
+					for i, call := range baseline.calls {
+						expectedCalls[i] = readFakeObject(t, mustFakeJSON(t, call))
+					}
+					fakeValue[map[string]any](t, expectedCalls[3]["params"])["arguments"] = map[string]any{"token": "synthetic-issued-session"}
+				}
+				if !reflect.DeepEqual(got.calls, expectedCalls) {
+					t.Fatal("journal differs")
+				}
+			}
+			if name == "newer_version" {
+				dir := t.TempDir()
+				bin := installFakeClaude(t, dir, fakeCapture(t, "t01-task"), []string{name}, "2.1.346 (Claude Code)", filepath.Join(dir, "control"))
+				out, err := fakeCommand(t, bin, []string{"--version"}, []string{}).Output()
+				if err != nil || string(out) != "2.1.347 (Claude Code)\n" {
+					t.Fatal("edited version differs")
+				}
+			}
+		})
+	}
+}
+func mustFakeJSON(t *testing.T, value any) []byte {
+	t.Helper()
+	data, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+func TestFakeClaudeGeneratedEdits(t *testing.T) {
+	baseline := runFakeEdit(t, nil, false)
+	for _, line := range baseline.stream {
+		if len(line) > 67108864 {
+			t.Fatal("baseline crosses stream bound")
+		}
+	}
+	t.Run("tool_uses", func(t *testing.T) {
+		got := runFakeEdit(t, []string{"tool_uses"}, false)
+		if len(got.stream) != 1 {
+			t.Fatal("generated stream is not one message")
+		}
+		value := readFakeObject(t, got.stream[0])
+		blocks := fakeBlocks(t, value)
+		if len(blocks) != 4097 {
+			t.Fatal("generated tool count differs")
+		}
+		original := readFakeObject(t, fakeCaptureLines(t, "stream.jsonl")[4])
+		originalBlock := fakeValue[map[string]any](t, fakeBlocks(t, original)[0])
+		for i, item := range blocks {
+			block := fakeValue[map[string]any](t, item)
+			if block["id"] != fmt.Sprintf("toolu_generated_%d", i) {
+				t.Fatal("generated id differs")
+			}
+			delete(block, "id")
+			expected := map[string]any{"type": "tool_use", "name": "mcp__service__echo_result", "input": map[string]any{}, "caller": map[string]any{"type": "direct"}}
+			if !reflect.DeepEqual(block, expected) {
+				t.Fatal("generated tool differs from capture")
+			}
+		}
+		if originalBlock["id"] != "toolu_synthetic_0001" {
+			t.Fatal("unexpected capture")
+		}
+		delete(fakeValue[map[string]any](t, value["message"]), "content")
+		delete(fakeValue[map[string]any](t, original["message"]), "content")
+		if !reflect.DeepEqual(value, original) {
+			t.Fatal("generated assistant envelope changed")
+		}
+		if len(got.calls) != 4100 {
+			t.Fatal("generated uses were not all sent to helper")
+		}
+		for _, call := range got.calls[3:] {
+			if !reflect.DeepEqual(call["params"], baseline.calls[3]["params"]) {
+				t.Fatal("generated call differs")
+			}
+		}
+		if !reflect.DeepEqual(got.controls, baseline.controls) || !bytes.Equal(got.stderr, baseline.stderr) {
+			t.Fatal("generated stream changed other output")
+		}
+	})
+	t.Run("stream_overflow", func(t *testing.T) {
+		got := runFakeEdit(t, []string{"stream_overflow"}, true)
+		if got.overflowBytes <= 67108865 {
+			t.Fatal("generated JSON line is not larger than 67108864 bytes")
+		}
+		if len(got.calls) != 3 {
+			t.Fatal("overflow generated helper calls")
+		}
+		if !reflect.DeepEqual(got.controls, baseline.controls) || !bytes.Equal(got.stderr, baseline.stderr) {
+			t.Fatal("overflow changed other output")
+		}
+	})
+}
+func TestFakeClaudeEditOrder(t *testing.T) {
+	for _, row := range []struct {
+		edits  []string
+		tokens string
+	}{
+		{[]string{"deferred_tools", "token_sum"}, "4124"},
+		{[]string{"token_sum", "deferred_tools"}, "1"},
+	} {
+		got := runFakeEdit(t, row.edits, false)
+		categories := fakeValue[[]any](t, fakeReplyBody(t, got.controls[3])["categories"])
+		if fakeValue[map[string]any](t, categories[1])["tokens"] != json.Number(row.tokens) {
+			t.Fatal("control edits did not apply in order")
+		}
+	}
+	for _, row := range []struct {
+		edits []string
+		want  any
+	}{
+		{[]string{"credential_result", "lifetime_token"}, []any{map[string]any{"type": "text", "text": "synthetic-issued-session"}}},
+		{[]string{"lifetime_token", "credential_result"}, "synthetic-claude-credential"},
+	} {
+		got := runFakeEdit(t, row.edits, false)
+		block := fakeValue[map[string]any](t, fakeBlocks(t, readFakeObject(t, got.stream[5]))[0])
+		if !reflect.DeepEqual(block["content"], row.want) {
+			t.Fatal("stream edits did not apply in order")
+		}
+	}
+}
+
+func TestFakeClaudePromptEffects(t *testing.T) {
+	for _, name := range []string{"credential_stderr", "second_helper"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			bin := installFakeClaude(t, dir, fakeCapture(t, "t01-task"), []string{name}, "version", filepath.Join(dir, "control"))
+			args, environment := fakeLaunch(t, dir)
+			cmd := fakeCommand(t, bin, args, environment)
+			input, err := cmd.StdinPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			output, err := cmd.StdoutPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			stderrPath := filepath.Join(dir, "stderr")
+			stderr, err := os.Create(stderrPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd.Stderr = stderr
+			t.Cleanup(func() {
+				if err := stderr.Close(); err != nil {
+					t.Error(err)
+				}
+			})
+			if err = cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			waited := false
+			t.Cleanup(func() {
+				if err := input.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
+					t.Error(err)
+				}
+				if !waited {
+					if err := cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+						t.Error(err)
+					}
+					if err := cmd.Wait(); err != nil {
+						var exit *exec.ExitError
+						if !errors.As(err, &exit) {
+							t.Error(err)
+						}
+					}
+				}
+			})
+			reader := bufio.NewReader(output)
+			for i, line := range fakeCaptureLines(t, "control.jsonl") {
+				request := fakeValue[string](t, readFakeObject(t, line)["request"])
+				if err = json.NewEncoder(input).Encode(map[string]any{"type": "control_request", "request_id": fmt.Sprintf("pql-%032x", i+1), "request": map[string]string{"subtype": request}}); err != nil {
+					t.Fatal(err)
+				}
+				if _, err = reader.ReadBytes('\n'); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before, err := os.ReadFile(stderrPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			metaData, err := os.ReadFile(filepath.Join(fakeCapture(t, "t01-task"), "meta.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			meta := readFakeObject(t, metaData)
+			if string(before) != meta["stderr"] {
+				t.Fatal("stderr edit happened before prompt")
+			}
+			opening, err := os.ReadFile(filepath.Join(dir, "calls.jsonl"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if bytes.Count(opening, []byte(`"method":"initialize"`)) != 1 {
+				t.Fatal("extra helper started before prompt")
+			}
+			if err = json.NewEncoder(input).Encode(map[string]string{"type": "user"}); err != nil {
+				t.Fatal(err)
+			}
+			first, err := reader.ReadBytes('\n')
+			if err != nil {
+				t.Fatal(err)
+			}
+			captured := fakeCaptureLines(t, "stream.jsonl")
+			if !bytes.Equal(first, append(append([]byte{}, captured[0]...), '\n')) {
+				t.Fatal("first stream line changed")
+			}
+			after, err := os.ReadFile(stderrPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := fakeValue[string](t, meta["stderr"])
+			if name == "credential_stderr" {
+				want += "synthetic-claude-credential"
+			}
+			if string(after) != want {
+				t.Fatal("stderr edit missing at first stream line")
+			}
+			calls, err := os.ReadFile(filepath.Join(dir, "calls.jsonl"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			helpers := 1
+			if name == "second_helper" {
+				helpers = 2
+			}
+			if bytes.Count(calls, []byte(`"method":"initialize"`)) != helpers {
+				t.Fatal("helper not started after prompt")
+			}
+			// Release the one original tool use and drain before waiting for the fake.
+			writeFakeFile(t, filepath.Join(dir, "release_1"), nil, 0600)
+			if _, err = io.Copy(io.Discard, reader); err != nil {
+				t.Fatal(err)
+			}
+			err = cmd.Wait()
+			waited = true
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func fakeValue[T any](t *testing.T, value any) T {
+	t.Helper()
+	result, ok := value.(T)
+	if !ok {
+		t.Fatalf("unexpected capture field type %T", value)
+	}
+	return result
 }
