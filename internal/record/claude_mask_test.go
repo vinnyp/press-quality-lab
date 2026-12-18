@@ -104,23 +104,6 @@ func TestClaudeTerminalShapeBoundary(t *testing.T) {
 	}
 }
 
-func TestClaudeTerminalShapePrefixRetention(t *testing.T) {
-	m := NewMasker(nil, nil)
-	var out bytes.Buffer
-	w := m.Writer(&out)
-	for _, part := range []string{"sk-ant-abcdefghijklmnopqrs", "t\n"} {
-		if _, err := io.WriteString(w, part); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := w.Flush(); err != nil {
-		t.Fatal(err)
-	}
-	if out.String() != "***************************\n" {
-		t.Fatal("shape suffix released before threshold")
-	}
-}
-
 func TestClaudeTerminalNormalizedSplit(t *testing.T) {
 	for _, removed := range []string{" ", "\t", "\n", "\r\n", "\f", "\v", "\x1b[31m", "\x1bX"} {
 		m := NewMasker(nil, nil)

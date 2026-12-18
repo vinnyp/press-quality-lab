@@ -268,10 +268,10 @@ func TestSteeringLiveDriverStepEdits(t *testing.T) {
 	}
 }
 
-func TestSteeringObjectHelperLaunches(t *testing.T) {
+func TestSteeringHelperAndStatusLaunches(t *testing.T) {
 	engine := steeringBinary(t)
 	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
-	for _, number := range []string{"226", "228"} {
+	for _, number := range []string{"226", "228", "118"} {
 		t.Run(number, func(t *testing.T) {
 			source := filepath.Join(steeringKit, "cases", "case-"+number)
 			c := u19Read(t, filepath.Join(source, "case.json"))
@@ -281,22 +281,11 @@ func TestSteeringObjectHelperLaunches(t *testing.T) {
 			if err := steeringDifference("launch_failures", object(want["record_steering"])["launch_failures"], object(got["record_steering"])["launch_failures"]); err != nil {
 				t.Fatal(err)
 			}
-			if err := steeringDifference("report", object(want["report"])["steering"], object(got["report"])["steering"]); err != nil {
-				t.Fatal(err)
+			if number != "118" {
+				if err := steeringDifference("report", object(want["report"])["steering"], object(got["report"])["steering"]); err != nil {
+					t.Fatal(err)
+				}
 			}
 		})
-	}
-}
-
-func TestSteeringPendingStatusLaunch(t *testing.T) {
-	engine := steeringBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
-	source := filepath.Join(steeringKit, "cases", "case-118")
-	c := u19Read(t, filepath.Join(source, "case.json"))
-	steeringToolCount(c, u19Read(t, filepath.Join(source, "listing.json")))
-	got := steeringExecute(t, engine, binary, source, c, true)[0]
-	want := object(object(list(c["steps"])[0])["expect"])
-	if err := steeringDifference("launch_failures", object(want["record_steering"])["launch_failures"], object(got["record_steering"])["launch_failures"]); err != nil {
-		t.Fatal(err)
 	}
 }

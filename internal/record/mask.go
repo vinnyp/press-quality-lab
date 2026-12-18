@@ -242,7 +242,7 @@ func (w *MaskingWriter) Write(p []byte) (int, error) {
 	if w.err != nil {
 		return 0, w.err
 	}
-	if live := w.masker.Live(); live != nil || w.masker.ClaudeCredential() != nil {
+	if live, ok := w.masker.writerMasker(); ok {
 		if w.pending != "" {
 			w.livePending = append([]byte(w.pending), w.livePending...)
 			w.pending = ""
@@ -273,7 +273,7 @@ func (w *MaskingWriter) Flush() error {
 	if w.err != nil {
 		return w.err
 	}
-	if live := w.masker.Live(); live != nil || w.masker.ClaudeCredential() != nil {
+	if live, ok := w.masker.writerMasker(); ok {
 		if w.pending != "" {
 			w.livePending = append([]byte(w.pending), w.livePending...)
 			w.pending = ""
@@ -330,7 +330,7 @@ func (m *Masker) FlushWriters() {
 	for _, w := range writers {
 		w.mu.Lock()
 		if w.err == nil {
-			if live := w.masker.Live(); live != nil || w.masker.ClaudeCredential() != nil {
+			if live, ok := w.masker.writerMasker(); ok {
 				w.err = w.writeLive(live, false)
 			}
 		}
@@ -406,4 +406,9 @@ func (m *Masker) ClaudeCredential() *livemask.Masker {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return m.claude
+}
+
+func (m *Masker) writerMasker() (*livemask.Masker, bool) {
+	live := m.Live()
+	return live, live != nil || m.ClaudeCredential() != nil
 }

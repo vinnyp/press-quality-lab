@@ -42,7 +42,6 @@ func ArtifactSpans(raw string, maskers ...*Masker) ([]Span, int) {
 				start, end = positions[start], positions[end-1]+1
 			}
 			spans = append(spans, Span{start, end})
-			// An unbounded shape may continue across the next write.
 			if end == len(raw) {
 				longest = max(longest, len(raw)-start)
 			}
@@ -129,7 +128,6 @@ func ScanArtifact(result Result, maskers ...*Masker) bool {
 }
 
 // CredentialTail retains unfinished full Claude forms across stream lines.
-// Prefix failure links keep work linear in the text and encoded value sizes.
 func (m *Masker) CredentialTail(raw string) int {
 	if m == nil {
 		return len(raw)

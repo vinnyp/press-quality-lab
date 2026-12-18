@@ -151,10 +151,11 @@ func toolNames(value any, served []string, prefixed bool) bool {
 			return false
 		}
 		if prefixed {
-			if o["serverName"] != "service" || !strings.HasPrefix(name, "mcp__service__") {
+			var prefixed bool
+			name, prefixed = strings.CutPrefix(name, ServiceToolPrefix)
+			if o["serverName"] != "service" || !prefixed {
 				return false
 			}
-			name = strings.TrimPrefix(name, "mcp__service__")
 		}
 		if !names[name] {
 			return false

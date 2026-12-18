@@ -553,11 +553,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 					o.steeringPlan.ClaudeCode, err = d.SteeringPreflight()
 					return err
 				}
-				if o.Agent == "scripted" {
-					o.steeringPlan.Script, err = readFile(o.AgentScript, openInput)
-					if err != nil {
-						return failure(2, "LS37", "agent_script_unreadable")
-					}
+				o.steeringPlan.Script, err = readFile(o.AgentScript, openInput)
+				if err != nil {
+					return failure(2, "LS37", "agent_script_unreadable")
 				}
 				if d.SteeringSampling != nil {
 					steeringSampling, err = d.SteeringSampling(o.steeringPlan.Script)

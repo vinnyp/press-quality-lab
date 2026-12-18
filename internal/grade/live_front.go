@@ -34,12 +34,7 @@ func unfilled(v any) bool {
 // liveDeclarations reads credentials once, in declaration order, before any plan
 // is stated. Only names and causes can escape this function on refusal.
 func liveDeclarations(o Options, s subject.File, masker *record.Masker) ([]store.Binding, error) {
-	return liveDeclarationsWithAgent(o, s, masker, nil)
-}
-
-// The steering-agent row follows declarations and precedes credential refusals.
-func liveDeclarationsWithAgent(o Options, s subject.File, masker *record.Masker, checkAgent func() error) ([]store.Binding, error) {
-	return liveDeclarationsWithCredentials(o, s, masker, checkAgent, nil)
+	return liveDeclarationsWithCredentials(o, s, masker, nil, nil)
 }
 
 func liveDeclarationsWithCredentials(o Options, s subject.File, masker *record.Masker, checkAgent, checkClaude func() error) ([]store.Binding, error) {

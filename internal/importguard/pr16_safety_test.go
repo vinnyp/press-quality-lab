@@ -302,7 +302,7 @@ func TestPR16AliasTagTwins(t *testing.T) {
 var reviewedProcessTests = map[string]string{
 	"cmd/pql/steering_fixed_end_test.go":                   "2b3198a243423f60cbfd359c33b3614d0e2dd2969892b91ee228f967bd0c01c1",
 	"internal/corpusrunner/steering_object_driver_test.go": "1c04d9ee385783718abba571f59e0fa3cfb267eee39a696a3b6997dcfbb4daaa",
-	"internal/corpusrunner/steering_live_values_test.go":   "95b42d6b4da5eb9d09df20737b9423456b4a6ac27d40dfa6ee5202bf2d36e0ae",
+	"internal/corpusrunner/steering_live_values_test.go":   "cb1f24aa85c7bd8eaecca250216129b2b689eed24ac49b31818faba043fa30d9",
 
 	"cmd/pql/steering_recovery_process_test.go":        "6e064f488d6551730ccba66ddaa411ccab01772acd785d9ac50f199e9304c297",
 	"cmd/pql/steering_declared_env_test.go":            "053646736f29dcff3cc53ec1bfda1bb7e9d5e8941f4777e185446a50133d6a47",

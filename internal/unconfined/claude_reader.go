@@ -21,6 +21,7 @@ type claudeReader struct {
 	mu            sync.Mutex
 	deadline      time.Time
 	pending, kept []byte
+	buffer        [32 << 10]byte
 	line          []byte
 	lineBytes     int
 	err           error
@@ -62,10 +63,9 @@ func (r *claudeReader) read(until time.Time) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var buf [32 << 10]byte
-	n, err := r.file.Read(buf[:])
+	n, err := r.file.Read(r.buffer[:])
 	if n > 0 {
-		r.consume(buf[:n])
+		r.consume(r.buffer[:n])
 	}
 	return n, err
 }

@@ -8,6 +8,12 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/agent"
 )
 
+// StreamMaxBytes bounds the retained stream, including line endings (LS32).
+const StreamMaxBytes = 67108864
+
+// ServiceToolPrefix identifies tools served by the service MCP server.
+const ServiceToolPrefix = "mcp__service__"
+
 // Stream parses whole stdout lines without I/O. Usage limits, synthetic messages,
 // error success results, malformed or oversized streams, unclassified results,
 // permission modes and record bounds request an immediate stop unless already
@@ -56,7 +62,7 @@ func (s *Stream) Line(line []byte, byteCount uint64) StreamLine {
 	if s.dropped || s.frozen {
 		return added
 	}
-	if byteCount > 67108864-s.size {
+	if byteCount > StreamMaxBytes-s.size {
 		s.dropped = true
 		immediate["transcript_truncated"] = true
 	} else {
@@ -174,9 +180,8 @@ func (s *Stream) assistant(raw json.RawMessage, added *StreamLine, rows map[stri
 			s.observations.Models = append(s.observations.Models, model)
 			added.Models = append(added.Models, model)
 		}
-		s.observations.Messages = append(s.observations.Messages, agent.Message{Model: model, Value: bytes.Clone(raw)})
+		s.observations.Messages = append(s.observations.Messages, agent.Message{Model: model, Value: raw})
 	} else {
-		// Preserve the blocks of split events as one message value.
 		var joined map[string]json.RawMessage
 		if json.Unmarshal(s.observations.Messages[ordinal].Value, &joined) == nil {
 			var blocks []json.RawMessage
@@ -200,10 +205,13 @@ func (s *Stream) assistant(raw json.RawMessage, added *StreamLine, rows map[stri
 			Name  string          `json:"name"`
 			Input json.RawMessage `json:"input"`
 		}
-		if json.Unmarshal(rawBlock, &block) != nil || block.Type != "tool_use" || !strings.HasPrefix(block.Name, "mcp__service__") {
+		if json.Unmarshal(rawBlock, &block) != nil || block.Type != "tool_use" {
 			continue
 		}
-		name := strings.TrimPrefix(block.Name, "mcp__service__")
+		name, prefixed := strings.CutPrefix(block.Name, ServiceToolPrefix)
+		if !prefixed {
+			continue
+		}
 		if !s.served[name] {
 			continue
 		}
@@ -211,7 +219,7 @@ func (s *Stream) assistant(raw json.RawMessage, added *StreamLine, rows map[stri
 			rows["record_bound"] = true
 			continue
 		}
-		call := agent.Call{Message: ordinal, Name: name, Arguments: bytes.Clone(block.Input)}
+		call := agent.Call{Message: ordinal, Name: name, Arguments: block.Input}
 		s.observations.Calls = append(s.observations.Calls, call)
 		s.ids = append(s.ids, block.ID)
 		call.Arguments = bytes.Clone(call.Arguments)
@@ -263,7 +271,7 @@ func (s *Stream) result(event map[string]json.RawMessage, rows map[string]bool) 
 				if denial == nil {
 					valid = false
 				}
-				if strings.HasPrefix(streamString(denial["tool_name"]), "mcp__service__") {
+				if strings.HasPrefix(streamString(denial["tool_name"]), ServiceToolPrefix) {
 					rows["permission_mode"] = true
 				}
 			}
