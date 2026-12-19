@@ -304,8 +304,8 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/steering_process_fault_test.go":               "660b96a335a9b057f440693af95da085a0f6813f43eb1ba61d89c85b250b81a7",
 	"cmd/pql/steering_launch_scan_test.go":                 "f94ee9756af1fdced2650dc42072eb0eecd99783c4a23f237201577f7e00e1ea",
 	"cmd/pql/steering_fixed_end_test.go":                   "8553ac692ce2cd9a52f297b2312cbd82f62f185c657e3c928d855975a96ec51b",
-	"internal/corpusrunner/steering_object_driver_test.go": "10afc6c08acc9abcc0314ed63a96a7396ae36bd671de1c9d9cb9586e045312dd",
-	"internal/corpusrunner/steering_live_values_test.go":   "818ac2383b5cd92138cd55371c67a210230fc9de56cbadeedb0a6d5f82c4da71",
+	"internal/corpusrunner/steering_object_driver_test.go": "81400eef6114712a40976d223676cd57cd775b1ed207169c3e15fe3a345503d8",
+	"internal/corpusrunner/steering_live_values_test.go":   "ddedc35e696abba479acdda8dd74568e17800b75fbe38e758b47368dddb74caf",
 
 	"cmd/pql/steering_recovery_process_test.go":        "6e064f488d6551730ccba66ddaa411ccab01772acd785d9ac50f199e9304c297",
 	"cmd/pql/steering_declared_env_test.go":            "053646736f29dcff3cc53ec1bfda1bb7e9d5e8941f4777e185446a50133d6a47",
