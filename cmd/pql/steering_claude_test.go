@@ -308,7 +308,13 @@ func TestSteeringClaudeLaunch(t *testing.T) {
 			t.Fatalf("record failure was not engine fault: %v", err)
 		}
 		f.cleaned(t)
-		if raw, e := os.ReadFile(f.log); !errors.Is(e, os.ErrNotExist) || len(raw) != 0 {
+		// The fake opens its control log before it reads input, so an empty log is
+		// a fake that started and was stopped; only a written line is input.
+		raw, e := os.ReadFile(f.log)
+		if e != nil && !errors.Is(e, os.ErrNotExist) {
+			t.Fatal(e)
+		}
+		if len(raw) != 0 {
 			t.Fatal("input written before process record")
 		}
 	})
