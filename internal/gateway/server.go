@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"math/big"
 	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -429,7 +429,7 @@ func (s *Server) respond(connectionID string, raw []byte) (reply []byte, respond
 	case string:
 		validID = true
 	case json.Number:
-		_, validID = new(big.Int).SetString(string(value), 10)
+		validID = !strings.ContainsAny(string(value), ".eE")
 	}
 	response := map[string]any{"jsonrpc": "2.0", "id": request.ID}
 	if !validID || request.JSONRPC != "2.0" {

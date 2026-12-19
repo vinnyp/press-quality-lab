@@ -21,6 +21,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/collect"
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/judge"
+	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
@@ -42,6 +43,7 @@ const ReplayWarning = "Warning: in replay, the subject and the computations run 
 type Options struct {
 	Agent, AgentScript, SteeringCap    string
 	steeringPlan                       plan.SteeringPlanInput
+	claudeBinding                      store.Binding
 	TrialStore                         string
 	Mode                               plan.Mode
 	RecordTo                           string
@@ -121,14 +123,20 @@ type Dependencies struct {
 	Judge                 func([]byte) ([]byte, int)
 	ReadStoreRoot         func() (string, error)
 	ConfigureTrials       func(*store.TrialStore)
-	SteeringSampling      func([]byte) (any, error)
-	SteeringRun           func(Planned, *throwaway.Workspace, observe.LiveSource, *store.TrialStore, string, store.Recovery) (record.SteeringInput, error)
-	StopOrphan            func(store.ProcessRecord) (bool, error)
-	Now                   func() time.Time
-	SteeringNow           func() time.Time
-	StoreRoot             func() (string, error)
-	Write                 func(store.Record) error
-	Collect               func(plan.Plan, observe.Source) ([]collect.Check, error)
+	// SteeringPreflight checks LS37 and returns the installed executable identity.
+	SteeringPreflight func() (plan.Object, error)
+	// SteeringCopy hands the approved private copy to the live agent constructor.
+	SteeringCopy func(store.ClaudeCodeCopy)
+	// SteeringCredential hands the value only to the live agent constructor.
+	SteeringCredential func(string)
+	SteeringSampling   func([]byte) (any, error)
+	SteeringRun        func(Planned, *throwaway.Workspace, observe.LiveSource, *store.TrialStore, string, store.Recovery) (record.SteeringInput, error)
+	StopOrphan         func(store.ProcessRecord) (bool, error)
+	Now                func() time.Time
+	SteeringNow        func() time.Time
+	StoreRoot          func() (string, error)
+	Write              func(store.Record) error
+	Collect            func(plan.Plan, observe.Source) ([]collect.Check, error)
 }
 
 func UserIDs() (int, int) { return os.Getuid(), os.Geteuid() }
@@ -186,6 +194,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	var subjectLock *store.SubjectLock
 	var trials *store.TrialStore
+	var claudeMasker *livemask.Masker
 	var steeringRun *record.SteeringInput
 	var steeringPreview *record.SteeringInput
 	var steeringSection strictjson.Object
@@ -535,13 +544,18 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var bindings []store.Binding
 	var steeringSampling any
 	if o.Mode.IsLive() {
-		bindings, err = liveDeclarationsWithAgent(o, s, d.Masker, func() error {
+		bindings, err = liveDeclarationsWithCredentials(o, s, d.Masker, func() error {
 			if o.Mode == plan.LiveMode && slices.Contains(o.Scope, "steering") {
-				if o.Agent == "scripted" {
-					o.steeringPlan.Script, err = readFile(o.AgentScript, openInput)
-					if err != nil {
-						return failure(2, "LS37", "agent_script_unreadable")
+				if o.Agent != "scripted" {
+					if d.SteeringPreflight == nil {
+						return failure(2, "LS37", "agent_unavailable")
 					}
+					o.steeringPlan.ClaudeCode, err = d.SteeringPreflight()
+					return err
+				}
+				o.steeringPlan.Script, err = readFile(o.AgentScript, openInput)
+				if err != nil {
+					return failure(2, "LS37", "agent_script_unreadable")
 				}
 				if d.SteeringSampling != nil {
 					steeringSampling, err = d.SteeringSampling(o.steeringPlan.Script)
@@ -551,9 +565,19 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				}
 			}
 			return nil
+		}, func() error {
+			o.claudeBinding, err = readClaudeCredential(o, s)
+			if err == nil && o.claudeBinding.Env != "" {
+				claudeMasker = livemask.NewClaudeCredential(o.claudeBinding.Value)
+				d.Masker.SetClaudeCredential(claudeMasker)
+			}
+			return err
 		})
 		if err != nil {
 			return 2, err
+		}
+		if o.claudeBinding.Env != "" && d.SteeringCredential != nil {
+			d.SteeringCredential(o.claudeBinding.Value)
 		}
 	}
 
@@ -678,6 +702,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if e != nil {
 			return 70, e
 		}
+		trials.SetClaudeCredential(claudeMasker)
 		if d.ConfigureTrials != nil {
 			d.ConfigureTrials(trials)
 		}
@@ -709,6 +734,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				if stateErr != nil {
 					return 70, stateErr
 				}
+				state.ClaudeCode = o.steeringPlan.ClaudeCode
 				state.Agent, state.Script, state.Cap = o.steeringPlan.Agent, o.steeringPlan.Script, o.steeringPlan.Cap
 				o.steeringPlan = state
 			}

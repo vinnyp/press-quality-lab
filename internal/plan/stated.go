@@ -344,6 +344,9 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 		if len(arr(block["writers"])) > 0 && !writeNotice {
 			notices = append(notices, "remote_writes")
 		}
+		if in.Steering.Agent == "claude-code" {
+			notices = append(notices, "steering_trials_spend", "steering_data_to_model")
+		}
 		document["notices"] = notices
 	}
 	return document, nil

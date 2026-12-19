@@ -1,4 +1,8 @@
-"""Independent count, schema, and pending controls for steering exports."""
+"""Independent count, schema, and pending controls for steering exports.
+
+Run with PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0
+python -I -B scripts/test_validate_steering_records.py from the repository root.
+"""
 import importlib.util
 import json
 from pathlib import Path
@@ -23,7 +27,6 @@ class SteeringRecordsTests(unittest.TestCase):
         self.pending = self.root / 'pending.txt'
         self.pending.write_text('')
         self.case('case-001', 6)
-        self.case('case-002', 7)
         self.directory = self.copies / 'case-001' / '1'
         (self.directory / 'store').mkdir(parents=True)
         (self.directory / 'observed.json').write_text(json.dumps(
@@ -67,18 +70,41 @@ class SteeringRecordsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'missing=.*case-003'):
             self.validate()
 
-    def test_extra_phase_seven_case(self):
+    def test_phase_seven_only_inventory(self):
         self.validate()
-        shutil.copytree(self.copies / 'case-001', self.copies / 'case-002')
-        with self.assertRaisesRegex(ValueError, 'extra=.*case-002'):
-            self.validate()
+        path = self.kit / 'cases' / 'case-001' / 'case.json'
+        case = json.loads(path.read_text())
+        case['phase'] = 7
+        path.write_text(json.dumps(case))
+        self.validate()
+
+    def test_phase_seven_pending(self):
+        for name in ('case-238', 'case-239', 'case-241', 'case-243', 'case-244'):
+            self.case(name, 7)
+        self.pending.write_text(''.join(
+            name + ' special subject needed\n'
+            for name in ('case-238', 'case-239', 'case-241', 'case-243', 'case-244')))
+        self.validate()
 
     def test_pending_schema_failure(self):
-        self.frozen.write_text('{"digest":"changed"}')
-        with self.assertRaisesRegex(ValueError, "'synthetic' was expected"):
-            self.validate()
-        self.pending.write_text('case-001 store differs: expected synthetic; got changed\n')
+        self.case('case-238', 7)
+        copied = self.copies / 'case-238'
+        shutil.copytree(self.copies / 'case-001', copied)
         self.validate()
+        (copied / '1' / 'store' / 'frozen.json').write_text('{"digest":"changed"}')
+        with self.assertRaisesRegex(ValueError, "case-238 step 1: 'synthetic' was expected"):
+            self.validate()
+        self.pending.write_text('case-238 special subject needed\n')
+        self.validate()
+
+    def test_phase_seven_missing_step(self):
+        self.case('case-002', 7)
+        copied = self.copies / 'case-002'
+        shutil.copytree(self.copies / 'case-001', copied)
+        self.validate()
+        (copied / '1').rename(self.root / 'held-live-step')
+        with self.assertRaisesRegex(ValueError, 'step copies differ: case-002'):
+            self.validate()
 
     def test_extra_step(self):
         self.validate()
@@ -98,10 +124,41 @@ class SteeringRecordsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'step copies differ: case-001'):
             self.validate()
 
+    def test_pending_outside_special_cases(self):
+        self.case('case-002', 7)
+        shutil.copytree(self.copies / 'case-001', self.copies / 'case-002')
+        self.validate()
+        self.pending.write_text('case-002 special subject needed\n')
+        with self.assertRaisesRegex(ValueError, 'invalid pending cases: case-002'):
+            self.validate()
+
+    def test_phase_six_pending(self):
+        self.case('case-238', 7)
+        self.pending.write_text('case-238 special subject needed\n')
+        self.validate()
+        path = self.kit / 'cases' / 'case-238' / 'case.json'
+        case = json.loads(path.read_text())
+        case['phase'] = 6
+        path.write_text(json.dumps(case))
+        with self.assertRaisesRegex(ValueError, 'invalid pending cases: case-238'):
+            self.validate()
+
     def test_unknown_pending(self):
         self.validate()
-        self.pending.write_text('case-002 phase seven\n')
-        with self.assertRaisesRegex(ValueError, 'not phase 6: case-002'):
+        self.pending.write_text('case-238 special subject needed\n')
+        with self.assertRaisesRegex(ValueError, 'invalid pending cases: case-238'):
+            self.validate()
+
+    def test_unknown_phase(self):
+        self.validate()
+        self.case('case-003', 8)
+        with self.assertRaisesRegex(ValueError, 'unknown phase: case-003'):
+            self.validate()
+
+    def test_empty_inventory(self):
+        self.validate()
+        (self.kit / 'cases').rename(self.root / 'held-cases')
+        with self.assertRaisesRegex(ValueError, 'no cases found'):
             self.validate()
 
     def test_missing_record(self):

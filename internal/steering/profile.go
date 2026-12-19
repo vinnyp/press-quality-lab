@@ -21,7 +21,7 @@ func Profile() strictjson.Object {
 	for key, value := range map[string]int{"turn_limit": 12, "trial_timeout_seconds": 1200, "per_tool_cap_read": 8, "per_tool_cap_write": 2, "all_tools_cap": 24, "call_bound_seconds": 30, "result_size_chars": 65536, "result_bytes": 1048576, "frame_bytes": 2097152, "max_retries": 2, "hello_seconds": 30, "connect_seconds": 30, "status_poll_ms": 250} {
 		p[key] = number(value)
 	}
-	args := []string{"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--strict-mcp-config", "--mcp-config", "{mcp_config}", "--tools", "", "--allowedTools", "mcp__service__*", "--setting-sources", "", "--max-turns", "12", "--max-budget-usd", "0.5", "--model", "{model}"}
+	args := []string{"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--strict-mcp-config", "--mcp-config", "{mcp_config}", "--tools", "", "--allowedTools", ServiceToolPrefix + "*", "--setting-sources", "", "--max-turns", "12", "--max-budget-usd", "0.5", "--model", "{model}"}
 	a := strictjson.Array{}
 	for _, v := range args {
 		a = append(a, v)

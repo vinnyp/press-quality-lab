@@ -3,7 +3,6 @@ package strictjson
 
 import (
 	"fmt"
-	"math/big"
 	"reflect"
 	"sort"
 	"strconv"
@@ -493,13 +492,14 @@ func Normalize(n Number) string {
 	s := string(n)
 	negative := strings.HasPrefix(s, "-")
 	s = strings.TrimPrefix(s, "-")
-	exponent := new(big.Int)
+	exponentText := ""
 	if p := strings.IndexAny(s, "eE"); p >= 0 {
-		exponent.SetString(strings.TrimPrefix(s[p+1:], "+"), 10)
+		exponentText = s[p+1:]
 		s = s[:p]
 	}
+	fractionalDigits := 0
 	if p := strings.IndexByte(s, '.'); p >= 0 {
-		exponent.Sub(exponent, big.NewInt(int64(len(s)-p-1)))
+		fractionalDigits = len(s) - p - 1
 		s = s[:p] + s[p+1:]
 	}
 	s = strings.TrimLeft(s, "0")
@@ -507,11 +507,76 @@ func Normalize(n Number) string {
 		return "0"
 	}
 	digits := strings.TrimRight(s, "0")
-	exponent.Add(exponent, big.NewInt(int64(len(s)-len(digits))))
+	exponent := adjustedExponent(exponentText, int64(len(s)-len(digits))-int64(fractionalDigits))
 	if negative {
 		digits = "-" + digits
 	}
-	return digits + "e" + exponent.String()
+	return digits + "e" + exponent
+}
+
+// adjustedExponent adds a length-bounded adjustment without arbitrary precision
+// conversion. Each exponent digit is scanned or written a constant number of times.
+func adjustedExponent(text string, adjustment int64) string {
+	negative := strings.HasPrefix(text, "-")
+	text = strings.TrimLeft(strings.TrimLeft(text, "+-"), "0")
+	if len(text) <= 18 {
+		var value int64
+		for i := range len(text) {
+			value = value*10 + int64(text[i]-'0')
+		}
+		if negative {
+			value = -value
+		}
+		const maxInt64 = int64(1<<63 - 1)
+		const minInt64 = int64(-1 << 63)
+		if (adjustment >= 0 && value <= maxInt64-adjustment) || (adjustment < 0 && value >= minInt64-adjustment) {
+			return strconv.FormatInt(value+adjustment, 10)
+		}
+	}
+	// The long exponent normally dominates the adjustment. Comparing magnitudes
+	// also covers an int64 sum overflowing on a theoretically enormous input.
+	subtract := negative != (adjustment < 0)
+	adjustmentMagnitude := uint64(adjustment)
+	if adjustment < 0 {
+		adjustmentMagnitude = uint64(-(adjustment + 1)) + 1
+	}
+	small := strconv.FormatUint(adjustmentMagnitude, 10)
+	if len(text) < len(small) || (len(text) == len(small) && text < small) {
+		text, small = small, text
+		if subtract {
+			negative = !negative
+		}
+	}
+	out := make([]byte, len(text)+1)
+	carry := 0
+	for i, j := len(text)-1, len(small)-1; i >= 0; i, j = i-1, j-1 {
+		digit := int(text[i]-'0') + carry
+		if j >= 0 {
+			if subtract {
+				digit -= int(small[j] - '0')
+			} else {
+				digit += int(small[j] - '0')
+			}
+		}
+		carry = 0
+		if digit < 0 {
+			digit += 10
+			carry = -1
+		} else if digit >= 10 {
+			digit -= 10
+			carry = 1
+		}
+		out[i+1] = byte(digit) + '0'
+	}
+	out[0] = byte(carry) + '0'
+	magnitude := strings.TrimLeft(string(out), "0")
+	if magnitude == "" {
+		return "0"
+	}
+	if negative {
+		return "-" + magnitude
+	}
+	return magnitude
 }
 
 // EqualJSON compares decoded JSON values using exact decimal number equality.

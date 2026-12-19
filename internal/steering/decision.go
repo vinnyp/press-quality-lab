@@ -19,6 +19,9 @@ type Emission struct {
 // Arrival is a gateway entry in arrival order, including unknown tool names.
 // SubjectError describes the subject's reply, never a gateway-generated error.
 type Arrival struct {
+	// EventCall is the observed emission position, independent of LS27 fate pairing.
+	// Nil uses the paired position when no stream attribution is available.
+	EventCall                                   *uint64
 	Name, Fate                                  string
 	Arguments                                   any
 	SubjectError, SubjectExited, CredentialSeen bool
@@ -156,6 +159,9 @@ func DecideTrial(f TrialFacts) (TrialDecision, error) {
 		if ok {
 			call = &index
 		}
+		if a.EventCall != nil {
+			call = a.EventCall
+		}
 		if a.SubjectError {
 			event("subject_error", call)
 		}
@@ -183,6 +189,9 @@ func DecideTrial(f TrialFacts) (TrialDecision, error) {
 		if x.Journal != nil {
 			if index, ok := paired[int(*x.Journal)]; ok {
 				call = &index
+				if owner := f.Journal[int(*x.Journal)].EventCall; owner != nil {
+					call = owner
+				}
 			}
 		}
 		failed := x.Class == "remote-failed" || x.Class == "remote-refused" || (x.Class == "answered" && x.Status != nil && *x.Status >= 400 && *x.Status <= 499)

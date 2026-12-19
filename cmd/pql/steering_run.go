@@ -85,11 +85,16 @@ func (s *steeringStopped) Error() string { return s.kind }
 
 var steeringAgentFactory = newSteeringAgent
 
-func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, source *liveCommandSource, trials *store.TrialStore, path string, recovery store.Recovery, homeGuard func() (grade.LiveHomeGuard, error)) (result record.SteeringInput, err error) {
+func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, source *liveCommandSource, trials *store.TrialStore, path string, recovery store.Recovery, homeGuard func() (grade.LiveHomeGuard, error), liveAgent *steeringLiveAgent) (result record.SteeringInput, err error) {
 	ctx, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
 	defer stopSignals()
 	data := p.SteeringScript
-	a, err := steeringAgentFactory(data)
+	var a steeringAgentDescription
+	if o.Agent != "scripted" && liveAgent != nil {
+		a, err = liveAgent.description(o, p, w, trials)
+	} else {
+		a, err = steeringAgentFactory(data)
+	}
 	if err != nil {
 		return result, err
 	}
@@ -305,7 +310,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 				source.steeringRelayEnded = true
 			}
 			return ended
-		}, Gateway: options, Launch: agent.LaunchOptions{Launch: launch.Launch, Prompt: name, BuildID: a.BuildID}, Prompt: promptObject, Steering: section, Live: live, BeforeAgent: func(server *steeringGateway) error { _, e := checkList(server); return e }, BeforeSend: commit.BeforeSend, StorePromptSent: commit.StorePromptSent, CredentialSeen: credentialSeen, BeforePromptReports: source.steeringReports, ReportBarrier: source.steeringReportBarrier, WatchReports: source.watchSteeringReports, Reports: source.steeringReports})
+		}, Gateway: options, Launch: agent.LaunchOptions{Launch: launch.Launch, Prompt: name, BuildID: a.BuildID, Started: commit.StoreProcess}, Prompt: promptObject, Steering: section, Live: live, BeforeAgent: func(server *steeringGateway) error { _, e := checkList(server); return e }, BeforeSend: commit.BeforeSend, StorePromptSent: commit.StorePromptSent, CredentialSeen: credentialSeen, BeforePromptReports: source.steeringReports, ReportBarrier: source.steeringReportBarrier, WatchReports: source.watchSteeringReports, Reports: source.steeringReports})
 		cancelTrial()
 		if isSteeringEngineFault(e) {
 			// A relay client's fault reads only "relay_fault"; name the engine fault it carries.
@@ -351,7 +356,7 @@ func runSteering(o commandOptions, p grade.Planned, w *throwaway.Workspace, sour
 			}
 			break
 		}
-		facts, e := steeringTrialFacts(trial, names, promptTools[position].Acceptable, promptTools[position].Forbidden, source.streamMasker.Live())
+		facts, e := steeringRunTrialFacts(trial, names, promptTools[position].Acceptable, promptTools[position].Forbidden, source, trials)
 		if e != nil {
 			return result, e
 		}
@@ -508,6 +513,9 @@ func steeringTrialDiagnostic(out io.Writer, masker *record.Masker, credentialSee
 		out = os.Stderr
 	}
 	text := err.Error()
+	if masker.ClaudeCredential() != nil {
+		text = masker.Mask(text)
+	}
 	withheld := "error text withheld: it holds the Claude credential"
 	if credentialSeen != nil && credentialSeen(text) {
 		text = withheld
@@ -542,6 +550,14 @@ func (c *steeringPromptCommit) BeforeSend(session agent.SessionReport) error {
 	return nil
 }
 
+// StoreProcess persists LS32’s live identity before a prompt can take an index.
+func (c *steeringPromptCommit) StoreProcess(pgid int, start string) error {
+	if err := c.trials.WriteProcess(c.path, c.launch.Launch, store.ProcessRecord{PGID: uint64(pgid), Start: start}); err != nil {
+		return &steeringEngineFault{err}
+	}
+	return nil
+}
+
 func (c *steeringPromptCommit) StorePromptSent() error {
 	sequence, err := c.trials.ReadPools(c.path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -567,4 +583,8 @@ func (c *steeringPromptCommit) StorePromptSent() error {
 		return &steeringEngineFault{err}
 	}
 	return nil
+}
+
+func steeringRunTrialFacts(trial steeringTrial, served, acceptable, forbidden []string, source *liveCommandSource, trials *store.TrialStore) (steering.TrialFacts, error) {
+	return steeringTrialFacts(trial, served, acceptable, forbidden, source.streamMasker.Live(), trials.MaskArguments)
 }

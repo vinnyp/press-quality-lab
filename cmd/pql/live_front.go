@@ -6,6 +6,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/recording"
 	"github.com/vinnyp/press-quality-lab/internal/store"
@@ -98,7 +99,7 @@ func validateLiveFlags(cmd *cobra.Command, o commandOptions, scope string, resul
 	if err := validateSteeringFlags(cmd, o, steering); err != nil {
 		return refuse(2, "QL58", "mode_usage")
 	}
-	if o.Mode == "live" && steering && o.Agent != "scripted" {
+	if o.Mode == "live" && steering && o.Agent != "scripted" && (!scriptedSteeringFlags() || slices.Contains(o.Seams, "live-agent=none")) {
 		return refuse(2, "QL1", "mode_usage")
 	}
 	validCap, capErr := regexp.MatchString(`^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$`, o.SteeringCap)
@@ -127,14 +128,20 @@ func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 		}
 		return nil
 	}
+	d.SteeringPreflight = func() (plan.Object, error) {
+		return checkClaudeCode(os.Getenv("PATH"), machineClaudePolicy)
+	}
 	configureSteeringAgent(d)
+	var liveAgent steeringLiveAgent
+	d.SteeringCredential = func(value string) { liveAgent.credential = value }
+	d.SteeringCopy = func(copy store.ClaudeCodeCopy) { liveAgent.copy = copy }
 	configureSteeringClock(o, d)
 	d.SteeringRun = func(p grade.Planned, w *throwaway.Workspace, source observe.LiveSource, trials *store.TrialStore, path string, recovery store.Recovery) (record.SteeringInput, error) {
 		command, ok := source.(*liveCommandSource)
 		if !ok {
 			return record.SteeringInput{}, fmt.Errorf("steering source required")
 		}
-		return runSteering(o, p, w, command, trials, path, recovery, func() (grade.LiveHomeGuard, error) { return d.LiveGuard(p.Subject) })
+		return runSteering(o, p, w, command, trials, path, recovery, func() (grade.LiveHomeGuard, error) { return d.LiveGuard(p.Subject) }, &liveAgent)
 	}
 	var replaySet *recording.ReplaySet
 	d.ReadReplay = func(path, origin, base string) (*grade.ReplaySet, error) {

@@ -89,7 +89,7 @@ func TestRelayStubbornExit(t *testing.T) {
 			config.BasePath = filepath.Join(t.TempDir(), "descendant")
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			c, err := startRelay(ctx, relayStub(t), config, time.Now(), &relayMemory{}, relayTestMask{}, time.Second)
+			c, err := startRelay(ctx, relayStub(t), config, time.Now(), &relayMemory{}, relayTestMask{}, relayTestBind)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -430,7 +430,7 @@ func (s *largePlaybackSink) Observe(f relaywire.Frame) error {
 }
 func TestRelayPlaybackReaderDrain(t *testing.T) {
 	sink := &largePlaybackSink{ack: make(chan struct{})}
-	c, err := startRelay(context.Background(), relayStub(t), relayConfig("matchflood"), time.Now(), sink, relayTestMask{}, time.Second)
+	c, err := startRelay(context.Background(), relayStub(t), relayConfig("matchflood"), time.Now(), sink, relayTestMask{}, relayTestBind)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -469,7 +469,7 @@ func TestRelayAbortWaitsForSink(t *testing.T) {
 	unblock := func() { once.Do(func() { close(release) }) }
 	defer unblock()
 	sink := &blockingRelaySink{entered: make(chan struct{}), release: release}
-	c, err := startRelay(context.Background(), relayStub(t), relayConfig("good"), time.Now(), sink, relayTestMask{}, time.Second)
+	c, err := startRelay(context.Background(), relayStub(t), relayConfig("good"), time.Now(), sink, relayTestMask{}, relayTestBind)
 	if err != nil {
 		t.Fatal(err)
 	}

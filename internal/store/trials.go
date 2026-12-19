@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strconv"
 
@@ -23,10 +22,11 @@ type ErrMaskingUnconfirmed struct{ Kind string }
 func (e *ErrMaskingUnconfirmed) Error() string { return "masking unconfirmed: " + e.Kind }
 
 // TrialStore owns durable trial artifacts. The caller owns locking and policy.
-// A masker must contain the subject credentials, trial token and Claude credential.
+// The subject masker learns API credentials and trial tokens; Claude stays separate.
 type TrialStore struct {
 	root       string
 	masker     *livemask.Masker
+	claude     *livemask.Masker
 	io         *fileIO
 	afterWrite func(string) error
 	maskValue  func(string) (string, []livemask.Span)
@@ -137,16 +137,19 @@ func DecodeTrialFile[T TrialFile](data []byte) (T, error) {
 	return out, err
 }
 
-var anthropicStoreShape = regexp.MustCompile(`sk-ant-[A-Za-z0-9_-]{20,}`)
+// SetClaudeCredential installs the independent Claude masker before any writes.
+func (s *TrialStore) SetClaudeCredential(masker *livemask.Masker) { s.claude = masker }
 
 func (s *TrialStore) masked(raw string) (string, []livemask.Span) {
 	if s.maskValue != nil {
 		return s.maskValue(raw)
 	}
-	for _, match := range anthropicStoreShape.FindAllString(raw, -1) {
-		s.masker.AddValue(match)
-	}
-	return s.masker.RecordingField(raw)
+	return livemask.MaskArtifact(raw, s.masker, s.claude)
+}
+
+// ContainsCredential reports the artifact scanner's result for one unmasked string.
+func (s *TrialStore) ContainsCredential(text string) bool {
+	return livemask.ScanArtifact(livemask.Result{Texts: []string{text}}, s.masker, s.claude)
 }
 
 func (s *TrialStore) prepare(kind string, v any) ([]byte, error) {
@@ -193,16 +196,14 @@ func (s *TrialStore) prepare(kind string, v any) ([]byte, error) {
 		}
 	}
 	parsed = walk(parsed)
-	if s.masker.Scan(fields) {
+	if livemask.ScanArtifact(fields, s.masker, s.claude) {
 		return nil, &ErrMaskingUnconfirmed{Kind: kind}
 	}
 	return jcs.Canonical(parsed)
 }
 
-// MaskTrialArguments applies the transcript store's masking to arguments after
-// the trial's last relay report. The returned JSON is canonical and scan-confirmed.
-func MaskTrialArguments(masker *livemask.Masker, raw json.RawMessage) ([]byte, error) {
-	s := &TrialStore{masker: masker}
+// MaskArguments uses the same masking and confirmation as stored transcript lines.
+func (s *TrialStore) MaskArguments(raw json.RawMessage) ([]byte, error) {
 	return s.prepare("arguments", raw)
 }
 

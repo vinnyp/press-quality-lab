@@ -26,6 +26,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vinnyp/press-quality-lab/internal/agent"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/gateway"
@@ -33,8 +34,10 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/mcp"
 	"github.com/vinnyp/press-quality-lab/internal/steering"
+	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
+	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 )
 
 func claudeGroupSignal(pid int, signal syscall.Signal, kill func(int, syscall.Signal) error) error {
@@ -697,22 +700,6 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 	}
 	closeListener := sync.OnceValue(listener.Close)
 	defer func() { err = errors.Join(err, closeListener()) }()
-	configBytes, e := steering.MCPConfig(in.Helper, []string{"__pql_gateway", "--socket", listener.Path(), "--token", token, "--build", identity, "--frame-bytes", "2097152", "--credential-env", "CLAUDE_CODE_OAUTH_TOKEN"})
-	if e != nil {
-		return report, e
-	}
-	configFile := filepath.Join(root, "mcp.json")
-	if e = os.WriteFile(configFile, configBytes, 0600); e != nil {
-		return report, e
-	}
-	args, e := steering.LaunchArguments(configFile, "claude-sonnet-5-5")
-	if e != nil {
-		return report, e
-	}
-	environment, e := steering.LaunchEnvironment(filepath.Join(root, "home"), config, in.Credential)
-	if e != nil {
-		return report, e
-	}
 	if in.BeforeLaunch != nil {
 		if e = in.BeforeLaunch(copied.Path); e != nil {
 			return report, e
@@ -726,27 +713,11 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 	if e != nil {
 		return report, e
 	}
-	child := exec.Command(copied.Path, args...)
-	child.Dir = work
-	child.Env = environment
-	child.WaitDelay = time.Second
-	child.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	input, e := child.StdinPipe()
-	if e != nil {
-		return report, e
-	}
-	defer func() {
-		if closeErr := input.Close(); closeErr != nil && !errors.Is(closeErr, os.ErrClosed) {
-			err = errors.Join(err, errors.New("input cleanup failed"))
-		}
-	}()
 	stdout, stderr := newClaudeCapture(in.Credential, claudeControlCapture), newClaudeCapture(in.Credential, claudeControlCapture)
 	stderr.stderr = true
 	for _, capture := range []*claudeCapture{stdout, stderr} {
 		capture.tokenMasker = livemask.New([]livemask.Credential{{Value: token, Secret: true}}, nil)
 	}
-	child.Stdout = stdout
-	child.Stderr = stderr
 	resolvedRoot, e := filepath.EvalSymlinks(root)
 	if e != nil {
 		return report, errors.New("private directory resolution failed")
@@ -770,13 +741,71 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 		return fresh, lookupErr
 	}
 	started := time.Now()
-	if e = child.Start(); e != nil {
-		return report, errors.New("Claude start failed")
+	hello := make(chan struct{})
+	driver := newSteeringClaude(store.ClaudeCodeCopy{Path: copied.Path, Digest: report.SHA256}, "claude-sonnet-5-5", in.Helper, []string{"__pql_gateway"}, in.Credential, "CLAUDE_CODE_OAUTH_TOKEN", workspace, 1200*time.Second)
+	var settingsMu sync.Mutex
+	var delivered []claudeSetting
+	driver.streamObserve = func(channel string, raw []byte) {
+		driver.mu.Lock()
+		trial := driver.trial
+		driver.mu.Unlock()
+		var message struct{ Type string }
+		control := channel == "stdout" && json.Unmarshal(raw, &message) == nil && message.Type == "control_response"
+		if trial != nil && control {
+			settings, settingsErr := claudeDeliveredSettings(trial.Config, in.Credential, token)
+			if settingsErr == nil {
+				settingsMu.Lock()
+				delivered = settings
+				settingsMu.Unlock()
+			}
+		}
+
+		capture := stdout
+		if channel == "stderr" {
+			capture = stderr
+		}
+		if _, writeErr := capture.Write(raw); writeErr != nil {
+			panic("in-memory capture write failed")
+		}
 	}
-	report.PID = child.Process.Pid
+	driver.controlObserve = func(id, subtype string) {
+		stdout.mu.Lock()
+		stdout.requests[id] = subtype
+		stdout.mu.Unlock()
+	}
+	launchCtx, cancelLaunch := context.WithTimeout(context.Background(), in.Bounds.Launch)
+	defer cancelLaunch()
+	launched := make(chan error, 1)
+	go func() {
+		_, launchErr := driver.Launch(launchCtx, agent.LaunchOptions{Launch: 1, Prompt: "compatibility", Socket: listener.Path(), Token: token, BuildID: identity, FrameBytes: 2097152, Hello: hello, Served: names, Instructions: instructions})
+		launched <- launchErr
+	}()
+	defer func() { err = errors.Join(err, driver.Stop()) }()
+	// The live driver publishes its process before the helper can connect.
+	var process *unconfined.ClaudeProcess
+	var trial *throwaway.ClaudeTrial
+	untilProcess := time.Now().Add(in.Bounds.Launch)
+	for time.Now().Before(untilProcess) {
+		driver.mu.Lock()
+		process, trial = driver.process, driver.trial
+		if process != nil {
+			report.PID = process.PID
+		}
+		driver.mu.Unlock()
+		if process != nil {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if process == nil {
+		cancelLaunch()
+		launchErr := <-launched
+		return report, errors.Join(errors.New("Claude start failed"), launchErr)
+	}
+	input := process.Input
+	config = trial.Config
 	done := make(chan struct{})
-	var waitErr error
-	go func() { waitErr = child.Wait(); close(done) }()
+	go func() { process.Wait(); close(done) }()
 	defer func() {
 		if !report.GroupGone {
 			if endErr := claudeEndGroup(report.PID, 2*time.Second); endErr != nil {
@@ -787,8 +816,7 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 		}
 		select {
 		case <-done:
-			var exit *exec.ExitError
-			if waitErr != nil && !errors.As(waitErr, &exit) {
+			if process.Wait().Err != nil {
 				err = errors.Join(err, errors.New("process wait failed"))
 			}
 		case <-time.After(2 * time.Second):
@@ -797,6 +825,12 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 		}
 
 		settings, settingsErr := claudeDeliveredSettings(config, in.Credential, token)
+		if _, statErr := os.Stat(config); errors.Is(statErr, os.ErrNotExist) {
+			settingsMu.Lock()
+			settings = delivered
+			settingsMu.Unlock()
+			settingsErr = nil
+		}
 		report.DeliveredSettings = settings
 		for _, setting := range settings {
 			if setting.File == "remote-settings.json" {
@@ -804,8 +838,8 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 			}
 		}
 		err = errors.Join(err, settingsErr)
-		report.ExitCode = child.ProcessState.ExitCode()
-		if state, ok := child.ProcessState.Sys().(syscall.WaitStatus); ok && state.Signaled() {
+		report.ExitCode = process.Wait().State.ExitCode()
+		if state, ok := process.Wait().State.Sys().(syscall.WaitStatus); ok && state.Signaled() {
 			report.Signal = state.Signal().String()
 		}
 		left, lookupErr := cleanupProcesses()
@@ -913,12 +947,15 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 	deadline := started.Add(in.Bounds.Launch)
 	connection, e := listener.AcceptUntil(deadline, nil)
 	if e != nil {
-		return report, errors.New("helper hello failed")
+		cancelLaunch()
+		launchErr := <-launched
+		return report, errors.Join(errors.New("helper hello failed"), launchErr)
 	}
 
 	served := make(chan struct{})
 	var serveErr error
 	go func() { serveErr = server.Serve("connection_1", connection); close(served) }()
+	close(hello)
 	defer func() {
 		if closeErr := connection.Close(); closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
 			err = errors.Join(err, errors.New("connection cleanup failed"))
@@ -997,7 +1034,7 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 			case <-timer.C:
 				return nil, errors.New("control reply timeout")
 			case <-done:
-				return nil, fmt.Errorf("Claude exited before proof code=%d", child.ProcessState.ExitCode())
+				return nil, fmt.Errorf("Claude exited before proof code=%d", process.Wait().State.ExitCode())
 			}
 		}
 	}
@@ -1007,40 +1044,38 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 			report.Rows = steering.IsolationProof(initialize, status, usage, names, instructions)
 		}
 	}()
-	initialize, e = request("initialize", deadline)
-	if e != nil {
-		return report, e
-	}
-	for {
-		if !time.Now().Before(deadline) {
-			return report, errors.New("connection timeout")
+	launchErr := <-launched
+	snapshot := stdout.snapshot()
+	for _, item := range []struct {
+		name   string
+		target *strictjson.Object
+	}{{"initialize", &initialize}, {"mcp_status", &status}, {"get_context_usage", &usage}} {
+		raw := snapshot.replies[item.name+".json"]
+		var response struct {
+			Response struct {
+				ID string `json:"request_id"`
+			}
 		}
-		nextStatus, requestErr := request("mcp_status", deadline)
-		if requestErr != nil {
-			if !time.Now().Before(deadline) {
+		if json.Unmarshal(raw, &response) == nil {
+			body, replyErr := steering.ControlReply(raw, response.Response.ID)
+			if replyErr == nil {
+				*item.target = body
+			}
+		}
+	}
+	if launchErr != nil {
+		if snapshot.hit || stderr.snapshot().hit {
+			return report, launchErr
+		}
+		if launchCtx.Err() != nil {
+			if initialize != nil {
 				return report, errors.New("connection timeout")
 			}
-			return report, requestErr
+			return report, errors.New("control reply timeout")
 		}
-		status = nextStatus
-		state, ok := steering.MCPServiceStatus(status)
-		if ok && (state == "connected" || state == "failed") {
-			break
-		}
-		remaining := time.Until(deadline)
-		if remaining <= 0 {
-			return report, errors.New("connection timeout")
-		}
-		delay := 250 * time.Millisecond
-		if remaining < delay {
-			delay = remaining
-		}
-		time.Sleep(delay)
+		return report, fmt.Errorf("isolation proof failed: %w", launchErr)
 	}
-	usage, e = request("get_context_usage", deadline)
-	if e != nil {
-		return report, e
-	}
+
 	report.Rows = steering.IsolationProof(initialize, status, usage, names, instructions)
 	proofFailed := false
 	for _, row := range report.Rows {
@@ -1114,7 +1149,7 @@ func runClaudeCompatibility(in claudeInputs) (report claudeReport, err error) {
 	switch in.Scenario {
 	case "close_input":
 		ending = time.Now()
-		if e = input.Close(); e != nil {
+		if e = process.CloseInput(); e != nil {
 			return report, e
 		}
 		if !waitGroup(in.Bounds.Close) {
@@ -1305,6 +1340,12 @@ func TestClaudeCompatibilityBounds(t *testing.T) {
 	}
 }
 
+// syntheticInfoPlist is a well-formed Info.plist for a fake bundle.
+const syntheticInfoPlist = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>CFBundleExecutable</key><string>claude</string><key>CFBundleIdentifier</key><string>org.example.synthetic-claude</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
+`
+
 func TestClaudeOffline(t *testing.T) {
 	helper := buildPQL(t)
 	subject := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
@@ -1325,7 +1366,7 @@ func TestClaudeOffline(t *testing.T) {
 		if err := os.WriteFile(executable, executableBytes, 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(root, "Standin.app", "Contents", "Info.plist"), []byte("<plist/>"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(root, "Standin.app", "Contents", "Info.plist"), []byte(syntheticInfoPlist), 0600); err != nil {
 			t.Fatal(err)
 		}
 		raw, err := json.Marshal(b)
@@ -1548,6 +1589,12 @@ func TestClaudeOffline(t *testing.T) {
 			}
 			if row.name == "DelayedService" {
 				in.Bounds.Launch = 3 * time.Second
+			}
+			if row.name == "Noise" {
+				// The driver scans each of the 550,000 stderr lines once: about 45 ms
+				// without -race, about 650 ms more under it. The row measured 1.0-1.1 s
+				// without -race and 2.3-2.5 s under it on macOS, so 6 s leaves margin.
+				in.Bounds.Launch = 6 * time.Second
 			}
 			report, err := runClaudeCompatibility(in)
 			if row.want == "" && err != nil || row.want != "" && (err == nil || !strings.Contains(err.Error(), row.want)) {
@@ -1828,7 +1875,9 @@ func TestClaudeOffline(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "control reply timeout") {
 			t.Fatalf("timeout refusal: %v", err)
 		}
-		if time.Since(started) > 3*time.Second || !report.GroupGone {
+		// The row's own bound is 1 s and production allows 30 s. Teardown under a loaded
+		// macOS gate run passed 3 s, so 10 s still separates the row's bound from production's.
+		if time.Since(started) > 10*time.Second || !report.GroupGone {
 			t.Fatal("timeout not bounded or group survived")
 		}
 		files, readErr := os.ReadDir(in.Raw)

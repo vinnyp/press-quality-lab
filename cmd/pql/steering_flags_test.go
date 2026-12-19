@@ -30,6 +30,7 @@ func TestSteeringScopeRefusals(t *testing.T) {
 
 			for _, scope := range []string{"steering", "conformance+steering", "conformance+destructive+steering", "destructive+steering", "compare+steering"} {
 				t.Run(command+"_"+mode+"_"+strings.ReplaceAll(scope, "+", "_"), func(t *testing.T) {
+					entered = false
 					var out, diagnostic bytes.Buffer
 					args := []string{command, "absent", "--mode", mode, "--scope", scope, "--json"}
 					if mode == "replay" {
@@ -40,6 +41,12 @@ func TestSteeringScopeRefusals(t *testing.T) {
 					lines := strings.Split(strings.TrimSpace(diagnostic.String()), "\n")
 					if err := json.Unmarshal([]byte(lines[len(lines)-1]), &report); err != nil {
 						t.Fatal(err)
+					}
+					if scriptedSteeringFlags() && mode == "live" && (scope == "steering" || scope == "conformance+steering" || scope == "conformance+destructive+steering") {
+						if code != 0 || !entered || report["refusal"] != nil || out.Len() != 0 {
+							t.Fatalf("accepted live scope: code=%d entered=%v report=%v", code, entered, report)
+						}
+						return
 					}
 					refusal, ok := report["refusal"].(map[string]any)
 					if !ok {

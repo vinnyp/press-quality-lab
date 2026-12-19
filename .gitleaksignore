@@ -13,3 +13,7 @@ b2fe47abde677f568f691a8976132ad59680bec1:scripts/predict-ratchet.py:generic-api-
 # 79fa93b and 9b934e5 each gave a synthetic test fixture a variable name the generic rule reads as a credential name; 668d96b and a later commit on the same branch renamed both for their role in the test, and the tree no longer holds those lines.
 79fa93bd47e7db34cfd9efe9ef37d818396a8aef:internal/gateway/server_test.go:generic-api-key:114
 9b934e5c0f1311705151012409b3aaa4fc9f5d4c:internal/steeringprobe/readonly_test.go:generic-api-key:250
+# 516b4649 listed the hex encoding of a synthetic test credential as a string literal in a launch test; 6a22df12 builds that form at run time instead, and the tree no longer holds the literal.
+516b4649da3eb2692ac47e5163e23cba567bf23b:cmd/pql/steering_claude_test.go:generic-api-key:301
+# bfc0cdb8 set a synthetic gateway token in a launch-scan test as a hexadecimal literal; a later commit on this branch builds it at run time, and the tree no longer holds the literal.
+bfc0cdb8436b34e71db77e15ec9eb853b00f054d:cmd/pql/steering_launch_scan_test.go:generic-api-key:30

@@ -30,7 +30,7 @@ func TestSteeringShortResponseCredentialReachesDecision(t *testing.T) {
 		t.Fatal(err)
 	}
 	exchanges, refusals, order := source.steeringReports("segment")
-	facts, err := steeringTrialFacts(steeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{End: "result"}, Exchanges: exchanges, Refusals: refusals, ReportOrder: order}, nil, nil, nil, masker)
+	facts, err := steeringTrialFacts(steeringTrial{Snapshot: steering.TrialSnapshot{End: "result"}, Observations: agent.Observations{End: "result"}, Exchanges: exchanges, Refusals: refusals, ReportOrder: order}, nil, nil, nil, masker, trialArgumentMasker(t, masker))
 	if err != nil {
 		t.Fatal(err)
 	}

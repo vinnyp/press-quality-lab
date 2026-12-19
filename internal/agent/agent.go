@@ -22,6 +22,15 @@ type LaunchOptions struct {
 	Launch                         uint64
 	Prompt, Socket, Token, BuildID string
 	FrameBytes                     uint32
+	// Started records the live process identity before launch checks continue.
+	// Scripted agents do not call it. An error aborts the launch.
+	Started func(pgid int, start string) error
+	// Hello closes only after the trial helper hello is accepted at LS24 step 6.
+	Hello <-chan struct{}
+	// Served holds the served tool names in order.
+	Served []string
+	// Instructions is the served initialize instructions, decoded as string or nil.
+	Instructions any
 	// End fixes the trial end and cost once, before stopping the process or
 	// closing its connection. Report evidence found earlier through Observe
 	// first. It is valid only after the prompt has been sent; calling it during
@@ -119,3 +128,9 @@ type StopError struct{ Cause error }
 
 func (e *StopError) Error() string { return "stop agent: " + e.Cause.Error() }
 func (e *StopError) Unwrap() error { return e.Cause }
+
+// OutputDrainer lets a gateway consume waiting agent output before deciding
+// whether to forward a call. Drain is bounded and must precede the trial lock.
+type OutputDrainer interface {
+	Drain() error
+}

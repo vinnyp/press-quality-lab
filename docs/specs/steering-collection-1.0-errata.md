@@ -66,3 +66,56 @@ A helper can send a correct hello and then close its connection before the promp
 ### E-10. A relay fault during the launch
 
 E-3 decides a relay fault on the trial's segment after the prompt. Before it, LS30 has three launch rows that could apply. The owner chose the row of the LS24 step in progress when the fault arrives: `launch_relay` during step 2, `launch_subject` during step 3, and `launch_helper` from step 4 until the prompt-sent mark. The grade's request bound is not a relay fault in this sense: reached before the mark, it stays `launch_helper` at every step.
+
+## The live driver (phase 7)
+
+The entries below record the owner's readings for the live Claude Code driver, the work of phase 7. Each names the input, the readings and the one the engine or its test runner follows. None changes a rule of 1.0 or an expected result of a public case.
+
+### E-11. Copying Claude Code when it is an app bundle (2026-12-16)
+
+LS15 says `pql` copies the resolved file, digests the copy and runs every trial from it. The rule was written from a probe of Claude Code 2.1.346, a single file. From 2.1.347 on, Claude Code on macOS is a signed app bundle. Checked on macOS 27.2 on 2026-12-16 with `--version` alone: 2.1.347, 2.1.349 and 2.1.351 each run in place and from a copy of the whole bundle, and a copy of the executable alone is killed by the system's signature check. The readings were to copy the executable alone, which fails every launch on a current install; to run the installed file in place, which contradicts "every trial runs the copy"; or to copy the whole bundle. The owner chose the third: when the resolved executable sits inside an app bundle, `pql` copies the whole bundle into the staging directory and runs the copied executable. The plan states the installed executable's path and digest and each launch record the copy's, as LS15 and LS39 say; the digest is always the executable's.
+
+### E-12. The helper's declared credential variable (2026-12-16)
+
+LS17 makes the gateway's helper refuse to start when its environment holds the Claude credential's declared variable, but LS16's list of the helper's arguments does not say how the helper learns that name. The engine passes it as one more argument, `--credential-env` followed by the name. The helper receives the name, never the value.
+
+### E-13. A cost inside a result `pql` cannot classify (2026-12-16)
+
+LS29 read alone would charge the cost a `result` event reports. Case 111 expects a `result` event that `pql` cannot classify (`transcript_unclassified`) to count its cost as not reported. The engine follows the case: a cost inside such an event is not reported.
+
+### E-14. The transcript's `stdin` channel (2026-12-16)
+
+json-shapes §22 read alone would store under `stdin` everything `pql` writes to Claude Code, its control requests included. The cases expect one `stdin` line holding the prompt's text and none of the control requests. The engine follows the cases.
+
+### E-15. Departures the corpus runner makes from the corpus as sealed (2026-12-16)
+
+These change how the test runner feeds or compares a case, never what the engine records:
+
+- Cases 238, 239, 241, 243 and 244 need behaviour the sealed synthetic subject does not have: a second upstream call, an oversized error, or a session credential its API issues. The runner supplies it from test code. Cases 238 and 244 expect a credential to be masked that their subject files do not declare; the runner declares the response part that issues it in its temporary copy of the subject file, and the call's result in case 244 holds no credential.
+- 41 cases expect a stored transcript holding the capture's fixed control request ids, while LS18 makes each id fresh and random. The runner first checks that every stored id has LS18's form, is used once and matches its request, then puts the capture's id in its place in the output only, and recomputes the transcript's digest and byte count. The same replacement applies to a tombstone's digest, computed from the transcript the step before left.
+- Case 115 expects 4,096 calls to be handled after LS30 says `pql` stops Claude Code at once. The engine follows LS30. The runner compares everything in the case's expected result except the call log, the record's cap-refusal count and its scorecard line, and the store digest; an engine test covers the 4,096 bound with calls still in flight at the stop.
+- Case 148 expects a build with no live agent. The runner gives it conformance 1.3's `live-agent=none` seam, which exists for that state.
+
+### E-16. The synthetic subject's tool count in the phase-7 cases (2026-12-18)
+
+Each of the 64 phase-7 cases sets `form_config.tool_count` to 48, while its `listing.json` and the capture it replays hold 47 tools, the last `synthetic_000046`. The oracle cuts the listing down to `tool_count` and never extends it, so it computes every expected value from 47 tools; a subject serving 48 would make every case stop with `condition_changed`. The owner chose the listing: in its temporary copy of each phase-7 case, the corpus runner sets the subject's tool count to the number of tools the case's listing holds, in the fixture and in any step edit that sets `form_config`.
+
+### E-17. What the 64 MiB stream bound counts (2026-12-18)
+
+LS32 counts "the stream's bytes" toward the 64 MiB bound without saying where the count starts, and LS18 calls a control reply a stream line, so the launch's control replies could count. The oracle counts only the stream after the prompt-sent mark (LS24 step 9): it keeps the control replies apart and starts its count at zero with the first line after the prompt. The owner chose the oracle's reading: the bound counts the stream from the prompt-sent mark on, each line with its line ending, and the control replies count toward neither the bound nor the transcript's stream bytes.
+
+### E-18. An `assistant` or `user` event `pql` cannot read (2026-12-18)
+
+LS30 gives `transcript_truncated` for a stream line that is not one JSON object, and says nothing of an `assistant` or `user` event that is one but whose `message` or `message.content` has another shape. The owner's rulings follow the oracle where it reads such an event as one with tool results, and otherwise fail closed:
+
+- An `assistant` event whose `message` is not an object, or whose `message.content` is absent, null or not an array, errors the trial as `transcript_truncated` and `pql` stops Claude Code, so no call is classified from a message `pql` could not read.
+- A `user` event with no `message`, or whose `message.content` is absent or null, yields no tool results and the trial goes on, as the oracle's pass over `user` events reads it. Any other `user` event whose `message` is not an object or whose `message.content` is not an array errors the trial as above.
+- The oracle fails on most of these shapes but reads a few as an event with no blocks: a `user` event whose `message.content` is a number, a boolean, an empty string or an empty object, and an `assistant` event whose `message.content` is an empty string or an empty object. `pql` fails these closed too, a deliberate departure the owner chose for shapes Claude Code does not send.
+
+### E-19. A stdout line the store cannot hold as a value (2026-12-18)
+
+json-shapes §22 stores a stdout line as `value` or `raw`. A line can be one JSON object to the stream parser, which reads it as the oracle does, yet hold something the store's canonical form cannot carry: a duplicate key, a lone surrogate, a number outside binary64, or nesting deeper than 9,999 levels, since the stored transcript line wraps the value in one more level and a reader of the store stops at 10,000. The owner accepted the split: the parser still reads such a line as an object, and the transcript keeps it as `raw`, its masked text.
+
+### E-20. The engine's bound on a reported cost (2026-12-18)
+
+LS29 and the oracle accept any non-negative number as a `result` event's cost. `pql` reads the cost as an exact decimal and bounds the work: a cost whose normalized form needs more than 4,096 digits, or which is non-zero and has an exponent of more than 6 significant digits, is a cost `pql` cannot classify (E-13), so the trial records `transcript_unclassified`. The owner kept both bounds. A cost Claude Code reports never comes near either.

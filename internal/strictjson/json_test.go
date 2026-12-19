@@ -3,8 +3,12 @@ package strictjson
 import (
 	"bytes"
 	"go/build"
+	"math"
+	"math/big"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func testBounds() Bounds {
@@ -297,4 +301,131 @@ func TestInvalidComparison(t *testing.T) {
 		}
 	}()
 	EqualJSON(float64(1), float64(1))
+}
+
+func TestNormalizeOrdinaryNumbers(t *testing.T) {
+	for _, row := range []struct{ raw, want string }{
+		{"0", "0"}, {"-0", "0"}, {"1e2", "1e2"}, {"1E+2", "1e2"}, {"100e-2", "1e0"}, {"0.0001e4", "1e0"}, {"1.5", "15e-1"}, {"1e400", "1e400"}, {"1e-400", "1e-400"}, {"9007199254740993", "9007199254740993e0"},
+	} {
+		if got := Normalize(Number(row.raw)); got != row.want {
+			t.Errorf("%s: %s want %s", row.raw, got, row.want)
+		}
+	}
+}
+func TestNormalizeLongExponent(t *testing.T) {
+	for _, row := range []struct{ name, raw, want string }{
+		{"Zero", "0e" + strings.Repeat("9", 2<<20), "0"},
+		{"LeadingZeros", "1e+" + strings.Repeat("0", 2<<20) + "2", "1e2"},
+		{"NegativeLeadingZeros", "1e-" + strings.Repeat("0", 2<<20) + "2", "1e-2"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			start := time.Now()
+			got := Normalize(Number(row.raw))
+			elapsed := time.Since(start)
+			if got != row.want {
+				t.Fatal("wrong normalization")
+			}
+			// Only the zero row is timed. Parsing its 2 MiB exponent as an arbitrary
+			// precision integer took 8.5 s on macOS, where Normalize takes about 1 ms
+			// alone and under 10 ms with the full check's parts running beside it.
+			// Leading zeros cost an arbitrary precision parse no more than a scan
+			// (both about 0.9 ms at 2 MiB), so timing the padded rows guards nothing.
+			if row.name == "Zero" && elapsed >= 500*time.Millisecond {
+				t.Fatalf("normalization took %s", elapsed)
+			}
+			t.Log(elapsed)
+		})
+	}
+}
+
+func referenceNormalize(n Number) string {
+	s := string(n)
+	negative := strings.HasPrefix(s, "-")
+	s = strings.TrimPrefix(s, "-")
+	exponentText := ""
+	if p := strings.IndexAny(s, "eE"); p >= 0 {
+		exponentText = s[p+1:]
+		s = s[:p]
+	}
+	fractionalDigits := 0
+	if p := strings.IndexByte(s, '.'); p >= 0 {
+		fractionalDigits = len(s) - p - 1
+		s = s[:p] + s[p+1:]
+	}
+	s = strings.TrimLeft(s, "0")
+	if s == "" {
+		return "0"
+	}
+	exponent := new(big.Int)
+	exponentNegative := strings.HasPrefix(exponentText, "-")
+	exponentText = strings.TrimLeft(strings.TrimLeft(exponentText, "+-"), "0")
+	if exponentText != "" {
+		exponent.SetString(exponentText, 10)
+		if exponentNegative {
+			exponent.Neg(exponent)
+		}
+	}
+	exponent.Sub(exponent, big.NewInt(int64(fractionalDigits)))
+	digits := strings.TrimRight(s, "0")
+	exponent.Add(exponent, big.NewInt(int64(len(s)-len(digits))))
+	if negative {
+		digits = "-" + digits
+	}
+	return digits + "e" + exponent.String()
+}
+
+func TestNormalizeReference(t *testing.T) {
+	for i, raw := range []string{"0", "-0", "0.00e-123", "-0E+999", "1e2", "1E+2", "100e-2", "0.0001e4", "1.5", "1e400", "1e-400", "9007199254740993", "123.4500e-0003", "1e1234567890123456789012345", "1e-1234567890123456789012345", "1.5e1234567890123456789012345", "1.5e-1234567890123456789012345", "10e9999999999999999999999999", "1.5e1000000000000000000000000", "10e-1000000000000000000000000", "1.5e-9999999999999999999999999", "10e999999999999999999", "1.5e-999999999999999999", "100e-1", "0.01e1", "1.5e1", "100e-3", "-123.4500e+1234567890123456789012345", "-123.4500e-1234567890123456789012345", "1e1000000000000000000", "1.5e1000000000000000000", "10e-1000000000000000000"} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			if got, want := Normalize(Number(raw)), referenceNormalize(Number(raw)); got != want {
+				t.Fatalf("got %q want %q", got, want)
+			}
+		})
+	}
+	for _, row := range []struct{ raw, want string }{{"123.4500e-0003", "12345e-5"}, {"10e9999999999999999999999999", "1e10000000000000000000000000"}, {"1.5e1000000000000000000000000", "15e999999999999999999999999"}, {"10e-1000000000000000000000000", "1e-999999999999999999999999"}} {
+		if got := Normalize(Number(row.raw)); got != row.want {
+			t.Fatalf("got %q want %q", got, row.want)
+		}
+	}
+}
+func TestNormalizeSaturatedExponent(t *testing.T) {
+	nines := strings.Repeat("9", 2000000)
+	for _, row := range []struct{ name, raw, want string }{
+		{"Integer", "1" + strings.Repeat("0", 10000) + "e-10000" + nines, "1e-10000" + strings.Repeat("9", 1999995) + "89999"},
+		{"Fraction", "0." + strings.Repeat("0", 9999) + "1e+10000" + nines, "1e10000" + strings.Repeat("9", 1999995) + "89999"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			start := time.Now()
+			got := Normalize(Number(row.raw))
+			elapsed := time.Since(start)
+			if got != row.want {
+				t.Fatal("wrong exact key")
+			}
+			// A generous bound leaves margin above the expected tens of milliseconds.
+			if elapsed >= 750*time.Millisecond {
+				t.Fatalf("normalization took %s", elapsed)
+			}
+			t.Log(elapsed)
+		})
+	}
+}
+
+func TestAdjustedExponentOverflow(t *testing.T) {
+	for _, row := range []struct {
+		name, exponent string
+		adjustment     int64
+		want           string
+	}{
+		{"MinimumAdjustment", "-999999999999999999", math.MinInt64, "-10223372036854775807"},
+		{"PositiveOverflow", "999999999999999999", 9223372036854775807, "10223372036854775806"},
+		{"NegativeOverflow", "-999999999999999999", -9223372036854775807, "-10223372036854775806"},
+		{"PositiveBoundary", "1", 9223372036854775806, "9223372036854775807"},
+		{"NegativeBoundary", "-1", -9223372036854775807, "-9223372036854775808"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			if got := adjustedExponent(row.exponent, row.adjustment); got != row.want {
+				t.Fatalf("got %q want %q", got, row.want)
+			}
+		})
+	}
 }

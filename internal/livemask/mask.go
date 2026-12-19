@@ -37,6 +37,7 @@ type basicPair struct {
 }
 
 type Masker struct {
+	fullOnly                             bool
 	computation                          *Masker
 	publicValues                         map[string]bool
 	secretValues                         map[string]bool

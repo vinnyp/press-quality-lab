@@ -9,20 +9,19 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/gateway"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/steering"
-	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
 // steeringTrialFacts adapts a completed trial after the final relay report and
 // credential learning barrier. The caller supplies the final trial masker.
-func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string, masker *livemask.Masker) (steering.TrialFacts, error) {
+func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string, masker *livemask.Masker, maskArguments func(json.RawMessage) ([]byte, error)) (steering.TrialFacts, error) {
 	f := steering.TrialFacts{Served: served, Acceptable: acceptable, Forbidden: forbidden, End: t.Snapshot.End, Evidence: t.Snapshot.Evidence, Models: steeringModels(t.Observations.Models), ModelRefusals: len(t.Observations.Refusals)}
 	for _, c := range t.Observations.Calls {
-		args, err := steeringArguments(c.Arguments, masker)
+		args, err := steeringArguments(c.Arguments, maskArguments)
 		if err != nil {
 			return f, err
 		}
-		name := strings.TrimPrefix(c.Name, "mcp__service__")
+		name := strings.TrimPrefix(c.Name, steering.ServiceToolPrefix)
 		f.Calls = append(f.Calls, steering.Emission{Message: uint64(c.Message), Name: name, Arguments: args, Rejected: c.Rejected, Unsent: c.Unsent})
 	}
 	// Window ordinals count only calls actually sent to the subject. A refusal
@@ -31,7 +30,7 @@ func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string,
 	var window uint64
 	gone := false
 	for i, a := range t.Journal {
-		args, err := steeringArguments(a.Arguments, masker)
+		args, err := steeringArguments(a.Arguments, maskArguments)
 		if err != nil {
 			return f, err
 		}
@@ -57,6 +56,9 @@ func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string,
 		}
 
 		f.Journal = append(f.Journal, steering.Arrival{Name: a.Tool, Arguments: args, Fate: fate, SubjectError: (fate == "forwarded" && result.IsError) || len(a.RPCError) > 0, SubjectExited: a.SubjectExited, CredentialSeen: a.CredentialSeen})
+	}
+	if err := steeringEventCalls(t, &f, maskArguments); err != nil {
+		return f, err
 	}
 	owner := func(invocation string) *uint64 {
 		_, n, ok := strings.Cut(invocation, ":call:")
@@ -128,8 +130,8 @@ func steeringTrialFacts(t steeringTrial, served, acceptable, forbidden []string,
 	return f, nil
 }
 
-func steeringArguments(raw json.RawMessage, masker *livemask.Masker) (any, error) {
-	masked, err := store.MaskTrialArguments(masker, raw)
+func steeringArguments(raw json.RawMessage, masker func(json.RawMessage) ([]byte, error)) (any, error) {
+	masked, err := masker(raw)
 	if err != nil {
 		return nil, err
 	}

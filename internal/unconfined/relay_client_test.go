@@ -391,10 +391,18 @@ func requireProcessEnded(t *testing.T, pid int) {
 		time.Sleep(time.Millisecond)
 	}
 }
+
+// relayTestBind bounds the wait for a test relay's ready line. With the gate's
+// go test ./... running beside it on macOS, the bind took up to 705 ms on main
+// and up to 809 ms on the live driver's branch, which also added a run that passed
+// one second, so a one-second bound left too little margin. Production allows
+// 10 s (StartRelay); 5 s keeps a failed bind quick while leaving margin.
+const relayTestBind = 5 * time.Second
+
 func startStub(t *testing.T, scenario string) (*RelayClient, *relayMemory) {
 	t.Helper()
 	sink := &relayMemory{}
-	c, err := startRelay(context.Background(), relayStub(t), relayConfig(scenario), time.Now().Add(-time.Second), sink, relayTestMask{}, time.Second)
+	c, err := startRelay(context.Background(), relayStub(t), relayConfig(scenario), time.Now().Add(-time.Second), sink, relayTestMask{}, relayTestBind)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -414,7 +422,7 @@ func TestRelayClientBarrierClockAndStop(t *testing.T) {
 	sink := &relayMemory{observed: make(chan struct{})}
 	seen := sink.observed
 	clock := time.Now().Add(-time.Second)
-	c, err := startRelay(context.Background(), checked, config, clock, sink, relayTestMask{}, time.Second)
+	c, err := startRelay(context.Background(), checked, config, clock, sink, relayTestMask{}, relayTestBind)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -541,7 +549,7 @@ func TestRelayClientCancelAndExitFunnel(t *testing.T) {
 		t.Run(fmt.Sprint(signal), func(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			c, err := startRelay(ctx, relayStub(t), relayConfig("good"), time.Now(), &relayMemory{}, relayTestMask{}, time.Second)
+			c, err := startRelay(ctx, relayStub(t), relayConfig("good"), time.Now(), &relayMemory{}, relayTestMask{}, relayTestBind)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -745,7 +753,7 @@ func TestRelayReleaseSeamAndEOF(t *testing.T) {
 	}
 	checked := &CheckedRelay{copy: copy, workspace: w}
 	config := relaywire.Config{Mode: "live", Origin: "https://example.invalid", BasePath: "/", Prefix: strings.Repeat("a", 32), Bounds: relaywire.Bounds{ExchangeBytes: 8, ExchangeNanoseconds: int64(time.Second), MaxHeaderBytes: 65536}}
-	c, err := startRelay(context.Background(), checked, config, time.Now(), &relayMemory{}, relayTestMask{}, time.Second)
+	c, err := startRelay(context.Background(), checked, config, time.Now(), &relayMemory{}, relayTestMask{}, relayTestBind)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -781,7 +789,7 @@ func TestRelayReleaseSeamAndEOF(t *testing.T) {
 	}
 	requireGroupGone(t, c)
 	config.Seams = json.RawMessage(`{"relay-stop":"1"}`)
-	refused, err := startRelay(context.Background(), checked, config, time.Now(), &relayMemory{}, relayTestMask{}, time.Second)
+	refused, err := startRelay(context.Background(), checked, config, time.Now(), &relayMemory{}, relayTestMask{}, relayTestBind)
 	var refusal *RelayRefusal
 	if refused != nil || !errors.As(err, &refusal) || refusal.Cause != "relay_bind" || !strings.Contains(refusal.Err.Error(), "release relay refuses seams") {
 		t.Fatal(refused, err)
@@ -793,7 +801,7 @@ func TestRelayReleaseSeamAndEOF(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	accepted, err := startRelay(context.Background(), &CheckedRelay{copy: scriptedCopy, workspace: w}, config, time.Now(), &relayMemory{}, relayTestMask{}, time.Second)
+	accepted, err := startRelay(context.Background(), &CheckedRelay{copy: scriptedCopy, workspace: w}, config, time.Now(), &relayMemory{}, relayTestMask{}, relayTestBind)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -879,7 +887,7 @@ func TestRelayAbortFromSink(t *testing.T) {
 	// Abort on the EngineResult that Close produces: the interval the stub
 	// emits on Open can arrive first, and aborting then would race the Close.
 	sink := &abortRelaySink{returned: make(chan error, 1), resultOnly: true}
-	c, err := startRelay(context.Background(), relayStub(t), relayConfig("good"), time.Now(), sink, relayTestMask{}, time.Second)
+	c, err := startRelay(context.Background(), relayStub(t), relayConfig("good"), time.Now(), sink, relayTestMask{}, relayTestBind)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -923,7 +931,7 @@ func TestRelayDeclaredRawHeaderFinalPass(t *testing.T) {
 	config := relayConfig("good")
 	config.Credentials = []relaywire.Credential{{Location: "header", Name: "X-Api-Key"}}
 	sink := &relayMemory{}
-	c, err := startRelay(context.Background(), relayStub(t), config, time.Now(), sink, relayTestMask{}, time.Second)
+	c, err := startRelay(context.Background(), relayStub(t), config, time.Now(), sink, relayTestMask{}, relayTestBind)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -968,7 +976,7 @@ func TestSteeringCallBarrierKeepsLateReport(t *testing.T) {
 	config.BasePath = gate
 	sink := &relayMemory{observed: make(chan struct{})}
 	seen := sink.observed
-	c, err := startRelay(context.Background(), relayStub(t), config, time.Now(), sink, relayTestMask{}, time.Second)
+	c, err := startRelay(context.Background(), relayStub(t), config, time.Now(), sink, relayTestMask{}, relayTestBind)
 	if err != nil {
 		t.Fatal(err)
 	}

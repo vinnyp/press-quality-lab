@@ -289,6 +289,12 @@ func maskValue(v any, m *Masker) any {
 	switch x := v.(type) {
 	case string:
 		return m.Mask(x)
+	case strictjson.Number:
+		masked := m.Mask(string(x))
+		if masked != string(x) {
+			return masked
+		}
+		return x
 	case Object:
 		masked := Object{}
 		keys := make([]string, 0, len(x))
@@ -358,6 +364,12 @@ func maskEngineValue(v any, m *Masker) any {
 		return Object(x)
 	case string:
 		return m.Mask(x)
+	case strictjson.Number:
+		masked := m.Mask(string(x))
+		if masked != string(x) {
+			return masked
+		}
+		return x
 	default:
 		return v
 	}

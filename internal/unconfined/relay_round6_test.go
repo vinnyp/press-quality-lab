@@ -133,7 +133,7 @@ func TestRelayStartPrefixRound6(t *testing.T) {
 	sink := &relayMemory{}
 	config := relayConfig("refusal6")
 	config.Prefix = strings.Repeat("a", 32)
-	c, err := startRelay(context.Background(), relayStub(t), config, time.Now(), sink, relayTestMask{}, time.Second)
+	c, err := startRelay(context.Background(), relayStub(t), config, time.Now(), sink, relayTestMask{}, relayTestBind)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func (s *detachedFailSink) Observe(f relaywire.Frame) error {
 func TestRelayDetachedSinkFailureRound6(t *testing.T) {
 	sentinel := errors.New("fault sink failed")
 	s := &detachedFailSink{client: make(chan *RelayClient, 1), err: sentinel}
-	c, err := startRelay(context.Background(), relayStub(t), relayConfig("detach6"), time.Now(), s, relayTestMask{}, time.Second)
+	c, err := startRelay(context.Background(), relayStub(t), relayConfig("detach6"), time.Now(), s, relayTestMask{}, relayTestBind)
 	if err != nil {
 		t.Fatal(err)
 	}

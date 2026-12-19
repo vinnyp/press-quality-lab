@@ -170,7 +170,7 @@ func TestSteeringLoggedTrialEnd(t *testing.T) {
 				} else {
 					assertLoggedTrial(t, trial, end, []steering.RowEvidence{{Row: row, AfterEnd: late}}, wantCost)
 				}
-				facts, factErr := steeringTrialFacts(trial, nil, nil, nil, livemask.New(nil, nil))
+				facts, factErr := steeringTrialFacts(trial, nil, nil, nil, livemask.New(nil, nil), trialArgumentMasker(t, livemask.New(nil, nil)))
 				if factErr != nil || facts.End != end {
 					t.Fatalf("snapshot end changed after trial: %+v %v", facts, factErr)
 				}
@@ -204,7 +204,7 @@ func TestSteeringLoggedAgentEndEvidence(t *testing.T) {
 				end = "harness_stop"
 			}
 			assertLoggedTrial(t, trial, end, []steering.RowEvidence{{Row: row, AfterEnd: true}}, &cost)
-			facts, err := steeringTrialFacts(trial, nil, nil, nil, livemask.New(nil, nil))
+			facts, err := steeringTrialFacts(trial, nil, nil, nil, livemask.New(nil, nil), trialArgumentMasker(t, livemask.New(nil, nil)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -240,7 +240,7 @@ func TestSteeringLoggedPromptWrite(t *testing.T) {
 		t.Fatalf("write error=%v", err)
 	}
 	assertLoggedTrial(t, trial, "no_result", []steering.RowEvidence{{Row: "transcript_truncated", AfterEnd: true}}, nil)
-	facts, factErr := steeringTrialFacts(trial, nil, nil, nil, livemask.New(nil, nil))
+	facts, factErr := steeringTrialFacts(trial, nil, nil, nil, livemask.New(nil, nil), trialArgumentMasker(t, livemask.New(nil, nil)))
 	if factErr != nil {
 		t.Fatal(factErr)
 	}
@@ -334,7 +334,7 @@ func TestSteeringLoggedLateReports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	facts, err := steeringTrialFacts(trial, nil, nil, nil, livemask.New(nil, nil))
+	facts, err := steeringTrialFacts(trial, nil, nil, nil, livemask.New(nil, nil), trialArgumentMasker(t, livemask.New(nil, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

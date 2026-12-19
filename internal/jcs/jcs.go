@@ -164,25 +164,35 @@ func number(n strictjson.Number) (string, error) {
 	if err != nil || math.IsInf(f, 0) || math.IsNaN(f) {
 		return "", fmt.Errorf("number outside binary64: %q", raw)
 	}
-	result := "0"
-	if f != 0 {
-		format := byte('e')
-		if math.Abs(f) >= 1e-6 && math.Abs(f) < 1e21 {
-			format = 'f'
+	if f == 0 {
+		mantissa := raw
+		if p := strings.IndexAny(raw, "eE"); p >= 0 {
+			mantissa = raw[:p]
 		}
-		result = strconv.FormatFloat(f, format, -1, 64)
-		if p := strings.IndexByte(result, 'e'); p >= 0 {
-			power, parseErr := strconv.Atoi(result[p+1:])
-			if parseErr != nil {
-				return "", parseErr
-			}
-			sign := ""
-			if power >= 0 {
-				sign = "+"
-			}
-			result = result[:p+1] + sign + strconv.Itoa(power)
+		if strings.ContainsAny(mantissa, "123456789") {
+			return "", fmt.Errorf("number does not round-trip through binary64: %q", raw)
 		}
+		return "0", nil
 	}
+	format := byte('e')
+	if math.Abs(f) >= 1e-6 && math.Abs(f) < 1e21 {
+		format = 'f'
+	}
+	result := strconv.FormatFloat(f, format, -1, 64)
+	if p := strings.IndexByte(result, 'e'); p >= 0 {
+		power, parseErr := strconv.Atoi(result[p+1:])
+		if parseErr != nil {
+			return "", parseErr
+		}
+		sign := ""
+		if power >= 0 {
+			sign = "+"
+		}
+		result = result[:p+1] + sign + strconv.Itoa(power)
+	}
+	// ParseFloat may saturate its exponent accumulator even for finite nonzero
+	// results. Normalize scans and adjusts decimal exponent text in linear time,
+	// so exact comparison remains linear for arbitrarily long exponents.
 	if strictjson.Normalize(n) != strictjson.Normalize(strictjson.Number(result)) {
 		return "", fmt.Errorf("number does not round-trip through binary64: %q", raw)
 	}
