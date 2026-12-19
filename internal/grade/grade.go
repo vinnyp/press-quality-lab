@@ -1548,7 +1548,6 @@ func completeRelayEndChecks(p plan.Plan, checks []collect.Check, cause string, c
 	return checks
 }
 
-// isLiveRefusal restricts the report to the rejection points of QL59.
 // isRefusalError reports whether err is a refusal of QL59's table: a
 // classified *Error, or the QL21 fault a source hook returns for a changed
 // copy. A joined error counts by its first member, where a refusal puts its own
@@ -1576,6 +1575,7 @@ func unwrapFirst(err error) error {
 	return errors.Unwrap(err)
 }
 
+// isLiveRefusal restricts the report to the rejection points of QL59.
 func isLiveRefusal(e *Error) bool {
 	if e.Rule == "LS37" {
 		return e.Code == 2 && (e.Cause == "model_unpriced" || e.Cause == "agent_policy_managed" || e.Cause == "agent_unavailable" || e.Cause == "agent_script_unreadable")
