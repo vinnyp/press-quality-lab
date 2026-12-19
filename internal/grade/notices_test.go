@@ -149,7 +149,7 @@ func TestLimitsNoticeNullCapAndMixedScope(t *testing.T) {
 		"cap": nil, "worst_case": "121.38", "subject_calls_max": strictjson.Number("41"),
 	}}
 	got := planNotices(doc, "", true)
-	const want = "Spending limit for this approval: no cap, worst case 121.38, subject API calls at most 41. " + totalsSentence + " A non-interactive grade of this plan without --steering-cap is refused (steering_cap_missing)."
+	const want = "Spending limit for this approval: no cap, worst case 121.38, subject API calls at most 41. " + totalsSentence + " This plan cannot be graded non-interactively. To grade without a prompt, state a new plan with --steering-cap and approve that plan."
 	if len(got) != 1 || got[0] != want {
 		t.Fatalf("notices = %q\nwant      %q", got, want)
 	}
@@ -157,7 +157,7 @@ func TestLimitsNoticeNullCapAndMixedScope(t *testing.T) {
 		t.Fatalf("notice is false for a mixed scope: %q", got[0])
 	}
 	subjectObject(doc["steering"])["cap"] = "0"
-	if got = planNotices(doc, "", true); len(got) != 1 || strings.Contains(got[0], "no cap") || strings.Contains(got[0], "steering_cap_missing") || !strings.Contains(got[0], "cap 0,") {
+	if got = planNotices(doc, "", true); len(got) != 1 || strings.Contains(got[0], "no cap") || strings.Contains(got[0], "cannot be graded non-interactively") || !strings.Contains(got[0], "cap 0,") {
 		t.Fatalf("cap 0 is a cap: %q", got)
 	}
 }

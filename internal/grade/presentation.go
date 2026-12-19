@@ -194,7 +194,7 @@ func planNotices(doc strictjson.Object, claudeEnv string, claudeSet bool) []stri
 	}
 	line := fmt.Sprintf("Spending limit for this approval: %s, worst case %v, subject API calls at most %v. The calls and cost in the approval string do not include these steering limits: they are 0:0 for the scope steering alone and count only the other scopes otherwise.", capText, block["worst_case"], block["subject_calls_max"])
 	if block["cap"] == nil {
-		line += " A non-interactive grade of this plan without --steering-cap is refused (steering_cap_missing)."
+		line += " This plan cannot be graded non-interactively. To grade without a prompt, state a new plan with --steering-cap and approve that plan."
 	}
 	notes := []string{line}
 	if claudeEnv != "" && !claudeSet {
