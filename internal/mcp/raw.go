@@ -94,6 +94,9 @@ func rawEnd(data []byte, i int) int {
 		b := data[i]
 		if quoted {
 			if b == '\\' {
+				if i+1 >= len(data) {
+					return len(data)
+				}
 				i++
 			} else if b == '"' {
 				quoted = false

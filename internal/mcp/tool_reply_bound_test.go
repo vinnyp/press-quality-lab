@@ -93,12 +93,29 @@ func TestToolReplyBoundOnlyWidensTheReply(t *testing.T) {
 	request := `{"jsonrpc":"2.0","id":"s1","method":"sampling/x","params":{"p":"`
 	sameIDRequest := `{"jsonrpc":"2.0","id":1,"method":"sampling/x","params":{"p":"`
 	methodAndResult := `{"jsonrpc":"2.0","id":1,"method":"m","result":{"content":[{"type":"text","text":"`
+	// A prefix of exactly MessageBound bytes that ends inside the method value.
+	straddleHead := `{"jsonrpc":"2.0","id":1,"p":"`
+	straddleKey := `","method":"`
+	straddle := straddleHead + strings.Repeat("x", MessageBound-len(straddleHead)-len(straddleKey)-3) + straddleKey + `sampling/x","q":"`
+	straddle = padLine(ToolReplyBound+1, straddle, `"}`)
+	// A prefix of exactly MessageBound bytes that ends inside the id value "12".
+	idHead := `{"jsonrpc":"2.0","result":"`
+	idKey := `","id":1`
+	halfID := idHead + strings.Repeat("x", MessageBound-len(idHead)-len(idKey)) + idKey + `2,"q":"`
+	halfID = padLine(ToolReplyBound+1, halfID, `"}`)
 	for _, row := range []struct {
 		name  string
 		lines string
 		cut   bool
 		kept  int
 	}{
+		{"SameIDRequestOverSixteenMiBMethodInsideBound", padLine(ToolReplyBound+1, sameIDRequest, `"}}`) + "\n" + good, false, 0},
+		{"SameIDRequestOverSixteenMiBMethodStraddlesBound", straddle + "\n" + good, false, 0},
+		{"NeitherResultNorErrorOverMessageBound", padLine(MessageBound+1, `{"jsonrpc":"2.0","id":1,"params":{"p":"`, `"}}`), true, MessageBound},
+		{"BothResultAndErrorOverMessageBound", padLine(MessageBound+1, `{"jsonrpc":"2.0","id":1,"result":{"a":"`, `"},"error":{"code":1,"message":"m"}}`), true, MessageBound},
+		{"WrongVersionReplyOverMessageBound", padLine(MessageBound+1, `{"jsonrpc":"1.0","id":1,"result":{"content":[{"type":"text","text":"`, `"}]}}`), true, MessageBound},
+		{"IDCutInHalfAtMessageBound", halfID, true, MessageBound},
+		{"MalformedLineStartingWithTheCallsID", padLine(2*MessageBound, `{"jsonrpc":"2.0","id":1,"result":"`, `]`), true, MessageBound},
 		{"NotificationOverMessageBound", padLine(MessageBound+1, notification, `"}}`) + "\n" + good, false, 0},
 		{"ServerRequestOverMessageBound", padLine(MessageBound+1, request, `"}}`) + "\n" + good, false, 0},
 		{"RequestWithTheCallsIDOverMessageBound", padLine(MessageBound+1, sameIDRequest, `"}}`) + "\n" + good, false, 0},

@@ -86,8 +86,8 @@ func TestServerCutReplyKeepsNoSubjectError(t *testing.T) {
 }
 
 // StartServer, not only steeringSubjectOptions, gives the subject client the
-// steering reply bound: a 1 MiB + 1 error reply from a real subject is read
-// whole, so it is too_large with its RPC error kept, where the QL48 cut would
+// steering reply bound: an error reply of about 1 MiB plus its envelope from a
+// real subject is read whole, so it is too_large with its RPC error kept, where the QL48 cut would
 // keep none (E-21).
 func TestStartServerReadsOverMessageBoundErrorReply(t *testing.T) {
 	s := startProcessServer(t)

@@ -578,7 +578,7 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 		}
 		value, valid := strictjson.Read(line, rpcBoundsFor(replyBound), nil)
 		obj, object := value.(strictjson.Object)
-		if len(line) > MessageBound && !replyObject(obj, id) {
+		if len(line) > MessageBound && !(valid && object && replyObject(obj, id)) {
 			// Only the reply to this call is read past MessageBound; another
 			// line is treated as the cut one it would have been.
 			line = line[:MessageBound]
@@ -693,10 +693,13 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 // replyPrefix reports whether the first MessageBound bytes of a line show a
 // response to call id: a top-level id equal to it and no method.
 func replyPrefix(line []byte, id int) bool {
-	members := rawLeadingMembers(line[:MessageBound])
-	if _, hasMethod := members["method"]; hasMethod {
+	prefix := line[:MessageBound]
+	// prefixMethod sees a method key whose value the cut split, which the
+	// complete-only member scan below omits.
+	if prefixMethod(prefix, MessageBound) {
 		return false
 	}
+	members := rawLeadingMembers(prefix)
 	raw, hasID := members["id"]
 	if !hasID {
 		return false
@@ -713,7 +716,8 @@ func replyObject(obj strictjson.Object, id int) bool {
 	_, hasResult := obj["result"]
 	_, hasError := obj["error"]
 	peerID, hasID := obj["id"]
-	return hasID && hasResult != hasError && strictjson.EqualJSON(peerID, strictjson.Number(fmt.Sprint(id)))
+	version, versionOK := obj["jsonrpc"].(string)
+	return versionOK && version == "2.0" && hasID && hasResult != hasError && strictjson.EqualJSON(peerID, strictjson.Number(fmt.Sprint(id)))
 }
 
 func rpcBounds() strictjson.Bounds { return rpcBoundsFor(MessageBound) }

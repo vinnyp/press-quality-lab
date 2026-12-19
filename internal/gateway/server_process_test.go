@@ -81,7 +81,7 @@ func runSubject(input io.Reader, output io.Writer) error {
 					rpc["message"] = req.Params.Arguments.Message
 				}
 				if req.Params.Arguments.Oversize {
-					// One byte past QL48's message bound once enveloped.
+					// A little past QL48's message bound once enveloped.
 					rpc["message"] = strings.Repeat("m", 1<<20)
 				}
 				response["error"] = rpc
