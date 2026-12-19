@@ -622,8 +622,10 @@ func (s *Server) call(connectionID, name string, arguments json.RawMessage, orde
 	case answer.ServerEnded || answer.Crashed:
 		record.Outcome, text = OutcomeSubjectGone, s.config.SubjectGoneText
 	case answer.Cut:
-		// The reply line passed the 16 MiB read bound: a cut reply is a fault.
-		record.Outcome, text = OutcomeSubjectFaulted, s.config.SubjectFaultedText
+		// The reply line passed the 16 MiB read bound. Whether it was an error
+		// response cannot be read, so it is too_large, which the decision code
+		// counts as subject_faulted (never subject_error: no result or error is kept).
+		record.Outcome, text = OutcomeTooLarge, s.config.ResultTooLargeText
 	case err != nil && answer.Kind == "":
 		return nil, nil, err
 	case answer.Faulted || (answer.Kind != "result" && answer.Kind != "error_result" && answer.Kind != "rpc_error"):

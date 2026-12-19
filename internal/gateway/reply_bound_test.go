@@ -68,3 +68,19 @@ func TestServerResultBytesBoundary(t *testing.T) {
 		})
 	}
 }
+
+// A reply cut at the read bound keeps no subject error response, so it is
+// too_large with no RPC error (its result is the gateway's own text; cmd/pql derives
+// SubjectError only from a forwarded error result or an RPC error): the decision code counts it as subject_faulted only
+// (TestTrialOversizedErrorCounting in internal/steering holds the counting).
+func TestServerCutReplyKeepsNoSubjectError(t *testing.T) {
+	s := fixture(t, &fakeSubject{answer: mcp.Answer{Cut: true, Message: []byte("{")}}, "")
+	out := request(t, s, "1", "tools/call", `{"name":"echo"}`)
+	records := s.CallJournal()
+	if len(records) != 1 || records[0].Outcome != OutcomeTooLarge || len(records[0].RPCError) != 0 {
+		t.Fatalf("journal = %+v", records)
+	}
+	if string(out["result"]) != `{"content":[{"text":"large","type":"text"}],"isError":true}` {
+		t.Fatalf("result = %s", out["result"])
+	}
+}
