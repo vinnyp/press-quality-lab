@@ -156,7 +156,7 @@ func TestLimitsNoticeNullCapAndMixedScope(t *testing.T) {
 	if strings.Contains(got[0], "<nil>") || strings.Contains(got[0], "shows 0:0") {
 		t.Fatalf("notice is false for a mixed scope: %q", got[0])
 	}
-	doc["steering"].(strictjson.Object)["cap"] = "0"
+	subjectObject(doc["steering"])["cap"] = "0"
 	if got = planNotices(doc, "", true); len(got) != 1 || strings.Contains(got[0], "no cap") || strings.Contains(got[0], "steering_cap_missing") || !strings.Contains(got[0], "cap 0,") {
 		t.Fatalf("cap 0 is a cap: %q", got)
 	}
