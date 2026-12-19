@@ -398,7 +398,7 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 		if copyErr != nil {
 			// An executable removed or moved after approval is a changed
 			// copy (errata E-23). Any other copy failure stays a fault.
-			if _, statErr := os.Lstat(stringValue(installed["path"])); errors.Is(statErr, os.ErrNotExist) {
+			if errors.Is(copyErr, throwaway.ErrClaudeExecutableMissing) {
 				return 70, failure(70, "QL21", "copy_changed")
 			}
 			return 70, copyErr

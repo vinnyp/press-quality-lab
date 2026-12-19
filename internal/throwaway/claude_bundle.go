@@ -19,6 +19,10 @@ func (e *ClaudeBundleEntryError) Error() string {
 	return fmt.Sprintf("claude bundle entry %q: %s", e.Entry, e.Reason)
 }
 
+// ErrClaudeExecutableMissing reports that the planned executable no longer
+// exists. Any other copy failure is a different error.
+var ErrClaudeExecutableMissing = errors.New("claude executable no longer exists")
+
 // ClaudeBundle returns the enclosing app root, or empty for a standalone file.
 func ClaudeBundle(executable string) (string, error) {
 	macos := filepath.Dir(executable)
@@ -50,6 +54,9 @@ func (w *Workspace) stageClaudeWithDirectoryOpen(executable string, beforeOpen, 
 	bundle, err := ClaudeBundle(executable)
 	if err != nil {
 		return c, "", err
+	}
+	if _, statErr := os.Lstat(executable); errors.Is(statErr, os.ErrNotExist) {
+		return c, "", fmt.Errorf("%w: %w", ErrClaudeExecutableMissing, statErr)
 	}
 	directory, err := os.MkdirTemp(w.path, "staging-claude-")
 	if err != nil {

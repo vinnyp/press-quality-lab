@@ -420,3 +420,28 @@ func TestClaudeBundleDirectorySwap(t *testing.T) {
 		t.Fatal("published replacement", err)
 	}
 }
+
+func TestStageClaudeMissingExecutableIsDistinguishable(t *testing.T) {
+	for _, kind := range []string{"bundle_executable_removed", "standalone_removed", "bundle_other_entry_unreadable"} {
+		t.Run(kind, func(t *testing.T) {
+			source, executable, w := claudeFixture(t)
+			switch kind {
+			case "bundle_executable_removed":
+				if err := os.Remove(executable); err != nil {
+					t.Fatal(err)
+				}
+			case "standalone_removed":
+				executable = filepath.Join(t.TempDir(), "claude")
+			default:
+				claudeLink(t, "/outside", filepath.Join(source, "Contents/bad"))
+			}
+			_, _, err := w.StageClaude(executable)
+			if err == nil {
+				t.Fatal("copy of a broken source succeeded")
+			}
+			if missing := errors.Is(err, ErrClaudeExecutableMissing); missing != (kind != "bundle_other_entry_unreadable") {
+				t.Fatalf("missing-executable classification = %v: %v", missing, err)
+			}
+		})
+	}
+}
