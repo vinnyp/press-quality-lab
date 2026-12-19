@@ -48,7 +48,7 @@ If the subject's tools change later, the next run records the new list and stops
 
 - **The cap limits spending, not the worst case.** `--steering-cap` stops the next launch when the dollars charged so far plus that trial's worst case pass the cap (LS43). It does not lower the `worst_case` figure in a plan, and the first plan's worst case counts trials the setup run never starts. A trial that reports no cost is charged its worst case, $5.78 on `claude-sonnet-5-5`.
 - **The digest covers the executable only.** The plan states the path, the digest and the version of the Claude Code executable. When Claude Code is a macOS app bundle, `pql` copies the whole bundle, because the system kills a lone copy of its executable (errata E-11), but the digest identifies the executable alone, not the rest of the bundle.
-- **A stop can take about 30 seconds.** An interrupt or a stop kind such as `cap_reached` lets a forwarded call that is under way finish, and a call is bounded at 30 seconds (LS16).
+- **A stop can take about 30 seconds.** When a trial ends while a forwarded call is under way, `pql` lets that call finish within its own bound of 30 seconds (LS16), so a write is not left half done. An operator interrupt does not wait: it cuts the call off.
 - **A crash leaves a process behind, and the next run stops it.** Every live run begins by recovering launches of the same subject file that have no result: a process still running is stopped, and its trial is stored as errored under `recovered` and charged its worst case (LS33). Run `pql` once more before you look for stray Claude Code processes by hand.
 - **A trial can hold real data.** The store keeps transcripts that may hold tool results from the live account. See "The trial store".
 
