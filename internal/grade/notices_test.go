@@ -10,6 +10,7 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/steering"
+	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
@@ -118,6 +119,72 @@ func TestPlanNoticesStayOffStandardOutputAndReport(t *testing.T) {
 			if strings.Contains(text, marker) {
 				t.Fatalf("notice %q reached output or report", marker)
 			}
+		}
+	}
+}
+
+// TestLimitsNoticeUsesEachFigureOnce gives every figure a distinct non-zero
+// value, so a notice that reads the wrong field or swaps two is caught.
+func TestLimitsNoticeUsesEachFigureOnce(t *testing.T) {
+	doc := strictjson.Object{"steering": strictjson.Object{
+		"cap": "37", "worst_case": "121.38", "per_trial_worst_case": "5.78", "subject_calls_max": strictjson.Number("41"),
+	}}
+	got := planNotices(doc, "", true)
+	if len(got) != 1 {
+		t.Fatalf("notices = %q", got)
+	}
+	const want = "Spending limit for this approval: cap 37, worst case 121.38, subject API calls at most 41. The approval string above shows 0:0 for this scope."
+	if got[0] != want {
+		t.Fatalf("notice = %q\nwant   = %q", got[0], want)
+	}
+}
+
+// noticeRun is what one plan-only run leaves on standard output, in the
+// stated plan and in the report, with the run's own nonce and digest replaced.
+type noticeRun struct{ stdout, plan, report string }
+
+func planOnlyRun(t *testing.T, o Options, d Dependencies, json bool) noticeRun {
+	t.Helper()
+	o.JSON = json
+	r := &Result{}
+	d.Result = r
+	var out bytes.Buffer
+	if code, err := Run(o, d, &out); err != nil || code != 6 {
+		t.Fatalf("plan: %d %v", code, err)
+	}
+	nonce := stringValue(r.statedPlan["nonce"])
+	digest := stringValue(subjectObject(subjectObject(r.Live["summary"])["plan"])["digest"])
+	if len(nonce) != 32 || len(digest) != 64 {
+		t.Fatalf("nonce %q digest %q", nonce, digest)
+	}
+	// The nonce is random per run and the digest, the nonce's hash and the
+	// approval string follow from it. Only those exact values are replaced.
+	fix := func(b []byte) string {
+		text := strings.ReplaceAll(string(b), store.NonceDigest(nonce), "<nonce-sha256>")
+		text = strings.ReplaceAll(text, nonce, "<nonce>")
+		return strings.ReplaceAll(text, digest, "<digest>")
+	}
+	return noticeRun{fix(out.Bytes()), fix(strictjson.Write(r.statedPlan)), fix(strictjson.Write(r.Report()))}
+}
+
+// TestPlanOnlyOutputIdenticalWithAndWithoutNotices runs the same plan twice,
+// once with the credential unset (every plan notice fires) and once with it
+// set (the credential notice does not fire), in the same fixture.
+func TestPlanOnlyOutputIdenticalWithAndWithoutNotices(t *testing.T) {
+	for _, json := range []bool{true, false} {
+		o, d := claudeCredentialFixture(t)
+		var withStderr, withoutStderr bytes.Buffer
+		d.Stderr = &withStderr
+		unsetClaude(t)
+		with := planOnlyRun(t, o, d, json)
+		t.Setenv("PQL_TEST_CLAUDE", noticeValue)
+		d.Stderr = &withoutStderr
+		without := planOnlyRun(t, o, d, json)
+		if !strings.Contains(withStderr.String(), "is unset or empty") || strings.Contains(withoutStderr.String(), "is unset or empty") {
+			t.Fatalf("notices did not differ as the test needs: %q / %q", withStderr.String(), withoutStderr.String())
+		}
+		if with != without {
+			t.Fatalf("json=%v: output differs with and without the notices:\nwith    %+v\nwithout %+v", json, with, without)
 		}
 	}
 }
