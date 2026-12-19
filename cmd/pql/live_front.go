@@ -99,7 +99,7 @@ func validateLiveFlags(cmd *cobra.Command, o commandOptions, scope string, resul
 	if err := validateSteeringFlags(cmd, o, steering); err != nil {
 		return refuse(2, "QL58", "mode_usage")
 	}
-	if o.Mode == "live" && steering && o.Agent != "scripted" && (!scriptedSteeringFlags() || slices.Contains(o.Seams, "live-agent=none")) {
+	if o.Mode == "live" && steering && o.Agent != "scripted" && scriptedSteeringFlags() && slices.Contains(o.Seams, "live-agent=none") {
 		return refuse(2, "QL1", "mode_usage")
 	}
 	validCap, capErr := regexp.MatchString(`^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$`, o.SteeringCap)

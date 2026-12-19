@@ -718,28 +718,26 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			if o.SteeringCap != "" {
 				o.steeringPlan.Cap = o.SteeringCap
 			}
-			if d.SteeringSampling != nil {
-				snapshot, snapshotErr := ReadSteeringSnapshot(trials, lock.Subject, s, steeringSampling, o.Scope)
-				if snapshotErr != nil {
-					return 70, snapshotErr
-				}
-				steeringSection = subjectObject(s["steering"])
-				steeringPreview = &record.SteeringInput{Agent: o.Agent, Tier: "live", Prompts: snapshot.Prompts, Pools: snapshot.Pools, Spent: "0"}
-				if snapshot.Frozen != nil {
-					digest := snapshot.Frozen.Digest
-					steeringPreview.FrozenBefore, steeringPreview.FrozenAfter = &digest, &digest
-				}
-				if o.Agent == "scripted" {
-					steeringPreview.Tier = "scripted"
-				}
-				state, stateErr := snapshot.planInput()
-				if stateErr != nil {
-					return 70, stateErr
-				}
-				state.ClaudeCode = o.steeringPlan.ClaudeCode
-				state.Agent, state.Script, state.Cap = o.steeringPlan.Agent, o.steeringPlan.Script, o.steeringPlan.Cap
-				o.steeringPlan = state
+			snapshot, snapshotErr := ReadSteeringSnapshot(trials, lock.Subject, s, steeringSampling, o.Scope)
+			if snapshotErr != nil {
+				return 70, snapshotErr
 			}
+			steeringSection = subjectObject(s["steering"])
+			steeringPreview = &record.SteeringInput{Agent: o.Agent, Tier: "live", Prompts: snapshot.Prompts, Pools: snapshot.Pools, Spent: "0"}
+			if snapshot.Frozen != nil {
+				digest := snapshot.Frozen.Digest
+				steeringPreview.FrozenBefore, steeringPreview.FrozenAfter = &digest, &digest
+			}
+			if o.Agent == "scripted" {
+				steeringPreview.Tier = "scripted"
+			}
+			state, stateErr := snapshot.planInput()
+			if stateErr != nil {
+				return 70, stateErr
+			}
+			state.ClaudeCode = o.steeringPlan.ClaudeCode
+			state.Agent, state.Script, state.Cap = o.steeringPlan.Agent, o.steeringPlan.Script, o.steeringPlan.Cap
+			o.steeringPlan = state
 			launches, e := trials.Launches(lock.Subject)
 			if e != nil {
 				return 70, e
