@@ -70,7 +70,7 @@ func TestClaudePlanInstalledAndCopied(t *testing.T) {
 }
 
 func TestClaudeCopyFailurePreservesApproval(t *testing.T) {
-	for _, mode := range []string{"changed", "uncopyable", "unapproved"} {
+	for _, mode := range []string{"changed", "removed", "uncopyable", "unapproved"} {
 		t.Run(mode, func(t *testing.T) {
 			o, d := claudeCredentialFixture(t)
 			t.Setenv("PQL_TEST_CLAUDE", "synthetic_subscription")
@@ -93,7 +93,11 @@ func TestClaudeCopyFailurePreservesApproval(t *testing.T) {
 			// Alter only after rebuilding the approved plan, at relay preflight.
 			preflight := d.LivePreflight
 			d.LivePreflight = func(w *throwaway.Workspace) (string, func() (bool, error), error) {
-				if mode == "uncopyable" {
+				if mode == "removed" {
+					if err := os.Remove(source); err != nil {
+						t.Fatal(err)
+					}
+				} else if mode == "uncopyable" {
 					if err := os.Symlink("/outside", filepath.Join(filepath.Dir(filepath.Dir(source)), "outside")); err != nil {
 						t.Fatal(err)
 					}
@@ -110,7 +114,7 @@ func TestClaudeCopyFailurePreservesApproval(t *testing.T) {
 			}
 			code, err := Run(o, d, io.Discard)
 			switch mode {
-			case "changed":
+			case "changed", "removed":
 				assertFailure(t, code, err, 70, "QL21", "copy_changed")
 			case "unapproved":
 				assertFailure(t, code, err, 2, "QL27", "approval_mismatch")

@@ -396,6 +396,11 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 		installed := o.steeringPlan.ClaudeCode
 		copy, _, copyErr := w.StageClaude(stringValue(installed["path"]))
 		if copyErr != nil {
+			// An executable removed or moved after approval is a changed
+			// copy (errata E-23). Any other copy failure stays a fault.
+			if _, statErr := os.Lstat(stringValue(installed["path"])); errors.Is(statErr, os.ErrNotExist) {
+				return 70, failure(70, "QL21", "copy_changed")
+			}
 			return 70, copyErr
 		}
 		digest := fmt.Sprintf("%x", copy.Sum)

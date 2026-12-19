@@ -420,6 +420,23 @@ func TestSteeringLinesOnChangedCopyFromFront(t *testing.T) {
 	})
 }
 
+// Errata E-23: a planned Claude Code executable that is gone at run time is a
+// changed copy, a refusal with the steering lines, as a subject file is.
+func TestSteeringLinesOnRemovedClaudeExecutable(t *testing.T) {
+	o, d, source := claudeRefusalFixture(t)
+	preflight := d.LivePreflight
+	d.LivePreflight = func(w *throwaway.Workspace) (string, func() (bool, error), error) {
+		if err := os.Remove(source); err != nil {
+			t.Fatal(err)
+		}
+		return preflight(w)
+	}
+	out := runRefusal(t, o, d, "QL21", "copy_changed")
+	if !strings.Contains(out, `"condition":`) {
+		t.Fatalf("no steering lines: %q", out)
+	}
+}
+
 func claudeRefusalFixture(t *testing.T) (Options, Dependencies, string) {
 	t.Helper()
 	o, d := claudeCredentialFixture(t)
