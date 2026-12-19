@@ -308,7 +308,13 @@ func TestSteeringClaudeLaunch(t *testing.T) {
 			t.Fatalf("record failure was not engine fault: %v", err)
 		}
 		f.cleaned(t)
-		if raw, e := os.ReadFile(f.log); !errors.Is(e, os.ErrNotExist) || len(raw) != 0 {
+		// The fake opens its control log before it reads input, so an empty log is
+		// a fake that started and was stopped; only a written line is input.
+		raw, e := os.ReadFile(f.log)
+		if e != nil && !errors.Is(e, os.ErrNotExist) {
+			t.Fatal(e)
+		}
+		if len(raw) != 0 {
 			t.Fatal("input written before process record")
 		}
 	})
@@ -1028,4 +1034,48 @@ func TestSteeringClaudeOmittedCredentialAfterFixedEnd(t *testing.T) {
 		t.Fatalf("late omitted evidence: %+v", snap)
 	}
 	f.cleaned(t)
+}
+
+// TestSteeringClaudeSplitFrameTeardown stops Claude Code between a gateway
+// frame's header and its body. After the trial's end is fixed that is teardown
+// (errata E-5, E-6).
+func TestSteeringClaudeSplitFrameTeardown(t *testing.T) {
+	dir := t.TempDir()
+	binary := filepath.Join(dir, "stream")
+	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
+	assistant := `{"type":"assistant","message":{"id":"m","model":"<synthetic>","content":[{"type":"text","text":"x"}]}}` + "\n"
+	for _, row := range []struct {
+		name, mode, stream, end string
+	}{
+		{"HarnessStop", "split_frame", assistant, "harness_stop"},
+		{"ResultThenSplitFrame", "split_frame", claudeResultLine, "result"},
+		{"EndedByExitThenSplitFrame", "split_frame_exit", claudeResultLine, "result"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			o := loggedTrialOptions(t)
+			subjectLog := withheldSubjectLog(t, &o)
+			controls := []string{launchInitialize, strings.ReplaceAll(launchStatus, "read", "echo_result"), strings.ReplaceAll(launchUsage, "read", "echo_result")}
+			f := newClaudeLaunchFixture(t, binary, binary, "serve", controls)
+			writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(row.stream), 0600)
+			meta, err := json.Marshal(map[string]any{"stream_end": row.mode})
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeClaudeLaunchFile(t, filepath.Join(f.capture, "meta.json"), meta, 0600)
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			trial, err := runSteeringTrial(ctx, trialClaude{f.agent, f.capture}, o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if trial.Snapshot.End != row.end {
+				t.Fatalf("end=%s, want %s", trial.Snapshot.End, row.end)
+			}
+			assertWithheldSubjectCalls(t, subjectLog, 0)
+			if len(trial.Journal) != 0 {
+				t.Fatalf("journal has %d entries", len(trial.Journal))
+			}
+			f.cleaned(t)
+		})
+	}
 }

@@ -87,7 +87,7 @@ func run() error {
 	}
 	defer controls.Close()
 	var connection net.Conn
-	if meta.StreamEnd == "call" || meta.StreamEnd == "call_split" || meta.Trial {
+	if meta.StreamEnd == "call" || meta.StreamEnd == "call_split" || meta.StreamEnd == "split_frame" || meta.StreamEnd == "split_frame_exit" || meta.Trial {
 		connection, err = connectGateway()
 		if err != nil {
 			return err
@@ -138,6 +138,14 @@ func run() error {
 			if meta.StreamEnd == "term_output" {
 				<-signals
 			}
+			if meta.StreamEnd == "split_frame" || meta.StreamEnd == "split_frame_exit" {
+				// The header of a gateway frame whose body never arrives. It is
+				// written before the stream so it is always sent before any end
+				// the stream fixes can stop this process.
+				if _, err = connection.Write([]byte{0, 0, 0, 100}); err != nil {
+					return err
+				}
+			}
 			if meta.StreamEnd == "call_split" {
 				half := len(stream) / 2
 				if _, err = os.Stdout.Write(stream[:half]); err != nil {
@@ -155,6 +163,14 @@ func run() error {
 				}
 			} else if _, err = os.Stdout.Write(stream); err != nil {
 				return err
+			}
+			if meta.StreamEnd == "split_frame_exit" {
+				return nil
+			}
+			if meta.StreamEnd == "split_frame" {
+				// Only a stop ends this process: the default SIGTERM action.
+				time.Sleep(30 * time.Second)
+				return nil
 			}
 			if connection != nil && !meta.Trial {
 				if err = gatewaywire.WriteFrame(connection, []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo_result","arguments":{}}}`), 2097152); err != nil {
