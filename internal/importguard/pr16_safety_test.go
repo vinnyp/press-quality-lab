@@ -346,7 +346,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/steeringprobe/readonly_test.go":          "d94517a0d058ed4e4bace1b5377d50cb74eab97e2c14268ce98d091201d158b4",
 	"internal/steeringprobe/runner_test.go":            "5646fd1f91c9dff1b38c471f425b3a47be3891b2b18a3268952f3c742f94c3d1",
 	"internal/steeringprobe/sets_test.go":              "436d9f0513d5d44fa17318099d2b35244d57e30c42701cca05be723c813635d4",
-	"internal/gateway/server_process_test.go":          "257f226cf7283a250cadeae9fb38be6ac15df37913efd65f9c5bacdd4413e2c4",
+	"internal/gateway/server_process_test.go":          "153d58d89ba89ed3bb1fb7d354f63534f14d5d3b6fa0aabfa7fc2ccc18d12e9d",
 	"cmd/pql/u19_j_test.go":                            "8a83c96656ffb56eff3ef5738b6a20dd1db52dd6c2209afa55bb13aab2bef021",
 	"internal/docrefs/u19_guards_test.go":              "5037eb75dafd842755900c6598f9a75ec8456038e6305195496d8f216f42a994",
 	"internal/docrefs/parts_test.go":                   "147d91990bad8e7109407f4f16254b8494d354d0f6a51297e6922260690f208c",

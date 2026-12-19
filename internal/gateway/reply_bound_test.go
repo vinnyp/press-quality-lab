@@ -84,3 +84,22 @@ func TestServerCutReplyKeepsNoSubjectError(t *testing.T) {
 		t.Fatalf("result = %s", out["result"])
 	}
 }
+
+// StartServer, not only steeringSubjectOptions, gives the subject client the
+// steering reply bound: a 1 MiB + 1 error reply from a real subject is read
+// whole, so it is too_large with its RPC error kept, where the QL48 cut would
+// keep none (E-21).
+func TestStartServerReadsOverMessageBoundErrorReply(t *testing.T) {
+	s := startProcessServer(t)
+	out := request(t, s, "1", "tools/call", `{"name":"echo","arguments":{"rpc_error":true,"oversize":true}}`)
+	records := s.CallJournal()
+	if len(records) != 1 || records[0].Outcome != OutcomeTooLarge || len(records[0].RPCError) == 0 {
+		if len(records) != 1 {
+			t.Fatalf("journal length %d", len(records))
+		}
+		t.Fatalf("outcome %q RPC error bytes %d", records[0].Outcome, len(records[0].RPCError))
+	}
+	if string(out["result"]) != `{"content":[{"text":"large","type":"text"}],"isError":true}` {
+		t.Fatalf("result = %.80s", out["result"])
+	}
+}
