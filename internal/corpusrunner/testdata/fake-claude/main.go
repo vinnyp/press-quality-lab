@@ -9,8 +9,10 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -322,12 +324,22 @@ func (h *mcpHelper) call(method string, params any) error {
 	}
 }
 func replay(c *capture, h *mcpHelper) error {
-	for i, raw := range c.stream {
-		if i == 0 && c.stderr {
-			if _, err := io.WriteString(os.Stderr, "synthetic-claude-credential"); err != nil {
-				return err
-			}
+	if c.stderr {
+		if _, err := io.WriteString(os.Stderr, "synthetic-claude-credential"); err != nil {
+			return err
 		}
+		// The oracle's transcript has the credential arrive before stream line
+		// 0. Two pipes have no ordering between them, so any stdout line
+		// written now could be read first. Write nothing further and wait to be
+		// stopped; the grader ends the process once it sees the credential.
+		// A signal channel keeps the runtime's deadlock check from writing to
+		// stderr after the credential.
+		stop := make(chan os.Signal, 1)
+		signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
+		<-stop
+		os.Exit(143)
+	}
+	for _, raw := range c.stream {
 		if _, err := os.Stdout.Write(append(raw[:len(raw):len(raw)], '\n')); err != nil {
 			return err
 		}

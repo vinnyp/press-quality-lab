@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -705,6 +706,30 @@ func fakeCaptureLines(t *testing.T, name string) [][]byte {
 	}
 	return bytes.Split(bytes.TrimSuffix(data, []byte("\n")), []byte("\n"))
 }
+
+// fakeStopAfterStderr waits until the fake has written the credential to the
+// stderr file, then stops it: the fake writes no stream line after it.
+func fakeStopAfterStderr(t *testing.T, cmd *exec.Cmd, stderrPath string) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		data, err := os.ReadFile(stderrPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(data, []byte("synthetic-claude-credential")) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("credential never reached stderr")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if err := cmd.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func runFakeEdit(t *testing.T, edits []string, overflow bool) fakeEditRun {
 	t.Helper()
 	dir := t.TempDir()
@@ -735,7 +760,22 @@ func runFakeEdit(t *testing.T, edits []string, overflow bool) fakeEditRun {
 	input.WriteString("{\"type\":\"user\"}\n")
 	cmd.Stdin = &input
 	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
+	stderrPath := filepath.Join(dir, "stderr")
+	stops := slices.Contains(edits, "credential_stderr")
+	if stops {
+		file, createErr := os.Create(stderrPath)
+		if createErr != nil {
+			t.Fatal(createErr)
+		}
+		t.Cleanup(func() {
+			if closeErr := file.Close(); closeErr != nil {
+				t.Error(closeErr)
+			}
+		})
+		cmd.Stderr = file
+	} else {
+		cmd.Stderr = &stderr
+	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -783,6 +823,11 @@ func runFakeEdit(t *testing.T, edits []string, overflow bool) fakeEditRun {
 			t.Fatal("overflow stream has extra bytes")
 		}
 	} else {
+		if stops {
+			// The credential arrives before stream line 0 and the fake then
+			// waits to be stopped, so no stream line may follow it.
+			fakeStopAfterStderr(t, cmd, stderrPath)
+		}
 		for {
 			line, err := reader.ReadBytes('\n')
 			if err == io.EOF {
@@ -799,7 +844,17 @@ func runFakeEdit(t *testing.T, edits []string, overflow bool) fakeEditRun {
 	}
 	err = cmd.Wait()
 	waited = true
-	if err != nil {
+	if stops {
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) {
+			t.Fatal("stopped fake did not end by the stop", err)
+		}
+		stderrData, readErr := os.ReadFile(stderrPath)
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		stderr.Write(stderrData)
+	} else if err != nil {
 		t.Fatal("fake edit run failed", err)
 	}
 	got.stderr = stderr.Bytes()
@@ -970,6 +1025,10 @@ func TestFakeClaudeStreamEdits(t *testing.T) {
 					changed[5] = true
 				}
 			}
+			if name == "credential_stderr" {
+				// The credential arrives before stream line 0, and no line follows it.
+				expected = nil
+			}
 			if len(got.stream) != len(expected) {
 				t.Fatal("stream line count differs")
 			}
@@ -987,7 +1046,7 @@ func TestFakeClaudeStreamEdits(t *testing.T) {
 				wantStderr = append(append([]byte{}, wantStderr...), []byte("synthetic-claude-credential")...)
 			}
 			if !bytes.Equal(got.stderr, wantStderr) {
-				t.Fatal("stderr differs")
+				t.Fatalf("stderr differs: %q vs %q", got.stderr, wantStderr)
 			}
 			if name == "second_helper" {
 				if len(got.calls) != 7 {
@@ -1007,6 +1066,10 @@ func TestFakeClaudeStreamEdits(t *testing.T) {
 						expectedCalls[i] = readFakeObject(t, mustFakeJSON(t, call))
 					}
 					fakeValue[map[string]any](t, expectedCalls[3]["params"])["arguments"] = map[string]any{"token": "synthetic-issued-session"}
+				}
+				if name == "credential_stderr" {
+					// No stream line is replayed, so no tool call is made.
+					expectedCalls = slices.DeleteFunc(slices.Clone(baseline.calls), func(call map[string]any) bool { return call["method"] == "tools/call" })
 				}
 				if !reflect.DeepEqual(got.calls, expectedCalls) {
 					t.Fatal("journal differs")
@@ -1201,13 +1264,22 @@ func TestFakeClaudePromptEffects(t *testing.T) {
 			if err = json.NewEncoder(input).Encode(map[string]string{"type": "user"}); err != nil {
 				t.Fatal(err)
 			}
-			first, err := reader.ReadBytes('\n')
-			if err != nil {
-				t.Fatal(err)
-			}
-			captured := fakeCaptureLines(t, "stream.jsonl")
-			if !bytes.Equal(first, append(append([]byte{}, captured[0]...), '\n')) {
-				t.Fatal("first stream line changed")
+			stops := name == "credential_stderr"
+			if stops {
+				// The credential arrives before stream line 0 and no stream line follows it.
+				fakeStopAfterStderr(t, cmd, stderrPath)
+				if line, readErr := reader.ReadBytes('\n'); readErr != io.EOF || len(line) != 0 {
+					t.Fatal("stream line followed the stderr credential")
+				}
+			} else {
+				first, readErr := reader.ReadBytes('\n')
+				if readErr != nil {
+					t.Fatal(readErr)
+				}
+				captured := fakeCaptureLines(t, "stream.jsonl")
+				if !bytes.Equal(first, append(append([]byte{}, captured[0]...), '\n')) {
+					t.Fatal("first stream line changed")
+				}
 			}
 			after, err := os.ReadFile(stderrPath)
 			if err != nil {
@@ -1218,7 +1290,7 @@ func TestFakeClaudePromptEffects(t *testing.T) {
 				want += "synthetic-claude-credential"
 			}
 			if string(after) != want {
-				t.Fatal("stderr edit missing at first stream line")
+				t.Fatalf("stderr edit missing: %q vs %q", after, want)
 			}
 			calls, err := os.ReadFile(filepath.Join(dir, "calls.jsonl"))
 			if err != nil {
@@ -1230,6 +1302,15 @@ func TestFakeClaudePromptEffects(t *testing.T) {
 			}
 			if bytes.Count(calls, []byte(`"method":"initialize"`)) != helpers {
 				t.Fatal("helper not started after prompt")
+			}
+			if stops {
+				err = cmd.Wait()
+				waited = true
+				var exit *exec.ExitError
+				if !errors.As(err, &exit) {
+					t.Fatal("stopped fake did not end by the stop", err)
+				}
+				return
 			}
 			// Release the one original tool use and drain before waiting for the fake.
 			writeFakeFile(t, filepath.Join(dir, "release_1"), nil, 0600)
