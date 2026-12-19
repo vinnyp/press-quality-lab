@@ -902,6 +902,8 @@ Waits on: PR3, needed before this group can start, because its cases run the dri
 
 **Verification:** All 64 cases pass in both output forms in CI.
 
+**Note, 2026-12-19:** the held-reply design in the approach above deadlocked on the report barrier of LS18 and LS24, which makes the engine wait for any exchange begun before the prompt. So the runner sequences the subject's lifetime request after the prompt and before the call, through gate files the fake Claude Code honours (`<control log>.gate`, `.prompt`, `.begun`, `.passed`). This still meets corpus-inputs.md's "begins before the call and reports after it".
+
 ### U16. Released build accepts live steering
 
 **Goal:** A released `pql` states a live steering plan and runs it.
