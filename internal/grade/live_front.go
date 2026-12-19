@@ -346,6 +346,11 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 		if err := show(out, o.JSON); err != nil {
 			return 70, err
 		}
+		for _, line := range planNotices(doc, o.claudeBinding.Env, o.claudeBinding.Value != "") {
+			if _, err := io.WriteString(d.Stderr, Escape(line)+"\n"); err != nil {
+				return 70, err
+			}
+		}
 		return 6, nil
 	}
 	if o.Approve == "" {

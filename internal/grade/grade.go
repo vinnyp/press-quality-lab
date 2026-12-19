@@ -419,6 +419,14 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				err = errors.Join(err, printErr)
 			}
 		}
+		if steeringRun != nil && !engineFault && err == nil {
+			for _, line := range setupNotice(*steeringRun) {
+				if _, e := io.WriteString(d.Stderr, Escape(d.Masker.Mask(line))+"\n"); e != nil {
+					code = 70
+					err = errors.Join(err, e)
+				}
+			}
+		}
 		if steeringRun != nil && !o.JSON && !engineFault {
 			var lineErr error
 			if steeringRun.Kept == nil {
