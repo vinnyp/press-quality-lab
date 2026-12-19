@@ -321,20 +321,16 @@ func TestNormalizeLongExponent(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			start := time.Now()
 			got := Normalize(Number(row.raw))
-			// Repeat padded exponents to distinguish scanning their zeros from parsing
-			// them as arbitrary precision integers, with margin for slower machines.
-			if row.name != "Zero" {
-				for range 128 {
-					if Normalize(Number(row.raw)) != row.want {
-						t.Fatal("wrong repeated normalization")
-					}
-				}
-			}
 			elapsed := time.Since(start)
 			if got != row.want {
 				t.Fatal("wrong normalization")
 			}
-			if elapsed >= 500*time.Millisecond {
+			// Only the zero row is timed. Parsing its 2 MiB exponent as an arbitrary
+			// precision integer took 8.5 s on macOS, where Normalize takes about 1 ms
+			// alone and under 10 ms with the full check's parts running beside it.
+			// Leading zeros cost an arbitrary precision parse no more than a scan
+			// (both about 0.9 ms at 2 MiB), so timing the padded rows guards nothing.
+			if row.name == "Zero" && elapsed >= 500*time.Millisecond {
 				t.Fatalf("normalization took %s", elapsed)
 			}
 			t.Log(elapsed)
