@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -1072,17 +1071,5 @@ func TestSteeringClaudeSplitFrameTeardown(t *testing.T) {
 			}
 			f.cleaned(t)
 		})
-	}
-}
-
-// TestSteeringServeErrorTruncatedFrame pins the choice the teardown makes: a
-// frame cut short before the end is fixed stays an error, and after it is
-// teardown.
-func TestSteeringServeErrorTruncatedFrame(t *testing.T) {
-	if err := steeringServeError(io.ErrUnexpectedEOF); !errors.Is(err, io.ErrUnexpectedEOF) {
-		t.Fatalf("before the end a truncated frame must stay an error, got %v", err)
-	}
-	if err := steeringEndedServeError(io.ErrUnexpectedEOF); err != nil {
-		t.Fatalf("after the end a truncated frame is teardown, got %v", err)
 	}
 }

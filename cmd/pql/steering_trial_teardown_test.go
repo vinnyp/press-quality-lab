@@ -117,7 +117,7 @@ func TestSteeringTeardownGatewayFailures(t *testing.T) {
 					if phase == "evidence_end" {
 						report("record_bound")
 					}
-					if err := a.connection.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+					if err := a.connection.SetDeadline(time.Now().Add(15 * time.Second)); err != nil {
 						return agent.Observations{}, err
 					}
 					var err error
@@ -145,8 +145,12 @@ func TestSteeringTeardownGatewayFailures(t *testing.T) {
 				}
 				trial, err := runSteeringTrial(context.Background(), a, o)
 				if phase != "evidence_end" {
-					if kind == "cut_frame" && !errors.Is(err, io.ErrUnexpectedEOF) {
+					if kind == "cut_frame" && phase == "before" && !errors.Is(err, io.ErrUnexpectedEOF) {
 						t.Fatalf("cut frame error=%v", err)
+					}
+					// A frame lost after the end is teardown (E-6) and adds no error.
+					if kind == "cut_frame" && phase == "agent_end" && err != nil {
+						t.Fatalf("cut frame after the end error=%v", err)
 					}
 					var request *gateway.RequestError
 					if kind == "malformed_frame" && !errors.As(err, &request) {

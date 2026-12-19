@@ -630,6 +630,9 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 			// After the prompt, the helper may be closing as its agent exits.
 			observeMu.Lock()
 			waitForEnd := false
+			// Where Serve returns is where the order is known: a loss with an end
+			// already fixed is teardown, a loss before it is the trial's failure (E-6).
+			lostAfterEnd := log.Snapshot().End != ""
 			// Policy withholding ends Serve without a helper disconnect.
 			helperClosed := serveErr == nil || steeringWithoutWithheld(serveErr) != nil
 			// After the prompt the body always reaches its end before teardown, so
@@ -653,6 +656,8 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 				expired, cancelWait := wait(steeringHelperExitWait)
 				select {
 				case <-agentEnded:
+					// The agent's own end decides the trial, so the loss came after it.
+					lostAfterEnd = true
 				case <-log.Stop():
 				case <-engineStop:
 				case <-ctx.Done():
@@ -673,7 +678,11 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 				// serveFailed owns this fault through observationErr.
 				serveErr = nil
 			}
-			serveErr = steeringServeError(serveErr)
+			if lostAfterEnd {
+				serveErr = steeringEndedServeError(serveErr)
+			} else {
+				serveErr = steeringServeError(serveErr)
+			}
 			done <- errors.Join(serveErr, steeringCloseErrors(c.Close()))
 		}()
 		_, monitorErr := listener.AcceptUntil(time.Time{}, refuse)
@@ -687,9 +696,6 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	}()
 	defer func() {
 		tearingDown.Store(true)
-		// Read the end before stopping the agent: only an end fixed by the
-		// trial itself makes helper transport loss teardown (E-5, E-6).
-		endFixed := log.Snapshot().End != ""
 		endOnce.Do(func() { close(agentEnded) })
 		stopErr := stopAgent()
 		closeErr := steeringCloseErrors(listener.Close())
@@ -700,11 +706,9 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		<-monitor
 		serveErr := <-done
 		err = errors.Join(err, reconnectErr)
-		if endFixed {
-			serveErr = steeringEndedServeError(serveErr)
-		} else {
-			serveErr = steeringServeError(serveErr)
-		}
+		// The accept path sends its error unfiltered; the serve path was filtered
+		// where the order is known.
+		serveErr = steeringServeError(serveErr)
 		if promptSent.Load() {
 			serveFailed(serveErr)
 		}

@@ -312,7 +312,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/steering_live_grade_scripted_test.go":     "b085f8f0d60d3e7adfe7f9292e415c85c8799e3c5dd9ea006b35fac37086fb48",
 	"cmd/pql/claude_plan_test.go":                      "661b6c80bd3b8c3837ba51760753c041ab99f72dca8c65320cd90fbf894eb669",
 	"cmd/pql/steering_stream_bound_test.go":            "7d19f834f678605c8137e1d7b40af3a322d42dbe6c75f127560e9f5d1d71e52c",
-	"cmd/pql/steering_claude_test.go":                  "faf6a53cd57be61720edae3af00213f530bad113f4f611479519b44e5c0798c5",
+	"cmd/pql/steering_claude_test.go":                  "5a85d5574aecf0fced2c19748d518f6b7b1f8db746f7fadd712404abbf2ca172",
 	"cmd/pql/steering_process_record_test.go":          "6df0f5a7ba9ab41b386f2f631764e6faeb0c559324c8ecc0a27e6c06d8fdcee0",
 	"internal/unconfined/claude_test.go":               "938d64d699095ceac2458e86855deb5b89a85dd002a2b8d7f6084a3537bf6910",
 	"cmd/pql/detach_run_test.go":                       "812bd1486e8a32854200dce24bc243a073535dbad0498345fdc89991e9fe8824",
