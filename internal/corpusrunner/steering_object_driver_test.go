@@ -91,8 +91,8 @@ func fakeResources(t *testing.T, path string) (string, bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if at := bytes.LastIndex(raw, []byte(fakeResourcesMarker)); at >= 0 {
-		return strings.TrimSuffix(string(raw[at+len(fakeResourcesMarker):]), "\n"), true
+	if resources, ok := fakeResourcesFromMarker(raw); ok {
+		return resources, true
 	}
 	return filepath.Join(filepath.Dir(path), "..", "Resources"), false
 }

@@ -38,7 +38,7 @@ func steeringInstallDriver(t *testing.T, config map[string]any, values *steering
 		values.controlLog = filepath.Join(t.TempDir(), "control.jsonl")
 	}
 	values.controlCapture = filepath.Join(capture, "control.jsonl")
-	installed := installFakeClaude(t, t.TempDir(), capture, edits, version, values.controlLog)
+	installed := reinstallFakeClaude(t, t.TempDir(), capture, edits, version, values.controlLog)
 	steeringObjectHelper(t, installed, helperEdits)
 	t.Setenv("PATH", filepath.Dir(installed)+string(os.PathListSeparator)+os.Getenv("PATH"))
 	resolved, err := filepath.EvalSymlinks(installed)

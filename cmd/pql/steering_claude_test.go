@@ -121,23 +121,39 @@ func writeClaudeLaunchFile(t *testing.T, path string, data []byte, mode os.FileM
 	}
 }
 
-// claudeLaunchTestBound bounds one fake Claude Code launch. No test here relies on
-// reaching it: every row ends on its own outcome first. Under a full gate run beside
-// other macOS work (load average about 45) a 2 s bound was reached by rows that pass
+// claudeLaunchTestBound bounds one fake Claude Code launch. No row relies on
+// reaching it: every row ends on its own outcome first, and HelloDeadline, which
+// waits for a bound by design, uses its own short claudeHelloDeadlineBound. Under
+// a full gate run beside other macOS work (load average about 45) a 2 s bound was reached by rows that pass
 // alone (launch_isolation: control reply bound reached), so 10 s leaves margin while a
 // hung launch still fails quickly.
 const claudeLaunchTestBound = 10 * time.Second
 
+// claudeHelloDeadlineBound is the bound of the HelloDeadline row, which never
+// closes Hello and expects the bound to be reached. Load cannot change its
+// outcome, so it is short.
+const claudeHelloDeadlineBound = time.Second
+
 func (f claudeLaunchFixture) launch(t *testing.T) (agent.SessionReport, error) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), claudeLaunchTestBound)
+	return f.launchWithin(t, claudeLaunchTestBound)
+}
+
+func (f claudeLaunchFixture) launchWithin(t *testing.T, bound time.Duration) (agent.SessionReport, error) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), bound)
 	defer cancel()
 	return f.agent.Launch(ctx, f.options)
 }
 
 func (f claudeLaunchFixture) failure(t *testing.T, row string, step int) {
 	t.Helper()
-	_, err := f.launch(t)
+	f.failureWithin(t, row, step, claudeLaunchTestBound)
+}
+
+func (f claudeLaunchFixture) failureWithin(t *testing.T, row string, step int, bound time.Duration) {
+	t.Helper()
+	_, err := f.launchWithin(t, bound)
 	var failure *agent.LaunchFailure
 	if !errors.As(err, &failure) || failure.Row != row || failure.Step != step {
 		t.Fatalf("want %s step %d, got %v", row, step, err)
@@ -307,7 +323,7 @@ func TestSteeringClaudeLaunch(t *testing.T) {
 	t.Run("HelloDeadline", func(t *testing.T) {
 		f := newClaudeLaunchFixture(t, binary, helper, "serve", controls)
 		f.options.Hello = make(chan struct{})
-		f.failure(t, "launch_helper", 6)
+		f.failureWithin(t, "launch_helper", 6, claudeHelloDeadlineBound)
 	})
 	t.Run("CredentialReply", func(t *testing.T) {
 		initialize := strings.TrimSuffix(launchInitialize, "}") + `,"extra":"synthetic-claude-credential"}`

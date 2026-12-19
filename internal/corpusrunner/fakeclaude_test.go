@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -58,6 +59,17 @@ func fakeClaudePrograms(t *testing.T) (string, string) {
 // its configuration; the fake program reads it the same way.
 const fakeResourcesMarker = "\nPQL-FAKE-RESOURCES:"
 
+// fakeResourcesFromMarker returns the directory the marker at the end of a
+// plain-file fake names. It reads only the last 4096 bytes, as the fake does:
+// the fake's own program holds the marker text.
+func fakeResourcesFromMarker(raw []byte) (string, bool) {
+	tail := string(raw[max(len(raw)-4096, 0):])
+	if at := strings.LastIndex(tail, fakeResourcesMarker); at >= 0 {
+		return strings.TrimSuffix(tail[at+len(fakeResourcesMarker):], "\n"), true
+	}
+	return "", false
+}
+
 // markFakeResources appends the marker to a plain-file fake.
 func markFakeResources(t *testing.T, path, resources string) {
 	t.Helper()
@@ -70,6 +82,13 @@ func markFakeResources(t *testing.T, path, resources string) {
 	}
 	if err = file.Close(); err != nil {
 		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := fakeResourcesFromMarker(raw); !ok || got != resources {
+		t.Fatalf("marker names %q, want %q", got, resources)
 	}
 }
 
@@ -89,18 +108,13 @@ func fakeResourcesFor(t *testing.T) string {
 	if directory, ok := fakeResourcesByTest[t.Name()]; ok {
 		return directory
 	}
-	directory, err := os.MkdirTemp("", "fake-claude-resources-")
-	if err != nil {
-		t.Fatal(err)
-	}
+	directory := t.TempDir()
 	fakeResourcesByTest[t.Name()] = directory
+	name := t.Name()
 	t.Cleanup(func() {
 		fakeResourcesMutex.Lock()
 		defer fakeResourcesMutex.Unlock()
-		delete(fakeResourcesByTest, t.Name())
-		if err := os.RemoveAll(directory); err != nil {
-			t.Error(err)
-		}
+		delete(fakeResourcesByTest, name)
 	})
 	return directory
 }
@@ -111,6 +125,18 @@ func fakeResourcesFor(t *testing.T) string {
 // are about the bundle use installFakeClaudeBundle.
 func installFakeClaude(t *testing.T, dir, capture string, edits []string, version, log string, credentials ...string) string {
 	t.Helper()
+	return installFakeClaudeAs(t, false, dir, capture, edits, version, log, credentials...)
+}
+
+// reinstallFakeClaude is installFakeClaude for a test that installs a second fake
+// on purpose and wants it to replace the configuration the first one wrote.
+func reinstallFakeClaude(t *testing.T, dir, capture string, edits []string, version, log string, credentials ...string) string {
+	t.Helper()
+	return installFakeClaudeAs(t, true, dir, capture, edits, version, log, credentials...)
+}
+
+func installFakeClaudeAs(t *testing.T, replace bool, dir, capture string, edits []string, version, log string, credentials ...string) string {
+	t.Helper()
 	binary, _ := fakeClaudePrograms(t)
 	bin, resources := filepath.Join(dir, "bin"), fakeResourcesFor(t)
 	if err := os.MkdirAll(bin, 0700); err != nil {
@@ -119,7 +145,7 @@ func installFakeClaude(t *testing.T, dir, capture string, edits []string, versio
 	installed := filepath.Join(bin, "claude")
 	copyFakeFile(t, binary, installed, 0700)
 	markFakeResources(t, installed, resources)
-	writeFakeConfiguration(t, resources, capture, edits, version, log, credentials)
+	writeFakeConfiguration(t, replace, resources, capture, edits, version, log, credentials)
 	return installed
 }
 
@@ -139,7 +165,7 @@ func installFakeClaudeBundle(t *testing.T, dir, capture string, edits []string, 
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict><key>CFBundleExecutable</key><string>claude</string><key>CFBundleIdentifier</key><string>org.example.synthetic-claude</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
 `), 0600)
-	writeFakeConfiguration(t, filepath.Join(contents, "Resources"), capture, edits, version, log, credentials)
+	writeFakeConfiguration(t, false, filepath.Join(contents, "Resources"), capture, edits, version, log, credentials)
 	bin := filepath.Join(dir, "bin")
 	if err := os.MkdirAll(bin, 0700); err != nil {
 		t.Fatal(err)
@@ -151,7 +177,10 @@ func installFakeClaudeBundle(t *testing.T, dir, capture string, edits []string, 
 	return link
 }
 
-func writeFakeConfiguration(t *testing.T, resources, capture string, edits []string, version, log string, credentials []string) {
+// writeFakeConfiguration writes the fake's configuration file. Installs in one
+// test share a directory, so a second write with different bytes would change an
+// earlier fake without a word; it fails the test unless replace is set.
+func writeFakeConfiguration(t *testing.T, replace bool, resources, capture string, edits []string, version, log string, credentials []string) {
 	t.Helper()
 	credential := "synthetic-claude-credential"
 	if len(credentials) > 0 {
@@ -161,7 +190,11 @@ func writeFakeConfiguration(t *testing.T, resources, capture string, edits []str
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeFakeFile(t, filepath.Join(resources, "fake-claude.json"), data, 0600)
+	path := filepath.Join(resources, "fake-claude.json")
+	if existing, readErr := os.ReadFile(path); readErr == nil && !replace && !bytes.Equal(existing, data) {
+		t.Fatalf("fake configuration in %s already holds different bytes; a second install in one test must say it replaces them", resources)
+	}
+	writeFakeFile(t, path, data, 0600)
 }
 func writeFakeFile(t *testing.T, path string, data []byte, mode os.FileMode) {
 	t.Helper()
@@ -245,7 +278,7 @@ func TestFakeClaudeUnknownEdit(t *testing.T) {
 		t.Fatal("unknown edit positive control failed")
 	}
 	dir := t.TempDir()
-	bin := installFakeClaude(t, dir, fakeCapture(t, "t01-task"), []string{"unknown_edit"}, "version", filepath.Join(dir, "control"))
+	bin := reinstallFakeClaude(t, dir, fakeCapture(t, "t01-task"), []string{"unknown_edit"}, "version", filepath.Join(dir, "control"))
 	out, err = fakeCommand(t, bin, []string{"--version"}, []string{}).CombinedOutput()
 	if err == nil || !strings.Contains(string(out), `unsupported edit "unknown_edit"`) {
 		t.Fatal("unknown edit was not refused")
@@ -708,8 +741,11 @@ func fakeCaptureLines(t *testing.T, name string) [][]byte {
 }
 
 // fakeStopAfterStderr waits until the fake has written the credential to the
-// stderr file, then stops it: the fake writes no stream line after it.
-func fakeStopAfterStderr(t *testing.T, cmd *exec.Cmd, stderrPath string) {
+// stderr file, then proves the fake waits to be stopped, and stops it. For
+// fakeStopQuiet after the credential the fake must still be running and must
+// have written no stdout byte; a fake that exits right after the credential, or
+// writes a stream line, fails here. stdout is the pipe behind reader.
+func fakeStopAfterStderr(t *testing.T, cmd *exec.Cmd, stderrPath string, stdout io.ReadCloser, reader *bufio.Reader) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
@@ -725,15 +761,47 @@ func fakeStopAfterStderr(t *testing.T, cmd *exec.Cmd, stderrPath string) {
 		}
 		time.Sleep(time.Millisecond)
 	}
+	// An exited, unreaped fake is a zombie that still answers signal 0, and the
+	// caller reaps it later, so the check reads the process state instead.
+	// A read on the stdout pipe that times out shows the pipe open and silent.
+	deadliner, ok := stdout.(interface{ SetReadDeadline(time.Time) error })
+	if !ok {
+		t.Fatal("stdout pipe has no read deadline")
+	}
+	if err := deadliner.SetReadDeadline(time.Now().Add(fakeStopQuiet)); err != nil {
+		t.Fatal(err)
+	}
+	peeked, peekErr := reader.Peek(1)
+	switch {
+	case len(peeked) > 0:
+		t.Fatal("fake wrote stdout after the stderr credential")
+	case errors.Is(peekErr, os.ErrDeadlineExceeded):
+	case errors.Is(peekErr, io.EOF):
+		t.Fatal("fake exited before it was stopped")
+	default:
+		t.Fatalf("stdout after the stderr credential: %v", peekErr)
+	}
+	if err := deadliner.SetReadDeadline(time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	state, err := exec.Command("ps", "-o", "stat=", "-p", strconv.Itoa(cmd.Process.Pid)).Output()
+	if err != nil || strings.TrimSpace(string(state)) == "" || strings.HasPrefix(strings.TrimSpace(string(state)), "Z") {
+		t.Fatalf("fake exited before it was stopped: state %q err %v", state, err)
+	}
 	if err := cmd.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
 }
 
+// fakeStopQuiet is how long the fake must stay running and silent after its
+// stderr credential before a test stops it.
+const fakeStopQuiet = 300 * time.Millisecond
+
 func runFakeEdit(t *testing.T, edits []string, overflow bool) fakeEditRun {
 	t.Helper()
 	dir := t.TempDir()
-	bin := installFakeClaude(t, dir, fakeCapture(t, "t01-task"), edits, "2.1.346 (Claude Code)", filepath.Join(dir, "control"))
+	// A test may run several edit sets in turn, each replacing the last one's configuration.
+	bin := reinstallFakeClaude(t, dir, fakeCapture(t, "t01-task"), edits, "2.1.346 (Claude Code)", filepath.Join(dir, "control"))
 	args, environment := fakeLaunch(t, dir)
 	releases := 1
 	for _, edit := range edits {
@@ -826,7 +894,7 @@ func runFakeEdit(t *testing.T, edits []string, overflow bool) fakeEditRun {
 		if stops {
 			// The credential arrives before stream line 0 and the fake then
 			// waits to be stopped, so no stream line may follow it.
-			fakeStopAfterStderr(t, cmd, stderrPath)
+			fakeStopAfterStderr(t, cmd, stderrPath, stdout, reader)
 		}
 		for {
 			line, err := reader.ReadBytes('\n')
@@ -1077,7 +1145,7 @@ func TestFakeClaudeStreamEdits(t *testing.T) {
 			}
 			if name == "newer_version" {
 				dir := t.TempDir()
-				bin := installFakeClaude(t, dir, fakeCapture(t, "t01-task"), []string{name}, "2.1.346 (Claude Code)", filepath.Join(dir, "control"))
+				bin := reinstallFakeClaude(t, dir, fakeCapture(t, "t01-task"), []string{name}, "2.1.346 (Claude Code)", filepath.Join(dir, "control"))
 				out, err := fakeCommand(t, bin, []string{"--version"}, []string{}).Output()
 				if err != nil || string(out) != "2.1.347 (Claude Code)\n" {
 					t.Fatal("edited version differs")
@@ -1267,7 +1335,7 @@ func TestFakeClaudePromptEffects(t *testing.T) {
 			stops := name == "credential_stderr"
 			if stops {
 				// The credential arrives before stream line 0 and no stream line follows it.
-				fakeStopAfterStderr(t, cmd, stderrPath)
+				fakeStopAfterStderr(t, cmd, stderrPath, output, reader)
 				if line, readErr := reader.ReadBytes('\n'); readErr != io.EOF || len(line) != 0 {
 					t.Fatal("stream line followed the stderr credential")
 				}
