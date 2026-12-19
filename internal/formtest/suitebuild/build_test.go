@@ -532,7 +532,7 @@ func TestBuildWithFileRefusals(t *testing.T) {
 			t.Fatalf("overlay build under provenance: %v", err)
 		}
 	})
-	t.Run("name taken", func(t *testing.T) {
+	t.Run("name_taken", func(t *testing.T) {
 		t.Setenv("PQL_SUITE_PROVENANCE_DIR", "")
 		root := t.TempDir()
 		pkg := filepath.Join(root, "p")
