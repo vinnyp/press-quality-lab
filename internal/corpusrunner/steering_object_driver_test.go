@@ -129,7 +129,9 @@ func steeringObjectHelper(t *testing.T, installed string, edits []any) {
   reply = capture.controls[replyIndex-1]
  } else { replyIndex++ }`, 1))
 	writeFakeFile(t, filepath.Join(dir, "main.go"), raw, 0600)
-	copyFakeFile(t, "testdata/fake-claude/edits.go", filepath.Join(dir, "edits.go"), 0600)
+	for _, name := range []string{"edits.go", "process_start_darwin.go", "process_start_linux.go", "process_start_other.go"} {
+		copyFakeFile(t, filepath.Join("testdata/fake-claude", name), filepath.Join(dir, name), 0600)
+	}
 	writeFakeFile(t, filepath.Join(dir, "helper.go"), []byte(steeringObjectHelperSource), 0600)
 	writeFakeFile(t, filepath.Join(dir, "go.mod"), []byte("module synthetic/steeringdriver\n\ngo 1.27.4\n"), 0600)
 	suitebuild.BuildAt(t, dir, ".", "", resolved, steeringBuildEnvironment())

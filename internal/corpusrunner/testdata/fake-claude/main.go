@@ -58,6 +58,25 @@ func resourcesDirectory(executable string) string {
 	}
 	return filepath.Join(filepath.Dir(executable), "..", "Resources")
 }
+
+// recordLaunch appends one line, "<pid> <start> <executable>", for this process
+// to path. The start is spelled as the engine stores it, and the executable is
+// the path this copy runs from. The line goes out in one write to a file opened
+// for appending, so a reader sees whole lines only.
+func recordLaunch(path, executable string) error {
+	pid := os.Getpid()
+	start, err := processStart(pid)
+	if err != nil {
+		return err
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(file, "%d %s %s\n", pid, start, executable)
+	return errors.Join(err, file.Close())
+}
+
 func main() {
 	code, err := run()
 	if err != nil {
@@ -98,6 +117,11 @@ func run() (code int, resultErr error) {
 			}
 		}
 		_, err = fmt.Fprintln(os.Stdout, config.Version)
+		return 0, err
+	}
+	// Record this launch before anything can end it, so a harness that learns the
+	// process's identity does not race a fake that exits at once.
+	if err = recordLaunch(config.ControlLog+".launches", executable); err != nil {
 		return 0, err
 	}
 	capture, err := loadCapture(config.Capture, config.Edits)

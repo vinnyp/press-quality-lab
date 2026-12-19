@@ -5,6 +5,7 @@ package corpusrunner
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -142,6 +143,88 @@ func (v *steeringValues) observeLive(t *testing.T, parent int, trials string) {
 	}
 }
 
+// A recorded launch of the fake Claude Code: its identity and the executable it
+// ran from.
+type steeringLaunch struct {
+	steeringChild
+	executable string
+}
+
+// A fake Claude Code records its own pid, process start and executable the moment it starts,
+// beside the control log it writes, so a launch that ends before any poll sees it
+// still has an identity. These records are the harness's own, never a stored
+// value learned back from the engine.
+func (v steeringValues) launchRecords() ([]steeringLaunch, error) {
+	if v.controlLog == "" {
+		return nil, nil
+	}
+	raw, err := os.ReadFile(v.controlLog + ".launches")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	records := []steeringLaunch{}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if line == "" {
+			continue
+		}
+		fields := strings.SplitN(line, " ", 3)
+		pid, err := strconv.Atoi(fields[0])
+		if len(fields) != 3 || err != nil || pid <= 0 || fields[1] == "" || fields[2] == "" {
+			return nil, fmt.Errorf("launch record %q is not a pid, a start and an executable", line)
+		}
+		records = append(records, steeringLaunch{steeringChild: steeringChild{pid: pid, start: fields[1]}, executable: fields[2]})
+	}
+	return records, nil
+}
+
+// launchedRecord returns the recorded launch that a stored process record
+// describes: the one whose pid is the stored process group, which the engine
+// starts as its own group leader, preferring the one whose start also equals the
+// stored start. A stored group that no recorded launch led has no record, so the
+// caller maps it to nothing.
+func (v steeringValues) launchedRecord(stored map[string]any) (steeringLaunch, bool) {
+	records, err := v.launchRecords()
+	if err != nil {
+		panic(err)
+	}
+	var found steeringLaunch
+	for _, record := range records {
+		if fmt.Sprint(stored["pgid"]) != strconv.Itoa(record.pid) {
+			continue
+		}
+		found = record
+		if stored["start"] == record.start {
+			break
+		}
+	}
+	return found, found.pid != 0
+}
+
+// launchedIdentity is the identity of the launch a stored process record
+// describes. When the fake recorded none, the identity the poll observed stands.
+func (v steeringValues) launchedIdentity(name string, stored map[string]any) steeringChild {
+	if record, ok := v.launchedRecord(stored); ok {
+		return record.steeringChild
+	}
+	return v.identities[name]
+}
+
+// launchedCopy is the executable a launch record's process ran from. It prefers
+// the recorded launch of the process record beside the launch record, and falls
+// back to the copy the poll observed.
+func (v steeringValues) launchedCopy(name string, tree map[string]any) string {
+	process := object(tree[strings.TrimSuffix(name, "launch.json")+"process.json"])
+	if process != nil {
+		if record, ok := v.launchedRecord(process); ok {
+			return record.executable
+		}
+	}
+	return v.launchCopies[name]
+}
+
 func (v steeringValues) claudeOutput(value any, path string) any {
 	fields := object(value)
 	if fields == nil || v.claudePath == "" {
@@ -204,6 +287,51 @@ func TestSteeringLiveValues(t *testing.T) {
 	seed := steeringJSON([]byte(`{"seed/launch.json":{"claude_code":{"path":"/synthetic/claude","digest":"` + zero + `"}},"seed/process.json":{"pgid":1,"start":"synthetic-different"}}`))
 	if err := steeringDifference("seed", seed, v.storeOutput(seed)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A fake Claude Code that ends before any poll sees it still has the identity
+// it recorded at start-up. No poll identity or observed copy is given here, so
+// only the records can map a value, and a stored value that no record led or
+// spelled stays unmapped.
+func TestSteeringLiveValuesFromLaunchRecords(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "control.jsonl")
+	if err := os.WriteFile(log+".launches", []byte("42 earlier-start /earlier/claude\n42 actual-start /staged/claude\n99 other-start /other/claude\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	v := steeringValues{controlLog: log, claudePath: "/installed/claude", claudeDigest: strings.Repeat("a", 64), claudeCopies: map[string]bool{}, identities: map[string]steeringChild{}, launchCopies: map[string]string{}}
+	zero := strings.Repeat("0", 64)
+	for _, row := range []struct {
+		name, pgid, start, path string
+		want                    string
+		field                   string
+	}{
+		{"control", "42", "actual-start", "/staged/claude", `{"pgid":1,"start":"synthetic-live"}`, ""},
+		{"reused_pid_takes_the_matching_start", "42", "earlier-start", "/earlier/claude", `{"pgid":1,"start":"synthetic-live"}`, ""},
+		{"second_launch", "99", "other-start", "/other/claude", `{"pgid":1,"start":"synthetic-live"}`, ""},
+		{"group_never_recorded", "43", "actual-start", "", `{"pgid":1,"start":"synthetic-live"}`, ".pgid"},
+		{"start_differs", "42", "wrong-start", "/staged/claude", `{"pgid":1,"start":"synthetic-live"}`, ".start"},
+		{"start_of_another_launch", "42", "other-start", "/staged/claude", `{"pgid":1,"start":"synthetic-live"}`, ".start"},
+		{"path_of_another_launch", "42", "actual-start", "/other/claude", `{"pgid":1,"start":"synthetic-live"}`, ".path"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			process := map[string]any{"pgid": json.Number(row.pgid), "start": row.start}
+			store := map[string]any{"new/process.json": process}
+			wantStore := `"new/process.json":` + row.want
+			if row.path != "" {
+				store["new/launch.json"] = map[string]any{"claude_code": map[string]any{"path": row.path, "digest": v.claudeDigest}}
+				wantStore += `,"new/launch.json":{"claude_code":{"path":"/synthetic/claude","digest":"` + zero + `"}}`
+			}
+			actual := map[string]any{"store": store}
+			want := steeringJSON([]byte(`{"store":{` + wantStore + `}}`))
+			err := steeringDifference("output", want, v.output(actual))
+			if (err == nil) != (row.field == "") {
+				t.Fatalf("%s: %v", row.name, err)
+			}
+			if row.field != "" && !strings.Contains(err.Error(), row.field) {
+				t.Fatal(err)
+			}
+		})
 	}
 }
 

@@ -97,11 +97,11 @@ func (v steeringValues) storeOutput(value any) any {
 				fields = maps.Clone(fields)
 				if kind == "launch.json" {
 					if claude, ok := fields["claude_code"]; ok {
-						fields["claude_code"] = v.claudeOutput(claude, v.launchCopies[name])
+						fields["claude_code"] = v.claudeOutput(claude, v.launchedCopy(name, tree))
 					}
 				}
 				if kind == "process.json" {
-					identity := v.identities[name]
+					identity := v.launchedIdentity(name, fields)
 					start := identity.start
 					if identity.pid == 0 || fmt.Sprint(fields["pgid"]) != strconv.Itoa(identity.pid) {
 						fields["pgid"] = map[string]any{"unmapped_run_value": fields["pgid"]}
