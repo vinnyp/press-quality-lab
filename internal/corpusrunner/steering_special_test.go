@@ -94,9 +94,8 @@ type heldReplyAPI struct {
 	// passed is the file the fake Claude Code writes once it has waited for the
 	// marked request to begin; empty when no gate is in use.
 	passed string
-	// noIssue stops the wrapper issuing the session credential; a test sets it
-	// before the first request.
-	noIssue bool
+	// noIssue stops the wrapper issuing the session credential.
+	noIssue atomic.Bool
 }
 
 // startHeldReplyAPI starts the wrapper. calls is the file the subject appends to
@@ -120,7 +119,7 @@ func startHeldReplyAPI(t testing.TB, upstream, calls string, limit time.Duration
 		if response.Request.Header.Get(steeringOverlayHeader) == "" {
 			return nil
 		}
-		if !h.noIssue {
+		if !h.noIssue.Load() {
 			response.Header.Set(steeringIssuedHeader, steeringIssuedSession)
 		}
 		if begun := h.begun.Load(); begun != nil {
@@ -173,7 +172,7 @@ func (h *heldReplyAPI) err() error {
 	}
 	if h.passed != "" {
 		if raw, err := os.ReadFile(h.passed); err != nil || string(raw) != "begun" {
-			return errors.New("the marked request began after the call: the fake Claude Code did not wait for it")
+			return errors.New("the fake Claude Code did not record passing its gate")
 		}
 	}
 	if h.limitHit.Load() {

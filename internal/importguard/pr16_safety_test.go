@@ -325,7 +325,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/steering_report_api_process_test.go":      "192fcb858c33f60b0130ae48c2f8ef4c2e5f264ed2fcf7fd185836370d3cfad3",
 	"cmd/pql/steering_launch_fault_test.go":            "b0017828cb2ab87c9fabe38df9f2b34699767d86b62c99e5377a911dc4fe0864",
 	"internal/unconfined/steering_recovery_test.go":    "acda76304a860d031bc7f91e9cfcf5b748bfd5eb1a7ab52287d11a01fc39747c",
-	"internal/corpusrunner/steering_walking_test.go":   "9d9fbccef114b8db30ac8a7eb84fe3bb60bc1e901b68bd8df241fe5fb5c7bb23",
+	"internal/corpusrunner/steering_walking_test.go":   "241f0d6b5294aad11654b019a3f048ee9c460c4cd8949c012d9f0df1c6357585",
 	"cmd/pql/steering_run_scripted_test.go":            "bdfa48c18ba4157bbf45cbbc9e73eba20b6c3c1822b1f85ac62bc0a07d59ebd1",
 	"cmd/pql/steering_refusal_process_test.go":         "1f36381974abd6cf8d236c673a0f1bdc55715ee42b8ee1325137ed4f944f04a8",
 	"cmd/pql/trial_seams_scripted_test.go":             "c4e6c4e8b3cb6ec7847ecef24e16f47f87969ee7a4a799fc8b8c6f944505c959",

@@ -3,6 +3,7 @@
 package corpusrunner
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -124,13 +125,13 @@ func TestHeldReplyGateNotWaited(t *testing.T) {
 	held := startHeldReplyAPI(t, heldReplyUpstream(t), filepath.Join(dir, "steering-calls.jsonl"), 20*time.Second)
 	held.passed = filepath.Join(dir, "log.passed")
 	err := held.err()
-	if err == nil || !strings.Contains(err.Error(), "request began after the call") {
+	if err == nil || !strings.Contains(err.Error(), "did not record passing its gate") {
 		t.Fatalf("a gate passed without waiting was not named: %v", err)
 	}
 	if err := os.WriteFile(held.passed, []byte("begun"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := held.err(); err == nil || strings.Contains(err.Error(), "began after") {
+	if err := held.err(); err == nil || strings.Contains(err.Error(), "gate") {
 		t.Fatalf("a gate that waited was named as not waiting: %v", err)
 	}
 }
@@ -151,6 +152,28 @@ func steeringComparisonFailure(err error) bool {
 	return strings.HasPrefix(text, "step ") && (strings.Contains(text, " differs") || strings.Contains(text, " absent"))
 }
 
+// The comparison failure is told apart from the runner's own failures.
+func TestSteeringComparisonFailure(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"differs", errors.New("step 2 differs from the expected result"), true},
+		{"absent", errors.New("step 3 output absent"), true},
+		{"held_reply", errors.New("step 1 differs: held reply reached its time limit"), false},
+		{"sequencer", errors.New("step 1 absent: the subject's request did not begin within 5s"), false},
+		{"marked_request", errors.New("the marked request began after the call"), false},
+		{"nil", nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := steeringComparisonFailure(tc.err); got != tc.want {
+				t.Fatalf("steeringComparisonFailure(%v) = %v, want %v", tc.err, got, tc.want)
+			}
+		})
+	}
+}
+
 // Each case's expected result needs behaviour the sealed subject lacks. Without
 // the extra behaviour the case must fail by the comparison, not by the runner's
 // own timeout, so a pass on the overlay build is the overlay's doing. The two
@@ -169,12 +192,12 @@ func TestSteeringSpecialCasesNeedTheirBehaviour(t *testing.T) {
 		binary string
 		off    steeringOff
 	}{
-		{"case-238_without_issued_credential", "case-238", overlay, steeringOff{issued: true}},
-		{"case-239_sealed", "case-239", sealed, steeringOff{}},
-		{"case-241_sealed", "case-241", sealed, steeringOff{}},
-		{"case-243_sealed", "case-243", sealed, steeringOff{}},
-		{"case-244_without_issued_credential", "case-244", overlay, steeringOff{issued: true}},
-		{"case-244_without_empty_result", "case-244", overlay, steeringOff{emptyResult: true}},
+		{"case238_without_issued_credential", "case-238", overlay, steeringOff{issued: true}},
+		{"case239_sealed", "case-239", sealed, steeringOff{}},
+		{"case241_sealed", "case-241", sealed, steeringOff{}},
+		{"case243_sealed", "case-243", sealed, steeringOff{}},
+		{"case244_without_issued_credential", "case-244", overlay, steeringOff{issued: true}},
+		{"case244_without_empty_result", "case-244", overlay, steeringOff{emptyResult: true}},
 	}
 	for _, run := range runs {
 		t.Run(run.name, func(t *testing.T) {

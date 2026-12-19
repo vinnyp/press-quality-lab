@@ -286,7 +286,7 @@ func steeringExecuteErr(t *testing.T, engine, binary, source string, c map[strin
 	sequenced := false
 	if live && steeringNeedsSession(steeringSpecialEdits(object(fixture["form_config"]))) {
 		held = startHeldReplyAPI(t, api.URL, filepath.Join(account, "steering-calls.jsonl"), steeringHeldReplyLimit)
-		held.noIssue = off.issued
+		held.noIssue.Store(off.issued)
 		originHost = strings.TrimPrefix(held.URL, "http://")
 	}
 	formConfig := fixture["form_config"]
