@@ -687,6 +687,9 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 	}()
 	defer func() {
 		tearingDown.Store(true)
+		// Read the end before stopping the agent: only an end fixed by the
+		// trial itself makes helper transport loss teardown (E-5, E-6).
+		endFixed := log.Snapshot().End != ""
 		endOnce.Do(func() { close(agentEnded) })
 		stopErr := stopAgent()
 		closeErr := steeringCloseErrors(listener.Close())
@@ -697,7 +700,11 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 		<-monitor
 		serveErr := <-done
 		err = errors.Join(err, reconnectErr)
-		serveErr = steeringServeError(serveErr)
+		if endFixed {
+			serveErr = steeringEndedServeError(serveErr)
+		} else {
+			serveErr = steeringServeError(serveErr)
+		}
 		if promptSent.Load() {
 			serveFailed(serveErr)
 		}
