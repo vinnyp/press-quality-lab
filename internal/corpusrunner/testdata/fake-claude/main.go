@@ -59,9 +59,11 @@ func resourcesDirectory(executable string) string {
 	return filepath.Join(filepath.Dir(executable), "..", "Resources")
 }
 
-// recordLaunch appends one line, "<pid> <start> <executable>", for this process
-// to path. The start is spelled as the engine stores it, and the executable is
-// the path this copy runs from. The line goes out in one write to a file opened
+// recordLaunch appends one line, "<pid> <pgid> <start> <executable>", for this
+// process to path. The pgid is the process's own group, so a reader can check
+// that the process leads it. The start is spelled as the engine stores it, and
+// the executable, last because its path may hold spaces, is the path this copy
+// runs from. The line goes out in one write to a file opened
 // for appending, so a reader sees whole lines only.
 func recordLaunch(path, executable string) error {
 	pid := os.Getpid()
@@ -73,7 +75,7 @@ func recordLaunch(path, executable string) error {
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(file, "%d %s %s\n", pid, start, executable)
+	_, err = fmt.Fprintf(file, "%d %d %s %s\n", pid, syscall.Getpgrp(), start, executable)
 	return errors.Join(err, file.Close())
 }
 

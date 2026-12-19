@@ -97,18 +97,30 @@ func (v steeringValues) storeOutput(value any) any {
 				fields = maps.Clone(fields)
 				if kind == "launch.json" {
 					if claude, ok := fields["claude_code"]; ok {
-						fields["claude_code"] = v.claudeOutput(claude, v.launchedCopy(name, tree))
+						copyPath, reason := v.launchedCopy(name, tree)
+						output := v.claudeOutput(claude, copyPath)
+						if out := object(output); out != nil && reason != "" {
+							out = maps.Clone(out)
+							out["path"] = launchRecordError(reason)
+							output = out
+						}
+						fields["claude_code"] = output
 					}
 				}
 				if kind == "process.json" {
-					identity := v.launchedIdentity(name, fields)
+					identity, reason := v.launchedIdentity(name, fields)
 					start := identity.start
-					if identity.pid == 0 || fmt.Sprint(fields["pgid"]) != strconv.Itoa(identity.pid) {
+					if reason != "" {
+						fields["pgid"] = launchRecordError(reason)
+						fields["start"] = launchRecordError(reason)
+					} else if identity.pid == 0 || fmt.Sprint(fields["pgid"]) != strconv.Itoa(identity.pid) {
 						fields["pgid"] = map[string]any{"unmapped_run_value": fields["pgid"]}
 					} else {
 						fields["pgid"] = json.Number("1")
 					}
-					fields["start"] = steeringRunValue(fields["start"], start, "synthetic-live")
+					if reason == "" {
+						fields["start"] = steeringRunValue(fields["start"], start, "synthetic-live")
+					}
 				}
 				item = fields
 			}
