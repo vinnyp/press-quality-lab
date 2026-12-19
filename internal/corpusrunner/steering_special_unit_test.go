@@ -104,33 +104,89 @@ func TestHeldReplyReleasedByCall(t *testing.T) {
 	}
 }
 
-func TestSteeringDriverSkipError(t *testing.T) {
-	if steeringDriverSkipError("case-238", false) != nil {
-		t.Fatal("a case that ran counted as skipped")
+// A marked request that reaches the wrapper after a call has been logged fails the case.
+func TestHeldReplyRequestAfterCall(t *testing.T) {
+	calls := filepath.Join(t.TempDir(), "steering-calls.jsonl")
+	if err := os.WriteFile(calls, []byte("{}\n"), 0600); err != nil {
+		t.Fatal(err)
 	}
-	if err := steeringDriverSkipError("case-238", true); err == nil || !strings.Contains(err.Error(), "skipped") {
-		t.Fatalf("a skipped driver case did not fail: %v", err)
+	held := startHeldReplyAPI(t, heldReplyUpstream(t), calls, 20*time.Second)
+	heldReplyRequest(t, held.URL, true)
+	err := held.err()
+	if err == nil || !strings.Contains(err.Error(), "request began after the call") {
+		t.Fatalf("a request after the call was not named: %v", err)
 	}
 }
 
-// Each case's expected result needs behaviour the sealed subject lacks. Run on the
-// sealed build alone, every one of them must fail, so a pass on the overlay build
-// is the overlay's doing.
+// A fake Claude Code that went past its gate without waiting for the marked request fails the case.
+func TestHeldReplyGateNotWaited(t *testing.T) {
+	dir := t.TempDir()
+	held := startHeldReplyAPI(t, heldReplyUpstream(t), filepath.Join(dir, "steering-calls.jsonl"), 20*time.Second)
+	held.passed = filepath.Join(dir, "log.passed")
+	err := held.err()
+	if err == nil || !strings.Contains(err.Error(), "request began after the call") {
+		t.Fatalf("a gate passed without waiting was not named: %v", err)
+	}
+	if err := os.WriteFile(held.passed, []byte("begun"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := held.err(); err == nil || strings.Contains(err.Error(), "began after") {
+		t.Fatalf("a gate that waited was named as not waiting: %v", err)
+	}
+}
+
+// steeringComparisonFailure reports whether err is the case comparison's finding
+// of a differing or absent output, and not one of the runner's own: the held
+// reply's or the sequencer's.
+func steeringComparisonFailure(err error) bool {
+	if err == nil {
+		return false
+	}
+	text := err.Error()
+	for _, runner := range []string{"held reply", "marked request", "subject's request did not begin"} {
+		if strings.Contains(text, runner) {
+			return false
+		}
+	}
+	return strings.HasPrefix(text, "step ") && (strings.Contains(text, " differs") || strings.Contains(text, " absent"))
+}
+
+// Each case's expected result needs behaviour the sealed subject lacks. Without
+// the extra behaviour the case must fail by the comparison, not by the runner's
+// own timeout, so a pass on the overlay build is the overlay's doing. The two
+// session cases run on the overlay build with the issued credential off, which
+// keeps the lifetime request; case 244 also runs with only its result edit off.
 func TestSteeringSpecialCasesNeedTheirBehaviour(t *testing.T) {
 	if os.Getenv("PQL_LIVE_CORPUS") != "1" {
 		t.Skip("full corpus runs in check.sh")
 	}
 	engine := steeringBinary(t)
 	sealed := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
-	for _, id := range []string{"case-238", "case-239", "case-241", "case-243", "case-244"} {
-		t.Run(id, func(t *testing.T) {
-			source := filepath.Join(steeringKit, "cases", id)
+	overlay := formtest.BuildLiveFromManifestWithFile(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering", steeringOverlayFile)
+	runs := []struct {
+		name   string
+		id     string
+		binary string
+		off    steeringOff
+	}{
+		{"case-238_without_issued_credential", "case-238", overlay, steeringOff{issued: true}},
+		{"case-239_sealed", "case-239", sealed, steeringOff{}},
+		{"case-241_sealed", "case-241", sealed, steeringOff{}},
+		{"case-243_sealed", "case-243", sealed, steeringOff{}},
+		{"case-244_without_issued_credential", "case-244", overlay, steeringOff{issued: true}},
+		{"case-244_without_empty_result", "case-244", overlay, steeringOff{emptyResult: true}},
+	}
+	for _, run := range runs {
+		t.Run(run.name, func(t *testing.T) {
+			source := filepath.Join(steeringKit, "cases", run.id)
 			if !steeringSpecialCase(u19Read(t, filepath.Join(source, "case.json"))) {
 				t.Fatal("not a special case")
 			}
-			if err := steeringWalkCase(t, engine, sealed, source); err == nil {
-				t.Fatal("the case passed without its extra behaviour")
+			err := steeringWalkCaseOff(t, engine, run.binary, source, run.off)
+			if !steeringComparisonFailure(err) {
+				t.Fatalf("the case did not fail by the comparison without its extra behaviour: %v", err)
 			}
+			t.Log(err)
 		})
 	}
 }

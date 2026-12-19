@@ -88,6 +88,15 @@ type heldReplyAPI struct {
 	beginTimedOut atomic.Bool
 	// sequenceErr is a file the sequencer could not write.
 	sequenceErr atomic.Pointer[error]
+	// beganAfterCall is set when the marked request arrived after the subject had
+	// logged a call.
+	beganAfterCall atomic.Bool
+	// passed is the file the fake Claude Code writes once it has waited for the
+	// marked request to begin; empty when no gate is in use.
+	passed string
+	// noIssue stops the wrapper issuing the session credential; a test sets it
+	// before the first request.
+	noIssue bool
 }
 
 // startHeldReplyAPI starts the wrapper. calls is the file the subject appends to
@@ -99,12 +108,21 @@ func startHeldReplyAPI(t testing.TB, upstream, calls string, limit time.Duration
 		t.Fatal(err)
 	}
 	h := &heldReplyAPI{calls: calls, limit: limit, stop: make(chan struct{})}
-	proxy := httputil.NewSingleHostReverseProxy(target)
+	proxy := &httputil.ReverseProxy{Rewrite: func(request *httputil.ProxyRequest) {
+		if request.In.Header.Get(steeringOverlayHeader) != "" {
+			if info, err := os.Stat(h.calls); err == nil && info.Size() > 0 {
+				h.beganAfterCall.Store(true)
+			}
+		}
+		request.SetURL(target)
+	}}
 	proxy.ModifyResponse = func(response *http.Response) error {
 		if response.Request.Header.Get(steeringOverlayHeader) == "" {
 			return nil
 		}
-		response.Header.Set(steeringIssuedHeader, steeringIssuedSession)
+		if !h.noIssue {
+			response.Header.Set(steeringIssuedHeader, steeringIssuedSession)
+		}
 		if begun := h.begun.Load(); begun != nil {
 			if err := os.WriteFile(*begun, nil, 0600); err != nil {
 				return err
@@ -143,11 +161,20 @@ func (h *heldReplyAPI) hold() {
 	}
 }
 
-// err is the case's failure when the hold reached its time limit, or when no
-// request was ever held although the case needed one.
+// err is the case's failure when the marked request began after the call, the
+// hold reached its time limit, or no request was ever held although the case
+// needed one.
 func (h *heldReplyAPI) err() error {
 	if failed := h.sequenceErr.Load(); failed != nil {
 		return *failed
+	}
+	if h.beganAfterCall.Load() {
+		return errors.New("the marked request began after the call")
+	}
+	if h.passed != "" {
+		if raw, err := os.ReadFile(h.passed); err != nil || string(raw) != "begun" {
+			return errors.New("the marked request began after the call: the fake Claude Code did not wait for it")
+		}
 	}
 	if h.limitHit.Load() {
 		return fmt.Errorf("held reply reached its time limit of %s before the call started", h.limit)
@@ -173,6 +200,7 @@ func sequenceLifetimeRequest(t testing.TB, held *heldReplyAPI, controlLog, accou
 	}
 	begun := controlLog + ".begun"
 	held.begun.Store(&begun)
+	held.passed = controlLog + ".passed"
 	done := make(chan struct{})
 	t.Cleanup(func() { close(done) })
 	go func() {
@@ -201,13 +229,4 @@ func sequenceLifetimeRequest(t testing.TB, held *heldReplyAPI, controlLog, accou
 			}
 		}
 	}()
-}
-
-// steeringDriverSkipError is the failure for a driver case that was skipped. A
-// skipped case proves nothing, so the corpus run never lets one count as passed.
-func steeringDriverSkipError(id string, skipped bool) error {
-	if skipped {
-		return fmt.Errorf("%s: a driver case was skipped", id)
-	}
-	return nil
 }

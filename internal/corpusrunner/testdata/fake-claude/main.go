@@ -229,7 +229,8 @@ func run() (code int, resultErr error) {
 
 // awaitGate lets a harness place work between the prompt and the first tool
 // call. It acts only when the harness created the control log's ".gate" file:
-// the fake then creates ".prompt" and waits for the harness to create ".begun".
+// the fake then creates ".prompt" and waits for the harness to create ".begun",
+// and then records in ".passed" that it waited for it.
 func awaitGate(controlLog string) error {
 	if _, err := os.Stat(controlLog + ".gate"); err != nil {
 		return nil
@@ -239,7 +240,7 @@ func awaitGate(controlLog string) error {
 	}
 	for range 4000 {
 		if _, err := os.Stat(controlLog + ".begun"); err == nil {
-			return nil
+			return os.WriteFile(controlLog+".passed", []byte("begun"), 0600)
 		}
 		time.Sleep(5 * time.Millisecond)
 	}

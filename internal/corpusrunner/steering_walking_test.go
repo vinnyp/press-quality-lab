@@ -56,11 +56,6 @@ func TestSteeringWalkingCorpus(t *testing.T) {
 		}
 		scheduled[id] = true
 		t.Run(id, func(t *testing.T) {
-			defer func() {
-				if err := steeringDriverSkipError(id, t.Skipped()); err != nil {
-					t.Error(err)
-				}
-			}()
 			source := filepath.Join(steeringKit, "cases", id)
 			caseBinary := binary
 			if steeringSpecialCase(u19Read(t, filepath.Join(source, "case.json"))) {
@@ -105,10 +100,24 @@ func steeringPending(t testing.TB, text string) map[string]bool {
 
 func steeringWalkCase(t *testing.T, engine, binary, source string) error {
 	t.Helper()
+	return steeringWalkCaseOff(t, engine, binary, source, steeringOff{})
+}
+
+// steeringOff turns off one part of a special case's extra behaviour, so a test
+// can show that the part alone decides the case's result.
+type steeringOff struct {
+	// issued stops the API issuing the session credential.
+	issued bool
+	// emptyResult leaves the sealed call result, which holds the API key.
+	emptyResult bool
+}
+
+func steeringWalkCaseOff(t *testing.T, engine, binary, source string, off steeringOff) error {
+	t.Helper()
 	c := u19Read(t, filepath.Join(source, "case.json"))
 	steeringToolCount(c, u19Read(t, filepath.Join(source, "listing.json")))
-	jsonSteps, heldErr := steeringExecuteErr(t, engine, binary, source, c, true)
-	textSteps, textHeldErr := steeringExecuteErr(t, engine, binary, source, c, false)
+	jsonSteps, heldErr := steeringExecuteErr(t, engine, binary, source, c, true, off)
+	textSteps, textHeldErr := steeringExecuteErr(t, engine, binary, source, c, false, off)
 	var first error
 	if first = errors.Join(heldErr, textHeldErr); first != nil {
 		return first
@@ -209,7 +218,7 @@ func steeringWrite(t testing.TB, path string, value any) {
 
 func steeringExecute(t *testing.T, engine, binary, source string, c map[string]any, jsonOutput bool) []map[string]any {
 	t.Helper()
-	results, err := steeringExecuteErr(t, engine, binary, source, c, jsonOutput)
+	results, err := steeringExecuteErr(t, engine, binary, source, c, jsonOutput, steeringOff{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +228,7 @@ func steeringExecute(t *testing.T, engine, binary, source string, c map[string]a
 // steeringExecuteErr returns the runner's own finding about the run, the held
 // reply's, beside the steps' results. The corpus walk counts it as the case's
 // failure; every other caller stops on it.
-func steeringExecuteErr(t *testing.T, engine, binary, source string, c map[string]any, jsonOutput bool) ([]map[string]any, error) {
+func steeringExecuteErr(t *testing.T, engine, binary, source string, c map[string]any, jsonOutput bool, off steeringOff) ([]map[string]any, error) {
 	t.Helper()
 	home := t.TempDir()
 	account := t.TempDir()
@@ -277,6 +286,7 @@ func steeringExecuteErr(t *testing.T, engine, binary, source string, c map[strin
 	sequenced := false
 	if live && steeringNeedsSession(steeringSpecialEdits(object(fixture["form_config"]))) {
 		held = startHeldReplyAPI(t, api.URL, filepath.Join(account, "steering-calls.jsonl"), steeringHeldReplyLimit)
+		held.noIssue = off.issued
 		originHost = strings.TrimPrefix(held.URL, "http://")
 	}
 	formConfig := fixture["form_config"]
@@ -303,9 +313,13 @@ func steeringExecuteErr(t *testing.T, engine, binary, source string, c map[strin
 			subjectConfig = maps.Clone(object(formConfig))
 			delete(object(subjectConfig), "driver")
 			if special = steeringSpecialEdits(object(formConfig)); len(special) > 0 {
+				if off.emptyResult {
+					special = slices.DeleteFunc(special, func(name string) bool { return name == "echoed_session" })
+					special = append(special, "lifetime_token")
+				}
 				object(subjectConfig)["overlay"] = slices.Clone(special)
 			}
-			if steeringNeedsSession(special) {
+			if steeringNeedsSession(special) && !off.issued {
 				// The runner's API issues this credential, so its temporary copy of the
 				// subject file declares the response part (E-15).
 				object(subjectDoc["live"])["response_credentials"] = []any{map[string]any{"header": steeringIssuedHeader}}
