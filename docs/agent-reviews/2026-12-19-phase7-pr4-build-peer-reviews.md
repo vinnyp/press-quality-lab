@@ -82,8 +82,25 @@ Mutation evidence, round 2: the code reviewer's seven mutants through `mutation-
 | 36 | An executable removed during the copy is an engine fault, not `copy_changed` | code Minor; test Nit | Confirmed: the `Lstat` ran only before the copy | fixed in `22c3ab5b`: a failed stage looks again inside `internal/throwaway`; `TestStageClaudeExecutableRemovedDuringCopy` through the existing `beforeOpen` seam |
 | 37 | The guide still describes the old no-cap notice | code Minor | Confirmed | fixed in `f16992ea` |
 | 38 | The log cites commits from before they were applied to the branch | code Minor | Confirmed | fixed in this log: rows 20, 25, 26 and 28 now cite `5000dcff`, `973623bf`, `70855420` and `94611ed9` |
-| 39 | `TestSteeringComparisonFailure` uses old text and made-up inputs | test Nit | Confirmed | fixed in `95ca7fdf`: a row for each string `held.err()` returns, bare and with a `step 1 differs` prefix |
+| 39 | `TestSteeringComparisonFailure` uses old text and made-up inputs | test Nit | Confirmed | fixed in `95ca7fdf`: a row for each string `held.err()` returns, all expected false; two of them also with a `step 1 differs` prefix, a shape the walk never produces (see row 42) |
 | 40 | A line over 16 MiB with an invalid escape before its `method` and the call's id keeps 16 MiB, not 1 MiB | code Nit | True; the outcome is the same cut as with the option off | accepted with row 34 |
 | 41 | The row-27 mutant and the corpus runner's harness mutants ran with a `-run` filter, not the whole package | code; test Minor | True: a whole-package scripted `cmd/pql` run does not fit one foreground run | recorded UNPROVEN under the tool's rule; both reviewers' hand runs caught them |
 
 Mutation evidence, round 3: the code reviewer's nine mutants and the test reviewer's nine, all CAUGHT through `mutation-verify.sh` with whole-package knock-outs, except row 41's two. The round-2 survivors (rows 21 to 23) are now caught.
+
+## Round 4 (fixes `0bac8c8d..13b23868`)
+
+**Reviewer:** peer-code-reviewer runtime=claude, in its own clone at `13b23868`. Whole-package runs green: `internal/importguard`, `internal/throwaway`, `internal/grade` (plain and `-tags scripted`), and `-tags scripted ./internal/corpusrunner`. No Blocker, Major or Minor.
+
+Mutation evidence, round 4, through `mutation-verify.sh`:
+- **Row 35:** re-run on its own. CAUGHT, matched `no-approval no-cap grade must show its plan, digest and nonce on standard error`; knock-out `-skip '^TestSteeringCapApprovalBinding$'`.
+- **Row 36:** the deferred check removed. CAUGHT on each row of `TestStageClaudeExecutableRemovedDuringCopy` with row-level knock-outs. The control went red for its own reason.
+- **Row 39:** UNPROVEN. It ran under a `-run` filter, the same limit as row 41.
+
+| # | finding | raised-by | verify | disposition |
+|---|---|---|---|---|
+| 42 | The `step_*` rows of `TestSteeringComparisonFailure` test a shape the walk never produces, since it returns held-reply errors unwrapped; `step 1 differs: the fake Claude Code did not record passing its gate` would count as a comparison failure | code Nit | True: `steeringWalkCaseOff` returns the held error before any step is compared | not changed: the input cannot occur; this log's row 39 wording corrected |
+| 43 | The pre-copy `Lstat` no longer changes any outcome; the deferred check covers it | code Nit | True by the reviewer's surviving probe mutant | not changed: kept as a fast path that skips copying a bundle whose executable is gone, with no change in outcome |
+| 44 | `_ = source` dead assignment in `claude_bundle_test.go` | code Nit | True | not changed: test-only style |
+| 45 | The row-35 assertion does not compare the shown digest with the report's `live.summary.plan` | code Nit | True | not changed: the conformance missing-approval tests and corpus cases already hold that the shown plan is the reported one, through the same code path |
+| 46 | `case o.Approve == "" && !o.ApproveSet` inside the `!missing` branch can never match | code Nit | True, and older than this PR | not changed: dead but harmless; left for a later cleanup |
