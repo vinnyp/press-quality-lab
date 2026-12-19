@@ -656,8 +656,11 @@ func runSteeringTrial(ctx context.Context, a agent.Agent, o steeringTrialOptions
 				expired, cancelWait := wait(steeringHelperExitWait)
 				select {
 				case <-agentEnded:
-					// The agent's own end decides the trial, so the loss came after it.
-					lostAfterEnd = true
+					// E-8: the agent's own end decides the trial, so the loss is teardown.
+					// Teardown also closes agentEnded, with no end fixed: read the log.
+					observeMu.Lock()
+					lostAfterEnd = log.Snapshot().End != ""
+					observeMu.Unlock()
 				case <-log.Stop():
 				case <-engineStop:
 				case <-ctx.Done():

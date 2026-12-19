@@ -107,6 +107,12 @@ func TestSteeringTeardownGatewayFailures(t *testing.T) {
 		for _, phase := range []string{"before", "agent_end", "evidence_end"} {
 			t.Run(kind+"_"+phase, func(t *testing.T) {
 				o := base
+				// The lost frame is judged at once, not after the real helper-exit wait.
+				o.HelperCloseWait = func(time.Duration) (<-chan time.Time, func()) {
+					expired := make(chan time.Time, 1)
+					expired <- time.Time{}
+					return expired, func() {}
+				}
 				var report func(string)
 				o.WatchCauses = func(f func(string)) func() { report = f; return func() {} }
 				a := &loggedTrialAgent{}
@@ -117,7 +123,7 @@ func TestSteeringTeardownGatewayFailures(t *testing.T) {
 					if phase == "evidence_end" {
 						report("record_bound")
 					}
-					if err := a.connection.SetDeadline(time.Now().Add(15 * time.Second)); err != nil {
+					if err := a.connection.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
 						return agent.Observations{}, err
 					}
 					var err error
@@ -539,5 +545,60 @@ func TestSteeringTeardownLifetimeFault(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// A frame lost before the end waits for the agent's end (E-8). The end it
+// then sees decides the loss; teardown closing the same signal does not.
+func TestSteeringTeardownLostFrameWaitsForEnd(t *testing.T) {
+	base := loggedTrialOptions(t)
+	for _, fixed := range []bool{true, false} {
+		name := "end_fixed_while_waiting"
+		if !fixed {
+			name = "engine_fault_without_end"
+		}
+		t.Run(name, func(t *testing.T) {
+			o := base
+			waiting := make(chan struct{})
+			o.HelperCloseWait = func(time.Duration) (<-chan time.Time, func()) {
+				close(waiting)
+				return make(chan time.Time), func() {}
+			}
+			fault := errors.New("synthetic engine fault")
+			a := &loggedTrialAgent{}
+			a.send = func() (agent.Observations, error) {
+				unix, ok := a.connection.(*net.UnixConn)
+				if !ok {
+					return agent.Observations{}, errors.New("test connection is not a Unix socket")
+				}
+				if _, err := a.connection.Write([]byte{0, 0, 0, 100}); err != nil {
+					return agent.Observations{}, err
+				}
+				if err := unix.CloseWrite(); err != nil {
+					return agent.Observations{}, err
+				}
+				select {
+				case <-waiting:
+				case <-time.After(5 * time.Second):
+					return agent.Observations{}, errors.New("serve did not wait for the end")
+				}
+				if fixed {
+					a.options.End("result", nil)
+					return agent.Observations{End: "result"}, nil
+				}
+				return agent.Observations{}, &steeringEngineFault{fault}
+			}
+			trial, err := runSteeringTrial(context.Background(), a, o)
+			if fixed {
+				if err != nil {
+					t.Fatalf("frame lost after the end error=%v", err)
+				}
+				assertEndedWithoutRows(t, trial, "result", nil)
+				return
+			}
+			if !errors.Is(err, io.ErrUnexpectedEOF) || !errors.Is(err, fault) {
+				t.Fatalf("frame lost before any end error=%v", err)
+			}
+		})
 	}
 }
