@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -320,5 +321,165 @@ func TestSteeringInterruptIsNotEngineFault(t *testing.T) {
 				t.Fatalf("interrupt scorecard=%q want=%q", out.String(), want)
 			}
 		})
+	}
+}
+
+// steeringRefusalFixture is a steering live run whose plan is approved and
+// whose recovery has one launch to finish.
+func steeringRefusalFixture(t *testing.T, recover bool) (Options, Dependencies, *store.TrialStore, string) {
+	t.Helper()
+	o, d := steeringFaultFixture(t)
+	d.SteeringSampling = func([]byte) (any, error) { return nil, nil }
+	_, approval := frontPlan(t, o, d)
+	st, err := durableStore(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trials, err := st.ScriptedTrials(o.TrialStore, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err := physicalSubjectPath(o.SubjectFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recover {
+		id, err := steering.PromptID("find-listing")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := trials.WritePools(path, store.PoolSequence{Next: 2, Pools: []store.PoolEntry{{CheckID: id, Condition: "recovered_condition", Sequence: 1}}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := trials.WriteLaunch(path, store.LaunchRecord{Launch: 1, SubjectFile: path, Prompt: "find-listing", CheckID: id, Condition: "recovered_condition", DeclaredCount: 16, Status: "launched", Agent: "scripted", WorstCase: "5.78"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := trials.WritePromptSent(path, store.PromptSent{Launch: 1, Index: 1, Sent: "2026-12-14T12:00:00Z"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	o.PlanOnly, o.Approve, o.JSON = false, approval, false
+	return o, d, trials, path
+}
+
+func runRefusal(t *testing.T, o Options, d Dependencies, rule, cause string) string {
+	t.Helper()
+	writes := 0
+	d.Write = func(store.Record) error { writes++; return nil }
+	var out bytes.Buffer
+	code, err := Run(o, d, &out)
+	assertFailure(t, code, err, 70, rule, cause)
+	if writes != 0 {
+		t.Fatalf("refusal stored %d records", writes)
+	}
+	return out.String()
+}
+
+const refusalPromptLine = `"name":"find-listing"`
+
+// DAE11: a changed copy found by the source hook (cmd/pql/live_source.go
+// returns a plan.Fault) is a refusal, not an engine fault, and writes the
+// steering lines.
+func TestSteeringLinesOnChangedCopyFromSource(t *testing.T) {
+	o, d, _, _ := steeringRefusalFixture(t, false)
+	d.LiveSource = func(Planned, *throwaway.Workspace, *record.Masker) (observe.LiveSource, func() error, error) {
+		return nil, nil, &plan.Fault{Rule: "QL21", Cause: "copy_changed"}
+	}
+	out := runRefusal(t, o, d, "QL21", "copy_changed")
+	if !strings.Contains(out, refusalPromptLine) {
+		t.Fatalf("no steering lines: %q", out)
+	}
+}
+
+// DAE11: a changed copy found by the front (internal/grade/live_front.go),
+// the installed Claude Code copy and the relay copy alike.
+func TestSteeringLinesOnChangedCopyFromFront(t *testing.T) {
+	t.Run("relay", func(t *testing.T) {
+		o, d, _, _ := steeringRefusalFixture(t, false)
+		d.LivePreflight = func(*throwaway.Workspace) (string, func() (bool, error), error) {
+			return strings.Repeat("b", 64), func() (bool, error) { return true, nil }, nil
+		}
+		out := runRefusal(t, o, d, "QL21", "copy_changed")
+		if !strings.Contains(out, refusalPromptLine) {
+			t.Fatalf("no steering lines: %q", out)
+		}
+	})
+	t.Run("claude", func(t *testing.T) {
+		o, d, source := claudeRefusalFixture(t)
+		preflight := d.LivePreflight
+		d.LivePreflight = func(w *throwaway.Workspace) (string, func() (bool, error), error) {
+			if err := os.WriteFile(source, []byte("changed synthetic executable"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			return preflight(w)
+		}
+		out := runRefusal(t, o, d, "QL21", "copy_changed")
+		if !strings.Contains(out, `"condition":`) {
+			t.Fatalf("no steering lines: %q", out)
+		}
+	})
+}
+
+func claudeRefusalFixture(t *testing.T) (Options, Dependencies, string) {
+	t.Helper()
+	o, d := claudeCredentialFixture(t)
+	t.Setenv("PQL_TEST_CLAUDE", "synthetic_subscription")
+	d.SteeringSampling = func([]byte) (any, error) { return nil, nil }
+	installed, err := d.SteeringPreflight()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, approval := frontPlan(t, o, d)
+	o.PlanOnly, o.Approve, o.JSON = false, approval, false
+	return o, d, stringValue(installed["path"])
+}
+
+// A refusal after recovery and before the plan gives recovery's lines only.
+func TestSteeringRefusalBeforePlanWritesRecoveryLinesOnly(t *testing.T) {
+	o, d, _, _ := steeringRefusalFixture(t, true)
+	d.SteeringNow = func() time.Time { return time.Date(2026, 12, 15, 1, 2, 3, 0, time.UTC) }
+	d.LivePreflight = func(*throwaway.Workspace) (string, func() (bool, error), error) {
+		return "", nil, &Error{Code: 70, Rule: "QL29", Cause: "relay_unusable"}
+	}
+	out := runRefusal(t, o, d, "QL29", "relay_unusable")
+	if out != "1 recovered\n" {
+		t.Fatalf("lines before the plan: %q", out)
+	}
+}
+
+// A bundle that cannot be copied is an engine fault: exit 70, no lines.
+func TestSteeringUncopyableBundleWritesNoLines(t *testing.T) {
+	o, d, source := claudeRefusalFixture(t)
+	preflight := d.LivePreflight
+	d.LivePreflight = func(w *throwaway.Workspace) (string, func() (bool, error), error) {
+		if err := os.Symlink("/outside", filepath.Join(filepath.Dir(filepath.Dir(source)), "outside")); err != nil {
+			t.Fatal(err)
+		}
+		return preflight(w)
+	}
+	writes := 0
+	d.Write = func(store.Record) error { writes++; return nil }
+	var out bytes.Buffer
+	code, err := Run(o, d, &out)
+	if code != 70 || err == nil || writes != 0 {
+		t.Fatalf("exit=%d err=%v writes=%d out=%q", code, err, writes, out.String())
+	}
+	var e *Error
+	if !errors.As(err, &e) || isLiveRefusal(e) {
+		t.Fatalf("uncopyable bundle classified as a refusal: %v", err)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("engine fault wrote lines: %q", out.String())
+	}
+}
+
+// A classified engine fault is no refusal of QL59's table, whatever its code.
+func TestSteeringClassifiedEngineFaultWritesNoLines(t *testing.T) {
+	o, d, _, _ := steeringRefusalFixture(t, true)
+	d.LiveSource = func(Planned, *throwaway.Workspace, *record.Masker) (observe.LiveSource, func() error, error) {
+		return nil, nil, failure(70, "QE16", "synthetic classified fault")
+	}
+	if out := runRefusal(t, o, d, "QE16", "synthetic classified fault"); out != "" {
+		t.Fatalf("engine fault wrote lines: %q", out)
 	}
 }

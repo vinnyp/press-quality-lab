@@ -258,7 +258,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	interrupted := false
 	defer func() {
-		engineFault := code == 70 && err != nil
+		// A refusal of QL59's table is classified before the run is called an
+		// engine fault: it is no fault, and LS34 still asks for its lines.
+		engineFault := code == 70 && err != nil && !(o.Mode.IsLive() && isRefusalError(err))
 		add := func(rule string, cause error, fault bool) {
 			if cause != nil {
 				engineFault = engineFault || fault
@@ -1339,7 +1341,7 @@ func classify(err error) *Error {
 		return failure(70, fault.Rule, "record cannot be built")
 	}
 	var pf *plan.Fault
-	if errors.As(err, &pf) && pf.Rule == "QE16" {
+	if errors.As(err, &pf) && (pf.Rule == "QE16" || pf.Rule == "QL21") {
 		return failure(70, pf.Rule, pf.Cause)
 	}
 	var sourceFault interface{ RuleID() string }
@@ -1547,6 +1549,33 @@ func completeRelayEndChecks(p plan.Plan, checks []collect.Check, cause string, c
 }
 
 // isLiveRefusal restricts the report to the rejection points of QL59.
+// isRefusalError reports whether err is a refusal of QL59's table: a
+// classified *Error, or the QL21 fault a source hook returns for a changed
+// copy. A joined error counts by its first member, where a refusal puts its own
+// classified error ahead of the cause and a cleanup fault puts itself ahead of
+// the refusal it follows.
+func isRefusalError(err error) bool {
+	for ; err != nil; err = unwrapFirst(err) {
+		switch e := err.(type) {
+		case *Error:
+			return isLiveRefusal(e)
+		case *plan.Fault:
+			return e.Rule == "QL21" && e.Cause == "copy_changed"
+		}
+	}
+	return false
+}
+
+func unwrapFirst(err error) error {
+	if j, ok := err.(interface{ Unwrap() []error }); ok {
+		if members := j.Unwrap(); len(members) > 0 {
+			return members[0]
+		}
+		return nil
+	}
+	return errors.Unwrap(err)
+}
+
 func isLiveRefusal(e *Error) bool {
 	if e.Rule == "LS37" {
 		return e.Code == 2 && (e.Cause == "model_unpriced" || e.Cause == "agent_policy_managed" || e.Cause == "agent_unavailable" || e.Cause == "agent_script_unreadable")
