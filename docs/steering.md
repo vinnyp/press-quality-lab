@@ -54,7 +54,7 @@ If the subject's tools change later, the next run records the new list and stops
 
 ### Refusals before the plan
 
-Each refusal below exits 2 with its cause in the report's `refusal`. The first three and `mode_usage` come before the plan is stated. A cause can have more than one reason; the report names the rule.
+Each refusal below exits 2 with its cause in the report's `refusal`, except the exit 70 ones named after the list. A cause can have more than one reason; the report names the rule. The refusals come in the order of QL59's table (`docs/specs/conformance-collection-1.3/live-and-replay.md`) and LS37 (`docs/specs/steering-collection-1.0/plan-and-cost.md`). These come before the plan is stated, even in a plan-only run, in this order: `mode_usage`, `steering_declarations_missing`, `model_unpriced`, `agent_policy_managed`, `agent_unavailable` and `key_missing`. `steering_cap_missing` and `approval_mismatch` come after it.
 
 - `steering_declarations_missing`: the subject file is not version `1.2`, has no `steering` object, or its `live.mcp` is `"none"` or a placeholder.
 - `model_unpriced`: the `model` is not one of the three in the price table.
@@ -65,7 +65,7 @@ Each refusal below exits 2 with its cause in the report's `refusal`. The first t
 - `approval_mismatch`: the flags, the subject file, or a bound credential value differ from the plan-only run's. An approval made with one Claude credential does not run with another.
 - `mode_usage`: a flag or scope the mode does not take, such as `--steering-cap` without a steering scope, a cap that is not a plain decimal, or `--record-to` with the scope `steering`.
 
-Two refusals exit 70 after the plan: `copy_changed`, when the copy of Claude Code, or of `pql-relay`, no longer has the approved digest, and `subject_locked`, when another live run holds the lock on the same subject file. An exit 70 with no refusal cause and a message about a bundle means `pql` could not copy the Claude Code app bundle.
+Some refusals exit 70. Two come before the plan, in this order: `subject_locked`, when another live run holds the lock on the same subject file, which refuses even a plan-only run and comes before `pql`'s pre-check, and `relay_unusable`, when `pql-relay` is missing, unreadable, wrongly owned, writable by others, or from another build. Two come after the approval is checked: `copy_changed`, when the copy of Claude Code, or of `pql-relay`, no longer has the approved digest, and `relay_bind`, when the relay cannot start, bind or report ready within 10 seconds. `real_home_unreadable` also exits 70 after the approval, but only when the scope includes conformance. An exit 70 with no refusal cause and a message about a bundle means `pql` could not copy the Claude Code app bundle.
 
 ### Claude Code's standard error
 
