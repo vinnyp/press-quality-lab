@@ -1340,6 +1340,12 @@ func TestClaudeCompatibilityBounds(t *testing.T) {
 	}
 }
 
+// syntheticInfoPlist is a well-formed Info.plist for a fake bundle.
+const syntheticInfoPlist = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>CFBundleExecutable</key><string>claude</string><key>CFBundleIdentifier</key><string>org.example.synthetic-claude</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
+`
+
 func TestClaudeOffline(t *testing.T) {
 	helper := buildPQL(t)
 	subject := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
@@ -1360,7 +1366,7 @@ func TestClaudeOffline(t *testing.T) {
 		if err := os.WriteFile(executable, executableBytes, 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(root, "Standin.app", "Contents", "Info.plist"), []byte("<plist/>"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(root, "Standin.app", "Contents", "Info.plist"), []byte(syntheticInfoPlist), 0600); err != nil {
 			t.Fatal(err)
 		}
 		raw, err := json.Marshal(b)

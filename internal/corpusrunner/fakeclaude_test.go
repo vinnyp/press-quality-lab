@@ -53,8 +53,78 @@ func fakeClaudePrograms(t *testing.T) (string, string) {
 	return claude, mcp
 }
 
-// installFakeClaude creates the reusable corpus bundle and PATH entry.
+// fakeResourcesMarker ends a plain-file fake and names the directory that holds
+// its configuration; the fake program reads it the same way.
+const fakeResourcesMarker = "\nPQL-FAKE-RESOURCES:"
+
+// markFakeResources appends the marker to a plain-file fake.
+func markFakeResources(t *testing.T, path, resources string) {
+	t.Helper()
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = file.WriteString(fakeResourcesMarker + resources + "\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err = file.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+var (
+	fakeResourcesMutex  sync.Mutex
+	fakeResourcesByTest = map[string]string{}
+)
+
+// fakeResourcesFor returns one configuration directory per test. Every fake the
+// test installs names the same directory, so the executables stay byte-identical
+// and a launch record from one invocation still carries the digest the test
+// expects of the next. Installs within a test never overlap.
+func fakeResourcesFor(t *testing.T) string {
+	t.Helper()
+	fakeResourcesMutex.Lock()
+	defer fakeResourcesMutex.Unlock()
+	if directory, ok := fakeResourcesByTest[t.Name()]; ok {
+		return directory
+	}
+	directory, err := os.MkdirTemp("", "fake-claude-resources-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fakeResourcesByTest[t.Name()] = directory
+	t.Cleanup(func() {
+		fakeResourcesMutex.Lock()
+		defer fakeResourcesMutex.Unlock()
+		delete(fakeResourcesByTest, t.Name())
+		if err := os.RemoveAll(directory); err != nil {
+			t.Error(err)
+		}
+	})
+	return directory
+}
+
+// installFakeClaude creates a plain-file fake Claude Code, outside any
+// application bundle, and returns its path. A bundle makes macOS stall every
+// other process start for as long as a copy of it runs, so only the tests that
+// are about the bundle use installFakeClaudeBundle.
 func installFakeClaude(t *testing.T, dir, capture string, edits []string, version, log string, credentials ...string) string {
+	t.Helper()
+	binary, _ := fakeClaudePrograms(t)
+	bin, resources := filepath.Join(dir, "bin"), fakeResourcesFor(t)
+	if err := os.MkdirAll(bin, 0700); err != nil {
+		t.Fatal(err)
+	}
+	installed := filepath.Join(bin, "claude")
+	copyFakeFile(t, binary, installed, 0700)
+	markFakeResources(t, installed, resources)
+	writeFakeConfiguration(t, resources, capture, edits, version, log, credentials)
+	return installed
+}
+
+// installFakeClaudeBundle creates the fake in a bundle with a valid Info.plist
+// and a PATH entry that links to it.
+func installFakeClaudeBundle(t *testing.T, dir, capture string, edits []string, version, log string, credentials ...string) string {
 	t.Helper()
 	binary, _ := fakeClaudePrograms(t)
 	contents := filepath.Join(dir, "Claude.app", "Contents")
@@ -64,7 +134,24 @@ func installFakeClaude(t *testing.T, dir, capture string, edits []string, versio
 		}
 	}
 	copyFakeFile(t, binary, filepath.Join(contents, "MacOS", "claude"), 0700)
-	writeFakeFile(t, filepath.Join(contents, "Info.plist"), []byte(`<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>claude</string></dict></plist>`), 0600)
+	writeFakeFile(t, filepath.Join(contents, "Info.plist"), []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>CFBundleExecutable</key><string>claude</string><key>CFBundleIdentifier</key><string>org.example.synthetic-claude</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
+`), 0600)
+	writeFakeConfiguration(t, filepath.Join(contents, "Resources"), capture, edits, version, log, credentials)
+	bin := filepath.Join(dir, "bin")
+	if err := os.MkdirAll(bin, 0700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(bin, "claude")
+	if err := os.Symlink(filepath.Join("..", "Claude.app", "Contents", "MacOS", "claude"), link); err != nil {
+		t.Fatal(err)
+	}
+	return link
+}
+
+func writeFakeConfiguration(t *testing.T, resources, capture string, edits []string, version, log string, credentials []string) {
+	t.Helper()
 	credential := "synthetic-claude-credential"
 	if len(credentials) > 0 {
 		credential = credentials[0]
@@ -73,16 +160,7 @@ func installFakeClaude(t *testing.T, dir, capture string, edits []string, versio
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeFakeFile(t, filepath.Join(contents, "Resources", "fake-claude.json"), data, 0600)
-	bin := filepath.Join(dir, "bin")
-	if err = os.MkdirAll(bin, 0700); err != nil {
-		t.Fatal(err)
-	}
-	link := filepath.Join(bin, "claude")
-	if err = os.Symlink(filepath.Join("..", "Claude.app", "Contents", "MacOS", "claude"), link); err != nil {
-		t.Fatal(err)
-	}
-	return link
+	writeFakeFile(t, filepath.Join(resources, "fake-claude.json"), data, 0600)
 }
 func writeFakeFile(t *testing.T, path string, data []byte, mode os.FileMode) {
 	t.Helper()
@@ -132,7 +210,7 @@ func fakeCommand(t *testing.T, bin string, args, environment []string) *exec.Cmd
 }
 func TestFakeClaudeVersion(t *testing.T) {
 	dir := t.TempDir()
-	bin := installFakeClaude(t, dir, fakeCapture(t, "t01-task"), nil, "configured version", filepath.Join(dir, "control"))
+	bin := installFakeClaudeBundle(t, dir, fakeCapture(t, "t01-task"), nil, "configured version", filepath.Join(dir, "control"))
 	resolved, err := filepath.EvalSymlinks(bin)
 	if err != nil {
 		t.Fatal(err)
@@ -242,7 +320,11 @@ func exerciseFakeReplay(t *testing.T, capture string, copyBundle bool) {
 	dir := t.TempDir()
 	captureDir := fakeCapture(t, capture)
 	controlLog := filepath.Join(dir, "control.jsonl")
-	bin := installFakeClaude(t, dir, captureDir, nil, "version", controlLog)
+	install := installFakeClaude
+	if copyBundle {
+		install = installFakeClaudeBundle
+	}
+	bin := install(t, dir, captureDir, nil, "version", controlLog)
 	if copyBundle {
 		destination := filepath.Join(t.TempDir(), "Claude.app")
 		source := filepath.Join(dir, "Claude.app")

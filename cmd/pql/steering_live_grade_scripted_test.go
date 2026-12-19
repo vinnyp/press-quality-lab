@@ -5,6 +5,7 @@ package main_test
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,28 +17,37 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
-func TestLiveClaudeSteeringGrade(t *testing.T) { liveClaudeSteeringGrade(t, "") }
+// The plain grade runs through a fake application bundle, so the launch of a
+// bundle copy stays covered end to end. The other rows use a plain file,
+// because a running bundle copy stalls every other process start on macOS.
+func TestLiveClaudeSteeringGrade(t *testing.T) { liveClaudeSteeringGrade(t, "", true) }
 
 func TestLiveClaudeSteeringCredentialMask(t *testing.T) {
 	for _, mode := range []string{"credential_result", "credential_stderr"} {
-		t.Run(mode, func(t *testing.T) { liveClaudeSteeringGrade(t, mode) })
+		t.Run(mode, func(t *testing.T) { liveClaudeSteeringGrade(t, mode, false) })
 	}
 }
 
-func liveClaudeSteeringGrade(t *testing.T, mode string) {
+func liveClaudeSteeringGrade(t *testing.T, mode string, bundle bool) {
 	t.Helper()
 	credentialOutput := mode != ""
 	engine := walkingBinary(t)
 	subject := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, subject, []int{0}, 0, false)
 	dir := t.TempDir()
-	contents := filepath.Join(dir, "Claude.app", "Contents")
-	for _, name := range []string{"MacOS", "Resources", "capture", "bin"} {
+	contents, resources, layout := filepath.Join(dir, "Claude.app", "Contents"), "", []string{"MacOS", "Resources", "capture", "bin"}
+	installed := filepath.Join(contents, "MacOS", "claude")
+	if bundle {
+		resources = filepath.Join(contents, "Resources")
+	} else {
+		contents, resources, layout = dir, filepath.Join(dir, "resources"), []string{"bin", "resources", "capture"}
+		installed = filepath.Join(contents, "bin", "claude")
+	}
+	for _, name := range layout {
 		if err := os.MkdirAll(filepath.Join(contents, name), 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	installed := filepath.Join(contents, "MacOS", "claude")
 	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", installed)
 	capture := filepath.Join(contents, "capture")
 	// Synthetic control evidence uses the protocol's shapes and the fixture's eight tools.
@@ -79,7 +89,22 @@ func liveClaudeSteeringGrade(t *testing.T, mode string) {
 	meta := steeringRead(t, filepath.Join(capture, "meta.json"))
 	meta["stderr"] = "synthetic first line\nsynthetic second line\nsynthetic final fragment"
 	steeringWrite(t, filepath.Join(capture, "meta.json"), meta)
-	write(filepath.Join(contents, "Info.plist"), []byte(`<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>claude</string></dict></plist>`))
+	if bundle {
+		write(filepath.Join(contents, "Info.plist"), []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>CFBundleExecutable</key><string>claude</string><key>CFBundleIdentifier</key><string>org.example.synthetic-claude</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
+`))
+	} else {
+		// The single-file copy carries this marker line to the fake.
+		file, err := os.OpenFile(installed, os.O_WRONLY|os.O_APPEND, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, writeErr := file.WriteString("\nPQL-FAKE-RESOURCES:" + resources + "\n")
+		if err = errors.Join(writeErr, file.Close()); err != nil {
+			t.Fatal(err)
+		}
+	}
 	edits := []string{}
 	if credentialOutput {
 		edits = []string{mode}
@@ -88,10 +113,13 @@ func liveClaudeSteeringGrade(t *testing.T, mode string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	write(filepath.Join(contents, "Resources", "fake-claude.json"), config)
-	link := filepath.Join(contents, "bin", "claude")
-	if err = os.Symlink(filepath.Join("..", "MacOS", "claude"), link); err != nil {
-		t.Fatal(err)
+	write(filepath.Join(resources, "fake-claude.json"), config)
+	link := installed
+	if bundle {
+		link = filepath.Join(contents, "bin", "claude")
+		if err = os.Symlink(filepath.Join("..", "MacOS", "claude"), link); err != nil {
+			t.Fatal(err)
+		}
 	}
 	t.Setenv("PATH", filepath.Dir(link))
 	t.Setenv("SYNTHETIC_SUBSCRIPTION", "synthetic-claude-credential")

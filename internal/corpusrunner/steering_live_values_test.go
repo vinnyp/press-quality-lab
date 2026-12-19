@@ -80,7 +80,7 @@ func steeringSavePlanningStore(t testing.TB, trials string) func() {
 // invocation is alive. Never learn a replacement value from a stored record.
 func (v *steeringValues) observeLive(t *testing.T, parent int, trials string) {
 	t.Helper()
-	copies, err := filepath.Glob(filepath.Join(os.Getenv("TMPDIR"), "pql-workspaces-*", "pql-run-*", "staging-claude-*", "Claude.app", "Contents", "MacOS", "claude"))
+	copies, err := filepath.Glob(filepath.Join(os.Getenv("TMPDIR"), "pql-workspaces-*", "pql-run-*", "staging-claude-*", "claude"))
 	if err != nil {
 		t.Fatal(err)
 	}

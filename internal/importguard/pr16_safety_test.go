@@ -304,15 +304,15 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/steering_process_fault_test.go":               "660b96a335a9b057f440693af95da085a0f6813f43eb1ba61d89c85b250b81a7",
 	"cmd/pql/steering_launch_scan_test.go":                 "f94ee9756af1fdced2650dc42072eb0eecd99783c4a23f237201577f7e00e1ea",
 	"cmd/pql/steering_fixed_end_test.go":                   "8553ac692ce2cd9a52f297b2312cbd82f62f185c657e3c928d855975a96ec51b",
-	"internal/corpusrunner/steering_object_driver_test.go": "1c04d9ee385783718abba571f59e0fa3cfb267eee39a696a3b6997dcfbb4daaa",
-	"internal/corpusrunner/steering_live_values_test.go":   "cb1f24aa85c7bd8eaecca250216129b2b689eed24ac49b31818faba043fa30d9",
+	"internal/corpusrunner/steering_object_driver_test.go": "72aabdcb4ef575a9871df7cd8e9de9af14d92de22fea40b633dcaa9e54b6a6e3",
+	"internal/corpusrunner/steering_live_values_test.go":   "19510440ad80eedde5df02a55ee1010a21860b32d935d1fc84d523e5cf53337d",
 
 	"cmd/pql/steering_recovery_process_test.go":        "6e064f488d6551730ccba66ddaa411ccab01772acd785d9ac50f199e9304c297",
 	"cmd/pql/steering_declared_env_test.go":            "053646736f29dcff3cc53ec1bfda1bb7e9d5e8941f4777e185446a50133d6a47",
-	"cmd/pql/steering_live_grade_scripted_test.go":     "c2d91c858d9028817110eeb5f8aac2f387c7b3c157ef318940ecc080de244629",
+	"cmd/pql/steering_live_grade_scripted_test.go":     "b085f8f0d60d3e7adfe7f9292e415c85c8799e3c5dd9ea006b35fac37086fb48",
 	"cmd/pql/claude_plan_test.go":                      "661b6c80bd3b8c3837ba51760753c041ab99f72dca8c65320cd90fbf894eb669",
 	"cmd/pql/steering_stream_bound_test.go":            "7d19f834f678605c8137e1d7b40af3a322d42dbe6c75f127560e9f5d1d71e52c",
-	"cmd/pql/steering_claude_test.go":                  "914261b3364ff0d1180b0dcf76adb68259db7d0f22081c62d8a5f5ead4052c88",
+	"cmd/pql/steering_claude_test.go":                  "94856a592ba969d36eba3d3bc0842ae3badc7aab2d2cadeb73605f8e041cbfc8",
 	"cmd/pql/steering_process_record_test.go":          "6df0f5a7ba9ab41b386f2f631764e6faeb0c559324c8ecc0a27e6c06d8fdcee0",
 	"internal/unconfined/claude_test.go":               "938d64d699095ceac2458e86855deb5b89a85dd002a2b8d7f6084a3537bf6910",
 	"cmd/pql/detach_run_test.go":                       "812bd1486e8a32854200dce24bc243a073535dbad0498345fdc89991e9fe8824",
@@ -413,7 +413,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/pipeline_test.go":                         "bc44963fd59f1df091aa243cb5082a62a43668c5bd54f0143bcfb9cd249017e9",
 	"internal/collectionkit/subject_test.go":           "f9e09bea4140a44de80e551df9430222661482ad905ef8eb406cde32773968b8",
 	"internal/corpusrunner/controls_test.go":           "9fca8968781716b07cdf54cf35ec912169af7973b3131459e06e4f860db70c6a",
-	"internal/corpusrunner/fakeclaude_test.go":         "695f3c03bd48fcfd46ae73ae9da87375874b28588b919724fc9e39762552a7c1",
+	"internal/corpusrunner/fakeclaude_test.go":         "329cdf2fae3405432b11e31cedc0429ac38b8bacda5c37973c63d0676c2ac5cc",
 	"internal/corpusrunner/placeholders_test.go":       "d6220f817d185ead8625af990923242d66a012d1508f0d68466034b0ac72d27b",
 	"internal/corpusrunner/runner_test.go":             "a9f4f0a58478f2b69605aa7176f3d12bf3d69f40f916976d5e62383f81837143",
 	"internal/docrefs/ledger_test.go":                  "0a51678c0030e33e0ecb5adddd0f01659a2f34df03d3c6f3a0251ecdd7800238",
@@ -430,7 +430,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/throwaway/abandoned_test.go":             "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
 	"internal/throwaway/races_test.go":                 "80294b7b84968e95d0f1e5ec9f256efa5611c84845017885c6745d1a16ba334a",
 	"internal/throwaway/selftest_decoy_darwin_test.go": "80d8e4c79c0713457c49d29c4a0f87be7e1cd5b7dfd8ddf80ca9a73df2f6a6e7",
-	"cmd/pql/claude_compat_test.go":                    "1c913d16c2dbd07683297d81365706738ccf2c48bee8074df396ca49aa537cb3",
+	"cmd/pql/claude_compat_test.go":                    "4334ec3abc7c5128dc3d76194b588c566bc00612d53c4456774654f76f0bf3fe",
 }
 
 func processTestDigest(data []byte) (string, bool, error) {

@@ -57,20 +57,30 @@ func newClaudeLaunchFixture(t *testing.T, binary, helper, mode string, controls 
 			t.Error(err)
 		}
 	})
-	contents := filepath.Join(base, "Claude.app", "Contents")
-	for _, part := range []string{"MacOS", "Resources", "capture"} {
-		if err = os.MkdirAll(filepath.Join(contents, part), 0700); err != nil {
+	// A plain file, not an application bundle: on macOS every copy of a
+	// bundle that runs stalls every other process start for a while.
+	for _, part := range []string{"bin", "resources", "capture"} {
+		if err = os.MkdirAll(filepath.Join(base, part), 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	installed := filepath.Join(contents, "MacOS", "claude")
+	installed := filepath.Join(base, "bin", "claude")
 	data, err := os.ReadFile(binary)
 	if err != nil {
 		t.Fatal(err)
 	}
 	writeClaudeLaunchFile(t, installed, data, 0700)
-	writeClaudeLaunchFile(t, filepath.Join(contents, "Info.plist"), []byte("synthetic bundle"), 0600)
-	capture := filepath.Join(contents, "capture")
+	// The fake finds its configuration from this marker line, which the
+	// single-file copy carries along.
+	file, err := os.OpenFile(installed, os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, writeErr := file.WriteString("\nPQL-FAKE-RESOURCES:" + filepath.Join(base, "resources") + "\n")
+	if err = errors.Join(writeErr, file.Close()); err != nil {
+		t.Fatal(err)
+	}
+	capture := filepath.Join(base, "capture")
 	var lines strings.Builder
 	for i, body := range controls {
 		subtype := []string{"initialize", "mcp_status", "get_context_usage"}[i]
@@ -84,7 +94,7 @@ func newClaudeLaunchFixture(t *testing.T, binary, helper, mode string, controls 
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeClaudeLaunchFile(t, filepath.Join(contents, "Resources", "fake-claude.json"), config, 0600)
+	writeClaudeLaunchFile(t, filepath.Join(base, "resources", "fake-claude.json"), config, 0600)
 	copy, _, err := workspace.StageClaude(installed)
 	if err != nil {
 		t.Fatal(err)

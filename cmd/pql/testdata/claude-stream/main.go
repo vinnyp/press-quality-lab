@@ -17,6 +17,20 @@ import (
 	"time"
 )
 
+// resourcesDirectory is where this fake keeps its configuration. A fake laid out
+// in a bundle finds it beside the bundle's executable. A plain-file fake, which
+// a copy of the single executable cannot carry a directory for, ends with a
+// marker line that names the directory.
+func resourcesDirectory(executable string) string {
+	const marker = "\nPQL-FAKE-RESOURCES:"
+	if data, err := os.ReadFile(executable); err == nil {
+		tail := string(data[max(len(data)-4096, 0):])
+		if at := strings.LastIndex(tail, marker); at >= 0 {
+			return strings.TrimSuffix(tail[at+len(marker):], "\n")
+		}
+	}
+	return filepath.Join(filepath.Dir(executable), "..", "Resources")
+}
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "hold" {
 		time.Sleep(2 * time.Second)
@@ -36,7 +50,7 @@ func run() error {
 		Capture    string `json:"capture"`
 		ControlLog string `json:"control_log"`
 	}
-	data, err := os.ReadFile(filepath.Join(filepath.Dir(executable), "../Resources/fake-claude.json"))
+	data, err := os.ReadFile(filepath.Join(resourcesDirectory(executable), "fake-claude.json"))
 	if err != nil {
 		return err
 	}

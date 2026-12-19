@@ -19,6 +19,12 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
+// syntheticInfoPlist is a well-formed Info.plist for a fake bundle.
+const syntheticInfoPlist = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>CFBundleExecutable</key><string>claude</string><key>CFBundleIdentifier</key><string>org.example.synthetic-claude</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
+`
+
 func claudeCredentialFixture(t *testing.T) (Options, Dependencies) {
 	t.Helper()
 	o, d, _ := frontFixture(t)
@@ -47,8 +53,8 @@ func claudeCredentialFixture(t *testing.T) (Options, Dependencies) {
 	if err := os.MkdirAll(filepath.Dir(installed), 0700); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"Info.plist", "resource"} {
-		if err := os.WriteFile(filepath.Join(bundle, name), []byte("synthetic bundle resource"), 0600); err != nil {
+	for name, content := range map[string]string{"Info.plist": syntheticInfoPlist, "resource": "synthetic bundle resource"} {
+		if err := os.WriteFile(filepath.Join(bundle, name), []byte(content), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}

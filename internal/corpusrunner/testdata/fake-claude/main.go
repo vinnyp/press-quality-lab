@@ -41,6 +41,21 @@ func readJSON(path string, target any) error {
 	}
 	return json.Unmarshal(data, target)
 }
+
+// resourcesDirectory is where this fake keeps its configuration. A fake laid out
+// in a bundle finds it beside the bundle's executable. A plain-file fake, which
+// a copy of the single executable cannot carry a directory for, ends with a
+// marker line that names the directory.
+func resourcesDirectory(executable string) string {
+	const marker = "\nPQL-FAKE-RESOURCES:"
+	if data, err := os.ReadFile(executable); err == nil {
+		tail := string(data[max(len(data)-4096, 0):])
+		if at := strings.LastIndex(tail, marker); at >= 0 {
+			return strings.TrimSuffix(tail[at+len(marker):], "\n")
+		}
+	}
+	return filepath.Join(filepath.Dir(executable), "..", "Resources")
+}
 func main() {
 	code, err := run()
 	if err != nil {
@@ -59,7 +74,7 @@ func run() (code int, resultErr error) {
 		return 0, err
 	}
 	var config configuration
-	if err = readJSON(filepath.Join(filepath.Dir(executable), "../Resources/fake-claude.json"), &config); err != nil {
+	if err = readJSON(filepath.Join(resourcesDirectory(executable), "fake-claude.json"), &config); err != nil {
 		return 0, err
 	}
 	// Reject unknown edits even for the version-only invocation.

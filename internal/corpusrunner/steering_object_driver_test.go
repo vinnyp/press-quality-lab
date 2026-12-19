@@ -82,6 +82,21 @@ func steeringObjectCapture(t *testing.T, capture string, edits []any) (string, [
 	return dir, helpers
 }
 
+// fakeResources returns where the fake at path keeps its files, the directory
+// its marker names else the bundle's Resources beside MacOS, and whether the
+// fake is a marked plain file.
+func fakeResources(t *testing.T, path string) (string, bool) {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at := bytes.LastIndex(raw, []byte(fakeResourcesMarker)); at >= 0 {
+		return strings.TrimSuffix(string(raw[at+len(fakeResourcesMarker):]), "\n"), true
+	}
+	return filepath.Join(filepath.Dir(path), "..", "Resources"), false
+}
+
 func steeringObjectHelper(t *testing.T, installed string, edits []any) {
 	t.Helper()
 	if len(edits) == 0 {
@@ -91,7 +106,7 @@ func steeringObjectHelper(t *testing.T, installed string, edits []any) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resources := filepath.Join(filepath.Dir(resolved), "..", "Resources")
+	resources, marked := fakeResources(t, resolved)
 	steeringWrite(t, filepath.Join(resources, "driver-edits.json"), edits)
 	dir := t.TempDir()
 	raw, err := os.ReadFile("testdata/fake-claude/main.go")
@@ -118,6 +133,9 @@ func steeringObjectHelper(t *testing.T, installed string, edits []any) {
 	writeFakeFile(t, filepath.Join(dir, "helper.go"), []byte(steeringObjectHelperSource), 0600)
 	writeFakeFile(t, filepath.Join(dir, "go.mod"), []byte("module synthetic/steeringdriver\n\ngo 1.27.4\n"), 0600)
 	suitebuild.BuildAt(t, dir, ".", "", resolved, steeringBuildEnvironment())
+	if marked {
+		markFakeResources(t, resolved, resources)
+	}
 }
 
 func steeringBuildEnvironment() []string {
@@ -145,7 +163,7 @@ import (
 func startHelper(path string) (*mcpHelper,error) {
  executable,err:=os.Executable();if err!=nil{return nil,err}
  var edits []struct { HelperEnv []string ` + "`json:\"helper_env\"`" + `; Hellos []struct {Token string ` + "`json:\"token\"`" + `;Build string ` + "`json:\"build_id\"`" + `} ` + "`json:\"hellos\"`" + ` }
- if err=readJSON(filepath.Join(filepath.Dir(executable),"../Resources/driver-edits.json"),&edits);err!=nil{return nil,err}
+ if err=readJSON(filepath.Join(resourcesDirectory(executable),"driver-edits.json"),&edits);err!=nil{return nil,err}
  var config struct { Servers map[string]struct {Command string;Args []string} ` + "`json:\"mcpServers\"`" + ` }
  if err=readJSON(path,&config);err!=nil{return nil,err}
  service:=config.Servers["service"]
