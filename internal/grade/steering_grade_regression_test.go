@@ -523,14 +523,15 @@ func TestSteeringLinesOnRelayRefusalFromSource(t *testing.T) {
 // steering lines.
 func TestSteeringOtherSourceFaultsStayEngineFaults(t *testing.T) {
 	for _, row := range []struct {
+		name  string
 		fault *plan.Fault
 		cause string
 	}{
-		{&plan.Fault{Rule: "QL8", Cause: "live source omitted final facts"}, "engine source fault"},
-		{&plan.Fault{Rule: "QL21", Cause: "seed copy differs"}, "seed copy differs"},
+		{"QL8_source_omitted_final_facts", &plan.Fault{Rule: "QL8", Cause: "live source omitted final facts"}, "engine source fault"},
+		{"QL21_seed_copy_differs", &plan.Fault{Rule: "QL21", Cause: "seed copy differs"}, "seed copy differs"},
 	} {
 		fault := row.fault
-		t.Run(fault.Rule+"/"+fault.Cause, func(t *testing.T) {
+		t.Run(row.name, func(t *testing.T) {
 			o, d, _, _ := steeringRefusalFixture(t, true)
 			d.LiveSource = func(Planned, *throwaway.Workspace, *record.Masker) (observe.LiveSource, func() error, error) {
 				return nil, nil, fault
