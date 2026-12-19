@@ -312,7 +312,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/steering_live_grade_scripted_test.go":     "c2d91c858d9028817110eeb5f8aac2f387c7b3c157ef318940ecc080de244629",
 	"cmd/pql/claude_plan_test.go":                      "661b6c80bd3b8c3837ba51760753c041ab99f72dca8c65320cd90fbf894eb669",
 	"cmd/pql/steering_stream_bound_test.go":            "7d19f834f678605c8137e1d7b40af3a322d42dbe6c75f127560e9f5d1d71e52c",
-	"cmd/pql/steering_claude_test.go":                  "b83c74976f0edef82b0a07757c67722694ef4d15a3d7cf4879bdb613ef59894a",
+	"cmd/pql/steering_claude_test.go":                  "914261b3364ff0d1180b0dcf76adb68259db7d0f22081c62d8a5f5ead4052c88",
 	"cmd/pql/steering_process_record_test.go":          "6df0f5a7ba9ab41b386f2f631764e6faeb0c559324c8ecc0a27e6c06d8fdcee0",
 	"internal/unconfined/claude_test.go":               "938d64d699095ceac2458e86855deb5b89a85dd002a2b8d7f6084a3537bf6910",
 	"cmd/pql/detach_run_test.go":                       "812bd1486e8a32854200dce24bc243a073535dbad0498345fdc89991e9fe8824",
@@ -430,7 +430,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/throwaway/abandoned_test.go":             "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
 	"internal/throwaway/races_test.go":                 "80294b7b84968e95d0f1e5ec9f256efa5611c84845017885c6745d1a16ba334a",
 	"internal/throwaway/selftest_decoy_darwin_test.go": "80d8e4c79c0713457c49d29c4a0f87be7e1cd5b7dfd8ddf80ca9a73df2f6a6e7",
-	"cmd/pql/claude_compat_test.go":                    "a3a7cba0aa34a4e9e0e8211e5532532de3d69f513e209a064d28d927f05659ee",
+	"cmd/pql/claude_compat_test.go":                    "1c913d16c2dbd07683297d81365706738ccf2c48bee8074df396ca49aa537cb3",
 }
 
 func processTestDigest(data []byte) (string, bool, error) {

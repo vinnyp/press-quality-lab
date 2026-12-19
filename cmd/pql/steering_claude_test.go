@@ -111,9 +111,16 @@ func writeClaudeLaunchFile(t *testing.T, path string, data []byte, mode os.FileM
 	}
 }
 
+// claudeLaunchTestBound bounds one fake Claude Code launch. No test here relies on
+// reaching it: every row ends on its own outcome first. Under a full gate run beside
+// other macOS work (load average about 45) a 2 s bound was reached by rows that pass
+// alone (launch_isolation: control reply bound reached), so 10 s leaves margin while a
+// hung launch still fails quickly.
+const claudeLaunchTestBound = 10 * time.Second
+
 func (f claudeLaunchFixture) launch(t *testing.T) (agent.SessionReport, error) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), claudeLaunchTestBound)
 	defer cancel()
 	return f.agent.Launch(ctx, f.options)
 }

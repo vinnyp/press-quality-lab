@@ -1869,7 +1869,9 @@ func TestClaudeOffline(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "control reply timeout") {
 			t.Fatalf("timeout refusal: %v", err)
 		}
-		if time.Since(started) > 3*time.Second || !report.GroupGone {
+		// The row's own bound is 1 s and production allows 30 s. Teardown under a loaded
+		// macOS gate run passed 3 s, so 10 s still separates the row's bound from production's.
+		if time.Since(started) > 10*time.Second || !report.GroupGone {
 			t.Fatal("timeout not bounded or group survived")
 		}
 		files, readErr := os.ReadDir(in.Raw)
