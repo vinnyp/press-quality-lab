@@ -47,3 +47,27 @@ Each Claude reviewer worked in its own clone at `7d04c4bc`. A repository-state s
 | 19 | `plannedNotices` returns a nil plan; the identical-output test fires the limit notice in both runs | test Nits | True; the limit notice is covered by `TestPlanNoticesStayOffStandardOutputAndReport` | not changed |
 
 Mutation evidence from round 1: the code reviewer ran eight mutants through `mutation-verify.sh`; seven were caught with knock-outs, and the gateway wiring mutant (row 6) survived the package tests. The test reviewer ran ten through the tool, all caught, and found the inert control behind row 2. The corpus mutants stay UNPROVEN under the tool's rule, because its knock-out cannot name a hyphenated row such as `case-243`; they were checked by hand.
+
+## Round 2 (fixes `7d04c4bc..47c89f75`)
+
+**Reviewers:** peer-code-reviewer runtime=claude; peer-test-reviewer runtime=claude; peer-code-reviewer runtime=agy (rc 0, body 16,106 bytes), the different-model pass. Each Claude reviewer worked in its own clone at `47c89f75`.
+
+| # | finding | raised-by | verify | disposition |
+|---|---|---|---|---|
+| 20 | The E-23 fix calls `os.Lstat` in `internal/grade`, which `TestThrowawayFilesystemGuard` (KTD20) forbids, so the gate fails | test Blocker; code (agy) Blocker | Confirmed: `go test -run '^TestThrowawayFilesystemGuard$' ./internal/importguard/` failed with `grade/live_front.go: forbidden os.Lstat`. The fix batch had run filtered tests only | fixed in `060d1344`: `internal/throwaway` wraps `ErrClaudeExecutableMissing`; grade classifies it with `errors.Is` |
+| 21 | A same-id server request over 16 MiB whose `method` straddles the 1 MiB cut is kept as a cut reply | code (agy) Major; test Minor; code Nit | Confirmed: `rawLeadingMembers` drops a member whose value is cut, and the mutant `hasMethod && false` survived | fixed in `828d4039`: `replyPrefix` refuses any prefix `prefixMethod` finds a method in; rows for a method inside and across the cut |
+| 22 | `replyObject` does not require `jsonrpc` "2.0", a valid object, or exactly one of `result` and `error` under test | code (agy) Minor; test Minor; code Minor | Confirmed by surviving mutants | fixed in `828d4039`, with rows for each; a malformed line with the call's id is handled as with the option off, the reading row 5 settled |
+| 23 | An id cut in half at 1 MiB (`completeOnly`) is untested | test Minor; code Nit | Confirmed by surviving mutant | fixed in `828d4039` |
+| 24 | `rawEnd` can return one past the end on a prefix ending in a backslash inside a string | code (agy) Minor | Confirmed by reading `internal/mcp/raw.go` | fixed in `828d4039`, with `TestRawEndNeverExceedsData` |
+| 25 | The no-cap notice implies adding `--steering-cap` later works; the rebuilt plan would differ | code Minor | Confirmed against `live_front.go`'s digest comparison | fixed in `875acb42` |
+| 26 | `steering_cap_missing` is tried before `approval_missing`, against QL59's order and conformance 1.3 CASES.md | code Minor | Confirmed. Pre-existing since phase 6, reachable from released builds from this PR | fixed in `6cbfc2f6`, with a row for neither approval nor cap; corpus cases `case_356` and `case_725` pass |
+| 27 | The live relay refusal is tested in two halves joined only by matching shape | test Minor | Confirmed | fixed in `8a99035e`: `TestSteeringLiveRelayRefusalThroughGrade` runs the command through grade |
+| 28 | Subtest names with `/`, spaces and hyphens | code (agy) Minor | Confirmed against `CODING_STANDARDS.md` | fixed in `b1864b69` and `a1e0fabd` |
+| 29 | `held.noIssue` is written after the server starts and read by its handlers (a data race) | test Minor | Confirmed by reading | fixed in `a1e0fabd`: `atomic.Bool`; the held-reply tests pass under `-race` |
+| 30 | `steeringComparisonFailure` has no unit test | test Minor | Confirmed | fixed in `a1e0fabd` |
+| 31 | A gate the fake never passed is reported as "began after the call" | code Nit | Confirmed | fixed in `a1e0fabd` |
+| 32 | The guide lists `key_missing` as applying to a plan-only run, omits two causes, and omits E-23 under `copy_changed` | code Minor; code (agy) Minor | Confirmed against QL59 and LS44 | fixed in `a1e0fabd` |
+| 33 | Test comments say "1 MiB + 1" for a line about 1 MiB plus its envelope | test Nit | Confirmed | fixed in `828d4039` |
+| 34 | A line over 16 MiB with the call's id and a `jsonrpc` other than "2.0" keeps 16 MiB of the cut line, not 1 MiB | fix batch B, open after the fix | True; the outcome (`too_large`, cut) is the same as with the option off, and the version member may lie past the cut | accepted: only the bytes kept differ, within the E-21 bound |
+
+Mutation evidence, round 2: the code reviewer's seven mutants through `mutation-verify.sh`, six caught with knock-outs, the `completeOnly` mutant surviving (row 23). The test reviewer's mutants: ten caught with knock-outs and three survivors (rows 21 to 23). The corpus-level mutants for rows 7 and 8 stay UNPROVEN under the tool's rule, because its knock-out cannot name a hyphenated row. Each fix batch break-checked its own new tests by hand. Round 3 re-runs those mutants through the tool.
