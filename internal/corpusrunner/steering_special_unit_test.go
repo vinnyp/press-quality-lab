@@ -4,6 +4,7 @@ package corpusrunner
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -164,6 +165,13 @@ func TestSteeringComparisonFailure(t *testing.T) {
 		{"held_reply", errors.New("step 1 differs: held reply reached its time limit"), false},
 		{"sequencer", errors.New("step 1 absent: the subject's request did not begin within 5s"), false},
 		{"marked_request", errors.New("the marked request began after the call"), false},
+		{"gate_not_recorded", errors.New("the fake Claude Code did not record passing its gate"), false},
+		{"limit_hit", errors.New("held reply reached its time limit of 5s before the call started"), false},
+		{"begin_timeout", fmt.Errorf("the subject's request did not begin within %s of the prompt", steeringBeginLimit), false},
+		{"never_released", errors.New("held reply was never released by a started call"), false},
+		// Each runner message, as a comparison step might carry it, must still not count.
+		{"step_marked_request", errors.New("step 1 differs: the marked request began after the call"), false},
+		{"step_begin_timeout", fmt.Errorf("step 1 absent: the subject's request did not begin within %s of the prompt", steeringBeginLimit), false},
 		{"nil", nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
