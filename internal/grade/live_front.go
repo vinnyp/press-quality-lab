@@ -308,13 +308,10 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	// Check the named nonce before sweeping: an expired pending nonce
 	// must report nonce_expired on this run, then become unknown.
 	var approvalErr error
-	if !o.PlanOnly && !interactive && slices.Contains(o.Scope, "steering") && o.SteeringCap == "" {
-		// QL59 tries a missing approval before the no-cap condition.
-		if o.Approve == "" && !o.ApproveSet {
-			approvalErr = failure(2, "QL27", "approval_missing")
-		} else {
-			approvalErr = failure(2, "QL27", "steering_cap_missing")
-		}
+	if !o.PlanOnly && !missing && slices.Contains(o.Scope, "steering") && o.SteeringCap == "" {
+		// QL59 tries a missing approval before the no-cap condition: a grade
+		// with no approval falls through to show its plan, then refuses.
+		approvalErr = failure(2, "QL27", "steering_cap_missing")
 	} else if !o.PlanOnly && !missing {
 		switch {
 		case o.Approve == "" && !o.ApproveSet:

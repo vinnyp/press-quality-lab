@@ -1,6 +1,7 @@
 package grade
 
 import (
+	"bytes"
 	"io"
 	"os"
 	"path/filepath"
@@ -52,8 +53,13 @@ func TestSteeringCapApprovalBinding(t *testing.T) {
 	assertFailure(t, code, runErr, 2, "QL27", "steering_cap_missing")
 	// A missing approval is tried before the no-cap condition (QL59).
 	o.Approve = ""
+	var shown bytes.Buffer
+	d.Stderr = &shown
 	code, runErr = Run(o, d, io.Discard)
 	assertFailure(t, code, runErr, 2, "QL27", "approval_missing")
+	if lines := strings.Split(strings.TrimSpace(shown.String()), "\n"); len(lines) != 3 || !strings.HasPrefix(lines[1], "Plan digest: ") || !strings.HasPrefix(lines[2], "Nonce: ") {
+		t.Fatalf("no-approval no-cap grade must show its plan, digest and nonce on standard error: %q", shown.String())
+	}
 }
 
 func mustReadSteeringPlan(t *testing.T, path string) []byte {
