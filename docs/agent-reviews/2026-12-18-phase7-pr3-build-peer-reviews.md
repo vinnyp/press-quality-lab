@@ -182,3 +182,30 @@ Each finding was checked against the code, the sealed text or the oracle before 
 
 - Stream merge: mutant `if !joined.dirty` -> `if true` CAUGHT, matched 'merged message differs from expected bytes'; knock-out `go test -v -count=1 ./internal/steering/ -skip '^TestStreamRepeatedChunksLinear$'` (one fewer RUN) removed it; control not run (two controls tried: one baseline-text refusal, one crash refusal).
 - Gateway id: mutant drops "." from ".eE" CAUGHT, matched '--- FAIL: TestServerIntegerIDLinear/Fraction'; knock-out `-skip '^TestServerIntegerIDLinear$/^Fraction$'` (one fewer RUN) removed it; control not run.
+
+## Round 6: macOS gate fixes, after the review
+
+The full macOS check (11 parts, three at a time) failed after round 5 on wall-clock limits only. The fixes are test-only, apart from the coding standard in `ccf8a12a`:
+
+- `881d8efa`: the compatibility check's Noise row gets a 6 s launch bound. The driver scans each of its 550,000 stderr lines once; the row measured 1.0–1.1 s without `-race` and 2.3–2.5 s under it.
+- `b3572cba`: `TestNormalizeLongExponent` times only its zero row (see Fixed time limits above).
+- `b505f4c5`: the relay tests' bind limit is 5 s instead of 1 s. Beside the gate's `go test ./...` on macOS the bind took up to 705 ms on `main` and up to 809 ms on this branch, with one run past 1 s. Production allows 10 s; the timeout-path test keeps 30 ms.
+- `60621702`: the fake Claude Code launch fixture allows 10 s instead of 2 s, and the compatibility check's Never row allows 10 s of teardown instead of 3 s, which still separates its own 1 s bound from production's 30 s. Both were reached at load average about 45 by rows that pass alone.
+- `3f569f38`: on macOS, running a freshly copied application bundle delays every other process start on the machine by 0.2–1.3 s (measured with a probe beside the run; a fake laid out without `.app` caused no delay). The Claude tests started dozens of fake bundles, so `internal/unconfined` tests that give a subject 1 s failed in the full run, while `main` and the branch with the Claude tests skipped passed. On the owner's ruling, the tests now start a plain-file fake, which pql already copies on its own; tests about the bundle (detection, the copied-bundle replay, the compatibility check, the plan digest per E-11 and the end-to-end scripted grade) keep a fake bundle with a well-formed `Info.plist`. Production code and E-11 are unchanged.
+- `54f56d28`: case-218 failed 5 of 10 runs at `GOMAXPROCS=1`, before and after `3f569f38`. The oracle has the Claude credential arrive on stderr before stream line 0, but the fake wrote the credential and then every stream line, and pql reads the two pipes on separate goroutines. The spec says the streams are read as they arrive, so the fake now writes nothing after the credential and waits to be stopped: 10 of 10 passed.
+- `9b1fba5a`: fixes from the round 6 test review (rows 106–109).
+
+Round 6 review: peer-test-reviewer, runtime=Claude, in its own scratch clones, range `d27ce3d3..54f56d28`. No Blocker or Major.
+
+| # | finding | raised-by | verify | disposition |
+|---|---|---|---|---|
+| 106 | launch fixture comment false: HelloDeadline waits for the 10 s bound | test Minor | accept (measured 10.03 s) | fix `9b1fba5a`: own 1 s bound, comment corrected |
+| 107 | nothing proves the credential fake waits to be stopped | test Minor | accept (mutant survived the prompt-effects row 10 of 10) | fix `9b1fba5a`: still running and silent 300 ms after the credential; mutant `<-stop` deleted CAUGHT, matched 'fakeclaude_test.go:1039: fake exited before it was stopped'; knock-out `go test -v -count=1 ./internal/corpusrunner/ -run TestFakeClaudeStreamEdits -skip '^TestFakeClaudeStreamEdits$/^credential_stderr$'` (one fewer RUN) removed it; control not run |
+| 108 | installs in one test share one config directory; a later install overwrites silently | test Minor | accept; no current caller affected | fix `9b1fba5a`: a different second config fails unless the caller asks to replace it |
+| 109 | marker searched across the whole binary, which contains the marker text | test Minor | accept (marker text found inside the fake's build) | fix `9b1fba5a`: last 4096 bytes only, one shared helper |
+| 110 | measured limits recorded only in code comments | test Minor | accept | recorded in this section |
+| 111 | Never row's 10 s ceiling misses slowdowns under about 8 s | test Nit | accept; mutant with production's 30 s caught | no change |
+| 112 | marker literal repeated; the fake reads its whole binary to check the last 4 KiB | test Nit | accept | partly fixed (one constant in corpusrunner); rest left |
+| 113 | `os.MkdirTemp` plus hand cleanup where `t.TempDir()` fits | test Nit | accept | fix `9b1fba5a` |
+
+**Residuals from round 6:** the scripted gate part still starts a few fake bundles on purpose (the end-to-end grade, the copied-bundle replay, the compatibility check), so an `internal/unconfined` test with a 1 s subject budget failed once in the full run at `54f56d28` and passed on a solo rerun of that part. `TestScaling` (judge) fails under heavy load on `main` as well. Neither is changed here.
