@@ -101,8 +101,10 @@ type Options struct {
 	// Relaunch supplies a new server segment environment after discovery ended a launch.
 	Relaunch func() ([]string, error)
 	Budget   Budget
-	// ToolReplyBound, when positive, replaces MessageBound as the bound on the
-	// reply line to a tools/call exchange. Zero keeps QL48's MessageBound.
+	// ToolReplyBound, when above MessageBound, widens the bound on the reply
+	// line to a tools/call exchange (the line whose top-level id is the call's
+	// and that carries a result or an error). Any other line, and any value of
+	// MessageBound or less, keeps QL48's MessageBound.
 	ToolReplyBound int
 }
 
@@ -526,7 +528,13 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 			lineCut = true
 		}
 		if terminated && lineCut {
-			if !prefixMethod(line, replyBound) {
+			// A line cut at the wider bound stays whole only when its leading
+			// members show it is the reply to this call; any other oversize line
+			// is cut at MessageBound, as before the wider bound existed.
+			if len(line) > MessageBound && !replyPrefix(line, id) {
+				line = line[:MessageBound]
+			}
+			if len(line) > MessageBound || !prefixMethod(line, MessageBound) {
 				a.Cut = true
 				a.Message = line
 				return a, nil
@@ -570,6 +578,18 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 		}
 		value, valid := strictjson.Read(line, rpcBoundsFor(replyBound), nil)
 		obj, object := value.(strictjson.Object)
+		if len(line) > MessageBound && !replyObject(obj, id) {
+			// Only the reply to this call is read past MessageBound; another
+			// line is treated as the cut one it would have been.
+			line = line[:MessageBound]
+			if !prefixMethod(line, MessageBound) {
+				a.Cut = true
+				a.Message = line
+				return a, nil
+			}
+			line = nil
+			continue
+		}
 		version, versionOK := obj["jsonrpc"].(string)
 		if !valid || !object || !versionOK || version != "2.0" {
 			noteFault(&a, line)
@@ -578,7 +598,7 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 		}
 		// The strict reader owns grammar and exact member matching. Raw values
 		// below retain the peer's spelling for recording and error predicates.
-		members := rawMembers(line)
+		members := rawMembersBound(line, replyBound)
 		methodValue, hasMethod := obj["method"]
 		_, hasResult := obj["result"]
 		_, hasError := obj["error"]
@@ -668,6 +688,32 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 		}
 		return a, nil
 	}
+}
+
+// replyPrefix reports whether the first MessageBound bytes of a line show a
+// response to call id: a top-level id equal to it and no method.
+func replyPrefix(line []byte, id int) bool {
+	members := rawLeadingMembers(line[:MessageBound])
+	if _, hasMethod := members["method"]; hasMethod {
+		return false
+	}
+	raw, hasID := members["id"]
+	if !hasID {
+		return false
+	}
+	value, valid := strictjson.Read(raw, rpcBounds(), nil)
+	return valid && strictjson.EqualJSON(value, strictjson.Number(fmt.Sprint(id)))
+}
+
+// replyObject reports whether a fully read line is a response to call id.
+func replyObject(obj strictjson.Object, id int) bool {
+	if _, hasMethod := obj["method"]; hasMethod {
+		return false
+	}
+	_, hasResult := obj["result"]
+	_, hasError := obj["error"]
+	peerID, hasID := obj["id"]
+	return hasID && hasResult != hasError && strictjson.EqualJSON(peerID, strictjson.Number(fmt.Sprint(id)))
 }
 
 func rpcBounds() strictjson.Bounds { return rpcBoundsFor(MessageBound) }
