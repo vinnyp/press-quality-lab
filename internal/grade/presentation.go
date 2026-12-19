@@ -1,6 +1,7 @@
 package grade
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/vinnyp/press-quality-lab/internal/collect"
@@ -176,4 +177,38 @@ func liveReportValue(v strictjson.Object) any {
 		return nil
 	}
 	return strictjson.Object{"grade_id": v["grade_id"], "summary": v["summary"]}
+}
+
+// planNotices returns KTD15's notices for a stated steering plan: the real
+// spending limit, which the approval string cannot show (its totals leave out the
+// steering figures), and a missing Claude credential. They go to standard
+// error only and name the variable, never a value.
+func planNotices(doc strictjson.Object, claudeEnv string, claudeSet bool) []string {
+	block := subjectObject(doc["steering"])
+	if block == nil {
+		return nil
+	}
+	capText := "no cap"
+	if block["cap"] != nil {
+		capText = fmt.Sprintf("cap %v", block["cap"])
+	}
+	line := fmt.Sprintf("Spending limit for this approval: %s, worst case %v, subject API calls at most %v. The calls and cost in the approval string do not include these steering limits: they are 0:0 for the scope steering alone and count only the other scopes otherwise.", capText, block["worst_case"], block["subject_calls_max"])
+	if block["cap"] == nil {
+		line += " This plan cannot be graded non-interactively. To grade without a prompt, state a new plan with --steering-cap and approve that plan."
+	}
+	notes := []string{line}
+	if claudeEnv != "" && !claudeSet {
+		notes = append(notes, "The Claude credential variable "+claudeEnv+" is unset or empty. The approval will accept any Claude credential.")
+	}
+	return notes
+}
+
+// setupNotice is KTD15's third notice: a first run that stored the subject's
+// tool list and stopped with condition_changed is a successful setup. A later
+// run that finds a changed list had a stored list before it (FrozenBefore).
+func setupNotice(in record.SteeringInput) []string {
+	if in.Stop.Kind != "condition_changed" || in.FrozenBefore != nil || in.FrozenAfter == nil {
+		return nil
+	}
+	return []string{"Setup succeeded: the subject's tool list is stored and no trial ran. State a new plan, review it, and approve that."}
 }

@@ -308,7 +308,9 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	// Check the named nonce before sweeping: an expired pending nonce
 	// must report nonce_expired on this run, then become unknown.
 	var approvalErr error
-	if !o.PlanOnly && !interactive && slices.Contains(o.Scope, "steering") && o.SteeringCap == "" {
+	if !o.PlanOnly && !missing && slices.Contains(o.Scope, "steering") && o.SteeringCap == "" {
+		// QL59 tries a missing approval before the no-cap condition: a grade
+		// with no approval falls through to show its plan, then refuses.
 		approvalErr = failure(2, "QL27", "steering_cap_missing")
 	} else if !o.PlanOnly && !missing {
 		switch {
@@ -345,6 +347,11 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 	if o.PlanOnly {
 		if err := show(out, o.JSON); err != nil {
 			return 70, err
+		}
+		for _, line := range planNotices(doc, o.claudeBinding.Env, o.claudeBinding.Value != "") {
+			if _, err := io.WriteString(d.Stderr, Escape(line)+"\n"); err != nil {
+				return 70, err
+			}
 		}
 		return 6, nil
 	}
@@ -391,6 +398,11 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 		installed := o.steeringPlan.ClaudeCode
 		copy, _, copyErr := w.StageClaude(stringValue(installed["path"]))
 		if copyErr != nil {
+			// An executable removed or moved after approval is a changed
+			// copy (errata E-23). Any other copy failure stays a fault.
+			if errors.Is(copyErr, throwaway.ErrClaudeExecutableMissing) {
+				return 70, failure(70, "QL21", "copy_changed")
+			}
 			return 70, copyErr
 		}
 		digest := fmt.Sprintf("%x", copy.Sum)

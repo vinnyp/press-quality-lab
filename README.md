@@ -53,4 +53,4 @@ A live grade runs the subject unconfined against its real API, after you approve
 
 ## Steering grades
 
-A steering grade measures whether an agent under test picks a subject's MCP tools for an authored prompt, per check, judged by the judge. A released build runs no live steering: live steering with a real agent comes in phase 7, and a released `pql` refuses every live steering scope with `mode_usage`, exit 2. A `scripted` source build runs the scripted form that the test corpus uses. See [`docs/steering.md`](docs/steering.md).
+A steering grade measures whether an agent under test picks a subject's MCP tools for an authored prompt, per check, judged by the judge. A released `pql` runs live steering with the installed Claude Code. A `scripted` source build also runs the scripted form that the test corpus uses. See [`docs/steering.md`](docs/steering.md).

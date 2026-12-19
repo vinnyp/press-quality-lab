@@ -52,27 +52,34 @@ func TestReleasedSteeringFlags(t *testing.T) {
 	}
 }
 
-// QL1, QL59, QL60: a released build cannot state a plan for a steering scope.
-func TestReleasedSteeringPlanRefusal(t *testing.T) {
+// DR6, DKD4: a released build states a plan for each live steering scope, and
+// still refuses a scope the sealed specifications list.
+func TestReleasedSteeringPlanScopes(t *testing.T) {
 	savedGrade, savedAnchor := runGrade, runAnchor
 	t.Cleanup(func() { runGrade, runAnchor = savedGrade, savedAnchor })
 	entered := false
 	runGrade = func(commandOptions) error { entered = true; return nil }
 	runAnchor = runGrade
 	for _, command := range []string{"grade", "anchor"} {
-		var out, diagnostic bytes.Buffer
-		control := []string{command, "absent", "--mode", "live", "--plan-only", "--json", "--scope", "conformance"}
-		entered = false
-		if code := run(control, strings.NewReader(""), &out, &diagnostic); code != 0 || !entered {
-			t.Fatalf("accepted plan control: %d %s", code, diagnostic.String())
-		}
-		for _, scope := range []string{"steering", "conformance+steering", "conformance+destructive+steering"} {
-			t.Run(command+"_"+strings.ReplaceAll(scope, "+", "_"), func(t *testing.T) {
+		for _, row := range []struct {
+			scope  string
+			accept bool
+		}{
+			{"steering", true}, {"conformance+steering", true}, {"conformance+destructive+steering", true},
+			{"destructive+steering", false}, {"compare+steering", false}, {"compare", false},
+		} {
+			t.Run(command+"_"+strings.ReplaceAll(row.scope, "+", "_"), func(t *testing.T) {
 				entered = false
 				var out, diagnostic bytes.Buffer
-				args := append(append([]string{}, control[:len(control)-1]...), scope)
+				args := []string{command, "absent", "--mode", "live", "--plan-only", "--json", "--scope", row.scope}
 				code := run(args, strings.NewReader(""), &out, &diagnostic)
-				if code != 2 || entered || out.Len() != 0 || !strings.Contains(diagnostic.String(), `"refusal":{"cause":"mode_usage","rule":"QL1"}`) || !strings.Contains(diagnostic.String(), `"steering":null`) {
+				if row.accept {
+					if code != 0 || !entered || strings.Contains(diagnostic.String(), `"cause":"mode_usage"`) {
+						t.Fatalf("released plan refused: code=%d entered=%v %s", code, entered, diagnostic.String())
+					}
+					return
+				}
+				if code != 2 || entered || out.Len() != 0 || !strings.Contains(diagnostic.String(), `"refusal":{"cause":"mode_usage","rule":"QL1"}`) {
 					t.Fatalf("plan refusal: code=%d entered=%v out=%s diagnostic=%s", code, entered, out.String(), diagnostic.String())
 				}
 			})

@@ -42,7 +42,7 @@ func TestSteeringScopeRefusals(t *testing.T) {
 					if err := json.Unmarshal([]byte(lines[len(lines)-1]), &report); err != nil {
 						t.Fatal(err)
 					}
-					if scriptedSteeringFlags() && mode == "live" && (scope == "steering" || scope == "conformance+steering" || scope == "conformance+destructive+steering") {
+					if mode == "live" && (scope == "steering" || scope == "conformance+steering" || scope == "conformance+destructive+steering") {
 						if code != 0 || !entered || report["refusal"] != nil || out.Len() != 0 {
 							t.Fatalf("accepted live scope: code=%d entered=%v report=%v", code, entered, report)
 						}

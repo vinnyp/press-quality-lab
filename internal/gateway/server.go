@@ -98,7 +98,7 @@ func StartServer(options mcp.Options, config ServerConfig) (*Server, error) {
 	if err := validateServerConfig(config); err != nil {
 		return nil, err
 	}
-	c, opening, err := mcp.Start(options)
+	c, opening, err := mcp.Start(steeringSubjectOptions(options))
 	if err != nil {
 		if c != nil {
 			err = errors.Join(err, c.Close())
@@ -106,6 +106,14 @@ func StartServer(options mcp.Options, config ServerConfig) (*Server, error) {
 		return nil, err
 	}
 	return prepareStartedServer(c, opening, config)
+}
+
+// steeringSubjectOptions makes the subject client read a call's reply up to
+// 16 MiB, not QL48's 1 MiB, which steering 1.0 never applies to a reply
+// (steering errata E-21).
+func steeringSubjectOptions(options mcp.Options) mcp.Options {
+	options.ToolReplyBound = mcp.ToolReplyBound
+	return options
 }
 
 func prepareStartedServer(c subject, opening mcp.Answer, config ServerConfig) (*Server, error) {
@@ -614,6 +622,9 @@ func (s *Server) call(connectionID, name string, arguments json.RawMessage, orde
 	case answer.ServerEnded || answer.Crashed:
 		record.Outcome, text = OutcomeSubjectGone, s.config.SubjectGoneText
 	case answer.Cut:
+		// The reply line passed the 16 MiB read bound. Whether it was an error
+		// response cannot be read, so it is too_large, which the decision code
+		// counts as subject_faulted (never subject_error: no result or error is kept).
 		record.Outcome, text = OutcomeTooLarge, s.config.ResultTooLargeText
 	case err != nil && answer.Kind == "":
 		return nil, nil, err

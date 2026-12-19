@@ -178,6 +178,9 @@ func run() (code int, resultErr error) {
 				}
 				defer func() { resultErr = errors.Join(resultErr, second.close()) }()
 			}
+			if err = awaitGate(config.ControlLog); err != nil {
+				return 0, err
+			}
 			if err = replay(capture, helper); err != nil {
 				return 0, err
 			}
@@ -222,6 +225,26 @@ func run() (code int, resultErr error) {
 		}
 	}
 	return 0, errors.Join(errors.New("input ended before prompt"), input.Err())
+}
+
+// awaitGate lets a harness place work between the prompt and the first tool
+// call. It acts only when the harness created the control log's ".gate" file:
+// the fake then creates ".prompt" and waits for the harness to create ".begun",
+// and then records in ".passed" that it waited for it.
+func awaitGate(controlLog string) error {
+	if _, err := os.Stat(controlLog + ".gate"); err != nil {
+		return nil
+	}
+	if err := os.WriteFile(controlLog+".prompt", nil, 0600); err != nil {
+		return err
+	}
+	for range 4000 {
+		if _, err := os.Stat(controlLog + ".begun"); err == nil {
+			return os.WriteFile(controlLog+".passed", []byte("begun"), 0600)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	return errors.New("gate never opened")
 }
 func scanner(r io.Reader) *bufio.Scanner {
 	s := bufio.NewScanner(r)

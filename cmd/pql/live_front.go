@@ -99,7 +99,7 @@ func validateLiveFlags(cmd *cobra.Command, o commandOptions, scope string, resul
 	if err := validateSteeringFlags(cmd, o, steering); err != nil {
 		return refuse(2, "QL58", "mode_usage")
 	}
-	if o.Mode == "live" && steering && o.Agent != "scripted" && (!scriptedSteeringFlags() || slices.Contains(o.Seams, "live-agent=none")) {
+	if o.Mode == "live" && steering && o.Agent != "scripted" && scriptedSteeringFlags() && slices.Contains(o.Seams, "live-agent=none") {
 		return refuse(2, "QL1", "mode_usage")
 	}
 	validCap, capErr := regexp.MatchString(`^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$`, o.SteeringCap)
@@ -157,14 +157,11 @@ func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 	d.LiveSource = func(p grade.Planned, w *throwaway.Workspace, masker *record.Masker) (observe.LiveSource, func() error, error) {
 		o.RecordTo = p.RecordTo
 		if o.Mode == "replay" {
-			source, close, err := newReplayCommandSource(o, p, w, masker, checkedRelay, replaySet)
-			var refusal *unconfined.RelayRefusal
-			if errors.As(err, &refusal) {
-				err = errors.Join(&grade.Error{Code: 70, Rule: "QL29", Cause: refusal.Cause}, err)
-			}
-			return source, close, err
+			source, close, err := newReplaySource(o, p, w, masker, checkedRelay, replaySet)
+			return source, close, classifyRelayRefusal(err)
 		}
-		return newLiveCommandSource(o, p, w, masker, checkedRelay)
+		source, close, err := newLiveSource(o, p, w, masker, checkedRelay)
+		return source, close, classifyRelayRefusal(err)
 	}
 	if f, ok := o.Input.(*os.File); ok && liveApprovalTerminal(f) {
 		d.LiveConfirm = func() (bool, error) {
@@ -229,6 +226,24 @@ func liveYes(r io.Reader) (bool, error) {
 			return false, nil
 		}
 	}
+}
+
+// newLiveSource and newReplaySource are the seams tests replace to inject a
+// relay failure.
+var (
+	newLiveSource   = newLiveCommandSource
+	newReplaySource = newReplayCommandSource
+)
+
+// classifyRelayRefusal gives a relay refusal its QL29 report in every mode
+// (QL59): without it a refusal from the relay start in a live grade is an
+// engine fault and loses its LS34 lines.
+func classifyRelayRefusal(err error) error {
+	var refusal *unconfined.RelayRefusal
+	if errors.As(err, &refusal) {
+		return errors.Join(&grade.Error{Code: 70, Rule: "QL29", Cause: refusal.Cause}, err)
+	}
+	return err
 }
 
 func livePreflightError(err error) error {

@@ -258,7 +258,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	interrupted := false
 	defer func() {
-		engineFault := code == 70 && err != nil
+		// A refusal of QL59's table is classified before the run is called an
+		// engine fault: it is no fault, and LS34 still asks for its lines.
+		engineFault := code == 70 && err != nil && !(o.Mode.IsLive() && isRefusalError(err))
 		add := func(rule string, cause error, fault bool) {
 			if cause != nil {
 				engineFault = engineFault || fault
@@ -415,6 +417,14 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 				engineFault = true
 				code = 70
 				err = errors.Join(err, printErr)
+			}
+		}
+		if steeringRun != nil && !engineFault && err == nil {
+			for _, line := range setupNotice(*steeringRun) {
+				if _, e := io.WriteString(d.Stderr, Escape(d.Masker.Mask(line))+"\n"); e != nil {
+					code = 70
+					err = errors.Join(err, e)
+				}
 			}
 		}
 		if steeringRun != nil && !o.JSON && !engineFault {
@@ -716,28 +726,26 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			if o.SteeringCap != "" {
 				o.steeringPlan.Cap = o.SteeringCap
 			}
-			if d.SteeringSampling != nil {
-				snapshot, snapshotErr := ReadSteeringSnapshot(trials, lock.Subject, s, steeringSampling, o.Scope)
-				if snapshotErr != nil {
-					return 70, snapshotErr
-				}
-				steeringSection = subjectObject(s["steering"])
-				steeringPreview = &record.SteeringInput{Agent: o.Agent, Tier: "live", Prompts: snapshot.Prompts, Pools: snapshot.Pools, Spent: "0"}
-				if snapshot.Frozen != nil {
-					digest := snapshot.Frozen.Digest
-					steeringPreview.FrozenBefore, steeringPreview.FrozenAfter = &digest, &digest
-				}
-				if o.Agent == "scripted" {
-					steeringPreview.Tier = "scripted"
-				}
-				state, stateErr := snapshot.planInput()
-				if stateErr != nil {
-					return 70, stateErr
-				}
-				state.ClaudeCode = o.steeringPlan.ClaudeCode
-				state.Agent, state.Script, state.Cap = o.steeringPlan.Agent, o.steeringPlan.Script, o.steeringPlan.Cap
-				o.steeringPlan = state
+			snapshot, snapshotErr := ReadSteeringSnapshot(trials, lock.Subject, s, steeringSampling, o.Scope)
+			if snapshotErr != nil {
+				return 70, snapshotErr
 			}
+			steeringSection = subjectObject(s["steering"])
+			steeringPreview = &record.SteeringInput{Agent: o.Agent, Tier: "live", Prompts: snapshot.Prompts, Pools: snapshot.Pools, Spent: "0"}
+			if snapshot.Frozen != nil {
+				digest := snapshot.Frozen.Digest
+				steeringPreview.FrozenBefore, steeringPreview.FrozenAfter = &digest, &digest
+			}
+			if o.Agent == "scripted" {
+				steeringPreview.Tier = "scripted"
+			}
+			state, stateErr := snapshot.planInput()
+			if stateErr != nil {
+				return 70, stateErr
+			}
+			state.ClaudeCode = o.steeringPlan.ClaudeCode
+			state.Agent, state.Script, state.Cap = o.steeringPlan.Agent, o.steeringPlan.Script, o.steeringPlan.Cap
+			o.steeringPlan = state
 			launches, e := trials.Launches(lock.Subject)
 			if e != nil {
 				return 70, e
@@ -1339,7 +1347,7 @@ func classify(err error) *Error {
 		return failure(70, fault.Rule, "record cannot be built")
 	}
 	var pf *plan.Fault
-	if errors.As(err, &pf) && pf.Rule == "QE16" {
+	if errors.As(err, &pf) && (pf.Rule == "QE16" || pf.Rule == "QL21") {
 		return failure(70, pf.Rule, pf.Cause)
 	}
 	var sourceFault interface{ RuleID() string }
@@ -1544,6 +1552,33 @@ func completeRelayEndChecks(p plan.Plan, checks []collect.Check, cause string, c
 	}
 
 	return checks
+}
+
+// isRefusalError reports whether err is a refusal of QL59's table: a
+// classified *Error, or the QL21 fault a source hook returns for a changed
+// copy. A joined error counts by its first member, where a refusal puts its own
+// classified error ahead of the cause and a cleanup fault puts itself ahead of
+// the refusal it follows.
+func isRefusalError(err error) bool {
+	for ; err != nil; err = unwrapFirst(err) {
+		switch e := err.(type) {
+		case *Error:
+			return isLiveRefusal(e)
+		case *plan.Fault:
+			return e.Rule == "QL21" && e.Cause == "copy_changed"
+		}
+	}
+	return false
+}
+
+func unwrapFirst(err error) error {
+	if j, ok := err.(interface{ Unwrap() []error }); ok {
+		if members := j.Unwrap(); len(members) > 0 {
+			return members[0]
+		}
+		return nil
+	}
+	return errors.Unwrap(err)
 }
 
 // isLiveRefusal restricts the report to the rejection points of QL59.

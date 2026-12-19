@@ -19,3 +19,6 @@ var RunSteeringTrial = runSteeringTrial
 var SteeringTrialFacts = steeringTrialFacts
 
 type SteeringTrial = steeringTrial
+
+// RunCommand runs the command in this process.
+var RunCommand = run

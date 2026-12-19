@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -46,6 +47,7 @@ func runSubject(input io.Reader, output io.Writer) error {
 				Name      string `json:"name"`
 				Arguments struct {
 					RPCError bool            `json:"rpc_error"`
+					Oversize bool            `json:"oversize"`
 					Message  json.RawMessage `json:"message"`
 				} `json:"arguments"`
 			} `json:"params"`
@@ -77,6 +79,10 @@ func runSubject(input io.Reader, output io.Writer) error {
 				rpc := map[string]any{"code": -32000, "data": map[string]any{"ignored": true}}
 				if req.Params.Arguments.Message != nil {
 					rpc["message"] = req.Params.Arguments.Message
+				}
+				if req.Params.Arguments.Oversize {
+					// A little past QL48's message bound once enveloped.
+					rpc["message"] = strings.Repeat("m", 1<<20)
 				}
 				response["error"] = rpc
 				break

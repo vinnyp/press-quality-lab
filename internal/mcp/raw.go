@@ -9,6 +9,23 @@ import (
 // complete object. It locates token spans only; all semantic reads use the
 // strict value. String escapes cannot introduce structural delimiters.
 func rawMembers(data []byte) map[string]json.RawMessage {
+	return rawMembersBound(data, MessageBound)
+}
+
+// rawMembersBound is rawMembers for a line read under bound, so a member key
+// longer than MessageBound in a wider-bound line is still located.
+func rawMembersBound(data []byte, bound int) map[string]json.RawMessage {
+	return rawMembersScan(data, bound, false)
+}
+
+// rawLeadingMembers locates the members of a line's truncated prefix whose
+// value ended before the cut (a comma follows), so a value the cut split is
+// never taken for the whole value.
+func rawLeadingMembers(prefix []byte) map[string]json.RawMessage {
+	return rawMembersScan(prefix, MessageBound, true)
+}
+
+func rawMembersScan(data []byte, bound int, completeOnly bool) map[string]json.RawMessage {
 	out := make(map[string]json.RawMessage)
 	i := rawSpace(data, 0)
 	if i >= len(data) || data[i] != '{' {
@@ -21,7 +38,7 @@ func rawMembers(data []byte) map[string]json.RawMessage {
 			return out
 		}
 		end := rawEnd(data, i)
-		key, valid := strictjson.Read(data[i:end], rpcBounds(), nil)
+		key, valid := strictjson.Read(data[i:end], rpcBoundsFor(bound), nil)
 		name, ok := key.(string)
 		if !valid || !ok {
 			return out
@@ -32,8 +49,11 @@ func rawMembers(data []byte) map[string]json.RawMessage {
 		}
 		i = rawSpace(data, i+1)
 		end = rawEnd(data, i)
-		out[name] = data[i:end]
+		value := data[i:end]
 		i = rawSpace(data, end)
+		if !completeOnly || (i < len(data) && (data[i] == ',' || data[i] == '}')) {
+			out[name] = value
+		}
 		if i >= len(data) || data[i] != ',' {
 			return out
 		}
@@ -74,6 +94,9 @@ func rawEnd(data []byte, i int) int {
 		b := data[i]
 		if quoted {
 			if b == '\\' {
+				if i+1 >= len(data) {
+					return len(data)
+				}
 				i++
 			} else if b == '"' {
 				quoted = false

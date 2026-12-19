@@ -38,7 +38,23 @@ func buildLive(t testing.TB, root, form string) string {
 	t.Helper()
 	return buildLiveFromManifest(t, root, liveManifestPath, form)
 }
+
+// BuildLiveFromManifestWithFile is BuildLiveFromManifest with one runner-owned
+// source file added to the build through Go's overlay. The digest check reads
+// the sealed sources alone, exactly as for BuildLiveFromManifest.
+func BuildLiveFromManifestWithFile(t testing.TB, manifestPath, form, extra string) string {
+	t.Helper()
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("locate live forms")
+	}
+	return buildLiveWith(t, filepath.Join(filepath.Dir(file), "../.."), manifestPath, form, extra)
+}
 func buildLiveFromManifest(t testing.TB, root, manifestPath, form string) string {
+	t.Helper()
+	return buildLiveWith(t, root, manifestPath, form, "")
+}
+func buildLiveWith(t testing.TB, root, manifestPath, form, extra string) string {
 	t.Helper()
 	var manifest map[string]string
 	if err := json.Unmarshal(read(t, filepath.Join(root, manifestPath)), &manifest); err != nil {
@@ -63,7 +79,11 @@ func buildLiveFromManifest(t testing.TB, root, manifestPath, form string) string
 		t.Fatal(err)
 	}
 	binary := filepath.Join(t.TempDir(), "live-subject")
-	suitebuild.Build(t, "testdata/live-subject", tag, binary)
+	if extra == "" {
+		suitebuild.Build(t, "testdata/live-subject", tag, binary)
+	} else {
+		suitebuild.BuildWithFile(t, "testdata/live-subject", tag, binary, extra)
+	}
 	return binary
 }
 func checkLiveDigest(source string, files []string, want string) error {
