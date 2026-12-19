@@ -1,1 +1,1 @@
-case-243 oversized JSON-RPC error: the engine counts subject_faulted where the case expects subject_error (the message exceeds the MCP message bound, so the line is cut)
+# No case is pending (U15 requires the list empty).

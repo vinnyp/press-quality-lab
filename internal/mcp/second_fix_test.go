@@ -321,11 +321,11 @@ func (secondMemoryInput) SetWriteDeadline(time.Time) error { return nil }
 
 func TestSecondPrefixDepth(t *testing.T) {
 	prefix := `{"value":` + strings.Repeat("[", 511) + `0` + strings.Repeat("]", 511) + `,"method":"notice"}`
-	if !prefixMethod([]byte(prefix)) {
+	if !prefixMethod([]byte(prefix), MessageBound) {
 		t.Fatal("at limit prefix missing")
 	}
 	prefix = `{"value":` + strings.Repeat("[", 512) + `0` + strings.Repeat("]", 512) + `,"method":"notice"}`
-	if prefixMethod([]byte(prefix)) {
+	if prefixMethod([]byte(prefix), MessageBound) {
 		t.Fatal("prefix depth bound ignored")
 	}
 }

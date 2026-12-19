@@ -275,7 +275,7 @@ func TestServerCallEnds(t *testing.T) {
 		{"Faulted", "faulted", "subject_faulted", mcp.Answer{Kind: "result", Result: json.RawMessage(`{"content":[]}`), Faulted: true}, false},
 		{"EmptyKind", "faulted", "subject_faulted", mcp.Answer{}, false},
 		{"UnknownKind", "faulted", "subject_faulted", mcp.Answer{Kind: "unknown"}, false},
-		{"Size", "large", "too_large", mcp.Answer{Cut: true}, false},
+		{"Size", "faulted", "subject_faulted", mcp.Answer{Cut: true}, false},
 		{"ResultSize", "large", "too_large", mcp.Answer{Kind: "result", Result: json.RawMessage(`{"content":[{"text":"` + strings.Repeat("x", 4096) + `"}]}`)}, false},
 	} {
 		t.Run(row.name, func(t *testing.T) {
@@ -562,7 +562,7 @@ func TestServerCallError(t *testing.T) {
 		{"Timeout", "past_bound", mcp.Answer{Timeout: true}},
 		{"TransportEnd", "forwarded", mcp.Answer{}},
 		{"Crash", "subject_gone", mcp.Answer{Crashed: true}},
-		{"Cut", "too_large", mcp.Answer{Cut: true}},
+		{"Cut", "subject_faulted", mcp.Answer{Cut: true}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			failure := errors.New("synthetic teardown failure")

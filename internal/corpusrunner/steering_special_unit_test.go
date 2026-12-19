@@ -122,7 +122,7 @@ func TestSteeringSpecialCasesNeedTheirBehaviour(t *testing.T) {
 	}
 	engine := steeringBinary(t)
 	sealed := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
-	for _, id := range []string{"case-238", "case-239", "case-241", "case-244"} {
+	for _, id := range []string{"case-238", "case-239", "case-241", "case-243", "case-244"} {
 		t.Run(id, func(t *testing.T) {
 			source := filepath.Join(steeringKit, "cases", id)
 			if !steeringSpecialCase(u19Read(t, filepath.Join(source, "case.json"))) {
@@ -132,5 +132,17 @@ func TestSteeringSpecialCasesNeedTheirBehaviour(t *testing.T) {
 				t.Fatal("the case passed without its extra behaviour")
 			}
 		})
+	}
+}
+
+// The plan's U15 requires the steering pending list to hold no entry: every
+// steering case must pass.
+func TestSteeringPendingListIsEmpty(t *testing.T) {
+	raw, err := os.ReadFile("steering-pending.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pending := steeringPending(t, string(raw)); len(pending) != 0 {
+		t.Fatalf("steering pending list is not empty: %v", pending)
 	}
 }

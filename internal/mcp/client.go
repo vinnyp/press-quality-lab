@@ -25,6 +25,12 @@ import (
 // MessageBound is QL48's bound on a JSON-RPC message, including its envelope.
 const MessageBound = 1 << 20
 
+// ToolReplyBound is the engine's own bound on the reply line to one tools/call
+// when a caller asks for it with Options.ToolReplyBound. Steering 1.0 reads a
+// subject's reply this far (harness.md, readings item 59); QL48's MessageBound
+// is not applied to it. Conformance grading leaves the option zero.
+const ToolReplyBound = listingBound
+
 // listingBound is an engine-internal bound on cumulative listing message bytes.
 const listingBound = 16 * MessageBound
 
@@ -95,6 +101,9 @@ type Options struct {
 	// Relaunch supplies a new server segment environment after discovery ended a launch.
 	Relaunch func() ([]string, error)
 	Budget   Budget
+	// ToolReplyBound, when positive, replaces MessageBound as the bound on the
+	// reply line to a tools/call exchange. Zero keeps QL48's MessageBound.
+	ToolReplyBound int
 }
 
 // EndReason keeps simultaneous end observations without choosing between them.
@@ -467,6 +476,10 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 	var line []byte
 	lineCut := false
 	exited := false
+	replyBound := MessageBound
+	if method == "tools/call" && c.options.ToolReplyBound > MessageBound {
+		replyBound = c.options.ToolReplyBound
+	}
 	for {
 		a.Timing, err = c.measure()
 		if err != nil {
@@ -507,13 +520,13 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 		if terminated {
 			part = part[:len(part)-1]
 		}
-		available := MessageBound - len(line)
+		available := replyBound - len(line)
 		line = append(line, part[:min(len(part), available)]...)
 		if len(part) > available {
 			lineCut = true
 		}
 		if terminated && lineCut {
-			if !prefixMethod(line) {
+			if !prefixMethod(line, replyBound) {
 				a.Cut = true
 				a.Message = line
 				return a, nil
@@ -555,7 +568,7 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 			}
 			continue
 		}
-		value, valid := strictjson.Read(line, rpcBounds(), nil)
+		value, valid := strictjson.Read(line, rpcBoundsFor(replyBound), nil)
 		obj, object := value.(strictjson.Object)
 		version, versionOK := obj["jsonrpc"].(string)
 		if !valid || !object || !versionOK || version != "2.0" {
@@ -657,8 +670,10 @@ func (c *Client) exchange(method string, params map[string]any, start time.Time,
 	}
 }
 
-func rpcBounds() strictjson.Bounds {
-	return strictjson.Bounds{Bytes: MessageBound, Depth: 512, NumberChars: MessageBound, ExponentDigits: MessageBound}
+func rpcBounds() strictjson.Bounds { return rpcBoundsFor(MessageBound) }
+
+func rpcBoundsFor(bound int) strictjson.Bounds {
+	return strictjson.Bounds{Bytes: bound, Depth: 512, NumberChars: bound, ExponentDigits: bound}
 }
 func requestID(v any) bool {
 	switch v.(type) {
@@ -694,12 +709,12 @@ func (h *prefixHook) Child(name string) (strictjson.Hook, bool) {
 }
 func (*prefixHook) Item() strictjson.Hook { return nil }
 func (*prefixHook) End(int) bool          { return true }
-func prefixMethod(line []byte) bool {
+func prefixMethod(line []byte, bound int) bool {
 	for n := 0; n < 3 && len(line) > 0 && !utf8.Valid(line); n++ {
 		line = line[:len(line)-1]
 	}
 	h := &prefixHook{}
-	_, _ = strictjson.Read(line, rpcBounds(), h)
+	_, _ = strictjson.Read(line, rpcBoundsFor(bound), h)
 	return h.method
 }
 
