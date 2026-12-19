@@ -293,6 +293,9 @@ func TestReleasedSteeringFirstRunStoresList(t *testing.T) {
 	if code != 4 || !reflect.DeepEqual(stop, want) {
 		t.Fatalf("first run: exit %d stop=%s out=%s", code, strictjson.Write(stop), out)
 	}
+	if !bytes.Contains(diag, []byte("Setup succeeded")) {
+		t.Fatalf("the first run did not say setup succeeded: %s", diag)
+	}
 	if n := f.sessions(t); n != 0 {
 		t.Fatalf("a run at cap 0 started %d sessions", n)
 	}
@@ -338,6 +341,9 @@ func TestReleasedSteeringCapReached(t *testing.T) {
 	stop := releasedStop(t, diag)
 	if code != 4 || stop["stop"] != "cap_reached" || stop["trials"] != strictjson.Number("1") || stop["complete"] != false {
 		t.Fatalf("cap run: exit %d stop=%s out=%s diag=%s", code, strictjson.Write(stop), out, diag)
+	}
+	if bytes.Contains(diag, []byte("Setup succeeded")) {
+		t.Fatalf("a run that ran a trial said setup succeeded: %s", diag)
 	}
 	if n := f.sessions(t); n != 1 {
 		t.Fatalf("got %d sessions, want exactly the one trial", n)
