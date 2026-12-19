@@ -180,15 +180,23 @@ func liveReportValue(v strictjson.Object) any {
 }
 
 // planNotices returns KTD15's notices for a stated steering plan: the real
-// spending limit, which the approval string cannot show (its totals are 0:0
-// for the scope steering), and a missing Claude credential. They go to standard
+// spending limit, which the approval string cannot show (its totals leave out the
+// steering figures), and a missing Claude credential. They go to standard
 // error only and name the variable, never a value.
 func planNotices(doc strictjson.Object, claudeEnv string, claudeSet bool) []string {
 	block := subjectObject(doc["steering"])
 	if block == nil {
 		return nil
 	}
-	notes := []string{fmt.Sprintf("Spending limit for this approval: cap %v, worst case %v, subject API calls at most %v. The approval string above shows 0:0 for this scope.", block["cap"], block["worst_case"], block["subject_calls_max"])}
+	capText := "no cap"
+	if block["cap"] != nil {
+		capText = fmt.Sprintf("cap %v", block["cap"])
+	}
+	line := fmt.Sprintf("Spending limit for this approval: %s, worst case %v, subject API calls at most %v. The calls and cost in the approval string do not include these steering limits: they are 0:0 for the scope steering alone and count only the other scopes otherwise.", capText, block["worst_case"], block["subject_calls_max"])
+	if block["cap"] == nil {
+		line += " A non-interactive grade of this plan without --steering-cap is refused (steering_cap_missing)."
+	}
+	notes := []string{line}
 	if claudeEnv != "" && !claudeSet {
 		notes = append(notes, "The Claude credential variable "+claudeEnv+" is unset or empty. The approval will accept any Claude credential.")
 	}

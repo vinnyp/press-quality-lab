@@ -58,7 +58,7 @@ func TestApprovalLimitsEqualStatedPlan(t *testing.T) {
 	if !strings.Contains(stderr.String(), want) {
 		t.Fatalf("stderr lacks the plan's figures %q: %q", want, stderr.String())
 	}
-	if approval == "" || !strings.Contains(stderr.String(), "shows 0:0") {
+	if approval == "" || !strings.Contains(stderr.String(), "they are 0:0 for the scope steering alone") {
 		t.Fatalf("notice does not explain the approval string: %q", stderr.String())
 	}
 }
@@ -133,9 +133,32 @@ func TestLimitsNoticeUsesEachFigureOnce(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("notices = %q", got)
 	}
-	const want = "Spending limit for this approval: cap 37, worst case 121.38, subject API calls at most 41. The approval string above shows 0:0 for this scope."
+	const want = "Spending limit for this approval: cap 37, worst case 121.38, subject API calls at most 41. " + totalsSentence
 	if got[0] != want {
 		t.Fatalf("notice = %q\nwant   = %q", got[0], want)
+	}
+}
+
+// The sentence about the approval string is true for the scope steering alone
+// and for a mixed scope, with or without --json, so it claims neither that the
+// string is printed nor that the totals are always 0:0.
+const totalsSentence = "The calls and cost in the approval string do not include these steering limits: they are 0:0 for the scope steering alone and count only the other scopes otherwise."
+
+func TestLimitsNoticeNullCapAndMixedScope(t *testing.T) {
+	doc := strictjson.Object{"scopes": strictjson.Array{"conformance", "steering"}, "steering": strictjson.Object{
+		"cap": nil, "worst_case": "121.38", "subject_calls_max": strictjson.Number("41"),
+	}}
+	got := planNotices(doc, "", true)
+	const want = "Spending limit for this approval: no cap, worst case 121.38, subject API calls at most 41. " + totalsSentence + " A non-interactive grade of this plan without --steering-cap is refused (steering_cap_missing)."
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("notices = %q\nwant      %q", got, want)
+	}
+	if strings.Contains(got[0], "<nil>") || strings.Contains(got[0], "shows 0:0") {
+		t.Fatalf("notice is false for a mixed scope: %q", got[0])
+	}
+	doc["steering"].(strictjson.Object)["cap"] = "0"
+	if got = planNotices(doc, "", true); len(got) != 1 || strings.Contains(got[0], "no cap") || strings.Contains(got[0], "steering_cap_missing") || !strings.Contains(got[0], "cap 0,") {
+		t.Fatalf("cap 0 is a cap: %q", got)
 	}
 }
 
