@@ -40,7 +40,7 @@ If the subject's tools change later, the next run records the new list and stops
 
 `pql` adds three lines to standard error, for the live steering path only. They change no report, plan, scorecard or standard output.
 
-- A plan-only run prints a line beside the approval string with the plan's cap, its worst case and its `subject_calls_max`, because the string's own figures are `0:0` for this scope.
+- A plan-only run prints a line with the plan's cap (or `no cap`), its worst case and its `subject_calls_max`, because the calls and cost in the approval string leave out the steering limits: they read `0:0` for the scope `steering` alone and count only the other scopes otherwise. With no cap, the line also says a non-interactive grade of the plan is refused with `steering_cap_missing`.
 - A plan-only run prints a line naming the declared Claude credential variable when it is unset or empty. It never prints a value. A plan stated with the variable unset binds no Claude credential, so its approval accepts any Claude credential (LS44). Set the variable and plan again if you want the approval tied to one.
 - When a first run stops with `condition_changed` and no tool list was stored before it, a line says the setup succeeded and that the next step is a new plan. A later change of the list does not print it.
 
