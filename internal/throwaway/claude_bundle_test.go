@@ -445,3 +445,26 @@ func TestStageClaudeMissingExecutableIsDistinguishable(t *testing.T) {
 		})
 	}
 }
+
+// E-23: the executable removed while the copy runs is still the missing-executable refusal.
+func TestStageClaudeExecutableRemovedDuringCopy(t *testing.T) {
+	for _, kind := range []string{"bundle", "standalone"} {
+		t.Run(kind, func(t *testing.T) {
+			source, executable, w := claudeFixture(t)
+			if kind == "standalone" {
+				executable = filepath.Join(t.TempDir(), "claude")
+				claudeWrite(t, executable, "binary", 0751)
+				source = filepath.Dir(executable)
+			}
+			_ = source
+			_, _, err := w.stageClaude(executable, func(string) {
+				if err := os.Remove(executable); err != nil && !errors.Is(err, os.ErrNotExist) {
+					t.Fatal(err)
+				}
+			})
+			if err == nil || !errors.Is(err, ErrClaudeExecutableMissing) {
+				t.Fatalf("removal during copy not classified as missing executable: %v", err)
+			}
+		})
+	}
+}

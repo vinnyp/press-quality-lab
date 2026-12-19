@@ -58,6 +58,7 @@ func (w *Workspace) stageClaudeWithDirectoryOpen(executable string, beforeOpen, 
 	if _, statErr := os.Lstat(executable); errors.Is(statErr, os.ErrNotExist) {
 		return c, "", fmt.Errorf("%w: %w", ErrClaudeExecutableMissing, statErr)
 	}
+	defer func() { err = classifyClaudeCopyError(executable, err) }()
 	directory, err := os.MkdirTemp(w.path, "staging-claude-")
 	if err != nil {
 		return c, "", err
@@ -95,6 +96,19 @@ func (w *Workspace) stageClaudeWithDirectoryOpen(executable string, beforeOpen, 
 	w.RecordPath(c.Path)
 	c.Sum, err = DigestClaude(c.Path)
 	return c, copiedBundle, err
+}
+
+// classifyClaudeCopyError applies E-23 after a failed copy: an executable
+// removed while the copy ran is the same refusal as one removed before it, not
+// an engine fault.
+func classifyClaudeCopyError(executable string, err error) error {
+	if err == nil || errors.Is(err, ErrClaudeExecutableMissing) {
+		return err
+	}
+	if _, statErr := os.Lstat(executable); errors.Is(statErr, os.ErrNotExist) {
+		return fmt.Errorf("%w: %w", ErrClaudeExecutableMissing, errors.Join(statErr, err))
+	}
+	return err
 }
 
 func copyClaudeEntry(bundleRoot, parent *os.Root, name, destination, relative string, beforeOpen, beforeDirectoryOpen func(string)) (err error) {
