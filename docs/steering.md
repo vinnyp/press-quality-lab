@@ -1,19 +1,75 @@
 # Grading steering
 
-A steering grade measures whether an agent under test picks a subject's tools for an authored prompt. This guide covers what a steering grade measures, how it is scoped, planned, approved and stored, what its scorecard shows, and how to run the scripted form that phase 6 ships.
+A steering grade measures whether an agent under test picks a subject's tools for an authored prompt. This guide covers what a steering grade measures, how to run it with Claude Code, how it is scoped, planned, approved and stored, what its scorecard shows, and how to run the scripted form the test corpus uses.
 
-The rules are steering collection specification 1.0, `docs/specs/steering-collection-1.0/` (clauses LS0 to LS46), together with conformance collection specification 1.3, `docs/specs/conformance-collection-1.3/` (family QL, `live-and-replay.md`). The two pair: a collector conforms to either only together with the other. Both are drafts until the owner ratifies and seals them. Where this guide and a specification differ, the specification governs.
+The rules are steering collection specification 1.0, `docs/specs/steering-collection-1.0/` (clauses LS0 to LS46), together with conformance collection specification 1.3, `docs/specs/conformance-collection-1.3/` (family QL, `live-and-replay.md`). The two pair: a collector conforms to either only together with the other. Both are sealed. Where this guide and a specification differ, the specification governs.
 
-## What a released build runs
+## Running a live steering grade
 
-A released build runs no live steering. Live steering with a real agent, Claude Code, comes in phase 7 (the plan's record, `docs/plans/2026-12-11-1225-feat-steering-collection-spec-plan.md`, KTD16). Until then:
+A live steering grade runs the installed Claude Code as the agent under test. Take these steps in order. The first run on a subject cannot start a trial, so the path has a setup run in it.
 
-- A released `pql` refuses every live scope that includes `steering`, the plan-only run included, with `mode_usage`, exit 2, before any plan is stated and before any nonce is issued (LS38, QL1, QL59 condition 4).
-- It refuses `--agent`, `--agent-script` and `--trial-store` in every mode with `mode_usage`, exit 2 (QL58, QL59 condition 1). A released build lists these flags for no mode.
-- It refuses every offline scope that includes `steering` the same way, in every build (QL1).
-- A replay grade accepts no steering scope (QL1).
+1. **Set the credential.** The subject file's `steering.credential.env` names an environment variable. Set it to the Claude subscription token you want the trials to use, in the shell that runs `pql`. `pql` passes the value to Claude Code as `CLAUDE_CODE_OAUTH_TOKEN` and to no other process (LS44). It never prints the value. Claude Code must be installed and found on `PATH` as a native executable, and the machine must have no managed Claude Code policy (see "Refusals before the plan").
+2. **Plan.** State the plan with a cap of `0`:
 
-The one way to run a steering grade today is the scripted agent, which only a `scripted` build offers (see "Running a scripted grade").
+   ```sh
+   pql grade <subject-file> --mode live --scope steering --steering-cap 0 --plan-only --json
+   ```
+
+   A subject with no stored tool list has no frozen list, so the plan states `frozen` as `null`, an empty forwarded set, and the trials every prompt would need. The worst case in this plan is a bound on trials that this run will not start.
+3. **Setup run.** Approve that plan with the string the plan prints (`<digest>:<calls>:<cost>:<nonce>`; for the scope `steering` the calls and cost parts read `0:0`, so check the figures `pql` prints beside the string, described below):
+
+   ```sh
+   pql grade <subject-file> --mode live --scope steering --steering-cap 0 --approve <digest>:0:0:<nonce>
+   ```
+
+   The run starts the subject's server once, records its tool list as the frozen list, and stops with `condition_changed` before any trial. A cap of `0` lets no trial start (LS43, LS45), so the setup run makes no model call. The server start counts against the subject's declared `calls_per_start`. The credential variable must be set for this run, but the setup run does not test the Claude login: no trial runs, so a token that is expired or wrong is found only by a later run.
+4. **Plan again.** Run the plan-only command again with the cap you intend to spend, for example `--steering-cap 15`. This plan has the frozen list's digest, the forwarded set, each live-safe writer and its most runs, each prompt's check id and trial counts, the most launches, `subject_calls_max` (the most calls the run can make to the subject's API) and three dollar figures.
+5. **Review.** Read the plan before you approve it:
+   - the prompts, and which tools the agent can call, with their declared effects (`writers` lists the live-safe writers);
+   - `subject_calls_max`;
+   - `expected`, `worst_case` and `per_trial_worst_case`, and `cap`.
+6. **Approve and run.** Give the grade the same flags as the plan-only run, with `--approve`. A non-interactive grade needs `--steering-cap`; an interactive one asks for the word `yes` and needs none.
+
+   ```sh
+   pql grade <subject-file> --mode live --scope steering --steering-cap 15 --approve <digest>:0:0:<nonce>
+   ```
+
+If the subject's tools change later, the next run records the new list and stops with `condition_changed` again. State a new plan from it. Every pool under the old condition stays in the store as an earlier pool (LS10).
+
+### What the notices on standard error say
+
+`pql` adds three lines to standard error, for the live steering path only. They change no report, plan, scorecard or standard output.
+
+- A plan-only run prints a line beside the approval string with the plan's cap, its worst case and its `subject_calls_max`, because the string's own figures are `0:0` for this scope.
+- A plan-only run prints a line naming the declared Claude credential variable when it is unset or empty. It never prints a value. A plan stated with the variable unset binds no Claude credential, so its approval accepts any Claude credential (LS44). Set the variable and plan again if you want the approval tied to one.
+- When a first run stops with `condition_changed` and no tool list was stored before it, a line says the setup succeeded and that the next step is a new plan. A later change of the list does not print it.
+
+### What to know before you approve
+
+- **The cap limits spending, not the worst case.** `--steering-cap` stops the next launch when the dollars charged so far plus that trial's worst case pass the cap (LS43). It does not lower the `worst_case` figure in a plan, and the first plan's worst case counts trials the setup run never starts. A trial that reports no cost is charged its worst case, $5.78 on `claude-sonnet-5-5`.
+- **The digest covers the executable only.** The plan states the path, the digest and the version of the Claude Code executable. When Claude Code is a macOS app bundle, `pql` copies the whole bundle, because the system kills a lone copy of its executable (errata E-11), but the digest identifies the executable alone, not the rest of the bundle.
+- **A stop can take about 30 seconds.** An interrupt or a stop kind such as `cap_reached` lets a forwarded call that is under way finish, and a call is bounded at 30 seconds (LS16).
+- **A crash leaves a process behind, and the next run stops it.** Every live run begins by recovering launches of the same subject file that have no result: a process still running is stopped, and its trial is stored as errored under `recovered` and charged its worst case (LS33). Run `pql` once more before you look for stray Claude Code processes by hand.
+- **A trial can hold real data.** The store keeps transcripts that may hold tool results from the live account. See "The trial store".
+
+### Refusals before the plan
+
+Each refusal below exits 2 with its cause in the report's `refusal`. The first three and `mode_usage` come before the plan is stated. A cause can have more than one reason; the report names the rule.
+
+- `steering_declarations_missing`: the subject file is not version `1.2`, has no `steering` object, or its `live.mcp` is `"none"` or a placeholder.
+- `model_unpriced`: the `model` is not one of the three in the price table.
+- `agent_policy_managed`: the machine has managed Claude Code policy, a managed settings file or an MDM preference of the kinds LS15 lists. `pql` does not run Claude Code there. Settings that an organization's server delivers leave no file and are not found.
+- `agent_unavailable`: `claude` is not on `PATH`, resolves to something that is not a native executable (a script is not supported), or its `--version` run fails, times out after 10 seconds or prints nothing.
+- `key_missing`: in a grade, not a plan-only run, a credential variable is unset or empty. This covers the Claude credential's variable and each of the subject's own.
+- `steering_cap_missing`: a non-interactive grade has a plan with no cap.
+- `approval_mismatch`: the flags, the subject file, or a bound credential value differ from the plan-only run's. An approval made with one Claude credential does not run with another.
+- `mode_usage`: a flag or scope the mode does not take, such as `--steering-cap` without a steering scope, a cap that is not a plain decimal, or `--record-to` with the scope `steering`.
+
+Two refusals exit 70 after the plan: `copy_changed`, when the copy of Claude Code, or of `pql-relay`, no longer has the approved digest, and `subject_locked`, when another live run holds the lock on the same subject file. An exit 70 with no refusal cause and a message about a bundle means `pql` could not copy the Claude Code app bundle.
+
+### Claude Code's standard error
+
+Claude Code's standard error has no total byte bound. `pql` scans all of it for the Claude credential as it arrives, keeps at most 1 MiB of it plus a 4 KiB tail for diagnostics, and the trial's time limit bounds the total (errata E-22).
 
 ## What a steering grade measures
 
@@ -120,7 +176,7 @@ A script that cannot be read or fails its schema is refused with `agent_script_u
 
 ## Running a scripted grade
 
-Only a `scripted` build offers the scripted agent. Build `pql` and `pql-relay` from one clean checkout, both with the tag (the relay refuses a build that differs from `pql`'s):
+Only a `scripted` build offers the scripted agent; a released build refuses `--agent`, `--agent-script` and `--trial-store` (QL58). Build `pql` and `pql-relay` from one clean checkout, both with the tag (the relay refuses a build that differs from `pql`'s):
 
 ```sh
 GOTOOLCHAIN=local go build -tags scripted -o "$BIN/pql" ./cmd/pql
@@ -150,11 +206,8 @@ PQL_LIVE_CORPUS=1 GOTOOLCHAIN=local GOPROXY=off GOFLAGS=-mod=readonly \
 
 The test builds the scripted `pql`, runs the case's plan-only, approval and grade against the synthetic subject, and compares the whole record, report and scorecard with the case's expected result. Leave off the `-run` pattern to walk every case; `./check.sh` does this.
 
-To see the released refusal, run a released `pql` with `--mode live --scope steering --plan-only --json` and any subject file path. It exits 2 with `refusal` `{"rule": "QL1", "cause": "mode_usage"}`.
-
 ## What a steering grade cannot show
 
-- It does not run a live agent in phase 6, so no steering number from a released build exists.
 - With a live agent, Claude Code reports no sampling, so a baseline cannot say whether two runs sampled alike (LS8, `readings.md`).
 - A trial's cost, the isolation proof and the agent's behavior depend on the Claude Code version. The version is recorded per trial and is not part of the condition, so one verdict can span versions (LS11, LS36).
 - Settings an organization's server delivers to a Team or Enterprise credential leave no file the engine can check (LS15).

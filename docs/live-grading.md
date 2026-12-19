@@ -10,7 +10,7 @@ The rules are family QL of collection specification 1.2, `docs/specs/conformance
 - It runs the subject with no confinement, on any operating system, with your privileges and your real key. Its computations run the same way. Its standing is `none`: neither named nor flagged. Before the grade, `pql` warns about this on standard error.
 - The subject runs in a fresh home, set by environment only. The engine builds each process's environment from nothing: `HOME`, the XDG directories, `TMPDIR`, a short `PATH` of `/usr/bin:/bin`, `LANG`, `LC_ALL` and `TZ`, plus the variables the subject file declares, and on macOS `__CF_USER_TEXT_ENCODING`. A credential variable is passed only to a command or tool the file declares to need it. A subject that needs a program outside `/usr/bin` and `/bin` cannot be graded live.
 - Every API request the subject makes through its base URL goes through a relay. The relay records each exchange with secrets masked and puts it in one class: answered, remote-failed, remote-refused, injected, foreign or unmatched. Expected values come from what the API actually returned.
-- Live and replay grades accept only the scopes `conformance` and `conformance+destructive`. Write the second as `--scope conformance+destructive`. Any other scope is refused with exit 2. An offline grade separates scope tokens with a comma (`--scope conformance,destructive`); a live or replay grade writes them joined by `+`, and the comma form is refused there.
+- A replay grade accepts only the scopes `conformance` and `conformance+destructive`. A live grade accepts those and the steering scopes `steering`, `conformance+steering` and `conformance+destructive+steering`. Write them joined by `+`, as in `--scope conformance+destructive`. Any other scope is refused with exit 2. An offline grade separates scope tokens with a comma (`--scope conformance,destructive`); a live or replay grade writes them joined by `+`, and the comma form is refused there.
 - An offline grade is unchanged. A subject file's `live` section does nothing in an offline grade.
 
 ## Install both programs
@@ -62,7 +62,7 @@ A live grade costs real calls and, at the real API, can change data. It does not
 
 Without `--approve`, the engine shows the plan on standard error and asks for the word `yes` on standard input. It accepts the answer only when standard input is a terminal. A non-interactive grade with no `--approve` is refused.
 
-A mixed scope that includes `steering` adds a `steering` block to the stated plan, a dollar cap (`--steering-cap`) and a trial store. `docs/steering.md` describes them. A released build refuses every live steering scope.
+A mixed scope that includes `steering` adds a `steering` block to the stated plan, a dollar cap (`--steering-cap`) and a trial store. `docs/steering.md` describes them. A released build runs them with the installed Claude Code.
 
 The plan always carries these notices where they apply: discovery makes no API call; stop every other user of the real subject and every other write to the account during the grade; the canary bad key is sent to the real API as a failed login, which can lock the account; writers change the account's data.
 
