@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/grade"
@@ -20,7 +21,7 @@ func TestLiveSourceClassifiesRelayRefusalInEveryMode(t *testing.T) {
 	t.Cleanup(func() { newLiveSource, newReplaySource = savedLive, savedReplay })
 	for _, mode := range []string{"live", "replay"} {
 		for _, cause := range []string{"relay_bind", "copy_changed"} {
-			t.Run(mode+"/"+cause, func(t *testing.T) {
+			t.Run(mode+"_"+cause, func(t *testing.T) {
 				detail := errors.New("synthetic relay detail")
 				fail := &unconfined.RelayRefusal{Cause: cause, Err: detail}
 				newLiveSource = func(commandOptions, grade.Planned, *throwaway.Workspace, *record.Masker, *unconfined.CheckedRelay) (observe.LiveSource, func() error, error) {
@@ -49,4 +50,23 @@ func TestLiveSourceClassifiesRelayRefusalInEveryMode(t *testing.T) {
 	if classifyRelayRefusal(other) != other {
 		t.Fatal("a plain error was wrapped")
 	}
+}
+
+// StubLiveSourceRefusal makes the live source hook fail the way the relay
+// start does: a relay refusal joined with its cleanup error. A test binary has
+// no sibling relay executable, so the relay preflight is replaced with a fixed
+// digest; the source hook is the seam under test.
+func StubLiveSourceRefusal(cause string) (restore func()) {
+	savedSource, savedDependencies := newLiveSource, collectionDependencies
+	newLiveSource = func(commandOptions, grade.Planned, *throwaway.Workspace, *record.Masker, *unconfined.CheckedRelay) (observe.LiveSource, func() error, error) {
+		return nil, nil, errors.Join(&unconfined.RelayRefusal{Cause: cause, Err: errors.New("synthetic relay detail")}, errors.New("synthetic cleanup"))
+	}
+	collectionDependencies = func(o commandOptions) grade.Dependencies {
+		d := savedDependencies(o)
+		d.LivePreflight = func(*throwaway.Workspace) (string, func() (bool, error), error) {
+			return strings.Repeat("ab", 32), func() (bool, error) { return false, nil }, nil
+		}
+		return d
+	}
+	return func() { newLiveSource, collectionDependencies = savedSource, savedDependencies }
 }
