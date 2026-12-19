@@ -42,6 +42,7 @@ func TestSteeringWalkingCorpus(t *testing.T) {
 		t.Fatal(err)
 	}
 	pending := steeringPending(t, string(raw))
+	special := formtest.BuildLiveFromManifestWithFile(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering", steeringOverlayFile)
 	phases := steeringPhases(t, steeringKit)
 	ids := make([]string, 0, len(phases))
 	for id := range phases {
@@ -55,8 +56,17 @@ func TestSteeringWalkingCorpus(t *testing.T) {
 		}
 		scheduled[id] = true
 		t.Run(id, func(t *testing.T) {
+			defer func() {
+				if err := steeringDriverSkipError(id, t.Skipped()); err != nil {
+					t.Error(err)
+				}
+			}()
 			source := filepath.Join(steeringKit, "cases", id)
-			failure := steeringWalkCase(t, engine, binary, source)
+			caseBinary := binary
+			if steeringSpecialCase(u19Read(t, filepath.Join(source, "case.json"))) {
+				caseBinary = special
+			}
+			failure := steeringWalkCase(t, engine, caseBinary, source)
 			if failure != nil {
 				t.Logf("%s %v", id, failure)
 			}
@@ -97,9 +107,12 @@ func steeringWalkCase(t *testing.T, engine, binary, source string) error {
 	t.Helper()
 	c := u19Read(t, filepath.Join(source, "case.json"))
 	steeringToolCount(c, u19Read(t, filepath.Join(source, "listing.json")))
-	jsonSteps := steeringExecute(t, engine, binary, source, c, true)
-	textSteps := steeringExecute(t, engine, binary, source, c, false)
+	jsonSteps, heldErr := steeringExecuteErr(t, engine, binary, source, c, true)
+	textSteps, textHeldErr := steeringExecuteErr(t, engine, binary, source, c, false)
 	var first error
+	if first = errors.Join(heldErr, textHeldErr); first != nil {
+		return first
+	}
 	for index, value := range list(c["steps"]) {
 		expected := object(object(value)["expect"])
 		actual := jsonSteps[index]
@@ -196,6 +209,18 @@ func steeringWrite(t testing.TB, path string, value any) {
 
 func steeringExecute(t *testing.T, engine, binary, source string, c map[string]any, jsonOutput bool) []map[string]any {
 	t.Helper()
+	results, err := steeringExecuteErr(t, engine, binary, source, c, jsonOutput)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return results
+}
+
+// steeringExecuteErr returns the runner's own finding about the run, the held
+// reply's, beside the steps' results. The corpus walk counts it as the case's
+// failure; every other caller stops on it.
+func steeringExecuteErr(t *testing.T, engine, binary, source string, c map[string]any, jsonOutput bool) ([]map[string]any, error) {
+	t.Helper()
 	home := t.TempDir()
 	account := t.TempDir()
 	live := c["phase"] == json.Number("7")
@@ -243,9 +268,17 @@ func steeringExecute(t *testing.T, engine, binary, source string, c map[string]a
 	runValues.seeds = seedFiles
 	seedPlanFilled := false
 	fixture := object(c["fixture"])
+	originHost := ""
 	cfg, credential := u19Config(t, map[string]any{"fixture": fixture["fake_api"], "switches": fixture["switches"]})
 	api := fakeapi.Start(t, cfg, false)
 	defer api.Close()
+	originHost = strings.TrimPrefix(api.URL, "http://")
+	var held *heldReplyAPI
+	sequenced := false
+	if live && steeringNeedsSession(steeringSpecialEdits(object(fixture["form_config"]))) {
+		held = startHeldReplyAPI(t, api.URL, filepath.Join(account, "steering-calls.jsonl"), steeringHeldReplyLimit)
+		originHost = strings.TrimPrefix(held.URL, "http://")
+	}
 	formConfig := fixture["form_config"]
 	results := []map[string]any{}
 	for index, value := range list(c["steps"]) {
@@ -258,12 +291,25 @@ func steeringExecute(t *testing.T, engine, binary, source string, c map[string]a
 		}
 		if live {
 			steeringInstallDriver(t, object(formConfig), &runValues)
+			if held != nil && !sequenced {
+				sequenced = true
+				sequenceLifetimeRequest(t, held, runValues.controlLog, account)
+			}
 		}
 		subjectDoc := u19Read(t, filepath.Join(source, stringField(step["subject_file"])))
 		subjectConfig := formConfig
+		special := []string(nil)
 		if live {
 			subjectConfig = maps.Clone(object(formConfig))
 			delete(object(subjectConfig), "driver")
+			if special = steeringSpecialEdits(object(formConfig)); len(special) > 0 {
+				object(subjectConfig)["overlay"] = slices.Clone(special)
+			}
+			if steeringNeedsSession(special) {
+				// The runner's API issues this credential, so its temporary copy of the
+				// subject file declares the response part (E-15).
+				object(subjectDoc["live"])["response_credentials"] = []any{map[string]any{"header": steeringIssuedHeader}}
+			}
 		}
 		object(object(subjectDoc["live"])["env"])["LIVE_SUBJECT_STEERING"] = spelling(subjectConfig)
 		steeringWrite(t, path, subjectDoc)
@@ -302,7 +348,7 @@ func steeringExecute(t *testing.T, engine, binary, source string, c map[string]a
 			args = append(args, "--seam", stringField(seam["name"])+"="+strings.ReplaceAll(stringField(seam["value"]), "{ACCOUNT_HOME}", account))
 		}
 		args = append(args, "--seam", "clock="+steeringClock)
-		args = append(args, "--seam", "origin-map=http://127.0.0.1:1="+strings.TrimPrefix(api.URL, "http://"))
+		args = append(args, "--seam", "origin-map=http://127.0.0.1:1="+originHost)
 		for _, value := range list(step["edits"]) {
 			edit := object(value)
 			if edit["store"] == "delete_transcript" {
@@ -449,7 +495,10 @@ func steeringExecute(t *testing.T, engine, binary, source string, c map[string]a
 		runValues.rememberPlans(object(actual["store"]), runValues.plan)
 		results = append(results, object(runValues.output(actual)))
 	}
-	return results
+	if held != nil {
+		return results, held.err()
+	}
+	return results, nil
 }
 
 func steeringCallLog(t testing.TB, account string) []any {

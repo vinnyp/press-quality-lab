@@ -54,8 +54,25 @@ func TestLiveDigestChangedByte(t *testing.T) {
 }
 
 func TestBuildLiveChangedSource(t *testing.T) {
+	testBuildLiveChangedSource(t, "TestBuildLiveChangedSource", "")
+}
+
+// KTD11: the overlay helper still checks the sealed sources' digest.
+func TestBuildLiveWithFileChangedSource(t *testing.T) {
+	extra := filepath.Join(t.TempDir(), "extra.go")
+	if err := os.WriteFile(extra, []byte("package main\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	testBuildLiveChangedSource(t, "TestBuildLiveWithFileChangedSource", extra)
+}
+
+func testBuildLiveChangedSource(t *testing.T, test, extra string) {
 	if root := os.Getenv("PQL_LIVE_CHANGED_ROOT"); root != "" {
-		buildLive(t, root, "misread_field")
+		if extra := os.Getenv("PQL_LIVE_CHANGED_EXTRA"); extra != "" {
+			buildLiveWith(t, root, liveManifestPath, "misread_field", extra)
+		} else {
+			buildLive(t, root, "misread_field")
+		}
 		return
 	}
 	root := t.TempDir()
@@ -82,13 +99,13 @@ func TestBuildLiveChangedSource(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.Command(os.Args[0], "-test.run=^TestBuildLiveChangedSource$")
+	cmd := exec.Command(os.Args[0], "-test.run=^"+test+"$")
 	for _, entry := range os.Environ() {
-		if !strings.HasPrefix(entry, "PQL_LIVE_CHANGED_ROOT=") {
+		if !strings.HasPrefix(entry, "PQL_LIVE_CHANGED_ROOT=") && !strings.HasPrefix(entry, "PQL_LIVE_CHANGED_EXTRA=") {
 			cmd.Env = append(cmd.Env, entry)
 		}
 	}
-	cmd.Env = append(cmd.Env, "PQL_LIVE_CHANGED_ROOT="+root)
+	cmd.Env = append(cmd.Env, "PQL_LIVE_CHANGED_ROOT="+root, "PQL_LIVE_CHANGED_EXTRA="+extra)
 	b, err := cmd.CombinedOutput()
 	if err == nil || !strings.Contains(string(b), "live form source digest differs from manifest") {
 		t.Fatalf("changed source: %v %s", err, b)

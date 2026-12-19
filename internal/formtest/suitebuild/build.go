@@ -80,6 +80,71 @@ func build(pkgDir, tags, out string) error {
 	return buildAt(root, pkgDir, tags, out, nil)
 }
 
+// OverlayName is the file name a runner-owned extra source takes in the package
+// BuildWithFile builds. It sorts after the package's own files, so its init
+// functions run after theirs.
+const OverlayName = "zz_runner_overlay.go"
+
+// BuildWithFile builds one repository package with one extra source file added
+// through Go's build overlay. The file appears in the package directory under
+// OverlayName; nothing on disk in the package changes, so the package's own
+// sources are the ones any digest check read. A package that already has a file
+// of that name is refused. The build cannot supply release evidence.
+func BuildWithFile(t testing.TB, pkgDir, tags, out, extra string) {
+	t.Helper()
+	root, err := repository()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := buildWithFile(root, pkgDir, tags, out, extra); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func buildWithFile(root, pkgDir, tags, out, extra string) (resultErr error) {
+	if os.Getenv("PQL_SUITE_PROVENANCE_DIR") != "" {
+		return fmt.Errorf("overlay build cannot supply release evidence")
+	}
+	pkg, err := packagePath(root, pkgDir)
+	if err != nil {
+		return err
+	}
+	extra, err = filepath.Abs(extra)
+	if err != nil {
+		return err
+	}
+	if info, err := os.Stat(extra); err != nil {
+		return err
+	} else if !info.Mode().IsRegular() {
+		return fmt.Errorf("overlay source is not a regular file")
+	}
+	virtual := filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(pkg, "./")), OverlayName)
+	if _, err := os.Lstat(virtual); err == nil {
+		return fmt.Errorf("package already has %s", OverlayName)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	out, err = filepath.Abs(out)
+	if err != nil {
+		return err
+	}
+	dir, err := os.MkdirTemp("", "pql-suite-overlay-*")
+	if err != nil {
+		return err
+	}
+	defer func() { resultErr = errors.Join(resultErr, os.RemoveAll(dir)) }()
+	config, err := json.Marshal(map[string]map[string]string{"Replace": {virtual: extra}})
+	if err != nil {
+		return err
+	}
+	file := filepath.Join(dir, "overlay.json")
+	if err := os.WriteFile(file, config, 0600); err != nil {
+		return err
+	}
+	_, err = runGo(root, nil, "build", "-overlay", file, "-tags", tags, "-o", out, pkg)
+	return err
+}
+
 // BuildAt builds and records provenance from an explicitly prepared repository.
 // Release tests use a clean, committed snapshot to exercise VCS release checks.
 func BuildAt(t testing.TB, root, pkgDir, tags, out string, env []string) {

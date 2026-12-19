@@ -1,5 +1,1 @@
-case-238 special subject not supplied: issued lifetime credential and declared response credential
-case-239 special subject not supplied: two upstream requests for one forwarded call
-case-241 special subject not supplied: two upstream requests for one forwarded call
-case-243 special subject not supplied: oversized subject error response
-case-244 special subject not supplied: issued session credential in call arguments and declared response credential
+case-243 oversized JSON-RPC error: the engine counts subject_faulted where the case expects subject_error (the message exceeds the MCP message bound, so the line is cut)

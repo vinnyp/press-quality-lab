@@ -484,3 +484,69 @@ func TestSteeringCorpusBuildBoundary(t *testing.T) {
 		t.Errorf("fixture binary published for release evidence: %v", err)
 	}
 }
+
+// KTD11: the overlay adds one runner-owned file and leaves the package on disk alone.
+func TestBuildWithFile(t *testing.T) {
+	t.Setenv("PQL_SUITE_PROVENANCE_DIR", "")
+	extra := filepath.Join(t.TempDir(), "extra.go")
+	if err := os.WriteFile(extra, []byte("package main\n\nfunc init() { println(\"overlay-marker-4f1c\") }\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	root, err := repository()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := filepath.Join(t.TempDir(), "plain")
+	Build(t, "cmd/pql/testdata/clean", "", plain)
+	overlaid := filepath.Join(t.TempDir(), "overlaid")
+	BuildWithFile(t, "cmd/pql/testdata/clean", "", overlaid, extra)
+	marker := []byte("overlay-marker-4f1c")
+	for name, want := range map[string]bool{plain: false, overlaid: true} {
+		data, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(data, marker) != want {
+			t.Fatalf("%s: marker present = %v, want %v", filepath.Base(name), !want, want)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(root, "cmd/pql/testdata/clean", OverlayName)); !os.IsNotExist(err) {
+		t.Fatalf("the overlay file reached the package directory: %v", err)
+	}
+}
+
+func TestBuildWithFileRefusals(t *testing.T) {
+	extra := filepath.Join(t.TempDir(), "extra.go")
+	if err := os.WriteFile(extra, []byte("package main\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Run("provenance", func(t *testing.T) {
+		t.Setenv("PQL_SUITE_PROVENANCE_DIR", t.TempDir())
+		t.Setenv("GOFLAGS", "-mod=readonly -buildvcs=true")
+		root, err := repository()
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = buildWithFile(root, "cmd/pql/testdata/clean", "", filepath.Join(t.TempDir(), "out"), extra)
+		if err == nil || !strings.Contains(err.Error(), "cannot supply release evidence") {
+			t.Fatalf("overlay build under provenance: %v", err)
+		}
+	})
+	t.Run("name taken", func(t *testing.T) {
+		t.Setenv("PQL_SUITE_PROVENANCE_DIR", "")
+		root := t.TempDir()
+		pkg := filepath.Join(root, "p")
+		if err := os.MkdirAll(pkg, 0700); err != nil {
+			t.Fatal(err)
+		}
+		for name, body := range map[string]string{"go.mod": "module example.test/x\n\ngo 1.27\n", "p/main.go": "package main\n\nfunc main() {}\n", "p/" + OverlayName: "package main\n"} {
+			if err := os.WriteFile(filepath.Join(root, name), []byte(body), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		err := buildWithFile(root, "p", "", filepath.Join(t.TempDir(), "out"), extra)
+		if err == nil || !strings.Contains(err.Error(), "already has") {
+			t.Fatalf("name taken: %v", err)
+		}
+	})
+}
