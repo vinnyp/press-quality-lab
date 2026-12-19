@@ -50,7 +50,10 @@ func TestSteeringCapApprovalBinding(t *testing.T) {
 	o.SteeringCap = ""
 	code, runErr = Run(o, d, io.Discard)
 	assertFailure(t, code, runErr, 2, "QL27", "steering_cap_missing")
-
+	// A missing approval is tried before the no-cap condition (QL59).
+	o.Approve = ""
+	code, runErr = Run(o, d, io.Discard)
+	assertFailure(t, code, runErr, 2, "QL27", "approval_missing")
 }
 
 func mustReadSteeringPlan(t *testing.T, path string) []byte {
