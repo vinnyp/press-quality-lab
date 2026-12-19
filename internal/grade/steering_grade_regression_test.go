@@ -483,3 +483,44 @@ func TestSteeringClassifiedEngineFaultWritesNoLines(t *testing.T) {
 		t.Fatalf("engine fault wrote lines: %q", out)
 	}
 }
+
+// QL59, LS34: the QL29 refusals the front end gives a relay failure in a live
+// grade (relay_bind, copy_changed) keep the steering lines, with the relay's
+// own error joined behind them.
+func TestSteeringLinesOnRelayRefusalFromSource(t *testing.T) {
+	for _, cause := range []string{"relay_bind", "copy_changed"} {
+		t.Run(cause, func(t *testing.T) {
+			o, d, _, _ := steeringRefusalFixture(t, false)
+			d.LiveSource = func(Planned, *throwaway.Workspace, *record.Masker) (observe.LiveSource, func() error, error) {
+				return nil, nil, errors.Join(failure(70, "QL29", cause), errors.New(cause+": synthetic relay detail"))
+			}
+			out := runRefusal(t, o, d, "QL29", cause)
+			if !strings.Contains(out, refusalPromptLine) {
+				t.Fatalf("no steering lines: %q", out)
+			}
+		})
+	}
+}
+
+// A plan.Fault other than the changed copy is an engine fault: exit 70 with no
+// steering lines.
+func TestSteeringOtherSourceFaultsStayEngineFaults(t *testing.T) {
+	for _, row := range []struct {
+		fault *plan.Fault
+		cause string
+	}{
+		{&plan.Fault{Rule: "QL8", Cause: "live source omitted final facts"}, "engine source fault"},
+		{&plan.Fault{Rule: "QL21", Cause: "seed copy differs"}, "seed copy differs"},
+	} {
+		fault := row.fault
+		t.Run(fault.Rule+"/"+fault.Cause, func(t *testing.T) {
+			o, d, _, _ := steeringRefusalFixture(t, true)
+			d.LiveSource = func(Planned, *throwaway.Workspace, *record.Masker) (observe.LiveSource, func() error, error) {
+				return nil, nil, fault
+			}
+			if out := runRefusal(t, o, d, fault.Rule, row.cause); out != "" {
+				t.Fatalf("engine fault wrote lines: %q", out)
+			}
+		})
+	}
+}
