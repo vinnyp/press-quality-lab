@@ -9,16 +9,18 @@ The rules are the sealed steering collection specification 1.0 (`docs/specs/stee
 - **Confirmed:** the stored evidence of at least one launch or trial shows the behaviour, and none shows the opposite.
 - **Contradicted:** at least one launch or trial's stored evidence shows the opposite. Every contradiction is listed with the launch it came from.
 - **Not observed:** the store can show the behaviour, but no launch or trial reached the situation. The record gives the count it looked at, so "not observed in 32 trials" is a figure, not a pass. An item nothing reached does not keep the phase open (DR13).
-- **Not measurable:** nothing `pql` stores can show the behaviour either way. Such an item is named as not measurable before the runs, below, and is never reported as confirmed. A run cannot move an item out of this class.
+- **Not measurable:** nothing `pql` stores can show the behaviour either way. Such an item is named as not measurable before the runs, below, and is never reported as confirmed. A run cannot move an item out of this class. DR13 names the first three classes; this note adds the fourth so that an item no evidence can show is never reported as merely not reached.
 
-**The population is every launch,** not only trials. A launch that failed before its prompt (LS30's launch rows, such as `launch_isolation` or `launch_helper`) is not a trial and has no index, but it is evidence: a failed isolation proof is the only place some items can be contradicted.
+**The population is every launch the run made,** not only trials: exactly the trials and launch failures the run's JSON report lists (LS35), including a trial that this run's recovery wrote. A launch that failed before its prompt (LS30's launch rows, such as `launch_isolation` or `launch_helper`) is not a trial and has no index. Its stored record holds only the row, not the cause, so it cannot be attributed to any item from the store: every launch failure goes to the owner under DR14 with the run's own diagnostic output.
 
 **Evidence** means what `pql` stored: each launch record, process record, prompt-sent mark, masked transcript with its `journal` channel, and observation record, and for smoke 1 the smoke API's request log. The comparison script, `scripts/compare-steering-smoke.py`, checks the store against the transcript and the API log, independently of the engine's code. A figure the script cannot recompute from those files is not used. The script exits:
 
-- `0`: no differences, and every launch in the run was evaluated;
+- `0`: no differences, and every launch the run's report lists was evaluated. The script never exits `0` without the report (`--record`);
 - `1`: differences, each listed;
 - `2`: an error, such as a missing or unreadable input, or a failure of the script itself;
-- `3`: no differences, but something in this run could not be evaluated, such as a recovered trial, a launch failure, or an errored row the store cannot derive. Each is listed under `incomplete`.
+- `3`: no differences, but something in this run could not be evaluated, such as a missing report, a recovered trial, a launch failure, or an errored row the store cannot derive. Each is listed under `incomplete`.
+
+The script also lists **advisories** and **observations**, which are not differences: behaviour of Claude Code or the model, such as a call to a tool name the gateway did not serve, a result over 65,536 characters, or Claude Code overshooting its own cost or time limit. Each is reported in the record, and the limit overshoots go to the owner (DR14).
 
 An exit `3` is not a clean result. Every item it lists is accounted for in the record before the run counts as compared.
 
@@ -29,22 +31,22 @@ An exit `3` is not a clean result. Every item it lists is accounted for in the r
 The gateway serves, under LS20, the `initialize` reply (revision `2025-11-25`, the capability `{"tools": {"listChanged": false}}`, the server info, and the served list's `instructions` when present) and one page of `tools/list` carrying each tool's name, description, input schema and `anthropic/maxResultSizeChars` of `65536`. Each field is classed separately.
 
 - **Tool names and the listing.**
-  - **Confirmed** when isolation proofs passed (LS18, which checks that Claude Code's context report lists exactly the served tools) and trials called served tools as `mcp__service__<name>`.
-  - **Contradicted** by any `launch_isolation` launch failure the stored proof traces to the listing, or by any call to an `mcp__service__` name the gateway did not serve. The script counts both: launch failures by row, and unserved names as `unserved_name_calls`.
-  - The record states the count of launches whose proof passed and failed.
+  - **Confirmed** when, for every trial, the script's own re-check of the stored isolation replies passes: the `mcp_status` and `get_context_usage` replies Claude Code gave before the prompt (LS18, LS32), held in the trial's transcript, list exactly the served tools, each once. This does not rely on `pql`'s own check.
+  - **Contradicted** by a trial whose stored replies do not list exactly the served tools (the script's `isolation_listing` difference).
+  - A `launch_isolation` launch failure leaves the sub-item **not confirmed** for that launch: the store does not keep the failed proof, so it goes to the owner under DR14.
+  - Calls to an `mcp__service__` name the gateway did not serve are counted (`unserved_name_calls`) and examined in the record. They are not by themselves a contradiction, since a model can invent a name that Claude Code then rejects.
+  - The record states the number of trials re-checked and the number of `launch_isolation` failures.
 - **Description and input schema.** **Not measurable.** The store holds what the gateway served and what the model called, not how Claude Code presented the description or schema to the model. A call whose arguments break the served schema is recorded, but it shows the model's choice, not Claude Code's handling.
 - **Server `instructions`.** **Not measurable**, for the same reason. Smoke 1's subject serves none.
-- **`anthropic/maxResultSizeChars`.** **Not observed** unless a forwarded result is over 65,536 characters. Neither smoke subject is expected to return one.
+- **`anthropic/maxResultSizeChars`.** **Not observed** unless a forwarded result is over 65,536 characters. Neither smoke subject is expected to return one. The script measures results in Claude Code's stream, after Claude Code's own handling, so a result Claude Code shortened would read as not reached; the record says so if any result is near the hint.
 
 ### 2. Helper restart and stop signalling
 
 The compatibility check found that Claude Code reported its server `connected` for five seconds after its helper was killed, and started no other helper. It sent no prompt, so it could not show what happens at the next tool call.
 
-- **A second helper connection** (a restart) is refused, and leaves no journal entry. It shows up only as the errored row `gateway_failure` after the prompt, or the launch row `launch_helper` before it (`harness.md` LS24).
-  - **Confirmed** that Claude Code did not restart a helper when no trial or launch carries either row for a second connection.
-  - **Contradicted** by any such row the stored evidence traces to a second connection.
-  - The script reports the histogram of errored and launch rows, so these counts are on the record.
-- **A helper that ends without a restart, with no call after it.** **Not measurable.** No stored record marks the moment a helper's connection ends, and nothing in either run kills a helper.
+- **Whether Claude Code restarts a helper after it exits.** **Not observed.** Nothing in either run ends a helper, so Claude Code is never given the chance to restart one. The record states "no helper ended in N launches".
+- **A second helper connection.** A restart is refused, and leaves no journal entry. It shows up only as the errored row `gateway_failure` after the prompt, or the launch row `launch_helper` before it (`harness.md` LS24). Both rows have other causes (a failed request, a bad frame, a missing hello), and the store keeps only the row's name, so neither row can be traced to a second connection from the store. The script reports the histogram of errored and launch rows. With no such row, the record states "no `gateway_failure` or `launch_helper` row in N launches"; any such row goes to the owner under DR14 with the run's diagnostic output.
+- **A helper that ends without a restart, with no call after it.** **Not measurable.** No stored record marks the moment a helper's connection ends.
 
 ### 3. Event shapes of `api_retry`, `model_service`, `usage_limit` and `transcript_unclassified`
 
@@ -60,7 +62,7 @@ A `transcript_unclassified` row in either run stops the phase for the owner (DR1
 
 LS27 pairs the transcript's calls with the gateway journal's entries by name and canonical arguments, both masked.
 
-- **Confirmed** when every call is paired, no trial carries the row `call_mismatch`, and for smoke 1 the requests in the smoke API's log match the paired journal entries.
+- **Confirmed** when every call with a non-error `tool_result` and every journal entry is paired, no trial carries the row `call_mismatch`, and for smoke 1 the requests in the smoke API's log match the paired journal entries. A call Claude Code rejected itself (`rejected` or `unsent` under LS27) has no journal entry by definition and does not count against this.
 - **Contradicted** by any `call_mismatch` row, by an unpaired journal entry, or in smoke 1 by an API request that no journal entry accounts for, or one that differs from it.
 - **Not observed** only if no trial made a forwarded call.
 
@@ -104,7 +106,7 @@ For each run, the record compares these with LS16. It covers every launched tria
 | Forwarded calls per tool, read | `per_tool_cap_read` 8 | tool-trial pairs | gateway journal |
 | Forwarded calls per tool, write | `per_tool_cap_write` 2 | tool-trial pairs | gateway journal (smoke 1 only) |
 | Forwarded calls in all | `all_tools_cap` 24 | trials | gateway journal |
-| Call latency | `call_bound_seconds` 30 | calls | stream timestamps, from the `tool_use` line to its `tool_result` line |
+| Call latency | `call_bound_seconds` 30 | calls | stream timestamps, from the `tool_use` line to its `tool_result` line; calls that reached the gateway before their line (item 6) are reported apart |
 | Result size | `result_size_chars` 65536, `result_bytes` 1048576 | calls | masked results in the transcript |
 
 - A limit no measured trial or call reached is reported as not contradicted in that many, in its unit, with the largest value seen.
@@ -130,7 +132,7 @@ Before the setup run, and again before the smoke run:
 
 After each run:
 
-- **Compare.** Run the comparison script on the trial store's namespace directory, with the run's JSON report (`--record`, which holds `steering.spent`) and the run's start time (`--since`).
+- **Compare.** Run the comparison script on the trial store's namespace directory, with the run's JSON report (`--record`, required for a clean result; its lists of trials and launch failures choose the launches compared, and its `steering.spent` is checked) and the run's start time (`--since`, which leaves earlier requests out of the API log).
   - Smoke 1: `--smoke 1 --api-log <log> --write-tool create_item`.
   - Smoke 2: `--smoke 2 --no-api-log --no-write-tools`, since only read-only tools are live-safe.
   - Keep its output with the run's evidence outside the repository. Account for every `incomplete` item.
