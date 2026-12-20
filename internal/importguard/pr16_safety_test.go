@@ -314,7 +314,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/steering_stream_bound_test.go":            "7d19f834f678605c8137e1d7b40af3a322d42dbe6c75f127560e9f5d1d71e52c",
 	"cmd/pql/steering_claude_test.go":                  "09746e6c6fc3f652dea2f710dbcb7b4711a1dc6f3f7785c2757611507f19370e",
 	"cmd/pql/steering_process_record_test.go":          "6df0f5a7ba9ab41b386f2f631764e6faeb0c559324c8ecc0a27e6c06d8fdcee0",
-	"internal/unconfined/claude_test.go":               "938d64d699095ceac2458e86855deb5b89a85dd002a2b8d7f6084a3537bf6910",
+	"internal/unconfined/claude_test.go":               "32fd4ee772e629e493718aa8aa9db57a5ac52460a470d9c8a7f10f8179168f5e",
 	"cmd/pql/detach_run_test.go":                       "812bd1486e8a32854200dce24bc243a073535dbad0498345fdc89991e9fe8824",
 	"cmd/pql/steering_fault_proc_test.go":              "48ad13213273428582129b3279ac6f4abfc38cd45b9733324cff9405befb8fed",
 	"cmd/pql/steering_teardown_scripted_test.go":       "cee836539ce0d098ecbc96d4c753794dc3dc34cf45b3019eaeb19808b9b0be7c",
@@ -431,7 +431,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/throwaway/abandoned_test.go":             "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
 	"internal/throwaway/races_test.go":                 "80294b7b84968e95d0f1e5ec9f256efa5611c84845017885c6745d1a16ba334a",
 	"internal/throwaway/selftest_decoy_darwin_test.go": "80d8e4c79c0713457c49d29c4a0f87be7e1cd5b7dfd8ddf80ca9a73df2f6a6e7",
-	"cmd/pql/claude_compat_test.go":                    "4334ec3abc7c5128dc3d76194b588c566bc00612d53c4456774654f76f0bf3fe",
+	"cmd/pql/claude_compat_test.go":                    "670f2c647b68837c35a6327e47d7c59b9bd8523bc83c0d2c44b697c07134347e",
 }
 
 func processTestDigest(data []byte) (string, bool, error) {

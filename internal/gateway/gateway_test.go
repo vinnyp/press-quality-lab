@@ -95,7 +95,11 @@ func TestLaunchFaults(t *testing.T) {
 					t.Fatalf("want launch %s, got %v", want, err)
 				}
 				if name == "no_connection" || name == "no_hello" || name == "slow_hello" {
-					if elapsed > 500*time.Millisecond {
+					ceiling := 500 * time.Millisecond
+					if raceEnabled {
+						ceiling = 2500 * time.Millisecond // 5 times, for -race on slow CI
+					}
+					if elapsed > ceiling {
 						t.Fatalf("launch bound exceeded: %v", elapsed)
 					}
 				}

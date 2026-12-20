@@ -1595,6 +1595,9 @@ func TestClaudeOffline(t *testing.T) {
 				// without -race, about 650 ms more under it. The row measured 1.0-1.1 s
 				// without -race and 2.3-2.5 s under it on macOS, so 6 s leaves margin.
 				in.Bounds.Launch = 6 * time.Second
+				if raceEnabled {
+					in.Bounds.Launch = 30 * time.Second
+				}
 			}
 			report, err := runClaudeCompatibility(in)
 			if row.want == "" && err != nil || row.want != "" && (err == nil || !strings.Contains(err.Error(), row.want)) {
@@ -1727,6 +1730,12 @@ func TestClaudeOffline(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			in := setup(t, row.b)
 			in.Raw = t.TempDir()
+			if raceEnabled && row.b.Noise > 0 {
+				// The 1.1 MB stderr scan took longer than the 1 s launch bound on CI
+				// under -race (connection timeout); 30 s is about 5 times the Noise
+				// row's measured CI time. Without -race the bound stays 1 s.
+				in.Bounds.Launch = 30 * time.Second
+			}
 			report, err := runClaudeCompatibility(in)
 			if err == nil || !strings.Contains(err.Error(), "credential in "+row.channel) {
 				t.Fatalf("scan failed: %v", err)

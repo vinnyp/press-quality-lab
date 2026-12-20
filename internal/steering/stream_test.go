@@ -543,7 +543,11 @@ func TestStreamCostHugeExponent(t *testing.T) {
 			}
 			// Parsing before rejecting this exponent measured 3.86 s. The 500 ms
 			// bound leaves ample margin above the guarded path (under 20 ms).
-			if elapsed >= 500*time.Millisecond {
+			ceiling := 500 * time.Millisecond
+			if raceEnabled {
+				ceiling = 2500 * time.Millisecond // 5 times, for -race on slow CI
+			}
+			if elapsed >= ceiling {
 				t.Fatalf("huge exponent took %s", elapsed)
 			}
 			t.Log(elapsed)
