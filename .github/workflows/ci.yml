@@ -100,6 +100,28 @@ jobs:
         env:
           RESULT_0: ${{ needs.cases-part.result }}
         run: '[[ "$RESULT_0" == success ]]'
+  race:
+    timeout-minutes: 60
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Refuse a draft pull request
+        if: github.event_name == 'pull_request' && github.event.pull_request.draft
+        run: |
+          echo "draft: not evaluated; mark the pull request ready for review to run CI"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: .go-version
+          cache: false
+      - run: go mod download
+      - name: Race detector on the steering packages
+        env:
+          CGO_ENABLED: "1"
+          GOFLAGS: -mod=readonly -tags=scripted
+        run: go test -race -count=1 -timeout=30m ./internal/steering/... ./internal/agent/... ./internal/gateway/... ./internal/gatewaywire/... ./internal/throwaway/... ./internal/mcp/... ./internal/corpusrunner/... && go test -race -count=1 -timeout=30m -run 'Steering|Gateway|Trial' ./cmd/pql/
   scan:
     timeout-minutes: 60
     runs-on: ubuntu-24.04
