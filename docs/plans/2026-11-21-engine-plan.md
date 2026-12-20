@@ -211,7 +211,11 @@ An agent that did not build the engine scored the private half against the merge
 
 ### Phase 7: steering in the grade command
 
-**Status:** after phase 6. Slices g, h and j moved to phase 6 on 2026-12-12. Slice i, the two-arm comparison (AE15), is dropped for steering 1.0: its harness reports no sampling settings, so a live compare can only read not-measured, and steering 1.0 refuses a live compare scope.
+**Status:** done on 2026-12-20, with the pull request that closed the [phase 7 plan](2026-12-16-2219-feat-live-claude-code-driver-plan.md) (its PR6). Slices g, h and j moved to phase 6 on 2026-12-12. Slice i, the two-arm comparison (AE15), is dropped for steering 1.0: its harness reports no sampling settings, so a live compare can only read not-measured, and steering 1.0 refuses a live compare scope.
+
+The driver merged in five pull requests: #77 (the copy of the installed Claude Code and the compatibility check, `docs/spikes/2026-12-17-claude-code-compatibility.md`), #78 (the trial loop), #79 (the live driver, its credential masking and the corpus runner), with fixes #80 and #81, #82 (the special-subject cases and live steering in released builds) and #84 (the smoke criteria, the smoke API and an independent comparison script). #83 added the advisory `race` job. Errata E-3 to E-25 of `docs/specs/steering-collection-1.0-errata.md` record the owner's readings made while building it. All 64 driver cases and every phase 6 case pass in CI. A plan-only run of the released build at `76fe091d` on macOS 27.2 (build 26B123), with the credential variables unset, exited 6 and stated Claude Code 2.1.353, the version installed then (the smoke runs used the checked 2.1.351 bundle), cap 0, worst case 121.38 and `subject_calls_max` 44 (output SHA-256 `755e2203…a906`). An agent that did not build the driver scored the private half at `76fe091d`: its digest `e5591464…f737` matched, all 47 private cases gave the expected result (41 steering and 6 conformance 1.3), and M66 to M70 were all caught, with no survivor.
+
+Both smoke runs ran once each on 2026-12-20, from `dabf58d2`, with Claude Code 2.1.351, and compared clean (`docs/spikes/2026-12-20-steering-smoke-results.md`). The synthetic subject's run made 32 trials, 16 counted in each pool, at a reported cost of 0.12, with steering green. The owner's chosen subject's run made 16 counted trials at a reported cost of 2.93, with steering red: in 14 trials the agent's first call was refused at the gateway because the run did not forward it. Neither run errored a trial, failed a launch or reached an LS16 limit. Together they used 48 of the 63 approved trials, under a cap of 15 each.
 
 Phase 7 also scores the five catalogued mistakes of the steering private half that need the live driver, M66 to M70, once the driver merges. The stated plan's `claude_code` member is `null` until the driver fills in the Claude Code version; LS36's `claude_code_other` disclosure compares trial versions with it, so the driver must set it. Until then the engine compares them with an empty version and, under Claude Code, would raise the disclosure whenever a prompt's current pool holds a trial that records a version, where the oracle skips the disclosure while the member is `null`.
 
@@ -248,7 +252,7 @@ These are estimates. The trial showed that a build takes hours and a specificati
 | 2027-01-30 | Phase 4 done. Reached on 2026-12-01 with the phase 4 closing pull request. |
 | 2027-01-30 | Phase 5 done: live and replay grading. Reached on 2026-12-08 with the phase 5 closing pull request. |
 | 2027-02-13 | Phase 5's stop date: if it is not done, the owner rules on its scope (the plan's LKD20); nothing closes by default. Phase 6 done: steering 1.0 and conformance 1.3 sealed, and the scripted steering pipeline (slices g, h and j) running through the grade command. Reached on 2026-12-16 with the phase 6 closing pull request. |
-| 2027-03-06 | Phase 7 done: the Claude Code driver (slice k) and its approved smoke run. |
+| 2027-03-06 | Phase 7 done: the Claude Code driver (slice k) and its approved smoke run. Reached on 2026-12-20 with the phase 7 closing pull request. |
 | 2027-03-17 | Phase 8 done: the milestone. |
 | 2027-03-31 | Deadline. Two weeks of slack. |
 

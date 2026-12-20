@@ -1,4 +1,4 @@
-//go:build !scripted && !steering_probe
+//go:build !scripted
 
 package main
 

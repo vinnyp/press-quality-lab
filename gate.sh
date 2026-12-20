@@ -35,7 +35,7 @@ if [[ "${1:-}" == "--timeout" ]]; then LIMIT="${2:?--timeout needs seconds}"; sh
 
 PART="${GATE_PART:-all}"
 case "$PART" in
-  all|lint|test|test-scripted|test-necessity_test|test-scripted,necessity_test|test-steering-probe) ;;
+  all|lint|test|test-scripted|test-necessity_test|test-scripted,necessity_test) ;;
   *) echo "GATE ERROR: unknown part '$PART'" >&2; exit 2 ;;
 esac
 LIST_STEPS=0
@@ -113,23 +113,6 @@ for tags in scripted necessity_test scripted,necessity_test; do
   step "exhaustive-$tags" env GOFLAGS="-mod=readonly -tags=$tags" exhaustive -check switch ./...
   step "test-$tags" env GOFLAGS="-mod=readonly -tags=$tags" go test -count=1 -timeout=20m ./...
 done
-
-step vet-steering-probe go vet -tags=steering_probe ./...
-step staticcheck-steering-probe staticcheck -tags=steering_probe ./...
-step errcheck-steering-probe errcheck -tags steering_probe -blank -asserts ./...
-test_steering_probe() (
-  while IFS= read -r name; do
-    unset "$name"
-  done < <(compgen -e PQL_PROBE_)
-  if env | grep '^PQL_PROBE_' > /dev/null; then
-    echo "probe variables still set" >&2
-    return 1
-  fi
-  go test -count=1 -tags=steering_probe ./internal/steeringprobe/...
-)
-# Tests are fake-backed and loopback-only; clear probe variables so the gate
-# cannot enable paid trials or pass real credentials to the offline tests.
-step test-steering-probe test_steering_probe
 
 compile_evidence() {
   local tags="$1" out packages pkg index=0
