@@ -96,6 +96,9 @@ class Fixture(unittest.TestCase):
             'launch_failures': [self.failure_entry(n) for n in failures]
             + [{'launch': None, 'prompt': None, 'row': 'launch_subject'} for _ in range(null_failures)],
             'spent': spent}
+        stopped = [json.loads(p.read_text()) for p in sorted(self.store.glob('*/launch.json')) if json.loads(p.read_text()).get('status') == 'stopped']
+        if stopped:
+            steering['stop'] = {'kind': stopped[-1]['stop'], 'prompt': None, 'tool': None}
         if edit:
             edit(steering)
         record.write_text(json.dumps({'steering': steering}))
@@ -123,7 +126,7 @@ class Fixture(unittest.TestCase):
             else:
                 kept.append(item)
         code, out, _ = run(*self.base_args(api, writes), *kept)
-        spent = json.loads(out)['run']['cost_charged_recomputed'] if code in (0, 1, 3) and out.strip().startswith('{') else '0'
+        spent = json.loads(out)['run']['cost_charged_recomputed'] if code in (0, 1, 3, 4) and out.strip().startswith('{') else '0'
         return self.write_record(trials, failures, spent)
 
     def compare(self, *extra, api=True, writes=('create_item',), record=True):
@@ -241,7 +244,7 @@ class Fixture(unittest.TestCase):
         def frozen(value):
             value['served']['tools'].append({**copy.deepcopy(value['served']['tools'][0]), 'name': name})
         self.edit_json('frozen.json', frozen)
-        for trial in (1, 17):
+        for trial in (1, 2):
             self.edit_reply(trial, 'mcpServers', lambda body: body['mcpServers'][0]['tools'].append({'annotations': {}, 'name': name}))
             self.edit_reply(trial, 'mcpTools', lambda body: body['mcpTools'].append(
                 {'isLoaded': False, 'name': 'mcp__service__' + name, 'serverName': 'service', 'tokens': 80}))
@@ -258,7 +261,8 @@ class Fixture(unittest.TestCase):
     def add_launch_failure(self, number, row, cost=None, status='launch_failed'):
         directory = self.store / str(number)
         directory.mkdir()
-        launch = json.loads((self.store / '17' / 'launch.json').read_text())
+        template = next(p for p in sorted(self.store.glob('*/launch.json')) if json.loads(p.read_text()).get('status') == 'launched')
+        launch = json.loads(template.read_text())
         launch.update(launch=number, status=status, row=row, cost=cost)
         (directory / 'launch.json').write_text(json.dumps(launch))
         # a launch's moment falls back to its record's time: fix it, after the fixture's trials
@@ -270,6 +274,17 @@ class Fixture(unittest.TestCase):
         self.edit_json('%d/launch.json' % number, lambda launch: launch.update(stop=stop))
         os.utime(directory / 'launch.json', (compare.parse_time('2026-12-20T01:21:00Z'),) * 2)
         return directory
+
+    def renumber(self, old, new):
+        """Move a launch directory to another number, in its records too."""
+        (self.store / str(old)).rename(self.store / str(new))
+        for name in ('launch.json', 'observation.json', 'sent.json'):
+            if (self.store / str(new) / name).exists():
+                self.edit_json('%d/%s' % (new, name), lambda value: value.update(launch=new))
+
+    def end_without_result(self, trial, end):
+        self.without_result_event(trial)
+        self.edit_observation(trial, lambda o: o.update(end=end, errored_row=None, outcome='not_held'))
 
     def make_recovered(self, trial):
         (self.store / str(trial) / 'transcript.jsonl').unlink()
@@ -442,8 +457,8 @@ class LimitFaults(Fixture):
                 self.assertEqual((code, report['differences']), (4, []))
                 self.assertEqual(sorted(i['kind'] for i in report['owner_review']), ['end_kind', 'limit_advisory_owner'])
 
-    def test_cost_over_half_a_dollar_with_another_end_is_a_difference(self):
-        # An end kind Claude Code did not produce (harness_stop) does not account for a dollar overrun.
+    def test_cost_over_half_a_dollar_on_a_harness_stop_with_a_classified_result_is_an_owner_advisory(self):
+        # A harness_stop trial is judged by its result event's own end kind (LS29): Claude Code had already reported.
         def costly(rows):
             for row in rows:
                 if row['channel'] == 'stdout' and row['value'].get('type') == 'result':
@@ -452,7 +467,40 @@ class LimitFaults(Fixture):
         self.edit_transcript(1, costly)
         self.edit_observation(1, lambda o: o.update(end='harness_stop', outcome='not_held', cost_reported='0.51', cost_charged='0.51'))
         code, report, _ = self.compare(api=False)
+        self.assertEqual((code, report['differences']), (4, []))
+        self.assertEqual([a['kind'] for a in report['advisories']], ['limit_advisory_owner'])
+        self.assertIn('(result)', report['advisories'][0]['detail'])
+
+    def test_a_turn_overshoot_on_a_harness_stop_is_judged_by_its_result_events_end_kind(self):
+        for subtype, produced in (('success', 'result'), ('error_max_turns', 'turn_limit'), ('error_max_budget_usd', 'dollar_limit')):
+            with self.subTest(subtype):
+                self.reset()
+
+                def change(rows):
+                    for row in rows:
+                        if row['channel'] == 'stdout' and row['value'].get('type') == 'result':
+                            row['value'].update(num_turns=13, subtype=subtype)
+                    return rows
+                self.edit_transcript(1, change)
+                self.edit_observation(1, lambda o: o.update(end='harness_stop', outcome='not_held'))
+                code, report, _ = self.compare(api=False)
+                self.assertEqual(report['differences'], [])
+                # turn_limit accounts for the turn count itself; the other two ends are owner advisories
+                self.assertEqual((code, len(report['advisories'])), (0, 0) if produced == 'turn_limit' else (4, 1))
+
+    def test_an_overshoot_on_a_harness_stop_with_no_classified_result_stays_a_difference(self):
+        # An unknown result subtype is not an end Claude Code produced (LS29): the overshoot is a store or engine fault.
+        def turns(rows):
+            for row in rows:
+                if row['channel'] == 'stdout' and row['value'].get('type') == 'result':
+                    row['value'].update(num_turns=13, subtype='error_during_execution')
+            return rows
+        self.edit_transcript(1, turns)
+        self.edit_observation(1, lambda o: o.update(end='harness_stop', errored_row='transcript_unclassified', cost_reported=None,
+                                                   cost_charged='5.78', outcome='not_held'))
+        code, report, _ = self.compare(api=False)
         self.assertEqual((code, self.kind_list(report)), (1, ['limit']))
+        self.assertIn('turns 13 is over its limit 12', report['differences'][0]['detail'])
 
     def test_wall_time_over_1200_seconds_by_the_resolution_is_an_advisory(self):
         # 1201 s is 1 s over: within the 1 s resolution, so for the owner (DR14).
@@ -478,7 +526,7 @@ class LimitFaults(Fixture):
         code, report, _ = self.compare(api=False)
         self.assertIn('forwarded calls in all 25 is over its limit 24', self.details(report, 'limit'))
 
-    def test_a_turn_count_over_the_limit_without_its_end_kind(self):
+    def test_a_turn_count_over_the_limit_on_a_result_end_is_an_owner_advisory(self):
         def turns(rows):
             for row in rows:
                 if row['channel'] == 'stdout' and row['value'].get('type') == 'result':
@@ -486,8 +534,10 @@ class LimitFaults(Fixture):
             return rows
         self.edit_transcript(1, turns)
         code, report, _ = self.compare()
-        self.assertEqual((code, self.kind_list(report)), (1, ['limit']))
-        self.assertIn('turns 13 is over its limit 12', report['differences'][0]['detail'])
+        # A turn overshoot on an end Claude Code produced (here `result`) is for the owner, not a difference (DR14).
+        self.assertEqual((code, report['differences']), (4, []))
+        self.assertEqual([i['kind'] for i in report['owner_review']], ['limit_advisory_owner'])
+        self.assertIn('turns 13, over its limit 12', report['advisories'][0]['detail'])
 
     def test_a_limit_the_end_kind_accounts_for_is_not_a_difference(self):
         def turns(rows):
@@ -516,7 +566,7 @@ class Mutations(Fixture):
         self.assertIn("recomputed 'unjournaled'", self.details(report, 'call_fate'))
         self.assertEqual(self.kinds(report), {'call_fate', 'errored_row', 'api_extra'})
 
-    def test_dropped_journal_line_stored_as_the_spec_says_is_clean(self):
+    def test_dropped_journal_line_stored_as_the_spec_says_is_for_the_owner(self):
         # LS27: the call is unjournaled, the row is call_mismatch, the end stays.
         self.edit_transcript(1, self.drop_journal)
 
@@ -525,7 +575,10 @@ class Mutations(Fixture):
             observation['errored_row'] = 'call_mismatch'
         self.edit_observation(1, stored)
         code, report, _ = self.compare(api=False)
-        self.assertEqual(code, 0, report['differences'])
+        # No difference, but a call_mismatch is for the owner (DAE8): the stored row, the unjournaled call and the unpaired entry.
+        self.assertEqual((code, report['differences']), (4, []))
+        self.assertEqual([i['kind'] for i in report['owner_review']], ['call_mismatch'])
+        self.assertIn('1 unjournaled call(s)', report['owner_review'][0]['detail'])
 
     def test_changed_argument(self):
         def change(rows):
@@ -671,10 +724,10 @@ class Mutations(Fixture):
         self.assertEqual((code, report['differences'], report['incomplete']), (0, [], []))
 
     def test_wrong_cost(self):
-        self.edit_observation(17, lambda o: o.update(cost_charged='9.99'))
+        self.edit_observation(2, lambda o: o.update(cost_charged='9.99'))
         code, report, _ = self.compare()
         self.assertEqual((code, self.kind_list(report)), (1, ['cost_charged']))
-        self.edit_observation(17, lambda o: o.update(cost_charged='0.0303039', cost_reported='0.0303038'))
+        self.edit_observation(2, lambda o: o.update(cost_charged='0.0303039', cost_reported='0.0303038'))
         code, report, _ = self.compare()
         self.assertEqual((code, self.kind_list(report)), (1, ['cost_reported']))
 
@@ -801,7 +854,7 @@ class Mutations(Fixture):
         self.assertEqual((code, self.kind_list(report)), (1, ['transcript_seq']))
 
     def test_a_sent_prompt_with_no_observation_record(self):
-        (self.store / '17' / 'observation.json').unlink()
+        (self.store / '2' / 'observation.json').unlink()
         code, report, _ = self.compare(api=False)
         self.assertEqual((code, self.kind_list(report)), (1, ['no_observation']))
 
@@ -847,17 +900,19 @@ class Mutations(Fixture):
         self.plant_call(1, 'not_served', {}, 'undeclared')
         self.edit_observation(1, lambda o: [o['calls'].pop(), o.update(errored_row='call_mismatch')])
         code, report, _ = self.compare(api=False)
-        # An observation about the agent: counted, and no difference.
-        self.assertEqual((code, report['differences']), (0, []))
+        # An observation about the agent: counted, and no difference; the stored call_mismatch row is for the owner (DAE8).
+        self.assertEqual((code, report['differences']), (4, []))
+        self.assertEqual([i['kind'] for i in report['owner_review']], ['call_mismatch'])
         self.assertEqual(report['dr13']['unserved_name_calls'], 1)
 
 
 class SelectionAndPopulation(Fixture):
     def test_a_launch_isolation_failure_is_counted_and_makes_the_run_incomplete(self):
-        self.add_launch_failure(18, 'launch_isolation', '0.01')
+        self.add_launch_failure(3, 'launch_isolation', '0.01')
         code, report, _ = self.compare()
-        self.assertEqual((code, report['differences']), (3, []))
-        self.assertEqual(report['status'], 'incomplete')
+        self.assertEqual((code, report['differences']), (4, []))
+        self.assertEqual(report['status'], 'owner_review')
+        self.assertEqual([i['kind'] for i in report['owner_review']], ['launch_failure'])
         self.assertEqual(report['dr13']['launch_isolation'], 1)
         self.assertEqual(report['launch_failures']['by_row'], {'launch_isolation': 1})
         self.assertEqual([i['kind'] for i in report['incomplete']], ['launch_isolation'])
@@ -867,23 +922,24 @@ class SelectionAndPopulation(Fixture):
         self.assertEqual(report['dr13']['errored_rows'], {'launch_isolation': 1})
 
     def test_a_launch_failure_beside_a_difference_exits_one(self):
-        self.edit_observation(17, lambda o: o.update(cost_charged='9.99'))
-        self.add_launch_failure(18, 'launch_isolation', '0.01')
+        self.edit_observation(2, lambda o: o.update(cost_charged='9.99'))
+        self.add_launch_failure(3, 'launch_isolation', '0.01')
         code, report, _ = self.compare(api=False)
         self.assertEqual((code, self.kind_list(report)), (1, ['cost_charged']))
         self.assertEqual(report['dr13']['launch_isolation'], 1)
 
     def test_launch_failures_by_row_and_stops(self):
-        self.add_launch_failure(18, 'launch_helper')
-        self.add_launch_failure(19, 'launch_helper', '0.02')
-        self.add_launch_failure(20, None, None, status='stopped').joinpath('launch.json').write_text(
-            json.dumps({**json.loads((self.store / '17' / 'launch.json').read_text()), 'launch': 20, 'status': 'stopped', 'stop': 'condition_changed', 'row': None, 'cost': None}))
+        self.add_launch_failure(3, 'launch_helper')
+        self.add_launch_failure(4, 'launch_helper', '0.02')
+        self.add_launch_failure(5, None, None, status='stopped').joinpath('launch.json').write_text(
+            json.dumps({**json.loads((self.store / '2' / 'launch.json').read_text()), 'launch': 5, 'status': 'stopped', 'stop': 'condition_changed', 'row': None, 'cost': None}))
         code, report, _ = self.compare(api=False)
-        self.assertEqual(code, 3)
+        self.assertEqual(code, 4)  # the two launch failures are for the owner, beside the incomplete rows
+        self.assertEqual([i['kind'] for i in report['owner_review']], ['launch_failure', 'launch_failure'])
         # A launch stopped at step 3 or 8 is no launch failure (LS24): it is listed apart, and is incomplete.
         self.assertEqual(report['launch_failures']['by_row'], {'launch_helper': 2})
         self.assertEqual(report['launch_failures']['count'], 2)
-        self.assertEqual(report['stopped_launches'], [{'launch': 20, 'stop': 'condition_changed', 'cost': None}])
+        self.assertEqual(report['stopped_launches'], [{'launch': 5, 'stop': 'condition_changed', 'cost': None}])
         self.assertEqual(sorted(i['kind'] for i in report['incomplete']), ['launch_failure', 'launch_failure', 'launch_stopped'])
         self.assertEqual(report['launch_failures']['without_reported_cost'], 1)
         self.assertEqual(report['dr13']['launch_helper'], 2)
@@ -924,11 +980,11 @@ class SelectionAndPopulation(Fixture):
         self.assertEqual(report['run']['cost_charged_recomputed'], '6.5303039')
 
     def test_the_spent_of_a_stored_record_is_compared(self):
-        record = self.write_record([1, 17], spent='0.0606078')
+        record = self.write_record([1, 2], spent='0.0606078')
         code, report, _ = self.compare('--record', str(record))
         self.assertEqual((code, report['differences']), (0, []))
         self.assertFalse(any('spent against the stored record' in item for item in report['not_measurable']))
-        record = self.write_record([1, 17], spent='0.07')
+        record = self.write_record([1, 2], spent='0.07')
         code, report, _ = self.compare('--record', str(record))
         self.assertEqual((code, self.kind_list(report)), (1, ['spent']))
         code, report, _ = self.compare(record=False)
@@ -960,8 +1016,8 @@ class SelectionAndPopulation(Fixture):
         self.assertEqual((code, report['incomplete']), (0, []))
 
     def test_api_entries_before_since_are_left_out_and_counted(self):
-        # A reused API log still holds trial 1's requests; the record lists only launch 17 and --since follows trial 1.
-        record = self.write_record([17], spent='0.0303039')
+        # A reused API log still holds trial 1's requests; the record lists only launch 2 and --since follows trial 1.
+        record = self.write_record([2], spent='0.0303039')
         code, report, _ = self.compare('--record', str(record), '--since', '2026-12-20T01:20:05Z')
         self.assertEqual((code, report['differences']), (0, []))
         self.assertEqual(report['run']['trials'], 1)
@@ -969,48 +1025,89 @@ class SelectionAndPopulation(Fixture):
         self.assertEqual((report['api']['expected'], report['api']['seen']), (2, 2))
         # without --since the whole log is used, and trial 1's requests are extras
         code, report, _ = self.compare('--record', str(record))
-        self.assertEqual((code, set(self.kind_list(report))), (1, {'api_extra', 'launch_not_in_record'}))
-        self.assertEqual(report['api']['before_since'], 0)
+        # launch 1 is numbered below the run's first listed launch: an earlier run's, whatever --since says
+        self.assertEqual((code, set(self.kind_list(report))), (1, {'api_extra'}))
+        self.assertEqual((report['api']['before_since'], report['run']['launches_before_since']), (0, 1))
 
-    def test_the_record_selects_launches_not_since(self):
-        # a launch the record does not list and that is before --since belongs to an earlier run: it is not compared
+    def test_a_listed_launch_before_since_is_launch_before_run_and_an_unlisted_one_above_it_is_not_in_record(self):
+        # The run's boundary is its launch numbers: a trusted --since no longer decides it.
         record = self.write_record([1], spent='0.0303039')
         code, report, _ = self.compare('--record', str(record), '--since', '2026-12-20T01:20:30Z', api=False)
+        self.assertEqual((code, [(d['kind'], d['trial']) for d in report['differences']]), (1, [('launch_before_run', 1), ('launch_not_in_record', 2)]))
+        self.assertEqual((report['run']['trials'], report['run']['launches_not_in_record']), (1, 1))
+
+    def test_an_unlisted_launch_below_the_runs_first_listed_launch_is_an_earlier_run_whatever_its_time(self):
+        record = self.write_record([2], spent='0.0303039')
+        code, report, _ = self.compare('--record', str(record), '--since', SINCE, api=False)
         self.assertEqual((code, report['differences']), (0, []))
         self.assertEqual((report['run']['trials'], report['run']['launches_not_in_record'], report['run']['launches_before_since']), (1, 1, 1))
 
+    def test_an_unlisted_launch_above_the_runs_first_listed_launch_is_in_the_run_whatever_its_time(self):
+        # launch 3 is a failure at 2026-12-19, long before --since: still this run's, since numbers only go up
+        directory = self.add_launch_failure(3, 'launch_helper')
+        os.utime(directory / 'launch.json', (compare.parse_time('2026-12-19T00:00:00Z'),) * 2)
+        record = self.write_record([1, 2], spent='0.0606078')
+        code, report, _ = self.compare('--record', str(record), '--since', '2026-12-20T01:20:01Z', api=False)
+        self.assertEqual((code, self.kind_list(report)), (1, ['launch_not_in_record']))
+        self.assertEqual(report['differences'][0]['trial'], 3)
+
+    def test_the_boundary_is_the_first_launch_recovery_did_not_write(self):
+        # Launch 1 is a trial recovery wrote and 5 the run's first own launch; 2 to 4 are earlier runs', 6 is the run's.
+        self.renumber(2, 5)
+        for number in (2, 3, 4, 6):
+            self.add_launch_failure(number, 'launch_helper')
+        self.make_recovered(1)
+        record = self.write_record([1, 5], spent='5.8103039')
+        code, report, _ = self.compare('--record', str(record), '--since', '2026-12-20T01:20:05Z', api=False)
+        self.assertEqual([(d['kind'], d['trial']) for d in report['differences']], [('launch_not_in_record', 6)])
+        self.assertEqual((report['run']['launches_before_since'], report['run']['launches_not_in_record']), (3, 4))
+        self.assertEqual(report['incomplete'] and [i['kind'] for i in report['incomplete']], ['recovered'])
+
+    def test_a_trial_recovery_wrote_and_a_launch_interrupted_failure_are_exempt_from_launch_before_run(self):
+        self.make_recovered(1)
+        directory = self.add_launch_failure(3, 'launch_interrupted')
+        os.utime(directory / 'launch.json', (compare.parse_time('2026-12-20T01:00:00Z'),) * 2)
+        record = self.write_record([1, 2], failures=[3], spent='5.8103039')
+        code, report, _ = self.compare('--record', str(record), '--since', '2026-12-20T01:20:05Z', api=False)
+        self.assertNotIn('launch_before_run', self.kinds(report))
+        # a trial recovery did not write, listed and before --since, is the difference
+        self.reset()
+        record = self.write_record([1, 2], spent='0.0606078')
+        code, report, _ = self.compare('--record', str(record), '--since', '2026-12-20T01:20:05Z', api=False)
+        self.assertEqual([(d['kind'], d['trial']) for d in report['differences']], [('launch_before_run', 1)])
+
     def test_a_record_that_omits_a_trial_at_or_after_since_is_launch_not_in_record(self):
         record = self.write_record([1], spent='0.0303039')
-        code, report, _ = self.compare('--record', str(record), '--since', '2026-12-20T01:20:05Z', api=False)
+        code, report, _ = self.compare('--record', str(record), api=False)
         self.assertEqual((code, self.kind_list(report)), (1, ['launch_not_in_record']))
-        self.assertEqual(report['differences'][0]['trial'], 17)
+        self.assertEqual(report['differences'][0]['trial'], 2)
         self.assertEqual(report['run']['launches_not_in_record'], 1)
         # a launch with no files but a launch record, left `launched`, is no trial either
         self.reset()
-        self.add_launch_failure(18, None, None, status='launched')
-        record = self.write_record([1, 17], spent='0.0606078')
+        self.add_launch_failure(3, None, None, status='launched')
+        record = self.write_record([1, 2], spent='0.0606078')
         code, report, _ = self.compare('--record', str(record), api=False)
         self.assertEqual((code, self.kind_list(report)), (1, ['launch_not_in_record']))
 
     def test_record_needs_since(self):
-        record = self.write_record([1, 17], spent='0.0606078')
+        record = self.write_record([1, 2], spent='0.0606078')
         code, out, err = run(*self.base_args(True, ('create_item',)), '--record', str(record))
         self.assertEqual((code, out), (2, ''))
         self.assertIn('--record needs --since', err)
 
     def test_the_run_text_counts_the_store_launches_outside_the_run(self):
-        record = self.write_record([1], spent='0.0303039')
+        record = self.write_record([2], spent='0.0303039')
         code, out, _ = run('--smoke', '2', '--store', str(self.store), '--no-api-log', '--write-tool', 'create_item', '--record', str(record),
-                           '--since', '2026-12-20T01:20:30Z')
+                           '--since', '2026-12-20T01:20:05Z')
         self.assertEqual(code, 0)
         self.assertIn('store launches outside the run (not in the record): 1', out)
         code, out, _ = run('--smoke', '2', '--store', str(self.store), '--no-api-log', '--write-tool', 'create_item', '--record', str(record),
-                            '--since', '2026-12-20T01:20:30Z', '--public-summary')
+                            '--since', '2026-12-20T01:20:05Z', '--public-summary')
         self.assertEqual(code, 0)
         self.assertIn('store launches not in the record: 1', out)
 
     def test_a_listed_launch_missing_from_the_store_is_a_difference(self):
-        record = self.write_record([1, 17, 40], spent='0.0606078')
+        record = self.write_record([1, 2, 40], spent='0.0606078')
         code, report, _ = self.compare('--record', str(record), api=False)
         # the missing launch is also a count the record and the store disagree on
         self.assertEqual((code, self.kind_list(report)), (1, ['launch_missing', 'record_count']))
@@ -1018,19 +1115,19 @@ class SelectionAndPopulation(Fixture):
 
     def test_the_records_counts_are_compared_with_the_selection(self):
         # the record lists a launch failure the store holds as a trial, and no second trial
-        record = self.write_record([1], failures=[17], spent='0.0606078')
+        record = self.write_record([1], failures=[2], spent='0.0606078')
         code, report, _ = self.compare('--record', str(record), api=False)
         self.assertEqual(code, 1)
         self.assertEqual(self.kind_list(report), ['record_count', 'record_count', 'record_entry'])
         # a failure at the tool-list check lists no launch and is not compared with the store
-        record = self.write_record([1, 17], spent='0.0606078', null_failures=1)
+        record = self.write_record([1, 2], spent='0.0606078', null_failures=1)
         code, report, _ = self.compare('--record', str(record), api=False)
-        self.assertEqual((code, report['differences']), (0, []))
+        self.assertEqual((code, report['differences']), (4, []))  # the failure itself is for the owner
         self.assertEqual(report['run']['record_launch_failures_without_launch'], 1)
 
     def test_a_recovered_trial_the_record_lists_is_selected_whatever_since_says(self):
         self.make_recovered(1)
-        record = self.write_record([1, 17], spent='5.8103039')
+        record = self.write_record([1, 2], spent='5.8103039')
         # --since follows trial 1's prompt-sent mark (01:20:02Z): selection by --since would drop it
         code, report, _ = self.compare('--record', str(record), '--since', '2026-12-20T01:20:05Z')
         self.assertEqual((code, report['differences']), (3, []))
@@ -1039,9 +1136,9 @@ class SelectionAndPopulation(Fixture):
         self.assertEqual(report['run']['cost_charged_recomputed'], '5.8103039')
 
     def test_a_launch_left_launched_is_unrecovered_and_incomplete(self):
-        directory = self.add_launch_failure(18, None, None, status='launched')
+        directory = self.add_launch_failure(3, None, None, status='launched')
         # a stored record cannot list such a launch as a launch failure: recovery gives every launch a row
-        record = self.write_record([1, 17], failures=[18], spent='0.0606078')
+        record = self.write_record([1, 2], failures=[3], spent='0.0606078')
         code, report, _ = self.compare('--record', str(record), api=False)
         self.assertEqual((code, self.kind_list(report)), (1, ['record_entry']))
         self.assertIn('as a launch failure, the store holds it as a launch with no prompt-sent mark', report['differences'][0]['detail'])
@@ -1105,7 +1202,7 @@ class StatesTheScriptReports(Fixture):
         self.assertNotIn('trials_with_a_second_connection', report['dr13'])
         self.edit_observation(1, lambda o: o.update(errored_row='gateway_failure'))
         code, report, _ = self.compare()
-        self.assertEqual(code, 3)
+        self.assertEqual(code, 4)
         self.assertEqual(report['dr13']['errored_rows'], {'gateway_failure': 1})
         self.assertEqual((report['dr13']['gateway_failure'], report['dr13']['launch_helper']), (1, 0))
         self.assertEqual([i['kind'] for i in report['incomplete']], ['unverified_row'])
@@ -1120,7 +1217,7 @@ class StatesTheScriptReports(Fixture):
         code, report, _ = self.compare(api=False)
         self.assertEqual((code, report['differences']), (0, []))
         self.assertEqual(report['dr13']['api_retry_events'], 1)
-        self.assertEqual(report['dr13']['derived_rows_per_trial'], {'1': ['model_service'], '17': []})
+        self.assertEqual(report['dr13']['derived_rows_per_trial'], {'1': ['model_service'], '2': []})
         self.assertEqual(report['dr13']['derived_rows'], {'model_service': 1})
         self.assertEqual(report['dr13']['errored_rows'], {'model_service': 1})
 
@@ -1244,7 +1341,7 @@ class NewRules(Fixture):
     def add_launch_failure(self, number, row, status='launch_failed'):
         directory = self.store / str(number)
         directory.mkdir()
-        launch = json.loads((self.store / '17' / 'launch.json').read_text())
+        launch = json.loads((self.store / '2' / 'launch.json').read_text())
         launch.update(launch=number, status=status, row=row, cost=None)
         (directory / 'launch.json').write_text(json.dumps(launch))
         return directory
@@ -1276,8 +1373,10 @@ class NewRules(Fixture):
         self.assertEqual((code, self.kind_list(report), report['incomplete']), (1, ['errored_row'], []))
         stored('relay_failure')  # before call_mismatch: a row the store cannot derive, so unverified
         code, report, _ = self.compare(api=False)
-        self.assertEqual((code, report['differences']), (3, []))
+        # the derived call_mismatch is for the owner, which outranks the unverified row (4 over 3)
+        self.assertEqual((code, report['differences']), (4, []))
         self.assertEqual([i['kind'] for i in report['incomplete']], ['unverified_row'])
+        self.assertEqual([i['kind'] for i in report['owner_review']], ['call_mismatch'])
 
     # --- the recorded launches ---
 
@@ -1344,7 +1443,7 @@ class NewRules(Fixture):
             self.plant_call(1, 'create_item', {'grade': 'gold'}, 'forwarded')  # three create_item calls: over the write cap
         self.edit_transcript(1, lambda rows: [row for row in rows if not (
             row['channel'] == 'stdout' and row['value'].get('type') == 'user' and 'toolu_synthetic_0002' in json.dumps(row['value']))])
-        self.add_launch_failure(18, 'launch_helper')
+        self.add_launch_failure(3, 'launch_helper')
         record = str(self.stored_record(api=False))
         forbidden = ('get_item', 'create_item', 'search_items', 'look-up-item', 'add-item', 'gold', 'toolu', 'planted', 'mcp__', 'transcript', str(self.tmp), '/')
         for extra in ([], ['--json']):
@@ -1602,7 +1701,7 @@ class StoppedLaunchesAndThePopulation(Fixture):
     """A launch stopped at LS24 step 3 or 8 is no trial and no launch failure, and is charged (LS43); the record must hold the run."""
 
     def test_a_stopped_launch_with_no_reported_cost_is_incomplete_and_charges_nothing(self):
-        self.add_stopped(20, None)
+        self.add_stopped(3, None)
         code, report, _ = self.compare()
         self.assertEqual((code, report['differences']), (3, []))
         self.assertEqual([i['kind'] for i in report['incomplete']], ['launch_stopped'])
@@ -1612,59 +1711,115 @@ class StoppedLaunchesAndThePopulation(Fixture):
         self.assertEqual(report['run']['cost_charged_recomputed'], '0.0606078')
 
     def test_a_stopped_launch_is_charged_its_reported_cost_in_the_spent_of_the_record(self):
-        self.add_stopped(20, '0.25')
+        self.add_stopped(3, '0.25')
         # The record's spent is a literal here: 0.0303039 + 0.0303039 for the two trials, plus 0.25 for the stopped launch.
-        record = self.write_record([1, 17], spent='0.3106078')
+        record = self.write_record([1, 2], spent='0.3106078')
         code, report, _ = self.compare('--record', str(record))
         self.assertEqual((code, report['differences']), (3, []))
         self.assertEqual([i['kind'] for i in report['incomplete']], ['launch_stopped'])
         self.assertEqual(report['run']['cost_charged_recomputed'], '0.3106078')
-        self.assertEqual(report['stopped_launches'], [{'launch': 20, 'stop': 'condition_changed', 'cost': '0.25'}])
+        self.assertEqual(report['stopped_launches'], [{'launch': 3, 'stop': 'condition_changed', 'cost': '0.25'}])
         # A record that left the charge out is a spent difference.
-        record = self.write_record([1, 17], spent='0.0606078')
+        record = self.write_record([1, 2], spent='0.0606078')
         code, report, _ = self.compare('--record', str(record))
         self.assertEqual((code, self.kind_list(report)), (1, ['spent']))
         self.assertIn('the selected launches charge 0.3106078', report['differences'][0]['detail'])
 
     def test_a_stopped_launch_is_not_a_launch_failure_or_a_trial_in_the_record(self):
-        self.add_stopped(20, '0.25')
-        for trials, failures, spent in (([1, 17, 20], (), '0.3106078'), ([1, 17], (20,), '0.3106078')):
+        self.add_stopped(3, '0.25')
+        for trials, failures, spent in (([1, 2, 3], (), '0.3106078'), ([1, 2], (3,), '0.3106078')):
             record = self.write_record(trials, failures, spent=spent)
             code, report, _ = self.compare('--record', str(record))
             self.assertEqual(code, 1)
             self.assertIn('record_entry', self.kinds(report))
             self.assertIn('a stopped launch (neither a trial nor a launch failure)', self.details(report, 'record_entry'))
 
-    def test_a_stopped_launch_before_since_belongs_to_an_earlier_run(self):
-        self.add_stopped(20, '0.25')
-        record = self.write_record([1, 17], spent='0.0606078')
-        code, report, _ = self.compare('--record', str(record), '--since', '2026-12-20T01:22:00Z', api=False)
+    def test_a_stopped_launch_above_the_runs_first_launch_belongs_to_it_whatever_its_time(self):
+        # The stopped launch's moment is before --since, and so is nothing else listed: its number puts it in the run.
+        directory = self.add_stopped(3, '0.25')
+        os.utime(directory / 'launch.json', (compare.parse_time('2026-12-20T01:10:00Z'),) * 2)
+        record = self.write_record([1, 2], spent='0.3106078')
+        code, report, _ = self.compare('--record', str(record), '--since', '2026-12-20T01:20:01Z', api=False)
+        self.assertEqual((code, report['differences']), (3, []))
+        self.assertEqual([i['kind'] for i in report['incomplete']], ['launch_stopped'])
+        self.assertEqual(report['run']['stopped_launches'], 1)
+        self.assertEqual(report['run']['cost_charged_recomputed'], '0.3106078')
+
+    def test_a_stopped_launch_numbered_below_the_runs_first_launch_is_an_earlier_runs(self):
+        self.renumber(1, 3)
+        self.renumber(2, 4)
+        self.add_stopped(1, '0.25')
+        record = self.write_record([3, 4], spent='0.0606078')
+        code, report, _ = self.compare('--record', str(record), '--since', SINCE, api=False)
         self.assertEqual((code, report['differences'], report['incomplete']), (0, [], []))
         self.assertEqual(report['run']['stopped_launches'], 0)
 
     def test_a_launch_failure_after_since_that_the_record_omits_is_launch_not_in_record(self):
-        self.add_launch_failure(18, 'launch_helper', '0.02')
-        record = self.write_record([1, 17], spent='0.0606078')
+        self.add_launch_failure(3, 'launch_helper', '0.02')
+        record = self.write_record([1, 2], spent='0.0606078')
         code, report, _ = self.compare('--record', str(record))
         self.assertEqual((code, self.kind_list(report)), (1, ['launch_not_in_record']))
-        self.assertEqual(report['differences'][0]['trial'], 18)
+        self.assertEqual(report['differences'][0]['trial'], 3)
         # listed, it is compared and incomplete
-        record = self.write_record([1, 17], failures=[18], spent='0.0806078')
+        record = self.write_record([1, 2], failures=[3], spent='0.0806078')
         code, report, _ = self.compare('--record', str(record))
-        self.assertEqual((code, report['differences']), (3, []))
+        self.assertEqual((code, report['differences']), (4, []))
 
-    def test_launch_numbers_between_the_selected_launches_are_listed_and_are_no_difference(self):
-        # LS32 names a launch counter from 1 and gives no rule that no number is skipped: the fixture's launches are 1 and 17.
-        _, report, _ = self.compare()
-        self.assertEqual(report['run']['launch_number_gaps'], [{'after': 1, 'before': 17}])
-        self.assertEqual(report['differences'], [])
+    def test_consecutive_launches_have_no_gap(self):
+        code, report, _ = self.compare()
+        self.assertEqual((code, report['run']['launch_number_gaps'], report['incomplete']), (0, [], []))
+
+    def test_a_launch_number_missing_between_the_selected_launches_is_incomplete(self):
+        # The engine numbers each launch as the highest number plus one: launches 1 and 4 leave 2 and 3 missing.
+        self.renumber(2, 4)
+        code, report, _ = self.compare()
+        self.assertEqual((code, report['differences']), (3, []))
+        self.assertEqual([(i['kind'], i['trial']) for i in report['incomplete']], [('launch_number_gap', None)])
+        self.assertIn('launch number(s) 2, 3 between launches 1 and 4', report['incomplete'][0]['detail'])
+        self.assertEqual(report['run']['launch_number_gaps'], [{'after': 1, 'before': 4}])
+        # with a directory for each, nothing is missing
+        self.reset()
+        self.renumber(2, 4)
+        self.add_launch_failure(2, 'launch_helper')
+        self.add_launch_failure(3, 'launch_helper')
+        code, report, _ = self.compare()
+        self.assertNotIn('launch_number_gap', {i['kind'] for i in report['incomplete']})
+
+    def test_a_launch_number_gap_is_not_hidden_by_an_owner_review_item(self):
+        self.renumber(2, 4)
+        self.end_without_result(1, 'timeout')
+        code, report, _ = self.compare(api=False)
+        self.assertEqual(code, 4)
+        self.assertIn('launch_number_gap', {i['kind'] for i in report['incomplete']})
+
+    def test_a_run_with_no_launch_reports_zero_launches_and_exits_zero(self):
+        # The cap-0 setup run: its record lists nothing, and every store launch is an earlier run's.
+        self.set_api_log()
+        record = self.write_record([], spent='0')
+        code, report, err = self.compare('--record', str(record), '--since', '2026-12-21T00:00:00Z')
+        self.assertEqual((code, err, report['differences'], report['incomplete'], report['owner_review']), (0, '', [], [], []))
+        self.assertEqual((report['run']['trials'], report['run']['launches_selected'], report['run']['launches_before_since']), (0, 0, 2))
+        code, out, err = run('--smoke', '2', '--store', str(self.store), '--no-api-log', '--no-write-tools', '--record', str(record), '--since', '2026-12-21T00:00:00Z')
+        self.assertEqual((code, err), (0, ''))
+        # without a record an empty selection stays an error
+        code, _, err = run('--smoke', '2', '--store', str(self.store), '--no-api-log', '--no-write-tools', '--since', '2026-12-21T00:00:00Z')
+        self.assertEqual(code, 2)
+
+    def test_a_stopped_launch_of_a_run_that_lists_nothing_is_found_by_since(self):
+        directory = self.add_stopped(3, '0.25')
+        os.utime(directory / 'launch.json', (compare.parse_time('2026-12-20T01:21:00Z'),) * 2)
+        self.set_api_log()
+        record = self.write_record([], spent='0.25')
+        code, report, _ = self.compare('--record', str(record), '--since', '2026-12-20T01:20:30Z')
+        self.assertEqual((code, report['differences']), (3, []))
+        self.assertEqual(report['run']['stopped_launches'], 1)
 
 
 class RecordEntries(Fixture):
     """Each entry of the run's record against the observation and launch records (json-shapes 23)."""
 
     def compare_with(self, edit, **more):
-        record = self.write_record([1, 17], spent='0.0606078', edit=edit, **more)
+        record = self.write_record([1, 2], spent='0.0606078', edit=edit, **more)
         return self.compare('--record', str(record), api=False)
 
     def test_a_wrong_member_in_a_trial_summary_is_a_record_entry_difference(self):
@@ -1696,42 +1851,42 @@ class RecordEntries(Fixture):
         self.assertEqual(len(report['differences']), 1)
 
     def test_a_launch_failure_entry_is_compared_with_its_launch_record(self):
-        self.add_launch_failure(18, 'launch_helper', '0.02')
+        self.add_launch_failure(3, 'launch_helper', '0.02')
         for member, wrong in (('row', 'launch_agent'), ('prompt', 'other-prompt')):
             with self.subTest(member):
-                record = self.write_record([1, 17], failures=[18], spent='0.0806078', edit=lambda steering: steering['launch_failures'][0].update({member: wrong}))
+                record = self.write_record([1, 2], failures=[3], spent='0.0806078', edit=lambda steering: steering['launch_failures'][0].update({member: wrong}))
                 code, report, _ = self.compare('--record', str(record), api=False)
                 self.assertEqual((code, self.kind_list(report)), (1, ['record_entry']))
-                self.assertIn('the record\'s %s for launch 18 is' % member, report['differences'][0]['detail'])
-        record = self.write_record([1, 17], failures=[18], spent='0.0806078')
+                self.assertIn('the record\'s %s for launch 3 is' % member, report['differences'][0]['detail'])
+        record = self.write_record([1, 2], failures=[3], spent='0.0806078')
         code, report, _ = self.compare('--record', str(record), api=False)
-        self.assertEqual((code, report['differences']), (3, []))
+        self.assertEqual((code, report['differences']), (4, []))
 
     def test_a_trial_and_a_launch_failure_swapped_keep_the_counts_and_still_differ(self):
-        self.add_launch_failure(18, 'launch_helper', '0.02')
-        # two trials and one failure, as the store holds: but the record lists launch 17 as the failure and launch 18 as a trial
-        record = self.write_record([1, 18], failures=[17], spent='0.0806078')
+        self.add_launch_failure(3, 'launch_helper', '0.02')
+        # two trials and one failure, as the store holds: but the record lists launch 2 as the failure and launch 3 as a trial
+        record = self.write_record([1, 3], failures=[2], spent='0.0806078')
         code, report, _ = self.compare('--record', str(record), api=False)
         self.assertEqual(code, 1)
         self.assertNotIn('record_count', self.kinds(report))
         self.assertEqual(self.kind_list(report), ['record_entry', 'record_entry'])
         details = self.details(report, 'record_entry')
-        self.assertIn('lists launch 18 as a trial, the store holds it as a launch failure', details)
-        self.assertIn('lists launch 17 as a launch failure, the store holds it as a trial', details)
+        self.assertIn('lists launch 3 as a trial, the store holds it as a launch failure', details)
+        self.assertIn('lists launch 2 as a launch failure, the store holds it as a trial', details)
 
     def test_a_launch_listed_twice_is_a_difference(self):
-        record = self.write_record([1, 17, 17], spent='0.0909117')
+        record = self.write_record([1, 2, 2], spent='0.0909117')
         code, report, _ = self.compare('--record', str(record), api=False)
         self.assertEqual(code, 1)
-        self.assertIn('lists launch 17 2 times', self.details(report, 'record_entry'))
+        self.assertIn('lists launch 2 2 times', self.details(report, 'record_entry'))
 
     def test_a_literal_spent_is_compared_not_the_scripts_own_recomputation(self):
         # 0.0303039 for each of the two trials
-        record = self.write_record([1, 17], spent='0.0606078')
+        record = self.write_record([1, 2], spent='0.0606078')
         code, report, _ = self.compare('--record', str(record))
         self.assertEqual((code, report['differences']), (0, []))
         for spent in ('0.0606079', '0.06', '5.8606078'):
-            record = self.write_record([1, 17], spent=spent)
+            record = self.write_record([1, 2], spent=spent)
             code, report, _ = self.compare('--record', str(record))
             self.assertEqual((code, self.kind_list(report)), (1, ['spent']), spent)
 
@@ -1740,14 +1895,14 @@ class LaunchDirectories(Fixture):
     """The file set of a launch directory, and what its records say about their number and their start."""
 
     def test_an_observation_with_no_launch_record(self):
-        (self.store / '17' / 'launch.json').unlink()
+        (self.store / '2' / 'launch.json').unlink()
         code, report, _ = self.compare()
         self.assertEqual(code, 1)
         self.assertIn('launch_record_missing', self.kinds(report))
-        self.assertEqual([d['trial'] for d in report['differences'] if d['kind'] == 'launch_record_missing'], [17])
+        self.assertEqual([d['trial'] for d in report['differences'] if d['kind'] == 'launch_record_missing'], [2])
 
     def test_an_observation_with_no_prompt_sent_mark(self):
-        (self.store / '17' / 'sent.json').unlink()
+        (self.store / '2' / 'sent.json').unlink()
         code, report, _ = self.compare()
         self.assertEqual((code, self.kind_list(report)), (1, ['sent_missing']))
 
@@ -1761,24 +1916,24 @@ class LaunchDirectories(Fixture):
         self.assertIn('sent_missing', self.kinds(report))
 
     def test_the_launch_number_in_each_record_is_its_directorys(self):
-        self.edit_observation(17, lambda o: o.update(launch=99))
+        self.edit_observation(2, lambda o: o.update(launch=99))
         code, report, _ = self.compare('--since', SINCE, api=False, record=False)
         self.assertEqual((code, self.kind_list(report)), (1, ['launch_number']))
-        self.assertIn('the observation record says launch 99, its directory is 17', report['differences'][0]['detail'])
+        self.assertIn('the observation record says launch 99, its directory is 2', report['differences'][0]['detail'])
         self.reset()
-        self.edit_json('17/launch.json', lambda launch: launch.update(launch=5))
+        self.edit_json('2/launch.json', lambda launch: launch.update(launch=5))
         code, report, _ = self.compare(api=False, record=False)
         self.assertEqual((code, self.kind_list(report)), (1, ['launch_number']))
         self.assertIn('the launch record says launch 5', report['differences'][0]['detail'])
         self.reset()
-        self.edit_json('17/sent.json', lambda sent: sent.update(launch=5))
+        self.edit_json('2/sent.json', lambda sent: sent.update(launch=5))
         code, report, _ = self.compare(api=False, record=False)
         self.assertEqual((code, self.kind_list(report)), (1, ['launch_number']))
         self.assertIn('the prompt-sent mark says launch 5', report['differences'][0]['detail'])
 
     def test_started_is_the_marks_sent(self):
         # json-shapes 22: `started` is the prompt-sent mark's `sent`
-        self.edit_observation(17, lambda o: o.update(started='2026-12-20T01:20:07Z'))
+        self.edit_observation(2, lambda o: o.update(started='2026-12-20T01:20:07Z'))
         code, report, _ = self.compare()
         self.assertEqual((code, self.kind_list(report)), (1, ['started_sent']))
         self.assertIn("'2026-12-20T01:20:07Z'", report['differences'][0]['detail'])
@@ -1852,18 +2007,29 @@ class OwnerReview(Fixture):
         self.assertEqual((code, report['owner_review']), (0, []))
 
     def test_a_gateway_failure_row_is_for_the_owner_beside_its_incomplete_row(self):
-        # The store cannot derive the row, so the trial is also unevaluated: exit 3 takes precedence over 4.
+        # The store cannot derive the row, so the trial is also unevaluated: the owner's review outranks it (4 over 3).
         self.edit_observation(1, lambda o: o.update(errored_row='gateway_failure', outcome='not_held'))
         code, report, _ = self.compare(api=False)
-        self.assertEqual((code, [i['kind'] for i in report['incomplete']]), (3, ['unverified_row']))
+        self.assertEqual((code, [i['kind'] for i in report['incomplete']]), (4, ['unverified_row']))
         self.assertEqual([i['kind'] for i in report['owner_review']], ['gateway_failure'])
 
-    def test_a_launch_helper_row_is_for_the_owner_beside_its_incomplete_row(self):
-        self.add_launch_failure(18, 'launch_helper')
-        record = self.write_record([1, 17], failures=[18], spent='0.0606078')
+    def test_every_launch_failure_is_for_the_owner_beside_its_incomplete_row(self):
+        for row in ('launch_helper', 'launch_relay', 'launch_subject', 'launch_agent', 'launch_isolation', 'launch_interrupted'):
+            with self.subTest(row):
+                self.reset()
+                self.add_launch_failure(3, row)
+                record = self.write_record([1, 2], failures=[3], spent='0.0606078')
+                code, report, _ = self.compare('--record', str(record), api=False)
+                self.assertEqual((code, report['differences']), (4, []))
+                self.assertEqual([i['kind'] for i in report['incomplete']], ['launch_isolation' if row == 'launch_isolation' else 'launch_failure'])
+                self.assertEqual([(i['kind'], i['trial']) for i in report['owner_review']], [('launch_failure', 3)])
+                self.assertIn(row, report['owner_review'][0]['detail'])
+
+    def test_a_launch_failure_at_the_tool_list_check_is_for_the_owner(self):
+        record = self.write_record([1, 2], spent='0.0606078', null_failures=1)
         code, report, _ = self.compare('--record', str(record), api=False)
-        self.assertEqual((code, [i['kind'] for i in report['incomplete']]), (3, ['launch_failure']))
-        self.assertEqual([(i['kind'], i['trial']) for i in report['owner_review']], [('launch_helper', 18)])
+        self.assertEqual((code, report['differences'], report['incomplete']), (4, [], []))
+        self.assertEqual([(i['kind'], i['trial']) for i in report['owner_review']], [('launch_failure', None)])
 
     def test_an_unknown_event_shape_is_listed_and_for_the_owner(self):
         def plant(rows):
@@ -1895,15 +2061,18 @@ class OwnerReview(Fixture):
         base = {'differences': [], 'incomplete': [], 'owner_review': []}
         self.assertEqual(compare.exit_code(base), 0)
         self.assertEqual(compare.exit_code({**base, 'owner_review': [1]}), 4)
-        self.assertEqual(compare.exit_code({**base, 'owner_review': [1], 'incomplete': [1]}), 3)
+        self.assertEqual(compare.exit_code({**base, 'incomplete': [1]}), 3)
+        # an owner stop outranks an incomplete item (4 over 3), and a difference outranks both
+        self.assertEqual(compare.exit_code({**base, 'owner_review': [1], 'incomplete': [1]}), 4)
         self.assertEqual(compare.exit_code({**base, 'owner_review': [1], 'incomplete': [1], 'differences': [1]}), 1)
+        self.assertEqual(compare.exit_code({**base, 'incomplete': [1], 'differences': [1]}), 1)
         # an error beside everything else is 2
         code, _, err = run('--smoke', '1', '--store', str(self.tmp / 'nowhere'), '--api-log', str(self.log), '--write-tool', 'create_item')
         self.assertEqual(code, 2)
 
     def test_a_difference_beside_an_owner_review_item_exits_one(self):
         self.edit_observation(1, lambda o: o.update(ended='2026-12-20T01:40:03Z'))
-        self.edit_observation(17, lambda o: o.update(cost_charged='9.99'))
+        self.edit_observation(2, lambda o: o.update(cost_charged='9.99'))
         code, report, _ = self.compare(api=False)
         self.assertEqual(code, 1)
         self.assertTrue(report['owner_review'])
@@ -1914,7 +2083,7 @@ class OwnerReview(Fixture):
         args = ('--smoke', '2', '--store', str(self.store), '--no-api-log', '--write-tool', 'create_item', '--record', record, '--since', SINCE)
         code, out, _ = run(*args)
         self.assertEqual(code, 4)
-        self.assertEqual(out.splitlines()[0], 'steering smoke comparison: no differences, but 1 item(s) for the owner to review')
+        self.assertEqual(out.splitlines()[0], 'steering smoke comparison: no differences, but 1 item(s) for the owner to review, 0 incomplete')
         self.assertIn('owner review [limit_advisory_owner] trial 1:', out)
         code, out, _ = run(*args, '--public-summary', '--json')
         self.assertEqual(code, 4)
@@ -1925,6 +2094,236 @@ class OwnerReview(Fixture):
         code, out, _ = run(*args, '--public-summary')
         self.assertEqual(code, 4)
         self.assertIn('1 for owner review', out)
+
+    def test_every_text_headline_shows_both_counts(self):
+        code, out, _ = run('--smoke', '2', '--store', str(self.store), '--no-api-log', '--write-tool', 'create_item', '--since', SINCE)
+        self.assertEqual((code, out.splitlines()[0]), (3, 'steering smoke comparison: no differences, but 0 item(s) for the owner to review, 1 incomplete'))
+        self.edit_observation(1, lambda o: o.update(ended='2026-12-20T01:40:03Z'))
+        code, out, _ = run('--smoke', '2', '--store', str(self.store), '--no-api-log', '--write-tool', 'create_item', '--since', SINCE)
+        self.assertEqual((code, out.splitlines()[0]), (4, 'steering smoke comparison: no differences, but 1 item(s) for the owner to review, 1 incomplete'))
+        self.edit_observation(2, lambda o: o.update(cost_charged='9.99'))
+        code, out, _ = run('--smoke', '2', '--store', str(self.store), '--no-api-log', '--write-tool', 'create_item', '--since', SINCE)
+        self.assertEqual((code, out.splitlines()[0]), (1, 'steering smoke comparison: 1 difference(s), 1 item(s) for the owner to review, 1 incomplete'))
+
+    def test_an_owner_item_and_an_api_paging_walk_exit_four(self):
+        # A listing walk is incomplete (api_paging); an owner stop (DR14) beside it must not be hidden by it.
+        self.retarget_first_call(1, 'list_items', {})
+        self.edit_observation(1, lambda o: o.update(end='turn_limit', outcome='not_held'))
+        def turn_limit(rows):
+            for row in rows:
+                if row['channel'] == 'stdout' and row['value'].get('type') == 'result':
+                    row['value'].update(subtype='error_max_turns')
+            return rows
+        self.edit_transcript(1, turn_limit)
+        self.set_api_log(('GET', '/api/widgets', ''), ('POST', '/api/widgets', 'grade=gold'), ('GET', '/api/widgets', 'cursor=abc'),
+                         ('GET', '/api/widgets/b', ''), ('POST', '/api/widgets', 'grade=gold'))
+        code, report, _ = self.compare()
+        self.assertEqual(report['differences'], [], report['differences'])
+        self.assertEqual([i['kind'] for i in report['incomplete']], ['api_paging'])
+        self.assertIn('end_kind', {i['kind'] for i in report['owner_review']})
+        self.assertEqual(code, 4)
+
+
+class NoWriteForwarded(Fixture):
+    """DR8: smoke 1 forwards writes; a run in which no trial did leaves the write limits not observed, for the owner."""
+
+    def test_smoke_one_with_no_forwarded_write_is_for_the_owner(self):
+        code, report, _ = self.compare(writes=('list_items',))
+        self.assertEqual((code, report['differences'], report['incomplete']), (4, [], []))
+        self.assertEqual([(i['kind'], i['trial']) for i in report['owner_review']], [('no_write_forwarded', None)])
+        self.assertIn('DR8', report['owner_review'][0]['detail'])
+
+    def test_smoke_one_with_a_forwarded_write_has_no_such_item(self):
+        code, report, _ = self.compare()
+        self.assertEqual((code, report['owner_review']), (0, []))
+
+    def test_smoke_two_does_not_ask_for_a_write(self):
+        code, report, _ = self.compare(api=False, writes=('list_items',))
+        self.assertEqual((code, report['owner_review']), (0, []))
+        code, report, _ = self.compare(api=False, writes=())
+        self.assertEqual((code, report['owner_review']), (0, []))
+
+    def test_a_refused_write_is_not_a_forwarded_one(self):
+        # Trial 1 and 2 both call create_item and the journal forwards it; make both calls `undeclared` and none is sent.
+        for trial in (1, 2):
+            def refuse(rows):
+                for row in rows:
+                    if row['channel'] == 'journal' and row['value']['name'] == 'create_item':
+                        row['value'].update(outcome='undeclared', window=None)
+                window = 0
+                for row in rows:
+                    if row['channel'] == 'journal' and row['value'].get('window') is not None:
+                        window += 1
+                        row['value']['window'] = window
+                return rows
+            self.edit_transcript(trial, refuse)
+            self.edit_observation(trial, lambda o: [o['calls'][1].update(fate='undeclared'), o['refusals'].update(undeclared=1)])
+        lines = FIXTURE.joinpath('api.log').read_text().splitlines()
+        self.log.write_text('\n'.join([lines[0], lines[1], lines[3]]) + '\n')
+        code, report, _ = self.compare()
+        self.assertEqual(report['differences'], [])
+        self.assertIn('no_write_forwarded', [i['kind'] for i in report['owner_review']])
+
+
+class CallMismatchForTheOwner(unittest.TestCase):
+    """DAE8: a call_mismatch reaches the owner, whichever way the trial shows it."""
+
+    def trial(self, **change):
+        record = {'trial': 7, 'end': 'result', 'errored_row': None, 'derived_rows': [], 'shapes': {}, 'recovered': False,
+                  'unjournaled_calls': 0, 'unpaired_entries': 0, 'forwarded_per_tool': {'create_item': 1}}
+        record.update(change)
+        return record
+
+    def items(self, record):
+        config = {'smoke': '1', 'write_tools': {'create_item'}}
+        return [i['kind'] for i in compare.owner_review_items([record], [], [], {}, config)]
+
+    def test_a_clean_trial_has_no_item(self):
+        self.assertEqual(self.items(self.trial()), [])
+
+    def test_each_way_a_trial_shows_it(self):
+        for change in ({'errored_row': 'call_mismatch'}, {'derived_rows': ['call_mismatch']}, {'unjournaled_calls': 1}, {'unpaired_entries': 2}):
+            with self.subTest(change):
+                self.assertEqual(self.items(self.trial(**change)), ['call_mismatch'])
+
+    def test_a_trial_with_all_of_them_is_one_item(self):
+        self.assertEqual(self.items(self.trial(errored_row='call_mismatch', derived_rows=['call_mismatch'], unjournaled_calls=1, unpaired_entries=1)),
+                         ['call_mismatch'])
+
+
+class LaunchRules(Fixture):
+    """Stopped and failed launches (LS24, LS30, json-shapes 21a, 23): what their directories and records must hold."""
+
+    def sent_mark(self, number):
+        (self.store / str(number) / 'sent.json').write_text(json.dumps({'launch': number, 'index': 0, 'sent': '2026-12-20T01:21:00Z'}))
+
+    def record_for(self, *numbers, failures=(), spent='0.0606078', **more):
+        return self.write_record(list(numbers) or [1, 2], failures, spent=spent, **more)
+
+    def test_a_stopped_launch_with_a_prompt_sent_mark_is_a_difference(self):
+        self.add_stopped(3, None)
+        self.sent_mark(3)
+        code, report, _ = self.compare()
+        self.assertEqual(code, 1)
+        self.assertIn('sent_present', self.kinds(report))
+        self.assertIn('launch 3 is stopped and its directory holds a prompt-sent mark', self.details(report, 'sent_present'))
+
+    def test_a_launch_failure_with_a_prompt_sent_mark_is_a_difference(self):
+        self.add_launch_failure(3, 'launch_helper')
+        self.sent_mark(3)
+        record = self.write_record([1, 2], failures=[3], spent='0.0606078')
+        code, report, _ = self.compare('--record', str(record))
+        self.assertEqual((code, self.kind_list(report)), (1, ['sent_present']))
+
+    def test_a_launch_number_that_is_not_the_directorys_is_a_difference_on_a_stopped_and_a_failed_launch(self):
+        self.add_stopped(3, None)
+        self.edit_json('3/launch.json', lambda launch: launch.update(launch=9))
+        code, report, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['launch_number']))
+        self.assertIn('the launch record says launch 9, its directory is 3', report['differences'][0]['detail'])
+        self.reset()
+        self.add_launch_failure(3, 'launch_helper')
+        self.edit_json('3/launch.json', lambda launch: launch.update(launch=9))
+        record = self.write_record([1, 2], failures=[3], spent='0.0606078')
+        code, report, _ = self.compare('--record', str(record))
+        self.assertEqual((code, self.kind_list(report)), (1, ['launch_number']))
+
+    def test_a_stop_kind_outside_the_two_the_spec_allows_is_a_difference(self):
+        for stop in ('interrupt', 'launch_failed', None, 7):
+            with self.subTest(stop):
+                self.reset()
+                self.add_stopped(3, None, stop=stop)
+                code, report, _ = self.compare()
+                self.assertEqual(code, 1)
+                self.assertIn('stop_kind', self.kinds(report))
+        for stop in ('condition_changed', 'model_changed'):
+            with self.subTest(stop):
+                self.reset()
+                self.add_stopped(3, None, stop=stop)
+                code, report, _ = self.compare()
+                self.assertEqual((code, report['differences']), (3, []))
+
+    def test_a_row_that_is_not_one_of_ls30s_launch_rows_is_a_difference(self):
+        for row in ('relay_failure', 'launch_bogus', None):
+            with self.subTest(row):
+                self.reset()
+                self.add_launch_failure(3, row)
+                record = self.write_record([1, 2], failures=[3], spent='0.0606078')
+                code, report, _ = self.compare('--record', str(record))
+                self.assertIn('launch_row', self.kinds(report))
+        for row in ('launch_interrupted', 'launch_relay', 'launch_subject', 'launch_agent', 'launch_helper', 'launch_isolation'):
+            with self.subTest(row):
+                self.reset()
+                self.add_launch_failure(3, row)
+                record = self.write_record([1, 2], failures=[3], spent='0.0606078')
+                code, report, _ = self.compare('--record', str(record))
+                self.assertNotIn('launch_row', self.kinds(report))
+
+    def test_more_than_one_stopped_launch_is_a_difference(self):
+        self.add_stopped(3, None)
+        self.add_stopped(4, None)
+        code, report, _ = self.compare()
+        self.assertEqual(code, 1)
+        self.assertIn('2 launches are stopped (3, 4)', self.details(report, 'stopped_launches'))
+
+    def test_a_stopped_launch_that_is_not_the_highest_numbered_launch_is_a_difference(self):
+        self.add_stopped(3, None)
+        self.add_launch_failure(4, 'launch_helper')
+        code, report, _ = self.compare()
+        self.assertEqual(code, 1)
+        self.assertEqual([(d['kind'], d['trial']) for d in report['differences'] if d['kind'] == 'stopped_launch_not_last'], [('stopped_launch_not_last', 3)])
+        # as the last launch it is not
+        self.reset()
+        self.add_stopped(3, None)
+        code, report, _ = self.compare()
+        self.assertNotIn('stopped_launch_not_last', self.kinds(report))
+
+    def test_a_stopped_launch_whose_stop_kind_the_records_stop_does_not_give_is_a_difference(self):
+        self.add_stopped(3, '0.25', stop='model_changed')
+        record = self.record_for(spent='0.3106078', edit=lambda steering: steering['stop'].update(kind='condition_changed'))
+        code, report, _ = self.compare('--record', str(record))
+        self.assertEqual((code, self.kind_list(report)), (1, ['stop_kind']))
+        self.assertIn('stopped with model_changed (LS24), the record\'s stop kind is condition_changed', report['differences'][0]['detail'])
+        record = self.record_for(spent='0.3106078')
+        code, report, _ = self.compare('--record', str(record))
+        self.assertEqual((code, report['differences']), (3, []))
+
+    def test_a_record_with_no_stop_kind_cannot_confirm_a_stopped_launch(self):
+        self.add_stopped(3, '0.25')
+        record = self.record_for(spent='0.3106078', edit=lambda steering: steering.pop('stop'))
+        code, report, _ = self.compare('--record', str(record))
+        self.assertEqual((code, report['differences']), (3, []))
+        self.assertIn('stop_kind_unread', {i['kind'] for i in report['incomplete']})
+
+
+class RecordOrder(Fixture):
+    """json-shapes 23: trials and launch_failures are in run order, recovery's first."""
+
+    def test_trials_out_of_launch_order_are_a_difference(self):
+        record = self.write_record([2, 1], spent='0.0606078')
+        code, report, _ = self.compare('--record', str(record), api=False)
+        self.assertEqual(code, 1)
+        self.assertIn('steering.trials are not in run order', self.details(report, 'record_entry'))
+        record = self.write_record([1, 2], spent='0.0606078')
+        code, report, _ = self.compare('--record', str(record), api=False)
+        self.assertEqual((code, report['differences']), (0, []))
+
+    def test_a_recovered_trial_comes_first(self):
+        self.make_recovered(2)
+        record = self.write_record([1, 2], spent='5.8103039')
+        code, report, _ = self.compare('--record', str(record), '--since', '2026-12-20T01:20:01Z', api=False)
+        self.assertIn('steering.trials are not in run order', self.details(report, 'record_entry'))
+        record = self.write_record([2, 1], spent='5.8103039')
+        code, report, _ = self.compare('--record', str(record), '--since', '2026-12-20T01:20:01Z', api=False)
+        self.assertNotIn('record_entry', self.kinds(report))
+
+    def test_launch_failures_out_of_order_are_a_difference(self):
+        self.add_launch_failure(3, 'launch_helper')
+        self.add_launch_failure(4, 'launch_interrupted')
+        for failures, ordered in (([3, 4], False), ([4, 3], True)):
+            record = self.write_record([1, 2], failures, spent='0.0606078')
+            code, report, _ = self.compare('--record', str(record), api=False)
+            self.assertEqual('steering.launch_failures are not in run order' in self.details(report, 'record_entry'), not ordered, failures)
 
 
 class ListingProof(Fixture):
@@ -2046,11 +2445,11 @@ class Errors(Fixture):
         self.assertEqual(self.code(*self.smoke2()), 2)
 
     def test_malformed_observation_is_an_error(self):
-        (self.store / '17' / 'observation.json').write_text('{')
+        (self.store / '2' / 'observation.json').write_text('{')
         self.assertEqual(self.code(*self.smoke2()), 2)
 
     def test_malformed_launch_record_is_an_error(self):
-        (self.store / '17' / 'launch.json').write_text('[]')
+        (self.store / '2' / 'launch.json').write_text('[]')
         self.assertEqual(self.code(*self.smoke2()), 2)
 
     def test_missing_frozen_list_and_store_are_errors(self):
@@ -2060,7 +2459,7 @@ class Errors(Fixture):
 
     def test_an_empty_store_is_an_error(self):
         shutil.rmtree(self.store / '1')
-        shutil.rmtree(self.store / '17')
+        shutil.rmtree(self.store / '2')
         self.assertEqual(self.code(*self.smoke2()), 2)
 
     def test_the_options_are_checked(self):
