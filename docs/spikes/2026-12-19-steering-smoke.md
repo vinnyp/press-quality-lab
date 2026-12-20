@@ -134,7 +134,7 @@ Before the setup run, and again before the smoke run:
 
 After each smoke run (the setup run, which launches nothing, is not compared):
 
-- **Compare.** Run the comparison script on the trial store's namespace directory, with the run's stored record (`--record`, the JSON file `pql` keeps beside the trial store's `steering` directory, not the report on standard error; required for a clean result; its lists of trials and launch failures choose the launches compared, and its `steering.spent` is checked) and the run's start time (`--since`, which leaves earlier requests out of the API log).
+- **Compare.** Run the comparison script on the trial store's namespace directory, with the run's stored record (`--record`, the JSON file `pql` keeps beside the trial store's `steering` directory, not the report on standard error; required for a clean result; its lists of trials and launch failures choose the launches compared, and its `steering.spent` is checked) and the run's start time (`--since`, which leaves earlier requests out of the API log). Take `--since` in UTC immediately before starting that smoke run's `pql` command, never from an earlier run, and compare the store in place, not a copy: a copy resets the file times the script reads for stopped and failed launches.
   - Smoke 1: `--smoke 1 --api-log <log> --write-tool create_item`.
   - Smoke 2: `--smoke 2 --no-api-log --no-write-tools`, since only read-only tools are live-safe.
   - Keep its output with the run's evidence outside the repository. Account for every `incomplete` and `owner_review` item; any `owner_review` item stops the phase for the owner (DR14).

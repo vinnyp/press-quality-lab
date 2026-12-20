@@ -110,7 +110,9 @@ made after it or is numbered above the run's own launches. Each
 trial and launch failure the record lists is compared with the store. Without
 `--record`, `--since` chooses the launches by their prompt-sent mark (else the
 observation's start, else the launch record's file time) and the result is
-never clean. `--since` also leaves out API log entries written before the time.
+never clean. `--since` also leaves out API log entries written before the time. Take it
+immediately before the run starts, and compare the store in place, not a copy,
+since a copy resets the file times read for stopped and failed launches.
 
 The exit status is the first of these that applies, in the order 2, 1, 4, 3,
 0: 2 an error (bad options, bad input, any unexpected exception); 1
