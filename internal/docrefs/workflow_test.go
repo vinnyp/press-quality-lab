@@ -292,7 +292,7 @@ func ciWorkflowProblems(text string) []string {
 			break
 		}
 	}
-	if !equal("jobs", "") || !equal("job", "gate-part", "cases-part", "gate", "cases", "scan") {
+	if !equal("jobs", "") || !equal("job", "gate-part", "cases-part", "gate", "cases", "race", "scan") {
 		problems = append(problems, "jobs")
 	}
 	for job, run := range map[string]string{
@@ -303,6 +303,12 @@ func ciWorkflowProblems(text string) []string {
 		if strings.Count(body+"\n", "      - run: "+run+"\n") != 1 {
 			problems = append(problems, "job run "+job)
 		}
+	}
+	// The race job is advisory: nothing requires it, and it must still fail red.
+	raceBody := strings.Join(fields["job.race.body"], "\n") + "\n"
+	if !equal("job.race.needs") || strings.Count(raceBody, "          CGO_ENABLED: \"1\"\n") != 1 ||
+		!regexp.MustCompile(`(?m)^        run: go test -race -count=1 [^&]* && go test -race -count=1 [^&]*$`).MatchString(raceBody) {
+		problems = append(problems, "job race")
 	}
 	// Exact spellings are required on purpose.
 	for _, job := range fields["job"] {
@@ -386,7 +392,7 @@ func TestCIWorkflowControls(t *testing.T) {
 	if got := ciWorkflowProblems(text); len(got) != 0 {
 		t.Fatal(got)
 	}
-	for _, job := range []string{"gate-part", "cases-part", "gate", "cases", "scan"} {
+	for _, job := range []string{"gate-part", "cases-part", "gate", "cases", "race", "scan"} {
 		start := strings.Index(text, "  "+job+":\n")
 		end := len(text)
 		if next := regexp.MustCompile("\n  [^ ]").FindStringIndex(text[start+1:]); next != nil {
@@ -429,6 +435,10 @@ func TestCIWorkflowControls(t *testing.T) {
 		{"matrix_part_absent", "part: [lint, test,", "part: [lint,", "job strategy gate-part"},
 		{"gate_fail_fast", "  gate-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: false", "  gate-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: true", "job strategy gate-part"},
 		{"cases_fail_fast", "  cases-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: false", "  cases-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: true", "job strategy cases-part"},
+		{"race_cgo_off", "          CGO_ENABLED: \"1\"", "          CGO_ENABLED: \"0\"", "job race"},
+		{"race_flag_dropped", "run: go test -race -count=1 -timeout=30m ./internal/steering/...", "run: go test -count=1 -timeout=30m ./internal/steering/...", "job race"},
+		{"race_required_by_gate", "    needs: [gate-part]", "    needs: [gate-part, race]", "job needs gate"},
+		{"race_gets_needs", "  race:\n    timeout-minutes: 60\n", "  race:\n    needs: [gate-part]\n    timeout-minutes: 60\n", "job race"},
 		{"workflow defaults", "name: ci\n", "name: ci\ndefaults: {run: {shell: \"true {0}\"}}\n", "top-level key defaults"},
 		{"unknown top-level key", "name: ci\n", "name: ci\nunknown: true\n", "top-level key unknown"},
 		{"extra event", "on:\n", "on:\n  pull_request_target:\n", "events"},
