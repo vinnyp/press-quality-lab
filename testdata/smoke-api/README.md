@@ -104,23 +104,27 @@ not the report on standard error, which holds only counts. Its `steering.trials`
 and `steering.launch_failures` choose the launches compared, and its
 `steering.spent` is compared with their total charge, together with the cost of
 each launch the run stopped before its prompt, which the record does not list.
-`--record` needs `--since`, the run's start: a launch made after it that the
-record does not list, and that is not a stopped launch, is a difference. Each
+`--record` needs `--since`, the run's start. A listed launch older than it is a
+difference, and so is an unlisted launch that is not a stopped launch and was
+made after it or is numbered above the run's own launches. Each
 trial and launch failure the record lists is compared with the store. Without
 `--record`, `--since` chooses the launches by their prompt-sent mark (else the
 observation's start, else the launch record's file time) and the result is
 never clean. `--since` also leaves out API log entries written before the time.
 
-Exit status 0 is clean and complete, 1 differences, 2 an error (bad options, bad
-input, any unexpected exception), 3 no differences but something could not be
-evaluated (no record, recovered trials, stopped launches, launch failures,
-errored rows the store cannot derive, calls with no result line, API requests it
-cannot count), and 4 nothing differs or is missing but `owner_review` lists
-something the owner must rule on (a trial ended at a limit, a
-`transcript_unclassified`, `gateway_failure` or `launch_helper` row, Claude
-Code overshooting its own limit, or an event shape the specification does not
-name). Advisories, such as a call to an unserved tool name or a result over
-65,536 characters, do not change the exit status.
+The exit status is the first of these that applies, in the order 2, 1, 4, 3,
+0: 2 an error (bad options, bad input, any unexpected exception); 1
+differences; 4 `owner_review` lists something the owner must rule on (a trial
+ended at a limit, a `call_mismatch`, `transcript_unclassified` or
+`gateway_failure` row or an unpaired call, any launch failure, Claude Code
+overshooting its own limit, an event shape the specification does not name,
+or in smoke 1 no write forwarded); 3 something could not be evaluated (no
+record, recovered trials, stopped launches, launch failures, errored rows the
+store cannot derive, calls with no result line, API requests it cannot count,
+a launch number missing from the run); 0 clean and complete. The headline
+shows both the owner-review and the incomplete counts. Advisories, such as a
+call to an unserved tool name or a result over 65,536 characters, do not
+change the exit status.
 
 ## The tracked files
 
