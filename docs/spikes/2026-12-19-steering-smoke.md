@@ -2,6 +2,8 @@
 
 This note fixes, before any money is spent, what each smoke run of phase 7 must show and how each finding is classed. Phase 7's plan is `docs/plans/2026-12-16-2219-feat-live-claude-code-driver-plan.md`: DR8 to DR14 and DR22 define the runs, and U23 and U24 carry them out. The phase-close record reports each item below in one of the four classes defined next, and names its evidence: a launch or trial of smoke 1 or smoke 2, or the four starts of the compatibility check (`docs/spikes/2026-12-17-claude-code-compatibility.md`).
 
+The results of both runs, classed by these criteria, are in `docs/spikes/2026-12-20-steering-smoke-results.md`.
+
 The rules are the sealed steering collection specification 1.0 (`docs/specs/steering-collection-1.0/`) and conformance collection specification 1.3. Where this note and a specification differ, the specification governs. A contradiction of the sealed text stops the phase for the owner's ruling (DR14); this note does not settle it.
 
 ## How a finding is classed
