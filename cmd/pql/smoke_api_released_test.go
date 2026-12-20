@@ -603,11 +603,12 @@ func smokeCompare(t *testing.T, namespace, apiLog string, record []byte, since t
 		} `json:"run"`
 		Differences []any `json:"differences"`
 		Incomplete  []any `json:"incomplete"`
+		OwnerReview []any `json:"owner_review"`
 	}
 	if err = json.Unmarshal(out.Bytes(), &result); err != nil {
 		t.Fatalf("comparison output: %v\n%s", err, out.Bytes())
 	}
-	if result.API.Expected != 64 || result.API.Seen != 64 || result.Run.Trials != 32 || result.Run.Errored != 0 || result.Run.ListingRechecked != 32 || result.Differences == nil || len(result.Differences) != 0 || result.Incomplete == nil || len(result.Incomplete) != 0 {
+	if result.API.Expected != 64 || result.API.Seen != 64 || result.Run.Trials != 32 || result.Run.Errored != 0 || result.Run.ListingRechecked != 32 || result.Differences == nil || len(result.Differences) != 0 || result.Incomplete == nil || len(result.Incomplete) != 0 || result.OwnerReview == nil || len(result.OwnerReview) != 0 {
 		t.Fatalf("comparison verdict: %+v\n%s", result, out.Bytes())
 	}
 }
