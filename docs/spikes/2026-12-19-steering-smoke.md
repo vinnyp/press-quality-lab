@@ -11,14 +11,14 @@ The rules are the sealed steering collection specification 1.0 (`docs/specs/stee
 - **Not observed:** the store can show the behaviour, but no launch or trial reached the situation. The record gives the count it looked at, so "not observed in 32 trials" is a figure, not a pass. An item nothing reached does not keep the phase open (DR13).
 - **Not measurable:** nothing `pql` stores can show the behaviour either way. Such an item is named as not measurable before the runs, below, and is never reported as confirmed. A run cannot move an item out of this class. DR13 names the first three classes; this note adds the fourth so that an item no evidence can show is never reported as merely not reached.
 
-**The population is every launch the run made,** not only trials: exactly the trials and launch failures the run's JSON report lists (LS35), including a trial that this run's recovery wrote. A launch that failed before its prompt (LS30's launch rows, such as `launch_isolation` or `launch_helper`) is not a trial and has no index. Its stored record holds only the row, not the cause, so it cannot be attributed to any item from the store: every launch failure goes to the owner under DR14 with the run's own diagnostic output.
+**The population is every launch the run made,** not only trials: exactly the trials and launch failures the run's stored record lists (LS34), including a trial that this run's recovery wrote. A launch that failed before its prompt (LS30's launch rows, such as `launch_isolation` or `launch_helper`) is not a trial and has no index. Its stored record holds only the row, not the cause, so it cannot be attributed to any item from the store: every launch failure goes to the owner under DR14 with the run's own diagnostic output.
 
 **Evidence** means what `pql` stored: each launch record, process record, prompt-sent mark, masked transcript with its `journal` channel, and observation record, and for smoke 1 the smoke API's request log. The comparison script, `scripts/compare-steering-smoke.py`, checks the store against the transcript and the API log, independently of the engine's code. A figure the script cannot recompute from those files is not used. The script exits:
 
-- `0`: no differences, and every launch the run's report lists was evaluated. The script never exits `0` without the report (`--record`);
+- `0`: no differences, and every launch the run's stored record lists was evaluated. The script never exits `0` without the record (`--record`);
 - `1`: differences, each listed;
 - `2`: an error, such as a missing or unreadable input, or a failure of the script itself;
-- `3`: no differences, but something in this run could not be evaluated, such as a missing report, a recovered trial, a launch failure, or an errored row the store cannot derive. Each is listed under `incomplete`.
+- `3`: no differences, but something in this run could not be evaluated, such as a missing record, a recovered trial, a launch failure, or an errored row the store cannot derive. Each is listed under `incomplete`.
 
 The script also lists **advisories** and **observations**, which are not differences: behaviour of Claude Code or the model, such as a call to a tool name the gateway did not serve, a result over 65,536 characters, or Claude Code overshooting its own cost or time limit. Each is reported in the record, and the limit overshoots go to the owner (DR14).
 
@@ -132,7 +132,7 @@ Before the setup run, and again before the smoke run:
 
 After each run:
 
-- **Compare.** Run the comparison script on the trial store's namespace directory, with the run's JSON report (`--record`, required for a clean result; its lists of trials and launch failures choose the launches compared, and its `steering.spent` is checked) and the run's start time (`--since`, which leaves earlier requests out of the API log).
+- **Compare.** Run the comparison script on the trial store's namespace directory, with the run's stored record (`--record`, the JSON file `pql` keeps beside the trial store's `steering` directory, not the report on standard error; required for a clean result; its lists of trials and launch failures choose the launches compared, and its `steering.spent` is checked) and the run's start time (`--since`, which leaves earlier requests out of the API log).
   - Smoke 1: `--smoke 1 --api-log <log> --write-tool create_item`.
   - Smoke 2: `--smoke 2 --no-api-log --no-write-tools`, since only read-only tools are live-safe.
   - Keep its output with the run's evidence outside the repository. Account for every `incomplete` item.

@@ -421,6 +421,7 @@ func TestSmokeRehearsalReleased(t *testing.T) {
 	// The second plan and the approved run.
 	runArgs := grade("15")
 	since := time.Now().UTC().Truncate(time.Second).Add(-time.Second)
+	recordsBefore := smokeRecordPaths(t, storeRoot)
 	_, approval = smokeApproval(t, engine, withCredentials, runArgs)
 	code, out, diagnostic = smokeRun(t, engine, withCredentials, append(append([]string{}, runArgs...), "--approve", approval, "--json")...)
 	if code != 1 {
@@ -495,8 +496,10 @@ func TestSmokeRehearsalReleased(t *testing.T) {
 		t.Fatalf("outcomes %v, want %v", outcomes, wantOutcomes)
 	}
 
-	// The independent comparison reads the real store and the API log.
-	smokeCompare(t, filepath.Dir(filepath.Dir(observations[0])), api.log, last, since)
+	// The independent comparison reads the real store, the API log and the
+	// run's stored record, whose steering member lists the run's trials and
+	// launch failures (the report on standard error holds only their counts).
+	smokeCompare(t, filepath.Dir(filepath.Dir(observations[0])), api.log, smokeRunRecord(t, storeRoot, recordsBefore), since)
 }
 
 // smokeIdentityPath is the identity check the engine makes before any grade.
@@ -509,6 +512,49 @@ func smokeStoreRoot(home string) string {
 		return filepath.Join(home, "Library", "Application Support", "pql")
 	}
 	return filepath.Join(home, ".config", "pql")
+}
+
+// smokeRecordPaths lists the stored records: the engine keeps each record at
+// <root>/<subject key>/<digest>.json, beside the steering directory.
+func smokeRecordPaths(t *testing.T, root string) map[string]bool {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(root, "*", "*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := map[string]bool{}
+	for _, path := range paths {
+		set[path] = true
+	}
+	return set
+}
+
+// smokeRunRecord returns the one record with a steering member that was not
+// stored before the approved run.
+func smokeRunRecord(t *testing.T, root string, before map[string]bool) []byte {
+	t.Helper()
+	var found [][]byte
+	for path := range smokeRecordPaths(t, root) {
+		if before[path] {
+			continue
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var document struct {
+			Steering *struct {
+				Trials []any `json:"trials"`
+			} `json:"steering"`
+		}
+		if json.Unmarshal(data, &document) == nil && document.Steering != nil && document.Steering.Trials != nil {
+			found = append(found, data)
+		}
+	}
+	if len(found) != 1 {
+		t.Fatalf("found %d new stored records with a steering member, want 1", len(found))
+	}
+	return found[0]
 }
 
 // smokeStoreRecords lists the named record in each trial of the store. It fails
@@ -528,14 +574,14 @@ func smokeStoreRecords(t *testing.T, root, name string) []string {
 
 // smokeCompare runs the independent comparison script over the run's store and
 // API log and asserts its verdict.
-func smokeCompare(t *testing.T, namespace, apiLog string, report []byte, since time.Time) {
+func smokeCompare(t *testing.T, namespace, apiLog string, record []byte, since time.Time) {
 	t.Helper()
 	python, err := exec.LookPath("python3")
 	if err != nil {
 		t.Fatal("python3 is not on PATH: the comparison control must not report a pass it did not evaluate")
 	}
-	recordPath := filepath.Join(t.TempDir(), "report.json")
-	if err = os.WriteFile(recordPath, report, 0o600); err != nil {
+	recordPath := filepath.Join(t.TempDir(), "record.json")
+	if err = os.WriteFile(recordPath, record, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(python, "-I", "-B", "scripts/compare-steering-smoke.py", "--smoke", "1", "--store", namespace, "--api-log", apiLog, "--write-tool", "create_item", "--record", recordPath, "--since", since.Format(time.RFC3339), "--json")
@@ -551,8 +597,9 @@ func smokeCompare(t *testing.T, namespace, apiLog string, report []byte, since t
 			Seen     int `json:"seen"`
 		} `json:"api"`
 		Run struct {
-			Trials  int `json:"trials"`
-			Errored int `json:"errored"`
+			Trials           int `json:"trials"`
+			Errored          int `json:"errored"`
+			ListingRechecked int `json:"listing_rechecked_trials"`
 		} `json:"run"`
 		Differences []any `json:"differences"`
 		Incomplete  []any `json:"incomplete"`
@@ -560,7 +607,7 @@ func smokeCompare(t *testing.T, namespace, apiLog string, report []byte, since t
 	if err = json.Unmarshal(out.Bytes(), &result); err != nil {
 		t.Fatalf("comparison output: %v\n%s", err, out.Bytes())
 	}
-	if result.API.Expected != 64 || result.API.Seen != 64 || result.Run.Trials != 32 || result.Run.Errored != 0 || result.Differences == nil || len(result.Differences) != 0 || result.Incomplete == nil || len(result.Incomplete) != 0 {
+	if result.API.Expected != 64 || result.API.Seen != 64 || result.Run.Trials != 32 || result.Run.Errored != 0 || result.Run.ListingRechecked != 32 || result.Differences == nil || len(result.Differences) != 0 || result.Incomplete == nil || len(result.Incomplete) != 0 {
 		t.Fatalf("comparison verdict: %+v\n%s", result, out.Bytes())
 	}
 }
