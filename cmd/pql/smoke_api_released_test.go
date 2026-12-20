@@ -72,7 +72,9 @@ func startSmokeAPI(t *testing.T, binary, log string, port int) *smokeAPI {
 	}()
 	t.Cleanup(func() {
 		if !api.hasExited() {
-			_ = api.cmd.Process.Kill()
+			if err := api.cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+				t.Errorf("kill smoke API: %v", err)
+			}
 			<-api.exited
 		}
 	})
@@ -113,7 +115,11 @@ func readSmokeLog(t *testing.T, path string) []smokeLine {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer file.Close()
+	defer func() {
+		if err := file.Close(); err != nil {
+			t.Errorf("close %s: %v", path, err)
+		}
+	}()
 	var lines []smokeLine
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
@@ -169,8 +175,12 @@ func TestSmokeAPILogAndPort(t *testing.T) {
 		// has the reply's headers finds its request in the log.
 		sent++
 		got := readSmokeLog(t, log)
-		_, _ = io.Copy(io.Discard, response.Body)
-		_ = response.Body.Close()
+		if _, err := io.Copy(io.Discard, response.Body); err != nil {
+			t.Errorf("%s %s: drain reply body: %v", method, path, err)
+		}
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("%s %s: close reply body: %v", method, path, err)
+		}
 		if response.StatusCode != wantStatus {
 			t.Fatalf("%s %s: status %d, want %d", method, path, response.StatusCode, wantStatus)
 		}
@@ -327,7 +337,10 @@ func smokeApproval(t *testing.T, binary string, env []string, args []string) (st
 	if err != nil {
 		t.Fatal(err)
 	}
-	totals, _ := document["totals"].(strictjson.Object)
+	totals, ok := document["totals"].(strictjson.Object)
+	if !ok {
+		t.Fatalf("plan has no totals object: %s", out)
+	}
 	return document, fmt.Sprintf("%s:%v:%v:%v", digest, totals["calls"], totals["cost"], document["nonce"])
 }
 
@@ -346,7 +359,9 @@ func TestSmokeRehearsalReleased(t *testing.T) {
 	api := startSmokeAPI(t, apiBinary, filepath.Join(work, "api.log"), 0)
 	t.Cleanup(func() {
 		if !api.hasExited() {
-			_ = api.stop(t)
+			if err := api.stop(t); err != nil {
+				t.Logf("smoke API exit at cleanup: %v", err)
+			}
 		}
 	})
 
