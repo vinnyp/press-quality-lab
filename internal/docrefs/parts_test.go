@@ -45,9 +45,6 @@ func TestGateParts(t *testing.T) {
 			want = append(want, tool+"-"+tags)
 		}
 	}
-	for _, tool := range []string{"vet", "staticcheck", "errcheck", "test"} {
-		want = append(want, tool+"-steering-probe")
-	}
 	for _, tags := range []string{"plain", "scripted", "necessity_test", "scripted,necessity_test"} {
 		for _, tool := range []string{"darwin-build", "darwin-vet", "darwin-staticcheck", "darwin-errcheck", "darwin-exhaustive", "linux-vet", "linux-staticcheck", "linux-errcheck", "linux-exhaustive", "darwin-evidence-compile"} {
 			want = append(want, tool+"-"+tags)
@@ -58,7 +55,7 @@ func TestGateParts(t *testing.T) {
 		t.Fatalf("gate inventory: got %v, want %v", all, want)
 	}
 	var union []string
-	parts := []string{"lint", "test", "test-scripted", "test-necessity_test", "test-scripted,necessity_test", "test-steering-probe"}
+	parts := []string{"lint", "test", "test-scripted", "test-necessity_test", "test-scripted,necessity_test"}
 	gate, err := os.ReadFile("../../gate.sh")
 	if err != nil {
 		t.Fatal(err)

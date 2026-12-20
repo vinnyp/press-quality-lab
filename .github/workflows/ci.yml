@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [lint, test, test-scripted, test-necessity_test, "test-scripted,necessity_test", test-steering-probe]
+        part: [lint, test, test-scripted, test-necessity_test, "test-scripted,necessity_test"]
     runs-on: ubuntu-24.04
     steps:
       - name: Refuse a draft pull request
