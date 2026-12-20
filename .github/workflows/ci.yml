@@ -117,11 +117,23 @@ jobs:
           go-version-file: .go-version
           cache: false
       - run: go mod download
-      - name: Race detector on the steering packages
+      - name: Race detector on the internal steering packages
         env:
           CGO_ENABLED: "1"
           GOFLAGS: -mod=readonly -tags=scripted
-        run: go test -race -count=1 -timeout=30m ./internal/steering/... ./internal/agent/... ./internal/gateway/... ./internal/gatewaywire/... ./internal/throwaway/... ./internal/mcp/... ./internal/corpusrunner/... && go test -race -count=1 -timeout=30m -run 'Steering|Gateway|Trial' ./cmd/pql/
+        run: go test -race -count=1 -timeout=30m ./internal/steering/... ./internal/agent/... ./internal/gateway/... ./internal/gatewaywire/... ./internal/throwaway/... ./internal/mcp/... ./internal/unconfined/... ./internal/corpusrunner/...
+      - name: Race detector on the steering tests in cmd/pql
+        if: always()
+        env:
+          CGO_ENABLED: "1"
+          GOFLAGS: -mod=readonly -tags=scripted
+        run: go test -race -count=1 -timeout=30m -run 'Steering|Gateway|Trial|Claude|Launch|LiveTranscript|LoweredRelay' ./cmd/pql/
+      - name: Race detector on the steering tests in cmd/pql, released build
+        if: always()
+        env:
+          CGO_ENABLED: "1"
+          GOFLAGS: -mod=readonly
+        run: go test -race -count=1 -timeout=30m -run 'Steering|Gateway|Trial|Claude|Launch|LiveTranscript|LoweredRelay' ./cmd/pql/
   scan:
     timeout-minutes: 60
     runs-on: ubuntu-24.04

@@ -306,8 +306,7 @@ func ciWorkflowProblems(text string) []string {
 	}
 	// The race job is advisory: nothing requires it, and it must still fail red.
 	raceBody := strings.Join(fields["job.race.body"], "\n") + "\n"
-	if !equal("job.race.needs") || strings.Count(raceBody, "          CGO_ENABLED: \"1\"\n") != 1 ||
-		!regexp.MustCompile(`(?m)^        run: go test -race -count=1 [^&]* && go test -race -count=1 [^&]*$`).MatchString(raceBody) {
+	if !equal("job.race.needs") || strings.Count(raceBody, raceSteps) != 1 {
 		problems = append(problems, "job race")
 	}
 	// Exact spellings are required on purpose.
@@ -372,6 +371,30 @@ func ciWorkflowProblems(text string) []string {
 	return problems
 }
 
+// raceSteps is the exact text of the race job's steps after the draft refusal,
+// checkout and setup-go: every run line, env block (cgo on, -race, scripted
+// tag) and step-level condition is pinned, so "|| true", a dropped -race, or a
+// dropped tag fails the check.
+const raceSteps = `      - run: go mod download
+      - name: Race detector on the internal steering packages
+        env:
+          CGO_ENABLED: "1"
+          GOFLAGS: -mod=readonly -tags=scripted
+        run: go test -race -count=1 -timeout=30m ./internal/steering/... ./internal/agent/... ./internal/gateway/... ./internal/gatewaywire/... ./internal/throwaway/... ./internal/mcp/... ./internal/unconfined/... ./internal/corpusrunner/...
+      - name: Race detector on the steering tests in cmd/pql
+        if: always()
+        env:
+          CGO_ENABLED: "1"
+          GOFLAGS: -mod=readonly -tags=scripted
+        run: go test -race -count=1 -timeout=30m -run 'Steering|Gateway|Trial|Claude|Launch|LiveTranscript|LoweredRelay' ./cmd/pql/
+      - name: Race detector on the steering tests in cmd/pql, released build
+        if: always()
+        env:
+          CGO_ENABLED: "1"
+          GOFLAGS: -mod=readonly
+        run: go test -race -count=1 -timeout=30m -run 'Steering|Gateway|Trial|Claude|Launch|LiveTranscript|LoweredRelay' ./cmd/pql/
+`
+
 func ciWorkflow(t *testing.T) string {
 	t.Helper()
 	data, err := os.ReadFile("../../.github/workflows/ci.yml")
@@ -435,8 +458,13 @@ func TestCIWorkflowControls(t *testing.T) {
 		{"matrix_part_absent", "part: [lint, test,", "part: [lint,", "job strategy gate-part"},
 		{"gate_fail_fast", "  gate-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: false", "  gate-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: true", "job strategy gate-part"},
 		{"cases_fail_fast", "  cases-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: false", "  cases-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: true", "job strategy cases-part"},
-		{"race_cgo_off", "          CGO_ENABLED: \"1\"", "          CGO_ENABLED: \"0\"", "job race"},
+		{"race_cgo_off", "internal steering packages\n        env:\n          CGO_ENABLED: \"1\"", "internal steering packages\n        env:\n          CGO_ENABLED: \"0\"", "job race"},
 		{"race_flag_dropped", "run: go test -race -count=1 -timeout=30m ./internal/steering/...", "run: go test -count=1 -timeout=30m ./internal/steering/...", "job race"},
+		{"race_or_true", "./internal/corpusrunner/...\n", "./internal/corpusrunner/... || true\n", "job race"},
+		{"race_semicolon_true", "LoweredRelay' ./cmd/pql/\n      - name: Race detector on the steering tests in cmd/pql, released", "LoweredRelay' ./cmd/pql/; true\n      - name: Race detector on the steering tests in cmd/pql, released", "job race"},
+		{"race_tag_dropped", "GOFLAGS: -mod=readonly -tags=scripted\n        run: go test -race -count=1 -timeout=30m ./internal/steering/...", "GOFLAGS: -mod=readonly\n        run: go test -race -count=1 -timeout=30m ./internal/steering/...", "job race"},
+		{"race_step_if", "      - name: Race detector on the internal steering packages\n", "      - name: Race detector on the internal steering packages\n        if: false\n", "job race"},
+		{"race_step_if_dropped", "tests in cmd/pql\n        if: always()\n", "tests in cmd/pql\n", "job race"},
 		{"race_required_by_gate", "    needs: [gate-part]", "    needs: [gate-part, race]", "job needs gate"},
 		{"race_gets_needs", "  race:\n    timeout-minutes: 60\n", "  race:\n    needs: [gate-part]\n    timeout-minutes: 60\n", "job race"},
 		{"workflow defaults", "name: ci\n", "name: ci\ndefaults: {run: {shell: \"true {0}\"}}\n", "top-level key defaults"},
