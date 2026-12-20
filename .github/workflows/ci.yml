@@ -102,6 +102,10 @@ jobs:
         run: '[[ "$RESULT_0" == success ]]'
   race:
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [internal, cmd-scripted, cmd-released]
     runs-on: ubuntu-24.04
     steps:
       - name: Refuse a draft pull request
@@ -117,23 +121,25 @@ jobs:
           go-version-file: .go-version
           cache: false
       - run: go mod download
-      - name: Race detector on the internal steering packages
+      - name: Race detector
         env:
           CGO_ENABLED: "1"
-          GOFLAGS: -mod=readonly -tags=scripted
-        run: go test -race -count=1 -timeout=30m ./internal/steering/... ./internal/agent/... ./internal/gateway/... ./internal/gatewaywire/... ./internal/throwaway/... ./internal/mcp/... ./internal/unconfined/... ./internal/corpusrunner/...
-      - name: Race detector on the steering tests in cmd/pql
-        if: always()
-        env:
-          CGO_ENABLED: "1"
-          GOFLAGS: -mod=readonly -tags=scripted
-        run: go test -race -count=1 -timeout=30m -run 'Steering|Gateway|Trial|Claude|Launch|LiveTranscript|LoweredRelay' ./cmd/pql/
-      - name: Race detector on the steering tests in cmd/pql, released build
-        if: always()
-        env:
-          CGO_ENABLED: "1"
-          GOFLAGS: -mod=readonly
-        run: go test -race -count=1 -timeout=30m -run 'Steering|Gateway|Trial|Claude|Launch|LiveTranscript|LoweredRelay' ./cmd/pql/
+          RACE_PART: ${{ matrix.part }}
+        run: |
+          case "$RACE_PART" in
+            internal)
+              GOFLAGS="-mod=readonly -tags=scripted" go test -race -count=1 -timeout=30m ./internal/steering/... ./internal/agent/... ./internal/gateway/... ./internal/gatewaywire/... ./internal/throwaway/... ./internal/mcp/... ./internal/unconfined/... ./internal/corpusrunner/...
+              ;;
+            cmd-scripted)
+              GOFLAGS="-mod=readonly -tags=scripted" go test -race -count=1 -timeout=30m -run 'Steering|Gateway|Trial|Claude|Launch|LiveTranscript|LoweredRelay' ./cmd/pql/
+              ;;
+            cmd-released)
+              GOFLAGS="-mod=readonly" go test -race -count=1 -timeout=30m -run 'Steering|Gateway|Trial|Claude|Launch|LiveTranscript|LoweredRelay' ./cmd/pql/
+              ;;
+            *)
+              echo "unknown race part: $RACE_PART" >&2; exit 1
+              ;;
+          esac
   scan:
     timeout-minutes: 60
     runs-on: ubuntu-24.04

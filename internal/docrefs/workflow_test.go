@@ -235,6 +235,11 @@ func ciWorkflowProblems(text string) []string {
 		if section == "jobs" && step > 0 && indent >= 6 && strings.TrimPrefix(key, "- ") == "continue-on-error" {
 			problems = append(problems, "step continue-on-error "+job)
 		}
+		// Only the pinned draft-refusal step (the first) may carry a step-level if,
+		// whether it is written "- if:" or as a later key of the step.
+		if section == "jobs" && step > 1 && (indent == 6 || indent == 8) && strings.TrimPrefix(key, "- ") == "if" {
+			problems = append(problems, "step if "+job)
+		}
 		if indent == 0 {
 			switch key {
 			case "name", "on", "concurrency", "permissions", "jobs":
@@ -316,7 +321,7 @@ func ciWorkflowProblems(text string) []string {
 				problems = append(problems, "job "+key+" "+job)
 			}
 		}
-		if job == "gate-part" || job == "cases-part" {
+		if job == "gate-part" || job == "cases-part" || job == "race" {
 			matrix := []string{
 				"      fail-fast: false",
 				"      matrix:",
@@ -324,6 +329,9 @@ func ciWorkflowProblems(text string) []string {
 			}
 			if job == "cases-part" {
 				matrix[2] = "        part: [kits-1, kits-2, corpus-1, corpus-2, corpus-3]"
+			}
+			if job == "race" {
+				matrix[2] = "        part: [internal, cmd-scripted, cmd-released]"
 			}
 			body := fields["job."+job+".strategy body"]
 			if !equal("job."+job+".strategy", "") || !reflect.DeepEqual(body, matrix) {
@@ -372,27 +380,32 @@ func ciWorkflowProblems(text string) []string {
 }
 
 // raceSteps is the exact text of the race job's steps after the draft refusal,
-// checkout and setup-go: every run line, env block (cgo on, -race, scripted
-// tag) and step-level condition is pinned, so "|| true", a dropped -race, or a
-// dropped tag fails the check.
+// checkout and setup-go (the module download and the one race step). It pins
+// CGO_ENABLED, the matrix part variable, and the whole run script: every
+// go test line with -race, its GOFLAGS and tags, and the end of each line, so
+// "|| true", "; true", a dropped -race or a dropped tag fails the check. The
+// job's strategy lines are pinned separately, and the generic checks forbid
+// needs, continue-on-error and a step-level if on it.
 const raceSteps = `      - run: go mod download
-      - name: Race detector on the internal steering packages
+      - name: Race detector
         env:
           CGO_ENABLED: "1"
-          GOFLAGS: -mod=readonly -tags=scripted
-        run: go test -race -count=1 -timeout=30m ./internal/steering/... ./internal/agent/... ./internal/gateway/... ./internal/gatewaywire/... ./internal/throwaway/... ./internal/mcp/... ./internal/unconfined/... ./internal/corpusrunner/...
-      - name: Race detector on the steering tests in cmd/pql
-        if: always()
-        env:
-          CGO_ENABLED: "1"
-          GOFLAGS: -mod=readonly -tags=scripted
-        run: go test -race -count=1 -timeout=30m -run 'Steering|Gateway|Trial|Claude|Launch|LiveTranscript|LoweredRelay' ./cmd/pql/
-      - name: Race detector on the steering tests in cmd/pql, released build
-        if: always()
-        env:
-          CGO_ENABLED: "1"
-          GOFLAGS: -mod=readonly
-        run: go test -race -count=1 -timeout=30m -run 'Steering|Gateway|Trial|Claude|Launch|LiveTranscript|LoweredRelay' ./cmd/pql/
+          RACE_PART: ${{ matrix.part }}
+        run: |
+          case "$RACE_PART" in
+            internal)
+              GOFLAGS="-mod=readonly -tags=scripted" go test -race -count=1 -timeout=30m ./internal/steering/... ./internal/agent/... ./internal/gateway/... ./internal/gatewaywire/... ./internal/throwaway/... ./internal/mcp/... ./internal/unconfined/... ./internal/corpusrunner/...
+              ;;
+            cmd-scripted)
+              GOFLAGS="-mod=readonly -tags=scripted" go test -race -count=1 -timeout=30m -run 'Steering|Gateway|Trial|Claude|Launch|LiveTranscript|LoweredRelay' ./cmd/pql/
+              ;;
+            cmd-released)
+              GOFLAGS="-mod=readonly" go test -race -count=1 -timeout=30m -run 'Steering|Gateway|Trial|Claude|Launch|LiveTranscript|LoweredRelay' ./cmd/pql/
+              ;;
+            *)
+              echo "unknown race part: $RACE_PART" >&2; exit 1
+              ;;
+          esac
 `
 
 func ciWorkflow(t *testing.T) string {
@@ -445,6 +458,11 @@ func TestCIWorkflowControls(t *testing.T) {
 				if tc.name == "step continue-on-error" {
 					want = append(want, "draft refusal "+job)
 				}
+				if tc.name == "first step" {
+					// The inserted step becomes the first, so the real refusal step
+					// is then a later step carrying an if.
+					want = []string{"step if " + job, "draft refusal " + job}
+				}
 				if got := ciWorkflowProblems(mutated); !reflect.DeepEqual(got, want) {
 					t.Fatalf("got %v, want %v", got, []string{tc.problem + job})
 				}
@@ -458,13 +476,14 @@ func TestCIWorkflowControls(t *testing.T) {
 		{"matrix_part_absent", "part: [lint, test,", "part: [lint,", "job strategy gate-part"},
 		{"gate_fail_fast", "  gate-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: false", "  gate-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: true", "job strategy gate-part"},
 		{"cases_fail_fast", "  cases-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: false", "  cases-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: true", "job strategy cases-part"},
-		{"race_cgo_off", "internal steering packages\n        env:\n          CGO_ENABLED: \"1\"", "internal steering packages\n        env:\n          CGO_ENABLED: \"0\"", "job race"},
-		{"race_flag_dropped", "run: go test -race -count=1 -timeout=30m ./internal/steering/...", "run: go test -count=1 -timeout=30m ./internal/steering/...", "job race"},
+		{"race_cgo_off", "          CGO_ENABLED: \"1\"\n          RACE_PART", "          CGO_ENABLED: \"0\"\n          RACE_PART", "job race"},
+		{"race_flag_dropped", "-tags=scripted\" go test -race -count=1 -timeout=30m ./internal/steering/...", "-tags=scripted\" go test -count=1 -timeout=30m ./internal/steering/...", "job race"},
 		{"race_or_true", "./internal/corpusrunner/...\n", "./internal/corpusrunner/... || true\n", "job race"},
-		{"race_semicolon_true", "LoweredRelay' ./cmd/pql/\n      - name: Race detector on the steering tests in cmd/pql, released", "LoweredRelay' ./cmd/pql/; true\n      - name: Race detector on the steering tests in cmd/pql, released", "job race"},
-		{"race_tag_dropped", "GOFLAGS: -mod=readonly -tags=scripted\n        run: go test -race -count=1 -timeout=30m ./internal/steering/...", "GOFLAGS: -mod=readonly\n        run: go test -race -count=1 -timeout=30m ./internal/steering/...", "job race"},
-		{"race_step_if", "      - name: Race detector on the internal steering packages\n", "      - name: Race detector on the internal steering packages\n        if: false\n", "job race"},
-		{"race_step_if_dropped", "tests in cmd/pql\n        if: always()\n", "tests in cmd/pql\n", "job race"},
+		{"race_semicolon_true", "LoweredRelay' ./cmd/pql/\n              ;;\n            cmd-released", "LoweredRelay' ./cmd/pql/; true\n              ;;\n            cmd-released", "job race"},
+		{"race_tag_dropped", "GOFLAGS=\"-mod=readonly -tags=scripted\" go test -race -count=1 -timeout=30m ./internal/steering/...", "GOFLAGS=\"-mod=readonly\" go test -race -count=1 -timeout=30m ./internal/steering/...", "job race"},
+		{"race_step_if", "      - name: Race detector\n", "      - name: Race detector\n        if: false\n", "step if race"},
+		{"race_part_dropped", "part: [internal, cmd-scripted, cmd-released]", "part: [internal, cmd-scripted]", "job strategy race"},
+		{"race_fail_fast", "  race:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: false", "  race:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: true", "job strategy race"},
 		{"race_required_by_gate", "    needs: [gate-part]", "    needs: [gate-part, race]", "job needs gate"},
 		{"race_gets_needs", "  race:\n    timeout-minutes: 60\n", "  race:\n    needs: [gate-part]\n    timeout-minutes: 60\n", "job race"},
 		{"workflow defaults", "name: ci\n", "name: ci\ndefaults: {run: {shell: \"true {0}\"}}\n", "top-level key defaults"},
@@ -488,8 +507,57 @@ func TestCIWorkflowControls(t *testing.T) {
 			if tc.name == "missing push" {
 				want = []string{"events", "main branch"}
 			}
+			if tc.name == "race_step_if" {
+				want = []string{"step if race", "job race"}
+			}
 			if got := ciWorkflowProblems(mutated); !reflect.DeepEqual(got, want) {
 				t.Fatalf("got %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// A step-level if written after the step's other keys must be caught on every
+// job, so a required check's real step cannot be skipped.
+func TestCIStepIfControls(t *testing.T) {
+	text := ciWorkflow(t)
+	for _, job := range []string{"gate-part", "cases-part", "race", "scan"} {
+		start := strings.Index(text, "  "+job+":\n")
+		end := len(text)
+		if next := regexp.MustCompile("\n  [^ ]").FindStringIndex(text[start+1:]); next != nil {
+			end = start + 1 + next[0]
+		}
+		body := text[start:end]
+		for _, tc := range []struct{ name, old, replacement string }{
+			{"after_with", "          persist-credentials: false\n", "          persist-credentials: false\n        if: false\n"},
+			{"leading_key", "      - uses: actions/checkout@", "      - if: false\n        uses: actions/checkout@"},
+		} {
+			t.Run(job+"/"+tc.name, func(t *testing.T) {
+				if strings.Count(body, tc.old) != 1 {
+					t.Fatalf("mutation anchor occurs %d times", strings.Count(body, tc.old))
+				}
+				mutated := text[:start] + strings.Replace(body, tc.old, tc.replacement, 1) + text[end:]
+				if got := ciWorkflowProblems(mutated); !reflect.DeepEqual(got, []string{"step if " + job}) {
+					t.Fatalf("got %v", got)
+				}
+			})
+		}
+	}
+}
+
+func TestCIStepIfAfterRun(t *testing.T) {
+	text := ciWorkflow(t)
+	for _, tc := range []struct{ job, anchor string }{
+		{"gate-part", "./gate.sh\n"},
+		{"cases-part", "./check.sh\n"},
+	} {
+		t.Run(tc.job, func(t *testing.T) {
+			if strings.Count(text, tc.anchor) != 1 {
+				t.Fatalf("mutation anchor occurs %d times", strings.Count(text, tc.anchor))
+			}
+			mutated := strings.Replace(text, tc.anchor, tc.anchor+"        if: false\n", 1)
+			if got := ciWorkflowProblems(mutated); !reflect.DeepEqual(got, []string{"step if " + tc.job}) {
+				t.Fatalf("got %v", got)
 			}
 		})
 	}
