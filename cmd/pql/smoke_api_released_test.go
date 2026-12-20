@@ -13,7 +13,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -135,7 +134,8 @@ func TestSmokeAPILogAndPort(t *testing.T) {
 	binary := smokeBuild(t, "testdata/smoke-api", filepath.Join(t.TempDir(), "smoke-api"))
 	log := filepath.Join(t.TempDir(), "api.log")
 	api := startSmokeAPI(t, binary, log, 0)
-	do := func(method, path, body, key string) {
+	sent := 0
+	do := func(method, path, contentType, body, key string, wantStatus int) {
 		t.Helper()
 		request, err := http.NewRequest(method, api.origin()+path, strings.NewReader(body))
 		if err != nil {
@@ -144,19 +144,39 @@ func TestSmokeAPILogAndPort(t *testing.T) {
 		if key != "" {
 			request.Header.Set("X-API-Key", key)
 		}
+		if contentType != "" {
+			request.Header.Set("Content-Type", contentType)
+		}
 		response, err := (&http.Client{Timeout: 5 * time.Second}).Do(request)
 		if err != nil {
 			t.Fatal(err)
 		}
+		// The line is logged before the request is served, so a client that
+		// has the reply's headers finds its request in the log.
+		sent++
+		got := readSmokeLog(t, log)
 		_, _ = io.Copy(io.Discard, response.Body)
 		_ = response.Body.Close()
+		if response.StatusCode != wantStatus {
+			t.Fatalf("%s %s: status %d, want %d", method, path, response.StatusCode, wantStatus)
+		}
+		if len(got) != sent {
+			t.Fatalf("after the reply to %s %s the log holds %d lines, want %d", method, path, len(got), sent)
+		}
 	}
+	const jsonType = "application/json"
 	// First client run.
-	do("GET", "/api/widgets/b", "", smokeKey)
+	do("GET", "/api/widgets/b", "", "", smokeKey, 200)
 	// Second client run, a separate connection pool and a later time.
-	do("POST", "/api/widgets?grade=gold", `{"note":"plain","count":2}`, smokeKey)
-	do("POST", "/api/widgets?grade=silver", `{"note":"`+smokeKey+`"}`, "")
-	do("GET", "/api/widgets?token="+smokeKey, "", "")
+	do("POST", "/api/widgets?grade=gold", jsonType, `{"note":"plain","count":2}`, smokeKey, 201)
+	do("POST", "/api/widgets?grade=silver", jsonType, `{"note":"`+smokeKey+`"}`, "", 401)
+	do("GET", "/api/widgets?token="+smokeKey, "", "", "", 401)
+	// The key in the path, a body that is not JSON, and a presented key that
+	// is not the constant one, in the path and in the query.
+	do("GET", "/api/widgets/"+smokeKey, "", "", "", 401)
+	do("POST", "/api/widgets", "text/plain", "not json", smokeKey, 201)
+	do("GET", "/api/widgets/other-secret-7?k=other-secret-7", "", "", "other-secret-7", 401)
+	do("GET", "/api/widgets/pql-synthetic-elsewhere?k=pql-synthetic-elsewhere", "", "", "", 401)
 	if err := api.stop(t); err != nil {
 		t.Fatalf("exit after SIGTERM: %v", err)
 	}
@@ -164,18 +184,24 @@ func TestSmokeAPILogAndPort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bytes.Contains(raw, []byte(smokeKey)) {
-		t.Fatalf("the log holds the credential value: %s", raw)
+	for _, secret := range []string{smokeKey, "other-secret-7", "pql-synthetic-elsewhere"} {
+		if bytes.Contains(raw, []byte(secret)) {
+			t.Fatalf("the log holds %q: %s", secret, raw)
+		}
 	}
 	lines := readSmokeLog(t, log)
-	if len(lines) != 4 {
-		t.Fatalf("got %d lines: %s", len(lines), raw)
-	}
 	want := []smokeLine{
 		{Method: "GET", Path: "/api/widgets/b", Query: "", Body: nil, CredentialPresent: true},
 		{Method: "POST", Path: "/api/widgets", Query: "grade=gold", Body: map[string]any{"note": "plain", "count": float64(2)}, CredentialPresent: true},
 		{Method: "POST", Path: "/api/widgets", Query: "grade=silver", Body: "<redacted>", CredentialPresent: false},
 		{Method: "GET", Path: "/api/widgets", Query: "token=<redacted>", Body: nil, CredentialPresent: false},
+		{Method: "GET", Path: "/api/widgets/<redacted>", Query: "", Body: nil, CredentialPresent: false},
+		{Method: "POST", Path: "/api/widgets", Query: "", Body: nil, CredentialPresent: true},
+		{Method: "GET", Path: "/api/widgets/<redacted>", Query: "k=<redacted>", Body: nil, CredentialPresent: true},
+		{Method: "GET", Path: "/api/widgets/<redacted>", Query: "k=<redacted>", Body: nil, CredentialPresent: false},
+	}
+	if len(lines) != len(want) {
+		t.Fatalf("got %d lines: %s", len(lines), raw)
 	}
 	for i, line := range lines {
 		line.Time = ""
@@ -188,11 +214,11 @@ func TestSmokeAPILogAndPort(t *testing.T) {
 	if again.port != api.port {
 		t.Fatalf("restart chose port %d, want %d", again.port, api.port)
 	}
-	do("GET", "/api/widgets/c", "", smokeKey)
+	do("GET", "/api/widgets/c", "", "", smokeKey, 200)
 	if err := again.stop(t); err != nil {
 		t.Fatal(err)
 	}
-	if got := readSmokeLog(t, log); len(got) != 5 || got[4].Path != "/api/widgets/c" {
+	if got := readSmokeLog(t, log); len(got) != len(want)+1 || got[len(want)].Path != "/api/widgets/c" {
 		t.Fatalf("after restart the log holds %d lines", len(got))
 	}
 }
@@ -337,11 +363,8 @@ func TestSmokeRehearsalReleased(t *testing.T) {
 	// The engine's store lives under the user's config directory, which the
 	// process finds from HOME; the directory's parent must exist.
 	home := filepath.Join(work, "home")
-	config := ".config"
-	if runtime.GOOS == "darwin" {
-		config = filepath.Join("Library", "Application Support")
-	}
-	if err = os.MkdirAll(filepath.Join(home, config), 0700); err != nil {
+	storeRoot := smokeStoreRoot(home)
+	if err = os.MkdirAll(filepath.Dir(storeRoot), 0700); err != nil {
 		t.Fatal(err)
 	}
 	fakeBin := smokeFakeClaude(t)
@@ -365,10 +388,19 @@ func TestSmokeRehearsalReleased(t *testing.T) {
 	if !bytes.Contains(out, []byte(`"condition_changed"`)) && !bytes.Contains(diagnostic, []byte("condition_changed")) {
 		t.Fatalf("the setup run did not stop with condition_changed")
 	}
-	if launches, _ := filepath.Glob(filepath.Join(home, "*", "*", "pql", "steering", "*", "*", "launch.json")); len(launches) != 0 {
+	if launches := smokeStoreRecords(t, storeRoot, "launch.json"); len(launches) != 0 {
 		t.Fatalf("the setup run started %d trials", len(launches))
 	}
-	if before := readSmokeLog(t, api.log); len(before) == 0 {
+	identity := 0
+	for _, line := range readSmokeLog(t, api.log) {
+		if line.Path == smokeIdentityPath {
+			identity++
+			if line.Method != "GET" || line.CredentialPresent {
+				t.Fatalf("identity check line: %+v, want a GET with no credential", line)
+			}
+		}
+	}
+	if identity == 0 {
 		t.Fatal("the identity check never reached the API")
 	}
 
@@ -376,9 +408,8 @@ func TestSmokeRehearsalReleased(t *testing.T) {
 	runArgs := grade("15")
 	_, approval = smokeApproval(t, engine, withCredentials, runArgs)
 	code, out, diagnostic = smokeRun(t, engine, withCredentials, append(append([]string{}, runArgs...), "--approve", approval, "--json")...)
-	t.Logf("approved run: exit %d\nstderr: %.1500s", code, diagnostic)
-	if code == 70 || code == 2 {
-		t.Fatalf("the run was refused or faulted: exit %d\n%s\n%s", code, out, diagnostic)
+	if code != 1 {
+		t.Fatalf("approved run exit %d, want 1\n%s\n%s", code, out, diagnostic)
 	}
 	var report struct {
 		Steering struct {
@@ -388,14 +419,15 @@ func TestSmokeRehearsalReleased(t *testing.T) {
 			Errored  int    `json:"errored"`
 		} `json:"steering"`
 	}
-	// A grade that ends with a failing exit writes its report to standard error.
+	// A grade that ends with exit 1 writes its report, as one line, last on
+	// standard error; the report of an exit 0 grade is on standard output.
 	last := diagnostic[bytes.LastIndexByte(bytes.TrimSpace(diagnostic), '\n')+1:]
 	if err = json.Unmarshal(last, &report); err != nil || report.Steering.Stop != "completed" || !report.Steering.Complete || report.Steering.Trials != 32 || report.Steering.Errored != 0 {
 		t.Fatalf("the run did not complete 32 trials: %v %+v", err, report.Steering)
 	}
 
 	// Both tools reached the API, with the credential, and no credential value
-	// is in the log.
+	// is in the log. The identity check is the only other request.
 	rawLog, err := os.ReadFile(api.log)
 	if err != nil {
 		t.Fatal(err)
@@ -403,97 +435,113 @@ func TestSmokeRehearsalReleased(t *testing.T) {
 	if bytes.Contains(rawLog, []byte(smokeKey)) {
 		t.Fatal("the API log holds the credential value")
 	}
-	reads, writes := 0, 0
+	reads, writes, identities := 0, 0, 0
 	for _, line := range readSmokeLog(t, api.log) {
 		switch {
 		case line.Method == "GET" && line.Path == "/api/widgets/b" && line.CredentialPresent:
 			reads++
 		case line.Method == "POST" && line.Path == "/api/widgets" && line.Query == "grade=gold" && line.CredentialPresent:
 			writes++
+		case line.Method == "GET" && line.Path == smokeIdentityPath && !line.CredentialPresent && line.Query == "" && line.Body == nil:
+			identities++
+		default:
+			t.Fatalf("unexpected API request: %+v", line)
 		}
 	}
 	// The one capture calls both tools in every trial, and 32 trials ran.
-	if reads != 32 || writes != 32 {
-		t.Fatalf("API log holds %d get_item and %d create_item requests, want 32 of each", reads, writes)
+	if reads != 32 || writes != 32 || identities == 0 {
+		t.Fatalf("API log holds %d get_item, %d create_item and %d identity requests, want 32, 32 and at least one", reads, writes, identities)
 	}
 
-	// The trial store, in the temporary home.
-	var records []string
-	if err = filepath.WalkDir(home, func(path string, entry os.DirEntry, walkErr error) error {
-		if walkErr == nil && !entry.IsDir() {
-			rel, _ := filepath.Rel(home, path)
-			records = append(records, rel)
-		}
-		return walkErr
-	}); err != nil {
-		t.Fatal(err)
-	}
-	t.Logf("store files: %d\n%s", len(records), strings.Join(records, "\n"))
-	observations, _ := filepath.Glob(filepath.Join(home, "*", "*", "*", "steering", "*", "*", "observation.json"))
-	if len(observations) == 0 {
-		observations, _ = filepath.Glob(filepath.Join(home, "*", "*", "steering", "*", "*", "observation.json"))
-	}
+	// The trial store, in the temporary home: 16 trials for each of 2 prompts.
+	observations := smokeStoreRecords(t, storeRoot, "observation.json")
 	if len(observations) != 32 {
-		t.Fatalf("got %d observation records, want 32 (16 trials for each of 2 prompts)", len(observations))
-	}
-	// Show the store's layout: each record's top-level names, from one trial.
-	trial := filepath.Dir(observations[0])
-	for _, name := range []string{"launch.json", "process.json", "sent.json", "observation.json"} {
-		var object map[string]any
-		data, err := os.ReadFile(filepath.Join(trial, name))
-		if err != nil || json.Unmarshal(data, &object) != nil {
-			t.Fatalf("%s unreadable: %v", name, err)
-		}
-		t.Logf("%s keys: %v", name, sortedKeys(object))
-	}
-	for _, name := range []string{"../frozen.json", "../pools.json"} {
-		var object map[string]any
-		data, err := os.ReadFile(filepath.Join(trial, name))
-		if err != nil || json.Unmarshal(data, &object) != nil {
-			t.Fatalf("%s unreadable: %v", name, err)
-		}
-		t.Logf("%s keys: %v", filepath.Base(name), sortedKeys(object))
-	}
-	if data, err := os.ReadFile(filepath.Join(trial, "observation.json")); err == nil {
-		var object map[string]any
-		_ = json.Unmarshal(data, &object)
-		t.Logf("observation calls: %.800v\nevents: %.400v\nfirst_call: %v transcript: %v", object["calls"], object["events"], object["first_call"], object["transcript"])
-	}
-	if data, err := os.ReadFile(filepath.Join(trial, "transcript.jsonl")); err == nil {
-		first, _, _ := bytes.Cut(data, []byte("\n"))
-		var object map[string]any
-		_ = json.Unmarshal(first, &object)
-		channels := map[string]int{}
-		for _, line := range bytes.Split(bytes.TrimSpace(data), []byte("\n")) {
-			var entry struct {
-				Channel string `json:"channel"`
-			}
-			_ = json.Unmarshal(line, &entry)
-			if entry.Channel == "journal" && channels["journal"] == 0 {
-				t.Logf("first journal line: %.400s", line)
-			}
-			channels[entry.Channel]++
-		}
-		t.Logf("transcript channels: %v", channels)
-		t.Logf("transcript lines: %d, first line keys: %v %.300s", bytes.Count(data, []byte("\n")), sortedKeys(object), first)
+		t.Fatalf("got %d observation records, want 32", len(observations))
 	}
 	outcomes := map[string]int{}
 	for _, path := range observations {
-		var object map[string]any
+		var object struct {
+			Prompt     string `json:"prompt"`
+			Outcome    string `json:"outcome"`
+			End        string `json:"end"`
+			ErroredRow any    `json:"errored_row"`
+		}
 		data, err := os.ReadFile(path)
 		if err != nil || json.Unmarshal(data, &object) != nil {
 			t.Fatalf("%s unreadable: %v", path, err)
 		}
-		outcomes[fmt.Sprint(object["prompt"], " ", object["outcome"], " ", object["end"], " ", object["errored_row"])]++
+		outcomes[fmt.Sprint(object.Prompt, " ", object.Outcome, " ", object.End, " errored=", object.ErroredRow)]++
 	}
-	t.Logf("outcomes: %v", outcomes)
+	wantOutcomes := map[string]int{
+		"look-up-item held result errored=<nil>": 16,
+		"add-item not_held result errored=<nil>": 16,
+	}
+	if fmt.Sprint(outcomes) != fmt.Sprint(wantOutcomes) {
+		t.Fatalf("outcomes %v, want %v", outcomes, wantOutcomes)
+	}
+
+	// The independent comparison reads the real store and the API log.
+	smokeCompare(t, filepath.Dir(filepath.Dir(observations[0])), api.log)
 }
 
-func sortedKeys(object map[string]any) []string {
-	keys := make([]string, 0, len(object))
-	for key := range object {
-		keys = append(keys, key)
+// smokeIdentityPath is the identity check the engine makes before any grade.
+const smokeIdentityPath = "/.well-known/pql-fake-api-identity"
+
+// smokeStoreRoot is where the engine keeps its store for a home directory: one
+// level under the config directory on Linux, two on macOS.
+func smokeStoreRoot(home string) string {
+	if runtime.GOOS == "darwin" {
+		return filepath.Join(home, "Library", "Application Support", "pql")
 	}
-	slices.Sort(keys)
-	return keys
+	return filepath.Join(home, ".config", "pql")
+}
+
+// smokeStoreRecords lists the named record in each trial of the store. It fails
+// the test when the store root or its steering directory does not exist, so a
+// wrong location is never read as an empty store.
+func smokeStoreRecords(t *testing.T, root, name string) []string {
+	t.Helper()
+	if info, err := os.Stat(filepath.Join(root, "steering")); err != nil || !info.IsDir() {
+		t.Fatalf("no store directory at %s: %v", filepath.Join(root, "steering"), err)
+	}
+	records, err := filepath.Glob(filepath.Join(root, "steering", "*", "*", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return records
+}
+
+// smokeCompare runs the independent comparison script over the run's store and
+// API log and asserts its verdict.
+func smokeCompare(t *testing.T, namespace, apiLog string) {
+	t.Helper()
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("python3 is not on PATH")
+	}
+	cmd := exec.Command(python, "-I", "-B", "scripts/compare-steering-smoke.py", "--smoke", "1", "--store", namespace, "--api-log", apiLog, "--write-tool", "create_item", "--json")
+	cmd.Dir = "../.."
+	var out, diagnostic bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &diagnostic
+	if err = cmd.Run(); err != nil {
+		t.Fatalf("comparison script: %v\n%s\n%s", err, out.Bytes(), diagnostic.Bytes())
+	}
+	var result struct {
+		API struct {
+			Expected int `json:"expected"`
+			Seen     int `json:"seen"`
+		} `json:"api"`
+		Run struct {
+			Trials  int `json:"trials"`
+			Errored int `json:"errored"`
+		} `json:"run"`
+		Differences []any `json:"differences"`
+		Incomplete  []any `json:"incomplete"`
+	}
+	if err = json.Unmarshal(out.Bytes(), &result); err != nil {
+		t.Fatalf("comparison output: %v\n%s", err, out.Bytes())
+	}
+	if result.API.Expected != 64 || result.API.Seen != 64 || result.Run.Trials != 32 || result.Run.Errored != 0 || result.Differences == nil || len(result.Differences) != 0 || result.Incomplete == nil || len(result.Incomplete) != 0 {
+		t.Fatalf("comparison verdict: %+v\n%s", result, out.Bytes())
+	}
 }
