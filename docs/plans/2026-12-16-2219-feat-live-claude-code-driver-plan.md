@@ -122,6 +122,8 @@ A driver that copied only the executable would fail every launch on a current ma
   - the event shapes of `api_retry`, `model_service`, `usage_limit` and `transcript_unclassified`;
   - whether Claude Code forwards a call's arguments unchanged;
   - LS16's limits on the chosen subject.
+
+  Note (2026-12-20, owner): a fourth class, **not measurable**, applies to an item nothing `pql` stores can show either way. Such an item is named before the runs and is never reported as confirmed; the smoke criteria note (`docs/spikes/2026-12-19-steering-smoke.md`) defines it, and the results record (`docs/spikes/2026-12-20-steering-smoke-results.md`) uses it.
 - DR14. The phase stops for the owner's ruling when a live run contradicts the sealed text, when a trial ends at LS16's turn limit, dollar limit or timeout, or when an errored trial cannot be explained from its stored evidence. The engine does not work around it.
 
 **Carried from phase 6**
