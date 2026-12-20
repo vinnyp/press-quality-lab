@@ -119,8 +119,8 @@ ended at a limit, a `call_mismatch`, `transcript_unclassified` or
 `gateway_failure` row or an unpaired call, any launch failure, Claude Code
 overshooting its own limit, an event shape the specification does not name,
 or in smoke 1 no write forwarded); 3 something could not be evaluated (no
-record, recovered trials, stopped launches, launch failures, errored rows the
-store cannot derive, calls with no result line, API requests it cannot count,
+record, no launch, recovered trials, stopped launches, errored rows the store
+cannot derive, calls with no result line, API requests it cannot count,
 a launch number missing from the run); 0 clean and complete. The headline
 shows both the owner-review and the incomplete counts. Advisories, such as a
 call to an unserved tool name or a result over 65,536 characters, do not

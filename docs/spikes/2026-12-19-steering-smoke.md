@@ -19,7 +19,7 @@ The rules are the sealed steering collection specification 1.0 (`docs/specs/stee
 - `1`: differences, each listed;
 - `2`: an error, such as a missing or unreadable input, or a failure of the script itself;
 - `4`: no differences, but the run holds something this note sends to the owner (DR14). Each is listed under `owner_review`: a trial that ended at the turn limit, the dollar limit or the timeout; a `call_mismatch`, `transcript_unclassified` or `gateway_failure` row, or a call or journal entry left unpaired; any launch failure; Claude Code overshooting its own cost, turn or time limit; an event shape the specification does not name; or, in smoke 1, no write forwarded (DR8);
-- `3`: no differences and nothing for the owner, but something in this run could not be evaluated, such as a missing record, a recovered trial, a launch stopped before its prompt, a launch failure, an errored row the store cannot derive, or a smoke API request the script cannot count (a call that pages through the API's results), or a launch number missing from the run. Each is listed under `incomplete`, and the headline shows both counts.
+- `3`: no differences and nothing for the owner, but something in this run could not be evaluated, such as a missing record, a run with no launch, a recovered trial, a launch stopped before its prompt, an errored row the store cannot derive, or a smoke API request the script cannot count (a call that pages through the API's results), or a launch number missing from the run. Each is listed under `incomplete`, and the headline shows both counts.
 
 The script also lists **advisories**, which are not differences: behaviour of Claude Code or the model, such as a call to a tool name the gateway did not serve or a result over 65,536 characters. Each is reported in the record.
 
@@ -132,7 +132,7 @@ Before the setup run, and again before the smoke run:
    - Smoke 2: the owner has seen the prompt, the tools the agent can call with their declared effects, and `subject_calls_max` from the plan stated after the setup run (DR9).
    - Both runs use the scope `steering` alone and `claude-sonnet-5-5`, and stay within 63 trials in all, replacements included (DR10).
 
-After each run:
+After each smoke run (the setup run, which launches nothing, is not compared):
 
 - **Compare.** Run the comparison script on the trial store's namespace directory, with the run's stored record (`--record`, the JSON file `pql` keeps beside the trial store's `steering` directory, not the report on standard error; required for a clean result; its lists of trials and launch failures choose the launches compared, and its `steering.spent` is checked) and the run's start time (`--since`, which leaves earlier requests out of the API log).
   - Smoke 1: `--smoke 1 --api-log <log> --write-tool create_item`.
