@@ -227,17 +227,23 @@ func ciWorkflowProblems(text string) []string {
 				fields["job."+job+".first step"] = append(fields["job."+job+".first step"], line)
 			}
 		}
+		// A flow-mapping step hides its keys from this line-based check.
+		if section == "jobs" && indent == 6 && strings.HasPrefix(trimmed, "- {") {
+			problems = append(problems, "step flow mapping "+job)
+		}
 		key, value, found := strings.Cut(trimmed, ":")
 		if !found {
 			continue
 		}
 		value = strings.TrimSpace(value)
-		if section == "jobs" && step > 0 && indent >= 6 && strings.TrimPrefix(key, "- ") == "continue-on-error" {
+		// Compare the key as YAML reads it: without the list dash, spaces or quotes.
+		plainKey := strings.Trim(strings.TrimSpace(strings.TrimPrefix(key, "- ")), `"'`)
+		if section == "jobs" && step > 0 && indent >= 6 && plainKey == "continue-on-error" {
 			problems = append(problems, "step continue-on-error "+job)
 		}
 		// Only the pinned draft-refusal step (the first) may carry a step-level if,
 		// whether it is written "- if:" or as a later key of the step.
-		if section == "jobs" && step > 1 && (indent == 6 || indent == 8) && strings.TrimPrefix(key, "- ") == "if" {
+		if section == "jobs" && step > 1 && (indent == 6 || indent == 8) && plainKey == "if" {
 			problems = append(problems, "step if "+job)
 		}
 		if indent == 0 {
@@ -464,7 +470,7 @@ func TestCIWorkflowControls(t *testing.T) {
 					want = []string{"step if " + job, "draft refusal " + job}
 				}
 				if got := ciWorkflowProblems(mutated); !reflect.DeepEqual(got, want) {
-					t.Fatalf("got %v, want %v", got, []string{tc.problem + job})
+					t.Fatalf("got %v, want %v", got, want)
 				}
 			})
 		}
@@ -528,17 +534,22 @@ func TestCIStepIfControls(t *testing.T) {
 			end = start + 1 + next[0]
 		}
 		body := text[start:end]
-		for _, tc := range []struct{ name, old, replacement string }{
-			{"after_with", "          persist-credentials: false\n", "          persist-credentials: false\n        if: false\n"},
-			{"leading_key", "      - uses: actions/checkout@", "      - if: false\n        uses: actions/checkout@"},
+		for _, tc := range []struct{ name, old, replacement, problem string }{
+			{"after_with", "          persist-credentials: false\n", "          persist-credentials: false\n        if: false\n", "step if "},
+			{"leading_key", "      - uses: actions/checkout@", "      - if: false\n        uses: actions/checkout@", "step if "},
+			{"double_quoted", "          persist-credentials: false\n", "          persist-credentials: false\n        \"if\": false\n", "step if "},
+			{"single_quoted", "          persist-credentials: false\n", "          persist-credentials: false\n        'if': false\n", "step if "},
+			{"space_before_colon", "          persist-credentials: false\n", "          persist-credentials: false\n        if : false\n", "step if "},
+			{"quoted_continue_on_error", "          persist-credentials: false\n", "          persist-credentials: false\n        \"continue-on-error\": true\n", "step continue-on-error "},
+			{"flow_mapping_step", "      - uses: actions/checkout@", "      - {name: x, if: false, run: echo}\n      - uses: actions/checkout@", "step flow mapping "},
 		} {
 			t.Run(job+"/"+tc.name, func(t *testing.T) {
 				if strings.Count(body, tc.old) != 1 {
 					t.Fatalf("mutation anchor occurs %d times", strings.Count(body, tc.old))
 				}
 				mutated := text[:start] + strings.Replace(body, tc.old, tc.replacement, 1) + text[end:]
-				if got := ciWorkflowProblems(mutated); !reflect.DeepEqual(got, []string{"step if " + job}) {
-					t.Fatalf("got %v", got)
+				if got := ciWorkflowProblems(mutated); !reflect.DeepEqual(got, []string{tc.problem + job}) {
+					t.Fatalf("got %v, want %v", got, []string{tc.problem + job})
 				}
 			})
 		}
