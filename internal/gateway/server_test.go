@@ -967,7 +967,14 @@ func TestServerIntegerIDLinear(t *testing.T) {
 			} else if string(out["error"]) != `{"code":-32600,"message":"invalid"}` || out["result"] != nil {
 				t.Fatalf("invalid id response: %s", out["error"])
 			}
-			if elapsed >= time.Second {
+			// A CI run under -race took 1.01 s for the 2 MiB id (8 ms without it),
+			// so under -race the bound is 5 s, about 5 times that; the old integer
+			// conversion took 2.2 s without -race and far longer with it.
+			bound := time.Second
+			if raceEnabled {
+				bound = 5 * time.Second
+			}
+			if elapsed >= bound {
 				t.Fatalf("id response took %s", elapsed)
 			}
 			t.Log(elapsed)

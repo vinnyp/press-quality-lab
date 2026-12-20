@@ -543,7 +543,11 @@ func TestStreamCostHugeExponent(t *testing.T) {
 			}
 			// Parsing before rejecting this exponent measured 3.86 s. The 500 ms
 			// bound leaves ample margin above the guarded path (under 20 ms).
-			if elapsed >= 500*time.Millisecond {
+			ceiling := 500 * time.Millisecond
+			if raceEnabled {
+				ceiling = 2500 * time.Millisecond // 5 times, for -race on slow CI
+			}
+			if elapsed >= ceiling {
 				t.Fatalf("huge exponent took %s", elapsed)
 			}
 			t.Log(elapsed)
@@ -590,11 +594,24 @@ func TestStreamUserWithoutMessage(t *testing.T) {
 }
 
 func TestStreamRepeatedChunksLinear(t *testing.T) {
-	const chunks = 200000
+	chunks := 200000
 	// Measured locally: 200,000 chunks plus Finish took 296 ms. The old
 	// algorithm exceeded 10 s at only 8,201 chunks; 10 s leaves ample margin
 	// without waiting for its full quadratic run.
-	const bound = 10 * time.Second
+	bound := 10 * time.Second
+	if raceEnabled {
+		// The race detector makes this test about 30 times slower (8.7 s for
+		// 200,000 chunks on a local machine). GitHub's runners are slower
+		// still: a CI run reached 65,501 chunks in 10 s, about 6,550 chunks per
+		// second, so 200,000 chunks would take about 30 s. Under -race the test
+		// therefore parses 50,000 chunks, about 7.7 s on CI, against a 40 s
+		// bound, about 5 times the measured time. A quadratic parser needed
+		// 10 s for 8,201 chunks without -race, so it would need several
+		// minutes for 50,000 and still fails. Without -race the numbers above
+		// stay exactly as they were.
+		chunks = 50000
+		bound = 40 * time.Second
+	}
 	line := []byte(`{"type":"assistant","message":{"id":"one","model":"model","extra":"<&","content":[{"type":"text","text":"<&"}]}}`)
 	s := NewStream(nil)
 	start := time.Now()

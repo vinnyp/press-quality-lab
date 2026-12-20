@@ -70,7 +70,7 @@ func claudeDrain(t *testing.T, p *ClaudeProcess) {
 	if err := p.Drain(); err != nil {
 		t.Fatal(err)
 	}
-	if time.Since(start) > 100*time.Millisecond {
+	if time.Since(start) > raceScale(100*time.Millisecond) {
 		t.Fatal("drain exceeded 100 ms")
 	}
 }
@@ -137,12 +137,12 @@ func TestClaudeConcurrentStop(t *testing.T) {
 		wg.Go(p.Stop)
 	}
 	wg.Wait()
-	if time.Since(start) > 100*time.Millisecond {
+	if time.Since(start) > raceScale(100*time.Millisecond) {
 		t.Fatal("Stop waited for process cleanup")
 	}
 	r := p.Wait()
 	elapsed := time.Since(start)
-	if elapsed < 1900*time.Millisecond || elapsed > 4*time.Second {
+	if elapsed < 1900*time.Millisecond || elapsed > raceScale(4*time.Second) {
 		t.Fatalf("TERM grace %s", elapsed)
 	}
 	if !r.StopRequested || r.GroupMayBeRunning || r.State == nil || r.State.ExitCode() != -1 {
@@ -163,7 +163,7 @@ func TestClaudeHeldPipe(t *testing.T) {
 	}
 	start := time.Now()
 	r := p.Wait()
-	if time.Since(start) > 500*time.Millisecond {
+	if time.Since(start) > raceScale(500*time.Millisecond) {
 		t.Fatal("held pipe exceeded drain bound")
 	}
 	if r.Err != nil || r.State.ExitCode() != 0 {
@@ -572,4 +572,14 @@ func TestClaudeIdentityBeforeReap(t *testing.T) {
 	if r := p.Wait(); r.Err != nil || r.State.ExitCode() != 0 {
 		t.Fatalf("exit %+v", r)
 	}
+}
+
+// raceScale widens an upper-bound latency check five times under the race
+// detector, which slows these tests on shared CI machines. Without -race it
+// returns d unchanged.
+func raceScale(d time.Duration) time.Duration {
+	if raceEnabled {
+		return 5 * d
+	}
+	return d
 }
