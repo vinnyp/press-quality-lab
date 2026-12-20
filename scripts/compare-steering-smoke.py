@@ -11,18 +11,24 @@ The launches compared are the ones the run's own record lists (`--record`, which
 needs `--since`): its `steering.trials[]` and `steering.launch_failures[]`
 (json-shapes 23; a trial recovery wrote belongs to the run that recovered it,
 LS34). Each entry is compared member by member with the observation and launch
-records. The run's boundary is its launch numbers, not `--since`: the engine
-numbers each launch as the highest number plus one (LS32) and a stopped launch
-ends its run, so a store launch the record does not list and that is numbered
-above the smallest listed launch recovery did not write belongs to this run,
-whatever its time. It is a difference (`launch_not_in_record`) unless its launch
-record is `stopped`: a launch stopped at LS24 step 3 or 8 is neither a trial nor
-a launch failure, is charged its reported cost (LS43) and is reported
-incomplete. A listed launch whose moment is before `--since`, that recovery did
-not write, is a difference (`launch_before_run`). A launch number missing
-between the lowest and highest selected launch is incomplete
-(`launch_number_gap`). A record that lists no launch (a run with cap 0) and with
-no store launch belonging to the run reports zero launches. Without `--record`
+records. A store launch the record does not list belongs to the run when either
+holds: its number is above the smallest listed launch recovery did not write (the
+engine numbers each launch as the highest number plus one, LS32, and a stopped or
+failed launch ends its run), or a trustworthy moment of it is at or after `--since`
+(its prompt-sent mark, else its observation's start, else, for a stopped or failed
+launch only, its launch record's file time; recovery's launches are exempt). It is a
+difference (`launch_not_in_record`) unless its launch record is `stopped`: a launch
+stopped at LS24 step 3 or 8 is neither a trial nor a launch failure, is charged its
+reported cost (LS43) and is reported incomplete. A listed launch whose moment is
+before `--since`, that recovery did not write, is a difference (`launch_before_run`).
+A launch number missing between the lowest and highest selected launch is
+incomplete (`launch_number_gap`). A launch failure under any row but
+`launch_interrupted` stops the run (LS30), so one below the highest selected launch
+is a difference (`launch_failure_not_last`), and the record's stop kind must be
+`launch_failed`. A record whose stop kind is `model_changed` and that lists no trial
+this run launched needs a stopped launch of the run (LS24 step 8). A run with no
+selected launch measured nothing: with a record it is incomplete (`no_launch`),
+and smoke 1 with no forwarded write is for the owner. Without `--record`
 every launch (or those at or after `--since`) is read, and the run is reported
 incomplete (`no_record`): it never exits 0.
 
@@ -1189,6 +1195,19 @@ def launch_moment(trial_dir, observation, launch_path):
         return None
 
 
+def trusted_moment(trial_dir, launch, observation, sent, launch_path):
+    """The moment that may place an unlisted launch in the run: its prompt-sent mark, else its observation's start, else, for a stopped or failed launch only, its record's file time."""
+    moment = parse_time(sent.get("sent")) if isinstance(sent, dict) else None
+    if moment is None and observation is not None:
+        moment = parse_time(observation.get("started"))
+    if moment is None and launch is not None and launch.get("status") in ("stopped", "launch_failed"):
+        try:
+            moment = os.stat(launch_path).st_mtime
+        except OSError:
+            moment = None
+    return moment
+
+
 def read_object(path, label):
     value = read_json_file(path, label)
     if not isinstance(value, dict):
@@ -1199,20 +1218,16 @@ def read_object(path, label):
 def load_store(store, config, differences, incomplete, listed=None, recovery_listed=()):
     """Read the selected launches. `listed` is the set of launch numbers the run's record lists; None selects by --since.
 
-    With a record the run's boundary is its launch numbers, not --since. The
-    engine numbers each launch as the highest number plus one (LS32), and a
-    stopped launch ends its run, so a store launch the record does not list
-    belongs to this run exactly when its number is above the smallest listed
-    launch that recovery did not write (a trial recovery wrote, or a launch
-    failure under `launch_interrupted`: recovery's launches are older than the
-    run's own). With every listed launch written by recovery the bound is the
-    highest of them, and with none listed there is no number to go by, so
-    --since decides. A launch of the run that the record does not list is a
-    difference (`launch_not_in_record`), unless its launch record is
-    `stopped`: a launch stopped at LS24 step 3 or 8 is neither a trial nor a
-    launch failure (LS24), is charged its reported cost (LS43) and is selected
-    here. A listed launch before --since, that recovery did not write, is a
-    difference (`launch_before_run`).
+    With a record, a launch it does not list belongs to the run when its number
+    is above the smallest listed launch recovery did not write (a trial recovery
+    wrote, or a launch failure under `launch_interrupted`: recovery's launches are
+    older than the run's own; with every listed launch written by recovery, the
+    highest of them), or when its trustworthy moment (`trusted_moment`) is at or
+    after --since. It is then a difference (`launch_not_in_record`), unless its
+    launch record is `stopped`: a launch stopped at LS24 step 3 or 8 is neither a
+    trial nor a launch failure (LS24), is charged its reported cost (LS43) and is
+    selected here. A listed launch before --since, that recovery did not write,
+    is a difference (`launch_before_run`).
     """
     if not os.path.isdir(store):
         raise InputError("store: not a directory")
@@ -1234,34 +1249,40 @@ def load_store(store, config, differences, incomplete, listed=None, recovery_lis
         observation = read_object(observation_path, "trial %d observation.json" % number) if os.path.exists(observation_path) else None
         sent_path = os.path.join(trial_dir, "sent.json")
         sent = read_object(sent_path, "trial %d sent.json" % number) if os.path.exists(sent_path) else None
-        files[number] = (launch, observation, sent, launch_moment(trial_dir, observation, launch_path))
+        files[number] = (launch, observation, sent, launch_moment(trial_dir, observation, launch_path),
+                         trusted_moment(trial_dir, launch, observation, sent, launch_path))
 
     def by_recovery(number):
-        launch, observation, _, _ = files[number]
+        launch, observation = files[number][0], files[number][1]
         return (number in recovery_listed or (observation is not None and observation.get("recovered") is True)
                 or (launch is not None and launch.get("status") == "launch_failed" and launch.get("row") == "launch_interrupted"))
 
     recovery_numbers = {n for n in (listed or ()) if n in recovery_listed or (n in files and by_recovery(n))}
     run_numbers = sorted(n for n in (listed or ()) if n not in recovery_numbers)
 
-    def belongs_to_run(number, moment):
+    def belongs_to_run(number, trusted):
+        """An unlisted launch is this run's when its number is above the boundary, or when a trustworthy moment is at or after --since."""
         if run_numbers:
-            return number > run_numbers[0]
-        if recovery_numbers:
-            return number > max(recovery_numbers)
-        return moment is None or config["since"] is None or moment >= config["since"]
+            if number > run_numbers[0]:
+                return True
+        elif recovery_numbers:
+            if number > max(recovery_numbers):
+                return True
+        if by_recovery(number):
+            return False
+        return trusted is not None and config["since"] is not None and trusted >= config["since"]
 
     records, failures, stopped, notes = [], [], [], []
     classes, launches, selected = {}, {}, []
     before_since = unresolved = no_observation = outside = 0
     for number in present:
-        launch, observation, sent, moment = files[number]
+        launch, observation, sent, moment, trusted = files[number]
         trial_dir = os.path.join(store, str(number))
         status = launch.get("status") if launch else None
         launches[number] = launch
         if listed is not None and number not in listed:
             outside += 1
-            if not belongs_to_run(number, moment):
+            if not belongs_to_run(number, trusted):
                 before_since += 1
                 continue
             if observation is None and sent is None and launch is None:
@@ -1269,7 +1290,7 @@ def load_store(store, config, differences, incomplete, listed=None, recovery_lis
                 continue
             if not (observation is None and status == "stopped"):
                 differences.append({"trial": number, "kind": "launch_not_in_record",
-                                    "detail": "launch %d is numbered above the run's first listed launch, so it belongs to this run, and the run's record does not list it" % number})
+                                    "detail": "launch %d belongs to this run (numbered above its first listed launch, or at or after --since) and the run's record does not list it" % number})
                 continue
         elif listed is None and config["since"] is not None and moment is not None and moment < config["since"]:
             before_since += 1
@@ -1334,6 +1355,11 @@ def load_store(store, config, differences, incomplete, listed=None, recovery_lis
             differences.append({"trial": item["launch"], "kind": "stopped_launch_not_last",
                                 "detail": "launch %d is stopped and is not the run's highest-numbered launch (%d): a stopped launch ends its run" % (
                                     item["launch"], max(selected))})
+    for failure in failures:
+        if failure["row"] in LAUNCH_ROWS and failure["row"] != "launch_interrupted" and failure["launch"] != max(selected):
+            differences.append({"trial": failure["launch"], "kind": "launch_failure_not_last",
+                                "detail": "launch %d failed with %s and is not the run's highest-numbered launch (%d): every launch row but launch_interrupted stops the run (LS30)" % (
+                                    failure["launch"], failure["row"], max(selected))})
     gaps = []
     if selected:
         inside = [number for number in present if min(selected) <= number <= max(selected)]
@@ -1520,6 +1546,10 @@ def shape_known(shape):
 
 def dr13(records, failures):
     trials = [r for r in records if not r["recovered"]]
+    # Item 2 (helper restart): a trial counts when no row stopped it before the gateway's own (LS30's order), a launch failure always.
+    trials_all = records
+    gateway_at = ROW_ORDER.index("gateway_failure")
+    counted = [r for r in records if r["errored_row"] is None or (r["errored_row"] in ROW_ORDER and ROW_ORDER.index(r["errored_row"]) >= gateway_at)]
     rows = Counter(r["errored_row"] for r in records if r["errored_row"] is not None)
     rows.update(f["row"] for f in failures)
     derived = Counter(row for r in trials for row in r["derived_rows"])
@@ -1543,6 +1573,8 @@ def dr13(records, failures):
         "unserved_name_calls": sum(r["unserved_calls"] for r in trials),
         "result_size_unmeasured": sum(r["result_unmeasured"] for r in trials),
         "errored_rows": dict(rows),
+        "item2_launches_counted": len(failures) + len(counted),
+        "item2_left_out": len(trials_all) - len(counted),
         "gateway_failure": rows.get("gateway_failure", 0),
         "launch_helper": rows.get("launch_helper", 0),
         "launch_isolation": rows.get("launch_isolation", 0),
@@ -1723,12 +1755,28 @@ def build_report(args):
                 len(recorded["failures"]), selected_failures)})
         compare_record_entries(recorded, records, failures, selection, differences)
         for item in stopped:
+            if item["stop"] not in STOP_KINDS:
+                continue  # reported once, as stop_kind, by the store read
             if recorded["stop_kind"] is None:
                 incomplete.append({"trial": item["launch"], "kind": "stop_kind_unread",
                                    "detail": "the record holds no steering.stop.kind to compare with launch %d's stop %s" % (item["launch"], item["stop"])})
             elif recorded["stop_kind"] != item["stop"]:
                 differences.append({"trial": item["launch"], "kind": "stop_kind",
                                     "detail": "launch %d is stopped with %s (LS24), the record's stop kind is %s" % (item["launch"], item["stop"], recorded["stop_kind"])})
+        # LS30: every launch row but launch_interrupted stops the run with launch_failed (LS31); json-shapes 23's stop row agrees.
+        stopping = [f for f in failures if f["row"] in LAUNCH_ROWS and f["row"] != "launch_interrupted"]
+        if stopping and recorded["stop_kind"] is not None and recorded["stop_kind"] != "launch_failed":
+            differences.append({"trial": stopping[-1]["launch"], "kind": "record_entry",
+                                "detail": "launch %d failed with %s, which stops the run with launch_failed (LS30, LS31), and the record's stop kind is %s (json-shapes 23)" % (
+                                    stopping[-1]["launch"], stopping[-1]["row"], recorded["stop_kind"])})
+        # LS24 step 8: model_changed before the prompt is a stopped launch; after it, a trial this run launched (LS31).
+        if (recorded["stop_kind"] == "model_changed" and not stopped
+                and not any(n not in recovery_launches(recorded) for n in recorded["trials"])):
+            differences.append({"trial": None, "kind": "stop_kind",
+                                "detail": "the record's stop kind is model_changed and it lists no trial this run launched, so a launch must be stopped at LS24 step 8, and no stopped launch belongs to the run"})
+        if run["launches_selected"] == 0:
+            incomplete.append({"trial": None, "kind": "no_launch",
+                               "detail": "no launch of the store belongs to the run: nothing was measured"})
         run["record_launch_failures_without_launch"] = recorded["failures_without_launch"]
         spent = recorded["spent"]
         if spent != Decimal(run["cost_charged_recomputed"]):
@@ -1806,9 +1854,8 @@ def owner_review_items(records, failures, advisories, figures, config, recorded=
     for item in advisories:
         if item["kind"] == "limit_advisory_owner":
             items.append({"trial": item["trial"], "kind": "limit_advisory_owner", "detail": item["detail"]})
-    evaluated = [r for r in records if not r["recovered"]]
-    if config["smoke"] == "1" and evaluated and not any(
-            count for r in evaluated for name, count in r["forwarded_per_tool"].items() if name in config["write_tools"]):
+    if config["smoke"] == "1" and not any(
+            count for r in records if not r["recovered"] for name, count in r["forwarded_per_tool"].items() if name in config["write_tools"]):
         items.append({"trial": None, "kind": "no_write_forwarded",
                       "detail": "no trial forwarded a call to a write tool (%s): the write limits are not observed, and the owner rules on whether to run again (DR8)" % (
                           ", ".join(sorted(config["write_tools"])))})
