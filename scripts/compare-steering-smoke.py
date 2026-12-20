@@ -7,6 +7,12 @@ what `pql` recorded against the transcript, the gateway journal and the API
 log. It uses no engine code: the rules come from the sealed steering collection
 specification 1.0 (LS16, LS21, LS27 to LS30, LS42, LS43 and json-shapes 21, 22).
 
+The launches compared are the ones the run's own record lists (`--record`): its
+`steering.trials[].launch` and `steering.launch_failures[].launch` (json-shapes
+23; a trial recovery wrote belongs to the run that recovered it, LS34). Without
+`--record` every launch (or those at or after `--since`) is read, and the run is
+reported incomplete (`no_record`): it never exits 0.
+
 Exit status: 0 when everything compares clean and the run could be evaluated in
 full; 1 when differences are found; 2 on an error (an unreadable or missing
 input, malformed JSON, bad options, or any unexpected exception, which never
@@ -29,6 +35,11 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from urllib.parse import quote, quote_plus
 
+try:
+    sys.set_int_max_str_digits(0)  # E-20: a cost of any size is read, then judged
+except AttributeError:
+    pass
+
 PREFIX = "mcp__service__"
 IDENTITY_PATH = "/.well-known/pql-fake-api-identity"
 
@@ -43,6 +54,8 @@ LIMITS = {
     "call_seconds": 30,
     "result_chars": 65536,
     "result_bytes": 1048576,
+    "trial_timeout_seconds": 1200,
+    "resolution_seconds": 1,
 }
 
 # LS42: a trial's worst case for claude-sonnet-5-5, used when no launch record
@@ -264,7 +277,17 @@ def result_cost(value):
         return None
     if isinstance(cost, bool) or not isinstance(cost, (int, Decimal)) or cost < 0:
         raise ValueError("unreadable result cost")
-    return Decimal(cost)
+    cost = Decimal(cost)
+    # E-20: more than 4,096 digits once trailing zeros are dropped, or a non-zero
+    # cost whose exponent has more than 6 digits, is a cost `pql` cannot classify.
+    digits = list(cost.as_tuple().digits)
+    while len(digits) > 1 and digits[-1] == 0:
+        digits.pop()
+    if len(digits) > 4096:
+        raise ValueError("a cost of more than 4,096 digits")
+    if cost != 0 and len(str(abs(cost.adjusted()))) > 6:
+        raise ValueError("a cost whose exponent has more than 6 digits")
+    return cost
 
 
 def classify_result(value):
@@ -406,7 +429,8 @@ def blank_record(number, observation, launch):
         "turns": None, "wall_seconds": None, "forwarded_in_all": 0, "forwarded_per_tool": {},
         "latencies": [], "result_sizes": [], "calls": 0, "reported": None,
         "calls_no_result": 0, "calls_no_timestamp": 0, "no_result_lower_bounds": [],
-        "early_calls": 0, "rejected_calls": 0, "unjournaled_calls": 0, "unpaired_entries": 0,
+        "early_calls": 0, "early_latencies": [], "result_unmeasured": 0, "listing_rechecked": False,
+        "rejected_calls": 0, "unjournaled_calls": 0, "unpaired_entries": 0,
         "unpaired_before_tool_use": 0, "unpaired_no_tool_use": 0, "unserved_calls": 0,
         "journal": [], "stream_counts": {"api_retry": 0, "synthetic": 0, "rejected_rate": 0, "unclassified_results": 0},
         "cost_reported_recomputed": None, "cost_charged_recomputed": None,
@@ -416,7 +440,7 @@ def blank_record(number, observation, launch):
 
 
 FIGURES = ("turns", "wall_seconds", "cost_usd", "forwarded_in_all", "forwarded_per_tool_read",
-           "forwarded_per_tool_write", "call_seconds_upper_bound", "result_chars", "result_bytes")
+           "forwarded_per_tool_write", "call_seconds_upper_bound", "call_seconds_early_arrival", "result_chars", "result_bytes")
 
 
 def launch_worst_case(launch, config):
@@ -425,6 +449,53 @@ def launch_worst_case(launch, config):
         if value is not None:
             return value, "launch record"
     return config["worst_case"], ("option" if config.get("worst_case_given") else "default")
+
+
+def listing_names(entries, label):
+    """The names of a control reply's tool entries, or None when the entries are not a list of named objects."""
+    if not isinstance(entries, list):
+        return None
+    names = []
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
+            return None
+        names.append(entry["name"])
+    return names
+
+
+def check_listing(lines, prompt_seq, served, record, diff, incomplete, number):
+    """LS32 step 4 and LS18: the pre-prompt control replies list exactly the served names, each once."""
+    status_tools, context_tools = None, None
+    for line in lines:
+        if line.channel != "stdout" or not line.has_value or not isinstance(line.value, dict):
+            continue
+        if prompt_seq is not None and line.seq > prompt_seq:
+            continue
+        envelope = line.value.get("response")
+        body = envelope.get("response") if isinstance(envelope, dict) else None
+        if not isinstance(body, dict):
+            continue
+        if isinstance(body.get("mcpServers"), list):
+            # the last status reply is the one the proof read (it polls until connected)
+            status_tools = None
+            for server in body["mcpServers"]:
+                if isinstance(server, dict) and server.get("name") == "service":
+                    status_tools = listing_names(server.get("tools"), "mcp_status")
+        if isinstance(body.get("mcpTools"), list):
+            context_tools = listing_names(body["mcpTools"], "get_context_usage")
+    if status_tools is None or context_tools is None:
+        incomplete.append({"trial": number, "kind": "isolation_listing_unread",
+                           "detail": "the stored mcp_status or get_context_usage reply is missing or unreadable: the served listing is not re-checked"})
+        return
+    record["listing_rechecked"] = True
+    expected_status = Counter(served)
+    expected_context = Counter(PREFIX + name for name in served)
+    if Counter(status_tools) != expected_status:
+        diff("isolation_listing", "the stored mcp_status reply lists %d tool name(s) for a served list of %d, not exactly the served names each once" % (
+            len(status_tools), len(served)))
+    if Counter(context_tools) != expected_context:
+        diff("isolation_listing", "the stored get_context_usage reply lists %d tool name(s) for a served list of %d, not exactly the served names each once" % (
+            len(context_tools), len(served)))
 
 
 def analyse_recovered(number, observation, launch, config, differences, incomplete):
@@ -495,7 +566,7 @@ def analyse_trial(number, trial_dir, observation, launch, served, config, differ
             message = value.get("message") if isinstance(value.get("message"), dict) else {}
             identifier = message.get("id")
             if identifier is None:
-                identifier = ("line", line.seq)
+                identifier = ""  # messages with no id share one group
             if identifier not in message_blocks_by_id:
                 message_order.append(identifier)
             for block in message_blocks(value):
@@ -524,10 +595,11 @@ def analyse_trial(number, trial_dir, observation, launch, served, config, differ
             arguments = block.get("input")
             calls.append({"message": ordinal, "name": bare, "id": block.get("id"), "arguments": arguments,
                           "key": (bare, jcs(arguments)), "line": line})
+    # An observation about the agent, not a store or engine difference: Claude
+    # Code addressed a tool the gateway did not serve. It is counted.
     record["unserved_calls"] = len(unserved)
-    if unserved:
-        diff("unserved_name", "%d call(s) to mcp__service__ names the served list does not hold (%s): Claude Code addressed a tool the gateway did not serve" % (
-            len(unserved), ", ".join(sorted(set(unserved)))))
+
+    check_listing(lines, prompt_seq, served, record, diff, incomplete, number)
 
     journal = []
     for line in lines:
@@ -688,6 +760,7 @@ def analyse_trial(number, trial_dir, observation, launch, served, config, differ
         else:
             record["excluded"]["cost_usd"] = "no_cost_reported"
     latencies, sizes = [], []
+    early_indexes = {index for index, (journal_line, _) in pairs.items() if journal_line.seq < calls[index]["line"].seq}
     for index, call in enumerate(calls):
         if recomputed[index]["fate"] not in SENT_FATES:
             continue
@@ -704,7 +777,7 @@ def analyse_trial(number, trial_dir, observation, launch, served, config, differ
             record["calls_no_timestamp"] += 1
         else:
             interval = end_time - start_time
-            latencies.append(interval)
+            (record["early_latencies"] if index in early_indexes else latencies).append(interval)
             if interval < 0:
                 diff("latency_negative", "a call's result line is %.3f s before its tool_use line" % -interval)
         content = block.get("content")
@@ -713,12 +786,17 @@ def analyse_trial(number, trial_dir, observation, launch, served, config, differ
         if isinstance(content, list):
             chars = sum(utf16_length(item["text"]) for item in content if isinstance(item, dict) and isinstance(item.get("text"), str))
             sizes.append((chars, len(jcs(content).encode("utf-8"))))
+        else:
+            record["result_unmeasured"] += 1
     if record["calls_no_result"]:
         incomplete.append({"trial": number, "kind": "latency_no_result",
                            "detail": "%d forwarded call(s) have no result line: their latency has only a lower bound" % record["calls_no_result"]})
     if record["calls_no_timestamp"]:
         incomplete.append({"trial": number, "kind": "latency_no_timestamp",
                            "detail": "%d call(s) have a result line but no usable timestamp on it or on the tool_use line" % record["calls_no_timestamp"]})
+    if record["result_unmeasured"]:
+        incomplete.append({"trial": number, "kind": "result_size_unmeasured",
+                           "detail": "%d result(s) hold content that is neither a string nor a list: their size is not measured" % record["result_unmeasured"]})
     record.update({
         "turns": turns, "wall_seconds": wall, "forwarded_in_all": len(sent), "forwarded_per_tool": dict(per_tool),
         "latencies": latencies, "result_sizes": sizes, "calls": len(calls), "reported": reported,
@@ -737,9 +815,7 @@ def analyse_trial(number, trial_dir, observation, launch, served, config, differ
             total += 1
 
     # DR13 item 6: a journal line that precedes its tool_use line, paired or not.
-    for index, (journal_line, entry) in pairs.items():
-        if journal_line.seq < calls[index]["line"].seq:
-            record["early_calls"] += 1
+    record["early_calls"] = len(early_indexes)
     for line, entry in unpaired:
         tool_line = first_tool_use.get(PREFIX + str(entry.get("name")))
         if tool_line is None:
@@ -804,7 +880,7 @@ def expected_request(name, arguments):
             return ("GET", API_BASE + "/widgets/" + go_path_escape(arguments["id"]), "")
         return "none"
     if name == "create_item":
-        if arguments == {}:
+        if arguments is None or arguments == {}:  # the subject reads null as no arguments
             return ("POST", API_BASE + "/widgets", "")
         if isinstance(arguments, dict) and set(arguments) == {"grade"} and isinstance(arguments["grade"], str):
             return ("POST", API_BASE + "/widgets", "grade=" + go_query_escape(arguments["grade"]))
@@ -817,7 +893,17 @@ def expected_request(name, arguments):
 OPTIONAL_REQUEST_OUTCOMES = {"past_bound", "subject_gone"}
 
 
-def compare_api(records, api_entries, differences):
+def compare_api(records, api_entries, differences, since=None):
+    before_since = 0
+    if since is not None:
+        kept = []
+        for entry in api_entries:
+            moment = parse_time(entry.get("time"))
+            if moment is not None and moment < since:
+                before_since += 1
+            else:
+                kept.append(entry)
+        api_entries = kept
     expected = []
     for record in records:
         for _, entry in record.get("journal", []):
@@ -876,7 +962,8 @@ def compare_api(records, api_entries, differences):
     if not missing and not extra and all(required for _, _, required in expected) and not any(d["kind"] == "api_argument" for d in differences) and matched_indexes != sorted(matched_indexes):
         differences.append({"trial": None, "kind": "api_order", "detail": "the requests match as a set but not in the journal's order"})
     return {"expected": sum(1 for _, _, required in expected if required), "seen": len(actual),
-            "optional_expected": sum(1 for _, _, required in expected if not required), "optional_unmatched": optional_unmatched}
+            "optional_expected": sum(1 for _, _, required in expected if not required), "optional_unmatched": optional_unmatched,
+            "before_since": before_since}
 
 
 # --- the whole run ---------------------------------------------------------------
@@ -923,13 +1010,24 @@ def launch_moment(trial_dir, observation, launch_path):
         return None
 
 
-def load_store(store, config, differences, incomplete):
+def load_store(store, config, differences, incomplete, listed=None):
+    """Read the selected launches. `listed` is the set of launch numbers the run's record lists; None selects by --since."""
     if not os.path.isdir(store):
         raise InputError("store: not a directory")
     lists = load_frozen_lists(store)
-    numbers = sorted(int(name) for name in os.listdir(store) if name.isdigit() and os.path.isdir(os.path.join(store, name)))
+    for tool in sorted(config["write_tools"]):
+        if not any(tool in item["served"] for item in lists):
+            raise InputError("--write-tool names a tool that no frozen list in the store serves")
+    present = sorted(int(name) for name in os.listdir(store) if name.isdigit() and os.path.isdir(os.path.join(store, name)))
+    if listed is None:
+        numbers = present
+    else:
+        numbers = [number for number in present if number in listed]
+        for number in sorted(listed - set(present)):
+            differences.append({"trial": number, "kind": "launch_missing",
+                                "detail": "the run's record lists launch %d and the store holds no directory for it" % number})
     records, failures, notes = [], [], []
-    before_since = 0
+    before_since = unresolved = no_observation = 0
     for number in numbers:
         trial_dir = os.path.join(store, str(number))
         launch_path = os.path.join(trial_dir, "launch.json")
@@ -945,7 +1043,7 @@ def load_store(store, config, differences, incomplete):
             if not isinstance(observation, dict):
                 raise InputError("trial %d observation.json: not an object" % number)
         moment = launch_moment(trial_dir, observation, launch_path)
-        if config["since"] is not None and moment is not None and moment < config["since"]:
+        if listed is None and config["since"] is not None and moment is not None and moment < config["since"]:
             before_since += 1
             continue
         status = launch.get("status") if launch else None
@@ -965,13 +1063,17 @@ def load_store(store, config, differences, incomplete):
                                "detail": "launch %d did not reach its prompt: %s%s" % (
                                    number, failure["row"], " (item 1 evidence: the isolation proof failed)" if kind == "launch_isolation" else "")})
         elif os.path.exists(os.path.join(trial_dir, "sent.json")):
+            no_observation += 1
             differences.append({"trial": number, "kind": "no_observation", "detail": "the prompt was sent and no observation record exists"})
         elif launch is not None:
+            unresolved += 1
             incomplete.append({"trial": number, "kind": "launch_unrecovered",
                                "detail": "launch %d has no prompt-sent mark and no failure record: recovery has not run on it" % number})
         else:
             notes.append("launch %d has no launch record, no observation record and no prompt-sent mark: not a trial" % number)
-    return records, failures, notes, {"launch_directories": len(numbers), "before_since": before_since}
+    return records, failures, notes, {"launch_directories": len(numbers), "before_since": before_since,
+                                      "unresolved": unresolved, "no_observation": no_observation,
+                                      "not_in_record": len(present) - len(numbers) if listed is not None else 0}
 
 
 def stat(values, limit, unit, records, figure, **extra):
@@ -1005,6 +1107,9 @@ def measure(records, config):
         calls_without_result_line=no_result, calls_without_timestamp=sum(r["calls_no_timestamp"] for r in trials),
         no_result_lower_bound_max_seconds=max(lower) if lower else None,
         note="an upper bound on the subject's time: it includes Claude Code's own overhead between the lines")
+    figures["call_seconds_early_arrival"] = stat(
+        [value for r in trials for value in r["early_latencies"]], LIMITS["call_seconds"], "calls", records, "call_seconds_early_arrival",
+        note="calls whose journal line precedes their stream line: left out of the upper bound, whose interval is not the subject's time")
     figures["result_chars"] = stat([c for r in trials for c, _ in r["result_sizes"]], LIMITS["result_chars"], "calls", records, "result_chars",
                                    calls_without_result_line=no_result)
     figures["result_bytes"] = stat([b for r in trials for _, b in r["result_sizes"]], LIMITS["result_bytes"], "calls", records, "result_bytes",
@@ -1013,7 +1118,13 @@ def measure(records, config):
 
 
 def limit_differences(records, differences, advisories, config):
-    """A value over its limit, where the trial's end kind does not account for it."""
+    """A value over its limit, where the trial's end kind does not account for it.
+
+    A figure the agent's behaviour alone can push over a limit (a result over
+    result_size_chars, a result-ended trial over dollar_limit, a wall time over
+    trial_timeout_seconds by no more than the 1 s resolution) is an advisory for
+    the owner (DR14), not a difference: exit 1 means a store or engine discrepancy.
+    """
     for r in records:
         if r["recovered"]:
             continue
@@ -1027,15 +1138,28 @@ def limit_differences(records, differences, advisories, config):
         for name, count in sorted(r["forwarded_per_tool"].items(), key=lambda pair: str(pair[0])):
             checks.append(("forwarded calls to tool %s" % name, count, tool_cap(name, config), False))
         for label, value, limit, allowed in checks:
-            if value is not None and value > limit and not allowed:
-                differences.append({"trial": r["trial"], "kind": "limit", "detail": "%s %s is over its limit %s" % (label, decimal_text(value) if isinstance(value, Decimal) else value, limit)})
+            if value is None or value <= limit or allowed:
+                continue
+            shown = decimal_text(value) if isinstance(value, Decimal) else value
+            if label == "cost" and end == "result":
+                advisories.append({"trial": r["trial"], "kind": "limit_advisory_owner",
+                                   "detail": "a result-ended trial reports cost %s, over its limit %s: for the owner (DR14)" % (shown, limit)})
+            elif label == "wall time" and value - limit <= LIMITS["resolution_seconds"]:
+                advisories.append({"trial": r["trial"], "kind": "limit_advisory_owner",
+                                   "detail": "wall time %s is over its limit %s by no more than the %s s resolution: for the owner (DR14)" % (
+                                       shown, limit, LIMITS["resolution_seconds"])})
+            else:
+                differences.append({"trial": r["trial"], "kind": "limit", "detail": "%s %s is over its limit %s" % (label, shown, limit)})
         for value in r["latencies"]:
             if value > LIMITS["call_seconds"]:
                 advisories.append({"trial": r["trial"], "kind": "limit_advisory",
                                    "detail": "a call's upper-bound latency is %.3f s, over %s: the stream's overhead is part of it, so this is advice and not a difference" % (value, LIMITS["call_seconds"])})
         for chars, size in r["result_sizes"]:
-            if chars > LIMITS["result_chars"] or size > LIMITS["result_bytes"]:
-                differences.append({"trial": r["trial"], "kind": "limit", "detail": "a result of %d characters and %d canonical bytes is over a result limit" % (chars, size)})
+            if chars > LIMITS["result_chars"]:
+                advisories.append({"trial": r["trial"], "kind": "limit_advisory",
+                                   "detail": "a forwarded result of %d characters is over result_size_chars %d: item 1 evidence, not a difference" % (chars, LIMITS["result_chars"])})
+            if size > LIMITS["result_bytes"]:
+                differences.append({"trial": r["trial"], "kind": "limit", "detail": "a result of %d canonical bytes is over result_bytes %d" % (size, LIMITS["result_bytes"])})
 
 
 def run_summary(records, failures, selection):
@@ -1051,7 +1175,9 @@ def run_summary(records, failures, selection):
     outcomes = Counter(r["observation"].get("outcome") for r in trials)
     return {
         "trials": len(trials), "recovered": sum(1 for r in trials if r["recovered"]), "errored": len(errored),
-        "launches_selected": len(trials) + len(failures), "launches_before_since": selection["before_since"],
+        "launches_selected": len(trials) + len(failures) + selection["unresolved"] + selection["no_observation"],
+        "launches_before_since": selection["before_since"], "launches_not_in_record": selection["not_in_record"],
+        "listing_rechecked_trials": sum(1 for r in trials if r["listing_rechecked"]),
         "end_kinds": dict(ends), "outcomes": dict(outcomes),
         "launch_cost_reported": decimal_text(launch_cost),
         "cost_reported_recorded": decimal_text(reported_total), "cost_reported_recomputed": decimal_text(reported_re),
@@ -1086,6 +1212,7 @@ def dr13(records, failures):
         "unpaired_entries_before_any_tool_use_line": sum(r["unpaired_before_tool_use"] for r in trials),
         "unpaired_entries_with_no_tool_use_line": sum(r["unpaired_no_tool_use"] for r in trials),
         "unserved_name_calls": sum(r["unserved_calls"] for r in trials),
+        "result_size_unmeasured": sum(r["result_unmeasured"] for r in trials),
         "errored_rows": dict(rows),
         "gateway_failure": rows.get("gateway_failure", 0),
         "launch_helper": rows.get("launch_helper", 0),
@@ -1099,15 +1226,33 @@ def dr13(records, failures):
     }
 
 
-def read_spent(path):
+def read_record(path):
+    """The run's stored record: spent and the launches steering.trials and steering.launch_failures list (json-shapes 23)."""
     value = read_json_file(path, "record")
     try:
-        spent = to_decimal(value["steering"]["spent"])
+        steering = value["steering"]
+        spent = to_decimal(steering["spent"])
+        trial_items, failure_items = steering["trials"], steering["launch_failures"]
     except (KeyError, TypeError):
-        raise InputError("record: no steering.spent member")
+        raise InputError("record: no steering member with spent, trials and launch_failures")
     if spent is None:
         raise InputError("record: steering.spent is not a decimal")
-    return spent
+    if not isinstance(trial_items, list) or not isinstance(failure_items, list):
+        raise InputError("record: steering.trials or steering.launch_failures is not an array")
+
+    def launch_of(item, label):
+        if not isinstance(item, dict) or "launch" not in item:
+            raise InputError("record: a %s entry has no launch member" % label)
+        launch = item["launch"]
+        if launch is None and label == "launch_failures":
+            return None
+        if isinstance(launch, bool) or not isinstance(launch, int) or launch < 1:
+            raise InputError("record: a %s entry's launch is not a positive integer" % label)
+        return launch
+    trials = [launch_of(item, "trials") for item in trial_items]
+    failures = [launch_of(item, "launch_failures") for item in failure_items]
+    return {"spent": spent, "trials": trials, "failures": [n for n in failures if n is not None],
+            "failures_without_launch": sum(1 for n in failures if n is None)}
 
 
 def build_report(args):
@@ -1123,13 +1268,15 @@ def build_report(args):
         if config["since"] is None:
             raise InputError("--since is not an RFC 3339 time")
     differences, incomplete, advisories = [], [], []
-    records, failures, notes, selection = load_store(args.store, config, differences, incomplete)
-    if not records and not failures:
+    recorded = read_record(args.record) if args.record else None
+    listed = (set(recorded["trials"]) | set(recorded["failures"])) if recorded else None
+    records, failures, notes, selection = load_store(args.store, config, differences, incomplete, listed)
+    if not records and not failures and not selection["unresolved"] and not selection["no_observation"]:
         raise InputError("the store holds no launch in the selection%s" % (
             " (%d launch(es) are before --since)" % selection["before_since"] if selection["before_since"] else ""))
     api = None
     if args.api_log:
-        api = compare_api(records, read_api_log(args.api_log), differences)
+        api = compare_api(records, read_api_log(args.api_log), differences, config["since"])
     figures = measure(records, config)
     limit_differences(records, differences, advisories, config)
     run = run_summary(records, failures, selection)
@@ -1137,12 +1284,23 @@ def build_report(args):
         "time from TERM to exit: process.json holds only the process group and its start time",
         "outcome held or not held in full: it needs the prompt's tool sets, which the store does not hold; only LS28's non-result end and no-call rules are checked",
     ]
-    if args.record:
-        spent = read_spent(args.record)
+    if recorded:
+        selected_trials = len(records) + selection["no_observation"]
+        selected_failures = len(failures) + selection["unresolved"]
+        if len(recorded["trials"]) != selected_trials:
+            differences.append({"trial": None, "kind": "record_count", "detail": "the record lists %d trial(s), the store holds %d for them" % (
+                len(recorded["trials"]), selected_trials)})
+        if len(recorded["failures"]) != selected_failures:
+            differences.append({"trial": None, "kind": "record_count", "detail": "the record lists %d launch failure(s) with a launch, the store holds %d for them" % (
+                len(recorded["failures"]), selected_failures)})
+        run["record_launch_failures_without_launch"] = recorded["failures_without_launch"]
+        spent = recorded["spent"]
         if spent != Decimal(run["cost_charged_recomputed"]):
             differences.append({"trial": None, "kind": "spent", "detail": "the record's spent is %s, the selected launches charge %s" % (
                 decimal_text(spent), run["cost_charged_recomputed"])})
     else:
+        incomplete.append({"trial": None, "kind": "no_record",
+                           "detail": "no --record: the launches are selected by --since or all of them, and spent is not compared"})
         not_measurable.append("the run's spent against the stored record: the namespace directory holds no run record (pass --record to compare)")
     status = "differences" if differences else ("incomplete" if incomplete else "clean")
     return {
@@ -1227,6 +1385,9 @@ def render_text(report):
         run["trials"], run["recovered"], run["errored"], report["launch_failures"]["count"], json.dumps(run["end_kinds"], sort_keys=True)))
     if run["launches_before_since"]:
         out.append("launches before --since, left out: %d" % run["launches_before_since"])
+    if report["api"] is not None and report["api"]["before_since"]:
+        out.append("API log entries before --since, left out: %d" % report["api"]["before_since"])
+    out.append("trials whose stored listing was re-checked: %d" % run["listing_rechecked_trials"])
     out.append("cost reported: %s (recorded %s), charged: %s (recorded %s), of which launch failures reported %s" % (
         run["cost_reported_recomputed"], run["cost_reported_recorded"], run["cost_charged_recomputed"], run["cost_charged_recorded"], run["launch_cost_reported"]))
     out.append("claude code: %s" % (", ".join(run["claude_code_versions"]) or "not recorded"))
@@ -1281,8 +1442,8 @@ exit status:
   0  no differences and the run was evaluated in full
   1  differences found (each is listed)
   2  error: bad options, a missing, unreadable or malformed input, or any unexpected exception
-  3  no differences, but something could not be evaluated (recovered trials, launch
-     failures, errored rows the store cannot derive, calls with no result line);
+  3  no differences, but something could not be evaluated (no --record, recovered trials,
+     launch failures, errored rows the store cannot derive, calls with no result line);
      each is listed as an `incomplete:` line and under `incomplete` in --json
 
 smoke 1 needs --api-log and at least one --write-tool; smoke 2 needs --no-api-log and
@@ -1301,8 +1462,8 @@ def build_parser():
                         help="print only whole-run figures safe to publish: no tool names, prompts, arguments, results or paths")
     parser.add_argument("--write-tool", action="append", help="a tool with a write effect (repeatable, cap 2); every other forwarded tool is a read tool (cap 8)")
     parser.add_argument("--no-write-tools", action="store_true", help="smoke 2: every forwarded tool is a read tool")
-    parser.add_argument("--since", help="an RFC 3339 time: only launches whose prompt-sent mark (else observation start, else launch record time) is at or after it")
-    parser.add_argument("--record", help="the run's stored record (JSON with steering.spent): compare the selected launches' total charged with its spent")
+    parser.add_argument("--since", help="an RFC 3339 time. With --record it leaves out only API log entries before it; without --record it also selects launches whose prompt-sent mark (else observation start, else launch record time) is at or after it")
+    parser.add_argument("--record", help="the run's stored record (JSON with steering.trials, steering.launch_failures and steering.spent): the launches it lists are the ones compared, and their total charged is compared with its spent. Without it the run is incomplete (no_record)")
     parser.add_argument("--worst-case", help="a trial's worst-case dollars when its launch record holds none (default 5.78)")
     return parser
 
