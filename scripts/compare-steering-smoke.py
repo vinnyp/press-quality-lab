@@ -44,7 +44,8 @@ event shape LS29 and LS30 do not name, or, in smoke 1, no forwarded write call
 (`owner_review` in --json); 3 when no difference was found and nothing is for
 the owner but something could not be evaluated (recovered trials, stopped
 launches, errored rows the store cannot derive, calls with no result line, calls
-to tools the script cannot map, a missing launch number, an API listing walk);
+to tools the script cannot map, a missing launch number, an API listing walk, a run with no
+launch (no_launch), no --record (no_record), a launch left unresolved (launch_unrecovered));
 0 only when none of these holds. An owner stop outranks an incomplete item, so a
 paging call can never hide it. An error, an incomplete run or a run awaiting the
 owner's review never reads as a clean result.
@@ -1282,6 +1283,12 @@ def load_store(store, config, differences, incomplete, listed=None, recovery_lis
         launches[number] = launch
         if listed is not None and number not in listed:
             outside += 1
+            if launch is not None and status == "launched" and observation is None:
+                # LS33: every live run's recovery resolves each `launched` launch (a mark: a recovered trial; none: launch_interrupted)
+                # before the pre-check, and a run that leaves one ends with an engine fault and no record.
+                incomplete.append({"trial": number, "kind": "launch_unrecovered",
+                                   "detail": "launch %d is `launched` with no observation record and the run's record does not list it: LS33's recovery resolves every such launch before the pre-check, so a run that wrote this record cannot have left it" % number})
+                continue
             if not belongs_to_run(number, trusted):
                 before_since += 1
                 continue
@@ -1547,7 +1554,6 @@ def shape_known(shape):
 def dr13(records, failures):
     trials = [r for r in records if not r["recovered"]]
     # Item 2 (helper restart): a trial counts when no row stopped it before the gateway's own (LS30's order), a launch failure always.
-    trials_all = records
     gateway_at = ROW_ORDER.index("gateway_failure")
     counted = [r for r in records if r["errored_row"] is None or (r["errored_row"] in ROW_ORDER and ROW_ORDER.index(r["errored_row"]) >= gateway_at)]
     rows = Counter(r["errored_row"] for r in records if r["errored_row"] is not None)
@@ -1574,7 +1580,7 @@ def dr13(records, failures):
         "result_size_unmeasured": sum(r["result_unmeasured"] for r in trials),
         "errored_rows": dict(rows),
         "item2_launches_counted": len(failures) + len(counted),
-        "item2_left_out": len(trials_all) - len(counted),
+        "item2_left_out": len(records) - len(counted),
         "gateway_failure": rows.get("gateway_failure", 0),
         "launch_helper": rows.get("launch_helper", 0),
         "launch_isolation": rows.get("launch_isolation", 0),
@@ -1774,6 +1780,17 @@ def build_report(args):
                 and not any(n not in recovery_launches(recorded) for n in recorded["trials"])):
             differences.append({"trial": None, "kind": "stop_kind",
                                 "detail": "the record's stop kind is model_changed and it lists no trial this run launched, so a launch must be stopped at LS24 step 8, and no stopped launch belongs to the run"})
+        # json-shapes 23 stop row, LS31: launch_failed ends on a launch row other than launch_interrupted (the tool-list check's has no launch).
+        if recorded["stop_kind"] == "launch_failed":
+            last = recorded["all_failure_items"][-1] if recorded["all_failure_items"] else None
+            if not (isinstance(last, dict) and last.get("row") not in (None, "launch_interrupted")):
+                differences.append({"trial": None, "kind": "record_entry",
+                                    "detail": "the record's stop kind is launch_failed and the last entry of its launch_failures is not a launch row other than launch_interrupted (json-shapes 23, LS31)"})
+        # LS45: condition_changed at the tool-list check comes before any trial; later ones stop at LS24 step 3, a stopped launch.
+        if (recorded["stop_kind"] == "condition_changed" and not stopped
+                and any(n not in recovery_launches(recorded) for n in recorded["trials"])):
+            differences.append({"trial": None, "kind": "stop_kind",
+                                "detail": "the record's stop kind is condition_changed and it lists a trial this run launched, so the stop came at LS24 step 3 as a stopped launch, and no stopped launch belongs to the run (LS45)"})
         if run["launches_selected"] == 0:
             incomplete.append({"trial": None, "kind": "no_launch",
                                "detail": "no launch of the store belongs to the run: nothing was measured"})
@@ -2009,7 +2026,8 @@ exit status (in this precedence: 2, 1, 4, 3, 0):
      `owner_review` in --json. It outranks an incomplete item
   3  no differences and nothing for the owner, but something could not be evaluated (no --record,
      recovered trials, stopped launches, errored rows the store cannot derive, calls with no
-     result line, calls to tools the script cannot map, a missing launch number); each is listed
+     result line, calls to tools the script cannot map, a missing launch number, a run with no
+     launch); each is listed
      as an `incomplete:` line and under `incomplete` in --json
   0  none of these: everything compares clean and was evaluated in full
 
