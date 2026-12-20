@@ -257,7 +257,7 @@ def result_cost(value):
     absent, so no cost is reported and the worst case is charged. LS29 says
     "absent or a number not below zero"; null is read as absent. A boolean, a
     non-number or a negative number raises ValueError (unclassifiable).
-    OWNER TO CONFIRM this reading.
+    The owner ruled this reading on 2026-12-19 (errata E-24).
     """
     cost = value.get("total_cost_usd")
     if cost is None:
@@ -276,7 +276,7 @@ def classify_result(value):
     its subtype: the end is harness_stop, the cost is not reported (errata
     E-13), and the only row it places is transcript_unclassified, never
     model_service, even for subtype success with is_error true.
-    OWNER TO CONFIRM this reading.
+    The owner ruled this reading on 2026-12-19 (errata E-25).
     """
     subtype = value.get("subtype")
     end = RESULT_END.get(subtype) if isinstance(subtype, str) else None
