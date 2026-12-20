@@ -265,6 +265,7 @@ check_steering_captures() {
 step steering-captures 'check steering captures and test their guard'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-steering-captures.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_steering_captures.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_compare_steering_smoke.py
 }
 
 check_steering_oracle() {

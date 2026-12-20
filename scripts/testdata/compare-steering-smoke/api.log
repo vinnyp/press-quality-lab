@@ -1,0 +1,5 @@
+{"time":"2026-12-20T01:20:00.930256Z","method":"GET","path":"/.well-known/pql-fake-api-identity","query":"","body":null,"credential_present":false}
+{"time":"2026-12-20T01:20:02.086394Z","method":"GET","path":"/api/widgets/b","query":"","body":null,"credential_present":true}
+{"time":"2026-12-20T01:20:02.101206Z","method":"POST","path":"/api/widgets","query":"grade=gold","body":null,"credential_present":true}
+{"time":"2026-12-20T01:20:08.440401Z","method":"GET","path":"/api/widgets/b","query":"","body":null,"credential_present":true}
+{"time":"2026-12-20T01:20:08.452763Z","method":"POST","path":"/api/widgets","query":"grade=gold","body":null,"credential_present":true}
