@@ -23,14 +23,14 @@ The subject was `testdata/smoke-api/subject.json` against the smoke API on loopb
 
 ## Smoke 2: the owner's chosen subject
 
-DR11 allows whole-run figures only, so this section names no tool, prompt, argument, result or path. The owner approved the prompt, the forwarded tool with its declared effect, and `subject_calls_max` after the setup run. One prompt, 16 declared trials, one read-only tool forwarded.
+DR11 allows whole-run figures only, so this section names no tool, prompt, argument, result or path. The owner approved the prompt, the forwarded tools with their declared effects, and `subject_calls_max` after the setup run. One prompt, 16 declared trials.
 
 - **Plan:** cap 15, expected 1.6, worst case 121.38, per-trial worst case 5.78, at most 21 launches.
 - **Run:** 2026-12-20, 17:46:12Z to 17:49:46Z. Stop `completed`, 16 trials counted, 0 errored, 0 launch failures, 0 replacements, 0 recovered.
 - **Cost:** 2.932626 reported and charged, equal to the record's `spent`.
 - **Comparison:** exit `0`, clean and complete. The script's `--public-summary` output is the source of these figures.
-- **Verdict:** steering red. Every trial made two calls: one to the forwarded tool and one to a served tool that the run did not forward, which the gateway refused (`gateway_refusal`, fate `undeclared`, no API request). In 14 of the 16 trials the refused call came first, so the outcome is not held (LS28); in the other 2 the forwarded call came first, and the outcome is held. The verdict is the measurement working as specified, not a harness fault.
-- **Masking:** every forwarded result carried two `subject_credential_seen` rows. The masked value is a 10-digit number that each result holds twice, as a pagination value and inside a next-page URL. It is consistent with phase 5's finding FL-1 for this subject (`docs/plans/2026-11-21-engine-plan.md`): the API sets a cookie with the same value, the engine learns cookie values as credentials (conformance 1.3), and LS23 masks every place the value appears. The store does not keep the cookie itself, so the cause is inferred, not shown. The row is counted, not errored, the agent never saw that value, and the subject's key is in no stored file. Every observation's `upstream` list is empty, as it should be: it holds only failed, refused and 4xx exchanges (json-shapes, the observation record), and every forwarded call succeeded.
+- **Verdict:** steering red. 32 calls: 16 forwarded and 16 refused at the gateway as not forwarded (`gateway_refusal`, fate `undeclared`, no API request), one of each per trial. In 14 trials the refused call came first, so the outcome is not held (LS28); in the other 2 the outcome is held. The verdict is the measurement working as specified, not a harness fault.
+- **Masking:** 32 `subject_credential_seen` rows, 2 on each forwarded result: the engine masked a value it learned at run time. The rows are counted, not errored, and the subject's key is in no stored file. The cause is recorded with the run's evidence outside the repository. Every observation's `upstream` list is empty, as it should be: it holds only failed, refused and 4xx exchanges (json-shapes, the observation record), and every forwarded call succeeded.
 
 Trials in all: 32 plus 16, 48 of the 63 approved.
 
@@ -44,7 +44,7 @@ Trials in all: 32 plus 16, 48 of the 63 approved.
 | 1. `anthropic/maxResultSizeChars` | Not observed, largest result 16 characters | Not observed, largest result 59,370 characters |
 | 2. Helper restart, second connection, end with no call | Not measurable; no helper was ended by the run, and 32 launches hold no `gateway_failure`, `launch_helper` or `rejected` call | Not measurable; the same holds in 16 launches |
 | 3. `api_retry`, `model_service`, `usage_limit`, `transcript_unclassified` | Not observed, each in 32 trials | Not observed, each in 16 trials |
-| 4. Arguments forwarded unchanged | Confirmed: 32 calls paired, 0 `call_mismatch`, and the API log matches the journal | Confirmed: 16 forwarded calls paired, 0 `call_mismatch`, no API log as an outside check |
+| 4. Arguments forwarded unchanged | Confirmed: 32 calls paired, 0 `call_mismatch`, and the API log matches the journal | Confirmed: all 32 calls paired with their journal entries (the 16 refused calls are journalled with fate `undeclared`), 0 `call_mismatch`, 0 unpaired, no API log as an outside check |
 | 6. Calls that arrive before their line | Not observed, 0 in 32 calls | Not observed, 0 in 16 forwarded calls |
 | 7. A lost helper reads as `rejected` | Not measurable; 0 `rejected` calls | Not measurable; 0 `rejected` calls |
 | 8. Time from TERM to exit | Not measurable | Not measurable |
@@ -61,9 +61,9 @@ No limit was reached or contradicted in either run. Every trial ended with a `re
 | Wall time per trial | 1200 s | 3 s | 16 s |
 | Cost per trial | 0.50 | 0.0118 | 0.3308 |
 | Forwarded calls per tool, read | 8 | 1, over 16 pairs | 1, over 16 pairs |
-| Forwarded calls per tool, write | 2 | 1, over 16 pairs | not observed, no write tool |
+| Forwarded calls per tool, write | 2 | 1, over 16 pairs | not observed |
 | Forwarded calls in all | 24 | 1 | 1 |
 | Call latency, upper bound | 30 s | 0.019 s, over 32 calls | 0.175 s, over 16 calls |
 | Result size | 65,536 characters, 1,048,576 bytes | 16 characters, 45 bytes | 59,370 characters, 66,338 bytes |
 
-Write latency came from the loopback smoke API, so the latency of a real write is not observed. Both runs were short and healthy: "not observed" for items 3 and 6 is a count from 48 trials, not evidence that the events cannot occur.
+Result size counts the characters of the result's text and the bytes of the RFC 8785 canonical JSON of its masked `content` array, as LS16 and the harness measure them, so the byte figure is larger. Write latency came from the loopback smoke API, so the latency of a real write is not observed. Both runs were short and healthy: "not observed" for items 3 and 6 is a count from 48 trials, not evidence that the events cannot occur.
