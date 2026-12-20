@@ -594,7 +594,15 @@ func TestStreamRepeatedChunksLinear(t *testing.T) {
 	// Measured locally: 200,000 chunks plus Finish took 296 ms. The old
 	// algorithm exceeded 10 s at only 8,201 chunks; 10 s leaves ample margin
 	// without waiting for its full quadratic run.
-	const bound = 10 * time.Second
+	// Under the race detector this test runs about 30 times slower (0.29 s
+	// without it, 8.7 s with it, on a loaded machine), and the unscaled 10 s
+	// bound failed at 161,000 to 191,000 chunks. Scaling by 4 gives a 40 s
+	// bound, 4.6 times the measured race time and still far below the full
+	// quadratic run. Without -race the bound stays exactly 10 s.
+	bound := 10 * time.Second
+	if raceEnabled {
+		bound *= 4
+	}
 	line := []byte(`{"type":"assistant","message":{"id":"one","model":"model","extra":"<&","content":[{"type":"text","text":"<&"}]}}`)
 	s := NewStream(nil)
 	start := time.Now()
