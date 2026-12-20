@@ -74,8 +74,33 @@ is the identity check each live run makes before it starts anything, with
 ignores that path. The synthetic subject sends no body, so `create_item` is a
 `POST /api/widgets` with its grade in `query` (`grade=gold`) and `body` null.
 
-The comparison script, `scripts/compare-steering-smoke.py`, is written
-separately. It reads this log and uses no engine code.
+The comparison script, `scripts/compare-steering-smoke.py`, reads this log and
+uses no engine code. It expects, for each journal entry the subject received,
+the request `testdata/live-subject` makes: `GET /api/widgets/<id>` with the id
+escaped as Go's `url.PathEscape` does, and `POST /api/widgets` with
+`grade=<value>` escaped as `url.QueryEscape` does. It compares the log's escaped
+path and raw query without decoding them. A call the subject refuses before any
+request expects none, and a `past_bound` or `subject_gone` call may or may not
+have made one. Run it against a fresh log, or pass `--since <RFC 3339>` to
+leave out earlier launches:
+
+```sh
+python3 -I -B scripts/compare-steering-smoke.py --smoke 1 --store "$NAMESPACE_DIR" \
+  --api-log "$DIR/api.log" --write-tool create_item [--since 2026-12-20T01:00:00Z] [--record "$RECORD"] [--json]
+python3 -I -B scripts/compare-steering-smoke.py --smoke 2 --store "$NAMESPACE_DIR" \
+  --no-api-log (--write-tool NAME ... | --no-write-tools) [--public-summary]
+```
+
+`--smoke 1` needs `--api-log` and at least one `--write-tool`; `--smoke 2` needs
+`--no-api-log` and either `--write-tool` or `--no-write-tools` (every forwarded
+tool is then a read tool, cap 8; a write tool's cap is 2). `--since` keeps the
+launches whose prompt-sent mark (else the observation's start, else the launch
+record's file time) is at or after the time. `--record` names the run's stored
+record: the selected launches' total charged is compared with its
+`steering.spent`. Exit status 0 is clean and complete, 1 differences, 2 an error
+(bad options, bad input, any unexpected exception), 3 no differences but
+something could not be evaluated (recovered trials, launch failures, errored
+rows the store cannot derive, calls with no result line).
 
 ## The tracked files
 
