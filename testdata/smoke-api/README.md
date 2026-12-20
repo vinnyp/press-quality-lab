@@ -1,0 +1,100 @@
+# Smoke API
+
+The upstream for the first live steering smoke run. It serves the synthetic
+subject, `testdata/live-subject`, so that the subject's MCP tools `get_item`
+and `create_item` succeed, and it logs every request it receives, redacted.
+Everything in it is synthetic. It listens on `127.0.0.1` only.
+
+## Start it
+
+```sh
+go build -o "$BIN/smoke-api" ./testdata/smoke-api
+"$BIN/smoke-api" --port 0 --log "$DIR/api.log" --port-file "$DIR/api.port"
+```
+
+- `--port` is the loopback port; `0` picks a free one. To stay on a port across a
+  restart, pass the port from the first start.
+- `--log` is the file each request is appended to. It is created if absent and
+  never truncated, so a restart keeps the earlier lines.
+- `--port-file` receives the chosen port and a newline, written whole.
+- The program runs until SIGINT or SIGTERM and then exits 0. Start it before the
+  setup run and stop it after the smoke run: the port is part of the subject
+  file, so it must be the same for both.
+
+The API accepts the key `pql-synthetic-smoke-api-key` in the `X-API-Key` header.
+Export that value as `LIVE_SUBJECT_API_KEY` for every `pql` run against it. The
+key is public and means nothing outside a loopback run.
+
+## How the port reaches the subject file
+
+`subject.json` is the tracked subject file. Its `live.origin` is the placeholder
+`http://127.0.0.1:1`, which validates but reaches nothing. Before a run, copy
+the file, with its two neighbours, to a working directory outside the
+repository and replace the placeholder with the API's origin:
+
+```sh
+mkdir -p "$WORK/bin"
+go build -o "$WORK/bin/subject" ./testdata/live-subject
+cp -R testdata/smoke-api/empty-store "$WORK/empty-store"
+sed "s#\"origin\": \"http://127.0.0.1:1\"#\"origin\": \"http://127.0.0.1:$(cat "$DIR/api.port")\"#" \
+  testdata/smoke-api/subject.json > "$WORK/subject.json"
+```
+
+`binary` (`bin/subject`) and `seed` (`empty-store`) are relative to the subject
+file. Use the same copy for the plan, the setup run and the smoke run. A change
+to the file's bytes changes the plan, so do not edit it between them.
+
+The subject file's Claude credential variable is `PQL_SMOKE_CLAUDE_TOKEN`.
+
+## The log
+
+One JSON object per line, in the order the requests arrived. The line is written
+before the request is served, so a client that has seen a reply can rely on the
+log holding its request.
+
+```json
+{"time":"2026-12-20T01:05:46.058733Z","method":"GET","path":"/api/widgets/b","query":"","body":null,"credential_present":true}
+```
+
+| Member | Value |
+| --- | --- |
+| `time` | The arrival time, RFC 3339 with nanoseconds, in UTC. |
+| `method` | The HTTP method. |
+| `path` | The escaped request path. |
+| `query` | The raw query string, without the leading `?`; `""` when there is none. |
+| `body` | The request body parsed as JSON; `null` for no body or a body that is not JSON; the string `"<redacted>"` when the body holds anything credential-shaped. |
+| `credential_present` | `true` when the request had a non-empty `X-API-Key` header. |
+
+The log never holds the credential value or any header value. A path or query
+that holds the key has it replaced by `<redacted>`.
+
+The log also holds the engine's own requests: `GET /.well-known/pql-fake-api-identity`
+is the identity check each live run makes before it starts anything, with
+`credential_present` false. A reader that pairs tool calls with API requests
+ignores that path. The synthetic subject sends no body, so `create_item` is a
+`POST /api/widgets` with its grade in `query` (`grade=gold`) and `body` null.
+
+The comparison script, `scripts/compare-steering-smoke.py`, is written
+separately. It reads this log and uses no engine code.
+
+## The tracked files
+
+- `main.go`: the program.
+- `subject.json`: the subject file, with the `steering` object: model
+  `claude-sonnet-5-5`, the credential variable, the two live-safe tools
+  (`get_item` and `create_item`, both `destructive: false`), and two prompts of
+  16 declared trials each: `look-up-item` (acceptable `get_item`) and `add-item`
+  (acceptable `create_item`).
+- `empty-store/`: the seed folder the subject file names.
+- `capture/`: a rehearsal capture for the fake Claude Code
+  (`internal/corpusrunner/testdata/fake-claude`): a stream, the control replies
+  and the process disposition. It serves the four tools the synthetic subject
+  serves in its ordinary mode, which the sealed captures do not, so the
+  isolation proof accepts it. Its agent calls `get_item` and then `create_item`
+  in every trial, whichever prompt it was given, because the fake replays one
+  capture and does not read the prompt. A rehearsal with it therefore holds the
+  read prompt in all trials and none of the write prompt's, and it exercises
+  both tools. The rehearsal is `TestSmokeRehearsalReleased` in `cmd/pql`: the
+  released binaries, the smoke API, a plan at cap 0 with the credential
+  variables unset, the setup run, a plan at a cap, and the approved run. It uses
+  no real Claude Code, no model and no Claude credential.
