@@ -40,10 +40,21 @@ type smokeLine struct {
 
 // smokeAPI is a running smoke API program.
 type smokeAPI struct {
-	cmd  *exec.Cmd
-	port int
-	log  string
-	done chan error
+	cmd     *exec.Cmd
+	port    int
+	log     string
+	exited  chan struct{} // closed once the waiter goroutine has stored waitErr
+	waitErr error         // the result of cmd.Wait, valid after exited is closed
+}
+
+// hasExited reports whether the program has been waited for.
+func (a *smokeAPI) hasExited() bool {
+	select {
+	case <-a.exited:
+		return true
+	default:
+		return false
+	}
 }
 
 func startSmokeAPI(t *testing.T, binary, log string, port int) *smokeAPI {
@@ -54,12 +65,15 @@ func startSmokeAPI(t *testing.T, binary, log string, port int) *smokeAPI {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	api := &smokeAPI{cmd: cmd, log: log, done: make(chan error, 1)}
-	go func() { api.done <- cmd.Wait() }()
+	api := &smokeAPI{cmd: cmd, log: log, exited: make(chan struct{})}
+	go func() {
+		api.waitErr = cmd.Wait()
+		close(api.exited)
+	}()
 	t.Cleanup(func() {
-		if api.cmd.ProcessState == nil {
+		if !api.hasExited() {
 			_ = api.cmd.Process.Kill()
-			<-api.done
+			<-api.exited
 		}
 	})
 	deadline := time.Now().Add(10 * time.Second)
@@ -83,8 +97,8 @@ func (a *smokeAPI) stop(t *testing.T) error {
 		t.Fatal(err)
 	}
 	select {
-	case err := <-a.done:
-		return err
+	case <-a.exited:
+		return a.waitErr
 	case <-time.After(10 * time.Second):
 		t.Fatal("smoke API did not stop on SIGTERM")
 		return nil
@@ -331,7 +345,7 @@ func TestSmokeRehearsalReleased(t *testing.T) {
 	apiBinary := smokeBuild(t, "testdata/smoke-api", filepath.Join(work, "smoke-api"))
 	api := startSmokeAPI(t, apiBinary, filepath.Join(work, "api.log"), 0)
 	t.Cleanup(func() {
-		if api.cmd.ProcessState == nil {
+		if !api.hasExited() {
 			_ = api.stop(t)
 		}
 	})
@@ -406,6 +420,7 @@ func TestSmokeRehearsalReleased(t *testing.T) {
 
 	// The second plan and the approved run.
 	runArgs := grade("15")
+	since := time.Now().UTC().Truncate(time.Second).Add(-time.Second)
 	_, approval = smokeApproval(t, engine, withCredentials, runArgs)
 	code, out, diagnostic = smokeRun(t, engine, withCredentials, append(append([]string{}, runArgs...), "--approve", approval, "--json")...)
 	if code != 1 {
@@ -481,7 +496,7 @@ func TestSmokeRehearsalReleased(t *testing.T) {
 	}
 
 	// The independent comparison reads the real store and the API log.
-	smokeCompare(t, filepath.Dir(filepath.Dir(observations[0])), api.log)
+	smokeCompare(t, filepath.Dir(filepath.Dir(observations[0])), api.log, last, since)
 }
 
 // smokeIdentityPath is the identity check the engine makes before any grade.
@@ -513,13 +528,17 @@ func smokeStoreRecords(t *testing.T, root, name string) []string {
 
 // smokeCompare runs the independent comparison script over the run's store and
 // API log and asserts its verdict.
-func smokeCompare(t *testing.T, namespace, apiLog string) {
+func smokeCompare(t *testing.T, namespace, apiLog string, report []byte, since time.Time) {
 	t.Helper()
 	python, err := exec.LookPath("python3")
 	if err != nil {
-		t.Skip("python3 is not on PATH")
+		t.Fatal("python3 is not on PATH: the comparison control must not report a pass it did not evaluate")
 	}
-	cmd := exec.Command(python, "-I", "-B", "scripts/compare-steering-smoke.py", "--smoke", "1", "--store", namespace, "--api-log", apiLog, "--write-tool", "create_item", "--json")
+	recordPath := filepath.Join(t.TempDir(), "report.json")
+	if err = os.WriteFile(recordPath, report, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(python, "-I", "-B", "scripts/compare-steering-smoke.py", "--smoke", "1", "--store", namespace, "--api-log", apiLog, "--write-tool", "create_item", "--record", recordPath, "--since", since.Format(time.RFC3339), "--json")
 	cmd.Dir = "../.."
 	var out, diagnostic bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &diagnostic
