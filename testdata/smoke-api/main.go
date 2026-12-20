@@ -3,7 +3,7 @@
 //
 // It keeps one port and one log across as many client runs as the operator
 // makes, so a subject file can name its origin once. It runs until it receives
-// SIGINT or SIGTERM and then exits 0.
+// SIGINT or SIGTERM and then exits 0, or 1 when shutdown or serving failed.
 package main
 
 import (
@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -93,12 +94,21 @@ func credentialShaped(text string) bool {
 	return strings.Contains(text, Key) || strings.Contains(text, "pql-synthetic-")
 }
 
-// scrub replaces every credential form in text.
-func scrub(text string) string {
-	for _, form := range []string{Key, url.PathEscape(Key), url.QueryEscape(Key)} {
+// syntheticForm matches any synthetic credential-shaped string, whatever
+// follows the prefix.
+var syntheticForm = regexp.MustCompile(`pql-synthetic-[^/&=?#\s]*`)
+
+// scrub replaces every credential form in text: the constant key, the value the
+// request presented in X-API-Key (when it has one), and any pql-synthetic- string.
+func scrub(text, presented string) string {
+	forms := []string{Key, url.PathEscape(Key), url.QueryEscape(Key)}
+	if presented != "" {
+		forms = append(forms, presented, url.PathEscape(presented), url.QueryEscape(presented))
+	}
+	for _, form := range forms {
 		text = strings.ReplaceAll(text, form, redacted)
 	}
-	return text
+	return syntheticForm.ReplaceAllString(text, redacted)
 }
 
 func shapedValue(v any) bool {
@@ -153,8 +163,8 @@ func handler(next http.Handler, log *logger) http.Handler {
 		e := entry{
 			Time:              time.Now().UTC().Format(time.RFC3339Nano),
 			Method:            r.Method,
-			Path:              scrub(r.URL.EscapedPath()),
-			Query:             scrub(r.URL.RawQuery),
+			Path:              scrub(r.URL.EscapedPath(), r.Header.Get("X-API-Key")),
+			Query:             scrub(r.URL.RawQuery, r.Header.Get("X-API-Key")),
 			Body:              parseBody(raw),
 			CredentialPresent: r.Header.Get("X-API-Key") != "",
 		}
@@ -231,7 +241,7 @@ func run() error {
 		if serveErr := <-done; !errors.Is(serveErr, http.ErrServerClosed) {
 			err = errors.Join(err, serveErr)
 		}
-		return nil
+		return err
 	}
 }
 
