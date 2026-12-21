@@ -190,3 +190,29 @@ Minors and Nits: run 2 has no replacement headroom (PM, experiment); the second 
 | 53 | Non-Anthropic runtimes can read private files | security | accept | owner decision: a Claude agent writes the code, agy gives the one review with public paths, residual accepted (NKD19, NR5) |
 
 **Round 3 outcome.** The owner decided on 2026-12-21 that a Claude agent writes the phase's code and agy gives the one different-model review with public paths only, accepting that agy could read private files during it (NKD19, NR5). Every other round-3 finding is fixed: the clean rule over the report's lists (NR25, NR21), the defect rule fixed in advance by the fields the judge reads (NR21), the named fixtures and the sets file bound to the condition digest (NR25, NR4), the charged total with launch failures and reports (NR11), one comparison per run with later launches left out (NR25, NR15), the extract's contents and tests (NR15, NR25), the response to a credential hit (NR23, NR21), and each Minor and Low. Round 4: staff engineer and test lenses on the round-3 edits, at the owner's choice.
+
+## Round 4 (delta, 2026-12-21)
+
+**Target:** the plan at `f049fa0a`, against `67ea3be5`. Lenses: staff engineer and test, at the owner's choice. Runtime=claude, briefed by path. `repo-state-check` compare exit 1, naming only the plan file: the snapshot was taken after my round-4 edits to it, and the reviewers changed nothing.
+
+**Round-3 closure.** Both lenses confirmed rows 46, 47, 49, 50, 52 and 53 closed; row 48 closed in substance, and row 51 closed for contents and tests.
+
+**New findings.** No Blocker.
+
+- **Major: the sets-file digest cannot be rebuilt from the named inputs** (test T1, staff m2). LS11 also hashes the prompt text, the forwarded set, the model, sampling, the declared count and constants (`steering-rules.md:123-135`); the store holds no prompt text or forwarded set, and no fixture tests the refusal.
+- **Major: the confined reader cannot apply LS28** (staff). The extract held no sets or condition.
+- **Major: the credential search lost its anchor** (staff). Any assignment, including the lead session's own keychain-read command, would hit, and every hit forces a rotation.
+- Minors and Nits: a named mutation for each fixture that expects no difference; the unserved-name fixture as an emission with no journal entry; the refused-forbidden fixture's recorded outcome; extract tests for system events, journal refusal kinds and dropped prose; the reader's limit on upstream rows; an output-privacy fixture; fixtures for report-only runs; a packet test; recovery passes selected by `recovered`; a killed run that writes neither record nor report; NR4's sentence on a prompt's sets against NKD10; LS9's field list in the defect rule; message ordinal and emission order in the extract; the Success Criteria's run wording; NF1's steps.
+
+**Verification.** LS11's keys read at `steering-rules.md:123-135`; the plan's own NR15 and NR23 text; the script's `--since` selection at lines 1302-1304. All accepted.
+
+| # | finding | raised-by | verify | disposition |
+|---|---|---|---|---|
+| 54 | Sets-file digest cannot be rebuilt | test T1, staff m2 | accept: LS11 keys | fixed in round 4 (NR4, NR25) |
+| 55 | Confined reader has no sets | staff | accept | fixed in round 4 (NR15, NR25) |
+| 56 | Credential search unanchored | staff | accept | fixed in round 4 (NR23) |
+| 57 | Fixture mutations, wording and missing tests | test T2-T9, staff m3, m4, m6 | accept | fixed in round 4 (NR25, NF1, Success Criteria) |
+| 58 | Killed run in the charged total | staff m5 | accept | fixed in round 4 (NR11) |
+| 59 | NR4 sets sentence, LS9 field list, extract ordinals | staff m1, m7, n2 | accept | fixed in round 4 (NR4, NR21, NR15) |
+
+**Round 4 outcome and gate close.** Every round-4 finding was a wording or test-list fix within decisions already made, so the owner's choice of a staff-and-test check closes the gate here with no further round. No Blocker, Critical, High or Major remains open. Residuals the owner accepted: NKD18 (same-user keychain reads) and NKD19 (agy could read private files during its one review). Before the credential searches first run, the security lens's ground is covered by the anchored pattern in NR23; a security re-check of that one row is recommended at the build gate for NR25's pull request.
