@@ -17,7 +17,7 @@ Product ids in this plan carry an `N` prefix (NR, NKD, NA, NF, NAE), so the repo
 - **Objective.** Milestone part 2 holds: the owner's chosen subject is graded end to end in both scopes, conformance offline and steering live, from one build. The steering verdict comes from prompts the owner read and from a trial count and cost the owner approved before the first trial. A hand-read sample shows that the record matches what the agent did.
 - **Means.** Five owner-approved prompts, graded live in two capped runs of 40 trials per prompt, and a fresh offline conformance grade of the same build (NKD4, NKD5).
 - **Product authority.** Steering collection specification 1.0 and conformance collection specification 1.3 are sealed and decide every behaviour. The owner approves the prompts, every run's count and cap, and rules on any input the sealed texts leave open. No engine work is planned. One code pull request, written by a Claude agent, adapts phase 7's comparison script for phase 8 and adds the extract and packet scripts (NR25, NKD19). A defect found during the phase stops it (NR21), and its fix is its own pull request.
-- **Execution profile.** The lead session drafts the prompts, prepares each approval and runs the live steps on a macOS machine the owner controls, reading each credential from the keychain inside the command that needs it (NR23, NKD18). An agent that built neither the driver nor the prompts reads the sample. Delivery is two pull requests around private operations: PR1 holds the scripts (U1 to U4), U5 to U9 run outside the repository, and PR2 closes the phase (U10). Merging follows the owner's standing approval for reviewed pull requests with green checks. Paid runs do not.
+- **Execution profile.** The lead session drafts the prompts, prepares each approval and runs the live steps on a macOS machine the owner controls, reading each credential from the keychain inside the command that needs it (NR23, NKD18). An agent that built neither the driver nor the prompts reads the sample. Delivery is two pull requests around private operations: U0 runs first, PR1 holds the scripts (U1 to U4), U5 to U9 run outside the repository, and PR2 closes the phase (U10). Merging follows the owner's standing approval for reviewed pull requests with green checks. Paid runs do not.
 - **Open blockers.** None.
 - **Dates.** Phase 8 is due by 2027-03-17, and the milestone deadline is 2027-03-31 (engine plan §6).
 - **Stop conditions.** NR21.
@@ -266,17 +266,18 @@ flowchart TB
 ### Key Technical Decisions
 
 - KTD1. **The phase 8 comparison is a new script, `scripts/compare-steering-grade.py`, trimmed from phase 7's.** It keeps phase 7's canonical JSON, store loader, transcript analysis, row derivation and record comparison, and drops `--smoke`, the API log and the write-tool options. `scripts/compare-steering-smoke.py` and its tests stay unchanged as phase 7's evidence. Governs NR25. (session-settled: user-approved — chosen over editing phase 7's script in place: that script and its fixture back phase 7's results record.)
-- KTD2. **The script rebuilds LS11's condition with its own canonical JSON and pins the framing digest.** The framing digest is a constant for collection 1.0, and a test checks the pinned value against the sealed kit's case files. `model` and `sampling` come from each launch record and are never defaulted, and the served digest comes from the frozen list in force at the trial's launch. One test asserts a condition digest printed by the Go engine (`internal/steering/condition.go`), so the rebuild is not checked only against itself. Governs NR25.
-- KTD3. **The private sets file is JSON keyed by condition digest, and a check mode compares it with the plan before every approval.** Each entry holds the prompt's name, text, declared count, both sets and the forwarded set (NR4). The check mode rebuilds every entry's condition and compares it with the condition digests a plan-only run's JSON states; a mismatch exits 2, so a drafting error surfaces before any charge. Governs NR4, NR8, NR10, NR25. (session-settled: user-approved — chosen over first testing the rebuild in run 1's comparison, where two exit 2 results stop the phase after money is spent.)
+- KTD2. **The script rebuilds LS11's condition with its own canonical JSON and pins the framing digest.** The framing digest is a constant for collection 1.0, and a test checks the pinned value against the sealed kit's case files. `model` and `sampling` come from each launch record and are never defaulted, and the served digest comes from the frozen list in force at the trial's launch. Tests assert condition digests printed by the Go engine (`internal/steering/condition.go`), one of them with `sampling` null from KTD10's released-build store, so the rebuild is not checked only against itself. Governs NR25.
+- KTD3. **The private sets file is JSON keyed by condition digest, and a check mode compares it with the plan before every approval.** Each entry holds the prompt's name, text, declared count, both sets and the forwarded set (NR4). The check mode rebuilds every entry's condition and compares it with the condition digests a plan-only run's JSON states; a mismatch exits 2, and a plan prompt whose `condition` is null exits 3 as not evaluated. The first evaluating check runs after setup run 1 records the frozen list, since a fresh path has none before it (json-shapes.md, plan prompt); a drafting error still surfaces before any model charge. Governs NR4, NR8, NR10, NR25. (session-settled: user-approved — chosen over first testing the rebuild in run 1's comparison, where two exit 2 results stop the phase after money is spent.)
 - KTD4. **A private run ledger records each run's launch range, start time and record or report path.** The comparison selects a run's trials by launch number, from its first launch up to the next run's first launch; `--since` only confirms. A recovery pass selects by the `recovered` flag. NR11's charged total reads the same ledger. Governs NR11, NR25.
-- KTD5. **NR15's hash pick ranks a prompt's counted trials by the SHA-256 of their check id, a newline and their index, lowest first.** The rule lives in `scripts/steering-extract.py`, so it is fixed when PR1 merges, before run 1. The private sampling record holds the script's commit, each prompt's check id and the threshold table (KTD6). Governs NR15, NR16.
+- KTD5. **NR15's hash pick ranks a prompt's counted trials by the SHA-256 of the prompt's name, a newline and the trial's index, lowest first.** NR16's owner trial for a prompt is that prompt's lowest-ranked counted trial. The rule lives in `scripts/steering-extract.py`, so it is fixed when PR1 merges, before run 1. The private sampling record holds the script's commit, each prompt's check id and the threshold table (KTD6). Governs NR15, NR16.
 - KTD6. **The green and red thresholds for each count come from running `pql judge` on synthetic evidence records.** No script reimplements the judge. The threshold table feeds NR10's report and NR15's near-threshold side. Governs NR10, NR15. (session-settled: user-approved — chosen over writing the thresholds into a script, which would be a second judge.)
 - KTD7. **The scan tools and the charged-total check are generic, tested scripts in the repository; only their inputs are private.** `scripts/private-text-scan.py` holds NR26's deny-list search and NR23's searches. The charged total is a mode of the comparison script. The deny-list file, credential variable names, sets file and ledger stay outside the repository. The scan runs from PR1's branch before that branch's first push. Governs NR23, NR26. (session-settled: user-approved — chosen over private one-off commands that no review or test would see.)
-- KTD8. **Before every approval, the lead session checks the machine against the fixed build.** The `pql` and `pql-relay` digests and `pql_build`, the kept Claude Code copy's digest with auto-update off, and the subject's digest must match the ledger's values. Each paid run runs under `caffeinate`, and the lead session waits on its exit notification and never polls. Governs NR14, NR24. (session-settled: user-approved — chosen over checking the build only at close, after the budget is spent.)
-- KTD9. **A short run 1 is finished by a run 1b, and run 2 is split by adding prompts in stages.** A run 1b runs prompt 1 alone again until its pool has its declared count, so NR10's check that prompt 1 has nothing left to run holds. A split run 2 adds the second and third prompts first and the last two after. Governs NR9, NR10. (session-settled: user-approved — chosen over splitting run 2 by cap, which leaves a prompt part-run between approvals.)
-- KTD10. **Before run 1, the new comparison is rehearsed once on phase 7's smoke 2 store, if its transcripts still exist.** Phase 7's rehearsal on a real store caught a wrong input that 175 fixture tests missed (`docs/solutions/best-practices/independent-run-check-must-not-take-its-population-from-the-engine.md`). Governs NR25. (session-settled: user-approved — chosen over trusting the synthetic fixtures until run 1.)
+- KTD8. **Before every approval, the lead session checks the machine against the fixed build.** The `pql` and `pql-relay` digests and `pql_build`, the kept Claude Code copy's digest, and the subject's digest must match the ledger's values. The kept copy is a private copy of the checked bundle, put first on `PATH` only inside each `pql` command, so the owner's installed Claude Code and its updates are untouched. `caffeinate -i -w <pid>` watches each paid run from outside, so it never holds the credential (NR23), and the lead session waits on the run's exit notification and never polls. After each run, a build-check mode confirms every new trial's `pql_build`, `subject_digest` and Claude Code digest against the ledger. Governs NR14, NR24. (session-settled: user-approved — chosen over checking the build only at close, after the budget is spent.)
+- KTD9. **A short run 1 is finished by a run 1b, and run 2 is split by adding prompts in stages.** A run 1b runs prompt 1 alone again until its pool has its declared count, so NR10's check that prompt 1 has nothing left to run holds. A split run 2 adds whole prompts in file order, in each part as many as run 1's measured usage per trial says fit in the usage window that part starts in, with at least one replacement per prompt. Governs NR9, NR10. (session-settled: user-approved — chosen over splitting run 2 by cap, which leaves a prompt part-run between approvals.)
+- KTD10. **Before PR1 merges, the new scripts are rehearsed on a store written by a released build of PR1's head.** The store comes from the synthetic live subject and the plain-file fake Claude Code, as `TestSmokeRehearsalReleased` in `cmd/pql/smoke_api_released_test.go` builds one, and holds a stored record, a report-only run and a recovery pass. PR1 records exit codes and counts only. Phase 7's smoke 2 transcripts were deleted under DR23, so they are not a source. Phase 7's rehearsal on a real store caught a wrong input that 175 fixture tests missed (`docs/solutions/best-practices/independent-run-check-must-not-take-its-population-from-the-engine.md`). Governs NR25. (session-settled: user-approved — chosen over trusting the synthetic fixtures until run 1; the smoke 2 store the owner approved no longer holds transcripts, so a released-build store stands in.)
 - KTD11. **PR1 is built by a Claude agent and passes the build gate.** The gate's lenses are code, test and security, and the security lens rechecks NR23's anchored pattern. The phase's one agy review runs on PR1 with public paths only (NKD19). Governs NR5, NR25.
 - KTD12. **The fixed release is built from the `main` commit PR1's merge creates.** `pql`, `pql-relay` and the scripts then share one commit. Only an NR21 engine fix moves it. Governs NR24.
+- KTD13. **The reader runs as a separate headless Claude Code process whose output only the check mode reads.** A private settings file allows only read tools, denies reads outside the extract directory and denies shell, web and agent tools. The process writes its final output to a private file; U3's check mode reads it and prints only validated fixed records, or a refusal with a count. An in-session subagent would put its final message into the lead session's context before any check. Governs NR15, NR19.
 
 ### High-Level Technical Design
 
@@ -301,9 +302,9 @@ The phase's operational gates:
 
 ```mermaid
 flowchart TB
-  A[PR1 merged; release built from its commit] --> B[Prompts approved; sets file checked against the plan]
+  A[PR1 merged after the released-build rehearsal; release built from its commit] --> B[Prompts approved]
   B --> C[Offline conformance grade]
-  C --> D[Two cap-0 setup runs; served list re-checked]
+  C --> D[Two cap-0 setup runs; served list re-checked; sets file checked against the plan]
   D --> E[Machine check; run 1 approved]
   E --> F[Run 1; leak scan; comparison; reader]
   F --> G{Prompt 1 at its count?}
@@ -324,15 +325,25 @@ Any NR21 stop leaves the flow at the step where it fires and goes to the owner.
 
 ### Sequencing
 
-PR1 comes first because every later step uses its scripts. U5's deny-list file exists before PR1's first push. Prompt approval and the sets check (U6) precede the offline grade (U7) only by convenience; both precede the setup runs. Each paid run needs the previous run's comparison and leak scan clean.
+U0's deny-list file exists before PR1's first push. PR1 comes next because every later step uses its scripts. Prompt approval (U6) precedes the offline grade (U7) only by convenience; both precede the setup runs, and the first evaluating sets check follows setup run 1. Each paid run needs the previous run's comparison and leak scan clean.
 
 ---
 
 ## Implementation Units
 
+### U0. Private deny-list file
+
+- **Goal:** the NR26 deny-list exists before anything in this phase is pushed or briefed.
+- **Requirements:** NR26, NR5.
+- **Dependencies:** none.
+- **Files:** none in this repository.
+- **Approach:** write the list outside the repository with the subject's name and variants, the CLI's binary and module names, its API host and the store and subject-file paths; U5, U6 and U8 extend it as tool names, prompts and digests appear.
+- **Test expectation:** none -- U4's planted-line self-test runs on every scan.
+- **Verification:** U4's scan, run from PR1's branch, finds its planted line before PR1's first push.
+
 ### PR1: Phase 8 scripts
 
-Waits on: nothing.
+Waits on: U0, needed before the first push.
 
 ### U1. Phase 8 comparison script
 
@@ -368,21 +379,24 @@ Waits on: nothing.
   - A result and an argument holding a planted marker: the marker reaches the analysis and appears nowhere in text, JSON or error output.
   - An `interrupt`-stopped run compared from its report, and a recovery pass that selects its trials by `recovered`.
   - A run with an owner-review item and an incomplete item lists both, whatever the exit code.
-- **Verification:** the new step passes in `./check.sh`; every scenario fails under its named mutation, and the PR records each mutation and the test that failed.
+- **Verification:** the new step passes in `./check.sh`; every scenario fails under its named mutation, and the PR records each mutation and the test that failed; KTD10's released-build rehearsal is clean or each item is explained in the PR.
 
 ### U2. Sets check and charged total
 
-- **Goal:** catch a sets-file error before any approval, and check NR11's charged total against the runs' `spent`.
-- **Requirements:** NR4, NR8, NR10, NR11, NR25.
+- **Goal:** catch a sets-file error before any model charge, check each trial's build, and check NR11's charged total against the runs' `spent`.
+- **Requirements:** NR4, NR8, NR10, NR11, NR14, NR25.
 - **Dependencies:** U1.
 - **Files:** `scripts/compare-steering-grade.py`, `scripts/test_compare_steering_grade.py`, `scripts/testdata/compare-steering-grade/`.
 - **Approach:**
   1. A `--check-sets` mode compares every rebuilt condition with the digests a plan-only run's JSON states (KTD3).
-  2. A `--charged-total` mode sums observation `cost_charged` and the reported `cost` of stopped and failed launches over the store, and compares the sum with the `spent` of every record or report the ledger lists (KTD4).
+  2. A `--build-check` mode confirms each trial's `pql_build`, `subject_digest` and Claude Code digest against the ledger (NR14, KTD8).
+  3. A `--charged-total` mode sums observation `cost_charged` and the reported `cost` of stopped and failed launches over the store, and compares the sum with the `spent` of every record or report the ledger lists (KTD4).
 - **Test scenarios:**
   - A sets file matching a stated plan: exit 0.
   - A sets file whose prompt text differs by one character: exit 2, naming the prompt.
   - A stated plan prompt with no sets-file entry: exit 2.
+  - A stated plan whose prompts have `condition` null: exit 3, never 0.
+  - A trial with a `+dirty` `pql_build`, a mismatched `subject_digest` or a mismatched Claude Code digest: each a difference.
   - A store whose charges equal the ledger's `spent`: exit 0.
   - A failed launch with a reported cost left out of `spent`: a mismatch.
   - A plan-only recovery pass whose charge appears only in its report: no mismatch.
@@ -399,7 +413,7 @@ Waits on: nothing.
   1. A select mode applies NR15's strata to observation records, with the hash pick of KTD5 and the near-threshold side from the threshold table (KTD6).
   2. An extract mode copies the members NR15 lists for each selected trial into the reader's directory, from an allow-list, with the trial's condition and sets from the sets file.
   3. A packet mode writes one owner packet per prompt (NR16).
-  4. A check mode validates the reader's records: a served tool name or `none`, no free text, every selected trial covered, and agreement with the observation records.
+  4. A check mode reads the reader's output file (KTD13) and validates its records: a served tool name or `none`, no free text, every selected trial covered, and agreement with the observation records. It prints only the validated records or a refusal with a count.
 - **Test scenarios:**
   - The hash pick returns the same trials for the same store, and different trials when an index changes.
   - A prompt with held and not-held trials gets both in its pick.
@@ -410,6 +424,8 @@ Waits on: nothing.
   - A trial's extract carries its own condition's sets; a trial from another condition fails the check.
   - The packet for a trial holds that trial's transcript, journal and recorded outcome.
   - A reader record with free text, an unserved tool name or a missing selected trial fails the check.
+  - A reader output holding free text with a planted marker fails, and the marker appears nowhere in the check's output.
+  - NR16's owner trial for a prompt is its lowest-ranked counted trial.
 - **Verification:** the step passes in `./check.sh`, and the allow-list test fails when a dropped member is let through.
 
 ### U4. Private text scan
@@ -440,30 +456,29 @@ Waits on: PR1, needed before U5's release build and every later unit can start. 
 
 - **Goal:** fix the build, the release, the Claude Code copy, the subject file and the private records every run uses.
 - **Requirements:** NR5, NR14, NR23, NR24, NR26.
-- **Dependencies:** U4 for the deny-list scan; PR1 merged for the release.
+- **Dependencies:** U0; PR1 merged for the release.
 - **Files:** none in this repository.
 - **Approach:**
-  1. Write the deny-list file before PR1's first push, and extend it as prompts, digests and paths appear.
-  2. Build the subject per phase 4's KTD4 and record its digest in the ledger.
-  3. Build `pql` and `pql-relay` from PR1's merge commit (KTD12) and record their digests and `pql_build`.
-  4. Pin the installed Claude Code: auto-update off, digest recorded, release disclosed.
-  5. Set up a fresh subject-file path carrying phase 4's offline setup, and decide whether its seed needs refreshing.
-  6. Create the run ledger, and the threshold table by running `pql judge` on synthetic records (KTD6).
+  1. Build the subject per phase 4's KTD4 and record its digest in the ledger.
+  2. Build `pql` and `pql-relay` from PR1's merge commit (KTD12) and record their digests and `pql_build`.
+  3. Keep a private copy of the checked Claude Code bundle that passes LS18, and record its digest and release (KTD8).
+  4. Set up a fresh subject-file path carrying phase 4's offline setup, and decide whether its seed needs refreshing.
+  5. Create the run ledger, and the threshold table by running `pql judge` on synthetic records (KTD6).
 - **Test expectation:** none -- operational setup; KTD8's machine check verifies it before each approval.
-- **Verification:** the ledger holds every digest; the deny-list scan finds its planted line.
+- **Verification:** the ledger holds every digest.
 
 ### U6. Prompts, sets and approval
 
 - **Goal:** the owner approves five prompts, their sets and the forwarded set, and the sets file matches the plan.
 - **Requirements:** NR1, NR2, NR3, NR4, NR7, NAE7.
-- **Dependencies:** U2, U5.
+- **Dependencies:** U5.
 - **Files:** none in this repository.
 - **Approach:**
   1. The lead session drafts the prompts and the NR3 packet from the CLI's documentation and source.
   2. The owner edits, orders and approves them.
-  3. The lead session writes the `steering` object, the sets file and the sampling record, then runs a plan-only pass and the sets check (U2).
-- **Test expectation:** none -- the sets check and NR7's union check are the verification.
-- **Verification:** the sets check exits 0 against the plan-only JSON; NR7's union check holds.
+  3. The lead session writes the `steering` object and the sampling record, runs a plan-only pass, and checks the forwarded set.
+- **Test expectation:** none -- NR7's union check is the verification.
+- **Verification:** NR7's union check holds, and the file's prompt text and sets match the approval packet by digest.
 
 ### U7. Offline conformance grade
 
@@ -479,15 +494,15 @@ Waits on: PR1, needed before U5's release build and every later unit can start. 
 
 - **Goal:** freeze the served list, run prompt 1 to its count and report before run 2.
 - **Requirements:** NR6, NR8, NR9, NR10, NR11, NR12, NR15, NR21, NR23, NAE1, NAE3, NAE6.
-- **Dependencies:** U3, U6, U7.
+- **Dependencies:** U2, U3, U6, U7.
 - **Files:** none in this repository.
 - **Approach:**
-  1. Run the two cap-0 setup runs with all five prompts, re-check NR1 and NR3 against the frozen list, and rerun the sets check.
-  2. Rehearse the comparison on smoke 2's store if its transcripts exist (KTD10).
+  1. Run the two cap-0 setup runs with all five prompts and re-check NR1 and NR3 against the frozen list.
+  2. Write the sets file and run the first evaluating sets check against a plan-only pass (KTD3).
   3. Cut the file to prompt 1, run the machine check (KTD8), compute run 1's cap and get the owner's approval.
-  4. Run 1 under `caffeinate`; then the leak scan, the comparison and the charged total.
+  4. Run 1, watched by `caffeinate` (KTD8); then the leak scan, the build check, the comparison and the charged total.
   5. Run 1b if prompt 1 is short (KTD9).
-  6. Select and extract run 1's sample; the reader reads it; the records are checked (U3).
+  6. Select and extract run 1's sample; the reader process reads it (KTD13); the check mode validates its output (U3).
   7. Write NR10's report with the threshold table.
 - **Test expectation:** none -- the comparison, scans and reader check are the verification.
 - **Verification:** prompt 1's pool has its count; run 1 is clean under NR25; the charged total matches; the owner has the NR10 report.
@@ -500,8 +515,8 @@ Waits on: PR1, needed before U5's release build and every later unit can start. 
 - **Files:** none in this repository.
 - **Approach:**
   1. Add the four prompts, staged if split (KTD9); run the plan-only pass, the sets check, NR10's digest and condition checks, and the machine check.
-  2. Run 2 (or 2a and 2b) under `caffeinate`, each followed by the leak scan, the comparison and the charged total.
-  3. The reader reads the rest of the sample; the owner reads one packet per prompt.
+  2. Run 2, or its parts, watched by `caffeinate`, each followed by the leak scan, the build check, the comparison and the charged total.
+  3. The reader process reads the rest of the sample and the check mode validates it; the owner reads one packet per prompt.
 - **Test expectation:** none -- the comparison, scans and reads are the verification.
 - **Verification:** every run is clean under NR25; no disagreement is open; the charged total is within $50.
 
@@ -521,7 +536,8 @@ Waits on: U9, needed before this group can start, because its record reports the
   1. Write the private close record.
   2. Write the public record within NR18's limits, and run the deny-list scan on the full list.
   3. Open PR2 and merge under the standing approval.
-  4. Within seven days of the merge, run NR19's deletion in its order and record it privately.
+  4. Before deletion, the owner runs NR23's fixed-string values search over every reader output file and reader session transcript.
+  5. Within seven days of the merge, once the owner confirms no stop is open, run NR19's deletion in its order, including the reader output files, and record it privately; if a stop is still open on 2027-03-31, apply NR19's `--before` rule then.
 - **Test expectation:** none -- documentation; the docrefs test and `./scan.sh` cover the docs.
 - **Verification:** PR2's checks are green; the deletion's dry run lists nothing.
 
@@ -537,8 +553,9 @@ Waits on: U9, needed before this group can start, because its record reports the
 | Deny-list scan (U4) on the diff, commit messages, PR body and briefs | every push and brief | no unclear hit |
 | Build gate: code, test and security lenses, plus one agy review | PR1 | no open Blocker or Major |
 | Mutation table in the PR | U1 to U4 | each scenario fails under its named mutation |
-| Sets check and machine check | before every approval | exit 0; digests match the ledger |
-| Comparison, charged total and leak scan | after every run | clean under NR25; totals equal; no hit |
+| Released-build rehearsal (KTD10) | PR1, before merge | clean, or each item explained |
+| Sets check and machine check | before every approval after setup run 1 | exit 0; digests match the ledger |
+| Build check, comparison, charged total and leak scan | after every run | no difference; clean under NR25; totals equal; no hit |
 
 ## Definition of Done
 
