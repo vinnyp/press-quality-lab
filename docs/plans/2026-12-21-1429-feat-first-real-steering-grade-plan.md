@@ -28,7 +28,7 @@ Product ids in this plan carry an `N` prefix (NR, NKD, NA, NF, NAE), so the repo
 
 ### Summary
 
-The owner's chosen subject gets its first real steering grade. The lead session drafts five prompts from the jobs the CLI exists for, and the owner edits and approves them. Each prompt runs 40 live trials on `claude-sonnet-5-5`, in two approved runs whose caps total at most $50. The same build is graded offline for conformance, and a sample of trials is read by hand before the phase closes.
+The owner's chosen subject gets its first real steering grade. The lead session drafts five prompts from the jobs the CLI exists for, and the owner edits and approves them. Each prompt runs 40 live trials on `claude-sonnet-5-5`, in two approved runs whose charges total at most $50. The same build is graded offline for conformance, and a sample of trials is read by hand before the phase closes.
 
 ### Problem Frame
 
@@ -46,7 +46,7 @@ The engine plan's risk table names the other gap: a harness failure scored as th
 ### Key Decisions
 
 - NKD1. **The lead session drafts the prompts and the owner edits them.** Governs NR1, NR3. (session-settled: user-approved — chosen over the owner naming the tasks or writing the prompts: drafts from the CLI's own documentation give the owner something concrete to correct.)
-- NKD2. **Each prompt is a real job, and any tool that does the job correctly is acceptable.** Governs NR2. (session-settled: user-approved — chosen over a narrow set with one right tool, and over a mix of both: the grade asks whether the CLI's tool surface leads an agent to a workable tool.)
+- NKD2. **Each prompt is a real job, and any tool that does the job correctly is acceptable.** Governs NR2. (session-settled: user-approved — chosen over a narrow set with one right tool, and over a mix of both: the grade asks whether the CLI's tool surface leads an agent to a workable tool.) A tool that does the job but writes or spends is the exception (NKD13).
 - NKD3. **Each prompt gets 40 trials.** Governs NR6, NR10. (session-settled: user-approved — chosen over 32 each and over counts varied by prompt: 40 is the sealed default, and green needs 37 of 40 held rather than 31 of 32.)
 - NKD4. **Conformance is graded offline again, on the build the steering grade uses.** Governs NR13, NR14. (session-settled: user-approved — chosen over letting phase 4's grade stand, which may cover a different build, and over a mixed live run, which is live conformance rather than the offline grade the milestone names.)
 - NKD5. **The paid steering grade runs in two runs, split by cap.** Governs NR9 to NR11. (session-settled: user-approved — chosen over one run: prompts run one at a time in file order (LS13), so a cost overrun in one run leaves whole prompts without trials.) A pilot under throwaway names, followed by widening the sets to match what agents called, was rejected. It fits the measurement to the result, and its trials never count.
@@ -57,26 +57,29 @@ The engine plan's risk table names the other gap: a harness failure scored as th
 - NKD10. **A prompt is frozen once its first trial runs.** Governs NR4. (session-settled: user-approved — chosen over adjusting sets between runs: a change starts a new pool and fits the measurement to results already seen.)
 - NKD11. **A red verdict does not fail the phase.** Governs NR21. (session-settled: user-approved — chosen over requiring green: the milestone asks for a grade that runs end to end with a verdict and an exit code.)
 - NKD12. **The chosen subject's public record gives whole-run figures only.** Governs NR5, NR18. Carried from phase 7's DR11 (`docs/plans/2026-12-16-2219-feat-live-claude-code-driver-plan.md`) and `AGENTS.md` "Public by default".
+- NKD13. **The forbidden set holds only tools that must never be called.** Governs NR1, NR2. (session-settled: user-approved — chosen over forbidding every tool that is wrong for the job: LS28 makes any forbidden call on any turn not held, so a harmless follow-up lookup would read a correct trial as not held, and a wrong first call already reads not held unlisted.)
+- NKD14. **Run 1's subject file holds only the first prompt.** Governs NR8, NR9. (session-settled: user-approved — chosen over running all five prompts in run 1: prompts run back to back (LS13), so run 1 would start the second prompt and fix its count before the owner sees run 1's cost. The other four are added unchanged before run 2; a prompt's condition holds only its own text, sets and count beside the shared tool list and forwarded set (LS11), so the first prompt's pool is kept.)
+- NKD15. **A prompt with all its trials that reads P5 is a completed measurement.** Governs the Success Criteria. (session-settled: user-approved — chosen over sending every not-measured verdict to the owner: at 40 trials, 28 to 36 held gives P5, a likely outcome that would otherwise hold up the close.)
 
 ### Requirements
 
 **Prompts**
 
-- NR1. The lead session drafts five prompts. Each is a job the chosen subject exists for, drawn from its own documentation and agent-facing text.
-- NR2. Each prompt's acceptable set holds every served tool that would do its job correctly. Its forbidden set holds tools that are wrong for the job or that spend something, such as credits or writes. No acceptable set covers the whole served list (LS45).
+- NR1. The lead session drafts five prompts. Each is a read-only job the chosen subject exists for, drawn from its own documentation and worded the way a user would ask, without the tools' names or the phrasing of their descriptions.
+- NR2. Each prompt's acceptable set holds every served read-only tool that would do its job correctly, and no acceptable set covers the whole served list (LS45). Its forbidden set holds the tools that must never be called: writers, destructive tools and tools that spend credits, including one that would do the job. A tool that is merely wrong for the job is in neither set. A job that only a writer can do is redrafted.
 - NR3. The owner reads, edits and approves each prompt's text and both sets, and orders the prompts by importance. The file's order is the run order (LS13).
-- NR4. A prompt's text, sets and declared count do not change once its first trial runs. A change after that point starts a new pool (LS11): the earlier trials are judged as an earlier pool and no longer count toward the prompt's current verdict.
-- NR5. The prompts, their sets, the subject file and every draft stay outside this repository.
+- NR4. A prompt's text, sets and declared count do not change once its first trial runs. The forwarded set and the build do not change once any trial runs. A change to a prompt starts a new pool for that prompt; a change to the forwarded set or the served tool list starts a new pool for every prompt (LS11). Earlier trials are judged as an earlier pool and no longer count toward the current verdict.
+- NR5. Everything that names the chosen subject or holds trial content stays outside this repository: the prompts, their sets, the subject file, drafts, grade reports, scorecards, logs, the comparison output, the reader's report and the NR16 packets. None of it goes into a review brief, review log, pull request or commit, or to another model provider.
 
 **Steering runs**
 
-- NR6. Every trial uses `claude-sonnet-5-5`, the owner's Claude subscription login as the credential, and a declared count of 40 per prompt.
-- NR7. The forwarded set holds the read-only tools the acceptable sets need, and no writer or destructive tool. The scope is `steering`.
-- NR8. Before the first trial, the lead session runs a plan at cap `0`, the setup run and a plan at run 1's cap (`docs/steering.md`). The owner then reviews the prompts, the forwarded tools with their declared effects, `subject_calls_max`, the expected and worst-case cost and the cap, and approves run 1.
-- NR9. Run 1's cap is about $10, enough to finish the first prompt.
-- NR10. After run 1, the lead session reports each prompt's reported cost and trial count, and projects the cost of the trials still to run. When that projection exceeds the budget left, the owner may lower the declared count of any prompt that has no trial yet before approving run 2.
-- NR11. Run 2's cap is $50 less the dollars run 1 charged. The steering grade's charged total never exceeds $50.
-- NR12. A run that stops short (`cap_reached`, a usage limit, `errored_in_a_row` or an interrupt) is not resumed without a new approval within the budget left.
+- NR6. Every trial uses `claude-sonnet-5-5`, the owner's Claude subscription login as the credential, and a declared count of 40 per prompt, lowered only by NR10 and never below 16.
+- NR7. The forwarded set holds the read-only tools all five prompts' acceptable sets need, and no writer or destructive tool. It is fixed before the first trial (NR4). The scope is `steering`.
+- NR8. Before the first trial, the owner approves all five prompts and the forwarded set. Run 1's subject file holds only the first prompt, with the forwarded set for all five. The lead session runs a plan at cap `0`, and the owner approves the setup run, which starts the subject's server and makes its live API calls (`docs/steering.md`). After the setup run, the lead session runs a plan at run 1's cap. The owner reviews the prompt, the forwarded tools with their declared effects, `subject_calls_max`, the expected and worst-case cost and the cap, and approves run 1. The Claude credential variable is set at every plan-only run, so each approval is bound to it (LS44).
+- NR9. Run 1's cap is enough to finish the first prompt: its projected charge for 40 trials, with room for replacements, plus one trial's worst case ($5.78 on `claude-sonnet-5-5`), because LS43 refuses a launch whose worst case would pass the cap. At smoke 2's cost per trial that is about $15.
+- NR10. After run 1, the lead session reports the first prompt's reported cost, trial count, and largest trial cost, turn count and result size against LS16's limits. It projects the cost of the trials still to run, with $5.78 for each trial expected to end without a reported cost. When that projection exceeds the budget left less one trial's worst case ($5.78, LS43), the owner may lower the declared count of any prompt that has no trial yet. The other four prompts are then added unchanged to the subject file, and run 2's plan is approved.
+- NR11. Each run after the first has a cap of $50 less every dollar charged so far, by earlier runs and by recovered trials. A plan-only pass runs first, so any recovery finishes before the cap is set. The steering grade's charged total never exceeds $50.
+- NR12. A run that stops with any stop kind other than `completed` is not resumed without a new approval within the budget left. A run ending at `cap_reached` is a routine stop that needs only that approval; NR21's dollar limit is a single trial's.
 
 **Conformance**
 
@@ -85,14 +88,14 @@ The engine plan's risk table names the other gap: a harness failure scored as th
 
 **Hand read**
 
-- NR15. The reader reads every errored trial and three counted trials per prompt, at least 15 in all. A rule fixed before reading picks the counted trials and covers both held and not-held trials where a prompt has both. For each trial the reader checks three things against Claude Code's raw stream and the gateway's journal: the recorded first relevant call, held or not held under LS28 on the prompt's sets, and, for an errored trial, that its row rests on harness evidence (R30).
+- NR15. Before the hand read, the lead session runs phase 7's comparison script, `scripts/compare-steering-smoke.py`, over every launch of every run, and the reader sees its output. The reader then reads every errored trial and up to three counted trials per prompt. A rule fixed before reading picks the counted trials and covers both held and not-held trials where a prompt has both. The reader works from the stored masked transcript, never a raw capture. For each trial the reader checks the recorded first relevant call, held or not held under LS28 on the prompt's sets, and harness evidence in both directions: an errored trial's row rests on it, and a counted trial shows none that was missed (R30 in `docs/requirements.md`). The reader is a Claude agent working from the files on the owner's machine.
 - NR16. The owner reads one sampled trial per prompt. The lead session prepares each as the transcript, the journal and the recorded outcome side by side.
 - NR17. Any disagreement between a hand read and the record stops the phase (NR21).
 
 **Record and close**
 
-- NR18. The public record states each scope's exit code, the count of prompts in each verdict class, the trials run, counted and errored, the reported cost and the Claude Code version. It states nothing per prompt.
-- NR19. Once the close record holds the counts and findings, the chosen subject's transcripts are deleted with `pql steering delete-transcripts`.
+- NR18. The public results record states each scope's exit code, the count of prompts in each verdict class, the trials run, counted and errored, the reported and charged cost, and the Claude Code version. It states nothing per prompt, and never the subject's name, tool names, tool count, prompts, call arguments, results or any local path (DR11). It cites run evidence by these figures and a log's SHA-256, never an attached log. A private close record outside the repository holds each prompt's verdict, the hand-read results, the NR21 stops and the findings about the subject.
+- NR19. Once the public results record and the private close record are both written, the chosen subject's transcripts are deleted with `pql steering delete-transcripts`, and the NR16 packets and any extract made for the reader are deleted with them.
 - NR20. A documentation pull request closes the phase. It marks phase 8 and the milestone done in the engine plan and adds the results record.
 
 **Stops**
@@ -103,7 +106,8 @@ The engine plan's risk table names the other gap: a harness failure scored as th
   - an errored trial cannot be explained from its stored evidence;
   - a hand read disagrees with the record;
   - a sealed text can honestly be read two ways (`AGENTS.md`);
-  - a model call or a live API call would fall outside an approval.
+  - a model call or a live API call would fall outside an approval;
+  - a defect is found in the engine (`pql` or `pql-relay`), which then gets its own fix pull request.
 
   A red verdict is not a stop.
 
@@ -112,7 +116,7 @@ The engine plan's risk table names the other gap: a harness failure scored as th
 - NF1. The phase from prompts to close
   - **Trigger:** phase 8 starts.
   - **Actors:** NA1, NA2, NA3, NA4.
-  - **Steps:** the lead session drafts the prompts, and the owner edits, orders and approves them. The build is fixed. The owner approves the offline conformance grade, and it runs. A plan at cap `0` and the setup run follow, then a plan at run 1's cap, approval and run 1. The lead session reports the cost per prompt, and the owner may lower the counts of prompts with no trials. A plan at run 2's cap, approval and run 2 follow. The reader reads the sample, and the owner reads one trial per prompt. The close record is written, the transcripts are deleted, and the closing pull request merges.
+  - **Steps:** the lead session drafts the prompts, and the owner edits, orders and approves them. The build is fixed. The owner approves the offline conformance grade, and it runs. A plan at cap `0` and the approved setup run follow, then a plan at run 1's cap, approval and run 1 on the first prompt alone. The lead session reports run 1's cost, the owner may lower the counts of the four prompts still to run, and they are added to the subject file unchanged. A plan at run 2's cap, approval and run 2 follow, and the comparison script checks every launch. The reader reads the sample, and the owner reads one trial per prompt. The close record is written, the hand-read copies and transcripts are deleted, and the closing pull request merges.
   - **Outcome:** both scopes have a scorecard and an exit code from one build.
   - **Covered by:** NR3, NR8 to NR11, NR13, NR15, NR16, NR18 to NR20.
 
@@ -121,28 +125,29 @@ flowchart TB
   A[Draft prompts] --> B[Owner edits, orders, approves]
   B --> C[Fix the build]
   C --> D[Offline conformance grade]
-  D --> E[Plan at cap 0, setup run]
-  E --> F[Plan, approval, run 1 at about $10]
+  D --> E[Plan at cap 0, approved setup run]
+  E --> F[Plan, approval, run 1: first prompt only]
   F --> G{Projected cost over budget left?}
   G -->|yes| H[Owner may lower counts of untouched prompts]
-  G -->|no| I[Plan, approval, run 2]
-  H --> I
+  G -->|no| L[Add the other four prompts unchanged]
+  H --> L
+  L --> I[Plan, approval, run 2]
   I --> J[Reader reads sample, owner reads one per prompt]
   J --> K[Close record, delete transcripts, closing pull request]
 ```
 
 ### Acceptance Examples
 
-- NAE1. **Covers NR10, NR4.** **Given** run 1 finished the first prompt at $0.30 a trial and charged $12, **when** 160 trials at that rate would cost $48 against $38 left, **then** the owner may lower one or more of the four untouched prompts to a count the remainder covers before approving run 2. The first prompt's pool keeps its 40 trials.
-- NAE2. **Covers NR4.** **Given** run 1 shows agents often calling a tool outside the second prompt's acceptable set first, **when** the owner considers adding that tool to the set, **then** the lead session states that the change starts a new pool for that prompt and what it costs. The set stays as it is unless the owner chooses the reset.
-- NAE3. **Covers NR12.** **Given** run 2 stops after two errored trials in a row at a usage limit, partway through the fourth prompt, **when** the lead session reports the stop, **then** no trial runs until the owner approves a new run for the trials left within the budget left. The fourth prompt's pool resumes at its next index.
-- NAE4. **Covers NR21.** **Given** a prompt reads P4, failed, **when** the run completes, **then** the phase goes on to the hand read, and the verdict is recorded as a finding about the subject.
-- NAE5. **Covers NR17.** **Given** the reader finds a trial recorded as held whose raw stream shows a different first call, **when** the reader reports it, **then** the phase stops for the owner's ruling and does not close.
+- NAE1. **Covers NR10, NR4.** **Given** run 1, capped at $17.50, finished the first prompt at $0.30 a trial and charged $12, **when** 160 trials at that rate would cost $48 while run 2, capped at the $38 left, can charge only $32.22 before LS43 refuses the next launch, **then** the owner may lower one or more of the untouched prompts so their trials fit in about $32, roughly 107 trials, before approving run 2. The first prompt's pool keeps its 40 trials.
+- NAE2. **Covers NR4.** **Given** run 1 shows agents often calling a tool outside the first prompt's acceptable set first, **when** the owner considers adding that tool to the set, **then** the lead session states which pools the change restarts and what it costs: that prompt's alone if the tool is already forwarded, every prompt's if it must be added to the forwarded set. The set stays as it is unless the owner chooses the reset.
+- NAE3. **Covers NR12.** **Given** run 2 stops with `run_error` at a usage limit partway through the fourth prompt (LS30's `usage_limit` row stops the run at its first such trial), and that trial is charged its $5.78 worst case because it reported no cost, **when** the lead session reports the stop, **then** no trial runs until the owner approves a new run for the trials left within the budget left. The fourth prompt's pool resumes at its next index.
+- NAE4. **Covers NR21.** **Given** a prompt reads P4, failed, **when** the run completes, **then** the phase goes on to the hand read, and the verdict is recorded in the private close record as a finding about the subject. The public results record counts it among the prompts in that verdict class.
+- NAE5. **Covers NR17.** **Given** the reader finds a trial recorded as held whose stored transcript shows a different first call, **when** the reader reports it, **then** the phase stops for the owner's ruling and does not close.
 
 ### Success Criteria
 
 - Each scope gives a scorecard and an exit code from the build NR14 fixed.
-- Each of the five prompts reaches a verdict class from the judge with 40 counted trials, or the count NR10 set. A prompt left not measured is reported with its cause, and the owner decides whether the phase closes.
+- Each of the five prompts reaches a verdict class from the judge with 40 counted trials, or the count NR10 set. A prompt with all its trials that reads P5 is a completed measurement and closes normally (NKD15). A prompt with trials missing (P0 or P1) is reported with its cause, and the owner decides whether the phase closes.
 - The owner approved each run's count and cap before it started, and the steering grade charged no more than $50.
 - The sample is read, and no disagreement with the record is left open.
 
@@ -157,7 +162,7 @@ flowchart TB
 
 ### Dependencies / Assumptions
 
-- The owner's Claude subscription has room for about 200 Sonnet trials plus replacements across the two runs. A usage limit is handled by NR12.
+- The owner's Claude subscription has room for about 200 Sonnet trials plus replacements across the two runs. A usage limit stops the run and charges that trial's worst case; NR11 and NR12 handle it.
 - The chosen subject's paid API key covers the forwarded calls each plan states as `subject_calls_max`.
 - The chosen subject's file gains a `steering` object holding the five prompts, outside this repository.
 - Phase 4's offline setup (seed, confinement, scratch build) can be repeated for the fixed build.
@@ -168,9 +173,11 @@ flowchart TB
 **Deferred to Planning**
 
 - Which Claude Code release runs the grade, and whether one copy is kept for both runs. The version is disclosed but is not part of the condition (`docs/steering.md`).
-- Run 1's exact cap, set from the stated plan's expected cost so that the first prompt finishes.
+- Run 1's exact cap under NR9, from the per-trial expected cost the stated plan gives, not from its whole-run `expected`.
 - The rule that picks the sampled trials (NR15).
 - Whether phase 4's seed and subject file need refreshing for the fixed build.
+- Whether phase 8 uses a fresh subject-file path, or the smoke run's path with its stored pool and phase 4's offline baseline.
+- Whether both scopes run released `pql` and `pql-relay` built from a clean, CI-green commit on `main`.
 
 ### Sources / Research
 
@@ -183,3 +190,5 @@ flowchart TB
 - Cap and credential: `docs/specs/steering-collection-1.0/plan-and-cost.md` (LS43, LS44).
 - Verdict classes P0 to P5, and 37 of 40 held as the smallest green at 40: `docs/specs/judge-1.0/rulebook.md`.
 - Run steps and transcript deletion: `docs/steering.md`.
+- Errored trials and harness evidence (R30): `docs/requirements.md`.
+- Comparison script from phase 7: `scripts/compare-steering-smoke.py`.
