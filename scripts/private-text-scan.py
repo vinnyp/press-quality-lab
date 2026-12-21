@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Search text for private content without ever printing it.
+
+Three searches whose inputs (a deny list, credential names, secret values) stay
+private. Output is only file names, line numbers, entry numbers and counts: never
+the matched text, a list entry or a value.
+
+  deny    search files for the entries of a list file
+  leaks   search for literal assignments of named variables and for value shapes
+  values  search for fixed strings read from standard input
+
+Exit 0: nothing found. Exit 1: at least one hit. Exit 2: refused or error.
+"""
+import argparse
+import os
+import re
+import sys
+import tempfile
+
+TOKEN = r'[A-Za-z0-9_\-]'
+BUILTIN_SHAPES = [re.compile(r'sk-ant-' + TOKEN + r'{8,}')]
+
+
+class Refused(Exception):
+    pass
+
+
+def fold(text):
+    """Case folded, with `_` and `-` read as spaces; nothing else is normalised."""
+    return text.lower().replace('_', ' ').replace('-', ' ')
+
+
+def read_text(path):
+    if path == '-':
+        return sys.stdin.buffer.read().decode('utf-8', errors='replace')
+    with open(path, 'rb') as handle:
+        return handle.read().decode('utf-8', errors='replace')
+
+
+def expand(paths):
+    """Files to search: a file, a directory (recursively, sorted), or `-`."""
+    for path in paths:
+        if path == '-':
+            yield path
+        elif os.path.isdir(path):
+            for base, dirs, names in os.walk(path):
+                dirs.sort()
+                for name in sorted(names):
+                    yield os.path.join(base, name)
+        elif os.path.isfile(path):
+            yield path
+        else:
+            raise Refused('cannot read a search path')
+
+
+def label(path):
+    return '<stdin>' if path == '-' else path
+
+
+def load_entries(path):
+    try:
+        text = read_text(path)
+    except OSError:
+        raise Refused('the list is missing or unreadable')
+    entries = [line.strip() for line in text.splitlines()]
+    entries = [e for e in entries if e and not e.startswith('#')]
+    if not entries:
+        raise Refused('the list has no entries')
+    return entries
+
+
+def search_deny(paths, entries):
+    """[(file, line number, entry number)] for each entry found on each line."""
+    folded = [fold(e) for e in entries]
+    hits = []
+    for path in expand(paths):
+        try:
+            text = read_text(path)
+        except OSError:
+            raise Refused('cannot read a search path')
+        for number, line in enumerate(text.splitlines(), 1):
+            line = fold(line)
+            for index, entry in enumerate(folded, 1):
+                if entry in line:
+                    hits.append((label(path), number, index))
+    return hits
+
+
+def variant(entry):
+    """The entry in another case, with its separators swapped."""
+    swapped = ''.join('_' if c in '- ' else '-' if c == '_' else c for c in entry)
+    return swapped.upper()
+
+
+def self_test(entries):
+    """Plant a variant of the first entry in a file and require the search to find it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        planted = os.path.join(tmp, 'planted.txt')
+        with open(planted, 'w', encoding='utf-8') as handle:
+            handle.write('planted ' + variant(entries[0]) + ' line\n')
+        found = search_deny([planted], entries[:1])
+    if not found:
+        raise Refused('the search did not find its planted line')
+
+
+def cmd_deny(args):
+    entries = load_entries(args.list)
+    self_test(entries)
+    hits = search_deny(args.paths, entries)
+    for name, number, index in hits:
+        print(f'{name}:{number}: deny-list entry {index}')
+    print(f'{len(hits)} hit(s)')
+    return 1 if hits else 0
+
+
+def assignment_pattern(name):
+    # NAME=v, NAME="v", export NAME=v, "NAME": "v", NAME: v. The value is what follows.
+    return re.compile(r'(?<![A-Za-z0-9_])["\']?' + re.escape(name) + r'["\']?\s*[=:]\s*["\']?(\S*)')
+
+
+def is_literal(value):
+    return bool(value) and not value.startswith('$(') and not value.startswith('`') and value[0] not in '"\''
+
+
+def cmd_leaks(args):
+    patterns = [assignment_pattern(n) for n in args.var]
+    shapes = BUILTIN_SHAPES + [re.compile(re.escape(p) + TOKEN + '+') for p in args.shape]
+    found = False
+    for path in expand(args.paths):
+        try:
+            text = read_text(path)
+        except OSError:
+            raise Refused('cannot read a search path')
+        assigned = sum(1 for line in text.splitlines() for p in patterns for m in p.finditer(line) if is_literal(m.group(1)))
+        shaped = sum(len(s.findall(text)) for s in shapes)
+        if assigned or shaped:
+            found = True
+            print(f'{label(path)}: {assigned} assignment hit(s), {shaped} shape hit(s)')
+    return 1 if found else 0
+
+
+def cmd_values(args):
+    if '-' in args.paths:
+        raise Refused('standard input holds the patterns, so it cannot also be searched')
+    patterns = [line for line in sys.stdin.buffer.read().decode('utf-8', errors='replace').splitlines() if line]
+    if not patterns:
+        raise Refused('no patterns on standard input')
+    found = False
+    for path in expand(args.paths):
+        try:
+            text = read_text(path)
+        except OSError:
+            raise Refused('cannot read a search path')
+        if any(p in text for p in patterns):
+            found = True
+            print(path)
+    return 1 if found else 0
+
+
+def parser():
+    top = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = top.add_subparsers(dest='mode', required=True)
+
+    deny = sub.add_parser('deny', help='search for the entries of a deny list', description=(
+        'LIST is a file with one entry per line; blank lines and lines starting with # are '
+        'ignored, and entries are numbered from 1 among the rest. PATH is a file, a directory '
+        '(searched recursively) or - for standard input. Matching folds case and reads _ and - '
+        'as spaces, in the entry and the text, and nothing else (a letter whose upper case '
+        'is a different spelling, such as sharp s, is not folded). Before searching, a '
+        'variant of the first entry is planted in a temporary file and must be found, or the '
+        'run refuses. Prints <file>:<line>: deny-list entry <n> and a count.'))
+    deny.add_argument('--list', required=True)
+    deny.add_argument('paths', nargs='+', metavar='PATH')
+    deny.set_defaults(run=cmd_deny)
+
+    leaks = sub.add_parser('leaks', help='search for literal assignments and value shapes', description=(
+        'Reports, per file, the lines that assign a literal to a named variable and the '
+        'values shaped like a credential. Assignment forms covered: NAME=value, NAME="value", '
+        'export NAME=value, "NAME": "value" and NAME: value. A value starting with $( or a '
+        'backtick, and an empty value, is not a hit. Shapes: sk-ant- followed by at least 8 '
+        'token characters, and each --shape PREFIX followed by at least 1. Prints only '
+        '<file>: <n> assignment hit(s), <n> shape hit(s).'))
+    leaks.add_argument('--var', action='append', required=True, metavar='NAME')
+    leaks.add_argument('--shape', action='append', default=[], metavar='PREFIX')
+    leaks.add_argument('paths', nargs='+', metavar='PATH')
+    leaks.set_defaults(run=cmd_leaks)
+
+    values = sub.add_parser('values', help='search for fixed strings read from standard input', description=(
+        'Reads fixed-string patterns from standard input, one per line (never from the '
+        'command line, so they stay out of process listings), and prints only the names of '
+        'files that contain any of them. The match is case sensitive.'))
+    values.add_argument('paths', nargs='+', metavar='PATH')
+    values.set_defaults(run=cmd_values)
+    return top
+
+
+def main():
+    args = parser().parse_args()
+    try:
+        return args.run(args)
+    except Refused as error:
+        print(f'refused: {error}', file=sys.stderr)
+        return 2
+    except Exception as error:  # a failure to search is never a clean result
+        print(f'error: {type(error).__name__}', file=sys.stderr)
+        return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())

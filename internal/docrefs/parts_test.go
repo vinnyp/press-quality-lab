@@ -124,7 +124,7 @@ func TestCheckParts(t *testing.T) {
 		t.Fatalf("check parts: script %v, workflow %v", declared, workflowParts)
 	}
 	all := listedSteps(t, "check.sh", "CHECK_PART", "all", false)
-	want := strings.Fields("gate build uv-deps kit judge-cases collection-legacy-kit-1.0 collection-legacy-kit-1.1 collection-legacy-kit-1.2 collection-state collection-kit collection-schemas collection-controls cases collection-draft live-coverage promotion-tests migration-tests recording-tests steering-captures steering-oracle engine-recording-schemas jcs-vectors ids-tests ratchet-prediction ratchet-prediction-file behaviour ids-cross-check outcomes engine-baselines corpus-schema-controls ratchet-audit-schema corpus-records export rule-growth")
+	want := strings.Fields("gate build uv-deps kit judge-cases collection-legacy-kit-1.0 collection-legacy-kit-1.1 collection-legacy-kit-1.2 collection-state collection-kit collection-schemas collection-controls cases collection-draft live-coverage promotion-tests migration-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests ratchet-prediction ratchet-prediction-file behaviour ids-cross-check outcomes engine-baselines corpus-schema-controls ratchet-audit-schema corpus-records export rule-growth")
 	if !reflect.DeepEqual(all, want) {
 		t.Fatalf("check inventory: got %v, want %v", all, want)
 	}
@@ -146,7 +146,7 @@ func TestCheckParts(t *testing.T) {
 		t.Fatalf("check partition: got %v, want %v", union, all)
 	}
 	first := strings.Fields("build uv-deps kit judge-cases collection-legacy-kit-1.0 collection-legacy-kit-1.1 collection-legacy-kit-1.2 collection-state collection-kit collection-schemas collection-controls cases")
-	second := strings.Fields("build uv-deps collection-state collection-draft live-coverage promotion-tests migration-tests recording-tests steering-captures steering-oracle engine-recording-schemas jcs-vectors ids-tests ratchet-prediction ratchet-prediction-file behaviour ids-cross-check outcomes engine-baselines corpus-schema-controls ratchet-audit-schema export rule-growth")
+	second := strings.Fields("build uv-deps collection-state collection-draft live-coverage promotion-tests migration-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests ratchet-prediction ratchet-prediction-file behaviour ids-cross-check outcomes engine-baselines corpus-schema-controls ratchet-audit-schema export rule-growth")
 	seen := map[string]int{}
 	for i, part := range []string{"kits-1", "kits-2"} {
 		steps := listedSteps(t, "check.sh", "CHECK_PART", part, true)

@@ -268,6 +268,11 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_steering_captures.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_compare_steering_smoke.py
 }
 
+check_steering_grade_scripts() {
+step steering-grade-scripts 'test the steering grade comparison, extract and private scan scripts'
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_private_text_scan.py
+}
+
 check_steering_oracle() {
 step steering-oracle 'test the steering oracle against its vectors'
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_steering_oracle.py
@@ -399,6 +404,7 @@ run_step migration-tests check_migration_tests
 run_step recording-tests check_recording_tests
 run_step steering-captures check_steering_captures
 run_step steering-oracle check_steering_oracle
+run_step steering-grade-scripts check_steering_grade_scripts
 run_step engine-recording-schemas check_engine_recording_schemas
 run_step jcs-vectors check_jcs_vectors
 run_step ids-tests check_ids_tests
