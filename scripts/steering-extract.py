@@ -25,7 +25,9 @@ Modes:
   members: the condition and its sets, every call, every tool result's error flag
   and masked text, every stream event that is not assistant text (reduced to
   allow-listed members), the journal entries (without their arguments), and the
-  recorded outcome and row. Assistant prose, thinking and the result text are
+  recorded outcome and row. A trial recovery wrote has no transcript, so its file
+  holds what the record keeps and `"transcript": null`; a deleted transcript is
+  an error. Assistant prose, thinking and the result text are
   left out, and so is any member the allow-list does not name.
 - `packet` writes, for each prompt's owner trial, its transcript, journal and
   recorded outcome side by side.
@@ -334,13 +336,22 @@ def stream_members(lines):
 
 
 def extract_member(record, sets, transcript_lines):
+    """The reader's file for a trial; `transcript_lines` is None for a recovered trial, which has no transcript."""
     entry = sets[record["condition"]]
-    results, events, journal = stream_members(transcript_lines)
+    results, events, journal = stream_members(transcript_lines or [])
     calls = [{"order": order, **{key: call[key] for key in CALL_MEMBERS}} for order, call in enumerate(calls_of(record))]
     return {"trial": record["launch"], "condition": record["condition"],
             "acceptable": entry["acceptable"], "forbidden": entry["forbidden"],
             "calls": calls, "tool_results": results, "events": events, "journal": journal,
-            "outcome": record["outcome"], "row": record.get("errored_row")}
+            "outcome": record["outcome"], "row": record.get("errored_row"),
+            **({"transcript": None} if transcript_lines is None else {})}
+
+
+def recovered_without_transcript(store, record):
+    """A trial recovery wrote has no transcript to read: its record names none, and none was deleted."""
+    directory = Path(store) / str(record["launch"])
+    return (record.get("recovered") is True and not (directory / "transcript.jsonl").exists()
+            and not (directory / "transcript.deleted.json").exists())
 
 
 def transcript_path(store, launch):
@@ -368,7 +379,9 @@ def mode_extract(args):
     for entry in trials:
         record = records[entry["launch"]]
         sets_of(sets, record)
-        lines = read_lines(transcript_path(args.store, record["launch"]), "the transcript of launch %d" % record["launch"])
+        lines = None
+        if not recovered_without_transcript(args.store, record):
+            lines = read_lines(transcript_path(args.store, record["launch"]), "the transcript of launch %d" % record["launch"])
         write_json(out / ("%d.json" % record["launch"]), extract_member(record, sets, lines))
     print("extracted %d trials into %s" % (len(trials), args.out))
     return 0

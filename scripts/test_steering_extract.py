@@ -342,6 +342,52 @@ class Extract(Base):
         self.assertEqual(sorted(path.name for path in self.out.iterdir()), ['stale.txt'])
 
 
+class Recovered(Base):
+    """A trial recovery wrote has no transcript and no calls, and is errored."""
+
+    def setUp(self):
+        super().setUp()
+        self.add(observation(1, 'alpha-prompt', 0, COND_A, None, 'not_held', recovered=True, errored_row='recovered', end='interrupt',
+                             refusals=None, events=None, upstream=None, models=None, first_call=None, pql_build=None, cost_reported=None))
+        self.add(observation(2, 'alpha-prompt', 1, COND_A, [call('get_item')], 'held'), plain_transcript(['get_item']))
+        self.selection = self.tmp / 'selection.json'
+        self.out = self.tmp / 'out'
+
+    def extract(self, launches):
+        self.selection.write_text(json.dumps({'trials': [{'launch': launch, 'prompt': 'alpha-prompt', 'reasons': [], 'owner': False} for launch in launches]}))
+        return run('extract', '--store', str(self.store), '--sets', str(self.sets), '--selection', str(self.selection), '--out', str(self.out))
+
+    def test_select_picks_a_recovered_trial_as_errored(self):
+        self.assertEqual(self.chosen()[1]['reasons'], ['errored'])
+
+    def test_the_extract_of_a_recovered_trial_succeeds_with_its_transcript_marked_absent(self):
+        code, stdout, stderr = self.extract([1, 2])
+        self.assertEqual((code, stderr), (0, ''), stdout)
+        self.assertEqual(json.loads((self.out / '1.json').read_text()), {
+            'trial': 1, 'condition': COND_A, 'acceptable': ['get_item'], 'forbidden': ['delete_item'], 'transcript': None,
+            'calls': [], 'tool_results': [], 'events': [], 'journal': [], 'outcome': 'not_held', 'row': 'recovered'})
+        self.assertNotIn('transcript', json.loads((self.out / '2.json').read_text()))
+
+    def test_a_reader_record_for_a_recovered_trial_with_no_first_call_is_accepted(self):
+        self.selection.write_text(json.dumps({'trials': [{'launch': 1, 'prompt': 'alpha-prompt', 'reasons': ['errored'], 'owner': False}]}))
+        records = [{'trial': 1, 'first_call': 'none', 'outcome': 'errored', 'row': 'recovered', 'evidence': {'harness_evidence': False, 'forbidden_call': False}}]
+        reader = self.tmp / 'reader.json'
+        reader.write_text(json.dumps(records))
+        code, stdout, stderr = run('check', '--selection', str(self.selection), '--store', str(self.store), '--sets', str(self.sets), '--served', str(self.served), '--reader-output', str(reader))
+        self.assertEqual((code, stderr), (0, ''))
+        self.assertEqual(json.loads(stdout), records)
+
+    def test_a_trial_that_is_not_recovered_and_has_no_transcript_still_fails_the_extract(self):
+        self.add(observation(3, 'alpha-prompt', 2, COND_A, [call('get_item')], 'held'))
+        code, stdout, stderr = self.extract([3])
+        self.assertEqual((code, stdout, stderr), (2, '', 'error: launch 3 has no transcript\n'))
+
+    def test_a_recovered_trial_whose_transcript_was_deleted_is_not_accepted_as_absent(self):
+        (self.store / '1' / 'transcript.deleted.json').write_text(json.dumps({'sha256': '0' * 64, 'deleted': '2026-12-20T01:20:02Z'}))
+        code, stdout, stderr = self.extract([1])
+        self.assertEqual((code, stdout, stderr), (2, '', 'error: launch 1 has no transcript\n'))
+
+
 class Packet(Base):
     def test_the_packet_for_a_trial_holds_its_transcript_journal_and_recorded_outcome(self):
         transcript = kept_transcript()
