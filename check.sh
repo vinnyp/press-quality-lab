@@ -271,6 +271,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_compare_steering_smoke.py
 check_steering_grade_scripts() {
 step steering-grade-scripts 'test the steering grade comparison, extract and private scan scripts'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_private_text_scan.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_steering_extract.py
 }
 
 check_steering_oracle() {
