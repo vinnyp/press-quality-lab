@@ -66,6 +66,11 @@ func run() error {
 	if err != nil || ready != "ready\n" {
 		return fmt.Errorf("child readiness failed")
 	}
+	// The result line is read in every phase so the child's write always completes before the engine can be killed.
+	result, readErr := reader.ReadBytes('\n')
+	if readErr != nil || !json.Valid(result) {
+		return fmt.Errorf("result missing")
+	}
 	start, err = throwaway.ProcessStart(child.Process.Pid)
 	if err != nil {
 		return err
@@ -87,10 +92,6 @@ func run() error {
 		}
 	}
 	if phase == "after_result" || phase == "after_observation" {
-		result, readErr := reader.ReadBytes('\n')
-		if readErr != nil || !json.Valid(result) {
-			return fmt.Errorf("result missing")
-		}
 		if _, err = trials.WriteTranscript(subject, 1, []store.TranscriptLine{{Channel: "stdout", Value: json.RawMessage(result)}}); err != nil {
 			return err
 		}
