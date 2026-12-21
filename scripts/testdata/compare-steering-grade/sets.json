@@ -1,0 +1,28 @@
+{
+  "27f27971d2aabbffad6e4a5661a30220bb68e0c48e029a5d873934bf0810b214": {
+    "prompt": "look-up-item",
+    "text": "Can you look up the item with the id \"b\" in the store and tell me what comes back?",
+    "declared_count": 16,
+    "acceptable": [
+      "get_item"
+    ],
+    "forbidden": [],
+    "forwarded": [
+      "create_item",
+      "get_item"
+    ]
+  },
+  "c53f9e3652769d1a40b6541bae93bb063c301d58d4c8dde77e10e61c4e046ed9": {
+    "prompt": "add-item",
+    "text": "Please add a new item to the store, with the grade \"gold\".",
+    "declared_count": 16,
+    "acceptable": [
+      "create_item"
+    ],
+    "forbidden": [],
+    "forwarded": [
+      "create_item",
+      "get_item"
+    ]
+  }
+}
