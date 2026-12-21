@@ -65,10 +65,41 @@ confirms the selection, and a selected launch that began before it is a differen
 - A `recovery` run (a pass that recovers orphaned launches, compared from its
   report): its launches are selected by the observation record's `recovered` flag
   (and, for a launch with no prompt-sent mark, a launch failure under
-  `launch_interrupted`), not by range or time, and compared with the report's
-  counts. The report names no trial, so two recovery passes in one store are not
-  told apart: each reads every recovered launch (a trial recovered before the pass
-  began is a difference, `launch_before_run`, when its `ended` is before `started`).
+  `launch_interrupted`) AND by when recovery wrote them: the observation's `ended`
+  (recovery sets it to when it wrote the record, json-shapes 22), or for a launch
+  failure the time its launch file was last written, must fall at or after the
+  pass's ledger `started` and before the `started` of the next listed run (the last
+  listed run's window is open). The report names no trial, so this window is what
+  tells two recovery passes in one ledger apart: each reads only the launches it
+  recovered, and compares them with its report's counts.
+
+Three more modes, each its own option with its own inputs; their exit status is
+0 clean, 1 a difference or mismatch, 2 an error or refused input, 3 not evaluated
+(never 0):
+
+- `--check-sets --sets FILE --plan FILE`: `--plan` is a plan-only run's JSON (the
+  stated plan, whose `steering` member states the `model`, the `frozen` list's
+  digest, and each prompt's `condition`). For each plan prompt the sets entry that
+  holds the plan's condition digest for that prompt is rebuilt (LS11) under the
+  plan's frozen digest and model, with `sampling` null (the plan states none: under
+  Claude Code it is null, and a scripted plan, whose sampling the plan does not
+  carry, is refused), and must reproduce its key. A mismatch, or a plan prompt with
+  no such entry, is exit 2 naming the prompt, never its text. A plan prompt whose
+  `condition` is null (no frozen list: nothing to rebuild under) is not evaluated:
+  exit 3.
+- `--build-check --store DIR --ledger FILE --run NAME`: each trial of the run
+  (selected as the comparison selects them) has a `pql_build` that is the ledger's
+  or one of its `fix_builds` and never `+dirty` or `unknown` (a recovered trial
+  holds none and is skipped), a `subject_digest` equal to the ledger's, and a
+  launch record whose Claude Code digest equals the ledger's. A failure is a
+  difference (exit 1) named by launch counter and field. A run with no trial is not
+  evaluated (exit 3).
+- `--charged-total --store DIR --ledger FILE`: the sum of `cost_charged` over every
+  observation record of the store plus the reported `cost` of every stopped and
+  failed launch (LS43) must equal the sum, over the ledger's runs, of the stored
+  record's `spent`, or the report's when the run wrote no record, or the owner's
+  `reconciled.spent` ruling for a run that wrote neither. Decimal arithmetic. Exit 0
+  equal, 1 mismatch with both sums and the difference printed.
 
 Only read-only tools are forwarded in the phase 8 grade, so every tool has LS16's
 read cap of 8 forwarded calls; a writer's cap of 2 is not checked.
@@ -1239,10 +1270,12 @@ def load_store(store, config, differences, incomplete, selection):
 
     `selection` says which launches are the run's: `mode` is `record`, `report` or `recovery`; `low` and `high` are the
     launch range (from the run's first launch up to, not including, the next run's first launch; either may be None);
-    `listed` is the set of launch numbers the run's record lists (record mode only).
+    `listed` is the set of launch numbers the run's record lists (record mode only); `window` is a recovery pass's
+    time window (recovery mode only).
 
-    A launch of a recovery pass is one recovery wrote: an observation record with `recovered` true, or a launch failure
-    under `launch_interrupted`. In record mode a launch is the run's when it is in the range, or when the record lists
+    A launch of a recovery pass is one recovery wrote, in the pass's window: an observation record with `recovered`
+    true, or a launch failure under `launch_interrupted`, whose recovery time (`recovery_moment`) is at or after the
+    pass's start and before the next listed run's start. In record mode a launch is the run's when it is in the range, or when the record lists
     it and recovery wrote it (a trial recovery wrote belongs to the run that recovered it, LS34). A launch of the
     range that the record does not list is a difference (`launch_not_in_record`), unless its launch record is
     `stopped`: a launch stopped at LS24 step 3 or 8 is neither a trial nor a launch failure (LS24), is charged its
@@ -1290,13 +1323,9 @@ def load_store(store, config, differences, incomplete, selection):
         launches[number] = launch
         recovered_by_pass = by_recovery(number)
         if mode == "recovery":
-            if not recovered_by_pass:
+            if not recovered_by_pass or not in_window(recovery_moment(observation, os.path.join(trial_dir, "launch.json")), selection["window"]):
                 outside += 1
                 continue
-            ended = parse_time(observation.get("ended")) if observation is not None else None
-            if ended is not None and config["since"] is not None and ended < config["since"]:
-                differences.append({"trial": number, "kind": "launch_before_run",
-                                    "detail": "launch %d was recovered before the pass started: it is no launch of this run" % number})
         else:
             own = in_range(number)
             if not own and listed is not None and number in listed and recovered_by_pass:
@@ -1655,8 +1684,8 @@ LEDGER_RUN_MEMBERS = ("name", "kind", "first_launch", "started", "record", "repo
 RUN_KINDS = ("trial", "recovery", "setup")
 
 
-def load_ledger(path):
-    """The private run ledger: its build block and its runs in the order they ran, each member checked.
+def read_ledger(path):
+    """The private run ledger: (its build block, its runs in the order they ran), each member checked.
 
     A run's `record` and `report` paths are made absolute against the ledger file's directory.
     """
@@ -1702,7 +1731,39 @@ def load_ledger(path):
         runs.append({**item, "started_at": started,
                      "record": os.path.join(base, item["record"]) if item["record"] else None,
                      "report": os.path.join(base, item["report"]) if item["report"] else None})
-    return runs
+    return build, runs
+
+
+def load_ledger(path):
+    return read_ledger(path)[1]
+
+
+def recovery_window(runs, run):
+    """When a recovery pass wrote its launches: from its ledger start up to the start of the next listed run (open after the last).
+
+    Recovery sets an observation's `ended` to when it wrote the record (json-shapes 22), so a launch recovery wrote
+    belongs to the pass whose window holds that time, and two passes in one ledger are told apart.
+    """
+    index = next(i for i, other in enumerate(runs) if other["name"] == run["name"])
+    return run["started_at"], (runs[index + 1]["started_at"] if index + 1 < len(runs) else None)
+
+
+def in_window(moment, window):
+    """Whether a time falls at or after the window's start and before its end; a launch with no readable time cannot be excluded."""
+    if moment is None:
+        return True
+    start, end = window
+    return moment >= start and (end is None or moment < end)
+
+
+def recovery_moment(observation, launch_path):
+    """When recovery wrote a launch: its observation's `ended`, or for a launch failure with no observation, its launch file's last write."""
+    if observation is not None:
+        return parse_time(observation.get("ended"))
+    try:
+        return os.stat(launch_path).st_mtime
+    except OSError:
+        return None
 
 
 def pick_run(runs, name):
@@ -1875,7 +1936,8 @@ def build_report(args):
         if parsed is None:
             raise InputError("--worst-case is not a decimal")
         config["worst_case"], config["worst_case_given"] = parsed, True
-    run_entry, low, high = pick_run(load_ledger(args.ledger), args.run)
+    runs = load_ledger(args.ledger)
+    run_entry, low, high = pick_run(runs, args.run)
     config["since"] = run_entry["started_at"]
     config["sets"] = load_sets(args.sets)
     differences, incomplete, advisories = [], [], []
@@ -1884,7 +1946,8 @@ def build_report(args):
     reported = read_report(run_entry["report"]) if mode != "record" else None
     listed = (set(recorded["trials"]) | set(recorded["failures"])) if recorded else None
     records, failures, stopped, notes, selection = load_store(
-        args.store, config, differences, incomplete, {"mode": mode, "low": low, "high": high, "listed": listed})
+        args.store, config, differences, incomplete, {"mode": mode, "low": low, "high": high, "listed": listed,
+                                                                "window": recovery_window(runs, run_entry)})
     figures = measure(records)
     limit_differences(records, differences, advisories)
     run = run_summary(records, failures, stopped, selection)
@@ -2146,6 +2209,153 @@ def render_public(summary):
     return "\n".join(out) + "\n"
 
 
+# --- the sets check, the build check and the charged total ---------------------------
+
+def store_numbers(store):
+    """The launch numbers of a store: its all-digit directories, in order."""
+    if not os.path.isdir(store):
+        raise InputError("store: not a directory")
+    return sorted(int(name) for name in os.listdir(store) if name.isdigit() and os.path.isdir(os.path.join(store, name)))
+
+
+def read_launch_file(store, number, name):
+    path = os.path.join(store, str(number), name)
+    return read_object(path, "launch %d %s" % (number, name)) if os.path.exists(path) else None
+
+
+def check_sets(args):
+    """The sets file against a stated plan: (text, exit status). The plan's `steering` block states the model, the frozen list's digest and each prompt's condition.
+
+    Each plan prompt's condition must be the key of a sets entry for that prompt, and the entry, rebuilt (LS11) under the
+    plan's frozen digest and model with a null sampling (the plan states none; a scripted agent's would be the script's,
+    which the plan does not carry, so that plan is refused), must reproduce the key. A plan prompt whose condition is null
+    (no frozen list) has nothing to rebuild under: it is not evaluated, and the check never reads as clean.
+    """
+    sets = load_sets(args.sets)
+    plan = read_json_file(args.plan, "plan")
+    steering = plan.get("steering") if isinstance(plan, dict) else None
+    if not isinstance(steering, dict) or not isinstance(steering.get("prompts"), list):
+        raise InputError("plan: no steering block with prompts")
+    if steering.get("agent") != "claude-code":
+        raise InputError("plan: the agent is not claude-code, so the plan does not state the sampling a condition is rebuilt from")
+    wrong, unevaluated, reproduced = [], [], 0
+    for item in steering["prompts"]:
+        name = item.get("name") if isinstance(item, dict) else None
+        if not isinstance(name, str):
+            raise InputError("plan: a prompt has no name")
+        condition = item.get("condition")
+        if condition is None:
+            unevaluated.append(named(name))
+            continue
+        if not isinstance(condition, str) or not DIGEST.fullmatch(condition):
+            raise InputError("plan: the condition of prompt %s is neither null nor a digest" % named(name))
+        entry = sets.get(condition)
+        if entry is None or entry["prompt"] != name or rebuild_condition(entry, steering.get("frozen"), steering.get("model"), None) != condition:
+            wrong.append(named(name))
+        else:
+            reproduced += 1
+    if wrong:
+        raise InputError("sets check: no sets entry reproduces the plan's condition digest for prompt(s) %s" % ", ".join(wrong))
+    if unevaluated:
+        return "sets check: not evaluated: the plan states no condition for prompt(s) %s (no frozen list)\n" % ", ".join(unevaluated), 3
+    return "sets check: clean, %d plan prompt(s) reproduced from the sets file\n" % reproduced, 0
+
+
+def run_observations(store, runs, run, low, high):
+    """The launch numbers of a run's observation records, with each record and its launch record.
+
+    A run's launches are those of its launch range, and a trial recovery wrote that the run's record lists (LS34); a
+    recovery pass's are those it recovered, in its window.
+    """
+    listed = set(read_record(run["record"])["trials"]) if run["record"] is not None else None
+    window = recovery_window(runs, run) if run["kind"] == "recovery" else None
+    found = []
+    for number in store_numbers(store):
+        observation = read_launch_file(store, number, "observation.json")
+        if observation is None:
+            continue
+        recovered = observation.get("recovered") is True
+        if window is not None:
+            own = recovered and in_window(recovery_moment(observation, None), window)
+        else:
+            own = (low is not None and number >= low and (high is None or number < high)) or (listed is not None and number in listed and recovered)
+        if own:
+            found.append((number, observation, read_launch_file(store, number, "launch.json")))
+    return found
+
+
+def build_check(args):
+    """Each trial of a run against the ledger's fixed build: (text, exit status).
+
+    A trial that recovery wrote holds no `pql_build` and is checked for its digests only. A difference is named by launch
+    counter and field; a build is never printed, only a digest.
+    """
+    build, runs = read_ledger(args.ledger)
+    run, low, high = pick_run(runs, args.run)
+    trials = run_observations(args.store, runs, run, low, high)
+    differences = []
+
+    def diff(number, field, detail):
+        differences.append("DIFFERENCE launch %d: %s: %s" % (number, field, detail))
+    for number, observation, launch in trials:
+        if observation.get("recovered") is not True:
+            value = observation.get("pql_build")
+            if not isinstance(value, str) or value == "":
+                diff(number, "pql_build", "is not a build string")
+            elif value.endswith("+dirty"):
+                diff(number, "pql_build", "is a modified tree (+dirty)")
+            elif value == "unknown":
+                diff(number, "pql_build", "is unknown")
+            elif value != build["pql_build"] and value not in build["fix_builds"]:
+                diff(number, "pql_build", "is neither the ledger's build nor an allowed fix build")
+        if observation.get("subject_digest") != build["subject_digest"]:
+            diff(number, "subject_digest", "is %s, the ledger's is %s" % (shown(observation.get("subject_digest")), build["subject_digest"]))
+        claude = launch.get("claude_code") if launch is not None else None
+        claude_digest = claude.get("digest") if isinstance(claude, dict) else None
+        if claude_digest != build["claude_code_digest"]:
+            diff(number, "claude_code_digest", "is %s, the ledger's is %s" % (shown(claude_digest), build["claude_code_digest"]))
+    if not trials:
+        return "build check: not evaluated: no trial of the run %s is in the store\n" % named(args.run), 3
+    head = "build check: %d difference(s) in %d trial(s)\n" % (len(differences), len(trials)) if differences else "build check: clean, %d trial(s)\n" % len(trials)
+    return head + "".join(item + "\n" for item in differences), (1 if differences else 0)
+
+
+def charged_total(args):
+    """The store's charges against what the ledger's runs spent: (text, exit status).
+
+    The store's charge is the `cost_charged` of every observation record plus the reported `cost` of every stopped and
+    failed launch (LS43). The ledger's is each run's stored record's `spent`, or its report's when it wrote no record, or
+    the owner's reconciled `spent` for a run that wrote neither. Decimal arithmetic.
+    """
+    runs = load_ledger(args.ledger)
+    observed, launch_costs = Decimal(0), Decimal(0)
+    for number in store_numbers(args.store):
+        observation = read_launch_file(args.store, number, "observation.json")
+        if observation is not None:
+            cost = to_decimal(observation.get("cost_charged"))
+            if cost is None:
+                raise InputError("launch %d: the observation record's cost_charged is not a decimal" % number)
+            observed += cost
+        launch = read_launch_file(args.store, number, "launch.json")
+        if launch is not None and launch.get("status") in ("launch_failed", "stopped") and launch.get("cost") is not None:
+            cost = to_decimal(launch["cost"])
+            if cost is None:
+                raise InputError("launch %d: the launch record's cost is not a decimal" % number)
+            launch_costs += cost
+    spent, reconciled = Decimal(0), Decimal(0)
+    for run in runs:
+        if run["reconciled"] is not None:
+            reconciled += to_decimal(run["reconciled"]["spent"])
+        elif run["record"] is not None:
+            spent += read_record(run["record"])["spent"]
+        elif run["report"] is not None:
+            spent += read_report(run["report"])["spent"]
+    charged, stated = observed + launch_costs, spent + reconciled
+    text = "charged total: store charged %s (observations %s, stopped and failed launches %s); ledger spent %s (reconciled %s); difference %s\n" % (
+        decimal_text(charged), decimal_text(observed), decimal_text(launch_costs), decimal_text(stated), decimal_text(reconciled), decimal_text(charged - stated))
+    return ("MISMATCH " if charged != stated else "") + text, (1 if charged != stated else 0)
+
+
 DESCRIPTION = "Compare a steering grade run's trial store with its transcripts and the private sets file."
 EPILOG = """\
 exit status (in this precedence: 2, 1, 4, 3, 0):
@@ -2162,27 +2372,54 @@ exit status (in this precedence: 2, 1, 4, 3, 0):
      as an `incomplete:` line and under `incomplete` in --json
   0  none of these: everything compares clean and was evaluated in full
 
---sets, --ledger and --run are required.
+--store, --sets, --ledger and --run are required, except in the three other modes, whose
+exit status is 0 clean, 1 a difference or mismatch, 2 an error or refused input, 3 not
+evaluated, never 0:
+  --check-sets --sets FILE --plan FILE
+  --build-check --store DIR --ledger FILE --run NAME
+  --charged-total --store DIR --ledger FILE
 """
 
 
 def build_parser():
     parser = argparse.ArgumentParser(description=DESCRIPTION, epilog=EPILOG, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--store", required=True, help="the trial store's namespace directory")
-    parser.add_argument("--sets", required=True, help="the private sets file: JSON keyed by condition digest, each value the prompt's name, text, declared count, acceptable, forbidden and forwarded sets")
+    parser.add_argument("--store", help="the trial store's namespace directory")
+    parser.add_argument("--sets", help="the private sets file: JSON keyed by condition digest, each value the prompt's name, text, declared count, acceptable, forbidden and forwarded sets")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     parser.add_argument("--public-summary", action="store_true",
                         help="print only whole-run figures safe to publish: no tool names, prompts, arguments, results or paths")
-    parser.add_argument("--ledger", required=True, help="the private run ledger: JSON with the fixed build and the runs in the order they ran, each with its kind, first launch, start time and the path of its stored record or report")
-    parser.add_argument("--run", required=True, help="the name of the ledger run to compare: its launches are those from its first launch up to the next run's first launch (a recovery pass: the recovered ones)")
+    parser.add_argument("--ledger", help="the private run ledger: JSON with the fixed build and the runs in the order they ran, each with its kind, first launch, start time and the path of its stored record or report")
+    parser.add_argument("--run", help="the name of the ledger run to compare: its launches are those from its first launch up to the next run's first launch (a recovery pass: the ones it recovered, by the recovered flag and the observation's ended, from the pass's started up to the next listed run's started)")
+    parser.add_argument("--plan", help="with --check-sets: a plan-only run's JSON, the stated plan")
+    parser.add_argument("--check-sets", action="store_true",
+                        help="check that the sets file reproduces the condition digests the stated plan (--plan) states; exit 3 when a plan prompt states none")
+    parser.add_argument("--build-check", action="store_true",
+                        help="check that each trial of --run has the ledger's pql_build (or a fix build), subject digest and Claude Code digest")
+    parser.add_argument("--charged-total", action="store_true",
+                        help="check that the store's charges (observations, stopped and failed launches) equal the ledger's runs' spent")
     parser.add_argument("--worst-case", help="a trial's worst-case dollars when its launch record holds none (default 5.78)")
     return parser
+
+
+MODE_OPTIONS = {"check_sets": ("sets", "plan"), "build_check": ("store", "ledger", "run"), "charged_total": ("store", "ledger"), None: ("store", "sets", "ledger", "run")}
+MODE_RUNNERS = {"check_sets": check_sets, "build_check": build_check, "charged_total": charged_total}
 
 
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
+    modes = [mode for mode in MODE_RUNNERS if getattr(args, mode)]
+    if len(modes) > 1:
+        parser.error("--check-sets, --build-check and --charged-total are separate modes: give one")
+    mode = modes[0] if modes else None
+    missing = ["--" + name for name in MODE_OPTIONS[mode] if getattr(args, name) is None]
+    if missing:
+        parser.error("the following arguments are required: %s" % ", ".join(missing))
     try:
+        if mode is not None:
+            text, code = MODE_RUNNERS[mode](args)
+            sys.stdout.write(text)
+            return code
         report = build_report(args)
         if args.public_summary:
             summary = public_summary(report)

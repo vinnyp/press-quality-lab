@@ -20,11 +20,19 @@ It also proves the run ledger's selection: a run's launches are its ledger launc
 range, up to the next run's first launch, so a later run's launches change
 nothing; a run that wrote no stored record is compared from its report's steering
 member; a recovery pass selects its trials by the observation record's `recovered`
-flag; an owner-review item and an incomplete item are listed whatever the exit
-code; and a planted marker in a call argument, a result or a stored value reaches
-the analysis and never the output. What it does not prove: that a report's
-steering member, which holds counts only (json-shapes 23), names the trials a
-recovery pass added; two recovery passes in one ledger are not told apart.
+flag and the time recovery wrote them, so two recovery passes in one ledger each
+read only their own; an owner-review item and an incomplete item are listed
+whatever the exit code; and a planted marker in a call argument, a result or a
+stored value reaches the analysis and never the output. What it does not prove:
+that a report's steering member, which holds counts only (json-shapes 23), names
+the trials a recovery pass added.
+
+It proves the three checks that run before and after each paid run: the sets check
+(a sets file reproduces the condition digests a stated plan states, and a plan with
+no frozen list is not evaluated, never clean); the build check (each trial's build,
+subject digest and Claude Code digest equal the ledger's); and the charged total
+(the store's charges equal the sum of the runs' `spent`, a failed launch's reported
+cost, a recovery pass's report and an owner-reconciled run included).
 """
 import copy
 import hashlib
@@ -33,6 +41,7 @@ import json
 import shutil
 import subprocess
 import sys
+import os
 import tempfile
 import unittest
 from decimal import Decimal
@@ -44,6 +53,10 @@ FIXTURE = ROOT / 'scripts/testdata/compare-steering-grade'
 KIT = ROOT / 'docs/specs/steering-collection-1.0'
 # A time before every launch of the fixture store: a run's started time that every launch of the store confirms.
 SINCE = '2026-12-01T00:00:00Z'
+# When the recovery pass of the tests wrote its records: after the fixture's trials ended, before the next run began.
+RECOVERED_AT = '2026-12-20T01:10:00Z'
+RECOVERY_STARTED = '2026-12-20T01:00:00Z'
+NEXT_RUN_STARTED = '2026-12-20T01:20:05Z'
 
 # The collection 1.0 framing digest, typed here so the script's constant is not its own oracle.
 FRAMING = 'bb06e47b6d78e74afe9e7da8c19463888d8a42e9a04c011cd77db5c7ba81593a'
@@ -55,6 +68,10 @@ GO_ADD = 'c53f9e3652769d1a40b6541bae93bb063c301d58d4c8dde77e10e61c4e046ed9'
 GO_SAMPLED = 'b58176c458f5a3541fcb18b68f1634707be908691fa490cb2690e18deac93eac'
 GO_MINIMAL = '0660c70f0dce05b18040e31b2bee23fce8be5e2fdb97b9836864545bb5994752'
 SERVED_DIGEST = 'e5dbe07e542310e0d03b1282011c8283e5767e55763e2cd2d0da1d29346a011c'
+# The build the fixture store was written by, as a ledger states it.
+FIXTURE_BUILD = {'pql_build': 'c7ec4d18c10ba68b4a71e881852755775b3499d6', 'fix_builds': [],
+                 'subject_digest': '9ad4d215c987cff4fa3e2785168f7232c5d0e83fd4605b9ad7e9bbf19594ebca',
+                 'claude_code_digest': 'c79a920fdb4a80ccf07d63a69999c521dfbb273e30c603cdbcbc506accf0f821'}
 LOOKUP_TEXT = 'Can you look up the item with the id "b" in the store and tell me what comes back?'
 
 _spec = importlib.util.spec_from_file_location('compare_steering_grade', SCRIPT)
@@ -121,9 +138,9 @@ class Fixture(unittest.TestCase):
         path.write_text(json.dumps({'steering': steering}))
         return path
 
-    def write_ledger(self, runs):
-        """A synthetic ledger: its build block is placeholders, its runs as given."""
-        ledger = {'build': {'pql_build': 'build-synthetic', 'fix_builds': [], 'subject_digest': '0' * 64, 'claude_code_digest': '1' * 64},
+    def write_ledger(self, runs, build=None):
+        """A synthetic ledger: its build block is placeholders unless given, its runs as given."""
+        ledger = {'build': build or {'pql_build': 'build-synthetic', 'fix_builds': [], 'subject_digest': '0' * 64, 'claude_code_digest': '1' * 64},
                   'runs': runs}
         path = self.tmp / 'ledger.json'
         path.write_text(json.dumps(ledger))
@@ -279,6 +296,8 @@ class Fixture(unittest.TestCase):
         def change(launch):
             launch.update(launch=number, status='launch_failed', row='launch_interrupted', cost=None)
         self.edit_json('%d/launch.json' % number, change)
+        stamp = compare.parse_time(RECOVERED_AT)
+        os.utime(self.store / str(number) / 'launch.json', (stamp, stamp))
 
     def interrupt(self, trial):
         """The trial ended on an operator interrupt: no result event, the worst case charged."""
@@ -609,8 +628,8 @@ class RecoveryPass(Fixture):
 
     def runs(self, steering=None):
         return [self.ledger_run('run1', first_launch=1, reconciled={'spent': '5.78', 'ruling': 'killed mid trial'}),
-                self.ledger_run('run2', kind='recovery', first_launch=None, report=self.write_report(steering or self.steering)),
-                self.ledger_run('run3', first_launch=3, record=self.write_record([3]))]
+                self.ledger_run('run2', kind='recovery', first_launch=None, started=RECOVERY_STARTED, report=self.write_report(steering or self.steering)),
+                self.ledger_run('run3', first_launch=3, started=NEXT_RUN_STARTED, record=self.write_record([3]))]
 
     def test_a_recovery_pass_selects_the_launches_recovery_wrote_by_the_recovered_flag(self):
         code, report, _, err = self.compare_runs(self.runs(), 'run2')
@@ -626,10 +645,37 @@ class RecoveryPass(Fixture):
         code, report, _, _ = self.compare_runs(self.runs(dict(self.steering, trials=2, errored=2)), 'run2')
         self.assertEqual((code, self.kind_list(report)), (1, ['report_count', 'report_count']))
 
-    def test_a_recovered_trial_that_ended_before_the_pass_started_is_a_difference(self):
+    def test_a_recovered_trial_that_ended_before_the_pass_started_is_no_trial_of_the_pass(self):
         self.edit_observation(1, lambda o: o.update(ended='2026-11-30T00:00:00Z'))
         code, report, _, _ = self.compare_runs(self.runs(), 'run2')
-        self.assertEqual((code, self.kind_list(report)), (1, ['launch_before_run']))
+        self.assertEqual((code, self.kind_list(report), report['trial_ids']), (1, ['report_count', 'report_count', 'spent'], []))
+
+    def test_a_recovered_trial_that_ended_after_the_next_run_started_is_no_trial_of_the_pass(self):
+        self.edit_observation(1, lambda o: o.update(ended='2026-12-20T03:00:00Z'))
+        code, report, _, _ = self.compare_runs(self.runs(), 'run2')
+        self.assertEqual((code, self.kind_list(report), report['trial_ids']), (1, ['report_count', 'report_count', 'spent'], []))
+
+
+class TwoRecoveryPasses(Fixture):
+    def setUp(self):
+        super().setUp()
+        # launch 1 was recovered by the first pass, launch 2 by the second, which ran an hour later
+        self.make_recovered(1)
+        self.make_recovered(2)
+        self.edit_observation(1, lambda o: o.update(ended='2026-12-20T01:10:00Z'))
+        self.edit_observation(2, lambda o: o.update(ended='2026-12-20T02:10:00Z'))
+        self.steering = {'stop': None, 'trials': 1, 'launch_failures': 0, 'errored': 1, 'spent': '5.78', 'complete': False}
+
+    def runs(self):
+        return [self.ledger_run('pass1', kind='recovery', first_launch=None, started='2026-12-20T01:00:00Z', report=self.write_report(self.steering, 'one.json')),
+                self.ledger_run('pass2', kind='recovery', first_launch=None, started='2026-12-20T02:00:00Z', report=self.write_report(self.steering, 'two.json'))]
+
+    def test_each_pass_selects_only_the_trials_it_recovered(self):
+        for name, expected in (('pass1', [1]), ('pass2', [2])):
+            with self.subTest(name=name):
+                code, report, _, err = self.compare_runs(self.runs(), name)
+                self.assertEqual((code, err, report['differences'], report['trial_ids']), (3, '', [], expected))
+                self.assertEqual((report['run']['recovered'], report['run']['launches_outside_run']), (1, 1))
 
 
 class ListsWhateverTheExit(Fixture):
@@ -789,6 +835,180 @@ class LedgerRefusals(Fixture):
             code, report, out, err = self.compare(option, 'x')
             self.assertEqual(code, 2)
             self.assertIn('unrecognized arguments: %s x' % option, err)
+
+
+class SetsCheck(Fixture):
+    """The sets check: the sets file reproduces the condition digests the stated plan states."""
+
+    def write_plan(self, conditions=None, frozen=SERVED_DIGEST, agent='claude-code'):
+        """The stated plan's `steering` block as far as the check reads it: the agent, model, frozen digest and each prompt's condition."""
+        conditions = conditions if conditions is not None else {'look-up-item': GO_LOOKUP, 'add-item': GO_ADD}
+        plan = {'steering': {'steering_version': '1.0', 'agent': agent, 'model': MODEL, 'frozen': frozen,
+                             'prompts': [{'name': name, 'condition': condition} for name, condition in conditions.items()]}}
+        path = self.tmp / 'plan.json'
+        path.write_text(json.dumps(plan))
+        return path
+
+    def check(self, plan):
+        return run_script('--check-sets', '--sets', str(self.write_sets()), '--plan', str(plan))
+
+    def test_a_sets_file_matching_the_stated_plan_exits_0(self):
+        code, out, err = self.check(self.write_plan())
+        self.assertEqual((code, err), (0, ''))
+        self.assertIn('2 plan prompt(s)', out)
+
+    def test_a_prompt_text_that_differs_by_one_character_exits_2_naming_the_prompt_and_not_the_text(self):
+        changed = LOOKUP_TEXT[:-1] + '!'
+        self.sets[GO_LOOKUP]['text'] = changed
+        code, out, err = self.check(self.write_plan())
+        self.assertEqual((code, out), (2, ''))
+        self.assertIn('look-up-item', err)
+        self.assertNotIn('add-item', err)
+        for text in (LOOKUP_TEXT, changed, LOOKUP_TEXT[:-1]):
+            self.assertNotIn(text, err)
+
+    def test_a_stated_plan_prompt_with_no_sets_entry_exits_2(self):
+        plan = self.write_plan({'look-up-item': GO_LOOKUP, 'add-item': GO_ADD, 'remove-item': '7' * 64})
+        code, out, err = self.check(plan)
+        self.assertEqual((code, out), (2, ''))
+        self.assertIn('remove-item', err)
+        self.assertNotIn('look-up-item', err)
+
+    def test_a_stated_plan_whose_prompts_have_no_condition_is_not_evaluated_and_never_exits_0(self):
+        code, out, err = self.check(self.write_plan({'look-up-item': None, 'add-item': None}, frozen=None))
+        self.assertEqual((code, err), (3, ''))
+        self.assertIn('look-up-item', out)
+        self.assertIn('not evaluated', out)
+
+    def test_a_scripted_plan_is_refused_because_it_does_not_state_the_sampling_the_rebuild_needs(self):
+        code, out, err = self.check(self.write_plan(agent='scripted'))
+        self.assertEqual((code, out), (2, ''))
+        self.assertIn('sampling', err)
+
+
+class BuildCheck(Fixture):
+    """The build check: each trial of a run was built and run as the ledger says."""
+
+    def check(self, runs=None, run='run1', build=None):
+        runs = runs or [self.ledger_run('run1', record=self.write_record())]
+        ledger = self.write_ledger(runs, build=dict(FIXTURE_BUILD, **(build or {})))
+        return run_script('--build-check', '--store', str(self.store), '--ledger', str(ledger), '--run', run)
+
+    def test_trials_built_and_run_as_the_ledger_says_exit_0(self):
+        code, out, err = self.check()
+        self.assertEqual((code, err), (0, ''))
+        self.assertIn('2 trial(s)', out)
+
+    def test_a_fix_build_the_ledger_allows_is_clean(self):
+        self.edit_observation(1, lambda o: o.update(pql_build='fix-build-synthetic'))
+        code, out, err = self.check(build={'fix_builds': ['fix-build-synthetic']})
+        self.assertEqual((code, err), (0, ''))
+
+    def test_a_build_that_is_neither_the_ledgers_nor_a_fix_build_is_a_difference_by_launch_and_field(self):
+        self.edit_observation(2, lambda o: o.update(pql_build='another-build-synthetic'))
+        code, out, err = self.check()
+        self.assertEqual((code, err), (1, ''))
+        self.assertIn('launch 2: pql_build', out)
+        self.assertNotIn('launch 1', out)
+        self.assertNotIn('another-build-synthetic', out)
+
+    def test_a_dirty_or_unknown_build_is_a_difference_even_when_the_ledger_lists_it(self):
+        for build in (FIXTURE_BUILD['pql_build'] + '+dirty', 'unknown'):
+            with self.subTest(build=build):
+                self.setUp()
+                self.edit_observation(1, lambda o: o.update(pql_build=build))
+                code, out, err = self.check(build={'fix_builds': [build]})
+                self.assertEqual((code, err), (1, ''))
+                self.assertIn('launch 1: pql_build', out)
+                self.assertNotIn(FIXTURE_BUILD['pql_build'], out)
+
+    def test_a_subject_digest_that_differs_from_the_ledgers_is_a_difference(self):
+        self.edit_observation(2, lambda o: o.update(subject_digest='f' * 64))
+        code, out, err = self.check()
+        self.assertEqual((code, err), (1, ''))
+        self.assertIn('launch 2: subject_digest', out)
+        self.assertNotIn('launch 2: pql_build', out)
+
+    def test_a_claude_code_digest_that_differs_from_the_ledgers_is_a_difference(self):
+        self.edit_json('1/launch.json', lambda launch: launch['claude_code'].update(digest='e' * 64))
+        code, out, err = self.check()
+        self.assertEqual((code, err), (1, ''))
+        self.assertIn('launch 1: claude_code_digest', out)
+
+    def test_a_recovered_trial_holds_no_build_and_is_checked_for_its_digests_only(self):
+        self.make_recovered(1)
+        code, out, err = self.check()
+        self.assertEqual((code, err), (0, ''))
+
+    def test_a_run_with_no_trial_is_not_evaluated(self):
+        runs = [self.ledger_run('run1', first_launch=1, record=self.write_record()), self.ledger_run('run2', first_launch=3, report=self.tmp / 'x.json')]
+        code, out, err = self.check(runs, run='run2')
+        self.assertEqual((code, err), (3, ''))
+        self.assertIn('not evaluated', out)
+
+
+class ChargedTotal(Fixture):
+    """The charged total: the store's charges equal the sum of what the ledger's runs spent."""
+
+    def check(self, runs):
+        return run_script('--charged-total', '--store', str(self.store), '--ledger', str(self.write_ledger(runs)))
+
+    def add_failed_launch(self, number, cost):
+        self.make_launch_interrupted(number, 2)
+        self.edit_json('%d/launch.json' % number, lambda launch: launch.update(row='launch_subject', cost=cost))
+
+    def test_a_store_whose_charges_equal_the_ledgers_spent_exits_0(self):
+        code, out, err = self.check([self.ledger_run('run1', record=self.write_record())])
+        self.assertEqual((code, err), (0, ''))
+        self.assertIn('store charged 0.0606078', out)
+        self.assertIn('ledger spent 0.0606078', out)
+
+    def test_a_charge_the_ledger_does_not_state_is_a_mismatch_printing_both_sums_and_the_difference(self):
+        runs = [self.ledger_run('run1', record=self.write_record())]
+        self.edit_observation(2, lambda o: o.update(cost_charged='1.0303039'))
+        code, out, err = self.check(runs)
+        self.assertEqual((code, err), (1, ''))
+        self.assertIn('store charged 1.0606078', out)
+        self.assertIn('ledger spent 0.0606078', out)
+        self.assertIn('difference 1', out)
+
+    def test_a_failed_launch_with_a_reported_cost_left_out_of_spent_is_a_mismatch(self):
+        self.add_failed_launch(3, '0.5')
+        code, out, err = self.check([self.ledger_run('run1', record=self.write_record())])
+        self.assertEqual((code, err), (1, ''))
+        self.assertIn('store charged 0.5606078', out)
+        self.assertIn('difference 0.5', out)
+
+    def test_a_stopped_launch_with_a_reported_cost_counts_too(self):
+        self.add_failed_launch(3, '0.25')
+        self.edit_json('3/launch.json', lambda launch: launch.update(status='stopped', row=None, stop='condition_changed'))
+        code, out, err = self.check([self.ledger_run('run1', record=self.write_record())])
+        self.assertEqual((code, err), (1, ''))
+        self.assertIn('difference 0.25', out)
+
+    def test_the_failed_launchs_cost_stated_by_a_later_runs_report_makes_the_total_equal(self):
+        self.add_failed_launch(3, '0.5')
+        steering = {'stop': 'launch_failed', 'trials': 0, 'launch_failures': 1, 'errored': 0, 'spent': '0.5', 'complete': False}
+        runs = [self.ledger_run('run1', first_launch=1, record=self.write_record([1, 2])),
+                self.ledger_run('run2', first_launch=3, report=self.write_report(steering))]
+        code, out, err = self.check(runs)
+        self.assertEqual((code, err), (0, ''))
+
+    def test_a_plan_only_recovery_pass_whose_charge_appears_only_in_its_report_is_no_mismatch(self):
+        self.make_recovered(1)
+        steering = {'stop': None, 'trials': 1, 'launch_failures': 0, 'errored': 1, 'spent': '5.78', 'complete': False}
+        runs = [self.ledger_run('run1', first_launch=2, record=self.write_record([2])),
+                self.ledger_run('run2', kind='recovery', first_launch=None, report=self.write_report(steering))]
+        code, out, err = self.check(runs)
+        self.assertEqual((code, err), (0, ''))
+        self.assertIn('store charged 5.8103039', out)
+
+    def test_a_run_the_ledger_marks_reconciled_by_owner_ruling_is_carried_forward(self):
+        runs = [self.ledger_run('run1', first_launch=1, record=self.write_record([1])),
+                self.ledger_run('run2', first_launch=2, reconciled={'spent': '0.0303039', 'ruling': 'killed mid trial'})]
+        code, out, err = self.check(runs)
+        self.assertEqual((code, err), (0, ''))
+        self.assertIn('reconciled 0.0303039', out)
 
 
 if __name__ == '__main__':
