@@ -126,3 +126,34 @@ Minor, Low and Nit findings, each checked against the plan and the sealed text, 
 | 38 | P5 named undecided; verdict measures first tool choice | experiment | fixed in NR18 |
 
 **Round 1 outcome:** no Blocker. Every High and Major accepted; the owner decided rows 1, 8 and 10 on 2026-12-21 and approved every proposed fix. The revised plan goes to round 2 on the changed rows.
+
+## Round 2 (delta, 2026-12-21)
+
+**Target:** the plan at `0f2b5363`, against `a480831e`. Same six lenses, all runtime=claude, briefed by path with this log and `scripts/compare-steering-smoke.py` as sources. `repo-state-check` compare exit 0.
+
+**Round-1 closure.** Every lens confirmed its round-1 Majors closed in substance, except: security S1 (credential custody) and S2 (untrusted content) partly closed; privacy's session-log Medium partly closed (the lead session's own log is kept with no limit).
+
+**New findings.** No Blocker, Critical or High. Four Majors, each a contradiction the round-1 edits introduced:
+
+- **The close rule cannot be met** (PM, staff S1, test T1, experiment F1). NR25 and the Success Criteria require exit 0, but the script's exit 4 (a limit-ended trial, a launch failure, a `call_mismatch`) and exit 3 (a recovered trial, a stopped launch, a setup run's `no_launch`) persist on every rerun, since the store is permanent. An owner ruling does not change the code.
+- **The engine-defect path contradicts the `pql` freeze** (PM, staff S2, test T2, experiment F5/F6). NR4 and NR24 freeze `pql`'s build; NR21 expects later runs on a fixed build; NR18 names one commit; no row checks each trial's `pql_build`; the per-prompt ruling on faulty-build trials is made after verdicts are visible.
+- **The oracle after a reset is wrong** (test T3, experiment F4). NR25 reads the current sets, so an earlier pool would be recomputed against the new sets.
+- **The near-threshold stratum is one-sided** (experiment F2). It reads not-held trials only, so it can find only errors that would raise a verdict.
+
+Mediums: credential custody (security; the Execution profile contradicts NR8, and the search misses bare values); untrusted content still reaches the lead session through the packets (security); the lead session's log has no limit (privacy).
+
+Minors and Nits: run 2 has no replacement headroom (PM, experiment); the second cap-`0` run is certain on a fresh path (PM, staff, test, experiment); the refused-first stratum is unbounded under NKD17 (PM, staff, test); tools that pick a destination fall in no set (PM, staff, security); the lookup criterion is not checkable (experiment F3); reset audits only one direction (experiment F7); a forwarded-set reset skips NR3 and NR7 (security); NAE2 lost its two branches (test); no check before run 2 that prompt 1's condition is unchanged (test T6); no store-wide oracle for the $50 (test T5); deny-list gaps (staff, test, security, privacy); NR13's comparison has no pairing rule (test); NR25's synthetic cases unnamed (test); NR1's token rule (test); shared subscription during paid runs (staff); build provenance (staff, verified against phase 4's KTD4); no outer retention limit (privacy); no `--record-to` ban (security); the public construct statement (PM, experiment); reset count and wording (PM); NR22 unused (PM).
+
+**Verification.** The exit contract and `exit_code` (script lines 35-51, 1882-1888); LS45 stops `condition_changed` before the prompt checks when `frozen` is null (`plan-and-cost.md`); `pql_build` and `subject_digest` fields (`json-shapes.md:178-179`); phase 4 KTD4's cgo-off scratch build. All accepted.
+
+| # | finding | raised-by | verify | disposition |
+|---|---|---|---|---|
+| 39 | Close rule cannot be met | PM, staff, test, experiment | accept: `exit_code` returns 4 or 3 on a permanent store | fixed in round 2 |
+| 40 | Engine-defect path vs `pql` freeze | PM, staff, test, experiment | accept: NR4, NR24, NR18 against NR21 | fixed in round 2 |
+| 41 | Oracle after a reset | test, experiment | accept: NR25 reads current sets; condition per trial in the launch record | fixed in round 2 |
+| 42 | One-sided near-threshold stratum | experiment | accept | fixed in round 2 |
+| 43 | Credential custody partly closed | security | accept: Execution profile vs NR8 | fixed in round 2 |
+| 44 | Untrusted content reaches the lead session | security | accept | fixed in round 2 |
+| 45 | Lead session log unbounded | privacy | accept | fixed in round 2 |
+
+**Round 2 outcome.** The owner decided credential handling on 2026-12-21: the lead session runs each credentialed command with a keychain read inside it, and the owner accepts that a same-user agent could read the keychain (NKD18, NR23). Row 43 is closed by that decision plus the value-shape and fixed-string searches. Every other round-2 finding is fixed: the close rule (NR25, Success Criteria), the engine-fix exception and `pql_build` check (NR4, NR14, NR18, NR21, NR24), per-condition recomputation (NR4, NR25), the two-sided near-threshold read (NR15), scripted packets and extracts with a fixed reader record (NR15, NR16), and each Minor and Nit. The revised plan goes to a round-3 delta with product, staff, test, experiment and security.
