@@ -157,3 +157,36 @@ Minors and Nits: run 2 has no replacement headroom (PM, experiment); the second 
 | 45 | Lead session log unbounded | privacy | accept | fixed in round 2 |
 
 **Round 2 outcome.** The owner decided credential handling on 2026-12-21: the lead session runs each credentialed command with a keychain read inside it, and the owner accepts that a same-user agent could read the keychain (NKD18, NR23). Row 43 is closed by that decision plus the value-shape and fixed-string searches. Every other round-2 finding is fixed: the close rule (NR25, Success Criteria), the engine-fix exception and `pql_build` check (NR4, NR14, NR18, NR21, NR24), per-condition recomputation (NR4, NR25), the two-sided near-threshold read (NR15), scripted packets and extracts with a fixed reader record (NR15, NR16), and each Minor and Nit. The revised plan goes to a round-3 delta with product, staff, test, experiment and security.
+
+## Round 3 (delta, 2026-12-21)
+
+**Target:** the plan at `67ea3be5`, against `0f2b5363`. Lenses: product, staff engineer, test, security, experiment (privacy not re-run: its round-2 findings were Medium and Low, and the round-2 fix for its Medium, scripted packets so the lead session reads no trial content, is what security re-checked). All runtime=claude, briefed by path. `repo-state-check` compare exit 0.
+
+**Round-2 closure.** Every lens confirmed rows 39 to 45 closed in substance; security confirmed rows 43 and 44.
+
+**New findings.** No Blocker, Critical or High.
+
+- **Major: exit 4 hides incomplete items** (PM, test, experiment). The script ranks owner review above incomplete (`exit_code`, lines 1882-1888), so "explained, for 3; ruled, for 4" leaves an exit-4 run's unevaluated items unexplained.
+- **Major: the engine-defect ruling cannot be blind** (PM, experiment; staff and test as Minor). Run scorecards and NR15's near-threshold stratum show verdicts before any defect is found.
+- **Major: NR25's mutation clause reads backwards and does not test the per-condition lookup** (test, experiment). Missing cases: a negative control, a limit-ended held trial, a non-served emission, an earlier-pool pair under the current-sets mutation, and binding of the kept sets to the LS11 condition digest.
+- **Major: NR11's charged-total oracle** (test; staff as Minor). It omits launch failures' reported cost (LS43, `case-068`) and compares against records that plan-only and interrupted runs never write (LS34).
+- **Major: re-comparing an earlier run after a later run exits 1** (staff). `belongs_to_run` (lines 1264-1274) claims later launches, which then read `launch_not_in_record`.
+- **Major: the scripted extract can hide missed harness evidence** (staff). Nothing says what it keeps, where it lives or how it is tested.
+- **Medium: no response to a credential-search hit** (security).
+- **Medium: non-Anthropic runtimes on the phase machine can read private files** (security). NR26 checks briefs, not what a worker reads.
+- Minors and Lows: the lead session itself during paid runs; persistent exit 2; `--before` selects by time; re-measured prompt count; split run 2 holds back one worst case per run; route a missed-R30 ruling to the defect path; P0 boundary; harness-side rows read for every prompt; NR23's process clause, file-name-only searches, assignment-form patterns, stdin patterns, a key file outside the keychain; reader tool-name field limited to served names; reader read confinement; comparison output holds no result text; kept sets needed after run 1, not only at close; NR8 re-check against the served list; NR9's figure; NF1 and the diagram still show one setup run; NR4's exception scope; NR18's limit wording; NR1's one-word tool names.
+
+**Verification.** `exit_code` and `belongs_to_run` read in the script; LS43's launch-failure charge (`plan-and-cost.md`, `case-068`); LS34's runs that write no record (`trials.md`). All accepted.
+
+| # | finding | raised-by | verify | disposition |
+|---|---|---|---|---|
+| 46 | Exit 4 hides incomplete items | PM, test, experiment | accept | fixed in round 3 |
+| 47 | Engine-defect ruling cannot be blind | PM, experiment, staff, test | accept | fixed in round 3 |
+| 48 | NR25 mutation clause and missing cases | test, experiment | accept | fixed in round 3 |
+| 49 | Charged-total oracle | test, staff | accept: LS43, LS34 | fixed in round 3 (NR11) |
+| 50 | Re-comparison exits 1 | staff | accept: `belongs_to_run` | fixed in round 3 (NR25, NR15) |
+| 51 | Extract can hide harness evidence | staff | accept | fixed in round 3 |
+| 52 | No response to a credential hit | security | accept | fixed in round 3 |
+| 53 | Non-Anthropic runtimes can read private files | security | accept | owner decision: a Claude agent writes the code, agy gives the one review with public paths, residual accepted (NKD19, NR5) |
+
+**Round 3 outcome.** The owner decided on 2026-12-21 that a Claude agent writes the phase's code and agy gives the one different-model review with public paths only, accepting that agy could read private files during it (NKD19, NR5). Every other round-3 finding is fixed: the clean rule over the report's lists (NR25, NR21), the defect rule fixed in advance by the fields the judge reads (NR21), the named fixtures and the sets file bound to the condition digest (NR25, NR4), the charged total with launch failures and reports (NR11), one comparison per run with later launches left out (NR25, NR15), the extract's contents and tests (NR15, NR25), the response to a credential hit (NR23, NR21), and each Minor and Low. Round 4: staff engineer and test lenses on the round-3 edits, at the owner's choice.
