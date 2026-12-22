@@ -487,8 +487,9 @@ func (*incompleteBody) Close() error { return nil }
 func TestTimeBoundsAndUpstreamExit(t *testing.T) {
 	for _, phase := range []string{"headers", "body"} {
 		t.Run(phase, func(t *testing.T) {
-			ended := make(chan struct{})
+			entered, ended := make(chan struct{}), make(chan struct{})
 			upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				close(entered)
 				defer close(ended)
 				if phase == "body" {
 					w.WriteHeader(200)
@@ -521,10 +522,28 @@ func TestTimeBoundsAndUpstreamExit(t *testing.T) {
 			if err := h.Stop(); err != nil {
 				t.Fatal(err)
 			}
+			// httptest's Close returns only when every handler has returned, and
+			// a handler returns only when the relay has ended its upstream
+			// request. A bounded wait on Close therefore detects a leaked upstream
+			// goroutine without assuming the handler ran: on a loaded runner the
+			// bounds can expire before the request reaches it.
+			closed := make(chan struct{})
+			go func() { upstream.Close(); close(closed) }()
 			select {
-			case <-ended:
+			case <-closed:
 			case <-time.After(10 * time.Second):
 				t.Fatal("upstream goroutine leaked")
+			}
+			select {
+			case <-entered:
+				<-ended
+			default:
+				// The request never reached the handler. That is a legitimate
+				// ending for the headers phase, where nothing was answered, but
+				// the body phase needs its partial response.
+				if phase == "body" {
+					t.Fatal("upstream handler never ran")
+				}
 			}
 			if len(s.ex) != 1 || s.ex[0].Closed != "bound" || s.ex[0].Cause != "exchange_bound" {
 				t.Fatal(s.ex)
