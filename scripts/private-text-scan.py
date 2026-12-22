@@ -162,10 +162,15 @@ def load_entries(path):
     entries = [e for e in entries if e and not e.startswith('#')]
     if not entries:
         raise Refused('the list has no entries')
-    invisible = sum(1 for e in entries if any(unicodedata.category(c) in ('Cc', 'Cf') for c in e))
-    if invisible:
-        raise Refused(f'{invisible} list {"entry holds" if invisible == 1 else "entries hold"} a control or format character')
+    refuse_invisible(entries, 'list entry', 'list entries')
     return entries
+
+
+def refuse_invisible(items, singular, plural):
+    """Refuse, by count only, any item holding a control or format character."""
+    invisible = sum(1 for e in items if any(unicodedata.category(c) in ('Cc', 'Cf') for c in e))
+    if invisible:
+        raise Refused(f'{invisible} {singular if invisible == 1 else plural} hold{"s" if invisible == 1 else ""} a control or format character')
 
 
 def search_deny(paths, entries):
@@ -282,9 +287,11 @@ def cmd_leaks(args):
 def cmd_values(args):
     if '-' in args.paths:
         raise Refused('standard input holds the patterns, so it cannot also be searched')
-    patterns = [line for line in read_text('-').splitlines() if line]
+    text = read_bytes('-').decode('utf-8-sig', errors='replace')
+    patterns = [line for line in (l.strip() for l in text.splitlines()) if line]
     if not patterns:
         raise Refused('no patterns on standard input')
+    refuse_invisible(patterns, 'pattern', 'patterns')
     found = False
     tally = Tally()
     for path, text in read_searched(args.paths, tally):

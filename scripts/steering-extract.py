@@ -27,7 +27,9 @@ Modes:
   pool on the side that would change it. The owner's trial for a prompt is its
   current pool's lowest-ranked trial. It prints, per plan prompt, whether the
   near-threshold rule could be evaluated: the current pool's counted trials equal
-  the declared count.
+  the declared count. `select` needs a store whose prompts are all named by the
+  plan: a prompt retired from the subject file leaves pools the specification
+  keeps as not judged (LS9), and such a store is refused rather than sampled.
 - `extract` writes, for each selected trial, a file holding only allow-listed
   members: the condition and its sets, every call from the record, the
   transcript's own tool-use emissions (each one's name, its assistant message's
@@ -575,6 +577,9 @@ def mode_check(args):
     return 0
 
 
+MODE_HELP = {"select": "Select the reader's sample. Needs a store whose prompts are all named by the plan: a prompt retired from the subject file leaves pools LS9 keeps as not judged, and such a store is refused rather than sampled."}
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description="Reader sample, extract, owner packets and reader-output check for a steering grade run.")
     modes = parser.add_subparsers(dest="mode", required=True)
@@ -583,7 +588,7 @@ def build_parser():
             ("extract", ("store", "sets", "selection", "out")),
             ("packet", ("store", "selection", "out")),
             ("check", ("selection", "store", "sets", "served", "reader-output"))):
-        sub = modes.add_parser(name)
+        sub = modes.add_parser(name, help=MODE_HELP.get(name), description=MODE_HELP.get(name))
         for option in options:
             sub.add_argument("--" + option, required=True)
     return parser

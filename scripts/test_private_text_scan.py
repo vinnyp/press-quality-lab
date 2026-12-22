@@ -472,6 +472,22 @@ class ValuesTests(Scan):
         self.assertEqual(out, f'{hit}\n2 file(s), 52 byte(s) searched\n')
         self.assert_no_marker(out, err)
 
+    def test_patterns_starting_with_a_byte_order_mark_find_their_first_value(self):
+        f = self.write('hit.log', 'a line with zqxmarker-FIRST inside\n')
+        code, out, err = run('values', f, stdin='\ufeffzqxmarker-FIRST\nother\n')
+        self.assertEqual(code, 1, out + err)
+        self.assertIn(f'{f}\n', out)
+        self.assert_no_marker(out, err)
+
+    def test_a_pattern_holding_a_zero_width_space_is_refused_by_count_only(self):
+        f = self.write('t.log', 'text\n')
+        self.assert_refused(['values', f], '1 pattern holds a control or format character', 'fine\nzqxmarker\u200balpha\n')
+
+    def test_empty_input_is_refused_in_leaks_and_values(self):
+        empty = self.write('empty.txt', '')
+        self.assert_refused(['leaks', '--var', 'SYNTH_KEY', empty], NO_BYTES)
+        self.assert_refused(['values', empty], NO_BYTES, 'zqxpattern\n')
+
     def test_empty_standard_input_refuses(self):
         f = self.write('t.log', 'text\n')
         for stdin in ('', '\n\n'):
