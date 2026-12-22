@@ -36,6 +36,13 @@ cost, a recovery pass's report and an owner-reconciled run included). A sets che
 a plan that lists no prompt and a charged total of an empty store and a ledger with no
 run are not evaluated (exit 3), never clean.
 
+It also proves the judge-input members of an observation record (models, declared count, tier, the uniqueness of
+an index in a pool), a moved pool's served model (never `<synthetic>`), sampling and own entry, a recovered trial's
+pool and prompt, the derivation of transcript_truncated as errata E-17 to E-19 read it (an unreadable assistant or
+user event, a stored line that is one JSON object, and a stored truncation after a harness stop that no line shows,
+which stays unverified), the decimal string rule for stored dollar amounts, the frozen lists' file sequence, the
+build check of failed and stopped launches, the charged total's refusal of an unreadable run, and the cost bound.
+
 It also proves that a trial's end agrees with its errored row (harness_stop and
 interrupt only with a row), that the sets entry a trial is judged by is the trial's
 own (its prompt, its launch record's condition or the served-model pool rebuilt from
@@ -43,6 +50,15 @@ it, and the text the transcript sent), that a launch stopped at a condition chan
 rebuilds under the frozen list before the stop recorded its new one, and that a launch
 record with no worst case is refused. What it does not prove: that the engine writes
 these combinations, or the framing that precedes the prompt text in the sent message.
+
+It also proves the checks the grade script shares with the phase 7 comparison, one case for each guarded rule: each member of a
+stored record's trial summary and launch-failure entry against the observation and launch records, the entry order, a launch
+listed twice or as the wrong class and a member missing or extra; the record's stop row against a stopped launch, the tool-list
+check, a model change and a launch failure; a call_mismatch reaching the owner whichever way a trial shows it; the first call,
+the refusal counts and the journal's order, outcome and windows; a cap refusal against the per-tool cap and the cap on all tools;
+each limit and the advisory that stands in for a difference; and the transcript's digest, size and seq, the trial's wall time, and
+the launch status, prompt-sent mark and launch number of a launch directory. Each case pins the difference kinds and, where the
+script prints one, the detail.
 """
 import copy
 import hashlib
@@ -52,6 +68,7 @@ import shutil
 import subprocess
 import sys
 import os
+import re
 import tempfile
 import unittest
 from decimal import Decimal
@@ -190,13 +207,18 @@ class Fixture(unittest.TestCase):
     def edit_observation(self, trial, change):
         self.edit_json('%d/observation.json' % trial, change)
 
-    def edit_transcript(self, trial, change):
-        """Rewrite a trial's transcript lines, renumber them and keep its reference true."""
+    def edit_transcript(self, trial, change, renumber=True, refer=True):
+        """Rewrite a trial's transcript lines, renumber them and keep its reference true. With `renumber` false the lines
+        keep the seq the change gave them; with `refer` false the observation record keeps its old digest and byte count,
+        so the stored reference no longer matches the file."""
         path = self.store / str(trial) / 'transcript.jsonl'
         rows = change(read_lines(path))
-        for number, row in enumerate(rows):
-            row['seq'] = number
+        if renumber:
+            for number, row in enumerate(rows):
+                row['seq'] = number
         write_lines(path, rows)
+        if not refer:
+            return
         data = path.read_bytes()
 
         def refer(observation):
@@ -238,6 +260,7 @@ class Fixture(unittest.TestCase):
 
         def record(observation):
             observation['calls'].append({'message': planted['message'], 'name': name, 'arguments_sha256': compare.digest_of(arguments), 'fate': outcome})
+            observation['models'].append(MODEL)
             if outcome in ('undeclared', 'cap'):
                 observation['refusals'][outcome] += 1
         self.edit_observation(trial, record)
@@ -272,12 +295,14 @@ class Fixture(unittest.TestCase):
     # --- adding launches ----------------------------------------------------
 
     def renumber(self, number):
-        """Make every file of launch directory `number` say it is that launch."""
+        """Make every file of launch directory `number` say it is that launch, and take the pool index of that number, so
+        that a copy of a launch is not a second trial of its source's pool with the same index."""
         for name in ('launch.json', 'observation.json', 'sent.json'):
             path = self.store / str(number) / name
             if path.exists():
                 value = json.loads(path.read_text())
                 value['launch'] = number
+                value['index'] = number
                 path.write_text(json.dumps(value))
 
     def add_launch(self, number, source):
@@ -315,6 +340,57 @@ class Fixture(unittest.TestCase):
         self.edit_observation(trial, lambda o: o.update(end='interrupt', errored_row='operator_interrupt', outcome='not_held',
                                                         cost_reported=None, cost_charged='5.78'))
 
+    def reset(self):
+        """The fixture store and sets again, as setUp made them, for a case that edits the store more than once."""
+        shutil.rmtree(self.store)
+        shutil.copytree(FIXTURE / 'store', self.store)
+        self.sets = json.loads((FIXTURE / 'sets.json').read_text())
+
+    def plant_calls(self, trial, name, count, outcome='forwarded'):
+        for number in range(count):
+            self.plant_call(trial, name, {'n': number}, outcome)
+
+    def add_unfinished(self, number, status, cost=None, **launch_members):
+        """Launch `number` is a copy of launch 2's launch record alone, as a launch that never reached its prompt: it is
+        `stopped` (default stop condition_changed) or `launch_failed` (default row launch_helper), with the members given."""
+        shutil.copytree(self.store / '2', self.store / str(number))
+        for name in ('observation.json', 'sent.json', 'transcript.jsonl', 'process.json'):
+            (self.store / str(number) / name).unlink()
+        members = {'launch': number, 'status': status, 'cost': cost,
+                   'stop': 'condition_changed' if status == 'stopped' else None,
+                   'row': 'launch_helper' if status == 'launch_failed' else None}
+        members.update(launch_members)
+        self.edit_json('%d/launch.json' % number, lambda launch: launch.update(members))
+        stamp = compare.parse_time('2026-12-20T01:21:00Z')
+        os.utime(self.store / str(number) / 'launch.json', (stamp, stamp))
+
+    def add_stopped(self, number, cost=None, **launch_members):
+        self.add_unfinished(number, 'stopped', cost, **launch_members)
+
+    def add_launch_failure(self, number, row='launch_helper', cost=None, **launch_members):
+        self.add_unfinished(number, 'launch_failed', cost, row=row, **launch_members)
+
+    def record_with(self, edit=None, launches=None, failures=(), stop=None, spent=None):
+        """The stored record of write_record, with a launch failure entry for each launch of `failures` (its prompt and row
+        from its launch record), a stop row of kind `stop`, a literal `spent` and then `edit(steering)`."""
+        record = self.write_record(launches)
+        value = json.loads(record.read_text())
+        steering = value['steering']
+        for number in failures:
+            launch = json.loads((self.store / str(number) / 'launch.json').read_text())
+            steering['launch_failures'].append({'launch': number, 'prompt': launch['prompt'], 'row': launch['row']})
+        if stop is not None:
+            steering['stop'] = {'kind': stop, 'prompt': None, 'tool': None}
+        if spent is not None:
+            steering['spent'] = spent
+        if edit is not None:
+            edit(steering)
+        record.write_text(json.dumps(value))
+        return record
+
+    def compare_record(self, *extra, **record_args):
+        return self.compare_runs([self.ledger_run('run1', record=self.record_with(**record_args))], 'run1', *extra)
+
     def charged(self, *trials):
         return format(sum(Decimal(json.loads((self.store / str(t) / 'observation.json').read_text())['cost_charged']) for t in trials), 'f')
 
@@ -335,6 +411,21 @@ class Fixture(unittest.TestCase):
         self.sets[digest] = entry
         return digest
 
+    def serve_models(self, trial, models, stored=None):
+        """The trial's assistant messages, in order, name `models` in the transcript, and its observation record stores
+        `stored` (default: the same)."""
+        def change(rows):
+            ordinals = {}
+            for row in rows:
+                value = row.get('value')
+                if row['channel'] == 'stdout' and isinstance(value, dict) and value.get('type') == 'assistant':
+                    identifier = value['message']['id']
+                    ordinals.setdefault(identifier, len(ordinals))
+                    value['message']['model'] = models[ordinals[identifier]]
+            return rows
+        self.edit_transcript(trial, change)
+        self.edit_observation(trial, lambda o: o.update(models=list(models if stored is None else stored)))
+
     def serve_by_other_model(self, trial, served='claude-other-model'):
         """The trial was served by another model and moved to that model's pool (LS31, LS32): its observation names the
         launch condition's entry rebuilt under claude-other-model, which no launch of the store names; `served` is the model
@@ -342,7 +433,8 @@ class Fixture(unittest.TestCase):
         old = self.condition(trial)
         digest = condition_digest(self.sets[old], model='claude-other-model')
         self.sets[digest] = copy.deepcopy(self.sets[old])
-        self.edit_observation(trial, lambda o: o.update(condition=digest, models=[served] * 3))
+        self.edit_observation(trial, lambda o: o.update(condition=digest))
+        self.serve_models(trial, [served] * 3)
         return digest
 
     def move_to_pool(self, trial, **changes):
@@ -501,19 +593,45 @@ class Rebuild(Fixture):
         self.assertEqual(sorted(item['kind'] for item in report['incomplete']), ['launch_stopped', 'stop_kind_unread'])
         self.assertEqual(report['sets'], {'entries': 2, 'reproduced': 2, 'without_launch': 0})
 
+    def test_two_frozen_lists_recorded_in_the_same_second_are_ordered_by_their_file_sequence_not_their_times(self):
+        # frozen-1.json is the plan's list and frozen.json the one the stop recorded, both stamped to the same second; the trials
+        # ran after both, so under the newer list, and the stopped launch was built under the plan's
+        original = copy.deepcopy(self.sets)
+        (self.store / 'frozen.json').rename(self.store / 'frozen-1.json')
+        plan_list = json.loads((self.store / 'frozen-1.json').read_text())
+        plan_list['recorded'] = '2026-12-20T01:20:00Z'
+        (self.store / 'frozen-1.json').write_text(json.dumps(plan_list))
+        (self.store / 'frozen.json').write_text(json.dumps(dict(plan_list, digest='a' * 64)))
+        shutil.copytree(self.store / '1', self.store / '3')
+        for name in ('observation.json', 'sent.json', 'transcript.jsonl', 'process.json'):
+            (self.store / '3' / name).unlink()
+        self.edit_json('3/launch.json', lambda launch: launch.update(launch=3, status='stopped', stop='condition_changed'))
+        stamp = compare.parse_time('2026-12-20T01:30:05Z')
+        os.utime(self.store / '3' / 'launch.json', (stamp, stamp))
+        for trial in (1, 2):
+            entry = self.sets.pop(self.condition(trial))
+            digest = condition_digest(entry, served='a' * 64)
+            self.sets[digest] = entry
+            self.adopt(trial, digest)
+        self.sets[GO_LOOKUP] = original[GO_LOOKUP]
+        code, report, _, err = self.compare(launches=[1, 2])
+        self.assertEqual((code, err), (3, ''))
+        self.assertEqual(report['differences'], [])
+        self.assertEqual(sorted(item['kind'] for item in report['incomplete']), ['launch_stopped', 'stop_kind_unread'])
+        self.assertEqual(report['sets'], {'entries': 3, 'reproduced': 3, 'without_launch': 0})
+
     def test_a_launch_record_without_a_worst_case_is_refused_never_defaulted(self):
         self.edit_json('1/launch.json', lambda launch: launch.pop('worst_case'))
         code, report, out, err = self.compare()
         self.assertEqual((code, out), (2, ''))
         self.assertIn('launch 1: the launch record has no decimal worst_case', err)
 
-    def test_an_entry_used_by_a_trial_that_no_launch_names_is_incomplete(self):
+    def test_an_entry_that_only_a_moved_pool_trial_names_is_rebuilt_from_its_launch_record_and_counts_as_reproduced(self):
         # trial 1 was served by another model: its observation names that model's pool, which its launch record does not name
         self.serve_by_other_model(1)
         code, report, _, err = self.compare()
-        self.assertEqual((code, err, report['differences']), (3, '', []))
-        self.assertEqual([(item['trial'], item['kind']) for item in report['incomplete']], [(1, 'sets_entry_unverified')])
-        self.assertEqual(report['sets']['without_launch'], 1)
+        self.assertEqual((code, err, report['differences'], report['incomplete']), (0, '', [], []))
+        self.assertEqual(report['sets'], {'entries': 3, 'reproduced': 3, 'without_launch': 0})
 
     def test_a_trial_whose_condition_the_sets_file_lacks_is_refused(self):
         del self.sets[GO_ADD]
@@ -714,6 +832,15 @@ class RecoveryPass(Fixture):
                 code, report, _, err = self.compare_runs(self.runs(), 'run2')
                 self.assertEqual((code, err, report['differences'], report['trial_ids']), (4, '', [], [1]))
 
+    def test_a_recovered_trial_that_names_another_pool_or_prompt_than_its_launch_record_is_a_difference(self):
+        # LS32: a recovered trial saw no served model and stays in the pool its launch record names
+        self.edit_observation(1, lambda o: o.update(condition=GO_ADD))
+        code, report, _, err = self.compare_runs(self.runs(), 'run2')
+        self.assertEqual((code, err, self.kind_list(report)), (1, '', ['recovered_condition']))
+        self.edit_observation(1, lambda o: o.update(condition=GO_LOOKUP, prompt='add-item'))
+        code, report, _, err = self.compare_runs(self.runs(), 'run2')
+        self.assertEqual((code, err, self.kind_list(report)), (1, '', ['recovered_prompt']))
+
     def test_a_recovered_trial_with_a_charge_that_is_not_the_worst_case_is_a_difference(self):
         self.edit_observation(1, lambda o: o.update(cost_charged='1'))
         code, report, _, _ = self.compare_runs(self.runs(), 'run2')
@@ -743,8 +870,19 @@ class RecoveryPass(Fixture):
         self.edit_observation(3, lambda o: o.update(ended=RECOVERED_AT))
         self.add_launch(4, 1)
         self.edit_observation(4, lambda o: o.update(ended='2026-11-30T00:00:00Z'))
+        # launch 5 is a launch failure recovery wrote before the pass started, with another Claude Code digest: not the pass's
+        self.make_launch_interrupted(5, 1)
+        self.edit_json('5/launch.json', lambda launch: launch['claude_code'].update(digest='d' * 64))
+        stamp = compare.parse_time('2026-11-30T00:00:00Z')
+        os.utime(self.store / '5' / 'launch.json', (stamp, stamp))
         code, out, err = self.build_check()
-        self.assertEqual((code, err, out), (0, '', 'build check: clean, 1 trial(s)\n'))
+        self.assertEqual((code, err, out), (0, '', 'build check: clean, 1 trial(s) and 1 failed or stopped launch(es)\n'))
+        self.edit_json('2/launch.json', lambda launch: launch['claude_code'].update(digest='e' * 64))
+        stamp = compare.parse_time(RECOVERED_AT)  # a launch failure is dated by its file's time, which the edit moved
+        os.utime(self.store / '2' / 'launch.json', (stamp, stamp))
+        code, out, err = self.build_check()
+        self.assertEqual((code, err), (1, ''))
+        self.assertIn('launch 2: claude_code_digest', out)
 
 
 class TwoRecoveryPasses(Fixture):
@@ -771,10 +909,11 @@ class TwoRecoveryPasses(Fixture):
 
 class ListsWhateverTheExit(Fixture):
     def prepare(self):
-        # trial 1 ends at a turn limit, recorded not held: for the owner. Trial 2's pool is named by no launch: incomplete.
+        # trial 1 ends at a turn limit, recorded not held: for the owner. Launch 3 is stopped at a condition change: incomplete.
         self.end_at(1, 'turn_limit')
         self.edit_observation(1, lambda o: o.update(outcome='not_held'))
-        self.serve_by_other_model(2)
+        self.make_launch_interrupted(3, 2)
+        self.edit_json('3/launch.json', lambda launch: launch.update(row=None, stop='condition_changed', status='stopped'))
 
     def args(self, *extra):
         runs = [self.ledger_run('run1', record=self.write_record())]
@@ -785,11 +924,11 @@ class ListsWhateverTheExit(Fixture):
         code, report, _, _ = self.compare()
         self.assertEqual((code, report['differences']), (4, []))
         self.assertEqual([item['kind'] for item in report['owner_review']], ['end_kind'])
-        self.assertEqual([item['kind'] for item in report['incomplete']], ['sets_entry_unverified'])
+        self.assertEqual([item['kind'] for item in report['incomplete']], ['launch_stopped', 'stop_kind_unread'])
         text_code, text, _ = run_script(*self.args())
         self.assertEqual(text_code, 4)
         self.assertIn('owner review [end_kind] trial 1:', text)
-        self.assertIn('incomplete: [sets_entry_unverified] trial 2:', text)
+        self.assertIn('incomplete: [launch_stopped] trial 3:', text)
 
     def test_both_are_still_listed_when_a_difference_makes_the_exit_one(self):
         self.prepare()
@@ -798,11 +937,11 @@ class ListsWhateverTheExit(Fixture):
         self.assertEqual(code, 1)
         self.assertIn('cost_charged', self.kind_list(report))
         self.assertEqual([item['kind'] for item in report['owner_review']], ['end_kind'])
-        self.assertEqual([item['kind'] for item in report['incomplete']], ['sets_entry_unverified'])
+        self.assertEqual([item['kind'] for item in report['incomplete']], ['launch_stopped', 'stop_kind_unread'])
         text_code, text, _ = run_script(*self.args())
         self.assertEqual(text_code, 1)
         self.assertIn('owner review [end_kind] trial 1:', text)
-        self.assertIn('incomplete: [sets_entry_unverified] trial 2:', text)
+        self.assertIn('incomplete: [launch_stopped] trial 3:', text)
 
 
 ARGUMENT_MARKER = 'SYNTHETIC_ARGUMENT_MARKER_7c1f'
@@ -1041,6 +1180,37 @@ class BuildCheck(Fixture):
         code, out, err = self.check()
         self.assertEqual((code, err), (0, ''))
 
+    def unfinished(self, number, status):
+        """Launch `number` is a launch of the run that never reached its prompt: failed, or stopped at a condition change."""
+        self.make_launch_interrupted(number, 2)
+        if status == 'stopped':
+            self.edit_json('%d/launch.json' % number, lambda launch: launch.update(row=None, stop='condition_changed', status='stopped'))
+        else:
+            self.edit_json('%d/launch.json' % number, lambda launch: launch.update(row='launch_subject'))
+
+    def test_a_failed_or_stopped_launch_of_the_run_is_checked_for_the_claude_code_digest_too(self):
+        for status in ('launch_failed', 'stopped'):
+            with self.subTest(status):
+                self.setUp()
+                self.unfinished(3, status)
+                code, out, err = self.check()
+                self.assertEqual((code, err, out), (0, '', 'build check: clean, 2 trial(s) and 1 failed or stopped launch(es)\n'))
+                self.edit_json('3/launch.json', lambda launch: launch['claude_code'].update(digest='e' * 64))
+                code, out, err = self.check()
+                self.assertEqual((code, err), (1, ''))
+                self.assertIn('launch 3: claude_code_digest', out)
+                self.assertNotIn('launch 1', out)
+
+    def test_a_failed_launch_outside_the_runs_launch_range_is_not_read(self):
+        self.unfinished(3, 'launch_failed')
+        self.edit_json('3/launch.json', lambda launch: launch['claude_code'].update(digest='e' * 64))
+        runs = [self.ledger_run('run1', first_launch=1, record=self.write_record([1, 2])), self.ledger_run('run2', first_launch=3, report=self.tmp / 'x.json')]
+        code, out, err = self.check(runs, run='run1')
+        self.assertEqual((code, err, out), (0, '', 'build check: clean, 2 trial(s)\n'))
+        code, out, err = self.check(runs, run='run2')
+        self.assertEqual((code, err), (1, ''), 'a difference is reported though the run has no trial')
+        self.assertIn('launch 3: claude_code_digest', out)
+
     def test_a_run_with_no_trial_is_not_evaluated(self):
         runs = [self.ledger_run('run1', first_launch=1, record=self.write_record()), self.ledger_run('run2', first_launch=3, report=self.tmp / 'x.json')]
         code, out, err = self.check(runs, run='run2')
@@ -1119,6 +1289,39 @@ class ChargedTotal(Fixture):
         self.assertEqual((code, err), (0, ''))
         self.assertIn('reconciled 0.0303039', out)
 
+    def test_a_run_that_lists_both_a_record_and_a_report_is_refused_not_summed_by_its_record_alone(self):
+        report = self.write_report({'stop': None, 'trials': 0, 'launch_failures': 0, 'errored': 0, 'spent': '9', 'complete': False})
+        code, out, err = self.check([self.ledger_run('run1', record=self.write_record(), report=report)])
+        self.assertEqual((code, out, err), (2, '', 'error: ledger: run run1 has both a record and a report\n'))
+
+    def test_a_run_whose_spend_cannot_be_read_is_not_evaluated_and_never_counts_as_zero(self):
+        # run2 wrote no record and no report and carries no owner ruling: the store charges what run1 spent, and run2's spend is unknown
+        for label, run2 in (('a trial run', self.ledger_run('run2', first_launch=3)),
+                            ('a setup run', self.ledger_run('run2', kind='setup', first_launch=None))):
+            with self.subTest(label):
+                code, out, err = self.check([self.ledger_run('run1', record=self.write_record()), run2])
+                self.assertEqual((code, err), (3, ''))
+                self.assertIn('not evaluated', out)
+                self.assertIn('run2', out)
+                self.assertNotIn('run1', out)
+                self.assertNotIn('difference 0', out)
+
+    def test_an_empty_store_and_a_ledger_whose_only_run_has_no_spend_source_is_not_evaluated(self):
+        empty = self.tmp / 'empty-store'
+        empty.mkdir()
+        code, out, err = run_script('--charged-total', '--store', str(empty), '--ledger', str(self.write_ledger([self.ledger_run('run1', first_launch=None)])))
+        self.assertEqual((code, err), (3, ''))
+        self.assertIn('not evaluated', out)
+        self.assertIn('run1', out)
+
+    def test_an_empty_store_and_a_report_that_states_no_spend_is_evaluated_and_equal(self):
+        empty = self.tmp / 'empty-store'
+        empty.mkdir()
+        report = self.write_report(None)
+        code, out, err = run_script('--charged-total', '--store', str(empty), '--ledger', str(self.write_ledger([self.ledger_run('run1', first_launch=None, report=report)])))
+        self.assertEqual((code, err), (0, ''))
+        self.assertIn('difference 0', out)
+
 
 class EndKindAgainstTheRow(Fixture):
     """LS29 and json-shapes 22: harness_stop and interrupt come only with an errored row, and a trial is errored exactly when it has one."""
@@ -1159,14 +1362,56 @@ class ConditionOfTheTrial(Fixture):
     def test_a_trial_served_by_another_model_under_that_models_pool_of_its_launch_conditions_entry_is_no_difference(self):
         self.serve_by_other_model(1)
         code, report, _, err = self.compare()
-        self.assertEqual((err, report['differences']), ('', []))
-        self.assertEqual([item['kind'] for item in report['incomplete']], ['sets_entry_unverified'])
-        self.assertEqual(code, 3)
+        self.assertEqual((code, err, report['differences'], report['incomplete']), (0, '', [], []))
 
     def test_a_moved_pool_that_the_served_model_does_not_rebuild_is_a_difference(self):
         self.serve_by_other_model(1, served='claude-third-model')
         code, report, _, _ = self.compare()
         self.assertEqual((code, self.kind_list(report)), (1, ['condition_launch']))
+
+    def key_pool(self, trial, model, sampling=None):
+        """The trial's observation names a pool of its launch condition's entry rebuilt under `model` and `sampling`."""
+        old = self.condition(trial)
+        digest = condition_digest(self.sets[old], model=model, sampling=sampling)
+        self.sets[digest] = copy.deepcopy(self.sets[old])
+        self.edit_observation(trial, lambda o: o.update(condition=digest))
+        return digest
+
+    def test_a_pool_keyed_under_the_synthetic_model_is_no_served_model_and_its_entry_stays_unverified(self):
+        self.key_pool(1, '<synthetic>')
+        self.serve_models(1, ['<synthetic>', MODEL, MODEL])
+        self.edit_observation(1, lambda o: o.update(errored_row='model_service'))
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, self.kind_list(report)), (1, '', ['condition_launch']))
+        self.assertEqual([item['kind'] for item in report['incomplete']], ['sets_entry_unverified'])
+
+    def test_the_served_model_is_the_first_one_that_is_neither_synthetic_nor_the_plans_not_any_of_them(self):
+        models = ['claude-other-model', 'claude-third-model', 'claude-third-model']
+        self.key_pool(1, 'claude-other-model')
+        self.serve_models(1, models)
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, report['differences'], report['incomplete']), (0, '', [], []), 'the first model is the served one')
+        self.setUp()
+        self.key_pool(1, 'claude-third-model')
+        self.serve_models(1, models)
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, self.kind_list(report)), (1, '', ['condition_launch']), 'a later model is not')
+
+    def test_a_moved_pool_whose_sampling_is_not_the_launch_records_is_a_difference_though_the_pool_rebuilds_under_it(self):
+        sampling = {'seed': 7, 'mode': 'synthetic'}
+        self.key_pool(1, 'claude-other-model', sampling=sampling)
+        self.serve_models(1, ['claude-other-model'] * 3)
+        self.edit_observation(1, lambda o: o.update(sampling=sampling))
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, self.kind_list(report)), (1, '', ['sampling']))
+        self.assertEqual([item['kind'] for item in report['incomplete']], ['sets_entry_unverified'])
+
+    def test_a_moved_pool_entry_that_does_not_rebuild_to_its_key_is_refused_naming_the_prompt(self):
+        self.serve_by_other_model(1)
+        self.sets[self.condition(1)]['text'] += ' Also say hello.'
+        code, report, out, err = self.compare()
+        self.assertEqual((code, out), (2, ''))
+        self.assertEqual(err, 'error: sets file: the entry for prompt look-up-item does not reproduce its condition digest as launch 1 rebuilds it under the served model and sampling\n')
 
     def test_a_transcript_that_sent_another_text_than_the_sets_entry_holds_is_a_difference_naming_no_text(self):
         self.move_to_pool(1, text=LOOKUP_TEXT + ' Also say hello.')
@@ -1259,6 +1504,988 @@ class LedgerMemberRefusals(Fixture):
             with self.subTest(label):
                 code, report, out, err = self.compare_runs(runs, 'run1')
                 self.assertEqual((code, out, err), (2, '', expected))
+
+
+class JudgeInputFields(Fixture):
+    """The members of an observation record the judge reads (json-shapes 22: models, declared_count, tier, index) are
+    recomputed, so a clean exit does not vouch for them unchecked."""
+
+    def test_the_models_are_the_first_line_of_each_assistant_message_in_order(self):
+        # message 0 has two stream lines: the second names another model, which no one reads
+        def change(rows):
+            lines = [r for r in rows if r['channel'] == 'stdout' and isinstance(r.get('value'), dict) and r['value'].get('type') == 'assistant']
+            lines[1]['value']['message']['model'] = 'claude-late-model'
+            return rows
+        self.edit_transcript(1, change)
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, report['differences']), (0, '', []))
+
+    def test_models_that_the_transcript_does_not_hold_are_a_difference(self):
+        for label, models in (('too few', [MODEL, MODEL]), ('another model', [MODEL, MODEL, 'claude-other-model']), ('another order', [MODEL, 'claude-other-model', MODEL]), ('null', None)):
+            with self.subTest(label):
+                self.setUp()
+                self.edit_observation(1, lambda o: o.update(models=models))
+                code, report, _, err = self.compare()
+                self.assertEqual((code, err, self.kind_list(report)), (1, '', ['models']))
+
+    def test_a_synthetic_message_is_a_stored_model_and_its_omission_is_a_difference(self):
+        self.serve_models(1, ['<synthetic>', MODEL, MODEL])
+        self.edit_observation(1, lambda o: o.update(errored_row='model_service'))
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, report['differences']), (0, '', []))
+        self.edit_observation(1, lambda o: o.update(models=[MODEL, MODEL]))
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, self.kind_list(report)), (1, '', ['models']))
+
+    def test_a_model_that_is_empty_too_long_or_outside_the_alphabet_is_stored_as_unrecognised_and_a_64_character_one_is_kept(self):
+        for label, model, stored in (('empty', '', 'unrecognised'), ('65 characters', 'm' * 65, 'unrecognised'), ('a space', 'claude model', 'unrecognised'),
+                                     ('64 characters', 'm' * 64, 'm' * 64), ('colon and underscore', 'a_b:c.d-e', 'a_b:c.d-e')):
+            with self.subTest(label):
+                self.setUp()
+                self.serve_models(1, [MODEL, MODEL, model], stored=[MODEL, MODEL, stored])
+                code, report, _, err = self.compare()
+                self.assertEqual((code, err, report['differences']), (0, '', []), 'the recomputed stored form matches')
+                self.edit_observation(1, lambda o: o.update(models=[MODEL, MODEL, model]))
+                code, report, _, err = self.compare()
+                expected = [] if stored == model else ['models']
+                self.assertEqual((code, self.kind_list(report)), ((1 if expected else 0), expected), 'the raw form is stored only when it is a model id')
+
+    def test_a_declared_count_other_than_its_sets_entrys_is_a_difference(self):
+        self.edit_observation(1, lambda o: o.update(declared_count=17))
+        code, report, out, err = self.compare()
+        self.assertEqual((code, err, self.kind_list(report)), (1, '', ['declared_count']))
+        self.assertEqual(self.details(report, 'declared_count'), "the record's declared_count is 17, its sets entry's is 16")
+
+    def test_a_tier_other_than_live_is_a_difference_on_a_trial_and_on_a_recovered_trial(self):
+        self.edit_observation(1, lambda o: o.update(tier='scripted'))
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, self.kind_list(report)), (1, '', ['tier']))
+        self.edit_observation(1, lambda o: o.update(tier='live'))
+        self.make_recovered(1)
+        self.edit_observation(1, lambda o: o.update(tier='scripted'))
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, self.kind_list(report)), (1, '', ['tier']))
+
+    def test_two_trials_of_one_pool_with_the_same_index_are_a_difference_for_each_and_other_pools_may_repeat_it(self):
+        self.add_launch(3, 1)
+        self.edit_observation(3, lambda o: o.update(index=1))
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, report['differences']), (0, '', []), 'trial 2 of another pool also holds index 0')
+        self.edit_observation(3, lambda o: o.update(index=0))
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, [(d['kind'], d['trial']) for d in report['differences']]), (1, '', [('trial_index', 1), ('trial_index', 3)]))
+
+    def test_the_help_and_the_report_say_what_a_clean_exit_does_not_cover(self):
+        code, report, _, _ = self.compare()
+        self.assertEqual(code, 0)
+        text = ' '.join(report['not_measurable'])
+        for member in ('events', 'upstream'):
+            self.assertIn(member, text)
+        code, out, err = run_script('--help')
+        self.assertEqual((code, err), (0, ''))
+        self.assertNotIn('evaluated in full', out)
+        self.assertIn('not recomputed', out)
+
+
+class TranscriptTruncation(Fixture):
+    """LS30's transcript_truncated as the errata E-17 to E-19 read it: the rows the stored stream shows, and the one it cannot."""
+
+    def stored_truncated(self, models=None):
+        """Trial 1 is stored as pql stops a truncated trial: end harness_stop, row transcript_truncated, not held."""
+        def change(observation):
+            observation.update(end='harness_stop', errored_row='transcript_truncated', outcome='not_held')
+            if models is not None:
+                observation['models'] = models
+        self.edit_observation(1, change)
+
+    def change_last_assistant(self, change):
+        def edit(rows):
+            line = [r for r in rows if r['channel'] == 'stdout' and isinstance(r.get('value'), dict) and r['value'].get('type') == 'assistant'][-1]
+            change(line['value'])
+            return rows
+        self.edit_transcript(1, edit)
+
+    def insert_before_result(self, **line):
+        def edit(rows):
+            at = next(i for i, r in enumerate(rows) if r['channel'] == 'stdout' and isinstance(r.get('value'), dict) and r['value'].get('type') == 'result')
+            rows.insert(at, dict(channel='stdout', **line))
+            return rows
+        self.edit_transcript(1, edit)
+
+    def test_an_assistant_event_whose_message_or_content_is_not_readable_is_truncated_and_a_readable_one_is_not(self):
+        cases = (
+            ('message not an object', lambda v: v.update(message='text'), True),
+            ('message null', lambda v: v.update(message=None), True),
+            ('message absent', lambda v: v.pop('message'), True),
+            ('content absent', lambda v: v['message'].pop('content'), True),
+            ('content null', lambda v: v['message'].update(content=None), True),
+            ('content a string', lambda v: v['message'].update(content='text'), True),
+            ('content an object', lambda v: v['message'].update(content={}), True),
+            ('content an empty array', lambda v: v['message'].update(content=[]), False),
+        )
+        for label, change, truncated in cases:
+            with self.subTest(label):
+                self.setUp()
+                self.change_last_assistant(change)
+                if truncated:
+                    # the unreadable message names no model: the record holds the two messages before it
+                    self.edit_observation(1, lambda o: o.update(models=[MODEL, MODEL]))
+                    code, report, _, err = self.compare()
+                    self.assertEqual((code, err, [(d['kind'], d['detail']) for d in report['differences']]),
+                                     (1, '', [('errored_row', 'the record has no row, the stored evidence shows transcript_truncated')]),
+                                     'the stored stream shows the row when the record holds none')
+                    self.stored_truncated(models=[MODEL, MODEL])
+                self.expect_clean_after_edit()
+
+    def expect_clean_after_edit(self):
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, report['differences'], report['incomplete']), (0, '', [], []))
+
+    def test_a_user_event_with_no_message_or_no_content_is_no_truncation_and_any_other_unreadable_one_is(self):
+        cases = (
+            ('no message', {}, False),
+            ('content absent', {'message': {'role': 'user'}}, False),
+            ('content null', {'message': {'role': 'user', 'content': None}}, False),
+            ('content an empty array', {'message': {'role': 'user', 'content': []}}, False),
+            ('message null', {'message': None}, True),
+            ('message a string', {'message': 'text'}, True),
+            ('content a string', {'message': {'role': 'user', 'content': 'text'}}, True),
+            ('content an object', {'message': {'role': 'user', 'content': {}}}, True),
+        )
+        for label, extra, truncated in cases:
+            with self.subTest(label):
+                self.setUp()
+                self.insert_before_result(value=dict(type='user', **extra))
+                if truncated:
+                    code, report, _, err = self.compare()
+                    self.assertEqual((code, err, self.kind_list(report)), (1, '', ['errored_row']))
+                    self.stored_truncated()
+                self.expect_clean_after_edit()
+
+    def test_a_stdout_line_stored_as_raw_is_no_truncation_when_it_is_one_json_object_and_is_when_it_is_anything_else(self):
+        cases = (
+            ('an object with a duplicate key', '{"a":1,"a":2}', False),
+            ('an object with a number outside binary64', '{"a":1e999}', False),
+            ('an object with a lone surrogate', '{"a":"\\ud800"}', False),
+            ('an object nested 2000 deep', '{"a":' * 2000 + '1' + '}' * 2000, False),
+            ('an array', '[1,2]', True),
+            ('a string', '"text"', True),
+            ('null', 'null', True),
+            ('an unfinished object', '{"a":', True),
+            ('an object with a NaN', '{"a":NaN}', True),
+            ('an object and more text', '{"a":1} {"b":2}', True),
+        )
+        for label, raw, truncated in cases:
+            with self.subTest(label):
+                self.setUp()
+                self.insert_before_result(raw=raw)
+                if truncated:
+                    code, report, _, err = self.compare()
+                    self.assertEqual((code, err, self.kind_list(report)), (1, '', ['errored_row']))
+                    self.stored_truncated()
+                self.expect_clean_after_edit()
+
+    def test_a_stored_truncation_that_the_stream_cannot_show_after_a_harness_stop_is_unverified_and_never_clean_or_a_difference(self):
+        # E-17: a line dropped at the 64 MiB bound is not in the store, and the bytes of the lines that are cannot be counted back
+        self.stored_truncated()
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, report['differences']), (3, '', []))
+        self.assertEqual([(item['trial'], item['kind']) for item in report['incomplete']], [(1, 'truncation_unverified')])
+        self.assertEqual(report['owner_review'], [])
+
+    def test_the_unverified_truncation_is_scoped_to_a_harness_stop_and_to_a_row_no_earlier_row_outranks(self):
+        # a stored truncation row on a trial that ended at its result is a difference: only pql's own stop explains an unseen cause
+        self.edit_observation(1, lambda o: o.update(errored_row='transcript_truncated'))
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, self.kind_list(report)), (1, '', ['errored_row']))
+        # the stream shows an earlier row (model_service): a stored truncation row ranks after it, so the record is wrong
+        self.setUp()
+        self.serve_models(1, [MODEL, MODEL, '<synthetic>'])
+        self.stored_truncated()
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, self.kind_list(report)), (1, '', ['errored_row']))
+        self.assertIn('model_service', self.details(report, 'errored_row'))
+        # the stream shows a later row (transcript_unclassified): the stored truncation outranks it, and is the one nothing shows
+        self.setUp()
+        self.insert_before_result(value={'type': 'result', 'subtype': 'success', 'is_error': 'no', 'total_cost_usd': 0.1})
+        self.stored_truncated()
+        self.edit_observation(1, lambda o: o.update(cost_reported=None, cost_charged='5.78'))
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, report['differences']), (4, '', []), 'the unclassified result is for the owner')
+        self.assertEqual([item['kind'] for item in report['incomplete']], ['truncation_unverified'])
+        self.assertEqual([item['kind'] for item in report['owner_review']], ['transcript_unclassified'])
+
+
+class StoredDecimals(Fixture):
+    """json-shapes 20: every dollar amount a store, a record, a report or a ledger holds is a decimal string, never a JSON number."""
+
+    NOT_DECIMALS = (('a JSON number', 0.5), ('a whole JSON number', 1), ('a negative', '-0.5'), ('NaN', 'NaN'), ('Infinity', 'Infinity'),
+                    ('an exponent', '1e2'), ('a leading zero', '01'), ('a trailing zero', '0.50'), ('a plus sign', '+1'),
+                    ('a space', ' 1'), ('empty', ''), ('a boolean', True))
+
+    def refused(self, label, value, expected, change, runs=None):
+        with self.subTest('%s: %s' % (expected[:60], label)):
+            self.setUp()
+            record = self.write_record()  # a record that agrees with the store as it was, written before the planted value
+            change(value)
+            code, report, out, err = self.compare_runs([self.ledger_run('run1', record=record)] if runs is None else runs(), 'run1')
+            self.assertEqual((code, out, err), (2, '', expected))
+
+    def test_each_stored_cost_that_is_not_a_decimal_string_is_refused_naming_its_field(self):
+        for label, value in self.NOT_DECIMALS:
+            for field in ('cost_reported', 'cost_charged'):
+                self.refused(label, value, "error: launch 1: the observation record's %s is not a decimal string (json-shapes 20)\n" % field,
+                             lambda v, f=field: self.edit_observation(1, lambda o: o.update({f: v})))
+            self.refused(label, value, "error: launch 1: the launch record has no decimal worst_case, which a trial's charge is recomputed from\n",
+                         lambda v: self.edit_json('1/launch.json', lambda launch: launch.update(worst_case=v)))
+
+    def test_a_launch_failures_reported_cost_that_is_not_a_decimal_string_is_refused(self):
+        def runs():
+            steering = {'stop': 'launch_failed', 'trials': 2, 'launch_failures': 1, 'errored': 0, 'spent': '0', 'complete': False}
+            return [self.ledger_run('run1', report=self.write_report(steering))]
+        self.make_launch_interrupted(3, 2)
+        self.edit_json('3/launch.json', lambda launch: launch.update(row='launch_subject'))
+        for label, value in self.NOT_DECIMALS:
+            self.refused(label, value, "error: launch 3: the launch record's cost is not a decimal string (json-shapes 20)\n",
+                         lambda v: (self.make_launch_interrupted(3, 2), self.edit_json('3/launch.json', lambda launch: launch.update(row='launch_subject', cost=v))), runs)
+
+    def test_a_decimal_string_in_each_of_those_fields_is_accepted(self):
+        self.edit_observation(1, lambda o: o.update(cost_reported='0.0303039', cost_charged='0.0303039'))
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, report['differences']), (0, '', []))
+
+    def test_a_spent_that_is_not_a_decimal_string_in_a_record_or_a_report_is_refused(self):
+        for label, value in self.NOT_DECIMALS:
+            for source, expected in (('record', 'error: record: steering.spent is not a decimal\n'), ('report', 'error: report: steering.spent is not a decimal\n')):
+                with self.subTest('%s as %s' % (source, label)):
+                    self.setUp()
+                    if source == 'record':
+                        path = self.write_record()
+                        record = json.loads(path.read_text())
+                        record['steering']['spent'] = value
+                        path.write_text(json.dumps(record))
+                        runs = [self.ledger_run('run1', record=path)]
+                    else:
+                        runs = [self.ledger_run('run1', report=self.write_report({'stop': None, 'trials': 2, 'launch_failures': 0, 'errored': 0, 'spent': value, 'complete': False}))]
+                    code, out, err = run_script('--charged-total', '--store', str(self.store), '--ledger', str(self.write_ledger(runs)))
+                    self.assertEqual((code, out, err), (2, '', expected))
+
+    def test_a_record_entry_whose_cost_is_a_json_number_is_a_difference_though_it_is_equal_in_value(self):
+        path = self.write_record()
+        record = json.loads(path.read_text())
+        record['steering']['trials'][0]['cost_charged'] = 0.0303039
+        path.write_text(json.dumps(record))
+        code, report, _, err = self.compare_runs([self.ledger_run('run1', record=path)], 'run1')
+        self.assertEqual((code, err, self.kind_list(report)), (1, '', ['record_entry']))
+        self.assertIn('cost_charged', self.details(report, 'record_entry'))
+
+
+class ResultCostBound(Fixture):
+    """Errata E-20: a result event's cost needing more than 4,096 digits once normalized is a cost `pql` cannot classify."""
+
+    def plant_cost(self, text):
+        """Trial 1's result event reports the cost spelled `text` (a JSON number, which no encoder here writes), the record's
+        transcript reference kept true."""
+        path = self.store / '1' / 'transcript.jsonl'
+        data = re.sub(rb'"total_cost_usd":[0-9.eE+-]+', b'"total_cost_usd":' + text.encode(), path.read_bytes(), count=1)
+        path.write_bytes(data)
+        self.edit_observation(1, lambda o: o.update(transcript={'file': 'transcript.jsonl', 'sha256': hashlib.sha256(data).hexdigest(), 'bytes': len(data)}))
+
+    def test_a_cost_that_normalizes_to_more_than_4096_digits_is_unclassified(self):
+        for text in ('1e4096', '1e5000', '1e-4096', '0.' + '0' * 5000 + '1', '1' + '0' * 4096 + '.0', '1' + '0' * 4096 + '1.5e-1'):
+            with self.subTest(text[:12] + '..' + text[-6:]):
+                self.setUp()
+                self.plant_cost(text)
+                self.edit_observation(1, lambda o: o.update(end='harness_stop', errored_row='transcript_unclassified', outcome='not_held',
+                                                            cost_reported=None, cost_charged='5.78'))
+                code, report, _, err = self.compare()
+                self.assertEqual((code, err, report['differences']), (4, '', []))
+                self.assertEqual([item['kind'] for item in report['owner_review']], ['transcript_unclassified'])
+
+    def test_a_cost_at_the_bound_is_read_and_one_digit_past_it_is_not(self):
+        # the sums of such costs round to the context's precision, so the held rows meet the bound where it is decided
+        for text, readable in (('1e4095', True), ('1e4096', False), ('1e-4095', True), ('1e-4096', False),
+                               ('1' + '0' * 4095 + '.0', True), ('1' + '0' * 4096 + '.0', False), ('0.' + '0' * 4093 + '12', True), ('0.' + '0' * 4094 + '12', False),
+                               ('0', True), ('0e99999999', True)):
+            with self.subTest(text[:12] + '..' + text[-6:]):
+                value = compare.load_json_text('{"total_cost_usd":%s}' % text, 'cost')
+                if readable:
+                    self.assertEqual(compare.result_cost(value), compare.Decimal(text))
+                else:
+                    with self.assertRaises(ValueError):
+                        compare.result_cost(value)
+
+
+class RecordEntries(Fixture):
+    """Each entry of the run's stored record against the observation and launch records (json-shapes 23, LS34)."""
+
+    @staticmethod
+    def wrong_member(member, value):
+        return lambda steering: steering['trials'][0].update({member: value})
+
+    def test_a_wrong_member_in_a_trial_summary_is_a_record_entry_difference(self):
+        for member, wrong, expected in (
+                ('outcome', 'not_held', "the record's outcome for launch 1 is 'not_held', the observation record's is 'held'"),
+                ('errored_row', 'model_service', "the record's errored_row for launch 1 is 'model_service', the observation record's is None"),
+                ('end', 'turn_limit', "the record's end for launch 1 is 'turn_limit', the observation record's is 'result'"),
+                ('cost_charged', '0.04', "the record's cost_charged for launch 1 is '0.04', the observation record's is '0.0303039'"),
+                ('index', '0', "the record's index for launch 1 is '0', the observation record's is 0"),
+                ('index', False, "the record's index for launch 1 is False, the observation record's is 0"),
+                ('prompt', 'other-prompt', "the record's prompt for launch 1 is '<name withheld>', the observation record's is 'look-up-item'"),
+                ('claude_code_version', '2.1.999 (Claude Code)',
+                 "the record's claude_code_version for launch 1 is '2.1.999 (Claude Code)', the observation record's is '2.1.346 (Claude Code)'")):
+            with self.subTest(member):
+                code, report, _, err = self.compare_record(edit=self.wrong_member(member, wrong))
+                self.assertEqual((code, err, self.kind_list(report)), (1, '', ['record_entry']), member)
+                self.assertEqual(self.details(report, 'record_entry'), expected)
+                self.assertEqual(report['differences'][0]['trial'], 1)
+
+    def test_a_member_that_is_missing_or_extra_is_a_difference(self):
+        code, report, _, _ = self.compare_record(edit=lambda steering: steering['trials'][1].pop('end'))
+        self.assertEqual((code, self.kind_list(report)), (1, ['record_entry']))
+        self.assertEqual(self.details(report, 'record_entry'), 'the steering.trials entry for launch 2 has no end member')
+        code, report, _, _ = self.compare_record(edit=lambda steering: steering['trials'][1].update(extra=1))
+        self.assertEqual((code, self.kind_list(report)), (1, ['record_entry']))
+        self.assertEqual(self.details(report, 'record_entry'),
+                         "a steering.trials entry holds the member 'extra', which json-shapes 23 does not give it")
+
+    def test_a_trial_summary_whose_observation_prompt_is_not_the_launch_records_is_a_difference(self):
+        self.edit_json('1/launch.json', lambda launch: launch.update(prompt='another'))
+        code, report, _, _ = self.compare_record()
+        self.assertEqual(code, 1)
+        self.assertEqual(self.details(report, 'record_entry'),
+                         "the observation record's prompt for launch 1 is 'look-up-item', the launch record's is '<name withheld>'")
+
+    def test_a_launch_failure_entry_is_compared_with_its_launch_record(self):
+        self.add_launch_failure(3, 'launch_helper')
+        for member, wrong, expected in (
+                ('row', 'launch_agent', "the record's row for launch 3 is 'launch_agent', the launch record's is 'launch_helper'"),
+                ('prompt', 'other-prompt', "the record's prompt for launch 3 is '<name withheld>', the launch record's is 'add-item'")):
+            with self.subTest(member):
+                code, report, _, _ = self.compare_record(failures=[3], edit=lambda steering: steering['launch_failures'][0].update({member: wrong}))
+                self.assertEqual((code, self.kind_list(report)), (1, ['record_entry']))
+                self.assertEqual(self.details(report, 'record_entry'), expected)
+        code, report, _, _ = self.compare_record(failures=[3])
+        self.assertEqual((code, report['differences']), (4, []), 'the unchanged entry compares clean, a launch failure is for the owner')
+
+    def test_a_launch_failure_entry_with_a_member_missing_or_extra_is_a_difference(self):
+        self.add_launch_failure(3, 'launch_helper')
+        code, report, _, _ = self.compare_record(failures=[3], edit=lambda steering: steering['launch_failures'][0].pop('row'))
+        self.assertEqual((code, self.kind_list(report)), (1, ['record_entry']))
+        self.assertEqual(self.details(report, 'record_entry'), 'the steering.launch_failures entry for launch 3 has no row member')
+        code, report, _, _ = self.compare_record(failures=[3], edit=lambda steering: steering['launch_failures'][0].update(extra=1))
+        self.assertEqual((code, self.kind_list(report)), (1, ['record_entry']))
+        self.assertEqual(self.details(report, 'record_entry'),
+                         "a steering.launch_failures entry holds the member 'extra', which json-shapes 23 does not give it")
+
+    def test_a_trial_and_a_launch_failure_swapped_keep_the_counts_and_still_differ(self):
+        self.add_launch_failure(3, 'launch_helper')
+
+        def swap(steering):
+            # two trials and one failure, as the store holds, but launch 3 listed as a trial and launch 2 as the failure
+            steering['trials'] = [steering['trials'][0], dict(steering['trials'][1], launch=3)]
+            steering['launch_failures'] = [{'launch': 2, 'prompt': 'add-item', 'row': 'launch_helper'}]
+        code, report, _, _ = self.compare_record(edit=swap)
+        self.assertEqual((code, self.kind_list(report)), (1, ['record_entry', 'record_entry']))
+        self.assertEqual([d['detail'] for d in report['differences']], [
+            'the record lists launch 3 as a trial, the store holds it as a launch failure',
+            'the record lists launch 2 as a launch failure, the store holds it as a trial'])
+
+    def test_a_stopped_launch_listed_as_a_trial_or_a_failure_is_a_difference(self):
+        self.add_stopped(3)
+        expected = 'the record lists launch 3 as %s, the store holds it as a stopped launch (neither a trial nor a launch failure)'
+        code, report, _, _ = self.compare_record(edit=lambda steering: steering['trials'].append(dict(steering['trials'][1], launch=3)))
+        self.assertEqual((code, self.kind_list(report)), (1, ['record_count', 'record_entry']))
+        self.assertEqual(self.details(report, 'record_entry'), expected % 'a trial')
+        code, report, _, _ = self.compare_record(failures=[3])
+        self.assertEqual((code, self.kind_list(report)), (1, ['record_count', 'record_entry']))
+        self.assertEqual(self.details(report, 'record_entry'), expected % 'a launch failure')
+
+    def test_a_launch_listed_twice_is_a_difference(self):
+        code, report, _, _ = self.compare_record(edit=lambda steering: steering['trials'].append(dict(steering['trials'][1])))
+        self.assertEqual((code, self.kind_list(report)), (1, ['record_count', 'record_entry']))
+        self.assertEqual(self.details(report, 'record_entry'), 'the record lists launch 2 2 times')
+
+    def test_a_trial_listed_in_the_failures_and_in_the_trials_is_listed_twice(self):
+        self.add_launch_failure(3, 'launch_helper')
+        code, report, _, _ = self.compare_record(failures=[3], edit=lambda steering: steering['trials'].append(
+            dict(steering['trials'][1], launch=3)))
+        self.assertEqual(code, 1)
+        self.assertIn('the record lists launch 3 2 times', self.details(report, 'record_entry'))
+
+    def test_trials_out_of_launch_order_are_a_difference(self):
+        code, report, _, _ = self.compare_record(edit=lambda steering: steering['trials'].reverse())
+        self.assertEqual((code, self.kind_list(report)), (1, ['record_entry']))
+        self.assertEqual(self.details(report, 'record_entry'),
+                         "the record's steering.trials are not in run order, recovery's first and each part by launch (json-shapes 23): [2, 1]")
+        code, report, _, _ = self.compare_record()
+        self.assertEqual((code, report['differences']), (0, []))
+
+    def test_a_recovered_trial_comes_first_in_the_trials(self):
+        self.make_recovered(2)
+        code, report, _, _ = self.compare_record()
+        self.assertEqual((code, self.kind_list(report)), (1, ['record_entry']))
+        self.assertEqual(self.details(report, 'record_entry'),
+                         "the record's steering.trials are not in run order, recovery's first and each part by launch (json-shapes 23): [1, 2]")
+        code, report, _, _ = self.compare_record(edit=lambda steering: steering['trials'].reverse())
+        self.assertEqual((code, report['differences']), (3, []), 'recovery first is in order; the recovered trial is incomplete')
+
+    def test_launch_failures_out_of_order_are_a_difference(self):
+        self.add_launch_failure(3, 'launch_interrupted')
+        self.add_launch_failure(4, 'launch_interrupted')
+        code, report, _, _ = self.compare_record(failures=[3, 4])
+        self.assertEqual((code, report['differences']), (4, []))
+        code, report, _, _ = self.compare_record(failures=[3, 4], edit=lambda steering: steering['launch_failures'].reverse())
+        self.assertEqual((code, self.kind_list(report)), (1, ['record_entry']))
+        self.assertEqual(self.details(report, 'record_entry'),
+                         "the record's steering.launch_failures are not in run order, recovery's first and each part by launch (json-shapes 23): [4, 3]")
+
+
+    def test_a_recovery_launch_failure_listed_after_another_failure_is_out_of_order(self):
+        # recovery's entries come first: launch 4 is the recovery's (launch_interrupted), launch 3 a failure of the run's own
+        self.add_launch_failure(3, 'launch_helper')
+        self.add_launch_failure(4, 'launch_interrupted')
+        code, report, _, _ = self.compare_record(failures=[3, 4])
+        self.assertEqual((code, self.kind_list(report)), (1, ['launch_failure_not_last', 'record_entry']))
+        self.assertEqual(self.details(report, 'record_entry'),
+                         "the record's steering.launch_failures are not in run order, recovery's first and each part by launch (json-shapes 23): [3, 4]")
+
+
+class StopRows(Fixture):
+    """The record's stop row against the run's stopped launches and launch failures (LS24, LS30, LS31, LS45, json-shapes 23)."""
+
+    def test_a_stopped_launch_whose_stop_kind_the_records_stop_does_not_give_is_a_difference(self):
+        self.add_stopped(3, '0.25', stop='model_changed')
+        code, report, _, err = self.compare_record(spent='0.3106078', stop='condition_changed')
+        self.assertEqual((code, err, self.kind_list(report)), (1, '', ['stop_kind']))
+        self.assertEqual(self.details(report, 'stop_kind'), "launch 3 is stopped with model_changed (LS24), the record's stop kind is condition_changed")
+        code, report, _, _ = self.compare_record(spent='0.3106078', stop='model_changed')
+        self.assertEqual((code, report['differences']), (3, []))
+
+    def test_a_record_with_no_stop_kind_cannot_confirm_a_stopped_launch(self):
+        self.add_stopped(3, '0.25')
+        code, report, _, _ = self.compare_record(spent='0.3106078')
+        self.assertEqual((code, report['differences']), (3, []))
+        self.assertEqual([i['kind'] for i in report['incomplete']], ['launch_stopped', 'stop_kind_unread'])
+        self.assertEqual(report['incomplete'][1]['detail'], "the record holds no stop kind to compare with launch 3's stop condition_changed")
+
+    def test_a_stop_kind_outside_the_two_a_launch_record_allows_is_a_difference_reported_once(self):
+        self.add_stopped(3, stop='interrupt')
+        code, report, _, _ = self.compare_record(stop='condition_changed')
+        self.assertEqual((code, self.kind_list(report)), (1, ['stop_kind']))
+        self.assertEqual(self.details(report, 'stop_kind'),
+                         'launch 3 is stopped with stop \'interrupt\', which is neither condition_changed nor model_changed (json-shapes 21a)')
+
+    def test_a_condition_changed_stop_with_a_trial_this_run_launched_and_no_stopped_launch_is_a_difference(self):
+        # LS45: at the tool-list check the stop comes before any trial; a later one stops a launch (LS24 step 3), which the store would hold
+        code, report, _, _ = self.compare_record(stop='condition_changed')
+        self.assertEqual((code, self.kind_list(report)), (1, ['stop_kind']))
+        self.assertEqual(self.details(report, 'stop_kind'),
+                         "the record's stop kind is condition_changed and it lists a trial this run launched, so the stop came at LS24 step 3 as a stopped launch, and no stopped launch belongs to the run (LS45)")
+        self.add_stopped(3, '0.25')
+        code, report, _, _ = self.compare_record(spent='0.3106078', stop='condition_changed')
+        self.assertEqual((code, report['differences']), (3, []), 'with the stopped launch in the run the stop is explained')
+
+    def test_a_condition_changed_stop_that_lists_only_a_recovered_trial_is_the_tool_list_check_and_no_difference(self):
+        self.make_recovered(2)
+        shutil.rmtree(self.store / '1')
+        code, report, _, _ = self.compare_record(stop='condition_changed')
+        self.assertEqual((code, report['differences']), (3, []))
+
+    def test_a_model_changed_stop_with_no_trial_and_no_stopped_launch_is_a_difference(self):
+        # LS24 step 8: a model `initialize` does not list stops the launch itself; after the prompt there is a trial (LS31)
+        self.make_recovered(2)
+        shutil.rmtree(self.store / '1')
+        code, report, _, _ = self.compare_record(stop='model_changed')
+        self.assertEqual((code, self.kind_list(report)), (1, ['stop_kind']))
+        self.assertEqual(self.details(report, 'stop_kind'),
+                         "the record's stop kind is model_changed and it lists no trial this run launched, so a launch must be stopped at LS24 step 8, and no stopped launch belongs to the run")
+
+    def test_a_model_changed_stop_a_trial_or_a_stopped_launch_explains_is_no_difference(self):
+        code, report, _, _ = self.compare_record(stop='model_changed')
+        self.assertEqual((code, report['differences']), (0, []), 'a trial this run launched explains it')
+        self.reset()
+        self.make_recovered(2)
+        shutil.rmtree(self.store / '1')
+        self.add_stopped(3, stop='model_changed')
+        code, report, _, _ = self.compare_record(stop='model_changed')
+        self.assertEqual((code, report['differences']), (3, []), 'a stopped launch explains it')
+
+    def test_a_launch_failure_the_records_stop_kind_disagrees_with_is_a_difference(self):
+        self.add_launch_failure(3, 'launch_helper')
+        expected = ("launch 3 failed with launch_helper, which stops the run with launch_failed (LS30, LS31), and the record's stop kind is %s (json-shapes 23)")
+        code, report, _, _ = self.compare_record(failures=[3], stop='completed')
+        self.assertEqual((code, self.kind_list(report)), (1, ['record_entry']))
+        self.assertEqual(self.details(report, 'record_entry'), expected % 'completed')
+        code, report, _, _ = self.compare_record(failures=[3], stop='launch_failed')
+        self.assertEqual((code, report['differences']), (4, []), 'the agreeing stop kind, and none at all, are no difference')
+        code, report, _, _ = self.compare_record(failures=[3])
+        self.assertEqual((code, report['differences']), (4, []))
+
+    def test_a_launch_interrupted_failure_does_not_stop_the_run_so_the_records_stop_kind_is_its_own(self):
+        self.add_launch_failure(3, 'launch_interrupted')
+        code, report, _, _ = self.compare_record(failures=[3], stop='completed')
+        self.assertEqual((code, report['differences']), (4, []))
+
+    def test_a_launch_failed_stop_whose_last_failure_entry_is_launch_interrupted_or_missing_is_a_difference(self):
+        expected = 'the record\'s stop kind is launch_failed and the last entry of its launch_failures is not a launch row other than launch_interrupted (json-shapes 23, LS31)'
+        self.add_launch_failure(3, 'launch_interrupted')
+        code, report, _, _ = self.compare_record(failures=[3], stop='launch_failed')
+        self.assertEqual((code, self.kind_list(report)), (1, ['record_entry']))
+        self.assertEqual(self.details(report, 'record_entry'), expected)
+        self.reset()
+        code, report, _, _ = self.compare_record(stop='launch_failed')
+        self.assertEqual((code, self.kind_list(report)), (1, ['record_entry']))
+        self.assertEqual(self.details(report, 'record_entry'), expected)
+
+    def test_a_launch_failed_stop_at_the_tool_list_check_has_a_failure_entry_with_no_launch(self):
+        code, report, _, _ = self.compare_record(stop='launch_failed', edit=lambda steering: steering['launch_failures'].append(
+            {'launch': None, 'prompt': None, 'row': 'launch_helper'}))
+        self.assertEqual((code, report['differences']), (4, []))
+        self.assertEqual([item['kind'] for item in report['owner_review']], ['launch_failure'])
+
+
+class CallMismatchForTheOwner(Fixture):
+    """LS27: a call_mismatch reaches the owner, whichever way a trial shows it, and a clean run never hides it."""
+
+    @staticmethod
+    def renumber_journal(rows):
+        order = window = 0
+        for row in rows:
+            if row['channel'] == 'journal':
+                row['value']['order'] = order
+                order += 1
+                if row['value']['outcome'] in compare.SENT_OUTCOMES:
+                    window += 1
+                    row['value']['window'] = window
+        return rows
+
+    def drop_first_journal_entry(self, trial):
+        """The transcript holds the trial's first call and no journal entry for it."""
+        def change(rows):
+            first = next(i for i, r in enumerate(rows) if r['channel'] == 'journal')
+            del rows[first]
+            return self.renumber_journal(rows)
+        self.edit_transcript(trial, change)
+        self.edit_observation(trial, lambda o: o['calls'][0].update(fate='unjournaled'))
+
+    def add_unpaired_journal_entry(self, trial):
+        """A journal entry to a served tool that no tool_use line of the transcript pairs with."""
+        def change(rows):
+            last = max(i for i, r in enumerate(rows) if r['channel'] == 'journal')
+            entry = copy.deepcopy(rows[last])
+            entry['value'].update(name='search_items', arguments={'query': 'x'})
+            rows.insert(last + 1, entry)
+            return self.renumber_journal(rows)
+        self.edit_transcript(trial, change)
+
+    def test_a_trial_stored_with_the_call_mismatch_row_and_an_unjournaled_call_is_for_the_owner_never_clean(self):
+        self.drop_first_journal_entry(1)
+        self.edit_observation(1, lambda o: o.update(errored_row='call_mismatch'))
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, report['differences'], report['incomplete']), (4, '', [], []))
+        self.assertEqual([(i['trial'], i['kind']) for i in report['owner_review']], [(1, 'call_mismatch')])
+        self.assertEqual(report['owner_review'][0]['detail'], 'the transcript and the journal differ (LS27): 1 unjournaled call(s), 0 unpaired journal entries')
+
+    def test_a_trial_stored_with_the_call_mismatch_row_and_an_unpaired_journal_entry_is_for_the_owner_never_clean(self):
+        self.add_unpaired_journal_entry(1)
+        self.edit_observation(1, lambda o: o.update(errored_row='call_mismatch'))
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, report['differences'], report['incomplete']), (4, '', [], []))
+        self.assertEqual(report['owner_review'][0]['detail'], 'the transcript and the journal differ (LS27): 0 unjournaled call(s), 1 unpaired journal entry')
+
+    def test_an_unjournaled_call_the_record_stores_no_row_for_is_a_difference_and_the_owner_still_sees_it(self):
+        self.drop_first_journal_entry(1)
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['errored_row']))
+        self.assertEqual(self.details(report, 'errored_row'), 'the record has no row, the stored evidence shows call_mismatch')
+        self.assertEqual([i['kind'] for i in report['owner_review']], ['call_mismatch'])
+
+    def test_a_call_mismatch_row_the_stored_evidence_does_not_show_is_a_difference(self):
+        self.edit_observation(1, lambda o: o.update(errored_row='call_mismatch'))
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['errored_row']))
+        self.assertEqual(self.details(report, 'errored_row'), "the record says 'call_mismatch', the stored evidence shows no such row")
+
+    def test_each_way_a_trial_shows_a_call_mismatch_is_an_owner_review_item(self):
+        def trial(**change):
+            record = {'trial': 7, 'end': 'result', 'errored_row': None, 'derived_rows': [], 'shapes': {},
+                      'unjournaled_calls': 0, 'unpaired_entries': 0}
+            record.update(change)
+            return record
+        self.assertEqual(compare.owner_review_items([trial()], [], []), [])
+        for change in ({'errored_row': 'call_mismatch'}, {'derived_rows': ['call_mismatch']}, {'unjournaled_calls': 1}, {'unpaired_entries': 2}):
+            with self.subTest(change):
+                self.assertEqual([i['kind'] for i in compare.owner_review_items([trial(**change)], [], [])], ['call_mismatch'])
+        every = trial(errored_row='call_mismatch', derived_rows=['call_mismatch'], unjournaled_calls=1, unpaired_entries=1)
+        self.assertEqual([i['kind'] for i in compare.owner_review_items([every], [], [])], ['call_mismatch'], 'one item for a trial, not one a way')
+
+
+class CallRecord(Fixture):
+    """The first call, the refusal counts and the journal's own consistency against the transcript (LS27, json-shapes 22)."""
+
+    def test_a_first_call_of_null_with_calls_present_is_a_difference(self):
+        self.edit_observation(1, lambda o: o.update(first_call=None))
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['first_call']))
+        self.assertEqual(self.details(report, 'first_call'), 'record None, recomputed 0')
+
+    def test_a_first_call_of_zero_with_no_calls_is_a_difference(self):
+        def drop(rows):
+            return [r for r in rows if not (r['channel'] == 'journal' or (r['channel'] == 'stdout' and 'tool_use' in json.dumps(r['value'])
+                                                                         and r['value'].get('type') == 'assistant'))]
+        self.edit_transcript(1, drop)
+        self.edit_observation(1, lambda o: o.update(calls=[], models=[], outcome='not_held', refusals={'cap': 0, 'undeclared': 0}))
+        code, report, _, _ = self.compare()
+        self.assertEqual(self.kind_list(report), ['first_call'])
+        self.assertEqual(self.details(report, 'first_call'), 'record 0, recomputed None')
+
+    def test_a_refusal_count_the_journal_does_not_hold_is_a_difference(self):
+        self.edit_observation(1, lambda o: o['refusals'].update(cap=1))
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['refusals']))
+        self.assertEqual(self.details(report, 'refusals'), "record {'cap': 1, 'undeclared': 0}, recomputed {'cap': 0, 'undeclared': 0}")
+
+    def test_a_refused_call_the_record_does_not_count_is_a_difference(self):
+        self.plant_call(1, 'list_items', {}, 'undeclared')
+        self.edit_observation(1, lambda o: o['refusals'].update(undeclared=0))
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['refusals']))
+        self.assertEqual(self.details(report, 'refusals'), "record {'cap': 0, 'undeclared': 0}, recomputed {'cap': 0, 'undeclared': 1}")
+
+    def test_a_refused_call_the_record_counts_is_no_difference(self):
+        self.plant_call(1, 'list_items', {}, 'undeclared')
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, report['differences']), (0, []))
+
+    def test_a_journal_entry_with_an_order_that_is_not_its_place_is_a_difference(self):
+        def order(rows):
+            [row for row in rows if row['channel'] == 'journal'][1]['value']['order'] = 5
+            return rows
+        self.edit_transcript(1, order)
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['journal_order']))
+        self.assertEqual(self.details(report, 'journal_order'), 'journal entry 1 has order 5')
+
+    def test_a_journal_entry_with_an_outcome_the_journal_does_not_have_is_a_difference(self):
+        def outcome(rows):
+            [row for row in rows if row['channel'] == 'journal'][1]['value']['outcome'] = 'bogus'
+            return rows
+        self.edit_transcript(1, outcome)
+        code, report, _, _ = self.compare()
+        self.assertEqual(code, 1)
+        self.assertEqual(self.details(report, 'journal_outcome'), 'journal entry 1 has outcome <text withheld>')
+        self.assertEqual(self.kind_list(report), ['journal_outcome', 'call_fate'])
+
+    def test_a_refused_entry_with_a_window_is_a_difference(self):
+        self.plant_call(1, 'list_items', {}, 'undeclared')
+
+        def window(rows):
+            [row for row in rows if row['channel'] == 'journal'][2]['value']['window'] = 3
+            return rows
+        self.edit_transcript(1, window)
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['journal_window']))
+        self.assertEqual(self.details(report, 'journal_window'), 'a undeclared entry has a window')
+
+    def test_a_forwarded_entry_with_no_window_is_a_difference_when_the_other_windows_are_in_order(self):
+        def window(rows):
+            [row for row in rows if row['channel'] == 'journal'][1]['value']['window'] = None
+            return rows
+        self.edit_transcript(1, window)
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['journal_window']))
+        self.assertEqual(self.details(report, 'journal_window'), 'a forwarded entry has no window')
+
+    def test_windows_that_are_not_one_to_n_in_order_are_a_difference(self):
+        def window(rows):
+            [row for row in rows if row['channel'] == 'journal'][1]['value']['window'] = 3
+            return rows
+        self.edit_transcript(1, window)
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['journal_window']))
+        self.assertEqual(self.details(report, 'journal_window'), 'the windows [1, 3] are not 1 to 2 in order')
+
+
+class CapRefusals(Fixture):
+    """A cap refusal needs a cap reached: the per-tool cap or the cap on all tools (LS16)."""
+
+    def test_a_cap_refusal_at_the_first_call_is_a_difference(self):
+        def cap_first(rows):
+            for row in rows:
+                if row['channel'] == 'journal' and row['value']['order'] == 0:
+                    row['value'].update(outcome='cap', window=None)
+                if row['channel'] == 'journal' and row['value']['order'] == 1:
+                    row['value']['window'] = 1
+            return rows
+        self.edit_transcript(1, cap_first)
+
+        def stored(observation):
+            observation['calls'][0]['fate'] = 'cap'
+            observation['refusals']['cap'] = 1
+        self.edit_observation(1, stored)
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['cap_refusal']))
+        self.assertEqual(self.details(report, 'cap_refusal'), 'a cap refusal at 0 calls in all and 0 to its tool, before any cap')
+
+    def test_a_cap_refusal_after_eight_forwarded_calls_to_its_tool_is_right_and_after_seven_is_early(self):
+        self.plant_calls(1, 'get_item', 7)
+        self.plant_call(1, 'get_item', {'n': 'cap'}, 'cap')
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, report['differences']), (0, []), 'eight forwarded calls to get_item reached the per-tool cap')
+        self.reset()
+        self.plant_calls(1, 'get_item', 6)
+        self.plant_call(1, 'get_item', {'n': 'cap'}, 'cap')
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['cap_refusal']))
+        self.assertEqual(self.details(report, 'cap_refusal'), 'a cap refusal at 8 calls in all and 7 to its tool, before any cap')
+
+    def test_a_cap_refusal_after_24_forwarded_calls_in_all_is_right_and_after_23_is_early(self):
+        # three tools forwarded to their cap of eight, a fourth tool refused: the cap on all tools, not on its own tool
+        self.plant_calls(1, 'get_item', 7)
+        self.plant_calls(1, 'create_item', 7)
+        self.plant_calls(1, 'search_items', 8)
+        self.plant_call(1, 'list_items', {'n': 'cap'}, 'cap')
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, report['differences']), (0, []), '24 forwarded calls reached the cap on all tools')
+        self.reset()
+        self.plant_calls(1, 'get_item', 7)
+        self.plant_calls(1, 'create_item', 7)
+        self.plant_calls(1, 'search_items', 7)
+        self.plant_call(1, 'list_items', {'n': 'cap'}, 'cap')
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['cap_refusal']))
+        self.assertEqual(self.details(report, 'cap_refusal'), 'a cap refusal at 23 calls in all and 0 to its tool, before any cap')
+
+
+class LimitsAgainstTheHarnessProfile(Fixture):
+    """A figure over its limit is a difference, unless the end kind or the resolution accounts for it (LS16, LS29)."""
+
+    def set_result(self, trial, **members):
+        def change(rows):
+            for row in rows:
+                if row['channel'] == 'stdout' and row['value'].get('type') == 'result':
+                    row['value'].update(members)
+            return rows
+        self.edit_transcript(trial, change)
+
+    def set_times(self, trial, ended):
+        self.edit_observation(trial, lambda o: o.update(ended=ended))
+
+    def test_more_than_eight_forwarded_calls_to_one_tool_is_a_difference(self):
+        self.plant_calls(1, 'get_item', 8)
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['limit']))
+        self.assertEqual(self.details(report, 'limit'), 'forwarded calls to tool get_item 9 is over its limit 8')
+
+    def test_eight_forwarded_calls_to_one_tool_are_within_the_limit(self):
+        self.plant_calls(1, 'get_item', 7)
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, report['differences']), (0, []))
+
+    def test_more_than_24_forwarded_calls_in_all_is_a_difference(self):
+        self.plant_calls(1, 'get_item', 7)
+        self.plant_calls(1, 'create_item', 7)
+        self.plant_calls(1, 'search_items', 8)
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, report['differences']), (0, []), '24 forwarded calls are within the limit')
+        self.plant_call(1, 'list_items', {}, 'forwarded')
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['limit']))
+        self.assertEqual(self.details(report, 'limit'), 'forwarded calls in all 25 is over its limit 24')
+
+    def test_a_cost_over_half_a_dollar_on_an_end_claude_code_produced_is_an_owner_advisory_not_a_difference(self):
+        self.set_result(1, total_cost_usd=0.6)
+        self.edit_observation(1, lambda o: o.update(cost_reported='0.6', cost_charged='0.6'))
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, report['differences'], report['incomplete']), (4, [], []))
+        self.assertEqual([(i['trial'], i['kind']) for i in report['advisories']], [(1, 'limit_advisory_owner')])
+        self.assertEqual(report['advisories'][0]['detail'],
+                         'a trial whose end Claude Code produced (result) reports cost 0.6, over its limit 0.5: Claude Code itself went past it, so this is for the owner')
+        self.assertEqual([i['kind'] for i in report['owner_review']], ['limit_advisory_owner'])
+
+    def test_a_turn_count_over_the_limit_on_an_end_claude_code_produced_is_an_owner_advisory_not_a_difference(self):
+        self.set_result(1, num_turns=13)
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, report['differences']), (4, []))
+        self.assertEqual(report['advisories'][0]['detail'],
+                         'a trial whose end Claude Code produced (result) reports turns 13, over its limit 12: Claude Code itself went past it, so this is for the owner')
+
+    def test_a_wall_time_over_the_limit_by_more_than_the_resolution_is_a_difference_and_by_no_more_is_an_advisory(self):
+        self.set_times(1, '2026-12-20T01:40:03Z')
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, report['differences']), (4, []))
+        self.assertEqual(report['advisories'][0]['detail'], 'wall time 1201.0 is over its limit 1200 by no more than the 1 s resolution: for the owner')
+        self.set_times(1, '2026-12-20T01:40:04Z')
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['limit']))
+        self.assertEqual(self.details(report, 'limit'), 'wall time 1202.0 is over its limit 1200')
+
+    def test_a_wall_time_of_a_trial_that_timed_out_is_no_difference_of_the_limit(self):
+        self.end_at(1, 'timeout')
+        self.set_times(1, '2026-12-20T01:41:00Z')
+        code, report, _, _ = self.compare()
+        self.assertNotIn('limit', self.kind_list(report))
+
+    def test_a_result_over_65536_characters_is_an_advisory_and_over_result_bytes_is_a_difference(self):
+        def result_text(length):
+            def change(rows):
+                for row in rows:
+                    if row['channel'] == 'stdout' and row['value'].get('type') == 'user':
+                        block = row['value']['message']['content'][0]
+                        if block['tool_use_id'] == 'toolu_synthetic_0001':
+                            block['content'][0]['text'] = 'x' * length
+                return rows
+            self.edit_transcript(1, change)
+        result_text(70000)
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, report['differences']), (0, []))
+        self.assertEqual([(a['trial'], a['kind']) for a in report['advisories']], [(1, 'limit_advisory')])
+        self.assertEqual(report['advisories'][0]['detail'],
+                         'a forwarded result of 70000 characters is over result_size_chars 65536: item 1 evidence, not a difference')
+        result_text(1100000)
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['limit']))
+        self.assertEqual(self.details(report, 'limit'), 'a result of 1100027 canonical bytes is over result_bytes 1048576')
+
+    def test_a_calls_latency_over_30_seconds_is_an_advisory_and_a_negative_one_is_a_difference(self):
+        def result_at(stamp):
+            def change(rows):
+                for row in rows:
+                    if row['channel'] == 'stdout' and row['value'].get('type') == 'user' \
+                            and row['value']['message']['content'][0]['tool_use_id'] == 'toolu_synthetic_0001':
+                        row['value']['timestamp'] = stamp
+                return rows
+            self.edit_transcript(1, change)
+        result_at('2026-01-01T00:00:31.000Z')
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, report['differences']), (0, []))
+        self.assertEqual([a['kind'] for a in report['advisories']], ['limit_advisory'])
+        self.assertEqual(report['advisories'][0]['detail'],
+                         "a call's upper-bound latency is 31.000 s, over 30: the stream's overhead is part of it, so this is advice and not a difference")
+        result_at('2025-12-31T23:59:59.000Z')
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['latency_negative']))
+        self.assertEqual(self.details(report, 'latency_negative'), "a call's result line is 1.000 s before its tool_use line")
+
+
+class TranscriptAndLaunchFiles(Fixture):
+    """The transcript against its reference, and the files of a launch directory (json-shapes 21a, 22)."""
+
+    def tamper_digit(self, trial, refer):
+        def change(rows):
+            rows[-1]['value']['num_turns'] = 3
+            return rows
+        self.edit_transcript(trial, change, refer=refer)
+
+    def test_a_transcript_edited_without_its_reference_changes_only_its_digest(self):
+        self.tamper_digit(1, refer=False)
+        self.assertEqual(self.store.joinpath('1', 'transcript.jsonl').stat().st_size,
+                         json.loads((self.store / '1' / 'observation.json').read_text())['transcript']['bytes'])
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['transcript_digest']))
+        self.assertEqual(self.details(report, 'transcript_digest'), "the transcript's SHA-256 differs from the observation record's reference")
+
+    def test_a_transcript_edited_and_referenced_again_has_no_digest_difference(self):
+        self.tamper_digit(1, refer=True)
+        code, report, _, _ = self.compare()
+        self.assertNotIn('transcript_digest', self.kind_list(report))
+
+    def test_a_reference_digest_that_is_not_the_files_is_a_difference(self):
+        self.edit_observation(1, lambda o: o['transcript'].update(sha256='0' * 64))
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['transcript_digest']))
+
+    def test_a_reference_byte_count_that_is_not_the_files_is_a_difference(self):
+        self.edit_observation(1, lambda o: o['transcript'].update(bytes=1))
+        code, report, _, _ = self.compare()
+        size = (self.store / '1' / 'transcript.jsonl').stat().st_size
+        self.assertEqual((code, self.kind_list(report)), (1, ['transcript_bytes']))
+        self.assertEqual(self.details(report, 'transcript_bytes'), "the transcript's size is %d bytes, the reference says 1" % size)
+
+    def test_an_observation_that_names_no_transcript_is_a_difference(self):
+        self.edit_observation(1, lambda o: o.update(transcript=None))
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['transcript_reference']))
+
+    def test_a_gap_in_the_transcripts_seq_is_a_difference_naming_the_first_line(self):
+        def gap(rows):
+            rows[8]['seq'] = 99
+            return rows
+        self.edit_transcript(1, gap, renumber=False)
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['transcript_seq']))
+        self.assertEqual(self.details(report, 'transcript_seq'), 'line 8 has seq 99')
+
+    def test_a_trial_that_ended_before_it_started_or_whose_times_are_no_times_is_a_difference(self):
+        self.edit_observation(1, lambda o: o.update(ended='2026-12-20T01:19:00Z'))
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['wall_time']))
+        self.assertEqual(self.details(report, 'wall_time'), 'the trial ended before it started')
+        self.reset()
+        self.edit_observation(1, lambda o: o.update(ended='soon'))
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['wall_time']))
+        self.assertEqual(self.details(report, 'wall_time'), 'started or ended is not a time')
+
+    def test_a_launch_record_that_says_failed_or_stopped_beside_an_observation_record_is_a_difference(self):
+        for status in ('launch_failed', 'stopped'):
+            with self.subTest(status):
+                self.reset()
+                self.edit_json('1/launch.json', lambda launch: launch.update(status=status))
+                code, report, _, _ = self.compare()
+                self.assertEqual((code, self.kind_list(report)), (1, ['launch_status']))
+                self.assertEqual(self.details(report, 'launch_status'), "the launch record says '%s' and an observation record exists" % status)
+
+    def test_a_launch_record_that_says_launched_beside_an_observation_record_is_no_difference(self):
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, report['differences']), (0, []))
+
+    def compare_unfinished(self, status, **launch_members):
+        """Launch 3 never reached its prompt, as `status` says; a failed launch is one the record lists."""
+        self.add_unfinished(3, status, **launch_members)
+        return self.compare_record(failures=[3] if status == 'launch_failed' else ())
+
+    def test_a_stopped_or_failed_launch_with_a_prompt_sent_mark_is_a_difference(self):
+        for status in ('stopped', 'launch_failed'):
+            with self.subTest(status):
+                self.reset()
+                self.add_unfinished(3, status)
+                shutil.copy(self.store / '2' / 'sent.json', self.store / '3' / 'sent.json')
+                self.edit_json('3/sent.json', lambda mark: mark.update(launch=3))
+                code, report, _, _ = self.compare_record(failures=[3] if status == 'launch_failed' else ())
+                self.assertEqual((code, self.kind_list(report)), (1, ['sent_present']))
+                self.assertEqual(self.details(report, 'sent_present'),
+                                 "launch 3 is '%s' and its directory holds a prompt-sent mark (sent.json)" % status)
+
+    def test_a_stopped_or_failed_launch_that_names_another_launch_is_a_difference(self):
+        for status in ('stopped', 'launch_failed'):
+            with self.subTest(status):
+                self.reset()
+                code, report, _, _ = self.compare_unfinished(status, launch=9)
+                self.assertEqual((code, self.kind_list(report)), (1, ['launch_number']))
+                self.assertEqual(self.details(report, 'launch_number'), 'the launch record says launch 9, its directory is 3')
+
+    def test_an_observation_record_with_no_prompt_sent_mark_is_a_difference(self):
+        (self.store / '2' / 'sent.json').unlink()
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['sent_missing']))
+        self.assertEqual(self.details(report, 'sent_missing'), 'the launch directory holds an observation record and no prompt-sent mark (sent.json)')
+
+    def test_a_prompt_sent_mark_that_is_not_the_observations_started_time_is_a_difference(self):
+        self.edit_json('2/sent.json', lambda mark: mark.update(sent='2026-12-20T01:20:09Z'))
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['started_sent']))
+
+
+class HelpText(Fixture):
+    def test_the_help_says_a_store_is_compared_in_place_or_copied_with_its_file_times_preserved(self):
+        # a failed or stopped launch has no observation or mark to date it, so its launch file's time dates it
+        code, out, err = run_script('--help')
+        self.assertEqual((code, err), (0, ''))
+        text = ' '.join(out.split())
+        self.assertIn('Compare a store in place, or copy it with its file times preserved (cp -p)', text)
+        self.assertIn("a failed or stopped launch is dated by its launch file's time", text)
 
 
 if __name__ == '__main__':

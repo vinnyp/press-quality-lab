@@ -23,6 +23,20 @@ its own sets. A trial whose condition the sets file does not hold is an error
 record is where the model and sampling are); it is noted, and a trial under it is
 reported incomplete.
 
+Judge input: the members of each observation record that the judge reads are recomputed too: `models` (the
+`model` of the first stream line of each assistant message, in order, stored as LS27 says: `<synthetic>` as it
+is, anything outside the model-id alphabet or over 64 characters `unrecognised`), `declared_count` (its sets
+entry's), `tier` (`live`) and the uniqueness of `index` within a pool (prompt and condition). `events`,
+`upstream` and the like cannot be recomputed from the store and are listed as not measurable.
+
+A trial that moved to its served model's pool (LS31, LS32) is checked with the served model as LS9 defines it
+(the first stored model that is neither `<synthetic>` nor the plan's), the launch record's sampling, and the
+moved pool's own sets entry, which must rebuild to its key (else exit 2) and then counts as reproduced. A
+recovered trial stays in the pool and under the prompt its launch record names.
+
+Every stored dollar amount is a decimal string as json-shapes 20 gives it; a JSON number, a negative, NaN,
+Infinity or any other string is an error (exit 2).
+
 The run (`--ledger FILE --run NAME`). The private run ledger (a JSON object with a
 `build` member and a `runs` array, in the order the runs ran) names each run's kind
 (`trial`, `recovery` or `setup`), its `first_launch` counter (null when it started
@@ -92,16 +106,24 @@ Three more modes, each its own option with its own inputs; their exit status is
   or one of its `fix_builds` and never `+dirty` or `unknown` (a recovered trial
   holds none and is skipped), a `subject_digest` equal to the ledger's, and a
   launch record whose Claude Code digest equals the ledger's. A failure is a
-  difference (exit 1) named by launch counter and field. A run with no trial is not
+  difference (exit 1) named by launch counter and field. The Claude Code digest of each
+  failed and stopped launch record in the run's range (a recovery pass: those it wrote in its
+  window) is checked too (json-shapes 21a). A run with no trial and no difference is not
   evaluated (exit 3).
 - `--charged-total --store DIR --ledger FILE`: the sum of `cost_charged` over every
   observation record of the store plus the reported `cost` of every stopped and
   failed launch (LS43) must equal the sum, over the ledger's runs, of the stored
   record's `spent`, or the report's when the run wrote no record, or the owner's
   `reconciled.spent` ruling for a run that wrote neither. Decimal arithmetic. Exit 0
-  equal, 1 mismatch with both sums and the difference printed, 3 when the store holds
-  no observation and no charged stopped or failed launch and the ledger lists no run
-  (nothing was compared).
+  equal, 1 mismatch with both sums and the difference printed, 3 when a run has no record,
+  no report and no owner ruling (its spend cannot be read, and is never counted as zero; a setup
+  run is no exception, since every run writes a record or a report or is reconciled) or when the
+  store holds no charged launch and no ledger spend was read (nothing was compared), and 2 when
+  a run lists both a record and a report.
+
+A store is compared in place, or copied with its file times preserved: a failed or stopped launch has
+no observation record or prompt-sent mark, so its launch file's time dates it (its range, its recovery
+window, its start).
 
 Only read-only tools are forwarded in the phase 8 grade, so every tool has LS16's
 read cap of 8 forwarded calls; a writer's cap of 2 is not checked.
@@ -144,7 +166,7 @@ import re
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 try:
     sys.set_int_max_str_digits(0)  # E-20: a cost of any size is read, then judged
@@ -329,21 +351,28 @@ def decimal_text(value):
     return format(value.normalize(), "f")
 
 
+# json-shapes 20: the decimal pattern. Every dollar amount, cap and price is a string of this form, never a JSON number.
+DECIMAL_RULE = re.compile(r"(0|[1-9][0-9]*)(\.[0-9]*[1-9])?")
+
+
 def to_decimal(value):
+    """A stored dollar amount as a Decimal, or None when it is not a string of json-shapes 20's decimal pattern.
+
+    A JSON number, a negative, NaN, Infinity, an exponent, a leading or trailing zero and every other string are None.
+    """
+    if isinstance(value, str) and DECIMAL_RULE.fullmatch(value):
+        return Decimal(value)
+    return None
+
+
+def stored_decimal(value, refusal):
+    """A stored dollar amount that may be null: None for null, else the decimal, or an error with `refusal` for any other value."""
     if value is None:
         return None
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, Decimal):
-        return value
-    if isinstance(value, int):
-        return Decimal(value)
-    if isinstance(value, str):
-        try:
-            return Decimal(value)
-        except InvalidOperation:
-            return None
-    return None
+    decimal = to_decimal(value)
+    if decimal is None:
+        raise InputError(refusal)
+    return decimal
 
 
 def utf16_length(text):
@@ -356,7 +385,7 @@ END_KINDS = {"result", "turn_limit", "dollar_limit", "timeout", "no_result", "ha
 KNOWN_WORDS = frozenset(OUTCOMES | set(ROW_ORDER) | END_KINDS | set(STOP_KINDS) | set(RESULT_END) | {
     "held", "not_held", "success", "connected", "service", "undeclared", "cap", "launched", "launch_failed", "stopped",
     "assistant", "user", "system", "init", "completed", "cap_reached", "prompt_tool_absent", "prompt_vacuous", "run_error",
-    "errored_in_a_row"})
+    "errored_in_a_row", "live", "scripted"})
 DECIMAL_TEXT = re.compile(r"-?[0-9]+(\.[0-9]+)?")
 VERSION_TEXT = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+( \(Claude Code\))?")
 NAME_TEXT = re.compile(r"[A-Za-z0-9_.-]{1,64}|<not a string>")
@@ -466,15 +495,20 @@ def result_cost(value):
     if isinstance(cost, bool) or not isinstance(cost, (int, Decimal)) or cost < 0:
         raise ValueError("unreadable result cost")
     cost = Decimal(cost)
-    # E-20: more than 4,096 digits once trailing zeros are dropped, or a non-zero
-    # cost whose exponent has more than 6 digits, is a cost `pql` cannot classify.
-    digits = list(cost.as_tuple().digits)
+    # E-20: a cost whose normalized form needs more than 4,096 digits (the zero before a decimal point counts, and so does each place
+    # an exponent moves it), or a non-zero cost whose exponent has more than 6 digits, is a cost `pql` cannot classify.
+    _, digit_tuple, power = cost.as_tuple()
+    digits = list(digit_tuple)
     while len(digits) > 1 and digits[-1] == 0:
         digits.pop()
-    if len(digits) > 4096:
-        raise ValueError("a cost of more than 4,096 digits")
-    if cost != 0 and len(str(abs(cost.adjusted()))) > 6:
-        raise ValueError("a cost whose exponent has more than 6 digits")
+        power += 1
+    if cost != 0:
+        point = len(digits) + power
+        count = point if power >= 0 else (1 - power if point <= 0 else len(digits))
+        if count > 4096:
+            raise ValueError("a cost of more than 4,096 digits")
+        if len(str(abs(cost.adjusted()))) > 6:
+            raise ValueError("a cost whose exponent has more than 6 digits")
     return cost
 
 
@@ -532,6 +566,43 @@ def prompt_seq_of(lines):
         if line.channel == "stdin" and isinstance(line.value, dict) and "text" in line.value:
             return line.seq
     return None
+
+
+def _no_constant(name):
+    raise ValueError(name)
+
+
+def raw_is_object(text):
+    """Whether a stdout line the store holds as `raw` is one JSON object (errata E-19): a line `pql` read as an object but the
+    store cannot carry as a value (a duplicate key, a lone surrogate, a number outside binary64, deep nesting) is no truncation.
+
+    Only the structure matters, so a number is not converted (a number of any size costs no more than its length) and the
+    constants NaN and Infinity, which are not JSON, are refused.
+    """
+    if not isinstance(text, str):
+        return False
+    try:
+        value = json.loads(text, parse_int=lambda digits: 0, parse_float=lambda digits: 0.0, parse_constant=_no_constant)
+    except ValueError:
+        return False
+    return isinstance(value, dict)
+
+
+def event_unreadable(value):
+    """Errata E-18: an `assistant` event whose `message` is not an object or whose `message.content` is absent, null or not an
+    array, and a `user` event whose `message` is present and not an object or whose `message.content` is present, not null and
+    not an array, is a line `pql` cannot read: transcript_truncated. A `user` event with no `message` or no content is read as one
+    with no tool results."""
+    kind = value.get("type")
+    if kind == "assistant":
+        message = value.get("message")
+        return not isinstance(message, dict) or not isinstance(message.get("content"), list)
+    if kind == "user" and "message" in value:
+        message = value["message"]
+        if not isinstance(message, dict):
+            return True
+        return message.get("content") is not None and not isinstance(message.get("content"), list)
+    return False
 
 
 def stream_rows(lines, end):
@@ -595,8 +666,9 @@ def stream_rows(lines, end):
         rows.add("usage_limit")
     elif facts["synthetic"] or facts["api_retry"] or result_is_error:
         rows.add("model_service")
-    non_object = any((not line.has_value) or not isinstance(line.value, dict) for line in stdout_all)
-    if end == "no_result" or non_object:
+    non_object = any((not raw_is_object(line.raw)) if not line.has_value else not isinstance(line.value, dict) for line in stdout_all)
+    unreadable = any(line.has_value and isinstance(line.value, dict) and event_unreadable(line.value) for line in after)
+    if end == "no_result" or non_object or unreadable:
         rows.add("transcript_truncated")
     if unclassified:
         rows.add("transcript_unclassified")
@@ -627,8 +699,10 @@ def blank_record(number, observation, launch):
         "result_end": None, "journal": [], "shapes": Counter(), "listing_reads": Counter(),
         "stream_counts": {"api_retry": 0, "synthetic": 0, "rejected_rate": 0, "unclassified_results": 0},
         "cost_reported_recomputed": None, "cost_charged_recomputed": None,
-        "cost_reported_stored": to_decimal(observation.get("cost_reported")),
-        "cost_charged_stored": to_decimal(observation.get("cost_charged")),
+        "cost_reported_stored": stored_decimal(observation.get("cost_reported"),
+                                               "launch %d: the observation record's cost_reported is not a decimal string (json-shapes 20)" % number),
+        "cost_charged_stored": stored_decimal(observation.get("cost_charged"),
+                                              "launch %d: the observation record's cost_charged is not a decimal string (json-shapes 20)" % number),
     }
 
 
@@ -641,7 +715,7 @@ def launch_worst_case(number, launch):
 
     A launch record that lacks one, or no launch record, is refused: nothing stands in for it.
     """
-    value = to_decimal(launch.get("worst_case")) if isinstance(launch, dict) else None
+    value = to_decimal(launch.get("worst_case")) if isinstance(launch, dict) else None  # a number or any other string is no decimal
     if value is None:
         raise InputError("launch %d: the launch record has no decimal worst_case, which a trial's charge is recomputed from" % number)
     return value
@@ -767,19 +841,15 @@ def check_listing(lines, prompt_seq, served, record, diff, incomplete, number):
             len(context_tools), len(served)))
 
 
-def trial_sets(number, observation, config, incomplete):
+def trial_sets(number, observation, config):
     """The sets entry of the condition the trial's observation record holds: its own pool's, never the current one's.
 
-    A trial whose condition the sets file lacks is an error (the comparison needs it). A condition no launch of the
-    store names cannot be rebuilt from a launch record, so the trial is reported incomplete.
+    A trial whose condition the sets file lacks is an error (the comparison needs it).
     """
     condition = observation.get("condition")
     entry = config["sets"].get(condition) if isinstance(condition, str) else None
     if entry is None:
         raise InputError("trial %d: the sets file holds no entry for the trial's condition" % number)
-    if condition not in config["sets_verified"]:
-        incomplete.append({"trial": number, "kind": "sets_entry_unverified",
-                           "detail": "no launch of the store names this trial's condition, so its sets entry is not rebuilt from a launch record's model and sampling"})
     return entry
 
 
@@ -791,15 +861,52 @@ def sent_prompt_text(lines):
     return None
 
 
-def check_trial_condition(observation, launch, entry, sets, lines, served_digest, diff):
+def served_model(model):
+    """A message's model as the observation record stores it (LS27, json-shapes 20): `<synthetic>` as it is, a model id of
+    1 to 64 characters of the served-model alphabet as it is, anything else (absent, empty, longer, another character) `unrecognised`."""
+    if model == "<synthetic>" or (isinstance(model, str) and re.fullmatch(r"[A-Za-z0-9._:-]{1,64}", model)):
+        return model
+    return "unrecognised"
+
+
+def check_tier(observation, diff):
+    """json-shapes 22: a trial a live agent ran is `live`, and the phase 8 grade runs the live agent only."""
+    if observation.get("tier") != "live":
+        diff("tier", "the record's tier is %s, not live" % shown(observation.get("tier")))
+
+
+def check_stored_models(observation, models, diff):
+    """json-shapes 22: `models` is the model of each assistant message in order (the first stream line of each message id),
+    stored as LS27 says, at most 4,096. `<synthetic>` is a stored model: only the choice of the served model skips it (LS9)."""
+    expected = [served_model(model) for model in models][:4096]
+    stored = observation.get("models")
+    if not isinstance(stored, list):
+        diff("models", "the record holds no models array, the transcript's assistant messages name %d model(s)" % len(expected))
+    elif stored != expected or not all(isinstance(item, str) for item in stored):
+        position = next((index for index, pair in enumerate(zip(stored, expected)) if pair[0] != pair[1]), min(len(stored), len(expected)))
+        diff("models", "the record holds %d model(s), the transcript's assistant messages give %d, and they first differ at position %d" % (
+            len(stored), len(expected), position))
+
+
+def served_model_of(plan, models):
+    """LS9: the first stored model that is neither `<synthetic>` nor the plan's, else the plan's."""
+    for model in models if isinstance(models, list) else []:
+        if isinstance(model, str) and model != "<synthetic>" and model != plan:
+            return model
+    return plan
+
+
+def check_trial_condition(number, observation, launch, entry, config, lines, served_digest, diff):
     """The sets entry a trial is judged by must be this trial's: its prompt, its pool and the text it was sent.
 
     The entry is looked up by the observation's `condition` (LS28), so nothing else ties it to the trial. Its prompt must be
     the observation's. The observation's condition must be the launch record's, unless the trial moved to its served model's
-    pool (LS31, LS32): then it is the launch condition's entry rebuilt (LS11) under a model the trial was served, the served
-    list in force at the launch and the observation's sampling. The text LS19 sent must end with the entry's text. Equality
-    only: no text is printed.
+    pool (LS31, LS32): then the observation's sampling is the launch record's, and the condition is the launch condition's
+    entry rebuilt (LS11) under the trial's served model (LS9: never `<synthetic>`), the served list in force at the launch and
+    that sampling. The moved pool's own entry must rebuild to its key too (else the sets file is wrong: an error), and then
+    counts as reproduced. The text LS19 sent must end with the entry's text. Equality only: no text is printed.
     """
+    sets = config["sets"]
     if entry["prompt"] != observation.get("prompt"):
         diff("condition_prompt", "the sets entry of the trial's condition is for prompt %s, the trial's is %s" % (
             repr(named(entry["prompt"])), repr(named(observation.get("prompt")))))
@@ -807,10 +914,16 @@ def check_trial_condition(observation, launch, entry, sets, lines, served_digest
     # A launch with no record is reported by the launch file check.
     if isinstance(launch, dict) and condition != launch.get("condition"):
         origin = sets.get(launch.get("condition"))
-        models = observation.get("models")
-        served = sorted({model for model in models if isinstance(model, str)}) if isinstance(models, list) else []
-        if origin is None or not any(rebuild_condition(origin, served_digest, model, observation.get("sampling")) == condition for model in served):
-            diff("condition_launch", "the observation's condition is neither the launch record's condition nor that condition's entry rebuilt under a model the trial was served")
+        served = served_model_of(launch.get("model"), observation.get("models"))
+        if observation.get("sampling") != launch.get("sampling"):
+            diff("sampling", "the observation's sampling is not the launch record's, which json-shapes 22 says it is copied from")
+        elif origin is None or rebuild_condition(origin, served_digest, served, launch.get("sampling")) != condition:
+            diff("condition_launch", "the observation's condition is neither the launch record's condition nor that condition's entry rebuilt under the model the trial was served")
+        elif rebuild_condition(entry, served_digest, served, launch.get("sampling")) != condition:
+            raise InputError("sets file: the entry for prompt %s does not reproduce its condition digest as launch %d rebuilds it under the served model and sampling" % (
+                named(entry["prompt"]), number))
+        else:
+            config["sets_verified"].add(condition)
     sent = sent_prompt_text(lines)
     if sent is not None and not (isinstance(sent, str) and sent.endswith("\n\n" + entry["text"])):
         diff("sent_text", "the text the transcript sent does not end with the sets entry's text for the trial's condition")
@@ -853,6 +966,13 @@ def analyse_recovered(number, observation, launch, config, differences, incomple
         differences.append({"trial": number, "kind": "recovered_record",
                             "detail": "a recovered trial has end %s and row %s, not interrupt and recovered" % (
                                 shown(observation.get("end")), shown(observation.get("errored_row")))})
+    check_tier(observation, lambda kind, detail: differences.append({"trial": number, "kind": kind, "detail": detail}))
+    # LS32: a recovered trial saw no served model, so it stays in the pool and under the prompt its launch record names.
+    if isinstance(launch, dict):
+        for member, label in (("condition", "pool"), ("prompt", "prompt")):
+            if observation.get(member) != launch.get(member):
+                differences.append({"trial": number, "kind": "recovered_" + member,
+                                    "detail": "a recovered trial's %s is not its launch record's: it stays in its launch record's %s (LS32)" % (member, label)})
     incomplete.append({"trial": number, "kind": "recovered",
                        "detail": "recovered by LS33: its calls, outcome, stream and limits cannot be evaluated; only its charge is checked"})
     return record
@@ -889,6 +1009,7 @@ def analyse_trial(number, trial_dir, observation, launch, served, served_digest,
     message_blocks_by_id = defaultdict(list)
     results = {}
     first_tool_use = {}
+    models = {}  # the model of the first readable stream line of each message id, in arrival order
     for line in lines:
         if line.channel != "stdout" or not line.has_value or not isinstance(line.value, dict):
             continue
@@ -900,6 +1021,8 @@ def analyse_trial(number, trial_dir, observation, launch, served, served_digest,
             identifier = message.get("id")
             if identifier is None:
                 identifier = ""  # messages with no id share one group
+            if isinstance(message.get("content"), list) and identifier not in models:
+                models[identifier] = message.get("model")
             if identifier not in message_blocks_by_id:
                 message_order.append(identifier)
             for block in message_blocks(value):
@@ -1021,8 +1144,15 @@ def analyse_trial(number, trial_dir, observation, launch, served, served_digest,
     if facts["shapes_unread"]:
         incomplete.append({"trial": number, "kind": "event_shapes_unread",
                            "detail": "the transcript holds no prompt line on stdin: the event shapes after the prompt are not counted"})
+    # E-17: a stream line dropped at the 64 MiB bound is not in the store and the bytes of the lines that are cannot be counted back,
+    # so a truncation `pql` stopped Claude Code for, that no stored line shows and no earlier row outranks, is neither confirmed nor refuted.
+    truncation_unseen = (stored_row == "transcript_truncated" and end == "harness_stop" and "transcript_truncated" not in rows
+                         and (derived_first is None or ROW_ORDER.index(derived_first) > ROW_ORDER.index("transcript_truncated")))
     if stored_row is not None and stored_row not in ROW_ORDER:
         diff("errored_row", "the record's row %s is not in LS30's table" % shown(stored_row))
+    elif truncation_unseen:
+        incomplete.append({"trial": number, "kind": "truncation_unverified",
+                           "detail": "the record says transcript_truncated after a harness_stop and no stored stream line shows it: a line dropped at the 64 MiB bound is not stored, so the row is not confirmed"})
     elif derived_first is None:
         if stored_row in DERIVABLE:
             diff("errored_row", "the record says %s, the stored evidence shows no such row" % shown(stored_row))
@@ -1069,8 +1199,16 @@ def analyse_trial(number, trial_dir, observation, launch, served, served_digest,
 
     # Outcome (LS28), recomputed from the calls and the sets of the trial's own condition.
     outcome = observation.get("outcome")
-    entry = trial_sets(number, observation, config, incomplete)
-    check_trial_condition(observation, launch, entry, config["sets"], lines, served_digest, diff)
+    entry = trial_sets(number, observation, config)
+    check_trial_condition(number, observation, launch, entry, config, lines, served_digest, diff)
+    if observation.get("condition") not in config["sets_verified"]:
+        incomplete.append({"trial": number, "kind": "sets_entry_unverified",
+                           "detail": "no launch of the store names this trial's condition and its pool move does not rebuild, so its sets entry is not rebuilt from a launch record's model and sampling"})
+    check_tier(observation, diff)
+    check_stored_models(observation, list(models.values()), diff)
+    declared = observation.get("declared_count")
+    if declared != entry["declared_count"] or type(declared) is not type(entry["declared_count"]):
+        diff("declared_count", "the record's declared_count is %s, its sets entry's is %s" % (shown(declared), shown(entry["declared_count"])))
     expected_outcome, reason = recompute_outcome(end, recomputed, entry)
     if outcome not in ("held", "not_held"):
         diff("outcome", "the record's outcome is %s" % (shown(outcome),))
@@ -1175,9 +1313,13 @@ def analyse_trial(number, trial_dir, observation, launch, served, served_digest,
 # --- the whole run ---------------------------------------------------------------
 
 def load_frozen_lists(store):
-    """Every frozen list of the path directory (json-shapes 21): the current one and frozen-<n>.json."""
-    names = ["frozen.json"] + sorted((name for name in os.listdir(store) if FROZEN_FILE.fullmatch(name)),
-                                     key=lambda name: int(FROZEN_FILE.fullmatch(name).group(1)))
+    """Every frozen list of the path directory (json-shapes 21), in the order they were recorded.
+
+    Recording a new list renames the current file to `frozen-<n>.json`, so the sequence is frozen-1.json, frozen-2.json and so
+    on, then `frozen.json` last. The sequence orders the lists; the `recorded` times have a resolution of one second and cannot.
+    """
+    names = sorted((name for name in os.listdir(store) if FROZEN_FILE.fullmatch(name)),
+                   key=lambda name: int(FROZEN_FILE.fullmatch(name).group(1))) + ["frozen.json"]
     lists = []
     for name in names:
         value = read_json_file(os.path.join(store, name), name)
@@ -1194,24 +1336,24 @@ def load_frozen_lists(store):
 
 
 def list_in_force(lists, moment):
-    """The frozen list a launch ran under: the latest recorded at or before it, else the current one."""
+    """The frozen list a launch ran under: the last in the sequence recorded at or before it, else the current one."""
     if moment is not None:
         candidates = [item for item in lists if item["recorded"] is not None and item["recorded"] <= moment]
         if candidates:
-            return max(candidates, key=lambda item: item["recorded"])
-    return lists[0]
+            return candidates[-1]
+    return lists[-1]
 
 
 def list_before_stop(lists, moment):
     """The frozen list a launch stopped with `condition_changed` was built under.
 
     LS24 step 3 records the new served list as the frozen list and then completes the launch record as stopped, but the
-    launch's condition is the plan's list (json-shapes 21a): the one recorded before the newest list recorded at or before
-    the launch record's last write. With no earlier list, that newest one.
+    launch's condition is the plan's list (json-shapes 21a): the one before the newest list recorded at or before the launch
+    record's last write, in the file sequence (two lists can carry the same second). With no earlier list, that newest one.
     """
     newest = list_in_force(lists, moment)
-    earlier = [item for item in lists if newest["recorded"] is not None and item["recorded"] is not None and item["recorded"] < newest["recorded"]]
-    return max(earlier, key=lambda item: item["recorded"]) if earlier else newest
+    position = lists.index(newest)
+    return lists[position - 1] if position else newest
 
 
 # --- the private sets file and LS11's condition -----------------------------------
@@ -1356,6 +1498,13 @@ def load_store(store, config, differences, incomplete, selection):
         files[number] = (launch, observation, sent, launch_moment(sent, observation, launch_path))
 
     config["sets_verified"] = verify_sets(config["sets"], files, lists)
+    pool_launches = defaultdict(list)
+    for number, (_, observation, _, _) in files.items():
+        if observation is not None and isinstance(observation.get("prompt"), str) and isinstance(observation.get("condition"), str):
+            index = observation.get("index")
+            if isinstance(index, int) and not isinstance(index, bool):
+                pool_launches[(observation["prompt"], observation["condition"], index)].append(number)
+    shared_index = {number: sorted(numbers) for numbers in pool_launches.values() if len(numbers) > 1 for number in numbers}
 
     def by_recovery(number):
         launch, observation = files[number][0], files[number][1]
@@ -1410,6 +1559,10 @@ def load_store(store, config, differences, incomplete, selection):
                 differences.append({"trial": number, "kind": "launch_status",
                                     "detail": "the launch record says %s and an observation record exists" % shown(status)})
             check_launch_files(number, launch, observation, sent, differences)
+            if number in shared_index:
+                differences.append({"trial": number, "kind": "trial_index",
+                                    "detail": "launch %d holds the index %s of its pool (prompt and condition), which launches %s also hold: a pool's indexes are unique" % (
+                                        number, shown(observation.get("index")), ", ".join(str(n) for n in shared_index[number]))})
             in_force = list_in_force(lists, moment)
             record = analyse_trial(number, trial_dir, observation, launch, in_force["served"], in_force["digest"], config, differences, incomplete)
             records.append(record)
@@ -1420,7 +1573,7 @@ def load_store(store, config, differences, incomplete, selection):
             if stop not in STOP_KINDS:
                 differences.append({"trial": number, "kind": "stop_kind",
                                     "detail": "launch %d is stopped with stop %s, which is neither condition_changed nor model_changed (json-shapes 21a)" % (number, shown(stop))})
-            item = {"launch": number, "stop": word(stop) if isinstance(stop, str) else "unknown", "cost": to_decimal(launch.get("cost"))}
+            item = {"launch": number, "stop": word(stop) if isinstance(stop, str) else "unknown", "cost": launch_cost(number, launch)}
             stopped.append(item)
             incomplete.append({"trial": number, "kind": "launch_stopped",
                                "detail": "launch %d was stopped at step 3 or 8 (%s): no prompt was sent, it is neither a trial nor a launch failure, and it is charged its reported cost%s" % (
@@ -1433,7 +1586,7 @@ def load_store(store, config, differences, incomplete, selection):
                 differences.append({"trial": number, "kind": "launch_row",
                                     "detail": "launch %d failed with the row %s, which is not one of LS30's launch rows" % (number, shown(row))})
             failure = {"launch": number, "status": status, "row": word(row) if isinstance(row, str) else "unknown",
-                       "cost": to_decimal(launch.get("cost")), "prompt": launch.get("prompt")}
+                       "cost": launch_cost(number, launch), "prompt": launch.get("prompt")}
             failures.append(failure)
             kind = "launch_isolation" if failure["row"] == "launch_isolation" else "launch_failure"
             incomplete.append({"trial": number, "kind": kind,
@@ -1480,6 +1633,11 @@ def load_store(store, config, differences, incomplete, selection):
         "prompts": {entry["prompt"] for entry in config["sets"].values()},
         "launch_directories": len(selected), "outside_run": outside, "unresolved": unresolved, "no_observation": no_observation,
         "not_in_record": not_listed, "classes": classes, "launches": launches, "number_gaps": gaps}
+
+
+def launch_cost(number, launch):
+    """The cost a failed or stopped launch reported: a decimal, or None when it reported none; any other value is an error."""
+    return stored_decimal(launch.get("cost"), "launch %d: the launch record's cost is not a decimal string (json-shapes 20)" % number)
 
 
 def check_unfinished_launch(number, launch, sent, differences):
@@ -2000,6 +2158,7 @@ def build_report(args):
     run = run_summary(records, failures, stopped, selection)
     not_measurable = [
         "time from TERM to exit: process.json holds only the process group and its start time",
+        "events, upstream, claude_code_version, system_prompt, plan_model and check_id of an observation record: nothing in the store holds what they are recomputed from, so they are not recomputed",
     ]
     selected_trials = len(records) + selection["no_observation"]
     selected_failures = len(failures) + selection["unresolved"]
@@ -2340,6 +2499,31 @@ def run_observations(store, runs, run, low, high):
     return found
 
 
+def run_unfinished_launches(store, runs, run, low, high):
+    """The launch numbers of a run's failed and stopped launches, with each launch record (json-shapes 21a: they hold the Claude Code copy too).
+
+    Selected as the observation records are: the launch range, a launch failure under `launch_interrupted` that the run's record
+    lists (recovery wrote it), and for a recovery pass the launches it wrote in its window.
+    """
+    listed = set(read_record(run["record"])["failures"]) if run["record"] is not None else None
+    window = recovery_window(runs, run) if run["kind"] == "recovery" else None
+    found = []
+    for number in store_numbers(store):
+        if read_launch_file(store, number, "observation.json") is not None:
+            continue
+        launch = read_launch_file(store, number, "launch.json")
+        if launch is None or launch.get("status") not in ("launch_failed", "stopped"):
+            continue
+        interrupted = launch.get("status") == "launch_failed" and launch.get("row") == "launch_interrupted"
+        if window is not None:
+            own = interrupted and in_window(recovery_moment(None, os.path.join(store, str(number), "launch.json")), window)
+        else:
+            own = in_launch_range(number, low, high) or (listed is not None and number in listed and interrupted)
+        if own:
+            found.append((number, launch))
+    return found
+
+
 def build_check(args):
     """Each trial of a run against the ledger's fixed build: (text, exit status).
 
@@ -2349,10 +2533,17 @@ def build_check(args):
     build, runs = read_ledger(args.ledger)
     run, low, high = pick_run(runs, args.run)
     trials = run_observations(args.store, runs, run, low, high)
+    unfinished = run_unfinished_launches(args.store, runs, run, low, high)
     differences = []
 
     def diff(number, field, detail):
         differences.append("DIFFERENCE launch %d: %s: %s" % (number, field, detail))
+
+    def check_claude_digest(number, launch):
+        claude = launch.get("claude_code") if launch is not None else None
+        claude_digest = claude.get("digest") if isinstance(claude, dict) else None
+        if claude_digest != build["claude_code_digest"]:
+            diff(number, "claude_code_digest", "is %s, the ledger's is %s" % (shown(claude_digest), build["claude_code_digest"]))
     for number, observation, launch in trials:
         if observation.get("recovered") is not True:
             value = observation.get("pql_build")
@@ -2366,13 +2557,14 @@ def build_check(args):
                 diff(number, "pql_build", "is neither the ledger's build nor an allowed fix build")
         if observation.get("subject_digest") != build["subject_digest"]:
             diff(number, "subject_digest", "is %s, the ledger's is %s" % (shown(observation.get("subject_digest")), build["subject_digest"]))
-        claude = launch.get("claude_code") if launch is not None else None
-        claude_digest = claude.get("digest") if isinstance(claude, dict) else None
-        if claude_digest != build["claude_code_digest"]:
-            diff(number, "claude_code_digest", "is %s, the ledger's is %s" % (shown(claude_digest), build["claude_code_digest"]))
-    if not trials:
+        check_claude_digest(number, launch)
+    # Every launch ran the kept Claude Code copy, one that never reached its prompt included.
+    for number, launch in unfinished:
+        check_claude_digest(number, launch)
+    if not trials and not differences:
         return "build check: not evaluated: no trial of the run %s is in the store\n" % named(args.run), 3
-    head = "build check: %d difference(s) in %d trial(s)\n" % (len(differences), len(trials)) if differences else "build check: clean, %d trial(s)\n" % len(trials)
+    covered = "%d trial(s)" % len(trials) + (" and %d failed or stopped launch(es)" % len(unfinished) if unfinished else "")
+    head = "build check: %d difference(s) in %s\n" % (len(differences), covered) if differences else "build check: clean, %s\n" % covered
     return head + "".join(item + "\n" for item in differences), (1 if differences else 0)
 
 
@@ -2401,16 +2593,26 @@ def charged_total(args):
                 raise InputError("launch %d: the launch record's cost is not a decimal" % number)
             launch_costs += cost
             charges += 1
-    if not charges and not runs:
-        return "charged total: not evaluated: the store holds no charged launch and the ledger lists no run, so nothing was compared\n", 3
-    spent, reconciled = Decimal(0), Decimal(0)
+    spent, reconciled, unreadable, sources = Decimal(0), Decimal(0), [], 0
     for run in runs:
+        if run["record"] is not None and run["report"] is not None:
+            raise InputError("ledger: run %s has both a record and a report" % run["name"])
         if run["reconciled"] is not None:
             reconciled += to_decimal(run["reconciled"]["spent"])
         elif run["record"] is not None:
             spent += read_record(run["record"])["spent"]
         elif run["report"] is not None:
             spent += read_report(run["report"])["spent"]
+        else:
+            # Every run, a setup run included, wrote a record or a report or is reconciled by the owner's ruling:
+            # a run with none of the three has a spend the check cannot read, and it is never counted as zero.
+            unreadable.append(run["name"])
+            continue
+        sources += 1
+    if unreadable:
+        return "charged total: not evaluated: run(s) %s have no record, no report and no reconciled spend, so the ledger's spent is unknown\n" % ", ".join(unreadable), 3
+    if not charges and not sources:
+        return "charged total: not evaluated: the store holds no charged launch and no ledger spend was read, so nothing was compared\n", 3
     charged, stated = observed + launch_costs, spent + reconciled
     text = "charged total: store charged %s (observations %s, stopped and failed launches %s); ledger spent %s (reconciled %s); difference %s\n" % (
         decimal_text(charged), decimal_text(observed), decimal_text(launch_costs), decimal_text(stated), decimal_text(reconciled), decimal_text(charged - stated))
@@ -2431,7 +2633,14 @@ exit status (in this precedence: 2, 1, 4, 3, 0):
      result line, a sets entry no launch can verify, a missing launch number, a run with no
      launch); each is listed
      as an `incomplete:` line and under `incomplete` in --json
-  0  none of these: everything compares clean and was evaluated in full
+  0  none of these: everything the script recomputes compares clean: each trial's calls, fates, refusals,
+     outcome, end, errored row, cost, models, declared count, tier and index, its condition and sets entry, and
+     the run's record or report. The members it does not recompute are listed under `not measurable` (events,
+     upstream, claude_code_version, system_prompt, plan_model, check_id: not recomputed)
+
+Compare a store in place, or copy it with its file times preserved (cp -p): a failed or stopped
+launch is dated by its launch file's time, so a copy that resets the times gives a false difference
+or error.
 
 --store, --sets, --ledger and --run are required, except in the three other modes, whose
 exit status is 0 clean, 1 a difference or mismatch, 2 an error or refused input, 3 not
