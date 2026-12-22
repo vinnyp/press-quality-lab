@@ -7,10 +7,16 @@ missing or empty list and refuses when its planted-line self-test cannot find a
 variant; leaks tells a literal assignment from a command substitution and finds the
 `sk-ant-` shape; values reads its patterns from standard input. In every mode the
 output (standard output and standard error) never holds the matched text or a list
-entry. It does not prove the search is complete for text the folding rules do not
+entry. It proves the search never reports a clean result over a file it did not read:
+a missing or unreadable path, an unreadable or linked subdirectory, a path that is not
+a regular file and a run that searched no file are each refused with exit 2 and a named
+reason, and every result states how many files were searched. It proves deny finds an
+entry split across lines, a tab, a run of whitespace or a JSON escape, and that leaks
+reads assignments inside a JSON string. It does not prove the search is complete for text the folding rules do not
 cover, and it does not read any real list. Every value here is synthetic, and the
 `sk-ant-` shaped value is built at run time so no tracked file holds it.
 """
+import os
 import shutil
 import subprocess
 import sys
@@ -21,6 +27,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / 'scripts/private-text-scan.py'
 MARKER = 'zqxmarker'
+
+
+CANNOT_READ = 'cannot read a search path'
+NO_FILE = 'no file was searched'
+NOT_REGULAR = 'not a regular file, a directory or standard input'
+UNREADABLE_DIR = 'cannot read a directory under a search path'
+LINKED_DIR = 'symbolic link to a directory'
+# One argument list and standard input per mode, over the given search paths.
+MODES = {
+    'deny': lambda lst, paths: (['deny', '--list', lst, *paths], ''),
+    'leaks': lambda lst, paths: (['leaks', '--var', 'SYNTH_KEY', *paths], ''),
+    'values': lambda lst, paths: (['values', *paths], 'zqxpattern\n'),
+}
 
 
 def run(*args, stdin=''):
@@ -37,6 +56,19 @@ class Scan(unittest.TestCase):
         path = self.tmp / name
         path.write_text(text, encoding='utf-8')
         return str(path)
+
+    def make_unreadable(self, path, mode=0):
+        if os.geteuid() == 0:
+            self.skipTest('permissions do not bind the superuser')
+        os.chmod(path, mode)
+        self.addCleanup(os.chmod, path, 0o700)
+
+    def assert_refused(self, args, reason, stdin=''):
+        code, out, err = run(*args, stdin=stdin)
+        self.assertEqual(code, 2, out + err)
+        self.assertIn(reason, err)
+        self.assertEqual(out, '')
+        self.assert_no_marker(out, err)
 
     def assert_no_marker(self, *outputs):
         for out in outputs:
@@ -55,7 +87,7 @@ class DenyTests(Scan):
         self.assertIn(f'{commit}:3: deny-list entry 1', out)
         self.assertIn(f'{brief}:3: deny-list entry 1', out)
         self.assertEqual(len([l for l in out.splitlines() if 'deny-list entry' in l]), 3)
-        self.assertIn('3 hit', out)
+        self.assertIn('3 hit(s), 3 file(s) searched', out)
         self.assert_no_marker(out, err)
 
     def test_a_directory_is_searched_recursively_and_standard_input_is_searched(self):
@@ -84,7 +116,7 @@ class DenyTests(Scan):
         f = self.write('clean.txt', 'nothing listed here\n')
         code, out, err = run('deny', '--list', lst, f)
         self.assertEqual(code, 0, out + err)
-        self.assertIn('0 hit', out)
+        self.assertIn('0 hit(s), 1 file(s) searched', out)
 
     def test_an_empty_list_and_a_missing_list_each_refuse_with_exit_two(self):
         f = self.write('t.txt', 'text\n')
@@ -94,6 +126,8 @@ class DenyTests(Scan):
                 code, out, err = run('deny', '--list', lst, f)
                 self.assertEqual(code, 2, out + err)
                 self.assertNotIn('deny-list entry', out)
+        self.assert_refused(['deny', '--list', empty, f], 'the list has no entries')
+        self.assert_refused(['deny', '--list', str(self.tmp / 'missing.txt'), f], 'the list is missing or unreadable')
 
     def test_the_self_test_refuses_when_the_matcher_cannot_find_the_planted_variant(self):
         # Upper-casing the entry gives STRASSE, which a lower-casing matcher cannot read
@@ -104,13 +138,119 @@ class DenyTests(Scan):
         code, out, err = run('deny', '--list', lst, f)
         self.assertEqual(code, 2, out + err)
         self.assertNotIn('deny-list entry', out)
+        self.assertIn('the search did not find its planted line', err)
         self.assert_no_marker(out, err)
+
+    def test_an_entry_split_across_lines_by_a_double_space_or_a_json_escape_is_found(self):
+        lst = self.write('list.txt', 'alpha-zqxmarker widget\nsecond entry\n')
+        cases = {
+            'wrapped': ('x\ny\nsay alpha\nzqxmarker   widget now\n', 3),
+            'doubled': ('x\nalpha  zqxmarker\twidget\n', 2),
+            'newline escape': ('{"a":1}\n{"t":"say alpha\\nzqxmarker\\twidget"}\n', 2),
+            'carriage return': ('x\r\nalpha\r\nZQXMARKER_widget\r\n', 2),
+        }
+        for name, (text, line) in cases.items():
+            with self.subTest(case=name):
+                f = self.write('t.txt', text)
+                code, out, err = run('deny', '--list', lst, f)
+                self.assertEqual(code, 1, out + err)
+                self.assertIn(f'{f}:{line}: deny-list entry 1\n', out)
+                self.assertIn('1 hit(s), 1 file(s) searched', out)
+                self.assert_no_marker(out, err)
+
+    def test_an_empty_directory_and_a_run_that_searches_no_file_refuse(self):
+        lst = self.write('list.txt', 'example-name\n')
+        (self.tmp / 'empty').mkdir()
+        (self.tmp / 'onlydirs' / 'inner').mkdir(parents=True)
+        for target in ('empty', 'onlydirs'):
+            with self.subTest(target=target):
+                self.assert_refused(['deny', '--list', lst, str(self.tmp / target)], NO_FILE)
+
+    def test_a_zero_byte_file_counts_as_searched(self):
+        lst = self.write('list.txt', 'example-name\n')
+        f = self.write('zero.txt', '')
+        code, out, err = run('deny', '--list', lst, f)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn('0 hit(s), 1 file(s) searched', out)
+
+    def test_files_are_counted_across_every_search_path_and_directory(self):
+        lst = self.write('list.txt', 'example-name\n')
+        (self.tmp / 'dir' / 'sub').mkdir(parents=True)
+        (self.tmp / 'dir' / 'a.txt').write_text('a\n')
+        (self.tmp / 'dir' / 'sub' / 'b.txt').write_text('b\n')
+        f = self.write('c.txt', 'c\n')
+        code, out, err = run('deny', '--list', lst, str(self.tmp / 'dir'), f, '-', stdin='d\n')
+        self.assertEqual(code, 0, out + err)
+        self.assertIn('0 hit(s), 4 file(s) searched', out)
 
     def test_help_states_the_folding(self):
         code, out, err = run('deny', '--help')
         self.assertEqual(code, 0)
         self.assertIn('case', out.lower())
         self.assertIn('_', out)
+
+
+class RefusalTests(Scan):
+    """A path that cannot be read as a file or directory is refused in every mode."""
+
+    def test_a_missing_search_path_is_refused_in_each_mode(self):
+        lst = self.write('list.txt', 'example-name\n')
+        for mode, build in MODES.items():
+            with self.subTest(mode=mode):
+                args, stdin = build(lst, [str(self.tmp / 'missing.txt')])
+                self.assert_refused(args, CANNOT_READ, stdin)
+
+    def test_an_unreadable_file_is_refused_in_each_mode(self):
+        lst = self.write('list.txt', 'example-name\n')
+        locked = self.write('locked.txt', 'text\n')
+        self.make_unreadable(locked)
+        for mode, build in MODES.items():
+            with self.subTest(mode=mode):
+                args, stdin = build(lst, [locked])
+                self.assert_refused(args, CANNOT_READ, stdin)
+
+    def test_an_unreadable_subdirectory_is_refused_in_each_mode(self):
+        lst = self.write('list.txt', 'example-name\n')
+        (self.tmp / 'tree' / 'locked').mkdir(parents=True)
+        (self.tmp / 'tree' / 'locked' / 'f.txt').write_text('example name zqxpattern\n')
+        (self.tmp / 'tree' / 'ok.txt').write_text('fine\n')
+        self.make_unreadable(self.tmp / 'tree' / 'locked')
+        for mode, build in MODES.items():
+            with self.subTest(mode=mode):
+                args, stdin = build(lst, [str(self.tmp / 'tree')])
+                self.assert_refused(args, UNREADABLE_DIR, stdin)
+
+    def test_a_symbolic_link_to_a_directory_is_refused_in_each_mode(self):
+        lst = self.write('list.txt', 'example-name\n')
+        (self.tmp / 'real').mkdir()
+        (self.tmp / 'real' / 'f.txt').write_text('example name zqxpattern\n')
+        (self.tmp / 'tree').mkdir()
+        (self.tmp / 'tree' / 'ok.txt').write_text('fine\n')
+        os.symlink(self.tmp / 'real', self.tmp / 'tree' / 'linked')
+        for mode, build in MODES.items():
+            with self.subTest(mode=mode):
+                args, stdin = build(lst, [str(self.tmp / 'tree')])
+                self.assert_refused(args, LINKED_DIR, stdin)
+
+    def test_a_fifo_as_a_search_path_or_inside_a_directory_is_refused_in_each_mode(self):
+        lst = self.write('list.txt', 'example-name\n')
+        fifo = str(self.tmp / 'pipe')
+        os.mkfifo(fifo)
+        (self.tmp / 'tree').mkdir()
+        os.mkfifo(self.tmp / 'tree' / 'pipe')
+        for mode, build in MODES.items():
+            for target in (fifo, str(self.tmp / 'tree')):
+                with self.subTest(mode=mode, target=target):
+                    args, stdin = build(lst, [target])
+                    self.assert_refused(args, NOT_REGULAR, stdin)
+
+    def test_an_empty_directory_is_refused_in_leaks_and_values(self):
+        lst = self.write('list.txt', 'example-name\n')
+        (self.tmp / 'empty').mkdir()
+        for mode in ('leaks', 'values'):
+            with self.subTest(mode=mode):
+                args, stdin = MODES[mode](lst, [str(self.tmp / 'empty')])
+                self.assert_refused(args, NO_FILE, stdin)
 
 
 class LeaksTests(Scan):
@@ -127,6 +267,46 @@ class LeaksTests(Scan):
                 self.assertEqual(code, 1, out + err)
                 self.assertIn(f'{f}: 1 assignment hit(s), 0 shape hit(s)', out)
                 self.assert_no_marker(out, err)
+
+    def test_an_assignment_inside_a_json_string_with_escaped_quotes_is_a_hit(self):
+        for name, text in {
+            'escaped literal': '{"content":"{\\"SYNTH_KEY\\": \\"literalzqxmarker\\"}"}\n',
+            'escaped substitution stays a hit': '{"command":"SYNTH_KEY=\\"$(security find-generic-password -w)\\" run"}\n',
+        }.items():
+            with self.subTest(case=name):
+                f = self.write('log.jsonl', text)
+                code, out, err = run('leaks', '--var', 'SYNTH_KEY', f)
+                self.assertEqual(code, 1, out + err)
+                self.assertIn(f'{f}: 1 assignment hit(s), 0 shape hit(s)', out)
+                self.assert_no_marker(out, err)
+
+    def test_a_name_that_only_ends_with_the_variable_name_and_an_empty_value_are_no_hit(self):
+        for name, text in {
+            'longer name': 'OTHER_SYNTH_KEY=literalzqxmarker\n',
+            'empty quoted value': 'SYNTH_KEY=""\n',
+            'empty value': 'SYNTH_KEY=\n',
+        }.items():
+            with self.subTest(case=name):
+                f = self.write('t.sh', text)
+                code, out, err = run('leaks', '--var', 'SYNTH_KEY', f)
+                self.assertEqual(code, 0, out + err)
+                self.assertEqual(out, '1 file(s) searched\n')
+
+    def test_the_sk_ant_shape_needs_eight_token_characters(self):
+        seven = self.write('seven.txt', 'seen sk-' + 'ant-' + 'abcdefg end\n')
+        eight = self.write('eight.txt', 'seen sk-' + 'ant-' + 'abcdefgh end\n')
+        code, out, err = run('leaks', '--var', 'SYNTH_KEY', seven)
+        self.assertEqual(code, 0, out + err)
+        code, out, err = run('leaks', '--var', 'SYNTH_KEY', eight)
+        self.assertEqual(code, 1, out + err)
+        self.assertIn(f'{eight}: 0 assignment hit(s), 1 shape hit(s)', out)
+
+    def test_every_run_states_the_number_of_files_searched(self):
+        a = self.write('a.txt', 'clean\n')
+        b = self.write('b.txt', 'SYNTH_KEY=literalzqxmarker\n')
+        code, out, err = run('leaks', '--var', 'SYNTH_KEY', a, b)
+        self.assertEqual(code, 1, out + err)
+        self.assertEqual(out.splitlines()[-1], '2 file(s) searched')
 
     def test_an_sk_ant_shaped_value_is_a_hit_and_is_not_printed(self):
         value = 'sk-' + 'ant-' + 'zqxmarker' + 'ABCDEFGH12345678'
@@ -151,18 +331,22 @@ class ValuesTests(Scan):
         miss = self.write('miss.log', 'nothing here\n')
         code, out, err = run('values', hit, miss, stdin='zqxmarker-VALUE-123\n')
         self.assertEqual(code, 0, out + err)
-        self.assertEqual(out.strip(), '')  # the match is case sensitive: wrong case is no hit
+        self.assertEqual(out, '2 file(s) searched\n')  # the match is case sensitive: wrong case is no hit
         code, out, err = run('values', hit, miss, stdin='Zqxmarker-VALUE-123\n')
         self.assertEqual(code, 1, out + err)
-        self.assertEqual(out.strip(), hit)
+        self.assertEqual(out, f'{hit}\n2 file(s) searched\n')
         self.assert_no_marker(out, err)
 
     def test_empty_standard_input_refuses(self):
         f = self.write('t.log', 'text\n')
         for stdin in ('', '\n\n'):
             with self.subTest(stdin=stdin):
-                code, out, err = run('values', f, stdin=stdin)
-                self.assertEqual(code, 2, out + err)
+                self.assert_refused(['values', f], 'no patterns on standard input', stdin)
+
+    def test_standard_input_among_the_search_paths_is_refused(self):
+        f = self.write('t.log', 'text\n')
+        self.assert_refused(['values', '-'], 'cannot also be searched', 'secretvalue\n')
+        self.assert_refused(['values', f, '-'], 'cannot also be searched', 'secretvalue\n')
 
 
 if __name__ == '__main__':
