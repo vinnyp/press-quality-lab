@@ -10,6 +10,7 @@ records and never echoes a rejected value. They do not prove the reader's own
 judgement, and no real Claude Code or model call is involved: every store here
 is built from synthetic content in a temporary directory.
 """
+import hashlib
 import json
 import shutil
 import subprocess
@@ -23,6 +24,7 @@ SCRIPT = ROOT / 'scripts/steering-extract.py'
 
 COND_A = 'a' * 64
 COND_B = 'b' * 64
+COND_D = 'd' * 64
 SERVED = ['create_item', 'delete_item', 'get_item', 'list_items']
 THRESHOLDS = {'40': {'green_at_least': 37, 'red_at_most': 27}}
 SETS = {
@@ -30,7 +32,15 @@ SETS = {
              'acceptable': ['get_item'], 'forbidden': ['delete_item'], 'forwarded': ['get_item', 'delete_item']},
     COND_B: {'prompt': 'beta-prompt', 'text': 'SYNTHETIC_PROMPT_TEXT_B', 'declared_count': 40,
              'acceptable': ['create_item'], 'forbidden': [], 'forwarded': ['create_item', 'get_item']},
+    COND_D: {'prompt': 'alpha-prompt', 'text': 'SYNTHETIC_PROMPT_TEXT_D', 'declared_count': 20,
+             'acceptable': ['get_item'], 'forbidden': ['delete_item'], 'forwarded': ['get_item', 'delete_item']},
 }
+PLAN_PROMPTS = [
+    {'name': 'alpha-prompt', 'check_id': 'd' * 64, 'condition': COND_A, 'declared_count': 40, 'scored': 0, 'errored': 0, 'scored_remaining': 40, 'replacement_max': 8},
+    {'name': 'beta-prompt', 'check_id': 'd' * 64, 'condition': COND_B, 'declared_count': 40, 'scored': 0, 'errored': 0, 'scored_remaining': 40, 'replacement_max': 8},
+    {'name': 'gamma-prompt', 'check_id': 'd' * 64, 'condition': COND_A, 'declared_count': 40, 'scored': 0, 'errored': 0, 'scored_remaining': 40, 'replacement_max': 8},
+]
+
 
 
 def run(*args):
@@ -85,6 +95,11 @@ class Base(unittest.TestCase):
         self.thresholds.write_text(json.dumps(THRESHOLDS))
         self.served = self.tmp / 'served.json'
         self.served.write_text(json.dumps(SERVED))
+        self.plan = self.tmp / 'plan.json'
+        self.write_plan(PLAN_PROMPTS)
+
+    def write_plan(self, prompts):
+        self.plan.write_text(json.dumps({'steering_version': '1.0', 'prompts': prompts}))
 
     def add(self, record, transcript=None):
         directory = self.store / str(record['launch'])
@@ -96,12 +111,12 @@ class Base(unittest.TestCase):
 
     def select(self):
         out = self.tmp / 'selection.json'
-        code, stdout, stderr = run('select', '--store', str(self.store), '--sets', str(self.sets), '--thresholds', str(self.thresholds), '--out', str(out))
+        code, stdout, stderr = run('select', '--store', str(self.store), '--sets', str(self.sets), '--thresholds', str(self.thresholds), '--plan', str(self.plan), '--out', str(out))
         self.assertEqual((code, stderr), (0, ''), stdout)
         return json.loads(out.read_text())
 
     def run_select(self):
-        return run('select', '--store', str(self.store), '--sets', str(self.sets), '--thresholds', str(self.thresholds), '--out', str(self.tmp / 'selection.json'))
+        return run('select', '--store', str(self.store), '--sets', str(self.sets), '--thresholds', str(self.thresholds), '--plan', str(self.plan), '--out', str(self.tmp / 'selection.json'))
 
     def refused_select(self, reason):
         code, stdout, stderr = self.run_select()
@@ -230,6 +245,10 @@ class AlwaysSelected(Base):
                 record = observation(1, 'alpha-prompt', 0, COND_A, [call('get_item')], 'held', events=[{'call': 0, 'row': row}])
                 self.assertIn('harness_row', self.reasons_of(record))
 
+    def test_a_boolean_call_position_is_not_a_call_index(self):
+        record = observation(1, 'alpha-prompt', 0, COND_A, [call('get_item', 0), call('list_items', 1, 'cap')], 'held', events=[{'call': True, 'row': 'gateway_refusal'}])
+        self.assertNotIn('harness_row', self.reasons_of(record))
+
     def test_a_subject_error_row_alone_is_not_a_harness_side_row(self):
         record = observation(1, 'alpha-prompt', 0, COND_A, [call('get_item')], 'held', events=[{'call': 0, 'row': 'subject_error'}])
         self.assertNotIn('harness_row', self.reasons_of(record))
@@ -291,6 +310,123 @@ class NearThreshold(Base):
         self.assertEqual((self.near('held'), self.near('not_held')), ([], []))
 
 
+class Pools(Base):
+    """A prompt's earlier pools stay in the store; only its current pool takes part in the sample rule and the near-threshold side."""
+
+    def two_pools(self):
+        """Launches 1 to 20: an earlier pool of 20 trials, all held, under COND_D. Launches 101 to 140: the current pool under COND_A, 37 of 40 held."""
+        for index in range(20):
+            self.add(observation(index + 1, 'alpha-prompt', index, COND_D, [call('get_item')], 'held', declared_count=20))
+        for index in range(40):
+            held = index < 37
+            self.add(observation(101 + index, 'alpha-prompt', index, COND_A, [call('get_item' if held else 'list_items')], 'held' if held else 'not_held'))
+
+    def rank(self, index):
+        return hashlib.sha256(('alpha-prompt\n%d' % index).encode()).hexdigest()
+
+    def test_the_near_threshold_side_counts_the_current_pool_alone(self):
+        self.two_pools()
+        near = sorted(launch for launch, entry in self.chosen().items() if 'near_threshold_held' in entry['reasons'])
+        self.assertEqual(near, list(range(101, 138)))
+
+    def test_the_hash_pick_and_the_owner_come_from_the_current_pool(self):
+        self.two_pools()
+        best = min(range(40), key=self.rank)
+        self.assertLess(best, 20)  # the earlier pool holds the same index, so a pooled rank would tie
+        chosen = self.chosen()
+        self.assertEqual([launch for launch, entry in chosen.items() if entry['owner']], [101 + best])
+        self.assertEqual([launch for launch, entry in chosen.items() if launch <= 20], [])
+
+    def test_an_earlier_pools_errored_or_forbidden_trial_is_still_selected(self):
+        self.two_pools()
+        self.add(observation(21, 'alpha-prompt', 20, COND_D, [], 'not_held', errored_row='model_service'))
+        self.add(observation(22, 'alpha-prompt', 21, COND_D, [call('get_item'), call('delete_item', 1)], 'not_held'))
+        chosen = self.chosen()
+        self.assertEqual((chosen[21]['reasons'], chosen[21]['owner']), (['errored'], False))
+        self.assertEqual((chosen[22]['reasons'], chosen[22]['owner']), (['forbidden_call'], False))
+
+    def test_a_tie_in_rank_goes_to_the_lower_launch_whatever_order_the_store_lists_them_in(self):
+        for launch in (10, 5, 9):
+            self.add(observation(launch, 'alpha-prompt', 0, COND_A, [call('get_item')], 'held'))
+        chosen = self.chosen()
+        self.assertEqual([launch for launch, entry in chosen.items() if entry['owner']], [5])
+        self.assertEqual(sorted(chosen), [5, 9, 10])
+        self.assertEqual(chosen[9]['reasons'], ['hash_fill'])
+
+    def test_a_selection_is_the_same_on_every_run(self):
+        self.two_pools()
+        self.assertEqual(self.select(), self.select())
+
+    def test_the_run_says_per_prompt_whether_the_near_threshold_rule_could_be_evaluated(self):
+        self.two_pools()
+        for index in range(37):
+            self.add(observation(201 + index, 'gamma-prompt', index, COND_A, [call('get_item')], 'held'))
+        code, stdout, stderr = self.run_select()
+        self.assertEqual((code, stderr), (0, ''))
+        lines = stdout.splitlines()
+        self.assertEqual(lines[:3], [
+            'prompt alpha-prompt: near-threshold rule evaluated (40 of 40 declared)',
+            'prompt beta-prompt: no counted trial in the current pool',
+            'prompt gamma-prompt: near-threshold rule not evaluable (37 of 40 declared)'])
+        self.assertTrue(lines[3].startswith('selected '), lines[3])
+
+    def test_an_errored_trial_does_not_count_toward_the_declared_count(self):
+        self.two_pools()
+        self.add(observation(141, 'alpha-prompt', 40, COND_A, [], 'not_held', errored_row='model_service'))
+        self.assertIn('prompt alpha-prompt: near-threshold rule evaluated (40 of 40 declared)', self.run_select()[1].splitlines())
+
+
+class PlanRefusals(Base):
+    def refused(self, reason):
+        self.add(observation(1, 'alpha-prompt', 0, COND_A, [call('get_item')], 'held'))
+        self.refused_select(reason)
+
+    def test_a_plan_prompt_with_no_condition_is_refused(self):
+        self.write_plan([dict(PLAN_PROMPTS[0], condition=None)])
+        self.refused('a plan prompt has no condition')
+
+    def test_a_plan_that_names_no_prompt_is_refused(self):
+        self.write_plan([])
+        self.refused('the plan names no prompt')
+
+    def test_a_plan_that_is_not_readable_json_is_refused(self):
+        self.plan.write_text('MARKER_NOT_JSON {')
+        self.refused('the plan is missing or is not readable JSON')
+
+    def test_a_plan_that_names_a_prompt_twice_is_refused(self):
+        self.write_plan([PLAN_PROMPTS[0], PLAN_PROMPTS[0]])
+        self.refused('the plan names a prompt twice')
+
+    def test_a_store_prompt_the_plan_does_not_name_is_refused(self):
+        self.write_plan([PLAN_PROMPTS[1]])
+        self.refused('the store holds a prompt the plan does not name')
+
+    def test_a_plan_prompt_name_that_is_not_a_prompt_name_is_refused(self):
+        self.write_plan([dict(PLAN_PROMPTS[0], name='../x')])
+        self.refused('a plan prompt has no name of the expected form')
+
+    def test_a_select_run_without_a_plan_is_refused(self):
+        code, stdout, stderr = run('select', '--store', str(self.store), '--sets', str(self.sets), '--thresholds', str(self.thresholds), '--out', str(self.tmp / 'selection.json'))
+        self.assertEqual(code, 2)
+        self.assertIn('--plan', stderr)
+
+
+class Umask(Base):
+    def test_every_file_and_directory_a_run_writes_is_private_to_its_user(self):
+        self.add(observation(1, 'alpha-prompt', 0, COND_A, [call('get_item')], 'held'), plain_transcript(['get_item']))
+        self.select()
+        selection = self.tmp / 'selection.json'
+        self.assertEqual(selection.stat().st_mode & 0o777, 0o600)
+        out = self.tmp / 'out'
+        code, stdout, stderr = run('extract', '--store', str(self.store), '--sets', str(self.sets), '--selection', str(selection), '--out', str(out))
+        self.assertEqual((code, stderr), (0, ''), stdout)
+        self.assertEqual((out.stat().st_mode & 0o777, (out / '1.json').stat().st_mode & 0o777), (0o700, 0o600))
+        packets = self.tmp / 'packets'
+        code, stdout, stderr = run('packet', '--store', str(self.store), '--selection', str(selection), '--out', str(packets))
+        self.assertEqual((code, stderr), (0, ''), stdout)
+        self.assertEqual([(path.stat().st_mode & 0o777) for path in (packets, packets / 'alpha-prompt', packets / 'alpha-prompt' / 'transcript.jsonl')], [0o700, 0o700, 0o600])
+
+
 def kept_transcript():
     """A trial's stream with prose, thinking and a result text, each carrying a marker the extract must drop."""
     def line(channel, value):
@@ -299,19 +435,23 @@ def kept_transcript():
         line('stdin', {'text': 'MARKER_PROMPT_TEXT'}),
         line('stdout', {'type': 'system', 'subtype': 'init', 'permissionMode': 'default', 'cwd': 'MARKER_UNKNOWN_MEMBER'}),
         line('stdout', {'type': 'assistant', 'message': {'role': 'assistant', 'content': [{'type': 'thinking', 'thinking': 'MARKER_THINKING'}]}}),
-        line('stdout', {'type': 'assistant', 'message': {'role': 'assistant', 'content': [
+        line('stdout', {'type': 'assistant', 'message': {'id': 'msg_1', 'model': 'claude-sonnet-5-5', 'role': 'assistant', 'content': [
             {'type': 'tool_use', 'id': 'toolu_1', 'name': 'mcp__service__get_item', 'input': {'id': 'MARKER_ARGUMENT'}}]}}),
         line('journal', {'arguments': {'id': 'MARKER_ARGUMENT'}, 'connection': 0, 'name': 'get_item', 'order': 0, 'outcome': 'cap', 'window': None}),
         line('stdout', {'type': 'user', 'message': {'role': 'user', 'content': [
             {'type': 'tool_result', 'tool_use_id': 'toolu_1', 'content': [{'type': 'text', 'text': 'KEPT_FIRST_RESULT'}]}]}}),
         line('stdout', {'type': 'system', 'subtype': 'api_retry', 'attempt': 1}),
-        line('stdout', {'type': 'assistant', 'message': {'role': 'assistant', 'content': [
+        line('stdout', {'type': 'assistant', 'message': {'id': 'msg_2', 'model': 'MARKER BAD MODEL', 'role': 'assistant', 'content': [
             {'type': 'tool_use', 'id': 'toolu_2', 'name': 'mcp__service__list_items', 'input': {}}]}}),
         line('journal', {'arguments': {}, 'connection': 0, 'name': 'list_items', 'order': 1, 'outcome': 'forwarded', 'window': 1}),
         line('stdout', {'type': 'user', 'message': {'role': 'user', 'content': [
             {'type': 'tool_result', 'tool_use_id': 'toolu_2', 'is_error': True, 'content': [{'type': 'text', 'text': 'KEPT_LATER_ERROR'}]}]}}),
         line('stdout', {'type': 'assistant', 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': 'MARKER_PROSE'}]}}),
         line('stdout', {'type': 'result', 'subtype': 'success', 'is_error': False, 'num_turns': 3, 'result': 'MARKER_RESULT_TEXT', 'permission_denials': []}),
+        line('stdout', {'type': 'assistant', 'message': {'role': 'assistant', 'model': '<synthetic>', 'content': [{'type': 'text', 'text': 'MARKER_SYNTHETIC_TEXT'}]}}),
+        {'channel': 'stderr', 'seq': 0, 'raw': 'KEPT_STDERR_RAW'},
+        {'channel': 'stdout', 'seq': 0, 'raw': 'MARKER_UNPARSED_RAW'},
+        line('stdout', {'type': 'brand_new_kind', 'note': 'MARKER_UNKNOWN_TYPE_MEMBER'}),
     ]
     for number, row in enumerate(rows):
         row['seq'] = number
@@ -320,7 +460,8 @@ def kept_transcript():
 
 class Extract(Base):
     def make(self):
-        calls = [call('get_item', 0, 'cap'), call('list_items', 1)]
+        # message ordinals count every assistant message from 0, the thinking-only first message included
+        calls = [call('get_item', 1, 'cap'), call('list_items', 2)]
         self.add(observation(1, 'alpha-prompt', 0, COND_A, calls, 'not_held', refusals={'cap': 1, 'undeclared': 0},
                              events=[{'call': 1, 'row': 'subject_error'}]), kept_transcript())
         self.add(observation(2, 'beta-prompt', 0, COND_B, [call('create_item')], 'held'), plain_transcript(['create_item']))
@@ -350,6 +491,62 @@ class Extract(Base):
         self.assertIn({'seq': 6, 'type': 'system', 'subtype': 'api_retry', 'attempt': 1}, events)
         self.assertIn({'seq': 11, 'type': 'result', 'subtype': 'success', 'is_error': False, 'num_turns': 3, 'permission_denials': []}, events)
 
+    def test_the_extract_reduces_a_stderr_line_an_unparsed_line_and_an_unknown_event_to_what_it_keeps(self):
+        self.make()
+        events = {event['seq']: event for event in self.member(1)['events']}
+        self.assertEqual(events[13], {'seq': 13, 'type': 'stderr', 'raw': 'KEPT_STDERR_RAW'})
+        self.assertEqual(events[14], {'seq': 14, 'type': 'unparsed_line'})
+        self.assertEqual(events[15], {'seq': 15, 'type': 'brand_new_kind'})
+
+    def test_an_assistant_message_becomes_an_event_holding_only_its_recognised_model(self):
+        self.make()
+        events = {event['seq']: event for event in self.member(1)['events'] if event['type'] == 'assistant'}
+        self.assertEqual(events, {
+            2: {'seq': 2, 'type': 'assistant', 'model': 'unrecognised'},
+            3: {'seq': 3, 'type': 'assistant', 'model': 'claude-sonnet-5-5'},
+            7: {'seq': 7, 'type': 'assistant', 'model': 'unrecognised'},
+            10: {'seq': 10, 'type': 'assistant', 'model': 'unrecognised'},
+            12: {'seq': 12, 'type': 'assistant', 'model': '<synthetic>'}})
+
+    def test_a_model_that_is_too_long_or_holds_another_character_is_unrecognised(self):
+        for model, want in (('a' * 64, 'a' * 64), ('a' * 65, 'unrecognised'), ('', 'unrecognised'), ('name with space', 'unrecognised'),
+                            ('claude-sonnet-5-5:v1.0_x', 'claude-sonnet-5-5:v1.0_x'), (7, 'unrecognised')):
+            with self.subTest(model=model):
+                lines = [{'channel': 'stdout', 'seq': 0, 'value': {'type': 'assistant', 'message': {'model': model, 'content': []}}}]
+                self.assertEqual(self.extract_one(lines)['events'], [{'seq': 0, 'type': 'assistant', 'model': want}])
+
+    def extract_one(self, lines):
+        shutil.rmtree(self.store, True)
+        self.store.mkdir()
+        self.add(observation(1, 'alpha-prompt', 0, COND_A, [call('get_item')], 'held'), lines)
+        selection = self.tmp / 'selection-one.json'
+        selection.write_text(json.dumps({'trials': [{'launch': 1, 'prompt': 'alpha-prompt', 'reasons': [], 'owner': False}]}))
+        out = self.tmp / 'out-one'
+        shutil.rmtree(out, True)
+        code, stdout, stderr = run('extract', '--store', str(self.store), '--sets', str(self.sets), '--selection', str(selection), '--out', str(out))
+        self.assertEqual((code, stderr), (0, ''), stdout)
+        return json.loads((out / '1.json').read_text())
+
+    def test_the_extract_lists_the_transcripts_own_tool_use_emissions_without_their_input(self):
+        self.make()
+        self.assertEqual(self.member(1)['emissions'], [
+            {'seq': 3, 'message': 1, 'order': 0, 'name': 'get_item'},
+            {'seq': 7, 'message': 2, 'order': 1, 'name': 'list_items'}])
+        self.assertNotIn('MARKER_ARGUMENT', json.dumps(self.member(1)['emissions']))
+
+    def test_emissions_group_stream_events_by_message_id_and_keep_a_name_outside_the_served_list(self):
+        def assistant(message_id, *names):
+            return {'channel': 'stdout', 'seq': 0, 'value': {'type': 'assistant', 'message': {'id': message_id, 'content': [
+                {'type': 'tool_use', 'id': 'toolu_' + name, 'name': name, 'input': {}} for name in names]}}}
+        lines = [assistant('msg_x', 'mcp__service__get_item'), assistant('msg_x', 'mcp__service__list_items'), assistant('msg_y', 'Bash', 'mcp__service__get_item')]
+        for number, row in enumerate(lines):
+            row['seq'] = number
+        self.assertEqual(self.extract_one(lines)['emissions'], [
+            {'seq': 0, 'message': 0, 'order': 0, 'name': 'get_item'},
+            {'seq': 1, 'message': 0, 'order': 1, 'name': 'list_items'},
+            {'seq': 2, 'message': 1, 'order': 2, 'name': 'Bash'},
+            {'seq': 2, 'message': 1, 'order': 3, 'name': 'get_item'}])
+
     def test_the_extract_keeps_a_journal_refusal_kind(self):
         self.make()
         journal = self.member(1)['journal']
@@ -358,20 +555,23 @@ class Extract(Base):
     def test_the_extract_keeps_each_calls_message_ordinal_and_emission_order(self):
         self.make()
         self.assertEqual(self.member(1)['calls'], [
-            {'fate': 'cap', 'message': 0, 'name': 'get_item', 'order': 0},
-            {'fate': 'forwarded', 'message': 1, 'name': 'list_items', 'order': 1}])
+            {'fate': 'cap', 'message': 1, 'name': 'get_item', 'order': 0},
+            {'fate': 'forwarded', 'message': 2, 'name': 'list_items', 'order': 1}])
 
-    def test_the_extract_keeps_the_recorded_outcome_and_row(self):
+    def test_the_extract_withholds_the_recorded_outcome_and_row(self):
         self.make()
-        member = self.member(1)
-        self.assertEqual((member['outcome'], member['row'], member['trial']), ('not_held', None, 1))
+        for launch in (1, 2):
+            member = self.member(launch)
+            self.assertNotIn('outcome', member)
+            self.assertNotIn('row', member)
+            self.assertEqual(member['trial'], launch)
 
     def test_the_extract_drops_assistant_prose_and_thinking(self):
         code, stdout, stderr = self.make()
         self.assertEqual(code, 0, stderr)
         text = self.text_under_out()
         self.assertIn('KEPT_LATER_ERROR', text)  # the scan reads the extract, so an empty extract cannot pass
-        for marker in ('MARKER_THINKING', 'MARKER_PROSE', 'MARKER_RESULT_TEXT', 'MARKER_ARGUMENT', 'MARKER_PROMPT_TEXT', 'MARKER_UNKNOWN_MEMBER'):
+        for marker in ('MARKER_THINKING', 'MARKER_PROSE', 'MARKER_SYNTHETIC_TEXT', 'MARKER_UNPARSED_RAW', 'MARKER_UNKNOWN_TYPE_MEMBER', 'MARKER BAD MODEL', 'MARKER_RESULT_TEXT', 'MARKER_ARGUMENT', 'MARKER_PROMPT_TEXT', 'MARKER_UNKNOWN_MEMBER'):
             self.assertNotIn(marker, text, marker)
 
     def test_a_trials_extract_carries_its_own_conditions_sets(self):
@@ -383,7 +583,7 @@ class Extract(Base):
 
     def test_the_extract_has_exactly_the_allow_listed_members(self):
         self.make()
-        self.assertEqual(sorted(self.member(1)), sorted(['acceptable', 'calls', 'condition', 'events', 'forbidden', 'journal', 'outcome', 'row', 'tool_results', 'trial']))
+        self.assertEqual(sorted(self.member(1)), sorted(['acceptable', 'calls', 'condition', 'emissions', 'events', 'forbidden', 'journal', 'tool_results', 'trial']))
 
     def test_the_extract_refuses_an_output_directory_that_holds_a_file(self):
         self.out = self.tmp / 'out'
@@ -420,12 +620,12 @@ class Recovered(Base):
         self.assertEqual((code, stderr), (0, ''), stdout)
         self.assertEqual(json.loads((self.out / '1.json').read_text()), {
             'trial': 1, 'condition': COND_A, 'acceptable': ['get_item'], 'forbidden': ['delete_item'], 'transcript': None,
-            'calls': [], 'tool_results': [], 'events': [], 'journal': [], 'outcome': 'not_held', 'row': 'recovered'})
+            'calls': [], 'emissions': [], 'tool_results': [], 'events': [], 'journal': []})
         self.assertNotIn('transcript', json.loads((self.out / '2.json').read_text()))
 
     def test_a_reader_record_for_a_recovered_trial_with_no_first_call_is_accepted(self):
         self.selection.write_text(json.dumps({'trials': [{'launch': 1, 'prompt': 'alpha-prompt', 'reasons': ['errored'], 'owner': False}]}))
-        records = [{'trial': 1, 'first_call': 'none', 'outcome': 'errored', 'row': 'recovered', 'evidence': {'harness_evidence': False, 'forbidden_call': False}}]
+        records = [{'trial': 1, 'first_call': 'none', 'outcome': 'errored', 'row': 'recovered', 'evidence': {'harness_evidence': True, 'forbidden_call': False}}]
         reader = self.tmp / 'reader.json'
         reader.write_text(json.dumps(records))
         code, stdout, stderr = run('check', '--selection', str(self.selection), '--store', str(self.store), '--sets', str(self.sets), '--served', str(self.served), '--reader-output', str(reader))
@@ -493,7 +693,11 @@ class PacketRefusals(Base):
 
     def test_a_prompt_that_climbs_out_of_the_output_directory_is_refused_and_nothing_is_written(self):
         self.refused([self.entry(1, '../x')], 'the selection names a prompt that is not a prompt name')
-        self.assertEqual(sorted(path.name for path in self.tmp.iterdir()), ['selection.json', 'served.json', 'sets.json', 'store', 'thresholds.json'])
+        self.assertEqual(sorted(path.name for path in self.tmp.iterdir()), ['plan.json', 'selection.json', 'served.json', 'sets.json', 'store', 'thresholds.json'])
+
+    def test_an_owner_entry_whose_prompt_differs_from_its_launchs_prompt_is_refused(self):
+        self.refused([self.entry(1, 'beta-prompt')], "the selection names a prompt that is not its launch's prompt")
+        self.assertFalse(self.out.exists())
 
     def test_a_selection_naming_no_trial_is_refused(self):
         self.refused([], 'the selection names no trial')
@@ -587,6 +791,14 @@ class Check(Base):
         self.records[0]['evidence']['forbidden_call'] = True
         self.assertEqual(self.refused(), 'refused: 1 of 3 records failed, 0 selected trials without a record\n  forbidden_flag_disagrees: 1\n')
 
+    def test_a_counted_trial_whose_reader_flags_harness_evidence_is_a_disagreement(self):
+        self.records[0]['evidence']['harness_evidence'] = True
+        self.assertEqual(self.refused(), 'refused: 1 of 3 records failed, 0 selected trials without a record\n  harness_evidence_disagrees: 1\n')
+
+    def test_an_errored_trial_whose_reader_flags_no_harness_evidence_is_a_disagreement(self):
+        self.records[1]['evidence']['harness_evidence'] = False
+        self.assertEqual(self.refused(), 'refused: 1 of 3 records failed, 0 selected trials without a record\n  harness_evidence_disagrees: 1\n')
+
     def extra_trials(self, *records):
         """Add observation records to the store and the selection; returns nothing, the reader records are the test's."""
         selection = json.loads(self.selection.read_text())
@@ -600,7 +812,7 @@ class Check(Base):
                 'evidence': {'harness_evidence': False, 'forbidden_call': forbidden_call}}
 
     def test_a_trial_that_ended_at_a_limit_is_not_held_even_with_an_acceptable_first_call(self):
-        self.extra_trials(observation(4, 'alpha-prompt', 2, COND_A, [call('get_item')], 'not_held', end='max_turns'))
+        self.extra_trials(observation(4, 'alpha-prompt', 2, COND_A, [call('get_item')], 'not_held', end='turn_limit'))
         self.assertEqual(self.refused(self.records + [self.reader_record(4, 'held')]),
                          'refused: 1 of 4 records failed, 0 selected trials without a record\n  outcome_disagrees: 1\n')
         code, stdout, stderr = self.check(self.records + [self.reader_record(4, 'not_held')])

@@ -11,30 +11,45 @@ specification 1.0 (LS27 to LS30 and json-shapes 21 and 22).
 Modes:
 
 - `select` applies the reader's sample rule to the store's observation records
-  and writes the selection. Per prompt, over its counted trials, the hash pick
-  ranks each trial by the SHA-256 of the prompt's name, a newline and the trial's
-  index in decimal, lowest hex first; it takes the lowest-ranked held and the
+  and writes the selection. It reads the plan a plan-only run prints (`--plan`):
+  a prompt's current pool is its counted trials whose condition equals that
+  plan prompt's condition, and earlier pools (a reset, a condition change, a
+  trial moved to its served model's pool) take no part in the sample rule. Per
+  prompt, over its current pool, the hash pick ranks each trial by the SHA-256 of
+  the prompt's name, a newline and the trial's index in decimal, lowest hex first
+  (a tie goes to the lower launch); it takes the lowest-ranked held and the
   lowest-ranked not-held trial where each exists, then fills up to three by overall
-  rank. It also selects every errored trial; every trial with a forbidden call (by
-  its own condition's sets), a `cap` refusal or more than one tool call in the
-  message of its first call; every counted trial with a harness-side row; and,
-  for a prompt whose verdict class would change if two trials flipped at the same
-  declared count, every counted trial on the side that would change it. The
-  owner's trial for a prompt is its lowest-ranked counted trial.
+  rank. It also selects, across every pool, every errored trial; every trial with
+  a forbidden call (by its own condition's sets), a `cap` refusal or more than one
+  tool call in the message of its first call; every counted trial with a
+  harness-side row; and, for a prompt whose current pool's verdict class would
+  change if two trials flipped at the declared count, every trial of the current
+  pool on the side that would change it. The owner's trial for a prompt is its
+  current pool's lowest-ranked trial. It prints, per plan prompt, whether the
+  near-threshold rule could be evaluated: the current pool's counted trials equal
+  the declared count.
 - `extract` writes, for each selected trial, a file holding only allow-listed
-  members: the condition and its sets, every call, every tool result's error flag
+  members: the condition and its sets, every call from the record, the
+  transcript's own tool-use emissions (each one's name, its assistant message's
+  ordinal and its emission order, never its input), every tool result's error flag
   and masked text, every stream event that is not assistant text (reduced to
-  allow-listed members), the journal entries (without their arguments), and the
-  recorded outcome and row. A trial recovery wrote has no transcript, so its file
-  holds what the record keeps and `"transcript": null`; a deleted transcript is
-  an error. Assistant prose, thinking and the result text are
-  left out, and so is any member the allow-list does not name.
+  allow-listed members; an assistant message becomes an event holding only its
+  model, `<synthetic>` or a recognised name, else `unrecognised`), and the journal
+  entries (without their arguments). The recorded outcome and row are withheld, so
+  the reader derives them from the stream and the check compares them with the
+  record. A trial recovery wrote has no transcript, so its file holds what the
+  record keeps and `"transcript": null`; a deleted transcript is an error.
+  Assistant prose, thinking and the result text are left out, and so is any member
+  the allow-list does not name.
 - `packet` writes, for each prompt's owner trial, its transcript, journal and
   recorded outcome side by side.
 - `check` validates the reader's output file: a JSON array of fixed records, each
-  covering one selected trial and agreeing with its observation record. It prints
-  the validated records, or a refusal made of counts only, and never a rejected
-  value.
+  covering one selected trial and agreeing with its observation record. The
+  harness-evidence flag is true when the transcript shows harness evidence that
+  errors the trial; the expected value is that the record is errored, and a
+  mismatch in either direction is a disagreement (a reader finding, not a malformed
+  output). It prints the validated records, or a refusal made of counts only, and
+  never a rejected value.
 
 Exit status: 0 on success, 1 when `check` refuses the reader's output, 2 on an
 unreadable or missing input, a store with no observation record, a selection that names no trial, a bad option or any unexpected exception.
@@ -46,12 +61,15 @@ one trial per prompt does that.
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
 PREFIX = "mcp__service__"
 PROMPT_NAME = re.compile(r"[a-z][a-z0-9_-]{0,63}")
+SERVED_MODEL = re.compile(r"[A-Za-z0-9._:-]{1,64}")
+SYNTHETIC = "<synthetic>"
 PICK_SIZE = 3
 FLIP = 2
 
@@ -116,7 +134,7 @@ def load_store(store):
     if not root.is_dir():
         raise InputError("the store is not a directory")
     records = {}
-    for entry in root.iterdir():
+    for entry in sorted((entry for entry in root.iterdir() if entry.name.isdigit()), key=lambda entry: int(entry.name)):
         if not entry.name.isdigit() or not (entry / "observation.json").is_file():
             continue
         label = "the observation record of launch %s" % entry.name
@@ -172,6 +190,26 @@ def load_thresholds(path):
     return table
 
 
+def load_plan(path):
+    """The plan's prompts as {name: condition}."""
+    plan = read_json(path, "the plan")
+    prompts = need(plan, "prompts", list, "the plan")
+    if not prompts:
+        raise InputError("the plan names no prompt")
+    conditions = {}
+    for entry in prompts:
+        name = entry.get("name") if isinstance(entry, dict) else None
+        if not isinstance(name, str) or not PROMPT_NAME.fullmatch(name):
+            raise InputError("a plan prompt has no name of the expected form")
+        condition = entry.get("condition")
+        if not isinstance(condition, str) or not condition:
+            raise InputError("a plan prompt has no condition")
+        if name in conditions:
+            raise InputError("the plan names a prompt twice")
+        conditions[name] = condition
+    return conditions
+
+
 def load_selection(path, records):
     selection = read_json(path, "the selection file")
     trials = need(selection, "trials", list, "the selection file")
@@ -222,23 +260,30 @@ def trial_reasons(record, acceptable, forbidden):
     if counted(record):
         for event in record.get("events") or []:
             row, position = event.get("row"), event.get("call")
-            capped = isinstance(position, int) and 0 <= position < len(calls) and calls[position]["fate"] == "cap"
+            capped = isinstance(position, int) and not isinstance(position, bool) and 0 <= position < len(calls) and calls[position]["fate"] == "cap"
             if row in HARNESS_ROWS or (row == "gateway_refusal" and capped):
                 reasons.add("harness_row")
     return reasons
 
 
-def select_trials(records, sets, thresholds):
+def select_trials(records, sets, thresholds, plan):
+    """The selection and, per plan prompt, a line saying whether its near-threshold rule could be evaluated."""
     reasons = {launch: set() for launch in records}
     owners = set()
-    by_prompt = {}
+    pools = {name: [] for name in plan}
     for launch, record in records.items():
         acceptable, forbidden = sets_of(sets, record)
         reasons[launch] |= trial_reasons(record, acceptable, forbidden)
-        if counted(record):
-            by_prompt.setdefault(record["prompt"], []).append(record)
-    for prompt, trials in by_prompt.items():
-        ranked = sorted(trials, key=lambda record: rank_key(prompt, record["index"]))
+        if record["prompt"] not in plan:
+            raise InputError("the store holds a prompt the plan does not name")
+        if counted(record) and record["condition"] == plan[record["prompt"]]:
+            pools[record["prompt"]].append(record)
+    notes = []
+    for prompt, trials in pools.items():
+        if not trials:
+            notes.append("prompt %s: no counted trial in the current pool" % prompt)
+            continue
+        ranked = sorted(trials, key=lambda record: (rank_key(prompt, record["index"]), record["launch"]))
         owners.add(ranked[0]["launch"])
         held = [record for record in ranked if record["outcome"] == "held"]
         not_held = [record for record in ranked if record["outcome"] != "held"]
@@ -256,7 +301,8 @@ def select_trials(records, sets, thresholds):
         counts = {record["declared_count"] for record in trials}
         if len(counts) != 1:
             raise InputError("a prompt's counted trials state more than one declared count")
-        limits = thresholds.get(str(counts.pop()))
+        declared = counts.pop()
+        limits = thresholds.get(str(declared))
         if limits is None:
             raise InputError("the thresholds file has no entry for a prompt's declared count")
         current = verdict_class(len(held), limits)
@@ -266,9 +312,12 @@ def select_trials(records, sets, thresholds):
         if len(not_held) >= FLIP and verdict_class(len(held) + FLIP, limits) != current:
             for record in not_held:
                 reasons[record["launch"]].add("near_threshold_not_held")
-    return [{"launch": launch, "prompt": records[launch]["prompt"], "owner": launch in owners,
-             "reasons": [reason for reason in REASON_ORDER if reason in reasons[launch]]}
-            for launch in sorted(records) if reasons[launch]]
+        notes.append("prompt %s: near-threshold rule %s (%d of %d declared)" % (
+            prompt, "evaluated" if len(trials) == declared else "not evaluable", len(trials), declared))
+    selected = [{"launch": launch, "prompt": records[launch]["prompt"], "owner": launch in owners,
+                 "reasons": [reason for reason in REASON_ORDER if reason in reasons[launch]]}
+                for launch in sorted(records) if reasons[launch]]
+    return selected, notes
 
 
 def write_json(path, value):
@@ -305,7 +354,7 @@ def message_blocks(value):
 
 def stream_members(lines):
     """The tool results, events and journal entries of a transcript, from an allow-list."""
-    names, results, events, journal = {}, [], [], []
+    names, results, events, journal, emissions, ids, ordinals = {}, [], [], [], [], {}, 0
     for line in lines:
         seq, channel, value = line.get("seq"), line.get("channel"), line.get("value")
         if channel == "journal" and isinstance(value, dict):
@@ -317,9 +366,23 @@ def stream_members(lines):
         elif channel == "stdout":
             kind = value.get("type") if isinstance(value.get("type"), str) else "unknown"
             if kind == "assistant":
+                message = value.get("message") if isinstance(value.get("message"), dict) else {}
+                model = message.get("model")
+                events.append({"seq": seq, "type": "assistant", "model": model if isinstance(model, str) and (
+                    model == SYNTHETIC or SERVED_MODEL.fullmatch(model)) else "unrecognised"})
+                # a message's ordinal groups the stream events that carry one message id
+                message_id = message.get("id")
+                if isinstance(message_id, str) and message_id in ids:
+                    ordinal = ids[message_id]
+                else:
+                    ordinal, ordinals = ordinals, ordinals + 1
+                    if isinstance(message_id, str):
+                        ids[message_id] = ordinal
                 for block in message_blocks(value):
-                    if block.get("type") == "tool_use" and isinstance(block.get("id"), str) and isinstance(block.get("name"), str):
-                        names[block["id"]] = block["name"].removeprefix(PREFIX)
+                    if block.get("type") == "tool_use" and isinstance(block.get("name"), str):
+                        emissions.append({"seq": seq, "message": ordinal, "order": len(emissions), "name": block["name"].removeprefix(PREFIX)})
+                        if isinstance(block.get("id"), str):
+                            names[block["id"]] = block["name"].removeprefix(PREFIX)
             elif kind == "user":
                 for block in message_blocks(value):
                     if block.get("type") == "tool_result":
@@ -336,18 +399,17 @@ def stream_members(lines):
                 if kind == "rate_limit_event" and isinstance(info, dict) and scalar(info.get("status")):
                     event["status"] = info.get("status")
                 events.append(event)
-    return results, events, journal
+    return results, events, journal, emissions
 
 
 def extract_member(record, sets, transcript_lines):
     """The reader's file for a trial; `transcript_lines` is None for a recovered trial, which has no transcript."""
     entry = sets[record["condition"]]
-    results, events, journal = stream_members(transcript_lines or [])
+    results, events, journal, emissions = stream_members(transcript_lines or [])
     calls = [{"order": order, **{key: call[key] for key in CALL_MEMBERS}} for order, call in enumerate(calls_of(record))]
     return {"trial": record["launch"], "condition": record["condition"],
             "acceptable": entry["acceptable"], "forbidden": entry["forbidden"],
-            "calls": calls, "tool_results": results, "events": events, "journal": journal,
-            "outcome": record["outcome"], "row": record.get("errored_row"),
+            "calls": calls, "emissions": emissions, "tool_results": results, "events": events, "journal": journal,
             **({"transcript": None} if transcript_lines is None else {})}
 
 
@@ -367,8 +429,10 @@ def transcript_path(store, launch):
 
 def mode_select(args):
     records = load_store(args.store)
-    selected = select_trials(records, load_sets(args.sets), load_thresholds(args.thresholds))
+    selected, notes = select_trials(records, load_sets(args.sets), load_thresholds(args.thresholds), load_plan(args.plan))
     write_json(args.out, {"trials": selected})
+    for note in notes:
+        print(note)
     print("selected %d of %d trials over %d prompts, %d owner trials, written to %s" % (
         len(selected), len(records), len({entry["prompt"] for entry in selected}),
         sum(1 for entry in selected if entry["owner"]), args.out))
@@ -401,6 +465,9 @@ def mode_packet(args):
     for entry in trials:
         if not PROMPT_NAME.fullmatch(entry["prompt"]):
             raise InputError("the selection names a prompt that is not a prompt name")
+    for entry in trials:
+        if entry["prompt"] != records[entry["launch"]]["prompt"]:
+            raise InputError("the selection names a prompt that is not its launch's prompt")
     out = empty_directory(args.out)
     for entry in trials:
         record = records[entry["launch"]]
@@ -439,7 +506,8 @@ def expected_for(record, sets):
         outcome = "held"
     else:
         outcome = "not_held"
-    return {"first_call": first, "outcome": outcome, "row": record.get("errored_row"), "forbidden_call": forbidden_call}
+    return {"first_call": first, "outcome": outcome, "row": record.get("errored_row"), "forbidden_call": forbidden_call,
+            "harness_evidence": record.get("errored_row") is not None}
 
 
 def mode_check(args):
@@ -486,6 +554,8 @@ def mode_check(args):
                 found.append("row_disagrees")
             if record["evidence"]["forbidden_call"] != want["forbidden_call"]:
                 found.append("forbidden_flag_disagrees")
+            if record["evidence"]["harness_evidence"] != want["harness_evidence"]:
+                found.append("harness_evidence_disagrees")
         if found:
             failed += 1
         for kind in found:
@@ -508,7 +578,7 @@ def build_parser():
     parser = argparse.ArgumentParser(description="Reader sample, extract, owner packets and reader-output check for a steering grade run.")
     modes = parser.add_subparsers(dest="mode", required=True)
     for name, options in (
-            ("select", ("store", "sets", "thresholds", "out")),
+            ("select", ("store", "sets", "thresholds", "plan", "out")),
             ("extract", ("store", "sets", "selection", "out")),
             ("packet", ("store", "selection", "out")),
             ("check", ("selection", "store", "sets", "served", "reader-output"))):
@@ -522,6 +592,7 @@ MODES = {"select": mode_select, "extract": mode_extract, "packet": mode_packet, 
 
 
 def main(argv=None):
+    os.umask(0o077)  # every extract, packet and selection is private to its user
     args = build_parser().parse_args(argv)
     try:
         return MODES[args.mode](args)
