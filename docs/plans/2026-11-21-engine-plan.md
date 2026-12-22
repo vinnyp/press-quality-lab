@@ -227,6 +227,8 @@ Phase 7 also scores the five catalogued mistakes of the steering private half th
 
 ### Phase 8: the first real steering grade
 
+**Status:** done on 2026-12-22, with the pull request that closed the [phase 8 plan](2026-12-21-1429-feat-first-real-steering-grade-plan.md) (its PR2), and with it the milestone. #88 added the comparison, reader extract and private text scan scripts. The owner approved five prompts, their sets and every paid run within $50. The real CLI was graded in both scopes from one released build at `4599aee8` with Claude Code 2.1.354 on macOS 27.2 (build 26B123) (`docs/spikes/2026-12-22-steering-grade-results.md`). Offline in the default scope it exited 3, with all 82 checks paired by check id with phase 4's grade and none changed. The steering grade ran 200 trials, all counted, none errored, at a charged cost of $31.57, and exited 1: four prompts green and one red. The red prompt's not-held trials ended at LS16's per-trial dollar limit; the owner ruled that no harness evidence was missed. A reader that built neither the driver nor the prompts read a sample of 15 trials and agreed with the record on every one, and the owner read one trial per prompt. No engine defect was found.
+
 1. The same real CLI, with prompts the owner has read.
 2. The planned trial count and expected cost are stated and the owner approves them before the first live trial. No run in this plan spends on a model without the owner's approval of that run's count and cost.
 3. A sample of trials is read by hand: did the agent make the call the record says, and is each errored trial the harness's failure?
@@ -253,7 +255,7 @@ These are estimates. The trial showed that a build takes hours and a specificati
 | 2027-01-30 | Phase 5 done: live and replay grading. Reached on 2026-12-08 with the phase 5 closing pull request. |
 | 2027-02-13 | Phase 5's stop date: if it is not done, the owner rules on its scope (the plan's LKD20); nothing closes by default. Phase 6 done: steering 1.0 and conformance 1.3 sealed, and the scripted steering pipeline (slices g, h and j) running through the grade command. Reached on 2026-12-16 with the phase 6 closing pull request. |
 | 2027-03-06 | Phase 7 done: the Claude Code driver (slice k) and its approved smoke run. Reached on 2026-12-20 with the phase 7 closing pull request. |
-| 2027-03-17 | Phase 8 done: the milestone. |
+| 2027-03-17 | Phase 8 done: the milestone. Done on 2026-12-22 with the phase 8 closing pull request. |
 | 2027-03-31 | Deadline. Two weeks of slack. |
 
 ## 7. Risks
