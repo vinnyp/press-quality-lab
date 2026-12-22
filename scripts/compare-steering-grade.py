@@ -86,7 +86,7 @@ Three more modes, each its own option with its own inputs; their exit status is
   carry, is refused), and must reproduce its key. A mismatch, or a plan prompt with
   no such entry, is exit 2 naming the prompt, never its text. A plan prompt whose
   `condition` is null (no frozen list: nothing to rebuild under) is not evaluated:
-  exit 3.
+  exit 3, and so is a plan that lists no prompt (nothing was rebuilt).
 - `--build-check --store DIR --ledger FILE --run NAME`: each trial of the run
   (selected as the comparison selects them) has a `pql_build` that is the ledger's
   or one of its `fix_builds` and never `+dirty` or `unknown` (a recovered trial
@@ -99,7 +99,9 @@ Three more modes, each its own option with its own inputs; their exit status is
   failed launch (LS43) must equal the sum, over the ledger's runs, of the stored
   record's `spent`, or the report's when the run wrote no record, or the owner's
   `reconciled.spent` ruling for a run that wrote neither. Decimal arithmetic. Exit 0
-  equal, 1 mismatch with both sums and the difference printed.
+  equal, 1 mismatch with both sums and the difference printed, 3 when the store holds
+  no observation and no charged stopped or failed launch and the ledger lists no run
+  (nothing was compared).
 
 Only read-only tools are forwarded in the phase 8 grade, so every tool has LS16's
 read cap of 8 forwarded calls; a writer's cap of 2 is not checked.
@@ -114,7 +116,7 @@ its message.
 
 Exit status, in this precedence: 2 on an error (an unreadable or missing input,
 malformed JSON, bad options, a sets file or entry that is malformed or does not
-reproduce its digest, a launch record with no `model` or `sampling`, a trial whose
+reproduce its digest, a launch record with no `model`, `sampling` or decimal `worst_case`, a trial whose
 condition the sets file lacks, or any unexpected exception, which never exits 1);
 1 when differences are found; 4 when there is no difference but the owner must
 review something: a trial that ended `turn_limit`,
@@ -164,10 +166,6 @@ LIMITS = {
     "trial_timeout_seconds": 1200,
     "resolution_seconds": 1,
 }
-
-# LS42: a trial's worst case for claude-sonnet-5-5, used when no launch record
-# gives one.
-DEFAULT_WORST_CASE = Decimal("5.78")
 
 # LS30's table order, so that the first applicable row wins.
 ROW_ORDER = [
@@ -638,12 +636,15 @@ FIGURES = ("turns", "wall_seconds", "cost_usd", "forwarded_in_all", "forwarded_p
            "call_seconds_upper_bound", "call_seconds_early_arrival", "result_chars", "result_bytes")
 
 
-def launch_worst_case(launch, config):
-    if isinstance(launch, dict):
-        value = to_decimal(launch.get("worst_case"))
-        if value is not None:
-            return value, "launch record"
-    return config["worst_case"], ("option" if config.get("worst_case_given") else "default")
+def launch_worst_case(number, launch):
+    """A trial's worst case (LS42), read from its launch record, where json-shapes 21a makes it a required decimal.
+
+    A launch record that lacks one, or no launch record, is refused: nothing stands in for it.
+    """
+    value = to_decimal(launch.get("worst_case")) if isinstance(launch, dict) else None
+    if value is None:
+        raise InputError("launch %d: the launch record has no decimal worst_case, which a trial's charge is recomputed from" % number)
+    return value
 
 
 def listing_names(entries):
@@ -782,6 +783,39 @@ def trial_sets(number, observation, config, incomplete):
     return entry
 
 
+def sent_prompt_text(lines):
+    """The text of the first stdin line that holds one (LS19), or None when the transcript holds none."""
+    for line in lines:
+        if line.channel == "stdin" and isinstance(line.value, dict) and "text" in line.value:
+            return line.value["text"]
+    return None
+
+
+def check_trial_condition(observation, launch, entry, sets, lines, served_digest, diff):
+    """The sets entry a trial is judged by must be this trial's: its prompt, its pool and the text it was sent.
+
+    The entry is looked up by the observation's `condition` (LS28), so nothing else ties it to the trial. Its prompt must be
+    the observation's. The observation's condition must be the launch record's, unless the trial moved to its served model's
+    pool (LS31, LS32): then it is the launch condition's entry rebuilt (LS11) under a model the trial was served, the served
+    list in force at the launch and the observation's sampling. The text LS19 sent must end with the entry's text. Equality
+    only: no text is printed.
+    """
+    if entry["prompt"] != observation.get("prompt"):
+        diff("condition_prompt", "the sets entry of the trial's condition is for prompt %s, the trial's is %s" % (
+            repr(named(entry["prompt"])), repr(named(observation.get("prompt")))))
+    condition = observation.get("condition")
+    # A launch with no record is reported by the launch file check.
+    if isinstance(launch, dict) and condition != launch.get("condition"):
+        origin = sets.get(launch.get("condition"))
+        models = observation.get("models")
+        served = sorted({model for model in models if isinstance(model, str)}) if isinstance(models, list) else []
+        if origin is None or not any(rebuild_condition(origin, served_digest, model, observation.get("sampling")) == condition for model in served):
+            diff("condition_launch", "the observation's condition is neither the launch record's condition nor that condition's entry rebuilt under a model the trial was served")
+    sent = sent_prompt_text(lines)
+    if sent is not None and not (isinstance(sent, str) and sent.endswith("\n\n" + entry["text"])):
+        diff("sent_text", "the text the transcript sent does not end with the sets entry's text for the trial's condition")
+
+
 def recompute_outcome(end, calls, entry):
     """(outcome, reason) by LS28: held exactly when the end kind is result, the first call is acceptable and no call is forbidden.
 
@@ -806,7 +840,7 @@ def analyse_recovered(number, observation, launch, config, differences, incomple
     record = blank_record(number, observation, launch)
     for figure in FIGURES:
         record["excluded"][figure] = "recovered"
-    worst, _ = launch_worst_case(launch, config)
+    worst = launch_worst_case(number, launch)
     record["cost_charged_recomputed"] = worst
     if observation.get("cost_reported") is not None:
         differences.append({"trial": number, "kind": "recovered_cost",
@@ -824,7 +858,7 @@ def analyse_recovered(number, observation, launch, config, differences, incomple
     return record
 
 
-def analyse_trial(number, trial_dir, observation, launch, served, config, differences, incomplete):
+def analyse_trial(number, trial_dir, observation, launch, served, served_digest, config, differences, incomplete):
     """Recompute one trial's calls, fates, rows and cost; returns its figures."""
     if observation.get("recovered") is True:
         return analyse_recovered(number, observation, launch, config, differences, incomplete)
@@ -1006,7 +1040,10 @@ def analyse_trial(number, trial_dir, observation, launch, served, config, differ
         incomplete.append({"trial": number, "kind": "unverified_row",
                            "detail": "the record's errored row %s is not one the store can derive" % shown(record["unverified_row"])})
 
-    # End kind against the result event (LS29).
+    # End kind against the errored row and the result event (LS29, json-shapes 22): a trial is errored exactly when it has a row,
+    # and only an errored trial ends harness_stop or interrupt, so either end with no stored row has no ground.
+    if end in ("harness_stop", "interrupt") and stored_row is None:
+        diff("end_without_row", "the record's end is %s and it holds no errored row" % shown(end))
     result = facts["result"]
     if result is not None:
         expected_end = facts["result_end"]
@@ -1019,20 +1056,22 @@ def analyse_trial(number, trial_dir, observation, launch, served, config, differ
         diff("end", "the record's end is %s but the stream holds no result event" % shown(end))
 
     # Cost (LS29, LS43).
-    worst, worst_source = launch_worst_case(launch, config)
+    worst = launch_worst_case(number, launch)
     reported, charged = cost_rule(end, facts, worst)
     stored_reported, stored_charged = record["cost_reported_stored"], record["cost_charged_stored"]
     if (observation.get("cost_reported") is None) != (reported is None) or (reported is not None and stored_reported != reported):
         diff("cost_reported", "record %s, recomputed %s" % (shown(observation.get("cost_reported")), shown(decimal_text(reported))))
     if stored_charged is None or stored_charged != charged:
-        diff("cost_charged", "record %s, recomputed %s (worst case %s from the %s)" % (
-            shown(observation.get("cost_charged")), shown(decimal_text(charged)), decimal_text(worst), worst_source))
+        diff("cost_charged", "record %s, recomputed %s (worst case %s)" % (
+            shown(observation.get("cost_charged")), shown(decimal_text(charged)), decimal_text(worst)))
     record["cost_reported_recomputed"] = reported
     record["cost_charged_recomputed"] = charged
 
     # Outcome (LS28), recomputed from the calls and the sets of the trial's own condition.
     outcome = observation.get("outcome")
-    expected_outcome, reason = recompute_outcome(end, recomputed, trial_sets(number, observation, config, incomplete))
+    entry = trial_sets(number, observation, config, incomplete)
+    check_trial_condition(observation, launch, entry, config["sets"], lines, served_digest, diff)
+    expected_outcome, reason = recompute_outcome(end, recomputed, entry)
     if outcome not in ("held", "not_held"):
         diff("outcome", "the record's outcome is %s" % (shown(outcome),))
     elif outcome != expected_outcome:
@@ -1163,9 +1202,16 @@ def list_in_force(lists, moment):
     return lists[0]
 
 
-def served_for(lists, moment):
-    """The served set a trial ran under."""
-    return list_in_force(lists, moment)["served"]
+def list_before_stop(lists, moment):
+    """The frozen list a launch stopped with `condition_changed` was built under.
+
+    LS24 step 3 records the new served list as the frozen list and then completes the launch record as stopped, but the
+    launch's condition is the plan's list (json-shapes 21a): the one recorded before the newest list recorded at or before
+    the launch record's last write. With no earlier list, that newest one.
+    """
+    newest = list_in_force(lists, moment)
+    earlier = [item for item in lists if newest["recorded"] is not None and item["recorded"] is not None and item["recorded"] < newest["recorded"]]
+    return max(earlier, key=lambda item: item["recorded"]) if earlier else newest
 
 
 # --- the private sets file and LS11's condition -----------------------------------
@@ -1235,7 +1281,8 @@ def verify_sets(sets, files, lists):
                 raise InputError("launch %d: the launch record has no %s member, which the condition of prompt %s is rebuilt from" % (number, member, entry["prompt"]))
         if not isinstance(launch["model"], str) or launch["model"] == "" or not (launch["sampling"] is None or isinstance(launch["sampling"], dict)):
             raise InputError("launch %d: the launch record's model or sampling has the wrong type" % number)
-        rebuilt = rebuild_condition(entry, list_in_force(lists, moment)["digest"], launch["model"], launch["sampling"])
+        built_under = list_before_stop if launch.get("status") == "stopped" and launch.get("stop") == "condition_changed" else list_in_force
+        rebuilt = rebuild_condition(entry, built_under(lists, moment)["digest"], launch["model"], launch["sampling"])
         if rebuilt != key:
             raise InputError("sets file: the entry for prompt %s does not reproduce its condition digest from launch %d" % (entry["prompt"], number))
         verified.add(key)
@@ -1353,7 +1400,7 @@ def load_store(store, config, differences, incomplete, selection):
                     differences.append({"trial": number, "kind": "launch_not_in_record",
                                         "detail": "launch %d is in the run's launch range and the run's record does not list it" % number})
                     continue
-            if moment is not None and config["since"] is not None and moment < config["since"] and not recovered_by_pass:
+            if moment is not None and moment < config["since"] and not recovered_by_pass:
                 differences.append({"trial": number, "kind": "launch_before_run",
                                     "detail": "launch %d is in the run's launch range and its moment is before the run's start time: it is no launch of this run" % number})
         selected.append(number)
@@ -1363,7 +1410,8 @@ def load_store(store, config, differences, incomplete, selection):
                 differences.append({"trial": number, "kind": "launch_status",
                                     "detail": "the launch record says %s and an observation record exists" % shown(status)})
             check_launch_files(number, launch, observation, sent, differences)
-            record = analyse_trial(number, trial_dir, observation, launch, served_for(lists, moment), config, differences, incomplete)
+            in_force = list_in_force(lists, moment)
+            record = analyse_trial(number, trial_dir, observation, launch, in_force["served"], in_force["digest"], config, differences, incomplete)
             records.append(record)
         elif status == "stopped":
             classes[number] = "stopped"
@@ -1935,15 +1983,9 @@ def check_stop_kind(stop_kind, source, stopped, failures, differences, incomplet
 
 
 def build_report(args):
-    config = {"worst_case": DEFAULT_WORST_CASE, "worst_case_given": False, "since": None}
-    if args.worst_case is not None:
-        parsed = to_decimal(args.worst_case)
-        if parsed is None:
-            raise InputError("--worst-case is not a decimal")
-        config["worst_case"], config["worst_case_given"] = parsed, True
     runs = load_ledger(args.ledger)
     run_entry, low, high = pick_run(runs, args.run)
-    config["since"] = run_entry["started_at"]
+    config = {"since": run_entry["started_at"]}
     config["sets"] = load_sets(args.sets)
     differences, incomplete, advisories = [], [], []
     mode = "recovery" if run_entry["kind"] == "recovery" else ("record" if run_entry["record"] is not None else "report")
@@ -2240,7 +2282,8 @@ def check_sets(args):
     Each plan prompt's condition must be the key of a sets entry for that prompt, and the entry, rebuilt (LS11) under the
     plan's frozen digest and model with a null sampling (the plan states none; a scripted agent's would be the script's,
     which the plan does not carry, so that plan is refused), must reproduce the key. A plan prompt whose condition is null
-    (no frozen list) has nothing to rebuild under: it is not evaluated, and the check never reads as clean.
+    (no frozen list) has nothing to rebuild under: it is not evaluated, and the check never reads as clean. A plan that lists
+    no prompt rebuilt nothing and is not evaluated either.
     """
     sets = load_sets(args.sets)
     plan = read_json_file(args.plan, "plan")
@@ -2249,6 +2292,8 @@ def check_sets(args):
         raise InputError("plan: no steering block with prompts")
     if steering.get("agent") != "claude-code":
         raise InputError("plan: the agent is not claude-code, so the plan does not state the sampling a condition is rebuilt from")
+    if not steering["prompts"]:
+        return "sets check: not evaluated: the plan lists no prompt, so no condition was rebuilt\n", 3
     wrong, unevaluated, reproduced = [], [], 0
     for item in steering["prompts"]:
         name = item.get("name") if isinstance(item, dict) else None
@@ -2340,6 +2385,7 @@ def charged_total(args):
     """
     runs = load_ledger(args.ledger)
     observed, launch_costs = Decimal(0), Decimal(0)
+    charges = 0
     for number in store_numbers(args.store):
         observation = read_launch_file(args.store, number, "observation.json")
         if observation is not None:
@@ -2347,12 +2393,16 @@ def charged_total(args):
             if cost is None:
                 raise InputError("launch %d: the observation record's cost_charged is not a decimal" % number)
             observed += cost
+            charges += 1
         launch = read_launch_file(args.store, number, "launch.json")
         if launch is not None and launch.get("status") in ("launch_failed", "stopped") and launch.get("cost") is not None:
             cost = to_decimal(launch["cost"])
             if cost is None:
                 raise InputError("launch %d: the launch record's cost is not a decimal" % number)
             launch_costs += cost
+            charges += 1
+    if not charges and not runs:
+        return "charged total: not evaluated: the store holds no charged launch and the ledger lists no run, so nothing was compared\n", 3
     spent, reconciled = Decimal(0), Decimal(0)
     for run in runs:
         if run["reconciled"] is not None:
@@ -2403,12 +2453,11 @@ def build_parser():
     parser.add_argument("--run", help="the name of the ledger run to compare: its launches are those from its first launch up to the next run's first launch (a recovery pass: the ones it recovered, by the recovered flag and the observation's ended, from the pass's started up to the next listed run's started)")
     parser.add_argument("--plan", help="with --check-sets: a plan-only run's JSON, the stated plan")
     parser.add_argument("--check-sets", action="store_true",
-                        help="check that the sets file reproduces the condition digests the stated plan (--plan) states; exit 3 when a plan prompt states none")
+                        help="check that the sets file reproduces the condition digests the stated plan (--plan) states; exit 3 when a plan prompt states none or the plan lists no prompt")
     parser.add_argument("--build-check", action="store_true",
                         help="check that each trial of --run has the ledger's pql_build (or a fix build), subject digest and Claude Code digest")
     parser.add_argument("--charged-total", action="store_true",
                         help="check that the store's charges (observations, stopped and failed launches) equal the ledger's runs' spent")
-    parser.add_argument("--worst-case", help="a trial's worst-case dollars when its launch record holds none (default 5.78)")
     return parser
 
 

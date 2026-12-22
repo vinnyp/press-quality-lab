@@ -32,7 +32,17 @@ It proves the three checks that run before and after each paid run: the sets che
 no frozen list is not evaluated, never clean); the build check (each trial's build,
 subject digest and Claude Code digest equal the ledger's); and the charged total
 (the store's charges equal the sum of the runs' `spent`, a failed launch's reported
-cost, a recovery pass's report and an owner-reconciled run included).
+cost, a recovery pass's report and an owner-reconciled run included). A sets check of
+a plan that lists no prompt and a charged total of an empty store and a ledger with no
+run are not evaluated (exit 3), never clean.
+
+It also proves that a trial's end agrees with its errored row (harness_stop and
+interrupt only with a row), that the sets entry a trial is judged by is the trial's
+own (its prompt, its launch record's condition or the served-model pool rebuilt from
+it, and the text the transcript sent), that a launch stopped at a condition change
+rebuilds under the frozen list before the stop recorded its new one, and that a launch
+record with no worst case is refused. What it does not prove: that the engine writes
+these combinations, or the framing that precedes the prompt text in the sent message.
 """
 import copy
 import hashlib
@@ -325,6 +335,16 @@ class Fixture(unittest.TestCase):
         self.sets[digest] = entry
         return digest
 
+    def serve_by_other_model(self, trial, served='claude-other-model'):
+        """The trial was served by another model and moved to that model's pool (LS31, LS32): its observation names the
+        launch condition's entry rebuilt under claude-other-model, which no launch of the store names; `served` is the model
+        its assistant messages name (another one makes the move not rebuild)."""
+        old = self.condition(trial)
+        digest = condition_digest(self.sets[old], model='claude-other-model')
+        self.sets[digest] = copy.deepcopy(self.sets[old])
+        self.edit_observation(trial, lambda o: o.update(condition=digest, models=[served] * 3))
+        return digest
+
     def move_to_pool(self, trial, **changes):
         """The trial runs under a changed copy of its entry, which replaces the old one in the sets file."""
         old = self.condition(trial)
@@ -462,10 +482,34 @@ class Rebuild(Fixture):
         code, report, out, err = self.compare()
         self.assertEqual((code, err, report['differences']), (0, '', []))
 
+    def test_a_launch_stopped_at_a_condition_change_rebuilds_under_the_list_in_force_before_the_stop_recorded_its_new_one(self):
+        # LS24 step 3: the new frozen list is recorded, then the launch record is rewritten as stopped; the stopped launch's
+        # condition was built from the plan's list, the one before.
+        (self.store / 'frozen.json').rename(self.store / 'frozen-1.json')
+        newer = json.loads((self.store / 'frozen-1.json').read_text())
+        newer.update(digest='a' * 64, recorded='2026-12-20T01:30:00Z')
+        (self.store / 'frozen.json').write_text(json.dumps(newer))
+        shutil.copytree(self.store / '1', self.store / '3')
+        for name in ('observation.json', 'sent.json', 'transcript.jsonl', 'process.json'):
+            (self.store / '3' / name).unlink()
+        self.edit_json('3/launch.json', lambda launch: launch.update(launch=3, status='stopped', stop='condition_changed'))
+        stamp = compare.parse_time('2026-12-20T01:30:05Z')
+        os.utime(self.store / '3' / 'launch.json', (stamp, stamp))
+        code, report, _, err = self.compare(launches=[1, 2])
+        self.assertEqual((code, err), (3, ''))
+        self.assertEqual(report['differences'], [])
+        self.assertEqual(sorted(item['kind'] for item in report['incomplete']), ['launch_stopped', 'stop_kind_unread'])
+        self.assertEqual(report['sets'], {'entries': 2, 'reproduced': 2, 'without_launch': 0})
+
+    def test_a_launch_record_without_a_worst_case_is_refused_never_defaulted(self):
+        self.edit_json('1/launch.json', lambda launch: launch.pop('worst_case'))
+        code, report, out, err = self.compare()
+        self.assertEqual((code, out), (2, ''))
+        self.assertIn('launch 1: the launch record has no decimal worst_case', err)
+
     def test_an_entry_used_by_a_trial_that_no_launch_names_is_incomplete(self):
-        # trial 1's observation names a pool whose entry exists, while its launch record names the first: nothing rebuilds the pool
-        pool = self.add_pool(GO_LOOKUP, forwarded=['get_item'])
-        self.edit_observation(1, lambda o: o.update(condition=pool))
+        # trial 1 was served by another model: its observation names that model's pool, which its launch record does not name
+        self.serve_by_other_model(1)
         code, report, _, err = self.compare()
         self.assertEqual((code, err, report['differences']), (3, '', []))
         self.assertEqual([(item['trial'], item['kind']) for item in report['incomplete']], [(1, 'sets_entry_unverified')])
@@ -655,6 +699,53 @@ class RecoveryPass(Fixture):
         code, report, _, _ = self.compare_runs(self.runs(), 'run2')
         self.assertEqual((code, self.kind_list(report), report['trial_ids']), (1, ['report_count', 'report_count', 'spent'], []))
 
+    def test_a_trial_that_was_not_recovered_is_no_trial_of_the_pass_though_it_ended_inside_the_window(self):
+        self.edit_observation(3, lambda o: o.update(ended=RECOVERED_AT))
+        code, report, _, err = self.compare_runs(self.runs(), 'run2')
+        self.assertEqual((code, err, report['differences'], report['trial_ids']), (4, '', [], [1]))
+        self.assertEqual(report['run']['launches_outside_run'], 1)
+
+    def test_a_recovered_trial_with_no_end_time_cannot_be_excluded_and_is_a_trial_of_the_pass(self):
+        # in_window's docstring: a launch with no readable time cannot be excluded
+        for label, change in (('absent', lambda o: o.pop('ended')), ('unreadable', lambda o: o.update(ended='not a time'))):
+            with self.subTest(label):
+                self.setUp()
+                self.edit_observation(1, change)
+                code, report, _, err = self.compare_runs(self.runs(), 'run2')
+                self.assertEqual((code, err, report['differences'], report['trial_ids']), (4, '', [], [1]))
+
+    def test_a_recovered_trial_with_a_charge_that_is_not_the_worst_case_is_a_difference(self):
+        self.edit_observation(1, lambda o: o.update(cost_charged='1'))
+        code, report, _, _ = self.compare_runs(self.runs(), 'run2')
+        self.assertEqual((code, self.kind_list(report)), (1, ['recovered_cost']))
+        self.assertIn("cost_charged is '1'", self.details(report, 'recovered_cost'))
+
+    def test_a_recovered_trial_with_a_reported_cost_is_a_difference(self):
+        self.edit_observation(1, lambda o: o.update(cost_reported='0.5'))
+        code, report, _, _ = self.compare_runs(self.runs(), 'run2')
+        self.assertEqual((code, self.kind_list(report)), (1, ['recovered_cost']))
+        self.assertIn("cost_reported is '0.5'", self.details(report, 'recovered_cost'))
+
+    def test_a_recovered_trial_with_an_end_or_a_row_other_than_interrupt_and_recovered_is_a_difference(self):
+        for label, change in (('end', {'end': 'timeout'}), ('row', {'errored_row': 'operator_interrupt'})):
+            with self.subTest(label):
+                self.setUp()
+                self.edit_observation(1, lambda o: o.update(change))
+                code, report, _, _ = self.compare_runs(self.runs(), 'run2')
+                self.assertEqual((code, self.kind_list(report)), (1, ['recovered_record']))
+
+    def build_check(self, run='run2'):
+        ledger = self.write_ledger(self.runs(), build=FIXTURE_BUILD)
+        return run_script('--build-check', '--store', str(self.store), '--ledger', str(ledger), '--run', run)
+
+    def test_the_build_check_of_a_recovery_pass_reads_the_trials_the_pass_recovered_and_no_other(self):
+        # launch 3 was not recovered and ended inside the window; launch 4 was recovered and ended before the pass started
+        self.edit_observation(3, lambda o: o.update(ended=RECOVERED_AT))
+        self.add_launch(4, 1)
+        self.edit_observation(4, lambda o: o.update(ended='2026-11-30T00:00:00Z'))
+        code, out, err = self.build_check()
+        self.assertEqual((code, err, out), (0, '', 'build check: clean, 1 trial(s)\n'))
+
 
 class TwoRecoveryPasses(Fixture):
     def setUp(self):
@@ -683,8 +774,7 @@ class ListsWhateverTheExit(Fixture):
         # trial 1 ends at a turn limit, recorded not held: for the owner. Trial 2's pool is named by no launch: incomplete.
         self.end_at(1, 'turn_limit')
         self.edit_observation(1, lambda o: o.update(outcome='not_held'))
-        pool = self.add_pool(GO_ADD, forwarded=['get_item'])
-        self.edit_observation(2, lambda o: o.update(condition=pool))
+        self.serve_by_other_model(2)
 
     def args(self, *extra):
         runs = [self.ledger_run('run1', record=self.write_record())]
@@ -831,7 +921,7 @@ class LedgerRefusals(Fixture):
                 self.assertEqual((code, out, err), (2, '', expected))
 
     def test_the_since_and_record_options_are_gone(self):
-        for option in ('--since', '--record'):
+        for option in ('--since', '--record', '--worst-case'):
             code, report, out, err = self.compare(option, 'x')
             self.assertEqual(code, 2)
             self.assertIn('unrecognized arguments: %s x' % option, err)
@@ -879,6 +969,17 @@ class SetsCheck(Fixture):
         self.assertEqual((code, err), (3, ''))
         self.assertIn('look-up-item', out)
         self.assertIn('not evaluated', out)
+
+    def test_a_stated_plan_that_lists_no_prompt_is_not_evaluated_and_never_exits_0(self):
+        code, out, err = self.check(self.write_plan({}))
+        self.assertEqual((code, err), (3, ''))
+        self.assertIn('not evaluated', out)
+        self.assertIn('lists no prompt', out)
+
+    def test_a_plan_prompt_whose_condition_is_another_prompts_entry_exits_2_naming_it(self):
+        code, out, err = self.check(self.write_plan({'look-up-item': GO_ADD, 'add-item': GO_ADD}))
+        self.assertEqual((code, out), (2, ''))
+        self.assertEqual(err, 'error: sets check: no sets entry reproduces the plan\'s condition digest for prompt(s) look-up-item\n')
 
     def test_a_scripted_plan_is_refused_because_it_does_not_state_the_sampling_the_rebuild_needs(self):
         code, out, err = self.check(self.write_plan(agent='scripted'))
@@ -1003,12 +1104,161 @@ class ChargedTotal(Fixture):
         self.assertEqual((code, err), (0, ''))
         self.assertIn('store charged 5.8103039', out)
 
+    def test_a_store_with_no_launch_and_a_ledger_with_no_run_is_not_evaluated_and_never_exits_0(self):
+        empty = self.tmp / 'empty-store'
+        empty.mkdir()
+        code, out, err = run_script('--charged-total', '--store', str(empty), '--ledger', str(self.write_ledger([])))
+        self.assertEqual((code, err), (3, ''))
+        self.assertIn('not evaluated', out)
+        self.assertNotIn('difference 0', out)
+
     def test_a_run_the_ledger_marks_reconciled_by_owner_ruling_is_carried_forward(self):
         runs = [self.ledger_run('run1', first_launch=1, record=self.write_record([1])),
                 self.ledger_run('run2', first_launch=2, reconciled={'spent': '0.0303039', 'ruling': 'killed mid trial'})]
         code, out, err = self.check(runs)
         self.assertEqual((code, err), (0, ''))
         self.assertIn('reconciled 0.0303039', out)
+
+
+class EndKindAgainstTheRow(Fixture):
+    """LS29 and json-shapes 22: harness_stop and interrupt come only with an errored row, and a trial is errored exactly when it has one."""
+
+    def test_a_held_trial_stored_as_harness_stop_with_no_errored_row_is_a_difference(self):
+        self.edit_observation(1, lambda o: o.update(end='harness_stop', outcome='not_held'))
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, self.kind_list(report)), (1, '', ['end_without_row']))
+        self.assertEqual(self.details(report, 'end_without_row'), "the record's end is 'harness_stop' and it holds no errored row")
+
+    def test_an_interrupted_trial_stored_with_no_errored_row_is_a_difference(self):
+        self.edit_observation(1, lambda o: o.update(end='interrupt', outcome='not_held', cost_reported=None, cost_charged='5.78'))
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, self.kind_list(report)), (1, '', ['end_without_row']))
+        self.assertEqual(self.details(report, 'end_without_row'), "the record's end is 'interrupt' and it holds no errored row")
+
+    def test_an_operator_interrupt_with_its_errored_row_is_no_difference_of_this_kind(self):
+        self.interrupt(1)
+        code, report, _, _ = self.compare()
+        self.assertNotIn('end_without_row', self.kind_list(report))
+
+
+class ConditionOfTheTrial(Fixture):
+    """A trial is judged by the sets of its observation's condition: that entry must be the trial's prompt and, unless the trial
+    moved pool because it was served by another model (LS32), the launch record's own condition."""
+
+    def test_a_trial_filed_under_another_prompts_condition_is_a_difference_though_the_verdict_agrees(self):
+        # trial 1 (look-up-item, held) is filed under add-item's sets, under which its first call get_item is not acceptable: not_held
+        self.edit_observation(1, lambda o: o.update(condition=GO_ADD, outcome='not_held'))
+        code, report, out, err = self.compare()
+        self.assertEqual((code, err), (1, ''))
+        self.assertEqual(sorted(self.kind_list(report)), ['condition_launch', 'condition_prompt', 'sent_text'])
+        self.assertEqual(self.details(report, 'condition_prompt'), "the sets entry of the trial's condition is for prompt 'add-item', the trial's is 'look-up-item'")
+        self.assertIn("neither the launch record's condition nor", self.details(report, 'condition_launch'))
+        self.assertNotIn(LOOKUP_TEXT, out)
+        self.assertNotIn('Please add a new item', out)
+
+    def test_a_trial_served_by_another_model_under_that_models_pool_of_its_launch_conditions_entry_is_no_difference(self):
+        self.serve_by_other_model(1)
+        code, report, _, err = self.compare()
+        self.assertEqual((err, report['differences']), ('', []))
+        self.assertEqual([item['kind'] for item in report['incomplete']], ['sets_entry_unverified'])
+        self.assertEqual(code, 3)
+
+    def test_a_moved_pool_that_the_served_model_does_not_rebuild_is_a_difference(self):
+        self.serve_by_other_model(1, served='claude-third-model')
+        code, report, _, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['condition_launch']))
+
+    def test_a_transcript_that_sent_another_text_than_the_sets_entry_holds_is_a_difference_naming_no_text(self):
+        self.move_to_pool(1, text=LOOKUP_TEXT + ' Also say hello.')
+        code, report, out, _ = self.compare()
+        self.assertEqual((code, self.kind_list(report)), (1, ['sent_text']))
+        self.assertNotIn('Also say hello', out)
+        self.assertNotIn(LOOKUP_TEXT, out)
+
+
+class LaunchStates(Fixture):
+    """Each state a launch directory can be in, in a store whose record lists launches 1 and 2 (and 4 where a test adds it)."""
+
+    def stop_launch(self, number):
+        self.make_launch_interrupted(number, 2)
+        self.edit_json('%d/launch.json' % number, lambda launch: launch.update(row=None, stop='condition_changed', status='stopped'))
+
+    def list_in_record(self, *numbers):
+        record = self.write_record()
+        value = json.loads(record.read_text())
+        value['steering']['trials'] += [dict(value['steering']['trials'][-1], launch=number) for number in numbers]
+        record.write_text(json.dumps(value))
+        return record
+
+    def compare_listing(self, *numbers):
+        return self.compare_runs([self.ledger_run('run1', record=self.list_in_record(*numbers))], 'run1')
+
+    def items(self, report, member):
+        return [(item['kind'], item['trial']) for item in report[member]]
+
+    def test_a_stopped_launch_that_is_not_the_last_launch_is_a_difference(self):
+        self.stop_launch(3)
+        self.add_launch(4, 2)
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err), (1, ''))
+        self.assertEqual([(d['kind'], d['trial']) for d in report['differences']], [('stopped_launch_not_last', 3)])
+        self.assertEqual(self.items(report, 'incomplete'), [('launch_stopped', 3), ('stop_kind_unread', 3)])
+
+    def test_a_missing_launch_number_between_two_launches_is_incomplete_and_never_clean(self):
+        self.add_launch(4, 2)
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, report['differences']), (3, '', []))
+        self.assertEqual(self.items(report, 'incomplete'), [('launch_number_gap', None)])
+        self.assertIn('launch number(s) 3 between launches 2 and 4', report['incomplete'][0]['detail'])
+
+    def test_a_launched_launch_with_no_observation_that_the_record_does_not_list_is_incomplete_never_clean(self):
+        self.make_launch_interrupted(3, 2)
+        self.edit_json('3/launch.json', lambda launch: launch.update(row=None, status='launched'))
+        code, report, _, err = self.compare()
+        self.assertEqual((code, err, report['differences']), (3, '', []))
+        self.assertEqual(self.items(report, 'incomplete'), [('launch_unrecovered', 3)])
+        self.assertIn('does not list it', report['incomplete'][0]['detail'])
+
+    def test_a_listed_launch_with_a_launch_record_and_no_mark_or_observation_is_incomplete(self):
+        self.make_launch_interrupted(3, 2)
+        self.edit_json('3/launch.json', lambda launch: launch.update(row=None, status='launched'))
+        code, report, _, err = self.compare_listing(3)
+        # the record lists a trial the store holds none for: the counts and the entry differ, and the launch is incomplete too
+        self.assertEqual((code, err, self.kind_list(report)), (1, '', ['record_count', 'record_count', 'record_entry']))
+        self.assertEqual(self.items(report, 'incomplete'), [('launch_unrecovered', 3)])
+        self.assertIn('recovery has not run on it', report['incomplete'][0]['detail'])
+
+    def test_a_listed_launch_whose_prompt_was_sent_and_has_no_observation_is_a_difference(self):
+        shutil.copytree(self.store / '2', self.store / '3')
+        self.renumber(3)
+        (self.store / '3' / 'observation.json').unlink()
+        code, report, _, err = self.compare_listing(3)
+        self.assertEqual((code, err), (1, ''))
+        self.assertEqual([(d['kind'], d['trial']) for d in report['differences']], [('no_observation', 3)])
+
+
+class LedgerMemberRefusals(Fixture):
+    def test_each_ledger_run_that_breaks_a_rule_of_the_ledger_is_an_error_naming_the_rule(self):
+        reconciled = {'spent': '1', 'ruling': 'killed mid trial'}
+        record = self.write_record()
+        cases = (
+            ('a duplicate run name', [self.ledger_run('run1', record=record), self.ledger_run('run1', first_launch=3, record=record)],
+             'error: ledger: a run name is not a unique plain identifier\n'),
+            ('a first launch equal to the earlier one', [self.ledger_run('run1', record=record), self.ledger_run('run2', first_launch=1, record=record)],
+             'error: ledger: run run2 has a first_launch that is not a positive integer above the earlier runs\' first launches\n'),
+            ('a first launch below the earlier one', [self.ledger_run('run1', first_launch=3, record=record), self.ledger_run('run2', first_launch=2, record=record)],
+             'error: ledger: run run2 has a first_launch that is not a positive integer above the earlier runs\' first launches\n'),
+            ('a reconciled run with a record', [self.ledger_run('run1', record=record, reconciled=reconciled)],
+             'error: ledger: run run1 is reconciled and also has a record or a report\n'),
+            ('a reconciled run with a report', [self.ledger_run('run1', report=record, reconciled=reconciled)],
+             'error: ledger: run run1 is reconciled and also has a record or a report\n'),
+            ('a started that is not a time', [self.ledger_run('run1', record=record, started='yesterday')],
+             'error: ledger: run run1 has a started that is not an RFC 3339 time\n'),
+        )
+        for label, runs, expected in cases:
+            with self.subTest(label):
+                code, report, out, err = self.compare_runs(runs, 'run1')
+                self.assertEqual((code, out, err), (2, '', expected))
 
 
 if __name__ == '__main__':
