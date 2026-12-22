@@ -191,9 +191,10 @@ def load_thresholds(path):
 
 
 def load_plan(path):
-    """The plan's prompts as {name: condition}."""
+    """The stated plan's prompts, under its steering member, as {name: condition}."""
     plan = read_json(path, "the plan")
-    prompts = need(plan, "prompts", list, "the plan")
+    steering = need(plan, "steering", dict, "the plan")
+    prompts = need(steering, "prompts", list, "the plan's steering member")
     if not prompts:
         raise InputError("the plan names no prompt")
     conditions = {}

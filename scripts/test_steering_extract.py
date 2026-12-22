@@ -99,7 +99,7 @@ class Base(unittest.TestCase):
         self.write_plan(PLAN_PROMPTS)
 
     def write_plan(self, prompts):
-        self.plan.write_text(json.dumps({'steering_version': '1.0', 'prompts': prompts}))
+        self.plan.write_text(json.dumps({'steering': {'steering_version': '1.0', 'prompts': prompts}}))
 
     def add(self, record, transcript=None):
         directory = self.store / str(record['launch'])
@@ -388,6 +388,10 @@ class PlanRefusals(Base):
     def test_a_plan_that_names_no_prompt_is_refused(self):
         self.write_plan([])
         self.refused('the plan names no prompt')
+
+    def test_a_plan_with_prompts_only_at_the_top_level_is_refused(self):
+        self.plan.write_text(json.dumps({'steering_version': '1.0', 'prompts': PLAN_PROMPTS}))
+        self.refused('the plan has no steering of the expected type')
 
     def test_a_plan_that_is_not_readable_json_is_refused(self):
         self.plan.write_text('MARKER_NOT_JSON {')
