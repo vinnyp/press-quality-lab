@@ -328,8 +328,7 @@ def decimal_text(value):
     """A decimal in plain notation, for output."""
     if value is None:
         return None
-    text = format(value.normalize(), "f")
-    return text
+    return format(value.normalize(), "f")
 
 
 def to_decimal(value):
@@ -418,7 +417,7 @@ class Line:
         self.seq, self.channel, self.value, self.raw, self.has_value = seq, channel, value, raw, has_value
 
 
-def read_transcript(trial_dir, observation, trial):
+def read_transcript(trial_dir, trial):
     label = "trial %s transcript" % trial
     path = os.path.join(trial_dir, "transcript.jsonl")
     if not os.path.exists(path) and os.path.exists(os.path.join(trial_dir, "transcript.deleted.json")):
@@ -529,16 +528,20 @@ def cost_rule(end, facts, worst):
     return reported, (reported if reported is not None else worst)
 
 
-def stream_rows(lines, end, observation_end_is_no_result=None):
+def prompt_seq_of(lines):
+    """The seq of the first stdin line whose value is an object with a `text` member, or None."""
+    for line in lines:
+        if line.channel == "stdin" and isinstance(line.value, dict) and "text" in line.value:
+            return line.seq
+    return None
+
+
+def stream_rows(lines, end):
     """The errored rows LS30 lets the stream place, and the stream facts.
 
     Returns (rows, facts). `lines` are Line objects of one trial.
     """
-    prompt_seq = None
-    for line in lines:
-        if line.channel == "stdin" and isinstance(line.value, dict) and "text" in line.value:
-            prompt_seq = line.seq
-            break
+    prompt_seq = prompt_seq_of(lines)
     after = [line for line in lines if line.channel == "stdout" and (prompt_seq is None or line.seq > prompt_seq)]
     stdout_all = [line for line in lines if line.channel == "stdout"]
     facts = {"prompt_seq": prompt_seq, "result": None, "result_line": None, "result_end": None,
@@ -643,7 +646,7 @@ def launch_worst_case(launch, config):
     return config["worst_case"], ("option" if config.get("worst_case_given") else "default")
 
 
-def listing_names(entries, label):
+def listing_names(entries):
     """The names of a control reply's tool entries, or None when the entries are not a list of named objects."""
     if not isinstance(entries, list):
         return None
@@ -673,6 +676,11 @@ def control_request_ids(lines, prompt_seq):
                 and isinstance(request.get("subtype"), str):
             ids[request["subtype"]].append(value["request_id"])
     return ids
+
+
+def listing_unread(number):
+    return {"trial": number, "kind": "isolation_listing_unread",
+            "detail": "the stored mcp_status or get_context_usage reply is missing or unreadable: the served listing is not re-checked"}
 
 
 def check_listing(lines, prompt_seq, served, record, diff, incomplete, number):
@@ -717,8 +725,7 @@ def check_listing(lines, prompt_seq, served, record, diff, incomplete, number):
     status, status_basis = choose("mcp_status", "mcpServers")
     context, context_basis = choose("get_context_usage", "mcpTools")
     if status is None or context is None:
-        incomplete.append({"trial": number, "kind": "isolation_listing_unread",
-                           "detail": "the stored mcp_status or get_context_usage reply is missing or unreadable: the served listing is not re-checked"})
+        incomplete.append(listing_unread(number))
         return
     flagged = []
 
@@ -738,16 +745,15 @@ def check_listing(lines, prompt_seq, served, record, diff, incomplete, number):
         else:
             if server.get("status") != "connected":
                 bad("the stored mcp_status reply's service has status %s, not connected" % (shown(server.get("status")),))
-            status_tools = listing_names(server.get("tools"), "mcp_status")
+            status_tools = listing_names(server.get("tools"))
     entries = context[1]["mcpTools"]
     for entry in entries:
         if not isinstance(entry, dict) or entry.get("serverName") != "service":
             bad("a stored get_context_usage mcpTools entry has serverName %s, not service" % (
                 shown(entry.get("serverName") if isinstance(entry, dict) else None)))
-    context_tools = listing_names(entries, "get_context_usage")
+    context_tools = listing_names(entries)
     if (status_tools is None or context_tools is None) and not flagged:
-        incomplete.append({"trial": number, "kind": "isolation_listing_unread",
-                           "detail": "the stored mcp_status or get_context_usage reply is missing or unreadable: the served listing is not re-checked"})
+        incomplete.append(listing_unread(number))
         return
     record["listing_rechecked"] = True
     record["listing_reads"][status_basis] += 1
@@ -828,7 +834,7 @@ def analyse_trial(number, trial_dir, observation, launch, served, config, differ
         differences.append({"trial": number, "kind": kind, "detail": detail})
 
     reference = observation.get("transcript")
-    lines, sha, size = read_transcript(trial_dir, observation, number)
+    lines, sha, size = read_transcript(trial_dir, number)
     if isinstance(reference, dict):
         if reference.get("sha256") != sha:
             diff("transcript_digest", "the transcript's SHA-256 differs from the observation record's reference")
@@ -842,11 +848,7 @@ def analyse_trial(number, trial_dir, observation, launch, served, config, differ
             diff("transcript_seq", "line %d has seq %s" % (expected, shown(line.seq)))
             break
 
-    prompt_seq = None
-    for line in lines:
-        if line.channel == "stdin" and isinstance(line.value, dict) and "text" in line.value:
-            prompt_seq = line.seq
-            break
+    prompt_seq = prompt_seq_of(lines)
 
     # Assistant messages, grouped by message id in arrival order (LS27).
     message_order = []
@@ -1147,7 +1149,7 @@ def load_frozen_lists(store):
         digest = value.get("digest")
         if not isinstance(digest, str) or not DIGEST.fullmatch(digest):
             raise InputError("%s: no served-list digest" % name)
-        lists.append({"name": name, "recorded": parse_time(value.get("recorded")) if isinstance(value, dict) else None,
+        lists.append({"name": name, "recorded": parse_time(value.get("recorded")),
                       "served": tools, "digest": digest})
     return lists
 
@@ -1221,7 +1223,7 @@ def verify_sets(sets, files, lists):
     inputs are the launch record's `model` and `sampling` (never defaulted: a launch record without one is an
     error), and the served digest of the frozen list in force at the launch. Returns the keys some launch named.
     """
-    named = set()
+    verified = set()
     for number in sorted(files):
         launch, moment = files[number][0], files[number][3]
         if launch is None or launch.get("condition") not in sets:
@@ -1236,16 +1238,14 @@ def verify_sets(sets, files, lists):
         rebuilt = rebuild_condition(entry, list_in_force(lists, moment)["digest"], launch["model"], launch["sampling"])
         if rebuilt != key:
             raise InputError("sets file: the entry for prompt %s does not reproduce its condition digest from launch %d" % (entry["prompt"], number))
-        named.add(key)
-    return named
+        verified.add(key)
+    return verified
 
 
-def launch_moment(trial_dir, observation, launch_path):
-    """When a launch happened: its prompt-sent mark, else its record's start, else its file's time."""
-    sent_path = os.path.join(trial_dir, "sent.json")
-    if os.path.exists(sent_path):
-        value = read_json_file(sent_path, "%s sent.json" % trial_dir)
-        moment = parse_time(value.get("sent")) if isinstance(value, dict) else None
+def launch_moment(sent, observation, launch_path):
+    """When a launch happened: its prompt-sent mark (the `sent.json` object, or None), else its record's start, else its file's time."""
+    if sent is not None:
+        moment = parse_time(sent.get("sent"))
         if moment is not None:
             return moment
     if observation is not None:
@@ -1256,6 +1256,11 @@ def launch_moment(trial_dir, observation, launch_path):
         return os.stat(launch_path).st_mtime
     except OSError:
         return None
+
+
+def in_launch_range(number, low, high):
+    """Whether a launch number lies in a run's launch range: from `low` up to, not including, `high` (either may be None)."""
+    return low is not None and number >= low and (high is None or number < high)
 
 
 def read_object(path, label):
@@ -1287,7 +1292,7 @@ def load_store(store, config, differences, incomplete, selection):
         raise InputError("store: not a directory")
     mode, low, high, listed = selection["mode"], selection["low"], selection["high"], selection["listed"]
     lists = load_frozen_lists(store)
-    present = sorted(int(name) for name in os.listdir(store) if name.isdigit() and os.path.isdir(os.path.join(store, name)))
+    present = store_numbers(store)
     if listed is not None:
         for number in sorted(listed - set(present)):
             differences.append({"trial": number, "kind": "launch_missing",
@@ -1301,7 +1306,7 @@ def load_store(store, config, differences, incomplete, selection):
         observation = read_object(observation_path, "trial %d observation.json" % number) if os.path.exists(observation_path) else None
         sent_path = os.path.join(trial_dir, "sent.json")
         sent = read_object(sent_path, "trial %d sent.json" % number) if os.path.exists(sent_path) else None
-        files[number] = (launch, observation, sent, launch_moment(trial_dir, observation, launch_path))
+        files[number] = (launch, observation, sent, launch_moment(sent, observation, launch_path))
 
     config["sets_verified"] = verify_sets(config["sets"], files, lists)
 
@@ -1309,9 +1314,6 @@ def load_store(store, config, differences, incomplete, selection):
         launch, observation = files[number][0], files[number][1]
         return ((observation is not None and observation.get("recovered") is True)
                 or (launch is not None and launch.get("status") == "launch_failed" and launch.get("row") == "launch_interrupted"))
-
-    def in_range(number):
-        return low is not None and number >= low and (high is None or number < high)
 
     records, failures, stopped, notes = [], [], [], []
     classes, launches, selected = {}, {}, []
@@ -1327,7 +1329,7 @@ def load_store(store, config, differences, incomplete, selection):
                 outside += 1
                 continue
         else:
-            own = in_range(number)
+            own = in_launch_range(number, low, high)
             if not own and listed is not None and number in listed and recovered_by_pass:
                 own = True
             if not own and listed is not None and number in listed:
@@ -1529,17 +1531,17 @@ def limit_differences(records, differences, advisories):
         for label, value, limit, allowed in checks:
             if value is None or value <= limit or allowed:
                 continue
-            shown = decimal_text(value) if isinstance(value, Decimal) else value
+            figure = decimal_text(value) if isinstance(value, Decimal) else value
             if label in ("cost", "turns") and produced in CLAUDE_CODE_ENDS:
                 advisories.append({"trial": r["trial"], "kind": "limit_advisory_owner",
                                    "detail": "a trial whose end Claude Code produced (%s) reports %s %s, over its limit %s: Claude Code itself went past it, so this is for the owner" % (
-                                       produced, label, shown, limit)})
+                                       produced, label, figure, limit)})
             elif label == "wall time" and value - limit <= LIMITS["resolution_seconds"]:
                 advisories.append({"trial": r["trial"], "kind": "limit_advisory_owner",
                                    "detail": "wall time %s is over its limit %s by no more than the %s s resolution: for the owner" % (
-                                       shown, limit, LIMITS["resolution_seconds"])})
+                                       figure, limit, LIMITS["resolution_seconds"])})
             else:
-                differences.append({"trial": r["trial"], "kind": "limit", "detail": "%s %s is over its limit %s" % (label, shown, limit)})
+                differences.append({"trial": r["trial"], "kind": "limit", "detail": "%s %s is over its limit %s" % (label, figure, limit)})
         for value in r["latencies"]:
             if value > LIMITS["call_seconds"]:
                 advisories.append({"trial": r["trial"], "kind": "limit_advisory",
@@ -1822,6 +1824,21 @@ def recovery_launches(recorded):
 # json-shapes 23: a trial summary and a launch-failure entry, no other member.
 TRIAL_MEMBERS = ("launch", "prompt", "index", "outcome", "errored_row", "end", "cost_charged", "claude_code_version")
 FAILURE_MEMBERS = ("launch", "prompt", "row")
+# What the store holds a launch as, for a record entry that lists it as something else.
+CLASS_TEXT = {
+    "trial": "a trial", "failure": "a launch failure",
+    "stopped": "a stopped launch (neither a trial nor a launch failure)",
+    "unresolved": "a launch with no prompt-sent mark", "empty": "no launch"}
+
+
+def check_entry_members(item, array, members, diff):
+    """A record entry of `steering.<array>` holds exactly the members json-shapes 23 gives it: extra ones, then missing ones."""
+    number = item["launch"]
+    for member in sorted(set(item) - set(members)):
+        diff(number, "a steering.%s entry holds the member %r, which json-shapes 23 does not give it" % (array, named(member)))
+    for member in members:
+        if member not in item:
+            diff(number, "the steering.%s entry for launch %d has no %s member" % (array, number, member))
 
 
 def compare_record_entries(recorded, records, failures, selection, differences):
@@ -1857,18 +1874,12 @@ def compare_record_entries(recorded, records, failures, selection, differences):
             diff(number, "the record lists launch %d %d times" % (number, count))
     for item in recorded["trial_items"]:
         number = item["launch"]
-        for member in sorted(set(item) - set(TRIAL_MEMBERS)):
-            diff(number, "a steering.trials entry holds the member %r, which json-shapes 23 does not give it" % named(member))
-        for member in TRIAL_MEMBERS:
-            if member not in item:
-                diff(number, "the steering.trials entry for launch %d has no %s member" % (number, member))
+        check_entry_members(item, "trials", TRIAL_MEMBERS, diff)
         cls = classes.get(number)
         if cls is None:
             continue  # launch_missing already
         if cls != "trial":
-            diff(number, "the record lists launch %d as a trial, the store holds it as %s" % (number, {
-                "stopped": "a stopped launch (neither a trial nor a launch failure)", "failure": "a launch failure",
-                "unresolved": "a launch with no prompt-sent mark", "empty": "no launch"}[cls]))
+            diff(number, "the record lists launch %d as a trial, the store holds it as %s" % (number, CLASS_TEXT[cls]))
             continue
         record = by_trial.get(number)
         if record is None:
@@ -1890,18 +1901,12 @@ def compare_record_entries(recorded, records, failures, selection, differences):
                     member, number, show_member(member, item[member], prompts), show_member(member, stored, prompts)))
     for item in recorded["failure_items"]:
         number = item["launch"]
-        for member in sorted(set(item) - set(FAILURE_MEMBERS)):
-            diff(number, "a steering.launch_failures entry holds the member %r, which json-shapes 23 does not give it" % named(member))
-        for member in FAILURE_MEMBERS:
-            if member not in item:
-                diff(number, "the steering.launch_failures entry for launch %d has no %s member" % (number, member))
+        check_entry_members(item, "launch_failures", FAILURE_MEMBERS, diff)
         cls = classes.get(number)
         if cls is None:
             continue
         if cls != "failure":
-            diff(number, "the record lists launch %d as a launch failure, the store holds it as %s" % (number, {
-                "trial": "a trial", "stopped": "a stopped launch (neither a trial nor a launch failure)",
-                "unresolved": "a launch with no prompt-sent mark", "empty": "no launch"}[cls]))
+            diff(number, "the record lists launch %d as a launch failure, the store holds it as %s" % (number, CLASS_TEXT[cls]))
             continue
         launch = launches.get(number) or {}
         for member, stored in (("prompt", launch.get("prompt")), ("row", launch.get("row"))):
@@ -1966,9 +1971,10 @@ def build_report(args):
                 len(recorded["failures"]), selected_failures)})
         compare_record_entries(recorded, records, failures, selection, differences)
         check_stop_kind(recorded["stop_kind"], "record", stopped, failures, differences, incomplete)
+        recovered_launches = recovery_launches(recorded)
         # LS24 step 8: model_changed before the prompt is a stopped launch; after it, a trial this run launched (LS31).
         if (recorded["stop_kind"] == "model_changed" and not stopped
-                and not any(n not in recovery_launches(recorded) for n in recorded["trials"])):
+                and not any(n not in recovered_launches for n in recorded["trials"])):
             differences.append({"trial": None, "kind": "stop_kind",
                                 "detail": "the record's stop kind is model_changed and it lists no trial this run launched, so a launch must be stopped at LS24 step 8, and no stopped launch belongs to the run"})
         # json-shapes 23 stop row, LS31: launch_failed ends on a launch row other than launch_interrupted (the tool-list check's has no launch).
@@ -1979,7 +1985,7 @@ def build_report(args):
                                     "detail": "the record's stop kind is launch_failed and the last entry of its launch_failures is not a launch row other than launch_interrupted (json-shapes 23, LS31)"})
         # LS45: condition_changed at the tool-list check comes before any trial; later ones stop at LS24 step 3, a stopped launch.
         if (recorded["stop_kind"] == "condition_changed" and not stopped
-                and any(n not in recovery_launches(recorded) for n in recorded["trials"])):
+                and any(n not in recovered_launches for n in recorded["trials"])):
             differences.append({"trial": None, "kind": "stop_kind",
                                 "detail": "the record's stop kind is condition_changed and it lists a trial this run launched, so the stop came at LS24 step 3 as a stopped launch, and no stopped launch belongs to the run (LS45)"})
         run["record_launch_failures_without_launch"] = recorded["failures_without_launch"]
@@ -2097,9 +2103,14 @@ def _jsonable(value):
     return value
 
 
+def calls_without_shapes(report):
+    """The report's call figures without the per-trial rows and the event shapes, which the output prints on their own."""
+    return {key: value for key, value in report["calls"].items() if key not in ("derived_rows_per_trial", "event_shapes", "unknown_event_shapes")}
+
+
 def public_summary(report):
     run = report["run"]
-    calls = {key: value for key, value in report["calls"].items() if key not in ("derived_rows_per_trial", "event_shapes", "unknown_event_shapes")}
+    calls = calls_without_shapes(report)
     calls["unknown_event_shape_count"] = sum(report["calls"]["unknown_event_shapes"].values())
     return {
         "comparison": report["status"],
@@ -2162,7 +2173,7 @@ def render_text(report):
     out.append("limits (LS16):")
     for name, value in report["limits"].items():
         out.append(render_figure(name, value))
-    calls = {key: value for key, value in report["calls"].items() if key not in ("derived_rows_per_trial", "event_shapes", "unknown_event_shapes")}
+    calls = calls_without_shapes(report)
     out.append("calls: %s" % json.dumps(calls, sort_keys=True))
     out.append("event shapes after the prompt (type/subtype): %s" % json.dumps(report["calls"]["event_shapes"], sort_keys=True))
     out.append("unknown event shapes: %s" % json.dumps(report["calls"]["unknown_event_shapes"], sort_keys=True))
@@ -2278,7 +2289,7 @@ def run_observations(store, runs, run, low, high):
         if window is not None:
             own = recovered and in_window(recovery_moment(observation, None), window)
         else:
-            own = (low is not None and number >= low and (high is None or number < high)) or (listed is not None and number in listed and recovered)
+            own = in_launch_range(number, low, high) or (listed is not None and number in listed and recovered)
         if own:
             found.append((number, observation, read_launch_file(store, number, "launch.json")))
     return found

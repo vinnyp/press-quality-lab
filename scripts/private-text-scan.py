@@ -53,6 +53,16 @@ def expand(paths):
             raise Refused('cannot read a search path')
 
 
+def read_searched(paths):
+    """(path, text) for each file to search, read one at a time."""
+    for path in expand(paths):
+        try:
+            text = read_text(path)
+        except OSError:
+            raise Refused('cannot read a search path')
+        yield path, text
+
+
 def label(path):
     return '<stdin>' if path == '-' else path
 
@@ -73,11 +83,7 @@ def search_deny(paths, entries):
     """[(file, line number, entry number)] for each entry found on each line."""
     folded = [fold(e) for e in entries]
     hits = []
-    for path in expand(paths):
-        try:
-            text = read_text(path)
-        except OSError:
-            raise Refused('cannot read a search path')
+    for path, text in read_searched(paths):
         for number, line in enumerate(text.splitlines(), 1):
             line = fold(line)
             for index, entry in enumerate(folded, 1):
@@ -126,11 +132,7 @@ def cmd_leaks(args):
     patterns = [assignment_pattern(n) for n in args.var]
     shapes = BUILTIN_SHAPES + [re.compile(re.escape(p) + TOKEN + '+') for p in args.shape]
     found = False
-    for path in expand(args.paths):
-        try:
-            text = read_text(path)
-        except OSError:
-            raise Refused('cannot read a search path')
+    for path, text in read_searched(args.paths):
         assigned = sum(1 for line in text.splitlines() for p in patterns for m in p.finditer(line) if is_literal(m.group(1)))
         shaped = sum(len(s.findall(text)) for s in shapes)
         if assigned or shaped:
@@ -142,15 +144,11 @@ def cmd_leaks(args):
 def cmd_values(args):
     if '-' in args.paths:
         raise Refused('standard input holds the patterns, so it cannot also be searched')
-    patterns = [line for line in sys.stdin.buffer.read().decode('utf-8', errors='replace').splitlines() if line]
+    patterns = [line for line in read_text('-').splitlines() if line]
     if not patterns:
         raise Refused('no patterns on standard input')
     found = False
-    for path in expand(args.paths):
-        try:
-            text = read_text(path)
-        except OSError:
-            raise Refused('cannot read a search path')
+    for path, text in read_searched(args.paths):
         if any(p in text for p in patterns):
             found = True
             print(path)

@@ -443,6 +443,7 @@ def mode_check(args):
     served = read_json(args.served, "the served list")
     if not isinstance(served, list) or not all(isinstance(name, str) for name in served):
         raise InputError("the served list is not a list of names")
+    served = set(served)
     expected = {launch: expected_for(records[launch], sets) for launch in selected}
     try:
         reader = json.loads(Path(args.reader_output).read_bytes().decode("utf-8"))
@@ -465,7 +466,7 @@ def mode_check(args):
             found.append("duplicate_trial")
         if trial is not None and trial in selected:
             covered.add(trial)
-        if not found and valid_shape(record):
+        if not found:
             want = expected[trial]
             if record["first_call"] != "none" and record["first_call"] not in served:
                 found.append("unserved_first_call")
