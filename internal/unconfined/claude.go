@@ -32,6 +32,10 @@ type ClaudeOptions struct {
 	Line    func([]byte, int)
 	Scan    func([]byte) bool
 	Found   func(string)
+	// PartialEnding bounds how long a drain waits for the ending of an
+	// unfinished stdout line before it returns. Zero means 10 ms. A longer
+	// bound only lets a test make a late writer deterministic.
+	PartialEnding time.Duration
 }
 
 // ClaudeProcess owns its input, two readers and the group termination owner.

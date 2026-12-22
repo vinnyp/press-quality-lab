@@ -663,6 +663,10 @@ func TestSteeringClaudeArrivalDrain(t *testing.T) {
 				subjectLog := withheldSubjectLog(t, &o)
 				controls := []string{launchInitialize, strings.ReplaceAll(launchStatus, "read", "echo_result"), strings.ReplaceAll(launchUsage, "read", "echo_result")}
 				f := newClaudeLaunchFixture(t, binary, binary, "serve", controls)
+				// The fixture writes the second half of a split line 25 ms after
+				// the call. Give the drain a bound far above that, so a late timer
+				// on a loaded runner cannot make the call outrun the stop line.
+				f.agent.partialEnding = 2 * time.Second
 				stream := `{"type":"assistant","message":{"id":"m","model":"synthetic-model","content":[{"type":"tool_use","id":"c","name":"mcp__service__echo_result","input":{}}]}}` + "\n"
 				if stopping {
 					stream = strings.ReplaceAll(stream, `"synthetic-model"`, `"<synthetic>"`)

@@ -54,6 +54,9 @@ type steeringClaude struct {
 	fixedEnd                   func() string
 	credentialFound            func()
 	streamStop                 func(string)
+	// partialEnding is passed to unconfined.ClaudeOptions.PartialEnding. Only a
+	// test sets it, on its own instance; zero keeps the 10 ms default.
+	partialEnding time.Duration
 }
 
 // claudeCleanup is owned by the waiter. Closing request asks for cleanup after
@@ -433,7 +436,7 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 	}
 	process, err := unconfined.StartClaude(unconfined.ClaudeOptions{
 		Path: a.copy.Path, Directory: trial.Work, Args: args, Environment: environment,
-		StderrLimit: 1048576, ScanOverlap: a.overlap, LineLimit: steering.StreamMaxBytes + 1,
+		StderrLimit: 1048576, ScanOverlap: a.overlap, PartialEnding: a.partialEnding, LineLimit: steering.StreamMaxBytes + 1,
 		Scan: func(raw []byte) bool {
 			seen := a.scan(string(raw))
 			if seen {
