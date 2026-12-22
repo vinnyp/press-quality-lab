@@ -37,7 +37,7 @@ Modes:
   value.
 
 Exit status: 0 on success, 1 when `check` refuses the reader's output, 2 on an
-unreadable or missing input, a bad option or any unexpected exception.
+unreadable or missing input, a store with no observation record, a selection that names no trial, a bad option or any unexpected exception.
 
 It proves the selection, the extract's contents and the reader output's fixed
 shape. It does not prove that the reader read correctly: the owner's own read of
@@ -136,6 +136,8 @@ def load_store(store):
         if str(launch) != entry.name:
             raise InputError("%s names another launch" % label)
         records[launch] = record
+    if not records:
+        raise InputError("the store holds no observation record")
     return records
 
 
@@ -173,6 +175,8 @@ def load_thresholds(path):
 def load_selection(path, records):
     selection = read_json(path, "the selection file")
     trials = need(selection, "trials", list, "the selection file")
+    if not trials:
+        raise InputError("the selection names no trial")
     seen = set()
     for entry in trials:
         launch = need(entry, "launch", int, "a selection entry")
@@ -390,6 +394,8 @@ def mode_extract(args):
 def mode_packet(args):
     records = load_store(args.store)
     trials = [entry for entry in load_selection(args.selection, records) if entry.get("owner") is True]
+    if not trials:
+        raise InputError("the selection marks no owner trial")
     if len({entry["prompt"] for entry in trials}) != len(trials):
         raise InputError("the selection marks two owner trials for one prompt")
     for entry in trials:

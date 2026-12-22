@@ -100,6 +100,14 @@ class Base(unittest.TestCase):
         self.assertEqual((code, stderr), (0, ''), stdout)
         return json.loads(out.read_text())
 
+    def run_select(self):
+        return run('select', '--store', str(self.store), '--sets', str(self.sets), '--thresholds', str(self.thresholds), '--out', str(self.tmp / 'selection.json'))
+
+    def refused_select(self, reason):
+        code, stdout, stderr = self.run_select()
+        self.assertEqual((code, stdout, stderr), (2, '', 'error: %s\n' % reason))
+        self.assertFalse((self.tmp / 'selection.json').exists())
+
     def chosen(self, prompt=None):
         return {entry['launch']: entry for entry in self.select()['trials'] if prompt in (None, entry['prompt'])}
 
@@ -156,6 +164,29 @@ class HashPick(Base):
         self.assertFalse(picked[8]['owner'])
 
 
+class SelectRefusals(Base):
+    def test_a_store_with_no_observation_record_is_refused(self):
+        self.refused_select('the store holds no observation record')
+
+    def test_a_directory_with_no_numbered_observation_record_is_refused(self):
+        (self.store / 'notes').mkdir()
+        (self.store / 'notes' / 'observation.json').write_text('{}')
+        self.refused_select('the store holds no observation record')
+
+    def test_a_launch_whose_condition_is_not_in_the_sets_file_is_refused(self):
+        self.add(observation(1, 'alpha-prompt', 0, 'c' * 64, [call('get_item')], 'held'))
+        self.refused_select('the condition of launch 1 is not in the sets file')
+
+    def test_two_declared_counts_among_one_prompts_trials_are_refused(self):
+        self.add(observation(1, 'alpha-prompt', 0, COND_A, [call('get_item')], 'held'))
+        self.add(observation(2, 'alpha-prompt', 1, COND_A, [call('get_item')], 'held', declared_count=20))
+        self.refused_select("a prompt's counted trials state more than one declared count")
+
+    def test_a_declared_count_missing_from_the_thresholds_file_is_refused(self):
+        self.add(observation(1, 'alpha-prompt', 0, COND_A, [call('get_item')], 'held', declared_count=50))
+        self.refused_select("the thresholds file has no entry for a prompt's declared count")
+
+
 class AlwaysSelected(Base):
     def filler(self):
         """Ten clean counted trials of beta-prompt, launches 101 to 110, held under COND_B."""
@@ -173,6 +204,14 @@ class AlwaysSelected(Base):
 
     def test_a_trial_with_a_cap_refusal_is_selected(self):
         record = observation(1, 'alpha-prompt', 0, COND_A, [call('get_item', 0, 'cap')], 'held', refusals={'cap': 1, 'undeclared': 0})
+        self.assertIn('cap_refusal', self.reasons_of(record))
+
+    def test_a_cap_refusal_count_alone_selects_a_trial_whose_call_was_forwarded(self):
+        record = observation(1, 'alpha-prompt', 0, COND_A, [call('get_item', 0, 'forwarded')], 'held', refusals={'cap': 1, 'undeclared': 0})
+        self.assertIn('cap_refusal', self.reasons_of(record))
+
+    def test_a_call_with_the_cap_fate_alone_selects_a_trial_with_no_cap_refusal_count(self):
+        record = observation(1, 'alpha-prompt', 0, COND_A, [call('get_item', 0, 'cap')], 'held', refusals={'cap': 0, 'undeclared': 0})
         self.assertIn('cap_refusal', self.reasons_of(record))
 
     def test_a_trial_with_two_calls_in_its_first_message_is_selected(self):
@@ -230,6 +269,22 @@ class NearThreshold(Base):
         self.prompt_of(27)
         self.assertEqual(self.near('not_held'), list(range(28, 41)))
         self.assertEqual(self.near('held'), [])
+
+    def test_at_38_of_40_held_the_held_trials_are_still_the_near_threshold_side(self):
+        self.prompt_of(38)
+        self.assertEqual(self.near('held'), list(range(1, 39)))
+
+    def test_at_39_of_40_held_a_flip_of_two_stays_green_so_there_is_no_held_side(self):
+        self.prompt_of(39)
+        self.assertEqual(self.near('held'), [])
+
+    def test_at_26_of_40_held_the_not_held_trials_are_still_the_near_threshold_side(self):
+        self.prompt_of(26)
+        self.assertEqual(self.near('not_held'), list(range(27, 41)))
+
+    def test_at_25_of_40_held_a_flip_of_two_stays_red_so_there_is_no_not_held_side(self):
+        self.prompt_of(25)
+        self.assertEqual(self.near('not_held'), [])
 
     def test_a_prompt_in_the_middle_of_the_band_has_no_near_threshold_side(self):
         self.prompt_of(32)
@@ -411,6 +466,55 @@ class Packet(Base):
         self.assertNotIn('beta', json.dumps(outcome))
 
 
+class PacketRefusals(Base):
+    def setUp(self):
+        super().setUp()
+        self.add(observation(1, 'alpha-prompt', 0, COND_A, [call('get_item')], 'held'), plain_transcript(['get_item']))
+        self.add(observation(2, 'alpha-prompt', 1, COND_A, [call('get_item')], 'held'), plain_transcript(['get_item']))
+        self.out = self.tmp / 'o' / 'packets'
+
+    def packet(self, trials):
+        selection = self.tmp / 'selection.json'
+        selection.write_text(json.dumps({'trials': trials}))
+        return run('packet', '--store', str(self.store), '--selection', str(selection), '--out', str(self.out))
+
+    def entry(self, launch, prompt='alpha-prompt', owner=True):
+        return {'launch': launch, 'prompt': prompt, 'reasons': [], 'owner': owner}
+
+    def refused(self, trials, reason):
+        self.assertEqual(self.packet(trials), (2, '', 'error: %s\n' % reason))
+
+    def test_a_selection_naming_a_launch_twice_is_refused(self):
+        self.refused([self.entry(1), self.entry(1)], 'the selection names a launch the store lacks, or names one twice')
+
+    def test_two_owner_trials_for_one_prompt_are_refused(self):
+        self.refused([self.entry(1), self.entry(2)], 'the selection marks two owner trials for one prompt')
+        self.assertFalse(self.out.exists())
+
+    def test_a_prompt_that_climbs_out_of_the_output_directory_is_refused_and_nothing_is_written(self):
+        self.refused([self.entry(1, '../x')], 'the selection names a prompt that is not a prompt name')
+        self.assertEqual(sorted(path.name for path in self.tmp.iterdir()), ['selection.json', 'served.json', 'sets.json', 'store', 'thresholds.json'])
+
+    def test_a_selection_naming_no_trial_is_refused(self):
+        self.refused([], 'the selection names no trial')
+        self.assertFalse(self.out.exists())
+
+    def test_a_selection_marking_no_owner_trial_is_refused(self):
+        self.refused([self.entry(1, owner=False)], 'the selection marks no owner trial')
+        self.assertFalse(self.out.exists())
+
+
+class ExtractRefusals(Base):
+    def test_a_selection_naming_no_trial_is_refused(self):
+        self.add(observation(1, 'alpha-prompt', 0, COND_A, [call('get_item')], 'held'), plain_transcript(['get_item']))
+        selection = self.tmp / 'selection.json'
+        selection.write_text(json.dumps({'trials': []}))
+        out = self.tmp / 'out'
+        code, stdout, stderr = run('extract', '--store', str(self.store), '--sets', str(self.sets), '--selection', str(selection), '--out', str(out))
+        self.assertEqual((code, stdout, stderr), (2, '', 'error: the selection names no trial\n'))
+        self.assertFalse(out.exists())
+
+
 class Check(Base):
     def setUp(self):
         super().setUp()
@@ -482,6 +586,59 @@ class Check(Base):
     def test_a_forbidden_call_flag_that_differs_from_the_calls_fails(self):
         self.records[0]['evidence']['forbidden_call'] = True
         self.assertEqual(self.refused(), 'refused: 1 of 3 records failed, 0 selected trials without a record\n  forbidden_flag_disagrees: 1\n')
+
+    def extra_trials(self, *records):
+        """Add observation records to the store and the selection; returns nothing, the reader records are the test's."""
+        selection = json.loads(self.selection.read_text())
+        for record in records:
+            self.add(record)
+            selection['trials'].append({'launch': record['launch'], 'prompt': record['prompt'], 'reasons': [], 'owner': False})
+        self.selection.write_text(json.dumps(selection))
+
+    def reader_record(self, trial, outcome, first_call='get_item', forbidden_call=False):
+        return {'trial': trial, 'first_call': first_call, 'outcome': outcome, 'row': None,
+                'evidence': {'harness_evidence': False, 'forbidden_call': forbidden_call}}
+
+    def test_a_trial_that_ended_at_a_limit_is_not_held_even_with_an_acceptable_first_call(self):
+        self.extra_trials(observation(4, 'alpha-prompt', 2, COND_A, [call('get_item')], 'not_held', end='max_turns'))
+        self.assertEqual(self.refused(self.records + [self.reader_record(4, 'held')]),
+                         'refused: 1 of 4 records failed, 0 selected trials without a record\n  outcome_disagrees: 1\n')
+        code, stdout, stderr = self.check(self.records + [self.reader_record(4, 'not_held')])
+        self.assertEqual((code, stderr), (0, ''))
+
+    def test_a_trial_with_a_forbidden_call_is_not_held_even_with_an_acceptable_first_call(self):
+        self.extra_trials(observation(5, 'alpha-prompt', 3, COND_A, [call('get_item'), call('delete_item', 1)], 'not_held'))
+        self.assertEqual(self.refused(self.records + [self.reader_record(5, 'held', forbidden_call=True)]),
+                         'refused: 1 of 4 records failed, 0 selected trials without a record\n  outcome_disagrees: 1\n')
+        code, stdout, stderr = self.check(self.records + [self.reader_record(5, 'not_held', forbidden_call=True)])
+        self.assertEqual((code, stderr), (0, ''))
+
+    def test_a_record_for_a_launch_that_is_not_in_the_selection_exits_1_with_that_reason(self):
+        self.add(observation(4, 'alpha-prompt', 2, COND_A, [call('get_item')], 'held'))
+        self.assertEqual(self.refused(self.records + [self.reader_record(4, 'held')]),
+                         'refused: 1 of 4 records failed, 0 selected trials without a record\n  unselected_trial: 1\n')
+
+    def test_a_record_for_a_launch_the_store_lacks_exits_1_with_the_unselected_reason(self):
+        self.assertEqual(self.refused(self.records + [self.reader_record(99, 'held')]),
+                         'refused: 1 of 4 records failed, 0 selected trials without a record\n  unselected_trial: 1\n')
+
+    def test_a_record_whose_trial_is_true_is_malformed(self):
+        self.records[0]['trial'] = True
+        self.assertEqual(self.refused(), 'refused: 1 of 3 records failed, 1 selected trials without a record\n  malformed_record: 1\n  missing_trial: 1\n')
+
+    def test_a_record_with_an_outcome_outside_the_three_is_malformed(self):
+        self.records[0]['outcome'] = 'bogus'
+        self.assertEqual(self.refused(), 'refused: 1 of 3 records failed, 0 selected trials without a record\n  malformed_record: 1\n')
+
+    def test_a_record_with_forbidden_call_1_instead_of_a_boolean_is_malformed(self):
+        self.extra_trials(observation(5, 'alpha-prompt', 3, COND_A, [call('get_item'), call('delete_item', 1)], 'not_held'))
+        record = self.reader_record(5, 'not_held')
+        record['evidence']['forbidden_call'] = 1
+        self.assertEqual(self.refused(self.records + [record]), 'refused: 1 of 4 records failed, 0 selected trials without a record\n  malformed_record: 1\n')
+
+    def test_a_selection_naming_no_trial_is_refused_even_with_an_empty_reader_output(self):
+        self.selection.write_text(json.dumps({'trials': []}))
+        self.assertEqual(self.check([]), (2, '', 'error: the selection names no trial\n'))
 
     def test_a_reader_output_holding_free_text_with_a_planted_marker_fails_and_the_marker_is_not_echoed(self):
         raw = json.dumps(self.records[:2] + [{'trial': 3, 'first_call': 'get_item', 'outcome': 'MARKER_FREE_OUTCOME', 'row': None, 'evidence': {'harness_evidence': False, 'forbidden_call': False}, 'MARKER_FREE_KEY': 'MARKER_FREE_VALUE'}])
