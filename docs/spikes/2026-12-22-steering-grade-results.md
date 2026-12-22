@@ -13,7 +13,7 @@ The steering verdict measures the agent's first tool choice for each prompt. A t
 | Conformance, offline, default scope | 3 (`PROVISIONAL`) | the same dimension states as phase 4's grade of the same build |
 | Steering, live | 1 (`FAILED`) | 5 prompts: 4 green (P3), 1 red (P4), 0 undecided (P5), 0 in any other class |
 
-- **Conformance.** The build was graded with phase 4's subject file at a fresh path. All 82 checks paired with phase 4's grade by check id, with no result changed and no check present in only one grade. A second offline grade used the steering subject file. That file carries none of phase 4's known-defect markers and no planted secret, so it exited 1. The private close record explains each difference.
+- **Conformance.** The build was graded with phase 4's subject file at a fresh path. All 82 checks paired with phase 4's grade by check id, with no result changed and no check present in only one grade. A second offline grade, with the steering subject file, exited 1; the private close record explains each difference from phase 4's grade.
 - **Steering.** No prompt's text or sets changed under NR4, no pool was restarted, and no prompt was re-measured after an engine defect.
 - **Trials:** 200 run and 200 counted, 0 errored, 0 launch failures, 0 replacements, 0 recovered. Each prompt was declared at 40.
 - **Cost:** $31.573137 reported and $31.573137 charged, equal to the sum of the runs' `spent`. The two setup runs spent $0.
@@ -44,7 +44,7 @@ The comparison is `scripts/compare-steering-grade.py` at `4599aee8`, and each ru
 
 ## Hand read
 
-A reader that built neither the driver nor the prompts read a sample of 15 trials. The sample was picked by a rule recorded before run 1's first trial, three per prompt, and includes one trial that ended at the dollar limit. The reader was a headless Claude Code session confined to the extracted trials. For each trial it reported the first call, the outcome and any harness evidence. It agreed with the record on all 15 trials. The owner read one trial per prompt, drawn by the same rule, each set out as its transcript, its journal and its recorded outcome side by side, and each agreed with the record.
+A reader that built neither the driver nor the prompts read a sample of 15 trials. The sample was picked by a rule recorded before run 1's first trial, three per prompt. The reader was a headless Claude Code session confined to the extracted trials. For each trial it reported the first call, the outcome and any harness evidence. It agreed with the record on all 15 trials. The owner read one trial per prompt, drawn by the same rule, each set out as its transcript, its journal and its recorded outcome side by side, and each agreed with the record.
 
 ## Measured limits
 
