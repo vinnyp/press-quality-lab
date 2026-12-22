@@ -17,13 +17,13 @@ tags: [claude-code, permissions, confinement, headless, reader, false-green, can
 
 ## What happened
 
-Phase 8 (`docs/plans/2026-12-21-1429-feat-first-real-steering-grade-plan.md`, KTD13) had a separate headless Claude Code process read the extracted trials of the hand-read sample. The plan states the reader's confinement: a private settings file allows only read tools and denies reads outside the extract folder. The reader holds private trial content, so a reader that can open files elsewhere on the machine breaks that rule.
+Phase 8 (`docs/plans/2026-12-21-1429-feat-first-real-steering-grade-plan.md`, KTD13) had a separate headless Claude Code process read the extracted trials of the hand-read sample. The plan states the reader's confinement: a private settings file allows only read tools and denies reads outside the extract folder. As built, the file has no read deny rule; outside reads are refused because `dontAsk` mode refuses every tool use its folder-scoped allow list does not name. The reader holds private trial content, so a reader that can open files elsewhere on the machine breaks that rule.
 
 Claude Code 2.1.354 behaved like this on macOS:
 
 1. **Path-scoped allow rules plus `--allowedTools`.** The settings file allowed `Read(./**)`, `Glob(./**)` and `Grep(./**)`. The command also passed `--allowedTools Read Glob Grep`. A canary file one level above the folder was read, both by relative path and by absolute path. The flag granted the tools outright, so the path-scoped allow list confined nothing.
 2. **Absolute-path deny rules.** An earlier settings file also denied `Read(/**)` and `Read(~/**)`. With them, the reader's output held no JSON array at all, which suggests the deny rules matched the folder's own files too. After they were removed, in-folder reads worked.
-3. **What confined it.** The settings file allowed only `Read(./**)`, `Glob(./**)` and `Grep(./**)` and denied the write, shell, web and agent tools. The command passed no `--allowedTools`, but did pass `--permission-mode dontAsk`, `--setting-sources ""`, `--strict-mcp-config`, `--no-session-persistence` and `--disallowedTools` for the same write, shell, web and agent tools. The process ran from inside the extract folder. The control then read the in-folder file and refused both canary reads.
+3. **What confined it.** The settings file allowed only `Read(./**)`, `Glob(./**)` and `Grep(./**)`, denied the write, shell, web and agent tools, and set `disableAllHooks`. The command passed no `--allowedTools`, but did pass `--permission-mode dontAsk`, `--setting-sources ""`, `--strict-mcp-config`, `--no-session-persistence` and `--disallowedTools` for the same write, shell, web and agent tools. The process ran from inside the extract folder. The control then read the in-folder file and refused both canary reads.
 
 The first version would have looked correct from its output: every reader record passed the check mode, and nothing in that output shows what else the process could open.
 
