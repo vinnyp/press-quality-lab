@@ -7,3 +7,5 @@ scripts/migrate-promotion-fixtures.py
 scripts/test_migrate_collection.py
 # Historical document and privacy controls inspect sealed artifacts.
 internal/docrefs/u19_guards_test.go
+# The executable-mode control builds the sealed predecessor beside the active kit.
+scripts/test_collection_gate.py

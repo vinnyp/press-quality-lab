@@ -63,12 +63,18 @@ func specificationDefinitions(fsys fs.FS, prefix string, pattern *regexp.Regexp)
 	folder := ""
 	if prefix == "conformance-collection-" {
 		folder = kitpath.Active
-	} else if prefix == "steering-collection-" && len(folders) == 0 {
-		return definitions, nil
+	} else if prefix == "steering-collection-" {
+		folder = kitpath.Steering
 	} else if len(folders) == 1 {
 		folder = path.Join("docs/specs", folders[0])
 	} else {
 		return definitions, []string{fmt.Sprintf("docs/specs:1: %s root docs' ids name no version; need exactly one version directory (found %d)", strings.TrimSuffix(prefix, "-"), len(folders))}
+	}
+	if prefix == "steering-collection-" {
+		info, err := fs.Stat(fsys, folder)
+		if err != nil || !info.IsDir() {
+			return definitions, []string{folder + ":1: active specification directory does not exist; restore the active kit"}
+		}
 	}
 	files, err := fs.Glob(fsys, folder+"/*.md")
 	if err != nil {
@@ -358,6 +364,7 @@ func TestRootDocsReferencesResolve(t *testing.T) {
 
 func rootFixture() fstest.MapFS {
 	return fstest.MapFS{
+		kitpath.Steering + "/rules.md":  {Data: []byte("- **LS3. steering\n")},
 		kitpath.Active + "/rules.md":    {Data: []byte("- **QH8. text\n")},
 		"docs/specs/judge-1.0/rules.md": {Data: []byte("- **E9a. title** text\n- **P3.** text\n- **R1. result**\n- **A1. judge**\n- **F1. judge**\n")},
 		"docs/requirements.md":          {Data: []byte("- R1. one\n- R2. two\n- R4. four\n- R42. last\n- AE36. last\n- A1. actor\n- A3. actor\n- F1. flow\n- F2. flow\n- F3. flow\n")},
@@ -591,13 +598,16 @@ func TestSteeringSpecificationDirectories(t *testing.T) {
 		text  string
 		want  []string
 	}{
-		{"absent", nil, "LS3", []string{"REVIEW.md:1: LS3 is not defined in its specification; correct the cited id"}},
-		{"errata_only", map[string]string{"docs/specs/steering-collection-1.0-errata.md": "- **LS3. editorial\n"}, "LS3", []string{"REVIEW.md:1: LS3 is not defined in its specification; correct the cited id"}},
+		{"absent", nil, "", []string{kitpath.Steering + ":1: active specification directory does not exist; restore the active kit"}},
+		{"errata_only", map[string]string{"docs/specs/steering-collection-1.0-errata.md": "- **LS3. editorial\n"}, "", []string{kitpath.Steering + ":1: active specification directory does not exist; restore the active kit"}},
+		{"inactive_only", map[string]string{"docs/specs/steering-collection-2.0/rules.md": "- **LS3. inactive\n"}, "", []string{kitpath.Steering + ":1: active specification directory does not exist; restore the active kit"}},
+		{"not_directory", map[string]string{kitpath.Steering: "regular file"}, "", []string{kitpath.Steering + ":1: active specification directory does not exist; restore the active kit"}},
 		{"empty", map[string]string{kitpath.Steering + "/rules.md": "no definitions\n"}, "", []string{kitpath.Steering + ":1: no clause definitions found; check definition syntax"}},
-		{"multiple", map[string]string{kitpath.Steering + "/rules.md": "- **LS3. first\n", "docs/specs/steering-collection-2.0/rules.md": "- **LS3. second\n"}, "", []string{"docs/specs:1: steering-collection root docs' ids name no version; need exactly one version directory (found 2)"}},
+		{"multiple", map[string]string{kitpath.Steering + "/rules.md": "- **LS3. first\n", "docs/specs/steering-collection-2.0/rules.md": "- **LS3. duplicate in inactive kit\n- **LS12. second\n"}, "LS3 LS12", []string{"REVIEW.md:1: LS12 is not defined in its specification; correct the cited id"}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			f := rootFixture()
+			delete(f, kitpath.Steering+"/rules.md")
 			f["REVIEW.md"].Data = []byte(row.text)
 			for name, text := range row.files {
 				f[name] = &fstest.MapFile{Data: []byte(text)}

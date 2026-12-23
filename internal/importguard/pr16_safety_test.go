@@ -409,7 +409,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/corpusrunner/fakeclaude_test.go":         "f0c6abd9c6b42ad578cf2845ca4f5a143525c87d3ea9dc187c1006fa5138c1bc",
 	"internal/corpusrunner/placeholders_test.go":       "d6220f817d185ead8625af990923242d66a012d1508f0d68466034b0ac72d27b",
 	"internal/corpusrunner/runner_test.go":             "a9f4f0a58478f2b69605aa7176f3d12bf3d69f40f916976d5e62383f81837143",
-	"internal/docrefs/ledger_test.go":                  "0a51678c0030e33e0ecb5adddd0f01659a2f34df03d3c6f3a0251ecdd7800238",
+	"internal/docrefs/ledger_test.go":                  "fa720c064d890df5cc14a5aab8b9398a375f6220a32229c292a17293348796b5",
 	"internal/formtest/form_test.go":                   "6edc7785aa8bc9e1e0a3d787111bb1a43bbf00d155d42251dc1fbb9b744eb5bd",
 	"internal/importguard/gate_test.go":                "f2958c4b382dee29c52d5a45bfa8c9978ecd2bcee041daf2286baf3382f3cdac",
 	"internal/importguard/importguard_test.go":         "ecaaecd6772d1f25db1dd27ecf076644565892c19bb563f56b63144fc48bd77e",

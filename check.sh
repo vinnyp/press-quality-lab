@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$PWD"
 BASELINE_SCHEMA_KIT=$(cat scripts/kitpath.txt)
+STEERING_SCHEMA_KIT=$(cat scripts/steering-kitpath.txt)
 STEP=preflight
 # Never call fail() inside a subshell.
 fail() { if [[ -n "${collection_tmp:-}" ]]; then rm -rf "$collection_tmp"; fi; trap - EXIT; echo "CHECK FAILED at step: $STEP ($1)" >&2; exit 1; }
@@ -49,12 +50,9 @@ need go
 GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go build -o bin/pql ./cmd/pql
 }
 
-check_kit() {
-step kit 'verify sealed kit'
-need shasum
-need python3
+check_sealed_kit() {
 (
- cd docs/specs/judge-1.0
+ cd "$1"
  PYTHONDONTWRITEBYTECODE=1 python3 -I -B - <<'PY'
 from pathlib import Path
 import sys
@@ -85,6 +83,13 @@ PY
 )
 }
 
+check_kit() {
+step kit 'verify sealed kit'
+need shasum
+need python3
+check_sealed_kit docs/specs/judge-1.0
+}
+
 check_judge_cases() {
 step judge-cases 'run published judge cases'
 need uv
@@ -95,20 +100,12 @@ PYTHONDONTWRITEBYTECODE=1 uv run --offline runner.py --judge "'$JUDGE/bin/pql' j
 )
 }
 
-# Preserve the sealed predecessor independently of the active kit.
-check_collection_legacy_kit_1_0() {
-step collection-legacy-kit-1.0 'verify sealed collection 1.0 digest'
-(cd docs/specs/conformance-collection-1.0 && shasum -a 256 -c --quiet KIT.sha256)
-}
-
-check_collection_legacy_kit_1_1() {
-step collection-legacy-kit-1.1 'verify sealed collection 1.1 digest'
-(cd docs/specs/conformance-collection-1.1 && shasum -a 256 -c --quiet KIT.sha256)
-}
-
-check_collection_legacy_kit_1_2() {
-step collection-legacy-kit-1.2 'verify sealed collection 1.2 digest'
-(cd docs/specs/conformance-collection-1.2 && shasum -a 256 -c --quiet KIT.sha256)
+# Preserve sealed predecessors independently of the active kits.
+check_legacy_kit() {
+ local kit="$1"
+ if [[ "$kit" == "$BASELINE_SCHEMA_KIT" || "$kit" == "$STEERING_SCHEMA_KIT" ]]; then return 0; fi
+ step collection-legacy-kit-"${kit##*-}" "verify sealed kit $kit"
+ check_sealed_kit "$kit"
 }
 
 check_collection_state() {
@@ -367,7 +364,7 @@ step corpus-records 'run scripted corpus and validate stored copies'
  PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit "$COLLECTION_KIT" --pending internal/corpusrunner/pending.txt --copies "$corpus_copies/conformance" ${shard[@]+"${shard[@]}"}
  if [[ "$PART" == all || "$PART" == corpus || "$PART" == corpus-3 ]]; then
  PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B -m unittest discover -s scripts -p test_validate_steering_records.py
- PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-steering-records.py --kit docs/specs/steering-collection-1.0 --pending internal/corpusrunner/steering-pending.txt --copies "$corpus_copies/steering"
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-steering-records.py --kit "$STEERING_SCHEMA_KIT" --pending internal/corpusrunner/steering-pending.txt --copies "$corpus_copies/steering"
  fi
 )
 }
@@ -394,9 +391,13 @@ run_step build check_build
 run_step uv-deps check_uv_deps
 run_step kit check_kit
 run_step judge-cases check_judge_cases
-run_step collection-legacy-kit-1.0 check_collection_legacy_kit_1_0
-run_step collection-legacy-kit-1.1 check_collection_legacy_kit_1_1
-run_step collection-legacy-kit-1.2 check_collection_legacy_kit_1_2
+run_step collection-legacy-kit-1.0 check_legacy_kit docs/specs/conformance-collection-1.0
+run_step collection-legacy-kit-1.1 check_legacy_kit docs/specs/conformance-collection-1.1
+run_step collection-legacy-kit-1.2 check_legacy_kit docs/specs/conformance-collection-1.2
+for legacy_kit in docs/specs/conformance-collection-1.3 docs/specs/steering-collection-1.0; do
+ if [[ "$legacy_kit" == "$BASELINE_SCHEMA_KIT" || "$legacy_kit" == "$STEERING_SCHEMA_KIT" ]]; then continue; fi
+ run_step collection-legacy-kit-"${legacy_kit##*/}" check_legacy_kit "$legacy_kit"
+done
 run_step collection-state check_collection_state
 run_step collection-validation check_collection_validation
 run_step collection-draft check_collection_draft

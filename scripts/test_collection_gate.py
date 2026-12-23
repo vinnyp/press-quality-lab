@@ -129,6 +129,75 @@ class GateControls(unittest.TestCase):
                 if mutation == 'incomplete corpus':
                     self.assertEqual(result.stderr, 'collection corpus is not complete: missing Corpus: complete\n')
 
+    def test_older_kit_integrity(self):
+        text = (SCRIPTS.parent / 'check.sh').read_text()
+        functions = text.split('\nrun_step gate check_gate', 1)[0]
+        functions = functions[functions.index('check_sealed_kit() {'):]
+        for kit in ('conformance-collection-1.3', 'steering-collection-1.0'):
+            for fault in ('unchanged', 'changed byte', 'extra file', 'missing file'):
+                with self.subTest(kit=kit, fault=fault), tempfile.TemporaryDirectory(prefix='pql-older-') as temporary:
+                    root = Path(temporary)
+                    directory = root / 'docs/specs' / kit
+                    directory.mkdir(parents=True)
+                    payload = directory / 'rules.md'
+                    payload.write_bytes(b'sealed rules\n')
+                    (directory / 'KIT.sha256').write_text(hashlib.sha256(payload.read_bytes()).hexdigest() + '  rules.md\n')
+                    if fault == 'changed byte':
+                        payload.write_bytes(b'Sealed rules\n')
+                    elif fault == 'extra file':
+                        (directory / 'extra').write_bytes(b'extra')
+                    elif fault == 'missing file':
+                        payload.unlink()
+                    command = functions + '\ncheck_sealed_kit "$1"'
+                    result = subprocess.run(['bash', '-eu', '-o', 'pipefail', '-c', command, 'older', str(directory)], capture_output=True, text=True, check=False)
+                    self.assertEqual(result.returncode == 0, fault == 'unchanged', result.stdout + result.stderr)
+                    if fault != 'unchanged':
+                        self.assertIn({'changed byte': 'FAILED', 'extra file': 'unlisted file: extra', 'missing file': 'missing file: rules.md'}[fault], result.stdout + result.stderr)
+
+    def test_legacy_kit_skips_active_paths(self):
+        text = (SCRIPTS.parent / 'check.sh').read_text()
+        functions = text.split('\nrun_step gate check_gate', 1)[0]
+        functions = functions[functions.index('check_sealed_kit() {'):]
+        command = functions + """
+BASELINE_SCHEMA_KIT=conformance
+STEERING_SCHEMA_KIT=steering
+step() { :; }
+check_sealed_kit() { printf '%s\n' "$1"; }
+check_legacy_kit conformance
+check_legacy_kit steering
+check_legacy_kit older
+"""
+        result = subprocess.run(['bash', '-eu', '-c', command], capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, 'older\n')
+
+    def test_active_computation_mode_control(self):
+        with tempfile.TemporaryDirectory(prefix='pql-modes-') as temporary:
+            root = Path(temporary)
+            (root / 'go.mod').write_text('module github.com/vinnyp/press-quality-lab\n\ngo 1.27.3\n')
+            for relative in ('internal/kitpath/kitpath.go', 'internal/collectionkit/modes_test.go'):
+                target = root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(SCRIPTS.parent / relative, target)
+            active = root / (SCRIPTS / 'kitpath.txt').read_text().strip()
+            script = active / 'subjects/fixture/computations/check.sh'
+            script.parent.mkdir(parents=True)
+            script.write_bytes(b'#!/bin/sh\nexit 0\n')
+            script.chmod(0o755)
+            predecessor = root / 'docs/specs/conformance-collection-1.2/subjects/fixture/computations/check.sh'
+            predecessor.parent.mkdir(parents=True, exist_ok=True)
+            predecessor.write_bytes(script.read_bytes())
+            predecessor.chmod(0o755)
+            def run():
+                return subprocess.run(['go', 'test', './internal/collectionkit', '-run', '^TestCollectionKitExecutableModes$', '-count=1'], cwd=root, env=dict(os.environ, GOTOOLCHAIN='local', GOPROXY='off', GOWORK='off'), capture_output=True, text=True, check=False)
+            positive = run()
+            self.assertEqual(positive.returncode, 0, positive.stdout + positive.stderr)
+            script.chmod(0o644)
+            negative = run()
+            self.assertNotEqual(negative.returncode, 0, negative.stdout + negative.stderr)
+            self.assertIn('computation shebang rule requires owner execute bit', negative.stdout)
+            self.assertIn('copied executable rule requires an executable regular file', negative.stdout)
+
     def test_gate_branches(self):
         host = json.loads((KIT / 'cases/case-001/case.json').read_text())['input']['host']
         self.assertFalse(checker.gate_failed(host))

@@ -124,9 +124,8 @@ for mutation, message in (
 
 
 # Exercise the judge kit's own shell block as well as the collection block.
-judge_checks = check_script.split("step kit ", 1)[1].split("step judge-cases ", 1)[0]
-judge_checks = judge_checks[judge_checks.index("(\n") + 2:judge_checks.rindex("\n)")]
-judge_checks = judge_checks.replace(" cd docs/specs/judge-1.0\n", "", 1)
+judge_checks = check_script[check_script.index("check_sealed_kit() {"):]
+judge_checks = judge_checks[:judge_checks.index("\n}\n") + 3] + "check_sealed_kit .\n"
 for mutation, message in (("unchanged", ""), ("pipe", "unlisted file: schema/pipe"), ("empty directory", "unlisted file: cases/case-999"), ("listed symlink", "not regular: CASES.md")):
     with tempfile.TemporaryDirectory(prefix="pql-judge-sealed-controls-") as temporary:
         root = Path(temporary) / "kit"
