@@ -225,6 +225,14 @@ What these numbers do not show:
 - **S3.** A file that marks a `must_not_run` tool as live-safe is rejected. So is one that gives a tool two destructive declarations, one here and one in `live.mcp.tools`, that disagree. One declaration alone is not a disagreement.
 - **S4.** A changed listing, a corrected hint included, starts new pools, and the cost estimate counts them. This is 1.0's behaviour, now stated.
 
+## Added while drafting
+
+- **A1.** QE1 and LS0 say that the rulings in the errata of 1.2 and of steering 1.0 bind the clauses the new versions keep. Without this, the rulings the engine follows would not apply to it.
+- **A2.** The record and the report hold what C27 lists in one member, `listed`, with `probes`, `refusals`, `rows`, `hints` and `exclusions`.
+- **A3.** A new behaviour recording with no `refusal` key may still be written as version 1.0.
+- **A4.** In the stated plan, an excluded entry has the counts and the costs zero and enters no highest price.
+- **A5.** QE2 gains two worked ids, for the unknown flag and the refusal.
+
 ## Trace of wrong outcomes
 
 | Rule | How it could be wrongly red | What prevents it | How it could wrongly pass | What prevents it |

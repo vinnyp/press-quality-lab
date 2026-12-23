@@ -1,0 +1,14 @@
+{
+  "instructions": null,
+  "tools": [
+    {
+      "name": "list",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 9007199254740992
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    }
+  ]
+}

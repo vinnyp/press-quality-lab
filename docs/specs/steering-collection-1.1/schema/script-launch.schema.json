@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "script-launch.schema.json",
+  "title": "Steering collection 1.1 script launch",
+  "description": "LS26: the closed object defined in json-shapes.md; relationships beyond the keyword subset are checked on examples by the draft runner.",
+  "type": "object",
+  "properties": {
+    "prompt": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "launch": {
+      "enum": [
+        "ok",
+        "exit",
+        "no_hello",
+        "reconnect"
+      ]
+    },
+    "session": {
+      "enum": [
+        null,
+        "extra_server",
+        "not_connected",
+        "tool_mismatch",
+        "tool_search",
+        "deferred_tools",
+        "extension"
+      ]
+    },
+    "served_models": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9.-]{1,64}$",
+        "allOf": [
+          {
+            "not": {
+              "pattern": "[\r\n]"
+            }
+          }
+        ]
+      }
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "$ref": "script-message.schema.json"
+      },
+      "maxItems": 64
+    },
+    "end": {
+      "enum": [
+        null,
+        "result",
+        "turn_limit",
+        "dollar_limit",
+        "timeout",
+        "no_result"
+      ]
+    },
+    "cost": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "allOf": [
+            {
+              "not": {
+                "pattern": "[\r\n]"
+              }
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "evidence": {
+      "enum": [
+        null,
+        "model_service",
+        "usage_limit",
+        "transcript_truncated",
+        "transcript_unclassified",
+        "api_retry"
+      ]
+    }
+  },
+  "required": [
+    "prompt",
+    "launch",
+    "session",
+    "served_models",
+    "messages",
+    "end",
+    "cost",
+    "evidence"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "launch": {
+            "const": "ok"
+          }
+        },
+        "required": [
+          "launch"
+        ]
+      },
+      "then": {
+        "properties": {}
+      },
+      "else": {
+        "properties": {
+          "session": {
+            "type": "null"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "script-message.schema.json"
+            },
+            "maxItems": 0
+          },
+          "end": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "session": {
+            "not": {
+              "type": "null"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "script-message.schema.json"
+            },
+            "maxItems": 0
+          },
+          "end": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "end": {
+            "const": null
+          }
+        },
+        "required": [
+          "end"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "launch": {
+            "const": "ok"
+          },
+          "session": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "end": {
+            "not": {
+              "type": "null"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

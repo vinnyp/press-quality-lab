@@ -1,0 +1,1 @@
+{"commits":[{"name":"seed","tree":"base","parent":null},{"name":"tested","tree":"tested-overlay","parent":"seed"},{"name":"base","tree":"base-overlay","parent":"tested"},{"name":"head","tree":"head-overlay","parent":"base"}],"base":"base","head":"head","tested":"tested","expect":{"result":"refused","refusal":"QR12:tested_paths_missing"}}

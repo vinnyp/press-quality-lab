@@ -1,0 +1,36 @@
+{
+  "manifest_version": "1",
+  "tested_paths": [
+    "cmd/",
+    "internal/",
+    "testdata/",
+    "go.mod",
+    "go.sum",
+    ".go-version",
+    "named/embed.go",
+    "scripts/validate-engine-baselines.py",
+    "scripts/validate-corpus-records.py",
+    "scripts/suite-requirements.txt",
+    "docs/specs/conformance-collection-1.2/census/catalog.json",
+    "docs/specs/conformance-collection-1.2/suite/manifest.json",
+    "docs/specs/conformance-collection-1.2/cases/",
+    "docs/specs/conformance-collection-1.2/schema/",
+    "docs/specs/conformance-collection-1.2/subjects/",
+    "docs/specs/conformance-collection-1.2/behaviour/"
+  ],
+  "scales": [
+    1,
+    2,
+    4
+  ],
+  "budgets": [],
+  "tests": [
+    {
+      "id": "synthetic/control",
+      "package": "internal/confine",
+      "test": "TestConfinementCensus",
+      "role": "test",
+      "runs": 25
+    }
+  ]
+}

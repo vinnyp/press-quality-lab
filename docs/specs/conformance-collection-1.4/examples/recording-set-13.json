@@ -1,0 +1,47 @@
+{
+  "part": "exchange",
+  "key": {
+    "kind": "step",
+    "runbook": "list over the API",
+    "step": "list",
+    "position": 1,
+    "words": [
+      "list",
+      "--json"
+    ],
+    "env": [
+      "WIDGETS_COLOR"
+    ]
+  },
+  "position": 1,
+  "class": "remote-failed",
+  "request": {
+    "method": "GET",
+    "target": "widgets?page=1",
+    "headers": [
+      [
+        "Authorization",
+        "pqlmasked00000001"
+      ]
+    ],
+    "body": null,
+    "body_encoding": null,
+    "accept_encoding": {
+      "original": "br",
+      "forwarded": "gzip, identity"
+    }
+  },
+  "response": null,
+  "credentials": [
+    {
+      "env": "WIDGETS_TOKEN",
+      "state": "supplied"
+    }
+  ],
+  "location": null,
+  "interval": {
+    "start_ms": 10,
+    "end_ms": 42
+  },
+  "closed": "bound"
+}

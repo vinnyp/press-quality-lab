@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "name": "base",
+      "tree": "base",
+      "parent": null
+    },
+    {
+      "name": "head",
+      "tree": "head",
+      "parent": "base"
+    }
+  ],
+  "base": "base",
+  "head": "head",
+  "tested": "base",
+  "expect": {
+    "result": "refused"
+  }
+}

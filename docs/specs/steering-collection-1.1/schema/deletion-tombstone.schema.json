@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "deletion-tombstone.schema.json",
+  "title": "Steering collection 1.1 deletion tombstone",
+  "description": "The transcript deletion tombstone: sha256 repeats the observation reference, or hashes the partial transcript bytes when a recovered trial has no reference; deleted is the deletion time. Written before removing transcript.jsonl; the observation record is unchanged.",
+  "type": "object",
+  "properties": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "deleted": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    }
+  },
+  "required": [
+    "sha256",
+    "deleted"
+  ],
+  "additionalProperties": false
+}

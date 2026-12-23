@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "live-safe.schema.json",
+  "title": "Steering collection 1.1 live safe",
+  "description": "LS4: the closed object defined in json-shapes.md; relationships beyond the keyword subset are checked on examples by the draft runner.",
+  "type": "object",
+  "properties": {
+    "tool": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_./-]+$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "destructive": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "tool",
+    "destructive"
+  ],
+  "additionalProperties": false
+}

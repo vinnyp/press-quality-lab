@@ -1,0 +1,52 @@
+{
+  "id": "case-001",
+  "rules": [
+    "LS1"
+  ],
+  "summary": "Case layout control",
+  "covers": [],
+  "twin": null,
+  "phase": 6,
+  "fixture": {
+    "fake_api": "default",
+    "switches": [],
+    "form_config": {}
+  },
+  "seed": null,
+  "steps": [
+    {
+      "run": "grade",
+      "request": "grade",
+      "scope": [
+        "steering"
+      ],
+      "subject_file": "subject.json",
+      "script": "script.json",
+      "steering_cap": "1",
+      "approval": "digest",
+      "seams": [],
+      "edits": [],
+      "trigger": {
+        "signal": "INT"
+      },
+      "expect": {
+        "exit_code": 0,
+        "report": null,
+        "plan": null,
+        "judge_input": null,
+        "judge_output": null,
+        "record_steering": null,
+        "store": {},
+        "call_log": [],
+        "scorecard": []
+      }
+    }
+  ],
+  "claims": [
+    {
+      "step": 1,
+      "path": "exit_code",
+      "value": 0
+    }
+  ]
+}

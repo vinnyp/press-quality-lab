@@ -1,0 +1,17 @@
+{
+  "recorded": "2026-12-13T12:00:00Z",
+  "served": {
+    "instructions": null,
+    "tools": [
+      {
+        "name": "list",
+        "_meta": {
+          "anthropic/maxResultSizeChars": 65536
+        },
+        "description": "List synthetic items.",
+        "inputSchema": {},
+        "annotations": {}
+      }
+    ]
+  }
+}
