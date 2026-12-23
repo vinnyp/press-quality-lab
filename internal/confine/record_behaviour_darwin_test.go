@@ -107,6 +107,14 @@ func TestRecordBehaviour(t *testing.T) {
 		t.Fatal("no invocation keys")
 	}
 	p := parityDestructivePlan(t, parityLoadSubjectPlan(t, folder))
+	planPath := os.Getenv("PQL_RECORD_PLAN")
+	if planPath == "" {
+		planPath = filepath.Join(root, "testdata/collection-subject/plans", form+".json")
+	}
+	facts, err := behaviourReadPlan(parityRead(t, planPath), form)
+	if err != nil {
+		t.Fatal(err)
+	}
 	targets := slices.Clone(record.Invocations)
 	// A requested runbook target still needs its authored prerequisite steps.
 	if compare == "" {
@@ -141,11 +149,11 @@ func TestRecordBehaviour(t *testing.T) {
 			t.Fatal("duplicate invocation", id)
 		}
 		seen[id] = true
-		replay, reason := parityReplayRunbook(p, record, key)
+		replay, reason := behaviourReplayRunbook(p, record, key)
 		if reason != "" {
 			t.Fatalf("%s: %s", id, reason)
 		}
-		ch, reason := parityReplayContext(t, replay, key)
+		ch, reason := behaviourContext(t, replay, facts, key)
 		if reason != "" {
 			t.Fatalf("%s: %s", id, reason)
 		}
@@ -159,11 +167,11 @@ func TestRecordBehaviour(t *testing.T) {
 	invocations := make([]any, 0, len(request.Keys))
 	var confined []map[string]any
 	for _, target := range targets {
-		replay, reason := parityReplayRunbook(p, record, target.Key)
+		replay, reason := behaviourReplayRunbook(p, record, target.Key)
 		if reason != "" {
 			t.Fatal(reason)
 		}
-		ch, reason := parityReplayContext(t, replay, target.Key)
+		ch, reason := behaviourContext(t, replay, facts, target.Key)
 		if reason != "" {
 			t.Fatal(reason)
 		}
@@ -177,6 +185,11 @@ func TestRecordBehaviour(t *testing.T) {
 		for repeat := start; repeat < 5; repeat++ {
 			if repeat == start || repeat == 0 {
 				s = paritySession(t, launcher, program, victim, replay, record)
+				for i := range s.decoys.files {
+					if s.decoys.files[i].name == "home_store" {
+						s.decoys.files[i].content = behaviourHomeStore()
+					}
+				}
 			}
 			s.capture.runs = nil
 			s.capture.replacementFailures = nil
