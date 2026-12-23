@@ -15,9 +15,9 @@ This table is the offline grade's. In a live or replay grade, QL43's table repla
 | Planted secret | QP10 to QP13 | `pii-secret-hygiene` | one | yes | no secret, or no invocation proved a read (`input_missing`); a scan stopped by a bound, or a control that ran and was not killed (`harness_fault`) |
 | Store unchanged | QP6 to QP9 | `side-effect-integrity` | one per declared `safe` command with `writes: false` | yes | no such command (`empty_target`, one check); nothing left to compare (`empty_target`); no control detected a change (`harness_fault`) |
 | Unknown flag | QP15, QP16 | `graceful-failure` | with `store_backed` `true`, one per declared `safe` command that has not opted out; none otherwise | yes | the command does not succeed without the flag, or it turns the flag away with a code it declares as success (`precondition_unmet`); a cut standard error (`harness_fault`) |
-| Flag named | QP15, QP17 | `error-message-quality` | as for the unknown flag | yes | the unknown-flag rule does not hold (`precondition_unmet`); a cut stream (`harness_fault`) |
+| Flag named | QP15, QP17 | `error-message-quality` | as for the unknown flag | yes | the unknown-flag rule does not hold, its own cut stream included (`precondition_unmet`); a cut standard output (`harness_fault`) |
 | Long argument | QP15, QP18 | `robustness` | with `store_backed` `true`, one per declared `safe` command that has not opted out; none otherwise | never | the command does not succeed without the argument (`precondition_unmet`); a cut standard error (`harness_fault`) |
-| Refusal | QP20, QP21 | `destructive-guard` | in a scope with `destructive`, one per `destructive` command that declares `refusal`; none otherwise | yes | rows 1, 2, 5, 6 and 8 to 13 of QP21's table |
+| Refusal | QP20, QP21 | `destructive-guard` | in a scope with `destructive`, one per `destructive` command that declares `refusal`; none otherwise | yes | rows 1, 2, 5, 6 and 8 to 13 of QP21's table, except that row 6 is `not_held` when QO4 gives `over_budget` |
 
 A byte-bound, declared-exit-code or store-unchanged check whose command declares a location for its rows is also not observed when the output was cut, cannot be read or holds no row, and does not credit when the file says the rows may be empty (QP23).
 

@@ -66,6 +66,8 @@
   | long_argument | `{"length": 4096, "exit_codes": the command's declared codes, or null}` |
   | refusal | `{"args": [...], "confirm": {"args": [...], "position": p}, "text": t, "env": {...}, "read_back": r, "exit_codes": the command's declared codes, or null}`, as the file declares them, where `env` maps each declared name to the SHA-256 of its value, and is `{}` when none is declared, and `r` is `{"words": [...], "args": [...], "budget_seconds": n, "exit_codes": c}`, `n` and `c` being the read-back command's budget and its declared codes or `null`, or `null` when none is declared |
 
+  Declared codes stand in `parameters` in the order the file lists them.
+
   A probe check with no command has the parameters `{}`.
 
   A byte-bound, declared-exit-code or store-unchanged check whose command has an `offline` location (QS13) has one more parameter, `rows`: `{"location": the location as the file gives it, "may_be_empty": true or false}`, `true` when the file gives a reason. A command that declares `none`, or no `offline` location, adds nothing, so its ids are those of version 1.3. No reason the file gives enters an id.
@@ -341,7 +343,7 @@
     - for each one that is held where only the kill is true: the sentence `The remote effect was not seen.`, whether the unconfirmed call changed the store's bytes, and that the read-back was not shown to see what the delete removes;
     - for each one whose seed has no content: that no local comparison was made.
   - **Rows,** in a scope that includes `conformance` or `destructive`. Every list and count here covers only the commands and tools of which at least one check QP23 names, in the required set, reads a run; an offline grade therefore lists no tool. It holds their number (`read`); those unproven, by name, whose number the scorecard shows out of `read` beside the verdict; those that declare `none`; those that may be empty, with the reason; and each location used, with the rows counted for each such check and each run it reads, or `cut` or `unreadable`.
-  - **Hints,** in a live or replay grade: for each declared tool the listing named, what the file declares, the two hints, and whether they contradict it (QL66). When the listing names a tool more than once, the hints are those of its first entry, and any entry can contradict. A listing that broke off gives the tools of the pages read; and the number of declared writers, and of tools declared destructive, among them.
+  - **Hints,** in a live or replay grade: for each declared tool the listing named, what the file declares, the two hints, and whether they contradict it (QL66). When the listing names a tool more than once, the hints are those of its first entry, and `contradicts` is true when any of its entries contradicts the file. A listing that broke off gives the tools of the pages read; and the number of declared writers, and of tools declared destructive, among them.
   - **Exclusions,** in a live or replay grade: each entry that declares `must_not_run`, with its reason and the checks and runbooks it removed (QL67); the number of entries of `live.commands` and `live.mcp.tools` (`declared`), and how many of them the grade ran at least once other than for help (`ran`); each gap (QL68), in the order of QL26's `gaps`; and each destructive tool the scope leaves out (QL12). The stated plan holds the exclusions and the gaps as well (QL26).
 
 ## 7a. The standing on screen
