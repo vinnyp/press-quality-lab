@@ -151,7 +151,11 @@ func run() error {
 				if _, err = os.Stdout.Write(stream[:half]); err != nil {
 					return err
 				}
-				go func() { time.Sleep(8 * time.Millisecond); _, _ = os.Stdout.Write(stream[half:]) }()
+				// The gap exceeds the driver reader's 5 ms poll, so the line is still
+				// incomplete when the drain looks. A call that arrives more than the
+				// gap after the first half finds the line complete, and the case then
+				// passes without the split path running; that limit is accepted.
+				go func() { time.Sleep(25 * time.Millisecond); _, _ = os.Stdout.Write(stream[half:]) }()
 			} else if meta.StreamEnd == "split" && len(stream) > 1 {
 				half := len(stream) / 2
 				if _, err = os.Stdout.Write(stream[:half]); err != nil {

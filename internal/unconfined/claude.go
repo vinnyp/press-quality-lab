@@ -32,6 +32,22 @@ type ClaudeOptions struct {
 	Line    func([]byte, int)
 	Scan    func([]byte) bool
 	Found   func(string)
+	// PartialEnding bounds one whole drain: how long a drain requested by
+	// Drain may keep reading, including while it waits for the ending of an
+	// unfinished stdout line, before it returns. Zero or negative means 10 ms.
+	// A longer bound only lets a test make a late writer deterministic.
+	PartialEnding time.Duration
+}
+
+// defaultPartialEnding is the drain bound when PartialEnding is not set.
+const defaultPartialEnding = 10 * time.Millisecond
+
+// drainBound resolves PartialEnding to the bound a drain uses.
+func (o ClaudeOptions) drainBound() time.Duration {
+	if o.PartialEnding <= 0 {
+		return defaultPartialEnding
+	}
+	return o.PartialEnding
 }
 
 // ClaudeProcess owns its input, two readers and the group termination owner.
