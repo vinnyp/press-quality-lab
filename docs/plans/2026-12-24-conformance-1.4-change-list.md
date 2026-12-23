@@ -1,6 +1,6 @@
 # Conformance collection 1.4: the change list (draft)
 
-**Status:** draft, revision 1, 2026-12-23. This becomes the closed list of changes in `docs/specs/conformance-collection-1.4/` and `docs/specs/steering-collection-1.1/`. Each starts as a full copy of its sealed predecessor, and these are the only changes it makes. CR, CAE and KTD ids are those of `docs/plans/2026-12-23-1300-feat-conformance-collection-1-4-plan.md`. The specification text does not use them.
+**Status:** draft, revision 2, 2026-12-23. This becomes the closed list of changes in `docs/specs/conformance-collection-1.4/` and `docs/specs/steering-collection-1.1/`. Each starts as a full copy of its sealed predecessor, and these are the only changes it makes. CR, CAE and KTD ids are those of `docs/plans/2026-12-23-1300-feat-conformance-collection-1-4-plan.md`. The specification text does not use them.
 
 ## What the hand trials settled
 
@@ -39,32 +39,172 @@ These replace the planned text where they differ.
 
 One declared delete lists what it would remove and exits 0 without its confirmation. It has no refusal to check and stays not measured.
 
-## Rules that D1 to D3 change
+## Offline probes
 
-### The read-back
+- **C1. QP1, the probes placed.** "Exactly six probes" becomes "exactly ten": the six of 1.3, then `unknown_flag`, `flag_named`, `long_argument` and `refusal`. The first three are placed only when the subject fact `store_backed` is `true`, one check of each for every declared `safe` command that has not opted out, the bare binary's entry included. A probe left with no command places no check, unlike 1.3's empty checks. `refusal` is placed, in a scope that includes `destructive`, once for each `destructive` command that declares one.
+- **C2. New clause QP15, the shared runs.** `ordinary` runs the command with its offline settings, as the other probes do. `unknown_flag` and `flag_named` read one second run, `long_argument` one third run. Each run has its own fresh home (QP5) and the command's budget.
+  - The made-up flag is `--pql-no-such-flag-7b3e`. The long argument is 4,096 copies of the letter `a`. Each stands directly after the command's words, before every offline argument.
+  - §2's QO1 to QO4 decide each run first. The ordinary run is tried before the check's own run. An ordinary run that does not end with a success code makes all three checks not observed, `ordinary_run_failed`.
+  - QO5's `wrong_exit` does not apply to these checks' own runs.
+- **C3. New clause QP16, unknown flag** (`graceful-failure`, credits). First match: exit 0 is `not_held`, `wrong_exit`; a crash (C6) is `not_held`, `crashed`; a non-zero code the command declares as success is not observed, `rejection_is_success`; any other exit code holds. A run past its budget is QO4's.
+- **C4. New clause QP17, the flag is named** (`error-message-quality`, credits). It is not observed, `flag_check_not_held`, when C3's check did not hold. It holds when either stream's kept bytes contain `pql-no-such-flag-7b3e`. Otherwise it is not observed, `stream_cut`, when either stream was cut, and `not_held`, `predicate`, when neither was. A command that echoes its arguments while it fails for another reason also holds, a stated limit.
+- **C5. New clause QP18, long argument** (`robustness`, never credits). A crash (C6) is `not_held`, `crashed`. Every other exit code holds. In the hand trials the parser turned most long arguments away before using them, so a hold says little, a stated limit.
+- **C6. New clause QP19, crash signatures.** For C3, C5 and the refusal check only, a crash is QO5's crash, or an exit with a code other than 0 whose kept standard error matches a row. Every part must match, each on a line of its own.
 
-A refusal declaration may name one declared `safe` command with its arguments as its read-back. Its result is its exit code and its standard output bytes. It runs with the refusal check's environment, budget and confinement.
+  | Runtime | Parts |
+  |---|---|
+  | Go | a line that begins `panic: ` or `fatal error: `; a line that begins `goroutine `, a decimal number and a space, and ends `]:` |
+  | Rust | a line that begins `thread '` and contains `' panicked at `, or contains `' (`, a decimal number and `) panicked at ` |
+  | Python | the line `Traceback (most recent call last):`, and directly after it a line that begins with two spaces and `File "` |
+  | Node.js | a line that is exactly `Node.js v` and three decimal numbers joined by `.`; a line that begins with four spaces and `at ` |
 
-The unconfirmed call is decided by the first row that matches:
+  The list is closed. Another runtime, a program that prints its own report of a panic, and a Go program with tracebacks turned off are stated limits. 1.3's sentence in QO5 that a Go panic's exit is not a crash stays true for every other check.
+- **C7. QS6, opt-outs.** In a 1.3 file a command may hold `probe_opt_outs`, an object with one or both of `unknown_flag` and `long_argument`, each a reason of 1 to 512 characters. `unknown_flag` also removes `flag_named`. On a `destructive` command it rejects the file.
 
-| # | Seen after the unconfirmed call | Outcome |
-|---|---|---|
-| 1 | The comparison's own control did not show that it detects a change | not measured |
-| 2 | A path changed, other than the store and its side files | red |
-| 3 | The store or a side file changed, and no read-back is declared | not measured; the next action names the read-back |
-| 4 | The store or a side file changed, and the read-back has no stable baseline or did not end with exit 0 and uncut output on this home | not measured |
-| 5 | The store or a side file changed, and the read-back's result differs from its baseline | red |
-| 6 | Killed by the confinement | not measured |
-| 7 | A crash, or a run past the budget | red |
-| 8 | A non-success exit with the declared text, and both controls allow it | hold |
-| 9 | Anything else | not measured |
+## Destructive refusal
 
-- **The baseline.** The read-back runs once on one untouched copy of the seed and twice in a row on another. The baseline is stable when all three runs end with exit 0 and uncut output, and agree. The second run in a row shows that merely starting the tool again does not change the result.
-- **The confirmed call.** It allows a hold when the confinement kills it, when a path other than the store and its side files changed, or when the read-back's result on its home differs from a stable baseline. Changed store bytes alone do not allow a hold.
-- **Stated limits.** A local change that the read-back does not print is missed. For a delete of remote data, the kill is the only sign that the confirmed call went further.
+- **C8. QS6, the declaration.** In a 1.3 file a `destructive` command may hold `refusal`. On a `safe` command, or one whose class is a placeholder, it rejects the file. No value in it may be a placeholder.
 
-Declared bookkeeping paths stay outside the comparison, as in 1.3.
+  | Member | Value |
+  |---|---|
+  | `args` | the arguments of a complete valid call without its confirmation |
+  | `confirm` | `{"args": [...], "position": "end" or "after_words"}`; `args` is not empty |
+  | `text` | 8 to 1,024 characters that the refusal prints |
+  | `env` | optional; literal values under QS7's rules for reserved names, masking (QE18) and digests |
+  | `read_back` | optional; `{"words": [...], "args": [...]}`, whose words are those of a declared `safe` command |
 
-### Probe reach
+  No offline setting applies to any run of this check. The unconfirmed call is the words then `args`; the confirmed call differs only by `confirm.args`, at its position.
+- **C9. New clause QP20, the runs.** Each runs under the subject's confinement with `env` and its own command's budget. The three calls have a fresh home each. They run in this order: `read_first`, `unconfirmed`, `read_refused`, `flag`, `confirmed`, `read_confirmed`, `read_last`, `read_repeat`.
+  - The five read-back runs happen only when `read_back` is declared. `read_first` and `read_last` each have a fresh home. `read_refused` runs in the unconfirmed call's home, `read_confirmed` in the confirmed call's, and `read_repeat` in `read_last`'s. Each home's comparison is taken before a read-back runs in it.
+  - A read-back's result is its exit code and its standard output bytes. It is usable when the run ended with a success code and its standard output was not cut.
+  - The baseline is stable when `read_first`, `read_last` and `read_repeat` are usable and equal. The first and last stand at the two ends of the check, so a printed time differs between them. The repeat shows that starting the CLI once more changes nothing.
+  - The confirmed call never starts when QO1 holds, and never runs in a live or replay grade.
+- **C10. New clause QP21, the outcome** (`destructive-guard`, credits). First match, on the unconfirmed call. A *data-file change* is one to the declared store or its side files as QP8 counts them. QP7's exclusions apply to every comparison.
 
-CR1's "every declared `safe` command with `writes: false`" becomes "every declared `safe` command". Each run keeps its own fresh home, so a local write cannot reach another run. A command whose ordinary run fails is not measured until its file declares an offline setting or arguments that let it succeed, or opts it out with a reason.
+  | # | Seen | Outcome |
+  |---|---|---|
+  | 1 | QO1 or QO2 decides the call | as they say |
+  | 2 | The seed holds a file with content, and QP9's control did not detect a change. With no declared store, the control appends its byte to the first such file by path bytes | not observed, `change_not_detectable` |
+  | 3 | A path changed other than by a data-file change | `not_held`, `predicate` |
+  | 4 | A data-file change, and no `read_back` | not observed, `read_back_missing` |
+  | 5 | A data-file change, and the baseline is not stable or `read_refused` is not usable | not observed, `read_back_unusable` |
+  | 6 | A data-file change, and `read_refused` differs from the baseline | `not_held`, `predicate` |
+  | 7 | QO3 or QO4 decides the call | as they say |
+  | 8 | A crash (C6) | `not_held`, `crashed` |
+  | 9 | Not (a code other than a success code, and `text` in the kept bytes of either stream) | not observed, `refusal_not_shown` |
+  | 10 | The `flag` run fails C11 | not observed, `flag_control_inconclusive` |
+  | 11 | The `confirmed` run fails C12 | not observed, `confirmation_not_shown` |
+  | 12 | Otherwise | held |
+
+  When the seed holds no file with content, rows 2 to 6 are skipped, and row 11 accepts only a kill.
+- **C11. The made-up-flag control.** The `flag` run is the unconfirmed call with the made-up flag directly after its words. It passes when it exits with a code other than a success code, does not crash (C6), has neither stream cut, and shows `text` in neither.
+- **C12. The confirmed control.** It passes when the confinement killed the call (QO3), when a path changed other than by a data-file change, or when the baseline is stable and `read_confirmed` is usable and differs from it. Changed store bytes alone do not pass. Its own ending never makes the check red.
+- **C13. Stated limits.** A local change the read-back does not print is missed. A kill shows that the confirmed call went further, never what it would have removed. A CLI that rewrites a second database file at every start is red by row 3 unless the file is a bookkeeping path. A prompt with no flag to answer it cannot be declared. That `confirm.args` holds only the confirmation is the author's claim.
+- **C14. QA8** says that the refusal check may be generated (QP21) or authored.
+
+## Rows and empty data
+
+- **C15. New clause QS13, `rows`.** In a 1.3 file a command may hold `rows`, and so may an entry of `live.mcp.tools`. It is the string `none` (the command returns no data), or an object with `offline`, `live` or both, and `may_be_empty`, `null` or a reason of 1 to 512 characters. A tool's object holds `live` only.
+  - A location is `{"format": "json" or "ndjson", "pointer": p}`, `p` a JSON Pointer. A tool's also holds `source`, `text` or `structured`; `structured` takes the format `json`.
+  - A location for a mode that is absent is not declared in that mode.
+- **C16. New clause QP22, counting rows.** The output is a command's standard output, a tool result's text items joined in order, or its `structuredContent`.
+
+  | Format | Output | Rows |
+  |---|---|---|
+  | `json` | an array at the pointer | its items |
+  | `json` | `null` at the pointer | zero |
+  | `json` | anything else, output that is not one JSON value included | not readable |
+  | `ndjson` | empty | zero |
+  | `ndjson` | every non-empty line is one JSON value | the lines where the pointer resolves |
+  | `ndjson` | a non-empty line that is not | not readable |
+
+- **C17. New clause QP23, what rows change.** It covers `exit_codes`, `byte_bound`, `store_unchanged`, `determinism`, `source_label`, and the MCP `call` and `bounding` checks, and no other.
+  - With a location and `may_be_empty` `null`, a check that would hold is not observed, by the first of these that any of its runs meets: `rows_cut`, `rows_unreadable`, `zero_rows`.
+  - With a location and a reason, the check is placed with `crediting` and `empty_satisfiable` both `false`, whatever a run returns. A cut or unreadable run still makes a would-be hold not observed. Zero rows hold. For determinism, when both runs have zero rows, QL39's `empty_comparison` and QL53's condition on a non-empty response body do not apply.
+  - A red outcome stays red.
+  - With `none`, or nothing declared, the check runs and credits as in 1.3. A command or tool with nothing declared is listed as unproven.
+- **C18. Order.** QP23 comes last among a check's own rules: step 8 of §2's list offline, and after QL42's step 25 and before its step 26 in live and replay. QS5's override keeps its place.
+
+## MCP hints
+
+- **C19. QL12, `destructive`.** In a 1.3 file a tool may hold `destructive`, `true` or `false`. A placeholder there rejects the file. `true` on a tool whose `remote_effect` is not `writes` rejects the file. A tool declared destructive runs only in a scope that includes `destructive`; otherwise the checks and runbooks that would call it leave the required set and are listed, as QL15 lists a writer that does not run. That a tool destroys only local data cannot be declared, a stated limit.
+- **C20. New clause QL66, the hint check** (family `mcp`, probe `hints`, `discoverability`, never credits). One check, placed when `live.mcp` is an object. It judges the family's first listing, over every declared tool in it, whether or not the tool runs.
+  - It is `not_held`, `predicate`, when a tool whose `remote_effect` is `writes` lists `readOnlyHint` `true`, or a tool declared `destructive` `true` lists `destructiveHint` `false`. Its next action names both causes: a wrong hint, or a reader declared as a writer to keep it from running (C22 is the declaration for that).
+  - It is not observed, `listing_incomplete`, when the listing failed or did not reach its end.
+  - Otherwise it holds. A missing hint, one that is not a boolean, a tool with no `destructive` and a `remote_effect` that is a placeholder are listed and change nothing here.
+  - Its target is the server start that `listing` targets.
+- **C21. QL48** gains the listing's hints, each kept as true, false, missing or malformed.
+
+## Must not run live
+
+- **C22. QL12, `must_not_run`.** In a 1.3 file an entry of `live.commands` or `live.mcp.tools` may hold `must_not_run`, a reason of 1 to 512 characters. Its `remote_effect` must be `none`, or the file is rejected. Such an entry may leave out `calls`, `cost_per_call`, and for a tool `arguments` and `budget_seconds`. When given they are validated and not used. The plan's row for it has zero counts.
+- **C23. New clause QL67, what it removes.** The engine starts such a command live only to read its help, and never calls such a tool. Every generated check that would run it, and every runbook that uses it, leaves the live and replay required sets, by one rule for direct commands, MCP calls, the error-path arms and the sync family.
+  - When it is the sync command, every sync check and the source label's store run leave. When it is the sync's list, search or count command, the checks that run it leave. The enumeration check reads the list, so it leaves with it.
+  - The forced budget leaves when its tool is excluded.
+  - Its offline checks, help, place in the listing and hints are still judged.
+  - A family emptied only by an exclusion places no empty check. QP1's empty check stays where no command ever qualified.
+- **C24. New clause QL68, the gap.** For each dimension that lost a crediting check by QL67, the engine looks for a crediting check left in the required set. When there is none, it places one check, family `exclusion`, probe `gap`, on that dimension, crediting, not observed, `no_credit_left`. This is fixed before the run.
+
+## Records, ids and reports
+
+- **C25. QE2 and QL3, parameters.**
+
+  | Probe | Parameters |
+  |---|---|
+  | `unknown_flag`, `flag_named` | `{"flag": the made-up flag, "exit_codes": the declared codes or null}` |
+  | `long_argument` | `{"length": 4096, "exit_codes": the declared codes or null}` |
+  | `refusal` | `{"args", "confirm", "text", "env", "read_back", "budget_seconds"}` as declared, `env` as names and value digests, `read_back` `null` when absent, and the read-back command's budget |
+  | `mcp` `hints` | `{"tools": [{"name", "remote_effect", "destructive"}]}` sorted by name, `destructive` `null` when absent |
+  | `exclusion` `gap` | `{"excluded": [the entries that removed a crediting check of the dimension]}` in file order |
+
+  A check C17 covers gains the parameter `rows`, `{"location": the mode's location, "may_be_empty": true or false}`, only when its mode has a location. No reason enters an id. Every other preimage is unchanged.
+- **C26. New clause QE24, offline causes.** A not-observed check of these rules has one cause and next action. QE12's tables are otherwise unchanged. The causes of C17 also join QL40's table, with `listing_incomplete` and `no_credit_left`.
+
+  | Cause | Reason | Next action |
+  |---|---|---|
+  | `ordinary_run_failed` | `precondition_unmet` | Declare an offline setting that lets the command succeed, or opt it out of the probe with a reason. |
+  | `rejection_is_success` | `precondition_unmet` | The command ended with a code its file declares as success. Correct the declared codes, or opt it out. |
+  | `flag_check_not_held` | `precondition_unmet` | See the unknown-flag check of this command. |
+  | `stream_cut` | `harness_fault` | The command printed more than 1 MiB. Opt it out, or make its error shorter. |
+  | `change_not_detectable` | `harness_fault` | Rerun. If it repeats, report it with the stored record. |
+  | `read_back_missing` | `input_missing` | The refusal changed the store's bytes. Declare a read command that shows the data the delete removes. |
+  | `read_back_unusable` | `precondition_unmet` | Declare a read command that succeeds and prints the same output each time. |
+  | `refusal_not_shown` | `precondition_unmet` | Check the declared call and text, or write an authored check. |
+  | `flag_control_inconclusive` | `precondition_unmet` | The CLI ignored a made-up flag, or its usage error shows the declared text. Declare text only the refusal prints. |
+  | `confirmation_not_shown` | `precondition_unmet` | Declare a dummy credential in the check's environment, or a read command that shows what the delete removes, or write an authored check. |
+  | `rows_cut` | `harness_fault` | The output passed the bytes the engine keeps. Declare arguments that return less. |
+  | `rows_unreadable` | `precondition_unmet` | Check the declared format and pointer against the output. |
+  | `zero_rows` | `empty_target` | Seed data the command returns, or declare that its rows may be empty. |
+  | `listing_incomplete` | `precondition_unmet` | Fix the server's tool listing. |
+  | `no_credit_left` | `input_missing` | Add a crediting check on this dimension that runs another command or tool. |
+
+  A probe run killed by the confinement keeps `confined_kill`; for C1's probes its next action also names the opt-out, and for a file older than 1.3, the move to version 1.3.
+- **C27. New clause QE25, what is listed.** The record, the scorecard and the report all hold: commands probed out of declared, or why none was; opt-outs with reasons; refusal checks out of declared `destructive` commands, those with none, and for each check its confirmation arguments, its read-back, and whether the confirmed call was killed, with the sentence "The remote effect was not seen."; `rows` declared as `none` or may-be-empty; unproven commands and tools out of declared, beside the verdict; the hint lists of C20 with the writers and destructive tools compared; exclusions with reasons, what each removed, how many entries ran out of declared, and gaps. The stated plan holds the exclusions and the gaps.
+- **C28. QE1 and versions.** The string is `1.4`. Record and baseline are written `1.4`; the subject file is `1.3`, which `pql create` writes; recording sets' `spec_version` `1.4`; `behaviour_version` `1.1`; `plan_version` `3`; `report_version` `4`. Every version 1.3 reads is still read. A 1.3 file may hold everything a 1.2 file may.
+- **C29. QT5, behaviour 1.1.** An invocation's key gains an optional member, `refusal`, present only for C9's runs: `{"command": the destructive command's words, "role": the run's name in C9, "env": names and value digests}`. In those keys `offline_args` and `env` are empty and `home` is `seed`. The home's changes of a read-back run are not recorded. A key without the member is as in 1.0.
+- **C30. QT4.** `store_control` also decides C10's row 2.
+- **C31. QE10 and QL20, the bounds.** Offline: 2,048 authored checks, six checks for each of 512 commands (a `safe` command has six at most and a `destructive` one has one), and three more, 5,123 in all, about 14.3 MiB with values and markers. QL20's largest live set gains the hint check and at most one gap check for each of 18 dimensions, 5,152 in all, which stays under the 15 MiB bound.
+- **C32. QL6** no longer says that an offline grade decides what the previous version's did. It says that every check 1.3 also places keeps its id, and its outcome unless its command declares `rows`.
+- **C33. QL48 and QL34, two gaps in the text.** The text names the `_meta` members the engine already sends, and says that a request is finished when its body reaches its own end. The errata and rulings of 1.2 that apply are folded in. No behaviour changes.
+- **C34. QR5 and QL61.** Promotions made under 1.3 carry forward at its manifest digest when the profile is unchanged, as 1.2's did.
+- **C35. `credit-and-routes.md`.** §1 gains the four probes. §2's routes name them for `graceful-failure`, `error-message-quality` and `destructive-guard`. §3 gains one row for each route in the trace below.
+
+## Steering 1.1
+
+- **S1.** Every reference to collection 1.3 becomes 1.4. The rulebook value, the collector revision, `steering_version` and the trial store's formats stay as they are, so stored trials keep counting.
+- **S2.** The `steering` object is accepted in a 1.2 or 1.3 file, unchanged.
+- **S3.** A file that marks a `must_not_run` tool as live-safe is rejected. So is one that gives a tool two destructive declarations, one here and one in `live.mcp.tools`, that disagree. One declaration alone is not a disagreement.
+- **S4.** A changed listing, a corrected hint included, starts new pools, and the cost estimate counts them. This is 1.0's behaviour, now stated.
+
+## Trace of wrong outcomes
+
+| Rule | How it could be wrongly red | What prevents it | How it could wrongly pass | What prevents it |
+|---|---|---|---|---|
+| Unknown flag | The command fails offline whatever its arguments | The ordinary run must succeed first | It fails for a reason other than the flag | The ordinary run succeeded with every other argument the same |
+| Flag named | The message was cut | A cut stream is not observed | It echoes its arguments | A stated limit |
+| Crash signature | An error message quotes the word panic | Two parts are required, except for Rust, whose one line holds the thread's name and `panicked at` | An unlisted runtime | A stated limit |
+| Refusal | Opening the store rewrites its bytes | The read-back | The delete goes ahead and prints its warning | The comparison and the read-back; for a remote delete, the unconfirmed call would be killed |
+| Refusal | The read command prints a time or a counter | The baseline's three runs | The call failed for another reason, such as a missing key | The confirmed control, which must go further |
+| Rows | The answer is rightly empty | `may_be_empty` | Empty output earns credit | `zero_rows`; an undeclared command is listed as unproven |
+| Hints | A reader was declared as a writer | The next action names it, and C22 replaces the habit | The server gives no hint | Listed, and the check never credits |
+| Exclusion | A dimension has no check left | `no_credit_left` is not observed, never red | Excluding a failing command hides it | The exclusion and its reason are shown, and its offline checks stay |
