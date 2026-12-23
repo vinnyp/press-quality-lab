@@ -1,5 +1,5 @@
 {
-  "plan_version": "2",
+  "plan_version": "3",
   "request": "grade",
   "mode": "live",
   "scope": [
@@ -74,5 +74,7 @@
     "remote_writes",
     "steering_trials_spend"
   ],
-  "steering": []
+  "steering": [],
+  "exclusions": [],
+  "gaps": []
 }

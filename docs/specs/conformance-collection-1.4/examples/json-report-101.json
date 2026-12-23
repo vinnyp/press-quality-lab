@@ -1,0 +1,138 @@
+{
+  "report_version": "4",
+  "host": {
+    "os_version": "A-test.1",
+    "os_build": "TEST1",
+    "arch": "arm64"
+  },
+  "standing": {
+    "standing": "flagged",
+    "list": {
+      "format_version": "1",
+      "sha256": "0853edba209371c05410fd6514d1d913b17f6c2d71a18891bfb9b2512a5728e3"
+    },
+    "binary_commit": "89b46ff877963f8636b54275536de8129578a87e",
+    "promotions": [],
+    "cause": "nested_sandbox"
+  },
+  "baseline_standing": "named",
+  "withdrawn": [
+    "3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f"
+  ],
+  "mode": "offline",
+  "live": null,
+  "refusal": null,
+  "listed": {
+    "probes": null,
+    "refusals": null,
+    "rows": {
+      "declared": 2,
+      "unproven": [
+        {
+          "tool": "list_rows"
+        }
+      ],
+      "none": [
+        {
+          "tool": "purge_rows"
+        }
+      ],
+      "may_be_empty": [
+        {
+          "entry": {
+            "tool": "list_rows"
+          },
+          "reason": "No rows have been seeded."
+        }
+      ],
+      "locations": [
+        {
+          "entry": {
+            "tool": "list_rows"
+          },
+          "location": {
+            "format": "json",
+            "pointer": "/items",
+            "source": "structured"
+          },
+          "counts": [
+            {
+              "check_id": "9f515966d31505fe9538dfbdc479c455749bd03eaddb2e41e9dbad4b49690ab1",
+              "run": 1,
+              "rows": "unreadable"
+            }
+          ]
+        },
+        {
+          "entry": {
+            "tool": "list_rows"
+          },
+          "location": {
+            "format": "ndjson",
+            "pointer": "",
+            "source": "text"
+          },
+          "counts": [
+            {
+              "check_id": "9f515966d31505fe9538dfbdc479c455749bd03eaddb2e41e9dbad4b49690ab1",
+              "run": 1,
+              "rows": 0
+            }
+          ]
+        }
+      ]
+    },
+    "hints": {
+      "writers_compared": 1,
+      "destructive_compared": 1,
+      "tools": [
+        {
+          "tool": "purge_rows",
+          "remote_effect": "writes",
+          "destructive": true,
+          "read_only_hint": false,
+          "destructive_hint": true,
+          "contradicts": false
+        },
+        {
+          "tool": "pending",
+          "remote_effect": "placeholder",
+          "destructive": null,
+          "read_only_hint": "missing",
+          "destructive_hint": "malformed",
+          "contradicts": false
+        }
+      ]
+    },
+    "exclusions": {
+      "declared": 3,
+      "ran": 2,
+      "entries": [
+        {
+          "entry": {
+            "tool": "archived_rows"
+          },
+          "reason": "The archive is offline.",
+          "checks": [
+            {
+              "family": "mcp",
+              "probe": "call",
+              "dimension": "execution"
+            },
+            {
+              "family": "determinism",
+              "probe": null,
+              "dimension": "determinism"
+            }
+          ],
+          "runbooks": [
+            "archive-read"
+          ]
+        }
+      ],
+      "gaps": [
+        "determinism"
+      ]
+    }
+  }
+}

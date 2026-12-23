@@ -249,3 +249,19 @@ What these numbers do not show:
 | Rows | The answer is rightly empty | `may_be_empty` | Empty output earns credit | `zero_rows`; an undeclared command is listed as unproven; `none` declared wrongly is shown, a stated limit |
 | Hints | A reader was declared as a writer | The next action names it, and C22 replaces the habit | The server gives no hint | Listed, and the check never credits |
 | Exclusion | A dimension has no check left | `no_credit_left` is not observed, never red | Excluding a failing command hides it | The exclusion and its reason are shown, and its offline checks stay |
+- **A6.** A hold no longer rests on any changed file. The confirmed control's second sign is now a file of the seed that was removed or replaced. A new file or changed bytes are no sign. All six trial holds that rested on changed data also showed the change in the read command, so none is lost.
+- **A7.** With no declared store, changed bytes of any file the seed supplies are settled by the read command, as D1 settles the store's.
+- **A8.** A home the engine could not fully read makes the refusal check not measured, with the new cause `home_not_inspected`.
+- **A9.** A run of the refusal check that never started passes no control and is no usable read-back.
+- **A10.** `may_be_empty` changes only the checks QP23 names. The draft had also changed authored checks, which was a false pass.
+- **A11.** QL12, QL15 and QL16 are applied before QL67. An excluded entry that leaves out `calls` is read as reaching the API when the engine decides which checks were lost.
+- **A12.** An enumeration is sent only when its check is in the required set.
+- **A13.** The refusal check's id holds the declared codes of both commands.
+- **A14.** Offline cases can hold expected causes, and the coverage tags gain the new causes, families and table rows.
+- **A15.** The unproven count covers only commands and tools a check of QP23 reads in the grade.
+- **A16.** No earlier stated plan is read. An approval made under 1.3 is asked for again.
+- **A17.** The hint check follows its own order after QL42's step 19, so a shortfall or a cut result cannot hide a contradiction.
+- **A18.** The parts of a crash signature may stand in any order. Node.js prints its stack before its version line.
+- **A19.** The errata that bind are named by entry, so a later entry cannot change a sealed version.
+- **A20.** QE18's masking covers the report. A refusal check's environment names follow QL21's list of names never passed.
+- **A21.** QE25 states when each member of `listed` is `null`, and the order of its arrays.

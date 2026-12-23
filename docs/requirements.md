@@ -303,7 +303,7 @@ flowchart TB
 
 - R101. When the subject declares that it is store-backed, an offline grade generates two more probes for every declared `safe` command: one adds a flag the command cannot know, the other an argument of 4,096 characters. When the subject does not declare it, neither places a check, and the scorecard says so.
 - R102. Both probes read one ordinary run of the command as their control. Unless that run ends with a code of a successful run, the checks that read it are not measured.
-- R103. The unknown-flag check credits `graceful-failure`. It is red when the command accepts the flag with exit 0 or crashes. It is not measured when the command ends with another code it declares as a success, because a rejection then cannot be told from a success.
+- R103. The unknown-flag check credits `graceful-failure`. It is red when the command accepts the flag with exit 0, crashes or runs past its budget. It is not measured when the command ends with another code it declares as a success, because a rejection then cannot be told from a success.
 - R104. A second check on the same run credits `error-message-quality`: the output must name the flag it turned away. It is not measured unless the unknown-flag check held.
 - R105. The long-argument check feeds `robustness` and never credits. It is red only when the command crashes or runs past its budget.
 - R106. For the probes of this section a crash includes a runtime's own report of a panic or an uncaught exception that ends in an ordinary non-zero exit code. The recognised reports are a closed list, read from standard error only, and output that was cut never lets a check hold.
@@ -313,13 +313,13 @@ flowchart TB
 
 - R108. An author may declare, for a destructive command, the call without its confirmation, the confirmation, and the text the refusal shows. The engine then checks that the unconfirmed call is refused and changes no data. Declaring one part requires all of them. The check runs only offline, under the confinement, on throwaway copies of the seed.
 - R109. Changed store bytes do not by themselves fail the check. The author may declare a read command, and what it prints before and after the unconfirmed call decides whether data changed. With changed store bytes and no usable read command, the check is not measured. A change the check can attribute to something other than the store's own data files is red.
-- R110. A refusal holds only when two controls pass. The same call with an unknown flag must fail without showing the declared text, and the confirmed call must change the data or be killed by the confinement. A confirmed call killed while reaching the network is enough for a hold, and the scorecard then says that the remote effect was not seen.
+- R110. A refusal holds only when two controls pass. The same call with an unknown flag must fail without showing the declared text, and the confirmed call must be seen to change the data or be killed by the confinement; a new file, or changed bytes that no read command confirms, does not count. A confirmed call killed while reaching the network is enough for a hold, and the scorecard then says that the remote effect was not seen.
 - R111. The confirmed call never starts unless the confinement is shown to be applied, and it never runs in a live or replay grade.
 
 **Collection 1.4: MCP hints**
 
 - R112. A live or replay grade of a CLI with an MCP server compares the hints its tool listing gives with the subject file, in one check that feeds `discoverability` and never credits. It is red only on a contradiction: a tool declared to write remotely that says it is read-only, or a tool declared destructive that says it is not. A listing that failed or did not finish is not measured.
-- R113. An MCP tool may be declared destructive. It must be a remote writer, and it runs only in a scope that includes `destructive`. Missing and malformed hints and undeclared tools are listed and never decide the check.
+- R113. An MCP tool may be declared destructive. It must be a remote writer, and it runs only in a scope that includes `destructive`. Missing and malformed hints, and tools with no such declaration, are listed and never decide the check.
 
 **Collection 1.4: Empty data**
 
@@ -330,13 +330,13 @@ flowchart TB
 **Collection 1.4: What must not run live**
 
 - R117. A command or tool with no remote effect may be declared as one that must not run live, with a reason. Every generated check and runbook that would run it leaves the live and replay required sets, and each one is listed. The engine may still ask the command for its help.
-- R118. When that takes the last crediting check from a dimension, the engine places one check there that is not measured, fixed before the run. A dimension never passes because the checks that could fail it were removed. The stated plan shows each exclusion, its reason and each such gap before anything is spent.
+- R118. When that takes the last crediting check from a dimension, the engine places one check there that is not measured, fixed before the run. A dimension that lost a crediting check this way never passes with none left. The stated plan shows each exclusion, its reason and each such gap before anything is spent.
 
 **Collection 1.4: Specification and governance**
 
 - R119. Every count and list the requirements of these sections put on the scorecard is also in the stored record and in the report `--json` writes. Each new not-measured outcome has its own cause and next action.
 - R120. The new declarations need subject-file version 1.3. Collection 1.4 reads every subject file, baseline and recording set that 1.3 reads. Every existing check keeps its id while its declarations are unchanged. Declaring a row location, or that rows may be empty, changes only the ids of the checks that read it.
-- R121. Steering collection specification 1.1 pairs with collection 1.4 and is sealed with it. It refuses a file that marks a must-not-run tool as live-safe, or that declares one tool destructive in one place and not in the other. Trial observation does not change, so stored pools keep counting.
+- R121. Steering collection specification 1.1 pairs with collection 1.4 and is sealed with it. It refuses a file that marks a must-not-run tool as live-safe, or that gives one tool two destructive declarations that disagree. Trial observation does not change, so stored pools keep counting.
 - R122. The engine reproduces every public and private case before the seal, and each outcome of each new check has a case. A run that a sealed recording already holds matches it when it is recorded again, or the difference is explained before the seal.
 
 ### Acceptance Examples
@@ -406,7 +406,7 @@ flowchart TB
 - AE62. **Covers R103, R107.** Given a command whose declared success codes include the code it rejects a flag with, when it is graded, then the check is not measured, and the next action names the opt-out.
 - AE63. **Covers R105, R106.** Given a command that prints a runtime's panic report and exits 1 on a long argument, when it is graded, then `robustness` is red; given one that turns the argument away with exit 2, then the check holds and earns no credit.
 - AE64. **Covers R109.** Given a refused delete that rewrites the store's bytes on start-up and a read command that prints the same data before and after, when it is graded, then the changed bytes do not make the check red.
-- AE65. **Covers R108, R109.** Given a delete that removes a row and then prints its refusal text, when it is graded, then the check is red.
+- AE65. **Covers R108, R109.** Given a delete that removes a row and then prints its refusal text, and a read command that shows the row, when it is graded, then the check is red.
 - AE66. **Covers R110.** Given a delete that fails for a missing configuration file whether or not it is confirmed, when it is graded, then the check is not measured.
 - AE67. **Covers R110.** Given a remote delete that is refused without its confirmation, and whose confirmed call the confinement kills as it reaches the network, when it is graded, then the check holds and the scorecard says the remote effect was not seen.
 - AE68. **Covers R112.** Given a tool declared to write remotely whose listing says it is read-only, when the CLI is graded live, then the hint check is red though the tool never ran; given the same tool with no hint, then the check holds and the tool is listed.

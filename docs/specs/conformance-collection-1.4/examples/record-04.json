@@ -1,6 +1,6 @@
 {
-  "record_version": "1.3",
-  "spec_version": "1.3",
+  "record_version": "1.4",
+  "spec_version": "1.4",
   "request": "grade",
   "scope": [
     "conformance"
@@ -586,7 +586,8 @@
       "check_id": "9f515966d31505fe9538dfbdc479c455749bd03eaddb2e41e9dbad4b49690ab1",
       "dimension": null,
       "reason": "input_missing",
-      "action": "For the planted secret: name the file the subject reads its secret from, its token, and a command that reads it, and check that the command reads it."
+      "action": "For the planted secret: name the file the subject reads its secret from, its token, and a command that reads it, and check that the command reads it.",
+      "cause": null
     },
     {
       "check_id": null,
@@ -666,5 +667,27 @@
     "approval": null,
     "causes": [],
     "statements": []
+  },
+  "listed": {
+    "probes": null,
+    "refusals": null,
+    "rows": {
+      "declared": 0,
+      "unproven": [],
+      "none": [],
+      "may_be_empty": [],
+      "locations": []
+    },
+    "hints": {
+      "writers_compared": 0,
+      "destructive_compared": 0,
+      "tools": []
+    },
+    "exclusions": {
+      "declared": 1,
+      "ran": 1,
+      "entries": [],
+      "gaps": []
+    }
   }
 }

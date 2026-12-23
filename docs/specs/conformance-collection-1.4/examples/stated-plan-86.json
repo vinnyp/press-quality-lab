@@ -1,5 +1,5 @@
 {
-  "plan_version": "2",
+  "plan_version": "3",
   "request": "grade",
   "mode": "live",
   "scope": [
@@ -75,5 +75,7 @@
     "steering_trials_spend",
     "steering_data_to_model"
   ],
-  "steering": {}
+  "steering": {},
+  "exclusions": [],
+  "gaps": []
 }

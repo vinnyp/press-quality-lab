@@ -1,0 +1,144 @@
+{
+  "report_version": "4",
+  "host": {
+    "os_version": "A-test.1",
+    "os_build": "TEST1",
+    "arch": "arm64"
+  },
+  "standing": {
+    "standing": "flagged",
+    "list": {
+      "format_version": "1",
+      "sha256": "0853edba209371c05410fd6514d1d913b17f6c2d71a18891bfb9b2512a5728e3"
+    },
+    "binary_commit": "89b46ff877963f8636b54275536de8129578a87e",
+    "promotions": [],
+    "cause": null
+  },
+  "baseline_standing": null,
+  "withdrawn": [],
+  "mode": "offline",
+  "live": null,
+  "refusal": null,
+  "listed": {
+    "probes": {
+      "safe_commands": 2,
+      "unknown_flag": 1,
+      "long_argument": 1,
+      "store_backed": true,
+      "opt_outs": [
+        {
+          "words": [
+            "list"
+          ],
+          "probe": "unknown_flag",
+          "reason": "The parser accepts arbitrary options."
+        },
+        {
+          "words": [
+            "list"
+          ],
+          "probe": "long_argument",
+          "reason": "The command accepts free-form expressions."
+        }
+      ]
+    },
+    "refusals": {
+      "destructive_commands": 2,
+      "without": [
+        [
+          "purge_archive"
+        ]
+      ],
+      "checks": [
+        {
+          "check_id": "9f515966d31505fe9538dfbdc479c455749bd03eaddb2e41e9dbad4b49690ab1",
+          "words": [
+            "purge"
+          ],
+          "args": [
+            "--all"
+          ],
+          "env_names": [
+            "WIDGETS_AUTH"
+          ],
+          "text": "Confirmation required before deleting rows.",
+          "confirm": {
+            "args": [
+              "--confirm"
+            ],
+            "position": "end"
+          },
+          "read_back": {
+            "words": [
+              "list"
+            ],
+            "args": [
+              "--all"
+            ]
+          },
+          "seed_has_content": true,
+          "store_bytes_changed": false,
+          "confirmed_killed": false,
+          "confirmed_other_change": false,
+          "read_back_differed": true,
+          "remote_effect_not_seen": false
+        }
+      ]
+    },
+    "rows": {
+      "declared": 3,
+      "unproven": [
+        {
+          "words": [
+            "pending"
+          ]
+        }
+      ],
+      "none": [
+        {
+          "words": [
+            "purge"
+          ]
+        }
+      ],
+      "may_be_empty": [
+        {
+          "entry": {
+            "words": [
+              "list"
+            ]
+          },
+          "reason": "The fixture may be empty."
+        }
+      ],
+      "locations": [
+        {
+          "entry": {
+            "words": [
+              "list"
+            ]
+          },
+          "location": {
+            "format": "json",
+            "pointer": "/items"
+          },
+          "counts": [
+            {
+              "check_id": "9f515966d31505fe9538dfbdc479c455749bd03eaddb2e41e9dbad4b49690ab1",
+              "run": 1,
+              "rows": 3
+            },
+            {
+              "check_id": "9f515966d31505fe9538dfbdc479c455749bd03eaddb2e41e9dbad4b49690ab1",
+              "run": 2,
+              "rows": "cut"
+            }
+          ]
+        }
+      ]
+    },
+    "hints": null,
+    "exclusions": null
+  }
+}

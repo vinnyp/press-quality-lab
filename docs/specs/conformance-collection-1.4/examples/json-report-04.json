@@ -1,5 +1,5 @@
 {
-  "report_version": "3",
+  "report_version": "4",
   "mode": "live",
   "host": {
     "os_version": "A-test.1",
@@ -103,5 +103,27 @@
       }
     }
   },
-  "refusal": null
+  "refusal": null,
+  "listed": {
+    "probes": null,
+    "refusals": null,
+    "rows": {
+      "declared": 0,
+      "unproven": [],
+      "none": [],
+      "may_be_empty": [],
+      "locations": []
+    },
+    "hints": {
+      "writers_compared": 0,
+      "destructive_compared": 0,
+      "tools": []
+    },
+    "exclusions": {
+      "declared": 0,
+      "ran": 0,
+      "entries": [],
+      "gaps": []
+    }
+  }
 }

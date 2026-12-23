@@ -171,7 +171,7 @@
               "properties": {
                 "command": {
                   "type": "array",
-                  "minItems": 1,
+                  "minItems": 0,
                   "items": {
                     "type": "string",
                     "minLength": 1
@@ -668,18 +668,11 @@
       "if": {
         "properties": {
           "cut": {
-            "const": true
+            "const": false
           }
         }
       },
       "then": {
-        "properties": {
-          "kept": {
-            "type": "null"
-          }
-        }
-      },
-      "else": {
         "properties": {
           "kept": {
             "type": "string"
@@ -742,6 +735,117 @@
                 "key": {
                   "properties": {
                     "refusal": false
+                  }
+                },
+                "confined": {
+                  "items": {
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "stdout": {
+                              "properties": {
+                                "cut": {
+                                  "const": true
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "stdout": {
+                              "properties": {
+                                "kept": {
+                                  "type": "null"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "stderr": {
+                              "properties": {
+                                "cut": {
+                                  "const": true
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "stderr": {
+                              "properties": {
+                                "kept": {
+                                  "type": "null"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "unconfined": {
+                  "if": {
+                    "type": "object"
+                  },
+                  "then": {
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "stdout": {
+                              "properties": {
+                                "cut": {
+                                  "const": true
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "stdout": {
+                              "properties": {
+                                "kept": {
+                                  "type": "null"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "stderr": {
+                              "properties": {
+                                "cut": {
+                                  "const": true
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "stderr": {
+                              "properties": {
+                                "kept": {
+                                  "type": "null"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
                   }
                 }
               }

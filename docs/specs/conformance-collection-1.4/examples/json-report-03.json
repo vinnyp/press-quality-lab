@@ -1,5 +1,5 @@
 {
-  "report_version": "3",
+  "report_version": "4",
   "host": {
     "os_version": "A-test.1",
     "os_build": "TEST1",
@@ -21,5 +21,24 @@
   ],
   "mode": "offline",
   "live": null,
-  "refusal": null
+  "refusal": null,
+  "listed": {
+    "probes": {
+      "safe_commands": 0,
+      "unknown_flag": 0,
+      "long_argument": 0,
+      "store_backed": false,
+      "opt_outs": []
+    },
+    "refusals": null,
+    "rows": {
+      "declared": 0,
+      "unproven": [],
+      "none": [],
+      "may_be_empty": [],
+      "locations": []
+    },
+    "hints": null,
+    "exclusions": null
+  }
 }

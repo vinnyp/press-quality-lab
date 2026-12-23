@@ -514,7 +514,8 @@
                   "confirm",
                   "text",
                   "env",
-                  "read_back"
+                  "read_back",
+                  "exit_codes"
                 ],
                 "properties": {
                   "args": {
@@ -553,7 +554,8 @@
                         "required": [
                           "words",
                           "args",
-                          "budget_seconds"
+                          "budget_seconds",
+                          "exit_codes"
                         ],
                         "properties": {
                           "words": {
@@ -579,7 +581,37 @@
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 3600
+                          },
+                          "exit_codes": {
+                            "oneOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 255
+                                }
+                              }
+                            ]
                           }
+                        }
+                      }
+                    ]
+                  },
+                  "exit_codes": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 255
                         }
                       }
                     ]

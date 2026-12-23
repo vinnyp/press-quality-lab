@@ -9,7 +9,7 @@
     "exit_code": 2,
     "rule": "QL27",
     "report": {
-      "report_version": "3",
+      "report_version": "4",
       "host": {
         "os_version": null,
         "os_build": null,
@@ -45,7 +45,8 @@
       "refusal": {
         "rule": "QL27",
         "cause": "nonce_consumed"
-      }
+      },
+      "listed": null
     }
   },
   "twin": null,

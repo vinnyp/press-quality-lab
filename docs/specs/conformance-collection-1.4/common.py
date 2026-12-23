@@ -670,6 +670,8 @@ PLAN_DERIVATIONS = {
     "stated-plan-01.json": "subject-file-11.json",
     "stated-plan-02.json": "subject-file-13.json",
     "stated-plan-03.json": "subject-file-14.json",
+    "stated-plan-100.json": "subject-file-103.json",
+    "stated-plan-101.json": "subject-file-104.json",
 }
 
 # QL11: bits per character of a form's random part, as the canary arm counts it. A printable form's
@@ -719,6 +721,13 @@ def plan_derivation(examples):
             if expected != actual:
                 failures.append(f"derivation {plan_name}: {label}: expected {expected!r}, found {actual!r}")
 
+        want("plan_version", "3", plan["plan_version"])
+        conformance = "conformance" in scope
+        exclusions = [{"entry": {"words": e["words"]} if "words" in e else {"tool": e["name"]},
+                       "reason": e["must_not_run"]}
+                      for e in live["commands"] + (live["mcp"]["tools"] if isinstance(live["mcp"], dict) else [])
+                      if "must_not_run" in e] if conformance else []
+        want("exclusions", exclusions, plan["exclusions"])
         want("origin", live["origin"], plan["origin"])
         want("base_path", live["base_path"], plan["base_path"])
         want("credentials", [{"env": c["env"], "location": c["location"]} for c in live["credentials"]], plan["credentials"])
@@ -737,7 +746,9 @@ def plan_derivation(examples):
 
         def runs_live(entry, offline_entry):
             # QL26: calls not null, no placeholder left, not kept from running by QL15, in scope.
-            if entry["calls"] is None or has_placeholder(entry) or entry["remote_safe"] is False:
+            if (not conformance or "must_not_run" in entry or entry.get("calls") is None
+                    or has_placeholder(entry) or entry["remote_safe"] is False
+                    or entry.get("destructive") is True and "destructive" not in scope):
                 return False
             if offline_entry is not None:
                 if placeholder(offline_entry["class"]) or placeholder(offline_entry["writes"]):
@@ -773,13 +784,136 @@ def plan_derivation(examples):
             for step in rb["steps"]:
                 kind, key = step_target(step)
                 entry = tool_entries.get(key) if kind == "tool" else live_entries.get(key)
-                if entry is not None and entry["remote_safe"] is False:
+                if entry is not None and (entry["remote_safe"] is False or "must_not_run" in entry
+                                          or entry.get("destructive") is True and "destructive" not in scope):
                     return False
                 if kind == "command" and key is not None and offline.get(key, {}).get("class") == "destructive" and "destructive" not in scope:
                     return False
             return True
 
-        runbooks = [rb for rb in runbooks if runbook_runs(rb)]
+        declared_runbooks = runbooks
+        runbooks = [rb for rb in runbooks if conformance and runbook_runs(rb)]
+        budget_tool = tool_entries.get(budget["tool"]) if budget else None
+        forced_required = (conformance and budget_tool is not None
+                           and "must_not_run" not in budget_tool
+                           and (not budget_tool.get("destructive") or "destructive" in scope)
+                           and budget_tool["remote_safe"] not in (False, "once"))
+
+        # QL43, QL67, QL68: compare crediting placements before and after exclusions.
+        # These examples use generated routes; authored routes stay with their whole runbook.
+        placements = []
+        excluded_keys = {("command", tuple(e["words"])) if "words" in e else ("tool", e["name"])
+                         for e in live["commands"] + tools if "must_not_run" in e}
+
+        def place(dimension, dependencies=(), credits=True):
+            if conformance and credits:
+                placements.append((dimension, bool(set(dependencies) & excluded_keys)))
+
+        def allowed(entry, old=None):
+            return (entry["remote_safe"] is not False
+                    and (entry.get("destructive") is not True or "destructive" in scope)
+                    and (old is None or old["class"] != "destructive" or "destructive" in scope))
+
+        def row_credits(entry):
+            rows = entry.get("rows")
+            return not (isinstance(rows, dict) and "live" in rows and rows["may_be_empty"] is not None)
+
+        place("discoverability")
+        place("availability", [("command", ())])
+        place("pii-secret-hygiene")
+        for entry in live["commands"]:
+            key = ("command", tuple(entry["words"]))
+            old = offline.get(tuple(entry["words"]))
+            if not allowed(entry, old):
+                continue
+            safe = old is not None and old["class"] == "safe"
+            credits = row_credits(old or {})
+            if safe and old["byte_bound"] is not None:
+                place("bounding", [key], credits)
+            if safe and old["exit_codes"] is not None:
+                place("execution", [key], credits)
+            if safe and entry["local_writes"] is False and subject["facts"]["store_backed"] is not False:
+                place("side-effect-integrity", [key], credits)
+            # An excluded entry can omit calls; its removed placements follow its read declaration.
+            reaches = "must_not_run" in entry or entry.get("calls") is not None
+            if reaches and entry["remote_safe"] != "once":
+                if entry["remote_effect"] == "none":
+                    place("determinism", [key], credits)
+                    if entry["prints_source"] is True:
+                        place("provenance-honesty", [key], credits)
+                place("robustness", [key])
+                if entry["needs_credential"] is not False:
+                    place("graceful-failure", [key])
+        if mcp:
+            place("availability")
+            place("discoverability")
+        for tool in tools:
+            if not allowed(tool):
+                continue
+            key = ("tool", tool["name"])
+            place("execution", [key], row_credits(tool))
+            if tool["result_bound"] is not None:
+                place("bounding", [key], row_credits(tool))
+            if tool["remote_effect"] == "none" and tool["invalid_arguments"] is not None:
+                place("graceful-failure", [key])
+                place("robustness", [key])
+        if budget and budget_tool is not None and allowed(budget_tool) and budget_tool["remote_safe"] != "once":
+            place("completeness-signaling", [("tool", budget["tool"])])
+        if sync:
+            sync_key = ("command", tuple(sync["command"]))
+            sync_decl = live_entries.get(tuple(sync["command"]))
+            if sync_decl is None or allowed(sync_decl, offline.get(tuple(sync["command"]))):
+                place("execution", [sync_key])
+                for member in ("list", "search", "count"):
+                    declaration = sync.get(member)
+                    if isinstance(declaration, dict):
+                        deps = [sync_key, ("command", tuple(declaration["words"]))]
+                        place("response-correctness", deps)
+                        if member == "list":
+                            place("completeness-signaling", deps)
+        for rb in declared_runbooks:
+            # QL67 removes the whole runbook, including checks on its other steps.
+            dependencies = [step_target(s) for s in rb["steps"]]
+            if not conformance:
+                continue
+            if any((tool_entries.get(k) if kind == "tool" else live_entries.get(k)) is not None
+                   and not allowed(tool_entries[k] if kind == "tool" else live_entries[k],
+                                   None if kind == "tool" else offline.get(k))
+                   for kind, k in dependencies):
+                continue
+            for step in rb["steps"]:
+                for check in step.get("checks", []):
+                    dimension = check["dimension"]
+                    expected = check.get("expected")
+                    if dimension in ("side-effect-integrity", "pii-secret-hygiene", "cli-mcp-parity"):
+                        continue
+                    if isinstance(expected, dict) and "computation" in expected:
+                        computation = expected["computation"]
+                        if computation.get("captures"):
+                            continue  # QA3: captured output is self-agreement.
+                    if dimension == "output-conformance" and check["predicate"] not in ("stdout_json_equals", "json_path_equals", "row_count"):
+                        continue
+                    if check["predicate"] in ("request_equals", "request_sequence") and dimension != "flag-conformance":
+                        continue
+                    if dimension == "error-message-quality" and check["predicate"] != "stderr_contains":
+                        continue
+                    if dimension == "token-economy" and check["predicate"] != "stdout_bytes_at_most":
+                        continue
+                    if dimension == "graceful-failure":
+                        literal = expected.get("literal") if isinstance(expected, dict) else None
+                        codes = check.get("exit_codes")
+                        if not (check["predicate"] == "exit_code" and literal is not None and literal != 0
+                                or codes and 0 not in codes):
+                            continue
+                    place(dimension, dependencies)
+        removed = {dimension for dimension, excluded in placements if excluded}
+        retained = {dimension for dimension, excluded in placements if not excluded}
+        dimension_order = ["availability", "execution", "graceful-failure", "robustness",
+                           "response-correctness", "determinism", "provenance-honesty",
+                           "completeness-signaling", "output-conformance", "flag-conformance",
+                           "bounding", "discoverability", "error-message-quality", "token-economy",
+                           "side-effect-integrity", "idempotency", "destructive-guard", "pii-secret-hygiene"]
+        want("gaps", [d for d in dimension_order if d in removed - retained], plan["gaps"])
 
         counts = {}
         first_bad_key = [True]
@@ -815,7 +949,7 @@ def plan_derivation(examples):
                 n += 1  # the sync's own run
             steps = [s for rb in runbooks for s in rb["steps"] if step_target(s) == key]
             n += len(steps)
-            if entry["needs_credential"] and arm_placed and (first_bad_key[0] or not basic_pair):
+            if entry["needs_credential"] and entry["remote_safe"] != "once" and arm_placed and (first_bad_key[0] or not basic_pair):
                 c["bad_key_calls"] = 1
                 first_bad_key[0] = False
             if writer and entry["remote_safe"] == "once":
@@ -839,7 +973,7 @@ def plan_derivation(examples):
             c["invocations"] = n
             if tool["remote_effect"] == "writes":
                 c["remote_write_runs"] = n
-            if budget and budget["tool"] == tool["name"]:
+            if forced_required and budget["tool"] == tool["name"]:
                 c["forced_budget_calls"] = 3 * tool["calls"]["max"]
 
         declared = [({"words": c["words"]}, c, None, ("command", tuple(c["words"]))) for c in live["commands"]]
@@ -850,13 +984,16 @@ def plan_derivation(examples):
         total_cost = Decimal(0)
         for (target, decl, per_start, key), entry in zip(declared, plan["invocations"]):
             label = json.dumps(target)
-            calls = decl["calls"]
+            excluded = "must_not_run" in decl
+            calls = None if excluded else decl["calls"]
+            price = "0" if excluded else decl["cost_per_call"]
             for field, value in counts[key].items():
                 want(label + " " + field, value, entry[field])
             want(label + " max_calls_per_invocation", calls["max"] if calls else 0, entry["max_calls_per_invocation"])
-            want(label + " cost_per_call", decl["cost_per_call"], entry["cost_per_call"])
-            want(label + " calls_per_start", per_start, entry["calls_per_start"])
-            prices.append(Decimal(decl["cost_per_call"]))
+            want(label + " cost_per_call", price, entry["cost_per_call"])
+            want(label + " calls_per_start", 0 if excluded and per_start is not None else per_start, entry["calls_per_start"])
+            if not excluded:
+                prices.append(Decimal(price))
             made = entry["invocations"] * entry["max_calls_per_invocation"] + entry["bad_key_calls"] + entry["forced_budget_calls"]
             want(label + " max_calls", made, entry["max_calls"])
             want(label + " max_cost", Decimal(entry["max_calls"]) * Decimal(entry["cost_per_call"]), Decimal(entry["max_cost"]))
@@ -865,19 +1002,21 @@ def plan_derivation(examples):
 
         starts = plan["server_starts"]
         count = 0
-        if mcp:
-            count += 1 + (3 if budget else 0)
+        if mcp and conformance:
+            count += 1 + (3 if forced_required else 0)
             count += len([rb for rb in runbooks if any(step_target(s)[0] == "tool" for s in rb["steps"])])
             if mcp["revision"] is None:
                 count *= 2
         want("server_starts.count", count, starts["count"])
         want("server_starts.max_calls", starts["count"] * (mcp["calls_per_start"]["max"] if mcp else 0), starts["max_calls"])
-        tool_price = max((Decimal(t["cost_per_call"]) for t in tools), default=Decimal(0))
+        tool_price = max((Decimal(t["cost_per_call"]) for t in tools if "must_not_run" not in t), default=Decimal(0))
 
         enum = plan["enumerations"]
         sync_entry = live_entries.get(sync_words) if sync else None
         sync_runs = sync_entry is not None and runs_live(sync_entry, offline.get(sync_words))
-        if sync and sync["enumeration"] is not None and sync_runs:
+        list_entry = live_entries.get(tuple(sync["list"]["words"])) if sync else None
+        enumeration_required = conformance and (list_entry is None or "must_not_run" not in list_entry)
+        if sync and sync["enumeration"] is not None and sync_runs and enumeration_required:
             want("enumerations", {"count": 2, "max_pages": 2 * sync["enumeration"]["max_pages"]}, enum)
             enum_price = Decimal(sync_entry["cost_per_call"])
         else:
@@ -893,7 +1032,7 @@ def plan_derivation(examples):
 
         canary = any(e["needs_credential"] and runs_live(e, offline.get(tuple(e["words"]))) for e in live["commands"])
         writes = any(counts[k]["remote_write_runs"] for k in counts)
-        notices = ["discovery_no_upstream", "stop_other_users"] + (["canary_failed_login"] if canary else []) + (["remote_writes"] if writes else [])
+        notices = (["discovery_no_upstream"] if conformance else []) + ["stop_other_users"] + (["canary_failed_login"] if canary else []) + (["remote_writes"] if writes else [])
         want("notices", notices, plan["notices"])
     return failures
 
@@ -1007,7 +1146,6 @@ def draft(root):
         ('schema/baseline.schema.json', '/properties/preimages/additionalProperties/allOf/3/then/if'),
         ('schema/baseline.schema.json', '/properties/preimages/additionalProperties/allOf/3/then/then'),
         ('schema/baseline.schema.json', '/properties/preimages/additionalProperties/allOf/3/then/else'),
-        ('schema/baseline.schema.json', '/properties/preimages/additionalProperties/allOf/3/then/else/properties/parameters/allOf/1'),
         ('schema/baseline.schema.json', '/properties/preimages/additionalProperties/allOf/4/if'),
         ('schema/baseline.schema.json', '/properties/preimages/additionalProperties/allOf/4/then'),
         ('schema/baseline.schema.json', '/properties/preimages/additionalProperties/allOf/5/if'),
@@ -1143,6 +1281,59 @@ def draft(root):
         ("schema/subject-file.schema.json", "/$defs/live/properties/source_field/oneOf/2/properties/store"),
         ("schema/baseline.schema.json", "/$defs/live_preimage/properties/expected/oneOf/1/properties/literal"),
     })
+    # QS13, QP15, QP21, QL12, QL26, QE24: new conditional refinements.
+    fragments.update({
+        ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/allOf/3/then/else/properties/parameters/anyOf/0/allOf/1"),
+        ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/allOf/7/if"),
+        ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/allOf/7/then/if"),
+        ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/allOf/7/then/then"),
+        ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/allOf/7/then/else"),
+        ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/allOf/8/if"),
+        ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/allOf/8/then/if"),
+        ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/allOf/8/then/then"),
+        ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/allOf/8/then/else"),
+        ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/allOf/9/if"),
+        ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/allOf/9/then/if"),
+        ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/allOf/9/then/then"),
+        ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/allOf/9/then/else"),
+        ("schema/baseline.schema.json", "/then/else/if"),
+        ("schema/baseline.schema.json", "/then/else/then"),
+        ("schema/baseline.schema.json", "/then/else/else"),
+        ("schema/behaviour.schema.json", "/$defs/key/oneOf/0/allOf/1/if"),
+        ("schema/behaviour.schema.json", "/$defs/key/oneOf/0/allOf/1/then"),
+        ("schema/behaviour.schema.json", "/allOf/0/if"),
+        ("schema/behaviour.schema.json", "/allOf/0/then"),
+        ("schema/behaviour.schema.json", "/allOf/0/then/properties/invocations/items"),
+        ("schema/behaviour.schema.json", "/allOf/0/then/properties/invocations/items/properties/key"),
+        ("schema/subject-file.schema.json", "/$defs/command/allOf/0/if"),
+        ("schema/subject-file.schema.json", "/$defs/command/allOf/0/then"),
+        ("schema/subject-file.schema.json", "/$defs/command/allOf/1/if"),
+        ("schema/subject-file.schema.json", "/$defs/command/allOf/1/then"),
+        ("schema/subject-file.schema.json", "/$defs/live_command/if"),
+        ("schema/subject-file.schema.json", "/$defs/live_command/then"),
+        ("schema/subject-file.schema.json", "/$defs/live_command/else"),
+        ("schema/subject-file.schema.json", "/$defs/tool/if"),
+        ("schema/subject-file.schema.json", "/$defs/tool/then"),
+        ("schema/subject-file.schema.json", "/$defs/tool/else"),
+        ("schema/subject-file.schema.json", "/$defs/tool/allOf/0/if"),
+        ("schema/subject-file.schema.json", "/$defs/tool/allOf/0/then"),
+        ("schema/subject-file.schema.json", "/$defs/tool_row_location/if"),
+        ("schema/subject-file.schema.json", "/$defs/tool_row_location/then"),
+        ("schema/subject-file.schema.json", "/allOf/1/if"),
+        ("schema/subject-file.schema.json", "/allOf/1/else"),
+        ("schema/subject-file.schema.json", "/allOf/1/else/properties/commands/items"),
+        ("schema/subject-file.schema.json", "/allOf/1/else/properties/live"),
+        ("schema/subject-file.schema.json", "/allOf/1/else/properties/live/properties/commands/items"),
+        ("schema/subject-file.schema.json", "/allOf/1/else/properties/live/properties/mcp"),
+        ("schema/subject-file.schema.json", "/allOf/1/else/properties/live/properties/mcp/properties/tools/items"),
+    })
+    # QP21: refusal environments map variable names to values or digests.
+    open_objects.update({
+        ("schema/subject-file.schema.json", "/$defs/refusal/properties/env"),
+        ("schema/behaviour.schema.json", "/$defs/key/oneOf/0/properties/refusal/properties/env"),
+        ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/properties/parameters/anyOf/8/properties/env"),
+    })
+
     for name, pointer in open_objects | fragments | arbitrary_values:
         resolve_site(name, pointer)
 
@@ -1180,6 +1371,17 @@ def draft(root):
                 # C15: only steering approvals carry a steering cap.
                 if site == ("schema/record.schema.json", "/$defs/live/properties/approval/oneOf/1"):
                     optional.add("steering_cap")
+                # QS13, QP15, QP21, QL12: optional declaration members at exact sites.
+                optional_sites = {
+                    ("schema/subject-file.schema.json", "/$defs/command"): {'probe_opt_outs', 'rows', 'refusal'},
+                    ("schema/subject-file.schema.json", "/$defs/refusal"): {'env', 'read_back'},
+                    ("schema/subject-file.schema.json", "/$defs/command/properties/probe_opt_outs"): {'unknown_flag', 'long_argument'},
+                    ("schema/subject-file.schema.json", "/$defs/command_rows/oneOf/1"): {'live', 'offline'},
+                    ("schema/subject-file.schema.json", "/$defs/live_command"): {'calls', 'must_not_run', 'cost_per_call'},
+                    ("schema/subject-file.schema.json", "/$defs/tool"): {'arguments', 'rows', 'budget_seconds', 'cost_per_call', 'destructive', 'must_not_run', 'calls'},
+                    ("schema/behaviour.schema.json", "/$defs/key/oneOf/0"): {"refusal"},
+                }
+                optional.update(optional_sites.get(site, set()))
                 missing = set(node.get("properties", {})) - set(node.get("required", [])) - optional
                 if missing:
                     raise Error(f"properties not required: {name} {path}: {sorted(missing)}")
@@ -1539,6 +1741,17 @@ def live_command_errors(subject):
         errors.append('QL13: invalid calls_per_start range')
     for entry in live["commands"] + tools:
         label = entry["name"] if "name" in entry else repr(entry["words"])
+        if "must_not_run" in entry and entry.get("remote_effect") != "none":
+            errors.append("QL12: must_not_run has remote effect: " + label)
+        if entry.get("destructive") is True and entry.get("remote_effect") != "writes":
+            errors.append("QL12: destructive tool is not a writer: " + label)
+        required = ["calls", "cost_per_call"]
+        if "name" in entry:
+            required += ["arguments", "budget_seconds"]
+        if "must_not_run" not in entry:
+            for member in required:
+                if member not in entry:
+                    errors.append("QL12: runnable entry lacks " + member + ": " + label)
         calls = entry.get("calls")
         if (isinstance(calls, dict) and type(calls.get("min")) is int
                 and type(calls.get("max")) is int and calls["min"] > calls["max"]):

@@ -2,7 +2,7 @@
 
 **What this file covers.** Which macOS releases a grade may measure on, the standing every grade records, the named list that decides a standing, and how a release is added to that list. The rules are family QR. How to read the rules, and what binds, is as `collection-rules.md` says.
 
-Version 1.0 graded only on two named macOS versions. Version 1.1 lets a grade measure on any release where confinement is proved on the machine (QH2, QH9), and records whether that release is named or flagged. The standing changes no verdict, no exit code and no anchoring decision. Versions 1.2 and 1.3 keep these rules for the offline grade. A live or replay grade has no confinement standing: its standing is `none` (QL7), and QR1 to QR5's `named` and `flagged` do not apply to it.
+Version 1.0 graded only on two named macOS versions. Version 1.1 lets a grade measure on any release where confinement is proved on the machine (QH2, QH9), and records whether that release is named or flagged. The standing changes no verdict, no exit code and no anchoring decision. Versions 1.2, 1.3 and 1.4 keep these rules for the offline grade. A live or replay grade has no confinement standing: its standing is `none` (QL7), and QR1 to QR5's `named` and `flagged` do not apply to it.
 
 ## 1. Terms
 

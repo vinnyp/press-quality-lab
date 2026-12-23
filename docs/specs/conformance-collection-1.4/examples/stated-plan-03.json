@@ -1,5 +1,5 @@
 {
-  "plan_version": "2",
+  "plan_version": "3",
   "request": "anchor",
   "mode": "live",
   "scope": [
@@ -199,5 +199,7 @@
     "stop_other_users",
     "canary_failed_login",
     "remote_writes"
-  ]
+  ],
+  "exclusions": [],
+  "gaps": []
 }

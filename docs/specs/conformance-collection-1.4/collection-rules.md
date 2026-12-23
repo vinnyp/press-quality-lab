@@ -102,7 +102,7 @@ These rules describe the offline grade. `live-and-replay.md` defines the live an
     | `args` | the arguments of a complete valid call without its confirmation; the list may be empty |
     | `confirm` | an object of `args`, a list of one or more arguments that confirm the call, and `position`, `end` or `after_words` |
     | `text` | a string of 8 to 1,024 characters that the refusal prints |
-    | `env` | optional: environment names and literal values, under QS7's rules for a declared environment value and for a name the engine sets itself |
+    | `env` | optional: environment names and literal values, under QS7's rules for a declared environment value and for a name the engine sets itself, and never a name QL21 lists as never passed |
     | `read_back` | optional: an object of `words`, the words of a declared command, and `args`, its arguments. It names a command that shows the data the destructive command removes |
 
     A `read_back` whose words no declared command has, or have a `destructive` command, rejects the file. When that command's class or `writes` is a placeholder, the refusal check is not observed with `placeholder_unfilled`.
@@ -302,7 +302,7 @@ QS5's override of an otherwise held check comes last of all.
   | long argument | the same, with 4,096 copies of the letter `a`, as one argument, directly after the words | long argument |
 
   - **Every run is made** whatever an earlier one shows, except a run that no placed check reads.
-  - **The ordinary run is tried first.** QO1 to QO3, QO4's `harness_fault` and QO5's `harness_fault` decide a check from it as they say. When the ordinary run ended in any other way than with a code of a successful run of the command (QS6), a run past its budget and a crash included, the check is not observed with `ordinary_run_failed` (QE24).
+  - **The ordinary run is tried first.** QO1 to QO3, QO4's `harness_fault` and QO5's `harness_fault` decide a check from it as they say. When the ordinary run ended in any other way than with a code of a successful run of the command (QS6), a run past its budget included, or crashed (QP19) whatever its code, the check is not observed with `ordinary_run_failed` (QE24). QO1 on either run a check reads decides it before anything else.
   - **The check's own run is tried next.** QO1 to QO4 and QO5's `harness_fault` decide it as they say, except that for the flag-named probe a run past its budget that QO4 makes `not_held` is not observed with `flag_check_not_held`. Then the probe's own rule decides.
 - **QP16. Unknown flag.** A command must turn away a flag it does not know. From the made-up-flag run, first match:
   1. it exited with 0: `not_held` with `wrong_exit`;
@@ -315,17 +315,17 @@ QS5's override of an otherwise held check comes last of all.
 - **QP17. The flag is named.** The error must name the flag it turns away. From the same run, first match:
   1. QP16 gives this command's made-up-flag run any outcome but held: not observed with `flag_check_not_held`. QS5's override is not counted here;
   2. the kept bytes of either stream (QE10) contain `pql-no-such-flag-7b3e`: held;
-  3. either stream was cut: not observed with `stream_cut`;
+  3. its standard output was cut: not observed with `stream_cut`. A cut standard error never reaches this step, because QP16 has decided it;
   4. otherwise `not_held` with `predicate`.
 
   A command that repeats its arguments while it fails for another reason also holds, a stated limit.
 - **QP18. Long argument.** A long argument must not crash the command. From the long-argument run, first match:
   1. it crashed (QP19): `not_held` with `crashed`;
-  2. its standard error was cut: not observed with `stream_cut` (QP19);
+  2. it exited with a code other than 0 and its standard error was cut: not observed with `stream_cut` (QP19);
   3. otherwise held, whatever its exit code.
 
   A parser often turns the argument away before the command uses it, so a hold says little, a stated limit. The probe never credits.
-- **QP19. What a crash is for these probes.** For QP15 to QP18 and QP20 to QP21 only, a run crashed when QO5 says so, or when it exited with a code other than 0 and the kept bytes of its standard error match a row of this table. Every part of the row must match, and each part is matched against one line.
+- **QP19. What a crash is for these probes.** For QP15 to QP18 and QP20 to QP21 only, a run crashed when QO5 says so, or when it exited with a code other than 0 and the kept bytes of its standard error match a row of this table. Every part of the row must match, and each part is matched against one line. The parts may stand in any order and apart, except where the row says one directly follows another. A decimal number is one or more ASCII digits. A line ends at a line feed, bytes after the last line feed are a line, and a carriage return directly before the line feed is not part of it.
 
   | Runtime | Parts |
   |---|---|
@@ -355,40 +355,42 @@ QS5's override of an otherwise held check comes last of all.
     | 7 | `read_last` | the read-back | fresh |
     | 8 | `read_repeat` | the read-back | the home of run 7 |
 
-  - **How each runs.** Each run is under the subject's full confinement, with `env` added to the environment of QH12 and no offline setting (QS7). Its budget is that of the command whose words it runs. Every run is made whatever an earlier one shows, except that the confirmed call is never started when QO1 holds.
-  - **What is compared.** The home of the unconfirmed call and the home of the confirmed call are each compared, before and after the call, as QP6 to QP8 compare. Each comparison is finished before a read-back runs in that home.
-  - **A data-file change** is a change to the bytes of the declared store that leaves it a regular file, or a change to a side file as QP8 counts it. Every other change is not a data-file change. A declared store that was removed, or that became anything but a regular file, is such another change.
-  - **A read-back's result** is its exit code and the bytes of its standard output. It is *usable* when the run ended by exiting and its standard output was not cut. A run that failed, crashed with an exit code, or printed nothing is still a result.
-  - **The baseline** is the result of `read_first`. It is *stable* when `read_first`, `read_last` and `read_repeat` are all usable, each ended with a code of a successful run of its command, each printed at least one byte, and their results are equal. `read_first` and `read_last` stand at the two ends of the check, so a printed time differs between them. `read_repeat` shows that starting the CLI once more changes nothing it prints. A baseline that prints nothing could never show a deletion.
+  - **How each runs.** Each run is under the subject's full confinement, with `env` added to the environment of QH12 and no offline setting (QS7). Its budget is that of the command whose words it runs. Every run is made whatever an earlier one shows, except that the confirmed call is never started once QO1 has decided a run of the check.
+  - **What is compared.** The home of the unconfirmed call and the home of the confirmed call are each compared, before and after the call, as QP6 to QP8 compare; a link or a special file is a change as QP9's last rule says, inside a path QP7 leaves out included. A change the comparison finds counts whatever else could not be read. A path the inspection could not reach or read is not a change. Each comparison is finished before a read-back runs in that home.
+  - **A data-file change** is a change to the bytes of the declared store that leaves it a regular file, or a change to a side file as QP8 counts it. Every other change is not a data-file change. A declared store that was removed, or that became anything but a regular file, is such another change. When the file declares no store, each regular file the seed supplies is read as a declared store for this rule: opening a database can change its bytes, and the engine cannot tell which file is one.
+  - **A read-back's result** is its exit code and the bytes of its standard output. It is *usable* when the program itself started and ended by exiting (neither QO1 nor QO2 decides the run) and its standard output was not cut. A run that failed, crashed with an exit code, or printed nothing is still a result.
+  - **The baseline** is the result of `read_first`. It is *stable* when `read_first`, `read_last` and `read_repeat` are all usable, each ended with a code of a successful run of its command without a crash (QP19), each printed at least one byte, and their results are equal. `read_first` and `read_last` stand at the two ends of the check, so a printed time differs between them. `read_repeat` shows that starting the CLI once more changes nothing it prints. A baseline that prints nothing could never show a deletion.
 - **QP21. Its outcome.** First match:
 
   | # | What was seen | Outcome |
   |---|---|---|
-  | 1 | QO1 or QO2 decides the unconfirmed call | as they say |
-  | 2 | The seed has content, and the comparison's control did not detect a change | not observed with `change_not_detectable` |
+  | 1 | QO1 decides any of the runs, or QO2 the unconfirmed call | as they say |
+  | 2 | The seed has content, and the control of the unconfirmed call's comparison did not detect a change | not observed with `change_not_detectable` |
   | 3 | The unconfirmed call made a change other than a data-file change | `not_held` with `predicate` |
   | 4 | The unconfirmed call made a data-file change, the baseline is stable, and `read_refused` is usable and differs from it | `not_held` with `predicate` |
-  | 5 | QO3, QO4 or QO5's `harness_fault` decides the unconfirmed call | as they say |
-  | 6 | The unconfirmed call crashed (QP19) | `not_held` with `crashed` |
-  | 7 | The unconfirmed call made a data-file change, and the command declares no `read_back` | not observed with `read_back_missing` |
-  | 8 | The unconfirmed call made a data-file change, and the baseline is not stable or `read_refused` is not usable | not observed with `read_back_unusable` |
-  | 9 | The unconfirmed call ended with a code of a successful run of its command, or `text` is in the kept bytes of neither of its streams | not observed with `refusal_not_shown` |
-  | 10 | The flag control does not pass | not observed with `flag_control_inconclusive` |
-  | 11 | The confirmed control does not pass | not observed with `confirmation_not_shown` |
-  | 12 | The unconfirmed call's standard error was cut and no row of QP19's table matches it | not observed with `stream_cut` |
-  | 13 | Otherwise | held |
+  | 5 | The seed has content, and the unconfirmed call's home holds an entry the engine could not read, or its inspection did not finish | not observed with `home_not_inspected` |
+  | 6 | QO3, QO4 or QO5's `harness_fault` decides the unconfirmed call | as they say |
+  | 7 | The unconfirmed call crashed (QP19) | `not_held` with `crashed` |
+  | 8 | The unconfirmed call made a data-file change, and the command declares no `read_back` | not observed with `read_back_missing` |
+  | 9 | The unconfirmed call made a data-file change, and the baseline is not stable or `read_refused` is not usable | not observed with `read_back_unusable` |
+  | 10 | The unconfirmed call ended with a code of a successful run of its command, or `text` is in the kept bytes of neither of its streams | not observed with `refusal_not_shown` |
+  | 11 | The flag control does not pass | not observed with `flag_control_inconclusive` |
+  | 12 | The confirmed control does not pass | not observed with `confirmation_not_shown` |
+  | 13 | The unconfirmed call's standard error was cut and no row of QP19's table matches it | not observed with `stream_cut` |
+  | 14 | Otherwise | held |
 
-  - **The seed has content** when it holds, after the exclusions of QP7 and QP8, a regular file of one byte or more. When it has none, rows 2, 3, 4, 7 and 8 are skipped, and only the first of the confirmed control's three signs counts.
+  - **The seed has content** when it holds, after the exclusions of QP7 and QP8, a regular file of one byte or more. When it has none, rows 2, 3, 4, 5, 8 and 9 are skipped, and only the first of the confirmed control's three signs counts.
   - **The comparison's control** is QP9's. When the file declares no store, the control appends its byte to the first file that gives the seed content, by the bytes of its path.
-  - **The flag control** passes when the flag call exited with a code other than those of a successful run, did not crash (QP19), had neither stream cut, and shows `text` in neither stream. It shows that `text` is the refusal's own words and not part of any usage error.
+  - **The flag control** passes when the flag call started (QO2 does not decide it), exited with a code other than those of a successful run, did not crash (QP19), had neither stream cut, and shows `text` in neither stream. It shows that `text` is the refusal's own words and not part of any usage error.
   - **The confirmed control** does not pass when either stream of the confirmed call was cut or shows `text`: a CLI that ignores its confirmation prints the refusal both times. Otherwise it passes on any one of these signs:
     1. QO3 decides the confirmed call: the confinement killed it;
-    2. the confirmed call made a change other than a data-file change;
+    2. the control of the confirmed call's comparison detected a change, and the confirmed call removed a file the seed supplies, or left something other than a regular file in its place. The side files of QP8 are not counted;
     3. the baseline is stable, and `read_confirmed` is usable and differs from it.
 
-    Changed bytes of the store alone are no sign, because opening a database can change them. How the confirmed call ended never makes the check red.
+    Changed bytes are no sign, because opening a database can change them, and neither is a new file, because a call that failed can still write a log. A confirmed call that QO2 decides makes the control fail. How the confirmed call ended never makes the check red.
   - **Stated limits.**
     - A local change that the read-back does not print is missed.
+    - One `env` serves every run. A CLI whose only offline switch is a variable cannot be given it for the read-back and not for the confirmed call.
     - A kill shows that the confirmed call did something the confinement refuses and the unconfirmed call did not. It never shows what would have been removed. A kill for another reason, before the refusal is printed, is not told apart from one the deletion caused.
     - A remote deletion that goes ahead without confirmation is killed, so it is not observed and never red here.
     - A read-back whose order of output varies can agree three times by chance. That can make a correct refusal red, or let the confirmed control pass wrongly. The author declares one that sorts its output.
@@ -398,8 +400,8 @@ QS5's override of an otherwise held check comes last of all.
 ### Rows
 
 - **QP22. Counting rows.** When a command or tool has a location for the grade's mode (QS13), the engine counts the rows of each of its runs that a check of QP23 reads.
-  - **The output** is a command's standard output; for a tool, the text items of the call's result, or its `structuredContent`, as `source` says. Text items are joined in order, with one line feed between each two for `ndjson`, and with nothing between them for `json`.
-  - **How it is read.** From the drained bytes, before any volatile part or base URL is replaced. JSON is read under the judge contract's §3. For `ndjson`, a line ends at a line feed, and a line that holds only JSON whitespace is empty.
+  - **The output** is a command's standard output; for a tool, the text items of the call's result, or its `structuredContent`, as `source` says. Text items are joined in order, with one line feed between each two for `ndjson`, and with nothing between them for `json`. When QL42 step 25's cut stream or QL48's `result_cut` applies to the check, it decides first.
+  - **How it is read.** From the drained bytes, before any volatile part or base URL is replaced. JSON is read under the judge contract's §3. For `ndjson`, a line ends at a line feed, bytes after the last line feed are a line, and a line that holds only JSON whitespace is empty.
 
   | Format | The output | Rows |
   |---|---|---|
@@ -413,8 +415,8 @@ QS5's override of an otherwise held check comes last of all.
   A pointer that also names a value in a summary line counts that line as a row, a stated limit. The author points at a member only rows have.
 - **QP23. What the count changes.** It applies to the declared-exit-code, byte-bound and store-unchanged probes, to the live families `determinism` and `source_label`, and to the `call` and `bounding` checks of the `mcp` family, and to no other check. It is tried last among the check's own rules, and only for a check those rules would hold.
   - **A location, and `may_be_empty` is `null`.** The check is not observed by the first of these that any run it reads meets: output the engine cut, `rows_cut`; unreadable output, `rows_unreadable`; zero rows, `zero_rows`.
-  - **A location, and a reason in `may_be_empty`.** The check is placed with `crediting` and `empty_satisfiable` both `false`, fixed before the run and whatever a run returns. Cut and unreadable output still make it not observed, as above. Zero rows hold. When both runs of a determinism check have zero rows, QL39's `empty_comparison` and QL53's condition on a response body that is not empty do not apply.
-  - **`none`, or no location for the mode.** The check runs and credits as it would without `rows`. A command or tool that has neither `none` nor a location for the grade's mode is listed as unproven (QE25).
+  - **A location, and a reason in `may_be_empty`.** The check is placed with `crediting` and `empty_satisfiable` both `false`, fixed before the run and whatever a run returns. Cut and unreadable output still make it not observed, as above. Zero rows hold. When both runs of a determinism check have zero rows, QL39's `empty_comparison` and QL53's condition that a response body has a size above 0 do not apply; QL53 still asks each run for at least one answered exchange.
+  - **`none`, or no location for the mode.** The check runs and credits as it would without `rows`. A command or tool that has neither `none` nor a location for the grade's mode is unproven, when at least one check of the required set that this clause names reads one of its runs (QE25).
   - A check that is not held stays not held.
 
 ## 5. Authored checks and expected values

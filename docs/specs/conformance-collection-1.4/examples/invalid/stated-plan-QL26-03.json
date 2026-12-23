@@ -1,5 +1,5 @@
 {
-  "plan_version": "2",
+  "plan_version": "3",
   "request": "grade",
   "mode": "live",
   "scope": [
@@ -67,5 +67,7 @@
   },
   "notices": [
     "Discovery makes no upstream call."
-  ]
+  ],
+  "exclusions": [],
+  "gaps": []
 }

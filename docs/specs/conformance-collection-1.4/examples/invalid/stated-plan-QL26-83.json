@@ -1,5 +1,5 @@
 {
-  "plan_version": "2",
+  "plan_version": "3",
   "request": "grade",
   "mode": "live",
   "scope": [
@@ -73,5 +73,7 @@
     "remote_writes",
     "unknown_notice"
   ],
-  "steering": {}
+  "steering": {},
+  "exclusions": [],
+  "gaps": []
 }

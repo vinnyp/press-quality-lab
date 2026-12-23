@@ -1,5 +1,5 @@
 {
-  "report_version": "3",
+  "report_version": "4",
   "mode": "live",
   "host": {
     "os_version": "A-test.1",
@@ -49,5 +49,6 @@
   "refusal": {
     "rule": "QL10",
     "cause": "identity_check"
-  }
+  },
+  "listed": null
 }

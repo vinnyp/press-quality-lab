@@ -6,7 +6,7 @@
 
 ## 1. Where the engine may grade
 
-**Frozen.** The profile, the self-test programs and the control decisions were frozen on 2026-11-23, when the confinement spike's whole suite passed on macOS 27.0.1 and 27.2 under the profile below. Versions 1.1 and 1.2 apply them unchanged on every release. Its only addition to what a grade checks is the start of the launcher under each variant (QH2). The census (QH29) runs only in the published confinement suite (QH32). A change to what any rule here requires is a new specification version (QE1); an editorial correction goes in the errata note.
+**Frozen.** The profile, the self-test programs and the control decisions were frozen on 2026-11-23, when the confinement spike's whole suite passed on macOS 27.0.1 and 27.2 under the profile below. Later versions, this one included, apply them unchanged on every release. Its only addition to what a grade checks is the start of the launcher under each variant (QH2). The census (QH29) runs only in the published confinement suite (QH32). A change to what any rule here requires is a new specification version (QE1); an editorial correction goes in the errata note.
 
 Version 1.0's QH1, a fixed list of supported macOS versions, is removed in version 1.1, and its id is not reused. Whether a grade measures is decided by the machine's proof of confinement (QH2, QH9). The release decides only the grade's standing (QR1).
 

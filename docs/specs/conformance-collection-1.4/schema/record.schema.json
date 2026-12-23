@@ -584,7 +584,7 @@
         },
         "families": {
           "type": "array",
-          "maxItems": 11,
+          "maxItems": 12,
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -606,7 +606,8 @@
                   "error_path",
                   "mcp",
                   "sync",
-                  "key_leak"
+                  "key_leak",
+                  "exclusion"
                 ]
               },
               "judged": {
@@ -949,6 +950,11 @@
                   "key_short",
                   "no_read_proof",
                   "scan_bound",
+                  "rows_cut",
+                  "rows_unreadable",
+                  "zero_rows",
+                  "listing_incomplete",
+                  "no_credit_left",
                   "placeholder_unfilled",
                   "data_fit_in_read",
                   "unbudgeted_truncated",
@@ -1039,6 +1045,7 @@
                 "safe_commands",
                 "unknown_flag",
                 "long_argument",
+                "not_measured",
                 "store_backed",
                 "opt_outs"
               ],
@@ -1057,6 +1064,26 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 1024
+                },
+                "not_measured": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "unknown_flag",
+                    "long_argument"
+                  ],
+                  "properties": {
+                    "unknown_flag": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1024
+                    },
+                    "long_argument": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1024
+                    }
+                  }
                 },
                 "store_backed": {
                   "type": [
@@ -1154,8 +1181,9 @@
                       "seed_has_content",
                       "store_bytes_changed",
                       "confirmed_killed",
-                      "confirmed_other_change",
+                      "confirmed_removed_file",
                       "read_back_differed",
+                      "changed_paths",
                       "remote_effect_not_seen"
                     ],
                     "properties": {
@@ -1225,7 +1253,7 @@
                           "null"
                         ]
                       },
-                      "confirmed_other_change": {
+                      "confirmed_removed_file": {
                         "type": [
                           "boolean",
                           "null"
@@ -1236,6 +1264,15 @@
                           "boolean",
                           "null"
                         ]
+                      },
+                      "changed_paths": {
+                        "type": "array",
+                        "maxItems": 16,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 4096
+                        }
                       },
                       "remote_effect_not_seen": {
                         "type": "boolean"
@@ -1248,116 +1285,123 @@
           ]
         },
         "rows": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "declared",
-            "unproven",
-            "none",
-            "may_be_empty",
-            "locations"
-          ],
-          "properties": {
-            "declared": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 1024
+          "oneOf": [
+            {
+              "type": "null"
             },
-            "unproven": {
-              "type": "array",
-              "maxItems": 1024,
-              "items": {
-                "$ref": "#/$defs/entry"
-              }
-            },
-            "none": {
-              "type": "array",
-              "maxItems": 1024,
-              "items": {
-                "$ref": "#/$defs/entry"
-              }
-            },
-            "may_be_empty": {
-              "type": "array",
-              "maxItems": 1024,
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "entry",
-                  "reason"
-                ],
-                "properties": {
-                  "entry": {
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "read",
+                "unproven",
+                "none",
+                "may_be_empty",
+                "locations"
+              ],
+              "properties": {
+                "read": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1024
+                },
+                "unproven": {
+                  "type": "array",
+                  "maxItems": 1024,
+                  "items": {
                     "$ref": "#/$defs/entry"
-                  },
-                  "reason": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 512
                   }
-                }
-              }
-            },
-            "locations": {
-              "type": "array",
-              "maxItems": 1024,
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "entry",
-                  "location",
-                  "counts"
-                ],
-                "properties": {
-                  "entry": {
+                },
+                "none": {
+                  "type": "array",
+                  "maxItems": 1024,
+                  "items": {
                     "$ref": "#/$defs/entry"
-                  },
-                  "location": {
-                    "oneOf": [
-                      {
-                        "$ref": "subject-file.schema.json#/$defs/row_location"
+                  }
+                },
+                "may_be_empty": {
+                  "type": "array",
+                  "maxItems": 1024,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "entry",
+                      "reason"
+                    ],
+                    "properties": {
+                      "entry": {
+                        "$ref": "#/$defs/entry"
                       },
-                      {
-                        "$ref": "subject-file.schema.json#/$defs/tool_row_location"
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512
                       }
-                    ]
-                  },
-                  "counts": {
-                    "type": "array",
-                    "maxItems": 16,
-                    "items": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "required": [
-                        "check_id",
-                        "run",
-                        "rows"
-                      ],
-                      "properties": {
-                        "check_id": {
-                          "type": "string",
-                          "pattern": "^[0-9a-f]{64}$"
-                        },
-                        "run": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 2
-                        },
-                        "rows": {
-                          "oneOf": [
-                            {
-                              "type": "integer",
-                              "minimum": 0
+                    }
+                  }
+                },
+                "locations": {
+                  "type": "array",
+                  "maxItems": 1024,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "entry",
+                      "location",
+                      "counts"
+                    ],
+                    "properties": {
+                      "entry": {
+                        "$ref": "#/$defs/entry"
+                      },
+                      "location": {
+                        "oneOf": [
+                          {
+                            "$ref": "subject-file.schema.json#/$defs/row_location"
+                          },
+                          {
+                            "$ref": "subject-file.schema.json#/$defs/tool_row_location"
+                          }
+                        ]
+                      },
+                      "counts": {
+                        "type": "array",
+                        "maxItems": 16,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "check_id",
+                            "run",
+                            "rows"
+                          ],
+                          "properties": {
+                            "check_id": {
+                              "type": "string",
+                              "pattern": "^[0-9a-f]{64}$"
                             },
-                            {
-                              "enum": [
-                                "cut",
-                                "unreadable"
+                            "run": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 2
+                            },
+                            "rows": {
+                              "oneOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                {
+                                  "enum": [
+                                    "cut",
+                                    "unreadable"
+                                  ]
+                                }
                               ]
                             }
-                          ]
+                          }
                         }
                       }
                     }
@@ -1365,7 +1409,7 @@
                 }
               }
             }
-          }
+          ]
         },
         "hints": {
           "oneOf": [
@@ -1463,7 +1507,8 @@
                 "declared",
                 "ran",
                 "entries",
-                "gaps"
+                "gaps",
+                "destructive_tools"
               ],
               "properties": {
                 "declared": {
@@ -1543,6 +1588,16 @@
                   "maxItems": 18,
                   "items": {
                     "$ref": "subject-file.schema.json#/$defs/dimension"
+                  }
+                },
+                "destructive_tools": {
+                  "type": "array",
+                  "maxItems": 128,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9_./-]+$"
                   }
                 }
               }
