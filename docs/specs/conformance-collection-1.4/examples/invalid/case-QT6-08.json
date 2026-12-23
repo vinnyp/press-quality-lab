@@ -393,11 +393,11 @@
         "probes": null,
         "refusals": null,
         "rows": {
-          "declared": 0,
           "unproven": [],
           "none": [],
           "may_be_empty": [],
-          "locations": []
+          "locations": [],
+          "read": 0
         },
         "hints": {
           "writers_compared": 0,
@@ -408,7 +408,8 @@
           "declared": 0,
           "ran": 0,
           "entries": [],
-          "gaps": []
+          "gaps": [],
+          "destructive_tools": []
         }
       }
     },

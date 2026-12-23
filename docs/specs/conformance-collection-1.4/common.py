@@ -1157,9 +1157,9 @@ def draft(root):
     fragments.update({
         ('schema/behaviour.schema.json', '/$defs/key/oneOf/0/allOf/0/oneOf/0'),
         ('schema/behaviour.schema.json', '/$defs/key/oneOf/0/allOf/0/oneOf/1'),
+        # QT5, QP16: uncut streams keep text; cut 1.1 streams may keep text or null.
         ('schema/behaviour.schema.json', '/$defs/stream/if'),
         ('schema/behaviour.schema.json', '/$defs/stream/then'),
-        ('schema/behaviour.schema.json', '/$defs/stream/else'),
         ('schema/case.schema.json', '/properties/input/properties/fixtures/items/allOf/0/if'),
         ('schema/case.schema.json', '/properties/input/properties/fixtures/items/allOf/0/then'),
         ('schema/case.schema.json', '/properties/input/properties/fixtures/items/allOf/1/if'),
@@ -1327,6 +1327,27 @@ def draft(root):
         ("schema/subject-file.schema.json", "/allOf/1/else/properties/live/properties/mcp"),
         ("schema/subject-file.schema.json", "/allOf/1/else/properties/live/properties/mcp/properties/tools/items"),
     })
+    # QT5: version 1.0 cut streams have null kept values in either kind of run.
+    fragments.update({("schema/behaviour.schema.json", pointer) for pointer in (
+        # QT5: the refusal check's runs keep their bytes even when cut.
+        "/allOf/0/else",
+        "/allOf/0/else/properties/invocations/items",
+        "/allOf/0/else/properties/invocations/items/if",
+        "/allOf/0/else/properties/invocations/items/if/properties/key",
+        "/allOf/0/else/properties/invocations/items/if/properties/key/properties/refusal",
+        "/allOf/0/else/properties/invocations/items/then",
+        "/allOf/0/else/properties/invocations/items/then/properties/confined/items",
+        "/allOf/0/else/properties/invocations/items/then/properties/confined/items/properties/stdout",
+        "/allOf/0/else/properties/invocations/items/then/properties/confined/items/properties/stderr",
+        "/allOf/0/then/properties/invocations/items/properties/confined/items",
+        "/allOf/0/then/properties/invocations/items/properties/unconfined/if",
+        "/allOf/0/then/properties/invocations/items/properties/unconfined/then",
+        *(f"/allOf/0/then/properties/invocations/items/properties/{run}/{branch}/allOf/{index}/{condition}{suffix}"
+          for run, branch in (("confined", "items"), ("unconfined", "then"))
+          for index, stream in enumerate(("stdout", "stderr"))
+          for condition in ("if", "then")
+          for suffix in ("", f"/properties/{stream}")),
+    )})
     # QP21: refusal environments map variable names to values or digests.
     open_objects.update({
         ("schema/subject-file.schema.json", "/$defs/refusal/properties/env"),
@@ -1380,6 +1401,8 @@ def draft(root):
                     ("schema/subject-file.schema.json", "/$defs/live_command"): {'calls', 'must_not_run', 'cost_per_call'},
                     ("schema/subject-file.schema.json", "/$defs/tool"): {'arguments', 'rows', 'budget_seconds', 'cost_per_call', 'destructive', 'must_not_run', 'calls'},
                     ("schema/behaviour.schema.json", "/$defs/key/oneOf/0"): {"refusal"},
+                    # QE24, QT6: causes are conditional on the offline expected output.
+                    ("schema/case.schema.json", "/$defs/judge_expect"): {"causes"},
                 }
                 optional.update(optional_sites.get(site, set()))
                 missing = set(node.get("properties", {})) - set(node.get("required", [])) - optional
@@ -1560,9 +1583,41 @@ def draft(root):
             if check.is_valid({"name": "clock", "value": value}):
                 raise Error("accepted invalid clock example: " + repr(value))
 
+    def table_causes(filename, clause):
+        """Read the cause column of one binding clause's table."""
+        text = read(root / filename).decode("utf-8")
+        section = text.split("- **" + clause + ".", 1)[1].split("\n- **", 1)[0]
+        rows = re.findall(r"^  \| `([a-z_]+)` \|(.*)$", section, re.MULTILINE)
+        # A cause whose rule is a QL clause arises only in a live or replay grade.
+        causes = {cause for cause, rest in rows
+                  if clause != "QE24" or not rest.split("|")[1].strip().startswith("QL")}
+        if not causes:
+            raise Error("no causes in " + filename + " " + clause)
+        return causes
+
+    cause_tables = (
+        # QL40: stored and expected live causes use the same closed table.
+        ("live-and-replay.md", "QL40", "schema/record.schema.json",
+         "/$defs/live/properties/causes/items/properties/cause/enum"),
+        ("live-and-replay.md", "QL40", "schema/case.schema.json",
+         "/$defs/live_expect/properties/causes/items/properties/cause/enum"),
+        # QE24, QT6: offline expectations use the generated rules' closed causes.
+        ("collection-contract.md", "QE24", "schema/case.schema.json",
+         "/$defs/judge_expect/properties/causes/items/properties/cause/enum"),
+    )
+    cause_failures = []
+    for filename, clause, name, pointer in cause_tables:
+        table = table_causes(filename, clause)
+        allowed = set(resolve_site(name, pointer))
+        if table != allowed:
+            cause_failures.append(
+                f"{filename} {clause} differs from {name} {pointer}: "
+                f"missing from enum {sorted(table - allowed)}, "
+                f"absent from table {sorted(allowed - table)}")
+
     # C29: added coverage examples extend the existing numeric example sequence.
     counts = {kind: Counter() for kind in ("unknown_field", "wrong_type", "missing_required", "forbidden_member")}
-    failures = []
+    failures = cause_failures
     examples = sorted((root / "examples").iterdir())
     seen = set()
     if not examples:

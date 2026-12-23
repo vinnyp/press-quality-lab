@@ -28,15 +28,19 @@
       "unknown_flag": 0,
       "long_argument": 0,
       "store_backed": false,
-      "opt_outs": []
+      "opt_outs": [],
+      "not_measured": {
+        "unknown_flag": 0,
+        "long_argument": 0
+      }
     },
     "refusals": null,
     "rows": {
-      "declared": 0,
       "unproven": [],
       "none": [],
       "may_be_empty": [],
-      "locations": []
+      "locations": [],
+      "read": 0
     },
     "hints": null,
     "exclusions": null

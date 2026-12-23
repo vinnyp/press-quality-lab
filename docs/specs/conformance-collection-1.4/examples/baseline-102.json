@@ -180,7 +180,7 @@
         ]
       }
     },
-    "02fc07c272f03a8aea247575e5d72ec80adf9641ab623662b48afabbf00a45c2": {
+    "41b144fe3f029ae9e9f2c10e2e8519e11037427d5a31d35589b247674653e041": {
       "scheme": "pql-check-id-1",
       "runbook": null,
       "step": null,
@@ -216,7 +216,8 @@
         "env": {
           "WIDGETS_AUTH": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         },
-        "read_back": null
+        "read_back": null,
+        "exit_codes": null
       }
     },
     "09bed2043f25910a0fc217dcb51186fab5739444221958d17b6ed91ae322f257": {

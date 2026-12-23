@@ -738,7 +738,6 @@
     "probes": null,
     "refusals": null,
     "rows": {
-      "declared": 2,
       "unproven": [
         {
           "tool": "list_rows"
@@ -792,7 +791,8 @@
             }
           ]
         }
-      ]
+      ],
+      "read": 2
     },
     "hints": {
       "writers_compared": 1,
@@ -844,7 +844,8 @@
       ],
       "gaps": [
         "determinism"
-      ]
+      ],
+      "destructive_tools": []
     }
   }
 }

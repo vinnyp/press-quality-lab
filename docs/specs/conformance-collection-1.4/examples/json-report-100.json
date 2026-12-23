@@ -41,7 +41,11 @@
           "probe": "long_argument",
           "reason": "The command accepts free-form expressions."
         }
-      ]
+      ],
+      "not_measured": {
+        "unknown_flag": 0,
+        "long_argument": 0
+      }
     },
     "refusals": {
       "destructive_commands": 2,
@@ -80,14 +84,14 @@
           "seed_has_content": true,
           "store_bytes_changed": false,
           "confirmed_killed": false,
-          "confirmed_other_change": false,
           "read_back_differed": true,
-          "remote_effect_not_seen": false
+          "remote_effect_not_seen": false,
+          "confirmed_removed_file": false,
+          "changed_paths": []
         }
       ]
     },
     "rows": {
-      "declared": 3,
       "unproven": [
         {
           "words": [
@@ -136,7 +140,8 @@
             }
           ]
         }
-      ]
+      ],
+      "read": 3
     },
     "hints": null,
     "exclusions": null
