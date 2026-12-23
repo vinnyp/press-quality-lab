@@ -36,10 +36,15 @@ func parityPhysical(t *testing.T, path string) string {
 
 func parityLoadPlan(t *testing.T, root, form string) plan.Plan {
 	t.Helper()
+	return parityLoadSubjectPlan(t, filepath.Join(root, kitpath.Collection10+"/subjects", form))
+}
+
+func parityLoadSubjectPlan(t *testing.T, source string) plan.Plan {
+	t.Helper()
 	// Copy sealed fixtures to owned storage: scripts need execute bits and the
 	// profile must name physical paths. The sealed tree is never chmod'ed.
 	directory := parityPhysical(t, t.TempDir())
-	if err := os.CopyFS(directory, os.DirFS(filepath.Join(root, kitpath.Collection10+"/subjects", form))); err != nil {
+	if err := os.CopyFS(directory, os.DirFS(source)); err != nil {
 		t.Fatal(err)
 	}
 	files := map[string][]byte{}
