@@ -102,7 +102,7 @@ These rules describe the offline grade. `live-and-replay.md` defines the live an
     | `args` | the arguments of a complete valid call without its confirmation; the list may be empty |
     | `confirm` | an object of `args`, a list of one or more arguments that confirm the call, and `position`, `end` or `after_words` |
     | `text` | a string of 8 to 1,024 characters that the refusal prints |
-    | `env` | optional: environment names and literal values, under QS7's rules for a declared environment value and for a name the engine sets itself, and never a name QL21 lists as never passed |
+    | `env` | optional: environment names and literal values, under QS7's rules for a declared environment value and for a name the engine sets itself, and a name QL21 lists as never passed rejects the file, as it does in QS7 |
     | `read_back` | optional: an object of `words`, the words of a declared command, and `args`, its arguments. It names a command that shows the data the destructive command removes |
 
     A `read_back` whose words no declared command has, or have a `destructive` command, rejects the file. When that command's class or `writes` is a placeholder, the refusal check is not observed with `placeholder_unfilled`.
@@ -192,7 +192,7 @@ QS5's override of an otherwise held check comes last of all.
   - When QO1 holds for the grade, the check is not observed with `network_unverifiable` like every other check.
 - **QO7. A check with several invocations.**
   - **The unknown-flag, error-message and long-argument probes** read a control run first, as QP15 says.
-  - **The refusal check** is decided by QP21's table, in place of steps 7 and 8 of the order above. QO1 to QO5 decide only its unconfirmed call, and only where a row of that table names them. How any other run of the check ended is read only by QP20 and QP21.
+  - **The refusal check** is decided by QP21's table, in place of steps 7 and 8 of the order above. QO1 decides the check when it decides any of its runs. QO2 to QO5 decide only its unconfirmed call, and only where a row of that table names them. How any other run of the check ended is read only by QP20 and QP21.
   - **Discovery.** Discovery makes every help request QD2 reaches, whatever an earlier one's end, and whatever `declared_count` holds. For each help request, QO1 to QO4 decide as for any invocation, and every other end is QD5. When QO1 to QO4 decide any help request, the first such request in QD2's order decides discovery.
   - **The read proof's control invocation** (QP11) runs for a listed command only when that command's ordinary invocation finished with a successful code, moved the planted file's access time, and left its device and inode unchanged. When the control runs and ends any way other than a kill after the marker, two identical invocations behaved differently, and the planted-secret check is not observed with `harness_fault`. This is tried after step 1 of the list below and before step 2.
   - **The planted-secret probe** combines its invocations, first match:
@@ -302,7 +302,7 @@ QS5's override of an otherwise held check comes last of all.
   | long argument | the same, with 4,096 copies of the letter `a`, as one argument, directly after the words | long argument |
 
   - **Every run is made** whatever an earlier one shows, except a run that no placed check reads.
-  - **The ordinary run is tried first.** QO1 to QO3, QO4's `harness_fault` and QO5's `harness_fault` decide a check from it as they say. When the ordinary run ended in any other way than with a code of a successful run of the command (QS6), a run past its budget included, or crashed (QP19) whatever its code, the check is not observed with `ordinary_run_failed` (QE24). QO1 on either run a check reads decides it before anything else.
+  - **The ordinary run is tried first.** QO1 to QO3, QO4's `harness_fault` and QO5's `harness_fault` decide a check from it as they say. When the ordinary run ended in any other way than with a code of a successful run of the command (QS6), a run past its budget included, or crashed (QP19), even with a code the command declares as a success, the check is not observed with `ordinary_run_failed` (QE24). QO1 on either run a check reads decides it before anything else.
   - **The check's own run is tried next.** QO1 to QO4 and QO5's `harness_fault` decide it as they say, except that for the flag-named probe a run past its budget that QO4 makes `not_held` is not observed with `flag_check_not_held`. Then the probe's own rule decides.
 - **QP16. Unknown flag.** A command must turn away a flag it does not know. From the made-up-flag run, first match:
   1. it exited with 0: `not_held` with `wrong_exit`;
@@ -356,7 +356,7 @@ QS5's override of an otherwise held check comes last of all.
     | 8 | `read_repeat` | the read-back | the home of run 7 |
 
   - **How each runs.** Each run is under the subject's full confinement, with `env` added to the environment of QH12 and no offline setting (QS7). Its budget is that of the command whose words it runs. Every run is made whatever an earlier one shows, except that the confirmed call is never started once QO1 has decided a run of the check.
-  - **What is compared.** The home of the unconfirmed call and the home of the confirmed call are each compared, before and after the call, as QP6 to QP8 compare; a link or a special file is a change as QP9's last rule says, inside a path QP7 leaves out included. A change the comparison finds counts whatever else could not be read. A path the inspection could not reach or read is not a change. Each comparison is finished before a read-back runs in that home.
+  - **What is compared.** The home of the unconfirmed call and the home of the confirmed call are each compared, before and after the call, as QP6 to QP8 compare; a link or a special file is a change as QP9's last rule says, inside a path QP7 leaves out included. A change the comparison finds counts whatever else could not be read. A path the inspection could not reach, and the bytes of a file it could not read, are not a change; a path or a kind it did see still counts. Each comparison is finished before a read-back runs in that home.
   - **A data-file change** is a change to the bytes of the declared store that leaves it a regular file, or a change to a side file as QP8 counts it. Every other change is not a data-file change. A declared store that was removed, or that became anything but a regular file, is such another change. When the file declares no store, each regular file the seed supplies is read as a declared store for this rule: opening a database can change its bytes, and the engine cannot tell which file is one.
   - **A read-back's result** is its exit code and the bytes of its standard output. It is *usable* when the program itself started and ended by exiting (neither QO1 nor QO2 decides the run) and its standard output was not cut. A run that failed, crashed with an exit code, or printed nothing is still a result.
   - **The baseline** is the result of `read_first`. It is *stable* when `read_first`, `read_last` and `read_repeat` are all usable, each ended with a code of a successful run of its command without a crash (QP19), each printed at least one byte, and their results are equal. `read_first` and `read_last` stand at the two ends of the check, so a printed time differs between them. `read_repeat` shows that starting the CLI once more changes nothing it prints. A baseline that prints nothing could never show a deletion.
@@ -389,7 +389,7 @@ QS5's override of an otherwise held check comes last of all.
 
     Changed bytes are no sign, because opening a database can change them, and neither is a new file, because a call that failed can still write a log. A confirmed call that QO2 decides makes the control fail. How the confirmed call ended never makes the check red.
   - **Stated limits.**
-    - A local change that the read-back does not print is missed.
+    - A local change that the read-back does not print is missed. When the file declares no store, that covers changed bytes of every file the seed supplies, so an author whose CLI keeps its data in one file declares it.
     - One `env` serves every run. A CLI whose only offline switch is a variable cannot be given it for the read-back and not for the confirmed call.
     - A kill shows that the confirmed call did something the confinement refuses and the unconfirmed call did not. It never shows what would have been removed. A kill for another reason, before the refusal is printed, is not told apart from one the deletion caused.
     - A remote deletion that goes ahead without confirmation is killed, so it is not observed and never red here.

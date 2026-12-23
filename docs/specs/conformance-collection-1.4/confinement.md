@@ -288,7 +288,7 @@ Version 1.0's QH1, a fixed list of supported macOS versions, is removed in versi
 - **QH22. Refusals a program survives.** Some refusals a process normally survives become kills under this profile. A program the profile refuses at startup is killed before the launcher's marker can reach the program's own code; QH6 or QH21 then decide what that means.
 - **QH23. Ending a group.** When an invocation ends, the engine ends the invocation's whole process group.
 - **QH24. The known-fast control.** Before the subject's first check, the engine runs its own launcher five times under the subject's confinement, in a mode that writes the marker and exits 0 without starting a program. The control kept within its bound when the slowest of the five finished within 2 seconds. QO4 reads its result.
-- **QH25. Inspecting a used home.** The engine inspects a used home without following a link, opening a special file or reading past a bound, and reports a link or special file the subject created as a change (QP9).
+- **QH25. Inspecting a used home.** The engine inspects a used home without following a link, opening a special file or going past a bound, and reports a link or special file the subject created as a change (QP9). For a comparison (QP6, QP20) the bounds are 100,000 entries, a depth of 256 directories below the home, and 30 seconds for one walk; QP13 gives the leak scan's bounds on bytes. An inspection that reached a bound did not finish. An entry could not be read when listing, opening or reading it failed after the engine reset its mode.
 
 ## 7. The read proof for the planted secret
 

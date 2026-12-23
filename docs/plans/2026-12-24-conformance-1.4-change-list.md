@@ -265,3 +265,5 @@ What these numbers do not show:
 - **A19.** The errata that bind are named by entry, so a later entry cannot change a sealed version.
 - **A20.** QE18's masking covers the report. A refusal check's environment names follow QL21's list of names never passed.
 - **A21.** QE25 states when each member of `listed` is `null`, and the order of its arrays.
+- **A22.** QO7 agrees with QP21's first row: a rejected invocation of any run decides the refusal check.
+- **A23.** QH25 states the bounds the engine already keeps when it compares homes: 100,000 entries, a depth of 256 and 30 seconds.

@@ -17,7 +17,7 @@ This table is the offline grade's. In a live or replay grade, QL43's table repla
 | Unknown flag | QP15, QP16 | `graceful-failure` | with `store_backed` `true`, one per declared `safe` command that has not opted out; none otherwise | yes | the command does not succeed without the flag, or it turns the flag away with a code it declares as success (`precondition_unmet`); a cut standard error (`harness_fault`) |
 | Flag named | QP15, QP17 | `error-message-quality` | as for the unknown flag | yes | the unknown-flag rule does not hold (`precondition_unmet`); a cut stream (`harness_fault`) |
 | Long argument | QP15, QP18 | `robustness` | with `store_backed` `true`, one per declared `safe` command that has not opted out; none otherwise | never | the command does not succeed without the argument (`precondition_unmet`); a cut standard error (`harness_fault`) |
-| Refusal | QP20, QP21 | `destructive-guard` | in a scope with `destructive`, one per `destructive` command that declares `refusal`; none otherwise | yes | rows 1, 2, 5 and 7 to 12 of QP21's table |
+| Refusal | QP20, QP21 | `destructive-guard` | in a scope with `destructive`, one per `destructive` command that declares `refusal`; none otherwise | yes | rows 1, 2, 5, 6 and 8 to 13 of QP21's table |
 
 A byte-bound, declared-exit-code or store-unchanged check whose command declares a location for its rows is also not observed when the output was cut, cannot be read or holds no row, and does not credit when the file says the rows may be empty (QP23).
 

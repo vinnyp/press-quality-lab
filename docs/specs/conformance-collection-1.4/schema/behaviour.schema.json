@@ -852,6 +852,56 @@
             }
           }
         }
+      },
+      "else": {
+        "properties": {
+          "invocations": {
+            "items": {
+              "if": {
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "object",
+                    "required": [
+                      "refusal"
+                    ],
+                    "properties": {
+                      "refusal": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "confined": {
+                    "items": {
+                      "properties": {
+                        "stdout": {
+                          "properties": {
+                            "kept": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "stderr": {
+                          "properties": {
+                            "kept": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     }
   ]
