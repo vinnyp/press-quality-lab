@@ -10,7 +10,8 @@ import (
 
 // LS36: `writers_live` is stated when, and only when, the plan's `writers` is
 // not empty. The disclosure does not depend on the agent kind, and it sits
-// after `data_to_model` and before the later disclosures (json-shapes.md §23).
+// after `data_to_model` (json-shapes.md §23). Its place before the later
+// disclosures is not checked here: no case raises one.
 func TestSteeringDisclosureWritersLiveFollowsThePlansWriters(t *testing.T) {
 	writer := strictjson.Object{"tool": "synthetic_write", "destructive": false, "max_runs": "2"}
 	cases := []struct {
