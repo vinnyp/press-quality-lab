@@ -503,7 +503,15 @@ func TestTimeBoundsAndUpstreamExit(t *testing.T) {
 				awaitValue(t, r.Context().Done())
 			}))
 			defer upstream.Close()
-			tr, err := NewTransport(Bounds{Dial: time.Second, Idle: 20 * time.Millisecond, ResponseHeader: 20 * time.Millisecond}, nil)
+			// The headers phase needs the response-header bound to fire. The body
+			// phase needs the whole-exchange bound to be the one that cuts the
+			// body, after the handler has run and flushed, so only that bound
+			// stays short there; the others are far above any scheduling delay.
+			bounds, whole := Bounds{Dial: time.Second, Idle: 20 * time.Millisecond, ResponseHeader: 20 * time.Millisecond}, 80*time.Millisecond
+			if phase == "body" {
+				bounds.Idle, bounds.ResponseHeader, whole = 5*time.Second, 5*time.Second, 300*time.Millisecond
+			}
+			tr, err := NewTransport(bounds, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -511,16 +519,20 @@ func TestTimeBoundsAndUpstreamExit(t *testing.T) {
 			tr.TLSClientConfig.RootCAs = x509.NewCertPool()
 			tr.TLSClientConfig.RootCAs.AddCert(upstream.Certificate())
 			s := &observations{}
-			h, err := NewHandler(Config{Origin: upstream.URL, Prefix: testPrefix, Address: "127.0.0.1:1234", Whole: 80 * time.Millisecond}, tr, s, nil)
+			h, err := NewHandler(Config{Origin: upstream.URL, Prefix: testPrefix, Address: "127.0.0.1:1234", Whole: whole}, tr, s, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if err := h.Open(Invocation{ID: "one", Segment: testSegment}); err != nil {
 				t.Fatal(err)
 			}
+			start := time.Now()
 			request(h, targetPath())
 			if err := h.Stop(); err != nil {
 				t.Fatal(err)
+			}
+			if phase == "body" && time.Since(start) > 3*time.Second {
+				t.Fatal("the whole-exchange bound did not end the exchange; a longer bound did")
 			}
 			// httptest's Close returns only when every handler has returned, and
 			// a handler returns only when the relay has ended its upstream

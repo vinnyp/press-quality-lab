@@ -153,11 +153,7 @@ func (r *claudeReader) run() {
 		if ack != nil {
 			until = time.Now().Add(time.Millisecond)
 		}
-		bound := r.options.PartialEnding
-		if bound <= 0 {
-			bound = 10 * time.Millisecond
-		}
-		drainEnd := time.Now().Add(bound)
+		drainEnd := time.Now().Add(r.options.drainBound())
 		var err error
 		for {
 			_, err = r.read(until)
