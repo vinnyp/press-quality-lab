@@ -104,7 +104,7 @@ PYTHONDONTWRITEBYTECODE=1 uv run --offline runner.py --judge "'$JUDGE/bin/pql' j
 check_legacy_kit() {
  local kit="$1"
  if [[ "$kit" == "$BASELINE_SCHEMA_KIT" || "$kit" == "$STEERING_SCHEMA_KIT" ]]; then return 0; fi
- step collection-legacy-kit-"${kit##*-}" "verify sealed kit $kit"
+ step collection-legacy-kit-"${kit##*/}" "verify sealed kit $kit"
  check_sealed_kit "$kit"
 }
 
@@ -118,6 +118,8 @@ kit_paths=()
 kit_roots=()
 kit_drafts=()
 source scripts/kit-state.sh
+# Read the list first: a process substitution would hide a missing kit.
+active_kits "$ROOT" > "$collection_tmp/active-kits"
 while read -r family kit_path <&3; do
 if [[ "$PART" == corpus* && "$family" != conformance ]]; then continue; fi
 mkdir "$collection_tmp/$family"
@@ -127,7 +129,7 @@ kit_paths+=("$kit_path")
 kit_roots+=("$COLLECTION_KIT")
 kit_drafts+=("$COLLECTION_DRAFT")
 if [[ "$family" == conformance ]]; then CONFORMANCE_KIT="$COLLECTION_KIT"; fi
-done 3< <(active_kits "$ROOT")
+done 3< "$collection_tmp/active-kits"
 COLLECTION_KIT="$CONFORMANCE_KIT"
 }
 

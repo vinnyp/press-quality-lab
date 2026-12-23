@@ -25,7 +25,7 @@ active_kits() {
   file=kitpath.txt
   if [[ "$family" == steering ]]; then file=steering-kitpath.txt; fi
   kit=$(cat "$root/scripts/$file")
-  if [[ "$family" == steering && ! -e "$root/$kit" && ! -L "$root/$kit" ]]; then continue; fi
+  if [[ ! -d "$root/$kit" ]]; then echo "active $family kit is missing: $kit" >&2; return 1; fi
   printf '%s %s\n' "$family" "$kit"
  done
 }
