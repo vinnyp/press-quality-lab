@@ -63,6 +63,9 @@ Flags:
 		{"ordinary_fails", result{code: 4, err: "widgets: count unavailable\n"}, rejected, result{code: 2}},
 	}
 	tags := make(map[string]bool)
+	for _, tag := range additionalForms14 {
+		tags["form_"+tag] = true
+	}
 	for _, form := range forms {
 		tags["form_"+form.tag] = true
 	}

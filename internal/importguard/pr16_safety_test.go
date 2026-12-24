@@ -300,8 +300,9 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
+	"internal/collectionkit/forms14_additional_test.go":    "91f6ba65e825653c158abaa7823827c1082b3348b803ab589c3f517d8d91387d",
 	"internal/collectionkit/forms14_refusal_test.go":       "b910210b3c7febc89e90beb2168fb0cfc818caddc06090cce8d336006d9f3e55",
-	"internal/collectionkit/forms14_test.go":               "dd953271f76114e4812ee31564feefe91824cb2f0c7cb0ec8692dc3d015a7843",
+	"internal/collectionkit/forms14_test.go":               "869fd6a20fb56c3e7032af5bbf477d2bf4a6676fd8c451c78268c42d952fca7c",
 	"internal/grade/listed_schema_test.go":                 "774a5334267d0705e32df43f1d76bda021ebdc56d09f8403b215038023f84c34",
 	"cmd/pql/steering_credential_wiring_test.go":           "d5a4c71957d473cfc4285781db4924b3434be8067a78e76f5ddd0b152b66fbf2",
 	"cmd/pql/steering_process_fault_test.go":               "660b96a335a9b057f440693af95da085a0f6813f43eb1ba61d89c85b250b81a7",
@@ -407,7 +408,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/hidden_test.go":                           "47dd89f11748d6a3a0de755ee78f2ddbcdc6b11718d8e82c5b9cdb1e3e0654d2",
 	"cmd/pql/main_test.go":                             "1ff394d6cd06d4ebe1aa86ba0abfb6c1498b08550e5bdb7140501c37bd29ebe7",
 	"cmd/pql/pipeline_test.go":                         "bc44963fd59f1df091aa243cb5082a62a43668c5bd54f0143bcfb9cd249017e9",
-	"internal/collectionkit/subject_test.go":           "027d55ab52bc03c7af9732a8999384f9259db4d08ad7f04094e30538fc74c504",
+	"internal/collectionkit/subject_test.go":           "53110e88669c9f9d98297db190e54394d85589a826fc8c1028e9fa4826b74f8b",
 	"internal/corpusrunner/controls_test.go":           "9fca8968781716b07cdf54cf35ec912169af7973b3131459e06e4f860db70c6a",
 	"internal/corpusrunner/fakeclaude_test.go":         "f0c6abd9c6b42ad578cf2845ca4f5a143525c87d3ea9dc187c1006fa5138c1bc",
 	"internal/corpusrunner/placeholders_test.go":       "d6220f817d185ead8625af990923242d66a012d1508f0d68466034b0ac72d27b",
