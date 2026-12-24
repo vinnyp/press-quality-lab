@@ -101,8 +101,8 @@ func renderListedRows(p *printer, rows object) {
 		}
 		p.line(line)
 		for _, v := range arr(used["counts"]) {
-			count := obj(v)
-			p.line("    check " + text(count["check_id"]) + " run " + text(count["run"]) + ": rows=" + text(count["rows"]))
+			rowCount := obj(v)
+			p.line("    check " + text(rowCount["check_id"]) + " run " + text(rowCount["run"]) + ": rows=" + text(rowCount["rows"]))
 		}
 	}
 }

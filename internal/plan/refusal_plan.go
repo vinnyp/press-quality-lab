@@ -8,13 +8,10 @@ func refusalPlan(s Object, command Object, r *subject.Refusal) (Object, []Object
 	for name, value := range r.Env {
 		env[name] = value
 	}
-	digests := Object{}
-	for k, v := range env {
-		digests[k] = hash([]byte(text(v)))
-	}
-	params := Object{"args": refusalWords(r.Args), "confirm": Object{"args": refusalWords(r.Confirm.Args), "position": r.Confirm.Position}, "text": r.Text, "env": digests, "read_back": nil, "exit_codes": command["exit_codes"]}
-	words := arr(command["words"])
+	digests := refusalEnvDigests(env)
 	args := refusalWords(r.Args)
+	params := Object{"args": args, "confirm": Object{"args": refusalWords(r.Confirm.Args), "position": r.Confirm.Position}, "text": r.Text, "env": digests, "read_back": nil, "exit_codes": command["exit_codes"]}
+	words := arr(command["words"])
 	call := func(parts ...Array) Array {
 		out := Array{}
 		for _, part := range parts {

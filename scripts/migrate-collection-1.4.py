@@ -37,12 +37,6 @@ def module(name, path):
 
 ids = module('collection_ids', ROOT / 'scripts/collection_ids.py')
 
-# Offline cases whose run is refused at the pre-check, after the host facts, are left:
-# their required set is built from the new probes (QP15 to QP23), which wait for new
-# recordings. Whether such a refusal is "before the required set is fixed" is a two-way
-# reading; see the report of this migration.
-LEFT_OFFLINE = set()
-
 # QL59, QL60: the refusal causes whose row is headed "after reading the host facts" or later;
 # QE3 fixes the required set before the host facts are read, so `listed` is an object. `identity_check` has two rows; the first is before the pre-check.
 AFTER_PRECHECK = {'subject_locked', 'recording_unreadable', 'relay_unusable', 'approval_declined', 'approval_missing', 'steering_cap_missing',
@@ -306,9 +300,6 @@ def add_rules(case, *names):
 import hashlib
 
 outcomes = module('check_case_outcomes', ROOT / 'scripts/check-case-outcomes.py')
-
-# Forms whose recordings lack the made-up-flag and long-argument runs: their cases are left. None now: the four that lacked them were recorded later.
-FORMS_WITHOUT_NEW_RUNS = set()
 
 # QP1, credit-and-routes.md §1: the probe, the dimension it feeds, and whether it credits.
 FLAG_PROBE_TABLE = [('unknown_flag', 'graceful-failure', True),
@@ -731,8 +722,7 @@ def migrate_offline_judge(source_root, target_root, kit_14, binary, log):
         if case['input']['mode'] == 'offline' and case['kind'] == 'judge-checked':
             cases[directory.name] = (directory, case)
     live = load(source_root / 'case-732' / 'subject.json')['live']
-    eligible = {n: v for n, v in cases.items() if v[1]['input']['verifier'] != REAL_VERIFIER and
-                v[1]['input']['form'] not in FORMS_WITHOUT_NEW_RUNS}
+    eligible = {n: v for n, v in cases.items() if v[1]['input']['verifier'] != REAL_VERIFIER}
     as_is = {n: build_offline(case, directory, kit_14, binary, False) for n, (directory, case) in eligible.items()}
     needs = {}
     for name, (directory, case) in eligible.items():
@@ -782,7 +772,7 @@ def migrate(kit_13, kit_14, binary, assets):
         case = load(source / 'case.json')
         mode = case['input']['mode']
         if mode == 'offline':
-            migrates = case['kind'] == 'derivation-only' and source.name not in LEFT_OFFLINE
+            migrates = case['kind'] == 'derivation-only'
             if migrates and (case['expect']['report']['standing'] == 'not_determined' or offline_precheck(case)):
                 pass
             elif migrates:

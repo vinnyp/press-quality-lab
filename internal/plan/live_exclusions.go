@@ -265,23 +265,25 @@ func (b *liveBuilder) compactToolPositions() {
 	}
 }
 
+var exclusionCheckRows = []struct {
+	family string
+	probes []string
+}{
+	{"discovery", []string{""}}, {"bare", []string{""}},
+	{"byte_bound", []string{""}}, {"exit_codes", []string{""}},
+	{"store_unchanged", []string{""}}, {"determinism", []string{""}},
+	{"source_label", []string{"remote", "store"}},
+	{"error_path", []string{"key_unset", "canary_bad_key", "injected_429", "injected_5xx", "closed_port"}},
+	{"mcp", []string{"start", "listing", "hints", "call", "invalid", "recovers", "bounding", "forced_budget"}},
+	{"sync", []string{"run", "list", "search", "nonsense", "count", "completeness", "enumeration"}},
+	{"key_leak", []string{""}}, {"exclusion", []string{"gap"}},
+}
+
 func exclusionCheckOrder(ch Check) int {
 	family, probe := text(ch.Preimage["family"]), text(ch.Preimage["probe"])
-	rows := []struct {
-		family string
-		probes []string
-	}{
-		{"discovery", []string{""}}, {"bare", []string{""}},
-		{"byte_bound", []string{""}}, {"exit_codes", []string{""}},
-		{"store_unchanged", []string{""}}, {"determinism", []string{""}},
-		{"source_label", []string{"remote", "store"}},
-		{"error_path", []string{"key_unset", "canary_bad_key", "injected_429", "injected_5xx", "closed_port"}},
-		{"mcp", []string{"start", "listing", "hints", "call", "invalid", "recovers", "bounding", "forced_budget"}},
-		{"sync", []string{"run", "list", "search", "nonsense", "count", "completeness", "enumeration"}},
-		{"key_leak", []string{""}}, {"exclusion", []string{"gap"}},
-	}
+
 	rank := 0
-	for _, row := range rows {
+	for _, row := range exclusionCheckRows {
 		for _, name := range row.probes {
 			if family == row.family && probe == name {
 				return rank

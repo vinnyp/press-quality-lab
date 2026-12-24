@@ -1,6 +1,7 @@
 package record
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -44,7 +45,7 @@ func LiveListed(p plan.Plan, runs []observe.Invocation) Object {
 				if first == nil {
 					first = h
 				}
-				contradicts = contradicts || decl["remote_effect"] == "writes" && h.ReadOnly == true || decl["destructive"] == true && h.Destructive == false
+				contradicts = contradicts || decide.HintContradicts(decl, *h)
 			}
 			if first == nil {
 				continue
@@ -78,13 +79,7 @@ func LiveListed(p plan.Plan, runs []observe.Invocation) Object {
 			gaps = append(gaps, ch.Preimage["dimension"])
 		}
 	}
-	destructiveScope := false
-	for _, s := range p.Scopes {
-		if s == "destructive" {
-			destructiveScope = true
-		}
-	}
-	if !destructiveScope {
+	if !listedScope(p, "destructive") {
 		for _, v := range array(mcp["tools"]) {
 			decl := object(v)
 			if decl["destructive"] == true {

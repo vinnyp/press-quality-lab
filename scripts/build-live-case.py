@@ -503,7 +503,7 @@ def invocation_keys(subject, rows, observations):
 
 # --- QE25, QL60: what is listed ------------------------------------------------------------
 
-ROW_FAMILIES = ('byte_bound', 'exit_codes', 'store_unchanged', 'determinism', 'source_label')
+ROW_FAMILIES = required.ROW_FAMILIES
 FAMILY_ORDER = ['discovery', 'bare', 'byte_bound', 'exit_codes', 'store_unchanged', 'determinism',
                 'source_label', 'error_path', 'mcp', 'sync', 'key_leak', 'exclusion']
 # What the synthetic conformance MCP server lists, by form (testdata/live-subject/README.md):

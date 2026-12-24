@@ -108,7 +108,7 @@ def computation(pre, spec, subject, recording):
     return None, run['printed_value']['value']
 
 
-FLAG = '--pql-no-such-flag-7b3e'
+FLAG = case_ids.FLAG
 FLAG_PROBES = ('unknown_flag', 'flag_named', 'long_argument')
 # What QP15 to QP19 decided for a preimage: (outcome, QE24 cause, numbered row), by id() of the preimage.
 FLAG_DETAIL = {}
@@ -375,21 +375,10 @@ def is_data_change(change, subject, seed):
 def refusal_probe(pre, subject, recording, host, seed_path):
     """QP20 and QP21. Returns the outcome and the cause of QE24."""
     p = pre['parameters']
-    words, args, read_back = pre['words'], p['args'], p['read_back']
+    read_back = p['read_back']
     codes = p['exit_codes'] or [0]
     text = p['text'].encode('utf-8')
-    confirm = p['confirm']
-
-    def make(call_words, role):
-        return dict(words=call_words, offline_args=[], env=[], runbook=None, step=None, computation=None, home='seed',
-                    refusal=dict(command=words, env=p['env'], role=role))
-    confirmed_words = (words + confirm['args'] + args) if confirm['position'] == 'after_words' else (words + args + confirm['args'])
-    keys = {'unconfirmed': make(words + args, 'unconfirmed'), 'flag': make(words + [FLAG] + args, 'flag'),
-            'confirmed': make(confirmed_words, 'confirmed')}
-    if read_back is not None:
-        read_words = read_back['words'] + read_back['args']
-        for role in ('read_first', 'read_refused', 'read_confirmed', 'read_last', 'read_repeat'):
-            keys[role] = make(read_words, role)
+    keys = case_ids.refusal_keys(pre)
     runs = {role: find(recording, k) for role, k in keys.items()}
     unconfirmed = runs['unconfirmed']
     # Row 1.

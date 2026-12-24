@@ -20,20 +20,28 @@ func refusalHomeChanges(key observe.Key, spec observe.Spec, after observe.HomeSn
 	default:
 		return observe.HomeChanges{}, fmt.Errorf("invalid refusal role")
 	}
-	changes, unreadable := throwaway.CompareRefusalHomes(spec.Before, after)
+	var changes []throwaway.HomeDelta
+	var unreadable bool
 	control := spec.StoreControl
 	if role == "flag" {
 		changes, unreadable = throwaway.CompareHomes(spec.Before, after)
 		control = nil
+	} else {
+		changes, unreadable = throwaway.CompareRefusalHomes(spec.Before, after)
 	}
 	out := observe.HomeChanges{Unreadable: unreadable, Incomplete: spec.Before.Incomplete || after.Incomplete, ControlDetected: control}
+	out.Changes = appendHomeChanges(out.Changes, changes)
+	return out, nil
+}
+
+func appendHomeChanges(out []observe.HomeChange, changes []throwaway.HomeDelta) []observe.HomeChange {
 	for _, change := range changes {
 		var digest *string
 		if change.Kind == "file" && change.Change != "removed" && change.Digest != "" {
 			value := change.Digest
 			digest = &value
 		}
-		out.Changes = append(out.Changes, observe.HomeChange{Path: change.Path, Kind: change.Kind, Change: change.Change, Digest: digest})
+		out = append(out, observe.HomeChange{Path: change.Path, Kind: change.Kind, Change: change.Change, Digest: digest})
 	}
-	return out, nil
+	return out
 }

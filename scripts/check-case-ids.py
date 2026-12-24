@@ -10,6 +10,9 @@ ids = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ids)
 
 
+FLAG = "--pql-no-such-flag-7b3e"
+
+
 def key(preimage, invocation=None):
     invocation = preimage if invocation is None else invocation
     return dict(words=invocation["words"], offline_args=invocation["offline_args"], env=sorted(invocation["env"], key=lambda name: name.encode("utf-8")), runbook=preimage["runbook"], step=preimage["step"], computation=None, home="runbook" if preimage["runbook"] is not None else "planted" if preimage["probe"] == "planted_secret" else "seed")
@@ -93,7 +96,7 @@ def refusal_keys(preimage):
         return dict(words=call_words, offline_args=[], env=[], runbook=None, step=None, computation=None, home="seed",
                     refusal=dict(command=words, env=parameters["env"], role=role))
     confirmed = (words + confirm["args"] + args) if confirm["position"] == "after_words" else (words + args + confirm["args"])
-    keys = {"unconfirmed": make(words + args, "unconfirmed"), "flag": make(words + ["--pql-no-such-flag-7b3e"] + args, "flag"),
+    keys = {"unconfirmed": make(words + args, "unconfirmed"), "flag": make(words + [FLAG] + args, "flag"),
             "confirmed": make(confirmed, "confirmed")}
     read_back = parameters["read_back"]
     if read_back is not None:
@@ -127,7 +130,7 @@ def target_keys(preimage, evidence, recording, host, binary):
         invocations = [key(preimage, command) for command in preimage["parameters"].get("commands", [])]
     elif probe in ("unknown_flag", "flag_named", "long_argument"):
         # QP15: the check's own run, with the added argument directly after the words.
-        added = "--pql-no-such-flag-7b3e" if probe != "long_argument" else "a" * 4096
+        added = FLAG if probe != "long_argument" else "a" * 4096
         invocations = [dict(key(preimage), words=preimage["words"] + [added])]
     elif probe == "refusal":
         invocations = [refusal_keys(preimage)["unconfirmed"]]

@@ -302,7 +302,7 @@ func assertBackdated(spec observe.Spec) error {
 	return nil
 }
 func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe.Run, err error) {
-	if ch, ok := s.checks[spec.CheckID]; ok && !ch.Mode.IsLive() && ch.Preimage["probe"] == "refusal" {
+	if ch, ok := s.checks[spec.CheckID]; ok && decide.RefusalProbe(ch) {
 		return s.observeRefusal(ch, key, spec)
 	}
 	if refusal, ok := s.source.(interface{ BeforeHome() error }); ok {

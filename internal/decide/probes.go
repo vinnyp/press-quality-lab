@@ -9,7 +9,10 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
-func argumentProbe(ch plan.Check) bool {
+func argumentProbe(ch plan.Check) bool { return ArgumentProbe(ch) }
+
+// ArgumentProbe identifies the shared offline argument probes.
+func ArgumentProbe(ch plan.Check) bool {
 	switch ch.Preimage["probe"] {
 	case "unknown_flag", "flag_named", "long_argument":
 		return !ch.Mode.IsLive()
@@ -46,12 +49,16 @@ func probeCrash(run observe.Run) bool {
 	return crash
 }
 
-func probeEnd(c observe.Controls, run observe.Run) Result {
+func runAttribution(run observe.Run) observe.Attribution {
 	attribution, err := observe.Attribute(run)
 	if err != nil {
 		panic(err)
 	}
-	switch attribution {
+	return attribution
+}
+
+func probeEnd(c observe.Controls, run observe.Run) Result {
+	switch runAttribution(run) {
 	case observe.Unconfined:
 		return Result{Outcome: NotObserved, Reason: NetworkUnverifiable, Level: 1}
 	case observe.CouldNotStart:
@@ -129,11 +136,7 @@ func probes(ch plan.Check, c observe.Controls, e Evidence) Result {
 
 func unknownFlag(ch plan.Check, run observe.Run) Result {
 	// A zero exit precedes the crash rule, as QP16 orders it.
-	attribution, err := observe.Attribute(run)
-	if err != nil {
-		panic(err)
-	}
-	if attribution == observe.Exited && run.End.Code == 0 {
+	if runAttribution(run) == observe.Exited && run.End.Code == 0 {
 		return Result{Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}
 	}
 	if probeCrash(run) {

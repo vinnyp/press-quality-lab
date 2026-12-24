@@ -2,6 +2,8 @@ package store
 
 import "regexp"
 
+var parameters14 = parameter14Shapes()
+
 func sizedString(minimum, maximum int) *shape {
 	s := str()
 	s.min, s.max = minimum, maximum
@@ -36,7 +38,7 @@ func parameter14Shapes() []*shape {
 func preimage14Shape() *shape {
 	s := preimageShape()
 	s.fields["probe"] = null(enum("discovery bare byte_bound exit_codes planted_secret store_unchanged unknown_flag flag_named long_argument refusal"))
-	s.fields["parameters"] = anyOf(parameter14Shapes()...)
+	s.fields["parameters"] = anyOf(parameters14...)
 	return s
 }
 func newBaseline14Shape() *shape {
@@ -47,7 +49,7 @@ func newBaseline14Shape() *shape {
 	return s
 }
 func validParameters14(p object) bool {
-	ps := parameter14Shapes()
+	ps := parameters14
 	v := p["parameters"]
 	switch p["probe"] {
 	case "unknown_flag", "flag_named", "long_argument", "refusal":

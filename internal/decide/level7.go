@@ -8,10 +8,10 @@ import (
 )
 
 func level7(ch plan.Check, c observe.Controls, e Evidence) Result {
-	if !ch.Mode.IsLive() && ch.Preimage["probe"] == "refusal" {
+	if RefusalProbe(ch) {
 		return refusal(ch, c, e)
 	}
-	if argumentProbe(ch) {
+	if ArgumentProbe(ch) {
 		return probes(ch, c, e)
 	}
 	if ch.Preimage["probe"] == "discovery" {

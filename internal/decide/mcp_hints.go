@@ -15,7 +15,9 @@ func exclusionGap() Result {
 func hintCheck(ch plan.Check) bool {
 	return ch.Preimage["family"] == "mcp" && ch.Preimage["probe"] == "hints"
 }
-func hintContradicts(decl plan.Object, h observe.ToolHints) bool {
+
+// HintContradicts reports whether either tool hint contradicts its declaration (QL66).
+func HintContradicts(decl plan.Object, h observe.ToolHints) bool {
 	return decl["remote_effect"] == "writes" && h.ReadOnly == true || decl["destructive"] == true && h.Destructive == false
 }
 func mcpHints(ch plan.Check, e Evidence) Result {
@@ -36,7 +38,7 @@ func mcpHints(ch plan.Check, e Evidence) Result {
 	for _, v := range array(object(ch.Preimage["parameters"])["tools"]) {
 		decl := object(v)
 		for _, h := range m.Hints {
-			if h.Name == decl["name"] && hintContradicts(decl, h) {
+			if h.Name == decl["name"] && HintContradicts(decl, h) {
 				return Result{Outcome: "not_held", FailureKind: "predicate", Level: 8}
 			}
 		}

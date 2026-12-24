@@ -1,5 +1,7 @@
 package subject
 
+import "strings"
+
 // version13Shape adds only declarations allowed by QS1. Absent and null are
 // distinct: the new optional declarations do not accept an explicit null.
 func version13Shape(root *shape) {
@@ -98,12 +100,10 @@ func rowsSemantic(value any, tool bool, bad map[string]bool) {
 	if o == nil {
 		return
 	}
-	if !tool {
-		if _, live := o["live"]; !live {
-			if _, offline := o["offline"]; !offline {
-				bad["QS13"] = true
-			}
-		}
+	_, live := o["live"]
+	_, offline := o["offline"]
+	if !tool && !live && !offline {
+		bad["QS13"] = true
 	}
 	if tool {
 		l := obj(o["live"])
@@ -114,7 +114,7 @@ func rowsSemantic(value any, tool bool, bad map[string]bool) {
 }
 
 // stringsReserved includes the platform environment namespace QS7 protects.
-func stringsReserved(name string) bool { return len(name) >= 5 && name[:5] == "__CF_" }
+func stringsReserved(name string) bool { return strings.HasPrefix(name, "__CF_") }
 
 // declarationPart names declaration structure, never a subject-supplied value.
 func declarationPart(s File, rule string) string {

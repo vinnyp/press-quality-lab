@@ -17,15 +17,16 @@ type RefusalResult struct {
 	ChangedPaths                                                 []string
 }
 
+// RefusalProbe identifies the offline refusal check.
+func RefusalProbe(ch plan.Check) bool {
+	return !ch.Mode.IsLive() && ch.Preimage["probe"] == "refusal"
+}
+
 func refusalRuns(f *observe.RefusalFacts) []*observe.Invocation {
 	return []*observe.Invocation{f.ReadFirst, f.Unconfirmed, f.ReadRefused, f.Flag, f.Confirmed, f.ReadConfirmed, f.ReadLast, f.ReadRepeat}
 }
 func refusalAttribution(inv *observe.Invocation) observe.Attribution {
-	a, err := observe.Attribute(inv.Run)
-	if err != nil {
-		panic(err)
-	}
-	return a
+	return runAttribution(inv.Run)
 }
 func refusalUsable(inv *observe.Invocation) bool {
 	return inv != nil && refusalAttribution(inv) == observe.Exited && !inv.Run.StdoutCut
