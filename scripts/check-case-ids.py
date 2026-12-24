@@ -93,6 +93,10 @@ def target_keys(preimage, evidence, recording, host, binary):
         invocations = discovery_keys(recording, first_only)
     elif probe == "planted_secret":
         invocations = [key(preimage, command) for command in preimage["parameters"].get("commands", [])]
+    elif probe in ("unknown_flag", "flag_named", "long_argument"):
+        # QP15: the check's own run, with the added argument directly after the words.
+        added = "--pql-no-such-flag-7b3e" if probe != "long_argument" else "a" * 4096
+        invocations = [dict(key(preimage), words=preimage["words"] + [added])]
     elif preimage["words"] is not None:
         invocations = [key(preimage)]
     else:

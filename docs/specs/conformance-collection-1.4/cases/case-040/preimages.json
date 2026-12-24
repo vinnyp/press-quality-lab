@@ -1,4 +1,36 @@
 {
+  "04fd2f375fffae278d68036760f676d503d89200d81523baa85221aa45986c72": {
+    "bookkeeping": [
+      ".cache/widgets",
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "error-message-quality",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "flag": "--pql-no-such-flag-7b3e"
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "flag_named",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": "data.json",
+    "words": [
+      "account"
+    ]
+  },
   "05a65d85555ffc3ce8f1afce7f50fff7f49656159e268204c679810fd8300de0": {
     "bookkeeping": [
       ".cache/widgets",
@@ -73,6 +105,34 @@
       "--json"
     ]
   },
+  "0e12bfcb7969c52823839cf38b83e3f0c8d946685abf5e0cafb463a5a2c47a70": {
+    "bookkeeping": [
+      ".cache/widgets",
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 10,
+    "dimension": "robustness",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "length": 4096
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "long_argument",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": "data.json",
+    "words": []
+  },
   "12a85248502eee3d20c5c930a6b5d522db48e5eec40ba8eb1b6b51d3e5c63d8f": {
     "bookkeeping": [
       ".cache/widgets",
@@ -131,6 +191,38 @@
       "account"
     ]
   },
+  "1dea4c424a9df435c4cbc8f634c48bb2a939b0c68ecc4a7f1082d16010a5023c": {
+    "bookkeeping": [
+      ".cache/widgets",
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "graceful-failure",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "flag": "--pql-no-such-flag-7b3e"
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "unknown_flag",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": "data.json",
+    "words": [
+      "count"
+    ]
+  },
   "1f19d6257462fde875567f7d1016732a01d9d22f7edd4edd73f172581066f3e8": {
     "bookkeeping": [
       ".cache/widgets",
@@ -183,6 +275,38 @@
     "store": "data.json",
     "words": [
       "list"
+    ]
+  },
+  "297ae126fb8eb0fb36f46b1a239be1503c31bdd398873ee61dc465ff79c03e14": {
+    "bookkeeping": [
+      ".cache/widgets",
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "error-message-quality",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "flag": "--pql-no-such-flag-7b3e"
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "flag_named",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": "data.json",
+    "words": [
+      "count"
     ]
   },
   "2a9ac439f7a11e7d026dea60c7fb12382b09b0f15a908aae054f7a5018689ece": {
@@ -240,6 +364,34 @@
       "list",
       "--json"
     ]
+  },
+  "2e089beefc54e93a5215f0f14d29da360cee354f34e53120b15f42e1a8073941": {
+    "bookkeeping": [
+      ".cache/widgets",
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 10,
+    "dimension": "error-message-quality",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "flag": "--pql-no-such-flag-7b3e"
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "flag_named",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": "data.json",
+    "words": []
   },
   "339777ff3ed0582c9c65b1622435cbe077fa1ff8b39a2e6646a5f6b2e24b0cbf": {
     "bookkeeping": [
@@ -320,6 +472,38 @@
       "--json"
     ]
   },
+  "3d3fe3d6bce663f5287752fde763d711829ef7874e1275652372f0a4899a930b": {
+    "bookkeeping": [
+      ".cache/widgets",
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "robustness",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "length": 4096
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "long_argument",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": "data.json",
+    "words": [
+      "account"
+    ]
+  },
   "3d4f82cef6f007ef5a14ac41b2cf3da798728eb4426a23345239215b3f2a3413": {
     "bookkeeping": [
       ".cache/widgets",
@@ -346,6 +530,38 @@
     "step": null,
     "store": "data.json",
     "words": []
+  },
+  "4025a90be434f49a689cbe17ec6d4d8e86c9e75e603862f6a2d94d78838528c6": {
+    "bookkeeping": [
+      ".cache/widgets",
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "error-message-quality",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "flag": "--pql-no-such-flag-7b3e"
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "flag_named",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": "data.json",
+    "words": [
+      "list"
+    ]
   },
   "4435ef9b865093e3f4531cf4b9baafe1a148146257bcdfa11c89ccd8646e2c07": {
     "bookkeeping": [
@@ -434,6 +650,38 @@
       "--bogus"
     ]
   },
+  "51e741f253b93d09d5466eda9701a63761dc89d118804c55d4fac34b1629c722": {
+    "bookkeeping": [
+      ".cache/widgets",
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "robustness",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "length": 4096
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "long_argument",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": "data.json",
+    "words": [
+      "count"
+    ]
+  },
   "5296c85f3ca33d5afcd86abaa0138fc1651347e3a96e61d9d9a4b6f28c3e4db0": {
     "bookkeeping": [
       ".cache/widgets",
@@ -461,6 +709,38 @@
     "store": "data.json",
     "words": [
       "count"
+    ]
+  },
+  "552bbd03fcd412cf4036ba96e9dde0d43eda6447842df265b4634fbfbef2beea": {
+    "bookkeeping": [
+      ".cache/widgets",
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "graceful-failure",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "flag": "--pql-no-such-flag-7b3e"
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "unknown_flag",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": "data.json",
+    "words": [
+      "account"
     ]
   },
   "78b60be5e301b1e5a7f7ead15b075050d9398e6e72237146f88037239f6e11f2": {
@@ -564,6 +844,70 @@
       "--json",
       "--tag",
       "brass"
+    ]
+  },
+  "9b34931039248e428dcec3deb7029210b38c7c535ea694c4a0d843583f2213af": {
+    "bookkeeping": [
+      ".cache/widgets",
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "robustness",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "length": 4096
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "long_argument",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": "data.json",
+    "words": [
+      "list"
+    ]
+  },
+  "a01fb31d4b68384e7a1e8a82af7467503c97d528e576a4fb63e9f71ad1925d2d": {
+    "bookkeeping": [
+      ".cache/widgets",
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "graceful-failure",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "flag": "--pql-no-such-flag-7b3e"
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "unknown_flag",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": "data.json",
+    "words": [
+      "list"
     ]
   },
   "aa1aa6b16704abd40ab666538a05441f030ccb5397bf572ab3ad02f47ba84948": {
@@ -704,6 +1048,34 @@
     "path": null,
     "predicate": null,
     "probe": "byte_bound",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": "data.json",
+    "words": []
+  },
+  "bf11bf9342510bec50c59b7fcc846e98b1092df2e170d83186fd6aabb5c5a309": {
+    "bookkeeping": [
+      ".cache/widgets",
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 10,
+    "dimension": "graceful-failure",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "flag": "--pql-no-such-flag-7b3e"
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "unknown_flag",
     "runbook": null,
     "scheme": "pql-check-id-1",
     "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",

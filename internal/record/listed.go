@@ -53,8 +53,13 @@ func listedProbes(p plan.Plan, sub Object, results map[string]Resolution) Object
 			}
 		}
 	}
+	undecided := map[string]bool{}
 	for _, ch := range p.Checks {
-		r := results[ch.ID].Result
+		resolution, decided := results[ch.ID]
+		r := resolution.Result
+		if probe, ok := ch.Preimage["probe"].(string); ok && !decided {
+			undecided[probe] = true
+		}
 		switch ch.Preimage["probe"] {
 		case "unknown_flag":
 			unknown++
@@ -68,11 +73,18 @@ func listedProbes(p plan.Plan, sub Object, results map[string]Resolution) Object
 			}
 		}
 	}
+	// QE25: a grade that ended before its checks were decided has no count.
+	missed := func(probe string, count int) any {
+		if undecided[probe] {
+			return nil
+		}
+		return listedNumber(count)
+	}
 	var store any
 	if v, ok := object(sub["facts"])["store_backed"].(bool); ok {
 		store = v
 	}
-	return Object{"safe_commands": listedNumber(safe), "unknown_flag": listedNumber(unknown), "long_argument": listedNumber(long), "not_measured": Object{"unknown_flag": listedNumber(unknownMissing), "long_argument": listedNumber(longMissing)}, "store_backed": store, "opt_outs": opts}
+	return Object{"safe_commands": listedNumber(safe), "unknown_flag": listedNumber(unknown), "long_argument": listedNumber(long), "not_measured": Object{"unknown_flag": missed("unknown_flag", unknownMissing), "long_argument": missed("long_argument", longMissing)}, "store_backed": store, "opt_outs": opts}
 }
 
 func listedBool(v *bool) any {

@@ -3,7 +3,8 @@
   "kind": "derivation-only",
   "rules": [
     "QE23",
-    "QL6"
+    "QL6",
+    "QE25"
   ],
   "input": {
     "subject_file": "subject.json",
@@ -56,7 +57,7 @@
     "exit_code": 2,
     "rule": "QE6",
     "report": {
-      "report_version": "3",
+      "report_version": "4",
       "host": {
         "os_version": "A-test.1",
         "os_build": "TEST1",
@@ -76,7 +77,49 @@
       "withdrawn": [],
       "mode": "offline",
       "live": null,
-      "refusal": null
+      "refusal": null,
+      "listed": {
+        "probes": {
+          "safe_commands": 5,
+          "unknown_flag": 5,
+          "long_argument": 5,
+          "not_measured": {
+            "unknown_flag": null,
+            "long_argument": null
+          },
+          "store_backed": true,
+          "opt_outs": []
+        },
+        "refusals": null,
+        "rows": {
+          "read": 4,
+          "unproven": [
+            {
+              "words": []
+            },
+            {
+              "words": [
+                "account"
+              ]
+            },
+            {
+              "words": [
+                "count"
+              ]
+            },
+            {
+              "words": [
+                "list"
+              ]
+            }
+          ],
+          "none": [],
+          "may_be_empty": [],
+          "locations": []
+        },
+        "hints": null,
+        "exclusions": null
+      }
     }
   },
   "live_expect": null

@@ -27,7 +27,41 @@
         "rule": "QL55",
         "cause": "recording_unreadable"
       },
-      "listed": null
+      "listed": {
+        "probes": null,
+        "refusals": null,
+        "rows": {
+          "read": 3,
+          "unproven": [
+            {
+              "words": [
+                "list"
+              ]
+            },
+            {
+              "words": [
+                "search"
+              ]
+            },
+            {
+              "words": [
+                "count"
+              ]
+            }
+          ],
+          "none": [],
+          "may_be_empty": [],
+          "locations": []
+        },
+        "hints": null,
+        "exclusions": {
+          "declared": 6,
+          "ran": 0,
+          "entries": [],
+          "gaps": [],
+          "destructive_tools": []
+        }
+      }
     }
   },
   "twin": null,

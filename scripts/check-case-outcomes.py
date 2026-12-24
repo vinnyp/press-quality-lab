@@ -108,6 +108,126 @@ def computation(pre, spec, subject, recording):
     return None, run['printed_value']['value']
 
 
+FLAG = '--pql-no-such-flag-7b3e'
+FLAG_PROBES = ('unknown_flag', 'flag_named', 'long_argument')
+# What QP15 to QP19 decided for a preimage: (outcome, QE24 cause, numbered row), by id() of the preimage.
+FLAG_DETAIL = {}
+
+
+def added_argument(probe):
+    """QP15: the made-up flag, or 4,096 copies of the letter `a` as one argument."""
+    return FLAG if probe in ('unknown_flag', 'flag_named') else 'a' * 4096
+
+
+def probe_keys(pre):
+    """QP15: the ordinary run's key, and the key of the check's own run, whose added argument
+    stands directly after the command's words."""
+    ordinary = key(pre)
+    return ordinary, dict(ordinary, words=pre['words'] + [added_argument(pre['probe'])])
+
+
+def stderr_lines(run):
+    raw = kept(run['stderr'])
+    lines = raw.split(b'\n')
+    return [line[:-1] if line.endswith(b'\r') else line for line in lines]
+
+
+def crash_report(run):
+    """QP19's table: a run that exited with a code other than 0 and whose kept standard error
+    matches a row. Every part of a row matches one line; the parts stand in any order."""
+    if run['end']['kind'] != 'exit' or run['end']['code'] == 0:
+        return False
+    lines = stderr_lines(run)
+
+    def begins(prefix):
+        return [i for i, line in enumerate(lines) if line.startswith(prefix)]
+
+    if (any(line.startswith((b'panic: ', b'fatal error: ')) for line in lines) and
+            any(re.fullmatch(rb'goroutine [0-9]+ .*\]:', line) for line in lines)):
+        return True
+    if any(line.startswith(b"thread '") and (b"' panicked at " in line or re.search(rb"' \([0-9]+\) panicked at ", line)) for line in lines):
+        return True
+    for i, line in enumerate(lines[:-1]):
+        if line == b'Traceback (most recent call last):' and lines[i + 1].startswith(b'  File "'):
+            return True
+    if (any(re.fullmatch(rb'Node\.js v[0-9]+\.[0-9]+\.[0-9]+', line) for line in lines) and
+            any(line.startswith(b'    at ') for line in lines)):
+        return True
+    return False
+
+
+def flag_probe(pre, subject, recording, host):
+    """QP15 to QP19. Returns the outcome, the cause QE24 names for it (or None) and the numbered
+    row of QP16, QP17 or QP18 that decided it (or None)."""
+    probe = pre['probe']
+    ordinary, own = probe_keys(pre)
+    first, second = find(recording, ordinary), find(recording, own)
+    command = command_for(subject, pre['words'])
+    accepted = command.get('exit_codes') or [0]
+
+    def done(outcome, cause=None, row=None):
+        return outcome, cause, row
+
+    # QO1 on either run a check reads decides before anything else.
+    for run in (first, second):
+        if not run['markers']['confinement'] or run['end'].get('by') == 'before_marker':
+            return done(('not_observed', 'network_unverifiable', None))
+    result = invocation_result(first, ordinary, host)
+    if result is not None:
+        # QO1 to QO3 and the harness_fault of QO4 and QO5 decide from the ordinary run;
+        # a crash or a run past its budget is an ordinary run that failed.
+        if result[0] == 'not_observed':
+            return done(result)
+        return done(('not_observed', 'precondition_unmet', None), 'ordinary_run_failed')
+    if first['end']['code'] not in accepted or crash_report(first):
+        return done(('not_observed', 'precondition_unmet', None), 'ordinary_run_failed')
+    result = invocation_result(second, own, host)
+    if result is not None:
+        if result[0] == 'not_observed':
+            return done(result)
+        if probe == 'flag_named':
+            return done(('not_observed', 'precondition_unmet', None), 'flag_check_not_held')
+        return done(result, None, 'QP18.1' if probe == 'long_argument' and result[2] == 'crashed' else 'QP16.2' if result[2] == 'crashed' else None)
+    code, stderr_cut = second['end']['code'], second['stderr']['cut']
+    crashed = crash_report(second)
+
+    def unknown():
+        if code == 0:
+            return ('not_held', None, 'wrong_exit'), None, 'QP16.1'
+        if crashed:
+            return ('not_held', None, 'crashed'), None, 'QP16.2'
+        if code in accepted:
+            return ('not_observed', 'precondition_unmet', None), 'rejection_is_success', 'QP16.3'
+        if stderr_cut:
+            return ('not_observed', 'harness_fault', None), 'stream_cut', 'QP16.4'
+        return ('held', None, None), None, 'QP16.5'
+
+    if probe == 'unknown_flag':
+        outcome, cause, row = unknown()
+    elif probe == 'flag_named':
+        if unknown()[0][0] != 'held':
+            return done(('not_observed', 'precondition_unmet', None), 'flag_check_not_held', 'QP17.1')
+        needle = FLAG.removeprefix('--').encode()
+        if any(needle in kept(second[name]) for name in ('stdout', 'stderr')):
+            outcome, cause, row = ('held', None, None), None, 'QP17.2'
+        elif second['stdout']['cut']:
+            outcome, cause, row = ('not_observed', 'harness_fault', None), 'stream_cut', 'QP17.3'
+        else:
+            outcome, cause, row = ('not_held', None, 'predicate'), None, 'QP17.4'
+    else:
+        if crashed:
+            outcome, cause, row = ('not_held', None, 'crashed'), None, 'QP18.1'
+        elif code != 0 and stderr_cut:
+            outcome, cause, row = ('not_observed', 'harness_fault', None), 'stream_cut', 'QP18.2'
+        else:
+            outcome, cause, row = ('held', None, None), None, 'QP18.3'
+    if outcome[0] == 'held' and first['end']['code'] != 0 and first['stderr']['cut']:
+        # QP19: the ordinary run ended with a declared code other than 0 and its standard error
+        # was cut with no row matching: a crash may be hidden in what was dropped.
+        return done(('not_observed', 'harness_fault', None), 'stream_cut', row)
+    return done(outcome, cause, row)
+
+
 def derive_all(pre, subject, recording, host, previous, discovery_state, seed_path):
     probe = pre['probe']
     if case_ids.gate_failed(host):
@@ -171,6 +291,10 @@ def derive_all(pre, subject, recording, host, previous, discovery_state, seed_pa
         return unobserved('empty_target')
     if host.get('confinement', {}).get('applied') is False:
         return unobserved('network_unverifiable')
+    if probe in FLAG_PROBES:
+        detail = flag_probe(pre, subject, recording, host)
+        FLAG_DETAIL[id(pre)] = detail
+        return detail[0], None
     if probe is None:
         expected = pre['expected']
         for source in ([expected] if 'computation' in expected else []) + ([expected['precondition']] if expected['precondition'] else []):
@@ -396,6 +520,39 @@ def derive(pre, subject, recording, host):
     else:
         raise ValueError('unsupported probe: ' + str(probe))
     return ('held' if ok else 'not_held', None, None if ok else 'predicate'), size
+
+
+def derive_case(case, subject, preimages, recording, kit, check_ids):
+    """The outcome, reason, failure kind and target size of each named check (QO1 to QO5, QP15
+    to QP19, §2), derived from the subject file, the scripted host and the recording. Returns
+    a map from the check's id to ((outcome, reason, failure_kind), size)."""
+    host = case['input']['host'] or {}
+    blocked = (case_ids.gate_failed(host) or host.get('confinement', {}).get('applied') is False or
+               host.get('self_test') == 'failed' or host.get('private_copy') == 'changed' or
+               placeholder(subject['binary']))
+    state = (None, False, False) if blocked else discovery(subject, recording, host)
+    previous = {}
+
+    def evaluate(digest):
+        if digest in previous:
+            return previous[digest]
+        pre = preimages[digest]
+        for earlier in pre['earlier']:
+            evaluate(earlier)
+        result = derive_all(pre, subject, recording, host, previous, state,
+                            kit / 'subjects' / case['input']['form'] / 'seed')
+        previous[digest] = result
+        return result
+
+    derived = {}
+    for digest in check_ids:
+        expected, size = evaluate(digest)
+        pre = preimages[digest]
+        if (expected[0] == 'held' and (has_placeholder(subject) or state[2]) and
+                pre['dimension'] not in ('bounding', 'idempotency', 'destructive-guard', 'side-effect-integrity', 'flag-conformance')):
+            expected, size = unobserved('placeholder_unfilled')
+        derived[digest] = (expected, size)
+    return derived
 
 
 def twin_problems(cases, specs):

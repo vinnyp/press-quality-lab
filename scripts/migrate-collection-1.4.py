@@ -41,11 +41,11 @@ ids = module('collection_ids', ROOT / 'scripts/collection_ids.py')
 # their required set is built from the new probes (QP15 to QP23), which wait for new
 # recordings. Whether such a refusal is "before the required set is fixed" is a two-way
 # reading; see the report of this migration.
-LEFT_OFFLINE = {'case-136', 'case-177'}
+LEFT_OFFLINE = set()
 
-# QL59: the refusal causes whose row is at or after the pre-check (QE5), so the required
-# set (QE3) is fixed. `identity_check` has two rows; the first is before the pre-check.
-AFTER_PRECHECK = {'relay_unusable', 'approval_declined', 'approval_missing', 'steering_cap_missing',
+# QL59, QL60: the refusal causes whose row is headed "after reading the host facts" or later;
+# QE3 fixes the required set before the host facts are read, so `listed` is an object. `identity_check` has two rows; the first is before the pre-check.
+AFTER_PRECHECK = {'subject_locked', 'recording_unreadable', 'relay_unusable', 'approval_declined', 'approval_missing', 'steering_cap_missing',
                   'approval_mismatch', 'nonce_unknown', 'nonce_expired', 'nonce_consumed',
                   'copy_changed', 'real_home_unreadable', 'recording_location', 'relay_bind'}
 
@@ -288,8 +288,8 @@ def run_judge(binary, document):
     if result.returncode not in (0, 1, 2, 3, 4, 5, 6):
         raise ValueError('judge failed: ' + result.stderr)
     output = json.loads(result.stdout)
-    if output['outcome'] != 'verdict':
-        raise ValueError('judge rejected the input: ' + result.stdout)
+    if output['outcome'] not in ('verdict', 'refused'):
+        raise ValueError('judge rejected the input: ' + result.stdout[:300])
     return output
 
 
@@ -301,6 +301,252 @@ def add_rules(case, *names):
             case['rules'].append(name)
 
 
+# --- QP15 to QP19, QE24, QE25: the ordinary offline cases ----------------------------------
+
+import hashlib
+
+outcomes = module('check_case_outcomes', ROOT / 'scripts/check-case-outcomes.py')
+
+# Forms whose recordings lack the made-up-flag and long-argument runs: their cases are left. None now: the four that lacked them were recorded later.
+FORMS_WITHOUT_NEW_RUNS = set()
+
+# QP1, credit-and-routes.md §1: the probe, the dimension it feeds, and whether it credits.
+FLAG_PROBE_TABLE = [('unknown_flag', 'graceful-failure', True),
+                    ('flag_named', 'error-message-quality', True),
+                    ('long_argument', 'robustness', False)]
+
+# Cases a collector can only run on the real verifier, in a local run on macOS. Their evidence
+# is the real runs', which a migration cannot derive.
+REAL_VERIFIER = 'real'
+
+# Where the older subject files stay as they are, for the corpus to show what such a file gets
+# (the owner's brief): the one version 1.1 and the one version 1.2 file are cases of their own.
+KEEP_OLD_FILE = {'case-721', 'case-732'}
+
+OPT_OUT_REASON = 'needs a name'
+OPT_OUT_WORDS = ['add']
+
+
+def sha(text):
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def offline_setting(subject, words):
+    """QS7: the arguments, in file order, and the environment every applying setting gives."""
+    args, env = [], {}
+    for setting in subject['offline']:
+        if words in setting['applies_to']:
+            args += setting['args']
+            env.update(setting['env'])
+    return args, env
+
+
+def is_safe_candidate(command):
+    """QS5, QP1: a `safe` command, and a command whose class is a placeholder, which still
+    enters the required set with its own check, not observed with `placeholder_unfilled`."""
+    return command['class'] == 'safe' or outcomes.placeholder(command['class'])
+
+
+def placed_flag_checks(subject):
+    """QP1: with `store_backed` `true`, one check of each probe for every declared `safe`
+    command that has not opted out of it (QS6), in file order. An opt-out of `unknown_flag`
+    takes the flag-named probe out as well."""
+    if subject['facts'].get('store_backed') is not True:
+        return []
+    placed = []
+    for command in subject['commands']:
+        if not is_safe_candidate(command):
+            continue
+        opted = command.get('probe_opt_outs') or {}
+        for probe, dimension, crediting in FLAG_PROBE_TABLE:
+            if probe in ('unknown_flag', 'flag_named') and 'unknown_flag' in opted:
+                continue
+            if probe == 'long_argument' and 'long_argument' in opted:
+                continue
+            placed.append((command, probe, dimension, crediting))
+    return placed
+
+
+def flag_preimage(base, subject, command, probe, dimension):
+    """QE2: the preimage of one of QP15's checks. `words` is the command's declared words;
+    `offline_args`, `env` and `budget_seconds` are the ordinary run's."""
+    args, env = offline_setting(subject, command['words'])
+    if probe == 'long_argument':
+        parameters = dict(exit_codes=command['exit_codes'], length=4096)
+    else:
+        parameters = dict(exit_codes=command['exit_codes'], flag=outcomes.FLAG)
+    return dict(bookkeeping=base['bookkeeping'], budget_seconds=command['budget_seconds'], dimension=dimension,
+                earlier=[], env={name: sha(value) for name, value in env.items()}, expected=None, index=None,
+                offline_args=args, parameters=parameters, path=None, predicate=None, probe=probe, runbook=None,
+                scheme=base['scheme'], seed=base['seed'], step=None, store=base['store'], words=command['words'])
+
+
+def stream_of(stream):
+    return {name: stream[name] for name in ('bytes', 'sha256', 'cut', 'head')}
+
+
+def flag_evidence(check_id, outcome, run, tier):
+    return dict(check_id=check_id, outcome=outcome[0], reason=outcome[1], failure_kind=outcome[2],
+                target_size=None, precondition_observed=None, tier=tier, expected=None,
+                observed=dict(stdout=stream_of(run['stdout']), stderr=stream_of(run['stderr'])),
+                targets=[dict(kind='invocation', id=check_id, tier=tier)],
+                evaluator=dict(kind='deterministic', model=None))
+
+
+def invocation_key(pre, words):
+    return dict(words=words, offline_args=pre['offline_args'], env=sorted(pre['env']), runbook=None,
+                step=None, computation=None, home='seed')
+
+
+def probes_listed(subject, placed, results):
+    """QE25 Probes, offline: the declared `safe` commands, the checks each of the two probes placed
+    and how many of them were not observed, `store_backed`, and each opt-out with its reason."""
+    count = lambda probe: sum(1 for item in placed if item[1] == probe)
+    missed = lambda probe: sum(1 for item in placed if item[1] == probe and results[item[4]][0][0] == 'not_observed')
+    store_backed = subject['facts'].get('store_backed')
+    opt_outs = []
+    for command in subject['commands']:
+        for probe in ('unknown_flag', 'long_argument'):
+            if probe in (command.get('probe_opt_outs') or {}):
+                opt_outs.append(dict(words=command['words'], probe=probe, reason=command['probe_opt_outs'][probe]))
+    return dict(safe_commands=sum(1 for c in subject['commands'] if c['class'] == 'safe'),
+                unknown_flag=count('unknown_flag'), long_argument=count('long_argument'),
+                not_measured=dict(unknown_flag=missed('unknown_flag'), long_argument=missed('long_argument')),
+                store_backed=None if outcomes.placeholder(store_backed) else store_backed, opt_outs=opt_outs)
+
+
+def refusals_listed(subject, scope):
+    """QE25 Refusals, offline, in a scope that includes `destructive`: no file here declares
+    `refusal` (a version 1.3 member), so no refusal check is placed and every destructive command
+    is listed without one."""
+    if 'destructive' not in scope:
+        return None
+    destructive = [c for c in subject['commands'] if c['class'] == 'destructive']
+    if any(c.get('refusal') for c in destructive):
+        raise ValueError('a case declares refusal; this migration does not derive it')
+    return dict(destructive_commands=len(destructive), without=[c['words'] for c in destructive], checks=[])
+
+
+def offline_rows_listed(subject, preimages, scope):
+    """QE25 Rows, QP22, QP23: the commands of which a byte-bound, declared-exit-code or
+    store-unchanged check of the required set reads a run. No file declares `rows`, so each is
+    unproven; an offline grade lists no tool."""
+    if list(scope) == ['steering']:
+        return None
+    read = []
+    for pre in preimages:
+        if pre['probe'] in ('byte_bound', 'exit_codes', 'store_unchanged') and pre['words'] is not None:
+            entry = dict(words=pre['words'])
+            if entry not in read:
+                read.append(entry)
+    order = [dict(words=c['words']) for c in subject['commands']]
+    read.sort(key=order.index)
+    return dict(read=len(read), unproven=read, none=[], may_be_empty=[], locations=[])
+
+
+def opted_out_subject(subject, live):
+    """The owner's rule 2: version 1.3, and `probe_opt_outs` for `unknown_flag` and
+    `long_argument` on `add` with the reason "needs a name". A version 1.1 or later file must
+    hold a `live` section (QS1; the schema requires it), which an offline grade never reads: it is
+    the one of the version 1.1 offline case, case-732, a section with no placeholder, so the file
+    gains no placeholder (QS5)."""
+    changed = copy.deepcopy(subject)
+    found = False
+    for command in changed['commands']:
+        if command['words'] == OPT_OUT_WORDS and command['class'] == 'safe':
+            command['probe_opt_outs'] = dict(unknown_flag=OPT_OUT_REASON, long_argument=OPT_OUT_REASON)
+            found = True
+    if not found:
+        return None
+    changed['subject_file_version'] = '1.3'
+    changed['live'] = copy.deepcopy(live)
+    return changed
+
+
+def build_offline(case, source, kit_14, binary, opt_out, live=None):
+    """Bring one offline judge-checked case to the 1.4 text; returns the new files and the
+    facts the report of the migration needs. Nothing is written."""
+    subject_name = case['input']['subject_file']
+    subject = load(source / subject_name)
+    if opt_out:
+        subject = opted_out_subject(subject, live)
+        if subject is None:
+            return None
+    record = load(source / 'input.json')
+    preimages = load(source / 'preimages.json')
+    recording = load(kit_14 / 'behaviour' / (case['input']['form'] + '.json'))
+    host = case['input']['host'] or {}
+    tier = record['evidence'][0]['tier'] if record['evidence'] else 'scripted'
+    base = next(p for p in preimages.values() if p['probe'] == 'bare')
+    template = next(r for r in record['required'] if r['kind'] == 'plain')
+    placed = []
+    for command, probe, dimension, crediting in placed_flag_checks(subject):
+        pre = flag_preimage(base, subject, command, probe, dimension)
+        check_id = ids.check_id(pre)
+        placed.append((command, probe, dimension, crediting, check_id, pre))
+    new_pre = {i: p for *_, i, p in placed}
+    merged = dict(preimages)
+    merged.update(new_pre)
+    merged = dict(sorted(merged.items()))
+    required = list(record['required'])
+    evidence = list(record['evidence'])
+    results = {}
+    derived = outcomes.derive_case(case, subject, merged, recording, kit_14, [i for *_, i, _ in placed])
+    causes, rows, keys = [], [], []
+    for command, probe, dimension, crediting, check_id, pre in placed:
+        outcome, size = derived[check_id]
+        results[check_id] = (outcome, size)
+        run = outcomes.find(recording, outcomes.probe_keys(pre)[1])
+        entry = dict(template)
+        entry.update(id=check_id, dimension=dimension, record=None, crediting=crediting, empty_satisfiable=False,
+                     asserts_emptiness=False, precondition=None, declared_count=None, condition=None, condition_a=None)
+        required.append(entry)
+        evidence.append(flag_evidence(check_id, outcome, run, tier))
+        ordinary, own = outcomes.probe_keys(pre)
+        for item in (ordinary, own):
+            if item not in keys:
+                keys.append(item)
+        # QE24's cause and the numbered row come from QP15 to QP19, unless an earlier rule decided
+        # (QO1, a placeholder, QD4, QS5's override), which leaves the outcome as it stands.
+        detail = outcomes.FLAG_DETAIL.get(id(merged[check_id]))
+        if detail is not None and detail[0] == outcome:
+            if detail[1] is not None:
+                causes.append(dict(check_id=check_id, cause=detail[1]))
+            if detail[2] is not None:
+                rows.append(detail[2])
+    required.sort(key=lambda r: r['id'])
+    evidence.sort(key=lambda e: e['check_id'])
+    document = copy.deepcopy(record)
+    document['required'], document['evidence'] = required, evidence
+    output = run_judge(binary, document)
+    return dict(subject=subject, record=document, preimages=merged, output=output, placed=placed, results=results,
+                causes=sorted(causes, key=lambda c: c['check_id']), rows=rows, keys=keys,
+                listed=dict(probes=probes_listed(subject, [p[:4] + (p[4],) for p in placed], results),
+                            refusals=refusals_listed(subject, case['input']['scope']),
+                            rows=offline_rows_listed(subject, list(merged.values()), case['input']['scope']),
+                            hints=None, exclusions=None))
+
+
+def apply_offline(case, built):
+    """Write the built values into the case's expectation, `invocations` and tags."""
+    expect = case['expect']
+    expect['judge_output'] = built['output']
+    expect['exit_code'] = built['output']['exit_code']
+    report = expect['report']
+    report_version_4(report)
+    report['listed'] = built['listed']
+    if built['causes']:
+        expect['causes'] = built['causes']
+    else:
+        expect.pop('causes', None)
+    last = max((i for i, k in enumerate(case['invocations']) if k['home'] == 'seed' and k['runbook'] is None), default=-1)
+    add = [k for k in built['keys'] if k not in case['invocations']]
+    case['invocations'][last + 1:last + 1] = add
+    tags = [f'row:{row}' for row in built['rows']] + [f"cause:{c['cause']}" for c in built['causes']]
+    case['covers'] = sorted(set(case['covers']) | set(tags))
+    add_rules(case, 'QP1', 'QP15', 'QP16', 'QP17', 'QP18', 'QE25', *(['QE24'] if built['causes'] else []))
+
+
 def migrate_offline_rejection(case):
     """An offline run refused when the subject file is validated: no host facts, no required
     set. QE23, QL60: version 4, `listed` `null`."""
@@ -309,9 +555,47 @@ def migrate_offline_rejection(case):
     add_rules(case, 'QE25')
 
 
+def offline_precheck(case):
+    standing = case['expect']['report']['standing']
+    return isinstance(standing, dict) and standing.get('cause') == 'not_run'
+
+
+def migrate_offline_precheck(case, directory):
+    """QE3, QE5, QE23: an offline run refused at the pre-check, after the host facts, has its
+    required set fixed, so `listed` is an object. No check ran, so none was observed or not
+    decided: each `not_measured` is null (QE25)."""
+    subject = load(directory / case['input']['subject_file'])
+    placed = placed_flag_checks(subject)
+    count = lambda probe: sum(1 for item in placed if item[1] == probe)
+    scope = case['input']['scope']
+    rows = []
+    for command in subject['commands']:
+        if not is_safe_candidate(command):
+            continue
+        reads = (command['byte_bound'] is not None or command['exit_codes'] is not None or command['writes'] is False)
+        if reads:
+            rows.append(dict(words=command['words']))
+    report = case['expect']['report']
+    report_version_4(report)
+    report['listed'] = dict(
+        probes=dict(safe_commands=sum(1 for c in subject['commands'] if c['class'] == 'safe'),
+                    unknown_flag=count('unknown_flag'), long_argument=count('long_argument'),
+                    not_measured={p: None if count(p) else 0 for p in ("unknown_flag", "long_argument")},
+                    store_backed=None if outcomes.placeholder(subject['facts'].get('store_backed')) else subject['facts'].get('store_backed'),
+                    opt_outs=[dict(words=c['words'], probe=probe, reason=c['probe_opt_outs'][probe])
+                              for c in subject['commands'] for probe in ('unknown_flag', 'long_argument')
+                              if probe in (c.get('probe_opt_outs') or {})]),
+        refusals=refusals_listed(subject, scope),
+        rows=None if list(scope) == ['steering'] else dict(read=len(rows), unproven=rows, none=[], may_be_empty=[], locations=[]),
+        hints=None, exclusions=None)
+    add_rules(case, 'QE25')
+
+
+
 def refused_after_precheck(case, directory):
-    """QL59, QL60, QE5, QE3: a refusal whose row is at or after the pre-check, and the
-    plan-only run, are refused with the required set fixed."""
+    """QL59, QL60, QE3: a refusal in a row headed "after reading the host facts" or later, and
+    the plan-only run, are refused with the required set fixed (QE3 fixes it before the host
+    facts are read)."""
     report = case['expect']['report']
     has_plan = (directory / 'plan.json').exists()
     refusal = report['refusal']
@@ -320,8 +604,8 @@ def refused_after_precheck(case, directory):
     else:
         cause = refusal['cause']
         after = cause in AFTER_PRECHECK or (cause == 'identity_check' and 'refusal:identity_check:2' in case['covers'])
-    if after != has_plan:
-        raise ValueError('a stated plan and the refusal row disagree: ' + case['id'])
+    if has_plan and not after:
+        raise ValueError('a stated plan before the required set is fixed: ' + case['id'])
     return after
 
 
@@ -408,6 +692,82 @@ def migrate_live(case, source, target, binary, assets, notes):
                             hints=hints, exclusions=exclusions_listed(subject, case['invocations'], list(zip(preimages.values(), preimages)), not_run))
 
 
+def dump_like(original, value):
+    """Write `value` in the style `original` is in, so a file differs from its source only in
+    what the migration changes."""
+    for ensure in (False, True):
+        for newline in ('\n', ''):
+            if json.dumps(json.loads(original), indent=2, ensure_ascii=ensure) + newline == original:
+                return json.dumps(value, indent=2, ensure_ascii=ensure) + newline
+    raise ValueError('a case file is in a style this migration does not write')
+
+
+def twin_components(cases):
+    parent = {name: name for name in cases}
+
+    def root(name):
+        while parent[name] != name:
+            parent[name] = parent[parent[name]]
+            name = parent[name]
+        return name
+
+    for name, (_, case) in cases.items():
+        if case['twin'] in cases:
+            parent[root(name)] = root(case['twin'])
+    groups = {}
+    for name in cases:
+        groups.setdefault(root(name), []).append(name)
+    return list(groups.values())
+
+
+def migrate_offline_judge(source_root, target_root, kit_14, binary, log):
+    """The owner's rules for the ordinary offline cases. Each case is built as it stands (rule 3,
+    its new checks and gaps derived) and, where the new gaps would hide what it shows, with
+    `add` opted out of the two probes it cannot pass (rule 2). A twin pair differs in one input,
+    so a twin component takes one rule."""
+    cases = {}
+    for directory in sorted(p for p in source_root.iterdir() if p.is_dir()):
+        case = load(directory / 'case.json')
+        if case['input']['mode'] == 'offline' and case['kind'] == 'judge-checked':
+            cases[directory.name] = (directory, case)
+    live = load(source_root / 'case-732' / 'subject.json')['live']
+    eligible = {n: v for n, v in cases.items() if v[1]['input']['verifier'] != REAL_VERIFIER and
+                v[1]['input']['form'] not in FORMS_WITHOUT_NEW_RUNS}
+    as_is = {n: build_offline(case, directory, kit_14, binary, False) for n, (directory, case) in eligible.items()}
+    needs = {}
+    for name, (directory, case) in eligible.items():
+        old = case['expect']['exit_code']
+        needs[name] = (old == 0 or case['input']['baseline'] is not None or case['input']['request'] != 'grade' or
+                       as_is[name]['output']['exit_code'] != old)
+    result = {}
+    for component in twin_components(eligible):
+        wants = any(needs[n] for n in component) and not (set(component) & KEEP_OLD_FILE)
+        for name in component:
+            directory, case = eligible[name]
+            built = build_offline(case, directory, kit_14, binary, True, live) if wants else None
+            rule = 2 if built is not None else 3
+            built = built or as_is[name]
+            result[name] = (rule, built)
+    for name, (rule, built) in sorted(result.items()):
+        directory, case = eligible[name]
+        target = target_root / name
+        old_exit = case['expect']['exit_code']
+        document = copy.deepcopy(case)
+        apply_offline(document, built)
+        write_text = lambda file, value, original: (target / file).write_text(dump_like(original, value), encoding='utf-8')
+        if rule == 2:
+            original = (directory / case['input']['subject_file']).read_text(encoding='utf-8')
+            write_text(case['input']['subject_file'], built['subject'], original)
+        write_text('input.json', built['record'], (directory / 'input.json').read_text(encoding='utf-8'))
+        write_text('preimages.json', built['preimages'], (directory / 'preimages.json').read_text(encoding='utf-8'))
+        write(target / 'case.json', document)
+        log.append(dict(case=name, rule=rule, version=load(directory / case['input']['subject_file'])['subject_file_version'],
+                        form=case['input']['form'], old=old_exit, new=document['expect']['exit_code'],
+                        as_is=as_is[name]['output']['exit_code'], twin=case['twin'],
+                        gaps=sorted({c['cause'] for c in built['causes']}), placed=len(built['placed'])))
+    return result
+
+
 def migrate(kit_13, kit_14, binary, assets):
     source_root = Path(kit_13) / 'cases'
     target_root = Path(kit_14) / 'cases'
@@ -422,19 +782,31 @@ def migrate(kit_13, kit_14, binary, assets):
         mode = case['input']['mode']
         if mode == 'offline':
             migrates = case['kind'] == 'derivation-only' and source.name not in LEFT_OFFLINE
-            if migrates and case['expect']['report']['standing'] != 'not_determined':
-                raise ValueError('an offline derivation-only case that is not a file rejection: ' + source.name)
+            if migrates and (case['expect']['report']['standing'] == 'not_determined' or offline_precheck(case)):
+                pass
+            elif migrates:
+                raise ValueError('an offline derivation-only case that is neither a file rejection nor a pre-check refusal: ' + source.name)
         else:
             migrates = True
         shutil.copytree(source, target)
         if migrates:
-            if mode == 'offline':
+            if mode == 'offline' and offline_precheck(case):
+                migrate_offline_precheck(case, source)
+            elif mode == 'offline':
                 migrate_offline_rejection(case)
             else:
                 migrate_live(case, source, target, binary, assets, notes)
             write(target / 'case.json', case)
         counts[(mode, case['kind'], 'changed' if migrates else 'left')] = counts.get((mode, case['kind'], 'changed' if migrates else 'left'), 0) + 1
-    return counts, notes
+    log = []
+    # The recordings and seeds are the draft's own, wherever the cases are written.
+    recordings = Path(kit_14) if (Path(kit_14) / 'behaviour').exists() else ROOT / 'docs/specs/conformance-collection-1.4'
+    migrate_offline_judge(source_root, target_root, recordings, binary, log)
+    judged = {entry['case'] for entry in log}
+    for key in [k for k in counts if k[:2] == ('offline', 'judge-checked')]:
+        counts[key] -= len(judged)
+    counts[('offline', 'judge-checked', 'changed')] = len(judged)
+    return counts, notes, log
 
 
 def main():
@@ -442,9 +814,11 @@ def main():
     parser.add_argument('--kit-1-3', required=True, type=Path)
     parser.add_argument('--kit-1-4', required=True, type=Path)
     parser.add_argument('--judge', required=True, type=Path)
+    parser.add_argument('--log', type=Path)
     parser.add_argument('--assets', type=Path, default=ROOT / 'testdata/live-subject/assets')
     args = parser.parse_args()
-    counts, notes = migrate(args.kit_1_3, args.kit_1_4, args.judge, args.assets)
+    counts, notes, log = migrate(args.kit_1_3, args.kit_1_4, args.judge, args.assets)
+    json.dump(log, open(args.log, 'w'), indent=1) if args.log else None
     for key in sorted(counts):
         print(*key, counts[key])
     print(len(notes), 'cases gained the hint check')

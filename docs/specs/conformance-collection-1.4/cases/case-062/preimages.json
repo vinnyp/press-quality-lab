@@ -1,4 +1,37 @@
 {
+  "0cd21dbb8f2e8f1b40509900a66cec8b95d0f30948da48004abeaddabac66086": {
+    "bookkeeping": [
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "graceful-failure",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "flag": "--pql-no-such-flag-7b3e"
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "unknown_flag",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": {
+      "placeholder": "Supply this value so the grade can measure the check."
+    },
+    "words": [
+      "list"
+    ]
+  },
   "0e02d22a8962571f6040c072b8ca67e77751b85a249e865e784c10765a186d42": {
     "bookkeeping": [
       ".local/state/widgets"
@@ -183,6 +216,39 @@
       "list"
     ]
   },
+  "33796e704bba6e8867e640ca85554a1ad2ee0eca37832d2e3747aeea53d7d880": {
+    "bookkeeping": [
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "error-message-quality",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "flag": "--pql-no-such-flag-7b3e"
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "flag_named",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": {
+      "placeholder": "Supply this value so the grade can measure the check."
+    },
+    "words": [
+      "list"
+    ]
+  },
   "367acbc19482286ccd077d5c806fd9160cc85bf788ea3b4fd3581958b4000e24": {
     "bookkeeping": [
       ".local/state/widgets"
@@ -318,6 +384,39 @@
       "--json"
     ]
   },
+  "562b7bc40f1df9442b2d62c5a37cfca4d0396c93bac6472405d31d3b93c3ef81": {
+    "bookkeeping": [
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "robustness",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "length": 4096
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "long_argument",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": {
+      "placeholder": "Supply this value so the grade can measure the check."
+    },
+    "words": [
+      "count"
+    ]
+  },
   "5a7137423c2599a17287cd67b0832a9ce6e36fc3fe72ccffe26f69cbaebeadc4": {
     "bookkeeping": [
       ".local/state/widgets"
@@ -378,6 +477,72 @@
     "path": null,
     "predicate": null,
     "probe": "store_unchanged",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": {
+      "placeholder": "Supply this value so the grade can measure the check."
+    },
+    "words": [
+      "account"
+    ]
+  },
+  "5dd9c287b5493ebaaf9a5192a67b44668bce17e865d832a7782f733b0de58131": {
+    "bookkeeping": [
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "graceful-failure",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "flag": "--pql-no-such-flag-7b3e"
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "unknown_flag",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": {
+      "placeholder": "Supply this value so the grade can measure the check."
+    },
+    "words": [
+      "count"
+    ]
+  },
+  "70cf6e1e4c921b13e1be86c6e48d463e0e85d1289800c6a9e40b61392c332797": {
+    "bookkeeping": [
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "graceful-failure",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "flag": "--pql-no-such-flag-7b3e"
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "unknown_flag",
     "runbook": null,
     "scheme": "pql-check-id-1",
     "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
@@ -468,6 +633,39 @@
     },
     "words": [
       "account"
+    ]
+  },
+  "73c50f8885d7785308480e1c99b77f0d7201fa004e04bb40a1577291a07d94ae": {
+    "bookkeeping": [
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "error-message-quality",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "flag": "--pql-no-such-flag-7b3e"
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "flag_named",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": {
+      "placeholder": "Supply this value so the grade can measure the check."
+    },
+    "words": [
+      "count"
     ]
   },
   "7ac9fa73e2fe0b14f690cc4943cc761608ba0cf34e8ae119d229b07fde5800c5": {
@@ -582,6 +780,35 @@
       "--bogus"
     ]
   },
+  "8e22fee5f386a5ca4d2ada4aae37b79755eb8986e67861a8d8008a9218a2fd7f": {
+    "bookkeeping": [
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 10,
+    "dimension": "error-message-quality",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "flag": "--pql-no-such-flag-7b3e"
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "flag_named",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": {
+      "placeholder": "Supply this value so the grade can measure the check."
+    },
+    "words": []
+  },
   "8f97b60c0904287d6648ebc66848399790c453c6c69059a8e6dcb48670136b72": {
     "bookkeeping": [
       ".local/state/widgets"
@@ -667,6 +894,72 @@
       "placeholder": "Supply this value so the grade can measure the check."
     },
     "words": []
+  },
+  "abe5246a848e41c143a304cd8aa0ec0664362ad8ede21a22fdd160c14f2a7d3b": {
+    "bookkeeping": [
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "error-message-quality",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "flag": "--pql-no-such-flag-7b3e"
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "flag_named",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": {
+      "placeholder": "Supply this value so the grade can measure the check."
+    },
+    "words": [
+      "account"
+    ]
+  },
+  "af1a87d0932dc3759e172acd02f16bb1a91d34c932215839529c33b83eb9902c": {
+    "bookkeeping": [
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "robustness",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "length": 4096
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "long_argument",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": {
+      "placeholder": "Supply this value so the grade can measure the check."
+    },
+    "words": [
+      "account"
+    ]
   },
   "bbd2175dfafd7b787836372e3faacfe33588fdae053c25e9af665dd675c54359": {
     "bookkeeping": [
@@ -902,6 +1195,35 @@
       "--json"
     ]
   },
+  "dc50dcff419a3a6fbe7b6bf18d771246999a0b57b4cce0824652dc32c3ab96c7": {
+    "bookkeeping": [
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 10,
+    "dimension": "graceful-failure",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "flag": "--pql-no-such-flag-7b3e"
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "unknown_flag",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": {
+      "placeholder": "Supply this value so the grade can measure the check."
+    },
+    "words": []
+  },
   "ea2be9c2a72a47adf43d8c6c2c0a6f30caeda3e9dd7ad50b3b14ff7385138d9b": {
     "bookkeeping": [
       ".local/state/widgets"
@@ -1012,6 +1334,35 @@
       "list"
     ]
   },
+  "f160f109e0006bbf6656712bf9276144ed4dd50bd429725a9ef3d4c298374e8f": {
+    "bookkeeping": [
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 10,
+    "dimension": "robustness",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "length": 4096
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "long_argument",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": {
+      "placeholder": "Supply this value so the grade can measure the check."
+    },
+    "words": []
+  },
   "f2d409497abefbc30a04ff72a0422614a97f1c12762abd0aa89d9204ecc3998d": {
     "bookkeeping": [
       ".local/state/widgets"
@@ -1044,6 +1395,39 @@
     "words": [
       "list",
       "--bogus"
+    ]
+  },
+  "f4c5080b0c9f736755cb37b2f8d4a5a788dbb65f7bce8975c7914e7b3c232b53": {
+    "bookkeeping": [
+      ".local/state/widgets"
+    ],
+    "budget_seconds": 30,
+    "dimension": "robustness",
+    "earlier": [],
+    "env": {},
+    "expected": null,
+    "index": null,
+    "offline_args": [
+      "--offline"
+    ],
+    "parameters": {
+      "exit_codes": [
+        0
+      ],
+      "length": 4096
+    },
+    "path": null,
+    "predicate": null,
+    "probe": "long_argument",
+    "runbook": null,
+    "scheme": "pql-check-id-1",
+    "seed": "65e8f77d306e65bda7cc68c9abc7c70fe259b42e04e822b18dd74a1013205812",
+    "step": null,
+    "store": {
+      "placeholder": "Supply this value so the grade can measure the check."
+    },
+    "words": [
+      "list"
     ]
   }
 }

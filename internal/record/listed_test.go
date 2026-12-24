@@ -132,6 +132,11 @@ func TestListedProbeCounts(t *testing.T) {
 	if got["unknown_flag"] != strictjson.Number("3") || got["long_argument"] != strictjson.Number("1") || got["store_backed"] != nil || string(strictBytes(got["not_measured"])) != `{"long_argument":1,"unknown_flag":2}` {
 		t.Fatal(got)
 	}
+	// A grade that ended before its checks were decided has no count for them.
+	got = object(Listed(p, plan.OfflineMode, sub, nil, nil)["probes"])
+	if got["unknown_flag"] != strictjson.Number("3") || string(strictBytes(got["not_measured"])) != `{"long_argument":null,"unknown_flag":null}` {
+		t.Fatal(got)
+	}
 }
 
 func TestListedLiveRowsOrder(t *testing.T) {

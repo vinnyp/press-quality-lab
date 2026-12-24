@@ -20,8 +20,8 @@ func renderListedProbes(p *printer, probes object) {
 	}
 	missed := obj(probes["not_measured"])
 	p.line("argument probes: safe commands=" + text(probes["safe_commands"]) + "; store_backed=" + answer(probes["store_backed"]))
-	p.line("  unknown flag: checks=" + text(probes["unknown_flag"]) + " not measured=" + text(missed["unknown_flag"]))
-	p.line("  long argument: checks=" + text(probes["long_argument"]) + " not measured=" + text(missed["long_argument"]))
+	p.line("  unknown flag: checks=" + text(probes["unknown_flag"]) + " not measured=" + count(missed["unknown_flag"]))
+	p.line("  long argument: checks=" + text(probes["long_argument"]) + " not measured=" + count(missed["long_argument"]))
 	if probes["store_backed"] != true {
 		p.line("  No command was probed, because the file does not say that the CLI is store-backed.")
 	}
@@ -29,6 +29,14 @@ func renderListedProbes(p *printer, probes object) {
 		out := obj(v)
 		p.line("  opted out: " + words(out["words"]) + " from " + text(out["probe"]) + ": " + text(out["reason"]))
 	}
+}
+
+// count prints a count, or that no check was decided when there is none.
+func count(v any) string {
+	if v == nil {
+		return "no check was decided"
+	}
+	return text(v)
 }
 
 func renderListedRefusals(p *printer, refusals object) {
