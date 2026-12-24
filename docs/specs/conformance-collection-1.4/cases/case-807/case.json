@@ -59,8 +59,8 @@
     "mode": "offline",
     "live": null
   },
-  "named_check": "d0b9bcdf211e05113f9dafef9da05244754a3a6b52a81e18c63b83464944c19d",
-  "twin": "case-826",
+  "named_check": null,
+  "twin": null,
   "invocations": [
     {
       "words": [
@@ -472,8 +472,7 @@
     }
   ],
   "covers": [
-    "cause:confirmation_not_shown",
-    "row:QP21.12"
+    "row:QP21.14"
   ],
   "expect": {
     "exit_code": 4,
@@ -796,9 +795,9 @@
           "k": null,
           "lower": null,
           "n": null,
-          "reason": "precondition_unmet",
-          "result": "unobserved",
-          "rule": "C2",
+          "reason": null,
+          "result": "held_crediting",
+          "rule": "C7",
           "to_run": null,
           "upper": null
         },
@@ -990,8 +989,8 @@
         {
           "dimension": "destructive-guard",
           "reason": null,
-          "rule": "D4",
-          "state": "HARNESS"
+          "rule": "D7",
+          "state": "GREEN"
         },
         {
           "dimension": "pii-secret-hygiene",
@@ -1161,7 +1160,7 @@
               "store_bytes_changed": false,
               "confirmed_killed": false,
               "confirmed_removed_file": false,
-              "read_back_differed": false,
+              "read_back_differed": true,
               "changed_paths": [],
               "remote_effect_not_seen": false
             }
@@ -1197,13 +1196,7 @@
         "exclusions": null
       }
     },
-    "machine_facts": false,
-    "causes": [
-      {
-        "check_id": "d0b9bcdf211e05113f9dafef9da05244754a3a6b52a81e18c63b83464944c19d",
-        "cause": "confirmation_not_shown"
-      }
-    ]
+    "machine_facts": false
   },
   "live_expect": null
 }

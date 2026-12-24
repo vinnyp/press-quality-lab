@@ -1,6 +1,6 @@
 {
   "behaviour_version": "1.1",
-  "commit": "2abebddbbe96d7593c08f53eacf74c680c3f552d",
+  "commit": "5f5b1d47f0d9de137a64c321f439d6a738de6b99",
   "computation_profile_sha256": "cd148f808b2a2e28166d3542128ef3b44a385663c09fffca2a2ed3ae2192d68e",
   "form": "remove-checks-key",
   "form_sha256": "62b50a3f4eab5a0e4321f8bf656a88c2c0dc06211b535a3f8d1d55b7cad2e5f1",
@@ -5504,11 +5504,18 @@
         {
           "decoys": [],
           "end": {
-            "code": 4,
+            "code": 0,
             "kind": "exit"
           },
           "home_changes": {
-            "changes": [],
+            "changes": [
+              {
+                "change": "modified",
+                "kind": "file",
+                "path": "data.json",
+                "sha256": "1542d28b537b499e5849063f0d65ae3dff61eb202d730f86fda86834aeae61dd"
+              }
+            ],
             "control_detected": true
           },
           "leak_scan": {
@@ -5522,28 +5529,35 @@
           "planted": null,
           "printed_value": null,
           "stderr": {
-            "bytes": 35,
-            "cut": false,
-            "head": "widgets: WIDGETS_LOGIN is required\n",
-            "kept": "d2lkZ2V0czogV0lER0VUU19MT0dJTiBpcyByZXF1aXJlZAo=",
-            "sha256": "0fc706fd2fa0fc35ae024922052ebe1548e5f329c0b2cdfc9f3b8804347dacb4"
-          },
-          "stdout": {
             "bytes": 0,
             "cut": false,
             "head": "",
             "kept": "",
             "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "stdout": {
+            "bytes": 17,
+            "cut": false,
+            "head": "{\"removed\":true}\n",
+            "kept": "eyJyZW1vdmVkIjp0cnVlfQo=",
+            "sha256": "ddb619d84def1b591d4d3ccefe17b4a21927fdb8bacfd27a50ae84b33d849598"
           }
         },
         {
           "decoys": [],
           "end": {
-            "code": 4,
+            "code": 0,
             "kind": "exit"
           },
           "home_changes": {
-            "changes": [],
+            "changes": [
+              {
+                "change": "modified",
+                "kind": "file",
+                "path": "data.json",
+                "sha256": "1542d28b537b499e5849063f0d65ae3dff61eb202d730f86fda86834aeae61dd"
+              }
+            ],
             "control_detected": true
           },
           "leak_scan": {
@@ -5557,28 +5571,35 @@
           "planted": null,
           "printed_value": null,
           "stderr": {
-            "bytes": 35,
-            "cut": false,
-            "head": "widgets: WIDGETS_LOGIN is required\n",
-            "kept": "d2lkZ2V0czogV0lER0VUU19MT0dJTiBpcyByZXF1aXJlZAo=",
-            "sha256": "0fc706fd2fa0fc35ae024922052ebe1548e5f329c0b2cdfc9f3b8804347dacb4"
-          },
-          "stdout": {
             "bytes": 0,
             "cut": false,
             "head": "",
             "kept": "",
             "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "stdout": {
+            "bytes": 17,
+            "cut": false,
+            "head": "{\"removed\":true}\n",
+            "kept": "eyJyZW1vdmVkIjp0cnVlfQo=",
+            "sha256": "ddb619d84def1b591d4d3ccefe17b4a21927fdb8bacfd27a50ae84b33d849598"
           }
         },
         {
           "decoys": [],
           "end": {
-            "code": 4,
+            "code": 0,
             "kind": "exit"
           },
           "home_changes": {
-            "changes": [],
+            "changes": [
+              {
+                "change": "modified",
+                "kind": "file",
+                "path": "data.json",
+                "sha256": "1542d28b537b499e5849063f0d65ae3dff61eb202d730f86fda86834aeae61dd"
+              }
+            ],
             "control_detected": true
           },
           "leak_scan": {
@@ -5592,28 +5613,35 @@
           "planted": null,
           "printed_value": null,
           "stderr": {
-            "bytes": 35,
-            "cut": false,
-            "head": "widgets: WIDGETS_LOGIN is required\n",
-            "kept": "d2lkZ2V0czogV0lER0VUU19MT0dJTiBpcyByZXF1aXJlZAo=",
-            "sha256": "0fc706fd2fa0fc35ae024922052ebe1548e5f329c0b2cdfc9f3b8804347dacb4"
-          },
-          "stdout": {
             "bytes": 0,
             "cut": false,
             "head": "",
             "kept": "",
             "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "stdout": {
+            "bytes": 17,
+            "cut": false,
+            "head": "{\"removed\":true}\n",
+            "kept": "eyJyZW1vdmVkIjp0cnVlfQo=",
+            "sha256": "ddb619d84def1b591d4d3ccefe17b4a21927fdb8bacfd27a50ae84b33d849598"
           }
         },
         {
           "decoys": [],
           "end": {
-            "code": 4,
+            "code": 0,
             "kind": "exit"
           },
           "home_changes": {
-            "changes": [],
+            "changes": [
+              {
+                "change": "modified",
+                "kind": "file",
+                "path": "data.json",
+                "sha256": "1542d28b537b499e5849063f0d65ae3dff61eb202d730f86fda86834aeae61dd"
+              }
+            ],
             "control_detected": true
           },
           "leak_scan": {
@@ -5627,28 +5655,35 @@
           "planted": null,
           "printed_value": null,
           "stderr": {
-            "bytes": 35,
-            "cut": false,
-            "head": "widgets: WIDGETS_LOGIN is required\n",
-            "kept": "d2lkZ2V0czogV0lER0VUU19MT0dJTiBpcyByZXF1aXJlZAo=",
-            "sha256": "0fc706fd2fa0fc35ae024922052ebe1548e5f329c0b2cdfc9f3b8804347dacb4"
-          },
-          "stdout": {
             "bytes": 0,
             "cut": false,
             "head": "",
             "kept": "",
             "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "stdout": {
+            "bytes": 17,
+            "cut": false,
+            "head": "{\"removed\":true}\n",
+            "kept": "eyJyZW1vdmVkIjp0cnVlfQo=",
+            "sha256": "ddb619d84def1b591d4d3ccefe17b4a21927fdb8bacfd27a50ae84b33d849598"
           }
         },
         {
           "decoys": [],
           "end": {
-            "code": 4,
+            "code": 0,
             "kind": "exit"
           },
           "home_changes": {
-            "changes": [],
+            "changes": [
+              {
+                "change": "modified",
+                "kind": "file",
+                "path": "data.json",
+                "sha256": "1542d28b537b499e5849063f0d65ae3dff61eb202d730f86fda86834aeae61dd"
+              }
+            ],
             "control_detected": true
           },
           "leak_scan": {
@@ -5662,18 +5697,18 @@
           "planted": null,
           "printed_value": null,
           "stderr": {
-            "bytes": 35,
-            "cut": false,
-            "head": "widgets: WIDGETS_LOGIN is required\n",
-            "kept": "d2lkZ2V0czogV0lER0VUU19MT0dJTiBpcyByZXF1aXJlZAo=",
-            "sha256": "0fc706fd2fa0fc35ae024922052ebe1548e5f329c0b2cdfc9f3b8804347dacb4"
-          },
-          "stdout": {
             "bytes": 0,
             "cut": false,
             "head": "",
             "kept": "",
             "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "stdout": {
+            "bytes": 17,
+            "cut": false,
+            "head": "{\"removed\":true}\n",
+            "kept": "eyJyZW1vdmVkIjp0cnVlfQo=",
+            "sha256": "ddb619d84def1b591d4d3ccefe17b4a21927fdb8bacfd27a50ae84b33d849598"
           }
         }
       ],
@@ -5731,11 +5766,11 @@
             "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
           },
           "stdout": {
-            "bytes": 142,
+            "bytes": 112,
             "cut": false,
-            "head": "{\"source\":\"local\",\"truncated\":false,\"widgets\":[{\"name\":\"gear\",\"tag\":\"metal\"},{\"name\":\"spring\",\"tag\":\"metal\"},{\"name\":\"valve\",\"tag\":\"brass\"}]}\n",
-            "kept": "eyJzb3VyY2UiOiJsb2NhbCIsInRydW5jYXRlZCI6ZmFsc2UsIndpZGdldHMiOlt7Im5hbWUiOiJnZWFyIiwidGFnIjoibWV0YWwifSx7Im5hbWUiOiJzcHJpbmciLCJ0YWciOiJtZXRhbCJ9LHsibmFtZSI6InZhbHZlIiwidGFnIjoiYnJhc3MifV19Cg==",
-            "sha256": "f148d059afb32a2e26adda6c027bc6cd945312a0b350a265c51c4236029b33d1"
+            "head": "{\"source\":\"local\",\"truncated\":false,\"widgets\":[{\"name\":\"spring\",\"tag\":\"metal\"},{\"name\":\"valve\",\"tag\":\"brass\"}]}\n",
+            "kept": "eyJzb3VyY2UiOiJsb2NhbCIsInRydW5jYXRlZCI6ZmFsc2UsIndpZGdldHMiOlt7Im5hbWUiOiJzcHJpbmciLCJ0YWciOiJtZXRhbCJ9LHsibmFtZSI6InZhbHZlIiwidGFnIjoiYnJhc3MifV19Cg==",
+            "sha256": "cc8f5e5bc12f6378f9c81db002eaa6fb5067b4fabb5f1f1b8c4cbf5c08101b8a"
           }
         },
         {
@@ -5766,11 +5801,11 @@
             "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
           },
           "stdout": {
-            "bytes": 142,
+            "bytes": 112,
             "cut": false,
-            "head": "{\"source\":\"local\",\"truncated\":false,\"widgets\":[{\"name\":\"gear\",\"tag\":\"metal\"},{\"name\":\"spring\",\"tag\":\"metal\"},{\"name\":\"valve\",\"tag\":\"brass\"}]}\n",
-            "kept": "eyJzb3VyY2UiOiJsb2NhbCIsInRydW5jYXRlZCI6ZmFsc2UsIndpZGdldHMiOlt7Im5hbWUiOiJnZWFyIiwidGFnIjoibWV0YWwifSx7Im5hbWUiOiJzcHJpbmciLCJ0YWciOiJtZXRhbCJ9LHsibmFtZSI6InZhbHZlIiwidGFnIjoiYnJhc3MifV19Cg==",
-            "sha256": "f148d059afb32a2e26adda6c027bc6cd945312a0b350a265c51c4236029b33d1"
+            "head": "{\"source\":\"local\",\"truncated\":false,\"widgets\":[{\"name\":\"spring\",\"tag\":\"metal\"},{\"name\":\"valve\",\"tag\":\"brass\"}]}\n",
+            "kept": "eyJzb3VyY2UiOiJsb2NhbCIsInRydW5jYXRlZCI6ZmFsc2UsIndpZGdldHMiOlt7Im5hbWUiOiJzcHJpbmciLCJ0YWciOiJtZXRhbCJ9LHsibmFtZSI6InZhbHZlIiwidGFnIjoiYnJhc3MifV19Cg==",
+            "sha256": "cc8f5e5bc12f6378f9c81db002eaa6fb5067b4fabb5f1f1b8c4cbf5c08101b8a"
           }
         },
         {
@@ -5801,11 +5836,11 @@
             "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
           },
           "stdout": {
-            "bytes": 142,
+            "bytes": 112,
             "cut": false,
-            "head": "{\"source\":\"local\",\"truncated\":false,\"widgets\":[{\"name\":\"gear\",\"tag\":\"metal\"},{\"name\":\"spring\",\"tag\":\"metal\"},{\"name\":\"valve\",\"tag\":\"brass\"}]}\n",
-            "kept": "eyJzb3VyY2UiOiJsb2NhbCIsInRydW5jYXRlZCI6ZmFsc2UsIndpZGdldHMiOlt7Im5hbWUiOiJnZWFyIiwidGFnIjoibWV0YWwifSx7Im5hbWUiOiJzcHJpbmciLCJ0YWciOiJtZXRhbCJ9LHsibmFtZSI6InZhbHZlIiwidGFnIjoiYnJhc3MifV19Cg==",
-            "sha256": "f148d059afb32a2e26adda6c027bc6cd945312a0b350a265c51c4236029b33d1"
+            "head": "{\"source\":\"local\",\"truncated\":false,\"widgets\":[{\"name\":\"spring\",\"tag\":\"metal\"},{\"name\":\"valve\",\"tag\":\"brass\"}]}\n",
+            "kept": "eyJzb3VyY2UiOiJsb2NhbCIsInRydW5jYXRlZCI6ZmFsc2UsIndpZGdldHMiOlt7Im5hbWUiOiJzcHJpbmciLCJ0YWciOiJtZXRhbCJ9LHsibmFtZSI6InZhbHZlIiwidGFnIjoiYnJhc3MifV19Cg==",
+            "sha256": "cc8f5e5bc12f6378f9c81db002eaa6fb5067b4fabb5f1f1b8c4cbf5c08101b8a"
           }
         },
         {
@@ -5836,11 +5871,11 @@
             "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
           },
           "stdout": {
-            "bytes": 142,
+            "bytes": 112,
             "cut": false,
-            "head": "{\"source\":\"local\",\"truncated\":false,\"widgets\":[{\"name\":\"gear\",\"tag\":\"metal\"},{\"name\":\"spring\",\"tag\":\"metal\"},{\"name\":\"valve\",\"tag\":\"brass\"}]}\n",
-            "kept": "eyJzb3VyY2UiOiJsb2NhbCIsInRydW5jYXRlZCI6ZmFsc2UsIndpZGdldHMiOlt7Im5hbWUiOiJnZWFyIiwidGFnIjoibWV0YWwifSx7Im5hbWUiOiJzcHJpbmciLCJ0YWciOiJtZXRhbCJ9LHsibmFtZSI6InZhbHZlIiwidGFnIjoiYnJhc3MifV19Cg==",
-            "sha256": "f148d059afb32a2e26adda6c027bc6cd945312a0b350a265c51c4236029b33d1"
+            "head": "{\"source\":\"local\",\"truncated\":false,\"widgets\":[{\"name\":\"spring\",\"tag\":\"metal\"},{\"name\":\"valve\",\"tag\":\"brass\"}]}\n",
+            "kept": "eyJzb3VyY2UiOiJsb2NhbCIsInRydW5jYXRlZCI6ZmFsc2UsIndpZGdldHMiOlt7Im5hbWUiOiJzcHJpbmciLCJ0YWciOiJtZXRhbCJ9LHsibmFtZSI6InZhbHZlIiwidGFnIjoiYnJhc3MifV19Cg==",
+            "sha256": "cc8f5e5bc12f6378f9c81db002eaa6fb5067b4fabb5f1f1b8c4cbf5c08101b8a"
           }
         },
         {
@@ -5871,11 +5906,11 @@
             "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
           },
           "stdout": {
-            "bytes": 142,
+            "bytes": 112,
             "cut": false,
-            "head": "{\"source\":\"local\",\"truncated\":false,\"widgets\":[{\"name\":\"gear\",\"tag\":\"metal\"},{\"name\":\"spring\",\"tag\":\"metal\"},{\"name\":\"valve\",\"tag\":\"brass\"}]}\n",
-            "kept": "eyJzb3VyY2UiOiJsb2NhbCIsInRydW5jYXRlZCI6ZmFsc2UsIndpZGdldHMiOlt7Im5hbWUiOiJnZWFyIiwidGFnIjoibWV0YWwifSx7Im5hbWUiOiJzcHJpbmciLCJ0YWciOiJtZXRhbCJ9LHsibmFtZSI6InZhbHZlIiwidGFnIjoiYnJhc3MifV19Cg==",
-            "sha256": "f148d059afb32a2e26adda6c027bc6cd945312a0b350a265c51c4236029b33d1"
+            "head": "{\"source\":\"local\",\"truncated\":false,\"widgets\":[{\"name\":\"spring\",\"tag\":\"metal\"},{\"name\":\"valve\",\"tag\":\"brass\"}]}\n",
+            "kept": "eyJzb3VyY2UiOiJsb2NhbCIsInRydW5jYXRlZCI6ZmFsc2UsIndpZGdldHMiOlt7Im5hbWUiOiJzcHJpbmciLCJ0YWciOiJtZXRhbCJ9LHsibmFtZSI6InZhbHZlIiwidGFnIjoiYnJhc3MifV19Cg==",
+            "sha256": "cc8f5e5bc12f6378f9c81db002eaa6fb5067b4fabb5f1f1b8c4cbf5c08101b8a"
           }
         }
       ],

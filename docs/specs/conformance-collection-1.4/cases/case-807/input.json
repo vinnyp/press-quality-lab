@@ -1104,8 +1104,8 @@
     },
     {
       "check_id": "d0b9bcdf211e05113f9dafef9da05244754a3a6b52a81e18c63b83464944c19d",
-      "outcome": "not_observed",
-      "reason": "precondition_unmet",
+      "outcome": "held",
+      "reason": null,
       "failure_kind": null,
       "target_size": null,
       "precondition_observed": null,
