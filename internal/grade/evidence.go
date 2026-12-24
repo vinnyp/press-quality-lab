@@ -144,6 +144,9 @@ func checkResolution(ch collect.Check, masker *record.Masker) (record.Resolution
 		observed["streams"] = streams
 		resolution.Observed = observed
 	}
+	if ch.Plan.Rows != nil && ch.Plan.Rows.MayBeEmpty {
+		resolution.TargetSize = nil
+	}
 	return resolution, nil
 }
 

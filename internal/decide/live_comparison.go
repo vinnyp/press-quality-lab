@@ -92,6 +92,7 @@ func liveDeterminism(ch plan.Check, e Evidence) Result {
 	var sizes [2]int64
 	var chains [2][][]observe.Exchange
 	volatile := liveVolatile(ch)
+	emptyRows := emptyRowsComparison(ch, e)
 	for i, inv := range e.Invocations {
 		r := inv.Run
 		if r.Live == nil || !AcceptedInvocationCode(ch, inv.Key, r.End.Code) || r.End.Signal != 0 || r.End.SignalName != "" || r.End.EngineKilled || r.Live.CouldNotStart {
@@ -107,7 +108,7 @@ func liveDeterminism(ch plan.Check, e Evidence) Result {
 			}
 			chains[i][len(chains[i])-1] = append(chains[i][len(chains[i])-1], x)
 			_, size := comparisonBody(x.ResponseBody, array(volatile["response"]), false)
-			nonempty = nonempty || x.Class == "answered" && size > 0
+			nonempty = nonempty || x.Class == "answered" && (size > 0 || emptyRows)
 		}
 		if !nonempty {
 			return incomparable("a run had no answered exchange with a non-empty body outside volatile response parts")
@@ -163,7 +164,7 @@ func liveDeterminism(ch plan.Check, e Evidence) Result {
 	if !bytes.Equal(outputs[0], outputs[1]) {
 		r.Outcome = "not_held"
 		r.FailureKind = "predicate"
-	} else if n == 0 {
+	} else if n == 0 && !emptyRows {
 		r.Outcome = NotObserved
 		r.Reason = "empty_target"
 		r.Cause = "empty_comparison"

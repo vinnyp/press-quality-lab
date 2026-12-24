@@ -50,6 +50,11 @@ func Interim(subject, output Object, masker *Masker, contexts ...ActionContext) 
 				entry["cause"] = cause
 				entry["action"] = probeText
 			}
+			if context.LiveResults == nil {
+				if cause, action, ok := rowAction(context, actionCheckID(ch["id"])); ok {
+					entry["cause"], entry["action"] = cause, action
+				}
+			}
 			actions = append(actions, entry)
 		}
 	}

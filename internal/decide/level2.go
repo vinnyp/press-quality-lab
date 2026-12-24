@@ -106,5 +106,5 @@ func finalOverride(ch plan.Check, result Result, trigger bool) Result {
 	case "bounding", "idempotency", "destructive-guard", "side-effect-integrity", "flag-conformance":
 		return result
 	}
-	return Result{Outcome: NotObserved, Reason: "placeholder_unfilled", Level: result.Level}
+	return Result{Rows: result.Rows, Outcome: NotObserved, Reason: "placeholder_unfilled", Level: result.Level}
 }

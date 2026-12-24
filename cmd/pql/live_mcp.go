@@ -44,7 +44,7 @@ func mcpObserved(a mcp.Answer) observe.Run {
 	r := observe.Run{Stdout: a.Stdout, StdoutSeen: int64(len(a.Stdout)), StdoutCut: a.StdoutCut, Live: &observe.LiveFacts{
 		CouldNotStart: a.CouldNotStart,
 		Timing:        observe.LiveTiming{Budget: t.Budget, Elapsed: t.Elapsed, Deadline: t.Deadline, Ceiling: t.Ceiling, OverBudget: t.OverBudget, AtCeiling: t.AtCeiling, CallsExceeded: t.CallsExceeded, RemoteFailed: t.RemoteFailed, KnownFastWithin: t.KnownFastWithin, Extended: t.Extended},
-		MCP:           &observe.MCPFacts{Kind: a.Kind, ErrorMessage: a.ErrorMessage, InputRequired: a.InputRequired, Faulted: a.Faulted, Cut: a.Cut, Crashed: a.Crashed, ServerEnded: a.ServerEnded}}}
+		MCP:           &observe.MCPFacts{Result: append([]byte(nil), a.Result...), Kind: a.Kind, ErrorMessage: a.ErrorMessage, InputRequired: a.InputRequired, Faulted: a.Faulted, Cut: a.Cut, Crashed: a.Crashed, ServerEnded: a.ServerEnded}}}
 	r.Live.LeakTexts = []observe.LeakText{{Place: "mcp_raw", Bytes: append([]byte(nil), a.Stdout...), Cut: a.StdoutCut}}
 	for _, result := range a.Results {
 		r.Live.LeakTexts = append(r.Live.LeakTexts, observe.LeakText{Place: "mcp_result", Bytes: append([]byte(nil), result.Bytes...), Cut: result.Cut})

@@ -71,7 +71,7 @@ func replayDivergence(checks []collect.Check, set *ReplaySet, in snapshot) {
 		live, exists := set.Outcomes[ch.Plan.ID]
 		judged := func(v any) bool { return v == "held" || v == "not_held" }
 		if same && exists && judged(string(ch.Result.Outcome)) && live["outcome"] != string(ch.Result.Outcome) {
-			ch.Result = decide.Result{Outcome: decide.NotObserved, Reason: "input_missing", Cause: "replay_diverged", Level: 26}
+			ch.Result = decide.Result{Rows: ch.Result.Rows, Outcome: decide.NotObserved, Reason: "input_missing", Cause: "replay_diverged", Level: 26}
 		}
 	}
 }

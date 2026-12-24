@@ -133,6 +133,10 @@ func (r Result) standingNotes() []string {
 
 func actionContext(result Result, checks []collect.Check, controls observe.Controls) record.ActionContext {
 	context := record.ActionContext{Flagged: result.Standing.Standing == "flagged", InvocationCauses: map[string]record.Cause{}}
+	context.RowResults = map[string]record.Resolution{}
+	for _, ch := range checks {
+		context.RowResults[ch.Plan.ID] = record.Resolution{Result: ch.Result}
+	}
 	context.ProbeChecks = map[string]plan.Check{}
 	context.ProbeResults = map[string]record.Resolution{}
 	for _, ch := range checks {

@@ -302,13 +302,14 @@ func (b *liveBuilder) append(pre Object, credit, empty bool, keys []Object) {
 	if b.err != nil {
 		return
 	}
+	rows, credit, empty := placeRows(b.in.Subject, b.in.Mode, pre, credit, empty)
 	id, e := CheckID(pre)
 	if e != nil {
 		b.err = e
 		return
 	}
 	r := Object{"id": id, "kind": "plain", "dimension": pre["dimension"], "record": pre["runbook"], "crediting": credit, "empty_satisfiable": empty, "asserts_emptiness": false, "precondition": nil, "declared_count": nil, "condition": nil, "condition_a": nil}
-	ch := Check{Mode: b.in.Mode, Scopes: append([]rulebook.Scope(nil), b.in.Scopes...), Seed: b.in.Seed, Subject: b.in.Subject, ID: id, Preimage: pre, Required: r, Keys: keys}
+	ch := Check{Rows: rows, Mode: b.in.Mode, Scopes: append([]rulebook.Scope(nil), b.in.Scopes...), Seed: b.in.Seed, Subject: b.in.Subject, ID: id, Preimage: pre, Required: r, Keys: keys}
 	ch.Behaviour, ch.Qualifying = placementBehaviour(ch)
 	b.p.Checks = append(b.p.Checks, ch)
 }
