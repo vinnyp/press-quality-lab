@@ -51,6 +51,7 @@ net/netip
 net
 github.com/spf13/pflag
 github.com/vinnyp/press-quality-lab/internal/livemask
+github.com/vinnyp/press-quality-lab/internal/observe
 github.com/vinnyp/press-quality-lab/internal/standing
 github.com/vinnyp/press-quality-lab/internal/subject
 github.com/vinnyp/press-quality-lab/internal/store

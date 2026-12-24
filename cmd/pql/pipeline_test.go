@@ -83,7 +83,7 @@ func TestReleasedProcessSentinels(t *testing.T) {
 	diagnostic.Reset()
 	watch.events = nil
 	code = run([]string{"grade", filepath.Join(dir, "subject.json")}, bytes.NewReader(nil), &out, &diagnostic)
-	if code != 4 || diagnostic.String() != grade.ComputationWarning+"\n" || !strings.HasPrefix(out.String(), "pql grade: not_measured (exit 4) (gaps)\n") || watch.observed || strings.Join(watch.events, ",") != "required" {
+	if code != 4 || diagnostic.String() != grade.ComputationWarning+"\n" || !strings.HasPrefix(out.String(), "pql grade: not_measured (exit 4) (gaps); rows unproven: 1 of 1\n") || watch.observed || strings.Join(watch.events, ",") != "required" {
 		t.Fatal(code, out.String(), diagnostic.String(), watch.events)
 	}
 	input, ok := saved.JudgeInput.(strictjson.Object)
