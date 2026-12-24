@@ -46,7 +46,7 @@ func behaviourRequest(facts behaviourPlan, violating bool, keys []observe.Key) e
 	if violating != facts.Violating {
 		return fmt.Errorf("violating differs from recording plan")
 	}
-	return nil
+	return behaviourRefusalRequest(keys)
 }
 
 func behaviourDirty(status string, compare, allow bool) error {
@@ -66,9 +66,9 @@ func behaviourCalibration(moved bool) error {
 	return nil
 }
 
-func behaviourRunAcceptance(run map[string]any, store, violating, violates, unconfined, accepted bool) error {
+func behaviourRunAcceptance(run map[string]any, store, violating, violates, unconfined, accepted bool, refusal ...bool) error {
 	control := parityValue(run, "home_changes.control_detected")
-	if store && control != true {
+	if store && control != true && !(len(refusal) == 1 && refusal[0] && control == false) {
 		return fmt.Errorf("store control was not detected")
 	}
 	if !store && control != nil {
@@ -167,7 +167,7 @@ func behaviourRecordingAcceptance(facts behaviourPlan, record map[string]any, co
 			if len(runs) != 5 {
 				return fmt.Errorf("%s: needs five confined runs", parityJSON(key))
 			}
-			if (inv["unconfined"] != nil) != facts.Violating {
+			if (inv["unconfined"] != nil) != (behaviourFirstRepeat(facts.Violating, key) < 0) {
 				return fmt.Errorf("%s: unconfined presence differs", parityJSON(key))
 			}
 			for i, rawRun := range append(append([]any(nil), runs...), inv["unconfined"]) {
@@ -179,7 +179,23 @@ func behaviourRecordingAcceptance(facts behaviourPlan, record map[string]any, co
 					return fmt.Errorf("%s: %w", parityJSON(key), err)
 				}
 				ch := contexts[parityJSON(key)]
-				if err := behaviourRunAcceptance(run, *row.StoreControl, facts.Violating, row.Violates, i == len(runs), behaviourAccepted(ch, key, run)); err != nil {
+				store := *row.StoreControl
+				if key["refusal"] != nil {
+					refusal := behaviourAs[map[string]any](key["refusal"])
+					role := behaviourAs[string](refusal["role"])
+					control := parityValue(run, "home_changes.control_detected")
+					if role == "unconfirmed" || role == "confirmed" {
+						if _, ok := control.(bool); !ok {
+							return fmt.Errorf("missing refusal comparison control")
+						}
+						store = true
+					} else if strings.HasPrefix(role, "read_") {
+						if len(behaviourAs[[]any](parityValue(run, "home_changes.changes"))) != 0 {
+							return fmt.Errorf("read-back has home changes")
+						}
+					}
+				}
+				if err := behaviourRunAcceptance(run, store, facts.Violating, row.Violates, i == len(runs), behaviourAccepted(ch, key, run), key["refusal"] != nil); err != nil {
 					return fmt.Errorf("%s: %w", parityJSON(key), err)
 				}
 			}

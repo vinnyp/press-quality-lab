@@ -37,6 +37,47 @@ type behaviourPlan struct {
 
 func behaviourContext(t *testing.T, p plan.Plan, facts behaviourPlan, key observe.Key) (plan.Check, string) {
 	t.Helper()
+	if key["refusal"] != nil {
+		var found *plan.Check
+		for _, candidate := range p.Checks {
+			if candidate.Preimage["probe"] != "refusal" {
+				continue
+			}
+			for _, k := range candidate.Keys {
+				if parityJSON(k) == parityJSON(key) {
+					copy := candidate
+					found = &copy
+				}
+			}
+		}
+		if found == nil {
+			return plan.Check{}, "refusal key absent from authored plan"
+		}
+		for _, k := range found.Keys {
+			matched := false
+			for _, row := range facts.Invocations {
+				if parityJSON(k) != parityJSON(row.Key) {
+					continue
+				}
+				matched = true
+				if row.Budget == "" || row.StoreControl == nil || row.Planted == nil || *row.Planted {
+					return plan.Check{}, "incomplete recording plan facts"
+				}
+				budget := found.Preimage["budget_seconds"]
+				refusal := behaviourAs[plan.Object](k["refusal"])
+				if strings.HasPrefix(behaviourAs[string](refusal["role"]), "read_") {
+					budget = behaviourAs[plan.Object](behaviourAs[plan.Object](found.Preimage["parameters"])["read_back"])["budget_seconds"]
+				}
+				if fmt.Sprint(budget) != string(row.Budget) {
+					return plan.Check{}, "recording plan refusal budget differs"
+				}
+			}
+			if !matched {
+				return plan.Check{}, "incomplete refusal recording plan"
+			}
+		}
+		return *found, ""
+	}
 	authored, authoredReason := parityReplayContext(t, p, key)
 	for _, row := range facts.Invocations {
 		if parityJSON(row.Key) != parityJSON(key) {

@@ -13,7 +13,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
-// Serve replays a key, or its entire runbook, through grade home preparation.
+// Serve replays a key, or its entire runbook or refusal check, through grade home preparation.
 // Context supplies the subject and planned computations for keys absent from
 // the ordinary served trace. MayServe still enforces subject safety and scope.
 // Runbook replay deliberately continues after an earlier predicate fails.
@@ -81,6 +81,17 @@ func Serve(p plan.Plan, source observe.Source, context plan.Check, key plan.Obje
 		}
 		runs = append(runs, observe.Invocation{Key: key, Run: run})
 		return nil
+	}
+	if key["refusal"] != nil {
+		if context.Preimage["probe"] != "refusal" {
+			return nil, &plan.Fault{Rule: "QP20", Cause: "missing refusal context"}
+		}
+		for _, candidate := range context.Keys {
+			if err := serve(context, candidate); err != nil {
+				return nil, err
+			}
+		}
+		return runs, prepared.finishRefusal(context.ID)
 	}
 	if key["runbook"] == nil {
 		if err := serve(context, key); err != nil {

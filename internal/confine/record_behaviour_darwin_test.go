@@ -72,12 +72,7 @@ func TestRecordBehaviour(t *testing.T) {
 	if err := behaviourOutputPath(root, output); err != nil {
 		t.Fatal(err)
 	}
-	commandStatus := exec.Command("git", "status", "--porcelain", "--untracked-files=all", "--", "internal", "cmd", "testdata")
-	commandStatus.Dir = root
-	status, err := commandStatus.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
+	status := behaviourGit(t, root, "status", "--porcelain", "--untracked-files=all", "--", "internal", "cmd", "testdata")
 	if err := behaviourDirty(string(status), compare != "", os.Getenv("PQL_RECORD_ALLOW_DIRTY") == "1"); err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +187,11 @@ func TestRecordBehaviour(t *testing.T) {
 	victim := parityPhysical(t, evidenceProgram(t, "slow-source"))
 	invocations := make([]any, 0, len(request.Keys))
 	var confined []map[string]any
+	completed := map[string]bool{}
 	for _, target := range targets {
+		if completed[parityJSON(target.Key)] {
+			continue
+		}
 		replay, reason := behaviourReplayRunbook(p, record, target.Key)
 		if reason != "" {
 			t.Fatal(reason)
@@ -201,12 +200,19 @@ func TestRecordBehaviour(t *testing.T) {
 		if reason != "" {
 			t.Fatal(reason)
 		}
-		entry := map[string]any{"key": target.Key, "unconfined": nil}
-		var runs []map[string]any
-		start := 0
-		if request.Violating {
-			start = -1
+		group := []observe.Key{target.Key}
+		if target.Key["refusal"] != nil {
+			group = nil
+			for _, key := range ch.Keys {
+				group = append(group, observe.Key(key))
+			}
 		}
+		entries := map[string]map[string]any{}
+		groupedRuns := map[string][]map[string]any{}
+		for _, key := range group {
+			entries[parityJSON(key)] = map[string]any{"key": key, "unconfined": nil}
+		}
+		start := behaviourFirstRepeat(request.Violating, target.Key)
 		var s parityReplaySession
 		for repeat := start; repeat < 5; repeat++ {
 			if repeat == start || repeat == 0 {
@@ -269,29 +275,35 @@ func TestRecordBehaviour(t *testing.T) {
 			}
 			found := 0
 			for _, inv := range capture.runs {
-				if parityJSON(inv.Key) == parityJSON(target.Key) {
+				if entry, wanted := entries[parityJSON(inv.Key)]; wanted {
 					found++
-					projected := observe.ProjectRun(inv.Run)
+					projected := behaviourProjectRun(inv.Key, inv.Run)
 					if err := behaviourComputationOutput(inv.Key, projected); err != nil {
 						t.Fatalf("%s: %v", parityJSON(inv.Key), err)
 					}
 					if repeat < 0 {
 						entry["unconfined"] = projected
 					} else {
-						runs = append(runs, projected)
-						confined = append(confined, projected)
+						id := parityJSON(inv.Key)
+						groupedRuns[id] = append(groupedRuns[id], projected)
 					}
 				}
 			}
 			if repeat < 0 || repeat == 4 {
 				s.close(t)
 			}
-			if found != 1 {
+			if found != len(group) {
 				t.Fatalf("invocation %s observed %d times", parityJSON(target.Key), found)
 			}
 		}
-		entry["confined"] = runs
-		invocations = append(invocations, entry)
+		for _, key := range group {
+			id := parityJSON(key)
+			entry := entries[id]
+			entry["confined"] = groupedRuns[id]
+			confined = append(confined, groupedRuns[id]...)
+			invocations = append(invocations, entry)
+			completed[id] = true
+		}
 	}
 	product, err := unix.Sysctl("kern.osproductversion")
 	if err != nil {
@@ -301,13 +313,8 @@ func TestRecordBehaviour(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	command := exec.Command("git", "rev-parse", "HEAD")
-	command.Dir = root
-	commit, err := command.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	result := map[string]any{"behaviour_version": "1.0", "form": form, "violating": request.Violating, "form_sha256": digest, "subject_profile_sha256": behaviourHash([]byte(confine.RecordingProfileForTest(false))), "computation_profile_sha256": behaviourHash([]byte(confine.RecordingProfileForTest(true))), "launcher_sha256": behaviourHash(parityRead(t, filepath.Join(root, "internal/confine/launcher_darwin.go"))), "system": map[string]string{"product_version": product, "build": build}, "commit": strings.TrimSpace(string(commit)), "invocations": invocations}
+	commit := behaviourGit(t, root, "rev-parse", "HEAD")
+	result := map[string]any{"behaviour_version": behaviourVersion(invocations), "form": form, "violating": request.Violating, "form_sha256": digest, "subject_profile_sha256": behaviourHash([]byte(confine.RecordingProfileForTest(false))), "computation_profile_sha256": behaviourHash([]byte(confine.RecordingProfileForTest(true))), "launcher_sha256": behaviourHash(parityRead(t, filepath.Join(root, "internal/confine/launcher_darwin.go"))), "system": map[string]string{"product_version": product, "build": build}, "commit": strings.TrimSpace(string(commit)), "invocations": invocations}
 	data, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
 		t.Fatal(err)
@@ -326,25 +333,25 @@ func TestRecordBehaviour(t *testing.T) {
 			t.Log(difference)
 		}
 		if len(differences) != 0 {
-			for _, oldRaw := range sealed["invocations"].([]any) {
-				old := oldRaw.(map[string]any)
-				for _, newRaw := range normalized["invocations"].([]any) {
-					newer := newRaw.(map[string]any)
+			for _, oldRaw := range behaviourAs[[]any](sealed["invocations"]) {
+				old := behaviourAs[map[string]any](oldRaw)
+				for _, newRaw := range behaviourAs[[]any](normalized["invocations"]) {
+					newer := behaviourAs[map[string]any](newRaw)
 					if parityJSON(old["key"]) != parityJSON(newer["key"]) {
 						continue
 					}
 					for _, kind := range []string{"unconfined", "confined"} {
 						x, y := []any{old[kind]}, []any{newer[kind]}
 						if kind == "confined" {
-							x, y = old[kind].([]any), newer[kind].([]any)
+							x, y = behaviourAs[[]any](old[kind]), behaviourAs[[]any](newer[kind])
 						}
 						for i := 0; i < min(len(x), len(y)); i++ {
 							if x[i] == nil || y[i] == nil {
 								continue
 							}
 							for _, field := range behaviourFields() {
-								want := parityJSON(parityValue(x[i].(map[string]any), field))
-								got := parityJSON(parityValue(y[i].(map[string]any), field))
+								want := parityJSON(parityValue(behaviourAs[map[string]any](x[i]), field))
+								got := parityJSON(parityValue(behaviourAs[map[string]any](y[i]), field))
 								if want != got {
 									t.Logf("%s: %s[%d].%s sealed=%s observed=%s", parityJSON(old["key"]), kind, i, field, want, got)
 								}
@@ -369,4 +376,15 @@ func TestRecordBehaviour(t *testing.T) {
 	if err := behaviourPublish(root, output, append(data, '\n'), confined, differences, behaviourRecordingAcceptance(facts, normalized, contexts)); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func behaviourGit(t *testing.T, root string, args ...string) []byte {
+	t.Helper()
+	command := exec.Command("git", args...)
+	command.Dir = root
+	output, err := command.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return output
 }
