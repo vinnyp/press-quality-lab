@@ -6,6 +6,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 )
 
+// QE12, QE24: assertions below cover the rules named in the proof ledger.
 func TestActionCause(t *testing.T) {
 	// QE24: an invocation's cause is kept, the gate's cause is not, and a check with none holds null.
 	output := Object{"checks": Array{Object{"id": "a", "reason": "network_unverifiable"}, Object{"id": "b", "reason": "could_not_start"}}}

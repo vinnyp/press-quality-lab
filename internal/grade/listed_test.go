@@ -9,6 +9,8 @@ import (
 	"testing"
 )
 
+// QE1, QE23: assertions below cover the rules named in the proof ledger.
+// QL60: report version 4 carries the listed snapshot or null before fixation.
 func TestReportListedSnapshot(t *testing.T) {
 	report := (Result{}).Report()
 	if report["report_version"] != "4" || report["listed"] != nil {
@@ -21,6 +23,7 @@ func TestReportListedSnapshot(t *testing.T) {
 	}
 }
 
+// QE10, QE18, QE25: assertions below cover the rules named in the proof ledger.
 func TestListedPublishedOffline(t *testing.T) {
 	o, d, saved := fixture(t)
 	raw := strings.Replace(validSubject, `"offline":[]`, `"offline":[{"applies_to":[[]],"args":[],"env":{"PLANTED_ENV":"synthetic-environment-value"}}]`, 1)

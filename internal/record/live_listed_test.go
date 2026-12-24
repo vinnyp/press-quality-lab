@@ -10,6 +10,7 @@ import (
 	"testing"
 )
 
+// QE25: assertions below cover the rules named in the proof ledger.
 func TestLiveHintFacts(t *testing.T) {
 	tool := Object{"name": "erase", "remote_effect": "writes", "destructive": true}
 	sub := Object{"live": Object{"commands": Array{}, "mcp": Object{"tools": Array{tool}}}}
@@ -41,6 +42,7 @@ func TestLiveHintFacts(t *testing.T) {
 
 func strictBytes(v any) []byte { return bytes.TrimSpace(strictjson.Write(v)) }
 
+// QE25: assertions below cover the rules named in the proof ledger.
 func TestLiveExclusionFacts(t *testing.T) {
 	sub := Object{"commands": Array{Object{"words": Array{"read"}}}, "live": Object{"commands": Array{Object{"words": Array{"read"}, "must_not_run": "requires input"}}, "mcp": Object{"tools": Array{Object{"name": "erase", "destructive": true}}}}}
 	ch := plan.Check{Mode: plan.LiveMode, Subject: sub, Preimage: Object{"family": "exclusion", "dimension": "bounding"}}
@@ -53,6 +55,8 @@ func TestLiveExclusionFacts(t *testing.T) {
 	}
 }
 
+// QE24: assertions below cover the rules named in the proof ledger.
+// QL40: listing and gap causes name their prescribed next actions.
 func TestLiveNewCauseActions(t *testing.T) {
 	for _, row := range []struct{ cause, reason, action string }{
 		{"listing_incomplete", "precondition_unmet", "Fix the server's tool listing."},

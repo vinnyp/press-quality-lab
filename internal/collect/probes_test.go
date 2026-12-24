@@ -30,6 +30,7 @@ func (s *probeSource) Observe(k observe.Key, spec observe.Spec) (observe.Run, er
 	return observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Code: 2}}, nil
 }
 
+// QP5, QP15: assertions below cover the rules named in the proof ledger.
 func TestProbeSharedRuns(t *testing.T) {
 	for _, row := range []struct {
 		name string

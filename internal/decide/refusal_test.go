@@ -17,6 +17,7 @@ func refusalFixture() (plan.Check, *observe.RefusalFacts) {
 	return plan.Check{Preimage: plan.Object{"probe": "refusal", "parameters": plan.Object{"text": "confirmation required", "read_back": plan.Object{}}}}, &observe.RefusalFacts{SeedHasContent: true, Unconfirmed: run(2, "confirmation required"), Flag: run(2, "unknown flag"), Confirmed: &observe.Invocation{Run: observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Signal: 9}}}, ReadFirst: run(0, "rows"), ReadLast: run(0, "rows"), ReadRepeat: run(0, "rows"), ReadRefused: run(0, "rows"), ReadConfirmed: run(0, "rows"), UnconfirmedHome: &observe.RefusalComparison{ControlDetected: &yes}, ConfirmedHome: &observe.RefusalComparison{ControlDetected: &yes}}
 }
 
+// QP21: assertions below cover the rules named in the proof ledger.
 func TestRefusalRows(t *testing.T) {
 	rows := []struct {
 		name           string
@@ -62,6 +63,7 @@ func TestRefusalRows(t *testing.T) {
 	}
 }
 
+// QP20, QP21: assertions below cover the rules named in the proof ledger.
 func TestRefusalControlsAndBaseline(t *testing.T) {
 	for _, row := range []struct {
 		name   string
@@ -147,6 +149,7 @@ func TestRefusalControlsAndBaseline(t *testing.T) {
 	}
 }
 
+// QP20, QP21: assertions below cover the rules named in the proof ledger.
 func TestRefusalSigns(t *testing.T) {
 	for _, seed := range []bool{false, true} {
 		for sign := 0; sign < 3; sign++ {
@@ -181,6 +184,7 @@ func TestRefusalSigns(t *testing.T) {
 	}
 }
 
+// QP21: assertions below cover the rules named in the proof ledger.
 func TestRefusalLocalPrecedence(t *testing.T) {
 	// Each later condition coexists with the earlier condition on the same input.
 	for _, row := range []struct {
@@ -236,6 +240,7 @@ func TestRefusalLocalPrecedence(t *testing.T) {
 	}
 }
 
+// QO7, QP21: assertions below cover the rules named in the proof ledger.
 func TestRefusalAllRunsConfinement(t *testing.T) {
 	for i := 0; i < 8; i++ {
 		ch, f := refusalFixture()
@@ -248,6 +253,7 @@ func TestRefusalAllRunsConfinement(t *testing.T) {
 	}
 }
 
+// QP21: assertions below cover the rules named in the proof ledger.
 func TestRefusalChangedPathsAndNoSeed(t *testing.T) {
 	ch, f := refusalFixture()
 	for i := 19; i >= 0; i-- {
@@ -267,6 +273,7 @@ func TestRefusalChangedPathsAndNoSeed(t *testing.T) {
 	}
 }
 
+// QP21: assertions below cover the rules named in the proof ledger.
 func TestRefusalAdditionalOrderAndNeighbours(t *testing.T) {
 	for _, row := range []struct {
 		name    string
@@ -348,6 +355,7 @@ func TestRefusalReadBackPlaceholder(t *testing.T) {
 	}
 }
 
+// QP21: assertions below cover the rules named in the proof ledger.
 func TestRefusalGuardNeighbours(t *testing.T) {
 	for _, row := range []struct {
 		name   string
@@ -400,6 +408,7 @@ func TestRefusalGuardNeighbours(t *testing.T) {
 	}
 }
 
+// QO7, QP21: assertions below cover the rules named in the proof ledger.
 func TestRefusalResolveTableOrder(t *testing.T) {
 	ch, f := refusalFixture()
 	ch.Subject = plan.Object{"commands": plan.Array{}, "runbooks": plan.Array{}}
@@ -435,6 +444,7 @@ func TestRefusalDetailValues(t *testing.T) {
 	}
 }
 
+// QP21: assertions below cover the rules named in the proof ledger.
 func TestRefusalCrashBeforeMissingRead(t *testing.T) {
 	ch, f := refusalFixture()
 	object(ch.Preimage["parameters"])["read_back"] = nil

@@ -81,6 +81,7 @@ func TestListedRefusalEarlyDecision(t *testing.T) {
 	}
 }
 
+// QE25: row counts follow check ids while execution retains its order.
 func TestListedRowDecisionOrder(t *testing.T) {
 	for _, mode := range []plan.Mode{plan.OfflineMode, plan.LiveMode, plan.ReplayMode} {
 		t.Run(string(mode), func(t *testing.T) {

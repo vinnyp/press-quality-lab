@@ -12,6 +12,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
+// QL52: an excluded list removes enumeration in live and replay.
 func TestExcludedSyncEnumerationNeverRuns(t *testing.T) {
 	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
 		sub := plan.Object{"declared_count": strictjson.Number("0"), "runbooks": plan.Array{}, "commands": plan.Array{plan.Object{"words": plan.Array{"sync"}, "class": "safe", "writes": true}, plan.Object{"words": plan.Array{"list"}, "class": "safe", "writes": false}}, "live": plan.Object{"commands": plan.Array{plan.Object{"words": plan.Array{"sync"}}, plan.Object{"words": plan.Array{"list"}, "must_not_run": "requires input"}}}}
@@ -40,6 +41,7 @@ func TestGapNeedsNoInvocation(t *testing.T) {
 	}
 }
 
+// QL67: excluded entries never run while help and listings remain.
 func TestExcludedEntriesNeverReachSource(t *testing.T) {
 	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
 		data, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-184/subject.json")

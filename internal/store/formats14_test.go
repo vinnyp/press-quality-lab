@@ -8,6 +8,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
+// QE1, QR5: assertions below cover the rules named in the proof ledger.
 func TestBaselineFormatVersions(t *testing.T) {
 	data, err := os.ReadFile("../../docs/specs/conformance-collection-1.3/examples/baseline-06.json")
 	if err != nil {

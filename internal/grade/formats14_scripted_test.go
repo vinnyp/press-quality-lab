@@ -12,6 +12,8 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
+// QE1, QR5, QR17: assertions below cover the rules named in the proof ledger.
+// QL6: earlier baseline entries retain their ids and held outcomes.
 func TestPreviousBaselineComparison(t *testing.T) {
 	o, d, root := scriptedAnchorFixture(t)
 	code, err := Run(o, d, io.Discard)

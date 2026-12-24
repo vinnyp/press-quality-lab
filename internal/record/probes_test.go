@@ -12,6 +12,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
+// QE8: assertions below cover the rules named in the proof ledger.
 func TestProbeTargets(t *testing.T) {
 	for _, probe := range []string{"unknown_flag", "flag_named", "long_argument"} {
 		for _, row := range []struct {
@@ -36,6 +37,7 @@ func TestProbeTargets(t *testing.T) {
 	}
 }
 
+// QE24: assertions below cover the rules named in the proof ledger.
 func TestProbeActions(t *testing.T) {
 	for _, row := range []struct{ cause, reason, action string }{
 		{"ordinary_run_failed", "precondition_unmet", "The command did not succeed without the made-up argument. Declare an offline setting that lets it succeed, or opt it out of the probe with a reason. An offline setting applies to every generated check of the command and changes their ids."},
@@ -53,6 +55,7 @@ func TestProbeActions(t *testing.T) {
 	}
 }
 
+// QE10: assertions below cover the rules named in the proof ledger.
 func TestProbeMaximum(t *testing.T) {
 	commands := Array{}
 	for i := 0; i < 512; i++ {
@@ -87,6 +90,7 @@ func TestProbeMaximum(t *testing.T) {
 	}
 }
 
+// QE24: assertions below cover the rules named in the proof ledger.
 func TestProbeActionVariants(t *testing.T) {
 	for _, version := range []string{"1.0", "1.1", "1.2", "1.3"} {
 		for _, cause := range []string{"ordinary_run_failed", "rejection_is_success", "stream_cut", "confined_kill"} {

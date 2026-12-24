@@ -7,6 +7,8 @@ import (
 	"testing"
 )
 
+// QA8, QE2, QE7, QE9, QP1, QP20: assertions below cover the rules named in the proof ledger.
+// QS7, QT5: every refusal role ignores offline settings and uses the declared call.
 func TestRefusalPlan(t *testing.T) {
 	for _, read := range []bool{false, true} {
 		for _, position := range []string{"end", "after_words"} {
@@ -65,6 +67,7 @@ func TestRefusalPlan(t *testing.T) {
 	}
 }
 
+// QE2: assertions below cover the rules named in the proof ledger.
 func TestRefusalWorkedID(t *testing.T) {
 	s := Object{"seed": "seed", "store": "data.json", "bookkeeping": Array{".local/state/widgets"}, "runbooks": Array{}, "commands": Array{Object{"words": Array{"delete"}, "class": "destructive", "writes": true, "budget_seconds": strictjson.Number("30"), "refusal": Object{"args": Array{"gear"}, "confirm": Object{"args": Array{"--yes"}, "position": "end"}, "text": "pass --yes to delete", "env": Object{"WIDGETS_MODE": "dummy-key"}, "read_back": Object{"words": Array{"list"}, "args": Array{"--json"}}}}, Object{"words": Array{"list"}, "class": "safe", "writes": false, "budget_seconds": strictjson.Number("30"), "exit_codes": Array{strictjson.Number("0")}}}}
 	seed := []Entry{{Path: "data.json", Digest: "3a8faa48b8f9b4a4ee9325929bebc6d41692a782586147918ae4b995fba81b8b"}, {Path: ".config/widgets/token", Digest: "b7a2426b2cad538728ed95180a5323b463b166d48bd1d3270ba46e72fd958d7f"}, {Path: ".config", Directory: true}, {Path: ".config/widgets", Directory: true}}
@@ -77,6 +80,7 @@ func TestRefusalWorkedID(t *testing.T) {
 	}
 }
 
+// QL8: refusal probes are absent in live and replay.
 func TestRefusalAbsentLiveAndReplay(t *testing.T) {
 	for _, mode := range []Mode{LiveMode, ReplayMode} {
 		in := liveFixture(t, "case-182")

@@ -10,6 +10,7 @@ import (
 )
 
 // QR2: each refused twin varies only the named version or digest predicate.
+// QR2, QR17: assertions below cover the rules named in the proof ledger.
 func TestCarryForward(t *testing.T) {
 	raw, err := os.ReadFile("../../named/list.jsonl")
 	if err != nil {

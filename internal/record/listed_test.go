@@ -10,6 +10,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
+// QE25: assertions below cover the rules named in the proof ledger.
 func TestListedOfflineDeclarations(t *testing.T) {
 	sub := Object{"subject_file_version": "1.3", "facts": Object{"store_backed": false}, "commands": Array{
 		Object{"words": Array{"read"}, "class": "safe", "probe_opt_outs": Object{"unknown_flag": "accepts arbitrary flags", "long_argument": "takes literal data"}},
@@ -35,6 +36,7 @@ func TestListedOfflineDeclarations(t *testing.T) {
 	}
 }
 
+// QE25: assertions below cover the rules named in the proof ledger.
 func TestListedModeNulls(t *testing.T) {
 	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
 		sub := Object{"live": Object{"commands": Array{}, "mcp": "none"}}
@@ -46,6 +48,7 @@ func TestListedModeNulls(t *testing.T) {
 	}
 }
 
+// QE25: assertions below cover the rules named in the proof ledger.
 func TestListedRefusalFacts(t *testing.T) {
 	refusal := Object{"args": Array{"record"}, "env": Object{"DUMMY_KEY": "synthetic-environment-value"}, "text": "confirmation required", "confirm": Object{"args": Array{"--yes"}, "position": "end"}, "read_back": Object{"words": Array{"read"}, "args": Array{}}}
 	sub := Object{"facts": Object{"store_backed": true}, "commands": Array{Object{"words": Array{"erase"}, "class": "destructive", "refusal": refusal}}}
@@ -73,6 +76,7 @@ func TestListedRefusalFacts(t *testing.T) {
 	}
 }
 
+// QE25, QP23: assertions below cover the rules named in the proof ledger.
 func TestListedRows(t *testing.T) {
 	location := Object{"format": "json", "pointer": "/records"}
 	sub := Object{"commands": Array{
@@ -115,6 +119,7 @@ func TestListedRows(t *testing.T) {
 	}
 }
 
+// QE25: assertions below cover the rules named in the proof ledger.
 func TestListedProbeCounts(t *testing.T) {
 	sub := Object{"facts": Object{"store_backed": Object{"placeholder": "declare store"}}, "commands": Array{Object{"words": Array{}, "class": "safe"}}}
 	p := plan.Plan{Scopes: []rulebook.Scope{"conformance"}}
@@ -139,6 +144,7 @@ func TestListedProbeCounts(t *testing.T) {
 	}
 }
 
+// QE25: assertions below cover the rules named in the proof ledger.
 func TestListedLiveRowsOrder(t *testing.T) {
 	sub := Object{"commands": Array{Object{"words": Array{"read"}, "rows": Object{"offline": Object{"format": "json", "pointer": ""}, "may_be_empty": nil}}}, "live": Object{"commands": Array{}, "mcp": Object{"tools": Array{Object{"name": "reader", "rows": "none"}}}}}
 	p := plan.Plan{Scopes: []rulebook.Scope{"conformance"}, Checks: []plan.Check{

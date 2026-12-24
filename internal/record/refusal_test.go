@@ -7,6 +7,7 @@ import (
 	"testing"
 )
 
+// QE24: assertions below cover the rules named in the proof ledger.
 func TestRefusalActions(t *testing.T) {
 	for _, row := range []struct{ cause, reason, action string }{
 		{"change_not_detectable", "harness_fault", "Rerun. If it repeats, report it with the stored record."},
@@ -29,6 +30,7 @@ func TestRefusalActions(t *testing.T) {
 	}
 }
 
+// QE8, QE9: assertions below cover the rules named in the proof ledger.
 func TestRefusalTarget(t *testing.T) {
 	var keys []Object
 	for _, role := range []string{"read_first", "unconfirmed", "read_refused", "flag", "confirmed", "read_confirmed", "read_last", "read_repeat"} {

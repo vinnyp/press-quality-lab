@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+// QL48: annotations preserve boolean, missing and malformed states separately.
 func TestToolAnnotationStates(t *testing.T) {
 	for _, row := range []struct {
 		name              string

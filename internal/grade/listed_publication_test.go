@@ -16,6 +16,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
+// QE25: assertions below cover the rules named in the proof ledger.
 func TestListedPublishedLive(t *testing.T) {
 	o, d, r := frontFixture(t)
 	doc, approval := frontPlan(t, o, d)
@@ -34,6 +35,7 @@ func TestListedPublishedLive(t *testing.T) {
 	validateListedDocuments(t, strictjson.Array{listedSchemaDocument("record.schema.json", saved.Document()), listedSchemaDocument("json-report.schema.json", r.Report())})
 }
 
+// QE25: assertions below cover the rules named in the proof ledger.
 func TestListedPublishedReplay(t *testing.T) {
 	o, d, r := frontFixture(t)
 	o.Mode, o.PlanOnly, o.ReplayFrom = plan.ReplayMode, false, t.TempDir()+"/set"
@@ -62,6 +64,7 @@ func assertListedLiveRecord(t *testing.T, saved store.Record, report strictjson.
 	}
 }
 
+// QE25: assertions below cover the rules named in the proof ledger.
 func TestListedRejectedRecord(t *testing.T) {
 	o, d, saved := fixture(t)
 	result := &Result{}

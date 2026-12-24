@@ -6,6 +6,8 @@ import (
 	"testing"
 )
 
+// QE24: assertions below cover the rules named in the proof ledger.
+// QL40: row causes keep their reasons and mode-specific next actions.
 func TestRowsActions(t *testing.T) {
 	for _, live := range []bool{false, true} {
 		for _, r := range []struct{ cause, reason, action string }{

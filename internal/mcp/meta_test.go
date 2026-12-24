@@ -115,6 +115,7 @@ func expectedRequestMeta() map[string]any {
 	}
 }
 
+// QL48: stateless requests and discovery carry the required metadata before any fallback.
 func TestStatelessRequestMeta(t *testing.T) {
 	for _, row := range []struct {
 		name, revision string
@@ -171,6 +172,7 @@ func assertMetaMethods(t *testing.T, server *metaServer, methods []string) {
 	}
 }
 
+// QL48: stateless requests and discovery carry the required metadata before any fallback.
 func TestLegacyMetaDiscoveryFallback(t *testing.T) {
 	c, server := metaClient(t, "", false)
 	server.rejectDiscover = true

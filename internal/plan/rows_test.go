@@ -6,6 +6,8 @@ import (
 	"testing"
 )
 
+// QE2, QE7, QP23: assertions below cover the rules named in the proof ledger.
+// QL8, QS13: row locations affect the covered checks only in the declared modes.
 func TestRowsPlacement(t *testing.T) {
 	for _, mode := range []Mode{OfflineMode, LiveMode, ReplayMode} {
 		t.Run(string(mode), func(t *testing.T) {
@@ -80,6 +82,7 @@ func TestRowsPlacement(t *testing.T) {
 	}
 }
 
+// QE2, QE7, QP23: assertions below cover the rules named in the proof ledger.
 func TestToolRowsPlacement(t *testing.T) {
 	for _, mode := range []Mode{LiveMode, ReplayMode} {
 		t.Run(string(mode), func(t *testing.T) {
@@ -120,6 +123,7 @@ func TestToolRowsPlacement(t *testing.T) {
 	}
 }
 
+// QE7, QP23: assertions below cover the rules named in the proof ledger.
 func TestRowsScope(t *testing.T) {
 	s := Object{"commands": Array{Object{"words": Array{"list"}, "rows": Object{"offline": Object{"format": "json", "pointer": ""}, "live": Object{"format": "json", "pointer": ""}, "may_be_empty": "empty account"}}}}
 	for _, mode := range []Mode{OfflineMode, LiveMode, ReplayMode} {

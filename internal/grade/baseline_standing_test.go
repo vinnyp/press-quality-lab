@@ -19,6 +19,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
+// QL4: scoped anchors retain unmeasured entries' standings.
 func TestBaselineStandingLifecycle(t *testing.T) {
 	// QR5: scoped anchors replace only measured entries, including failed ones.
 	for _, legacy := range []bool{false, true} {

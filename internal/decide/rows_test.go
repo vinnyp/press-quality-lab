@@ -11,6 +11,7 @@ import (
 	"time"
 )
 
+// QP22: assertions below cover the rules named in the proof ledger.
 func TestCountRows(t *testing.T) {
 	for _, r := range []struct {
 		name, format, pointer, raw string
@@ -49,6 +50,7 @@ func TestCountRows(t *testing.T) {
 	}
 }
 
+// QP22: assertions below cover the rules named in the proof ledger.
 func TestToolRows(t *testing.T) {
 	for _, r := range []struct {
 		name, source, format, raw string
@@ -70,6 +72,7 @@ func TestToolRows(t *testing.T) {
 	}
 }
 
+// QP23: assertions below cover the rules named in the proof ledger.
 func TestRowsDecision(t *testing.T) {
 	for _, mode := range []plan.Mode{plan.OfflineMode, plan.LiveMode, plan.ReplayMode} {
 		for _, row := range []struct {
@@ -115,6 +118,7 @@ func TestRowsDecision(t *testing.T) {
 	}
 }
 
+// QP23: assertions below cover the rules named in the proof ledger.
 func TestRowsDeterminism(t *testing.T) {
 	for _, row := range []struct {
 		name, a, b                 string
@@ -160,6 +164,7 @@ func TestRowsDeterminism(t *testing.T) {
 	}
 }
 
+// QP23: assertions below cover the rules named in the proof ledger.
 func TestRowsAcrossRuns(t *testing.T) {
 	for _, row := range []struct {
 		name, a, b string
@@ -189,6 +194,7 @@ func TestRowsAcrossRuns(t *testing.T) {
 	}
 }
 
+// QP22: assertions below cover the rules named in the proof ledger.
 func TestRowsStrictBounds(t *testing.T) {
 	for _, row := range []struct {
 		name, raw string
@@ -214,6 +220,7 @@ func TestRowsStrictBounds(t *testing.T) {
 	}
 }
 
+// QP22, QP23: assertions below cover the rules named in the proof ledger.
 func TestRowsMCPDecision(t *testing.T) {
 	for _, probe := range []string{"call", "bounding"} {
 		for _, row := range []struct {
@@ -249,6 +256,7 @@ func TestRowsSurviveOverride(t *testing.T) {
 	}
 }
 
+// QP22: assertions below cover the rules named in the proof ledger.
 func TestRowsUnmodifiedOutput(t *testing.T) {
 	ch := plan.Check{ID: "raw", Mode: plan.LiveMode, Subject: plan.Object{}, Rows: &plan.RowPolicy{Location: subject.RowLocation{Format: "json", Pointer: "/items"}}, Preimage: plan.Object{"family": "determinism", "probe": nil, "expected": nil, "earlier": plan.Array{}, "volatile": plan.Array{plan.Object{"output": plan.Array{plan.Object{"pointer": "/items"}}}}}}
 	e := Evidence{Discovery: &Discovery{}}

@@ -101,6 +101,7 @@ func refusalFixture(t *testing.T) plan.Plan {
 	return p
 }
 
+// QH14, QP5, QP20: assertions below cover the rules named in the proof ledger.
 func TestRefusalRuns(t *testing.T) {
 	p := refusalFixture(t)
 	s := &refusalSource{}
@@ -149,6 +150,7 @@ func TestRefusalRuns(t *testing.T) {
 	}
 }
 
+// QP20: assertions below cover the rules named in the proof ledger.
 func TestRefusalLaunchGuard(t *testing.T) {
 	for _, absent := range []string{"read_first", "unconfirmed", "read_refused", "flag", "confirmed", "read_confirmed", "read_last", "read_repeat"} {
 		t.Run(absent, func(t *testing.T) {
@@ -333,6 +335,7 @@ func TestRefusalControlNotDetected(t *testing.T) {
 	}
 }
 
+// QP20: assertions below cover the rules named in the proof ledger.
 func TestRefusalContinuesAfterFailures(t *testing.T) {
 	p := refusalFixture(t)
 	s := &refusalSource{fail: true}

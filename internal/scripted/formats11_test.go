@@ -11,6 +11,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
+// QT5: behaviour 1.1 validates refusal keys, cut bytes and confined-only controls.
 func TestBehaviourVersions(t *testing.T) {
 	original := readFile(t, kit+"/examples/behaviour-01.json")
 	for _, version := range []string{"1.0", "1.1"} {
@@ -48,6 +49,7 @@ func TestBehaviourVersions(t *testing.T) {
 	}
 }
 
+// QT5: behaviour 1.1 validates refusal keys, cut bytes and confined-only controls.
 func TestBehaviourCutBytes(t *testing.T) {
 	original := readFile(t, kit+"/examples/behaviour-01.json")
 	for _, row := range []struct {
@@ -99,6 +101,7 @@ func TestBehaviourCutBytes(t *testing.T) {
 	}
 }
 
+// QT5: behaviour 1.1 validates refusal keys, cut bytes and confined-only controls.
 func TestBehaviourRefusalGuards(t *testing.T) {
 	original := readFile(t, kit+"/examples/behaviour-01.json")
 	for _, row := range []struct {
@@ -142,6 +145,7 @@ func TestBehaviourRefusalGuards(t *testing.T) {
 	}
 }
 
+// QT5: behaviour 1.1 validates refusal keys, cut bytes and confined-only controls.
 func TestRefusalRunsHaveNoUnconfinedControl(t *testing.T) {
 	// QT5: a violating form keeps its positive control, except on a refusal run.
 	original := readFile(t, kit+"/examples/behaviour-01.json")

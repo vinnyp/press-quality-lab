@@ -12,6 +12,7 @@ func fixture() Condition {
 	return Condition{Served: "served", Forwarded: []string{"z", "a"}, Model: "model", Text: "find", Acceptable: []string{"a"}, Framing: "frame", DeclaredCount: 16, Rulebook: "1.0", CollectorRevision: 1}
 }
 
+// LS11: a changed served-list digest changes the condition and pool identity.
 func TestConditionComponents(t *testing.T) {
 	base := fixture()
 	original, err := base.Pool("check")

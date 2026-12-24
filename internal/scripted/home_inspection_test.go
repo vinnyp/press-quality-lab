@@ -135,6 +135,7 @@ func collectInspectionFixture(t *testing.T, inspection, change string) (plan.Pla
 	return p, checks
 }
 
+// QT4: home inspection is validated and scoped to the unconfirmed call.
 func TestHomeInspectionShape(t *testing.T) {
 	_, b := inspectionFixture(t, "")
 	for _, value := range []any{nil, "unknown", true, number("1")} {
@@ -162,6 +163,7 @@ func TestHomeInspectionShape(t *testing.T) {
 }
 
 // Keep a non-refusal run beside the unconfirmed call to prove the flag's boundary.
+// QT4: home inspection is validated and scoped to the unconfirmed call.
 func TestHomeInspectionOtherCheck(t *testing.T) {
 	_, b := inspectionFixture(t, "")
 	h := decode(t, []byte(passing))

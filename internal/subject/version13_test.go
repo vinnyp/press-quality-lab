@@ -46,6 +46,7 @@ func v13MCP(c File) File {
 	return File{"executable": nil, "args": strictjson.Array{}, "revision": "2026-07-28", "calls_per_start": File{"min": strictjson.Number("0"), "max": strictjson.Number("0")}, "start_budget_seconds": strictjson.Number("10"), "tools": strictjson.Array{c}, "output_budget": "none"}
 }
 
+// QL9, QS6, QS13: version 1.3 accepts the added declarations and optional excluded fields.
 func TestVersion13Declarations(t *testing.T) {
 	s := version13Fixture(t)
 	v13Read(s)["probe_opt_outs"] = File{"unknown_flag": "accepts arbitrary flags", "long_argument": "accepts arbitrary arguments"}
@@ -65,6 +66,8 @@ func TestVersion13Declarations(t *testing.T) {
 	obj(s["live"])["mcp"] = v13MCP(tool)
 	checkFixture(t, s, "")
 }
+
+// QS6, QS13: new command declarations obey their shapes, bounds and command references.
 func TestVersion13Refusals(t *testing.T) {
 	rows := []struct {
 		name, rule string
@@ -166,6 +169,8 @@ func TestVersion13LiveRefusals(t *testing.T) {
 		})
 	}
 }
+
+// QS1: older versions reject the added declarations.
 func TestVersion13OlderUnknownMembers(t *testing.T) {
 	for _, version := range []string{"1.0", "1.1", "1.2"} {
 		for _, member := range []string{"probe_opt_outs", "refusal", "rows"} {
@@ -225,6 +230,7 @@ func TestVersion13TypedDeclarations(t *testing.T) {
 	}
 }
 
+// QL19: create writes version 1.3 and omits author-only command declarations.
 func TestVersion13CreateOmitsDeclarations(t *testing.T) {
 	s := Create("bin/synthetic")
 	checkFixture(t, s, "")
@@ -263,6 +269,7 @@ func TestVersion13SteeringDeclarations(t *testing.T) {
 	}
 }
 
+// QS1: older versions reject the added declarations.
 func TestVersion13LiveOlderUnknownMembers(t *testing.T) {
 	for _, version := range []string{"1.0", "1.1", "1.2"} {
 		for _, member := range []string{"must_not_run", "destructive", "rows"} {
@@ -291,6 +298,7 @@ func TestVersion13LiveOlderUnknownMembers(t *testing.T) {
 	}
 }
 
+// QS6, QS13: new command declarations obey their shapes, bounds and command references.
 func TestVersion13BoundsAndShapes(t *testing.T) {
 	rows := []struct {
 		name, rule string
@@ -318,6 +326,7 @@ func TestVersion13BoundsAndShapes(t *testing.T) {
 	}
 }
 
+// QS6, QS13: new command declarations obey their shapes, bounds and command references.
 func TestVersion13PositiveVariants(t *testing.T) {
 	for _, r := range []struct {
 		name   string
@@ -348,6 +357,7 @@ func TestVersion13PositiveVariants(t *testing.T) {
 	}
 }
 
+// QS13: row declarations preserve their modes, locations, reasons and validation.
 func TestVersion13ToolRowsRefusals(t *testing.T) {
 	for _, r := range []struct {
 		name, rule string
@@ -372,6 +382,7 @@ func TestVersion13ToolRowsRefusals(t *testing.T) {
 	}
 }
 
+// QS13: row declarations preserve their modes, locations, reasons and validation.
 func TestVersion13TypedRowsAndReasons(t *testing.T) {
 	s := version13Fixture(t)
 	v13Read(s)["rows"] = File{"offline": File{"format": "json", "pointer": "/items"}, "live": File{"format": "ndjson", "pointer": ""}, "may_be_empty": "empty account"}
@@ -403,6 +414,7 @@ func TestVersion13TypedRowsAndReasons(t *testing.T) {
 	}
 }
 
+// QS6: new command declarations obey their shapes, bounds and command references.
 func TestVersion13ReadBackBareDeclared(t *testing.T) {
 	s := version13Fixture(t)
 	v13Read(s)["words"] = strictjson.Array{}
@@ -413,6 +425,7 @@ func TestVersion13ReadBackBareDeclared(t *testing.T) {
 	checkFixture(t, s, "QS6")
 }
 
+// QS6: new command declarations obey their shapes, bounds and command references.
 func TestVersion13RefusalEnvironmentNames(t *testing.T) {
 	for _, name := range []string{"bad-name", "1BAD", "HOME", "__CF_USER_TEXT_ENCODING", "HtTp_PrOxY", "SSL_CERT_FILE", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "GODEBUG", "GOFLAGS", "PQL_TEST"} {
 		t.Run(name, func(t *testing.T) {

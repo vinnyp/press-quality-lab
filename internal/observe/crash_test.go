@@ -2,6 +2,7 @@ package observe
 
 import "testing"
 
+// QP19: assertions below cover the rules named in the proof ledger.
 func TestProbeCrashSignatures(t *testing.T) {
 	rows := []struct{ name, stderr, why string }{
 		{"go_panic", "panic: broken\ngap\ngoroutine 12 [running]:\n", "go"},
@@ -45,6 +46,7 @@ func TestProbeCrashSignatures(t *testing.T) {
 	}
 }
 
+// QP19: assertions below cover the rules named in the proof ledger.
 func TestProbeCrashEnds(t *testing.T) {
 	for _, row := range []struct {
 		name string

@@ -8,6 +8,7 @@ import (
 	"testing"
 )
 
+// QH25: assertions below cover the rules named in the proof ledger.
 func TestRefusalPartialInspection(t *testing.T) {
 	home := t.TempDir()
 	if err := os.Mkdir(filepath.Join(home, "blocked"), 0700); err != nil {

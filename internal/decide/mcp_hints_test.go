@@ -7,6 +7,7 @@ import (
 	"time"
 )
 
+// QL66: hint comparisons apply to declared tools independently of whether they run.
 func TestMCPHints(t *testing.T) {
 	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
 		for _, kind := range []string{"reader", "local_writer", "writer", "destructive"} {
@@ -63,6 +64,7 @@ func hintName(v any) string {
 	return "invalid"
 }
 
+// QL42, QL68: gap outcomes precede collection faults and final overrides.
 func TestExclusionGapPrecedesOverrides(t *testing.T) {
 	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
 		ch := plan.Check{Mode: mode, Subject: plan.Object{"binary": plan.Object{"placeholder": "missing"}}, Preimage: plan.Object{"family": "exclusion", "probe": "gap"}}
@@ -74,6 +76,7 @@ func TestExclusionGapPrecedesOverrides(t *testing.T) {
 	}
 }
 
+// QL42, QL66: listing failures precede contradictions and duplicate entries can contradict.
 func TestMCPHintPrecedenceAndDuplicates(t *testing.T) {
 	ch := plan.Check{Mode: plan.LiveMode, Subject: plan.Object{}, Preimage: plan.Object{"family": "mcp", "probe": "hints", "expected": nil, "earlier": plan.Array{}, "parameters": plan.Object{"tools": plan.Array{plan.Object{"name": "writer", "remote_effect": "writes"}}}}}
 	for _, row := range []struct {

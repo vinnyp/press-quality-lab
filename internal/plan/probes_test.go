@@ -9,6 +9,8 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
+// QE2, QE7, QP1, QP15: assertions below cover the rules named in the proof ledger.
+// QS6: opt-outs remove the named argument probes, including flag_named.
 func TestProbePlacement(t *testing.T) {
 	for _, row := range []struct {
 		name  string
@@ -64,6 +66,7 @@ func TestProbePlacement(t *testing.T) {
 	}
 }
 
+// QE2: assertions below cover the rules named in the proof ledger.
 func TestProbeWorkedID(t *testing.T) {
 	const preimage = `{"bookkeeping":[".local/state/widgets"],"budget_seconds":30,"dimension":"graceful-failure","earlier":[],"env":{"WIDGETS_OFFLINE":"6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"},"expected":null,"index":null,"offline_args":["--offline"],"parameters":{"exit_codes":null,"flag":"--pql-no-such-flag-7b3e"},"path":null,"predicate":null,"probe":"unknown_flag","runbook":null,"scheme":"pql-check-id-1","seed":"c7456dbd3a1fad65c51397e7f49302cba427ae628dd816e9f3b289439c01ff4a","step":null,"store":"data.json","words":["list"]}`
 	value, ok := strictjson.Read([]byte(preimage), strictjson.Bounds{Bytes: 4096, Depth: 32, NumberChars: 32, ExponentDigits: 4}, nil)
@@ -90,6 +93,7 @@ func TestProbeWorkedID(t *testing.T) {
 	t.Fatal("unknown-flag check missing")
 }
 
+// QP1: assertions below cover the rules named in the proof ledger.
 func TestProbeDeclarationOrder(t *testing.T) {
 	sub := Object{"facts": Object{"store_backed": true}, "commands": Array{Object{"words": Array{"list"}, "class": "safe", "writes": true}, Object{"words": Array{}, "class": "safe", "writes": false}, Object{"words": Array{"last"}, "class": "safe", "writes": false}}, "runbooks": Array{}}
 	p, err := Build(Input{Subject: sub, Scopes: []rulebook.Scope{rulebook.ConformanceScope}})

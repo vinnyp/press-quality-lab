@@ -78,6 +78,7 @@ func assertInspectionDecision(t *testing.T, p plan.Plan, checks []collect.Check,
 	}
 }
 
+// QT4: unfinished inspection preserves changes and earlier deciding failures.
 func TestHomeInspectionDecision(t *testing.T) {
 	for _, row := range []struct{ inspection, change, outcome, cause string }{
 		{"", "", "held", ""}, {"finished", "", "held", ""},

@@ -21,6 +21,7 @@ func TestLiveHintPlacement(t *testing.T) {
 	}
 }
 
+// QE3: assertions below cover the rules named in the proof ledger.
 func TestLiveExcludedCommand(t *testing.T) {
 	for _, mode := range []Mode{LiveMode, ReplayMode} {
 		in := liveFixture(t, "case-184")
@@ -54,6 +55,7 @@ func TestLiveExcludedCommand(t *testing.T) {
 	}
 }
 
+// QE3: assertions below cover the rules named in the proof ledger.
 func TestLiveExcludedToolAndGap(t *testing.T) {
 	for _, mode := range []Mode{LiveMode, ReplayMode} {
 		in := liveFixture(t, "case-184")
@@ -100,6 +102,7 @@ func TestLiveExcludedToolAndGap(t *testing.T) {
 	}
 }
 
+// QE3: assertions below cover the rules named in the proof ledger.
 func TestLiveExclusionRoutes(t *testing.T) {
 	for _, mode := range []Mode{LiveMode, ReplayMode} {
 		for _, word := range []string{"sync", "list", "search", "count"} {

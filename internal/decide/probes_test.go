@@ -8,6 +8,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
+// QO5, QP16, QP17, QP18: assertions below cover the rules named in the proof ledger.
 func TestProbeRows(t *testing.T) {
 	good := observe.Run{Markers: observe.Markers{Confinement: true}}
 	reject := good
@@ -56,6 +57,7 @@ func TestProbeRows(t *testing.T) {
 	}
 }
 
+// QO7, QP15: assertions below cover the rules named in the proof ledger.
 func TestProbeRunPrecedence(t *testing.T) {
 	good := observe.Run{Markers: observe.Markers{Confinement: true}}
 	for _, probe := range []string{"unknown_flag", "flag_named", "long_argument"} {
@@ -148,6 +150,7 @@ func TestProbeOrdering(t *testing.T) {
 	}
 }
 
+// QP15: assertions below cover the rules named in the proof ledger.
 func TestProbeUnconfinedTargetPrecedesFailedControl(t *testing.T) {
 	for _, probe := range []string{"unknown_flag", "flag_named", "long_argument"} {
 		ch := plan.Check{Preimage: plan.Object{"probe": probe}}
@@ -158,6 +161,7 @@ func TestProbeUnconfinedTargetPrecedesFailedControl(t *testing.T) {
 	}
 }
 
+// QP15, QP19: assertions below cover the rules named in the proof ledger.
 func TestProbeOrdinaryFailure(t *testing.T) {
 	for _, probe := range []string{"unknown_flag", "flag_named", "long_argument"} {
 		ch := plan.Check{Preimage: plan.Object{"probe": probe}}

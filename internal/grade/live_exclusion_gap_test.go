@@ -9,6 +9,7 @@ import (
 	"testing"
 )
 
+// QL36, QL68: fixed gaps survive home changes and a relay end.
 func TestExclusionGapSurvivesHomeAndRelay(t *testing.T) {
 	ch := plan.Check{ID: "gap", Mode: plan.LiveMode, Subject: plan.Object{}, Preimage: plan.Object{"family": "exclusion", "probe": "gap", "earlier": plan.Array{}}}
 	want := decide.Resolve(ch, observe.Controls{}, decide.Evidence{})
