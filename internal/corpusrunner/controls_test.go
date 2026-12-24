@@ -508,8 +508,16 @@ func TestPlaceholderCorpus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The case preimages and input evidence add three placeholder outcomes for
+	// each of bare, account, count and list. The add command's ordinary run
+	// fails, so its three outcomes are precondition_unmet, not placeholders.
+	// QS5 blocks all twelve directly for binary/seed/store; account's class
+	// blocks its three directly, leaving nine overrides. Other placeholders
+	// add twelve overrides. The store_backed placeholder cases add none (QP1).
+	// Case 780 has seven held checks on always-applicable dimensions:
+	// discovery, bare, four exit-code checks and planted secret (all overrides).
 	wantCounts := map[string][2]int{
-		"case-022": {0, 18}, "case-060": {29, 0}, "case-061": {28, 1}, "case-062": {28, 1}, "case-063": {4, 17}, "case-064": {1, 18}, "case-065": {1, 18}, "case-066": {0, 19}, "case-091": {1, 12},
+		"case-022": {0, 18 + 12}, "case-060": {29 + 12, 0}, "case-061": {28 + 12, 1}, "case-062": {28 + 12, 1}, "case-063": {4 + 3, 17 + 9}, "case-064": {1, 18 + 12}, "case-065": {1, 18 + 12}, "case-066": {0, 19}, "case-091": {1, 12}, "case-780": {0, 7},
 	}
 	cases := 0
 	for _, entry := range entries {
@@ -541,8 +549,8 @@ func TestPlaceholderCorpus(t *testing.T) {
 			t.Logf("%s level_two=%d override=%d", c.ID, counts["level_two"], counts["override"])
 		}
 	}
-	if cases != 9 {
-		t.Fatalf("placeholder cases %d, want 9", cases)
+	if cases != 10 {
+		t.Fatalf("placeholder cases %d, want 10", cases)
 	}
 }
 

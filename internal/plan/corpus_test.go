@@ -3,15 +3,18 @@
 package plan
 
 import (
+	"crypto/sha256"
 	"encoding/json"
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"github.com/vinnyp/press-quality-lab/internal/jcs"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
@@ -136,6 +139,10 @@ func TestCorpus(t *testing.T) {
 				required = append(required, ch.Required)
 			}
 			want := oracle(t, filepath.Join(source, "preimages.json"))
+			additions, addedRequired := argumentProbeExpectations(t, s, c.Input.Scope, obj(want))
+			for id, pre := range additions {
+				obj(want)[id] = pre
+			}
 			if len(pres) != len(got.Checks) {
 				t.Fatal("duplicate planned check id")
 			}
@@ -160,6 +167,10 @@ func TestCorpus(t *testing.T) {
 				o := obj(v)
 				byID[text(o["id"])] = o
 			}
+			for _, r := range addedRequired {
+				expected = append(expected, r)
+				byID[text(obj(r)["id"])] = r
+			}
 			actual := map[string]any{}
 			for _, v := range required {
 				o := obj(v)
@@ -175,6 +186,30 @@ func TestCorpus(t *testing.T) {
 				keys[canonical(t, k)] = true
 			}
 			for _, ch := range got.Checks {
+				if added := obj(additions[ch.ID]); added != nil {
+					names := Array{}
+					for name := range obj(added["env"]) {
+						names = append(names, name)
+					}
+					sort.Slice(names, func(i, j int) bool { return text(names[i]) < text(names[j]) })
+					targetWords := append(Array{}, arr(added["words"])...)
+					argument := "--pql-no-such-flag-7b3e"
+					if added["probe"] == "long_argument" {
+						argument = strings.Repeat("a", 4096)
+					}
+					expectedKeys := Array{}
+					for _, words := range []Array{arr(added["words"]), append(targetWords, argument)} {
+						expectedKeys = append(expectedKeys, Object{"words": words, "offline_args": added["offline_args"], "env": names, "home": "seed", "runbook": nil, "step": nil, "computation": nil})
+					}
+					actualKeys := Array{}
+					for _, k := range ch.Keys {
+						actualKeys = append(actualKeys, k)
+					}
+					if canonical(t, actualKeys) != canonical(t, expectedKeys) {
+						t.Fatal("argument probe keys differ")
+					}
+					continue
+				}
 				for _, key := range ch.Keys {
 					if key["computation"] != nil && len(arr(obj(obj(ch.Preimage["expected"])["computation"])["captures"])) > 0 {
 						continue
@@ -219,4 +254,68 @@ func normalize(v any) any {
 		return a
 	}
 	return v
+}
+
+// argumentProbeExpectations extends sealed 1.0 preimages by QP1 and QS5/QS6,
+// using only subject declarations and the sealed identity context, never Build.
+func argumentProbeExpectations(t *testing.T, s Object, scopes []string, sealed Object) (Object, Array) {
+	t.Helper()
+	pres, required := Object{}, Array{}
+	included := false
+	for _, scope := range scopes {
+		included = included || scope == "conformance"
+	}
+	if !included || obj(s["facts"])["store_backed"] != true {
+		return pres, required
+	}
+	var context Object
+	for _, v := range sealed {
+		if pre := obj(v); pre["probe"] == "discovery" {
+			context = pre
+		}
+	}
+	if context == nil {
+		t.Fatal("sealed identity context absent")
+	}
+	for _, value := range arr(s["commands"]) {
+		c := obj(value)
+		_, pending := c["class"].(Object)
+		if c["class"] != "safe" && !pending {
+			continue
+		}
+		args, env := Array{}, Object{}
+		for _, value := range arr(s["offline"]) {
+			setting := obj(value)
+			for _, words := range arr(setting["applies_to"]) {
+				if canonical(t, words) != canonical(t, c["words"]) {
+					continue
+				}
+				args = append(args, arr(setting["args"])...)
+				for name, value := range obj(setting["env"]) {
+					env[name] = fmt.Sprintf("%x", sha256.Sum256([]byte(text(value))))
+				}
+				break
+			}
+		}
+		for _, spec := range []struct{ probe, dimension, opt string }{
+			{"unknown_flag", "graceful-failure", "unknown_flag"},
+			{"flag_named", "error-message-quality", "unknown_flag"},
+			{"long_argument", "robustness", "long_argument"},
+		} {
+			if obj(c["probe_opt_outs"])[spec.opt] != nil {
+				continue
+			}
+			parameters := Object{"exit_codes": c["exit_codes"]}
+			if spec.probe == "long_argument" {
+				parameters["length"] = strictjson.Number("4096")
+			} else {
+				parameters["flag"] = "--pql-no-such-flag-7b3e"
+			}
+			pre := Object{"scheme": "pql-check-id-1", "probe": spec.probe, "runbook": nil, "step": nil, "index": nil, "earlier": Array{}, "dimension": spec.dimension, "predicate": nil, "path": nil, "words": c["words"], "offline_args": args, "env": env, "budget_seconds": c["budget_seconds"], "seed": context["seed"], "store": s["store"], "bookkeeping": context["bookkeeping"], "parameters": parameters, "expected": nil}
+			id := fmt.Sprintf("%x", sha256.Sum256([]byte(canonical(t, pre))))
+			pres[id] = pre
+			required = append(required, Object{"id": id, "kind": "plain", "dimension": spec.dimension, "record": nil, "crediting": spec.probe != "long_argument", "empty_satisfiable": false, "asserts_emptiness": false, "precondition": nil, "declared_count": nil, "condition": nil, "condition_a": nil})
+		}
+	}
+	return pres, required
 }

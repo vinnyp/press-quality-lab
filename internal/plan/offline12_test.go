@@ -109,9 +109,9 @@ func TestOffline12Corpus(t *testing.T) {
 			liveDiff(t, "required", required, want)
 		})
 	}
-	// Collection 1.3 adds the version 1.2 steering-ignored case and its 1.1 control.
-	if checked != 146 {
-		t.Fatalf("offline corpus: %d cases, want 146", checked)
+	// The active 1.4 kit includes the bad-input, refusal and row-count cases.
+	if checked != 208 {
+		t.Fatalf("offline corpus: %d cases, want 208", checked)
 	}
 	t.Logf("compared %d migrated offline id and required sets", ran)
 }
