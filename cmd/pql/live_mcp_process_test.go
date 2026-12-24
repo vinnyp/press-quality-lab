@@ -413,8 +413,8 @@ func u15gScenario(t *testing.T, source observe.LiveSource, home string) {
 				t.Fatalf("exact name lost: %+v", run.Live)
 			}
 		case "U15GMissingName", "U15GNonstringName":
-			if run.Live == nil || !run.Live.MCP.Faulted {
-				t.Fatalf("missing protocol fault: %+v", run.Live)
+			if run.Live == nil || !run.Live.MCP.NamelessEntry || run.Live.MCP.Faulted {
+				t.Fatalf("nameless entry not told from a protocol fault: %+v", run.Live)
 			}
 		case "U15GForcedHandshake":
 			if key["kind"] == "server_start" {
