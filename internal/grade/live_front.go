@@ -40,7 +40,7 @@ func liveDeclarations(o Options, s subject.File, masker *record.Masker) ([]store
 func liveDeclarationsWithCredentials(o Options, s subject.File, masker *record.Masker, checkAgent, checkClaude func() error) ([]store.Binding, error) {
 	refuse := func(rule, cause string) ([]store.Binding, error) { return nil, failure(2, rule, cause) }
 	l := subjectObject(s["live"])
-	if s["subject_file_version"] != "1.1" && s["subject_file_version"] != "1.2" {
+	if s["subject_file_version"] != "1.1" && s["subject_file_version"] != "1.2" && s["subject_file_version"] != "1.3" {
 		return refuse("QL9", "live_declarations_missing")
 	}
 	for _, name := range []string{"base_url", "origin", "base_path"} {
