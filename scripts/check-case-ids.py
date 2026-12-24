@@ -228,6 +228,23 @@ def check_listed(case):
         raise ValueError(case["id"] + ": listed members null or not against QE25: " + ", ".join(wrong))
 
 
+def check_anchor_standings(case):
+    """QR5: the keys of `standings` are exactly the check ids of `baseline.entries`. An anchor case's
+    expected standings are the baseline the run writes, whose entries are the judge's anchor output; a
+    `grade` case describes a baseline it was given, so it is not held to this."""
+    standing = case["expect"].get("baseline_standing")
+    if case["input"].get("request") != "anchor" or standing is None:
+        return
+    anchor = (case["expect"].get("judge_output") or {}).get("anchor")
+    if anchor is None:
+        raise ValueError(case["id"] + ": expected baseline standings, but the judge output has no anchor")
+    written = {entry["check_id"] for entry in anchor["baseline"]["entries"]}
+    standings = set(standing["entries"])
+    if standings != written:
+        raise ValueError(case["id"] + ": baseline standings differ from the anchor's entries against QR5: missing "
+                         + ", ".join(sorted(written - standings)) + "; extra " + ", ".join(sorted(standings - written)))
+
+
 def check(cases):
     if not cases.exists() and not cases.is_symlink():
         raise ValueError("no judge-checked cases checked")
@@ -238,6 +255,7 @@ def check(cases):
         if case["kind"] != "judge-checked":
             continue
         checked += 1
+        check_anchor_standings(case)
         preimages = ids.load(directory / "preimages.json")
         record = ids.load(directory / "input.json")
         check_pairing(record, preimages)

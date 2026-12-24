@@ -335,6 +335,38 @@ class OfflineProbeControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "QE25"):
                 case_ids.check_listed(wrong)
 
+    def test_anchor_standings_cover_the_written_baseline(self):
+        def anchor_case(request='anchor', drop=0, extra=False):
+            ents = [dict(check_id=c) for c in ('a' * 64, 'b' * 64, 'c' * 64)]
+            standings = {e['check_id']: dict(standing='flagged') for e in ents}
+            for _ in range(drop):
+                standings.popitem()
+            if extra:
+                standings['d' * 64] = dict(standing='flagged')
+            return dict(id='case-x', input=dict(request=request),
+                        expect=dict(judge_output=dict(anchor=dict(baseline=dict(entries=ents))), baseline_standing=dict(overall='flagged', entries=standings)))
+        case_ids.check_anchor_standings(anchor_case())
+        with self.assertRaisesRegex(ValueError, 'QR5'):
+            case_ids.check_anchor_standings(anchor_case(drop=1))
+        with self.assertRaisesRegex(ValueError, 'QR5'):
+            case_ids.check_anchor_standings(anchor_case(extra=True))
+        # a grade case describes a baseline it was given, and may differ
+        case_ids.check_anchor_standings(anchor_case(request='grade', drop=1))
+        none_case = anchor_case()
+        none_case['expect']['baseline_standing'] = None
+        case_ids.check_anchor_standings(none_case)
+        no_anchor = anchor_case()
+        no_anchor['expect']['judge_output']['anchor'] = None
+        with self.assertRaisesRegex(ValueError, 'no anchor'):
+            case_ids.check_anchor_standings(no_anchor)
+
+    def test_kit_anchor_cases_hold_every_entry(self):
+        # case 143's expected standings once lacked the checks of the probes added later
+        for path in sorted((KIT / 'cases').glob('*/case.json')):
+            case = json.loads(path.read_text())
+            if case['kind'] == 'judge-checked':
+                case_ids.check_anchor_standings(case)
+
     def test_null_seed_has_no_content(self):
         pre, subject, recording, runs, seed = self.refusal_fixture()
         (seed / 'data.db').write_bytes(b'data')

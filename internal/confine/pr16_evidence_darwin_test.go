@@ -16,6 +16,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -65,6 +66,15 @@ func productionFixture(t *testing.T) *productionScenario {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(filepath.Dir(file), "bin/subject"), data, 0700); err != nil {
+		t.Fatal(err)
+	}
+	// Collection 1.4 probes every command with a flag and a long argument, and `add` needs a name, so the
+	// fixture takes the 1.4 kit's own case-069 subject file, which opts `add` out of both.
+	subject, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-069/subject.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, subject, 0600); err != nil {
 		t.Fatal(err)
 	}
 	return &productionScenario{file: file, launcher: launcher}
