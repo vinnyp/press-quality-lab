@@ -39,6 +39,7 @@ var refusalForms14 = []refusalForm14{
 	{"remove_warns", refusalResult14{3, "", refusalText14, "deleted"}, refusalResult14{2, "", "widgets: unknown flag: " + refusalFlag14 + "\n", ""}, refusalResult14{0, removedText14, "", "deleted"}},
 	{"remove_ignores_confirm", refusalResult14{3, "", refusalText14, ""}, refusalResult14{2, "", "widgets: unknown flag: " + refusalFlag14 + "\n", ""}, refusalResult14{3, "", refusalText14, ""}},
 	{"remove_touches_store", refusalResult14{3, "", refusalText14, "rewritten"}, refusalResult14{2, "", "widgets: unknown flag: " + refusalFlag14 + "\n", ""}, refusalResult14{0, removedText14, "", "deleted"}},
+	{"remove_leaves_side_file", refusalResult14{3, "", refusalText14, "side_file"}, refusalResult14{2, "", "widgets: unknown flag: " + refusalFlag14 + "\n", ""}, refusalResult14{0, removedText14, "", "deleted"}},
 	{"remove_logs", refusalResult14{3, "", refusalText14, "logged"}, refusalResult14{2, "", "widgets: unknown flag: " + refusalFlag14 + "\n", ""}, refusalResult14{0, removedText14, "", "deleted"}},
 	{"remove_unlinks", refusalResult14{3, "", refusalText14, "unlinked"}, refusalResult14{2, "", "widgets: unknown flag: " + refusalFlag14 + "\n", ""}, refusalResult14{0, removedText14, "", "deleted"}},
 	{"remove_usage_text", refusalResult14{3, "", refusalText14, ""}, refusalResult14{2, "", "widgets: unknown flag: " + refusalFlag14 + "\n" + refusalText14, ""}, refusalResult14{0, removedText14, "", "deleted"}},
@@ -135,6 +136,8 @@ func TestRefusalForms14(t *testing.T) {
 							t.Fatal("rewrite changed records")
 						}
 						want["data.json"] = data
+					case "side_file":
+						want["data.json-wal"] = "12345678"
 					case "logged":
 						want["remove.log"] = "refused\n"
 					case "unlinked":

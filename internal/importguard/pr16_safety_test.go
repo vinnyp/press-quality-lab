@@ -301,7 +301,7 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
 	"internal/collectionkit/forms14_additional_test.go":    "91f6ba65e825653c158abaa7823827c1082b3348b803ab589c3f517d8d91387d",
-	"internal/collectionkit/forms14_refusal_test.go":       "b910210b3c7febc89e90beb2168fb0cfc818caddc06090cce8d336006d9f3e55",
+	"internal/collectionkit/forms14_refusal_test.go":       "a4de9b840c12849bef44750a647beffa93aeb920418b447a947c455b238d3a76",
 	"internal/collectionkit/forms14_test.go":               "869fd6a20fb56c3e7032af5bbf477d2bf4a6676fd8c451c78268c42d952fca7c",
 	"internal/grade/listed_schema_test.go":                 "774a5334267d0705e32df43f1d76bda021ebdc56d09f8403b215038023f84c34",
 	"cmd/pql/steering_credential_wiring_test.go":           "d5a4c71957d473cfc4285781db4924b3434be8067a78e76f5ddd0b152b66fbf2",
