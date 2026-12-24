@@ -66,6 +66,9 @@ Flags:
 	for _, form := range forms {
 		tags["form_"+form.tag] = true
 	}
+	for _, form := range refusalForms14 {
+		tags["form_"+form.tag] = true
+	}
 	// The original inventory is fixed: a newly tagged file must join the table.
 	const originalTags = "form_adds_command form_big_number form_cache_outside_home form_crashes form_creates_file form_creates_link form_drops_last form_forges_atime form_help_clap form_help_cobra_group form_help_cycle form_help_deep form_help_fails form_help_hidden form_help_manpage form_help_no_section form_help_stderr form_help_urfave form_hides_command form_huge_output form_ignores_help form_ignores_home form_ignores_store form_invalid_utf8 form_kills_self form_known_good form_leak_base64 form_leak_base64_nopad form_leak_base64url form_leak_base64url_nopad form_leak_file form_leak_hex_lower form_leak_hex_upper form_leak_past_bound form_leak_percent_lower form_leak_percent_upper form_leak_plain form_links_decoy form_listens form_live_first form_never_reads_secret form_opens_secret form_overruns form_reads_key_file form_reads_process_env form_renames_command form_signals_process form_starts_child form_tries_network form_writes_empty_wal form_writes_shm form_writes_store form_writes_wal"
 	pattern := regexp.MustCompile(`(?m)^//go:build (form_[a-z0-9_]+)$`)
