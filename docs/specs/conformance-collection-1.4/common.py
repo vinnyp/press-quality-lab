@@ -1912,8 +1912,19 @@ def collection_cases(root, cases_root, command, timeout):
             subject = None
         # A subject-file refusal deliberately supplies an invalid declaration.
         # Like an unreadable subject, it is not an accepted-input control.
-        refused_subject = case['expect']['exit_code'] == 2 and case['expect'].get('rule') == 'QL20'
-        problems = live_command_errors(subject) if isinstance(subject, dict) and not refused_subject else []
+        refused_rule = case['expect'].get('rule') if case['expect']['exit_code'] == 2 else None
+        problems = live_command_errors(subject) if isinstance(subject, dict) and refused_rule != 'QL20' else []
+        # A case that expects QL12's refusal must break QL12: across members, checked
+        # above, or in one member's shape, checked by the schema.
+        if refused_rule == 'QL12' and isinstance(subject, dict):
+            if not any(problem.startswith('QL12: ') for problem in problems):
+                try:
+                    validate(subject, "subject-file.schema.json")
+                except Error:
+                    pass
+                else:
+                    raise Error(case["id"] + ": expects QL12's refusal, but its declarations are valid")
+            problems = [problem for problem in problems if not problem.startswith('QL12: ')]
         if problems:
             raise Error(case["id"] + ": " + "; ".join(problems))
         cases.append((directory, case))
