@@ -817,7 +817,7 @@
   2. `not_held` with `predicate`, when a tool whose `remote_effect` is `writes` lists `readOnlyHint` true, or a tool declared `destructive` `true` lists `destructiveHint` false. The next action names both causes: a wrong hint, or a reader the file declares as a writer to keep it from running, for which `must_not_run` is the declaration (QL12). When the listing names one tool more than once, any of its entries can contradict;
   3. otherwise held.
 
-  A hint that is missing or malformed, a tool with no `destructive`, and a tool whose `remote_effect` is a placeholder are listed (QE25) and never decide the check.
+  Step 2 makes two separate comparisons for each tool: `remote_effect` with `readOnlyHint`, and `destructive` with `destructiveHint`. A comparison with a side that is missing, malformed or a placeholder contradicts nothing, and the tool is listed (QE25). The tool's other comparison is still made: a tool whose `remote_effect` is `writes`, that has no `destructive` and lists `readOnlyHint` true, is `not_held`.
 - **QL67. What must not run.** A command or tool whose entry declares `must_not_run` (QL12) is never run in a live grade and never replayed, except that discovery asks the command for its help (QL44).
   - **What leaves.** Every generated check that would run it, and every runbook with a step that uses it, leaves the live and replay required sets. One rule covers direct commands, tool calls, the error-path arms and the sync family:
     - when it is the sync command, every sync check and the store run of source label leave;

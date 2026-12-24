@@ -156,7 +156,7 @@ What these numbers do not show:
     1. not observed, `listing_incomplete`, when the start or the listing crashed, ran past its budget, held a malformed message, returned an error or did not reach its end;
     2. `not_held`, `predicate`, when a tool whose `remote_effect` is `writes` lists `readOnlyHint` `true`, or a tool declared `destructive` `true` lists `destructiveHint` `false`. Its next action names both causes: a wrong hint, or a reader declared as a writer to keep it from running (C22 is the declaration for that);
     3. otherwise held.
-  - A missing hint, one that is not a boolean, a tool with no `destructive` and a `remote_effect` that is a placeholder are listed and change nothing here.
+  - Each tool gets two separate comparisons. One with a side that is missing, malformed or a placeholder contradicts nothing and is listed; the tool's other comparison is still made.
   - Its target is the server start that `listing` targets.
 - **C21. QL48** gains the listing's hints, each kept as true, false, missing or malformed.
 
