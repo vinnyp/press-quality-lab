@@ -17,7 +17,7 @@ import (
 func TestBehaviourSealedAcceptance(t *testing.T) {
 	root := behaviourRoot(t)
 	files, err := filepath.Glob(root + "/docs/specs/conformance-collection-1.4/behaviour/*.json")
-	if err != nil || len(files) != 86 {
+	if err != nil || len(files) != 87 {
 		t.Fatalf("recordings=%d error=%v", len(files), err)
 	}
 	for _, file := range files {

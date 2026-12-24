@@ -356,7 +356,7 @@ func TestParityUnservedReplay(t *testing.T) {
 		}
 	}
 	t.Logf("replayed=%d unservable=%d", served, unservable)
-	if served != 429 || unservable != 0 || namedWitness != 46 || liveWitness != 9 {
+	if served != 432 || unservable != 0 || namedWitness != 46 || liveWitness != 9 {
 		t.Fatalf("replayed=%d unservable=%d named=%d live=%d", served, unservable, namedWitness, liveWitness)
 	}
 }

@@ -110,8 +110,8 @@ func TestOffline12Corpus(t *testing.T) {
 		})
 	}
 	// The active 1.4 kit includes the bad-input, refusal and row-count cases.
-	if checked != 208 {
-		t.Fatalf("offline corpus: %d cases, want 208", checked)
+	if checked != 210 {
+		t.Fatalf("offline corpus: %d cases, want 210", checked)
 	}
 	t.Logf("compared %d migrated offline id and required sets", ran)
 }
