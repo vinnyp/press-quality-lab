@@ -6,10 +6,6 @@
     "QA8",
     "QL6",
     "QP1",
-    "QP15",
-    "QP16",
-    "QP17",
-    "QP18",
     "QE25",
     "QE24"
   ],
@@ -490,7 +486,6 @@
     }
   ],
   "covers": [
-    "cause:ordinary_run_failed",
     "credit:destructive-guard:fails",
     "credit:determinism:fails",
     "credit:error-message-quality:fails",
@@ -500,10 +495,7 @@
     "credit:token-economy:fails",
     "predicate:exit_code",
     "predicate:row_count",
-    "predicate:stdout_contains",
-    "row:QP16.5",
-    "row:QP17.2",
-    "row:QP18.3"
+    "predicate:stdout_contains"
   ],
   "expect": {
     "exit_code": 4,

@@ -39,10 +39,6 @@
     "QS1",
     "QS2",
     "QL9",
-    "QP15",
-    "QP16",
-    "QP17",
-    "QP18",
     "QE25",
     "QE24"
   ],
@@ -533,10 +529,6 @@
     }
   ],
   "covers": [
-    "cause:ordinary_run_failed",
-    "row:QP16.5",
-    "row:QP17.2",
-    "row:QP18.3"
   ],
   "expect": {
     "exit_code": 4,

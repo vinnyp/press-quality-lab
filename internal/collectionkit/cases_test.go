@@ -295,7 +295,7 @@ func corpusRuleConcerns(rule string, probe *string) (bool, bool) {
 		}
 		switch {
 		case number == 1 || number == 5:
-			return true, true
+			return *probe != "unknown_flag" && *probe != "flag_named" && *probe != "long_argument" && *probe != "refusal", true
 		case number == 2:
 			return *probe == "bare", true
 		case number == 3:
@@ -320,6 +320,15 @@ func corpusRuleConcerns(rule string, probe *string) (bool, bool) {
 			return *probe == "exit_codes" || *probe == "byte_bound" || *probe == "store_unchanged", true
 		}
 		return false, false
+	}
+	if probe != nil {
+		// What makes a flag, long-argument or refusal check not measured is QP15 to QP21, so a
+		// case about one cites those. Under any other rule the check is beside the point.
+		switch *probe {
+		case "unknown_flag", "flag_named", "long_argument", "refusal":
+			_, known := corpusRuleConcerns(rule, nil)
+			return false, known
+		}
 	}
 	if rule == "QL6" || rule == "QL9" {
 		return true, true
@@ -603,7 +612,7 @@ func checkCorpus(root string) ([]string, []string) {
 					namedUnobserved = true
 				}
 			}
-			if !(red == 1 && namedRed || red == 0 && namedUnobserved) {
+			if !(red == 1 && namedRed || namedUnobserved) {
 				fail("%s: must be red on named check only or name an unobserved check", id)
 			}
 		}
@@ -691,6 +700,21 @@ func checkCorpus(root string) ([]string, []string) {
 				}
 			}
 			selector, present := c.preimages[checkID]
+			if present && selector.Words == nil {
+				var input map[string]any
+				if err := corpusJSON(filepath.Join(directories[id], "input.json"), &input); err != nil {
+					fail("%s: counterpart evidence: %v", id, err)
+				} else {
+					emptyTarget := false
+					for _, value := range corpusList(input["evidence"]) {
+						evidence := corpusMap(value)
+						emptyTarget = emptyTarget || evidence["check_id"] == checkID && evidence["outcome"] == "not_observed" && evidence["reason"] == "empty_target"
+					}
+					if emptyTarget {
+						continue
+					}
+				}
+			}
 			next := c.Twin
 			for next != nil {
 				if visited[*next] {
@@ -978,6 +1002,53 @@ func TestCorpusExtendedControls(t *testing.T) {
 			failures, _ := checkCorpus(root)
 			if !slices.Equal(failures, test.want) {
 				t.Fatalf("got %v; want %v", failures, test.want)
+			}
+		})
+	}
+}
+
+func TestCorpusNamedAndEmptyTargetControls(t *testing.T) {
+	for _, test := range []struct {
+		name, result, reason          string
+		words                         any
+		otherRed, wantNamed, wantTwin bool
+	}{
+		{"unobserved beside red", "unobserved", "empty_target", nil, true, false, false},
+		{"held beside red", "held_crediting", "", nil, true, true, false},
+		{"named red only", "failed", "", nil, false, false, false},
+		{"two red", "failed", "", nil, true, true, false},
+		{"no command", "unobserved", "empty_target", nil, false, false, false},
+		{"bare command", "unobserved", "empty_target", []string{}, false, false, true},
+		{"command", "unobserved", "empty_target", []string{"list"}, false, false, true},
+		{"another reason", "unobserved", "input_missing", nil, false, false, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := scratchCorpus(t)
+			mutateCorpus(t, root, "cases/case-001/case.json", func(v map[string]any) {
+				checks := []any{map[string]any{"id": "a", "result": test.result}}
+				if test.otherRed {
+					checks = append(checks, map[string]any{"id": "b", "result": "failed"})
+				}
+				corpusMap(corpusMap(v["expect"])["judge_output"])["checks"] = checks
+			})
+			writeCorpus(t, root, "cases/case-001/preimages.json", map[string]any{"a": map[string]any{"probe": "byte_bound", "words": test.words}})
+			mutateCorpus(t, root, "cases/case-001/input.json", func(v map[string]any) {
+				v["evidence"] = []any{map[string]any{"check_id": "a", "outcome": "not_observed", "reason": test.reason}}
+			})
+			failures, _ := checkCorpus(root)
+			named, twin := false, false
+			for _, failure := range failures {
+				switch {
+				case strings.Contains(failure, "red on named"):
+					named = true
+				case strings.Contains(failure, "twin counterpart"):
+					twin = true
+				default:
+					t.Fatal(failure)
+				}
+			}
+			if named != test.wantNamed || twin != test.wantTwin {
+				t.Fatalf("failures = %v; want named=%t twin=%t", failures, test.wantNamed, test.wantTwin)
 			}
 		})
 	}

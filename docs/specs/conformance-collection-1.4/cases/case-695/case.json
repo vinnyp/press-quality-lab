@@ -474,7 +474,7 @@
         "hints": null,
         "exclusions": {
           "declared": 6,
-          "ran": 2,
+          "ran": 3,
           "entries": [],
           "gaps": [],
           "destructive_tools": []

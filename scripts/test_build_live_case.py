@@ -897,6 +897,23 @@ class BuilderTests(unittest.TestCase):
                 with self.subTest(case=case_id, file=built.name):
                     self.assertEqual(built.read_bytes(), (builder.KIT / 'cases' / case_id / built.name).read_bytes())
 
+    def test_rebuild_keeps_the_hand_written_case_list(self):
+        # A rebuild rewrites the generated table only: the later sections and a retired row stay,
+        # so a retired case is never built again.
+        committed = (builder.KIT / 'CASES.md').read_text()
+        self.built('cli-known-good')
+        self.built('cli-known-good')
+        rebuilt = (self.root / 'CASES.md').read_text()
+        heading = '## Live and replay cases\n'
+        table = committed.split(heading)[1].split('\n## ')[0]
+        self.assertEqual(rebuilt.split(heading)[0], committed.split(heading)[0])
+        self.assertEqual(rebuilt.split(heading)[1].split('\n## ')[1:], committed.split(heading)[1].split('\n## ')[1:])
+        retired = [line for line in table.split('\n') if '| retired |' in line]
+        self.assertTrue(retired)
+        for line in retired:
+            self.assertIn(line, rebuilt)
+            self.assertFalse((self.root / 'cases' / line.split('|')[1].strip()).exists())
+
     def test_hint_check_outcomes_and_listed_hints(self):
         cases = self.built('mcp-hints-writer-reader', 'mcp-hints-breaks-off', 'mcp-hints-malformed', 'mcp-hints-twice')
         by_form = {case['input']['form']: case for case in cases.values() if case['input']['mode'] == 'live'}

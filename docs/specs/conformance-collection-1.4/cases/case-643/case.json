@@ -903,7 +903,6 @@
     }
   ],
   "covers": [
-    "cause:host_slow",
     "cause:record_key_unexplained",
     "order:QL42.15>QL42.16"
   ],

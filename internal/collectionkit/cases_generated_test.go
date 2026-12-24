@@ -320,31 +320,36 @@ func (g corpusGenerated) rows(id string, pre, evidence, in map[string]any) map[s
 		contradiction := false
 		for _, value := range corpusList(hints["tools"]) {
 			tool := corpusMap(value)
-			contradiction = contradiction || tool["remote_effect"] == "writes" && tool["read_only_hint"] == true || tool["destructive"] == true && tool["destructive_hint"] == false
+			if in["mode"] == "live" || in["mode"] == "replay" {
+				contradiction = contradiction || tool["contradicts"] == true
+			} else {
+				contradiction = contradiction || tool["remote_effect"] == "writes" && tool["read_only_hint"] == true || tool["destructive"] == true && tool["destructive_hint"] == false
+			}
 		}
 		if outcome == "not_observed" && cause == "listing_incomplete" {
 			rows["QL66.1"] = true
 		}
-		if outcome == "not_held" && failure == "predicate" && contradiction {
+		if outcome == "not_held" && cause == "" && failure == "predicate" && contradiction {
 			rows["QL66.2"] = true
 		}
-		if outcome == "held" && !contradiction && hints != nil {
+		if outcome == "held" && cause == "" && !contradiction && hints != nil {
 			rows["QL66.3"] = true
 		}
 	}
-	if probe == "exit_codes" || probe == "byte_bound" || probe == "store_unchanged" || pre["family"] == "determinism" || pre["family"] == "source_label" || pre["family"] == "mcp" && (probe == "call" || probe == "bounding") {
+	if probe == "exit_codes" || probe == "byte_bound" || probe == "store_unchanged" || pre["family"] == "exit_codes" || pre["family"] == "byte_bound" || pre["family"] == "store_unchanged" || pre["family"] == "determinism" || pre["family"] == "source_label" || pre["family"] == "mcp" && (probe == "call" || probe == "bounding") {
 		parameters := corpusMap(pre["parameters"])
 		location := corpusMap(parameters["rows"])
 		if location != nil {
+			problem := g.rowProblem(pre, evidence)
 			for _, name := range []string{"rows_cut", "rows_unreadable", "zero_rows"} {
-				if outcome == "not_observed" && cause == name && g.rowProblem(pre, evidence) == name {
+				if outcome == "not_observed" && cause == name && problem == name && (name != "zero_rows" || location["may_be_empty"] != true) {
 					rows["QP23."+name] = true
 				}
 			}
-			if outcome == "not_held" {
+			if outcome == "not_held" && (problem == "rows_cut" || problem == "zero_rows") {
 				rows["QP23.stays_red"] = true
 			}
-			if outcome == "held" && location["may_be_empty"] == true && g.results[id] == "held_non_crediting" {
+			if outcome == "held" && cause == "" && (problem == "" || problem == "zero_rows") && location["may_be_empty"] == true && g.results[id] == "held_non_crediting" {
 				listedRows := corpusMap(corpusMap(corpusMap(corpusMap(g.raw["expect"])["report"])["listed"])["rows"])
 				for _, value := range corpusList(listedRows["locations"]) {
 					for _, item := range corpusList(corpusMap(value)["counts"]) {
@@ -368,7 +373,30 @@ func (g corpusGenerated) rows(id string, pre, evidence, in map[string]any) map[s
 // counts are collection evidence in the case's report rather than an offline run.
 func (g corpusGenerated) rowProblem(pre, evidence map[string]any) string {
 	if g.recording == nil {
-		return g.causes[corpusString(evidence["check_id"])]
+		problems := map[string]bool{}
+		listedRows := corpusMap(corpusMap(corpusMap(corpusMap(g.raw["expect"])["report"])["listed"])["rows"])
+		for _, value := range corpusList(listedRows["locations"]) {
+			for _, item := range corpusList(corpusMap(value)["counts"]) {
+				count := corpusMap(item)
+				if count["check_id"] != evidence["check_id"] {
+					continue
+				}
+				switch count["rows"] {
+				case "cut":
+					problems["rows_cut"] = true
+				case "unreadable":
+					problems["rows_unreadable"] = true
+				case float64(0):
+					problems["zero_rows"] = true
+				}
+			}
+		}
+		for _, problem := range []string{"rows_cut", "rows_unreadable", "zero_rows"} {
+			if problems[problem] {
+				return problem
+			}
+		}
+		return ""
 	}
 	run := g.run(pre["words"], "", nil)
 	if run == nil {
@@ -769,6 +797,108 @@ func TestGeneratedRefusalHostControls(t *testing.T) {
 			rows := (corpusGenerated{}).rows("a", map[string]any{"probe": "refusal"}, map[string]any{"outcome": "not_observed"}, map[string]any{"host": host})
 			if !rows["QP21.1"] {
 				t.Fatalf("QO1 gate failure did not decide refusal row 1: %v", rows)
+			}
+		})
+	}
+}
+
+func TestGeneratedListedRowControls(t *testing.T) {
+	for _, family := range []string{"exit_codes", "byte_bound", "store_unchanged", "determinism", "source_label", "mcp"} {
+		for _, test := range []struct {
+			name, outcome, cause, result, want string
+			counts                             []any
+			empty                              bool
+		}{
+			{"cut", "not_observed", "rows_cut", "unobserved", "rows_cut", []any{"cut"}, false},
+			{"unreadable", "not_observed", "rows_unreadable", "unobserved", "rows_unreadable", []any{"unreadable"}, false},
+			{"zero", "not_observed", "zero_rows", "unobserved", "zero_rows", []any{float64(0)}, false},
+			{"cut before zero", "not_observed", "zero_rows", "unobserved", "", []any{float64(0), "cut"}, false},
+			{"unreadable before zero", "not_observed", "zero_rows", "unobserved", "", []any{float64(0), "unreadable"}, false},
+			{"wrong cause", "not_observed", "rows_cut", "unobserved", "", []any{float64(2)}, false},
+			{"missing count", "not_observed", "rows_cut", "unobserved", "", nil, false},
+			{"empty allowed", "held", "", "held_non_crediting", "may_be_empty_zero", []any{float64(0)}, true},
+			{"rows allowed", "held", "", "held_non_crediting", "may_be_empty_rows", []any{float64(2)}, true},
+			{"held cut", "held", "", "held_non_crediting", "", []any{"cut", float64(0)}, true},
+			{"crediting empty", "held", "", "held_crediting", "", []any{float64(0)}, true},
+			{"red cut", "not_held", "", "failed", "stays_red", []any{"cut"}, false},
+			{"red empty", "not_held", "", "failed", "stays_red", []any{float64(0)}, false},
+			{"red populated", "not_held", "", "failed", "", []any{float64(2)}, false},
+			{"red unreadable", "not_held", "", "failed", "", []any{"unreadable"}, false},
+		} {
+			t.Run(family+"/"+test.name, func(t *testing.T) {
+				counts := []any{map[string]any{"check_id": "foreign", "rows": "cut"}}
+				for _, count := range test.counts {
+					counts = append(counts, map[string]any{"check_id": "a", "rows": count})
+				}
+				listed := map[string]any{"rows": map[string]any{"locations": []any{map[string]any{"counts": counts}}}}
+				g := corpusGenerated{raw: map[string]any{"expect": map[string]any{"report": map[string]any{"listed": listed}}}, causes: map[string]string{"a": test.cause}, results: map[string]string{"a": test.result}}
+				pre := map[string]any{"family": family, "probe": nil, "parameters": map[string]any{"rows": map[string]any{"location": map[string]any{"format": "json", "pointer": ""}, "may_be_empty": test.empty}}}
+				if family == "mcp" {
+					pre["probe"] = "call"
+				}
+				evidence := map[string]any{"check_id": "a", "outcome": test.outcome}
+				rows := g.rows("a", pre, evidence, map[string]any{"mode": "live"})
+				if test.want == "" {
+					if len(rows) != 0 {
+						t.Fatalf("unsupported rows: %v", rows)
+					}
+				} else if len(rows) != 1 || !rows["QP23."+test.want] {
+					t.Fatalf("rows = %v, want %s", rows, test.want)
+				}
+			})
+		}
+	}
+}
+
+func TestGeneratedDuplicateHintControls(t *testing.T) {
+	for _, mode := range []string{"live", "replay"} {
+		for _, firstHint := range []bool{false, true} {
+			for _, contradicts := range []bool{false, true} {
+				if firstHint && !contradicts {
+					continue
+				}
+				for _, outcome := range []string{"held", "not_held", "not_observed"} {
+					t.Run(fmt.Sprintf("%s/first=%t/aggregate=%t/%s", mode, firstHint, contradicts, outcome), func(t *testing.T) {
+						tool := map[string]any{"remote_effect": "writes", "read_only_hint": firstHint, "contradicts": contradicts}
+						g := corpusGenerated{raw: map[string]any{"expect": map[string]any{"report": map[string]any{"listed": map[string]any{"hints": map[string]any{"tools": []any{tool}}}}}}, causes: map[string]string{"a": ""}}
+						evidence := map[string]any{"outcome": outcome, "failure_kind": ""}
+						want := ""
+						if outcome == "not_held" {
+							evidence["failure_kind"] = "predicate"
+							if contradicts {
+								want = "QL66.2"
+							}
+						} else if outcome == "held" && !contradicts {
+							want = "QL66.3"
+						}
+						rows := g.rows("a", map[string]any{"family": "mcp", "probe": "hints"}, evidence, map[string]any{"mode": mode})
+						if want == "" && len(rows) != 0 || want != "" && (len(rows) != 1 || !rows[want]) {
+							t.Fatalf("rows=%v, want %q", rows, want)
+						}
+					})
+				}
+			}
+		}
+	}
+}
+
+func TestGeneratedHintCauseControls(t *testing.T) {
+	for _, outcome := range []string{"held", "not_held"} {
+		t.Run(outcome, func(t *testing.T) {
+			tool := map[string]any{"contradicts": outcome == "not_held"}
+			g := corpusGenerated{raw: map[string]any{"expect": map[string]any{"report": map[string]any{"listed": map[string]any{"hints": map[string]any{"tools": []any{tool}}}}}}, causes: map[string]string{}}
+			evidence := map[string]any{"outcome": outcome, "failure_kind": ""}
+			if outcome == "not_held" {
+				evidence["failure_kind"] = "predicate"
+			}
+			pre := map[string]any{"family": "mcp", "probe": "hints"}
+			mode := map[string]any{"mode": "live"}
+			if rows := g.rows("a", pre, evidence, mode); len(rows) != 1 {
+				t.Fatalf("valid hint evidence has no row: %v", rows)
+			}
+			g.causes["a"] = "listing_incomplete"
+			if rows := g.rows("a", pre, evidence, mode); len(rows) != 0 {
+				t.Fatalf("inconsistent hint cause claims rows: %v", rows)
 			}
 		})
 	}

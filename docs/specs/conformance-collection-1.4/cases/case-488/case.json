@@ -1098,7 +1098,6 @@
     }
   ],
   "covers": [
-    "cause:replay_diverged",
     "order:QL42.25>QL42.26"
   ],
   "live_expect": {
