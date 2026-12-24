@@ -38,7 +38,9 @@ By default, pql grade and pql anchor print a text scorecard on standard output; 
 The text output is not a stable interface; scripts and agents use --json.
 With --json, the last line of standard error is a JSON report of the grade's standing, written on every exit, a rejected command line included.
 An anchor's exit 0 is not a green run.
-The report's `report_version` is 2 in every mode, offline included. Any anchor, offline included, writes a baseline of version 1.2, which an older binary refuses. An offline grade decides the same outcomes, ids and exit codes as under 1.1.
+The report's `report_version` is 4 in every mode, offline included. Any anchor, offline included, writes a baseline of version 1.4, which an older binary refuses. Subject files are version 1.3, which `pql create` writes; older files are still read.
+
+Collection specification 1.4 and steering specification 1.1 are drafts until the owner seals them. An offline grade under 1.4 places every check that 1.3 placed, with the same id and outcome, except where a command declares `rows`. It also places new checks on bad input, delete refusals and empty results. A tool that graded green under 1.3 can now end PROVISIONAL with exit 4. See [`docs/offline-checks.md`](docs/offline-checks.md) for what each check does and what to declare.
 
 The minimum is 16 trials and the default is 40; for a prompt with a true success rate of 95%, the chance of green is 44% at 16 trials and 86% at 40.
 
@@ -46,6 +48,10 @@ These limits apply to offline grades. A subject or computation can fill the volu
 The planted-secret check and masking can miss a canary inside a larger base64 value when its offset is not divisible by three, giving a false green or leaving a declared value unmasked.
 A command that ignores a help request runs its action inside full confinement in an empty home.
 Undeclared commands beyond 4,096 names or 1 MiB of names are counted but not all named; the count remains exact.
+
+## Offline checks
+
+[`docs/offline-checks.md`](docs/offline-checks.md) is the guide for grading your own tool offline: the made-up-flag, flag-named and long-argument checks and their opt-outs, the delete-refusal check, and `rows` for empty results.
 
 ## Live and replay grades
 
