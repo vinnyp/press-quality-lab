@@ -29,6 +29,7 @@ func TestPreviousBaselineComparison(t *testing.T) {
 	if baseline["baseline_version"] != "1.4" || baseline["spec_version"] != "1.4" {
 		t.Fatal("written baseline version", baseline["baseline_version"], baseline["spec_version"])
 	}
+	earlierProbeBaseline(baseline)
 	baseline["baseline_version"], baseline["spec_version"] = "1.3", "1.3"
 	path := filepath.Join(t.TempDir(), "baseline.json")
 	if err := os.WriteFile(path, strictjson.Write(baseline), 0600); err != nil {

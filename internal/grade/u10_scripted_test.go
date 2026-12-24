@@ -25,6 +25,7 @@ func TestU10LegacyAutoSelection(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
+	earlierProbeBaseline(doc)
 	doc["baseline_version"], doc["spec_version"], doc["created_at"] = "1.1", "1.1", "2099-01-01T00:00:00Z"
 	delete(doc, "lane")
 	delete(doc, "live_preimages")

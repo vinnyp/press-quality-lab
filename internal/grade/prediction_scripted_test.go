@@ -184,7 +184,27 @@ func TestPredictedCheckEndings(t *testing.T) {
 			if err := caseassembly.Read(filepath.Join(source, "input.json"), &inputJSON); err != nil {
 				t.Fatal(err)
 			}
-			compareTrace(t, trace.Bytes(), recording, c.Input.Host, subjectJSON, inputJSON, pres, predByID)
+			// QP15 makes the ordinary run first and shares it across these
+			// checks; the flag run is also shared. A failed ordinary control
+			// does not suppress either later run. QE24 names its cause.
+			added := argumentPredictions(t, subjectJSON, c.Input.Host, pres, inputJSON, predByID, recording)
+			expectedTrace := independentTrace(t, recording, c.Input.Host, subjectJSON, inputJSON, pres, predByID)
+			insert := len(expectedTrace)
+			for i, key := range expectedTrace {
+				if key["runbook"] != nil {
+					insert = i
+					break
+				}
+			}
+			extraTrace := argumentTrace(t, subjectJSON, c.Input.Host, added)
+			expectedTrace = append(expectedTrace[:insert], append(extraTrace, expectedTrace[insert:]...)...)
+			actualTrace, traceErr := traceList(trace.Bytes())
+			if traceErr != nil {
+				t.Fatal(traceErr)
+			}
+			if !traceMatches(actualTrace, expectedTrace) {
+				t.Errorf("served order differs: got %d runs want %d", len(actualTrace), len(expectedTrace))
+			}
 			gotIDs, wantIDs := []string{}, []string{}
 			for _, check := range checks {
 				gotIDs = append(gotIDs, check.Plan.ID)
@@ -192,12 +212,19 @@ func TestPredictedCheckEndings(t *testing.T) {
 			for _, check := range prediction.Checks {
 				wantIDs = append(wantIDs, check.ID)
 			}
+			for id := range added {
+				wantIDs = append(wantIDs, id)
+			}
 			slices.Sort(gotIDs)
 			slices.Sort(wantIDs)
 			if !reflect.DeepEqual(gotIDs, wantIDs) {
 				t.Fatalf("check ids got %v want %v", gotIDs, wantIDs)
 			}
 			for _, check := range checks {
+				if want, ok := added[check.Plan.ID]; ok {
+					compareArgumentPrediction(t, check, want)
+					continue
+				}
 				for _, want := range prediction.Checks {
 					if check.Plan.ID != want.ID {
 						continue

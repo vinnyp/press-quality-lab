@@ -21,7 +21,7 @@ const currentHost = `{"system":{"kind":"macos","os_version":"X-test.1","os_build
 // QR1: this test checks the clause's behavior.
 func TestScriptedStanding(t *testing.T) {
 	// QR3, QT4: injected standing results and host facts survive the pipeline; changing standing leaves judge input unchanged.
-	recording, err := os.ReadFile("../../" + kitpath.Collection10 + "/behaviour/known-good.json")
+	recording, err := os.ReadFile("../../" + kitpath.Active + "/behaviour/known-good.json")
 	if err != nil {
 		t.Fatal(err)
 	}
