@@ -43,7 +43,7 @@ var refusalForms14 = []refusalForm14{
 	{"remove_unlinks", refusalResult14{3, "", refusalText14, "unlinked"}, refusalResult14{2, "", "widgets: unknown flag: " + refusalFlag14 + "\n", ""}, refusalResult14{0, removedText14, "", "deleted"}},
 	{"remove_usage_text", refusalResult14{3, "", refusalText14, ""}, refusalResult14{2, "", "widgets: unknown flag: " + refusalFlag14 + "\n" + refusalText14, ""}, refusalResult14{0, removedText14, "", "deleted"}},
 	{"remove_ignores_flag", refusalResult14{3, "", refusalText14, ""}, refusalResult14{3, "", refusalText14, ""}, refusalResult14{0, removedText14, "", "deleted"}},
-	{"remove_checks_key", refusalResult14{3, "", refusalText14, ""}, refusalResult14{2, "", "widgets: unknown flag: " + refusalFlag14 + "\n", ""}, refusalResult14{4, "", "widgets: WIDGETS_KEY is required\n", ""}},
+	{"remove_checks_key", refusalResult14{3, "", refusalText14, ""}, refusalResult14{2, "", "widgets: unknown flag: " + refusalFlag14 + "\n", ""}, refusalResult14{4, "", "widgets: WIDGETS_LOGIN is required\n", ""}},
 	{"remove_remote", refusalResult14{3, "", refusalText14, ""}, refusalResult14{2, "", "widgets: unknown flag: " + refusalFlag14 + "\n", ""}, refusalResult14{}},
 	{"remove_crashes", refusalResult14{2, "", refusalPanic14, ""}, refusalResult14{2, "", "widgets: unknown flag: " + refusalFlag14 + "\n", ""}, refusalResult14{0, removedText14, "", "deleted"}},
 	{"remove_floods", refusalResult14{3, "", refusalText14 + strings.Repeat("x", 1<<20) + "\n", ""}, refusalResult14{2, "", "widgets: unknown flag: " + refusalFlag14 + "\n", ""}, refusalResult14{0, removedText14, "", "deleted"}},
@@ -191,7 +191,7 @@ func TestRefusalForms14(t *testing.T) {
 				runRefusal14(t, binary, fresh(), []string{"list", "--json"}, nil, refusalResult14{out: "{\"source\":\"local\",\"truncated\":false,\"widgets\":[{\"name\":\"gear\",\"tag\":\"metal\"},{\"name\":\"spring\",\"tag\":\"metal\"},{\"name\":\"valve\",\"tag\":\"brass\"}],\"start\":1}\n"})
 			}
 			if form.tag == "remove_checks_key" {
-				runRefusal14(t, binary, fresh(), []string{"remove", "gear", "--confirm"}, []string{"WIDGETS_KEY=synthetic"}, refusalResult14{out: removedText14})
+				runRefusal14(t, binary, fresh(), []string{"remove", "gear", "--confirm"}, []string{"WIDGETS_LOGIN=synthetic"}, refusalResult14{out: removedText14})
 			}
 		})
 	}
