@@ -163,6 +163,85 @@ class OfflineProbeControls(unittest.TestCase):
         result = outcomes.refusal_probe(pre, subject, recording, case['input']['host'] or {}, seed)
         self.assertEqual(result, (('not_observed', 'precondition_unmet', None), 'read_back_unusable'))
 
+    def refusal_fixture(self):
+        folder = self.copy('case-786')
+        pres = json.loads((folder / 'preimages.json').read_text())
+        pre = next(p for p in pres.values() if p['probe'] == 'refusal')
+        case = json.loads((folder / 'case.json').read_text())
+        subject = json.loads((folder / case['input']['subject_file']).read_text())
+        recording = json.loads((self.root / 'behaviour/remove-touches-store.json').read_text())
+        runs = {role: outcomes.find(recording, key) for role, key in case_ids.refusal_keys(pre).items()}
+        seed = self.root / 'control-seed'
+        seed.mkdir()
+        return pre, subject, recording, runs, seed
+
+    def test_ordinary_cut_decides_unknown_before_named_flag(self):
+        pre = dict(words=['list'], offline_args=[], env={}, runbook=None, step=None)
+        subject = dict(commands=[dict(words=['list'], exit_codes=[0, 7])])
+        for named in (False, True):
+            with self.subTest(named=named):
+                pre['probe'] = 'unknown_flag'
+                ordinary, own = outcomes.probe_keys(pre)
+                def run(code, text, cut=False):
+                    return dict(markers=dict(confinement=True, could_not_start=False),
+                                end=dict(kind='exit', code=code),
+                                stdout=dict(cut=False, kept=''),
+                                stderr=dict(cut=cut, kept=base64.b64encode(text).decode()))
+                recording = dict(invocations=[
+                    dict(key=ordinary, confined=[run(7, b'ordinary output', True)]),
+                    dict(key=own, confined=[run(2, outcomes.FLAG.encode() if named else b'bad argument')])])
+                self.assertEqual(outcomes.flag_probe(pre, subject, recording, {}),
+                                 (('not_observed', 'harness_fault', None), 'stream_cut', 'QP16.5'))
+                pre['probe'] = 'flag_named'
+                self.assertEqual(outcomes.flag_probe(pre, subject, recording, {}),
+                                 (('not_observed', 'precondition_unmet', None), 'flag_check_not_held', 'QP17.1'))
+
+    def test_refusal_cut_stderr_requires_nonzero_exit(self):
+        pre, subject, recording, runs, seed = self.refusal_fixture()
+        (seed / 'data').write_bytes(b'data')
+        pre['parameters']['exit_codes'] = [7]
+        runs['flag']['end']['code'] = 2
+        for code, expected in ((0, (('held', None, None), None)),
+                               (2, (('not_observed', 'harness_fault', None), 'stream_cut'))):
+            with self.subTest(code=code):
+                runs['unconfirmed']['end']['code'] = code
+                runs['unconfirmed']['stderr']['cut'] = True
+                self.assertEqual(outcomes.refusal_probe(pre, subject, recording, {}, seed), expected)
+
+    def test_seed_content_excludes_shared_memory(self):
+        pre, subject, recording, runs, seed = self.refusal_fixture()
+        runs['confirmed']['end'] = dict(kind='signal', signal='SIGKILL', by='confinement')
+        (seed / 'data.db').write_bytes(b'')
+        (seed / 'data.db-shm').write_bytes(b'index')
+        for store in ('data.db', None):
+            with self.subTest(store=store):
+                subject['store'] = store
+                self.assertEqual(outcomes.refusal_probe(pre, subject, recording,
+                                                       dict(store_control='not_detected'), seed),
+                                 (('held', None, None), None))
+        (seed / 'data.db-wal').write_bytes(b'data')
+        self.assertEqual(outcomes.refusal_probe(pre, subject, recording,
+                                               dict(store_control='not_detected'), seed),
+                         (('not_observed', 'harness_fault', None), 'change_not_detectable'))
+
+    def test_confirmed_removal_excludes_side_files_without_store(self):
+        pre, subject, recording, runs, seed = self.refusal_fixture()
+        subject['store'] = None
+        runs['unconfirmed']['home_changes']['changes'] = []
+        (seed / 'data.db').write_bytes(b'data')
+        # Remove the read-back sign so the second sign alone decides the control.
+        runs['read_confirmed']['stdout'] = dict(runs['read_first']['stdout'])
+        for suffix in ('-shm', '-wal', '-journal', ''):
+            with self.subTest(suffix=suffix):
+                path = seed / ('data.db' + suffix)
+                path.write_bytes(b'data')
+                runs['confirmed']['end'] = dict(kind='exit', code=0)
+                runs['confirmed']['home_changes']['changes'] = [
+                    dict(path=path.name, kind='file', change='removed', sha256=None)]
+                expected = ((('held', None, None), None) if not suffix else
+                            (('not_observed', 'precondition_unmet', None), 'confirmation_not_shown'))
+                self.assertEqual(outcomes.refusal_probe(pre, subject, recording, {}, seed), expected)
+
     # --- implied invocations
     def test_refusal_runs_are_listed(self):
         folder = self.copy('case-786')

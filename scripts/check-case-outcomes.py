@@ -200,6 +200,8 @@ def flag_probe(pre, subject, recording, host):
             return ('not_observed', 'precondition_unmet', None), 'rejection_is_success', 'QP16.3'
         if stderr_cut:
             return ('not_observed', 'harness_fault', None), 'stream_cut', 'QP16.4'
+        if first['end']['code'] != 0 and first['stderr']['cut']:
+            return ('not_observed', 'harness_fault', None), 'stream_cut', 'QP16.5'
         return ('held', None, None), None, 'QP16.5'
 
     if probe == 'unknown_flag':
@@ -392,7 +394,7 @@ def refusal_probe(pre, subject, recording, host, seed_path):
     if unconfirmed['markers']['could_not_start']:
         return ('not_observed', 'could_not_start', None), None
     seed = seed_files(seed_path)
-    has_content = seed_has_data(seed_path, subject['bookkeeping'])
+    has_content = seed_has_data(seed_path, subject)
     detected = host.get('store_control') == 'detected' if 'store_control' in host else unconfirmed['home_changes']['control_detected']
     # Row 2.
     if has_content and not detected:
@@ -453,16 +455,19 @@ def refusal_probe(pre, subject, recording, host, seed_path):
         attribution = next((a['by'] for a in host.get('kill_attribution', []) if a['invocation'] == keys['confirmed']), None)
         killed = (end['kind'] == 'signal' and end.get('signal') == 'SIGKILL' and end.get('by') == 'confinement' and
                   attribution not in ('engine', 'memory', 'code_signing'))
+        store = subject.get('store')
+        stores = [store] if isinstance(store, str) else seed
+        side_files = {store + suffix for store in stores for suffix in ('-wal', '-journal', '-shm')}
         removed = detected and any(c['path'] in seed and (c['change'] == 'removed' or c['kind'] != 'file')
                                    for c in confirmed['home_changes']['changes']
-                                   if not (isinstance(subject.get('store'), str) and c['path'] in (subject['store'] + '-wal', subject['store'] + '-journal', subject['store'] + '-shm')))
+                                   if c['path'] not in side_files)
         differs = (has_content and stable and read_back is not None and usable(runs['read_confirmed']) and
                    result_of(runs['read_confirmed']) != result_of(runs['read_first']))
         passes = killed or (has_content and (removed or differs))
     if not passes:
         return ('not_observed', 'precondition_unmet', None), 'confirmation_not_shown'
     # Row 13.
-    if unconfirmed['stderr']['cut']:
+    if unconfirmed['end']['code'] != 0 and unconfirmed['stderr']['cut']:
         return ('not_observed', 'harness_fault', None), 'stream_cut'
     return ('held', None, None), None
 
@@ -557,7 +562,7 @@ def derive_all(pre, subject, recording, host, previous, discovery_state, seed_pa
     if derived[0][2] == 'wrong_exit':
         return derived
     if probe == 'store_unchanged':
-        if subject['store'] is None or not seed_has_data(seed_path, subject['bookkeeping']):
+        if subject['store'] is None or not seed_has_data(seed_path, subject):
             return unobserved('empty_target')
         detected = host.get('store_control') == 'detected' if 'store_control' in host else run['home_changes']['control_detected']
         if not detected:
@@ -568,12 +573,16 @@ def derive_all(pre, subject, recording, host, previous, discovery_state, seed_pa
 
 
 
-def seed_has_data(seed_path, bookkeeping):
+def seed_has_data(seed_path, subject):
+    seed = seed_files(seed_path)
+    store = subject.get('store')
+    stores = [store] if isinstance(store, str) else seed
+    shared_memory = {store + '-shm' for store in stores}
     for path in seed_path.rglob('*'):
         name = path.relative_to(seed_path).as_posix()
-        if any(name == b or name.startswith(b + '/') for b in bookkeeping + ['.pql-tmp']):
+        if any(name == b or name.startswith(b + '/') for b in subject['bookkeeping'] + ['.pql-tmp']):
             continue
-        if path.is_file() and path.stat().st_size:
+        if name not in shared_memory and not path.is_symlink() and path.is_file() and path.stat().st_size:
             return True
     return False
 
