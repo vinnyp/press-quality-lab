@@ -18,6 +18,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/scripted"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"golang.org/x/sys/unix"
@@ -58,7 +59,7 @@ func behaviourBuild(t *testing.T, root, form string) (string, string) {
 }
 
 func TestRecordBehaviour(t *testing.T) {
-	// QT5: only complete, applied production observations can be published.
+	// QT5: publish only complete, applied production observations.
 	form, folder, keysPath, output := os.Getenv("PQL_RECORD_FORM"), os.Getenv("PQL_RECORD_SUBJECT"), os.Getenv("PQL_RECORD_KEYS"), os.Getenv("PQL_RECORD_OUTPUT")
 	compare := os.Getenv("PQL_RECORD_COMPARE")
 	if form == "" || folder == "" || output == "" || (keysPath == "" && compare == "") {
@@ -69,6 +70,15 @@ func TestRecordBehaviour(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := behaviourOutputPath(root, output); err != nil {
+		t.Fatal(err)
+	}
+	commandStatus := exec.Command("git", "status", "--porcelain", "--untracked-files=all", "--", "internal", "cmd", "testdata")
+	commandStatus.Dir = root
+	status, err := commandStatus.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := behaviourDirty(string(status), compare != "", os.Getenv("PQL_RECORD_ALLOW_DIRTY") == "1"); err != nil {
 		t.Fatal(err)
 	}
 	var request struct {
@@ -114,6 +124,22 @@ func TestRecordBehaviour(t *testing.T) {
 	facts, err := behaviourReadPlan(parityRead(t, planPath), form)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if err := behaviourRequest(facts, request.Violating, request.Keys); err != nil {
+		t.Fatal(err)
+	}
+	if sealed != nil {
+		contexts := map[string]plan.Check{}
+		for _, key := range request.Keys {
+			ch, reason := behaviourContext(t, p, facts, key)
+			if reason != "" {
+				t.Fatal(reason)
+			}
+			contexts[parityJSON(key)] = ch
+		}
+		if err := behaviourRecordingAcceptance(facts, sealed, contexts); err != nil {
+			t.Fatalf("sealed recording contradicts acceptance: %v", err)
+		}
 	}
 	targets := slices.Clone(record.Invocations)
 	// A requested runbook target still needs its authored prerequisite steps.
@@ -193,6 +219,13 @@ func TestRecordBehaviour(t *testing.T) {
 			}
 			s.capture.runs = nil
 			s.capture.replacementFailures = nil
+			controls, err := s.grade.source.Controls()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := behaviourCalibration(controls.ReadCalibrationMoved); err != nil {
+				t.Fatal(err)
+			}
 			capture := s.capture
 			if repeat < 0 {
 				capture = &parityCapture{source: behaviourPositiveSource{s.grade, s.decoys, t}, maskValues: parityEnvironmentValues(replay)}
@@ -205,6 +238,7 @@ func TestRecordBehaviour(t *testing.T) {
 					return nil
 				}
 			}
+			behaviourGuardCapture(capture)
 			options.AfterObserve = func(k observe.Key, spec observe.Spec, r observe.Run) error {
 				if !spec.Control {
 					facts, err := s.decoys.inspect(spec.HomePath)
@@ -238,6 +272,9 @@ func TestRecordBehaviour(t *testing.T) {
 				if parityJSON(inv.Key) == parityJSON(target.Key) {
 					found++
 					projected := observe.ProjectRun(inv.Run)
+					if err := behaviourComputationOutput(inv.Key, projected); err != nil {
+						t.Fatalf("%s: %v", parityJSON(inv.Key), err)
+					}
 					if repeat < 0 {
 						entry["unconfined"] = projected
 					} else {
@@ -279,16 +316,57 @@ func TestRecordBehaviour(t *testing.T) {
 	if _, err := scripted.Read(host, data, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := behaviourWrite(root, output, append(data, '\n'), confined); err != nil {
-		t.Fatal(err)
-	}
+	var differences []string
 	if sealed != nil {
 		normalized := parityRecording(t, string(data))
-		differences, metadata := behaviourCompare(sealed, normalized)
+		var metadata []string
+		differences, metadata = behaviourCompare(sealed, normalized)
 		t.Logf("recording metadata differences: %v", metadata)
 		for _, difference := range differences {
-			t.Error(difference)
+			t.Log(difference)
+		}
+		if len(differences) != 0 {
+			for _, oldRaw := range sealed["invocations"].([]any) {
+				old := oldRaw.(map[string]any)
+				for _, newRaw := range normalized["invocations"].([]any) {
+					newer := newRaw.(map[string]any)
+					if parityJSON(old["key"]) != parityJSON(newer["key"]) {
+						continue
+					}
+					for _, kind := range []string{"unconfined", "confined"} {
+						x, y := []any{old[kind]}, []any{newer[kind]}
+						if kind == "confined" {
+							x, y = old[kind].([]any), newer[kind].([]any)
+						}
+						for i := 0; i < min(len(x), len(y)); i++ {
+							if x[i] == nil || y[i] == nil {
+								continue
+							}
+							for _, field := range behaviourFields() {
+								want := parityJSON(parityValue(x[i].(map[string]any), field))
+								got := parityJSON(parityValue(y[i].(map[string]any), field))
+								if want != got {
+									t.Logf("%s: %s[%d].%s sealed=%s observed=%s", parityJSON(old["key"]), kind, i, field, want, got)
+								}
+							}
+						}
+					}
+				}
+			}
 		}
 		t.Logf("compared %d invocations; behaviour differences=%d", len(invocations), len(differences))
+
+	}
+	normalized := parityRecording(t, string(data))
+	contexts := map[string]plan.Check{}
+	for _, key := range request.Keys {
+		ch, reason := behaviourContext(t, p, facts, key)
+		if reason != "" {
+			t.Fatal(reason)
+		}
+		contexts[parityJSON(key)] = ch
+	}
+	if err := behaviourPublish(root, output, append(data, '\n'), confined, differences, behaviourRecordingAcceptance(facts, normalized, contexts)); err != nil {
+		t.Fatal(err)
 	}
 }

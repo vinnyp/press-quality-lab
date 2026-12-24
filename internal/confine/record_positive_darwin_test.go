@@ -12,6 +12,8 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
+// The positive run serves the whole sequence unconfined, prerequisite steps and
+// the planted file's control included, as the sealed recordings show.
 type behaviourPositiveSource struct {
 	grade  parityGrade
 	decoys *parityDecoys

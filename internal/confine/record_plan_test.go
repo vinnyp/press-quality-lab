@@ -25,8 +25,10 @@ func behaviourHomeStore() []byte {
 
 type behaviourPlan struct {
 	Form        string `json:"form"`
+	Violating   bool   `json:"violating"`
 	Invocations []struct {
 		Key          observe.Key `json:"key"`
+		Violates     bool        `json:"violates"`
 		Budget       json.Number `json:"budget_seconds"`
 		StoreControl *bool       `json:"store_control"`
 		Planted      *bool       `json:"planted"`
@@ -35,9 +37,7 @@ type behaviourPlan struct {
 
 func behaviourContext(t *testing.T, p plan.Plan, facts behaviourPlan, key observe.Key) (plan.Check, string) {
 	t.Helper()
-	if ch, reason := parityReplayContext(t, p, key); reason == "" {
-		return ch, ""
-	}
+	authored, authoredReason := parityReplayContext(t, p, key)
 	for _, row := range facts.Invocations {
 		if parityJSON(row.Key) != parityJSON(key) {
 			continue
@@ -49,18 +49,30 @@ func behaviourContext(t *testing.T, p plan.Plan, facts behaviourPlan, key observ
 		if err != nil || seconds <= 0 {
 			return plan.Check{}, "invalid recording plan budget"
 		}
-		if key["runbook"] != nil || key["computation"] != nil || len(p.Checks) == 0 {
+		if authoredReason != "" && (key["runbook"] != nil || key["computation"] != nil || len(p.Checks) == 0) {
 			return plan.Check{}, "recording plan lacks authored computation or runbook context"
 		}
 		if *row.Planted != (key["home"] == "planted") {
 			return plan.Check{}, "recording plan planted fact disagrees with key"
 		}
-		ch := p.Checks[0]
-		probe := any(nil)
+		ch := authored
+		if authoredReason != "" {
+			ch = p.Checks[0]
+		}
+		probe := ch.Preimage["probe"]
+		if authoredReason != "" || probe == "store_unchanged" {
+			probe = nil
+		}
 		if *row.StoreControl {
 			probe = "store_unchanged"
 		}
-		ch.Preimage = plan.Object{"probe": probe, "words": parityPlanKey(key)["words"], "runbook": nil, "step": nil, "budget_seconds": strictjson.Number(row.Budget)}
+		pre := plan.Object{}
+		for k, v := range ch.Preimage {
+			pre[k] = v
+		}
+		pre["probe"] = probe
+		pre["words"], pre["runbook"], pre["step"], pre["budget_seconds"] = parityPlanKey(key)["words"], key["runbook"], key["step"], strictjson.Number(row.Budget)
+		ch.Preimage = pre
 		ch.Keys = []plan.Object{parityPlanKey(key)}
 		return ch, ""
 	}
@@ -308,3 +320,42 @@ func (f behaviourObserveFunc) Observe(k observe.Key, s observe.Spec) (observe.Ru
 	return f(k, s)
 }
 func (f behaviourObserveFunc) Controls() (observe.Controls, error) { return observe.Controls{}, nil }
+
+func TestBehaviourAuthoredControls(t *testing.T) {
+	root := behaviourRoot(t)
+	p := parityDestructivePlan(t, parityLoadSubjectPlan(t, root+"/docs/specs/conformance-collection-1.3/subjects/known-good"))
+	facts, err := behaviourReadPlan(parityRead(t, root+"/testdata/collection-subject/plans/known-good.json"), "known-good")
+	if err != nil {
+		t.Fatal(err)
+	}
+	controlled := 0
+	for _, row := range facts.Invocations {
+		ch, reason := behaviourContext(t, p, facts, row.Key)
+		if reason != "" {
+			t.Fatal(reason)
+		}
+		if err := decide.MayServe(ch, parityPlanKey(row.Key), p.Scopes); err != nil {
+			t.Fatalf("%s: %v", parityJSON(row.Key), err)
+		}
+		if *row.StoreControl && row.Key["runbook"] == nil {
+			controlled++
+			calls := 0
+			source := behaviourObserveFunc(func(_ observe.Key, s observe.Spec) (observe.Run, error) {
+				calls++
+				if s.StoreControl == nil || !*s.StoreControl {
+					t.Fatal("authored context skipped store control")
+				}
+				return parityRun(), nil
+			})
+			if _, err := collect.Serve(p, source, ch, parityPlanKey(row.Key), collect.Options{RunDirectory: t.TempDir()}); err != nil {
+				t.Fatal(err)
+			}
+			if calls != 1 {
+				t.Fatal(calls)
+			}
+		}
+	}
+	if controlled == 0 {
+		t.Fatal("no authored controls exercised")
+	}
+}

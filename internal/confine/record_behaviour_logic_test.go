@@ -79,4 +79,31 @@ func TestBehaviourComparison(t *testing.T) {
 	if len(differences) != 1 || !strings.Contains(differences[0], "missing") {
 		t.Fatal(differences)
 	}
+
+	base := `{"invocations":[{"key":{"words":["list"]},"unconfined":null,"confined":[` + parityFixture + `]}]}`
+	for _, row := range []struct {
+		name   string
+		change func(map[string]any)
+		want   string
+	}{
+		{"extra", func(r map[string]any) {
+			r["invocations"] = append(r["invocations"].([]any), map[string]any{"key": map[string]any{"words": []any{"count"}}})
+		}, `{"words":["count"]}: extra invocation`},
+		{"unconfined", func(r map[string]any) {
+			r["invocations"].([]any)[0].(map[string]any)["unconfined"] = parityRecording(t, parityFixture)
+		}, `{"words":["list"]}: behaviour differs`},
+		{"confined_count", func(r map[string]any) { r["invocations"].([]any)[0].(map[string]any)["confined"] = []any{} }, `{"words":["list"]}: behaviour differs`},
+		{"store_control", func(r map[string]any) {
+			r["invocations"].([]any)[0].(map[string]any)["confined"].([]any)[0].(map[string]any)["home_changes"].(map[string]any)["control_detected"] = true
+		}, `{"words":["list"]}: behaviour differs`},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			a, b := parityRecording(t, base), parityRecording(t, base)
+			row.change(b)
+			diff, _ := behaviourCompare(a, b)
+			if parityJSON(diff) != parityJSON([]string{row.want}) {
+				t.Fatal(diff)
+			}
+		})
+	}
 }

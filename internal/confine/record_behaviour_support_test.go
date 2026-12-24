@@ -48,7 +48,7 @@ func behaviourWrite(root, path string, data []byte, runs []map[string]any) error
 		if parityValue(run, "markers.confinement") != true {
 			return fmt.Errorf("confinement was not applied")
 		}
-		for _, field := range parityFields {
+		for _, field := range behaviourFields() {
 			if parityJSON(parityValue(run, field)) != parityJSON(parityValue(runs[i-i%5], field)) {
 				return fmt.Errorf("confined runs disagree: %s", field)
 			}
@@ -115,7 +115,7 @@ func behaviourCompare(a, b map[string]any) (differences, metadata []string) {
 					changed = changed || (x[i] == nil) != (y[i] == nil)
 					continue
 				}
-				for _, field := range parityFields {
+				for _, field := range behaviourFields() {
 					changed = changed || parityJSON(parityValue(behaviourAs[map[string]any](x[i]), field)) != parityJSON(parityValue(behaviourAs[map[string]any](y[i]), field))
 				}
 			}
@@ -131,4 +131,18 @@ func behaviourCompare(a, b map[string]any) (differences, metadata []string) {
 	}
 	slices.Sort(differences)
 	return differences, metadata
+}
+
+func behaviourFields() []string {
+	return append(append([]string(nil), parityFields...), "home_changes.control_detected")
+}
+
+func behaviourPublish(root, path string, data []byte, runs []map[string]any, differences []string, refusal error) error {
+	if refusal != nil {
+		return refusal
+	}
+	if len(differences) != 0 {
+		return fmt.Errorf("behaviour differences; recording not written")
+	}
+	return behaviourWrite(root, path, data, runs)
 }
