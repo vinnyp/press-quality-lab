@@ -322,6 +322,19 @@ class OfflineProbeControls(unittest.TestCase):
         self.assertEqual(outcomes.refusal_probe(pre, subject, recording, {'store_control': 'detected'}, seed),
                          (('held', None, None), None))
 
+    def test_listed_members_follow_mode_and_scope(self):
+        def case(mode, scope, **listed):
+            members = dict(dict.fromkeys(("probes", "refusals", "rows", "hints", "exclusions")), **listed)
+            return {"id": "case-0", "input": {"mode": mode, "scope": scope}, "expect": {"report": {"listed": members}}}
+        case_ids.check_listed(case("live", ["steering"]))
+        case_ids.check_listed(case("live", ["conformance", "steering"], rows={}, exclusions={}))
+        case_ids.check_listed(case("offline", ["conformance", "destructive"], probes=[], refusals=[], rows={}))
+        for wrong in (case("live", ["steering"], exclusions={}), case("live", ["conformance"], rows={}),
+                      case("offline", ["conformance"], probes=[], refusals=[], rows={}),
+                      case("offline", ["conformance"], probes=[], rows={}, hints={})):
+            with self.assertRaisesRegex(ValueError, "QE25"):
+                case_ids.check_listed(wrong)
+
     def test_null_seed_has_no_content(self):
         pre, subject, recording, runs, seed = self.refusal_fixture()
         (seed / 'data.db').write_bytes(b'data')

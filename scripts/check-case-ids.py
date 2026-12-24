@@ -210,12 +210,31 @@ def check_pairing(record, preimages):
         raise ValueError("evidence check ids must pair one-to-one with required and exist in preimages")
 
 
+def check_listed(case):
+    """QE25: the members of `listed` that are null for the mode and scope, in every case with a report.
+    `hints` may also be null for a reason only the subject or its run gives."""
+    listed = (case["expect"].get("report") or {}).get("listed")
+    if listed is None:
+        return
+    scope = case["input"]["scope"]
+    live = case["input"].get("mode", "offline") != "offline"
+    steering_alone = scope == ["steering"]
+    null = {"probes": live, "refusals": live or "destructive" not in scope,
+            "rows": steering_alone, "exclusions": not live or steering_alone}
+    wrong = [name for name, want in null.items() if (listed[name] is None) != want]
+    if steering_alone or not live:
+        wrong += ["hints"] if listed["hints"] is not None else []
+    if wrong:
+        raise ValueError(case["id"] + ": listed members null or not against QE25: " + ", ".join(wrong))
+
+
 def check(cases):
     if not cases.exists() and not cases.is_symlink():
         raise ValueError("no judge-checked cases checked")
     checked = 0
     for directory in sorted(cases.iterdir()):
         case = ids.load(directory / "case.json")
+        check_listed(case)
         if case["kind"] != "judge-checked":
             continue
         checked += 1
