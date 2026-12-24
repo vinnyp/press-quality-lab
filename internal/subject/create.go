@@ -6,7 +6,7 @@ import "github.com/vinnyp/press-quality-lab/internal/strictjson"
 func Create(binary string) File {
 	placeholder := func(sentence string) any { return strictjson.Object{"placeholder": sentence} }
 	return File{
-		"subject_file_version": "1.1", "binary": binary,
+		"subject_file_version": "1.3", "binary": binary,
 		"facts": strictjson.Object{
 			"read_only":           placeholder("State whether the subject is read only so applicability can be judged."),
 			"has_destructive_ops": placeholder("State whether destructive operations exist so applicability can be judged."),

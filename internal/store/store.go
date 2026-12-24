@@ -123,8 +123,8 @@ func (r Record) Document() strictjson.Object {
 		path = *r.DisplaySubjectFilePath
 	}
 	doc := strictjson.Object{
-		"record_version":       "1.3",
-		"spec_version":         "1.3",
+		"record_version":       "1.4",
+		"spec_version":         "1.4",
 		"mode":                 r.mode(),
 		"live":                 r.live(),
 		"host":                 r.Host,

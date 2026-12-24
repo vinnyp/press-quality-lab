@@ -240,6 +240,11 @@ func steeringProblems(kind string, value any, context File) []File {
 					if tool == nil {
 						declared = false
 					}
+					_, excluded := tool["must_not_run"]
+					semantic(!excluded, "live_safe_not_excluded")
+					if value, present := tool["destructive"]; present {
+						semantic(strictjson.EqualJSON(value, s["destructive"]), "destructive_declarations_agree")
+					}
 					if s["destructive"] == true && tool["remote_effect"] != "writes" {
 						destructive = false
 					}

@@ -33,10 +33,7 @@
         0
       ],
       "byte_bound": 65536,
-      "budget_seconds": 30,
-      "probe_opt_outs": {
-        "unknown_flag": "The parser accepts arbitrary options."
-      }
+      "budget_seconds": 30
     },
     {
       "words": [
@@ -59,7 +56,30 @@
         1
       ],
       "byte_bound": null,
-      "budget_seconds": 30
+      "budget_seconds": 30,
+      "refusal": {
+        "args": [
+          "--all"
+        ],
+        "confirm": {
+          "args": [
+            "--confirm"
+          ],
+          "position": "end"
+        },
+        "text": "Confirmation required before deleting rows.",
+        "env": {
+          "WIDGETS_AUTH": "synthetic-auth"
+        },
+        "read_back": {
+          "words": [
+            "list"
+          ],
+          "args": [
+            "--all"
+          ]
+        }
+      }
     },
     {
       "words": [
@@ -180,16 +200,13 @@
                   "argv": [
                     "/usr/bin/python3",
                     "{SUBJECT_DIR}/oracle/count.py",
-                    "{SEED}/data.json",
-                    "{CAPTURE:add one}"
+                    "{SEED}/data.json"
                   ],
                   "budget_seconds": 30,
                   "declared_files": [
                     "oracle/count.py"
                   ],
-                  "captures": [
-                    "add one"
-                  ]
+                  "captures": []
                 }
               },
               "precondition": null,

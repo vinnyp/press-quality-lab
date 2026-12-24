@@ -55,7 +55,7 @@ func (s *liveCommandSource) recordingFacts() []byte {
 		}
 	}
 	return strictjson.Write(strictjson.Object{
-		"part": "facts", "recording_version": "1", "spec_version": "1.2",
+		"part": "facts", "recording_version": "1", "spec_version": "1.4",
 		"origin": l["origin"], "base_path": l["base_path"],
 		"subject_file_digest": s.p.SubjectFileDigest, "binary_digest": s.p.Binary.Digest,
 		"mcp_executable_digest": mcp, "date": time.Now().UTC().Format("2006-01-02T15:04:05Z"),

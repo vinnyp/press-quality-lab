@@ -36,6 +36,10 @@ func TestCarryForward(t *testing.T) {
 		carry                                      bool
 		spec, manifest, subject, computation, want string
 	}{
+		{"carried_13", true, "1.3", "8ab3ca4271693d6d2658a9bec142a191b636edefdc95bdf6048ec550930e4c72", SubjectProfileSHA256, ComputationProfileSHA256, "named"},
+		{"wrong_manifest_13", true, "1.3", strings.Repeat("0", 64), SubjectProfileSHA256, ComputationProfileSHA256, "flagged"},
+		{"changed_subject_13", true, "1.3", "8ab3ca4271693d6d2658a9bec142a191b636edefdc95bdf6048ec550930e4c72", strings.Repeat("0", 64), ComputationProfileSHA256, "flagged"},
+		{"changed_computation_13", true, "1.3", "8ab3ca4271693d6d2658a9bec142a191b636edefdc95bdf6048ec550930e4c72", SubjectProfileSHA256, strings.Repeat("0", 64), "flagged"},
 		{"carried_previous", true, "1.2", "4c45fbdbfb9f79cf86aea99372c163d800e0e2340d2cde907c81ed4c6450ef0d", SubjectProfileSHA256, ComputationProfileSHA256, "named"},
 		{"previous_current_manifest", true, "1.2", ActiveManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "flagged"},
 		{"previous_disabled", false, "1.2", "4c45fbdbfb9f79cf86aea99372c163d800e0e2340d2cde907c81ed4c6450ef0d", SubjectProfileSHA256, ComputationProfileSHA256, "flagged"},

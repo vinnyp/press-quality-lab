@@ -76,6 +76,9 @@ func (s *shape) valid(v any) bool {
 		return false
 	}
 	switch s.kind {
+	case "boolean":
+		_, ok := v.(bool)
+		return ok
 	case "any":
 		return true
 	case "string":
@@ -126,7 +129,7 @@ func (s *shape) valid(v any) bool {
 		return true
 	case "object":
 		o, ok := v.(object)
-		if !ok {
+		if !ok || s.max > 0 && len(o) > s.max {
 			return false
 		}
 		if s.fields != nil {
@@ -212,6 +215,7 @@ func obj(v any) object {
 var baselineShape = newBaselineShape()
 var baseline11Shape = newBaseline11Shape()
 var baseline12Shape = newBaseline12Shape()
+var baseline14Shape = newBaseline14Shape()
 
 func newBaseline11Shape() *shape {
 	s := newBaselineShape()
@@ -261,12 +265,18 @@ func ParseBaseline(data []byte) (strictjson.Object, string) {
 	if o["baseline_version"] == "1.2" || o["baseline_version"] == "1.3" {
 		schema = baseline12Shape
 	}
+	if o["baseline_version"] == "1.4" {
+		schema = baseline14Shape
+	}
 	if !schema.valid(o) || o["baseline_version"] != o["spec_version"] {
 		if schema.invalidPlaceholder(o) {
 			return nil, "QS5"
 		}
 		if _, present := o["preimages"]; present {
 			preimages := dictionary(preimageShape())
+			if o["baseline_version"] == "1.4" {
+				preimages = dictionary(preimage14Shape())
+			}
 			preimages.pattern = hashPattern
 			if !preimages.valid(o["preimages"]) {
 				return nil, "QE2"
@@ -274,14 +284,18 @@ func ParseBaseline(data []byte) (strictjson.Object, string) {
 		}
 		return nil, "QE4"
 	}
-	if (o["baseline_version"] == "1.1" || o["baseline_version"] == "1.2" || o["baseline_version"] == "1.3") && !validStandings(o) {
+	if (o["baseline_version"] == "1.1" || o["baseline_version"] == "1.2" || o["baseline_version"] == "1.3" || o["baseline_version"] == "1.4") && !validStandings(o) {
 		return nil, "QE4"
 	}
-	if (o["baseline_version"] == "1.2" || o["baseline_version"] == "1.3") && !validLane(o) {
+	if (o["baseline_version"] == "1.2" || o["baseline_version"] == "1.3" || o["baseline_version"] == "1.4") && !validLane(o) {
 		return nil, "QE4"
 	}
 	for _, v := range obj(o["preimages"]) {
-		if !validParameters(obj(v)) {
+		valid := validParameters(obj(v))
+		if o["baseline_version"] == "1.4" {
+			valid = validParameters14(obj(v))
+		}
+		if !valid {
 			if preimageShape().invalidPlaceholder(v) {
 				return nil, "QS5"
 			}
@@ -413,8 +427,8 @@ func LivePreimageValid(v object) bool {
 	delete(f, "words")
 	delete(f, "offline_args")
 	f["scheme"] = enum("pql-check-id-live-1")
-	f["family"] = null(enum("discovery bare byte_bound exit_codes store_unchanged determinism source_label error_path mcp sync key_leak"))
-	f["probe"] = null(enum("remote store key_unset canary_bad_key injected_429 injected_5xx closed_port start listing call invalid recovers bounding forced_budget run list search nonsense count completeness enumeration"))
+	f["family"] = null(enum("discovery bare byte_bound exit_codes store_unchanged determinism source_label error_path mcp sync key_leak exclusion"))
+	f["probe"] = null(enum("remote store key_unset canary_bad_key injected_429 injected_5xx closed_port start listing call invalid recovers bounding forced_budget run list search nonsense count completeness enumeration hints gap"))
 	arguments := dictionary(&shape{kind: "any"})
 	pair := list(arguments)
 	pair.min = 2

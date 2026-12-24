@@ -210,16 +210,13 @@
                   "argv": [
                     "/usr/bin/python3",
                     "{SUBJECT_DIR}/oracle/count.py",
-                    "{SEED}/data.json",
-                    "{CAPTURE:add one}"
+                    "{SEED}/data.json"
                   ],
                   "budget_seconds": 30,
                   "declared_files": [
                     "oracle/count.py"
                   ],
-                  "captures": [
-                    "add one"
-                  ]
+                  "captures": []
                 }
               },
               "precondition": null,
