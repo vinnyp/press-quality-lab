@@ -24,14 +24,12 @@
         "account"
       ],
       "class": "safe",
-      "writes": true,
-      "exit_codes": null,
-      "byte_bound": null,
-      "budget_seconds": 30,
-      "probe_opt_outs": {
-        "unknown_flag": "account needs a token the offline setting does not give.",
-        "long_argument": "account needs a token the offline setting does not give."
-      }
+      "writes": false,
+      "exit_codes": [
+        0
+      ],
+      "byte_bound": 4096,
+      "budget_seconds": 30
     },
     {
       "words": [
@@ -52,14 +50,12 @@
         "count"
       ],
       "class": "safe",
-      "writes": true,
-      "exit_codes": null,
-      "byte_bound": null,
-      "budget_seconds": 30,
-      "probe_opt_outs": {
-        "unknown_flag": "count needs a valid store, which an empty seed does not give.",
-        "long_argument": "count needs a valid store, which an empty seed does not give."
-      }
+      "writes": false,
+      "exit_codes": [
+        0
+      ],
+      "byte_bound": 4096,
+      "budget_seconds": 30
     },
     {
       "words": [
