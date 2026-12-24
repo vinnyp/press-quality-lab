@@ -255,6 +255,28 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 			}
 			count += n
 		}
+		// Authored setup steps run even when none of their checks is in scope.
+		for _, book := range p.Runbooks {
+			for _, step := range book.Steps {
+				key := step.Key
+				matches := tool && key["kind"] == "tool_call" && key["tool"] == c["name"]
+				if !tool && key["words"] != nil {
+					matches = same(DeclaredCommand(s, arr(key["words"]))["words"], c["words"])
+				}
+				if !matches {
+					continue
+				}
+				bytes, err := jcs.Canonical(key)
+				if err != nil {
+					return nil, err
+				}
+				id := string(bytes)
+				if !seen[id] {
+					count++
+					seen[id] = true
+				}
+			}
+		}
 		if !p.commandRunnable(c, tool) || c["calls"] == nil {
 			count, bad, retries, forced = 0, 0, 0, 0
 		}

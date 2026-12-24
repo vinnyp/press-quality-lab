@@ -639,6 +639,11 @@ func (b *liveBuilder) sync() {
 		b.omit("sync", "", "remote_unsafe", Object{"words": s["command"]})
 		return
 	}
+	if once(c) && b.writerRunPlaced(c) {
+		b.omit("sync", "", "run_once", Object{"words": s["command"]})
+		b.omit("source_label", "store", "run_once", nil)
+		return
+	}
 	params := copyObject(s)
 	if comp := obj(s["seed_records"]); comp != nil {
 		fixed, e := b.in.computation(comp)
@@ -708,15 +713,9 @@ func (b *liveBuilder) authored() {
 		earlier := Array{}
 		book := Runbook{}
 		toolPos := 0
-		blockedOnce := false
 		start := ServerStartKey(r["name"], nil, 1)
 		for si, sv := range arr(r["steps"]) {
 			st := obj(sv)
-			if identity := b.onceIdentity(st); !b.bookExcluded(r) && (blockedOnce || identity != "" && b.onceOwners[identity] != (onceOwner{text(r["name"]), text(st["name"])})) {
-				blockedOnce = true
-				b.p.Omitted = append(b.p.Omitted, Omission{Runbook: text(r["name"]), Cause: "run_once", Target: Object{"step": st["name"]}})
-				continue
-			}
 			call := obj(st["call"])
 			var inv Object
 			var k Object
@@ -983,7 +982,7 @@ func (b *liveBuilder) shareOnce() {
 			ch := &b.p.Checks[i]
 			if same(obj(ch.Preimage["invocation"])["words"], c["words"]) || ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" && same(obj(b.live["sync"])["command"], c["words"]) {
 				switch ch.Preimage["family"] {
-				case "bare", "byte_bound", "exit_codes", "store_unchanged", "sync":
+				case "bare", "byte_bound", "exit_codes", "store_unchanged":
 					ch.Keys = []Object{chosen}
 				}
 			}
@@ -1019,22 +1018,20 @@ func (b *liveBuilder) reserveOnce() {
 	selected := Array{}
 	for _, rv := range b.books {
 		r := obj(rv)
-		if b.bookExcluded(r) {
-			selected = append(selected, r)
-			continue
-		}
 		local := map[string]onceOwner{}
 		inScope := false
+		steps := Array{}
+		cut := false
 		for _, sv := range arr(r["steps"]) {
 			st := obj(sv)
 			identity := b.onceIdentity(st)
+			if cut || identity != "" && (b.onceOwners[identity] != (onceOwner{}) || local[identity] != (onceOwner{})) {
+				cut = true
+				b.p.Omitted = append(b.p.Omitted, Omission{Runbook: text(r["name"]), Cause: "run_once", Target: Object{"step": st["name"]}})
+				continue
+			}
+			steps = append(steps, st)
 			if identity != "" {
-				if b.onceOwners[identity] != (onceOwner{}) {
-					break
-				}
-				if local[identity] != (onceOwner{}) {
-					break
-				}
 				local[identity] = onceOwner{text(r["name"]), text(st["name"])}
 			}
 			for _, cv := range arr(st["checks"]) {
@@ -1048,8 +1045,12 @@ func (b *liveBuilder) reserveOnce() {
 			b.p.Omitted = append(b.p.Omitted, Omission{Runbook: text(r["name"]), Cause: "run_once"})
 			continue
 		}
-		for identity, owner := range local {
-			b.onceOwners[identity] = owner
+		r = copyObject(r)
+		r["steps"] = steps
+		if !b.bookExcluded(r) {
+			for identity, owner := range local {
+				b.onceOwners[identity] = owner
+			}
 		}
 		selected = append(selected, r)
 	}
@@ -1082,6 +1083,10 @@ func (b *liveBuilder) writerRunPlaced(c Object) bool {
 			switch ch.Preimage["family"] {
 			case "bare", "byte_bound", "exit_codes", "store_unchanged":
 				return true
+			case "error_path":
+				if ch.Preimage["probe"] == "injected_429" || ch.Preimage["probe"] == "injected_5xx" {
+					return true
+				}
 			}
 		}
 	}

@@ -41,7 +41,7 @@ func (s *u18OverrunSource) Invoke(key observe.Key, _ observe.Spec, _ observe.Liv
 	return observe.Run{End: observe.End{Code: 0}, Stdout: []byte("{}\n"), StdoutSeen: 3, Live: &observe.LiveFacts{Exchanges: xs, Timing: observe.LiveTiming{Budget: time.Second, Elapsed: time.Millisecond, Deadline: time.Second, Ceiling: 2 * time.Second, CallsExceeded: n > 1}}}, nil
 }
 func (s *u18OverrunSource) LiveSummary() strictjson.Object {
-	report, err := CostReport(s.stated, "0", []CallCount{{Target: strictjson.Object{"words": strictjson.Array{}}, Calls: s.calls}})
+	report, err := CostReport(s.stated, "0", nil, []CallCount{{Target: strictjson.Object{"words": strictjson.Array{}}, Calls: s.calls}})
 	s.summaryError = err
 	return strictjson.Object{"complete": true, "cost_report": report}
 }

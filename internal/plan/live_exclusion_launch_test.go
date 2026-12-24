@@ -111,9 +111,12 @@ func TestExcludedBookCannotOwnOnceWriter(t *testing.T) {
 					if !same(p.Exclusions[0].Runbooks, Array{"excluded"}) {
 						t.Fatal("missing book removal", p.Exclusions)
 					}
-					gap := findLive(t, p, "exclusion", "gap", nil)
-					if gap.Preimage["dimension"] != "error-message-quality" {
-						t.Fatal(gap)
+					messageGap := false
+					for _, ch := range p.Checks {
+						messageGap = messageGap || ch.Preimage["family"] == "exclusion" && ch.Preimage["dimension"] == "error-message-quality"
+					}
+					if !messageGap {
+						t.Fatal("missing error-message-quality gap")
 					}
 					doc, err := p.StatedPlan(StatedInput{Request: "grade"})
 					if err != nil {

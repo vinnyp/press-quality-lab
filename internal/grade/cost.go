@@ -15,15 +15,16 @@ type CallCount struct {
 }
 
 // CostReport applies QL28's declared prices without changing any evidence.
-func CostReport(doc strictjson.Object, syncPrice string, observed []CallCount) (strictjson.Object, error) {
+// Tools are the subject declarations, including prices zeroed in plan rows.
+func CostReport(doc strictjson.Object, syncPrice string, tools strictjson.Array, observed []CallCount) (strictjson.Object, error) {
 	calls, overruns := strictjson.Array{}, strictjson.Array{}
 	total := uint64(0)
 	cost := new(big.Rat)
 	rows := append(strictjson.Array{}, subjectArray(doc["invocations"])...)
 	serverPrice := "0"
-	for _, v := range rows {
+	for _, v := range tools {
 		r := subjectObject(v)
-		if subjectObject(r["target"])["tool"] != nil {
+		if r["cost_per_call"] != nil {
 			a, _ := new(big.Rat).SetString(stringValue(r["cost_per_call"]))
 			b, _ := new(big.Rat).SetString(serverPrice)
 			if a != nil && a.Cmp(b) > 0 {

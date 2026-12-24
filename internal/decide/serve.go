@@ -63,6 +63,15 @@ func MayPlanServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error
 			if key["kind"] == "tool_call" {
 				matches = entry["name"] == key["tool"]
 			}
+			if matches && key["kind"] == "tool_call" && entry["destructive"] == true {
+				allowed := false
+				for _, scope := range scopes {
+					allowed = allowed || scope == "destructive"
+				}
+				if !allowed {
+					return &plan.Fault{Rule: "QL12", Cause: "destructive tool outside allowed scope"}
+				}
+			}
 			if blocked && matches {
 				return &plan.Fault{Rule: "QL67", Cause: "excluded live invocation"}
 			}

@@ -956,7 +956,7 @@ func (s *liveCommandSource) LiveSummary() strictjson.Object {
 				price = liveString(row["cost_per_call"])
 			}
 		}
-		report, err := grade.CostReport(s.p.StatedPlan, price, observations)
+		report, err := grade.CostReport(s.p.StatedPlan, price, liveArray(liveObject(live["mcp"])["tools"]), observations)
 		s.summaryError = err
 		if err != nil {
 			return summary

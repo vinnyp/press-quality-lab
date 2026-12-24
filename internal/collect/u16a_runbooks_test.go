@@ -191,7 +191,7 @@ func TestU16aOutsideToolStep(t *testing.T) {
 		p.Runbooks[0].Steps[i].Required[0]--
 	}
 	stub := &liveStub{t: t, change: func(k observe.Key, r observe.Run) observe.Run {
-		if k["kind"] == "tool_call" {
+		if k["kind"] == "tool_call" || k["kind"] == "server_start" {
 			r.Live.MCP = &observe.MCPFacts{Kind: "result", Content: []byte("ok")}
 		}
 		return r
@@ -200,7 +200,7 @@ func TestU16aOutsideToolStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 4 || len(stub.keys) != 5 || stub.keys[2]["kind"] != "tool_call" {
+	if len(got) != 4 || len(stub.keys) != 6 || stub.keys[2]["kind"] != "server_start" || stub.keys[3]["kind"] != "tool_call" {
 		t.Fatalf("outside tool skipped: checks %d keys %+v", len(got), stub.keys)
 	}
 	for _, ch := range got[1:] {

@@ -387,13 +387,28 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 					delete(ch.Preimage, "offline_args")
 				}
 				if decide.StepRuns(decide.StepFacts{Stopped: stopped, Controls: controls, Check: &ch}) {
-					inv, err := serve(step.Key, ch)
-					if err != nil {
-						return decided(), err
+					serverMayCall := true
+					if context.Mode.IsLive() && step.Key["kind"] == "tool_call" && !serverStarted {
+						start := discoveryObject(step.Key["start"])
+						inv, err := serve(start, ch)
+						if err != nil {
+							return decided(), err
+						}
+						serverStart = &inv
+						serverStarted, mcpRunning = true, true
+						startFacts := facts
+						startFacts.Invocations = []observe.Invocation{inv}
+						serverMayCall = decide.RunbookServerMayCall(ch, controls, startFacts)
 					}
-					stepRun = &inv
-					serverStarted = serverStarted || context.Mode.IsLive() && step.Key["kind"] == "tool_call"
-					mcpRunning = mcpRunning || serverStarted
+					if serverMayCall {
+						inv, err := serve(step.Key, ch)
+						if err != nil {
+							return decided(), err
+						}
+						stepRun = &inv
+						serverStarted = serverStarted || context.Mode.IsLive() && step.Key["kind"] == "tool_call"
+						mcpRunning = mcpRunning || serverStarted
+					}
 				}
 			} else {
 				for _, i := range step.Required {

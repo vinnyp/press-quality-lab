@@ -62,7 +62,7 @@ func (b *liveBuilder) applyExclusions(original Input) {
 			b.p.Exclusions = append(b.p.Exclusions, Exclusion{Entry: Object{"tool": c["name"]}, Reason: text(c["must_not_run"]), Runbooks: Array{}})
 		}
 	}
-	books := append(append(Array{}, arr(original.Subject["runbooks"])...), arr(obj(original.Subject["live"])["runbooks"])...)
+	books := b.books
 	uses := func(ch Check, entry Object) bool {
 		if ch.Preimage["family"] == "discovery" {
 			return false
@@ -111,7 +111,7 @@ func (b *liveBuilder) applyExclusions(original Input) {
 		}
 		sync := obj(b.live["sync"])
 		if ch.Preimage["family"] == "sync" || ch.Preimage["family"] == "source_label" && ch.Preimage["probe"] == "store" {
-			if same(DeclaredCommand(original.Subject, append(append(Array{}, arr(sync["command"])...), arr(liveCommand(original.Subject, arr(sync["command"]))["live_args"])...))["words"], entry["words"]) {
+			if sync["command"] != nil && same(DeclaredCommand(original.Subject, append(append(Array{}, arr(sync["command"])...), arr(liveCommand(original.Subject, arr(sync["command"]))["live_args"])...))["words"], entry["words"]) {
 				return true
 			}
 			if ch.Preimage["family"] == "sync" {
@@ -123,7 +123,7 @@ func (b *liveBuilder) applyExclusions(original Input) {
 					name = "search"
 				}
 				declaration := obj(sync[name])
-				return same(DeclaredCommand(original.Subject, append(append(Array{}, arr(declaration["words"])...), arr(declaration["store_only_args"])...))["words"], entry["words"])
+				return declaration["words"] != nil && same(DeclaredCommand(original.Subject, append(append(Array{}, arr(declaration["words"])...), arr(declaration["store_only_args"])...))["words"], entry["words"])
 			}
 		}
 		return false
