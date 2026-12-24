@@ -920,7 +920,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			code = 70
 		}
 
-		r := store.Record{Steering: steeringMember, Mode: result.Mode, Live: result.Live, Host: host, Standing: result.Standing.document(), SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
+		r := store.Record{Listed: liveListed(p, checks, d.Masker), Steering: steeringMember, Mode: result.Mode, Live: result.Live, Host: host, Standing: result.Standing.document(), SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
 		if s["seed"] != nil {
 			digest, digestErr := plan.SeedDigest(in.Seed)
 			if digestErr != nil {

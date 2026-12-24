@@ -233,7 +233,7 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 	if run.Live.CouldNotStart {
 		return unobserved("could_not_start", ""), 16
 	}
-	if m := run.Live.MCP; m != nil && m.ServerEnded && !recovering {
+	if m := run.Live.MCP; m != nil && m.ServerEnded && !recovering && !hintCheck(ch) {
 		return unobserved("precondition_unmet", "mcp_server_ended"), 16
 	}
 	if (t.OverBudget || t.AtCeiling) && t.Deadline > 0 && t.Elapsed >= t.Deadline {
@@ -294,6 +294,9 @@ func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result,
 			}
 			return unobserved("precondition_unmet", cause), 19
 		}
+	}
+	if hintCheck(ch) {
+		return mcpHints(ch, Evidence{Invocations: []observe.Invocation{{Run: run}}}), 20
 	}
 	if ch.Preimage["read_exchanges_only"] == true {
 		return Result{}, 0

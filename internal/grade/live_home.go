@@ -25,6 +25,9 @@ func applyLiveHomeGuard(checks []collect.Check, guard LiveHomeGuard, live strict
 	causes := strictjson.Array{}
 	for i := range checks {
 		ch := &checks[i]
+		if decide.IsExclusionGap(ch.Plan) {
+			continue
+		}
 		if ch.Plan.Preimage["family"] == "key_leak" && ch.Result.Outcome == "not_held" && ch.Result.FailureKind == "predicate" {
 			continue
 		}

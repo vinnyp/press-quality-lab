@@ -17,6 +17,9 @@ import (
 )
 
 func mcpResult(ch plan.Check, e Evidence) Result {
+	if hintCheck(ch) {
+		return mcpHints(ch, e)
+	}
 	r := Result{Outcome: "held", Level: 8}
 	red := func(kind string) Result {
 		r.Outcome, r.FailureKind = "not_held", kind

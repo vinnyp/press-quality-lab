@@ -8,5 +8,7 @@ type MCPFacts struct {
 	Content                                           []byte
 	ErrorMessage                                      string
 	Names                                             []string
+	Hints                                             []ToolHints
+	ListingObserved                                   bool
 	InputRequired, Faulted, Cut, Crashed, ServerEnded bool
 }

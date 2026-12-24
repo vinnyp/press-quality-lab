@@ -234,7 +234,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		if decide.CommonCheck(ch).Preimage["probe"] == "discovery" && discovery != nil {
 			facts.Invocations = discovery.Invocations
 		}
-		enumerate := ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && syncEnumerationRunnable(ch, controls, facts)
+		enumerate := ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && hasSyncEnumeration(p) && syncEnumerationRunnable(ch, controls, facts)
 		if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" && mayInvoke(ch, controls, facts) {
 			if enumerate && discoveryObject(ch.Preimage["parameters"])["enumeration"] != nil {
 				syncRuns.enumerations, err = collectEnumeration(ch, "before", serve)

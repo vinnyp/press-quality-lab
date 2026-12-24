@@ -50,6 +50,9 @@ var levels = [...]level{level1, level2, level3, level4, level5, level6, level7, 
 
 // Resolve tries every level in specification order until one decides.
 func Resolve(ch plan.Check, controls observe.Controls, facts Evidence) Result {
+	if IsExclusionGap(ch) {
+		return exclusionGap()
+	}
 	ch = CommonCheck(ch)
 	if ch.Mode.IsLive() && !facts.RecordingBound {
 		if fault := LiveDecisionFault(ch); fault != nil {
@@ -115,6 +118,9 @@ func dependency(v any, mode plan.Mode) bool {
 
 // BeforeInvocationsWithEvidence includes the already completed discovery walk.
 func BeforeInvocationsWithEvidence(ch plan.Check, c observe.Controls, e Evidence) Result {
+	if IsExclusionGap(ch) {
+		return exclusionGap()
+	}
 	ch = CommonCheck(ch)
 	table := modeLevels(ch.Mode)
 	for _, step := range table[:5] {
@@ -130,6 +136,9 @@ func BeforeInvocationsWithEvidence(ch plan.Check, c observe.Controls, e Evidence
 func BeforeRunbookInvocation(ch plan.Check, c observe.Controls, e Evidence) Result {
 	if !ch.Mode.IsLive() {
 		return BeforeInvocationsWithEvidence(ch, c, e)
+	}
+	if IsExclusionGap(ch) {
+		return exclusionGap()
 	}
 	ch = CommonCheck(ch)
 	for _, step := range []level{liveLevel1, level2, level3, liveLevel5} {

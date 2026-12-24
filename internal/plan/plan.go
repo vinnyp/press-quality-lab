@@ -86,6 +86,7 @@ type Runbook struct{ Steps []Step }
 type Plan struct {
 	input            Input
 	Omitted          []Omission
+	Exclusions       []Exclusion
 	SubjectDirectory string
 	Scopes           []rulebook.Scope
 	Checks           []Check

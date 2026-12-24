@@ -135,9 +135,11 @@ func buildLive(in Input) (Plan, error) {
 			return Plan{}, &Fault{"QL1", "unsupported live scope"}
 		}
 	}
-	if in.Subject["subject_file_version"] != "1.1" && in.Subject["subject_file_version"] != "1.2" {
+	if in.Subject["subject_file_version"] != "1.1" && in.Subject["subject_file_version"] != "1.2" && in.Subject["subject_file_version"] != "1.3" {
 		return Plan{}, &Fault{"QL9", "live mode needs subject version 1.1 or 1.2"}
 	}
+	original := in
+	in = exclusionInput(in)
 	b := &liveBuilder{in: in, live: obj(in.Subject["live"]), env: Object{}, p: Plan{input: in, SubjectDirectory: in.SubjectDirectory, Scopes: append([]rulebook.Scope(nil), in.Scopes...), Checks: []Check{}}}
 	if placeholder(in.Subject["seed"]) {
 		b.seed = in.Subject["seed"]
@@ -162,6 +164,8 @@ func buildLive(in Input) (Plan, error) {
 	}
 	b.shareOnce()
 	b.prompts()
+	b.applyExclusions(original)
+	b.p.input = original
 	if b.err != nil {
 		return Plan{}, b.err
 	}
@@ -202,7 +206,7 @@ func (b *liveBuilder) selectBooks() {
 			if call["tool"] != nil {
 				c = liveTool(b.in.Subject, call["tool"])
 			}
-			if cause == "" && writerBlocked(c) {
+			if cause == "" && (writerBlocked(c) || call["tool"] != nil && b.toolBlocked(c)) {
 				cause = "remote_unsafe"
 			}
 			if cause == "" && call["tool"] == nil && DeclaredCommand(b.in.Subject, w)["class"] == "destructive" && !b.in.includes("destructive-guard") {
@@ -548,10 +552,16 @@ func (b *liveBuilder) mcp() {
 	params := Object{"revision": m["revision"], "tools": names}
 	b.add("mcp", "start", "availability", nil, nil, params, true, false, []Object{start})
 	b.add("mcp", "listing", "discoverability", nil, nil, params, true, false, []Object{start})
+	hints := Array{}
+	for _, name := range names {
+		c := liveTool(b.in.Subject, name)
+		hints = append(hints, Object{"name": name, "remote_effect": c["remote_effect"], "destructive": c["destructive"]})
+	}
+	b.add("mcp", "hints", "discoverability", nil, nil, Object{"tools": hints}, false, false, []Object{start})
 	position := 0
 	for _, v := range arr(m["tools"]) {
 		c := obj(v)
-		if writerBlocked(c) {
+		if b.toolBlocked(c) {
 			b.omit("mcp", "call", "remote_unsafe", Object{"tool": c["name"]})
 			continue
 		}
@@ -590,7 +600,7 @@ func (b *liveBuilder) mcp() {
 		return
 	}
 	c := liveTool(b.in.Subject, output["tool"])
-	if writerBlocked(c) || once(c) {
+	if b.toolBlocked(c) || once(c) {
 		b.omit("mcp", "forced_budget", "writer", Object{"tool": output["tool"]})
 		return
 	}

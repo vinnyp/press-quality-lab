@@ -43,3 +43,12 @@ func syncEnumerationRunnable(ch plan.Check, c observe.Controls, e decide.Evidenc
 	own.Preimage["probe"] = "enumeration"
 	return mayInvoke(own, c, e)
 }
+
+func hasSyncEnumeration(p plan.Plan) bool {
+	for _, ch := range p.Checks {
+		if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "enumeration" {
+			return true
+		}
+	}
+	return false
+}

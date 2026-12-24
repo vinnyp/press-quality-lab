@@ -163,6 +163,9 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 			return nil, &Fault{"QL26", "unpriced declaration"}
 		}
 		price := text(c["cost_per_call"])
+		if excluded(c) {
+			price = "0"
+		}
 		if decimal(price).Cmp(decimal(highest)) > 0 {
 			highest = price
 		}
@@ -266,6 +269,9 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 			}
 		}
 		maximum := intValue(obj(c["calls"])["max"])
+		if excluded(c) {
+			maximum = 0
+		}
 		calls := count*maximum + bad + forced
 		entryCost := costTimes(price, calls)
 		total += calls
@@ -274,6 +280,9 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 		if tool {
 			perStart = m["calls_per_start"]
 			perStart = number(intValue(obj(perStart)["max"]))
+			if excluded(c) {
+				perStart = number(0)
+			}
 		}
 		entries = append(entries, Object{"target": target, "invocations": number(count), "remote_write_runs": number(runs), "max_calls_per_invocation": number(maximum), "calls_per_start": perStart, "bad_key_calls": number(bad), "forwarded_retries": number(retries), "forced_budget_calls": number(forced), "cost_per_call": price, "max_calls": number(calls), "max_cost": decimalText(entryCost)})
 	}
@@ -282,8 +291,11 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 		starts = 1
 		if output := obj(m["output_budget"]); output != nil && !placeholder(output) {
 			c := liveTool(s, output["tool"])
-			if !writerBlocked(c) && !once(c) {
-				starts += 3
+			for _, ch := range p.Checks {
+				if ch.Preimage["family"] == "mcp" && ch.Preimage["probe"] == "forced_budget" && !excluded(c) && p.commandRunnable(c, true) {
+					starts += 3
+					break
+				}
 			}
 		}
 		for _, r := range p.Runbooks {
@@ -305,7 +317,7 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 	sync := obj(live["sync"])
 	if e := obj(sync["enumeration"]); e != nil {
 		for _, ch := range p.Checks {
-			if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" && p.commandRunnable(liveCommand(s, arr(sync["command"])), false) {
+			if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "enumeration" && p.commandRunnable(liveCommand(s, arr(sync["command"])), false) {
 				enumerations = 2
 				pages = 2 * intValue(e["max_pages"])
 				break
@@ -423,7 +435,7 @@ func (p Plan) approvalFiles() (Array, Array, error) {
 func DecimalProduct(value string, count int) string { return decimalText(costTimes(value, count)) }
 
 func (p Plan) commandRunnable(c Object, tool bool) bool {
-	if !liveRunnable(c) {
+	if !liveRunnable(c) || excluded(c) {
 		return false
 	}
 	if tool {

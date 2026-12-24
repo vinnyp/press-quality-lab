@@ -116,7 +116,7 @@ func TestU17DNoCauseRecords(t *testing.T) {
 				t.Fatalf("unexpected causes %v", causes)
 			}
 			actions, _, _ := Interim(nil, Object{"checks": Array{Object{"id": "check", "reason": string(got.Reason)}}}, NewMasker(nil, nil), ActionContext{LiveResults: results})
-			want := Array{Object{"check_id": "check", "dimension": nil, "reason": string(row.reason), "action": u17DAction(row.reason)}}
+			want := Array{Object{"check_id": "check", "dimension": nil, "reason": string(row.reason), "action": u17DAction(row.reason), "cause": nil}}
 			if !reflect.DeepEqual(actions, want) {
 				t.Fatalf("got actions %v want %v", actions, want)
 			}
@@ -160,8 +160,12 @@ func TestU17DPlaceholderAndOverrideRecords(t *testing.T) {
 			if got := LiveCauses(results); !reflect.DeepEqual(got, wantCauses) {
 				t.Fatal(got)
 			}
+			var wantStored any
+			if wantCause != "" {
+				wantStored = wantCause
+			}
 			actions, _, _ := Interim(nil, Object{"checks": Array{Object{"id": "check", "reason": "placeholder_unfilled"}}}, NewMasker(nil, nil), ActionContext{LiveResults: results})
-			if !reflect.DeepEqual(actions, Array{Object{"check_id": "check", "dimension": nil, "reason": "placeholder_unfilled", "action": wantAction}}) {
+			if !reflect.DeepEqual(actions, Array{Object{"check_id": "check", "dimension": nil, "reason": "placeholder_unfilled", "action": wantAction, "cause": wantStored}}) {
 				t.Fatal(actions)
 			}
 		})

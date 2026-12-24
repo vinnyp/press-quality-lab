@@ -45,7 +45,7 @@ func Interim(subject, output Object, masker *Masker, contexts ...ActionContext) 
 					action = cell.Action
 				}
 			}
-			entry := Object{"check_id": ch["id"], "dimension": nil, "reason": reason, "action": action}
+			entry := Object{"check_id": ch["id"], "dimension": nil, "reason": reason, "action": action, "cause": actionCause(context, actionCheckID(ch["id"]), reason)}
 			if cause, probeText, ok := probeAction(subject, context, actionCheckID(ch["id"])); ok {
 				entry["cause"] = cause
 				entry["action"] = probeText
@@ -99,4 +99,19 @@ func actionCheckID(v any) string {
 		return ""
 	}
 	return id
+}
+
+// actionCause is QE24's cause of one next action. The gate's cause is kept in
+// the standing, so a check it decides has none here.
+func actionCause(context ActionContext, id, reason string) any {
+	if context.LiveResults != nil {
+		if cause := context.LiveResults[id].Result.Cause; cause != "" {
+			return cause
+		}
+		return nil
+	}
+	if cause := context.InvocationCauses[id]; reason == "network_unverifiable" && context.GateCause == "" && cause != "" {
+		return string(cause)
+	}
+	return nil
 }

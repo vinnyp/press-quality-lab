@@ -31,7 +31,7 @@ func LiveDecisionFault(ch plan.Check) *LiveScaffoldFault {
 	switch ch.Preimage["family"] {
 	case nil:
 		return nil
-	case "discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism", "error_path", "key_leak", "mcp", "source_label":
+	case "discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism", "error_path", "key_leak", "mcp", "source_label", "exclusion":
 		return nil
 	}
 	return &LiveScaffoldFault{&plan.Fault{Rule: "QE16", Cause: fmt.Sprintf("decision unavailable: unknown live family %v", ch.Preimage["family"])}}

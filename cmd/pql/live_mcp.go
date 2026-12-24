@@ -280,18 +280,11 @@ func (s *liveCommandSource) startMCP(key observe.Key, spec observe.Spec, in obse
 	run := mcpObserved(a)
 	start.InputRequired = start.InputRequired || a.InputRequired
 	run.Live.MCP.Start = start
+
 	if run.Live.Timing.Budget == 0 {
 		run.Live.Timing.Budget = time.Duration(seconds) * time.Second
 	}
-	for _, raw := range tools {
-		value, valid := strictjson.Read(raw, strictjson.Bounds{Bytes: 1 << 20, Depth: 512, NumberChars: 1 << 20, ExponentDigits: 1 << 20}, nil)
-		name, named := liveObject(value)["name"].(string)
-		if !valid || !named {
-			run.Live.MCP.Faulted = true
-			continue
-		}
-		run.Live.MCP.Names = append(run.Live.MCP.Names, name)
-	}
+	observeMCPListing(&run, tools, a.Results)
 	session.lastFacts = run.Live
 	if c != nil {
 		session.remainders = len(c.StdoutRemainder)
@@ -480,4 +473,23 @@ func mcpCallSeconds(key observe.Key, spec observe.Spec, tool plan.Object) int {
 		return liveNumber(spec.Preimage["budget_seconds"])
 	}
 	return liveNumber(tool["budget_seconds"])
+}
+
+func observeMCPListing(run *observe.Run, tools []json.RawMessage, results []mcp.Stream) {
+	for _, result := range results {
+		value, valid := strictjson.Read(result.Bytes, strictjson.Bounds{Bytes: 1 << 20, Depth: 512, NumberChars: 1 << 20, ExponentDigits: 1 << 20}, nil)
+		if _, page := liveObject(value)["tools"].(strictjson.Array); valid && page {
+			run.Live.MCP.ListingObserved = true
+		}
+	}
+	for _, raw := range tools {
+		value, valid := strictjson.Read(raw, strictjson.Bounds{Bytes: 1 << 20, Depth: 512, NumberChars: 1 << 20, ExponentDigits: 1 << 20}, nil)
+		name, named := liveObject(value)["name"].(string)
+		if !valid || !named {
+			run.Live.MCP.Faulted = true
+			continue
+		}
+		run.Live.MCP.Names = append(run.Live.MCP.Names, name)
+		run.Live.MCP.KeepToolHints(name, liveObject(value))
+	}
 }

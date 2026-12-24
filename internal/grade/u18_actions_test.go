@@ -46,7 +46,7 @@ func TestU18LiveActionContext(t *testing.T) {
 			}
 		})
 	}
-	if rows != 45 {
+	if rows != 50 {
 		t.Fatalf("QL40 rows %d", rows)
 	}
 }
