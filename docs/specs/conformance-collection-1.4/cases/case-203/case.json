@@ -7,7 +7,8 @@
     "QL47",
     "QL49",
     "QL12",
-    "QL15"
+    "QL15",
+    "QE25"
   ],
   "kind": "judge-checked",
   "expect": {
@@ -478,7 +479,7 @@
     "standing": "none",
     "baseline_standing": null,
     "report": {
-      "report_version": "3",
+      "report_version": "4",
       "host": {
         "os_version": null,
         "os_build": null,
@@ -567,7 +568,42 @@
           "cost_report": null
         }
       },
-      "refusal": null
+      "refusal": null,
+      "listed": {
+        "probes": null,
+        "refusals": null,
+        "rows": {
+          "read": 3,
+          "unproven": [
+            {
+              "words": [
+                "list"
+              ]
+            },
+            {
+              "words": [
+                "search"
+              ]
+            },
+            {
+              "words": [
+                "count"
+              ]
+            }
+          ],
+          "none": [],
+          "may_be_empty": [],
+          "locations": []
+        },
+        "hints": null,
+        "exclusions": {
+          "declared": 6,
+          "ran": 3,
+          "entries": [],
+          "gaps": [],
+          "destructive_tools": []
+        }
+      }
     },
     "machine_facts": true
   },

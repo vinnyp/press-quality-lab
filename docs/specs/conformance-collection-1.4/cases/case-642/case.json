@@ -3,14 +3,15 @@
   "rules": [
     "QL10",
     "QL59",
-    "QL60"
+    "QL60",
+    "QE25"
   ],
   "kind": "derivation-only",
   "expect": {
     "exit_code": 2,
     "rule": "QL10",
     "report": {
-      "report_version": "3",
+      "report_version": "4",
       "host": {
         "os_version": null,
         "os_build": null,
@@ -60,6 +61,41 @@
       "refusal": {
         "rule": "QL10",
         "cause": "identity_check"
+      },
+      "listed": {
+        "probes": null,
+        "refusals": null,
+        "rows": {
+          "read": 3,
+          "unproven": [
+            {
+              "words": [
+                "list"
+              ]
+            },
+            {
+              "words": [
+                "search"
+              ]
+            },
+            {
+              "words": [
+                "count"
+              ]
+            }
+          ],
+          "none": [],
+          "may_be_empty": [],
+          "locations": []
+        },
+        "hints": null,
+        "exclusions": {
+          "declared": 6,
+          "ran": 0,
+          "entries": [],
+          "gaps": [],
+          "destructive_tools": []
+        }
       }
     }
   },

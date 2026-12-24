@@ -2337,5 +2337,51 @@
       "store_max_bytes": 1048576
     },
     "expected": null
+  },
+  "b01b1e932a73fd3614a6555b0681243670c785be315cefc2a4ab41ca32aaf26c": {
+    "scheme": "pql-check-id-live-1",
+    "family": "mcp",
+    "probe": "hints",
+    "runbook": null,
+    "step": null,
+    "index": null,
+    "earlier": [],
+    "dimension": "discoverability",
+    "predicate": null,
+    "path": null,
+    "invocation": null,
+    "env": {},
+    "budget_seconds": null,
+    "seed": "8429bf9e342823011ff10d5283365ca0617c0485ee016433e5560a57a373efbe",
+    "store": ".local/share/live-subject/store.json",
+    "bookkeeping": [],
+    "origin": "http://127.0.0.1:1",
+    "base_path": "/api",
+    "volatile": [],
+    "parameters": {
+      "tools": [
+        {
+          "name": "create_item",
+          "remote_effect": "writes",
+          "destructive": null
+        },
+        {
+          "name": "get_item",
+          "remote_effect": "none",
+          "destructive": null
+        },
+        {
+          "name": "list_items",
+          "remote_effect": "none",
+          "destructive": null
+        },
+        {
+          "name": "search_items",
+          "remote_effect": "none",
+          "destructive": null
+        }
+      ]
+    },
+    "expected": null
   }
 }

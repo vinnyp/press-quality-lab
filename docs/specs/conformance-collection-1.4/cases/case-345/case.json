@@ -6,7 +6,9 @@
     "QL42",
     "QL43",
     "QL48",
-    "QT6"
+    "QT6",
+    "QE25",
+    "QL66"
   ],
   "kind": "judge-checked",
   "expect": {
@@ -445,6 +447,20 @@
           "reason": null,
           "result": "held_crediting",
           "rule": "C7",
+          "to_run": null,
+          "upper": null
+        },
+        {
+          "d_hi": null,
+          "d_lo": null,
+          "detail": null,
+          "id": "b01b1e932a73fd3614a6555b0681243670c785be315cefc2a4ab41ca32aaf26c",
+          "k": null,
+          "lower": null,
+          "n": null,
+          "reason": null,
+          "result": "held_non_crediting",
+          "rule": "C8",
           "to_run": null,
           "upper": null
         },
@@ -939,7 +955,7 @@
     "standing": "none",
     "baseline_standing": null,
     "report": {
-      "report_version": "3",
+      "report_version": "4",
       "host": {
         "os_version": null,
         "os_build": null,
@@ -998,7 +1014,7 @@
             },
             {
               "family": "mcp",
-              "judged": 10,
+              "judged": 11,
               "not_measured": 0
             },
             {
@@ -1048,7 +1064,98 @@
           "cost_report": null
         }
       },
-      "refusal": null
+      "refusal": null,
+      "listed": {
+        "probes": null,
+        "refusals": null,
+        "rows": {
+          "read": 8,
+          "unproven": [
+            {
+              "words": [
+                "list"
+              ]
+            },
+            {
+              "words": [
+                "get"
+              ]
+            },
+            {
+              "words": [
+                "search"
+              ]
+            },
+            {
+              "words": [
+                "count"
+              ]
+            },
+            {
+              "words": [
+                "sync"
+              ]
+            },
+            {
+              "tool": "list_items"
+            },
+            {
+              "tool": "get_item"
+            },
+            {
+              "tool": "search_items"
+            }
+          ],
+          "none": [],
+          "may_be_empty": [],
+          "locations": []
+        },
+        "hints": {
+          "writers_compared": 1,
+          "destructive_compared": 0,
+          "tools": [
+            {
+              "tool": "list_items",
+              "remote_effect": "none",
+              "destructive": null,
+              "read_only_hint": "missing",
+              "destructive_hint": "missing",
+              "contradicts": false
+            },
+            {
+              "tool": "get_item",
+              "remote_effect": "none",
+              "destructive": null,
+              "read_only_hint": "missing",
+              "destructive_hint": "missing",
+              "contradicts": false
+            },
+            {
+              "tool": "search_items",
+              "remote_effect": "none",
+              "destructive": null,
+              "read_only_hint": "missing",
+              "destructive_hint": "missing",
+              "contradicts": false
+            },
+            {
+              "tool": "create_item",
+              "remote_effect": "writes",
+              "destructive": null,
+              "read_only_hint": "missing",
+              "destructive_hint": "missing",
+              "contradicts": false
+            }
+          ]
+        },
+        "exclusions": {
+          "declared": 10,
+          "ran": 8,
+          "entries": [],
+          "gaps": [],
+          "destructive_tools": []
+        }
+      }
     },
     "machine_facts": true
   },
@@ -1725,6 +1832,7 @@
     "family:mcp:bounding",
     "family:mcp:call",
     "family:mcp:forced_budget",
+    "family:mcp:hints",
     "family:mcp:invalid",
     "family:mcp:listing",
     "family:mcp:recovers",
@@ -1736,7 +1844,8 @@
     "family:sync:list",
     "family:sync:nonsense",
     "family:sync:run",
-    "family:sync:search"
+    "family:sync:search",
+    "row:QL66.3"
   ],
   "live_expect": {
     "causes": [

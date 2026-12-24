@@ -2,7 +2,8 @@
   "id": "case-374",
   "rules": [
     "QL52",
-    "QL42"
+    "QL42",
+    "QE25"
   ],
   "kind": "judge-checked",
   "expect": {
@@ -795,7 +796,7 @@
     "standing": "none",
     "baseline_standing": null,
     "report": {
-      "report_version": "3",
+      "report_version": "4",
       "host": {
         "os_version": null,
         "os_build": null,
@@ -940,7 +941,52 @@
           }
         }
       },
-      "refusal": null
+      "refusal": null,
+      "listed": {
+        "probes": null,
+        "refusals": null,
+        "rows": {
+          "read": 5,
+          "unproven": [
+            {
+              "words": [
+                "list"
+              ]
+            },
+            {
+              "words": [
+                "get"
+              ]
+            },
+            {
+              "words": [
+                "search"
+              ]
+            },
+            {
+              "words": [
+                "count"
+              ]
+            },
+            {
+              "words": [
+                "sync"
+              ]
+            }
+          ],
+          "none": [],
+          "may_be_empty": [],
+          "locations": []
+        },
+        "hints": null,
+        "exclusions": {
+          "declared": 6,
+          "ran": 5,
+          "entries": [],
+          "gaps": [],
+          "destructive_tools": []
+        }
+      }
     },
     "machine_facts": true
   },

@@ -1,5 +1,5 @@
 {
-  "plan_version": "2",
+  "plan_version": "3",
   "request": "grade",
   "mode": "live",
   "scope": [
@@ -253,5 +253,7 @@
       "output_tokens": 128000,
       "context_tokens": 1000000
     }
-  }
+  },
+  "exclusions": [],
+  "gaps": []
 }

@@ -23,7 +23,8 @@
     "QL57",
     "QL60",
     "QT6",
-    "QL48"
+    "QL48",
+    "QE25"
   ],
   "kind": "judge-checked",
   "expect": {
@@ -242,7 +243,7 @@
     "standing": "none",
     "baseline_standing": null,
     "report": {
-      "report_version": "3",
+      "report_version": "4",
       "host": {
         "os_version": null,
         "os_build": null,
@@ -297,6 +298,19 @@
         "errored": 0,
         "spent": "0",
         "complete": false
+      },
+      "listed": {
+        "probes": null,
+        "refusals": null,
+        "rows": null,
+        "hints": null,
+        "exclusions": {
+          "declared": 10,
+          "ran": 0,
+          "entries": [],
+          "gaps": [],
+          "destructive_tools": []
+        }
       }
     },
     "machine_facts": true

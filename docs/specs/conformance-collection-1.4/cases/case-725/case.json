@@ -4,14 +4,15 @@
     "QL27",
     "QL59",
     "QL60",
-    "QT6"
+    "QT6",
+    "QE25"
   ],
   "kind": "derivation-only",
   "expect": {
     "exit_code": 2,
     "rule": "QL27",
     "report": {
-      "report_version": "3",
+      "report_version": "4",
       "host": {
         "os_version": null,
         "os_build": null,
@@ -55,6 +56,19 @@
         "errored": 0,
         "spent": "0",
         "complete": false
+      },
+      "listed": {
+        "probes": null,
+        "refusals": null,
+        "rows": null,
+        "hints": null,
+        "exclusions": {
+          "declared": 10,
+          "ran": 0,
+          "entries": [],
+          "gaps": [],
+          "destructive_tools": []
+        }
       }
     }
   },

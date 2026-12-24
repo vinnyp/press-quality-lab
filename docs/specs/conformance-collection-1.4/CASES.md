@@ -811,6 +811,17 @@ The migrated field set is `report_version`, `plan_version`, and schema version c
 
 `case-484` is retired by R43's amendment accepting live steering scope; its id is never reused.
 
+## Migrated from 1.3
+
+`scripts/migrate-collection-1.4.py` writes this folder's `cases/` from sealed 1.3's. Each rule below is one small function in it; a case changes only by a rule that names it, and `scripts/test_migrate_collection.py` fails when a migrated case differs from its 1.3 form in anything else. The judge's output for a changed judge-checked case is computed by the published judge, never by hand.
+
+- QE23, QL60: every case below holds `report_version` `4`. The report's `listed` is `null` in a run refused before its required set is fixed: the 33 offline cases whose subject file is rejected (case-100 to case-129, case-703, case-715, case-723), and the live and replay cases refused before the pre-check of QE5 (every refusal row of QL59 up to and including `subject_locked`, and a rejected subject file). A live run refused at or after the pre-check, and the plan-only run, hold a `listed` object.
+- QL26: each live case's `plan.json` holds `plan_version` `3`, `exclusions` `[]` and `gaps` `[]`; no case declares `must_not_run` or a destructive tool, so none removes a check.
+- QE25: every other live and replay case holds `listed` with `probes` and `refusals` `null`, `rows` (`null` in the scope `steering`), `hints` and `exclusions`. No case declares `rows`, so each command and tool that a check QP23 names reads is `unproven` (QP23), and `none`, `may_be_empty` and `locations` are empty. The offline probes QP15 to QP21 do not run in a live or replay grade (QL8). `exclusions` holds `declared`, the entries of `live.commands` and `live.mcp.tools`, and `ran`, those that an invocation key of the case runs other than for discovery's help (QL44).
+- QL66: the 54 live and replay cases whose subject declares an MCP server in a scope that includes `conformance` (case-184 and case-185, case-290 to case-293, case-306 and case-307, case-310 to case-321, case-330 to case-347, case-418, case-419, case-422 to case-425, case-461, case-462, case-565 to case-568, case-719, case-720, case-729 and case-730) gain one check: family `mcp`, probe `hints`, dimension `discoverability`, never crediting, held (the synthetic server lists no hint, so nothing contradicts). Its id is the live id of its preimage (QE2, QL43), and the case's `input.json`, `preimages.json`, judge output, `families` count (`mcp` judged, plus one) and `covers` (`family:mcp:hints`, `row:QL66.3`) follow; the judge's verdict and exit code do not change. Its `listed.hints` names each declared tool the listing named, with both hints `missing`; case-332 and case-333, whose listing omits `search_items`, leave it out.
+- Left as they are: the 146 offline judge-checked cases and the offline derivation-only case-136 and case-177. They wait for new recordings and the probes of QP15 to QP23, so they do not yet match the 1.4 report schema.
+- Unchanged by version: the baselines (`baseline.json`) of case-468 to case-473, which are of version 1.2 and which collection 1.4 reads (QE1); the subject files, none of which depends on version 1.3 being invalid; and the recordings.
+
 ## Draft refusal additions
 
 | Case | Mode | Input and expected outcome | Coverage |
@@ -864,4 +875,4 @@ Readings taken: LS2 rejects a placeholder anywhere inside steering even in an of
 
 ## Pending
 
-None. The steering integration additions and their replay twins complete the deferred corpus items. The corpus combines judge-checked and derivation-only cases; new cases contribute no named check to `named/corpus-list.jsonl`. The three live running-mode tags are carried by case-718 through case-720, and migrated case files are unchanged. Collector execution, including substitution of the live-store placeholder, remains the repository corpus runner's responsibility under QT6.
+None. The steering integration additions and their replay twins complete the deferred corpus items. The corpus combines judge-checked and derivation-only cases; new cases contribute no named check to `named/corpus-list.jsonl`. The three live running-mode tags are carried by case-718 through case-720, and, apart from the changes under "Migrated from 1.3", migrated case files are unchanged. Collector execution, including substitution of the live-store placeholder, remains the repository corpus runner's responsibility under QT6.
