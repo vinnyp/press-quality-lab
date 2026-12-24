@@ -243,6 +243,9 @@ func hostShapeFor(v any) bool {
 	fs["variants"] = func(v any) bool {
 		return fields(v, map[string]predicate{"subject": variantShape, "computation": variantShape})
 	}
+	if _, present := obj(v)["home_inspection"]; present {
+		fs["home_inspection"] = enum("finished", "not_finished")
+	}
 	return fields(v, fs)
 }
 

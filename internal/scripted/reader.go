@@ -282,6 +282,9 @@ func (s *Source) Observe(key observe.Key, spec observe.Spec) (observe.Run, error
 	if !ok {
 		return observe.Run{}, &Error{Code: 70, Rule: "QT5", Detail: "recording lacks invocation"}
 	}
+	if s.host["home_inspection"] == "not_finished" && obj(key["refusal"])["role"] == "unconfirmed" {
+		r.Details.Home.Incomplete = true
+	}
 	r.Details.BeforeControls = &observe.InvocationProtocol{End: r.End, Markers: r.Markers}
 	switch s.overrides[id] {
 	case "memory":

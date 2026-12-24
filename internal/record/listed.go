@@ -107,7 +107,9 @@ func listedRefusals(p plan.Plan, sub Object, results map[string]Resolution) Obje
 			without = append(without, command["words"])
 		}
 	}
-	for _, ch := range p.Checks {
+	checksByID := append([]plan.Check(nil), p.Checks...)
+	sort.Slice(checksByID, func(i, j int) bool { return checksByID[i].ID < checksByID[j].ID })
+	for _, ch := range checksByID {
 		if ch.Preimage["probe"] != "refusal" {
 			continue
 		}
@@ -123,6 +125,9 @@ func listedRefusals(p plan.Plan, sub Object, results map[string]Resolution) Obje
 			env = append(env, name)
 		}
 		row := Object{"check_id": ch.ID, "words": ch.Preimage["words"], "args": declaration["args"], "env_names": env, "text": declaration["text"], "confirm": declaration["confirm"], "read_back": declaration["read_back"], "seed_has_content": nil, "store_bytes_changed": nil, "confirmed_killed": nil, "confirmed_removed_file": nil, "read_back_differed": nil, "changed_paths": Array{}, "remote_effect_not_seen": false}
+		if len(results) > 0 {
+			row["seed_has_content"] = listedSeedHasContent(ch)
+		}
 		if detail := results[ch.ID].Result.Refusal; detail != nil {
 			row["seed_has_content"] = listedBool(detail.SeedHasContent)
 			row["store_bytes_changed"] = listedBool(detail.StoreBytesChanged)
@@ -210,6 +215,7 @@ func listedRows(p plan.Plan, mode plan.Mode, sub Object, results map[string]Reso
 		if reason := rows["may_be_empty"]; reason != nil {
 			empty = append(empty, Object{"entry": entry, "reason": reason})
 		}
+		sort.Slice(matches, func(i, j int) bool { return matches[i].ID < matches[j].ID })
 		counts := Array{}
 		for _, ch := range matches {
 			if counted := results[ch.ID].Result.Rows; counted != nil {
@@ -225,4 +231,34 @@ func listedRows(p plan.Plan, mode plan.Mode, sub Object, results map[string]Reso
 		locations = append(locations, Object{"entry": entry, "location": location, "counts": counts})
 	}
 	return Object{"read": listedNumber(read), "unproven": unproven, "none": none, "may_be_empty": empty, "locations": locations}
+}
+
+// The plan retains the seed already read, even when the gate prevented a run.
+func listedSeedHasContent(ch plan.Check) bool {
+	seed := observe.HomeSnapshot{}
+	for _, entry := range ch.Seed {
+		if entry.Directory {
+			continue
+		}
+		size := int64(len(entry.Data))
+		if entry.Digest != "" {
+			// A retained content digest distinguishes an empty file without rereading it.
+			size = 0
+			if entry.Digest != "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" {
+				size = 1
+			}
+		}
+		seed.Entries = append(seed.Entries, observe.HomeEntry{Path: entry.Path, Kind: "file", Size: size})
+	}
+	store, ok := ch.Subject["store"].(string)
+	if !ok {
+		store = ""
+	}
+	books := []string{}
+	for _, value := range array(ch.Subject["bookkeeping"]) {
+		if name, ok := value.(string); ok {
+			books = append(books, name)
+		}
+	}
+	return observe.RefusalSeedFile(seed, store, books) != ""
 }
