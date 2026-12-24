@@ -1573,7 +1573,7 @@
                       },
                       "runbooks": {
                         "type": "array",
-                        "maxItems": 1024,
+                        "maxItems": 2048,
                         "items": {
                           "type": "string",
                           "minLength": 1,
