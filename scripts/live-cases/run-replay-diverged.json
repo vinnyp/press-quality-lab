@@ -62,7 +62,8 @@
     "QT6"
   ],
   "covers": [
-    "order:QL42.25>QL42.26"
+    "order:QL42.25>QL42.26",
+    "cause:replay_diverged"
   ],
   "named": "byte_bound/get",
   "twin": null,

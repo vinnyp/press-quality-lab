@@ -354,9 +354,15 @@ def hint_row(spec):
     return None
 
 
+def outcome_causes(spec):
+    return {'cause:' + value['cause'] for value in spec['outcomes'].values()
+            if isinstance(value, dict) and value.get('not_observed') and value.get('cause')}
+
+
 def covers(spec, rows=()):
     """QT6: outcomes prove covered branches; timing and chain facts are authored."""
-    tags = set(spec['covers'])
+    tags = {tag for tag in spec['covers']
+            if not tag.startswith('cause:') or tag in outcome_causes(spec)}
     if any(r['preimage'].get('probe') == 'hints' for r in rows):
         tags.add('family:mcp:hints')
         tags.add(hint_row(spec))
@@ -991,6 +997,12 @@ def build_specs(paths, *, binary, destination=None, mapping_file=None, cases_md=
             raise ValueError('standalone replay requires a recording-set source; QT6 does not infer one from the form')
         name = path.stem
         twin = spec['mode'] == 'live' and not spec['refusal'] and not spec.get('plan_only') and not spec['ends_early'] and not spec.get('rejected_subject_file')
+        shown = outcome_causes(spec) if not spec['refusal'] and not spec.get('plan_only') and not spec.get('rejected_subject_file') else set()
+        if twin and spec['replay'] != 'same':
+            shown |= outcome_causes(spec['replay'])
+        unsupported = sorted(tag for tag in spec['covers'] if tag.startswith('cause:') and tag not in shown)
+        if unsupported:
+            raise ValueError('cause tag not shown by either case: ' + ', '.join(unsupported))
         allocation = mapping.setdefault(name, {})
         for label in ['case'] + (['replay'] if twin else []):
             if label not in allocation:

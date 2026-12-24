@@ -117,7 +117,9 @@
     "QL57",
     "QT6"
   ],
-  "covers": [],
+  "covers": [
+    "cause:recording_unusable"
+  ],
   "named": null,
   "twin": null,
   "observations": {

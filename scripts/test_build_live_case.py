@@ -49,6 +49,31 @@ class BuilderTests(unittest.TestCase):
     def snapshot(self):
         return {p.relative_to(self.root).as_posix(): p.read_bytes() for p in self.root.rglob('*') if p.is_file()}
 
+    def test_cause_tags_follow_each_half(self):
+        for name, cause in [('run-replay-diverged', 'replay_diverged'),
+                            ('cli-deflate-unusable', 'recording_unusable')]:
+            with self.subTest(name=name):
+                spec = builder.ids.load(builder.SPECS / (name + '.json'))
+                tag = 'cause:' + cause
+                if tag not in spec['covers']:
+                    spec['covers'].append(tag)
+                live, replay = self.build(spec)
+                self.assertNotIn(tag, live['covers'])
+                self.assertIn(tag, replay['covers'])
+
+    def test_cause_tag_kept_on_both_halves(self):
+        spec = builder.ids.load(builder.SPECS / 'run-order-bypass-over-budget.json')
+        live, replay = self.build(spec)
+        for case in (live, replay):
+            self.assertIn('cause:record_key_unexplained', case['covers'])
+
+    def test_cause_tag_absent_from_both_halves_refused(self):
+        spec = builder.ids.load(builder.SPECS / 'run-order-bypass-over-budget.json')
+        self.build(spec)
+        spec['covers'].append('cause:host_slow')
+        with self.assertRaisesRegex(ValueError, 'cause tag not shown by either case: cause:host_slow'):
+            self.build(spec)
+
     def test_rebuild_identical(self):
         cases = self.build()
         self.assertEqual([c['id'] for c in cases], ['case-001', 'case-002'])

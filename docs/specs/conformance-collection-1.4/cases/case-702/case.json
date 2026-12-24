@@ -633,7 +633,9 @@
       "occurrence": 1
     }
   ],
-  "covers": [],
+  "covers": [
+    "cause:recording_unusable"
+  ],
   "live_expect": {
     "causes": [
       {
