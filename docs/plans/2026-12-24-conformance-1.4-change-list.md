@@ -277,6 +277,7 @@ What these numbers do not show:
 - **A27.** QE25's `not_measured` is `null` for a probe that has a check when the grade ended before any check was decided. A count of 0 there read as if every check had been measured.
 - **A28.** "The order of the required set" in QE25 is the order of the ids, as the judge input lists `required`. The text could also be read as the order in which checks are placed.
 - **A28.** The checks an exclusion removed are listed in the order of QL43's table, which an independent case writer had read there. "In the order they would have been placed" could mean the order of a tool's calls.
+- **A31.** `remove-checks-key`'s recording joins two recorder runs at one commit, on one machine and form: one with the CLI's key declared and one without, because the recorder takes one subject file and one file declares one environment. Every run made in both agreed.
 - **A30.** `ran` in QE25 leaves out discovery's help requests only. A command whose live arguments are `--help` is run by its other checks, so it counts.
 - **A29.** A check with no command (`empty_target`) needs no twin: the counterpart is found by the command's words, and a subject that declares a command places a different check, so none can exist.
 - **A28.** A case's `invocations` name the ordinary run of QP15 and every run of a refusal check.
