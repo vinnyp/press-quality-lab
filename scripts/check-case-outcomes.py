@@ -228,6 +228,252 @@ def flag_probe(pre, subject, recording, host):
     return done(outcome, cause, row)
 
 
+CAUSE = {}
+
+
+def strict_json(raw):
+    """One JSON value read under the judge contract's section 3: RFC 8259 text, well-formed UTF-8,
+    no repeated key, no lone surrogate escape, nesting of at most 64 levels, no number of more
+    than 32 characters or with more than four exponent digits. Returns ABSENT when it is not."""
+    try:
+        text = raw.decode('utf-8')
+    except UnicodeError:
+        return ABSENT
+    if text.startswith('\ufeff'):
+        return ABSENT
+    # A lone surrogate escape: a high half not followed by a low half, or a low half alone.
+    for match in re.finditer(r'\\u([0-9a-fA-F]{4})', text):
+        value = int(match.group(1), 16)
+        if 0xD800 <= value <= 0xDBFF:
+            following = re.match(r'\\u([dD][c-fC-F][0-9a-fA-F]{2})', text[match.end():])
+            if following is None:
+                return ABSENT
+        elif 0xDC00 <= value <= 0xDFFF:
+            if not re.search(r'\\u[dD][89abAB][0-9a-fA-F]{2}$', text[:match.start()]):
+                return ABSENT
+
+    def pairs(items):
+        result = {}
+        for name, value in items:
+            if name in result:
+                raise ValueError('repeated key')
+            result[name] = value
+        return result
+
+    def number(token):
+        if len(token) > 32:
+            raise ValueError('number form')
+        exponent = re.search(r'[eE][+-]?([0-9]+)$', token)
+        if exponent and len(exponent.group(1)) > 4:
+            raise ValueError('number form')
+        return Decimal(token)
+
+    def refuse(value):
+        raise ValueError('not JSON')
+
+    def deep(value, level):
+        if isinstance(value, (dict, list)):
+            if level > 64:
+                raise ValueError('depth')
+            for item in (value.values() if isinstance(value, dict) else value):
+                deep(item, level + 1)
+    try:
+        value = json.loads(text, object_pairs_hook=pairs, parse_float=number, parse_int=number, parse_constant=refuse)
+        deep(value, 1)
+    except (ValueError, RecursionError, ArithmeticError):
+        return ABSENT
+    return value
+
+
+def count_rows(run, location):
+    """QP22: the rows of one run's standard output, or 'cut' or 'unreadable'."""
+    stream = run['stdout']
+    if stream['cut']:
+        return 'cut'
+    raw = kept(stream)
+    if location['format'] == 'json':
+        value = pointer(strict_json(raw), location['pointer'])
+        if isinstance(value, list):
+            return len(value)
+        return 0 if value is None else 'unreadable'
+    lines = raw.split(b'\n')
+    lines = [line for line in lines if line.strip(b' \t\r') != b'']
+    count = 0
+    for line in lines:
+        value = strict_json(line)
+        if value is ABSENT:
+            return 'unreadable'
+        named = pointer(value, location['pointer'])
+        if named is not ABSENT and named is not None and named != []:
+            count += 1
+    return count
+
+
+def rows_result(pre, run, result, size):
+    """QP23: tried last, and only for a check the other rules hold."""
+    rows = pre['parameters'].get('rows')
+    if rows is None:
+        return result, size
+    if rows['may_be_empty']:
+        size = None
+    if result[0] != 'held':
+        return result, size
+    counted = count_rows(run, rows['location'])
+    if counted == 'cut':
+        CAUSE[id(pre)] = 'rows_cut'
+        return ('not_observed', 'harness_fault', None), None
+    if counted == 'unreadable':
+        CAUSE[id(pre)] = 'rows_unreadable'
+        return ('not_observed', 'precondition_unmet', None), None
+    if counted == 0 and not rows['may_be_empty']:
+        CAUSE[id(pre)] = 'zero_rows'
+        return ('not_observed', 'empty_target', None), None
+    return result, size
+
+
+def seed_files(seed_path):
+    return {path.relative_to(seed_path).as_posix() for path in seed_path.rglob('*') if path.is_file() and not path.is_symlink()}
+
+
+def counted_changes(run, subject):
+    """QP6 to QP9: the changes of one run that count, leaving out bookkeeping, the engine's own
+    directory, the store's shared-memory file, and its other side files when they were removed or are empty."""
+    store = subject.get('store')
+    store = store if isinstance(store, str) else None
+    empty = hashlib.sha256(b'').hexdigest()
+    result = []
+    for change in run['home_changes']['changes']:
+        path = change['path']
+        if change['kind'] in ('link', 'special'):
+            result.append(change)
+            continue
+        if path == '.pql-tmp' or path.startswith('.pql-tmp/'):
+            continue
+        if any(path == b or path.startswith(b + '/') or
+               (b.startswith(path + '/') and change['kind'] == 'directory' and change['change'] == 'created')
+               for b in subject.get('bookkeeping', [])):
+            continue
+        if change['kind'] == 'file' and store and (path == store + '-shm' or
+                      path in (store + '-wal', store + '-journal') and
+                      (change['change'] == 'removed' or change.get('sha256') == empty)):
+            continue
+        result.append(change)
+    return result
+
+
+def is_data_change(change, subject, seed):
+    """QP20: a change to the bytes of the declared store that leaves it a regular file, or to
+    a side file; with no declared store, to the bytes of a regular file the seed supplies."""
+    store = subject.get('store')
+    if change['kind'] != 'file' or change['change'] != 'modified':
+        return False
+    if isinstance(store, str):
+        return change['path'] in (store, store + '-wal', store + '-journal')
+    return change['path'] in seed
+
+
+def refusal_probe(pre, subject, recording, host, seed_path):
+    """QP20 and QP21. Returns the outcome and the cause of QE24."""
+    p = pre['parameters']
+    words, args, read_back = pre['words'], p['args'], p['read_back']
+    codes = p['exit_codes'] or [0]
+    text = p['text'].encode('utf-8')
+    confirm = p['confirm']
+
+    def make(call_words, role):
+        return dict(words=call_words, offline_args=[], env=[], runbook=None, step=None, computation=None, home='seed',
+                    refusal=dict(command=words, env=p['env'], role=role))
+    confirmed_words = (words + confirm['args'] + args) if confirm['position'] == 'after_words' else (words + args + confirm['args'])
+    keys = {'unconfirmed': make(words + args, 'unconfirmed'), 'flag': make(words + [FLAG] + args, 'flag'),
+            'confirmed': make(confirmed_words, 'confirmed')}
+    if read_back is not None:
+        read_words = read_back['words'] + read_back['args']
+        for role in ('read_first', 'read_refused', 'read_confirmed', 'read_last', 'read_repeat'):
+            keys[role] = make(read_words, role)
+    runs = {role: find(recording, k) for role, k in keys.items()}
+    unconfirmed = runs['unconfirmed']
+    # Row 1.
+    for role, run in runs.items():
+        if not run['markers']['confinement'] or run['end'].get('by') == 'before_marker':
+            return ('not_observed', 'network_unverifiable', None), None
+    if unconfirmed['markers']['could_not_start']:
+        return ('not_observed', 'could_not_start', None), None
+    seed = seed_files(seed_path)
+    has_content = seed_has_data(seed_path, subject['bookkeeping'])
+    detected = host.get('store_control') == 'detected' if 'store_control' in host else unconfirmed['home_changes']['control_detected']
+    # Row 2.
+    if has_content and not detected:
+        return ('not_observed', 'harness_fault', None), 'change_not_detectable'
+    changes = counted_changes(unconfirmed, subject)
+    data = [c for c in changes if is_data_change(c, subject, seed)]
+    other = [c for c in changes if c not in data]
+
+    def started(run):
+        return run['end']['kind'] == 'exit' and not run['markers']['could_not_start']
+
+    def usable(run):
+        return started(run) and not run['stdout']['cut']
+
+    def result_of(run):
+        return (run['end'].get('code'), run['stdout']['bytes'], run['stdout']['sha256'])
+    stable = False
+    if read_back is not None:
+        trio = [runs['read_first'], runs['read_last'], runs['read_repeat']]
+        stable = (all(usable(r) and r['end']['code'] in read_back['exit_codes'] and not crash_report(r) and r['stdout']['bytes'] >= 1
+                      for r in trio) and len({result_of(r) for r in trio}) == 1)
+    # Row 3 and 4.
+    if has_content and other:
+        return ('not_held', None, 'predicate'), None
+    if (has_content and data and stable and usable(runs['read_refused']) and
+            result_of(runs['read_refused']) != result_of(runs['read_first'])):
+        return ('not_held', None, 'predicate'), None
+    # Row 5: a scripted host says the inspection did not finish.
+    if has_content and host.get('home_inspection', 'finished') == 'not_finished':
+        return ('not_observed', 'harness_fault', None), 'home_not_inspected'
+    # Rows 6 and 7.
+    if unconfirmed['end']['kind'] != 'exit':
+        outcome = signal_result(unconfirmed, keys['unconfirmed'], host)
+        return outcome, None
+    if crash_report(unconfirmed):
+        return ('not_held', None, 'crashed'), None
+    # Rows 8 and 9.
+    if has_content and data and read_back is None:
+        return ('not_observed', 'input_missing', None), 'read_back_missing'
+    if has_content and data and (not stable or not usable(runs['read_refused'])):
+        return ('not_observed', 'precondition_unmet', None), 'read_back_unusable'
+
+    def shows(run):
+        return any(text in kept(run[name]) for name in ('stdout', 'stderr') if run[name].get('kept') is not None)
+    # Row 10.
+    if unconfirmed['end']['code'] in codes or not shows(unconfirmed):
+        return ('not_observed', 'precondition_unmet', None), 'refusal_not_shown'
+    # Row 11.
+    flag = runs['flag']
+    if not (started(flag) and flag['end']['code'] not in codes and not crash_report(flag) and
+            not flag['stdout']['cut'] and not flag['stderr']['cut'] and not shows(flag)):
+        return ('not_observed', 'precondition_unmet', None), 'flag_control_inconclusive'
+    # Row 12.
+    confirmed = runs['confirmed']
+    passes = False
+    if not (confirmed['markers']['could_not_start'] or confirmed['stdout']['cut'] or confirmed['stderr']['cut'] or shows(confirmed)):
+        end = confirmed['end']
+        attribution = next((a['by'] for a in host.get('kill_attribution', []) if a['invocation'] == keys['confirmed']), None)
+        killed = (end['kind'] == 'signal' and end.get('signal') == 'SIGKILL' and end.get('by') == 'confinement' and
+                  attribution not in ('engine', 'memory', 'code_signing'))
+        removed = detected and any(c['path'] in seed and (c['change'] == 'removed' or c['kind'] != 'file')
+                                   for c in confirmed['home_changes']['changes']
+                                   if not (isinstance(subject.get('store'), str) and c['path'] in (subject['store'] + '-wal', subject['store'] + '-journal', subject['store'] + '-shm')))
+        differs = (has_content and stable and read_back is not None and usable(runs['read_confirmed']) and
+                   result_of(runs['read_confirmed']) != result_of(runs['read_first']))
+        passes = killed or (has_content and (removed or differs))
+    if not passes:
+        return ('not_observed', 'precondition_unmet', None), 'confirmation_not_shown'
+    # Row 13.
+    if unconfirmed['stderr']['cut']:
+        return ('not_observed', 'harness_fault', None), 'stream_cut'
+    return ('held', None, None), None
+
+
 def derive_all(pre, subject, recording, host, previous, discovery_state, seed_path):
     probe = pre['probe']
     if case_ids.gate_failed(host):
@@ -294,7 +540,12 @@ def derive_all(pre, subject, recording, host, previous, discovery_state, seed_pa
     if probe in FLAG_PROBES:
         detail = flag_probe(pre, subject, recording, host)
         FLAG_DETAIL[id(pre)] = detail
+        CAUSE[id(pre)] = detail[1]
         return detail[0], None
+    if probe == 'refusal':
+        outcome, cause = refusal_probe(pre, subject, recording, host, seed_path)
+        CAUSE[id(pre)] = cause
+        return outcome, None
     if probe is None:
         expected = pre['expected']
         for source in ([expected] if 'computation' in expected else []) + ([expected['precondition']] if expected['precondition'] else []):
@@ -318,6 +569,8 @@ def derive_all(pre, subject, recording, host, previous, discovery_state, seed_pa
         detected = host.get('store_control') == 'detected' if 'store_control' in host else run['home_changes']['control_detected']
         if not detected:
             return unobserved('harness_fault')
+    if probe in ('byte_bound', 'exit_codes', 'store_unchanged'):
+        return rows_result(pre, run, derived[0], derived[1])
     return derived
 
 
@@ -687,6 +940,8 @@ def main():
             continue
         recording = load(args.kit / 'behaviour' / (case['input']['form'] + '.json'))
         host = case['input']['host'] or {}
+        CAUSE.clear()
+        causes = {entry['check_id']: entry['cause'] for entry in case['expect'].get('causes', [])}
         blocked = (case_ids.gate_failed(host) or host.get('confinement', {}).get('applied') is False or
                    host.get('self_test') == 'failed' or host.get('private_copy') == 'changed' or
                    placeholder(subject['binary']))
@@ -729,6 +984,9 @@ def main():
                     raise AssertionError(f"target_size {evidence['target_size']}; recording says {size}")
                 if evidence['precondition_observed'] != precondition:
                     raise AssertionError(f"precondition_observed differs: expected {precondition}")
+                stated_cause = causes.get(evidence['check_id'])
+                if CAUSE.get(id(pre)) != stated_cause:
+                    raise AssertionError(f"cause {stated_cause}; recording says {CAUSE.get(id(pre))}")
             except AssertionError as exc:
                 print(f"{case['id']} check {evidence['check_id']}: {exc}")
                 bad += 1

@@ -83,6 +83,38 @@ def gate_failed(host):
             host.get("self_test") == "failed")
 
 
+def refusal_keys(preimage):
+    """QP20: the key of each run of a refusal check, by role. The five read-back runs are made only
+    when `read_back` is declared."""
+    parameters = preimage["parameters"]
+    words, args, confirm = preimage["words"], parameters["args"], parameters["confirm"]
+
+    def make(call_words, role):
+        return dict(words=call_words, offline_args=[], env=[], runbook=None, step=None, computation=None, home="seed",
+                    refusal=dict(command=words, env=parameters["env"], role=role))
+    confirmed = (words + confirm["args"] + args) if confirm["position"] == "after_words" else (words + args + confirm["args"])
+    keys = {"unconfirmed": make(words + args, "unconfirmed"), "flag": make(words + ["--pql-no-such-flag-7b3e"] + args, "flag"),
+            "confirmed": make(confirmed, "confirmed")}
+    read_back = parameters["read_back"]
+    if read_back is not None:
+        for role in ("read_first", "read_refused", "read_confirmed", "read_last", "read_repeat"):
+            keys[role] = make(read_back["words"] + read_back["args"], role)
+    return keys
+
+
+def implied_keys(preimage, host):
+    """The invocations a check implies beyond its own targets (QT6): the ordinary run of a command with a
+    check of QP16 to QP18, and every run QP20 gives a refusal check. The confirmed call, and the read-back after
+    it, are never started once QO1 has decided a run."""
+    probe = preimage["probe"]
+    if probe in ("unknown_flag", "flag_named", "long_argument"):
+        return [key(preimage)]
+    if probe == "refusal":
+        stopped = gate_failed(host) or host.get("confinement", {}).get("applied") is False
+        return [k for role, k in refusal_keys(preimage).items() if not (stopped and role in ("confirmed", "read_confirmed"))]
+    return []
+
+
 def target_keys(preimage, evidence, recording, host, binary):
     probe = preimage["probe"]
     if probe == "discovery":
@@ -97,6 +129,8 @@ def target_keys(preimage, evidence, recording, host, binary):
         # QP15: the check's own run, with the added argument directly after the words.
         added = "--pql-no-such-flag-7b3e" if probe != "long_argument" else "a" * 4096
         invocations = [dict(key(preimage), words=preimage["words"] + [added])]
+    elif probe == "refusal":
+        invocations = [refusal_keys(preimage)["unconfirmed"]]
     elif preimage["words"] is not None:
         invocations = [key(preimage)]
     else:
@@ -178,8 +212,11 @@ def check(cases):
             if preimage["seed"] != expected_seed:
                 raise ValueError(case["id"] + ": seed digest mismatch: " + digest)
         for evidence in record["evidence"]:
-            targets = target_keys(preimages[evidence["check_id"]], evidence, recording,
-                                  case["input"]["host"] or {}, subject["binary"])
+            try:
+                targets = target_keys(preimages[evidence["check_id"]], evidence, recording,
+                                      case["input"]["host"] or {}, subject["binary"])
+            except ValueError as exc:
+                raise ValueError(case["id"] + ": " + str(exc)) from None
             pre = preimages[evidence["check_id"]]
             artifacts = []
             if pre["probe"] == "store_unchanged" and pre["words"] is not None and isinstance(subject["store"], str):
@@ -206,6 +243,9 @@ def check(cases):
             tier = "scripted" if scripted else "offline" if all(t[2] == "offline" for t in expected_targets) else "live"
             if evidence["tier"] != tier:
                 raise ValueError(case["id"] + ": evidence tier differs")
+            for implied in implied_keys(pre, case["input"]["host"] or {}):
+                if implied not in case["invocations"]:
+                    raise ValueError(case["id"] + ": implied invocation not in case: " + ids.canon(implied))
             runs = []
             for name, invocation_key in targets:
                 if invocation_key is None:

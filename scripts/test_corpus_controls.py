@@ -49,7 +49,7 @@ class CorpusControls(unittest.TestCase):
                 output = io.StringIO()
                 with patch.object(sys, 'argv', ['check-case-outcomes.py', str(kit), str(cases)]), contextlib.redirect_stdout(output):
                     self.assertEqual(outcomes.main(), 0)
-                self.assertEqual(output.getvalue(), '1 judge-checked cases: 29 pieces compared; 0 could not derive (none); 0 outcome disagreements\n')
+                self.assertEqual(output.getvalue(), '1 judge-checked cases: 41 pieces compared; 0 could not derive (none); 0 outcome disagreements\n')
 
     def testCaseIdsModes(self):
         kit = Path(__file__).resolve().parents[1] / (Path(__file__).with_name('kitpath.txt').read_text().strip())
@@ -404,7 +404,7 @@ class TwinTests(unittest.TestCase):
             self.assertEqual(outcomes.main(), 1)
         self.assertEqual(output.getvalue(),
                          'renamed-live / renamed-replay: live_expect differs\n'
-                         '1 judge-checked cases: 29 pieces compared; 0 could not derive (none); 1 outcome disagreements\n')
+                         '1 judge-checked cases: 41 pieces compared; 0 could not derive (none); 1 outcome disagreements\n')
 
     def mode_only_fixture(self):
         live = self.cases / 'renamed-live'

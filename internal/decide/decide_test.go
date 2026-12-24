@@ -102,9 +102,9 @@ func TestPassingHost(t *testing.T) {
 func TestGradeWide(t *testing.T) {
 	// QO1: the grade-wide conditions, including E-15's no-run check.
 	// QH2: both variant facts are required independently.
-	// QH9: failed self-test decides all 44 case-004 checks.
+	// QH9: failed self-test decides all 41 case-004 checks.
 	p := corpusPlan(t, "case-004")
-	if len(p.Checks) != 44 {
+	if len(p.Checks) != 41 {
 		t.Fatalf("checks %d", len(p.Checks))
 	}
 	p.Checks = append(p.Checks, plan.Check{Preimage: plan.Object{"probe": "byte_bound", "words": nil}, Required: plan.Object{}})

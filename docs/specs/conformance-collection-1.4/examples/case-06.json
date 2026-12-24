@@ -38,6 +38,7 @@
       "known_fast": "within",
       "read_calibration": "moved",
       "store_control": "detected",
+      "home_inspection": "finished",
       "read_control": "killed",
       "private_copy": "unchanged",
       "kill_attribution": []
