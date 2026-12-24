@@ -485,8 +485,12 @@ func observeMCPListing(run *observe.Run, tools []json.RawMessage, results []mcp.
 	for _, raw := range tools {
 		value, valid := strictjson.Read(raw, strictjson.Bounds{Bytes: 1 << 20, Depth: 512, NumberChars: 1 << 20, ExponentDigits: 1 << 20}, nil)
 		name, named := liveObject(value)["name"].(string)
-		if !valid || !named {
+		if !valid {
 			run.Live.MCP.Faulted = true
+			continue
+		}
+		if !named {
+			run.Live.MCP.NamelessEntry = true
 			continue
 		}
 		run.Live.MCP.Names = append(run.Live.MCP.Names, name)

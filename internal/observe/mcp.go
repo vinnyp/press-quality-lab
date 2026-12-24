@@ -7,10 +7,12 @@ type MCPFacts struct {
 	Start   *MCPFacts
 	Content []byte
 	// Result retains the unmodified call result for QP22 source selection.
-	Result                                            []byte
-	ErrorMessage                                      string
-	Names                                             []string
-	Hints                                             []ToolHints
+	Result       []byte
+	ErrorMessage string
+	Names        []string
+	Hints        []ToolHints
+	// NamelessEntry is a listing defect, not a QL66 transport fault.
+	NamelessEntry                                     bool
 	ListingObserved                                   bool
 	InputRequired, Faulted, Cut, Crashed, ServerEnded bool
 }

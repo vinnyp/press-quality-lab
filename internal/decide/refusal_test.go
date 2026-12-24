@@ -460,3 +460,17 @@ func TestRefusalCrashBeforeMissingRead(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 }
+
+// QE25: removal independently prevents the kill-only qualification.
+func TestRefusalKilledAndRemovedSeed(t *testing.T) {
+	ch, f := refusalFixture()
+	for _, removed := range []bool{false, true} {
+		if removed {
+			f.ConfirmedHome.RemovedSeedPaths = []string{"records"}
+		}
+		r := level7(ch, passing(), Evidence{Refusal: f})
+		if r.Outcome != "held" || r.Refusal == nil || r.Refusal.KillOnly == removed {
+			t.Fatalf("removed %t: %+v", removed, r.Refusal)
+		}
+	}
+}

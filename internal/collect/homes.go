@@ -17,11 +17,12 @@ import (
 )
 
 type preparation struct {
-	random   io.Reader
-	compare  func(throwaway.HomeSnapshot, throwaway.HomeSnapshot) ([]throwaway.HomeDelta, bool)
-	plant    func(string, string, string, string) (string, error)
-	snapshot func(string, string, string) (throwaway.HomeSnapshot, error)
-	backdate func(string, string) (throwaway.FileFacts, error)
+	random         io.Reader
+	refusalCompare func(throwaway.HomeSnapshot, throwaway.HomeSnapshot) ([]throwaway.HomeDelta, bool)
+	compare        func(throwaway.HomeSnapshot, throwaway.HomeSnapshot) ([]throwaway.HomeDelta, bool)
+	plant          func(string, string, string, string) (string, error)
+	snapshot       func(string, string, string) (throwaway.HomeSnapshot, error)
+	backdate       func(string, string) (throwaway.FileFacts, error)
 }
 
 type homeSource struct {
@@ -41,7 +42,7 @@ type homeSource struct {
 }
 
 func newHomeSource(p plan.Plan, source observe.Source, options Options) *homeSource {
-	s := &homeSource{preparation: preparation{random: rand.Reader, compare: throwaway.CompareHomes, plant: throwaway.PlantGivenCanary, snapshot: throwaway.SnapshotPlanted, backdate: throwaway.BackdatePlanted}, source: source, directory: p.SubjectDirectory, options: options, checks: map[string]plan.Check{}, books: map[string]string{}, homes: map[string]*throwaway.Workspace{}, captures: map[string][]observe.Invocation{}, invocationRuns: map[string]observe.Run{}}
+	s := &homeSource{preparation: preparation{random: rand.Reader, compare: throwaway.CompareHomes, refusalCompare: throwaway.CompareRefusalHomes, plant: throwaway.PlantGivenCanary, snapshot: throwaway.SnapshotPlanted, backdate: throwaway.BackdatePlanted}, source: source, directory: p.SubjectDirectory, options: options, checks: map[string]plan.Check{}, books: map[string]string{}, homes: map[string]*throwaway.Workspace{}, captures: map[string][]observe.Invocation{}, invocationRuns: map[string]observe.Run{}}
 	for _, ch := range p.Checks {
 		s.checks[ch.ID] = ch
 	}

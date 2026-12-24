@@ -60,7 +60,7 @@ func mcpResult(ch plan.Check, e Evidence) Result {
 		r.TargetSize = &n
 	}
 	for _, inv := range e.Invocations {
-		if inv.Run.Live.MCP.Faulted {
+		if inv.Run.Live.MCP.Faulted || inv.Run.Live.MCP.NamelessEntry {
 			return red("predicate")
 		}
 	}

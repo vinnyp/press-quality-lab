@@ -31,7 +31,7 @@ func applyLiveHomeGuard(checks []collect.Check, guard LiveHomeGuard, live strict
 		if ch.Plan.Preimage["family"] == "key_leak" && ch.Result.Outcome == "not_held" && ch.Result.FailureKind == "predicate" {
 			continue
 		}
-		ch.Result = decide.Result{Outcome: decide.NotObserved, Reason: "precondition_unmet", Cause: "real_home_changed", Level: 1}
+		ch.Result = decide.Result{Rows: ch.Result.Rows, Outcome: decide.NotObserved, Reason: "precondition_unmet", Cause: "real_home_changed", Level: 1}
 		causes = append(causes, strictjson.Object{"check_id": ch.Plan.ID, "cause": "real_home_changed", "exchange": nil})
 	}
 	sort.Slice(causes, func(i, j int) bool {

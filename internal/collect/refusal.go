@@ -67,7 +67,7 @@ func (s *homeSource) refusalControl(ch plan.Check, before observe.HomeSnapshot) 
 	if err != nil {
 		return nil, err
 	}
-	changes, unreadable := s.preparation.compare(initial, after)
+	changes, unreadable := s.preparation.refusalCompare(initial, after)
 	if unreadable {
 		return nil, &plan.Fault{Rule: "QP21", Cause: "comparison control unreadable"}
 	}

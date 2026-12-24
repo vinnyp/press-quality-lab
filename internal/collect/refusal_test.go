@@ -269,8 +269,8 @@ func TestRefusalControlWithoutStore(t *testing.T) {
 			t.Fatal(err)
 		}
 		var changed []string
-		h.preparation.compare = func(a, b throwaway.HomeSnapshot) ([]throwaway.HomeDelta, bool) {
-			changes, unreadable := throwaway.CompareHomes(a, b)
+		h.preparation.refusalCompare = func(a, b throwaway.HomeSnapshot) ([]throwaway.HomeDelta, bool) {
+			changes, unreadable := throwaway.CompareRefusalHomes(a, b)
 			for _, change := range changes {
 				changed = append(changed, change.Path)
 			}
@@ -319,7 +319,7 @@ func TestRefusalControlNotDetected(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	h.preparation.compare = func(throwaway.HomeSnapshot, throwaway.HomeSnapshot) ([]throwaway.HomeDelta, bool) { return nil, false }
+	h.preparation.refusalCompare = func(throwaway.HomeSnapshot, throwaway.HomeSnapshot) ([]throwaway.HomeDelta, bool) { return nil, false }
 	var facts *observe.RefusalFacts
 	_, err := collectPrepared(p, h, func(ch plan.Check, c observe.Controls, e decide.Evidence) decide.Result {
 		if ch.Preimage["probe"] == "refusal" {
@@ -351,5 +351,35 @@ func TestRefusalContinuesAfterFailures(t *testing.T) {
 	}
 	if len(s.keys) != 8 || facts == nil || facts.Confirmed == nil || facts.ReadConfirmed == nil || facts.ReadRepeat == nil {
 		t.Fatalf("failed runs stopped schedule: %+v runs %d", facts, len(s.keys))
+	}
+}
+
+func TestRefusalControlUsesOwnComparison(t *testing.T) {
+	p := refusalFixture(t)
+	h := newHomeSource(p, &refusalSource{}, Options{RunDirectory: t.TempDir()})
+	defer func() {
+		if err := h.close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	ch := p.Checks[1]
+	home, err := h.fresh(ch, "seed", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := throwaway.SnapshotHome(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.preparation.compare = func(throwaway.HomeSnapshot, throwaway.HomeSnapshot) ([]throwaway.HomeDelta, bool) {
+		t.Error("refusal used ordinary comparison")
+		return nil, false
+	}
+	detected, err := h.refusalControl(ch, before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if detected == nil || !*detected {
+		t.Fatal("refusal comparison did not detect appended byte")
 	}
 }
