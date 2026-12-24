@@ -15,6 +15,9 @@ KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
 _spec = importlib.util.spec_from_file_location("collection_ids", Path(__file__).with_name("collection_ids.py"))
 ids = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ids)
+_required_spec = importlib.util.spec_from_file_location("live_required", Path(__file__).with_name("live_required.py"))
+required = importlib.util.module_from_spec(_required_spec)
+_required_spec.loader.exec_module(required)
 
 
 def validate(document):
@@ -73,10 +76,16 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
     entries = {("command", tuple(c["words"])): c for c in commands}
     entries.update({("tool", t["name"]): t for t in tools})
 
+    destructive_scope = "destructive" in scope
+
     def runs(key):
         entry = entries[key]
         old = offline.get(key[1]) if key[0] == "command" else None
-        return (entry["calls"] is not None and not gather(entry, "placeholder") and entry["remote_safe"] is not False
+        # QL67 and QL12: an entry that must not run, and a destructive tool outside its scope,
+        # run nothing, whatever else the entry declares.
+        if entry.get("must_not_run") or (entry.get("destructive") is True and not destructive_scope):
+            return False
+        return (entry.get("calls") is not None and not gather(entry, "placeholder") and entry["remote_safe"] is not False
                 and (old is None or (not gather(old.get("class"), "placeholder") and not gather(old.get("writes"), "placeholder")
                      and (old["class"] != "destructive" or "destructive" in scope))))
 
@@ -91,7 +100,10 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
     runbooks = [r for r in subject.get("runbooks", []) if any(m["runbook"] == r["name"] and "live" in m["modes"] for m in live["modes"])]
     runbooks += [r for r in live["runbooks"] if "live" in r["modes"]]
     runbooks = [r for r in runbooks if all(entries.get(target(s), {}).get("remote_safe") is not False and
-                (target(s)[0] != "command" or offline.get(target(s)[1], {}).get("class") != "destructive" or "destructive" in scope) for s in r["steps"])]
+                (target(s)[0] != "command" or offline.get(target(s)[1], {}).get("class") != "destructive" or "destructive" in scope) and
+                (entries.get(target(s), {}).get("destructive") is not True or destructive_scope) for s in r["steps"])]
+    # QL67, applied after QL12, QL15 and QL16: a runbook that uses an entry that must not run leaves.
+    runbooks = [r for r in runbooks if not any(entries.get(target(s), {}).get("must_not_run") for s in r["steps"])]
 
     # QL11's canary entropy threshold, independent of the real environment.
     import math
@@ -147,20 +159,25 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
     for key, entry in entries.items():
         row = dict(counts[key])
         row.update(target={"words": list(key[1])} if key[0] == "command" else {"tool": key[1]},
-                   max_calls_per_invocation=entry["calls"]["max"] if entry["calls"] else 0,
-                   calls_per_start=None if key[0] == "command" else mcp["calls_per_start"]["max"], cost_per_call=entry["cost_per_call"])
+                   max_calls_per_invocation=entry["calls"]["max"] if entry.get("calls") else 0,
+                   calls_per_start=None if key[0] == "command" else mcp["calls_per_start"]["max"],
+                   cost_per_call="0" if entry.get("must_not_run") else entry["cost_per_call"])
+        row["max_calls_per_invocation"] = 0 if entry.get("must_not_run") else row["max_calls_per_invocation"]
         row["max_calls"] = row["invocations"] * row["max_calls_per_invocation"] + row["bad_key_calls"] + row["forced_budget_calls"]
         row["max_cost"] = decimal_text(Decimal(row["cost_per_call"]) * row["max_calls"])
         invocations.append(row)
-    starts = (1 + (3 if budget else 0) + sum(any(target(s)[0] == "tool" for s in r["steps"]) for r in runbooks)) if mcp else 0
+    budget_runs = bool(budget) and ("tool", budget["tool"]) in entries and runs(("tool", budget["tool"]))
+    starts = (1 + (3 if budget_runs else 0) + sum(any(target(s)[0] == "tool" for s in r["steps"]) for r in runbooks)) if mcp else 0
     if mcp and mcp["revision"] is None:
         starts *= 2
     start_calls = starts * (mcp["calls_per_start"]["max"] if mcp else 0)
     sync_key = ("command", tuple(sync["command"])) if sync else None
-    enums = 2 if sync and sync["enumeration"] is not None and sync_key in entries and runs(sync_key) else 0
+    list_key = ("command", tuple(sync["list"]["words"])) if sync else None
+    enums = 2 if (sync and sync["enumeration"] is not None and sync_key in entries and runs(sync_key)
+                  and not entries.get(list_key, {}).get("must_not_run")) else 0
     pages = enums * sync["enumeration"]["max_pages"] if enums else 0
     cost = sum((Decimal(r["max_cost"]) for r in invocations), Decimal(0))
-    cost += start_calls * max((Decimal(t["cost_per_call"]) for t in tools), default=Decimal(0))
+    cost += start_calls * max((Decimal(t.get("cost_per_call", "0")) for t in tools), default=Decimal(0))
     cost += pages * (Decimal(entries[sync_key]["cost_per_call"]) if pages else Decimal(0))
     computations = gather(subject, "computation") + ([sync["seed_records"]] if sync and sync["seed_records"] else [])
     paths = {c["argv"][0] for c in computations if isinstance(c, dict) and c.get("argv") and not c["argv"][0].startswith("/")}
@@ -173,13 +190,19 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
     # not keep from running, whatever placeholders the rest of its entry holds.
     def canary_arm(c):
         old = offline.get(tuple(c["words"]), {})
-        return (c["needs_credential"] is True and c["calls"] is not None and c["remote_safe"] is not False
+        return (c["needs_credential"] is True and c.get("calls", {}) is not None and not c.get("must_not_run") and c["remote_safe"] is not False
                 and (old.get("class") != "destructive" or "destructive" in scope))
     if any(canary_arm(c) for c in commands):
         notices.append("canary_failed_login")
     if any(r["remote_write_runs"] for r in invocations):
         notices.append("remote_writes")
-    plan = dict(plan_version="2", request=request, mode="live", scope=scope, origin=live["origin"], base_path=live["base_path"],
+    # QL26: one object for each entry that declares `must_not_run`, commands first and then
+    # tools, each in file order; and the dimensions on which QL68 places a gap check.
+    exclusions = [dict(entry={"words": c["words"]}, reason=c["must_not_run"]) for c in commands if c.get("must_not_run")]
+    exclusions += [dict(entry={"tool": t["name"]}, reason=t["must_not_run"]) for t in tools if t.get("must_not_run")]
+    gaps = (required.build_ex(subject, "live", directory=directory, scope=[n for n in scope if n != "steering"])[1]["gaps"]
+            if "conformance" in scope else [])
+    plan = dict(plan_version="3", request=request, mode="live", scope=scope, origin=live["origin"], base_path=live["base_path"],
                 credentials=[{"env": c["env"], "location": c["location"]} for c in live["credentials"]],
                 digests=dict(subject_file=ids.file_digest(path), binary=ids.file_digest(binary), relay=ids.file_digest(relay),
                              mcp_executable=ids.file_digest(mcp_executable) if mcp_executable else None,
@@ -188,7 +211,8 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
                 record_to=str(Path(record_to).resolve()) if record_to else None, invocations=invocations,
                 server_starts=dict(count=starts, max_calls=start_calls), enumerations=dict(count=enums, max_pages=pages),
                 totals=dict(calls=sum(r["max_calls"] for r in invocations) + start_calls + pages, cost=decimal_text(cost), unit=live["cost_unit"]),
-                worst_case=dict(calls=65536, cost=decimal_text(65536 * max((Decimal(e["cost_per_call"]) for e in entries.values()), default=Decimal(0)))), notices=notices)
+                worst_case=dict(calls=65536, cost=decimal_text(65536 * max((Decimal(e.get("cost_per_call", "0")) for e in entries.values()), default=Decimal(0)))), notices=notices,
+                exclusions=exclusions, gaps=gaps)
     if "conformance" not in scope:
         for row in plan["invocations"]:
             for field in ("invocations", "remote_write_runs", "bad_key_calls", "forwarded_retries", "forced_budget_calls", "max_calls"):
@@ -198,6 +222,7 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
         plan["enumerations"] = dict(count=0, max_pages=0)
         plan["totals"] = dict(calls=0, cost="0", unit=live["cost_unit"])
         plan["notices"] = ["stop_other_users"]
+        plan["gaps"] = []
     return plan
 
 

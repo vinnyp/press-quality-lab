@@ -36,7 +36,7 @@ class StatedPlan(unittest.TestCase):
                 for v in node:
                     restricted(v)
         paths = sorted(EXAMPLES.glob("stated-plan-*.json"))
-        self.assertEqual(len(paths), 10)
+        self.assertEqual(len(paths), 12)
         for path in paths:
             with self.subTest(example=path.name):
                 document = json.loads(path.read_text())
@@ -53,7 +53,9 @@ class StatedPlan(unittest.TestCase):
         document["digests"]["subject_file"] = hashlib.sha256(b"synthetic subject").hexdigest()
         document["digests"]["relay"] = "1" * 64
         document["steering"] = plan.steering_block(subject["steering"], subject["live"]["mcp"], "scripted", b"synthetic script", "100")
-        self.assertEqual(plan.digest(document), "8fe806d26da0961406d20553bea4188e38c911fddb8ec3b32202093b5b6919de")
+        self.assertEqual(document["plan_version"], "3")
+        self.assertEqual((document["exclusions"], document["gaps"]), ([], []))
+        self.assertEqual(plan.digest(document), oracle(document))
         history = plan.steering_block(subject["steering"], subject["live"]["mcp"], "scripted", b"synthetic script", "100", ["0", "0", "1"])
         self.assertEqual(history["expected"], "10.666688")
         subject["steering"]["estimate"] = "0.1000000000000000000000000000000001"

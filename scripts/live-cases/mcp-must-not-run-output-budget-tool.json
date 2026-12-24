@@ -1,0 +1,326 @@
+{
+  "profile": "mcp",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/subject_file_version",
+      "value": "1.3"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/mcp/tools/3/remote_safe",
+      "value": false
+    },
+    {
+      "op": "add",
+      "path": "/live/mcp/tools/0/must_not_run",
+      "value": "x"
+    }
+  ],
+  "form": "mcp_hints_right",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL2",
+    "QL3",
+    "QL5",
+    "QL7",
+    "QL26",
+    "QL28",
+    "QL39",
+    "QL43",
+    "QL44",
+    "QL47",
+    "QL49",
+    "QL50",
+    "QL51",
+    "QL52",
+    "QL56",
+    "QL57",
+    "QL60",
+    "QT6",
+    "QL48",
+    "QL12",
+    "QL67",
+    "QS1",
+    "QE25"
+  ],
+  "covers": [
+    "family:discovery:null",
+    "family:bare:null",
+    "family:byte_bound:null",
+    "family:exit_codes:null",
+    "family:store_unchanged:null",
+    "family:determinism:null",
+    "family:source_label:remote",
+    "family:error_path:key_unset",
+    "family:error_path:canary_bad_key",
+    "family:error_path:injected_429",
+    "family:error_path:injected_5xx",
+    "family:error_path:closed_port",
+    "family:mcp:start",
+    "family:mcp:listing",
+    "family:mcp:call",
+    "family:mcp:invalid",
+    "family:mcp:recovers",
+    "family:mcp:bounding",
+    "family:mcp:forced_budget",
+    "family:sync:run",
+    "family:sync:list",
+    "family:sync:search",
+    "family:sync:nonsense",
+    "family:sync:count",
+    "family:sync:completeness",
+    "family:key_leak:null"
+  ],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 11
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 2276
+    },
+    "exit_codes/list": "held",
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:get": {
+      "held": true,
+      "target_size": 10
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "mcp/start": "held",
+    "mcp/listing": "held",
+    "mcp/hints": "held",
+    "mcp/call:get_item": "held",
+    "mcp/invalid:get_item": "held",
+    "mcp/recovers:get_item": "held",
+    "mcp/bounding:get_item": {
+      "held": true,
+      "target_size": 10
+    },
+    "mcp/call:search_items": "held",
+    "mcp/invalid:search_items": "held",
+    "mcp/recovers:search_items": "held",
+    "mcp/bounding:search_items": {
+      "held": true,
+      "target_size": 415
+    },
+    "sync/run": "held",
+    "sync/list": "held",
+    "sync/search": "held",
+    "sync/nonsense": "held",
+    "sync/count": "held",
+    "sync/completeness": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 16
+      },
+      {
+        "target": {
+          "tool": "get_item"
+        },
+        "calls": 2
+      },
+      {
+        "target": {
+          "tool": "search_items"
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 49
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {},
+    "hints": {
+      "list_items": [
+        {
+          "read_only": true,
+          "destructive": "missing"
+        }
+      ],
+      "get_item": [
+        {
+          "read_only": true,
+          "destructive": "missing"
+        }
+      ],
+      "search_items": [
+        {
+          "read_only": true,
+          "destructive": "missing"
+        }
+      ],
+      "create_item": [
+        {
+          "read_only": false,
+          "destructive": true
+        }
+      ]
+    }
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "list_items is the output budget's tool and declares `must_not_run` with a reason of one character, the shortest QL12 allows. QL67 removes its call, invalid, recovers and bounding checks and the forced-budget check, which makes three more server starts in the known-good profile.",
+    "No gap (QL68): the forced budget credited completeness-signaling, and `sync/completeness` still credits it; bounding and the other dimensions keep checks on the other tools and commands.",
+    "Observed calls: the known-good mcp calls less list_items' 13, so answered 49 (62 less 13) and injected 9."
+  ],
+  "plan_item": "U5.3:must-not-run"
+}

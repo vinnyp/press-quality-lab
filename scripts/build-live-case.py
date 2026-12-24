@@ -107,8 +107,8 @@ def enumerate_spec(spec, mode=None):
         raise ValueError('unknown profile')
     subject = patch(ids.load(PROFILES / (spec['profile'] + '.json')), spec.get('patch', []))
     observations = spec.get('observations', ids.load(PROFILES / (spec['profile'] + '.observations.json')))
-    rows = required.build(subject, mode or spec['mode'], directory=ASSETS, observations=observations, scope=spec['scope'])
-    return subject, rows
+    rows, info = required.build_ex(subject, mode or spec['mode'], directory=ASSETS, observations=observations, scope=spec['scope'])
+    return subject, rows, info
 
 
 def outcomes(rows, values):
@@ -287,9 +287,9 @@ def make_baseline(spec, subject, rows, document, binary, destination, mapping):
 def check_spec(spec):
     if spec['refusal'] or spec.get('rejected_subject_file'):
         subject = patch(ids.load(PROFILES / (spec['profile'] + '.json')), spec.get('patch', []))
-        rows = []
+        rows, info = [], None
     else:
-        subject, rows = enumerate_spec(spec)
+        subject, rows, info = enumerate_spec(spec)
     if spec['form'] not in ids.load(KIT / 'subjects/live-forms.json'):
         raise ValueError('unknown live form: ' + spec['form'])
     if 'LIVE_SUBJECT_ACCOUNT_HOME' in subject.get('live', {}).get('env', {}):
@@ -318,7 +318,7 @@ def check_spec(spec):
     if not spec.get('rejected_subject_file') and not spec.get('plan_only') and not spec['refusal'] and spec['replay'] != 'same':
         if spec['replay']['exempt'] not in ('timing', 'unusable', 'diverging', 'masked_part'):
             raise ValueError('unknown QT6 replay exemption')
-        _, replay_rows = enumerate_spec(spec, 'replay')
+        _, replay_rows, _ = enumerate_spec(spec, 'replay')
         outcomes(replay_rows, spec['replay']['outcomes'])
     if spec.get('plan_only') and spec['mode'] != 'live':
         raise ValueError('plan_only requires live mode')
@@ -329,12 +329,38 @@ def check_spec(spec):
             raise ValueError('rejected_subject_file cannot have refusal, plan, baseline or twin')
         if spec['rejected_subject_file'] not in spec['rules']:
             raise ValueError('rejected_subject_file must name a rejecting clause in rules')
-    return subject, rows, evidence
+    return subject, rows, evidence, info
 
 
-def covers(spec):
+def rules_of(spec, subject, rows):
+    """The rules a case cites: its specification's, then QE25 (every live case lists what a
+    verdict covers) and, for a case with the hint check, QL66."""
+    rules = list(spec['rules'])
+    for rule in ['QE25'] + (['QL66'] if any(r['preimage'].get('probe') == 'hints' for r in rows) else []):
+        if rule not in rules:
+            rules.append(rule)
+    return rules
+
+
+def hint_row(spec):
+    """QL66's numbered row the hint check's outcome shows."""
+    value = spec['outcomes'].get('mcp/hints')
+    if value == 'held' or (isinstance(value, dict) and value.get('held') is True):
+        return 'row:QL66.3'
+    if isinstance(value, dict) and value.get('not_held') == 'predicate':
+        return 'row:QL66.2'
+    if isinstance(value, dict) and value.get('cause') == 'listing_incomplete':
+        return 'row:QL66.1'
+    return None
+
+
+def covers(spec, rows=()):
     """QT6: outcomes prove covered branches; timing and chain facts are authored."""
     tags = set(spec['covers'])
+    if any(r['preimage'].get('probe') == 'hints' for r in rows):
+        tags.add('family:mcp:hints')
+        tags.add(hint_row(spec))
+    tags.discard(None)
     tags = {t for t in tags if not t.startswith('refusal:')}
     if spec.get('plan_only'):
         tags.add('refusal:plan_only')
@@ -365,7 +391,7 @@ def scaffold(profile, operations=None):
         rules=[], covers=[], named=None, twin=None, observations=ids.load(PROFILES / (profile + '.observations.json')),
         outcomes={}, observed=dict(calls=[], exchanges=[], refusals=[], refusals_not_kept=0, complete=True, behaviours={}),
         refusal=None, ends_early=False, replay='same', notes=[])
-    _, rows = enumerate_spec(spec)
+    _, rows, _ = enumerate_spec(spec)
     spec['outcomes'] = {r['selector']: '?' for r in rows}
     return spec
 
@@ -399,7 +425,7 @@ def invocation_keys(subject, rows, observations):
             if p == 'start':
                 start = dict(kind='server_start', runbook=None, family='mcp', occurrence=1)
                 keys.append(start)
-            elif p in ('listing', 'bounding'):
+            elif p in ('listing', 'bounding', 'hints'):
                 continue
             elif p == 'forced_budget':
                 budget = mcp['output_budget']
@@ -467,6 +493,192 @@ def invocation_keys(subject, rows, observations):
             for _ in range(2 if f == 'determinism' else 1):
                 probe(f, p, words)
     return keys
+
+
+# --- QE25, QL60: what is listed ------------------------------------------------------------
+
+ROW_FAMILIES = ('byte_bound', 'exit_codes', 'store_unchanged', 'determinism', 'source_label')
+FAMILY_ORDER = ['discovery', 'bare', 'byte_bound', 'exit_codes', 'store_unchanged', 'determinism',
+                'source_label', 'error_path', 'mcp', 'sync', 'key_leak', 'exclusion']
+# What the synthetic conformance MCP server lists, by form (testdata/live-subject/README.md):
+# every tool, with no hint at all, except one form that leaves search_items out.
+LISTING_OMITS = {'mcp_listing_missing': {'search_items'}}
+
+
+def is_object(value):
+    return isinstance(value, dict) and 'placeholder' not in value
+
+
+def declared_entries(subject):
+    """QE25: the file's order, commands before tools."""
+    live = subject['live']
+    entries = [dict(words=c['words']) for c in live['commands']]
+    if is_object(live['mcp']):
+        entries += [dict(tool=t['name']) for t in live['mcp']['tools']]
+    return entries
+
+
+def entry_of(subject, invocation, declared=False):
+    """The declared entry an invocation is of: a tool, or the longest declared command whose
+    words begin the invocation's words (QL12)."""
+    if invocation is None:
+        return None
+    if 'tool' in invocation:
+        return dict(tool=invocation['tool'])
+    words = invocation['words']
+    known = [c['words'] for c in subject['live']['commands']]
+    if declared:
+        known += [c['words'] for c in subject['commands'] if c['words'] not in known]
+    matches = [w for w in known if words[:len(w)] == w]
+    return dict(words=max(matches, key=len)) if matches else None
+
+
+def owner_of(subject, entry):
+    """The object that holds an entry's `rows` (QS13): a command of the offline section, or a tool."""
+    if 'tool' in entry:
+        return next(t for t in subject['live']['mcp']['tools'] if t['name'] == entry['tool'])
+    return next((c for c in subject['commands'] if c['words'] == entry['words']), {})
+
+
+def rows_listed(subject, rows, scope, counts):
+    """QE25 Rows, QP22, QP23: over the commands and tools of which at least one check QP23
+    names, in the required set, reads a run. `counts` maps a selector to the rows counted in
+    each run the check reads: a number, `cut` or `unreadable`."""
+    if list(scope) == ['steering']:
+        return None
+    read = []
+    readers = {}
+    for row in rows:
+        pre = row['preimage']
+        family = pre.get('family')
+        named = family in ROW_FAMILIES or (family == 'mcp' and pre['probe'] in ('call', 'bounding'))
+        entry = entry_of(subject, pre['invocation'], declared=True) if named else None
+        if entry is None:
+            continue
+        key = ids.canon(entry)
+        if entry not in read:
+            read.append(entry)
+        readers.setdefault(key, []).append(row)
+    order = [dict(words=c['words']) for c in subject['commands']] + declared_entries(subject)
+    read.sort(key=order.index)
+    result = dict(read=len(read), unproven=[], none=[], may_be_empty=[], locations=[])
+    for entry in read:
+        declared = owner_of(subject, entry).get('rows')
+        if declared == 'none':
+            result['none'].append(entry)
+        elif isinstance(declared, dict) and 'live' in declared:
+            if declared['may_be_empty'] is not None:
+                result['may_be_empty'].append(dict(entry=entry, reason=declared['may_be_empty']))
+            result['locations'].append(dict(entry=entry, location=declared['live'], counts=[
+                dict(check_id=row['id'], run=run, rows=value)
+                for row in readers[ids.canon(entry)] for run, value in enumerate(counts.get(row['selector'], []), 1)]))
+        else:
+            result['unproven'].append(entry)
+    return result
+
+
+def ran_count(subject, keys, preimages=(), not_run=()):
+    """QE25 Exclusions `ran`: the entries of `live.commands` and `live.mcp.tools` the grade ran at
+    least once other than for help (QL44): every invocation key of QL56 but discovery's help runs
+    counts as a run of the entry it is of. When a grade's relay ended or its recording could not
+    be used, only an entry that a check outside `not_run` judges counts."""
+    if not_run:
+        ran = []
+        for pre, check_id in preimages:
+            if check_id in not_run or pre.get('family') in (None, 'discovery', 'key_leak') and not pre.get('invocation'):
+                continue
+            if pre.get('family') == 'discovery':
+                continue
+            if pre.get('family') == 'sync':
+                # The command a sync check runs: `run` the sync, `list` and `completeness` and
+                # `enumeration` the list, `search` and `nonsense` the search, `count` the count.
+                sync = subject['live']['sync']
+                name = {'run': 'command', 'list': 'list', 'completeness': 'list', 'enumeration': 'list',
+                        'search': 'search', 'nonsense': 'search', 'count': 'count'}[pre['probe']]
+                words = sync['command'] if name == 'command' else sync[name]['words']
+                entries = [entry_of(subject, dict(words=words))]
+            else:
+                entries = [entry_of(subject, pre['invocation'])]
+            for entry in entries:
+                if entry is not None and entry not in ran:
+                    ran.append(entry)
+        return len(ran)
+    ran = []
+    for key in keys:
+        if key['kind'] == 'probe' and key.get('family') == 'discovery':
+            continue
+        if key['kind'] in ('probe', 'step') and 'words' in key:
+            entry = entry_of(subject, dict(words=key['words']))
+        elif key['kind'] == 'tool_call':
+            entry = dict(tool=key['tool'])
+        else:
+            continue
+        if entry is not None and entry not in ran:
+            ran.append(entry)
+    return len(ran)
+
+
+def exclusions_listed(subject, info, keys, preimages=(), not_run=()):
+    """QE25 Exclusions: each entry that declares `must_not_run` with its reason and what it
+    removed (QL67), the counts, each gap (QL68) and each destructive tool the scope leaves out."""
+    entries = []
+    for entry in info['declared']:
+        owner = owner_of_live(subject, entry)
+        if not owner.get('must_not_run'):
+            continue
+        mine = [r for r in info['removed'] if entry in [required.key_of(e) for e in r['entries']]]
+        entries.append(dict(entry=entry, reason=owner['must_not_run'],
+                            checks=[dict(family=r['family'], probe=r['probe'], dimension=r['dimension']) for r in mine if r['runbook'] is None],
+                            runbooks=sorted({r['runbook'] for r in mine if r['runbook'] is not None}, key=[
+                                b['name'] for b in subject['runbooks'] + subject['live']['runbooks']].index)))
+    return dict(declared=len(info['declared']), ran=ran_count(subject, keys, preimages, not_run), entries=entries,
+                gaps=info['gaps'], destructive_tools=info['destructive_tools'])
+
+
+def owner_of_live(subject, entry):
+    live = subject['live']
+    if 'tool' in entry:
+        return next(t for t in live['mcp']['tools'] if t['name'] == entry['tool'])
+    return next(c for c in live['commands'] if c['words'] == entry['words'])
+
+
+def hints_listed(subject, form, facts):
+    """QE25 Hints, QL66: for each declared tool the listing named, in the file's order, what the
+    file declares, the two hints of its first entry, and whether any of its entries contradicts.
+    `facts` maps a tool to its listed entries' hints, each `true`, `false`, `missing` or
+    `malformed`; with none given the synthetic server listed no hint at all."""
+    tools = subject['live']['mcp']['tools']
+    if facts is None:
+        omitted = LISTING_OMITS.get(form, set())
+        facts = {t['name']: [dict(read_only='missing', destructive='missing')] for t in tools if t['name'] not in omitted}
+    listed = [t for t in tools if t['name'] in facts]
+    rows = []
+    for t in listed:
+        first = facts[t['name']][0]
+        contradicts = any((t['remote_effect'] == 'writes' and e['read_only'] is True)
+                          or (t.get('destructive') is True and e['destructive'] is False) for e in facts[t['name']])
+        rows.append(dict(tool=t['name'], remote_effect=t['remote_effect'], destructive=t.get('destructive'),
+                         read_only_hint=first['read_only'], destructive_hint=first['destructive'], contradicts=contradicts))
+    return dict(writers_compared=sum(t['remote_effect'] == 'writes' for t in listed),
+                destructive_compared=sum(t.get('destructive') is True for t in listed), tools=rows)
+
+
+def listed_object(subject, spec, rows, info, keys, evidence, preimage_pairs, scope, observed=None):
+    """QE25 for a live or replay grade; `probes` and `refusals` are `null` there."""
+    observed = observed or spec.get('observed', {})
+    # A check whose invocation never started or never ran again has no run of its own: a
+    # placeholder left in the entry, a private copy that changed or a relay that ended, a
+    # recording that cannot be used, a server that ended, or an earlier step that failed.
+    not_run = {e['check_id'] for e in evidence if e['outcome'] == 'not_observed'
+               and e['reason'] in ('harness_fault', 'placeholder_unfilled', 'earlier_step_failed')}
+    causes = {r['id']: spec['outcomes'][r['selector']].get('cause') for r in rows
+              if isinstance(spec['outcomes'].get(r['selector']), dict)}
+    not_run |= {i for i, c in causes.items() if c in ('relay_fault', 'recording_unusable', 'placeholder_unfilled', 'mcp_server_ended')}
+    hints = None
+    if is_object(subject['live']['mcp']) and 'conformance' in scope and observed.get('hints') != 'none_listed':
+        hints = hints_listed(subject, spec['form'], observed.get('hints'))
+    return dict(probes=None, refusals=None, rows=rows_listed(subject, rows, scope, observed.get('rows', {})),
+                hints=hints, exclusions=exclusions_listed(subject, info, keys, preimage_pairs, not_run))
 
 
 def judge(binary, document):
@@ -593,10 +805,21 @@ def build_derivation(spec, case_id, binary, directory, subject):
     if identity_sent and summary:
         summary['cost_report'] = dict(calls=[dict(target=dict(engine='identity_check'), calls=1, cost='0')],
             total_calls=1, total_cost='0', overruns=[], bypass_counted=False)
-    report = dict(report_version=collection.report_version('2'), host='not_determined' if standing == 'not_determined' else dict(os_version=None, os_build=None, arch=None), standing=standing, baseline_standing=None,
+    report = dict(report_version='4', host='not_determined' if standing == 'not_determined' else dict(os_version=None, os_build=None, arch=None), standing=standing, baseline_standing=None,
         withdrawn=[], mode=spec['mode'], live=dict(grade_id=None, summary=summary) if plan else None, refusal=refusal)
     if spec['mode'] == 'live' and 'steering' in spec['scope'] and plan is None:
         report['steering'] = None
+    # QL60, QE3, QE25: `listed` is `null` in a run refused before the required set is fixed, and
+    # an object where the plan was stated: the plan-only run and a refusal after the plan.
+    after = bool(plan)
+    report['listed'] = None
+    if after:
+        _, rows, info = enumerate_spec(spec)
+        report['listed'] = listed_object(subject, dict(spec, outcomes={}), rows, info, [], [], [(r['preimage'], r['id']) for r in rows],
+                                         spec['scope'], observed=dict(hints={}))
+        if report['listed']['hints'] is not None:
+            # No listing was read, so the pages read name no tool (QE25 Hints).
+            report['listed']['hints'] = dict(writers_compared=0, destructive_compared=0, tools=[])
     live = dict(fixture=spec['fixture'], switches=spec['switches'], plan='plan.json' if plan else None,
         approval=spec['approval'] if plan else 'not_needed', recording=spec.get('recording') if spec['mode'] == 'replay' else None,
         replay_twin=None, seams=([dict(name='origin-map', value=subject['live']['origin'] + '=127.0.0.1:0')]
@@ -604,7 +827,7 @@ def build_derivation(spec, case_id, binary, directory, subject):
     for field in ('plan_only', 'unset'):
         if spec.get(field):
             live[field] = spec[field]
-    case = dict(id=case_id, rules=spec['rules'], kind='derivation-only',
+    case = dict(id=case_id, rules=rules_of(spec, subject, []), kind='derivation-only',
         expect=dict(exit_code=code, rule=rejected or (refusal['rule'] if refusal else 'QL26'), report=report), twin=None,
         input=dict(subject_file='subject.json', request=spec['request'], scope=spec['scope'], form=spec['form'],
             baseline=None, fixtures=[], verifier=None, host=None, mode=spec['mode'], live=live),
@@ -619,7 +842,7 @@ def build_derivation(spec, case_id, binary, directory, subject):
 
 
 def build_one(spec, case_id, twin_id, binary, destination, mapping):
-    subject, rows, evidence = check_spec(spec)
+    subject, rows, evidence, info = check_spec(spec)
     mode = spec['mode']
     case_dir = destination / case_id
     write(case_dir / 'subject.json', subject)
@@ -629,6 +852,10 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
         required=sorted([r['required'] for r in rows], key=lambda r: r['id']),
         evidence=sorted(evidence, key=lambda e: e['check_id']), trials=[], markers=subject['markers'], baseline=None, retired=[], accepted_regressions=[])
     baseline = make_baseline(spec, subject, rows, document, binary, destination, mapping)
+    if baseline and (case_dir / 'baseline.json').exists():
+        # A rebuild keeps the form version the baseline file was written under (QT6 accepts 1.2 to 1.4).
+        previous = ids.load(case_dir / 'baseline.json')
+        baseline.update(baseline_version=previous['baseline_version'], spec_version=previous['spec_version'])
     if baseline:
         write(case_dir / 'baseline.json', baseline)
         document['baseline'] = baseline['baseline']
@@ -642,7 +869,8 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
             return case
     validate(document, 'judge-input.schema.json')
     write(case_dir / 'input.json', document)
-    write(case_dir / 'preimages.json', {r['id']: r['preimage'] for r in rows})
+    # The hint check's preimage follows the others (the order the published cases hold them in).
+    write(case_dir / 'preimages.json', {r['id']: r['preimage'] for r in sorted(rows, key=lambda r: r['preimage'].get('probe') == 'hints')})
     plan = None
     if mode == 'live':
         # QT6 replaces these artifact digests and nonce before comparison.
@@ -662,13 +890,12 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
                 bucket = dict(family=row['family'], judged=0, not_measured=0)
                 families.append(bucket)
         bucket['not_measured' if results[row['id']]['result'] == 'unobserved' else 'judged'] += 1
-    order = 'discovery bare byte_bound exit_codes store_unchanged determinism source_label error_path mcp sync key_leak'.split()
-    families.sort(key=lambda b: order.index(b['family']))
+    families.sort(key=lambda b: FAMILY_ORDER.index(b['family']))
     costs = []
     if mode == 'live':
         targets = [(r['target'], r['cost_per_call']) for r in plan['invocations']]
         mcp = subject['live']['mcp']
-        start_price = max((Decimal(t['cost_per_call']) for t in mcp['tools']), default=Decimal(0)) if isinstance(mcp, dict) else Decimal(0)
+        start_price = max((Decimal(t.get('cost_per_call', '0')) for t in mcp['tools']), default=Decimal(0)) if isinstance(mcp, dict) else Decimal(0)
         sync = subject['live']['sync']
         enumeration_price = next((r['cost_per_call'] for r in plan['invocations']
             if isinstance(sync, dict) and r['target'] == dict(words=sync['command'])), '0')
@@ -701,7 +928,7 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
         summary['recording_digest'] = None
         summary['complete'] = False
     host = dict(os_version=None, os_build=None, arch=None)
-    report = dict(report_version=collection.report_version('2'), host=host, standing='none', baseline_standing=None, withdrawn=[], mode=mode,
+    report = dict(report_version='4', host=host, standing='none', baseline_standing=None, withdrawn=[], mode=mode,
         live=dict(grade_id='0' * 32 if mode == 'live' and not spec['refusal'] else None, summary=summary), refusal=spec['refusal'])
     expect = dict(exit_code=output['exit_code'], judge_output=output, host=host, standing='none', baseline_standing=None, report=report, machine_facts=True)
     if baseline:
@@ -719,13 +946,16 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
     causes = [dict(check_id=r['id'], cause=spec['outcomes'][r['selector']]['cause']) for r in rows
         if isinstance(spec['outcomes'][r['selector']], dict) and spec['outcomes'][r['selector']].get('cause')]
     observations = spec.get('observations', ids.load(PROFILES / (spec['profile'] + '.observations.json')))
-    case = dict(id=case_id, rules=spec['rules'], kind=kind, expect=expect, twin=spec['twin'],
+    keys = invocation_keys(subject, rows, observations)
+    pairs = [(r['preimage'], r['id']) for r in rows]
+    report['listed'] = listed_object(subject, spec, rows, info, keys, evidence, pairs, spec['scope'])
+    case = dict(id=case_id, rules=rules_of(spec, subject, rows), kind=kind, expect=expect, twin=spec['twin'],
         input=dict(subject_file='subject.json', request=spec['request'], scope=spec['scope'], form=spec['form'], baseline='baseline.json' if baseline else None,
             fixtures=[], verifier=None, host=None, mode=mode, live=dict(fixture=spec['fixture'], switches=spec['switches'],
                 plan='plan.json' if plan else None, approval=spec['approval'], recording=spec.get('recording', 'twin') if mode == 'replay' else None,
                 replay_twin=twin_id, seams=([dict(name='origin-map', value=subject['live']['origin'] + '=127.0.0.1:0')] if mode == 'live' else []) + spec['seams'])),
         named_check=next((r['id'] for r in rows if r['selector'] == spec['named']), None),
-        invocations=[] if kind == 'derivation-only' else invocation_keys(subject, rows, observations), covers=covers(spec),
+        invocations=keys, covers=covers(spec, rows),
         live_expect=dict(causes=sorted(causes, key=lambda r: r['check_id']), plan_digest_matches=True if mode == 'live' else None,
             observed_calls=sum(r['calls'] for r in obs['calls'] if r['target'].get('engine') != 'identity_check') if mode == 'live' else None, refusal=spec['refusal']))
     if spec.get('unset'):
@@ -751,7 +981,11 @@ def build_specs(paths, *, binary, destination=None, mapping_file=None, cases_md=
     highest = max([int(p.name[5:]) for p in destination.glob('case-*') if re.fullmatch(r'case-[0-9]+', p.name)] +
                   [int(i[5:]) for v in mapping.values() for i in v.values()] + [0])
     specifications = []
+    # A retired case's id is never reused and its case is never rebuilt (CASES.md).
+    retired = set(re.findall(r'^\| (case-[0-9]+) \| retired \|', cases_md.read_text(), re.M)) if cases_md.exists() else set()
     for path in sorted(paths):
+        if path.stem in mapping and mapping[path.stem].get('case') in retired:
+            continue
         spec = ids.load(path)
         check_spec(spec)
         if spec['mode'] == 'replay' and 'recording' not in spec:

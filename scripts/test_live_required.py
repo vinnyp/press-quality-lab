@@ -242,5 +242,158 @@ class RequiredTests(unittest.TestCase):
                     self.assertTrue(common.plan_derivation(root))
 
 
+def checks_ex(subject, name='cli', mode='live', scope=('conformance',)):
+    return mirror.build_ex(subject, mode, directory=ROOT / 'testdata/live-subject/assets',
+        observations=mirror.ids.load(PROFILES / (name + '.observations.json')), scope=scope)
+
+
+def version13(name='cli'):
+    subject = profile(name)
+    subject['subject_file_version'] = '1.3'
+    return subject
+
+
+class CollectionFourTests(unittest.TestCase):
+    """QL66, QL67, QL68, QP23: the clauses collection 1.4 adds to the required set."""
+
+    def test_hint_check(self):
+        # QL66 and QL43's table: one check, family mcp, probe hints, never crediting, placed after
+        # the listing, with no invocation; its parameters name every declared tool, sorted.
+        rows = checks(name='mcp')
+        selectors = [c['selector'] for c in rows]
+        self.assertEqual(selectors.count('mcp/hints'), 1)
+        self.assertEqual(selectors.index('mcp/hints'), selectors.index('mcp/listing') + 1)
+        row = rows[selectors.index('mcp/hints')]
+        self.assertEqual((row['family'], row['probe'], row['dimension']), ('mcp', 'hints', 'discoverability'))
+        self.assertFalse(row['required']['crediting'])
+        self.assertIsNone(row['preimage']['invocation'])
+        self.assertEqual(row['preimage']['parameters'], {'tools': [
+            {'name': 'create_item', 'remote_effect': 'writes', 'destructive': None},
+            {'name': 'get_item', 'remote_effect': 'none', 'destructive': None},
+            {'name': 'list_items', 'remote_effect': 'none', 'destructive': None},
+            {'name': 'search_items', 'remote_effect': 'none', 'destructive': None}]})
+        self.assertEqual(row['targets'], [dict(kind='invocation', id=row['id'], tier='live')])
+        self.assertEqual([c['id'] for c in rows], [c['id'] for c in checks(name='mcp', mode='replay')])
+        # Never placed without an MCP server, and the destructive declaration enters the id.
+        self.assertNotIn('mcp/hints', [c['selector'] for c in checks()])
+        subject = version13('mcp')
+        subject['live']['mcp']['tools'][3]['destructive'] = True
+        other = next(c for c in checks(subject, 'mcp') if c['selector'] == 'mcp/hints')
+        self.assertNotEqual(other['id'], row['id'])
+        self.assertEqual(other['preimage']['parameters']['tools'][0]['destructive'], True)
+
+    def test_must_not_run_command(self):
+        # QL67: every generated check that would run the command leaves; the rest stay.
+        before = {c['selector'] for c in checks()}
+        subject = version13()
+        subject['live']['commands'][1]['must_not_run'] = 'Not allowed to run.'
+        del subject['live']['commands'][1]['calls']
+        del subject['live']['commands'][1]['cost_per_call']
+        rows, info = checks_ex(subject)
+        after = {c['selector'] for c in rows}
+        self.assertEqual(before - after, {'byte_bound/get', 'exit_codes/get', 'store_unchanged/get', 'determinism:get',
+            'error_path/unset:get', 'error_path/rejected:get', 'error_path/injected_429:get',
+            'error_path/injected_5xx:get', 'error_path/closed_port:get'})
+        self.assertEqual(after - before, set())
+        self.assertEqual(info['gaps'], [])
+        self.assertEqual([r['dimension'] for r in info['removed']].count('robustness'), 3)
+
+    def test_must_not_run_sync_and_gaps(self):
+        # QL67: the sync command takes every sync check with it. QL68: a dimension left with no
+        # crediting check gets one gap check, in the order of credit-and-routes §2.
+        before = {c['selector'] for c in checks()}
+        subject = version13()
+        subject['live']['commands'][5]['must_not_run'] = 'Not allowed to run.'
+        rows, info = checks_ex(subject)
+        after = {c['selector'] for c in rows}
+        self.assertTrue({'sync/run', 'sync/list', 'sync/search', 'sync/nonsense', 'sync/count', 'sync/completeness'} <= before - after)
+        self.assertEqual(info['gaps'], ['response-correctness', 'completeness-signaling'])
+        gaps = [c for c in rows if c['family'] == 'exclusion']
+        self.assertEqual([c['selector'] for c in gaps], ['exclusion/gap:response-correctness', 'exclusion/gap:completeness-signaling'])
+        for gap in gaps:
+            self.assertEqual(gap['probe'], 'gap')
+            self.assertTrue(gap['required']['crediting'])
+            self.assertIsNone(gap['preimage']['invocation'])
+            self.assertEqual(gap['preimage']['parameters'], {'excluded': [{'words': ['sync']}]})
+            self.assertEqual(gap['targets'], [dict(kind='invocation', id=gap['id'], tier='live')])
+        self.assertEqual(len({c['id'] for c in rows}), len(rows))
+        # The list command is the sync's list: the checks that run it leave, the sync stays.
+        subject = version13()
+        subject['live']['commands'][0]['must_not_run'] = 'Not allowed to run.'
+        rows, info = checks_ex(subject)
+        after = {c['selector'] for c in rows}
+        self.assertTrue({'sync/list', 'sync/completeness', 'source_label/remote:list'} <= before - after)
+        self.assertTrue({'sync/run', 'sync/search', 'sync/nonsense', 'sync/count'} <= after)
+        self.assertEqual(info['gaps'], ['provenance-honesty', 'completeness-signaling'])
+
+    def test_a_family_that_must_not_run_empties_places_no_empty_target(self):
+        # The note in QL43: the empty-target check is decided as if nothing declared must_not_run.
+        subject = version13()
+        subject['commands'] = [subject['commands'][0]]
+        subject['live']['commands'] = [subject['live']['commands'][0]]
+        subject['live']['sync'] = 'none'
+        subject['live']['commands'][0]['must_not_run'] = 'Not allowed to run.'
+        rows, info = checks_ex(subject)
+        self.assertEqual([c['selector'] for c in rows if c['family'] in ('byte_bound', 'exit_codes', 'store_unchanged')], [])
+        self.assertIn('bounding', info['gaps'])
+
+    def test_a_reader_tool_that_must_not_run(self):
+        before = {c['selector'] for c in checks(name='mcp')}
+        subject = version13('mcp')
+        tool = subject['live']['mcp']['tools'][2]
+        tool['must_not_run'] = 'Not allowed to run.'
+        for member in ('calls', 'cost_per_call', 'arguments', 'budget_seconds'):
+            del tool[member]
+        rows, info = checks_ex(subject, 'mcp')
+        after = {c['selector'] for c in rows}
+        self.assertEqual(before - after, {'mcp/call:search_items', 'mcp/invalid:search_items', 'mcp/recovers:search_items', 'mcp/bounding:search_items'})
+        self.assertIn('mcp/hints', after)
+        # The output budget's tool takes the forced budget with it.
+        subject = version13('mcp')
+        tool = subject['live']['mcp']['tools'][0]
+        tool['must_not_run'] = 'x'
+        rows, info = checks_ex(subject, 'mcp')
+        self.assertNotIn('mcp/forced_budget:list_items', {c['selector'] for c in rows})
+
+    def test_a_runbook_with_a_step_that_uses_it_leaves(self):
+        check = dict(dimension='output-conformance', predicate='json_path_equals', path='/id', expected={'literal': 'a'},
+                     precondition=None, exit_codes=None, expects_truncation=False, compares=None)
+        subject = version13()
+        subject['live']['runbooks'] = [dict(name='reads', modes=['live', 'replay'], steps=[
+            dict(name='get-a', call={'words': ['get', 'a']}, budget_seconds=30, checks=[check])])]
+        self.assertIn('reads/get-a/0', {c['selector'] for c in checks(subject)})
+        subject['live']['commands'][1]['must_not_run'] = 'Not allowed to run.'
+        rows, info = checks_ex(subject)
+        self.assertNotIn('reads/get-a/0', {c['selector'] for c in rows})
+        self.assertEqual(info['gaps'], ['output-conformance'])
+        self.assertEqual([r['runbook'] for r in info['removed'] if r['runbook']], ['reads'])
+
+    def test_rows(self):
+        # QP23: a command's rows enter the ids of the checks that read its runs; a reason makes
+        # them neither crediting nor empty-satisfiable.
+        base = {c['selector']: c for c in checks()}
+        subject = version13()
+        subject['commands'][0]['rows'] = {'live': {'format': 'json', 'pointer': '/records'}, 'may_be_empty': None}
+        rows = {c['selector']: c for c in checks(subject)}
+        reading = {'byte_bound/list', 'exit_codes/list', 'store_unchanged/list', 'determinism:list', 'source_label/remote:list'}
+        for selector, row in rows.items():
+            with self.subTest(selector=selector):
+                self.assertEqual(row['id'] != base[selector]['id'], selector in reading)
+        self.assertEqual(rows['byte_bound/list']['preimage']['parameters']['rows'],
+                         {'location': {'format': 'json', 'pointer': '/records'}, 'may_be_empty': False})
+        self.assertEqual(rows['byte_bound/list']['required']['crediting'], base['byte_bound/list']['required']['crediting'])
+        subject['commands'][0]['rows']['may_be_empty'] = 'A new account holds no records.'
+        reasoned = {c['selector']: c for c in checks(subject)}
+        for selector in reading:
+            with self.subTest(selector=selector, reason=True):
+                self.assertEqual(reasoned[selector]['preimage']['parameters']['rows']['may_be_empty'], True)
+                self.assertFalse(reasoned[selector]['required']['crediting'])
+                self.assertFalse(reasoned[selector]['required']['empty_satisfiable'])
+        # `none` and a declaration for another mode change nothing.
+        for declared in ('none', {'offline': {'format': 'json', 'pointer': '/records'}, 'may_be_empty': None}):
+            subject['commands'][0]['rows'] = declared
+            self.assertEqual({c['selector']: c['id'] for c in checks(subject)}, {k: v['id'] for k, v in base.items()})
+
+
 if __name__ == '__main__':
     unittest.main()

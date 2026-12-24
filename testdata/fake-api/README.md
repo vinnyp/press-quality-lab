@@ -144,3 +144,5 @@ subject declaration marks that JSON pointer as a response credential part.
 `off-origin-host.json` is default.json with `host` set to an address nothing
 listens on, so a `{HOST}` redirect names another origin that refuses every
 connection; the off-origin 3xx cases use it.
+
+`empty.json` is default.json with no record in either resource. A list answers one page with no record and the end marker; the corpus case that shows a determinism check over two empty runs uses it.

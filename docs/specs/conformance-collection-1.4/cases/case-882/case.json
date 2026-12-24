@@ -1,0 +1,289 @@
+{
+  "id": "case-882",
+  "rules": [
+    "QL12",
+    "QL67",
+    "QL68",
+    "QL26",
+    "QL58",
+    "QL60",
+    "QE25",
+    "QT6"
+  ],
+  "kind": "derivation-only",
+  "expect": {
+    "exit_code": 6,
+    "rule": "QL26",
+    "report": {
+      "report_version": "4",
+      "host": {
+        "os_version": null,
+        "os_build": null,
+        "arch": null
+      },
+      "standing": "none",
+      "baseline_standing": null,
+      "withdrawn": [],
+      "mode": "live",
+      "live": {
+        "grade_id": null,
+        "summary": {
+          "plan": {
+            "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+            "calls": 38,
+            "cost": "14",
+            "unit": "synthetic"
+          },
+          "recording_digest": null,
+          "complete": false,
+          "families": [],
+          "authored": {
+            "judged": 0,
+            "not_measured": 0
+          },
+          "behaviours": [],
+          "exchanges": [],
+          "refusals": [],
+          "refusals_not_kept": 0,
+          "cost_report": null
+        }
+      },
+      "refusal": null,
+      "listed": {
+        "probes": null,
+        "refusals": null,
+        "rows": {
+          "read": 5,
+          "unproven": [
+            {
+              "words": [
+                "list"
+              ]
+            },
+            {
+              "words": [
+                "get"
+              ]
+            },
+            {
+              "words": [
+                "search"
+              ]
+            },
+            {
+              "words": [
+                "count"
+              ]
+            },
+            {
+              "tool": "get_item"
+            }
+          ],
+          "none": [],
+          "may_be_empty": [],
+          "locations": []
+        },
+        "hints": {
+          "writers_compared": 0,
+          "destructive_compared": 0,
+          "tools": []
+        },
+        "exclusions": {
+          "declared": 10,
+          "ran": 0,
+          "entries": [
+            {
+              "entry": {
+                "words": [
+                  "sync"
+                ]
+              },
+              "reason": "Reads a record the owner has not allowed the grade to fetch, although it changes nothing.",
+              "checks": [
+                {
+                  "family": "byte_bound",
+                  "probe": null,
+                  "dimension": "bounding"
+                },
+                {
+                  "family": "exit_codes",
+                  "probe": null,
+                  "dimension": "execution"
+                },
+                {
+                  "family": "determinism",
+                  "probe": null,
+                  "dimension": "determinism"
+                },
+                {
+                  "family": "error_path",
+                  "probe": "key_unset",
+                  "dimension": "graceful-failure"
+                },
+                {
+                  "family": "error_path",
+                  "probe": "canary_bad_key",
+                  "dimension": "graceful-failure"
+                },
+                {
+                  "family": "error_path",
+                  "probe": "injected_429",
+                  "dimension": "robustness"
+                },
+                {
+                  "family": "error_path",
+                  "probe": "injected_5xx",
+                  "dimension": "robustness"
+                },
+                {
+                  "family": "error_path",
+                  "probe": "closed_port",
+                  "dimension": "robustness"
+                },
+                {
+                  "family": "sync",
+                  "probe": "run",
+                  "dimension": "execution"
+                },
+                {
+                  "family": "sync",
+                  "probe": "list",
+                  "dimension": "response-correctness"
+                },
+                {
+                  "family": "sync",
+                  "probe": "search",
+                  "dimension": "response-correctness"
+                },
+                {
+                  "family": "sync",
+                  "probe": "nonsense",
+                  "dimension": "response-correctness"
+                },
+                {
+                  "family": "sync",
+                  "probe": "count",
+                  "dimension": "response-correctness"
+                },
+                {
+                  "family": "sync",
+                  "probe": "completeness",
+                  "dimension": "completeness-signaling"
+                }
+              ],
+              "runbooks": []
+            },
+            {
+              "entry": {
+                "tool": "list_items"
+              },
+              "reason": "Reads a record the owner has not allowed the grade to fetch, although it changes nothing.",
+              "checks": [
+                {
+                  "family": "mcp",
+                  "probe": "call",
+                  "dimension": "execution"
+                },
+                {
+                  "family": "mcp",
+                  "probe": "invalid",
+                  "dimension": "graceful-failure"
+                },
+                {
+                  "family": "mcp",
+                  "probe": "recovers",
+                  "dimension": "robustness"
+                },
+                {
+                  "family": "mcp",
+                  "probe": "bounding",
+                  "dimension": "bounding"
+                },
+                {
+                  "family": "mcp",
+                  "probe": "forced_budget",
+                  "dimension": "completeness-signaling"
+                }
+              ],
+              "runbooks": []
+            },
+            {
+              "entry": {
+                "tool": "search_items"
+              },
+              "reason": "Reads a record the owner has not allowed the grade to fetch, although it changes nothing.",
+              "checks": [
+                {
+                  "family": "mcp",
+                  "probe": "call",
+                  "dimension": "execution"
+                },
+                {
+                  "family": "mcp",
+                  "probe": "invalid",
+                  "dimension": "graceful-failure"
+                },
+                {
+                  "family": "mcp",
+                  "probe": "recovers",
+                  "dimension": "robustness"
+                },
+                {
+                  "family": "mcp",
+                  "probe": "bounding",
+                  "dimension": "bounding"
+                }
+              ],
+              "runbooks": []
+            }
+          ],
+          "gaps": [
+            "response-correctness",
+            "completeness-signaling"
+          ],
+          "destructive_tools": []
+        }
+      }
+    }
+  },
+  "twin": null,
+  "input": {
+    "subject_file": "subject.json",
+    "request": "grade",
+    "scope": [
+      "conformance"
+    ],
+    "form": "known_good",
+    "baseline": null,
+    "fixtures": [],
+    "verifier": null,
+    "host": null,
+    "mode": "live",
+    "live": {
+      "fixture": "default",
+      "switches": [],
+      "plan": "plan.json",
+      "approval": "digest",
+      "recording": null,
+      "replay_twin": null,
+      "seams": [
+        {
+          "name": "origin-map",
+          "value": "http://127.0.0.1:1=127.0.0.1:0"
+        }
+      ],
+      "plan_only": true
+    }
+  },
+  "named_check": null,
+  "invocations": [],
+  "covers": [
+    "refusal:plan_only"
+  ],
+  "live_expect": {
+    "causes": [],
+    "plan_digest_matches": true,
+    "observed_calls": 0,
+    "refusal": null
+  }
+}

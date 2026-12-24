@@ -198,6 +198,7 @@
     "error_path/closed_port:sync": "held",
     "mcp/start": "held",
     "mcp/listing": "held",
+    "mcp/hints": "held",
     "mcp/call:get_item": "held",
     "mcp/call:search_items": "held",
     "mcp/bounding:search_items": {

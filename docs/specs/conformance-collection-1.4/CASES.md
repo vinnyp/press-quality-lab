@@ -931,6 +931,67 @@ These cases give each check of QP15 to QP23 and each QE25 member that an offline
 
 Rows no case reaches: QP17.3 and QP18.2 (no recording holds a made-up-flag run with a cut stdout and no flag name in the kept bytes, nor a long-argument run that failed with a cut stderr), QP21.6 with its orders (no unconfirmed call is recorded as killed), a JSON array or `null` at a row pointer (no probe output holds one), QP22's ndjson output with no non-empty line, and a seed with no content.
 
+## Hints, exclusions and rows
+
+These cases show the clauses collection 1.4 adds to a live grade: the hint check (QL66), what must not run (QL12, QL67, QL68) and the rows a command or tool returns (QS13, QP22, QP23). They are built by `scripts/build-live-case.py` from `scripts/live-cases/`, which now place the hint check, read subject file 1.3 and write plan version 3 and `listed`, and which still rebuild every earlier case byte for byte. Every expected value comes from the clause text; the judge computes only the verdict for the outcomes the specification states. Each live case has a replay twin with the same outcomes; the plan-only case and the rejected files have no record and no twin.
+
+The case numbers run from case-830 to case-890. `testdata/fake-api/empty.json` is a new fixture, a default fixture with no record, for case-876.
+
+| Case | Kind | Form | What it shows | Deciding clause | Coverage |
+|---|---|---|---|---|---|
+| case-830 and case-831 | live and replay | `mcp_hints_right` | Readers list readOnlyHint true and create_item readOnlyHint false, destructiveHint true: nothing contradicts the file, `mcp/hints` held | QL66 step 3 | `family:mcp:hints`, `row:QL66.3` |
+| case-832 and case-833 | live and replay | `mcp_hints_writer_reader` | create_item is declared `writes` and listed with readOnlyHint true: `mcp/hints` not_held with predicate | QL66 step 2 | `family:mcp:hints`, `row:QL66.2` |
+| case-834 and case-835 | live and replay | `mcp_hints_not_destructive` | create_item is declared destructive and listed with destructiveHint false, its readOnlyHint agreeing: the second comparison alone decides; `listed.exclusions.destructive_tools` names it | QL66 step 2 | `family:mcp:hints`, `row:QL66.2` |
+| case-836 and case-837 | live and replay | `mcp_hints_malformed` | Malformed, missing and null hints contradict nothing, including on a declared writer that is declared destructive: held; `listed.hints` shows each side | QL66 step 3 | `family:mcp:hints`, `row:QL66.3` |
+| case-838 and case-839 | live and replay | `mcp_hints_twice` | create_item is listed twice and the second entry contradicts: not_held, `listed.hints` shows the first entry with `contradicts` true | QL66 step 2 | `family:mcp:hints`, `row:QL66.2` |
+| case-840 and case-841 | live and replay | `mcp_hints_breaks_off` | The second listing page answers a JSON-RPC error: `mcp/hints` not observed with `listing_incomplete`; `mcp/listing` not_held with predicate | QL66 step 1 | `cause:listing_incomplete`, `family:mcp:hints`, `row:QL66.1` |
+| case-842 and case-843 | live and replay | `mcp_hints_right` | search_items is declared `writes` and remote_safe false to keep it from running, and listed as a reader: not_held; `must_not_run` is the declaration | QL66 step 2, credit-and-routes §2 | `family:mcp:hints`, `row:QL66.2` |
+| case-844 and case-845 | live and replay | `known_good` | `get` must not run: its byte bound, exit codes, store, determinism and five error-path checks leave; no gap | QL67 |  |
+| case-846 and case-847 | live and replay | `known_good` | `get` must not run: the runbook with a `get` step leaves, a second runbook stays and keeps output-conformance credited; no gap | QL67, QL16 |  |
+| case-848 and case-849 | live and replay | `known_good` | The only output-conformance check is a runbook step that runs `get`: a gap check on output-conformance, `input_missing`, `no_credit_left` | QL68 | `cause:no_credit_left`, `family:exclusion:gap` |
+| case-850 and case-851 | live and replay | `known_good` | The sync command must not run: every sync check leaves; gaps on response-correctness and completeness-signaling | QL67, QL68 | `cause:no_credit_left`, `family:exclusion:gap` |
+| case-852 and case-853 | live and replay | `known_good` | The sync's list command must not run: the checks that run it leave, the sync stays; gaps on provenance-honesty and completeness-signaling | QL67, QL68 | `cause:no_credit_left`, `family:exclusion:gap` |
+| case-854 and case-855 | live and replay | `known_good` | The sync's search command must not run: its probes and the sync's `search` and `nonsense` leave; no gap | QL67 |  |
+| case-856 and case-857 | live and replay | `mcp_hints_right` | search_items must not run, with a 512-character reason and no `calls`, `arguments` or `budget_seconds`; its hints are still judged and held | QL67, QL12, QL66 | `family:mcp:hints`, `row:QL66.3` |
+| case-858 and case-859 | live and replay | `mcp_hints_right` | list_items, the output budget's tool, must not run, with a one-character reason: its checks and the forced budget leave; no gap | QL67 | `family:mcp:hints`, `row:QL66.3` |
+| case-882 | live, no record | `known_good` | Plan-only run, exit 6: `exclusions` in file order (sync, list_items, search_items), `gaps`, zero counts, a declared price of 7 still pricing the server start | QL26, QL67, QL68 |  |
+| case-883 | live, rejected file | `known_good` | `create` has remote_effect writes and `must_not_run`: file rejected, exit 2 | QL12 |  |
+| case-884 | live, rejected file | `known_good` | create_item has remote_effect writes and `must_not_run`: file rejected, exit 2 | QL12 |  |
+| case-885 | live, rejected file | `known_good` | A version 1.1 file holds `must_not_run`: rejected, exit 2 | QS1 |  |
+| case-886 | live, rejected file | `known_good` | An empty reason: rejected, exit 2 | QL12 |  |
+| case-887 | live, rejected file | `known_good` | A 513-character reason: rejected, exit 2 | QL12 |  |
+| case-860 and case-861 | live and replay | `known_good` | list declares json rows at /records: 6 rows each run, every check held | QP22, QP23 |  |
+| case-862 and case-863 | live and replay | `known_good` | The same output counted as ndjson: one line, 1 row each run, held | QP22 |  |
+| case-864 and case-865 | live and replay | `known_good` | ndjson pointer that names nothing: zero rows, five checks not observed `empty_target`, `zero_rows` | QP23, QP22 | `cause:zero_rows`, `row:QP23.zero_rows` |
+| case-866 and case-867 | live and replay | `known_good` | search on an empty store with `may_be_empty` null: zero rows, three checks not observed `empty_target`, `zero_rows` | QP23 | `cause:zero_rows`, `row:QP23.zero_rows` |
+| case-868 and case-869 | live and replay | `known_good` | A reason on search (zero rows) and on list (6 rows): all held, placed non-crediting and not empty-satisfiable, no target size | QP23 | `row:QP23.may_be_empty_rows`, `row:QP23.may_be_empty_zero` |
+| case-870 and case-871 | live and replay | `known_good` | count's json pointer names a number: `precondition_unmet`, `rows_unreadable` | QP22, QP23 | `cause:rows_unreadable`, `row:QP23.rows_unreadable` |
+| case-872 and case-873 | live and replay | `known_good` | count prints help text read as ndjson: a line that is not JSON, `rows_unreadable` | QP22, QP23 | `cause:rows_unreadable`, `row:QP23.rows_unreadable` |
+| case-874 and case-875 | live and replay | `huge_output` | Cut output: byte bound stays not_held; exit codes and store unchanged `harness_fault`, `rows_cut`; determinism and source label decided by QL42 step 25 first | QP23, QP22, QL42 | `cause:rows_cut`, `row:QP23.rows_cut`, `row:QP23.stays_red` |
+| case-876 and case-877 | live and replay | `known_good` | Empty fixture, a reason on list: determinism over two empty runs and the other list checks held, no target size; with get and sync not run, list's non-crediting determinism check leaves the dimension a gap | QP23, QL39, QL53, QL68 | `cause:no_credit_left`, `family:exclusion:gap`, `row:QP23.may_be_empty_zero` |
+| case-878 and case-879 | live and replay | `known_good` | Tool rows from `structuredContent` (json), from text (json) and from text (ndjson): 6, 1 and 1 rows, held | QS13, QP22 | `family:mcp:hints`, `row:QL66.3` |
+| case-880 and case-881 | live and replay | `known_good` | search_items with a query nothing matches: `call` and `bounding` not observed `empty_target`, `zero_rows` | QP23 | `cause:zero_rows`, `family:mcp:hints`, `row:QL66.3`, `row:QP23.zero_rows` |
+| case-888 | live, rejected file | `known_good` | A version 1.1 file holds `rows`: rejected, exit 2 | QS1, QS13 |  |
+| case-889 | live, rejected file | `known_good` | A tool reads `structuredContent` as ndjson: rejected, exit 2 | QS13 |  |
+| case-890 | live, rejected file | `known_good` | An empty `may_be_empty` reason: rejected, exit 2 | QS13 |  |
+
+Readings taken, each where the text can be read two ways:
+
+- A listing that answers an error makes `mcp/listing` not_held with predicate, and the tool calls are still made (QL48's row of 2026-12-05); QL66 step 1 decides `mcp/hints` alone. The hint check's own target carries the check's id, as every MCP check's does, though QE8's last sentence on the hint check could also mean the id of `listing`'s target.
+- When a listing breaks off, `listed.hints` holds the tools of the pages read, and `writers_compared` and `destructive_compared` count only declared tools those pages named. A plan-only run has read no listing, so its `hints` is an object with no tool and zero counts, not `null`.
+- `exclusions.entries[].checks` names the generated checks removed with the entry; a runbook is named only under `runbooks`, and its own checks are not repeated in `checks`.
+- `exclusions.ran` counts an entry once when any invocation of it, other than discovery's help, runs; a `--help` live argument of a probe is not told apart from a help run of discovery, so an entry whose only run is such a probe would count. No case here depends on it.
+- A reason in `may_be_empty` gives a check no `target_size`, because QE8 gives one only to an empty-satisfiable check and QP23 makes the check not so.
+- A check that `may_be_empty` makes non-crediting is not a crediting check left on its dimension (QL68 asks for one that credits), so in `cli-rows-empty-determinism` the only determinism check left, list's, does not stop a gap check on determinism.
+- A file that leaves out `cost_per_call` on an entry that must not run is accepted by QL12's text ("may leave out `calls` and `cost_per_call`"); only `cli-must-not-run-command`, `mcp-must-not-run-tool` and `mcp-must-not-run-plan-only` leave fields out, so that the other cases do not depend on it.
+
+Rows no case reaches, and what would reach them:
+
+- A hint check whose other comparison is still made beside a malformed side (a writer that lists readOnlyHint "true" as a string and destructiveHint false, QL66's last paragraph) needs a form of the synthetic server with those two hints; `mcp_hints_malformed` lists only malformed sides on a destructive writer.
+- A gap that the tools alone cause needs a subject whose commands do not credit the dimension; the synthetic profiles' commands credit every dimension a tool does.
+- `must_not_run` with a placeholder in the entry (QL12, QS5) needs a case whose live grade refuses for the placeholder; it belongs with the placeholder cases.
+- A determinism check with two empty runs on a command with live arguments that print rows from the store needs a case with its own seed; case-876 reaches it through the empty fixture.
+
 ## Pending
 
 None. The steering integration additions and their replay twins complete the deferred corpus items. The corpus combines judge-checked and derivation-only cases; new cases contribute no named check to `named/corpus-list.jsonl`. The three live running-mode tags are carried by case-718 through case-720, and, apart from the changes under "Migrated from 1.3", migrated case files are unchanged. Collector execution, including substitution of the live-store placeholder, remains the repository corpus runner's responsibility under QT6.
