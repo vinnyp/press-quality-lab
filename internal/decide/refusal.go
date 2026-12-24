@@ -10,6 +10,7 @@ import (
 
 // RefusalResult retains the observations needed by QE25, independently of outcome.
 type RefusalResult struct {
+	SeedHasContent                                               *bool
 	ConfirmedKilled, ConfirmedRemovedSeed, ReadConfirmedDiffered *bool
 	StoreBytesChanged                                            *bool
 	KillOnly                                                     bool
@@ -62,7 +63,8 @@ func refusalConfirmed(f *observe.RefusalFacts, detail *RefusalResult, text []byt
 	return detail.ConfirmedKilled != nil && *detail.ConfirmedKilled || detail.ConfirmedRemovedSeed != nil && *detail.ConfirmedRemovedSeed || detail.ReadConfirmedDiffered != nil && *detail.ReadConfirmedDiffered
 }
 func refusalDetail(f *observe.RefusalFacts, stable bool) *RefusalResult {
-	d := &RefusalResult{}
+	seed := f.SeedHasContent
+	d := &RefusalResult{SeedHasContent: &seed}
 	if f.Confirmed != nil {
 		v := refusalAttribution(f.Confirmed) == observe.ConfinementKill
 		d.ConfirmedKilled = &v

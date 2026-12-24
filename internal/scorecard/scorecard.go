@@ -76,26 +76,15 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 	if len(faults) > 0 && doc["request"] == "anchor" {
 		exit = "70"
 	}
-	p.line("pql " + text(doc["request"]) + ": " + text(word) + " (exit " + exit + ")" + label(verdict))
+	rowNote := ""
+	if rows := obj(obj(doc["listed"])["rows"]); rows != nil {
+		rowNote = "; rows unproven: " + text(len(arr(rows["unproven"]))) + " of " + text(rows["read"])
+	}
+	p.line("pql " + text(doc["request"]) + ": " + text(word) + " (exit " + exit + ")" + label(verdict) + rowNote)
 	if doc["mode"] == "live" || doc["mode"] == "replay" {
 		live := obj(doc["live"])
 		p.line("mode: " + text(doc["mode"]) + "; standing: none")
 		renderLiveSummary(p, obj(live["summary"]))
-		listedFacts := obj(doc["listed"])
-		if hints := obj(listedFacts["hints"]); hints != nil {
-			p.line("MCP hints: writers compared=" + text(hints["writers_compared"]) + "; destructive compared=" + text(hints["destructive_compared"]))
-			for _, tool := range arr(hints["tools"]) {
-				p.line("  hints: " + text(tool))
-			}
-		}
-		if exclusions := obj(listedFacts["exclusions"]); exclusions != nil {
-			p.line("live entries run: " + text(exclusions["ran"]) + " of " + text(exclusions["declared"]))
-			for _, entry := range arr(exclusions["entries"]) {
-				p.line("  excluded: " + text(entry))
-			}
-			p.line("exclusion gaps: " + text(exclusions["gaps"]))
-			p.line("destructive tools outside scope: " + text(exclusions["destructive_tools"]))
-		}
 		if live["grade_id"] != nil {
 			p.line("grade id: " + text(live["grade_id"]))
 		}
@@ -224,6 +213,7 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 	p.line(fmt.Sprintf("held checks: %d", counts["held_crediting"]+counts["held_non_crediting"]))
 	p.line(fmt.Sprintf("check results: unobserved=%d failed=%d failed_expected=%d held_crediting=%d held_non_crediting=%d", counts["unobserved"], counts["failed"], counts["failed_expected"], counts["held_crediting"], counts["held_non_crediting"]))
 	p.line("counts: xfail=" + text(obj(output["counts"])["xfail"]) + " xpass=" + text(obj(output["counts"])["xpass"]))
+	renderListed(p, obj(doc["listed"]))
 	// Iterate stored evidence order, never the display map's iteration order.
 	for _, v := range arr(input["evidence"]) {
 		observed := evidence[text(obj(v)["check_id"])]

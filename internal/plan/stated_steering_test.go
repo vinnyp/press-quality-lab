@@ -130,7 +130,7 @@ func TestSteeringDigestVector(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = "8fe806d26da0961406d20553bea4188e38c911fddb8ec3b32202093b5b6919de"
+	const want = "972d490e3d7d0168dce23f1810746e16116fa3985fa97da617f4a333f0827324"
 	if digest != want {
 		t.Fatalf("engine digest %s want %s", digest, want)
 	}

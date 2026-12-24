@@ -231,7 +231,7 @@ func TestReplayStatementsAndReport(t *testing.T) {
 	}
 	r := Result{Mode: "replay", Live: live, Standing: Standing{Standing: "none"}}
 	report := r.Report()
-	if report["report_version"] != "3" || report["mode"] != "replay" || report["standing"] != "none" || report["live"] == nil {
+	if report["report_version"] != "4" || report["mode"] != "replay" || report["standing"] != "none" || report["live"] == nil {
 		t.Fatal(report)
 	}
 }

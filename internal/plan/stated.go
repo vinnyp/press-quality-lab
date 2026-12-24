@@ -344,7 +344,19 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 	if p.input.includes("destructive-guard") {
 		scope = append(scope, "destructive")
 	}
-	document := Object{"plan_version": "2", "request": in.Request, "mode": "live", "scope": scope, "origin": live["origin"], "base_path": live["base_path"], "credentials": creds, "digests": Object{"subject_file": hash(in.SubjectBytes), "binary": in.BinaryDigest, "relay": in.RelayDigest, "mcp_executable": in.MCPDigest, "seed": seed, "computations": computations, "declared_files": declared}, "nonce": in.Nonce, "record_to": in.RecordTo, "invocations": entries, "server_starts": Object{"count": number(starts), "max_calls": number(serverCalls)}, "enumerations": Object{"count": number(enumerations), "max_pages": number(pages)}, "totals": Object{"calls": number(total), "cost": decimalText(cost), "unit": live["cost_unit"]}, "worst_case": Object{"calls": number(65536), "cost": decimalText(costTimes(highest, 65536))}, "notices": notices}
+	document := Object{"plan_version": "3", "request": in.Request, "mode": "live", "scope": scope, "origin": live["origin"], "base_path": live["base_path"], "credentials": creds, "digests": Object{"subject_file": hash(in.SubjectBytes), "binary": in.BinaryDigest, "relay": in.RelayDigest, "mcp_executable": in.MCPDigest, "seed": seed, "computations": computations, "declared_files": declared}, "nonce": in.Nonce, "record_to": in.RecordTo, "invocations": entries, "server_starts": Object{"count": number(starts), "max_calls": number(serverCalls)}, "enumerations": Object{"count": number(enumerations), "max_pages": number(pages)}, "totals": Object{"calls": number(total), "cost": decimalText(cost), "unit": live["cost_unit"]}, "worst_case": Object{"calls": number(65536), "cost": decimalText(costTimes(highest, 65536))}, "notices": notices}
+	exclusions, gaps := Array{}, Array{}
+	if p.input.includes("availability") || p.input.includes("destructive-guard") {
+		for _, ex := range p.Exclusions {
+			exclusions = append(exclusions, Object{"entry": ex.Entry, "reason": ex.Reason})
+		}
+		for _, ch := range p.Checks {
+			if ch.Preimage["family"] == "exclusion" {
+				gaps = append(gaps, ch.Preimage["dimension"])
+			}
+		}
+	}
+	document["exclusions"], document["gaps"] = exclusions, gaps
 	if p.input.includes("steering") {
 		scope = append(scope, "steering")
 		document["scope"] = scope
