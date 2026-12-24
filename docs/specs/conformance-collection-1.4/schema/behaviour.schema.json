@@ -696,9 +696,31 @@
     "properties": {
       "invocations": {
         "items": {
-          "properties": {
-            "unconfined": {
-              "$ref": "#/$defs/run"
+          "if": {
+            "required": [
+              "key"
+            ],
+            "properties": {
+              "key": {
+                "type": "object",
+                "required": [
+                  "refusal"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "unconfined": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "unconfined": {
+                "$ref": "#/$defs/run"
+              }
             }
           }
         }

@@ -33,41 +33,7 @@
           }
         }
       },
-      "unconfined": {
-        "markers": {
-          "confinement": true,
-          "could_not_start": false
-        },
-        "end": {
-          "kind": "exit",
-          "code": 0
-        },
-        "stdout": {
-          "bytes": 0,
-          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "cut": false,
-          "head": "",
-          "kept": ""
-        },
-        "stderr": {
-          "bytes": 0,
-          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "cut": false,
-          "head": "",
-          "kept": ""
-        },
-        "home_changes": {
-          "changes": [],
-          "control_detected": null
-        },
-        "planted": null,
-        "leak_scan": {
-          "bound_reached": false,
-          "leaks": []
-        },
-        "decoys": [],
-        "printed_value": null
-      },
+      "unconfined": null,
       "confined": [
         {
           "markers": {

@@ -36,7 +36,7 @@ func TestScriptedUnsupportedHostGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Checks) != 29 {
+	if len(p.Checks) != 44 {
 		t.Fatal(len(p.Checks))
 	}
 	for _, r := range []struct{ name, kind, arch, want string }{{"Architecture", "macos", "x86_64", "self_test_architecture"}, {"System", "other", "arm64", "not_macos"}} {
@@ -63,7 +63,7 @@ func TestScriptedUnsupportedHostGate(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(checks) != 29 {
+			if len(checks) != 44 {
 				t.Fatal(len(checks))
 			}
 			for _, ch := range checks {

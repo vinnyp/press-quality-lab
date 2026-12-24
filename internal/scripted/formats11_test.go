@@ -25,6 +25,7 @@ func TestBehaviourVersions(t *testing.T) {
 				doc["invocations"] = array{invocation}
 				key := obj(invocation["key"])
 				if role != "" {
+					doc["violating"], invocation["unconfined"] = false, nil
 					key["refusal"] = object{"command": array{"delete"}, "role": role, "env": object{"SYNTHETIC_KEY": strings.Repeat("a", 64)}}
 					key["offline_args"], key["env"], key["home"] = array{}, array{}, "seed"
 				}
@@ -66,6 +67,7 @@ func TestBehaviourCutBytes(t *testing.T) {
 			doc["invocations"] = array{invocation}
 			key := obj(invocation["key"])
 			if row.role != "" {
+				doc["violating"], invocation["unconfined"] = false, nil
 				key["refusal"] = object{"command": array{"delete"}, "role": row.role, "env": object{}}
 				key["offline_args"], key["env"], key["home"] = array{}, array{}, "seed"
 			}
@@ -115,8 +117,9 @@ func TestBehaviourRefusalGuards(t *testing.T) {
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			doc := decode(t, original)
-			doc["behaviour_version"] = "1.1"
+			doc["behaviour_version"], doc["violating"] = "1.1", false
 			invocation := obj(arr(doc["invocations"])[0])
+			invocation["unconfined"] = nil
 			doc["invocations"] = array{invocation}
 			key := obj(invocation["key"])
 			key["refusal"] = object{"command": array{"delete"}, "role": "read_first", "env": object{}}
@@ -133,6 +136,50 @@ func TestBehaviourRefusalGuards(t *testing.T) {
 			_, err := Read([]byte(passing), strictjson.Write(doc), nil)
 			var fault *Error
 			if !errors.As(err, &fault) || fault.Rule != "QT5" || fault.Detail != "recording shape refused" {
+				t.Fatalf("wrong refusal: %v", err)
+			}
+		})
+	}
+}
+
+func TestRefusalRunsHaveNoUnconfinedControl(t *testing.T) {
+	// QT5: a violating form keeps its positive control, except on a refusal run.
+	original := readFile(t, kit+"/examples/behaviour-01.json")
+	for _, row := range []struct {
+		name                           string
+		violating, refusal, unconfined bool
+		detail                         string
+	}{
+		{"violating_refusal", true, true, false, ""},
+		{"violating_refusal_unconfined", true, true, true, "unconfined control presence differs"},
+		{"plain_refusal", false, true, false, ""},
+		{"plain_refusal_unconfined", false, true, true, "unconfined control presence differs"},
+		{"violating_other", true, false, true, ""},
+		{"violating_other_without", true, false, false, "unconfined control presence differs"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			doc := decode(t, original)
+			doc["behaviour_version"], doc["violating"] = "1.1", row.violating
+			invocation := obj(arr(doc["invocations"])[0])
+			doc["invocations"] = array{invocation}
+			key := obj(invocation["key"])
+			key["offline_args"], key["env"], key["home"] = array{}, array{}, "seed"
+			if row.refusal {
+				key["refusal"] = object{"command": array{"delete"}, "role": "confirmed", "env": object{}}
+			}
+			invocation["unconfined"] = nil
+			if row.unconfined {
+				invocation["unconfined"] = decode(t, strictjson.Write(arr(invocation["confined"])[0]))
+			}
+			_, err := Read([]byte(passing), strictjson.Write(doc), nil)
+			if row.detail == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			var fault *Error
+			if !errors.As(err, &fault) || fault.Rule != "QT5" || fault.Detail != row.detail {
 				t.Fatalf("wrong refusal: %v", err)
 			}
 		})

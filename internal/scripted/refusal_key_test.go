@@ -15,8 +15,9 @@ const digestOfOne = "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb78
 
 func TestRefusalKeyLookup(t *testing.T) {
 	doc := decode(t, readFile(t, kit+"/examples/behaviour-01.json"))
-	doc["behaviour_version"] = "1.1"
+	doc["behaviour_version"], doc["violating"] = "1.1", false
 	invocation := obj(arr(doc["invocations"])[0])
+	invocation["unconfined"] = nil
 	doc["invocations"] = array{invocation}
 	// The recording's key is literal, independent of the builder being tested.
 	invocation["key"] = object{"words": array{"delete", "gear"}, "offline_args": array{}, "env": array{}, "home": "seed", "runbook": nil, "step": nil, "computation": nil, "refusal": object{"command": array{"delete"}, "role": "unconfirmed", "env": object{"SYNTHETIC_KEY": digestOfOne}}}

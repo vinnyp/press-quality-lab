@@ -75,7 +75,9 @@ func Read11(host, recording []byte, trace io.Writer) (source *Source, err error)
 			return nil, reject("QT5", "duplicate invocation key")
 		}
 		violating := obj(b)["violating"] == true
-		if violating != (invocation["unconfined"] != nil) {
+		// A refusal run is never made without the confinement, so it has no control.
+		_, refusal := obj(invocation["key"])["refusal"]
+		if (violating && !refusal) != (invocation["unconfined"] != nil) {
 			return nil, reject("QT5", "unconfined control presence differs")
 		}
 		confined := arr(invocation["confined"])

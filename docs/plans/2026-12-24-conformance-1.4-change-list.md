@@ -272,3 +272,4 @@ What these numbers do not show:
 - **A23.** A red hint check has no reason, so its next action (QL66) is shown on the scorecard only; `next_actions` holds reasons, and `listed.hints` names the contradiction.
 - **A23.** QH25 states the bounds the engine already keeps when it compares homes: 100,000 entries, a depth of 256 and 30 seconds.
 - **A24.** A reader who saw only the specification derived every row of the refusal, flag and row tables as intended, and recomputed both worked ids. The nine places that reader could take two ways now have one reading. A placeholder `store_backed` places none of QP15's checks; an `ndjson` line without the pointer is not a row; `read_confirmed` is not made when the confirmed call is not.
+- **A25.** No run of the refusal check is recorded without the confinement, in a violating form either, because its confirmed call deletes. The kill itself shows that the form acted.
