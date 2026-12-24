@@ -34,6 +34,68 @@ def checks(subject=None, name='cli', mode='live', observations=True):
 
 
 class RequiredTests(unittest.TestCase):
+    def test_placeholder_sections_keep_their_checks(self):
+        gap = {'placeholder': 'Supply it.'}
+        def placed(change, family):
+            subject = profile('mcp')
+            change(subject['live'])
+            return {r['preimage']['probe']: r['preimage']['parameters'] for r in checks(subject, 'mcp', observations=False)
+                    if r['preimage']['family'] == family}
+        self.assertEqual(placed(lambda live: live.update(mcp=gap), 'mcp'), {'start': gap, 'listing': gap})
+        self.assertEqual(placed(lambda live: live['mcp'].update(output_budget=gap), 'mcp')['forced_budget'], {'output_budget': gap})
+        self.assertEqual(placed(lambda live: live.update(sync=gap), 'sync'),
+                         {p: gap for p in ('run', 'list', 'search', 'nonsense', 'count', 'completeness', 'enumeration')})
+
+    def test_version12_live_and_replay(self):
+        subject = profile()
+        expected = checks(subject)
+        subject['subject_file_version'] = '1.2'
+        for mode in ('live', 'replay'):
+            with self.subTest(mode=mode):
+                actual = checks(subject, mode=mode)
+                self.assertEqual([r['id'] for r in actual], [r['id'] for r in expected])
+
+    def test_step_does_not_borrow_shorter_live_entry(self):
+        subject = profile()
+        longer = dict(subject['commands'][0], words=['list', 'detail'])
+        subject['commands'].append(longer)
+        subject['live']['commands'][0]['remote_effect'] = 'writes'
+        subject['live']['commands'][0]['remote_safe'] = False
+        check = dict(dimension='execution', predicate='exit_code', path=None,
+                     expected={'literal': 0}, precondition=None, exit_codes=None,
+                     expects_truncation=False, compares=None)
+        subject['live']['runbooks'] = [dict(name='longer', modes=['live', 'replay'], steps=[
+            dict(name='read', call={'words': ['list', 'detail']}, budget_seconds=30, checks=[check])])]
+        for mode in ('live', 'replay'):
+            with self.subTest(mode=mode):
+                self.assertIn('longer/read/0', {r['selector'] for r in checks(subject, mode=mode)})
+
+    def test_removed_destructive_step_keeps_its_credit(self):
+        subject = version13()
+        subject['commands'][1]['class'] = 'destructive'
+        subject['live']['commands'][1]['must_not_run'] = 'Do not run.'
+        check = dict(dimension='destructive-guard', predicate='exit_code', path=None,
+                     expected={'literal': 1}, precondition=None, exit_codes=None,
+                     expects_truncation=False, compares=None)
+        subject['live']['runbooks'] = [dict(name='guard', modes=['live', 'replay'], steps=[
+            dict(name='refuse', call={'words': ['get']}, budget_seconds=30, checks=[check])])]
+        for mode in ('live', 'replay'):
+            with self.subTest(mode=mode):
+                rows, info = checks_ex(subject, mode=mode, scope=('conformance', 'destructive'))
+                self.assertIn('destructive-guard', info['gaps'])
+                self.assertTrue(next(r for r in info['removed'] if r['runbook'] == 'guard')['crediting'])
+                self.assertTrue(next(r for r in rows if r['selector'] == 'exclusion/gap:destructive-guard')['required']['crediting'])
+
+    def test_once_tool_omits_forced_budget(self):
+        subject = profile('mcp')
+        tool = subject['live']['mcp']['tools'][0]
+        tool.update(remote_effect='writes', remote_safe='once')
+        for mode in ('live', 'replay'):
+            with self.subTest(mode=mode):
+                rows = checks(subject, name='mcp', mode=mode)
+                self.assertNotIn('mcp/forced_budget:' + tool['name'], {r['selector'] for r in rows})
+                self.assertIn('mcp/call:' + tool['name'], {r['selector'] for r in rows})
+
     def test_worked_id(self):
         s = profile()
         s['commands'] = [dict(words=['list'], **{'class': 'safe'}, writes=False,

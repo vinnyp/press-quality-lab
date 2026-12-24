@@ -23,6 +23,144 @@ builder = module('build-live-case')
 coverage = module('live-coverage')
 
 
+class DerivationControls(unittest.TestCase):
+    def fixture(self, number=101):
+        examples = builder.KIT / 'examples'
+        return (builder.ids.load(examples / ('subject-file-' + str(number + 3) + '.json')),
+                builder.ids.load(examples / ('stated-plan-' + str(number) + '.json')))
+
+    def assert_derivation_field(self, subject, plan, field, expected):
+        # The scripts supply the plan's unrelated arithmetic and actual digests.
+        # The field under test is literal; the kit re-derives it independently.
+        common = module_from_path('derivation_controls_common', builder.KIT / 'common.py')
+        with tempfile.TemporaryDirectory(prefix='pql-derivation-') as tmp:
+            root = Path(tmp)
+            path = root / 'subject.json'
+            builder.write(path, subject)
+            (root / subject['seed']).mkdir()
+            computations = builder.plans.gather(subject, 'computation')
+            sync = subject['live']['sync']
+            if isinstance(sync, dict) and sync['seed_records'] is not None:
+                computations.append(sync['seed_records'])
+            files = {f for group in builder.plans.gather(subject, 'declared_files') for f in group}
+            files.update(c['argv'][0] for c in computations if not c['argv'][0].startswith('/'))
+            for name in files | {'artifact'}:
+                artifact = root / name
+                artifact.parent.mkdir(parents=True, exist_ok=True)
+                artifact.write_bytes(b'synthetic artifact')
+            artifact = root / 'artifact'
+            plan = builder.plans.build(path, request='grade', scope=plan['scope'], nonce='0' * 32,
+                                       binary=artifact, relay=artifact)
+            plan[field] = expected
+            builder.write(root / 'plan.json', plan)
+            with patch.object(common, 'PLAN_DERIVATIONS', {'plan.json': 'subject.json'}):
+                self.assertEqual(common.plan_derivation(root), [])
+
+    def test_exclusions_use_table_probe_order(self):
+        subject, _ = self.fixture()
+        names = [('byte_bound', None), ('exit_codes', None), ('store_unchanged', None),
+                 ('determinism', None), ('source_label', 'remote'), ('source_label', 'store'),
+                 ('error_path', 'key_unset'), ('error_path', 'canary_bad_key'),
+                 ('error_path', 'injected_429'), ('error_path', 'injected_5xx'),
+                 ('error_path', 'closed_port'), ('mcp', 'call'), ('mcp', 'invalid'),
+                 ('mcp', 'recovers'), ('mcp', 'bounding'), ('mcp', 'forced_budget'),
+                 ('sync', 'run'), ('sync', 'list'), ('sync', 'search'), ('sync', 'nonsense'),
+                 ('sync', 'count'), ('sync', 'completeness'), ('sync', 'enumeration')]
+        entry = {'words': ['list']}
+        removed = [dict(family=f, probe=p, dimension='execution', runbook=None,
+                        entries=[entry]) for f, p in reversed(names)]
+        info = dict(declared=[entry], removed=removed, gaps=[], destructive_tools=[])
+        listed = builder.exclusions_listed(subject, info, [])
+        self.assertEqual([(r['family'], r['probe']) for r in listed['entries'][0]['checks']], names)
+
+    def test_placeholder_remote_effect_is_record_string(self):
+        subject = builder.ids.load(builder.PROFILES / 'mcp.json')
+        tool = subject['live']['mcp']['tools'][0]
+        tool['remote_effect'] = {'placeholder': 'State the remote effect.'}
+        for migration in (False, True):
+            with self.subTest(migration=migration):
+                if migration:
+                    implementation = module('migrate-collection-1.4')
+                    result = implementation.hints_listed(subject, {'input': {'form': 'synthetic'}}, True)
+                else:
+                    result = builder.hints_listed(subject, 'synthetic', None)
+                row = next(r for r in result['tools'] if r['tool'] == tool['name'])
+                self.assertEqual(row['remote_effect'], 'placeholder')
+                self.assertFalse(row['contradicts'])
+                tool['remote_effect'] = 'none'
+                if migration:
+                    filled = implementation.hints_listed(subject, {'input': {'form': 'synthetic'}}, True)
+                else:
+                    filled = builder.hints_listed(subject, 'synthetic', None)
+                self.assertEqual(filled['tools'][0]['remote_effect'], 'none')
+                tool['remote_effect'] = {'placeholder': 'State the remote effect.'}
+
+    def test_sync_credit_requires_pin_marker_or_enumeration(self):
+        for pinned, marker, enumeration in ((False, False, False), (True, False, False),
+                                            (False, True, False), (False, False, True)):
+            with self.subTest(pinned=pinned, marker=marker, enumeration=enumeration):
+                subject, plan = self.fixture()
+                subject['live']['runbooks'] = []
+                subject['live']['modes'] = []
+                subject['live']['mcp']['output_budget'] = 'none'
+                sync = subject['live']['sync']
+                if not pinned:
+                    sync['requests'] = 'not_pinned'
+                if not marker:
+                    sync['end_marker'] = None
+                if not enumeration:
+                    sync['enumeration'] = None
+                # Every record reader resolves to the excluded list, so none
+                # of list/search/nonsense/count may invent a gap without a pin.
+                for member in ('search', 'count'):
+                    sync[member]['words'] = ['list']
+                    sync[member]['store_only_args'] = sync['list']['store_only_args']
+                gaps = (['response-correctness'] if pinned else []) + ['provenance-honesty']
+                if marker or enumeration:
+                    gaps += ['completeness-signaling']
+                self.assert_derivation_field(subject, plan, 'gaps', gaps)
+
+    def test_store_placement_ignores_store_backed_fact(self):
+        subject, plan = self.fixture(100)
+        subject['facts']['store_backed'] = False
+        subject['commands'][0].update({'class': 'safe', 'writes': True})
+        self.assert_derivation_field(subject, plan, 'gaps',
+                                     ['graceful-failure', 'robustness', 'determinism', 'side-effect-integrity'])
+
+    def test_canary_notice_follows_required_arm(self):
+        for local_placeholder, excluded_args, short_form in ((True, False, False),
+                                                            (False, True, False),
+                                                            (False, False, True)):
+            with self.subTest(local_placeholder=local_placeholder, excluded_args=excluded_args,
+                              short_form=short_form):
+                subject, plan = self.fixture(100)
+                entry = dict(subject['live']['commands'][0], words=['read'],
+                             calls={'min': 1, 'max': 1}, cost_per_call='0')
+                del entry['must_not_run']
+                subject['commands'].append(dict(subject['commands'][1], words=['read']))
+                subject['live']['commands'].append(entry)
+                if local_placeholder:
+                    entry['local_writes'] = {'placeholder': 'State whether the store is written.'}
+                if excluded_args:
+                    entry['live_args'] = ['nested']
+                    subject['commands'].append(dict(subject['commands'][1], words=['read', 'nested']))
+                    nested = dict(subject['live']['commands'][0], words=['read', 'nested'])
+                    subject['live']['commands'].append(nested)
+                if short_form:
+                    subject['live']['credentials'][0]['form']['length'] = 14
+                notices = ['discovery_no_upstream', 'stop_other_users']
+                if not excluded_args:
+                    notices.append('canary_failed_login')
+                self.assert_derivation_field(subject, plan, 'notices', notices)
+
+
+def module_from_path(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    result = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(result)
+    return result
+
+
 class BuilderTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

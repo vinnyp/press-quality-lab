@@ -1,7 +1,7 @@
 """Independent live required-set mirror for collection 1.4; never evaluates outcomes.
 
 It follows QL43's table, QL66 (the hint check), QL67 and QL68 (what must not run, and the
-gap), and QP23 (the rows a check reads). The subject file may be version 1.1 or 1.3."""
+gap), and QP23 (the rows a check reads). The subject file may be version 1.1, 1.2 or 1.3."""
 import argparse
 import copy
 import hashlib
@@ -24,8 +24,8 @@ def validate(subject):
     registry = Registry().with_resources((s['$id'], Resource.from_contents(s)) for s in schemas)
     schema = ids.load(KIT / 'schema/subject-file.schema.json')
     jsonschema.Draft202012Validator(schema, registry=registry).validate(subject)
-    if subject['subject_file_version'] not in ('1.1', '1.3') or 'live' not in subject:
-        raise ValueError('a 1.1 or 1.3 subject with live declarations is required')
+    if subject['subject_file_version'] not in ('1.1', '1.2', '1.3') or 'live' not in subject:
+        raise ValueError('a 1.1, 1.2 or 1.3 subject with live declarations is required')
 
 
 # credit-and-routes.md section 2, in the order of its table (QL26's `gaps` follow it).
@@ -52,6 +52,10 @@ def row_param(owner):
     if not isinstance(rows, dict) or 'live' not in rows:
         return None
     return {'location': rows['live'], 'may_be_empty': rows['may_be_empty'] is not None}
+
+
+def is_placeholder(value):
+    return isinstance(value, dict) and set(value) == {'placeholder'}
 
 
 def object_value(value):
@@ -267,9 +271,23 @@ def build_ex(subject, mode='live', *, directory=Path('.'), observations=None, sc
                 add('mcp', probe, dim, dict(calls=t.get('calls'), arguments=args, bound=t['result_bound']), t,
                     inv=dict(tool=t['name'], arguments=args), count=count, multi=count > 1, owner=t)
         budget = mcp['output_budget']
-        if object_value(budget) and allowed(tools[budget['tool']]):
+        if is_placeholder(budget):
+            add('mcp', 'forced_budget', 'completeness-signaling', dict(output_budget=budget), no_inv=True)
+        if object_value(budget) and allowed(tools[budget['tool']]) and tools[budget['tool']]['remote_safe'] != 'once':
             add('mcp', 'forced_budget', 'completeness-signaling', dict(budget=1024 if budget['unit'] == 'bytes' else 2, output_budget=budget),
                 tools[budget['tool']], inv=dict(tool=budget['tool'], arguments=budget['arguments']), count=3, multi=True)
+    if is_placeholder(live['mcp']):
+        # QL13: no tool is known, so only the two checks of the server itself have a place.
+        add('mcp', 'start', 'availability', live['mcp'], no_inv=True)
+        add('mcp', 'listing', 'discoverability', live['mcp'], no_inv=True)
+    if is_placeholder(live['sync']):
+        # QL52: nothing is declared absent, so every sync check is placed.
+        for probe in ('run', 'list', 'search', 'nonsense', 'count', 'completeness', 'enumeration'):
+            add('sync', probe, 'execution' if probe == 'run' else 'completeness-signaling' if probe in ('completeness', 'enumeration') else 'response-correctness',
+                live['sync'], no_inv=True, credit=probe == 'run')
+        for c in reads:
+            if c['prints_source'] is True and c['network_down'] == 'store':
+                add('source_label', 'store', 'provenance-honesty', live['source_field'], c, owner=offline.get(tuple(c['words'])))
     sync_run = entries.get(tuple(sync['command'])) if sync else None
     sync_shared = bool(sync_run and sync_run['remote_safe'] == 'once' and (
         ids.canon(key_of(sync_run)) in once_owners or any(
@@ -363,7 +381,7 @@ def selected_runbooks(subject, live, entries, tools, offline, mode, destructive=
             if entry['per_grade_arg']:
                 call['arguments'][entry['per_grade_arg']['argument']] = '{PER_GRADE}'
             return call, entry
-        matches = [w for w in entries if list(w) == call['words'][:len(w)]]
+        matches = [w for w in offline if list(w) == call['words'][:len(w)]]
         entry = entries.get(max(matches, key=len)) if matches else None
         args = [entry['per_grade_arg']['flag'] + '={PER_GRADE}'] if entry and entry['per_grade_arg'] else []
         return dict(words=call['words'], args=args), entry
@@ -410,13 +428,17 @@ def add_runbooks(subject, live, entries, tools, offline, mode, directory, add, i
     for rb, resolved, blocked in selected_runbooks(subject, live, entries, tools, offline, mode, destructive):
         if blocked:
             for step, (_, entry) in zip(rb['steps'], resolved):
+                words = step.get('call', {'words': step.get('words')}).get('words')
+                target = max((w for w in offline if words is not None and list(w) == words[:len(w)]), key=len, default=None)
                 for check in step['checks']:
                     if check['dimension'] in ('cli-mcp-parity', 'steering', 'tool-description-efficacy'):
                         continue
                     if check['dimension'] == 'destructive-guard' and not destructive:
                         continue
                     removed.append(dict(entries=blocked, family=None, probe=None, dimension=check['dimension'],
-                                        crediting=authored_credit(check, step, rb, entry, resolved), runbook=rb['name']))
+                                        crediting=authored_credit(check, step, rb, entry, resolved,
+                                            step_destructive=offline.get(target, {}).get('class') == 'destructive'),
+                                        runbook=rb['name']))
             continue
         kept = [(step, inv, entry) for step, (inv, entry) in zip(rb['steps'], resolved)]
         earlier = []

@@ -242,6 +242,154 @@ class OfflineProbeControls(unittest.TestCase):
                             (('not_observed', 'precondition_unmet', None), 'confirmation_not_shown'))
                 self.assertEqual(outcomes.refusal_probe(pre, subject, recording, {}, seed), expected)
 
+    def test_read_back_placeholders_block_refusal(self):
+        pre, subject, recording, runs, seed = self.refusal_fixture()
+        for member in ('class', 'writes'):
+            command = outcomes.command_for(subject, pre['parameters']['read_back']['words'])
+            original = command[member]
+            command[member] = {'placeholder': 'Supply the command safety declaration.'}
+            self.assertEqual(outcomes.derive_all(pre, subject, recording, {}, {}, (None, False, False), seed),
+                             outcomes.unobserved('placeholder_unfilled'))
+            command[member] = original
+
+    def test_offline_placeholder_members(self):
+        for member in ('live', 'steering'):
+            self.assertFalse(outcomes.has_placeholder({member: {'value': {'placeholder': 'Supply it.'}}}))
+        for value in ({'seed': {'placeholder': 'Supply it.'}},
+                      {'commands': [{'class': {'placeholder': 'Supply it.'}}]}):
+            self.assertTrue(outcomes.has_placeholder(value))
+        for member in ('rows', 'probe_opt_outs', 'refusal'):
+            self.assertFalse(outcomes.has_placeholder({'commands': [{member: {'text': 'literal'}}]}))
+
+    def test_literal_placeholder_keys_are_not_declarations(self):
+        literal = {'placeholder': 'A literal object, not an unknown declaration.'}
+        self.assertFalse(outcomes.has_placeholder({'runbooks': [{'expected': {'literal': literal}}]}))
+        for member in ('rows', 'probe_opt_outs', 'refusal'):
+            self.assertFalse(outcomes.has_placeholder({'commands': [{member: {'env': literal}}]}))
+        for member in ('binary', 'declared_count', 'seed', 'store', 'secret'):
+            self.assertTrue(outcomes.has_placeholder({member: literal}))
+        for member in ('read_only', 'has_destructive_ops', 'store_backed', 'has_cli', 'bounding'):
+            self.assertTrue(outcomes.has_placeholder({'facts': {member: literal}}))
+        for member in ('class', 'writes'):
+            self.assertTrue(outcomes.has_placeholder({'commands': [{member: literal}]}))
+
+    def test_both_checkers_reject_confirmed_calls_after_confinement_failure(self):
+        folder = self.copy('case-786')
+        def fail_flag(recording):
+            for entry in recording['invocations']:
+                if entry['key'].get('refusal', {}).get('role') == 'flag':
+                    entry['confined'][0]['markers']['confinement'] = False
+        self.edit_recording('remove-touches-store', fail_flag)
+        with self.assertRaisesRegex(ValueError, 'confirmed invocation'):
+            case_ids.check(self.cases)
+        status, text = self.run_outcomes()
+        self.assertEqual(status, 1, text)
+        self.assertIn('cannot derive: confirmed invocation', text)
+        def omit_confirmed(case):
+            case['invocations'] = [key for key in case['invocations']
+                                   if key.get('refusal', {}).get('role') not in ('confirmed', 'read_confirmed')]
+        self.edit(folder / 'case.json', omit_confirmed)
+        pres = json.loads((folder / 'preimages.json').read_text())
+        def unobserved(record):
+            for entry in record['evidence']:
+                if pres[entry['check_id']]['probe'] == 'refusal':
+                    entry.update(outcome='not_observed', reason='network_unverifiable', failure_kind=None)
+        self.edit(folder / 'input.json', unobserved)
+        case_ids.check(self.cases)
+        status, text = self.run_outcomes()
+        self.assertEqual(status, 0, text)
+        def restore_flag(recording):
+            for entry in recording['invocations']:
+                if entry['key'].get('refusal', {}).get('role') == 'flag':
+                    entry['confined'][0]['markers']['confinement'] = True
+        self.edit_recording('remove-touches-store', restore_flag)
+        with self.assertRaisesRegex(ValueError, 'implied invocation not in case'):
+            case_ids.check(self.cases)
+        status, text = self.run_outcomes()
+        self.assertEqual(status, 1, text)
+        self.assertIn('cannot derive: implied invocation not in case', text)
+
+
+    def test_confirmed_comparison_uses_its_own_control(self):
+        pre, subject, recording, runs, seed = self.refusal_fixture()
+        (seed / 'data.db').write_bytes(b'data')
+        runs['unconfirmed']['home_changes']['changes'] = []
+        runs['confirmed']['home_changes']['changes'] = [dict(path='data.db', kind='file', change='removed', sha256=None)]
+        runs['read_confirmed']['stdout'] = dict(runs['read_first']['stdout'])
+        runs['confirmed']['home_changes']['control_detected'] = False
+        self.assertEqual(outcomes.refusal_probe(pre, subject, recording, {}, seed),
+                         (('not_observed', 'precondition_unmet', None), 'confirmation_not_shown'))
+        self.assertEqual(outcomes.refusal_probe(pre, subject, recording, {'store_control': 'detected'}, seed),
+                         (('held', None, None), None))
+
+    def test_null_seed_has_no_content(self):
+        pre, subject, recording, runs, seed = self.refusal_fixture()
+        (seed / 'data.db').write_bytes(b'data')
+        subject['seed'] = None
+        self.assertFalse(outcomes.seed_has_data(seed, subject))
+        self.assertEqual(outcomes.refusal_probe(pre, subject, recording, {}, seed),
+                         (('not_observed', 'precondition_unmet', None), 'confirmation_not_shown'))
+
+    def test_surrogate_escapes_are_decoded_before_validation(self):
+        slash = bytes([92])
+        for raw in (b'[' + b'"' + slash * 2 + b'uD800"]',
+                    b'{"' + slash * 2 + b'uD800": []}'):
+            self.assertIsNot(outcomes.strict_json(raw), outcomes.ABSENT)
+        for raw in (b'["' + slash * 2 + b'uD800' + slash + b'uDC00"]',
+                    b'{"' + slash * 2 + b'uD800' + slash + b'uDC00": []}'):
+            self.assertIs(outcomes.strict_json(raw), outcomes.ABSENT)
+
+    def test_missing_kept_stream_refuses_derivation(self):
+        pre, subject, recording, runs, seed = self.refusal_fixture()
+        runs['flag']['stdout']['kept'] = None
+        with self.assertRaisesRegex(ValueError, 'predicate stream bytes not kept'):
+            outcomes.refusal_probe(pre, subject, recording, {}, seed)
+
+    def test_crash_last_carriage_return_is_preserved(self):
+        run = dict(end=dict(kind='exit', code=1), stderr=dict(kept=base64.b64encode(b'    at frame\nNode.js v1.2.3\r').decode()))
+        self.assertFalse(outcomes.crash_report(run))
+        run['stderr']['kept'] = base64.b64encode(b'    at frame\r\nNode.js v1.2.3\r\n').decode()
+        self.assertTrue(outcomes.crash_report(run))
+
+    def test_per_run_confinement_stops_confirmed_calls(self):
+        pre, subject, recording, runs, seed = self.refusal_fixture()
+        runs['flag']['markers']['confinement'] = False
+        forbidden = [k for role, k in case_ids.refusal_keys(pre).items() if role in ('confirmed', 'read_confirmed')]
+        recording['invocations'] = [entry for entry in recording['invocations'] if entry['key'] not in forbidden]
+        implied = case_ids.implied_keys(pre, {}, recording)
+        self.assertTrue(all(k not in implied for k in forbidden))
+        self.assertEqual(outcomes.refusal_probe(pre, subject, recording, {}, seed),
+                         (('not_observed', 'network_unverifiable', None), None))
+        with self.assertRaisesRegex(ValueError, 'confirmed'):
+            case_ids.check_refusal_invocations(pre, {}, recording, list(case_ids.refusal_keys(pre).values()))
+
+    def test_refusal_target_ignores_offline_setting(self):
+        subject = dict(commands=[dict(words=['remove'])], offline=[dict(applies_to=[['remove']])])
+        invocation = dict(words=['remove'])
+        self.assertEqual(case_ids.invocation_tier('refusal', invocation, subject, False), 'live')
+        self.assertEqual(case_ids.invocation_tier('refusal', invocation, subject, True), 'scripted')
+        self.assertEqual(case_ids.invocation_tier('exit_codes', invocation, subject, False), 'offline')
+
+    def test_real_refusal_evidence_tier_is_live(self):
+        folder = self.copy('case-786')
+        pres = json.loads((folder / 'preimages.json').read_text())
+        digest = next(k for k, pre in pres.items() if pre['probe'] == 'refusal')
+        (folder / 'preimages.json').write_text(json.dumps({digest: pres[digest]}))
+        def select(record):
+            record['required'] = [entry for entry in record['required'] if entry['id'] == digest]
+            record['evidence'] = [entry for entry in record['evidence'] if entry['check_id'] == digest]
+            record['evidence'][0]['tier'] = 'live'
+            for target in record['evidence'][0]['targets']:
+                target['tier'] = 'live'
+        self.edit(folder / 'input.json', select)
+        self.edit(folder / 'case.json', lambda case: case['input'].update(verifier='real'))
+        case_ids.check(self.cases)
+        def wrong_tier(record):
+            record['evidence'][0]['targets'][0]['tier'] = 'offline'
+        self.edit(folder / 'input.json', wrong_tier)
+        with self.assertRaisesRegex(ValueError, 'target kinds, ids or tiers differ'):
+            case_ids.check(self.cases)
+
     # --- implied invocations
     def test_refusal_runs_are_listed(self):
         folder = self.copy('case-786')

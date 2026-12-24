@@ -103,9 +103,7 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
         call = step.get("call", {"words": step.get("words")})
         if "tool" in call:
             return ("tool", call["tool"])
-        words = call["words"]
-        best = max((tuple(c["words"]) for c in commands if c["words"] == words[:len(c["words"]) ]), key=len, default=None)
-        return ("command", best)
+        return command_key(call["words"])
 
     runbooks = [r for r in subject.get("runbooks", []) if any(m["runbook"] == r["name"] and "live" in m["modes"] for m in live["modes"])]
     runbooks += [r for r in live["runbooks"] if "live" in r["modes"]]
@@ -194,7 +192,7 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
             n = 1
         row["invocations"] = n
         row["remote_write_runs"] = n if t["remote_effect"] == "writes" else 0
-        row["forced_budget_calls"] = 3 * t["calls"]["max"] if budget and budget["tool"] == t["name"] else 0
+        row["forced_budget_calls"] = 3 * t["calls"]["max"] if budget and budget["tool"] == t["name"] and t["remote_safe"] != "once" else 0
     invocations = []
     for key, entry in entries.items():
         row = dict(counts[key])
@@ -206,19 +204,19 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
         row["max_calls"] = row["invocations"] * row["max_calls_per_invocation"] + row["bad_key_calls"] + row["forced_budget_calls"]
         row["max_cost"] = decimal_text(Decimal(row["cost_per_call"]) * row["max_calls"])
         invocations.append(row)
-    budget_runs = bool(budget) and ("tool", budget["tool"]) in entries and runs(("tool", budget["tool"]))
+    budget_runs = bool(budget) and ("tool", budget["tool"]) in entries and runs(("tool", budget["tool"])) and entries[("tool", budget["tool"])]["remote_safe"] != "once"
     starts = (1 + (3 if budget_runs else 0) + sum(any(target(s)[0] == "tool" for s in r["steps"]) for r in runbooks)) if mcp else 0
     if mcp and mcp["revision"] is None:
         starts *= 2
     start_calls = starts * (mcp["calls_per_start"]["max"] if mcp else 0)
-    sync_key = generated_key(next(c for c in commands if c["words"] == sync["command"])) if sync else None
+    sync_key = generated_key(sync_entry) if sync_entry else None
     list_key = command_key(sync["list"]["words"] + sync["list"]["store_only_args"]) if sync else None
     enums = 2 if (sync and not sync_shared and sync["enumeration"] is not None and sync_key in entries and runs(sync_key)
                   and not entries.get(list_key, {}).get("must_not_run")) else 0
     pages = enums * sync["enumeration"]["max_pages"] if enums else 0
     cost = sum((Decimal(r["max_cost"]) for r in invocations), Decimal(0))
     cost += start_calls * max((Decimal(t.get("cost_per_call", "0")) for t in tools), default=Decimal(0))
-    cost += pages * (Decimal(entries[sync_key]["cost_per_call"]) if pages else Decimal(0))
+    cost += pages * (Decimal(sync_entry["cost_per_call"]) if pages else Decimal(0))
     computations = gather(subject, "computation") + ([sync["seed_records"]] if sync and sync["seed_records"] else [])
     paths = {c["argv"][0] for c in computations if isinstance(c, dict) and c.get("argv") and not c["argv"][0].startswith("/")}
     files = {f for group in gather(subject, "declared_files") for f in group}
@@ -263,6 +261,7 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
         plan["totals"] = dict(calls=0, cost="0", unit=live["cost_unit"])
         plan["notices"] = ["stop_other_users"]
         plan["gaps"] = []
+        plan["exclusions"] = []
     return plan
 
 

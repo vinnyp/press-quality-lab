@@ -292,6 +292,7 @@ What these numbers do not show:
 - **A43.** The stated plan counts every step a live runbook runs, a step whose checks are all out of scope included. QL26's table already says so; the engine left such steps out in 1.3 too, so an approved plan could state fewer calls, less cost and fewer writes than the run made.
 - **A44.** `seed_has_content` is `null` for a placeholder seed (QE25). QS5 never reads a placeholder as empty, and the scorecard said no local comparison was made.
 - **A45.** `listed.exclusions` is `null` in the scope `steering`, as `rows` is (QE25). The stated plan already lists no exclusion there, and "live entries run: 0" was wrong when a trial called a tool.
+- **A46.** Which checks a placeholder `live.mcp`, output budget or `live.sync` places, and their parameters, is written down in the readings table. The engine already did this, except that it marked the placeholder sync's `run` check as not crediting; QL43's table says it credits.
 - **A30.** `ran` in QE25 leaves out discovery's help requests only. A command whose live arguments are `--help` is run by its other checks, so it counts.
 - **A29.** A check with no command (`empty_target`) needs no twin: the counterpart is found by the command's words, and a subject that declares a command places a different check, so none can exist.
 - **A28.** A case's `invocations` name the ordinary run of QP15 and every run of a refusal check.

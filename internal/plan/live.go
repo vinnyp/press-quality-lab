@@ -629,7 +629,7 @@ func (b *liveBuilder) sync() {
 	}
 	if placeholder(s) {
 		for _, sp := range []struct{ p, d string }{{"run", "execution"}, {"list", "response-correctness"}, {"search", "response-correctness"}, {"nonsense", "response-correctness"}, {"count", "response-correctness"}, {"completeness", "completeness-signaling"}, {"enumeration", "completeness-signaling"}} {
-			b.add("sync", sp.p, sp.d, nil, nil, s, false, false, nil)
+			b.add("sync", sp.p, sp.d, nil, nil, s, sp.p == "run", false, nil)
 		}
 		b.storeSourceLabels()
 		return

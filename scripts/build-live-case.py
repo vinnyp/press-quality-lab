@@ -624,6 +624,18 @@ def ran_count(subject, keys, preimages=(), not_run=()):
     return len(ran)
 
 
+# QE25 orders removed checks by QL43's table, including its separate multi-probe rows.
+EXCLUSION_CHECK_ORDER = {pair: index for index, pair in enumerate([
+    ('discovery', None), ('bare', None), ('byte_bound', None), ('exit_codes', None),
+    ('store_unchanged', None), ('determinism', None), ('source_label', 'remote'),
+    ('source_label', 'store'), ('error_path', 'key_unset'), ('error_path', 'canary_bad_key'),
+    ('error_path', 'injected_429'), ('error_path', 'injected_5xx'), ('error_path', 'closed_port'),
+    ('mcp', 'start'), ('mcp', 'listing'), ('mcp', 'hints'), ('mcp', 'call'), ('mcp', 'invalid'),
+    ('mcp', 'recovers'), ('mcp', 'bounding'), ('mcp', 'forced_budget'), ('sync', 'run'),
+    ('sync', 'list'), ('sync', 'search'), ('sync', 'nonsense'), ('sync', 'count'),
+    ('sync', 'completeness'), ('sync', 'enumeration'), ('key_leak', None), ('exclusion', 'gap')])}
+
+
 def exclusions_listed(subject, info, keys, preimages=(), not_run=()):
     """QE25 Exclusions: each entry that declares `must_not_run` with its reason and what it
     removed (QL67), the counts, each gap (QL68) and each destructive tool the scope leaves out."""
@@ -633,6 +645,7 @@ def exclusions_listed(subject, info, keys, preimages=(), not_run=()):
         if not owner.get('must_not_run'):
             continue
         mine = [r for r in info['removed'] if entry in [required.key_of(e) for e in r['entries']]]
+        mine.sort(key=lambda r: EXCLUSION_CHECK_ORDER.get((r['family'], r['probe']), len(EXCLUSION_CHECK_ORDER)))
         entries.append(dict(entry=entry, reason=owner['must_not_run'],
                             checks=[dict(family=r['family'], probe=r['probe'], dimension=r['dimension']) for r in mine if r['runbook'] is None],
                             runbooks=sorted({r['runbook'] for r in mine if r['runbook'] is not None}, key=[
@@ -663,7 +676,7 @@ def hints_listed(subject, form, facts):
         first = facts[t['name']][0]
         contradicts = any((t['remote_effect'] == 'writes' and e['read_only'] is True)
                           or (t.get('destructive') is True and e['destructive'] is False) for e in facts[t['name']])
-        rows.append(dict(tool=t['name'], remote_effect=t['remote_effect'], destructive=t.get('destructive'),
+        rows.append(dict(tool=t['name'], remote_effect='placeholder' if isinstance(t['remote_effect'], dict) else t['remote_effect'], destructive=t.get('destructive'),
                          read_only_hint=first['read_only'], destructive_hint=first['destructive'], contradicts=contradicts))
     return dict(writers_compared=sum(t['remote_effect'] == 'writes' for t in listed),
                 destructive_compared=sum(t.get('destructive') is True for t in listed), tools=rows)

@@ -105,7 +105,42 @@ def refusal_keys(preimage):
     return keys
 
 
-def implied_keys(preimage, host):
+def refusal_stopped(preimage, host, recording):
+    if gate_failed(host) or host.get("confinement", {}).get("applied") is False:
+        return True
+    keys = refusal_keys(preimage)
+    # Only a run preceding the confirmed call can prevent that call from starting.
+    earlier = [keys[role] for role in ("read_first", "unconfirmed", "read_refused", "flag") if role in keys]
+    return any((not entry["confined"][0]["markers"]["confinement"] or
+                entry["confined"][0]["end"].get("by") == "before_marker")
+               for entry in (recording or {}).get("invocations", []) if entry["key"] in earlier)
+
+
+def check_refusal_invocations(preimage, host, recording, invocations):
+    if preimage["probe"] != "refusal":
+        return
+    if refusal_stopped(preimage, host, recording):
+        keys = refusal_keys(preimage)
+        if any(keys[role] in invocations for role in ("confirmed", "read_confirmed") if role in keys):
+            raise ValueError("confirmed invocation after confinement failure")
+    else:
+        keys = refusal_keys(preimage)
+        if any(keys[role] not in invocations for role in ("confirmed", "read_confirmed") if role in keys):
+            raise ValueError("implied invocation not in case: confirmed invocation")
+
+
+def invocation_tier(probe, invocation, subject, scripted):
+    if scripted:
+        return "scripted"
+    offline = False
+    if invocation is not None and probe not in ("discovery", "refusal"):
+        commands = [c for c in subject["commands"] if invocation["words"][:len(c["words"])] == c["words"]]
+        command = max(commands, key=lambda c: len(c["words"]), default={"words": []})
+        offline = any(command["words"] in setting["applies_to"] for setting in subject["offline"])
+    return "offline" if offline else "live"
+
+
+def implied_keys(preimage, host, recording=None):
     """The invocations a check implies beyond its own targets (QT6): the ordinary run of a command with a
     check of QP16 to QP18, and every run QP20 gives a refusal check. The confirmed call, and the read-back after
     it, are never started once QO1 has decided a run."""
@@ -113,7 +148,7 @@ def implied_keys(preimage, host):
     if probe in ("unknown_flag", "flag_named", "long_argument"):
         return [key(preimage)]
     if probe == "refusal":
-        stopped = gate_failed(host) or host.get("confinement", {}).get("applied") is False
+        stopped = refusal_stopped(preimage, host, recording)
         return [k for role, k in refusal_keys(preimage).items() if not (stopped and role in ("confirmed", "read_confirmed"))]
     return []
 
@@ -231,12 +266,7 @@ def check(cases):
             scripted = case["input"]["verifier"] == "scripted"
             tiers = []
             for name, invocation in targets:
-                offline = False
-                if invocation is not None and pre["probe"] != "discovery":
-                    commands = [c for c in subject["commands"] if invocation["words"][:len(c["words"])] == c["words"]]
-                    command = max(commands, key=lambda c: len(c["words"]), default={"words": []})
-                    offline = any(command["words"] in setting["applies_to"] for setting in subject["offline"])
-                tiers.append("scripted" if scripted else "offline" if offline else "live")
+                tiers.append(invocation_tier(pre["probe"], invocation, subject, scripted))
             artifact_tier = "scripted" if scripted else "offline" if all(t == "offline" for t in tiers) else "live"
             expected_targets = [("invocation", name, tier) for (name, _), tier in zip(targets, tiers)]
             expected_targets += [("artifact", name, artifact_tier) for name in artifacts]
@@ -246,7 +276,8 @@ def check(cases):
             tier = "scripted" if scripted else "offline" if all(t[2] == "offline" for t in expected_targets) else "live"
             if evidence["tier"] != tier:
                 raise ValueError(case["id"] + ": evidence tier differs")
-            for implied in implied_keys(pre, case["input"]["host"] or {}):
+            check_refusal_invocations(pre, case["input"]["host"] or {}, recording, case["invocations"])
+            for implied in implied_keys(pre, case["input"]["host"] or {}, recording):
                 if implied not in case["invocations"]:
                     raise ValueError(case["id"] + ": implied invocation not in case: " + ids.canon(implied))
             runs = []

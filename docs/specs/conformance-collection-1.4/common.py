@@ -872,8 +872,9 @@ def plan_derivation(examples):
             if safe and old["exit_codes"] is not None:
                 place("execution", [key], credits)
             local_writes = entry["local_writes"] if entry is not None else old["writes"]
-            if safe and local_writes is not True and subject["facts"]["store_backed"] is not False:
+            if safe and local_writes is not True:
                 place("side-effect-integrity", [key], credits)
+        canary = False
         for entry in live["commands"]:
             old = offline.get(tuple(entry["words"]))
             if not allowed(entry, old):
@@ -890,6 +891,8 @@ def plan_derivation(examples):
                 place("robustness", [key])
                 if entry["needs_credential"] is not False:
                     place("graceful-failure", [key])
+                    if conformance and key not in excluded_keys:
+                        canary = True
         if mcp:
             place("availability")
             place("discoverability")
@@ -914,9 +917,10 @@ def plan_derivation(examples):
                     declaration = sync.get(member)
                     if isinstance(declaration, dict):
                         deps = [sync_key, command_key(declaration["words"] + declaration["store_only_args"])]
-                        place("response-correctness", deps)
+                        place("response-correctness", deps, isinstance(sync["requests"], dict))
                         if member == "list":
-                            place("completeness-signaling", deps)
+                            place("completeness-signaling", deps,
+                                  sync["end_marker"] is not None or sync["enumeration"] is not None)
         for rb in declared_runbooks:
             # QL67 removes the whole runbook, including checks on its other steps.
             dependencies = [step_target(s) for s in rb["steps"]]
@@ -1086,7 +1090,6 @@ def plan_derivation(examples):
         want("worst_case.calls", 65536, plan["worst_case"]["calls"])
         want("worst_case.cost", max(prices, default=Decimal(0)) * 65536, Decimal(plan["worst_case"]["cost"]))
 
-        canary = any(e["needs_credential"] and runs_live(e, offline.get(tuple(e["words"]))) for e in live["commands"])
         writes = any(counts[k]["remote_write_runs"] for k in counts)
         notices = (["discovery_no_upstream"] if conformance else []) + ["stop_other_users"] + (["canary_failed_login"] if canary else []) + (["remote_writes"] if writes else [])
         want("notices", notices, plan["notices"])

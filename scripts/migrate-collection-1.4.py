@@ -209,7 +209,7 @@ def hints_listed(subject, case, check_held):
     tools = [t for t in subject['live']['mcp']['tools'] if t['name'] not in omitted]
     return dict(writers_compared=sum(t['remote_effect'] == 'writes' for t in tools),
                 destructive_compared=sum(t.get('destructive') is True for t in tools),
-                tools=[dict(tool=t['name'], remote_effect=t['remote_effect'], destructive=t.get('destructive'),
+                tools=[dict(tool=t['name'], remote_effect='placeholder' if isinstance(t['remote_effect'], dict) else t['remote_effect'], destructive=t.get('destructive'),
                             read_only_hint='missing', destructive_hint='missing', contradicts=False)
                        for t in tools])
 

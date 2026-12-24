@@ -20,6 +20,70 @@ def oracle(document):
 
 
 class StatedPlan(unittest.TestCase):
+    def derive(self, subject, scope=('conformance',)):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            path = directory / 'subject.json'
+            path.write_text(json.dumps(subject))
+            artifact = directory / 'artifact'
+            artifact.write_bytes(b'synthetic')
+            return plan._build(path, 'grade', list(scope), '0' * 32, artifact, artifact,
+                               None, None, root / 'testdata/live-subject/assets')
+
+    def profile(self, name='cli'):
+        return json.loads((Path(__file__).parent / 'live-profiles' / (name + '.json')).read_text())
+
+    def test_once_budget_calls_and_starts_are_omitted(self):
+        subject = self.profile('mcp')
+        baseline = self.derive(subject)
+        tool = subject['live']['mcp']['tools'][0]
+        tool.update(remote_effect='writes', remote_safe='once')
+        actual = self.derive(subject)
+        row = next(r for r in actual['invocations'] if r['target'] == {'tool': tool['name']})
+        self.assertEqual(row['forced_budget_calls'], 0)
+        self.assertEqual(row['invocations'], 1)
+        self.assertEqual(actual['server_starts']['count'], baseline['server_starts']['count'] -
+                         3 * (2 if subject['live']['mcp']['revision'] is None else 1))
+
+    def test_steering_scope_has_no_exclusions(self):
+        subject = self.profile()
+        subject['subject_file_version'] = '1.3'
+        subject['live']['commands'][0]['must_not_run'] = 'Do not run.'
+        self.assertEqual(self.derive(subject, ('steering',))['exclusions'], [])
+        self.assertEqual(len(self.derive(subject)['exclusions']), 1)
+
+    def test_runbook_longest_command_without_live_entry(self):
+        subject = self.profile()
+        subject['commands'].append(dict(subject['commands'][0], words=['list', 'detail']))
+        before = self.derive(subject)
+        check = dict(dimension='execution', predicate='exit_code', path=None,
+                     expected={'literal': 0}, precondition=None, exit_codes=None,
+                     expects_truncation=False, compares=None)
+        subject['live']['runbooks'] = [dict(name='longer', modes=['live'], steps=[
+            dict(name='read', call={'words': ['list', 'detail']}, budget_seconds=30, checks=[check])])]
+        self.assertEqual(self.derive(subject)['invocations'], before['invocations'])
+
+    def test_enumeration_uses_sync_price_and_missing_entry_costs_zero(self):
+        for missing in (False, True):
+            subject = self.profile()
+            sync = subject['live']['sync']
+            sync['enumeration'] = dict(request=dict(method='GET', path='widgets', query=[], body=None),
+                paging='unpaged', end_marker=None, max_pages=2, seed_has_no_cursor=True)
+            entry = next(c for c in subject['live']['commands'] if c['words'] == sync['command'])
+            if missing:
+                subject['live']['commands'].remove(entry)
+            else:
+                subject['commands'].append(dict(subject['commands'][0], words=sync['command'] + ['detail']))
+                longer = dict(entry, words=sync['command'] + ['detail'], live_args=[], cost_per_call='7')
+                subject['live']['commands'].append(longer)
+                entry.update(live_args=['detail'], cost_per_call='3')
+            with self.subTest(missing=missing):
+                actual = self.derive(subject)
+                invocation_cost = sum(plan.Decimal(r['max_cost']) for r in actual['invocations'])
+                self.assertEqual(actual['enumerations'], dict(count=0 if missing else 2, max_pages=0 if missing else 4))
+                self.assertEqual(plan.Decimal(actual['totals']['cost']) - invocation_cost, 0 if missing else 12)
+
     def example(self):
         return json.loads((EXAMPLES / "stated-plan-03.json").read_text())
 

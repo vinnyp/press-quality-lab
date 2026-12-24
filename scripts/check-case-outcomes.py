@@ -30,14 +30,13 @@ def placeholder(value):
     return isinstance(value, dict) and set(value) == {'placeholder'}
 
 
-def has_placeholder(value):
-    if placeholder(value):
-        return True
-    if isinstance(value, dict):
-        return any(has_placeholder(v) for v in value.values())
-    if isinstance(value, list):
-        return any(has_placeholder(v) for v in value)
-    return False
+def has_placeholder(subject):
+    """QS5's offline declaration slots; live and steering never affect these checks.
+    Objects in authored literals and the 1.3 declarations are not placeholder slots."""
+    values = [subject.get(name) for name in ('binary', 'declared_count', 'seed', 'store', 'secret')]
+    values.extend(subject.get('facts', {}).values())
+    values.extend(command.get(name) for command in subject.get('commands', []) for name in ('class', 'writes'))
+    return any(placeholder(value) for value in values)
 
 
 def command_for(subject, words):
@@ -129,7 +128,7 @@ def probe_keys(pre):
 def stderr_lines(run):
     raw = kept(run['stderr'])
     lines = raw.split(b'\n')
-    return [line[:-1] if line.endswith(b'\r') else line for line in lines]
+    return [line[:-1] if i < len(lines) - 1 and line.endswith(b'\r') else line for i, line in enumerate(lines)]
 
 
 def crash_report(run):
@@ -243,17 +242,6 @@ def strict_json(raw):
         return ABSENT
     if text.startswith('\ufeff'):
         return ABSENT
-    # A lone surrogate escape: a high half not followed by a low half, or a low half alone.
-    for match in re.finditer(r'\\u([0-9a-fA-F]{4})', text):
-        value = int(match.group(1), 16)
-        if 0xD800 <= value <= 0xDBFF:
-            following = re.match(r'\\u([dD][c-fC-F][0-9a-fA-F]{2})', text[match.end():])
-            if following is None:
-                return ABSENT
-        elif 0xDC00 <= value <= 0xDFFF:
-            if not re.search(r'\\u[dD][89abAB][0-9a-fA-F]{2}$', text[:match.start()]):
-                return ABSENT
-
     def pairs(items):
         result = {}
         for name, value in items:
@@ -274,9 +262,14 @@ def strict_json(raw):
         raise ValueError('not JSON')
 
     def deep(value, level):
+        if isinstance(value, str):
+            value.encode('utf-8')
         if isinstance(value, (dict, list)):
             if level > 64:
                 raise ValueError('depth')
+            if isinstance(value, dict):
+                for name in value:
+                    name.encode('utf-8')
             for item in (value.values() if isinstance(value, dict) else value):
                 deep(item, level + 1)
     try:
@@ -385,7 +378,8 @@ def refusal_probe(pre, subject, recording, host, seed_path):
     codes = p['exit_codes'] or [0]
     text = p['text'].encode('utf-8')
     keys = case_ids.refusal_keys(pre)
-    runs = {role: find(recording, k) for role, k in keys.items()}
+    selected = case_ids.implied_keys(pre, host, recording)
+    runs = {role: find(recording, k) for role, k in keys.items() if k in selected}
     unconfirmed = runs['unconfirmed']
     # Row 1.
     for role, run in runs.items():
@@ -438,7 +432,8 @@ def refusal_probe(pre, subject, recording, host, seed_path):
         return ('not_observed', 'precondition_unmet', None), 'read_back_unusable'
 
     def shows(run):
-        return any(text in kept(run[name]) for name in ('stdout', 'stderr') if run[name].get('kept') is not None)
+        streams = [kept(run[name]) for name in ('stdout', 'stderr')]
+        return any(text in stream for stream in streams)
     # Row 10.
     if unconfirmed['end']['code'] in codes or not shows(unconfirmed):
         return ('not_observed', 'precondition_unmet', None), 'refusal_not_shown'
@@ -458,7 +453,9 @@ def refusal_probe(pre, subject, recording, host, seed_path):
         store = subject.get('store')
         stores = [store] if isinstance(store, str) else seed
         side_files = {store + suffix for store in stores for suffix in ('-wal', '-journal', '-shm')}
-        removed = detected and any(c['path'] in seed and (c['change'] == 'removed' or c['kind'] != 'file')
+        confirmed_detected = (host['store_control'] == 'detected' if 'store_control' in host
+                              else confirmed['home_changes']['control_detected'])
+        removed = confirmed_detected and any(c['path'] in seed and (c['change'] == 'removed' or c['kind'] != 'file')
                                    for c in confirmed['home_changes']['changes']
                                    if c['path'] not in side_files)
         differs = (has_content and stable and read_back is not None and usable(runs['read_confirmed']) and
@@ -488,6 +485,8 @@ def derive_all(pre, subject, recording, host, previous, discovery_state, seed_pa
         words = subject['secret'].get('commands', []) if isinstance(subject['secret'], dict) else []
     else:
         words = [pre['words']] if pre['words'] is not None else []
+    if probe == 'refusal' and pre['parameters']['read_back'] is not None:
+        words += [pre['parameters']['read_back']['words']]
     for word in words:
         c = command_for(subject, word)
         if probe != 'discovery':
@@ -574,6 +573,8 @@ def derive_all(pre, subject, recording, host, previous, discovery_state, seed_pa
 
 
 def seed_has_data(seed_path, subject):
+    if subject.get('seed', True) is None:
+        return False
     seed = seed_files(seed_path)
     store = subject.get('store')
     stores = [store] if isinstance(store, str) else seed
@@ -792,6 +793,7 @@ def derive_case(case, subject, preimages, recording, kit, check_ids):
         if digest in previous:
             return previous[digest]
         pre = preimages[digest]
+        case_ids.check_refusal_invocations(pre, host, recording, case['invocations'])
         for earlier in pre['earlier']:
             evaluate(earlier)
         result = derive_all(pre, subject, recording, host, previous, state,
@@ -958,6 +960,7 @@ def main():
             if digest in previous:
                 return previous[digest]
             pre = preimages[digest]
+            case_ids.check_refusal_invocations(pre, host, recording, case['invocations'])
             for earlier in pre['earlier']:
                 evaluate(earlier)
             if state is None:
