@@ -51,7 +51,7 @@ class MakeRecordingsTest(unittest.TestCase):
                 ORACLE['generate'](definition)
 
     def test_recording_spec_version(self):
-        for declared, expected in [('1.2', '1.2'), ('1.3', '1.3'), (None, '1.3')]:
+        for declared, expected in [('1.2', '1.2'), ('1.3', '1.3'), ('1.4', '1.4'), (None, '1.4')]:
             with self.subTest(declared=declared):
                 definition = self.definition('known-good-get')
                 definition['facts'].pop('spec_version', None)
