@@ -136,7 +136,7 @@ func buildLive(in Input) (Plan, error) {
 		}
 	}
 	if in.Subject["subject_file_version"] != "1.1" && in.Subject["subject_file_version"] != "1.2" && in.Subject["subject_file_version"] != "1.3" {
-		return Plan{}, &Fault{"QL9", "live mode needs subject version 1.1 or 1.2"}
+		return Plan{}, &Fault{"QL9", "live mode needs subject version 1.1, 1.2 or 1.3"}
 	}
 	original := in
 	in = exclusionInput(in)
@@ -712,7 +712,7 @@ func (b *liveBuilder) authored() {
 		start := ServerStartKey(r["name"], nil, 1)
 		for si, sv := range arr(r["steps"]) {
 			st := obj(sv)
-			if identity := b.onceIdentity(st); blockedOnce || identity != "" && b.onceOwners[identity] != (onceOwner{text(r["name"]), text(st["name"])}) {
+			if identity := b.onceIdentity(st); !b.bookExcluded(r) && (blockedOnce || identity != "" && b.onceOwners[identity] != (onceOwner{text(r["name"]), text(st["name"])})) {
 				blockedOnce = true
 				b.p.Omitted = append(b.p.Omitted, Omission{Runbook: text(r["name"]), Cause: "run_once", Target: Object{"step": st["name"]}})
 				continue
@@ -923,6 +923,9 @@ func (b *liveBuilder) shareOnce() {
 		}
 		var chosen Object
 		for _, r := range b.p.Runbooks {
+			if b.runbookExcluded(r) {
+				continue
+			}
 			for _, st := range r.Steps {
 				if st.Key["kind"] == "tool_call" && st.Key["tool"] == c["name"] {
 					chosen = st.Key
@@ -950,6 +953,9 @@ func (b *liveBuilder) shareOnce() {
 		}
 		var chosen Object
 		for _, r := range b.p.Runbooks {
+			if b.runbookExcluded(r) {
+				continue
+			}
 			for _, st := range r.Steps {
 				if st.Key["kind"] == "step" && same(DeclaredCommand(b.in.Subject, arr(st.Key["words"]))["words"], c["words"]) {
 					chosen = st.Key
@@ -1013,6 +1019,10 @@ func (b *liveBuilder) reserveOnce() {
 	selected := Array{}
 	for _, rv := range b.books {
 		r := obj(rv)
+		if b.bookExcluded(r) {
+			selected = append(selected, r)
+			continue
+		}
 		local := map[string]onceOwner{}
 		inScope := false
 		for _, sv := range arr(r["steps"]) {
@@ -1085,4 +1095,43 @@ func CanaryBadKeyPlaced(subject Object) bool { return canaryPlaced(obj(subject["
 // including the distinct store commands a sync family invokes (QL52).
 func LiveCommandNeedsCredential(subject Object, words Array) bool {
 	return liveCommand(subject, words)["needs_credential"] == true
+}
+
+// bookExcluded leaves the book available for exclusion evidence, but prevents
+// it from reserving the invocation shared by a run-once writer.
+func (b *liveBuilder) bookExcluded(book Object) bool {
+	for _, value := range arr(book["steps"]) {
+		step := obj(value)
+		call := obj(step["call"])
+		if call["tool"] != nil {
+			if excluded(liveTool(b.in.Subject, call["tool"])) {
+				return true
+			}
+		} else {
+			words := arr(step["words"])
+			if call != nil {
+				words = arr(call["words"])
+			}
+			if excluded(liveCommand(b.in.Subject, words)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (b *liveBuilder) runbookExcluded(book Runbook) bool {
+	for _, step := range book.Steps {
+		name := step.Key["runbook"]
+		if step.Key["kind"] == "tool_call" {
+			name = obj(step.Key["start"])["runbook"]
+		}
+		for _, value := range b.books {
+			source := obj(value)
+			if source["name"] == name {
+				return b.bookExcluded(source)
+			}
+		}
+	}
+	return false
 }

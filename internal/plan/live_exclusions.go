@@ -93,16 +93,25 @@ func (b *liveBuilder) applyExclusions(original Input) {
 			}
 			return false
 		}
+		for _, key := range ch.Keys {
+			if entry["tool"] != nil {
+				if key["kind"] == "tool_call" && key["tool"] == entry["tool"] {
+					return true
+				}
+			} else if key["words"] != nil && same(DeclaredCommand(original.Subject, arr(key["words"]))["words"], entry["words"]) {
+				return true
+			}
+		}
 		inv := obj(ch.Preimage["invocation"])
 		if entry["tool"] != nil {
 			return inv["tool"] == entry["tool"]
 		}
-		if inv["words"] != nil && same(DeclaredCommand(original.Subject, arr(inv["words"]))["words"], entry["words"]) {
+		if inv["words"] != nil && same(DeclaredCommand(original.Subject, append(append(Array{}, arr(inv["words"])...), arr(inv["args"])...))["words"], entry["words"]) {
 			return true
 		}
 		sync := obj(b.live["sync"])
 		if ch.Preimage["family"] == "sync" || ch.Preimage["family"] == "source_label" && ch.Preimage["probe"] == "store" {
-			if same(sync["command"], entry["words"]) {
+			if same(DeclaredCommand(original.Subject, append(append(Array{}, arr(sync["command"])...), arr(liveCommand(original.Subject, arr(sync["command"]))["live_args"])...))["words"], entry["words"]) {
 				return true
 			}
 			if ch.Preimage["family"] == "sync" {
@@ -113,7 +122,8 @@ func (b *liveBuilder) applyExclusions(original Input) {
 				case "nonsense":
 					name = "search"
 				}
-				return same(obj(sync[name])["words"], entry["words"])
+				declaration := obj(sync[name])
+				return same(DeclaredCommand(original.Subject, append(append(Array{}, arr(declaration["words"])...), arr(declaration["store_only_args"])...))["words"], entry["words"])
 			}
 		}
 		return false

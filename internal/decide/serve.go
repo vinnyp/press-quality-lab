@@ -37,9 +37,29 @@ func MayServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error {
 	return nil
 }
 
-// MayPlanServe applies only the destructive brake, before any discovery runs.
+// MayPlanServe applies the launch brakes before any discovery runs.
 // Placeholder candidates remain planned and are stopped by level 2 or MayServe.
 func MayPlanServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error {
+	if ch.Mode.IsLive() && ch.Preimage["family"] != "discovery" && ch.Preimage["probe"] != "discovery" {
+		live := object(ch.Subject["live"])
+		entries := array(live["commands"])
+		command := plan.DeclaredCommand(ch.Subject, array(key["words"]))
+		if key["kind"] == "tool_call" {
+			entries = array(object(live["mcp"])["tools"])
+		}
+		for _, value := range entries {
+			entry := object(value)
+			_, blocked := entry["must_not_run"]
+			matches := key["words"] != nil && strictjson.EqualJSON(entry["words"], command["words"])
+			if key["kind"] == "tool_call" {
+				matches = entry["name"] == key["tool"]
+			}
+			if blocked && matches {
+				return &plan.Fault{Rule: "QL67", Cause: "excluded live invocation"}
+			}
+		}
+	}
+
 	if exemptKey(ch, key) {
 		return nil
 	}
