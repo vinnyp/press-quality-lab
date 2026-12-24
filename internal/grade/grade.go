@@ -592,6 +592,13 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 
 	if !o.Mode.IsLive() {
+		for _, command := range subjectArray(s["commands"]) {
+			for _, v := range subjectObject(subjectObject(subjectObject(command)["refusal"])["env"]) {
+				if value, ok := v.(string); ok {
+					d.Masker.AddDeclared(value)
+				}
+			}
+		}
 		for _, setting := range subjectArray(s["offline"]) {
 			for _, v := range subjectObject(subjectObject(setting)["env"]) {
 				if value, ok := v.(string); ok {
