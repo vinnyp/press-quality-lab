@@ -165,8 +165,8 @@ Corpus: complete
 - `case-066`: QS5, QS4, QL6, QP1, QP15, QP16, QP17, QP18, QE25; judge-checked; exit 4.
 - `case-067`: QE11, QL6, QP1, QP15, QP16, QP17, QP18, QE25; judge-checked; exit 3.
 - `case-068`: QE11, QL6, QP1, QP15, QP16, QP17, QP18, QE25; judge-checked; exit 0.
-- `case-069`: QS6, QS7, QS9, QD1, QD2, QD3, QP1, QP2, QP3, QP4, QP5, QP6, QP7, QP9, QP10, QP11, QA2, QA3, QA4, QA7, QA9, QE2, QE3, QE7, QE8, QE9, QE14, QE19, QT2, QT3, QT4, QT5, QT6, QA1, QH21, QL6; judge-checked; exit 0.
-- `case-070`: QS6, QS7, QS9, QD1, QD2, QD3, QP1, QP2, QP3, QP4, QP5, QP6, QP7, QP9, QP10, QP11, QA2, QA3, QA4, QA7, QA9, QE2, QE3, QE7, QE8, QE9, QE14, QE19, QT2, QT3, QT4, QT5, QT6, QA8, QA1, QL6; judge-checked; exit 0.
+- `case-069`: QS6, QS7, QS9, QD1, QD2, QD3, QP1, QP2, QP3, QP4, QP5, QP6, QP7, QP9, QP10, QP11, QA2, QA3, QA4, QA7, QA9, QE2, QE3, QE7, QE8, QE9, QE14, QE19, QT2, QT3, QT4, QT5, QT6, QA1, QH21, QL6, QE25; judge-checked; exit 0.
+- `case-070`: QS6, QS7, QS9, QD1, QD2, QD3, QP1, QP2, QP3, QP4, QP5, QP6, QP7, QP9, QP10, QP11, QA2, QA3, QA4, QA7, QA9, QE2, QE3, QE7, QE8, QE9, QE14, QE19, QT2, QT3, QT4, QT5, QT6, QA8, QA1, QL6, QE25; judge-checked; exit 0.
 - `case-071`: QT2, QE21, QL6, QP1, QP15, QP16, QP17, QP18, QE25; judge-checked; exit 5.
 - `case-072`: QO4, QH24, QP6, QL6, QP1, QP15, QP16, QP17, QP18, QE25, QE24; judge-checked; exit 1.
 - `case-073`: QO4, QH24, QT4, QL6, QP1, QP15, QP16, QP17, QP18, QE25, QE24; judge-checked; exit 4.
@@ -239,7 +239,7 @@ Corpus: complete
 - `case-140`: QA3, QA4, QA9, QL6, QP1, QP15, QP16, QP17, QP18, QE25, QE24; judge-checked; exit 1.
 - `case-141`: QA3, QL6, QP1, QP15, QP16, QP17, QP18, QE25; judge-checked; exit 0.
 - `case-142`: QP7, QP12, QL6, QP1, QP15, QP16, QP17, QP18, QE25; judge-checked; exit 0.
-- `case-143`: QT2, QE21, QE9, QL6; judge-checked; exit 0.
+- `case-143`: QT2, QE21, QE9, QL6, QP1, QE25; judge-checked; exit 0.
 - `case-144`: QP11, QE8, QP10, QL6, QP1, QP15, QP16, QP17, QP18, QE25; judge-checked; exit 4.
 - `case-145`: QP2, QS6, QP6, QL6, QP1, QP15, QP16, QP17, QP18, QE25; judge-checked; exit 0.
 - `case-146`: QD2, QD3, QL6, QP1, QP15, QP16, QP17, QP18, QE25; judge-checked; exit 0.
@@ -883,7 +883,7 @@ The migrated field set is `report_version`, `plan_version`, and schema version c
 - QP1, QP15 to QP19, QE2, QE7, QE8, QE24, QE25: the 139 offline judge-checked cases gain, for each declared `safe` command that has not opted out (a command whose class is a placeholder included, as for every other probe), one check each of the unknown-flag, flag-named and long-argument probes when `store_backed` is `true`; case-066, whose `store_backed` is a placeholder, gains none. Each check's preimage (QE2) is the command's declared words with the ordinary run's offline arguments, environment digests and budget, and the probe's parameters; its id is the SHA-256 of that preimage, and no id or baseline of an existing check changes, because a preimage gains a member only where a command declares `rows` (none here). The outcome, reason and cause of each check are derived from the recording and the host by QP15 to QP19, and the judge's output, `exit_code`, `listed` (`probes`, `refusals`, `rows`; `hints` and `exclusions` `null`), `expect.causes` (QE24), the case's `invocations`, `covers` (`row:QP16.n`, `row:QP17.n`, `row:QP18.n` and `cause:` tags) and `rules` follow.
 - The synthetic CLI's `add` fails when run with no name, so under QP15 its three checks are not observed with `ordinary_run_failed`. The owner's two rules: where that gap would hide what a case shows (it expects exit 0, or an anchor, or a comparison with a baseline, or its exit code would change, or it is a twin of a case that does), the subject file moves to version 1.3, `add` opts out of `unknown_flag` and `long_argument` with the reason `needs a name` (QS6), and the file gains the `live` section every version 1.1 or later file must hold (QS1), copied from case-732 and read by no offline grade; nothing else changes; 95 cases. Otherwise the file stays as it is and the gaps are derived; 48 cases, among them the one version 1.1 file (case-732) and the one version 1.2 file (case-721), which end in exit 4 instead of 0, and 46 version 1.0 files. A twin and the case it differs from share their subject file's treatment, so the single input a twin differs in stays the one it was.
 - QE3, QE23, QE25: the offline derivation-only case-136 and case-177, refused at the pre-check after the host facts, hold `listed` as an object. No check ran, so each `not_measured` count is 0.
-- Left as they are: the 3 offline judge-checked cases that need a real verifier (case-069, case-070 and case-143), whose evidence is a real run's. They do not yet match the 1.4 report schema.
+- The 3 offline judge-checked cases that need a real verifier (case-069, case-070 and case-143) follow the same rules as the others: version 1.3 subject file with `add` opted out of the two probes, the twelve flag and long-argument checks added from the recording, report version 4. The command `[]` is not under the subject's offline setting, so its three new checks are of tier `live`, as the bare and byte-bound checks of the root command already were; the other commands' are `offline`. Their other evidence is a real run's.
 - Unchanged by version: the baselines (`baseline.json`) of case-468 to case-473, which are of version 1.2 and which collection 1.4 reads (QE1); the subject files, none of which depends on version 1.3 being invalid; and the recordings.
 
 ## Draft refusal additions
