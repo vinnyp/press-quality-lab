@@ -1,10 +1,8 @@
 package confine
 
 import (
-	"bytes"
 	"errors"
 	"os"
-	"os/exec"
 	"reflect"
 	"strings"
 	"testing"
@@ -13,6 +11,17 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 )
+
+// named returns every entry of a child's environment under one name.
+func named(env []string, name string) []string {
+	var out []string
+	for _, entry := range env {
+		if strings.HasPrefix(entry, name+"=") {
+			out = append(out, entry)
+		}
+	}
+	return out
+}
 
 func TestRefusalResolveEnvironment(t *testing.T) {
 	const value = "synthetic-dummy-credential"
@@ -37,13 +46,7 @@ func TestRefusalResolveEnvironment(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			command := exec.Command("/usr/bin/env")
-			command.Env = env
-			output, err := command.Output()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !bytes.Contains(output, []byte("SYNTHETIC_KEY="+value+"\n")) || bytes.Contains(output, []byte("inherited-foreign-value")) || bytes.Contains(output, []byte("OFFLINE_ONLY=")) {
+			if got := named(env, "SYNTHETIC_KEY"); !reflect.DeepEqual(got, []string{"SYNTHETIC_KEY=" + value}) || len(named(env, "OFFLINE_ONLY")) != 0 {
 				t.Fatal("child environment differs")
 			}
 			// A key from another declaration must fail without printing the value.
@@ -78,13 +81,7 @@ func TestRefusalResolveEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	command := exec.Command("/usr/bin/env")
-	command.Env = env
-	output, err := command.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Contains(output, []byte("PATH=/usr/bin:/bin\n")) || bytes.Contains(output, []byte("SYNTHETIC_KEY=")) {
+	if got := named(env, "PATH"); !reflect.DeepEqual(got, []string{"PATH=/usr/bin:/bin"}) || len(named(env, "SYNTHETIC_KEY")) != 0 {
 		t.Fatal("undeclared inherited variable reached child")
 	}
 }
