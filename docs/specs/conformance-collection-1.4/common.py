@@ -784,7 +784,7 @@ def plan_derivation(examples):
             for step in rb["steps"]:
                 kind, key = step_target(step)
                 entry = tool_entries.get(key) if kind == "tool" else live_entries.get(key)
-                if entry is not None and (entry["remote_safe"] is False or "must_not_run" in entry
+                if entry is not None and (entry["remote_safe"] is False
                                           or entry.get("destructive") is True and "destructive" not in scope):
                     return False
                 if kind == "command" and key is not None and offline.get(key, {}).get("class") == "destructive" and "destructive" not in scope:
@@ -796,7 +796,8 @@ def plan_derivation(examples):
         declared_runbooks = []
         for rb in runbooks:
             kept = []
-            removed_book = not runbook_runs(rb)
+            if not runbook_runs(rb):
+                continue
             local_once = set()
             for step in rb["steps"]:
                 kind, key = step_target(step)
@@ -808,9 +809,22 @@ def plan_derivation(examples):
                     local_once.add(target)
                 kept.append(step)
             declared_runbooks.append(dict(rb, steps=kept))
-            if not removed_book:
+            blocked = any("must_not_run" in (tool_entries.get(k, {}) if kind == "tool" else live_entries.get(k, {}))
+                          for kind, k in (step_target(step) for step in kept))
+            if not blocked:
                 once_used.update(local_once)
-        runbooks = [rb for rb in declared_runbooks if conformance and runbook_runs(rb)]
+        runbooks = [rb for rb in declared_runbooks if conformance and not any(
+            "must_not_run" in (tool_entries.get(k, {}) if kind == "tool" else live_entries.get(k, {}))
+            for kind, k in (step_target(step) for step in rb["steps"]))]
+        sync_command = tuple(sync["command"]) if sync else None
+        sync_declaration = live_entries.get(sync_command)
+        sync_offline = offline.get(sync_command, {})
+        # QL15: a sync family cannot borrow another probe's or runbook's home.
+        sync_has_own_run = not (sync_declaration and sync_declaration["remote_safe"] == "once" and (
+            ("command", sync_command) in once_used or sync_command == ()
+            or sync_offline.get("class") == "safe" and (sync_offline.get("byte_bound") is not None
+                or sync_offline.get("exit_codes") is not None or sync_declaration["local_writes"] is False)
+            or sync_declaration.get("calls") is not None))
         budget_tool = tool_entries.get(budget["tool"]) if budget else None
         forced_required = (conformance and budget_tool is not None
                            and "must_not_run" not in budget_tool
@@ -891,7 +905,7 @@ def plan_derivation(examples):
                 place("robustness", [key])
         if budget and budget_tool is not None and allowed(budget_tool) and budget_tool["remote_safe"] != "once":
             place("completeness-signaling", [("tool", budget["tool"])])
-        if sync:
+        if sync and sync_has_own_run:
             sync_decl = live_entries.get(tuple(sync["command"]))
             sync_key = command_key(sync["command"] + (sync_decl["live_args"] if sync_decl else []))
             if sync_decl is None or allowed(sync_decl, offline.get(tuple(sync["command"]))):
@@ -917,6 +931,8 @@ def plan_derivation(examples):
                 for check in step.get("checks", []):
                     dimension = check["dimension"]
                     expected = check.get("expected")
+                    if dimension == "destructive-guard" and "destructive" not in scope:
+                        continue
                     if dimension in ("side-effect-integrity", "pii-secret-hygiene", "cli-mcp-parity"):
                         continue
                     if isinstance(expected, dict) and "computation" in expected:
@@ -977,7 +993,7 @@ def plan_derivation(examples):
                     n += 1  # source label, remote run
             n += 2  # the injected 429 and 5xx arms, for a read command or a remote-safe writer
             c["forwarded_retries"] = 2
-            if sync and tuple(entry["words"]) == sync_words:
+            if sync and sync_has_own_run and tuple(entry["words"]) == sync_words:
                 n += 1  # the sync's own run
             generated_allowed = command_key(entry["words"] + entry["live_args"]) not in excluded_keys
             if not generated_allowed:
@@ -989,7 +1005,11 @@ def plan_derivation(examples):
                 first_bad_key[0] = False
             if writer and entry["remote_safe"] == "once" and n:
                 # QL15: one run per grade; every repeat leaves the required set.
-                n, c["forwarded_retries"] = 1, 0
+                first_is_retry = (key not in once_used and generated_allowed and entry["words"] != []
+                                  and not (safe and (o["byte_bound"] is not None or o["exit_codes"] is not None
+                                                    or entry["local_writes"] is False)))
+                c["forwarded_retries"] = int(first_is_retry)
+                n = 1
             c["invocations"] = n
             if writer:
                 c["remote_write_runs"] = n
@@ -1052,7 +1072,7 @@ def plan_derivation(examples):
                      and command_key(sync_entry["words"] + sync_entry["live_args"]) not in excluded_keys)
         enumeration_required = (conformance and (not sync or command_key(
             sync["list"]["words"] + sync["list"]["store_only_args"]) not in excluded_keys))
-        if sync and sync["enumeration"] is not None and sync_runs and enumeration_required:
+        if sync and sync_has_own_run and sync["enumeration"] is not None and sync_runs and enumeration_required:
             want("enumerations", {"count": 2, "max_pages": 2 * sync["enumeration"]["max_pages"]}, enum)
             enum_price = Decimal(sync_entry["cost_per_call"])
         else:
@@ -1336,6 +1356,12 @@ def draft(root):
         ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/allOf/9/then/if"),
         ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/allOf/9/then/then"),
         ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/allOf/9/then/else"),
+        # QE1: probes and members only version 1.4 has.
+        ("schema/baseline.schema.json", "/allOf/0/if"),
+        ("schema/baseline.schema.json", "/allOf/0/then"),
+        ("schema/baseline.schema.json", "/allOf/0/then/properties/preimages"),
+        ("schema/baseline.schema.json", "/allOf/0/then/properties/preimages/additionalProperties"),
+        ("schema/baseline.schema.json", "/allOf/0/then/properties/preimages/additionalProperties/properties/parameters"),
         ("schema/baseline.schema.json", "/then/else/if"),
         ("schema/baseline.schema.json", "/then/else/then"),
         ("schema/baseline.schema.json", "/then/else/else"),

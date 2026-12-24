@@ -105,6 +105,8 @@ func TestSchemaEnums(t *testing.T) {
 		"baseline.schema.json/properties/preimages/additionalProperties/allOf/9/if/properties/probe":                                             {owned: "[\"refusal\"]"},
 		"baseline.schema.json/properties/preimages/additionalProperties/properties/parameters/anyOf/6/properties/flag":                           {owned: "[\"--pql-no-such-flag-7b3e\"]"},
 		"baseline.schema.json/properties/preimages/additionalProperties/properties/parameters/anyOf/7/properties/length":                         {owned: "[4096]"},
+		"baseline.schema.json/allOf/0/if/properties/baseline_version":                                                                            {owned: "[\"1.2\",\"1.3\"]"},
+		"baseline.schema.json/allOf/0/then/properties/preimages/additionalProperties/properties/probe/not":                                       {owned: "[\"unknown_flag\",\"flag_named\",\"long_argument\",\"refusal\"]"},
 		"baseline.schema.json/then/else/else/properties/spec_version":                                                                            {owned: "[\"1.4\"]"},
 		"baseline.schema.json/then/else/if/properties/baseline_version":                                                                          {owned: "[\"1.3\"]"},
 		"baseline.schema.json/then/else/then/properties/spec_version":                                                                            {owned: "[\"1.3\"]"},

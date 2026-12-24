@@ -199,6 +199,10 @@ def build_ex(subject, mode='live', *, directory=Path('.'), observations=None, sc
                            preimage=pre, id=digest, required=required, targets=targets))
         return digest
 
+    once_owners = {ids.canon(key_of(entry))
+                   for _, resolved, blocked in selected_runbooks(subject, live, entries, tools, offline, mode, destructive)
+                   if not blocked for _, entry in resolved if entry and entry['remote_safe'] == 'once'}
+
     declared = [c['words'] for c in commands if c['words']]
     add('discovery', None, 'discoverability', dict(declared_count=subject['declared_count'], commands=sorted(declared, key=lambda w: ids.canon(w).encode())),
         count=len(observations['help_walk']) if observations is not None else None)
@@ -232,7 +236,13 @@ def build_ex(subject, mode='live', *, directory=Path('.'), observations=None, sc
         arms = (['key_unset', 'canary_bad_key'] if c['needs_credential'] is True else []) + ['injected_429', 'injected_5xx', 'closed_port']
         for arm in arms:
             if c['remote_safe'] == 'once' and arm in ('injected_429', 'injected_5xx'):
-                continue
+                identity = ids.canon(key_of(c))
+                prior = any(r['family'] in ('bare', 'byte_bound', 'exit_codes', 'store_unchanged')
+                            and r['preimage']['invocation'] is not None
+                            and r['preimage']['invocation'].get('words') == c['words'] for r in result)
+                if identity in once_owners or prior or arm == 'injected_5xx':
+                    continue
+                once_owners.add(identity)
             add('error_path', arm, 'graceful-failure' if arm in ('key_unset', 'canary_bad_key') else 'robustness',
                 dict(arm=arm, exit_codes=offline[tuple(c['words'])]['exit_codes'], fallback=c['fallback'], network_down=c['network_down']), c)
     if mcp:
@@ -260,7 +270,14 @@ def build_ex(subject, mode='live', *, directory=Path('.'), observations=None, sc
         if object_value(budget) and allowed(tools[budget['tool']]):
             add('mcp', 'forced_budget', 'completeness-signaling', dict(budget=1024 if budget['unit'] == 'bytes' else 2, output_budget=budget),
                 tools[budget['tool']], inv=dict(tool=budget['tool'], arguments=budget['arguments']), count=3, multi=True)
-    if sync:
+    sync_run = entries.get(tuple(sync['command'])) if sync else None
+    sync_shared = bool(sync_run and sync_run['remote_safe'] == 'once' and (
+        ids.canon(key_of(sync_run)) in once_owners or any(
+            r['family'] in ('bare', 'byte_bound', 'exit_codes', 'store_unchanged')
+            and r['preimage']['invocation'] is not None
+            and r['preimage']['invocation'].get('words') == sync_run['words'] for r in result)))
+    # QL15: only the sync family's own invocation can make its shared home.
+    if sync and not sync_shared:
         params = copy.deepcopy(sync)
         if sync['seed_records']:
             params['seed_records'] = computation(sync['seed_records'], directory)
@@ -334,7 +351,7 @@ def build_ex(subject, mode='live', *, directory=Path('.'), observations=None, sc
     return result, info
 
 
-def add_runbooks(subject, live, entries, tools, offline, mode, directory, add, invocation, destructive=False, removed=None):
+def selected_runbooks(subject, live, entries, tools, offline, mode, destructive=False):
     runbooks = [r for r in subject['runbooks'] if any(m['runbook'] == r['name'] and mode in m['modes'] for m in live['modes'])]
     runbooks += [r for r in live['runbooks'] if mode in r['modes']]
 
@@ -352,6 +369,7 @@ def add_runbooks(subject, live, entries, tools, offline, mode, directory, add, i
         return dict(words=call['words'], args=args), entry
 
     owned = set()
+    selected = []
     for rb in runbooks:
         cli_words = [s.get('call', {'words': s.get('words')}).get('words') for s in rb['steps']]
         targets = [max((w for w in offline if list(w) == words[:len(w)]), key=len, default=None)
@@ -364,12 +382,32 @@ def add_runbooks(subject, live, entries, tools, offline, mode, directory, add, i
         if any(e and (e['remote_safe'] is False or (not destructive and 'words' in e and offline[tuple(e['words'])]['class'] == 'destructive')
                       or (not destructive and e.get('destructive') is True)) for _, e in resolved):
             continue
+        # QL15: the steps from a repeat of a run-once writer on leave; the steps before it stay.
+        kept, once = [], set()
+        for step, (inv, entry) in zip(rb['steps'], resolved):
+            if entry and entry['remote_safe'] == 'once':
+                writer = ids.canon(key_of(entry))
+                if writer in owned or writer in once:
+                    break
+                once.add(writer)
+            kept.append((step, inv, entry))
+        rb = dict(rb, steps=[step for step, _, _ in kept])
+        resolved = [(inv, entry) for _, inv, entry in kept]
         # QL67, applied after QL12, QL15 and QL16: a runbook with a step that uses an entry
         # that must not run leaves the required set; each of its checks is a removed check.
         blocked = []
         for _, e in resolved:
             if e and e.get('must_not_run') and e not in blocked:
                 blocked.append(e)
+        selected.append((rb, resolved, blocked))
+        if blocked:
+            continue
+        owned.update(once)
+    return selected
+
+
+def add_runbooks(subject, live, entries, tools, offline, mode, directory, add, invocation, destructive=False, removed=None):
+    for rb, resolved, blocked in selected_runbooks(subject, live, entries, tools, offline, mode, destructive):
         if blocked:
             for step, (_, entry) in zip(rb['steps'], resolved):
                 for check in step['checks']:
@@ -380,16 +418,7 @@ def add_runbooks(subject, live, entries, tools, offline, mode, directory, add, i
                     removed.append(dict(entries=blocked, family=None, probe=None, dimension=check['dimension'],
                                         crediting=authored_credit(check, step, rb, entry, resolved), runbook=rb['name']))
             continue
-        # QL15: the steps from a repeat of a run-once writer on leave; the steps before it stay.
-        kept, once = [], set()
-        for step, (inv, entry) in zip(rb['steps'], resolved):
-            if entry and entry['remote_safe'] == 'once':
-                writer = ids.canon(key_of(entry))
-                if writer in owned or writer in once:
-                    break
-                once.add(writer)
-            kept.append((step, inv, entry))
-        owned.update(once)
+        kept = [(step, inv, entry) for step, (inv, entry) in zip(rb['steps'], resolved)]
         earlier = []
         for step, inv, entry in kept:
             current = []

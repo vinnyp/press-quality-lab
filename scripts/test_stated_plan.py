@@ -159,6 +159,43 @@ class StatedPlan(unittest.TestCase):
                     self.assertEqual(counts[('create',)], 1)
                     self.assertEqual(counts[('list',)], 10)
 
+    def test_runbook_prefix_and_unscoped_step_counts(self):
+        root = Path(__file__).resolve().parents[1]
+        base = json.loads((root / 'scripts/live-profiles/cli.json').read_text())
+        base['subject_file_version'] = '1.3'
+        check = dict(dimension='destructive-guard', predicate='exit_code', path=None,
+                     expected={'literal': 0}, precondition=None, exit_codes=None,
+                     expects_truncation=False, compares=None)
+        def step(name, words, dimension='destructive-guard'):
+            return dict(name=name, call={'words': words}, budget_seconds=30,
+                        checks=[dict(check, dimension=dimension)])
+        for variant in ('trim', 'unscoped'):
+            subject = copy.deepcopy(base)
+            if variant == 'trim':
+                subject['live']['commands'][4]['remote_safe'] = 'once'
+                subject['live']['commands'][1]['must_not_run'] = 'Do not run.'
+                subject['live']['runbooks'] = [
+                    dict(name='owner', modes=['live'], steps=[step('write', ['create'])]),
+                    dict(name='prefix', modes=['live'], steps=[step('before', ['list']),
+                        step('repeat', ['create']), step('blocked', ['get'], 'token-economy')])]
+            else:
+                subject['live']['runbooks'] = [dict(name='authored', modes=['live'],
+                    steps=[step('write', ['create'])])]
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as tmp:
+                directory = Path(tmp)
+                path = directory / 'subject.json'
+                path.write_text(json.dumps(subject))
+                artifact = directory / 'artifact'
+                artifact.write_bytes(b'synthetic')
+                document = plan.build(path, request='grade', scope=['conformance'], nonce='0' * 32,
+                    binary=artifact, relay=artifact, assets_directory=root / 'testdata/live-subject/assets')
+                rows = {tuple(r['target']['words']): r for r in document['invocations']}
+                self.assertEqual(rows[('create',)]['invocations'], 1 if variant == 'trim' else 6)
+                self.assertEqual(rows[('create',)]['remote_write_runs'], 1 if variant == 'trim' else 6)
+                self.assertEqual(rows[('list',)]['invocations'], 9 if variant == 'trim' else 8)
+                self.assertIn('remote_writes', document['notices'])
+                self.assertNotIn('token-economy', document['gaps'])
+
     def test_builder_examples(self):
         for number, subject_number in [(1, 11), (2, 13), (3, 14)]:
             with self.subTest(example=number), tempfile.TemporaryDirectory() as temporary:

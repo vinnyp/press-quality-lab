@@ -1007,6 +1007,8 @@ These cases give each check of QP15 to QP23 and each QE25 member that an offline
 | case-827 | offline | account prints nothing, which is not one JSON value at the whole-value pointer: its rows are unreadable (QP22, QP23), so its byte_bound, exit_codes and store_unchanged checks are not observed with rows_unreadable. count and list read as in case-817. Form `odd-rows`, verdict PROVISIONAL, exit 4. | `cause:rows_unreadable`, `row:QP23.rows_unreadable` |
 | case-828 | offline | Near miss: the refused call leaves a non-empty write-ahead log beside the store and leaves the store's bytes as they were. QP8 counts that side file as a change, and QP20 reads it as a data-file change, so row 3 does not apply; the read-back after the call prints the same rows as the baseline, so row 4 does not apply. The control is the confirmed call's different read-back. Held. Form `remove-leaves-side-file`, verdict PROVISIONAL, exit 4. | `row:QP21.14` |
 | case-829 | offline | The refused call leaves a non-empty write-ahead log beside the store, which is a data-file change, and the command declares no read-back: row 8. Form `remove-leaves-side-file`, verdict PROVISIONAL, exit 4. | `cause:read_back_missing`, `row:QP21.8` |
+| case-891 | offline, rejected file | The refusal's `args` spell another declared command (`remove gear`), so the calls would run that command: rejected, exit 2. |  |
+| case-892 | offline, rejected file | The read-back's words and `args` spell another declared command (`list --json`): rejected, exit 2. |  |
 
 ## Hints, exclusions and rows
 

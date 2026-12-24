@@ -112,8 +112,6 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
     runbooks = [r for r in runbooks if all(entries.get(target(s), {}).get("remote_safe") is not False and
                 (target(s)[0] != "command" or offline.get(target(s)[1], {}).get("class") != "destructive" or "destructive" in scope) and
                 (entries.get(target(s), {}).get("destructive") is not True or destructive_scope) for s in r["steps"])]
-    # QL67, applied after QL12, QL15 and QL16: a runbook that uses an entry that must not run leaves.
-    runbooks = [r for r in runbooks if not any(entries.get(target(s), {}).get("must_not_run") for s in r["steps"])]
 
     owned = set()
     retained = []
@@ -127,9 +125,20 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
                     break
                 once.add(key)
             kept.append(step)
+        # QL67 reads only the prefix QL15 retained, and removed books own no writer.
+        if any(excluded(target(step)) for step in kept):
+            continue
         owned.update(once)
         retained.append(dict(book, steps=kept))
     runbooks = retained
+
+    sync_entry = entries.get(('command', tuple(sync['command']))) if sync else None
+    sync_old = offline.get(tuple(sync['command']), {}) if sync else {}
+    sync_shared = bool(sync_entry and sync_entry['remote_safe'] == 'once' and (
+        ('command', tuple(sync['command'])) in owned or not sync_entry['words']
+        or sync_old.get('class') == 'safe' and (sync_old.get('byte_bound') is not None
+            or sync_old.get('exit_codes') is not None or sync_entry['local_writes'] is False)
+        or sync_entry.get('calls') is not None))
 
     # QL11's canary entropy threshold, independent of the real environment.
     import math
@@ -159,7 +168,7 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
         n += int(safe and c["local_writes"] is False)
         if c["remote_effect"] == "none":
             n += 2 + int(c["prints_source"])
-        n += 2 + int(sync is not None and c["words"] == sync["command"])
+        n += 2 + int(sync is not None and not sync_shared and c["words"] == sync["command"])
         n = n if generated else 0
         n += sum(target(s) == key for r in runbooks for s in r["steps"])
         row["forwarded_retries"] = 2 if generated else 0
@@ -167,7 +176,10 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
             row["bad_key_calls"] = 1
             first = False
         if c["remote_effect"] == "writes" and c["remote_safe"] == "once":
-            n, row["forwarded_retries"] = int(n > 0), 0
+            earlier = bool(c['words'] == [] or safe and (old['byte_bound'] is not None
+                           or old['exit_codes'] is not None or c['local_writes'] is False))
+            row["forwarded_retries"] = int(generated and key not in owned and not earlier)
+            n = int(n > 0)
         row["invocations"] = n
         row["remote_write_runs"] = n if c["remote_effect"] == "writes" else 0
     for t in tools:
@@ -201,7 +213,7 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
     start_calls = starts * (mcp["calls_per_start"]["max"] if mcp else 0)
     sync_key = generated_key(next(c for c in commands if c["words"] == sync["command"])) if sync else None
     list_key = command_key(sync["list"]["words"] + sync["list"]["store_only_args"]) if sync else None
-    enums = 2 if (sync and sync["enumeration"] is not None and sync_key in entries and runs(sync_key)
+    enums = 2 if (sync and not sync_shared and sync["enumeration"] is not None and sync_key in entries and runs(sync_key)
                   and not entries.get(list_key, {}).get("must_not_run")) else 0
     pages = enums * sync["enumeration"]["max_pages"] if enums else 0
     cost = sum((Decimal(r["max_cost"]) for r in invocations), Decimal(0))

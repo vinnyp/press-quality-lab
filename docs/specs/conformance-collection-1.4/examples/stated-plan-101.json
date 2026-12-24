@@ -72,7 +72,7 @@
       "max_calls_per_invocation": 1,
       "calls_per_start": null,
       "bad_key_calls": 1,
-      "forwarded_retries": 0,
+      "forwarded_retries": 1,
       "forced_budget_calls": 0,
       "cost_per_call": "0.002",
       "max_calls": 2,

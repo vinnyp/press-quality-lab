@@ -251,7 +251,7 @@ class PlanDerivationFourTests(unittest.TestCase):
         if number == 100:
             plan['gaps'] = ['graceful-failure', 'robustness', 'determinism']
         else:
-            plan['invocations'][1].update(bad_key_calls=1, max_calls=2, max_cost='0.004')
+            plan['invocations'][1].update(bad_key_calls=1, forwarded_retries=1, max_calls=2, max_cost='0.004')
             plan['invocations'][2].update(bad_key_calls=0, max_calls=2, max_cost='0.004')
             plan['invocations'][6]['calls_per_start'] = 1
             plan['gaps'] = ['provenance-honesty', 'completeness-signaling', 'flag-conformance']
@@ -311,6 +311,7 @@ class PlanDerivationFourTests(unittest.TestCase):
             dict(name='removed', modes=['live'], steps=[writer, dict(name='read', call={'words': ['list']}, budget_seconds=30, checks=[dict(check, dimension='execution')])]),
             dict(name='kept', modes=['live'], steps=[writer, dict(name='after', call={'words': ['purge']}, budget_seconds=30, checks=[dict(check, dimension='execution')])])]
         plan['gaps'] = ['provenance-honesty', 'completeness-signaling']
+        plan['invocations'][1]['forwarded_retries'] = 0
         plan['digests']['declared_files'] = plan['digests']['declared_files'][:3]
         plan['invocations'][2].update(invocations=3, remote_write_runs=3, max_calls=3, max_cost='0.006')
         plan['totals'].update(calls=32, cost='0.064')
@@ -337,7 +338,7 @@ class PlanDerivationFourTests(unittest.TestCase):
         row = dict(plan['invocations'][0], target={'words': ['add', '--json']})
         plan['invocations'].insert(6, row)
         plan['exclusions'].insert(1, dict(entry={'words': ['add', '--json']}, reason=excluded['must_not_run']))
-        plan['invocations'][1].update(invocations=0, remote_write_runs=0, bad_key_calls=0, max_calls=0, max_cost='0')
+        plan['invocations'][1].update(invocations=0, remote_write_runs=0, bad_key_calls=0, forwarded_retries=0, max_calls=0, max_cost='0')
         plan['invocations'][2].update(bad_key_calls=1, max_calls=3, max_cost='0.006')
         plan['totals'].update(calls=30, cost='0.060')
         self.verify(subject, plan)
@@ -385,6 +386,170 @@ def version13(name='cli'):
     subject = profile(name)
     subject['subject_file_version'] = '1.3'
     return subject
+
+
+class LivePlanOrderingTests(unittest.TestCase):
+    def step(self, name, words, dimension='execution'):
+        predicate = 'stdout_bytes_at_most' if dimension == 'token-economy' else 'exit_code'
+        check = dict(dimension=dimension, predicate=predicate, path=None,
+                     expected={'literal': 64 if dimension == 'token-economy' else 0},
+                     precondition=None, exit_codes=None, expects_truncation=False, compares=None)
+        return dict(name=name, call={'words': words}, budget_seconds=30, checks=[check])
+
+    def plan(self, subject):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / 'subject.json'
+            path.write_text(json.dumps(subject))
+            artifact = root / 'artifact'
+            artifact.write_bytes(b'synthetic')
+            document = plans.build(path, request='grade', scope=['conformance'], nonce='0' * 32,
+                binary=artifact, relay=artifact, assets_directory=ROOT / 'testdata/live-subject/assets')
+        return document
+
+    def verify_kit(self, subject, document):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'subject.json').write_text(json.dumps(subject))
+            (root / 'plan.json').write_text(json.dumps(document))
+            with patch.object(common, 'PLAN_DERIVATIONS', {'plan.json': 'subject.json'}):
+                self.assertEqual(common.plan_derivation(root), [])
+
+    def test_once_sync_uses_only_its_own_home(self):
+        for owner in ('runbook', 'bare', 'byte_bound', 'exit_codes', 'store_unchanged', 'injected_429'):
+            with self.subTest(owner=owner):
+                subject = version13()
+                old = subject['commands'][5]
+                entry = subject['live']['commands'][5]
+                entry.update(remote_effect='writes', remote_safe='once', store_only_args=None)
+                old.update(byte_bound=None, exit_codes=None)
+                subject['live']['sync']['enumeration'] = dict(
+                    request=dict(method='GET', path='widgets', query=[], body=None),
+                    paging='unpaged', end_marker=None, max_pages=1, seed_has_no_cursor=True)
+                entry['local_writes'] = True
+                if owner == 'runbook':
+                    subject['live']['runbooks'] = [dict(name='owner', modes=['live', 'replay'],
+                        steps=[self.step('write', ['sync'])])]
+                elif owner == 'bare':
+                    old['words'] = entry['words'] = []
+                    subject['live']['sync']['command'] = []
+                elif owner == 'byte_bound':
+                    old['byte_bound'] = 100
+                elif owner == 'exit_codes':
+                    old['exit_codes'] = [0]
+                elif owner == 'store_unchanged':
+                    entry['local_writes'] = False
+                # An excluded list would remove sync checks under QL67 if QL15 had not
+                # already removed the whole family. It must create no gap by itself.
+                subject['live']['commands'][0].update(must_not_run='Do not run.', prints_source=False)
+                subject['live']['commands'][1].update(prints_source=True, network_down='store')
+                control = json.loads(json.dumps(subject))
+                control['live']['commands'][5]['remote_safe'] = True
+                self.assertTrue(any(r['family'] == 'source_label' and r['probe'] == 'store'
+                                    for r in checks_ex(control)[0]))
+                included = json.loads(json.dumps(subject))
+                del included['live']['commands'][0]['must_not_run']
+                included_plan = self.plan(included)
+                self.assertEqual(included_plan['enumerations'], dict(count=0, max_pages=0))
+                self.verify_kit(included, included_plan)
+                for mode in ('live', 'replay'):
+                    rows, info = checks_ex(subject, mode=mode)
+                    self.assertEqual([r['selector'] for r in rows if r['family'] == 'sync'
+                        or (r['family'] == 'source_label' and r['probe'] == 'store')], [])
+                    self.assertEqual([r for r in info['removed'] if r['family'] == 'sync'
+                        or (r['family'] == 'source_label' and r['probe'] == 'store')], [])
+                    self.assertEqual(info['gaps'], [])
+                document = self.plan(subject)
+                row = next(r for r in document['invocations'] if r['target'] == {'words': entry['words']})
+                self.assertEqual((row['invocations'], row['remote_write_runs']), (1, 1))
+                self.assertEqual(row['forwarded_retries'], int(owner == 'injected_429'))
+                self.assertEqual(document['enumerations'], dict(count=0, max_pages=0))
+                self.verify_kit(subject, document)
+
+    def test_trim_before_exclusion(self):
+        for own_repeat in (False, True):
+            with self.subTest(own_repeat=own_repeat):
+                subject = version13()
+                subject['live']['commands'][4]['remote_safe'] = 'once'
+                subject['live']['commands'][1]['must_not_run'] = 'Do not run.'
+                owner = dict(name='owner', modes=['live', 'replay'], steps=[self.step('write', ['create'])])
+                prefix = [self.step('before', ['list'])]
+                if own_repeat:
+                    prefix.append(self.step('first', ['create']))
+                subject['live']['runbooks'] = ([] if own_repeat else [owner]) + [dict(
+                    name='trimmed', modes=['live', 'replay'], steps=prefix + [
+                        self.step('repeat', ['create']), self.step('blocked', ['get'], 'token-economy')])]
+                for mode in ('live', 'replay'):
+                    rows, info = checks_ex(subject, mode=mode)
+                    self.assertEqual([r['selector'] for r in rows if r['family'] is None],
+                        (['trimmed/before/0', 'trimmed/first/0'] if own_repeat else ['owner/write/0', 'trimmed/before/0']))
+                    self.assertEqual([r for r in info['removed'] if r['runbook']], [])
+                    self.assertNotIn('token-economy', info['gaps'])
+                document = self.plan(subject)
+                self.assertEqual(next(r['invocations'] for r in document['invocations']
+                    if r['target'] == {'words': ['list']}), 9)
+                self.verify_kit(subject, document)
+
+    def test_whole_runbook_guards_precede_trimming(self):
+        for guard in ('remote_safe', 'destructive'):
+            with self.subTest(guard=guard):
+                subject = version13()
+                subject['live']['commands'][4]['remote_safe'] = 'once'
+                if guard == 'remote_safe':
+                    subject['live']['commands'][5].update(remote_effect='writes', remote_safe=False)
+                else:
+                    subject['commands'][5]['class'] = 'destructive'
+                subject['live']['runbooks'] = [
+                    dict(name='owner', modes=['live'], steps=[self.step('write', ['create'])]),
+                    dict(name='outside', modes=['live'], steps=[self.step('before', ['list']),
+                        self.step('repeat', ['create']), self.step('guarded', ['sync'])])]
+                rows, info = checks_ex(subject)
+                self.assertEqual([r['selector'] for r in rows if r['family'] is None], ['owner/write/0'])
+                self.assertEqual([r for r in info['removed'] if r['runbook']], [])
+                document = self.plan(subject)
+                self.assertEqual(next(r['invocations'] for r in document['invocations']
+                    if r['target'] == {'words': ['list']}), 8)
+                self.verify_kit(subject, document)
+
+    def test_removed_checks_only_from_trimmed_prefix(self):
+        subject = version13()
+        subject['live']['commands'][4]['remote_safe'] = 'once'
+        subject['live']['commands'][1]['must_not_run'] = 'Do not run.'
+        subject['live']['runbooks'] = [
+            dict(name='owner', modes=['live'], steps=[self.step('write', ['create'])]),
+            dict(name='removed', modes=['live'], steps=[self.step('blocked', ['get']),
+                self.step('repeat', ['create']), self.step('after', ['list'], 'token-economy')])]
+        rows, info = checks_ex(subject)
+        self.assertEqual([(r['runbook'], r['dimension']) for r in info['removed'] if r['runbook']],
+                         [('removed', 'execution')])
+        self.assertNotIn('token-economy', info['gaps'])
+        document = self.plan(subject)
+        self.verify_kit(subject, document)
+
+    def test_step_without_in_scope_checks_still_writes(self):
+        subject = version13()
+        # The ordinary writer still runs its authored step even though the step
+        # has only a destructive-guard check, outside this scope.
+        subject['commands'][4].update(byte_bound=None, exit_codes=None)
+        subject['live']['commands'][4]['local_writes'] = True
+        subject['live']['runbooks'] = [dict(name='authored', modes=['live'],
+            steps=[self.step('write', ['create'], 'destructive-guard')])]
+        document = self.plan(subject)
+        # The two injected retries and this authored step each forward a write.
+        row = next(r for r in document['invocations'] if r['target'] == {'words': ['create']})
+        self.assertEqual((row['invocations'], row['remote_write_runs']), (3, 3))
+        self.assertIn('remote_writes', document['notices'])
+        self.assertFalse(any(r['family'] is None for r in checks(subject)))
+        self.verify_kit(subject, document)
+        # Exclusion still removes a book whose checks are outside scope, without
+        # inventing a gap for those checks or pricing any of its steps.
+        subject['live']['commands'][1]['must_not_run'] = 'Do not run.'
+        subject['live']['runbooks'][0]['steps'].append(self.step('blocked', ['get'], 'destructive-guard'))
+        document = self.plan(subject)
+        row = next(r for r in document['invocations'] if r['target'] == {'words': ['create']})
+        self.assertEqual((row['invocations'], row['remote_write_runs']), (2, 2))
+        self.assertNotIn('destructive-guard', document['gaps'])
+        self.verify_kit(subject, document)
 
 
 class CollectionFourTests(unittest.TestCase):
