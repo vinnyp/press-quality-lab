@@ -77,9 +77,6 @@ func ParseWithFiles(data []byte, inspect func(File) []string) (File, *Error) {
 	if root["subject_file_version"] == "1.1" || root["subject_file_version"] == "1.2" || root["subject_file_version"] == "1.3" {
 		if _, exists := root["live"]; !exists {
 			failures["QL9"] = true
-			if root["subject_file_version"] == "1.2" || root["subject_file_version"] == "1.3" {
-				failures["QS1"] = true
-			}
 		}
 		liveSemantic(root, failures)
 	}
